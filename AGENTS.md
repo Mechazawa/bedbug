@@ -170,6 +170,13 @@ These are the checks it runs, and what each one catches:
   construction, so read only the unturned ones. Fabric's `@GameTest` allows 20 ticks unless `maxTicks`
   says more.
 
+  A subject that vanishes partway through only in the full suite has usually despawned. Tests that
+  call `makeMockServerPlayerInLevel` put a player in the shared level, and every test site is more
+  than 128 blocks from it, so Java's `Mob.checkDespawn` takes away any vanilla mob that is not
+  persistent while such a test runs. A test that waits on a vanilla mob calls
+  `setPersistenceRequired`. An add-on entity answers `removeWhenFarAway` with false and despawns
+  only through its pack's `minecraft:despawn`.
+
   The run directory is `versions/<minecraft>/build/run/gameTest/`. No pack content is committed, so
   the two tests that need one succeed when none is loaded; dropping a `.mcaddon` into that
   directory's `addons/` gives them something to assert against.

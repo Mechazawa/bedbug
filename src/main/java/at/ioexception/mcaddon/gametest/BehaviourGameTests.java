@@ -874,6 +874,32 @@ public final class BehaviourGameTests {
     }
 
     /**
+     * An entity whose pack declares no `minecraft:despawn` stays however far off every player is,
+     * which is how Bedrock keeps a shulker or an elder guardian. Java takes a mob that is not
+     * persistent away the moment its nearest player is past its category's despawn distance.
+     */
+    @GameTest()
+    public void anEntityDeclaringNoDespawnStaysFarFromEveryPlayer(GameTestHelper helper) {
+        AddonEntity ember = spawn(helper, ENTITY);
+        if (ember == null) {
+            helper.succeed();
+            return;
+        }
+
+        Player player = helper.makeMockServerPlayerInLevel();
+        Platform.placeAt(player, ember.getX() + FAR_FROM_EVERY_DESPAWN_DISTANCE, ember.getY(), ember.getZ(), 0f, 0f);
+        helper.runAfterDelay(DESPAWN_CHECKS, () -> {
+            helper.assertFalse(ember.isRemoved(),
+                ENTITY + " declares no minecraft:despawn and despawned with every player far away.");
+            helper.succeed();
+        });
+    }
+
+    /** Past the 128 blocks at which Java takes a monster away. */
+    private static final double FAR_FROM_EVERY_DESPAWN_DISTANCE = 200;
+    private static final int DESPAWN_CHECKS = 5;
+
+    /**
      * A group brings the entity the attributes it carries, and taking it away takes them back.
      *
      * Bedrock switches the damage with the difficulty and with whatever mood the entity is in, so

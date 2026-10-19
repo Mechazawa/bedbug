@@ -1967,6 +1967,12 @@ public class AddonEntity extends PathfinderMob
         }
     }
 
+    /** Bedrock lets an entity despawn only through `minecraft:despawn`, which `despawn` answers. */
+    @Override
+    public boolean removeWhenFarAway(double distance) {
+        return false;
+    }
+
     /**
      * Going away again because the pack said this entity may.
      *
