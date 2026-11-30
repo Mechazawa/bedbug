@@ -20,7 +20,10 @@ import net.minecraft.world.level.block.SculkSensorBlock;
 import net.minecraft.world.level.block.state.properties.SculkSensorPhase;
 import net.minecraft.world.level.gameevent.GameEvent;
 
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.UUID;
 
 /**
  * Entity component fields read through `tp:sentinel`, whose groups each carry one component.
@@ -242,16 +245,17 @@ public final class SentinelGameTests {
         }
 
         caster.setTarget(pig(helper, new BlockPos(5, 0, 5)));
-        int[] most = {0};
-        helper.onEachTick(() -> most[0] = Math.max(most[0], chickens(helper, caster, 3).size()));
+        // A chicken strolls off on its own goals, so each one is measured on the tick it appears.
+        Map<UUID, Double> placed = new HashMap<>();
+        helper.onEachTick(() -> chickens(helper, caster, 3).stream()
+            .filter(chicken -> chicken.tickCount <= 1)
+            .forEach(chicken -> placed.putIfAbsent(chicken.getUUID(),
+                Math.hypot(chicken.getX() - caster.getX(), chicken.getZ() - caster.getZ()))));
         helper.startSequence()
-            .thenWaitUntil(() -> helper.assertTrue(chickens(helper, caster, 3).size() == 4,
+            .thenWaitUntil(() -> helper.assertTrue(placed.size() == 4,
                 SENTINEL + " has not put four chickens in its ring."))
-            .thenExecute(() -> chickens(helper, caster, 3).forEach(chicken -> {
-                double ring = Math.hypot(chicken.getX() - caster.getX(), chicken.getZ() - caster.getZ());
-                helper.assertTrue(Math.abs(ring - 2) < 1, SENTINEL + " summons on a ring of two blocks and put one "
-                    + ring + " away.");
-            }))
+            .thenExecute(() -> placed.values().forEach(ring -> helper.assertTrue(Math.abs(ring - 2) < 1,
+                SENTINEL + " summons on a ring of two blocks and put one " + ring + " away.")))
             .thenWaitUntil(() -> helper.assertTrue(chickens(helper, caster, 6).isEmpty(),
                 SENTINEL + " summons for three seconds and its chickens are still there."))
             .thenSucceed();
