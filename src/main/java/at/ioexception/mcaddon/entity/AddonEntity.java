@@ -192,6 +192,8 @@ public class AddonEntity extends PathfinderMob
             if (Boolean.TRUE.equals(value(GROUP + group))) activeGroups.add(group);
         }
         refreshAge();
+        // The attributes were saved with the entity, inherited and rolled values included.
+        refreshStatedAttributes(false);
         refreshComponents();
         publishMarkers();
         restoreTrading();
@@ -283,7 +285,8 @@ public class AddonEntity extends PathfinderMob
      * The attributes a pack's components describe, which Java fixes when the type is registered.
      *
      * Bedrock states these as components on the entity and Java as attributes on the type, so the
-     * numbers are read out of the components here rather than applied to an entity later.
+     * top level's numbers are the type's. A group stating one sets it on the entity, in
+     * {@link #refreshStatedAttributes}.
      */
     public static AttributeSupplier.Builder attributes(ServerEntityDefinition definition) {
         AttributeSupplier.Builder built = PathfinderMob.createMobAttributes()
@@ -602,13 +605,7 @@ public class AddonEntity extends PathfinderMob
             damage.setBaseValue(attack == null ? attackDamage(definition) : attackDamage(attack));
         }
 
-        com.google.gson.JsonObject footing = liveComponent("minecraft:knockback_resistance");
-        net.minecraft.world.entity.ai.attributes.AttributeInstance knockback =
-            getAttribute(Attributes.KNOCKBACK_RESISTANCE);
-        if (knockback != null) {
-            knockback.setBaseValue(footing == null ? 0
-                : at.ioexception.mcaddon.util.Json.number(footing, "value", 0));
-        }
+        refreshStatedAttributes(true);
 
         // Java has no way back: a mob told to stay cannot be told to despawn again.
         if (liveComponent("minecraft:persistent") != null) setPersistenceRequired();
@@ -658,6 +655,51 @@ public class AddonEntity extends PathfinderMob
 
     private com.google.gson.JsonObject heldLeashable;
     private com.google.gson.JsonObject heldLeashableTo;
+
+    /** A component that states an attribute, and the field holding the attribute's value. */
+    private record StatedAttribute(Holder<Attribute> attribute, String component, String field) { }
+
+    private static final java.util.List<StatedAttribute> STATED_ATTRIBUTES = java.util.List.of(
+        new StatedAttribute(Attributes.MAX_HEALTH, "minecraft:health", "max"),
+        new StatedAttribute(Attributes.MOVEMENT_SPEED, "minecraft:movement", "value"),
+        new StatedAttribute(Attributes.FOLLOW_RANGE, "minecraft:follow_range", "value"),
+        new StatedAttribute(Attributes.KNOCKBACK_RESISTANCE, "minecraft:knockback_resistance", "value"),
+        new StatedAttribute(Attributes.LUCK, "minecraft:luck", "value"),
+        new StatedAttribute(Attributes.FLYING_SPEED, "minecraft:flying_speed", "value"),
+        new StatedAttribute(Attributes.JUMP_STRENGTH, "minecraft:horse.jump_strength", "value"));
+
+    /** The component body each stated attribute was last set from. */
+    private final java.util.Map<String, com.google.gson.JsonObject> heldStated = new java.util.HashMap<>();
+
+    /**
+     * Sets each attribute whose component changed to what the live component states.
+     *
+     * Only a change sets it, so a value breeding inherited or a range rolled stays until a group
+     * brings or takes the component. With no live component the attribute takes the type's value,
+     * which is the top level's or the default where the top level states none. A group bringing
+     * `minecraft:health` sets the health to its `value`, as taming heals a wolf; any other change
+     * of the ceiling only keeps the health under it.
+     */
+    private void refreshStatedAttributes(boolean apply) {
+        AttributeSupplier type = null;
+        for (StatedAttribute stated : STATED_ATTRIBUTES) {
+            com.google.gson.JsonObject live = liveComponent(stated.component());
+            if (heldStated.containsKey(stated.component()) && heldStated.get(stated.component()) == live) continue;
+            heldStated.put(stated.component(), live);
+
+            net.minecraft.world.entity.ai.attributes.AttributeInstance instance = getAttribute(stated.attribute());
+            if (!apply || instance == null) continue;
+            if (type == null) type = attributes(definition).build();
+            double base = type.getBaseValue(stated.attribute());
+            double ceiling = number(live, stated.field(), number(live, "value", base));
+            instance.setBaseValue(stated.attribute() == Attributes.MAX_HEALTH ? Math.max(1, ceiling) : ceiling);
+
+            if (stated.attribute() != Attributes.MAX_HEALTH) continue;
+            boolean broughtByGroup = live != null && live != definition.components().get(stated.component());
+            setHealth(broughtByGroup ? (float) Math.min(number(live, "value", ceiling), getMaxHealth())
+                : Math.min(getHealth(), getMaxHealth()));
+        }
+    }
 
     /** Past the distance at which Java snaps a lead on any supported version. */
     private static final double LEASH_REACH = 16;
@@ -4718,8 +4760,8 @@ public class AddonEntity extends PathfinderMob
             getAttribute(Attributes.MOVEMENT_SPEED);
         if (speed == null) return;
 
-        double wanted = component == null ? definition.movementSpeed()
-            : liveNumber(component, "value", definition.movementSpeed());
+        double onLand = liveNumber("minecraft:movement", "value", definition.movementSpeed());
+        double wanted = component == null ? onLand : liveNumber(component, "value", onLand);
         if (speed.getBaseValue() != wanted) speed.setBaseValue(wanted);
     }
 

@@ -217,6 +217,27 @@
         },
         "minecraft:persistent": {}
       },
+      "tp:ember_stated": {
+        "minecraft:health": {
+          "value": 25,
+          "max": 30
+        },
+        "minecraft:movement": {
+          "value": 0.45
+        },
+        "minecraft:follow_range": {
+          "value": 40
+        },
+        "minecraft:luck": {
+          "value": 3
+        },
+        "minecraft:flying_speed": {
+          "value": 0.6
+        },
+        "minecraft:horse.jump_strength": {
+          "value": 0.9
+        }
+      },
       "tp:ember_angry": {
         "minecraft:angry": {
           "duration": 0.25,
@@ -653,6 +674,16 @@
       "tp:ember_soothe": {
         "remove": {
           "component_groups": ["tp:ember_fierce"]
+        }
+      },
+      "tp:ember_state": {
+        "add": {
+          "component_groups": ["tp:ember_stated"]
+        }
+      },
+      "tp:ember_unstate": {
+        "remove": {
+          "component_groups": ["tp:ember_stated"]
         }
       },
       "tp:ember_provoke": {

@@ -3535,6 +3535,27 @@ component's `max`, modifiers and effects included. A component stating no `max` 
 vanilla declaration states a `max` equal to its `value`, so a pack sees the ceiling only once a
 modifier or an effect lifts the value. The three `BehaviourGameTests.a*CeilingHolds*Down` tests lift `tp:capped` past it.
 
+## Attributes a group states
+
+`minecraft:health`, `minecraft:movement`, `minecraft:follow_range`, `minecraft:knockback_resistance`,
+`minecraft:luck`, `minecraft:flying_speed` and `minecraft:horse.jump_strength` set their attribute's
+base value from the live component, in `AddonEntity.refreshStatedAttributes`. Mojang writes
+`minecraft:health` into 15 groups, `minecraft:movement` into 38 and `minecraft:knockback_resistance`
+into 17 (a baby's speed, a tamed wolf's health). `minecraft:attack` and the three medium speeds are
+read live elsewhere. Mojang publishes nothing on what a group leaving does, so this is decided here:
+
+- The attribute is set only when the live component body changes, so a value breeding inherited
+  stays until a group brings or takes the component. An entity read back from storage keeps its
+  saved attributes and only records what it carries.
+- With no group stating the component, the attribute takes the type's value: the top level's, or
+  the attribute's default where the top level states none (16 for the follow range, 0.42 for the
+  jump, 0 for luck and knockback resistance).
+- The health ceiling is `max`, else `value`. A group bringing `minecraft:health` sets the health to
+  its `value`, as the tamed wolf's group takes it from 8 to 40, which is what Java's taming does
+  too. Any other change of the ceiling only keeps the health under it.
+
+`BehaviourGameTests.aGroups*HoldsWhileTheGroupDoes` switch `tp:ember_stated` on and off.
+
 ## Census reasons: misc
 
 - `minecraft:area_attack` `death_message_override` deals the blow through `entity.WordedDamageSource`,
