@@ -1020,6 +1020,16 @@ These are the checks it runs, and what each one catches:
   blocks with each family the script reads, and `ScriptGameTests.aVillagersFamiliesNameItsJob`
   reads them back off a jobless villager, a nitwit, a farmer and a jobless zombie villager.
 
+  **A cured zombie villager keeps its job.** Bedrock's `villager_v2` takes the zombie's profession
+  group in `minecraft:entity_transformed`, and the Minecraft Wiki's zombie villager page says a
+  Bedrock cured villager keeps its job, while Java's `ResetProfession` takes the job of every
+  villager with no job site, no experience and level 1 on its first tick. `MobEventsMixin` calls
+  `CuredVillager.mcaddon$cured` on a villager a zombie villager became: an adult keeps its job until
+  its brain holds a job site (`CuredVillagerMixin`, saved as `mcaddon:keeps_job`), and
+  `ResetProfessionMixin` passes it by until then. A nitwit becomes jobless, since that event names no
+  group for one, and a baby takes Java's reset, since the event gives a baby no job either.
+  `ScriptGameTests.aCuredZombieVillagerKeepsItsJob` cures a snowy farmer and a nitwit.
+
   **A pack's `sounds.json` entry for a mob of the game's own decides what it sounds like.** Villager
   News keys `villager`, `villager_v2` and `wandering_trader` with every moment at a volume of
   nothing, which silences them in Bedrock. `AddonSounds.readVoices` reads every active pack's

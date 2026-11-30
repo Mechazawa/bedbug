@@ -23,6 +23,13 @@ public abstract class MobEventsMixin {
         + "Lnet/minecraft/world/entity/ConversionParams$AfterConversion;)Lnet/minecraft/world/entity/Mob;",
         at = @At("RETURN"))
     private void mcaddon$transformed(CallbackInfoReturnable<Mob> info) {
-        if (info.getReturnValue() != null) VanillaEvents.transformed(info.getReturnValue());
+        Mob into = info.getReturnValue();
+        if (into == null) return;
+
+        if ((Object) this instanceof net.minecraft.world.entity.monster.zombie.ZombieVillager
+            && into instanceof at.ioexception.mcaddon.bedrock.behaviour.CuredVillager cured) {
+            cured.mcaddon$cured();
+        }
+        VanillaEvents.transformed(into);
     }
 }

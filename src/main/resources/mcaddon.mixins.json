@@ -53,6 +53,8 @@
     "TamableAnimalMixin",
     "VillagerMixin",
     "MobEventsMixin",
+    "CuredVillagerMixin",
+    "ResetProfessionMixin",
     "MobPickupMixin",
     "AvoidedBlockMixin",
     "ShearEventMixin",
