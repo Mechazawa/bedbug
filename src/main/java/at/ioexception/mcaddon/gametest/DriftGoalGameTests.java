@@ -391,6 +391,11 @@ public final class DriftGoalGameTests {
     @GameTest(structure = "fabric-gametest-api-v1:empty", maxTicks = ESCORT_TICKS + 20)
     public void aSwimGivesUpOnAnEntityOutOfTheWater(GameTestHelper helper) {
         pool(helper, 2);
+        // The pig goes ashore on a pillar inside the structure, because outside it the chunk may tick
+        // no entities and the pig would never learn it left the water.
+        BlockPos ashore = new BlockPos(POOL - 1, 2, 4);
+        helper.setBlock(ashore.below(), Blocks.STONE);
+        helper.setBlock(ashore.below(2), Blocks.STONE);
         // A tag of its own, so the swimmer cannot take up a neighbouring test's pig after giving up.
         Mob pig = escorted(helper, new BlockPos(6, 0, 4), 0f);
         pig.addTag("tp_escorted_alone");
@@ -400,7 +405,6 @@ public final class DriftGoalGameTests {
             return;
         }
 
-        BlockPos ashore = new BlockPos(POOL + 1, 2, 4);
         long[] movedAt = {0};
         helper.startSequence()
             .thenWaitUntil(() -> helper.assertTrue(following(drifter), DRIFTER + " does not follow the pig."))

@@ -316,7 +316,7 @@ public final class RoamGoalGameTests {
      */
     @GameTest(structure = EMPTY, maxTicks = WALK_TICKS)
     public void aWalkToALiquidTakesItsMaterialAndStopsWithinItsRadius(GameTestHelper helper) {
-        raisedFloor(helper);
+        raisedFloor(helper, RAISED);
         BlockPos lava = new BlockPos(5, RAISED, 1);
         BlockPos water = new BlockPos(0, RAISED, 1);
         helper.setBlock(lava.below(), Blocks.STONE);
@@ -345,7 +345,7 @@ public final class RoamGoalGameTests {
      */
     @GameTest(structure = EMPTY, maxTicks = WALK_TICKS)
     public void aWalkToABlockPassesOverABlockItsFiltersRefuse(GameTestHelper helper) {
-        raisedFloor(helper);
+        raisedFloor(helper, RAISED);
         BlockPos wet = new BlockPos(3, RAISED + 1, 4);
         BlockPos dry = new BlockPos(7, RAISED + 1, 4);
         helper.setBlock(wet, Blocks.OAK_SLAB.defaultBlockState().setValue(BlockStateProperties.WATERLOGGED, true));
@@ -372,7 +372,7 @@ public final class RoamGoalGameTests {
      */
     @GameTest(structure = EMPTY, maxTicks = WALK_TICKS)
     public void aRandomBlockWalkTakesAnyMatchingBlockInRange(GameTestHelper helper) {
-        raisedFloor(helper);
+        raisedFloor(helper, RAISED);
         BlockPos near = new BlockPos(2, RAISED, 4);
         BlockPos far = new BlockPos(7, RAISED, 4);
         helper.setBlock(near, Blocks.GOLD_BLOCK);
@@ -435,13 +435,14 @@ public final class RoamGoalGameTests {
     /**
      * `minecraft:behavior.move_to_village` walks into the village and counts as there within its
      * `goal_radius`, four blocks here, so it stops well short of the bell the village is made of.
+     * The village is built high enough that no bed, bell or job site of another test is part of it.
      */
     @GameTest(structure = EMPTY, maxTicks = WALK_TICKS)
     public void aWalkIntoAVillageEndsWithinItsGoalRadius(GameTestHelper helper) {
-        floor(helper);
-        BlockPos bell = new BlockPos(7, 1, 7);
+        raisedFloor(helper, VILLAGE_FLOOR);
+        BlockPos bell = new BlockPos(7, VILLAGE_FLOOR + 1, 7);
         helper.setBlock(bell, Blocks.BELL);
-        AddonEntity roamer = roamer(helper, "tp:roamer_visiting", new BlockPos(0, 1, 0));
+        AddonEntity roamer = roamer(helper, "tp:roamer_visiting", new BlockPos(0, VILLAGE_FLOOR + 1, 0));
         if (roamer == null) {
             helper.succeed();
             return;
@@ -460,6 +461,9 @@ public final class RoamGoalGameTests {
     }
 
     private static final double VILLAGE_RADIUS = 4;
+
+    /** Further above every other test's floor than the 32 blocks a village reaches from its bell. */
+    private static final int VILLAGE_FLOOR = 48;
 
     /**
      * `minecraft:behavior.go_home` walks back to where `minecraft:home` saved the roamer's home,
@@ -656,8 +660,8 @@ public final class RoamGoalGameTests {
      */
     private static final int RAISED = 8;
 
-    private static void raisedFloor(GameTestHelper helper) {
-        BlockPos.betweenClosed(new BlockPos(0, RAISED, 0), new BlockPos(7, RAISED, 7))
+    private static void raisedFloor(GameTestHelper helper, int height) {
+        BlockPos.betweenClosed(new BlockPos(0, height, 0), new BlockPos(7, height, 7))
             .forEach(at -> helper.setBlock(at, Blocks.STONE));
     }
 
