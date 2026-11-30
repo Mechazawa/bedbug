@@ -3384,6 +3384,12 @@ loads with no error and with its functions and conditions dropped, so nothing el
 matched nothing, a structure holding a chest this cannot fill: those are listed after the verdict
 line rather than among the gaps, because counting them would make a pack asking an ordinary question
 read as a pack this mod cannot serve. `/mcaddon scripts` still says everything was implemented.
+A name a pack uses and none of its files declares is an answer too: an event the entity does not
+declare (`EntityEvents.trigger`) and an effect name its client entity does not map (`AddonEffects`)
+do nothing in Bedrock past a content log error, so `AddonEntities.undeclared` lists them apart. A
+bone a clip played on one of the game's own mobs names that Java's model has no part for goes to
+`AddonEntities.unknownBone`, worded as unchecked, because Bedrock's geometry of its own mobs is not
+shipped and the bone may be Bedrock's (the villager's `held_item`) or the pack's own.
 
 **Comments state a present truth about the code.** No edit narration, no "now" or "previously", no
 pointers to files a reader cannot open, no restating the signature.

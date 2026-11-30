@@ -4,6 +4,7 @@ import at.ioexception.mcaddon.client.render.AddonEmitters;
 import at.ioexception.mcaddon.client.render.AddonParticle;
 import at.ioexception.mcaddon.clientgametest.mixin.ParticleMotionAccessor;
 import at.ioexception.mcaddon.entity.AddonEntity;
+import at.ioexception.mcaddon.registry.AddonEntities;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
@@ -67,7 +68,26 @@ public final class ParticleClientGameTest implements FabricClientGameTest {
             thud(context, world);
             bounce(context, world);
             skid(context, world);
+            unmapped(context, world);
         }
+    }
+
+    /**
+     * `animation.tp.wisp.stray` names the effect `stray`, which `tp:wisp`'s client entity does not
+     * map. Bedrock plays nothing for it, so it is named among the answers as the pack's own loose
+     * end rather than among the gaps.
+     */
+    private static void unmapped(ClientGameTestContext context, TestSingleplayerContext world) {
+        Stage.build(context, world, "creative");
+        world.getServer().runCommand("summon tp:wisp 0.5 " + (Stage.FLOOR + 1) + " 3.5");
+        Entities.waitForClientLiving(context, "tp:wisp");
+        world.getServer().runCommand("bedrock playanimation @e[type=tp:wisp] animation.tp.wisp.stray");
+        String line = "particle effect stray, which the client entity tp:wisp does not map";
+        Worlds.waitForClient(context,
+            client -> AddonEntities.answers().stream().anyMatch(answer -> answer.contains(line)),
+            PATIENCE, () -> "The unmapped effect is not named among the answers: " + AddonEntities.answers());
+        Assert.that(AddonEntities.report().stream().noneMatch(gap -> gap.contains("particle stray")),
+            () -> "The unmapped effect is named among the gaps: " + AddonEntities.report());
     }
 
     /** The same effect typed by an operator, in Bedrock's words, starts the whole emitter. */

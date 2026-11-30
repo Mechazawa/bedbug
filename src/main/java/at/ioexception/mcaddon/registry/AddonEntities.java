@@ -43,6 +43,8 @@ public final class AddonEntities {
     private static final Map<String, EntityType<?>> BY_IDENTIFIER = new LinkedHashMap<>();
     private static final Map<String, AtomicInteger> UNSUPPORTED = new TreeMap<>();
     private static final Map<String, String> DECLINED = new TreeMap<>();
+    private static final Map<String, AtomicInteger> UNDECLARED = new TreeMap<>();
+    private static final Map<String, AtomicInteger> UNKNOWN_BONES = new TreeMap<>();
     /** Per type, every trade table any of its declarations names, kept under the path it was read from. */
     private static final Map<EntityType<?>, Map<String, TradeTable>> TRADES = new LinkedHashMap<>();
     private static final Map<EntityType<?>, String> NAMESPACES = new LinkedHashMap<>();
@@ -186,11 +188,48 @@ public final class AddonEntities {
         DECLINED.putIfAbsent(command.split(" ")[0], reason);
     }
 
+    /**
+     * A name a pack uses that none of its files declares, such as an event its entity does not
+     * carry or an effect its client entity does not map.
+     *
+     * Bedrock does nothing with such a name past a content log error, so it is listed with the
+     * answers rather than among the gaps.
+     */
+    public static void undeclared(String name) {
+        UNDECLARED.computeIfAbsent(name, key -> new AtomicInteger()).incrementAndGet();
+    }
+
+    /**
+     * A bone a clip played on one of the game's own mobs names that no part of Java's model of the
+     * mob answers to, as `bone on mob`.
+     *
+     * Bedrock's geometry for its own mobs is not shipped with this mod, so whether Bedrock's model
+     * carries the bone is not known here, and the line claims neither a gap nor a loose end.
+     */
+    public static void unknownBone(String bone, String mob) {
+        UNKNOWN_BONES.computeIfAbsent(bone + " on " + mob, key -> new AtomicInteger()).incrementAndGet();
+    }
+
     public static List<String> answers() {
         List<String> lines = new ArrayList<>();
-        DECLINED.forEach((command, reason) -> lines.add("    " + command + ": " + reason));
-        if (!lines.isEmpty()) lines.add(0, "Commands the packs' entities and blocks ran that the game declined:");
+        section(lines, "Commands the packs' entities and blocks ran that the game declined:",
+            DECLINED.entrySet().stream().map(entry -> entry.getKey() + ": " + entry.getValue()).toList());
+        section(lines, "Names the packs use that none of their files declare, which Bedrock ignores too:",
+            counted(UNDECLARED));
+        section(lines, "Bones clips played on the game's own mobs name that Java's model of the mob has no part"
+            + " for. Bedrock's geometry of those mobs is not shipped here to check them against:",
+            counted(UNKNOWN_BONES));
         return lines;
+    }
+
+    private static List<String> counted(Map<String, AtomicInteger> names) {
+        return names.entrySet().stream().map(entry -> entry.getKey() + " x" + entry.getValue().get()).toList();
+    }
+
+    private static void section(List<String> lines, String heading, List<String> entries) {
+        if (entries.isEmpty()) return;
+        lines.add(heading);
+        entries.forEach(entry -> lines.add("    " + entry));
     }
 
     /**

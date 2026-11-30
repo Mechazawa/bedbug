@@ -45,10 +45,12 @@ public final class EntityEvents {
 
         EntityEvent event = definition.events().get(name);
         if (event == null) {
-            // An entity that never declared the event simply has nothing to do when it happens. Only
-            // an event a pack asked for by name is a gap; the ones this mod raises on every entity
-            // are not, or every entity would report the ones it had no reason to declare.
-            if (!RAISED_ON_EVERY_ENTITY.contains(name)) AddonEntities.unsupported("event " + name);
+            // An entity that never declared the event has nothing to do when it happens, in Bedrock
+            // too. An event a pack asked for by name is the pack's loose end; the ones this mod raises
+            // on every entity are not, or every entity would name the ones it had no reason to declare.
+            if (!RAISED_ON_EVERY_ENTITY.contains(name)) {
+                AddonEntities.undeclared("event " + name + ", which " + definition.identifier() + " does not declare");
+            }
             return false;
         }
         java.util.List<Map<String, Object>> outer = MODIFIERS.get();

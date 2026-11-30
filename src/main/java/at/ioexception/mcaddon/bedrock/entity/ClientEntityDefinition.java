@@ -118,4 +118,9 @@ public record ClientEntityDefinition(
         return particleEffects.getOrDefault(shortName,
             particleEmitters.getOrDefault(shortName, shortName));
     }
+
+    /** Whether a short name of this entity stands for the effect `particleId`. */
+    public boolean mapsEffectTo(String particleId) {
+        return particleEffects.containsValue(particleId) || particleEmitters.containsValue(particleId);
+    }
 }
