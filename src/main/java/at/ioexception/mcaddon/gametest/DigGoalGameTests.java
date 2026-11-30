@@ -256,11 +256,19 @@ public final class DigGoalGameTests {
         });
     }
 
-    /** The same dig over gold all the way ahead finishes. */
+    /**
+     * The same dig over gold all the way ahead finishes. The gold runs past the structure so the
+     * ground ahead of a spot by its edge is gold too, under a wall that keeps every spot, and the
+     * digger, inside the structure, where entities tick.
+     */
     @GameTest(structure = "fabric-gametest-api-v1:empty", maxTicks = 100)
     public void aDigAheadFinishesOverTargetGround(GameTestHelper helper) {
         BlockPos.betweenClosed(new BlockPos(0, FLOOR, 0), new BlockPos(13, FLOOR, 13))
             .forEach(at -> helper.setBlock(at, Blocks.GOLD_BLOCK));
+        BlockPos.betweenClosed(new BlockPos(0, STAND_Y, 0), new BlockPos(13, STAND_Y + 1, 13))
+            .forEach(at -> {
+                if (at.getX() > 7 || at.getZ() > 7) helper.setBlock(at, Blocks.STONE);
+            });
         AddonEntity digger = digger(helper, "tp:digger_make_reaching", new BlockPos(6, STAND_Y, 6));
         if (digger == null) {
             helper.succeed();
