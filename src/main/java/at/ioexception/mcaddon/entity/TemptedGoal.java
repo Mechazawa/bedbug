@@ -53,7 +53,7 @@ final class TemptedGoal extends Goal {
     private double seenZ;
     private float seenPitch;
     private float seenYaw;
-    private int calmDown;
+    private int calmUntil;
 
     TemptedGoal(AddonEntity mob, JsonObject goal, Set<String> items) {
         this(mob, goal, items, false);
@@ -88,10 +88,7 @@ final class TemptedGoal extends Goal {
 
     @Override
     public boolean canUse() {
-        if (calmDown > 0) {
-            calmDown--;
-            return false;
-        }
+        if (mob.tickCount < calmUntil) return false;
         if (!whileRidden && mob.isVehicle()) return false;
 
         player = nearestTempting();
@@ -159,7 +156,7 @@ final class TemptedGoal extends Goal {
     public void stop() {
         player = null;
         halt();
-        calmDown = CALM_DOWN_TICKS;
+        calmUntil = mob.tickCount + CALM_DOWN_TICKS;
         if (endEvent != null) mob.raiseEvent(endEvent);
     }
 

@@ -193,6 +193,11 @@ These are the checks it runs, and what each one catches:
     `Sensors.INTERVAL_TICKS` block tries at most once in ten ticks, whatever interval the pack
     states. `minecraft:teleport` was there, so a teleport stated for every tick tried four times in
     two seconds and missed all four about one run in sixteen. It now runs every tick on its own timer.
+  - **A mock player is a real player to every test beside it.** `makeMockServerPlayerInLevel` adds
+    the player to the level, so a tempt, a look or a follow reaching past the structure sees the
+    players of the tests beside it. A snowball held next door drew `aFloatTemptReachesAndStopsAsFarAsItsPackSays`'s
+    drifter away and then calmed it down. Such a test stands high enough that its reach, height
+    included, holds no other test's player.
 
   The run directory is `versions/<minecraft>/build/run/gameTest/`. No pack content is committed, so
   the two tests that need one succeed when none is loaded; dropping a `.mcaddon` into that
