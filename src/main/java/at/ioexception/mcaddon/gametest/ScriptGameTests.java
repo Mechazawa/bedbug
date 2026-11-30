@@ -160,6 +160,28 @@ public final class ScriptGameTests {
         });
     }
 
+    /**
+     * A pack holds a speaking villager still by teleporting it onto where it stands every tick, and
+     * that teleport leaves a rider in its minecart.
+     */
+    @GameTest()
+    public void aScriptHoldingARiderInPlaceLeavesItSeated(GameTestHelper helper) {
+        if (ServerHooks.scripts() == null) {
+            helper.succeed();
+            return;
+        }
+        Entity cart = placed(helper, "minecart", STAND);
+        Entity pig = placed(helper, "pig", STAND);
+        helper.assertTrue(Platform.mount(pig, cart), "A pig could not board a minecart.");
+
+        BedrockLines.run(helper, Platform.commandSourceOf(pig, helper.getLevel()), "scriptevent tp:hold");
+        helper.runAfterDelay(DELIVERED, () -> {
+            helper.assertTrue(pig.getVehicle() == cart, "The pig rides " + pig.getVehicle()
+                + " after the script teleported it onto where it sat.");
+            helper.succeed();
+        });
+    }
+
     private static Entity placed(GameTestHelper helper, String name, BlockPos where) {
         Entity entity = Platform.createMob(BuiltInRegistries.ENTITY_TYPE
             .getOptional(Platform.id("minecraft", name)).orElseThrow(), helper.getLevel());

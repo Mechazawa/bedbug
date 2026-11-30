@@ -434,6 +434,7 @@ system.afterEvents.scriptEventReceive.subscribe(event => {
         case "tp:hud_reset": resetTheHud(player); break;
         case "tp:board": boardTheBoat(player); break;
         case "tp:reseat": reseat(player); break;
+        case "tp:hold": player.teleport(player.location); break;
         case "tp:override": overrideTheWisp(player, true); break;
         case "tp:override_clear": overrideTheWisp(player, false); break;
         case "tp:control_scheme": steer(player, event.message); break;
