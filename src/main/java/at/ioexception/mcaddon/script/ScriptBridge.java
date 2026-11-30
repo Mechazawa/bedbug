@@ -420,7 +420,8 @@ public final class ScriptBridge {
      *
      * False when `checkForBlocks` is set and the entity would not fit where it is being sent, which
      * is the answer `tryTeleport` reports. Velocity is dropped unless `keepVelocity` asks to keep
-     * it, the way Bedrock drops it.
+     * it, the way Bedrock drops it. A rider sent onto the spot where it already is stays seated and
+     * only turns, which is how a pack holds a villager still in a minecart while it speaks.
      */
     @HostAccess.Export
     public boolean teleport(String id, double x, double y, double z, String optionsJson) {
@@ -433,12 +434,19 @@ public final class ScriptBridge {
             : entity.level() instanceof ServerLevel current ? current : null;
         if (target == null) return false;
 
+        float[] rotation = facing(options, entity, x, y, z);
+        if (entity.isPassenger() && target == entity.level() && entity.position().distanceToSqr(x, y, z) < 1.0E-6) {
+            entity.setYRot(rotation[0]);
+            entity.setXRot(rotation[1]);
+            entity.setYHeadRot(rotation[0]);
+            return true;
+        }
+
         if (flag(options, "checkForBlocks") && !target.noCollision(entity,
             entity.getBoundingBox().move(x - entity.getX(), y - entity.getY(), z - entity.getZ()))) {
             return false;
         }
 
-        float[] rotation = facing(options, entity, x, y, z);
         Vec3 velocity = entity.getDeltaMovement();
         if (!teleportTo(entity, target, x, y, z, rotation[0], rotation[1])) return false;
 

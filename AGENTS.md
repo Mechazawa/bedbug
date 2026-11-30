@@ -3119,6 +3119,7 @@ The repository secret `MODRINTH_TOKEN` must hold a Modrinth token with the read-
 - A script's `playSound` resolves a name through `BedrockSoundNames.played`: the id as written, then the pack's own definitions, then Bedrock's name (`mob.x.y` falls back to `entity.x.y`). While several add-ons ship a script the bridge has no namespace, so the pack's own definitions are skipped.
 - The census scripts need `scratchpad/bedrock` in the worktree and run without `python -I`, because they import each other.
 - A script's `addRider` asks only the vehicle (`Rides.hasRoom`) and then seats the rider by force, as `/ride` does. Java's own boarding refuses a rider for three seconds after it last got off, and Villager News takes each new villager off its vehicle, seats it on an entity of its own and puts it back in one tick. `ScriptGameTests.aScriptMovesAPigFromOneMinecartToAnotherAtOnce` holds it.
+- A script's `teleport` of a rider onto the spot where it already is keeps it seated and only turns it; Java's teleport always ends a ride. Mojang publishes nothing on a rider's script teleport. Villager News holds a speaking villager still by teleporting it onto its own position every tick, also while it sits in a minecart, and its minecart chatter needs the villager to stay in. A teleport anywhere else still ends the ride, as Bedrock's `/tp` does. `ScriptGameTests.aScriptHoldingARiderInPlaceLeavesItSeated` holds it.
 
 ## Sleep, sit, mingle and avoid block goals
 
