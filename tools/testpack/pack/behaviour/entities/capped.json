@@ -26,6 +26,10 @@
         "value": 0.25,
         "max": 0.25
       },
+      "minecraft:follow_range": {
+        "value": 12,
+        "max": 12
+      },
       "minecraft:physics": {},
       "minecraft:navigation.walk": {},
       "minecraft:movement.basic": {},

@@ -116,7 +116,6 @@ REASONS = {
 
     # Attributes. Bedrock states a value and a ceiling; Java's attributes carry a fixed ceiling of
     # their own that a mob cannot raise.
-    "minecraft:follow_range": {"max": "Java fixes the attribute's own ceiling."},
     "minecraft:knockback_resistance": {"max": "Java fixes the attribute's own ceiling."},
 
     # Goals. Java's goal of the same name takes fewer parameters than Bedrock states.
