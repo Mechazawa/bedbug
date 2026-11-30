@@ -3929,11 +3929,11 @@ public class AddonEntity extends PathfinderMob
             spawnRuleEvent = null;
             EntityEvents.trigger(this, event, null, ServerHooks.state());
         }
+        teleportAbout();
         if ((tickCount + getId()) % Sensors.INTERVAL_TICKS == 0) {
             Sensors.tick(this, ServerHooks.state());
             rememberSomethingNearby();
             resupply();
-            teleportAbout();
             leashChanged(isLeashed());
             noticeRaidWon();
             rise();

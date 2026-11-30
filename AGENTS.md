@@ -170,7 +170,7 @@ These are the checks it runs, and what each one catches:
   construction, so read only the unturned ones. Fabric's `@GameTest` allows 20 ticks unless `maxTicks`
   says more.
 
-  Two causes found that way:
+  Causes found that way:
 
   - **An entity outside the structure's footprint may not tick.** Fabric's empty structure is 8 by
     8 blocks. A block set past it can lie in a chunk where no entity ticks, and an entity moved
@@ -181,6 +181,23 @@ These are the checks it runs, and what each one catches:
     bell or job site within 32 blocks of the nearest, so a test asserting on its own village builds
     it high enough that no other test's places are in reach. Adding tests moves the grid, so such a
     test can start to fail after an unrelated change.
+  - **A flight on the bare structure floor can stop short.** Java's random walks end on no barrier,
+    so every spot `avoid_mob_type` picks there lies off the structure, and the partial path to it
+    can end against the structure's edge before `max_flee` is reached. About one copy in 130 never
+    escaped. A test whose flight has to end lays stone over the structure and starts in its middle.
+  - **The test floor has a hollow under it.** Two blocks under a test's floor is air over solid
+    ground, out of the sky and out of reach. A goal picking a random spot by what is around it, such
+    as `find_cover` looking for shade three blocks down, picks spots there and walks to the end of a
+    partial path. A test of such a goal builds on a floor raised `RAISED` blocks.
+  - **A sensor pass runs every ten ticks.** Anything called from `AddonEntity.tick`'s
+    `Sensors.INTERVAL_TICKS` block tries at most once in ten ticks, whatever interval the pack
+    states. `minecraft:teleport` was there, so a teleport stated for every tick tried four times in
+    two seconds and missed all four about one run in sixteen. It now runs every tick on its own timer.
+  - **A mock player is a real player to every test beside it.** `makeMockServerPlayerInLevel` adds
+    the player to the level, so a tempt, a look or a follow reaching past the structure sees the
+    players of the tests beside it. A snowball held next door drew `aFloatTemptReachesAndStopsAsFarAsItsPackSays`'s
+    drifter away and then calmed it down. Such a test stands high enough that its reach, height
+    included, holds no other test's player.
 
   The run directory is `versions/<minecraft>/build/run/gameTest/`. No pack content is committed, so
   the two tests that need one succeed when none is loaded; dropping a `.mcaddon` into that

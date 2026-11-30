@@ -306,7 +306,7 @@ public final class GoalGameTests {
         });
     }
 
-    private static final int FLIT_TICKS = 40;
+    private static final int FLIT_TICKS = 20;
 
     /**
      * An entity with `teleports_on_projectile_hit` blinks away from a projectile, which then does it

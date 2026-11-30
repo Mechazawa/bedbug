@@ -20,6 +20,9 @@ public final class ShirkerGameTests {
 
     private static final BlockPos STAND = new BlockPos(1, 0, 1);
 
+    /** The middle of the stone floor `floor` lays, where a flight has room every way. */
+    private static final BlockPos MIDDLE = new BlockPos(4, 1, 4);
+
     /** A flight runs at the speeds of the entry naming what is fled, not those of the first entry. */
     @GameTest(structure = "fabric-gametest-api-v1:empty", maxTicks = 40)
     public void aFlightRunsAtTheSpeedOfTheEntryItFlees(GameTestHelper helper) {
@@ -75,12 +78,13 @@ public final class ShirkerGameTests {
     /** An entry's `max_flee` ends the flight where the goal's own would not. */
     @GameTest(structure = "fabric-gametest-api-v1:empty", maxTicks = 100)
     public void anEntrysMaxFleeEndsTheFlight(GameTestHelper helper) {
-        AddonEntity shirker = shirker(helper, "tp:shirker_make_short", STAND);
+        floor(helper);
+        AddonEntity shirker = shirker(helper, "tp:shirker_make_short", MIDDLE);
         if (shirker == null) {
             helper.succeed();
             return;
         }
-        still(helper, "pig", STAND.east(2));
+        still(helper, "pig", MIDDLE.east(2));
         helper.succeedWhen(() -> helper.assertTrue(shirker.declaresNow("minecraft:is_chested"),
             SHIRKER + " with an entry max_flee of 3 under a goal max_flee of 30 never escaped."));
     }
@@ -88,12 +92,13 @@ public final class ShirkerGameTests {
     /** After a flight an entry's `cooldown` keeps it from fleeing the same pig again. */
     @GameTest(structure = "fabric-gametest-api-v1:empty", maxTicks = 140)
     public void anEntrysCooldownHoldsTheNextFlight(GameTestHelper helper) {
-        AddonEntity shirker = shirker(helper, "tp:shirker_make_resting", STAND);
+        floor(helper);
+        AddonEntity shirker = shirker(helper, "tp:shirker_make_resting", MIDDLE);
         if (shirker == null) {
             helper.succeed();
             return;
         }
-        Mob pig = still(helper, "pig", STAND.east(2));
+        Mob pig = still(helper, "pig", MIDDLE.east(2));
         boolean[] fled = new boolean[1];
         long[] calmAt = {-1};
         helper.onEachTick(() -> {
@@ -183,6 +188,15 @@ public final class ShirkerGameTests {
         mob.setNoAi(true);
         helper.getLevel().addFreshEntity(mob);
         return mob;
+    }
+
+    /**
+     * Stone over the whole structure, for a test whose flight has to end. Java's random walks end on
+     * no barrier, so on the bare test floor every spot a flight picks is off the structure and a
+     * flight can stop short against its edge.
+     */
+    private static void floor(GameTestHelper helper) {
+        BlockPos.betweenClosed(BlockPos.ZERO, new BlockPos(7, 0, 7)).forEach(at -> helper.setBlock(at, Blocks.STONE));
     }
 
     private static AddonEntity shirker(GameTestHelper helper, String event, BlockPos where) {

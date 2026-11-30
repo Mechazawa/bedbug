@@ -210,10 +210,13 @@ public final class DriftGoalGameTests {
     /**
      * A float tempt reaches the sixteen blocks its `within_radius` says, past Java's ten, to a player
      * nine blocks across each way, and stops the six blocks short its `stop_distance` says.
+     *
+     * The test stands {@link #ALOFT} blocks up, because the tempt reaches past the structure and
+     * counts height: a snowball held in the test beside it would otherwise draw the drifter away.
      */
     @GameTest(structure = "fabric-gametest-api-v1:empty", maxTicks = TEMPT_TICKS + 20)
     public void aFloatTemptReachesAndStopsAsFarAsItsPackSays(GameTestHelper helper) {
-        AddonEntity drifter = moving(helper, "tempted", new BlockPos(0, 2, 0));
+        AddonEntity drifter = moving(helper, "tempted", aloft(helper, ALOFT));
         if (drifter == null) {
             helper.succeed();
             return;
@@ -232,6 +235,7 @@ public final class DriftGoalGameTests {
     }
 
     private static final int TEMPT_TICKS = 160;
+    private static final int ALOFT = 20;
     private static final int TEMPTED_FROM = 9;
     private static final double JAVA_REACH = 10;
     private static final double STOPS_SHORT = 4;
@@ -247,8 +251,7 @@ public final class DriftGoalGameTests {
 
         ServerPlayer player = holding(helper, drifter, NEAR);
         helper.startSequence()
-            .thenWaitUntil(() -> helper.assertTrue(
-                drifter.runningGoals().stream().anyMatch(goal -> goal.startsWith("TemptedGoal")),
+            .thenWaitUntil(() -> helper.assertTrue(tempted(drifter),
                 DRIFTER + " is not tempted by a snowball " + NEAR + " blocks off each way."))
             .thenExecute(() -> player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY))
             .thenWaitUntil(() -> helper.assertTrue(Boolean.TRUE.equals(drifter.value("tp:untempted")),
@@ -257,6 +260,54 @@ public final class DriftGoalGameTests {
     }
 
     private static final int NEAR = 5;
+
+    /**
+     * Once the player puts the snowball away, a float tempt calms down for Java's five seconds before
+     * the same snowball tempts it again. It stands higher than the reach test, out of that test's
+     * reach.
+     */
+    @GameTest(structure = "fabric-gametest-api-v1:empty", maxTicks = TEMPT_TICKS)
+    public void aFloatTemptCalmsDownForFiveSeconds(GameTestHelper helper) {
+        AddonEntity drifter = moving(helper, "tempted", aloft(helper, ALOFT * 2));
+        if (drifter == null) {
+            helper.succeed();
+            return;
+        }
+
+        ServerPlayer player = holding(helper, drifter, NEAR);
+        long[] calmFrom = {-1};
+        helper.startSequence()
+            .thenWaitUntil(() -> helper.assertTrue(tempted(drifter),
+                DRIFTER + " is not tempted by a snowball " + NEAR + " blocks off each way."))
+            .thenExecute(() -> player.setItemInHand(InteractionHand.MAIN_HAND, ItemStack.EMPTY))
+            .thenWaitUntil(() -> helper.assertFalse(tempted(drifter), DRIFTER + " stayed tempted by an empty hand."))
+            .thenExecute(() -> {
+                calmFrom[0] = helper.getTick();
+                player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.SNOWBALL));
+            })
+            .thenWaitUntil(() -> helper.assertTrue(tempted(drifter),
+                DRIFTER + " was not tempted again " + (helper.getTick() - calmFrom[0])
+                    + " ticks after it calmed down."))
+            .thenExecute(() -> {
+                long calm = helper.getTick() - calmFrom[0];
+                helper.assertTrue(Math.abs(calm - CALM_TICKS) <= 3,
+                    DRIFTER + " calmed down for " + calm + " ticks, not " + CALM_TICKS + ".");
+            })
+            .thenSucceed();
+    }
+
+    private static final int CALM_TICKS = 100;
+
+    private static boolean tempted(AddonEntity drifter) {
+        return drifter.runningGoals().stream().anyMatch(goal -> goal.startsWith("TemptedGoal"));
+    }
+
+    /** A stone floor {@code height} blocks up, and the place three blocks over it a drifter starts. */
+    private static BlockPos aloft(GameTestHelper helper, int height) {
+        BlockPos.betweenClosed(new BlockPos(0, height - 1, 0), new BlockPos(7, height - 1, 7))
+            .forEach(at -> helper.setBlock(at, Blocks.STONE));
+        return new BlockPos(0, height + 2, 0);
+    }
 
     private static ServerPlayer holding(GameTestHelper helper, AddonEntity drifter, int away) {
         ServerPlayer player = helper.makeMockServerPlayerInLevel();
