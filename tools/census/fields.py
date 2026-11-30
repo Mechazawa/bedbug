@@ -88,11 +88,14 @@ REASONS = {
                         "and an `AddonEntity` is no `Raider`, so a hostile dweller has no raid to join.",
     },
 
-    # Fields read somewhere other than through a field helper.
+    # Fields a reader passes over.
     "minecraft:behavior.random_look_around": {
-        "look_distance": "Java's `RandomLookAroundGoal.tick` aims the look control at a point on the chosen "
-                         "bearing at the eye's own height, and how far along that bearing the point lies "
-                         "changes no angle the head turns through.",
+        "look_distance": "No field of this behaviour: Mojang's schema and documentation list `look_time`, "
+                         "`probability` and the two angles of view, and only the witch writes "
+                         "`look_distance` here, the field `behavior.look_at_player` carries. A look at a "
+                         "bearing has no distance either: Java's `RandomLookAroundGoal.tick` aims at a "
+                         "point on the bearing at the eye's own height, and how far along it the point "
+                         "lies turns the head through no other angle.",
     },
     "minecraft:rail_sensor": {
         "tick_command_block_on_activate": "Only an entity carrying a command block has one to tick: in Bedrock "
@@ -121,7 +124,6 @@ REASONS = {
                                   "follows nothing: no vanilla entity states it and nothing says what "
                                   "a river is to a flight.",
     },
-    "minecraft:behavior.trade_with_player": {"filters": "Java's merchant screen opens for whoever clicks."},
     "minecraft:behavior.player_ride_tamed": {
         "priority": "Mojang's goal holds no controls by default, so its priority orders it against "
                     "nothing, and Java moves a player-ridden mount in LivingEntity.travelRidden rather "
