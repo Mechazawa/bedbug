@@ -122,11 +122,6 @@ REASONS = {
                                   "a river is to a flight.",
     },
     "minecraft:behavior.trade_with_player": {"filters": "Java's merchant screen opens for whoever clicks."},
-    "minecraft:behavior.swim_wander": {
-        "look_ahead": "The wander is a path `WaterBoundPathNavigation` plans through the water to a spot "
-                      "`BehaviorUtils.getRandomSwimmablePos` picks, around whatever is in the way, before "
-                      "the entity moves, so there is no distance ahead to look for an obstacle.",
-    },
     "minecraft:behavior.player_ride_tamed": {
         "priority": "Mojang's goal holds no controls by default, so its priority orders it against "
                     "nothing, and Java moves a player-ridden mount in LivingEntity.travelRidden rather "
