@@ -2274,6 +2274,12 @@ public final class BehaviourGameTests {
         liftedPastItsCeiling(helper, Attributes.FOLLOW_RANGE, CAPPED_RANGE);
     }
 
+    /** `minecraft:knockback_resistance` `max` holds the resistance down the same way. */
+    @GameTest(structure = "fabric-gametest-api-v1:empty")
+    public void aKnockbackResistanceCeilingHoldsAModifiedResistanceDown(GameTestHelper helper) {
+        liftedPastItsCeiling(helper, Attributes.KNOCKBACK_RESISTANCE, CAPPED_FOOTING);
+    }
+
     /**
      * Lifts one attribute of `tp:capped` past the `max` its component states. Each of its attribute
      * components states a `max` equal to its `value`, as Mojang's own entities do.
@@ -2296,6 +2302,7 @@ public final class BehaviourGameTests {
     private static final String CAPPED = "tp:capped";
     private static final double CAPPED_SPEED = 0.25;
     private static final double CAPPED_RANGE = 12;
+    private static final double CAPPED_FOOTING = 0.25;
     private static final double CEILING_TOLERANCE = 1e-6;
 
     /**

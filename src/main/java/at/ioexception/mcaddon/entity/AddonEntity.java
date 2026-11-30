@@ -314,7 +314,8 @@ public class AddonEntity extends PathfinderMob
     /** The components whose `max` is the most their attribute comes to, modifiers and effects included. */
     private static final java.util.Map<Holder<Attribute>, String> CEILINGS =
         java.util.Map.of(Attributes.MOVEMENT_SPEED, "minecraft:movement",
-            Attributes.FOLLOW_RANGE, "minecraft:follow_range");
+            Attributes.FOLLOW_RANGE, "minecraft:follow_range",
+            Attributes.KNOCKBACK_RESISTANCE, "minecraft:knockback_resistance");
 
     @Override
     public double getAttributeValue(Holder<Attribute> attribute) {

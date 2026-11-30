@@ -3481,14 +3481,14 @@ properties the pack named, because a test for a block asks about those and no ot
 
 ## Attribute ceilings
 
-`max` on `minecraft:movement` and `minecraft:follow_range` is the most the attribute comes to on that
-entity, which is what Microsoft's component pages say ("Maximum movement speed this entity can have",
-"The entity will not pursue targets beyond this range"). Java's ceiling is
+`max` on `minecraft:movement`, `minecraft:follow_range` and `minecraft:knockback_resistance` is the
+most the attribute comes to on that entity, which is what Microsoft's component pages say ("Maximum
+movement speed this entity can have", "The entity will not pursue targets beyond this range",
+"Maximum potential knockback resistance for this entity"). Java's ceiling is
 fixed per attribute, so `AddonEntity.getAttributeValue` takes the lower of Java's value and the live
 component's `max`, modifiers and effects included. A component stating no `max` caps nothing. Every
 vanilla declaration states a `max` equal to its `value`, so a pack sees the ceiling only once a
-modifier or an effect lifts the value. `BehaviourGameTests.aMovementCeilingHoldsAModifiedSpeedDown`
-and `aFollowRangeCeilingHoldsAModifiedRangeDown` lift `tp:capped` past it.
+modifier or an effect lifts the value. The three `BehaviourGameTests.a*CeilingHolds*Down` tests lift `tp:capped` past it.
 
 ## Census reasons: misc
 

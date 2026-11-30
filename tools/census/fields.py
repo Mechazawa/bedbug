@@ -114,9 +114,6 @@ REASONS = {
                       "`MenuType.MERCHANT` screen, `MerchantScreen`, so there is no second layout to pick.",
     },
 
-    # Attributes. Bedrock states a value and a ceiling; Java's attributes carry a fixed ceiling of
-    # their own that a mob cannot raise.
-    "minecraft:knockback_resistance": {"max": "Java fixes the attribute's own ceiling."},
 
     # Goals. Java's goal of the same name takes fewer parameters than Bedrock states.
     "minecraft:behavior.avoid_mob_type": {

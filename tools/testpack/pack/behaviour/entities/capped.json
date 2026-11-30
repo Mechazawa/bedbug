@@ -30,6 +30,10 @@
         "value": 12,
         "max": 12
       },
+      "minecraft:knockback_resistance": {
+        "value": 0.25,
+        "max": 0.25
+      },
       "minecraft:physics": {},
       "minecraft:navigation.walk": {},
       "minecraft:movement.basic": {},
