@@ -1908,14 +1908,17 @@ what the census calls missing is what `/mcaddon entities` names. The field names
 beside the reader rather than inside it, because the census reads a reader's own string literals to
 decide what it acts on and a reported field is still a dropped one.
 
-- **`rebuild_animation_matrices`** is declared by nine render controllers and Mojang documents none
-  of them. Every one is a second pass over a *different* geometry than the first, the cape over the
-  player, the clothes over a stray, the robes over a villager, which says it asks for the bone
-  matrices to be worked out again for that geometry rather than taken from the previous pass's
-  cache. `BedrockModelRenderer` poses every pass from `animator.poseOf` as it walks it, so the pass
-  it names is already built that way and the flag asks for what happens anyway.
-- **`filter_lighting`** is declared by ten render controllers and Mojang documents it nowhere, in
-  the schemas, the doc modules or `Entities.html`. Every one of the ten is a flat or thrown thing:
+- **`rebuild_animation_matrices`** is declared by 14 of Mojang's render controllers and Mojang
+  documents it nowhere. They are the bogged's and the stray's body and clothes, the player's cape,
+  six persona passes, the two villager job level passes and the old zombie villager,
+  whose one controller draws its one geometry. So the flag is not tied to a pass over another
+  geometry. The name asks for the bone matrices to be worked out again for the pass.
+  `BedrockModelRenderer` poses every pass from `animator.poseOf` as it walks it, so each pass is
+  built that way whether or not it declares the flag. What Bedrock does for a pass leaving it out
+  is not published, so the field stays reported.
+- **`filter_lighting`** is declared by nine render controllers and Mojang documents it nowhere, in
+  the schemas, the doc modules, `Entities.html`, the Bedrock wiki or the legacy and RenderDragon
+  material and shader sources. Every one of the nine is a flat or thrown thing:
   an arrow, an egg, a fireball, both potions, a leash knot, an item sprite, an experience bottle and
   a fireworks rocket. What it does to a pass is not established from the published material, so
   nothing is done with it rather than something guessed at.

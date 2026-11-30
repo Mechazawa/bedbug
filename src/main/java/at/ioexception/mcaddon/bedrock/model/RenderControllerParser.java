@@ -23,8 +23,8 @@ public final class RenderControllerParser {
      *
      * Neither name appears in the published schemas, the doc modules, the entity documentation or
      * the reconstructed RenderDragon shader source; only Mojang's own render controllers declare
-     * them. `rebuild_animation_matrices` sits on second passes over another geometry, which every
-     * pass here already gets, since `BedrockModelRenderer` poses each pass from its own geometry.
+     * them. `rebuild_animation_matrices` asks for a pass's bone matrices to be built again, which
+     * every pass here gets, since `BedrockModelRenderer` poses each pass from its own geometry.
      */
     private static final List<String> UNREAD = List.of(
         "rebuild_animation_matrices", "filter_lighting");
