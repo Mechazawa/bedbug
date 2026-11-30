@@ -2434,7 +2434,25 @@ the matrix are published. Searched for them: `metadata/doc_modules/molang.json`,
 form in `MicrosoftDocs/minecraft-creator` and `Mojang/bedrock-schemas`, the 1.20.60 changelog and
 the Molang syntax guide on learn.microsoft.com; the Bedrock wiki's Molang pages; and a GitHub code
 search for the name, whose only other implementation leaves it out too. Each gives the description
-and nothing on the members. `AnimationClientGameTest.orientation` reads `tp:gaze`'s `v.head_pose` and
+and nothing on the members.
+
+A second search found no layout either, and some evidence that there is none to read. The
+LeviLamina headers (LiteLDev/LeviLamina, `src/mc/util/`), which are generated from Bedrock
+Dedicated Server's symbols, hold the answer as a `MolangMatrix`, a bare `float[4][4]` that is its
+own alternative of `MolangScriptArg`'s variant. Every struct the engine builds is a
+`MolangMemberArray` made from one of thirteen `MolangStruct_*` shapes, `TRS` and `XYZ` among them,
+and no shape is a matrix. `ExpressionOp` has no operator that indexes one. Whether `.` on a
+`MolangMatrix` reads anything is not settled, since the client code that would show it is not
+published. Bedrock Dedicated Server 1.26.66.1 carries only the description and the error
+`query.bone_orientation_matrix not valid to call on the server`. Also searched, with nothing on the
+members: a GitHub code search for the name in JSON and JavaScript (no pack or template calls it,
+and Mojang's resource pack does not use it), Blockbench, molangjs, Wintersky, the Bedrock wiki
+repository and GeyserOptionalPack (none name the query), the old bedrock.dev documentation back to
+1.17.0.2 (where it was experimental), and the Molang implementations in acacia-rs,
+bedrock-crustaceans/molang, MiEx, perlin, eyelib and ingot, which leave it out or return nothing.
+elifian/chaoslib answers `m00` to `m33`, `row0` to `row3` and `column0` to `column3`, names it
+chose itself. The copies are in `scratchpad/bone-orientation-matrix/`.
+`AnimationClientGameTest.orientation` reads `tp:gaze`'s `v.head_pose` and
 `BoneOrientationTest` the frame arithmetic.
 
 **`queryable_geometry`** names the `geometry` key every bone query answers from
