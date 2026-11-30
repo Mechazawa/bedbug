@@ -23,7 +23,6 @@ import net.minecraft.world.entity.ai.goal.BreathAirGoal;
 import net.minecraft.world.entity.ai.goal.MoveTowardsRestrictionGoal;
 import net.minecraft.world.entity.ai.goal.MoveTowardsTargetGoal;
 import net.minecraft.world.entity.ai.goal.OpenDoorGoal;
-import net.minecraft.world.entity.ai.goal.RandomLookAroundGoal;
 import net.minecraft.world.entity.ai.goal.RestrictSunGoal;
 import net.minecraft.world.entity.ai.navigation.FlyingPathNavigation;
 import net.minecraft.world.entity.ai.navigation.PathNavigation;
@@ -3403,7 +3402,7 @@ public class AddonEntity extends PathfinderMob
             case "minecraft:behavior.look_at_trading_player" ->
                 goals.add(priority, LookGoal.atTradingPlayer(this, goal));
             case "minecraft:behavior.random_look_around" ->
-                goals.add(priority, new RandomLookAroundGoal(this));
+                goals.add(priority, new LookAroundGoal(this, goal));
             case "minecraft:behavior.random_look_around_and_sit" ->
                 goals.add(priority, new LookAroundAndSitGoal(this, goal));
 

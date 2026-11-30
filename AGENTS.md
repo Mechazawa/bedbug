@@ -3144,6 +3144,18 @@ The repository secret `MODRINTH_TOKEN` must hold a Modrinth token with the read-
 - The census scripts need `scratchpad/bedrock` in the worktree and run without `python -I`, because they import each other.
 - A script's `addRider` asks only the vehicle (`Rides.hasRoom`) and then seats the rider by force, as `/ride` does. Java's own boarding refuses a rider for three seconds after it last got off, and Villager News takes each new villager off its vehicle, seats it on an entity of its own and puts it back in one tick. `ScriptGameTests.aScriptMovesAPigFromOneMinecartToAnotherAtOnce` holds it.
 
+## Random look around
+
+`minecraft:behavior.random_look_around` is `entity/LookAroundGoal`, Java's `RandomLookAroundGoal`
+with the pack's fields. Mojang's two sources disagree on the defaults: the schema gives `look_time`
+20 to 40 and the angles -180 to 180, the doc module 2 to 4 seconds and -30 to 30. Both call
+`look_time` seconds. Decided here: `look_time` is in seconds, and a field left out takes the schema's
+numbers as Java holds them, so the defaults are Java's own goal: a chance of 0.02 a check, a look of
+1 to 2 seconds (Java's 20 to 39 ticks) and any bearing round the circle. The angles are measured from
+the body's facing as the look starts, positive to the right. The goal holds `move` and `look`, as
+Java's does. No vertical angle or `look_distance` is published: the look stays at eye height.
+`IdleGoalGameTests.aRandomLookKeepsToItsWindowForItsTime` reads `tp:idler_glancing` back.
+
 ## Sleep, sit, mingle and avoid block goals
 
 `tp:napper` (`NapperGameTests`) carries one group per field.

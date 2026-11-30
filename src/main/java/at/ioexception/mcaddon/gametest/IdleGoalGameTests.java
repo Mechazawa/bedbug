@@ -507,6 +507,52 @@ public final class IdleGoalGameTests {
         return marks;
     }
 
+    /**
+     * A random look starts at its `probability`, is aimed inside the window of angles measured from
+     * the body and lasts `look_time` seconds: the group asks for a quarter turn to the right for three.
+     * The body is turned half a circle once the first look starts, so the next look aims elsewhere and
+     * the tick its aim moves is the tick the first one ended.
+     */
+    @GameTest(structure = "fabric-gametest-api-v1:empty", maxTicks = 200)
+    public void aRandomLookKeepsToItsWindowForItsTime(GameTestHelper helper) {
+        AddonEntity idler = idler(helper, "tp:idler_make_glancing");
+        if (idler == null) {
+            helper.succeed();
+            return;
+        }
+
+        long begun = helper.getLevel().getGameTime();
+        long[] window = {-1, -1};
+        double[] aim = {Double.NaN, Double.NaN};
+        helper.onEachTick(() -> {
+            boolean looking = idler.runningGoals().stream()
+                .anyMatch(goal -> goal.contains("LookAroundGoal") && !goal.contains("Sit"));
+            if (!looking || window[1] >= 0) return;
+
+            long now = helper.getLevel().getGameTime() - begun;
+            double bearing = Math.toDegrees(Math.atan2(-(idler.getLookControl().getWantedX() - idler.getX()),
+                idler.getLookControl().getWantedZ() - idler.getZ()));
+            if (window[0] < 0) {
+                window[0] = now;
+            } else if (Double.isNaN(aim[0])) {
+                aim[0] = bearing;
+                aim[1] = Mth.wrapDegrees(bearing - idler.getYRot());
+                idler.setYRot(idler.getYRot() + 180);
+            } else if (Math.abs(Mth.wrapDegrees(bearing - aim[0])) > 1) {
+                window[1] = now;
+            }
+        });
+        helper.runAtTickTime(150, () -> {
+            helper.assertTrue(window[0] >= 0 && window[0] <= SLACK,
+                IDLER + " looks around at a probability of 1 and first looked at tick " + window[0] + ".");
+            helper.assertTrue(Math.abs(aim[1] - 90) < 1,
+                IDLER + " looks a quarter turn to its right and looked " + aim[1] + " degrees from its body.");
+            helper.assertTrue(Math.abs(window[1] - window[0] - 60) <= SLACK,
+                IDLER + " holds a look for three seconds and held it for " + (window[1] - window[0]) + " ticks.");
+            helper.succeed();
+        });
+    }
+
     private static AddonEntity idler(GameTestHelper helper, String event) {
         AddonEntity idler = BehaviourGameTests.spawn(helper, IDLER, STAND);
         if (idler == null) return null;
