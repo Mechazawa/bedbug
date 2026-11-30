@@ -3479,6 +3479,16 @@ the way back starts from a `BlockState`: a lit furnace reports itself as `minecr
 command line is translated through `BedrockBlockNames.Resolved.command`, which writes only the
 properties the pack named, because a test for a block asks about those and no others.
 
+## Attribute ceilings
+
+`max` on `minecraft:movement` is the most the attribute comes to on that entity, which is what
+Microsoft's component page says ("Maximum movement speed this entity can have"). Java's ceiling is
+fixed per attribute, so `AddonEntity.getAttributeValue` takes the lower of Java's value and the live
+component's `max`, modifiers and effects included. A component stating no `max` caps nothing. Every
+vanilla declaration states a `max` equal to its `value`, so a pack sees the ceiling only once a
+modifier or an effect lifts the value. `BehaviourGameTests.aMovementCeilingHoldsAModifiedSpeedDown`
+lifts `tp:capped` past it.
+
 ## Census reasons: misc
 
 - `minecraft:area_attack` `death_message_override` deals the blow through `entity.WordedDamageSource`,

@@ -1,5 +1,6 @@
 package at.ioexception.mcaddon.gametest;
 
+import at.ioexception.mcaddon.McAddon;
 import at.ioexception.mcaddon.entity.AddonEntity;
 import at.ioexception.mcaddon.platform.Platform;
 import at.ioexception.mcaddon.registry.AddonEntities;
@@ -9,6 +10,7 @@ import at.ioexception.mcaddon.server.Rides;
 import at.ioexception.mcaddon.server.ServerHooks;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Holder;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.resources.Identifier;
@@ -18,6 +20,8 @@ import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.ai.attributes.Attribute;
+import net.minecraft.world.entity.ai.attributes.AttributeModifier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.control.FlyingMoveControl;
 import net.minecraft.world.entity.ai.navigation.FlyingPathNavigation;
@@ -2257,6 +2261,35 @@ public final class BehaviourGameTests {
 
     /** How far a hovering mob may drift down while it holds its place. */
     private static final double HOVER_BAND = 0.25;
+
+    /** `minecraft:movement` `max` holds the speed down however much a modifier adds to it. */
+    @GameTest(structure = "fabric-gametest-api-v1:empty")
+    public void aMovementCeilingHoldsAModifiedSpeedDown(GameTestHelper helper) {
+        liftedPastItsCeiling(helper, Attributes.MOVEMENT_SPEED, CAPPED_SPEED);
+    }
+
+    /**
+     * Lifts one attribute of `tp:capped` past the `max` its component states. Each of its attribute
+     * components states a `max` equal to its `value`, as Mojang's own entities do.
+     */
+    private static void liftedPastItsCeiling(GameTestHelper helper, Holder<Attribute> attribute, double ceiling) {
+        AddonEntity capped = spawn(helper, CAPPED);
+        if (capped == null) {
+            helper.succeed();
+            return;
+        }
+
+        capped.getAttribute(attribute).addTransientModifier(new AttributeModifier(
+            McAddon.id("gametest_lift"), ceiling, AttributeModifier.Operation.ADD_VALUE));
+        double value = capped.getAttributeValue(attribute);
+        helper.assertTrue(Math.abs(value - ceiling) < CEILING_TOLERANCE,
+            CAPPED + " was lifted to " + value + " past the " + ceiling + " its component allows.");
+        helper.succeed();
+    }
+
+    private static final String CAPPED = "tp:capped";
+    private static final double CAPPED_SPEED = 0.25;
+    private static final double CEILING_TOLERANCE = 1e-6;
 
     /**
      * A group saying the entity climbs gives it a navigator that goes up walls, and says so.
