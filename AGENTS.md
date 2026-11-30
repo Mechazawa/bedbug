@@ -185,6 +185,10 @@ These are the checks it runs, and what each one catches:
     so every spot `avoid_mob_type` picks there lies off the structure, and the partial path to it
     can end against the structure's edge before `max_flee` is reached. About one copy in 130 never
     escaped. A test whose flight has to end lays stone over the structure and starts in its middle.
+  - **The test floor has a hollow under it.** Two blocks under a test's floor is air over solid
+    ground, out of the sky and out of reach. A goal picking a random spot by what is around it, such
+    as `find_cover` looking for shade three blocks down, picks spots there and walks to the end of a
+    partial path. A test of such a goal builds on a floor raised `RAISED` blocks.
 
   The run directory is `versions/<minecraft>/build/run/gameTest/`. No pack content is committed, so
   the two tests that need one succeed when none is loaded; dropping a `.mcaddon` into that

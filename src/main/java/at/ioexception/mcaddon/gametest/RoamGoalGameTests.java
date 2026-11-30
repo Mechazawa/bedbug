@@ -157,14 +157,16 @@ public final class RoamGoalGameTests {
 
     /**
      * `minecraft:behavior.find_cover` walks under the roof by day and, once there, waits its three
-     * second `cooldown_time` before it looks for cover again.
+     * second `cooldown_time` before it looks for cover again. The floor is raised, because the
+     * hollow under the test floor is shade out of reach, and a walk towards it leaves the mob in the
+     * sun for another cooldown.
      */
     @GameTest(structure = EMPTY, maxTicks = WALK_TICKS * 3, environment = DAYTIME)
     public void aMobThatFoundCoverWaitsItsCooldownBeforeLookingAgain(GameTestHelper helper) {
-        floor(helper);
-        BlockPos.betweenClosed(new BlockPos(4, 3, 0), new BlockPos(7, 3, 7))
+        raisedFloor(helper, RAISED);
+        BlockPos.betweenClosed(new BlockPos(4, RAISED + 3, 0), new BlockPos(7, RAISED + 3, 7))
             .forEach(at -> helper.setBlock(at, Blocks.STONE));
-        BlockPos open = new BlockPos(1, 1, 4);
+        BlockPos open = new BlockPos(1, RAISED + 1, 4);
         AddonEntity[] roamer = {null};
         long[] hiddenAt = {-1};
         helper.startSequence()
