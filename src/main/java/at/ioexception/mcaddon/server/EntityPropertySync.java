@@ -1,5 +1,6 @@
 package at.ioexception.mcaddon.server;
 
+import at.ioexception.mcaddon.bedrock.behaviour.BedrockVillager;
 import at.ioexception.mcaddon.bedrock.behaviour.ServerEntityDefinition;
 import at.ioexception.mcaddon.entity.AddonEntity;
 import at.ioexception.mcaddon.network.Channels;
@@ -37,6 +38,10 @@ public final class EntityPropertySync {
 
     /** Fills in the values a pack declared defaults for, the first time the entity is seen. */
     public static void seed(Entity entity, AddonState state) {
+        BedrockVillager villager = BedrockVillager.tryFrom(entity);
+        if (villager != null && state.property(entity.getUUID(), "skin_id") == null) {
+            state.setProperty(entity.getUUID(), "skin_id", villager.rolledSkin());
+        }
         if (!(entity instanceof AddonEntity addon) || addon.definition() == null) return;
 
         for (ServerEntityDefinition.Property property : addon.definition().properties().values()) {
@@ -62,6 +67,18 @@ public final class EntityPropertySync {
         if (properties.isEmpty()) return;
         Channels.sendProperties(player, entity.getId(),
             Json.encode(PropertyOverrides.seenBy(player, entity, properties)));
+    }
+
+    /**
+     * Bedrock's villager and zombie villager take each other's skin as one becomes the other, in
+     * `minecraft:entity_transformed`.
+     */
+    public static void passSkin(Entity from, Entity into, AddonState state) {
+        Object skin = state.property(from.getUUID(), "skin_id");
+        if (skin == null || BedrockVillager.tryFrom(into) == null) return;
+
+        state.setProperty(into.getUUID(), "skin_id", skin);
+        broadcast(into, state);
     }
 
     public static void broadcast(Entity entity, AddonState state) {

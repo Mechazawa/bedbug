@@ -487,6 +487,12 @@ function steer(player, scheme) {
 world.afterEvents.entitySpawn.subscribe(({ entity, cause }) => {
     if (entity.typeId === "minecraft:cow") entity.addTag("tp:cow_cause_" + cause);
     if (entity.typeId === VILLAGER) entity.addTag("tp:spawn_seen");
+    // A pack drawing its own villager dresses it here, from the job, the biome and the face it reads.
+    if (entity.typeId === VILLAGER || entity.typeId === "minecraft:zombie_villager_v2") {
+        for (const component of ["variant", "mark_variant", "skin_id"]) {
+            entity.addTag("tp:spawned_" + component + "_" + (entity.getComponent("minecraft:" + component)?.value ?? "none"));
+        }
+    }
     // A pack drawing its own model of a villager picks the young model here and is told only when it grows up.
     if (entity.typeId === VILLAGER && cause === "Born" && entity.getComponent("minecraft:is_baby") !== undefined) {
         entity.addTag("tp:born_young");

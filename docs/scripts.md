@@ -23,8 +23,9 @@ A Java villager also gives Bedrock's states:
 
 - `minecraft:variant`: its profession
 - `minecraft:mark_variant`: its biome
-- `minecraft:skin_id`: a face, worked out from its UUID
+- `minecraft:skin_id`: a face, picked once and kept through a cure or an infection
 - Taking a job fires the `minecraft:become_*` event.
+- A cured zombie villager keeps its job, and a cured nitwit has none.
 
 ### Events
 

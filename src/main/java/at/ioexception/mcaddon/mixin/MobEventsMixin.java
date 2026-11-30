@@ -1,5 +1,7 @@
 package at.ioexception.mcaddon.mixin;
 
+import at.ioexception.mcaddon.server.EntityPropertySync;
+import at.ioexception.mcaddon.server.ServerHooks;
 import at.ioexception.mcaddon.server.VanillaEvents;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.Mob;
@@ -23,6 +25,14 @@ public abstract class MobEventsMixin {
         + "Lnet/minecraft/world/entity/ConversionParams$AfterConversion;)Lnet/minecraft/world/entity/Mob;",
         at = @At("RETURN"))
     private void mcaddon$transformed(CallbackInfoReturnable<Mob> info) {
-        if (info.getReturnValue() != null) VanillaEvents.transformed(info.getReturnValue());
+        Mob into = info.getReturnValue();
+        if (into == null) return;
+
+        if ((Object) this instanceof net.minecraft.world.entity.monster.zombie.ZombieVillager zombie
+            && into instanceof at.ioexception.mcaddon.bedrock.behaviour.CuredVillager cured) {
+            cured.mcaddon$cured(zombie);
+        }
+        if (ServerHooks.state() != null) EntityPropertySync.passSkin((Mob) (Object) this, into, ServerHooks.state());
+        VanillaEvents.transformed(into);
     }
 }

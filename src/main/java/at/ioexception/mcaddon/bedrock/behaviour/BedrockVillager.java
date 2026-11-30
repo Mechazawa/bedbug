@@ -18,8 +18,9 @@ import java.util.UUID;
  * A pack replacing the game's villagers reads all three off it, and Java holds a profession and a
  * type by name rather than by number. Each list is in the order Bedrock's own `villager_v2.json` and
  * its render controllers number them in. Bedrock rolls the skin once, as the villager spawns, and
- * keeps it; Java has nowhere to keep it, so it is worked out from the villager's UUID, which lasts as
- * long as the villager does.
+ * keeps it through a cure or an infection, whose `minecraft:entity_transformed` copies it across.
+ * Java has nowhere to keep it, so the add-on state holds it as the entity's `skin_id`, rolled from
+ * the UUID it first arrived with.
  */
 public record BedrockVillager(String profession, String type, int level, UUID id) {
     private static final List<String> PROFESSIONS = List.of("none", "farmer", "fisherman", "shepherd",
@@ -58,15 +59,20 @@ public record BedrockVillager(String profession, String type, int level, UUID id
 
     /**
      * The value of the component Bedrock names `minecraft:<name>`, null for one a villager has no
-     * number for. A profession or a type another mod added counts as the first of its list.
+     * number for here, as the skin, which the add-on state holds. A profession or a type another mod
+     * added counts as the first of its list.
      */
     public Integer component(String name) {
         return switch (name) {
             case "variant" -> Math.max(0, PROFESSIONS.indexOf(profession));
             case "mark_variant" -> Math.max(0, TYPES.indexOf(type));
-            case "skin_id" -> (int) Math.floorMod(id.getLeastSignificantBits(), (long) SKINS);
             default -> null;
         };
+    }
+
+    /** The skin a villager arriving without one is given. */
+    public double rolledSkin() {
+        return Math.floorMod(id.getLeastSignificantBits(), (long) SKINS);
     }
 
     /**

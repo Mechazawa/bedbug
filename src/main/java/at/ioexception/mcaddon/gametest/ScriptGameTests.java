@@ -412,6 +412,85 @@ public final class ScriptGameTests {
         }));
     }
 
+    /**
+     * A cured zombie villager keeps its job, as Bedrock's `villager_v2` takes the zombie's profession
+     * group in `minecraft:entity_transformed`, and a cured nitwit is jobless, which that event names no
+     * group for. Both keep the zombie's biome. Neither has traded or holds a job site, which Java alone
+     * takes a job away for. The script reads the job, the biome and the zombie's skin the moment the
+     * villager arrives.
+     */
+    @GameTest(maxTicks = 100)
+    public void aCuredZombieVillagerKeepsItsJob(GameTestHelper helper) {
+        ZombieVillager farmer = zombieVillager(helper, STAND, VillagerProfession.FARMER);
+        ZombieVillager nitwit = zombieVillager(helper, STAND.east(3), VillagerProfession.NITWIT);
+        helper.runAfterDelay(1, () -> {
+            cure(helper, farmer);
+            cure(helper, nitwit);
+        });
+        helper.runAfterDelay(60, () -> {
+            Villager curedFarmer = curedAt(helper, farmer);
+            Villager curedNitwit = curedAt(helper, nitwit);
+            helper.assertTrue(curedFarmer.getVillagerData().profession().is(VillagerProfession.FARMER),
+                "A cured farmer is now " + curedFarmer.getVillagerData().profession() + ".");
+            helper.assertTrue(curedFarmer.getVillagerData().type().is(VillagerType.SNOW),
+                "A cured snowy farmer comes from " + curedFarmer.getVillagerData().type() + ".");
+            helper.assertTrue(curedNitwit.getVillagerData().profession().is(VillagerProfession.NONE),
+                "A cured nitwit is now " + curedNitwit.getVillagerData().profession() + ".");
+            if (ServerHooks.scripts() != null) {
+                expectTag(helper, curedFarmer, "tp:spawned_variant_1");
+                expectTag(helper, curedFarmer, "tp:spawned_mark_variant_4");
+                helper.assertFalse(Platform.tagsOf(curedFarmer).contains("tp:become_unskilled"),
+                    "A cured farmer told the script it lost its job: " + Platform.tagsOf(curedFarmer));
+                expectTag(helper, curedNitwit, "tp:spawned_variant_0");
+                // Java copies the zombie's tags onto the villager, so one skin among them is the same face.
+                for (Villager cured : List.of(curedFarmer, curedNitwit)) {
+                    List<String> skins = Platform.tagsOf(cured).stream()
+                        .filter(tag -> tag.startsWith("tp:spawned_skin_id_")).toList();
+                    helper.assertTrue(skins.size() == 1,
+                        "A cured villager read another skin than the zombie villager it was: " + skins);
+                }
+            }
+            helper.succeed();
+        });
+    }
+
+    private static ZombieVillager zombieVillager(GameTestHelper helper, BlockPos relative,
+        net.minecraft.resources.ResourceKey<VillagerProfession> profession) {
+        EntityType<?> type = BuiltInRegistries.ENTITY_TYPE
+            .getOptional(Platform.id("minecraft", "zombie_villager")).orElseThrow();
+        ZombieVillager zombie = (ZombieVillager) Platform.createMob(type, helper.getLevel());
+        BlockPos at = helper.absolutePos(relative);
+        Platform.placeAt(zombie, at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0f, 0f);
+        zombie.setPersistenceRequired();
+        zombie.setVillagerData(withProfession(zombie, helper.getLevel(), profession)
+            .withType(helper.getLevel().registryAccess(), VillagerType.SNOW));
+        //? if >=26.2 {
+        zombie.setVillagerDataFinalized(true);
+        //?}
+        zombie.addTag("tp_cured_" + zombie.getUUID());
+        helper.getLevel().addFreshEntity(zombie);
+        return zombie;
+    }
+
+    /** What `ZombieVillager.tick` does once the conversion a golden apple started has run its time. */
+    private static void cure(GameTestHelper helper, ZombieVillager zombie) {
+        try {
+            var finish = ZombieVillager.class.getDeclaredMethod("finishConversion", ServerLevel.class);
+            finish.setAccessible(true);
+            finish.invoke(zombie, helper.getLevel());
+        } catch (ReflectiveOperationException failure) {
+            throw new IllegalStateException(failure);
+        }
+    }
+
+    /** The villager the zombie villager became, which Java gives the zombie's tags. */
+    private static Villager curedAt(GameTestHelper helper, ZombieVillager zombie) {
+        String mark = "tp_cured_" + zombie.getUUID();
+        return helper.getLevel().getEntitiesOfClass(Villager.class, helper.getBounds().inflate(8))
+            .stream().filter(villager -> Platform.tagsOf(villager).contains(mark)).findFirst()
+            .orElseThrow(() -> new IllegalStateException("No villager was cured."));
+    }
+
     private static <T extends Entity> T villager(GameTestHelper helper, String name, BlockPos relative) {
         EntityType<?> type = BuiltInRegistries.ENTITY_TYPE.getOptional(Platform.id("minecraft", name)).orElseThrow();
         @SuppressWarnings("unchecked")
