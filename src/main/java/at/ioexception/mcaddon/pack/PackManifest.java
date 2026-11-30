@@ -217,8 +217,8 @@ public record PackManifest(
     /**
      * The top level fields Bedrock defines that nothing here acts on.
      *
-     * `has_education_metadata` marks a pack carrying Minecraft Education material, and the Java game
-     * has no Education Edition to carry it for.
+     * `has_education_metadata` is in the schema with no description and in no Microsoft reference.
+     * Its name ties it to Minecraft Education, which the Java game has no edition of.
      */
     private static final Set<String> MANIFEST_DROPPED = Set.of("has_education_metadata");
 
@@ -227,22 +227,21 @@ public record PackManifest(
      *
      * `base_game_version`, `allow_random_seed` and `lock_template_options` describe a world
      * template, which names a `world_template` module and is refused as neither a resource nor a
-     * behaviour pack before any of this is reached. `platform_locked` keeps a pack from travelling
-     * between a player's worlds and servers, and nothing here checks an entitlement to lock
-     * against. `pack_scope` says whether a pack belongs to one world or to the installation, and
-     * `addons/` is one directory per instance with no world to attach a pack to.
-     * `pack_optimization_version` is published in the schema and in Mojang's own field table with
-     * no description in either, so there is nothing stated for a reader to act on.
+     * behaviour pack before any of this is reached. `pack_scope` says whether a resource pack may
+     * be added to a world's pack list, to Global Resources or to both. An add-on here is switched
+     * on or off as a whole in each world's list, and there is no global list of add-ons to refuse
+     * or allow it in. `platform_locked` and `pack_optimization_version` are in the schema with no
+     * description, and Microsoft's manifest reference leaves both out, so nothing is stated for a
+     * reader to act on.
      */
     private static final Set<String> HEADER_DROPPED = Set.of(
         "allow_random_seed", "base_game_version", "lock_template_options", "pack_optimization_version",
         "pack_scope", "platform_locked");
 
     /**
-     * `product_type` marks a pack as an add-on, which on Bedrock decides whether a world keeps its
-     * achievements and whether the resource pack half is downloaded with it. Java locks no
-     * advancement behind a pack and installs both halves together. `generated_with` names the tool
-     * that wrote the pack, which nothing here has to answer for.
+     * `product_type` marks a pack as an add-on, and Microsoft's manifest reference says it should
+     * not change how the pack works in game. `generated_with` names the tools that wrote the
+     * manifest, which nothing here has to answer for.
      */
     private static final Set<String> METADATA_DROPPED = Set.of("generated_with", "product_type");
 
