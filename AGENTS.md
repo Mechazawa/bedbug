@@ -170,6 +170,18 @@ These are the checks it runs, and what each one catches:
   construction, so read only the unturned ones. Fabric's `@GameTest` allows 20 ticks unless `maxTicks`
   says more.
 
+  Two causes found that way:
+
+  - **An entity outside the structure's footprint may not tick.** Fabric's empty structure is 8 by
+    8 blocks. A block set past it can lie in a chunk where no entity ticks, and an entity moved
+    there keeps whatever state it had, such as being in water. Alone, this fails only when the test
+    lands at a chunk edge; in the full suite a neighbour's chunks usually hide it. Keep every entity
+    a test reads inside the footprint.
+  - **A search for village places reaches the tests beside it.** `move_to_village` takes any bed,
+    bell or job site within 32 blocks of the nearest, so a test asserting on its own village builds
+    it high enough that no other test's places are in reach. Adding tests moves the grid, so such a
+    test can start to fail after an unrelated change.
+
   The run directory is `versions/<minecraft>/build/run/gameTest/`. No pack content is committed, so
   the two tests that need one succeed when none is loaded; dropping a `.mcaddon` into that
   directory's `addons/` gives them something to assert against.
