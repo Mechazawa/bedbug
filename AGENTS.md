@@ -255,16 +255,32 @@ These are the checks it runs, and what each one catches:
   watchdog ends the run, which reads as a hang in whatever test was running, and a dedicated server
   test fails at once when another game on the same machine holds port 25565. Past about four
   clients at once the desktop starves every one of them, so where `~/.claude/bin/cpu-lock` is
-  installed `runClientGameTest` first waits for one of four slots of its `minecraft-client` pool
-  across every checkout on the machine (`-PclientSlots=<n>` changes the count, and
-  `cpu-lock --status` shows who holds them and who waits).
+  installed each client `runClientGameTest` starts first waits for one of four slots of its
+  `minecraft-client` pool across every checkout on the machine (`-PclientSlots=<n>` changes the
+  count, and `cpu-lock --status` shows who holds them and who waits).
+
+  **The suite runs as two clients at once.** `runClientGameTest` replaces Loom's launch with its
+  own: it reads the command line off the task and starts one client per shard, each in
+  `versions/<version>/build/run/clientGameTest-<k>/`, a copy of `run/clientGameTest/` made once the
+  packs, `options.txt` and `config/c2me.toml` are in it, with its own `mcaddon.served` and its
+  output in `output.log` there. `-PclientShards=<n>` sets the count (2 by default, 1 for a single
+  client) and `-PclientShard=<k>/<n>` runs the k-th of n alone, which is how half is run again.
+  The build hands each client its classes by simple name in `mcaddon.clientTests`;
+  `ClientGameTestRunnerMixin` filters Fabric's runner list by it through `TestShard`, which keeps
+  the list's order and wraps each entry so it logs `Client game test started: <class>` as it starts. A failed
+  client is reported with its shard, the last class started and its first error or hang line, and
+  the task fails when any client does. The classes are shared out longest first, each to the shard
+  with the fewest seconds so far, by `gradle/client-game-test-seconds.properties`, measured from
+  those start lines on 26.2 with CPU rendering; a class it does not list counts as the average, so
+  add a line when a class is added. Every dedicated server a test starts takes a free port
+  (`Worlds.freePort`), so two clients never ask for the same one.
 
   **A run that stops ticking ends itself.** `HangWatchdog`, the test source set's `client`
   entrypoint, counts every tick of the client and of any server in the process. Fabric lets the
   client tick only from a test's `waitTick`, so every wait a test makes is progress, and the longest
   wait in these tests is a minute. Once nothing has ticked for three minutes (`-PclientHangMinutes=<n>`
   changes that, fractions allowed), it writes a full thread dump, locked monitors and synchronizers
-  included, to `versions/<version>/build/run/clientGameTest/hang-<timestamp>.txt`, logs
+  included, to `hang-<timestamp>.txt` in that client's `run/clientGameTest-<k>/`, logs
   `CLIENT GAME TEST HANG: <file> during <test class>` at `ERROR` and halts the process with exit code
   124, so the Gradle task fails and gives back its `minecraft-client` slot. The dump's first line is
   that same line, which `tools/checkall.sh` prints after the build, and `verify.py` reports the log
@@ -1235,7 +1251,8 @@ These are the checks it runs, and what each one catches:
   `server.properties` through `SettingsAccessor`, so a single player world never limits anything.
 
   One client game test at a time: the entry point list in `src/gametest/resources/fabric.mod.json`
-  is the whole selection, so cutting it down to one class runs that class alone. Put it back after.
+  is the whole selection, so cutting it down to one class runs that class alone, in the first
+  shard. Put it back after.
 
   `HudClientGameTest` hides and resets pieces of the heads-up display on a dedicated server, one
   piece at a time, all of them, and through the script's `tp:hud_hide` and `tp:hud_reset` probes.
@@ -2807,7 +2824,8 @@ Traps met building it:
   the client share one process, so the add-on is registered from the first such test on, and a test
   cannot ask whether it was registered before the join; it asks whether the server installed it.
   The client game test task builds it from `tools/testpack/served` into
-  `run/clientGameTest/addons-served/` and names that directory in the `mcaddon.served` property,
+  `run/clientGameTest/addons-served/`, copies it into each client's run directory and names that
+  copy in the `mcaddon.served` property,
   which `ServedArchives` reads in a development run only.
 - **The client game test harness does not tick the client between tests**, so a leave owed by one
   test runs as the next one connects, while that test's server configures it.
