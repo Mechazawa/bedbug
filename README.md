@@ -112,7 +112,6 @@ it is told. Run the censuses for current figures.
 - Bedrock's own screens changed through `ui/` files. Forms and the HUD title work.
 - Simulated players in game tests, primitive shapes and locator bar waypoints in scripts.
 - Smithing trim patterns that Java does not already have.
-- A player cannot open an entity's inventory.
 - Education Edition content: chemistry, the material reducer, the camera item.
 - Touch controls, the Bedrock Editor and marketplace commands.
 - Water, volumetric fog and scattering from Vibrant Visuals.

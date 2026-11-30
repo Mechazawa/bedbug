@@ -17,7 +17,8 @@
 ## Sound and text
 
 - Each sound definition becomes a sound event. Ogg files with a bad length on the final page are
-  repaired.
+  repaired. A sound plays at full volume within its `min_distance` and fades out at its
+  `max_distance`.
 - `.lang` files are read by Bedrock's rules.
 - The pack's locale list becomes entries in Java's language screen, with the pack's names. A player
   can pick a language the game does not have.

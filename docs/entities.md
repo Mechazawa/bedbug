@@ -114,7 +114,8 @@ the entity's tick.
   says. `can_be_stolen` says if a player can take it from its holder.
 - **Names**: a name tag works only where `minecraft:nameable` allows. The name fires the event in
   `name_actions`.
-- **Inventory**: holds no more of an item than its shareables allow.
+- **Inventory**: holds no more of an item than its shareables allow. A player opens it as its
+  `container_type` says, and a rider opens a `horse` inventory with the inventory key.
 - **Spells**: a spell lasts `cast_duration`. A step later than that never casts. `send_event` goes to
   the target. A summon step places `num_entities_spawned` entities one `delay_per_summon` apart, on a
   circle or a line of length `size`. `summon_cap` counts the type within `summon_cap_radius`. A radius
@@ -309,11 +310,10 @@ A pack's `entities/player.json` can state `minecraft:player.hunger`, `player.sat
 
 - `lunge` in `minecraft:exhaustion_values` on 1.20.1 and 1.21.1. Those versions have no lunge
   enchantment.
-- A player cannot open an entity's inventory. Java builds that screen only for its own horses,
-  minecarts and hoppers.
 - `suffocate_time`: Java's drowning rhythm applies.
-- `has_gravity` is ignored. Mojang's fish declare it off and still fall.
-- A dweller holds its place without joining a Java village.
+- `has_gravity` false keeps an add-on entity afloat. Mojang's fish declare it off and still fall,
+  because their own class decides that in Bedrock.
+- A `hostile` dweller counts for nothing: Java's raids hold only Java's raiders.
 - A tempt sound's interval is ignored.
 - How often an entity is sent over the network is Java's choice.
 - `has_damage` with `fatal` works only inside a damage sensor. There it compares the damage before
