@@ -286,7 +286,8 @@ public final class DriftGoalGameTests {
                 player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.SNOWBALL));
             })
             .thenWaitUntil(() -> helper.assertTrue(tempted(drifter),
-                DRIFTER + " was not tempted again " + (helper.getTick() - calmFrom[0]) + " ticks after it calmed down."))
+                DRIFTER + " was not tempted again " + (helper.getTick() - calmFrom[0])
+                    + " ticks after it calmed down."))
             .thenExecute(() -> {
                 long calm = helper.getTick() - calmFrom[0];
                 helper.assertTrue(Math.abs(calm - CALM_TICKS) <= 3,
