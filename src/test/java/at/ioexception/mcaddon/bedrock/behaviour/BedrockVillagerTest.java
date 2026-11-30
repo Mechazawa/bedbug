@@ -41,9 +41,9 @@ class BedrockVillagerTest {
     void wearsOneOfSixFacesThatStaysWithIt() {
         IntStream.range(0, 50).mapToObj(seed -> new BedrockVillager("none", "plains", 1, new UUID(seed, seed * 31L)))
             .forEach(villager -> {
-                int skin = villager.component("skin_id");
-                assertTrue(skin >= 0 && skin < 6, "skin " + skin);
-                assertEquals(skin, new BedrockVillager("farmer", "snow", 1, villager.id()).component("skin_id"));
+                double skin = villager.rolledSkin();
+                assertTrue(skin >= 0 && skin < 6 && skin == Math.rint(skin), "skin " + skin);
+                assertEquals(skin, new BedrockVillager("farmer", "snow", 1, villager.id()).rolledSkin());
             });
     }
 

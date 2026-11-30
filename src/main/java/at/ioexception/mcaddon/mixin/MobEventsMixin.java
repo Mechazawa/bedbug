@@ -1,5 +1,7 @@
 package at.ioexception.mcaddon.mixin;
 
+import at.ioexception.mcaddon.server.EntityPropertySync;
+import at.ioexception.mcaddon.server.ServerHooks;
 import at.ioexception.mcaddon.server.VanillaEvents;
 import net.minecraft.world.entity.EntitySpawnReason;
 import net.minecraft.world.entity.Mob;
@@ -30,6 +32,7 @@ public abstract class MobEventsMixin {
             && into instanceof at.ioexception.mcaddon.bedrock.behaviour.CuredVillager cured) {
             cured.mcaddon$cured();
         }
+        if (ServerHooks.state() != null) EntityPropertySync.passSkin((Mob) (Object) this, into, ServerHooks.state());
         VanillaEvents.transformed(into);
     }
 }

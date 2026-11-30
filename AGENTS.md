@@ -1028,7 +1028,11 @@ These are the checks it runs, and what each one catches:
   its brain holds a job site (`CuredVillagerMixin`, saved as `mcaddon:keeps_job`), and
   `ResetProfessionMixin` passes it by until then. A nitwit becomes jobless, since that event names no
   group for one, and a baby takes Java's reset, since the event gives a baby no job either.
-  `ScriptGameTests.aCuredZombieVillagerKeepsItsJob` cures a snowy farmer and a nitwit.
+  The same event and the zombie villager's own copy the skin across, so the add-on state holds a
+  villager's and a zombie villager's `skin_id`: `EntityPropertySync.seed` rolls it from the UUID the
+  entity first arrives with and `EntityPropertySync.passSkin` gives the converted entity the old one.
+  `ScriptGameTests.aCuredZombieVillagerKeepsItsJob` cures a snowy farmer and a nitwit and reads both
+  back.
 
   **A pack's `sounds.json` entry for a mob of the game's own decides what it sounds like.** Villager
   News keys `villager`, `villager_v2` and `wandering_trader` with every moment at a volume of
