@@ -386,8 +386,8 @@ public final class PackConverter {
      * `sounds/` directory. Volume, pitch and weight carry over, which is what makes a pack's random
      * variants pick the way its author intended. `subtitle` is a translation key, which the pack's
      * `.lang` files already provide under the same key in the namespace's language files, and
-     * `max_distance` becomes the `attenuation_distance` of every sound of the event. Java has no
-     * radius of full volume, so a positive `min_distance` is reported.
+     * `max_distance` becomes the `attenuation_distance` of every sound of the event. `min_distance`
+     * is read from the pack as the set activates, by `AddonSounds.readRanges`.
      */
     static final class Sounds {
         private final String namespace;
@@ -422,9 +422,6 @@ public final class PackConverter {
                 String subtitle = Json.text(definition, "subtitle", null);
                 if (subtitle != null) converted.addProperty("subtitle", subtitle);
                 int attenuation = (int) Math.round(Json.number(definition, "max_distance", 0));
-                if (Json.number(definition, "min_distance", 0) > 0) {
-                    AddonEntities.unsupported("sound min_distance, " + entry.getKey());
-                }
 
                 JsonArray files = new JsonArray();
                 for (JsonElement sound : Json.list(definition, "sounds")) {

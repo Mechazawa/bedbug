@@ -106,6 +106,7 @@
     "ModelFeatureRendererMixin",
     "ModelPartMixin",
     "SoundEngineMixin",
+    "ChannelAccessor",
     "MusicManagerMixin",
     "FovMixin",
     "RecipeToastMixin",
