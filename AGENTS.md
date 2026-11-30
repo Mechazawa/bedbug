@@ -170,7 +170,7 @@ These are the checks it runs, and what each one catches:
   construction, so read only the unturned ones. Fabric's `@GameTest` allows 20 ticks unless `maxTicks`
   says more.
 
-  Two causes found that way:
+  Causes found that way:
 
   - **An entity outside the structure's footprint may not tick.** Fabric's empty structure is 8 by
     8 blocks. A block set past it can lie in a chunk where no entity ticks, and an entity moved
@@ -181,6 +181,10 @@ These are the checks it runs, and what each one catches:
     bell or job site within 32 blocks of the nearest, so a test asserting on its own village builds
     it high enough that no other test's places are in reach. Adding tests moves the grid, so such a
     test can start to fail after an unrelated change.
+  - **A flight on the bare structure floor can stop short.** Java's random walks end on no barrier,
+    so every spot `avoid_mob_type` picks there lies off the structure, and the partial path to it
+    can end against the structure's edge before `max_flee` is reached. About one copy in 130 never
+    escaped. A test whose flight has to end lays stone over the structure and starts in its middle.
 
   The run directory is `versions/<minecraft>/build/run/gameTest/`. No pack content is committed, so
   the two tests that need one succeed when none is loaded; dropping a `.mcaddon` into that
