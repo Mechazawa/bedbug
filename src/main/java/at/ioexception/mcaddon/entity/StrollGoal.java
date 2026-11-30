@@ -11,6 +11,8 @@ import net.minecraft.world.entity.ai.util.AirAndWaterRandomPos;
 import net.minecraft.world.entity.ai.util.DefaultRandomPos;
 import net.minecraft.world.entity.ai.util.HoverRandomPos;
 import net.minecraft.world.entity.ai.util.LandRandomPos;
+import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 
 /**
@@ -28,8 +30,11 @@ final class StrollGoal extends RandomStrollGoal {
     /** How far below a spot in the air the ground a hover keeps its height over is looked for. */
     private static final int GROUND_SEARCH = 64;
 
-    /** How many spots a stroll avoiding damaging blocks looks at before it gives up for this chance. */
+    /** How many spots a stroll looks at for one it may take before it gives up for this chance. */
     private static final int SAFE_ATTEMPTS = 10;
+
+    /** A heading shorter than this is a spot straight above or below the entity. */
+    private static final double STRAIGHT_UP = 1e-4;
 
     /** How far a flight looks for a tree to land on, which is Java's parrot's search. */
     private static final int TREE_ACROSS = 3;
@@ -51,6 +56,8 @@ final class StrollGoal extends RandomStrollGoal {
     /** Whether a spot over a block that hurts, or beside one, is passed over. */
     private final boolean avoidsDamage;
     private boolean landsOnTrees;
+    /** How far the way to a spot has to be open water before a wander sets off towards it, or nothing. */
+    private double lookAhead;
     private int wandered;
     private int wanderFor;
 
@@ -83,13 +90,16 @@ final class StrollGoal extends RandomStrollGoal {
 
     /**
      * `minecraft:behavior.swim_wander`, whose `interval` is the chance of setting out rather than a one
-     * in N, and whose wander lasts `wander_time` seconds at most.
+     * in N, whose wander lasts `wander_time` seconds at most, and which sets off only along a heading
+     * with nothing in the way for `look_ahead` blocks.
      */
     static StrollGoal wandering(PathfinderMob mob, JsonObject goal) {
         double chance = Goals.number(goal, "interval", 0.00833);
         int interval = chance <= 0 ? Integer.MAX_VALUE : (int) Math.max(1, Math.round(1 / chance));
         int longest = Goals.ticks(goal, "wander_time", 5);
-        return new StrollGoal(mob, goal, interval, Medium.WATER, longest, longest, false);
+        StrollGoal wander = new StrollGoal(mob, goal, interval, Medium.WATER, longest, longest, false);
+        wander.lookAhead = Goals.number(goal, "look_ahead", 5);
+        return wander;
     }
 
     /**
@@ -119,9 +129,24 @@ final class StrollGoal extends RandomStrollGoal {
         for (int attempt = 0; attempt < SAFE_ATTEMPTS; attempt++) {
             Vec3 picked = landsOnTrees ? treeTop() : null;
             if (picked == null) picked = pick();
-            if (picked == null || !avoidsDamage || !Platform.hurtsAt(mob, BlockPos.containing(picked))) return picked;
+            if (picked == null) return null;
+            if (avoidsDamage && Platform.hurtsAt(mob, BlockPos.containing(picked))) continue;
+            if (openAhead(picked)) return picked;
         }
         return null;
+    }
+
+    /**
+     * Whether the water is open for `look_ahead` blocks along the heading to the spot, across the
+     * ground plane at the middle of the entity's height. A spot straight above or below has no heading.
+     */
+    private boolean openAhead(Vec3 spot) {
+        Vec3 heading = new Vec3(spot.x - mob.getX(), 0, spot.z - mob.getZ());
+        if (lookAhead <= 0 || heading.lengthSqr() < STRAIGHT_UP) return true;
+
+        Vec3 from = mob.position().add(0, mob.getBbHeight() / 2, 0);
+        return mob.level().clip(new ClipContext(from, from.add(heading.normalize().scale(lookAhead)),
+            ClipContext.Block.COLLIDER, ClipContext.Fluid.NONE, mob)).getType() == HitResult.Type.MISS;
     }
 
     private Vec3 pick() {

@@ -2453,6 +2453,56 @@ public final class GoalGameTests {
     }
 
     /**
+     * `minecraft:behavior.swim_wander` sets off only along a heading open for `look_ahead` blocks. In a
+     * channel three blocks wide the walls are a block and a half to each side, so with a look ahead of
+     * four no heading more than 22 degrees off the channel is open. The brutes are held in place so
+     * each heading is measured from where it was picked.
+     */
+    @GameTest(structure = "fabric-gametest-api-v1:empty", maxTicks = GOAL_TICKS)
+    public void aSwimWanderSetsOffOnlyWhereItsLookAheadIsOpen(GameTestHelper helper) {
+        BlockPos.betweenClosed(BlockPos.ZERO, new BlockPos(LOOKOUT_CHANNEL + 1, POOL_DEPTH + 2, 4))
+            .forEach(at -> helper.setBlock(at, Blocks.STONE));
+        BlockPos.betweenClosed(new BlockPos(1, 1, 1), new BlockPos(LOOKOUT_CHANNEL, POOL_DEPTH, 3))
+            .forEach(at -> helper.setBlock(at, Blocks.WATER));
+
+        java.util.List<AddonEntity> brutes = java.util.stream.IntStream.of(4, 7, 10)
+            .mapToObj(x -> heldInPlace(helper, "tp:brute_peer", new BlockPos(x, 1, 2)))
+            .toList();
+        if (brutes.contains(null)) {
+            helper.succeed();
+            return;
+        }
+
+        // The test may be placed turned a quarter, which lays the channel along Z.
+        boolean alongX = helper.absolutePos(BlockPos.ZERO).getZ()
+            == helper.absolutePos(new BlockPos(LOOKOUT_CHANNEL, 0, 0)).getZ();
+        java.util.Set<String> steep = new java.util.HashSet<>();
+        int[] headings = {0};
+        helper.onEachTick(() -> brutes.stream()
+            .filter(brute -> brute.getNavigation().isInProgress() && brute.getNavigation().getTargetPos() != null)
+            .forEach(brute -> {
+                BlockPos target = brute.getNavigation().getTargetPos();
+                double byX = Math.abs(target.getX() + 0.5 - brute.getX());
+                double byZ = Math.abs(target.getZ() + 0.5 - brute.getZ());
+                double across = alongX ? byX : byZ;
+                double aside = alongX ? byZ : byX;
+                headings[0]++;
+                if (aside > across * STEEPEST_OPEN_HEADING) steep.add(target.toShortString());
+            }));
+        helper.runAfterDelay(WANDER_TICKS, () -> {
+            helper.assertTrue(headings[0] > 0, BRUTE + " looks four blocks ahead and never set off.");
+            helper.assertTrue(steep.isEmpty(),
+                BRUTE + " looks four blocks ahead and headed for " + steep + " across the channel.");
+            helper.succeed();
+        });
+    }
+
+    private static final int LOOKOUT_CHANNEL = 13;
+
+    /** The tangent of 30 degrees, past the steepest heading a channel three wide leaves open four blocks. */
+    private static final double STEEPEST_OPEN_HEADING = 0.577;
+
+    /**
      * `minecraft:behavior.random_fly` flies to a spot `y_offset` higher than the one it picked, which
      * with a `y_dist` of one is well above where the brute stands.
      */

@@ -892,6 +892,16 @@
         "minecraft:behavior.swim_wander": {
           "priority": 0,
           "interval": 0.5,
+          "look_ahead": 2,
+          "wander_time": 0.25
+        }
+      },
+      "tp:brute_peering": {
+        "minecraft:navigation.swim": {},
+        "minecraft:behavior.swim_wander": {
+          "priority": 0,
+          "interval": 0.5,
+          "look_ahead": 4,
           "wander_time": 0.25
         }
       },
@@ -1772,6 +1782,13 @@
         "add": {
           "component_groups": [
             "tp:brute_drifting"
+          ]
+        }
+      },
+      "tp:brute_peer": {
+        "add": {
+          "component_groups": [
+            "tp:brute_peering"
           ]
         }
       },

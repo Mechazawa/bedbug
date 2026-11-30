@@ -16,6 +16,7 @@ import at.ioexception.mcaddon.server.Sensors;
 import at.ioexception.mcaddon.server.ServerHooks;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.PathfinderMob;
+import net.minecraft.world.entity.ai.attributes.Attribute;
 import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.goal.BreathAirGoal;
@@ -28,6 +29,7 @@ import net.minecraft.world.entity.ai.navigation.FlyingPathNavigation;
 import net.minecraft.world.entity.ai.navigation.PathNavigation;
 import net.minecraft.world.entity.ai.navigation.WallClimberNavigation;
 import net.minecraft.world.entity.ai.navigation.WaterBoundPathNavigation;
+import net.minecraft.core.Holder;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.sounds.SoundEvent;
@@ -307,6 +309,20 @@ public class AddonEntity extends PathfinderMob
             number(definition, "minecraft:variable_max_auto_step", "base_value", 0.6));
         //?}
         return built;
+    }
+
+    /** The components whose `max` is the most their attribute comes to, modifiers and effects included. */
+    private static final java.util.Map<Holder<Attribute>, String> CEILINGS =
+        java.util.Map.of(Attributes.MOVEMENT_SPEED, "minecraft:movement",
+            Attributes.FOLLOW_RANGE, "minecraft:follow_range",
+            Attributes.KNOCKBACK_RESISTANCE, "minecraft:knockback_resistance");
+
+    @Override
+    public double getAttributeValue(Holder<Attribute> attribute) {
+        double value = super.getAttributeValue(attribute);
+        String component = CEILINGS.get(attribute);
+        return component == null ? value
+            : Math.min(value, liveNumber(component, "max", Double.POSITIVE_INFINITY));
     }
 
     /**

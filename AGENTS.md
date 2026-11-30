@@ -2386,6 +2386,14 @@ mason's; `BehaviourGameTests` covers them.
 `tp:drifter` carries one group per field of these goals and `DriftGoalGameTests` reads each back.
 Mojang publishes the fields and not the rules behind them, so these are decided here:
 
+- `minecraft:behavior.swim_wander` `look_ahead` (default 5) is how far the way to a spot must be
+  clear before the wander sets off: `StrollGoal.openAhead` casts a ray across the ground plane at
+  the middle of the entity's height towards the spot, and a spot whose ray meets a block within
+  `look_ahead` is passed over for another, ten a chance. Mojang says only "distance to look ahead
+  for obstacle avoidance"; checking the heading rather than the path is decided here, since the
+  wander's path goes round obstacles by itself. `GoalGameTests.aSwimWanderSetsOffOnlyWhereItsLookAheadIsOpen`
+  holds three brutes in a channel three blocks wide. The game test floor under a pool is air, so a
+  pool a test builds needs a stone floor, or the entity sinks out of it.
 - `minecraft:behavior.float_wander` is `FloatWanderGoal`. It picks a spot the way Java's ghast
   does, anywhere in the box `xz_dist` and `y_dist` give, and tries 64. `navigate_around_surface`
   prefers a spot with a block that is neither air nor liquid within `surface_xz_dist` along X or Z
@@ -3515,6 +3523,17 @@ value or a named state picks a member of. A Bedrock id may be a Java block in a 
 the way back starts from a `BlockState`: a lit furnace reports itself as `minecraft:lit_furnace`. A
 command line is translated through `BedrockBlockNames.Resolved.command`, which writes only the
 properties the pack named, because a test for a block asks about those and no others.
+
+## Attribute ceilings
+
+`max` on `minecraft:movement`, `minecraft:follow_range` and `minecraft:knockback_resistance` is the
+most the attribute comes to on that entity, which is what Microsoft's component pages say ("Maximum
+movement speed this entity can have", "The entity will not pursue targets beyond this range",
+"Maximum potential knockback resistance for this entity"). Java's ceiling is
+fixed per attribute, so `AddonEntity.getAttributeValue` takes the lower of Java's value and the live
+component's `max`, modifiers and effects included. A component stating no `max` caps nothing. Every
+vanilla declaration states a `max` equal to its `value`, so a pack sees the ceiling only once a
+modifier or an effect lifts the value. The three `BehaviourGameTests.a*CeilingHolds*Down` tests lift `tp:capped` past it.
 
 ## Census reasons: misc
 
