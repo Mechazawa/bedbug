@@ -1038,6 +1038,77 @@ public final class BehaviourGameTests {
         helper.succeed();
     }
 
+    /** A group's `minecraft:health` sets the ceiling and the health, and leaving puts the ceiling back. */
+    @GameTest()
+    public void aGroupsHealthHoldsWhileTheGroupDoes(GameTestHelper helper) {
+        AddonEntity ember = spawn(helper, ENTITY);
+        if (ember == null) {
+            helper.succeed();
+            return;
+        }
+
+        EntityEvents.trigger(ember, "tp:ember_state", null, ServerHooks.state());
+        helper.assertTrue(ember.getMaxHealth() == 30 && ember.getHealth() == 25,
+            ENTITY + " took the group stating health 25 of 30 and has " + ember.getHealth() + " of "
+                + ember.getMaxHealth() + ".");
+
+        EntityEvents.trigger(ember, "tp:ember_unstate", null, ServerHooks.state());
+        helper.assertTrue(ember.getMaxHealth() == 4 && ember.getHealth() == 4,
+            ENTITY + " lost the group stating its health and has " + ember.getHealth() + " of "
+                + ember.getMaxHealth() + " where the top level states 4.");
+        helper.succeed();
+    }
+
+    /** A group's `minecraft:movement` is the entity's speed while the group is on. */
+    @GameTest()
+    public void aGroupsMovementHoldsWhileTheGroupDoes(GameTestHelper helper) {
+        statedWhileTheGroupHolds(helper, Attributes.MOVEMENT_SPEED, 0.3, 0.45);
+    }
+
+    /** A group's `minecraft:follow_range` is the entity's range, the default of 16 once it goes. */
+    @GameTest()
+    public void aGroupsFollowRangeHoldsWhileTheGroupDoes(GameTestHelper helper) {
+        statedWhileTheGroupHolds(helper, Attributes.FOLLOW_RANGE, 16, 40);
+    }
+
+    /** A group's `minecraft:luck` is the entity's luck, none once it goes. */
+    @GameTest()
+    public void aGroupsLuckHoldsWhileTheGroupDoes(GameTestHelper helper) {
+        statedWhileTheGroupHolds(helper, Attributes.LUCK, 0, 3);
+    }
+
+    /** A group's `minecraft:flying_speed` is the entity's speed in the air while the group is on. */
+    @GameTest()
+    public void aGroupsFlyingSpeedHoldsWhileTheGroupDoes(GameTestHelper helper) {
+        statedWhileTheGroupHolds(helper, Attributes.FLYING_SPEED, 0.25, 0.6);
+    }
+
+    /** A group's `minecraft:horse.jump_strength` is the entity's jump, the default of 0.42 once it goes. */
+    @GameTest()
+    public void aGroupsJumpStrengthHoldsWhileTheGroupDoes(GameTestHelper helper) {
+        statedWhileTheGroupHolds(helper, Attributes.JUMP_STRENGTH, 0.42, 0.9);
+    }
+
+    private static void statedWhileTheGroupHolds(GameTestHelper helper, Holder<Attribute> attribute,
+        double top, double stated) {
+        AddonEntity ember = spawn(helper, ENTITY);
+        if (ember == null) {
+            helper.succeed();
+            return;
+        }
+
+        helper.assertTrue(Math.abs(ember.getAttributeValue(attribute) - top) < 1e-6,
+            ENTITY + " starts at " + ember.getAttributeValue(attribute) + " where it should be " + top + ".");
+        EntityEvents.trigger(ember, "tp:ember_state", null, ServerHooks.state());
+        helper.assertTrue(Math.abs(ember.getAttributeValue(attribute) - stated) < 1e-6,
+            ENTITY + " took the group stating " + stated + " and holds " + ember.getAttributeValue(attribute) + ".");
+        EntityEvents.trigger(ember, "tp:ember_unstate", null, ServerHooks.state());
+        helper.assertTrue(Math.abs(ember.getAttributeValue(attribute) - top) < 1e-6,
+            ENTITY + " lost the group and holds " + ember.getAttributeValue(attribute) + " where it should be "
+                + top + ".");
+        helper.succeed();
+    }
+
     /**
      * A group carrying `minecraft:experience_reward` decides what killing the entity is worth.
      *

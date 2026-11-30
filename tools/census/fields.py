@@ -93,9 +93,9 @@ REASONS = {
         "look_distance": "No field of this behaviour: Mojang's schema and documentation list `look_time`, "
                          "`probability` and the two angles of view, and only the witch writes "
                          "`look_distance` here, the field `behavior.look_at_player` carries. A look at a "
-                         "bearing has no distance either: Java's `RandomLookAroundGoal.tick` aims at a "
-                         "point on the bearing at the eye's own height, and how far along it the point "
-                         "lies turns the head through no other angle.",
+                         "bearing has no distance either: `LookAroundGoal.tick`, like Java's "
+                         "`RandomLookAroundGoal`, aims at a point on the bearing at the eye's own height, "
+                         "and how far along it the point lies turns the head through no other angle.",
     },
     "minecraft:rail_sensor": {
         "tick_command_block_on_activate": "Only an entity carrying a command block has one to tick: in Bedrock "

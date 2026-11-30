@@ -3158,6 +3158,18 @@ The repository secret `MODRINTH_TOKEN` must hold a Modrinth token with the read-
 - A script's `addRider` asks only the vehicle (`Rides.hasRoom`) and then seats the rider by force, as `/ride` does. Java's own boarding refuses a rider for three seconds after it last got off, and Villager News takes each new villager off its vehicle, seats it on an entity of its own and puts it back in one tick. `ScriptGameTests.aScriptMovesAPigFromOneMinecartToAnotherAtOnce` holds it.
 - A script's `teleport` of a rider onto the spot where it already is keeps it seated and only turns it; Java's teleport always ends a ride. Mojang publishes nothing on a rider's script teleport. Villager News holds a speaking villager still by teleporting it onto its own position every tick, also while it sits in a minecart, and its minecart chatter needs the villager to stay in. A teleport anywhere else still ends the ride, as Bedrock's `/tp` does. `ScriptGameTests.aScriptHoldingARiderInPlaceLeavesItSeated` holds it.
 
+## Random look around
+
+`minecraft:behavior.random_look_around` is `entity/LookAroundGoal`, Java's `RandomLookAroundGoal`
+with the pack's fields. Mojang's two sources disagree on the defaults: the schema gives `look_time`
+20 to 40 and the angles -180 to 180, the doc module 2 to 4 seconds and -30 to 30. Both call
+`look_time` seconds. Decided here: `look_time` is in seconds, and a field left out takes the schema's
+numbers as Java holds them, so the defaults are Java's own goal: a chance of 0.02 a check, a look of
+1 to 2 seconds (Java's 20 to 39 ticks) and any bearing round the circle. The angles are measured from
+the body's facing as the look starts, positive to the right. The goal holds `move` and `look`, as
+Java's does. No vertical angle or `look_distance` is published: the look stays at eye height.
+`IdleGoalGameTests.aRandomLookKeepsToItsWindowForItsTime` reads `tp:idler_glancing` back.
+
 ## Sleep, sit, mingle and avoid block goals
 
 `tp:napper` (`NapperGameTests`) carries one group per field.
@@ -3554,6 +3566,27 @@ fixed per attribute, so `AddonEntity.getAttributeValue` takes the lower of Java'
 component's `max`, modifiers and effects included. A component stating no `max` caps nothing. Every
 vanilla declaration states a `max` equal to its `value`, so a pack sees the ceiling only once a
 modifier or an effect lifts the value. The three `BehaviourGameTests.a*CeilingHolds*Down` tests lift `tp:capped` past it.
+
+## Attributes a group states
+
+`minecraft:health`, `minecraft:movement`, `minecraft:follow_range`, `minecraft:knockback_resistance`,
+`minecraft:luck`, `minecraft:flying_speed` and `minecraft:horse.jump_strength` set their attribute's
+base value from the live component, in `AddonEntity.refreshStatedAttributes`. Mojang writes
+`minecraft:health` into 15 groups, `minecraft:movement` into 38 and `minecraft:knockback_resistance`
+into 17 (a baby's speed, a tamed wolf's health). `minecraft:attack` and the three medium speeds are
+read live elsewhere. Mojang publishes nothing on what a group leaving does, so this is decided here:
+
+- The attribute is set only when the live component body changes, so a value breeding inherited
+  stays until a group brings or takes the component. An entity read back from storage keeps its
+  saved attributes and only records what it carries.
+- With no group stating the component, the attribute takes the type's value: the top level's, or
+  the attribute's default where the top level states none (16 for the follow range, 0.42 for the
+  jump, 0 for luck and knockback resistance).
+- The health ceiling is `max`, else `value`. A group bringing `minecraft:health` sets the health to
+  its `value`, as the tamed wolf's group takes it from 8 to 40, which is what Java's taming does
+  too. Any other change of the ceiling only keeps the health under it.
+
+`BehaviourGameTests.aGroups*HoldsWhileTheGroupDoes` switch `tp:ember_stated` on and off.
 
 ## Census reasons: misc
 

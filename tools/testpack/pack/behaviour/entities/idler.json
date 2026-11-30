@@ -117,6 +117,15 @@
           }
         }
       },
+      "tp:idler_glancing": {
+        "minecraft:behavior.random_look_around": {
+          "priority": 0,
+          "probability": 1,
+          "look_time": [3, 3],
+          "min_angle_of_view_horizontal": 90,
+          "max_angle_of_view_horizontal": 90
+        }
+      },
       "tp:idler_sniffing": {
         "minecraft:behavior.sniff": {
           "priority": 0,
@@ -301,6 +310,13 @@
         "add": {
           "component_groups": [
             "tp:idler_croaking"
+          ]
+        }
+      },
+      "tp:idler_make_glancing": {
+        "add": {
+          "component_groups": [
+            "tp:idler_glancing"
           ]
         }
       },
