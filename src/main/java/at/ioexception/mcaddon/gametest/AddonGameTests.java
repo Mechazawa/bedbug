@@ -109,6 +109,31 @@ public final class AddonGameTests {
     }
 
     /**
+     * An event raised on `tp:ember` that its definition does not declare does nothing, as in Bedrock,
+     * and is named among the answers as the pack's own loose end rather than among the gaps.
+     */
+    @GameTest()
+    public void anUndeclaredEventIsNamedAsThePacksOwn(GameTestHelper helper) {
+        EntityType<?> ember = AddonEntities.typeOf("tp:ember");
+        if (ember == null) {
+            helper.succeed();
+            return;
+        }
+        Entity target = place(helper, ember);
+        helper.assertTrue(target != null, "tp:ember could not be created.");
+
+        String event = "event entity " + target.getStringUUID() + " tp:never_declared";
+        helper.assertTrue(BedrockLines.run(helper, event) == 0,
+            "/event fired an event tp:ember does not declare.");
+        String line = "event tp:never_declared, which tp:ember does not declare";
+        helper.assertTrue(AddonEntities.answers().stream().anyMatch(answer -> answer.contains(line)),
+            "The undeclared event is not named among the answers: " + AddonEntities.answers());
+        helper.assertTrue(AddonEntities.report().stream().noneMatch(gap -> gap.contains("tp:never_declared")),
+            "The undeclared event is named among the gaps: " + AddonEntities.report());
+        helper.succeed();
+    }
+
+    /**
      * `/clearspawnpoint` takes away the respawn point a player was given.
      *
      * Java's own commands only ever give one, so the player is given a point first and then has it

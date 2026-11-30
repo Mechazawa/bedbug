@@ -187,8 +187,12 @@ public final class JavaModelPoseClientGameTest implements FabricClientGameTest {
             "the left leg's pitch, which the clip leaves alone");
         Assert.near(ducked.get("hat").y(), own.get("hat").y() - HAT_LIFT, TOLERANCE,
             "the hat's height with helmet lifted by two pixels, Java's Y running downwards");
-        Assert.that(AddonEntities.report().stream().anyMatch(line -> line.contains("bone held_item")),
-            "held_item has no part in Java's villager and was never reported.");
+        Assert.that(AddonEntities.answers().stream()
+                .anyMatch(line -> line.contains("held_item on minecraft:villager_v2")),
+            () -> "held_item has no part in Java's villager and is not named among the answers: "
+                + AddonEntities.answers());
+        Assert.that(AddonEntities.report().stream().noneMatch(line -> line.contains("held_item")),
+            () -> "held_item is named among the gaps: " + AddonEntities.report());
 
         Map<String, PosedParts.Part> after = waitForPose(context, villager,
             parts -> parts.get("head").xScale() == 1f,

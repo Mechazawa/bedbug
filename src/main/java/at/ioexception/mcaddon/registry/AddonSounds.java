@@ -6,6 +6,9 @@ import at.ioexception.mcaddon.bedrock.EventSounds;
 import at.ioexception.mcaddon.bedrock.MusicDefinitions;
 import at.ioexception.mcaddon.convert.BedrockSoundNames;
 import at.ioexception.mcaddon.convert.ConvertedPack;
+import at.ioexception.mcaddon.convert.Names;
+import at.ioexception.mcaddon.util.Json;
+import com.google.gson.JsonObject;
 import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
@@ -14,6 +17,10 @@ import net.minecraft.sounds.Music;
 import net.minecraft.sounds.SoundEvent;
 import net.minecraft.world.entity.Entity;
 
+import java.io.IOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.HashMap;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.List;
@@ -32,6 +39,12 @@ public final class AddonSounds {
 
     /** What each level sound event the active packs give a sound plays. */
     private static final Map<String, EventSound> EVENTS = new LinkedHashMap<>();
+
+    /** How far, in blocks, a sound whose `min_distance` reaches its greatest distance fades over. */
+    private static final float LAST_FADE = 1 / 16f;
+
+    /** The `min_distance` of each active pack sound event that states one, by its id. */
+    private static volatile Map<String, Float> fullVolumeWithin = Map.of();
 
     /** What the active packs' `sounds.json` says each entity makes, by the name it is keyed under. */
     private static volatile Map<String, Voice> voices = Map.of();
@@ -97,6 +110,44 @@ public final class AddonSounds {
                 read.put(name, new Voice(sounds, pack.namespace(), pack.soundEvents())));
         }
         voices = Map.copyOf(read);
+    }
+
+    /** Replaces the `min_distance` of each sound event with what these packs' definitions state. */
+    public static void readRanges(List<ConvertedPack> packs) {
+        Map<String, Float> read = new HashMap<>();
+        for (ConvertedPack pack : packs) {
+            Path file = pack.pack().file("sounds/sound_definitions.json");
+            if (!Files.isRegularFile(file)) continue;
+            try {
+                JsonObject body = Json.parseObject(file);
+                JsonObject entries = body.has("sound_definitions") ? body.getAsJsonObject("sound_definitions") : body;
+                entries.entrySet().stream()
+                    .filter(entry -> entry.getValue().isJsonObject())
+                    .forEach(entry -> {
+                        double within = Json.number(entry.getValue().getAsJsonObject(), "min_distance", 0);
+                        Names.Identifier event = Names.soundEvent(entry.getKey(), pack.namespace());
+                        if (within > 0) read.put(event.namespace() + ":" + event.path(), (float) within);
+                    });
+            } catch (IOException | RuntimeException unreadable) {
+                McAddon.LOGGER.warn("Could not read {}: {}", file, unreadable.toString());
+            }
+        }
+        fullVolumeWithin = Map.copyOf(read);
+    }
+
+    /**
+     * The OpenAL reference distance a sound of `event` falls off from, or null where it falls off
+     * from its source as Java's own sounds do.
+     *
+     * Bedrock plays a sound at full volume within its `min_distance` and fades it to nothing at its
+     * greatest distance. Java's linear distance model does the same from the reference distance to
+     * `maxDistance`. A `min_distance` at or past that distance is held just inside it, because the
+     * model attenuates nothing when the two meet and turns the fade round when the reference is the
+     * larger: such a sound plays at full volume as far as it carries, as Bedrock's does.
+     */
+    public static Float referenceDistance(Identifier event, float maxDistance) {
+        Float within = fullVolumeWithin.get(event.toString());
+        return within == null ? null : Math.max(0, Math.min(within, maxDistance - LAST_FADE));
     }
 
     /**

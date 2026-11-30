@@ -82,8 +82,9 @@ public final class JavaModelPoses {
             for (Map.Entry<String, BonePose> bone : entry.animator().player().poses().entrySet()) {
                 ModelPart part = parts.part(bone.getKey());
                 if (part == null) {
-                    report("bone " + bone.getKey() + " of a clip played on " + typeOf(entity)
-                        + ", which Java's model of it has no part for");
+                    if (REPORTED.add(bone.getKey() + " " + typeOf(entity))) {
+                        AddonEntities.unknownBone(bone.getKey(), typeOf(entity));
+                    }
                 } else if (!bone.getValue().isIdentity() || bone.getValue().rotationRelativeToEntity) {
                     parts.move(part, bone.getValue());
                     if (BODY.equalsIgnoreCase(bone.getKey())) body = part;

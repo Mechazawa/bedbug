@@ -1,6 +1,7 @@
 package at.ioexception.mcaddon.client.render;
 
 import at.ioexception.mcaddon.bedrock.animation.AnimationPlayer;
+import at.ioexception.mcaddon.bedrock.entity.ClientEntityDefinition;
 import at.ioexception.mcaddon.bedrock.entity.EntityAnimator;
 import at.ioexception.mcaddon.bedrock.molang.MolangExpression;
 import at.ioexception.mcaddon.convert.Names;
@@ -88,7 +89,13 @@ public final class AddonEffects {
 
         ParticleOptions options = BedrockParticles.vanilla(particleId);
         if (options == null) {
-            AddonEntities.unsupported("particle " + particleId);
+            ClientEntityDefinition definition = animator.definition();
+            if (definition.mapsEffectTo(particleId)) {
+                AddonEntities.unsupported("particle " + particleId);
+            } else {
+                AddonEntities.undeclared("particle effect " + particleId + ", which the client entity "
+                    + definition.identifier() + " does not map");
+            }
             return AddonEmitters.NOTHING;
         }
         entity.level().addParticle(options, at.x, at.y, at.z, 0, 0, 0);

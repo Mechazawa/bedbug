@@ -3138,6 +3138,7 @@ The repository secret `MODRINTH_TOKEN` must hold a Modrinth token with the read-
 - `minecraft:entity_spawned` runs once per entity: `AddonState.firstAnnouncement` records it, and `ServerHooks.announce` raises it from the load event.
 - A sensor cooldown starts when the sensor fires (`AddonEntity.startSensorCooldown`), not when it looks and finds nothing.
 - `weather_at_position` reads `Level.precipitationAt`, which needs sky above the entity. A game test places its entity above the test box, whose ceiling shelters everything inside it.
+- A sound definition's `min_distance` is the OpenAL reference distance of the source it plays on. Java's channel sets the linear distance model with a reference distance of 0 and the attenuation distance as the greatest, so `SoundEngineMixin` sets the reference after Java's setup: full volume within `min_distance`, a linear fade to the greatest distance, which is the Bedrock wiki's reading ("the distance from the sound source after which sound volume is attenuated", default 0). Mojang publishes nothing on a `min_distance` at or past the greatest distance; the wiki says such a sound stays at full volume as far as it carries, so the reference is held 1/16 block inside it, because the unclamped linear model turns the fade round past that point. `AddonSounds.readRanges` reads the values from the active packs' `sound_definitions.json` as a set activates. `SoundRangeClientGameTest` reads the source back.
 - A `sounds.json` moment states its own `volume` and `pitch` (`EntitySounds.momentVolume`, `momentPitch`). An empty `sound` silences the moment for add-on entities too.
 - Bedrock effect ids differ from Java's in `BedrockEffectNames`; `Platform.addEffect`, `hasEffect` and `removeEffect` translate, and a script sees Bedrock's id.
 - A script's `playSound` resolves a name through `BedrockSoundNames.played`: the id as written, then the pack's own definitions, then Bedrock's name (`mob.x.y` falls back to `entity.x.y`). While several add-ons ship a script the bridge has no namespace, so the pack's own definitions are skipped.
@@ -3407,6 +3408,12 @@ loads with no error and with its functions and conditions dropped, so nothing el
 matched nothing, a structure holding a chest this cannot fill: those are listed after the verdict
 line rather than among the gaps, because counting them would make a pack asking an ordinary question
 read as a pack this mod cannot serve. `/mcaddon scripts` still says everything was implemented.
+A name a pack uses and none of its files declares is an answer too: an event the entity does not
+declare (`EntityEvents.trigger`) and an effect name its client entity does not map (`AddonEffects`)
+do nothing in Bedrock past a content log error, so `AddonEntities.undeclared` lists them apart. A
+bone a clip played on one of the game's own mobs names that Java's model has no part for goes to
+`AddonEntities.unknownBone`, worded as unchecked, because Bedrock's geometry of its own mobs is not
+shipped and the bone may be Bedrock's (the villager's `held_item`) or the pack's own.
 
 **Comments state a present truth about the code.** No edit narration, no "now" or "previously", no
 pointers to files a reader cannot open, no restating the signature.

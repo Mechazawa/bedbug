@@ -77,6 +77,7 @@ public final class ActiveAddons {
         activeItems = items.stream().map(BuiltInRegistries.ITEM::getKey).collect(Collectors.toUnmodifiableSet());
         AddonSounds.readMusic(set.converted());
         AddonSounds.readVoices(set.converted());
+        AddonSounds.readRanges(set.converted());
         AddonSounds.readEvents(set.converted(), AddonItems.swingEvents());
         AddonFogs.register(set.converted());
         AddonAimAssist.register(set.packs());
