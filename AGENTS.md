@@ -189,6 +189,10 @@ These are the checks it runs, and what each one catches:
     ground, out of the sky and out of reach. A goal picking a random spot by what is around it, such
     as `find_cover` looking for shade three blocks down, picks spots there and walks to the end of a
     partial path. A test of such a goal builds on a floor raised `RAISED` blocks.
+  - **A sensor pass runs every ten ticks.** Anything called from `AddonEntity.tick`'s
+    `Sensors.INTERVAL_TICKS` block tries at most once in ten ticks, whatever interval the pack
+    states. `minecraft:teleport` was there, so a teleport stated for every tick tried four times in
+    two seconds and missed all four about one run in sixteen. It now runs every tick on its own timer.
 
   The run directory is `versions/<minecraft>/build/run/gameTest/`. No pack content is committed, so
   the two tests that need one succeed when none is loaded; dropping a `.mcaddon` into that
