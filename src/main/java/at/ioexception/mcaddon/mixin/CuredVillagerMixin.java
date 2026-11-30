@@ -4,6 +4,8 @@ import at.ioexception.mcaddon.bedrock.behaviour.CuredVillager;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.ai.memory.MemoryModuleType;
 import net.minecraft.world.entity.npc.villager.Villager;
+import net.minecraft.world.entity.npc.villager.VillagerData;
+import net.minecraft.world.entity.npc.villager.VillagerDataHolder;
 import net.minecraft.world.entity.npc.villager.VillagerProfession;
 import net.minecraft.world.level.storage.ValueInput;
 import net.minecraft.world.level.storage.ValueOutput;
@@ -22,14 +24,15 @@ public abstract class CuredVillagerMixin implements CuredVillager {
     private boolean mcaddonKeepsJob;
 
     @Override
-    public void mcaddon$cured() {
+    public void mcaddon$cured(VillagerDataHolder zombie) {
         Villager villager = (Villager) (Object) this;
-        if (villager.isBaby()) return;
-
-        if (villager.getVillagerData().profession().is(VillagerProfession.NITWIT)) {
-            villager.setVillagerData(villager.getVillagerData()
-                .withProfession(villager.level().registryAccess(), VillagerProfession.NONE));
+        VillagerData data = villager.getVillagerData().withType(zombie.getVillagerData().type());
+        if (villager.isBaby()) {
+            villager.setVillagerData(data);
+        } else if (data.profession().is(VillagerProfession.NITWIT)) {
+            villager.setVillagerData(data.withProfession(villager.level().registryAccess(), VillagerProfession.NONE));
         } else {
+            villager.setVillagerData(data);
             mcaddonKeepsJob = true;
         }
     }

@@ -1027,7 +1027,9 @@ These are the checks it runs, and what each one catches:
   `CuredVillager.mcaddon$cured` on a villager a zombie villager became: an adult keeps its job until
   its brain holds a job site (`CuredVillagerMixin`, saved as `mcaddon:keeps_job`), and
   `ResetProfessionMixin` passes it by until then. A nitwit becomes jobless, since that event names no
-  group for one, and a baby takes Java's reset, since the event gives a baby no job either.
+  group for one, and a baby takes Java's reset, since the event gives a baby no job either. Every
+  cured villager takes the zombie villager's biome, which 26.1.2 alone replaces with the biome it
+  stands in.
   The same event and the zombie villager's own copy the skin across, so the add-on state holds a
   villager's and a zombie villager's `skin_id`: `EntityPropertySync.seed` rolls it from the UUID the
   entity first arrives with and `EntityPropertySync.passSkin` gives the converted entity the old one.

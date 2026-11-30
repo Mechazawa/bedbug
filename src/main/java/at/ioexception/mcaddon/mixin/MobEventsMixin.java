@@ -28,9 +28,9 @@ public abstract class MobEventsMixin {
         Mob into = info.getReturnValue();
         if (into == null) return;
 
-        if ((Object) this instanceof net.minecraft.world.entity.monster.zombie.ZombieVillager
+        if ((Object) this instanceof net.minecraft.world.entity.monster.zombie.ZombieVillager zombie
             && into instanceof at.ioexception.mcaddon.bedrock.behaviour.CuredVillager cured) {
-            cured.mcaddon$cured();
+            cured.mcaddon$cured(zombie);
         }
         if (ServerHooks.state() != null) EntityPropertySync.passSkin((Mob) (Object) this, into, ServerHooks.state());
         VanillaEvents.transformed(into);

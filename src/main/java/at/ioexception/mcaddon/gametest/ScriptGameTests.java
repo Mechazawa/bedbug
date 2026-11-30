@@ -415,8 +415,9 @@ public final class ScriptGameTests {
     /**
      * A cured zombie villager keeps its job, as Bedrock's `villager_v2` takes the zombie's profession
      * group in `minecraft:entity_transformed`, and a cured nitwit is jobless, which that event names no
-     * group for. Neither has traded or holds a job site, which Java alone takes a job away for. The
-     * script reads the job, the biome and the zombie's skin the moment the villager arrives.
+     * group for. Both keep the zombie's biome. Neither has traded or holds a job site, which Java alone
+     * takes a job away for. The script reads the job, the biome and the zombie's skin the moment the
+     * villager arrives.
      */
     @GameTest(maxTicks = 100)
     public void aCuredZombieVillagerKeepsItsJob(GameTestHelper helper) {
@@ -431,6 +432,8 @@ public final class ScriptGameTests {
             Villager curedNitwit = curedAt(helper, nitwit);
             helper.assertTrue(curedFarmer.getVillagerData().profession().is(VillagerProfession.FARMER),
                 "A cured farmer is now " + curedFarmer.getVillagerData().profession() + ".");
+            helper.assertTrue(curedFarmer.getVillagerData().type().is(VillagerType.SNOW),
+                "A cured snowy farmer comes from " + curedFarmer.getVillagerData().type() + ".");
             helper.assertTrue(curedNitwit.getVillagerData().profession().is(VillagerProfession.NONE),
                 "A cured nitwit is now " + curedNitwit.getVillagerData().profession() + ".");
             if (ServerHooks.scripts() != null) {
@@ -461,7 +464,9 @@ public final class ScriptGameTests {
         zombie.setPersistenceRequired();
         zombie.setVillagerData(withProfession(zombie, helper.getLevel(), profession)
             .withType(helper.getLevel().registryAccess(), VillagerType.SNOW));
+        //? if >=26.2 {
         zombie.setVillagerDataFinalized(true);
+        //?}
         zombie.addTag("tp_cured_" + zombie.getUUID());
         helper.getLevel().addFreshEntity(zombie);
         return zombie;
