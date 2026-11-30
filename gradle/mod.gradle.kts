@@ -1,4 +1,4 @@
-import java.util.concurrent.ConcurrentHashMap
+import java.util.Properties
 
 // Shared by both Loom variants. Written against the untyped API because an applied script has no
 // type-safe accessors for extensions the applying script declared.
@@ -236,62 +236,131 @@ listOf(installClientTestPack, installServedPack).forEach { install ->
     install.configure { mustRunAfter(project.tasks.matching { it.name == "deleteGameTestRunDir" }) }
 }
 
+/**
+ * The client game test classes shared out between `count` clients: longest first, each to the client
+ * with the fewest seconds so far, by the seconds `gradle/client-game-test-seconds.properties` gives
+ * a class. A class it does not list counts as the average of those it does. Each share keeps the
+ * order of the entry point list, because the runner filters that list.
+ */
+fun clientTestShares(count: Int): List<List<String>> {
+    val manifest = groovy.json.JsonSlurper()
+        .parse(rootProject.file("src/gametest/resources/fabric.mod.json")) as Map<*, *>
+    val classes = ((manifest["entrypoints"] as Map<*, *>)["fabric-client-gametest"] as List<*>)
+        .map { it.toString().substringAfterLast('.') }
+    val seconds = Properties()
+    rootProject.file("gradle/client-game-test-seconds.properties").reader().use { seconds.load(it) }
+    val known = classes.mapNotNull { seconds.getProperty(it)?.toDouble() }
+    val fallback = if (known.isEmpty()) 1.0 else known.average()
+    val weight = { name: String -> seconds.getProperty(name)?.toDouble() ?: fallback }
+    val totals = DoubleArray(count)
+    val shareOf = classes.sortedWith(compareByDescending(weight).thenBy { it }).associateWith { name ->
+        totals.indices.minBy { totals[it] }.also { totals[it] += weight(name) }
+    }
+    return List(count) { shard -> classes.filter { shareOf[it] == shard } }
+}
+
+/**
+ * The client game tests run as several clients at once, each in a run directory of its own,
+ * `run/clientGameTest-<k>`, copied from `run/clientGameTest` once the packs and the settings below
+ * are in it, and each writing its output to `output.log` there. Loom's own launch is replaced by
+ * this: the command line is read off the task, so each client starts the way Loom would start it.
+ * `-PclientShards=<n>` sets how many clients (two by default, one for a single client) and
+ * `-PclientShard=<k>/<n>` runs the k-th of n alone.
+ *
+ * Every checkout on a machine draws its clients in windows of their own, and past about four at once
+ * the desktop starves them until the server's watchdog ends a run. With `cpu-lock` installed, each
+ * client first waits for one of the slots of its `minecraft-client` pool and holds it until it ends.
+ * `-PclientSlots=<n>` changes the count from four, and without `cpu-lock` nothing waits.
+ */
 project.tasks.matching { it.name == "runClientGameTest" }.configureEach {
     dependsOn(installClientTestPack, installServedPack)
-    (this as JavaExec).systemProperty("mcaddon.served",
-        project.layout.buildDirectory.dir("run/clientGameTest/addons-served").get().asFile.absolutePath)
+    val run = this as JavaExec
     // How long `HangWatchdog` lets the client and its servers go without a tick before it writes a
     // thread dump and ends the run.
-    (this as JavaExec).systemProperty("mcaddon.clientHangMinutes", project.findProperty("clientHangMinutes")?.toString() ?: "3")
-    val saves = project.layout.buildDirectory.dir("run/clientGameTest/saves")
-    doFirst { project.delete(saves) }
+    run.systemProperty("mcaddon.clientHangMinutes", project.findProperty("clientHangMinutes")?.toString() ?: "3")
+    val base = project.layout.buildDirectory.dir("run/clientGameTest")
+    val single = project.findProperty("clientShard")?.toString()
+    val count = single?.substringAfter('/')?.toInt()
+        ?: project.findProperty("clientShards")?.toString()?.toInt() ?: 2
+    val only = single?.substringBefore('/')?.toInt()
+    val slots = project.findProperty("clientSlots")?.toString() ?: "4"
+    val lock = File(System.getProperty("user.home"), ".claude/bin/cpu-lock")
+    actions.clear()
+    doLast {
+        val baseDirectory = base.get().asFile
+        // The multiplayer tests start a dedicated server inside the client's own process. C2ME ends
+        // the whole process once a dedicated server has shut down, unless its configuration says
+        // otherwise, which would end the run after the first of them.
+        File(baseDirectory, "config").mkdirs()
+        File(baseDirectory, "config/c2me.toml")
+            .writeText("version = 3\n\n[fixes]\n\tdisableLoggingShutdownHook = false\n")
+        // The integrated server reads its simulation distance from the client's options. Fabric
+        // forces the render distance to 5 and puts both options back to what it saw at startup
+        // whenever a test world opens, so this file is the one place the simulation distance sticks.
+        // 5 is the lowest value the game accepts; a lower one is dropped for the default of 12.
+        // Vsync is off because a compositor that stops sending frame callbacks to a window it thinks
+        // hidden (GNOME on Wayland) holds a vsynced buffer swap forever, which ends the run through
+        // the server watchdog; the frame rate is capped instead so the windows do not take the CPU
+        // from the game threads.
+        File(baseDirectory, "options.txt").writeText("simulationDistance:5\nenableVsync:false\nmaxFps:60\n")
 
-    // The multiplayer tests start a dedicated server inside the client's own process. C2ME ends the
-    // whole process once a dedicated server has shut down, unless its configuration says otherwise,
-    // which would end the run after the first of them.
-    val c2meConfig = project.layout.buildDirectory.file("run/clientGameTest/config/c2me.toml")
-    doFirst {
-        val file = c2meConfig.get().asFile
-        file.parentFile.mkdirs()
-        file.writeText("version = 3\n\n[fixes]\n\tdisableLoggingShutdownHook = false\n")
-    }
+        val jvm = run.allJvmArgs
+        val classpath = if (jvm.any { it.startsWith("@") }) listOf() else listOf("-cp", run.classpath.asPath)
+        val launch = listOf(run.javaLauncher.get().executablePath.asFile.absolutePath) + jvm + classpath
+        val arguments = listOf(run.mainClass.get()) + run.args + run.argumentProviders.flatMap { it.asArguments() }
+        val waitForSlot = if (lock.canExecute()) {
+            listOf(lock.path, "--pool", "minecraft-client", "--slots", slots, "--")
+        } else {
+            listOf()
+        }
 
-    // The integrated server reads its simulation distance from the client's options. Fabric forces
-    // the render distance to 5 and puts both options back to what it saw at startup whenever a test
-    // world opens, so this file is the one place the simulation distance sticks. 5 is the lowest
-    // value the game accepts; a lower one is dropped for the default of 12. Vsync is off because a
-    // compositor that stops sending frame callbacks to a window it thinks hidden (GNOME on Wayland)
-    // holds a vsynced buffer swap forever, which ends the run through the server watchdog; the frame
-    // rate is capped instead so the windows do not take the CPU from the game threads.
-    val clientOptions = project.layout.buildDirectory.file("run/clientGameTest/options.txt")
-    doFirst {
-        clientOptions.get().asFile.writeText("simulationDistance:5\nenableVsync:false\nmaxFps:60\n")
-    }
-}
-/**
- * Every checkout on a machine draws its client game tests in windows of their own, and past about
- * four at once the desktop starves them until the server's watchdog ends a run. With `cpu-lock`
- * installed, a run first waits for one of four slots of its `minecraft-client` pool and holds it
- * through a child process that ends once the task does or the Gradle daemon goes away.
- * `-PclientSlots=<n>` changes the count, and without `cpu-lock` nothing waits.
- */
-val clientSlotHolders = ConcurrentHashMap<String, Process>()
-val releaseClientSlot = project.tasks.register("releaseClientSlot") {
-    doLast { clientSlotHolders.remove(project.path)?.destroy() }
-}
-project.tasks.matching { it.name == "runClientGameTest" }.configureEach {
-    finalizedBy(releaseClientSlot)
-    doFirst {
-        val lock = File(System.getProperty("user.home"), ".claude/bin/cpu-lock")
-        if (!lock.canExecute()) return@doFirst
-        val slots = project.findProperty("clientSlots")?.toString() ?: "4"
-        val holder = ProcessBuilder(lock.path, "--pool", "minecraft-client", "--slots", slots, "--",
-            "sh", "-c", "echo held; read _")
-            .redirectError(ProcessBuilder.Redirect.INHERIT)
-            .start()
-        logger.lifecycle("Waiting for a minecraft-client slot (cpu-lock --status shows the queue)")
-        holder.inputStream.bufferedReader().readLine()
-        clientSlotHolders[project.path] = holder
+        class Client(val label: String, val output: File, val process: Process) {
+            val started = System.nanoTime()
+            val seconds = process.onExit().thenApply { (System.nanoTime() - started) / 1_000_000_000 }
+        }
+        val clients = clientTestShares(count).withIndex()
+            .filter { (index, share) -> share.isNotEmpty() && (only == null || index + 1 == only) }
+            .map { (index, share) ->
+                val label = "${index + 1}/$count"
+                val directory = File(baseDirectory.parentFile, "clientGameTest-${index + 1}")
+                project.delete(directory)
+                baseDirectory.copyRecursively(directory)
+                val output = File(directory, "output.log")
+                val command = waitForSlot + launch +
+                    listOf("-Dmcaddon.served=${File(directory, "addons-served")}",
+                        "-Dmcaddon.clientTests=${share.joinToString(",")}") + arguments
+                logger.lifecycle("Client game test shard $label: ${share.size} classes, output in $output")
+                Client(label, output, ProcessBuilder(command).directory(directory)
+                    .redirectErrorStream(true).redirectOutput(output).start())
+            }
+        try {
+            val failures = clients.mapNotNull { client ->
+                val seconds = client.seconds.get()
+                val exit = client.process.exitValue()
+                if (exit == 0) {
+                    logger.lifecycle("Client game test shard ${client.label} passed in ${seconds}s")
+                    return@mapNotNull null
+                }
+                val lines = client.output.readLines()
+                val test = lines.lastOrNull { "Client game test started: " in it }
+                    ?.substringAfter("Client game test started: ") ?: "no test had started"
+                val cause = lines.firstOrNull { "CLIENT GAME TEST HANG" in it }
+                    ?: lines.dropWhile { "Client game test started: $test" !in it }
+                        .firstOrNull { Regex("^[\\w.$]+(Exception|Error)\\b").containsMatchIn(it) }
+                logger.error("Client game test shard ${client.label} failed with exit code $exit after " +
+                    "${seconds}s during $test: ${cause ?: "see ${client.output}"}")
+                "${client.label} ($test)"
+            }
+            if (failures.isNotEmpty()) {
+                throw GradleException("Client game test shards failed: ${failures.joinToString(", ")}")
+            }
+        } finally {
+            // A build that is stopped ends its clients too, rather than leaving them holding windows and slots.
+            clients.map { it.process }.filter { it.isAlive }.forEach { process ->
+                process.descendants().forEach { it.destroy() }
+                process.destroy()
+            }
+        }
     }
 }
 project.tasks.named("check") {
