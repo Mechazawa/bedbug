@@ -721,6 +721,16 @@
           }
         }
       },
+      "tp:brute_milky_unseen": {
+        "minecraft:behavior.drink_milk": {
+          "priority": 0,
+          "filters": {
+            "test": "is_visible",
+            "subject": "self",
+            "value": false
+          }
+        }
+      },
       "tp:brute_milky_slow": {
         "minecraft:behavior.drink_milk": {
           "priority": 0,
@@ -1691,6 +1701,13 @@
         "add": {
           "component_groups": [
             "tp:brute_milky"
+          ]
+        }
+      },
+      "tp:brute_make_milky_unseen": {
+        "add": {
+          "component_groups": [
+            "tp:brute_milky_unseen"
           ]
         }
       },

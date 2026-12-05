@@ -2658,15 +2658,6 @@ public final class Platform {
         *///?}
     }
 
-    /** Whether an effect is one an entity would want. What the instance carries became a holder in 1.21. */
-    public static boolean beneficial(net.minecraft.world.effect.MobEffectInstance active) {
-        //? if >=1.21 {
-        return active.getEffect().value().isBeneficial();
-        //?} else {
-        /*return active.getEffect().isBeneficial();
-        *///?}
-    }
-
     /**
      * An iron golem inside the area that is holding a flower out, or null when none is.
      *
