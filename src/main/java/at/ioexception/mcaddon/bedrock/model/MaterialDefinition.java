@@ -41,7 +41,8 @@ public record MaterialDefinition(String name, String parent, Set<String> defines
      */
     public boolean dropsFaintTexels() {
         boolean tested = defines.contains("ALPHA_TEST") || parent.contains("alphatest")
-            || GAME_MASKED.contains(parent) && !removedDefines.contains("ALPHA_TEST");
+            || (GAME_MASKED.contains(parent) || GAME_ALPHA_TESTED.contains(parent))
+            && !removedDefines.contains("ALPHA_TEST");
         boolean readsAlpha = readsControllerColour() || defines.contains("MULTIPLICATIVE_TINT")
             || defines.contains("MULTI_COLOR_TINT") || parent.contains("change_color");
         return tested && !readsAlpha && !emissive() && !blends();
@@ -89,6 +90,23 @@ public record MaterialDefinition(String name, String parent, Set<String> defines
         return defines.contains("USE_OVERLAY")
             || !removedDefines.contains("USE_OVERLAY") && !GAME_UNLAID.contains(parent);
     }
+
+    /**
+     * The game's own entity materials written as `entity_alphatest` with nothing added, from its
+     * `entity.material`, whose names do not say so. Mojang's wandering trader draws with
+     * `wandering_trader`.
+     */
+    private static final Set<String> GAME_ALPHA_TESTED = Set.of("allay", "armadillo", "armor", "armor_stand",
+        "arrow", "axolotl", "bat", "bed", "bee", "bogged", "bogged_clothes", "breeze", "camel", "chicken_cold",
+        "chicken_legs", "clownfish", "cod", "conduit", "conduit_wind", "cow_cold", "creaking", "dragon_head", "egg",
+        "elytra", "ender_crystal", "endermite", "ender_pearl", "evoker", "eye_of_ender_signal", "fang", "fireball",
+        "fireworks_rocket", "fishing_hook", "frog", "goat", "guardian", "harness", "hoglin", "horse", "husk",
+        "husk_clothes", "iron_golem", "map", "minecart", "mob_head", "mooshroom_mushrooms", "npc", "ocelot",
+        "on_screen_effect", "parrot", "piglin", "piglin_brute", "pig_v3", "pillager", "player_animated", "pufferfish",
+        "ravager", "saddle", "salmon", "shulker", "shulker_box", "shulker_bullet", "silverfish_layers", "skeleton",
+        "slime", "sniffer", "snowball", "stray", "stray_clothes", "strider", "tadpole", "trial_spawner",
+        "trident_riptide", "vex", "villager", "villager_v2", "vindicator", "wandering_trader", "warden", "witch",
+        "wither_boss", "zoglin", "zombie", "zombie_villager", "zombie_villager_v2");
 
     /** The game's own entity materials that remove `USE_OVERLAY`, from its `entity.material`. */
     private static final Set<String> GAME_UNLAID =

@@ -2087,6 +2087,9 @@ it: `player_spectator`, `warden_bioluminescent_layer` and `horse_leather_armor`.
 and `COLOR_SECOND_TEXTURE` (a third texture layered over the first) are reported rather than drawn.
 `scratchpad/bedrock-legacy-materials/` and `scratchpad/mcbe-shader-codebase-veka0/` hold the copies
 this was read from.
+`MaterialDefinition.GAME_ALPHA_TESTED` names the game's materials written as `entity_alphatest` with
+nothing added (`villager_v2`, `wandering_trader` and the rest), read off the same `entity.material`
+copies, so a pass naming one drops faint texels as `entity_alphatest` does.
 
 **A `color_grading/` file grades the frame through a pass of this mod's own, from 26, and only when
 the player turns on `ColourGrading.OPTION`.** The option is off by default because Bedrock grades only
