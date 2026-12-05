@@ -86,6 +86,9 @@ class MaterialDefinitionTest {
         "entity_multitexture_masked, '', 'ALPHA_TEST', true, false",
         "villager_v2_masked, '', 'MASKED_MULTITEXTURE', false, true",
         "entity_alphatest, '', '', false, true",
+        "wandering_trader, '', '', false, true",
+        "wandering_trader, '', 'ALPHA_TEST', false, false",
+        "entity, '', '', false, false",
     })
     void masksTheSecondTextureOnItsDefineOrOnTheGamesMaskedMaterials(String parent, String defines,
         String removedDefines, boolean masks, boolean tests) {

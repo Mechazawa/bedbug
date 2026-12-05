@@ -1210,6 +1210,33 @@ public final class GoalGameTests {
     }
 
     /**
+     * Milk clears every effect, the helpful ones too. Mojang's wandering trader drinks invisibility
+     * while it flees and drinks milk once its filters see it invisible: the unseen group drinks
+     * only while invisible, and has to come out of it visible with its regeneration gone as well.
+     */
+    @GameTest(structure = "fabric-gametest-api-v1:empty", maxTicks = GOAL_TICKS)
+    public void milkClearsTheInvisibilityItWasDrunkFor(GameTestHelper helper) {
+        AddonEntity brute = withGroup(helper, "tp:brute_make_milky_unseen");
+        if (brute == null) {
+            helper.succeed();
+            return;
+        }
+
+        brute.addEffect(new net.minecraft.world.effect.MobEffectInstance(
+            net.minecraft.world.effect.MobEffects.INVISIBILITY, WEAK_TICKS));
+        brute.addEffect(new net.minecraft.world.effect.MobEffectInstance(
+            net.minecraft.world.effect.MobEffects.REGENERATION, WEAK_TICKS));
+        helper.startSequence()
+            .thenWaitUntil(() -> helper.assertFalse(
+                brute.hasEffect(net.minecraft.world.effect.MobEffects.INVISIBILITY),
+                BRUTE + " drinks milk while invisible and stayed invisible."))
+            .thenExecute(() -> helper.assertTrue(brute.getActiveEffects().isEmpty(),
+                BRUTE + " drank milk and kept " + brute.getActiveEffects().stream().map(Platform::effectId).toList()
+                    + "."))
+            .thenSucceed();
+    }
+
+    /**
      * A knockback roar throws back what `knockback_filters` accepts within `knockback_range` and
      * hurts what `damage_filters` accepts by `knockback_damage`, `attack_time` into a roar lasting
      * `duration`, and raises `on_roar_end` as it ends.
@@ -2112,7 +2139,7 @@ public final class GoalGameTests {
      * `minecraft:behavior.drink_potion` drinks the first of its `potions` whose filters hold, named
      * by Bedrock's number: the thirsty group drinks potion nineteen, water breathing, under water and
      * potion twelve, fire resistance, while burning, so a burning brute on land gains fire resistance.
-     * `minecraft:behavior.drink_milk` clears a harmful effect only while its `filters` hold: the milky
+     * `minecraft:behavior.drink_milk` clears the effects only while its `filters` hold: the milky
      * group's filter asks for fire, so a weakened brute keeps the effect until it burns.
      */
     @GameTest(structure = "fabric-gametest-api-v1:empty", maxTicks = GOAL_TICKS)

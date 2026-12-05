@@ -1,13 +1,13 @@
 package at.ioexception.mcaddon.entity;
 
 import at.ioexception.mcaddon.bedrock.behaviour.Filter;
-import at.ioexception.mcaddon.platform.Platform;
 import at.ioexception.mcaddon.server.ServerHooks;
 import com.google.gson.JsonObject;
 import net.minecraft.world.entity.ai.goal.Goal;
 
 /**
- * `minecraft:behavior.drink_milk`, which clears what is harming the entity.
+ * `minecraft:behavior.drink_milk`, which clears every effect on the entity, as milk does in both
+ * editions. Mojang's wandering trader drinks it to end the invisibility it drank while fleeing.
  *
  * The drink is over in the tick it starts. `cooldown_seconds` holds the goal back after each one and
  * `filters` decide whether it may start. The goal holds only the controls `control_flags` names, so
@@ -40,9 +40,6 @@ public final class DrinkMilkGoal extends Goal {
     @Override
     public void start() {
         readyAt = mob.tickCount + cooldown;
-        mob.getActiveEffects().stream()
-            .filter(effect -> !Platform.beneficial(effect))
-            .toList()
-            .forEach(effect -> mob.removeEffect(effect.getEffect()));
+        mob.removeAllEffects();
     }
 }
