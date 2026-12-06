@@ -70,7 +70,7 @@ final class VanillaTextures {
             NativeImage sign = new NativeImage(64, 32, true);
             SIGN_FACES.forEach(face -> source.copyRect(sign, face.fromX(), face.fromY(), face.x(), face.y(),
                 face.width(), face.height(), false, face.flipped()));
-            Platform.registerImage(composed, sign);
+            MadeImages.register(composed, sign);
             return composed;
         } catch (IOException missing) {
             return null;

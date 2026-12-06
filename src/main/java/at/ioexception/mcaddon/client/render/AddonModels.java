@@ -754,7 +754,7 @@ public final class AddonModels {
     private static void register(Identifier id, BufferedImage image) throws IOException {
         ByteArrayOutputStream png = new ByteArrayOutputStream();
         ImageIO.write(image, "PNG", png);
-        Platform.registerImage(id, NativeImage.read(new ByteArrayInputStream(png.toByteArray())));
+        MadeImages.register(id, NativeImage.read(new ByteArrayInputStream(png.toByteArray())));
     }
 
     private static Identifier identifierOf(String mapped) {

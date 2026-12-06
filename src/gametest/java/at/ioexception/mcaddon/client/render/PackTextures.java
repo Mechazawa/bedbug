@@ -39,7 +39,7 @@ public final class PackTextures {
      */
     public static int colourAt(Identifier texture, int x, int y) {
         Minecraft client = Minecraft.getInstance();
-        NativeImage made = Platform.madeImage(texture);
+        NativeImage made = at.ioexception.mcaddon.client.render.MadeImages.pixels(texture);
         if (made != null) return made.getPixel(x, y);
         try (InputStream stream = client.getResourceManager().getResource(texture).orElseThrow().open()) {
             return ImageIO.read(stream).getRGB(x, y);

@@ -2364,42 +2364,6 @@ public final class Platform {
         *///?}
     }
 
-    /**
-     * Hands the client an image it draws from by that id, in place of whatever the id named. The
-     * texture keeps the image. 1.21.5 gave a texture a label to be known by in debugging, and 26.4
-     * replaced the dynamic texture with a provider over a texture uploaded once.
-     */
-    public static void registerImage(Identifier id, com.mojang.blaze3d.platform.NativeImage image) {
-        //? if >=26.4 {
-        /*at.ioexception.mcaddon.client.render.MadeImages.register(id, image);
-        *///?} elif >=1.21.5 {
-        net.minecraft.client.renderer.texture.TextureManager textures =
-            net.minecraft.client.Minecraft.getInstance().getTextureManager();
-        textures.register(id, new net.minecraft.client.renderer.texture.DynamicTexture(id::toString, image));
-        //?} else {
-        /*net.minecraft.client.Minecraft.getInstance().getTextureManager()
-            .register(id, new net.minecraft.client.renderer.texture.DynamicTexture(image));
-        *///?}
-    }
-
-    /** Forgets an image {@link #registerImage} handed the client, and frees it. */
-    public static void releaseImage(Identifier id) {
-        net.minecraft.client.Minecraft.getInstance().getTextureManager().release(id);
-        //? if >=26.4 {
-        /*at.ioexception.mcaddon.client.render.MadeImages.release(id);
-        *///?}
-    }
-
-    /** The pixels of an image {@link #registerImage} handed the client, or null where the id names none. */
-    public static com.mojang.blaze3d.platform.NativeImage madeImage(Identifier id) {
-        //? if >=26.4 {
-        /*return at.ioexception.mcaddon.client.render.MadeImages.pixels(id);
-        *///?} else {
-        return net.minecraft.client.Minecraft.getInstance().getTextureManager().getTexture(id)
-            instanceof net.minecraft.client.renderer.texture.DynamicTexture made ? made.getPixels() : null;
-        //?}
-    }
-
     /** Draws a layer of this mod's own over everything the heads-up display draws, every frame. */
     public static void drawOverHud(Identifier id, java.util.function.Consumer<Painter> layer) {
         //? if >=26.4 {
