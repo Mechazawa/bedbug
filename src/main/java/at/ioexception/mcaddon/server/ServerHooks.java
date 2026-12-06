@@ -333,7 +333,7 @@ public final class ServerHooks {
     private static void start(MinecraftServer server) {
         running = server;
         state = AddonState.load(server.getWorldPath(LevelResource.ROOT).resolve("data/mcaddon-state.json"));
-        TickingAreas.load(state);
+        TickingAreas.load(state, server);
         AreaSchedules.load(state);
         MobEvents.load(state, server);
         BedrockRules.load(state);

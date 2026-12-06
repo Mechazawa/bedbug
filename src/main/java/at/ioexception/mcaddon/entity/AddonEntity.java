@@ -1533,8 +1533,8 @@ public class AddonEntity extends PathfinderMob
         net.minecraft.world.level.ChunkPos standing = chunkPosition();
         if (standing.equals(held)) return;
 
-        if (held != null) Platform.releaseChunk(level, held);
-        Platform.holdChunk(level, standing);
+        if (held != null) Platform.HELD.release(level, held);
+        Platform.HELD.hold(level, standing);
         held = standing;
     }
 

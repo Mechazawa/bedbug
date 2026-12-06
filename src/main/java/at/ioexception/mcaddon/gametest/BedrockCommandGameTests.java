@@ -1,6 +1,7 @@
 package at.ioexception.mcaddon.gametest;
 
 import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.server.TickingAreas;
 import at.ioexception.mcaddon.registry.AddonEntities;
 import at.ioexception.mcaddon.server.ServerIdentity;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
@@ -17,6 +18,7 @@ import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
@@ -251,34 +253,56 @@ public final class BedrockCommandGameTests {
     }
 
     /**
-     * `/tickingarea` forces the chunks of a rectangle and of a circle under their names, marks one to
-     * preload, lists them and lets go of a rectangle removed by a position inside it, and
+     * Two add-on entities ticking the world in one chunk each hold it, and the chunk stays held
+     * until both have let go: the game keeps one ticket of a type on a chunk, so the holds are
+     * counted.
+     */
+    @GameTest(structure = "fabric-gametest-api-v1:empty")
+    public void aChunkHeldTwiceStaysHeldUntilBothLetGo(GameTestHelper helper) {
+        ServerLevel level = helper.getLevel();
+        BlockPos here = helper.absolutePos(BlockPos.ZERO);
+        ChunkPos chunk = new ChunkPos(here.getX() >> 4, here.getZ() >> 4);
+        Platform.HELD.hold(level, chunk);
+        Platform.HELD.hold(level, chunk);
+        Platform.HELD.release(level, chunk);
+        boolean heldByOne = Platform.HELD.holds(level, chunk);
+        Platform.HELD.release(level, chunk);
+        helper.assertTrue(heldByOne, "letting go once let go of a chunk held twice.");
+        helper.assertFalse(Platform.HELD.holds(level, chunk), "a chunk both let go of is still held.");
+        helper.succeed();
+    }
+
+    /**
+     * `/tickingarea` holds the chunks of a rectangle and of a circle under their names, marks one to
+     * preload, lists them and keeps a chunk two areas cover until both are removed, the second by a
+     * position inside it, leaving the chunk the game test forced for itself forced, and
      * `/schedule on_area_loaded` holds a function back until a ticking area loads the chunk it waits
      * for, which the synthetic pack's `tp/loaded` counts.
      */
     // The far chunk is generated as it loads, which a loaded machine can take many seconds over.
     @GameTest(structure = "fabric-gametest-api-v1:empty", maxTicks = 1200)
-    public void tickingAreasForceChunksAndAScheduleWaitsForThem(GameTestHelper helper) {
+    public void tickingAreasHoldChunksAndAScheduleWaitsForThem(GameTestHelper helper) {
         ServerLevel level = helper.getLevel();
         BlockPos here = helper.absolutePos(BlockPos.ZERO);
         String tag = Long.toString(Math.abs(here.asLong()), 36);
         int x = here.getX();
         int z = here.getZ();
 
+        long own = Platform.chunkKey(x >> 4, z >> 4);
+        helper.assertTrue(Platform.forcedChunks(level).contains(own), "the test's own chunk is not forced.");
         BedrockLines.run(helper, "tickingarea add " + x + " 0 " + z + " " + (x + 16) + " 0 " + z + " t_rect_" + tag);
-        helper.assertTrue(Platform.forcedChunks(level).contains(Platform.chunkKey(x >> 4, z >> 4))
-                && Platform.forcedChunks(level).contains(Platform.chunkKey((x + 16) >> 4, z >> 4)),
-            "a rectangle did not force both chunks it covers.");
+        helper.assertTrue(TickingAreas.holds(level, own)
+                && TickingAreas.holds(level, Platform.chunkKey((x + 16) >> 4, z >> 4)),
+            "a rectangle did not hold both chunks it covers.");
 
         int farX = x + 20000;
         BedrockLines.run(helper, "tickingarea add circle " + farX + " 0 " + z + " 1 t_circle_" + tag + " true");
         for (int[] step : new int[][] {{0, 0}, {1, 0}, {-1, 0}, {0, 1}, {0, -1}}) {
-            helper.assertTrue(Platform.forcedChunks(level).contains(
-                    Platform.chunkKey((farX >> 4) + step[0], (z >> 4) + step[1])),
-                "a circle of one chunk did not force the chunk " + step[0] + ", " + step[1] + " from its middle.");
+            helper.assertTrue(TickingAreas.holds(level, Platform.chunkKey((farX >> 4) + step[0], (z >> 4) + step[1])),
+                "a circle of one chunk did not hold the chunk " + step[0] + ", " + step[1] + " from its middle.");
         }
-        helper.assertFalse(Platform.forcedChunks(level).contains(Platform.chunkKey((farX >> 4) + 1, (z >> 4) + 1)),
-            "a circle of one chunk forced the chunk on its diagonal.");
+        helper.assertFalse(TickingAreas.holds(level, Platform.chunkKey((farX >> 4) + 1, (z >> 4) + 1)),
+            "a circle of one chunk held the chunk on its diagonal.");
         helper.assertTrue(BedrockLines.run(helper, "tickingarea preload t_circle_" + tag) == 1,
             "an area added with preload true is not marked to preload.");
         helper.assertTrue(BedrockLines.run(helper, "tickingarea preload t_circle_" + tag + " false") == 0,
@@ -286,10 +310,15 @@ public final class BedrockCommandGameTests {
         helper.assertTrue(BedrockLines.run(helper, "tickingarea list all-dimensions") >= 2,
             "the list does not hold both areas.");
 
-        helper.assertTrue(BedrockLines.run(helper, "tickingarea remove " + (x + 2) + " 70 " + z) == 1,
-            "removing by a position inside the rectangle removed nothing.");
-        helper.assertFalse(Platform.forcedChunks(level).contains(Platform.chunkKey(x >> 4, z >> 4)),
-            "a removed rectangle still forces its chunk.");
+        BedrockLines.run(helper, "tickingarea add " + x + " 0 " + z + " " + x + " 0 " + z + " t_over_" + tag);
+        helper.assertTrue(BedrockLines.run(helper, "tickingarea remove t_rect_" + tag) == 1,
+            "removing the rectangle by its name removed nothing.");
+        helper.assertTrue(TickingAreas.holds(level, own), "removing one area let go of a chunk another covers.");
+        helper.assertTrue(BedrockLines.run(helper, "tickingarea remove " + x + " 70 " + z) == 1,
+            "removing by a position inside the area removed nothing.");
+        helper.assertFalse(TickingAreas.holds(level, own), "a removed area still holds its chunk.");
+        helper.assertTrue(Platform.forcedChunks(level).contains(own),
+            "removing a ticking area let go of the chunk the game test had forced.");
         BedrockLines.run(helper, "tickingarea remove t_circle_" + tag);
 
         if (AddonEntities.typeOf("tp:ember") == null) {

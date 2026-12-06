@@ -2741,43 +2741,82 @@ public final class Platform {
         *///?}
     }
 
+    /** Holds a chunk for an add-on entity that ticks the world around it. */
+    public static final ChunkHold HELD = new ChunkHold("mcaddon_held");
+
     /**
-     * The reason a chunk stays loaded and ticking while this mod is holding it.
+     * One reason a chunk stays loaded and ticking while this mod holds it, apart from every other.
      *
-     * Deliberately not the one `/forceload` uses: that one is written into the saved world, so a
-     * server that stopped while a chunk was held would keep it loaded for good, with nothing left in
-     * the game able to say why. This one is forgotten when the server stops.
+     * Each reason is a ticket type of its own, because the game keeps one ticket of a type on a
+     * chunk, and letting go of a type shared with something else would let go of that too. For the
+     * same reason the holds of one reason on a chunk are counted, and the ticket goes with the last
+     * of them. None is
+     * the ticket `/forceload` uses: that one is shared with the game, a game test and every data pack,
+     * and is written into the saved world, so a server that stopped while a chunk was held would keep
+     * it loaded for good. These are forgotten when the server stops.
      */
-    //? if >=26 {
-    private static final net.minecraft.server.level.TicketType HELD =
-        new net.minecraft.server.level.TicketType(net.minecraft.server.level.TicketType.NO_TIMEOUT,
-            net.minecraft.server.level.TicketType.FLAG_LOADING
-                | net.minecraft.server.level.TicketType.FLAG_SIMULATION);
-    //?} else {
-    /*private static final net.minecraft.server.level.TicketType<net.minecraft.world.level.ChunkPos>
-        HELD = net.minecraft.server.level.TicketType.create("mcaddon_held",
-            java.util.Comparator.comparingLong(net.minecraft.world.level.ChunkPos::toLong));
-    *///?}
+    public static final class ChunkHold {
+        /** Chunks a ticket covers around the one it names, matching what a forced chunk gets. */
+        private static final int RADIUS = 2;
 
-    /** Chunks a ticket covers around the one it names, matching what a forced chunk gets. */
-    private static final int HELD_RADIUS = 2;
+        private final Map<ServerLevel, it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap> holds =
+            java.util.Collections.synchronizedMap(new java.util.WeakHashMap<>());
 
-    /** Keeps one chunk loaded and ticking until it is let go of again. */
-    public static void holdChunk(ServerLevel level, net.minecraft.world.level.ChunkPos at) {
         //? if >=26 {
-        level.getChunkSource().addTicketWithRadius(HELD, at, HELD_RADIUS);
+        private final net.minecraft.server.level.TicketType type;
         //?} else {
-        /*level.getChunkSource().addRegionTicket(HELD, at, HELD_RADIUS, at);
+        /*private final net.minecraft.server.level.TicketType<net.minecraft.world.level.ChunkPos> type;
         *///?}
-    }
 
-    /** Lets go of a held chunk, which loads and ticks on its own terms again. */
-    public static void releaseChunk(ServerLevel level, net.minecraft.world.level.ChunkPos at) {
-        //? if >=26 {
-        level.getChunkSource().removeTicketWithRadius(HELD, at, HELD_RADIUS);
-        //?} else {
-        /*level.getChunkSource().removeRegionTicket(HELD, at, HELD_RADIUS, at);
-        *///?}
+        public ChunkHold(String name) {
+            //? if >=26 {
+            type = new net.minecraft.server.level.TicketType(net.minecraft.server.level.TicketType.NO_TIMEOUT,
+                net.minecraft.server.level.TicketType.FLAG_LOADING
+                    | net.minecraft.server.level.TicketType.FLAG_SIMULATION);
+            //?} else {
+            /*type = net.minecraft.server.level.TicketType.create(name,
+                java.util.Comparator.comparingLong(net.minecraft.world.level.ChunkPos::toLong));
+            *///?}
+        }
+
+        /** Keeps one chunk loaded and ticking until it is let go of again. */
+        public void hold(ServerLevel level, net.minecraft.world.level.ChunkPos at) {
+            if (counts(level).addTo(chunkKey(at.x(), at.z()), 1) > 0) return;
+            //? if >=26 {
+            level.getChunkSource().addTicketWithRadius(type, at, RADIUS);
+            //?} else {
+            /*level.getChunkSource().addRegionTicket(type, at, RADIUS, at);
+            *///?}
+        }
+
+        /** Lets go of a held chunk, which loads and ticks on its own terms again. */
+        public void release(ServerLevel level, net.minecraft.world.level.ChunkPos at) {
+            it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap counts = counts(level);
+            long key = chunkKey(at.x(), at.z());
+            int before = counts.addTo(key, -1);
+            if (before > 1) return;
+            counts.remove(key);
+            if (before < 1) return;
+            //? if >=26 {
+            level.getChunkSource().removeTicketWithRadius(type, at, RADIUS);
+            //?} else {
+            /*level.getChunkSource().removeRegionTicket(type, at, RADIUS, at);
+            *///?}
+        }
+
+        private it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap counts(ServerLevel level) {
+            return holds.computeIfAbsent(level, ignored -> new it.unimi.dsi.fastutil.longs.Long2IntOpenHashMap());
+        }
+
+        public boolean holds(ServerLevel level, net.minecraft.world.level.ChunkPos at) {
+            //? if >=26 {
+            return level.getDataStorage().computeIfAbsent(net.minecraft.world.level.TicketStorage.TYPE)
+                .getTickets(at.pack()).stream().anyMatch(ticket -> ticket.getType() == type);
+            //?} else {
+            /*return level.getChunkSource().chunkMap.getDistanceManager().getTicketDebugString(at.toLong())
+                .contains(type.toString());
+            *///?}
+        }
     }
 
     /**
