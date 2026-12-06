@@ -48,7 +48,7 @@ public final class Summons {
      */
     public static void registerCommand(CommandDispatcher<CommandSourceStack> dispatcher) {
         dispatcher.register(Commands.literal("summon")
-            .requires(source -> Platform.allowedAt(source, 1))
+            .requires(Platform.requiring(1))
             .then(Commands.argument("entityType", IdentifierArgument.id())
                 .executes(Summons::summon)
                 .then(Commands.argument("spawnPos", Vec3Argument.vec3())

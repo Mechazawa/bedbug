@@ -34,7 +34,7 @@ public final class ScriptCommand {
 
     public static void registerCommand(CommandDispatcher<CommandSourceStack> dispatcher) {
         dispatcher.register(Commands.literal("script")
-            .requires(source -> Platform.allowedAt(source, 2))
+            .requires(Platform.requiring(2))
             .then(Commands.literal("debugger")
                 .then(Commands.literal("listen")
                     .then(Commands.argument("port", IntegerArgumentType.integer(0, 65535))

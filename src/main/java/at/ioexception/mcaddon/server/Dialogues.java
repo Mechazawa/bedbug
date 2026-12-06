@@ -103,7 +103,7 @@ public final class Dialogues {
      */
     public static void registerCommand(CommandDispatcher<CommandSourceStack> dispatcher) {
         dispatcher.register(Commands.literal("dialogue")
-            .requires(source -> Platform.allowedAt(source, 1))
+            .requires(Platform.requiring(1))
             .then(Commands.literal("open")
                 .then(Commands.argument("npc", EntityArgument.entity())
                     .then(Commands.argument("player", EntityArgument.players())

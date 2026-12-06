@@ -2,14 +2,26 @@ package at.ioexception.mcaddon.server;
 
 import at.ioexception.mcaddon.platform.Platform;
 import com.mojang.brigadier.CommandDispatcher;
+import com.mojang.brigadier.ParseResults;
 import com.mojang.brigadier.arguments.StringArgumentType;
-import com.mojang.brigadier.context.CommandContext;
+import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.suggestion.Suggestions;
 import com.mojang.brigadier.suggestion.SuggestionsBuilder;
 import com.mojang.brigadier.tree.CommandNode;
 import net.minecraft.commands.CommandBuildContext;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
+//? if >=26.4 {
+/*import com.mojang.brigadier.Command;
+import com.mojang.brigadier.RedirectModifier;
+import com.mojang.brigadier.suggestion.SuggestionProvider;
+import net.minecraft.commands.CommandBox;
+import net.minecraft.commands.ParseContext;
+import net.minecraft.commands.arguments.StringArgument;
+import net.minecraft.commands.suggestions.ServerOnlyCustomSuggestion;
+import net.minecraft.server.permissions.PermissionProviderCheck;
+import java.util.function.Predicate;
+*///?}
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.commands.ExecuteCommand;
 
@@ -31,9 +43,25 @@ import java.util.concurrent.CompletableFuture;
  * editions have a command of one name, such as `particle`, this tree holds Bedrock's.
  */
 public final class BedrockTree {
+    //? if >=26.4 {
+    /*/^*
+     * One per command set, which the game builds again on every data pack reload.
+     *
+     * From 26.4 the game keeps no tree of its own once it has converted it, so the tree registration
+     * builds is tied to the command set as the set's constructor returns, on the same thread.
+     ^/
+    private static final Map<Commands, BedrockTree> BY_COMMANDS = Collections.synchronizedMap(new WeakHashMap<>());
+    private static final ThreadLocal<BedrockTree> REGISTERED = new ThreadLocal<>();
+
+    /^* The requirement a node built with no `requires` carries, which needs no permission. ^/
+    private static final Predicate<?> UNRESTRICTED = Commands.literal("unrestricted").getRequirement();
+
+    private CommandDispatcher<ParseContext> parsing;
+    *///?} else {
     /** One per Java tree, which the game builds again on every data pack reload. */
     private static final Map<CommandDispatcher<CommandSourceStack>, BedrockTree> BY_JAVA_TREE =
         Collections.synchronizedMap(new WeakHashMap<>());
+    //?}
 
     /**
      * Commands Bedrock and Java share a name and some forms of, where Bedrock adds forms of its own:
@@ -50,25 +78,39 @@ public final class BedrockTree {
     private static final Set<String> MERGED_FORMS = Set.of("structure");
 
     private final CommandDispatcher<CommandSourceStack> bedrock = new CommandDispatcher<>();
+    private final CommandDispatcher<CommandSourceStack> java;
     private boolean holdsJava;
 
-    private BedrockTree() {
+    private BedrockTree(CommandDispatcher<CommandSourceStack> java) {
+        this.java = java;
     }
 
     /** Builds the tree for this Java tree and puts `/bedrock` into the Java one. */
     public static void register(CommandDispatcher<CommandSourceStack> java, CommandBuildContext context) {
-        BedrockTree tree = new BedrockTree();
+        BedrockTree tree = new BedrockTree(java);
         BedrockCommands.register(tree.bedrock);
-        SHARED.forEach(name -> tree.alongsideJava(name, java));
+        SHARED.forEach(tree::alongsideJava);
+        //? if >=26.4 {
+        /*ExecuteCommand.register(tree.bedrock);
+        REGISTERED.set(tree);
+        *///?} else {
         ExecuteCommand.register(tree.bedrock, context);
         BY_JAVA_TREE.put(java, tree);
+        //?}
 
         // Two is the level Java runs a function at, so a data pack's function may run a Bedrock
         // line, and each command the line names asks for its own level on top of that.
         java.register(Commands.literal("bedrock")
-            .requires(source -> Platform.allowedAt(source, 1))
+            .requires(Platform.requiring(1))
+            //? if >=26.4 {
+            /*.then(Commands.argument("line", StringArgument.greedyString())
+                .suggests(((ServerOnlyCustomSuggestion) (server, command, builder) ->
+                    of(server).suggest(command.getSource(), builder)).toBrigadier())
+            *///?} else {
             .then(Commands.argument("line", StringArgumentType.greedyString())
-                .suggests(BedrockTree::suggest)
+                .suggests((command, builder) -> of(command.getSource().getServer())
+                    .suggest(command.getSource(), builder))
+            //?}
                 .executes(Platform.runningLine((command, source, topLevel) -> {
                     String written = StringArgumentType.getString(command, "line");
                     boolean typed = topLevel && command.getInput().startsWith("bedrock ");
@@ -84,7 +126,7 @@ public final class BedrockTree {
      * leaving out a form this tree builds a whole Bedrock version of, such as `place jigsaw`, and
      * merging one this tree only extends, which is `place structure`.
      */
-    private void alongsideJava(String name, CommandDispatcher<CommandSourceStack> java) {
+    private void alongsideJava(String name) {
         CommandNode<CommandSourceStack> ours = bedrock.getRoot().getChild(name);
         CommandNode<CommandSourceStack> javas = java.getRoot().getChild(name);
         if (ours == null || javas == null) return;
@@ -93,13 +135,86 @@ public final class BedrockTree {
             .forEach(ours::addChild);
     }
 
-    /** The tree a translated line is read against on this server. */
-    public static CommandDispatcher<CommandSourceStack> of(MinecraftServer server) {
-        CommandDispatcher<CommandSourceStack> java = server.getCommands().getDispatcher();
-        BedrockTree tree = BY_JAVA_TREE.get(java);
-        if (tree == null) throw new IllegalStateException("No Bedrock command tree was built beside Java's.");
-        return tree.holding(java);
+    //? if >=26.4 {
+    /*/^* Ties the tree registration just built to the command set it was built for. ^/
+    public static void built(Commands commands) {
+        BedrockTree tree = REGISTERED.get();
+        REGISTERED.remove();
+        if (tree != null) BY_COMMANDS.put(commands, tree);
     }
+    *///?}
+
+    /** The tree a translated line is read against on this server. */
+    public static BedrockTree of(MinecraftServer server) {
+        //? if >=26.4 {
+        /*BedrockTree tree = BY_COMMANDS.get(server.getCommands());
+        *///?} else {
+        BedrockTree tree = BY_JAVA_TREE.get(server.getCommands().getDispatcher());
+        //?}
+        if (tree == null) throw new IllegalStateException("No Bedrock command tree was built beside Java's.");
+        return tree;
+    }
+
+    /** A script's own command, which only a Bedrock line can name. */
+    public synchronized void register(LiteralArgumentBuilder<CommandSourceStack> command) {
+        holding().register(command);
+        //? if >=26.4 {
+        /*parsing = null;
+        *///?}
+    }
+
+    /**
+     * The line read for this source.
+     *
+     * From 26.4 a line is read against a copy of the tree whose nodes ask what the line is parsed
+     * for, and the context comes back holding that in place of the source, as Java's own does.
+     */
+    @SuppressWarnings("unchecked")
+    public ParseResults<CommandSourceStack> parse(String line, CommandSourceStack source) {
+        //? if >=26.4 {
+        /*return (ParseResults<CommandSourceStack>) (ParseResults<?>) parsing().parse(line, ParseContext.of(source));
+        *///?} else {
+        return holding().parse(line, source);
+        //?}
+    }
+
+    //? if >=26.4 {
+    /*private synchronized CommandDispatcher<ParseContext> parsing() {
+        if (parsing == null) parsing = new Converter().convert(holding());
+        return parsing;
+    }
+
+    /^*
+     * The game's own conversion with every node's suggestions kept, which suggest from fixed lists
+     * and never ask the source, so a Bedrock word is still suggested.
+     ^/
+    private static final class Converter extends CommandBox.NodeConverter<CommandSourceStack, ParseContext> {
+        @Override
+        protected Predicate<ParseContext> convert(Predicate<CommandSourceStack> requirement) {
+            if (requirement instanceof PermissionProviderCheck<?> check) return check.cast();
+            if (requirement == UNRESTRICTED) return null;
+            throw new UnsupportedOperationException("A Bedrock command node asks for more than a permission.");
+        }
+
+        @Override
+        @SuppressWarnings("unchecked")
+        protected Command<ParseContext> convert(Command<CommandSourceStack> command) {
+            return (Command<ParseContext>) (Command<?>) command;
+        }
+
+        @Override
+        @SuppressWarnings("unchecked")
+        protected RedirectModifier<ParseContext> convert(RedirectModifier<CommandSourceStack> modifier) {
+            return (RedirectModifier<ParseContext>) (RedirectModifier<?>) modifier;
+        }
+
+        @Override
+        @SuppressWarnings("unchecked")
+        protected SuggestionProvider<ParseContext> convert(SuggestionProvider<CommandSourceStack> suggestions) {
+            return (SuggestionProvider<ParseContext>) (SuggestionProvider<?>) suggestions;
+        }
+    }
+    *///?}
 
     /**
      * This tree with every command of Java's beside Bedrock's own.
@@ -107,7 +222,7 @@ public final class BedrockTree {
      * Java's are added the first time a line is read rather than as the trees are built, because
      * other mods register theirs into Java's tree after this mod has.
      */
-    private synchronized CommandDispatcher<CommandSourceStack> holding(CommandDispatcher<CommandSourceStack> java) {
+    private synchronized CommandDispatcher<CommandSourceStack> holding() {
         if (holdsJava) return bedrock;
         holdsJava = true;
 
@@ -118,11 +233,20 @@ public final class BedrockTree {
         return bedrock;
     }
 
-    /** What comes next in a Bedrock line, in the words this tree knows. */
-    private static CompletableFuture<Suggestions> suggest(CommandContext<CommandSourceStack> command,
-        SuggestionsBuilder builder) {
-        CommandDispatcher<CommandSourceStack> tree = of(command.getSource().getServer());
-        return tree.getCompletionSuggestions(tree.parse(builder.getRemaining(), command.getSource()))
+    /**
+     * What comes next in a Bedrock line, in the words this tree knows.
+     *
+     * From 26.4 the game asks with what the line is typed for, which reads a line as well.
+     */
+    //? if >=26.4 {
+    /*private CompletableFuture<Suggestions> suggest(ParseContext typedFor, SuggestionsBuilder builder) {
+        CommandDispatcher<ParseContext> tree = parsing();
+        return tree.getCompletionSuggestions(tree.parse(builder.getRemaining(), typedFor))
+    *///?} else {
+    private CompletableFuture<Suggestions> suggest(CommandSourceStack source, SuggestionsBuilder builder) {
+        CommandDispatcher<CommandSourceStack> tree = holding();
+        return tree.getCompletionSuggestions(tree.parse(builder.getRemaining(), source))
+    //?}
             .thenApply(found -> {
                 SuggestionsBuilder shifted = builder.createOffset(builder.getStart() + found.getRange().getStart());
                 found.getList().forEach(suggestion -> shifted.suggest(suggestion.getText(), suggestion.getTooltip()));

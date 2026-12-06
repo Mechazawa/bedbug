@@ -111,7 +111,7 @@ public final class StructureCommand {
                 .then(Commands.literal("memory").executes(StructureCommand::save).then(savedBlocks)));
 
         dispatcher.register(Commands.literal("structure")
-            .requires(source -> Platform.allowedAt(source, 1))
+            .requires(Platform.requiring(1))
             .then(Commands.literal("save")
                 .then(Commands.argument("name", StringArgumentType.string())
                     .then(Commands.argument("from", BlockPosArgument.blockPos()).then(corners))))
@@ -139,14 +139,14 @@ public final class StructureCommand {
             Math.abs(from.getY() - to.getY()) + 1, Math.abs(from.getZ() - to.getZ()) + 1);
 
         StructureTemplateManager manager = Platform.structureTemplates(command.getSource().getServer());
-        StructureTemplate template = manager.getOrCreate(id);
-        Platform.fillFromWorld(template, command.getSource().getLevel(), corner, size,
+        StructureTemplate template = Platform.captured(command.getSource().getLevel(), corner, size,
             flag(command, "includeEntities", true));
         if (!flag(command, "includeBlocks", true)) {
             CompoundTag saved = template.save(new CompoundTag());
             saved.put("blocks", new ListTag());
-            Platform.loadTemplate(template, saved);
+            template = Platform.templateOf(saved);
         }
+        Platform.storeTemplate(manager, id, template);
         if (typed(command, "disk") && !manager.save(id)) return failed(command, "The structure could not be written.");
 
         command.getSource().sendSuccess(() -> Component.literal("Saved the structure " + id + "."), true);

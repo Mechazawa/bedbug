@@ -39,7 +39,7 @@ public final class Rides {
 
     public static void registerCommand(CommandDispatcher<CommandSourceStack> dispatcher) {
         dispatcher.register(Commands.literal("ride")
-            .requires(source -> Platform.allowedAt(source, 1))
+            .requires(Platform.requiring(1))
             .then(Commands.argument("targets", EntityArgument.entities())
                 .then(Commands.literal("start_riding")
                     .then(Commands.argument("ride", EntityArgument.entity())

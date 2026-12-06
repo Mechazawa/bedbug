@@ -52,7 +52,7 @@ public final class PlayerAimAssists {
      */
     public static void registerCommand(CommandDispatcher<CommandSourceStack> dispatcher) {
         dispatcher.register(Commands.literal("aimassist")
-            .requires(source -> Platform.allowedAt(source, 1))
+            .requires(Platform.requiring(1))
             .then(Commands.argument("players", EntityArgument.players())
                 .then(Commands.literal("clear").executes(command -> {
                     Collection<ServerPlayer> players = EntityArgument.getPlayers(command, "players");

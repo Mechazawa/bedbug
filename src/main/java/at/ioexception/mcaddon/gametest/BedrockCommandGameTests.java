@@ -677,7 +677,7 @@ public final class BedrockCommandGameTests {
 
     private static boolean ruleIsOn(MinecraftServer server, String rule) {
         try {
-            return server.getCommands().getDispatcher().execute("gamerule " + rule,
+            return Platform.runJava(server, "gamerule " + rule,
                 server.createCommandSourceStack().withSuppressedOutput()) != 0;
         } catch (com.mojang.brigadier.exceptions.CommandSyntaxException unknown) {
             throw new IllegalStateException(rule + " is no rule.", unknown);

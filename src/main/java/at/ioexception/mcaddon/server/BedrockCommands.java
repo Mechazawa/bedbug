@@ -23,9 +23,14 @@ import com.mojang.brigadier.builder.LiteralArgumentBuilder;
 import com.mojang.brigadier.builder.RequiredArgumentBuilder;
 import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.context.ParsedCommandNode;
+import com.mojang.brigadier.suggestion.SuggestionProvider;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
+//? if >=26.4 {
+/*import net.minecraft.commands.suggestions.SuggestionContext;
+*///?} else {
 import net.minecraft.commands.SharedSuggestionProvider;
+//?}
 import net.minecraft.commands.arguments.EntityArgument;
 import net.minecraft.commands.arguments.IdentifierArgument;
 import net.minecraft.commands.arguments.coordinates.Vec3Argument;
@@ -69,6 +74,16 @@ public final class BedrockCommands {
     }
 
     /** Into the tree a Bedrock line is read against, which is not Java's own. */
+    /** Suggests whichever of the names the word typed so far starts. */
+    private static SuggestionProvider<CommandSourceStack> suggesting(
+        java.util.function.Supplier<Iterable<String>> names) {
+        //? if >=26.4 {
+        /*return (command, builder) -> SuggestionContext.suggest(names.get(), builder);
+        *///?} else {
+        return (command, builder) -> SharedSuggestionProvider.suggest(names.get(), builder);
+        //?}
+    }
+
     public static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
         Dialogues.registerCommand(dispatcher);
 
@@ -84,7 +99,7 @@ public final class BedrockCommands {
                     StringArgumentType.getString(command, "id"), ""))));
 
         dispatcher.register(Commands.literal("playanimation")
-            .requires(source -> Platform.allowedAt(source, 1))
+            .requires(Platform.requiring(1))
             .then(Commands.argument("targets", EntityArgument.entities())
                 .then(Commands.argument("animation", StringArgumentType.string())
                     .executes(command -> playAnimation(command, 0))
@@ -101,14 +116,14 @@ public final class BedrockCommands {
 
         // Bedrock toggles between clear and raining, which is the pair Java's own command names.
         dispatcher.register(Commands.literal("toggledownfall")
-            .requires(source -> Platform.allowedAt(source, 1))
+            .requires(Platform.requiring(1))
             .executes(command -> toggleDownfall(command.getSource())));
 
         // Bedrock sends a player on to another server and Java carries the same instruction as a
         // packet rather than as a command. The port a line leaves out is the edition's own default,
         // which is Java's rather than Bedrock's: a Java client sent to 19132 reaches nothing.
         dispatcher.register(Commands.literal("transfer")
-            .requires(source -> Platform.allowedAt(source, 3))
+            .requires(Platform.requiring(3))
             .then(Commands.argument("targets", EntityArgument.players())
                 .then(Commands.argument("server", StringArgumentType.string())
                     .executes(command -> transfer(command, DEFAULT_JAVA_PORT))
@@ -118,7 +133,7 @@ public final class BedrockCommands {
 
         // Java's `/spawnpoint` gives a player a respawn point and has no form taking one away.
         dispatcher.register(Commands.literal("clearspawnpoint")
-            .requires(source -> Platform.allowedAt(source, 1))
+            .requires(Platform.requiring(1))
             .executes(command ->
                 clearSpawnPoint(List.of(command.getSource().getPlayerOrException())))
             .then(Commands.argument("player", EntityArgument.players())
@@ -144,7 +159,7 @@ public final class BedrockCommands {
         // A pack's effects are emitters rather than single particles, which Java's own `/particle`
         // knows nothing of, so this answers for those and hands any other particle to Java's.
         dispatcher.register(Commands.literal("particle")
-            .requires(source -> Platform.allowedAt(source, 1))
+            .requires(Platform.requiring(1))
             .then(Commands.argument("effect", StringArgumentType.string())
                 .executes(command -> particle(command, null))
                 .then(Commands.argument("position", net.minecraft.commands.arguments.coordinates.Vec3Argument.vec3())
@@ -156,7 +171,7 @@ public final class BedrockCommands {
         // string stops at the colon. Greedy is what lets `vn:become_angry` through unquoted, which
         // is how Bedrock writes it, and nothing follows the event for greed to swallow.
         dispatcher.register(Commands.literal("event")
-            .requires(source -> Platform.allowedAt(source, 1))
+            .requires(Platform.requiring(1))
             .then(Commands.literal("entity")
                 .then(Commands.argument("targets", EntityArgument.entities())
                     .then(Commands.argument("event", StringArgumentType.greedyString())
@@ -184,12 +199,11 @@ public final class BedrockCommands {
      */
     private static void registerFog(CommandDispatcher<CommandSourceStack> dispatcher) {
         dispatcher.register(Commands.literal("fog")
-            .requires(source -> Platform.allowedAt(source, 1))
+            .requires(Platform.requiring(1))
             .then(Commands.argument("targets", EntityArgument.players())
                 .then(Commands.literal("push")
                     .then(Commands.argument("fogId", IdentifierArgument.id())
-                        .suggests((command, builder) -> SharedSuggestionProvider.suggest(
-                            AddonFogs.all().keySet(), builder))
+                        .suggests(suggesting(() -> AddonFogs.all().keySet()))
                         .then(Commands.argument("userId", StringArgumentType.string())
                             .executes(BedrockCommands::pushFog))))
                 .then(Commands.literal("pop")
@@ -208,7 +222,7 @@ public final class BedrockCommands {
      */
     private static void registerHud(CommandDispatcher<CommandSourceStack> dispatcher) {
         dispatcher.register(Commands.literal("hud")
-            .requires(source -> Platform.allowedAt(source, 1))
+            .requires(Platform.requiring(1))
             .then(Commands.argument("targets", EntityArgument.players())
                 .then(hudVisibility("hide", PlayerHuds::hide))
                 .then(hudVisibility("reset", PlayerHuds::reset))));
@@ -234,7 +248,7 @@ public final class BedrockCommands {
                 .then(Commands.literal("disabled").executes(command -> queryInput(command, permission, false))));
         }
         dispatcher.register(Commands.literal("inputpermission")
-            .requires(source -> Platform.allowedAt(source, 1))
+            .requires(Platform.requiring(1))
             .then(Commands.literal("set").then(set))
             .then(Commands.literal("query").then(query)));
     }
@@ -251,7 +265,7 @@ public final class BedrockCommands {
             set.then(Commands.literal(scheme.bedrockName()).executes(command -> setControlScheme(command, scheme)));
         }
         dispatcher.register(Commands.literal("controlscheme")
-            .requires(source -> Platform.allowedAt(source, 1))
+            .requires(Platform.requiring(1))
             .then(Commands.argument("targets", EntityArgument.players())
                 .then(set)
                 .then(Commands.literal("clear").executes(command -> {
@@ -330,7 +344,7 @@ public final class BedrockCommands {
      */
     private static void registerCamera(CommandDispatcher<CommandSourceStack> dispatcher) {
         dispatcher.register(Commands.literal("camera")
-            .requires(source -> Platform.allowedAt(source, 1))
+            .requires(Platform.requiring(1))
             .then(Commands.argument("targets", EntityArgument.players())
                 .then(Commands.literal("clear").executes(command -> toPlayers(command, player -> {
                     PlayerCameras.clear(player);
@@ -352,8 +366,7 @@ public final class BedrockCommands {
                 .then(Commands.literal("set")
                     // A preset carries a namespace, which Brigadier's own word argument stops at.
                     .then(Commands.argument("preset", IdentifierArgument.id())
-                        .suggests((command, builder) -> SharedSuggestionProvider.suggest(
-                            AddonCameras.names(), builder))
+                        .suggests(suggesting(() -> AddonCameras.names()))
                         .executes(BedrockCommands::camera)
                         .then(cameraPosition())
                         .then(cameraRotation())
@@ -364,8 +377,7 @@ public final class BedrockCommands {
                         .then(Commands.literal("ease")
                             .then(Commands.argument("seconds", FloatArgumentType.floatArg(0))
                                 .then(Commands.argument("easeType", StringArgumentType.word())
-                                    .suggests((command, builder) -> SharedSuggestionProvider.suggest(
-                                        Easing.names(), builder))
+                                    .suggests(suggesting(() -> Easing.names()))
                                     .executes(BedrockCommands::camera)
                                     .then(cameraPosition())
                                     .then(cameraRotation())
@@ -398,8 +410,7 @@ public final class BedrockCommands {
                 })))
                 .then(Commands.literal("play_spline")
                     .then(Commands.argument("name", IdentifierArgument.id())
-                        .suggests((command, builder) -> SharedSuggestionProvider.suggest(
-                            AddonCameras.splineNames(), builder))
+                        .suggests(suggesting(() -> AddonCameras.splineNames()))
                         .executes(BedrockCommands::playSpline)))));
     }
 
@@ -419,7 +430,7 @@ public final class BedrockCommands {
             .then(Commands.argument("fovEaseTime", FloatArgumentType.floatArg(0))
                 .executes(BedrockCommands::fov)
                 .then(Commands.argument("fovEaseType", StringArgumentType.word())
-                    .suggests((command, builder) -> SharedSuggestionProvider.suggest(Easing.names(), builder))
+                    .suggests(suggesting(() -> Easing.names()))
                     .executes(BedrockCommands::fov)));
     }
 
@@ -516,7 +527,7 @@ public final class BedrockCommands {
 
     private static void registerCameraShake(CommandDispatcher<CommandSourceStack> dispatcher) {
         dispatcher.register(Commands.literal("camerashake")
-            .requires(source -> Platform.allowedAt(source, 1))
+            .requires(Platform.requiring(1))
             .then(Commands.literal("add")
                 .then(Commands.argument("targets", EntityArgument.players())
                     .executes(BedrockCommands::cameraShake)
@@ -525,8 +536,7 @@ public final class BedrockCommands {
                         .then(Commands.argument("seconds", FloatArgumentType.floatArg(0))
                             .executes(BedrockCommands::cameraShake)
                             .then(Commands.argument("shakeType", StringArgumentType.word())
-                                .suggests((command, builder) -> SharedSuggestionProvider.suggest(
-                                    SHAKE_KINDS, builder))
+                                .suggests(suggesting(() -> SHAKE_KINDS))
                                 .executes(BedrockCommands::cameraShake))))))
             .then(Commands.literal("stop")
                 .then(Commands.argument("targets", EntityArgument.players())

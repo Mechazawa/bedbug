@@ -87,7 +87,7 @@ public final class BedrockRules {
 
     public static void registerCommand(CommandDispatcher<CommandSourceStack> dispatcher) {
         LiteralArgumentBuilder<CommandSourceStack> gamerule = Commands.literal("gamerule")
-            .requires(source -> Platform.allowedAt(source, 1));
+            .requires(Platform.requiring(1));
         for (String rule : DEFAULTS.keySet()) {
             gamerule.then(Commands.literal(rule)
                 .executes(command -> {

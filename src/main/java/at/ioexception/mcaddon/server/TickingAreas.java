@@ -131,7 +131,7 @@ public final class TickingAreas {
 
     public static void registerCommand(CommandDispatcher<CommandSourceStack> dispatcher) {
         dispatcher.register(Commands.literal("tickingarea")
-            .requires(source -> Platform.allowedAt(source, 1))
+            .requires(Platform.requiring(1))
             .then(Commands.literal("add")
                 .then(named(Commands.argument("from", BlockPosArgument.blockPos())
                     .then(named(Commands.argument("to", BlockPosArgument.blockPos())))))

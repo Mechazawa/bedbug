@@ -26,7 +26,7 @@ final class PlacementWords {
 
     static RequiredArgumentBuilder<CommandSourceStack, Boolean> keepJigsaws(Run run) {
         return Commands.argument("keepJigsaws", BoolArgumentType.bool())
-            .requires(source -> Platform.allowedAt(source, 2))
+            .requires(Platform.requiring(2))
             .executes(command -> run.place(command, new JigsawSettings(keeps(command), false, true)))
             .then(Commands.argument("includeEntities", BoolArgumentType.bool())
                 .executes(command -> run.place(command, new JigsawSettings(keeps(command), includes(command), true)))
