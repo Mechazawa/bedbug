@@ -29,9 +29,11 @@ import java.util.Set;
  * the player, and so does Java once the camera has moved.
  *
  * `controlScheme` is the scheme a player starts on under this camera, or null for the locked one.
+ * `shown` is what of the player the camera draws.
  */
 public record CameraPreset(String identifier, String root, CameraView.Preset camera, Vec3 position, Float xRot,
-    Float yRot, boolean listensFromPlayer, CameraOrbit orbit, CameraTracking tracking, ControlScheme controlScheme) {
+    Float yRot, boolean listensFromPlayer, CameraOrbit orbit, CameraTracking tracking, ControlScheme controlScheme,
+    PlayerShown shown) {
 
     /** The fields a preset file states that this reads. Every other field is reported as it is read. */
     private static final Set<String> READ = Set.of(
@@ -39,7 +41,7 @@ public record CameraPreset(String identifier, String root, CameraView.Preset cam
         "radius", "view_offset", "entity_offset", "starting_rot_x", "starting_rot_y",
         "align_target_and_camera_forward", "rotation_speed", "snap_to_target", "horizontal_rotation_limit",
         "vertical_rotation_limit", "continue_targeting", "tracking_radius", "control_scheme",
-        "aim_assist");
+        "aim_assist", "player_effects", "extend_player_rendering");
 
     /** Null for a name that is no built-in preset. The namespace may be left off, and usually is. */
     public static CameraPreset builtIn(String written) {
@@ -48,7 +50,7 @@ public record CameraPreset(String identifier, String root, CameraView.Preset cam
         CameraView.Preset camera = CameraView.Preset.tryFrom(full);
         return camera == null ? null
             : new CameraPreset(full, full, camera, null, null, null, false, CameraOrbit.DEFAULT,
-                CameraTracking.DEFAULT, null);
+                CameraTracking.DEFAULT, null, PlayerShown.of(camera));
     }
 
     /**
@@ -99,7 +101,8 @@ public record CameraPreset(String identifier, String root, CameraView.Preset cam
             body.has("rot_y") ? Float.valueOf((float) Json.number(body, "rot_y", 0)) : yRot,
             body.has("listener") ? Json.text(body, "listener", "").equals("player") : listensFromPlayer,
             orbit.inheritedBy(body), tracking.inheritedBy(body),
-            body.has("control_scheme") ? ControlScheme.tryFrom(Json.text(body, "control_scheme", "")) : controlScheme);
+            body.has("control_scheme") ? ControlScheme.tryFrom(Json.text(body, "control_scheme", "")) : controlScheme,
+            shown.inheritedBy(body));
     }
 
     /**
@@ -129,6 +132,6 @@ public record CameraPreset(String identifier, String root, CameraView.Preset cam
         return new CameraView(camera, request.position() == null ? position : request.position(),
             request.xRot() == null ? xRot : request.xRot(), request.yRot() == null ? yRot : request.yRot(),
             request.facing(), request.seconds(), request.easing(), listensFromPlayer,
-            orbit.offsetBy(request.viewX(), request.viewY(), request.entityOffset()), tracking);
+            orbit.offsetBy(request.viewX(), request.viewY(), request.entityOffset()), tracking, shown);
     }
 }

@@ -11,13 +11,18 @@ import net.minecraft.world.phys.Vec3;
  * Where one frame's camera sits and which way it looks.
  *
  * `detached` is the game's own word for a camera that is away from the player's eyes, which is what
- * decides whether the player's own body is drawn.
+ * decides whether the player's own body is drawn. `roll` turns the view about its own forward axis,
+ * in degrees: a positive roll tilts the top of the view towards its right.
  */
-public record CameraPlacement(Vec3 position, float xRot, float yRot, boolean detached) {
+public record CameraPlacement(Vec3 position, float xRot, float yRot, boolean detached, float roll) {
+    public CameraPlacement(Vec3 position, float xRot, float yRot, boolean detached) {
+        this(position, xRot, yRot, detached, 0f);
+    }
+
     /**
      * Part of the way from here to another placement.
      *
-     * The yaw takes the short way round, so a turn from 350 to 10 passes through zero rather than
+     * The yaw and the roll take the short way round, so a turn from 350 to 10 passes through zero rather than
      * spinning the long way. A blend counts as detached whenever either end is, because the camera
      * is away from the eyes for every frame in between.
      */
@@ -28,7 +33,7 @@ public record CameraPlacement(Vec3 position, float xRot, float yRot, boolean det
                 position.z + (to.position().z - position.z) * progress),
             xRot + Mth.wrapDegrees(to.xRot() - xRot) * progress,
             yRot + Mth.wrapDegrees(to.yRot() - yRot) * progress,
-            detached || to.detached());
+            detached || to.detached(), roll + Mth.wrapDegrees(to.roll() - roll) * progress);
     }
 
     /**
@@ -39,7 +44,7 @@ public record CameraPlacement(Vec3 position, float xRot, float yRot, boolean det
         Vec3 towards = point.subtract(position);
         double across = Math.sqrt(towards.x * towards.x + towards.z * towards.z);
         return new CameraPlacement(position, (float) -Math.toDegrees(Math.atan2(towards.y, across)),
-            Mth.wrapDegrees((float) Math.toDegrees(Math.atan2(towards.z, towards.x)) - 90f), detached);
+            Mth.wrapDegrees((float) Math.toDegrees(Math.atan2(towards.z, towards.x)) - 90f), detached, roll);
     }
 
     /**
@@ -61,6 +66,6 @@ public record CameraPlacement(Vec3 position, float xRot, float yRot, boolean det
                 reach = Math.min(reach, hit.getLocation().distanceTo(centre));
             }
         }
-        return new CameraPlacement(centre.add(out.normalize().scale(reach)), xRot, yRot, detached);
+        return new CameraPlacement(centre.add(out.normalize().scale(reach)), xRot, yRot, detached, roll);
     }
 }

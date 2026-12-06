@@ -11,8 +11,9 @@ import net.minecraft.world.phys.Vec3;
  *
  * The test pack's `camera/splines/sweep.json` names `tp:sweep`: a linear path over eight seconds
  * from 0.5 121 0.5 ten blocks east and then ten up, turning from south to a pitch of 30 and a yaw
- * of 90. The script plays a Catmull-Rom curve through four points over eight seconds that ends at
- * 8.5 121 8.5 turned to a pitch of 10 and a yaw of -90.
+ * of 90 and rolling 40 degrees. The script plays a Catmull-Rom curve through four points over eight
+ * seconds that ends at 8.5 121 8.5 turned to a pitch of 10 and a yaw of -90. The roll is read off the
+ * view matrix the frame was drawn with.
  *
  * The camera is seen partway along the path, then stays where the path ends with the rotation of
  * the last key frame. A path runs on the client's clock, so each is long enough for a client
@@ -41,9 +42,11 @@ public final class SplineCameraClientGameTest implements FabricClientGameTest {
             Cameras.placed(context, SWEPT, 30, 90, "the end of tp:sweep");
             context.waitTicks(10);
             Cameras.placed(context, SWEPT, 30, 90, "tp:sweep half a second after it ended");
+            rolled(context, 40f, "the end of tp:sweep, whose last key frame rolls the view 40 degrees");
 
             world.getServer().runCommand("bedrock camera @a set minecraft:free pos 0.5 121 0.5 rot 0 0");
             Cameras.placed(context, new Vec3(0.5, 121, 0.5), 0, 0, "minecraft:free before the script's curve");
+            rolled(context, 0f, "minecraft:free set again after tp:sweep, which ends the spline and its roll");
             world.getServer().runCommand("bedrock execute as @a run scriptevent tp:camera_spline");
             Worlds.waitForClient(context, client -> Cameras.position(client).y > 122, Cameras.PATIENCE,
                 () -> "the script's curve rises over the platform and the camera was never seen above it; it is at "
@@ -59,5 +62,11 @@ public final class SplineCameraClientGameTest implements FabricClientGameTest {
                 "play_spline on a third person camera is refused, and /camera said: " + refused);
             world.getServer().runCommand("bedrock camera @a clear");
         }
+    }
+
+    private static void rolled(ClientGameTestContext context, float roll, String what) {
+        Worlds.waitForClient(context, client -> Math.abs(Cameras.roll(client) - roll) < 0.1f, Cameras.PATIENCE,
+            () -> "Expected the view under " + what + " rolled by " + roll + " degrees, and the frame was drawn"
+                + " rolled by " + Cameras.roll(Minecraft.getInstance()) + ".");
     }
 }

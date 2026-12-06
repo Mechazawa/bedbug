@@ -7,6 +7,8 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.decoration.ArmorStand;
 import net.minecraft.world.phys.Vec3;
+import org.joml.Matrix4f;
+import org.joml.Vector3f;
 
 import java.util.function.Function;
 
@@ -48,6 +50,20 @@ final class Cameras {
     static boolean turned(Minecraft client, float pitch, float yaw) {
         return Math.abs(Worlds.camera(client).xRot() - pitch) < DEGREES
             && Math.abs(Mth.wrapDegrees(Worlds.camera(client).yRot() - yaw)) < DEGREES;
+    }
+
+    /**
+     * How far the view the last frame was drawn with is turned about its forward axis, in degrees, a
+     * positive roll tilting the top of the view towards its right. It is read off the frame's view
+     * matrix against the unrolled view at the camera's own pitch and yaw.
+     */
+    static float roll(Minecraft client) {
+        Vector3f up = new Matrix4f(Worlds.frameCamera(client).viewRotationMatrix).transpose()
+            .transformDirection(new Vector3f(0f, 1f, 0f));
+        Vec3 drawn = new Vec3(up.x, up.y, up.z);
+        float pitch = Worlds.camera(client).xRot();
+        float yaw = Worlds.camera(client).yRot();
+        return (float) Math.toDegrees(Math.atan2(drawn.dot(right(yaw)), drawn.dot(up(pitch, yaw))));
     }
 
     static Vec3 position(Minecraft client) {
