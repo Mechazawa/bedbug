@@ -60,8 +60,13 @@ public record FossilFeature(BlockState ore, int maxEmptyCorners)
         String shape = SHAPES.get(random.nextInt(SHAPES.size()));
         Rotation rotation = Rotation.getRandom(random);
         StructureTemplateManager templates = Platform.structureTemplates(level.getLevel().getServer());
+        //? if >=26.4 {
+        /*StructureTemplate bones = templates.getOrEmpty(Identifier.withDefaultNamespace("fossil/" + shape));
+        StructureTemplate overlay = templates.getOrEmpty(Identifier.withDefaultNamespace("fossil/" + shape + "_coal"));
+        *///?} else {
         StructureTemplate bones = templates.getOrCreate(Identifier.withDefaultNamespace("fossil/" + shape));
         StructureTemplate overlay = templates.getOrCreate(Identifier.withDefaultNamespace("fossil/" + shape + "_coal"));
+        //?}
 
         Vec3i size = bones.getSize(rotation);
         BlockPos corner = bones.getZeroPositionWithTransform(origin.offset(-size.getX() / 2, 0, -size.getZ() / 2),

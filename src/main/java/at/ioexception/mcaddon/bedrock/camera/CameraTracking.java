@@ -61,7 +61,8 @@ public record CameraTracking(float rotationSpeed, boolean snapToTarget, float le
         if (reached && inside) {
             goal = wanted;
         } else if (continueTargeting) {
-            float yaw = turnsFreely() ? wanted.yRot() : initial.yRot() + Math.max(-leftLimit, Math.min(yawOff, rightLimit));
+            float yaw = turnsFreely() ? wanted.yRot()
+                : initial.yRot() + Math.max(-leftLimit, Math.min(yawOff, rightLimit));
             goal = new CameraPlacement(current.position(),
                 HORIZON - Math.max(lowestLimit, Math.min(elevation, highestLimit)), yaw, current.detached());
         } else {

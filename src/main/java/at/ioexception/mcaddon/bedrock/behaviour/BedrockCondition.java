@@ -67,6 +67,19 @@ public final class BedrockCondition implements LootItemCondition {
     public MapCodec<? extends LootItemCondition> codec() {
         return TYPE;
     }
+
+    //? if >=26.4 {
+    /*/^* Every Bedrock condition asks the world or the subject, so none is known before a roll. ^/
+    @Override
+    public Boolean constantValue(ConstantConditionEvaluationContext context) {
+        return null;
+    }
+
+    /^* A Bedrock condition names nothing the table's context has to carry. ^/
+    @Override
+    public void validate(net.minecraft.world.level.storage.loot.ValidationContext context) {
+    }
+    *///?}
     //?} else if >=1.21 {
     /*private static final net.minecraft.world.level.storage.loot.predicates.LootItemConditionType
         TYPE = new net.minecraft.world.level.storage.loot.predicates.LootItemConditionType(mapCodec());

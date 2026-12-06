@@ -10,7 +10,11 @@ import net.fabricmc.fabric.impl.biome.MultiNoiseSamplerHooks;
 import net.minecraft.core.Holder;
 import net.minecraft.world.level.biome.Biome;
 //? if >=26.3 {
-/*import net.minecraft.world.level.biome.BiomeResolver;
+/*//? if >=26.4 {
+/^import net.minecraft.world.level.biome.NoiseBiomeResolver;
+^///?} else {
+import net.minecraft.world.level.biome.BiomeResolver;
+//?}
 *///?}
 import net.minecraft.world.level.biome.Climate;
 import net.minecraft.world.level.biome.MultiNoiseBiomeSource;
@@ -54,7 +58,12 @@ public abstract class MultiNoiseBiomeSourceMixin {
 
     //? if >=26.3 {
     /*@ModifyReturnValue(method = {"createResolver", "createResolverForChunk"}, at = @At("RETURN"))
+    //? if >=26.4 {
+    /^private NoiseBiomeResolver mcaddon$replace(NoiseBiomeResolver chosen,
+        @Local(argsOnly = true) Climate.Sampler sampler) {
+    ^///?} else {
     private BiomeResolver mcaddon$replace(BiomeResolver chosen, @Local(argsOnly = true) Climate.Sampler sampler) {
+    //?}
         BiomeReplacements replacements = mcaddon$replacements();
         long seed = ((MultiNoiseSamplerHooks) (Object) sampler).fabric_getSeed();
         return (quartX, quartY, quartZ) ->

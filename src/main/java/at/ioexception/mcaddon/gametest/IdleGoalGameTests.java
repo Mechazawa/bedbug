@@ -530,8 +530,13 @@ public final class IdleGoalGameTests {
             if (!looking || window[1] >= 0) return;
 
             long now = helper.getLevel().getGameTime() - begun;
+            //? if >=26.4 {
+            /*net.minecraft.world.phys.Vec3 wanted = idler.getLookControl().getWantedPosition();
+            double bearing = Math.toDegrees(Math.atan2(-(wanted.x - idler.getX()), wanted.z - idler.getZ()));
+            *///?} else {
             double bearing = Math.toDegrees(Math.atan2(-(idler.getLookControl().getWantedX() - idler.getX()),
                 idler.getLookControl().getWantedZ() - idler.getZ()));
+            //?}
             if (window[0] < 0) {
                 window[0] = now;
             } else if (Double.isNaN(aim[0])) {

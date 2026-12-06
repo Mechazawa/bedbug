@@ -78,6 +78,13 @@ public final class BedrockFunction implements LootItemFunction {
     public MapCodec<? extends LootItemFunction> codec() {
         return TYPE;
     }
+
+    //? if >=26.4 {
+    /*/^* A Bedrock function names nothing the table's context has to carry. ^/
+    @Override
+    public void validate(net.minecraft.world.level.storage.loot.ValidationContext context) {
+    }
+    *///?}
     //?} else if >=1.21 {
     /*private static final net.minecraft.world.level.storage.loot.functions.LootItemFunctionType<BedrockFunction>
         TYPE = new net.minecraft.world.level.storage.loot.functions.LootItemFunctionType<>(mapCodec());
