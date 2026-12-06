@@ -173,6 +173,7 @@ public final class McAddonClient implements ClientModInitializer {
         AddonClientAssets.load();
         at.ioexception.mcaddon.client.render.ColourGrading.load();
         at.ioexception.mcaddon.client.render.EndFlash.load();
+        at.ioexception.mcaddon.client.render.SkyScattering.load();
         AddonEntities.all().keySet().stream().filter(PREPARED::add)
             .forEach(type -> Platform.registerEntityRenderer(cast(type), AddonEntityRenderer::new));
         at.ioexception.mcaddon.registry.AddonParticles.all().keySet().stream()

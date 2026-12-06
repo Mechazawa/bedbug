@@ -14,6 +14,7 @@ import net.minecraft.world.phys.Vec3;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.function.BiConsumer;
 
 /**
  * Which grade each biome takes, and the grade the frame is drawn with where the camera stands.
@@ -108,13 +109,23 @@ public final class ColourGrading {
             return current;
         }
 
+        GradeUniforms.Blend blend = new GradeUniforms.Blend();
+        weigh(level, camera, (biome, weight) -> blend.add(of(biome), weight));
+        current = blend.result();
+        return current;
+    }
+
+    /**
+     * Hands every biome around the camera its weight in a blend, once per quarter chunk it fills on
+     * the lattice.
+     */
+    static void weigh(ClientLevel level, Vec3 camera, BiConsumer<Holder<Biome>, Float> into) {
         double quartX = camera.x / 4 - 0.5;
         double quartY = camera.y / 4 - 0.5;
         double quartZ = camera.z / 4 - 0.5;
         int baseX = (int) Math.floor(quartX);
         int baseY = (int) Math.floor(quartY);
         int baseZ = (int) Math.floor(quartZ);
-        GradeUniforms.Blend blend = new GradeUniforms.Blend();
         for (int x = 0; x < 6; x++) {
             float weightX = weight(quartX - baseX, x);
             for (int y = 0; y < 6; y++) {
@@ -122,12 +133,10 @@ public final class ColourGrading {
                 for (int z = 0; z < 6; z++) {
                     float weight = weightY * weight(quartZ - baseZ, z);
                     if (weight <= 0) continue;
-                    blend.add(of(biomeOf(level, baseX - 2 + x, baseY - 2 + y, baseZ - 2 + z)), weight);
+                    into.accept(biomeOf(level, baseX - 2 + x, baseY - 2 + y, baseZ - 2 + z), weight);
                 }
             }
         }
-        current = blend.result();
-        return current;
     }
 
     /**
