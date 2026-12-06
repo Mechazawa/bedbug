@@ -7,14 +7,12 @@ import at.ioexception.mcaddon.state.WorldAddonList;
 import com.mojang.blaze3d.platform.NativeImage;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
 import net.fabricmc.fabric.api.client.screen.v1.Screens;
-import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.PauseScreen;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.client.gui.screens.worldselection.CreateWorldScreen;
-import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 
@@ -179,8 +177,7 @@ public final class AddonsScreen extends ColumnScreen {
             if (!Files.isRegularFile(file)) return AddonRow.unknownIcon();
             Identifier id = Platform.id("mcaddon", "addon_icon/" + Integer.toHexString(key.toString().hashCode()));
             try (InputStream stream = Files.newInputStream(file)) {
-                NativeImage image = NativeImage.read(stream);
-                Minecraft.getInstance().getTextureManager().register(id, new DynamicTexture(id::toString, image));
+                Platform.registerImage(id, NativeImage.read(stream));
                 return id;
             } catch (IOException | RuntimeException unreadable) {
                 return AddonRow.unknownIcon();
@@ -191,7 +188,7 @@ public final class AddonsScreen extends ColumnScreen {
     @Override
     public void removed() {
         icons.values().stream().filter(id -> !id.equals(AddonRow.unknownIcon()))
-            .forEach(Minecraft.getInstance().getTextureManager()::release);
+            .forEach(Platform::releaseImage);
         icons.clear();
         super.removed();
     }

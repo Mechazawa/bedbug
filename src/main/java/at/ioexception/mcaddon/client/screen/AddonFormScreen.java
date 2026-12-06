@@ -168,7 +168,7 @@ public final class AddonFormScreen extends Screen {
         // screen draws nothing of its own title. It stays put while the rest scrolls under it.
         StringWidget heading = addRenderableWidget(new StringWidget(left, 0, WIDGET_WIDTH, LINE_HEIGHT,
             heading(description), font));
-        addRenderableOnly(column.clip());
+        Platform.addRenderable(this, column.clip());
 
         for (JsonObject widget : elements()) {
             String type = Json.text(widget, "type", "label");
@@ -247,7 +247,7 @@ public final class AddonFormScreen extends Screen {
                 .bounds(left, 0, WIDGET_WIDTH, 20).build(), row));
             row += ROW_HEIGHT;
         }
-        addRenderableOnly(column.unclip());
+        Platform.addRenderable(this, column.unclip());
 
         int top = Math.max(TOP_MARGIN, (height - row) / 2);
         column.place(left, WIDGET_WIDTH, top, Math.min(height - BOTTOM_MARGIN, top + row), row);
@@ -276,7 +276,8 @@ public final class AddonFormScreen extends Screen {
                     font.lineHeight,
                     Component.literal(text).withStyle(style -> style.withColor(control.colour())), font));
             }
-            case "image" -> addRenderableOnly(Platform.renderable(painter -> PackUi.drawImage(painter, control)));
+            case "image" -> Platform.addRenderable(this,
+                Platform.renderable(painter -> PackUi.drawImage(painter, control)));
             case "button" -> {
                 JsonObject element = form.element(control.index());
                 Button unseen = Button.builder(Component.empty(), button -> pressItem(element))

@@ -2282,9 +2282,66 @@ public final class Platform {
         *///?}
     }
 
+    //? if >=26.4 {
+    /*private static final java.util.Map<Identifier, MadeImage> MADE_IMAGES = new java.util.HashMap<>();
+
+    /^*
+     * An image the client made while the game runs, with the texture uploaded from it. From 26.4 the
+     * texture manager never closes a texture it was handed, so its owner does.
+     ^/
+    private record MadeImage(com.mojang.blaze3d.platform.NativeImage pixels,
+        net.minecraft.client.renderer.texture.TextureResources texture) {
+        private void close() {
+            texture.close();
+            pixels.close();
+        }
+    }
+    *///?}
+
+    /**
+     * Hands the client an image it draws from by that id, in place of whatever the id named. The
+     * texture keeps the image. 1.21.5 gave a texture a label to be known by in debugging, and 26.4
+     * replaced the dynamic texture with a provider over a texture uploaded once.
+     */
+    public static void registerImage(Identifier id, com.mojang.blaze3d.platform.NativeImage image) {
+        net.minecraft.client.renderer.texture.TextureManager textures =
+            net.minecraft.client.Minecraft.getInstance().getTextureManager();
+        //? if >=26.4 {
+        /*net.minecraft.client.renderer.texture.TextureResources texture =
+            net.minecraft.client.renderer.texture.TextureResources.from2dImage(id::toString, image);
+        textures.registerProvider(id, new net.minecraft.client.renderer.texture.ExternalTextureProvider(texture));
+        java.util.Optional.ofNullable(MADE_IMAGES.put(id, new MadeImage(image, texture))).ifPresent(MadeImage::close);
+        *///?} elif >=1.21.5 {
+        textures.register(id, new net.minecraft.client.renderer.texture.DynamicTexture(id::toString, image));
+        //?} else {
+        /*textures.register(id, new net.minecraft.client.renderer.texture.DynamicTexture(image));
+        *///?}
+    }
+
+    /** Forgets an image {@link #registerImage} handed the client, and frees it. */
+    public static void releaseImage(Identifier id) {
+        net.minecraft.client.Minecraft.getInstance().getTextureManager().release(id);
+        //? if >=26.4 {
+        /*java.util.Optional.ofNullable(MADE_IMAGES.remove(id)).ifPresent(MadeImage::close);
+        *///?}
+    }
+
+    /** The pixels of an image {@link #registerImage} handed the client, or null where the id names none. */
+    public static com.mojang.blaze3d.platform.NativeImage madeImage(Identifier id) {
+        //? if >=26.4 {
+        /*return java.util.Optional.ofNullable(MADE_IMAGES.get(id)).map(MadeImage::pixels).orElse(null);
+        *///?} else {
+        return net.minecraft.client.Minecraft.getInstance().getTextureManager().getTexture(id)
+            instanceof net.minecraft.client.renderer.texture.DynamicTexture made ? made.getPixels() : null;
+        //?}
+    }
+
     /** Draws a layer of this mod's own over everything the heads-up display draws, every frame. */
     public static void drawOverHud(Identifier id, java.util.function.Consumer<Painter> layer) {
-        //? if >=26 {
+        //? if >=26.4 {
+        /*net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry.addLast(id, graphics ->
+            layer.accept(painter(graphics)));
+        *///?} elif >=26 {
         net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry.addLast(id, (graphics, delta) ->
             layer.accept(painter(graphics)));
         //?} else {
@@ -2296,7 +2353,20 @@ public final class Platform {
     /** Something a screen draws among its widgets through a painter. */
     public static net.minecraft.client.gui.components.Renderable renderable(
         java.util.function.Consumer<Painter> layer) {
+        //? if >=26.4 {
+        /*return graphics -> layer.accept(painter(graphics));
+        *///?} else {
         return (graphics, mouseX, mouseY, delta) -> layer.accept(painter(graphics));
+        //?}
+    }
+
+    /**
+     * Adds something a screen draws among its widgets, in the order it is added. 26.4 took the
+     * screen's own method for it away.
+     */
+    public static void addRenderable(net.minecraft.client.gui.screens.Screen screen,
+        net.minecraft.client.gui.components.Renderable renderable) {
+        ((at.ioexception.mcaddon.mixin.ScreenAccessor) screen).mcaddon$renderables().add(renderable);
     }
 
     //? if >=26 {
@@ -2328,12 +2398,35 @@ public final class Platform {
                 graphics.text(net.minecraft.client.Minecraft.getInstance().font, line, left, top, argb, true);
             }
 
+            /**
+             * 26.4 reads the point looked at from the pointer alone, so the turns the inventory works
+             * out from it are worked out here.
+             */
             @Override
             public void entity(LivingEntity entity, int left, int top, int right, int bottom, int size,
                 float lookX, float lookY) {
+                //? if >=26.4 {
+                /*float across = (float) Math.atan(-lookX / 40F) * 20F;
+                float down = (float) Math.atan(-lookY / 40F) * 20F;
+                org.joml.Quaternionf tilt = new org.joml.Quaternionf().rotateX(down * (float) (Math.PI / 180));
+                net.minecraft.client.renderer.entity.state.LivingEntityRenderState state =
+                    (net.minecraft.client.renderer.entity.state.LivingEntityRenderState)
+                        net.minecraft.client.Minecraft.getInstance().getEntityRenderDispatcher()
+                            .getRenderer(entity).createRenderState(entity, 1F);
+                state.shadowPieces.clear();
+                state.outlineColor = 0;
+                state.bodyRot = 180F + across;
+                state.yRot = across;
+                state.xRot = state.pose == net.minecraft.world.entity.Pose.FALL_FLYING ? 0F : -down;
+                state.boundingBoxHeight /= state.scale;
+                state.scale = 1F;
+                graphics.entity(state, size, new org.joml.Vector3f(0F, state.boundingBoxHeight / 2F + 0.0625F, 0F),
+                    new org.joml.Quaternionf().rotateZ((float) Math.PI).mul(tilt), tilt, left, top, right, bottom);
+                *///?} else {
                 net.minecraft.client.gui.screens.inventory.InventoryScreen.extractEntityInInventoryFollowsMouse(
                     graphics, left, top, right, bottom, size, 0.0625F,
                     (left + right) / 2F + lookX, (top + bottom) / 2F + lookY, entity);
+                //?}
             }
 
             @Override

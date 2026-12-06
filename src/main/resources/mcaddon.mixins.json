@@ -130,6 +130,7 @@
     "AttackMissMixin",
     "ModelBakeryMixin",
     "BlockStateModelLoaderMixin",
-    "ParticleCollisionAccessor"
+    "ParticleCollisionAccessor",
+    "ScreenAccessor"
   ]
 }

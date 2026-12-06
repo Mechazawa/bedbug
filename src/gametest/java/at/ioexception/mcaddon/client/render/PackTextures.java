@@ -1,8 +1,8 @@
 package at.ioexception.mcaddon.client.render;
 
 import at.ioexception.mcaddon.platform.Platform;
+import com.mojang.blaze3d.platform.NativeImage;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.resources.Identifier;
 
 import javax.imageio.ImageIO;
@@ -39,9 +39,8 @@ public final class PackTextures {
      */
     public static int colourAt(Identifier texture, int x, int y) {
         Minecraft client = Minecraft.getInstance();
-        if (client.getTextureManager().getTexture(texture) instanceof DynamicTexture made) {
-            return made.getPixels().getPixel(x, y);
-        }
+        NativeImage made = Platform.madeImage(texture);
+        if (made != null) return made.getPixel(x, y);
         try (InputStream stream = client.getResourceManager().getResource(texture).orElseThrow().open()) {
             return ImageIO.read(stream).getRGB(x, y);
         } catch (IOException unreadable) {
