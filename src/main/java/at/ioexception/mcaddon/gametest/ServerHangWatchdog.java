@@ -15,8 +15,12 @@ import org.slf4j.Logger;
 import org.slf4j.LoggerFactory;
 
 /**
- * Ends a game test server that has stopped ticking, with a thread dump, instead of letting it hold
- * a build until somebody cancels it.
+ * Ends a game test run that has stopped moving, with a thread dump, instead of letting it hold a
+ * build until somebody cancels it.
+ *
+ * Moving is a server tick ending and the set of unfinished tests changing. A server can tick on
+ * while a test never ends: Mojang's test waits for its chunks' entities to load before it starts,
+ * with no timeout, so a test whose chunks were let go of waits for good.
  *
  * It runs only where `mcaddon.serverHangMinutes` is set, which `runGameTest` alone does. The clock
  * starts at the first tick, so the game's startup is not measured.
@@ -46,8 +50,10 @@ public final class ServerHangWatchdog {
     }
 
     private void watch() {
-        long seen = 0;
-        long stillSince = System.nanoTime();
+        long seenTicks = 0;
+        long tickedAt = System.nanoTime();
+        List<GameTestInfo> seenTests = List.of();
+        long testsMovedAt = System.nanoTime();
         while (true) {
             try {
                 Thread.sleep(POLL);
@@ -55,37 +61,56 @@ public final class ServerHangWatchdog {
                 return;
             }
             long now = ticks.get();
-            if (now != seen || now == 0) {
-                seen = now;
-                stillSince = System.nanoTime();
-            } else if (Duration.ofNanos(System.nanoTime() - stillSince).compareTo(limit) >= 0) {
-                HangDump dump = HangDump.take();
-                String onStack = dump.classOnStack(getClass().getPackageName(), "GameTests").orElse("no test class");
-                dump.halt(LOGGER, "GAME TEST", "with " + onStack + " on a stack and running " + running()
-                    + ", no tick for " + limit.toSeconds() + " seconds", "Server thread");
+            if (now != seenTicks || now == 0) {
+                seenTicks = now;
+                tickedAt = System.nanoTime();
             }
+            List<GameTestInfo> tests = unfinished().orElse(seenTests);
+            if (!tests.equals(seenTests) || tests.isEmpty() || now == 0) {
+                seenTests = tests;
+                testsMovedAt = System.nanoTime();
+            }
+            if (stillFor(tickedAt)) halt("no tick", tests);
+            if (stillFor(testsMovedAt)) halt("no test finished", tests);
         }
     }
 
+    private boolean stillFor(long since) {
+        return Duration.ofNanos(System.nanoTime() - since).compareTo(limit) >= 0;
+    }
+
+    private void halt(String stopped, List<GameTestInfo> tests) {
+        HangDump dump = HangDump.take();
+        String onStack = dump.classOnStack(getClass().getPackageName(), "GameTests").orElse("no test class");
+        dump.halt(LOGGER, "GAME TEST", "with " + onStack + " on a stack, running " + named(tests, true)
+            + " and waiting to start " + named(tests, false) + ", " + stopped + " for "
+            + limit.toSeconds() + " seconds", "Server thread");
+    }
+
+    private static String named(List<GameTestInfo> tests, boolean started) {
+        return tests.stream()
+            .filter(test -> test.hasStarted() == started)
+            .map(GameTestInfo::toString)
+            .collect(Collectors.joining(", ", "[", "]"));
+    }
+
     /**
-     * The tests started and not finished, read off the ticker's private list from this thread, so a
-     * list changed meanwhile is answered by what went wrong reading it.
+     * The tests not finished, read off the ticker's private list from this thread, or nothing when
+     * the list changed while it was read.
      */
-    private static String running() {
+    private static Optional<List<GameTestInfo>> unfinished() {
         try {
             Field field = Arrays.stream(GameTestTicker.class.getDeclaredFields())
                 .filter(candidate -> Collection.class.isAssignableFrom(candidate.getType()))
                 .findFirst()
                 .orElseThrow();
             field.setAccessible(true);
-            List<?> tests = List.copyOf((Collection<?>) field.get(GameTestTicker.SINGLETON));
-            return tests.stream()
+            return Optional.of(List.copyOf((Collection<?>) field.get(GameTestTicker.SINGLETON)).stream()
                 .map(GameTestInfo.class::cast)
-                .filter(test -> test.hasStarted() && !test.isDone())
-                .map(GameTestInfo::toString)
-                .collect(Collectors.joining(", ", "[", "]"));
+                .filter(test -> !test.isDone())
+                .toList());
         } catch (ReflectiveOperationException | RuntimeException unread) {
-            return "tests that could not be read (" + unread + ")";
+            return Optional.empty();
         }
     }
 }

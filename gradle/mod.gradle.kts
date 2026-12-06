@@ -190,10 +190,10 @@ val installClientTestPack = installTestPackInto("installClientTestPack", "run/cl
 // Each run places its tests somewhere new, so a world kept between runs only ever grows.
 project.tasks.named("runGameTest") {
     dependsOn(installTestPack)
-    // How long `ServerHangWatchdog` lets the game test server go without a tick before it writes a
-    // thread dump and ends the run.
+    // How long `ServerHangWatchdog` lets the game test server go without a tick, or without a test
+    // finishing, before it writes a thread dump and ends the run.
     (this as JavaExec).systemProperty("mcaddon.serverHangMinutes",
-        project.findProperty("serverHangMinutes")?.toString() ?: "2")
+        project.findProperty("serverHangMinutes")?.toString() ?: "3")
     val world = project.layout.buildDirectory.dir("run/gameTest/world")
     doFirst { project.delete(world) }
 }
