@@ -23,6 +23,10 @@ import java.util.List;
  * opening commands set the reader's `tp.dialogue` score to one, "Feed it" adds a hundred and its
  * closing commands add ten, each naming the reader as `@initiator`, so a reader who opens the scene
  * and feeds the ember ends on 111.
+ *
+ * The NPC is a `tp:brute` without AI, which stays where it is summoned. A wisp does not: its
+ * `minecraft:teleport` runs every two to four seconds whatever `NoAI` says, and a jump whose target
+ * lies inside the stage's floor falls through to the ground far below, out of the player's reach.
  */
 public final class DialogueClientGameTest implements FabricClientGameTest {
     private static final Vec3 NPC = new Vec3(0.5, Stage.FLOOR + 1, 2.5);
@@ -33,9 +37,9 @@ public final class DialogueClientGameTest implements FabricClientGameTest {
             Worlds.waitForChunks(world);
             Stage.build(context, world, "survival");
             world.getServer().runCommand("scoreboard objectives add tp.dialogue dummy");
-            world.getServer().runCommand("summon tp:wisp " + NPC.x + " " + NPC.y + " " + NPC.z + " {NoAI:1b}");
-            Entities.waitForClient(context, "tp:wisp");
-            world.getServer().runCommand("bedrock dialogue change @e[type=tp:wisp] tp:greeting");
+            world.getServer().runCommand("summon tp:brute " + NPC.x + " " + NPC.y + " " + NPC.z + " {NoAI:1b}");
+            Entities.waitForClient(context, "tp:brute");
+            world.getServer().runCommand("bedrock dialogue change @e[type=tp:brute] tp:greeting");
 
             Stage.lookAt(context, NPC.add(0, 0.3, 0));
             context.waitFor(client -> client.hitResult instanceof EntityHitResult hit
