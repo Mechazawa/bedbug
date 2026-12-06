@@ -1,5 +1,5 @@
 {
-  "format_version": "1.21.110",
+  "format_version": "1.26.0",
   "minecraft:biome": {
     "description": {
       "identifier": "tp:cinder_wastes"
@@ -16,8 +16,24 @@
         "target_weirdness": 0.0,
         "weight": 0.2
       },
+      "minecraft:replace_biomes": {
+        "replacements": [
+          {
+            "dimension": "minecraft:nether",
+            "targets": [
+              "hell"
+            ],
+            "amount": 0.5,
+            "noise_frequency_scale": 1.0
+          }
+        ]
+      },
       "minecraft:tags": {
-        "tags": ["nether", "spawns_nether_mobs", "monster"]
+        "tags": [
+          "nether",
+          "spawns_nether_mobs",
+          "monster"
+        ]
       }
     }
   }

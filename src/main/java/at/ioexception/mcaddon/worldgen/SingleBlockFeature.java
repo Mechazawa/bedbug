@@ -55,7 +55,7 @@ public record SingleBlockFeature(List<Choice> places, Optional<List<StateMatch>>
 
     @Override
     public boolean place(WorldGenLevel level, ChunkGenerator generator, RandomSource random, BlockPos origin) {
-        BlockState state = pick(random);
+        BlockState state = Choice.pick(places, random);
         if (state == null) return false;
         if (randomizeRotation) state = state.rotate(Rotation.getRandom(random));
 
@@ -72,23 +72,23 @@ public record SingleBlockFeature(List<Choice> places, Optional<List<StateMatch>>
         return level.setBlock(origin, state, Block.UPDATE_CLIENTS);
     }
 
-    private BlockState pick(RandomSource random) {
-        int total = places.stream().mapToInt(Choice::weight).sum();
-        if (total <= 0) return null;
-
-        int roll = random.nextInt(total);
-        for (Choice choice : places) {
-            roll -= choice.weight();
-            if (roll < 0) return choice.state();
-        }
-        return null;
-    }
-
     public record Choice(BlockState state, int weight) {
         static final Codec<Choice> CODEC = RecordCodecBuilder.create(instance -> instance.group(
                 BlockState.CODEC.fieldOf("state").forGetter(Choice::state),
                 Codec.INT.optionalFieldOf("weight", 1).forGetter(Choice::weight))
             .apply(instance, Choice::new));
+
+        static BlockState pick(List<Choice> choices, RandomSource random) {
+            int total = choices.stream().mapToInt(Choice::weight).sum();
+            if (total <= 0) return null;
+
+            int roll = random.nextInt(total);
+            for (Choice choice : choices) {
+                roll -= choice.weight();
+                if (roll < 0) return choice.state();
+            }
+            return null;
+        }
     }
 
     /** A block a pack named, and the states it named beside it; any other state of the block matches. */

@@ -1,0 +1,13 @@
+{
+  "format_version": "1.13.0",
+  "minecraft:sculk_patch_feature": {
+    "description": {
+      "identifier": "tp:sculk_spill"
+    },
+    "cursor_count": 4,
+    "charge_amount": 8,
+    "spread_attempts": 16,
+    "growth_rounds": 0,
+    "spread_rounds": 1
+  }
+}

@@ -1,0 +1,18 @@
+{
+  "format_version": "1.21.40",
+  "minecraft:tree_feature": {
+    "description": {
+      "identifier": "tp:tree_plain"
+    },
+    "trunk": {
+      "trunk_height": 5,
+      "trunk_block": "minecraft:oak_log"
+    },
+    "canopy": {
+      "canopy_offset": { "min": -3, "max": 0 },
+      "leaf_block": "minecraft:oak_leaves"
+    },
+    "base_block": ["minecraft:dirt"],
+    "may_grow_on": ["minecraft:gold_block", "minecraft:dirt"]
+  }
+}

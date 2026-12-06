@@ -1,0 +1,9 @@
+{
+  "format_version": "1.13.0",
+  "minecraft:scan_surface": {
+    "description": {
+      "identifier": "tp:scan_iron"
+    },
+    "scan_surface_feature": "tp:mark_on_iron"
+  }
+}

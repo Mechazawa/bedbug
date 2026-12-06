@@ -333,6 +333,13 @@ public final class PackConverter {
                         ImageIO.write(weights.image(), "PNG", weighed.toFile());
                         if (flipbook != null) flipbook.write(weighed);
                     }
+                    String trim = vanillaTrim(relative);
+                    if (trim != null) {
+                        Path vanilla = root.resolve("assets").resolve("minecraft").resolve("textures")
+                            .resolve(trim + ".png");
+                        Files.createDirectories(vanilla.getParent());
+                        Files.copy(destination, vanilla, StandardCopyOption.REPLACE_EXISTING);
+                    }
                     written++;
                 } catch (IOException | RuntimeException error) {
                     paths.remove(withoutExtension(relative));
@@ -349,6 +356,30 @@ public final class PackConverter {
                 }
             }
         }
+
+        /**
+         * Where Java keeps the trim texture a pack path repaints, or null for any other path.
+         *
+         * Bedrock reads a trim's pattern, its leggings layer, its icon overlays and its colour
+         * palettes from `textures/trims/`, so a pack shipping one of those files repaints the trim it
+         * names. Java keeps the same images, at the same sizes, under other names.
+         */
+        private static String vanillaTrim(String relative) {
+            String path = withoutExtension(relative).toLowerCase(Locale.ROOT);
+            if (!path.startsWith(TRIMS)) return null;
+
+            String name = path.substring(TRIMS.length());
+            if (name.startsWith("color_palettes/") || name.startsWith("items/")) {
+                return name.indexOf('/') == name.lastIndexOf('/') ? "trims/" + name : null;
+            }
+            if (name.contains("/")) return null;
+            return name.endsWith(LEGGINGS)
+                ? "trims/entity/humanoid_leggings/" + name.substring(0, name.length() - LEGGINGS.length())
+                : "trims/entity/humanoid/" + name;
+        }
+
+        private static final String TRIMS = "textures/trims/";
+        private static final String LEGGINGS = "_leggings";
 
         /**
          * Everything a physically based set can become, which is two different things at once.
@@ -849,8 +880,9 @@ public final class PackConverter {
                 case SMITHING_TRANSFORM -> writeRecipe(root, recipe, "", smithingTransform(recipe),
                     rules);
                 case SMITHING_TRIM -> {
-                    JsonObject json = smithingTrim(recipe);
-                    if (json != null) writeRecipe(root, recipe, "", json, rules);
+                    for (Map.Entry<String, JsonObject> trim : smithingTrims(recipe).entrySet()) {
+                        writeRecipe(root, recipe, trim.getKey(), trim.getValue(), rules);
+                    }
                 }
                 default -> { }
             }
@@ -1099,17 +1131,50 @@ public final class PackConverter {
         return craftingResult(json, recipe);
     }
 
-    /** Null when the running version wants a trim pattern the template does not name. */
-    private static JsonObject smithingTrim(RecipeDefinition recipe) {
+    /**
+     * The Java recipes one smithing trim becomes, by the suffix each id takes.
+     *
+     * From 26 a Java trim recipe names its pattern. A Bedrock template item gives the pattern Java
+     * ships under the same template, and `minecraft:trim_templates`, which Mojang's own trim recipe
+     * names, gives every one of them, one recipe each. Bedrock reads a pattern off the template item
+     * alone, so a template of a pack's own gives none and the recipe is reported.
+     */
+    private static Map<String, JsonObject> smithingTrims(RecipeDefinition recipe) {
+        String template = recipe.smithing().template();
+        if (!Platform.trimRecipeNamesPattern()) return Map.of("", smithingTrim(recipe, template, null));
+        if (template.equals("#minecraft:" + TRIM_TEMPLATES)) {
+            Map<String, JsonObject> each = new TreeMap<>();
+            for (String pattern : Platform.trimPatterns()) {
+                each.put("_" + pattern,
+                    smithingTrim(recipe, "minecraft:" + pattern + TRIM_TEMPLATE_SUFFIX, pattern));
+            }
+            return each;
+        }
+
+        String pattern = template.startsWith("minecraft:") && template.endsWith(TRIM_TEMPLATE_SUFFIX)
+            ? template.substring("minecraft:".length(), template.length() - TRIM_TEMPLATE_SUFFIX.length())
+            : null;
+        if (pattern == null || !Platform.trimPatterns().contains(pattern)) {
+            AddonEntities.unsupported("recipe smithing trim pattern of " + template);
+            return Map.of();
+        }
+        return Map.of("", smithingTrim(recipe, template, pattern));
+    }
+
+    private static final String TRIM_TEMPLATES = "trim_templates";
+    private static final String TRIM_TEMPLATE_SUFFIX = "_armor_trim_smithing_template";
+
+    private static JsonObject smithingTrim(RecipeDefinition recipe, String template, String pattern) {
         boolean bare = Platform.bareRecipeIngredients();
         JsonObject json = new JsonObject();
         json.addProperty("type", "minecraft:smithing_trim");
-        json.add("template", ingredient(recipe.smithing().template(), bare));
+        json.add("template", ingredient(template, bare));
         json.add("base", ingredient(recipe.smithing().base(), bare));
         if (recipe.smithing().addition() != null) {
             json.add("addition", ingredient(recipe.smithing().addition(), bare));
         }
-        return Platform.smithingTrimPattern(json, recipe.smithing().template()) ? json : null;
+        if (pattern != null) json.addProperty("pattern", "minecraft:" + pattern);
+        return json;
     }
 
     private static JsonObject craftingResult(JsonObject json, RecipeDefinition recipe) {
@@ -1688,19 +1753,22 @@ public final class PackConverter {
      *
      * Bedrock states an item's tags on the item; Java keeps the membership in the tag instead, so
      * the same list has to be turned inside out. A tag Java already knows gains the pack's items
-     * alongside the vanilla ones, which is how a pack's own item becomes dyeable or a boat fuel.
+     * alongside the vanilla ones, which is how a pack's own item becomes dyeable or a boat fuel. A
+     * Bedrock tag that is a Java tag under another name, such as `minecraft:trimmable_armors`, is
+     * written under the Java name.
      */
     private static void writeItemTags(Path root, List<ItemDefinition> items) throws IOException {
-        Map<String, List<String>> tagged = new TreeMap<>();
+        Map<String, Set<String>> tagged = new TreeMap<>();
         for (ItemDefinition item : items) {
             Names.Identifier id = Names.split(item.identifier(), "minecraft");
             for (String tag : tagsOf(item)) {
-                tagged.computeIfAbsent(tag, name -> new ArrayList<>())
+                String java = BedrockItemTags.javaName(tag);
+                tagged.computeIfAbsent(java == null ? tag : java, name -> new LinkedHashSet<>())
                     .add(id.namespace() + ":" + id.path());
             }
         }
 
-        for (Map.Entry<String, List<String>> tag : tagged.entrySet()) {
+        for (Map.Entry<String, Set<String>> tag : tagged.entrySet()) {
             Names.Identifier id = Names.split(tag.getKey(), "minecraft");
             if (id.path().isEmpty()) continue;
 

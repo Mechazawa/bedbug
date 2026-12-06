@@ -1,0 +1,18 @@
+{
+  "format_version": "1.26.50",
+  "minecraft:conditional_list": {
+    "description": {
+      "identifier": "tp:desert_or_not"
+    },
+    "conditional_features": [
+      {
+        "places_feature": "tp:mark_east_one",
+        "condition": "query.has_biome_tag('desert', variable.worldx, variable.worldy, variable.worldz)"
+      },
+      {
+        "places_feature": "tp:mark_east_two"
+      }
+    ],
+    "early_out_scheme": "condition_success"
+  }
+}

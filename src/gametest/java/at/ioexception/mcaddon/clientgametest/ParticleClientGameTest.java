@@ -10,6 +10,7 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Quaternionf;
+import org.joml.Vector3f;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -28,6 +29,9 @@ import java.util.List;
  * timeline two seconds in, which is an effect starting another while the running ones are advanced.
  *
  * `tp:fade` is painted and sized by curves, one of each of the four kinds.
+ *
+ * The three `tp:plane_*` effects lie in a plane of their emitter, and `tp:tether_plane` in one that
+ * turns with the flare. `tp:census` is painted by its own effect counts.
  */
 public final class ParticleClientGameTest implements FabricClientGameTest {
     private static final double SPEED_TOLERANCE = 1e-4;
@@ -69,7 +73,40 @@ public final class ParticleClientGameTest implements FabricClientGameTest {
             bounce(context, world);
             skid(context, world);
             unmapped(context, world);
+            planes(context, world);
+            census(context, world);
         }
+    }
+
+    /**
+     * `tp:plane_xy`, `tp:plane_xz` and `tp:plane_yz` lay their quad in a plane of the emitter's
+     * transform, which for an emitter bound to nothing is the world's. The camera looks away from
+     * every axis, so a quad facing it lies in none of the three planes.
+     */
+    private static void planes(ClientGameTestContext context, TestSingleplayerContext world) {
+        world.getServer().runCommand("tp @p ~ ~ ~ 45 30");
+        Worlds.waitForClient(context, client -> Math.abs(client.player.getYRot() - 45) < 0.1, PATIENCE,
+            () -> "the player was turned to a yaw of 45 and the client never saw it.");
+        laid(context, world, "tp:plane_xy", new Vector3f(0, 0, 1));
+        laid(context, world, "tp:plane_xz", new Vector3f(0, 1, 0));
+        laid(context, world, "tp:plane_yz", new Vector3f(1, 0, 0));
+    }
+
+    private static void laid(ClientGameTestContext context, TestSingleplayerContext world, String effect,
+        Vector3f axis) {
+        context.runOnClient(client -> Born.clear());
+        world.getServer().runCommand("bedrock execute as @p at @s run particle " + effect + " ~ ~ ~3");
+        Worlds.waitForClient(context, client -> !Born.of(effect).isEmpty(), PATIENCE,
+            () -> effect + " emits one particle at once and none was made.");
+        Vector3f face = context.computeOnClient(client -> face(Born.drawn(Born.of(effect).get(0).particle(),
+            Worlds.camera(client))));
+        Assert.that(Math.abs(face.dot(axis)) > 0.999f, effect + " lies in the plane at right angles to " + axis
+            + ", and its quad faces " + face + ".");
+    }
+
+    /** The way a drawn quad faces, which is Java's quad normal turned by the quad's rotation. */
+    private static Vector3f face(Born.Quad quad) {
+        return quad.rotation().transform(new Vector3f(0, 0, 1));
     }
 
     /**
@@ -418,6 +455,34 @@ public final class ParticleClientGameTest implements FabricClientGameTest {
         Vec3 wanted = new Vec3(before.x * cos - before.z * sin, after.y, before.x * sin + before.z * cos);
         Assert.that(after.distanceTo(wanted) < 0.15, "tp:tether turns with the flare's body by " + turn
             + " degrees, from " + before + " to " + wanted + ", and its particle stood at " + after + ".");
+
+        float yaw = context.computeOnClient(client -> flare.yBodyRot);
+        Vector3f forward = new Vector3f((float) -Math.sin(Math.toRadians(yaw)), 0,
+            (float) Math.cos(Math.toRadians(yaw)));
+        Vector3f face = context.computeOnClient(client -> face(Born.drawn(Born.of("tp:tether_plane").getLast()
+            .particle(), Worlds.camera(client))));
+        Assert.that(Math.abs(face.dot(forward)) > 0.999f, "tp:tether_plane lies in the XY plane of an emitter"
+            + " turning with the flare's body, so it faces the way the flare faces, " + forward + ", and it faces "
+            + face + ".");
+    }
+
+    /**
+     * `tp:census` is tinted by its own counts: red is a tenth of its live particles and green a tenth
+     * of its running emitters. Started twice, it runs two emitters of three particles each.
+     */
+    private static void census(ClientGameTestContext context, TestSingleplayerContext world) {
+        context.runOnClient(client -> Born.clear());
+        world.getServer().runCommand("bedrock execute as @p at @s run particle tp:census ~ ~ ~3");
+        world.getServer().runCommand("bedrock execute as @p at @s run particle tp:census ~1 ~ ~3");
+        Worlds.waitForClient(context, client -> Born.of("tp:census").size() >= 6, PATIENCE,
+            () -> "tp:census was started twice with three particles each, and " + Born.of("tp:census").size()
+                + " were made.");
+        context.waitTicks(2);
+        int colour = context.computeOnClient(client -> Born.drawn(Born.of("tp:census").get(0).particle(),
+            Worlds.camera(client)).colour());
+        Assert.near(colour >> 16 & 0xFF, 0.6 * 255, 2, "the red of tp:census, a tenth of its six particles");
+        Assert.near(colour >> 8 & 0xFF, 0.2 * 255, 2, "the green of tp:census, a tenth of its two emitters");
+        context.runOnClient(client -> AddonEmitters.clear());
     }
 
     /**

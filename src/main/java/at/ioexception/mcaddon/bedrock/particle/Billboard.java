@@ -66,15 +66,13 @@ public record Billboard(Vector2Expression size, FacingCameraMode facing, Directi
     /**
      * The facing modes nothing here turns a quad to.
      *
-     * An emitter's own transform is not carried on to the particles it made, so the three modes
-     * matching a plane of it have nothing to match. 1.21 made Java's two modes values of an
-     * interface a mod may add to, which is what carries the four that aim a quad along the
-     * particle's own direction; before that a quad's rotation is the camera's and nothing else.
+     * 1.21 made Java's two modes values of an interface a mod may add to, which is what carries the
+     * modes that aim a quad along the particle's direction or lay it in a plane of its emitter;
+     * before that a quad's rotation is the camera's and nothing else.
      */
     private static Set<FacingCameraMode> unaimed() {
         //? if >=1.21 {
-        return EnumSet.of(FacingCameraMode.EMITTER_TRANSFORM_XY, FacingCameraMode.EMITTER_TRANSFORM_XZ,
-            FacingCameraMode.EMITTER_TRANSFORM_YZ);
+        return EnumSet.noneOf(FacingCameraMode.class);
         //?} else {
         /*return EnumSet.of(FacingCameraMode.EMITTER_TRANSFORM_XY, FacingCameraMode.EMITTER_TRANSFORM_XZ,
             FacingCameraMode.EMITTER_TRANSFORM_YZ, FacingCameraMode.LOOKAT_DIRECTION,

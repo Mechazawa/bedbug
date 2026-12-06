@@ -1,0 +1,12 @@
+{
+  "format_version": "1.21.40",
+  "minecraft:structure_template_feature": {
+    "description": {
+      "identifier": "tp:post_sunk"
+    },
+    "structure_name": "tp:post",
+    "facing_direction": "south",
+    "ground_level": 1,
+    "constraints": {}
+  }
+}

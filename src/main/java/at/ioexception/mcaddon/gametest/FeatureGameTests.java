@@ -216,6 +216,321 @@ public final class FeatureGameTests {
         helper.succeed();
     }
 
+    /**
+     * `tp:sequence_marks` lists a mark one block east, a flower that fails in the air and a mark two
+     * blocks east. A sequence stops at the failure, so the first mark stands and the second does not.
+     */
+    @GameTest()
+    public void aSequenceStopsAtItsFirstFailure(GameTestHelper helper) {
+        if (noPack()) {
+            helper.succeed();
+            return;
+        }
+
+        BlockPos origin = helper.absolutePos(new BlockPos(0, 3, 0));
+        List<String> heard = place(helper, "tp:sequence_marks", origin);
+        helper.assertTrue(gold(helper, origin.east()), "the sequence skipped its first feature: " + heard);
+        helper.assertFalse(gold(helper, origin.east(2)), "the sequence went on past a failure.");
+        helper.succeed();
+    }
+
+    /**
+     * `tp:hanging_vine` grows four blocks down, gold with an iron head. Under a ceiling it hangs whole;
+     * started inside stone it loses the step it skipped; and a block in its way ends it early, head
+     * and all.
+     */
+    @GameTest()
+    public void aGrowingPlantHangsItsColumnAndEndsInAHead(GameTestHelper helper) {
+        if (noPack()) {
+            helper.succeed();
+            return;
+        }
+
+        BlockPos whole = helper.absolutePos(new BlockPos(1, 5, 1));
+        List<String> heard = place(helper, "tp:hanging_vine", whole);
+        for (int down = 0; down < 3; down++) {
+            helper.assertTrue(gold(helper, whole.below(down)), "the vine has no body " + down + " down: " + heard);
+        }
+        helper.assertTrue(is(helper, whole.below(3), Blocks.IRON_BLOCK), "the vine has no head at its tip.");
+        helper.assertTrue(is(helper, whole.below(4), Blocks.AIR), "the vine grew past its height.");
+
+        BlockPos buried = helper.absolutePos(new BlockPos(3, 5, 3));
+        set(helper, buried, Blocks.STONE);
+        place(helper, "tp:hanging_vine", buried);
+        helper.assertTrue(gold(helper, buried.below()) && gold(helper, buried.below(2))
+            && is(helper, buried.below(3), Blocks.IRON_BLOCK) && is(helper, buried.below(4), Blocks.AIR),
+            "a vine started in stone did not count the step it skipped.");
+
+        BlockPos blocked = helper.absolutePos(new BlockPos(5, 5, 5));
+        set(helper, blocked.below(2), Blocks.STONE);
+        place(helper, "tp:hanging_vine", blocked);
+        helper.assertTrue(gold(helper, blocked) && is(helper, blocked.below(), Blocks.IRON_BLOCK),
+            "a vine stopped by a block did not end in a head.");
+        helper.succeed();
+    }
+
+    /**
+     * `tp:gold_geode` builds one shell round a point two blocks along each axis from where it is
+     * placed: air at its heart, a gold lining, an iron middle and an obsidian crust.
+     */
+    @GameTest()
+    public void aGeodeBuildsItsLayers(GameTestHelper helper) {
+        if (noPack()) {
+            helper.succeed();
+            return;
+        }
+
+        BlockPos origin = helper.absolutePos(new BlockPos(1, 3, 1));
+        List<String> heard = place(helper, "tp:gold_geode", origin);
+        Map<Block, Integer> counted = count(helper, origin.offset(-3, -3, -3), origin.offset(7, 7, 7));
+        helper.assertTrue(counted.getOrDefault(Blocks.GOLD_BLOCK, 0) > 0, "the geode has no inner layer: " + heard);
+        helper.assertTrue(counted.getOrDefault(Blocks.IRON_BLOCK, 0) > 0, "the geode has no middle layer.");
+        helper.assertTrue(counted.getOrDefault(Blocks.OBSIDIAN, 0) > 0, "the geode has no outer layer.");
+        helper.assertTrue(is(helper, origin.offset(2, 2, 2), Blocks.AIR), "the geode's heart is not its filler.");
+        helper.succeed();
+    }
+
+    /** `tp:sculk_spill` spreads sculk over a stone floor from the air above it. */
+    @GameTest()
+    public void aSculkPatchSpreadsOverTheFloor(GameTestHelper helper) {
+        if (noPack()) {
+            helper.succeed();
+            return;
+        }
+
+        BlockPos origin = helper.absolutePos(new BlockPos(3, 2, 3));
+        fill(helper, origin.offset(-3, -1, -3), origin.offset(3, -1, 3), Blocks.STONE);
+        List<String> heard = place(helper, "tp:sculk_spill", origin);
+        Map<Block, Integer> counted = count(helper, origin.offset(-3, -1, -3), origin.offset(3, 0, 3));
+        helper.assertTrue(counted.getOrDefault(Blocks.SCULK, 0) > 0, "the patch spread no sculk: " + heard);
+        helper.succeed();
+    }
+
+    /**
+     * `tp:gold_fossil` sets a skull or a spine of bone down in the air, which it allows with all eight
+     * corners empty; `tp:buried_fossil` allows none, so in the air it places nothing.
+     */
+    @GameTest()
+    public void aFossilKeepsToTheCornersItAllowsEmpty(GameTestHelper helper) {
+        if (noPack()) {
+            helper.succeed();
+            return;
+        }
+
+        BlockPos origin = helper.absolutePos(new BlockPos(4, 2, 4));
+        place(helper, "tp:buried_fossil", origin);
+        helper.assertTrue(count(helper, origin.offset(-8, -1, -8), origin.offset(8, 10, 8))
+            .getOrDefault(Blocks.BONE_BLOCK, 0) == 0, "a fossil allowing no empty corner stood in the air.");
+
+        List<String> heard = place(helper, "tp:gold_fossil", origin);
+        helper.assertTrue(count(helper, origin.offset(-8, -1, -8), origin.offset(8, 10, 8))
+            .getOrDefault(Blocks.BONE_BLOCK, 0) > 0, "the fossil placed no bone: " + heard);
+        helper.succeed();
+    }
+
+    /**
+     * `tp:gold_patch`, of radius two with no extra edge columns, turns the five by five stone inside
+     * its square to iron one block deep, marks each with gold, and leaves the edge columns alone.
+     */
+    @GameTest()
+    public void aVegetationPatchLaysItsGroundAndGrowsOnIt(GameTestHelper helper) {
+        if (noPack()) {
+            helper.succeed();
+            return;
+        }
+
+        BlockPos origin = helper.absolutePos(new BlockPos(3, 3, 3));
+        fill(helper, origin.offset(-3, -2, -3), origin.offset(3, -1, 3), Blocks.STONE);
+        List<String> heard = place(helper, "tp:gold_patch", origin);
+        for (int x = -2; x <= 2; x++) {
+            for (int z = -2; z <= 2; z++) {
+                helper.assertTrue(is(helper, origin.offset(x, -1, z), Blocks.IRON_BLOCK),
+                    "the patch left stone at " + x + ", " + z + ": " + heard);
+                helper.assertTrue(is(helper, origin.offset(x, -2, z), Blocks.STONE), "the patch went two deep.");
+                helper.assertTrue(gold(helper, origin.offset(x, 0, z)), "the patch grew nothing at " + x + ", " + z);
+            }
+        }
+        helper.assertTrue(is(helper, origin.offset(3, -1, 0), Blocks.STONE), "the patch took an edge column.");
+        helper.succeed();
+    }
+
+    /** `tp:floor_lichen` lies on stone, attached by its floor face, and not on iron. */
+    @GameTest()
+    public void aMultifaceBlockAttachesWhereItMay(GameTestHelper helper) {
+        if (noPack()) {
+            helper.succeed();
+            return;
+        }
+
+        BlockPos onStone = helper.absolutePos(new BlockPos(1, 2, 1));
+        set(helper, onStone.below(), Blocks.STONE);
+        List<String> heard = place(helper, "tp:floor_lichen", onStone);
+        helper.assertTrue(is(helper, onStone, Blocks.GLOW_LICHEN)
+            && helper.getLevel().getBlockState(onStone).getValue(BlockStateProperties.DOWN),
+            "no lichen lies on the stone floor: " + heard);
+
+        BlockPos onIron = helper.absolutePos(new BlockPos(4, 2, 4));
+        set(helper, onIron.below(), Blocks.IRON_BLOCK);
+        place(helper, "tp:floor_lichen", onIron);
+        helper.assertTrue(is(helper, onIron, Blocks.AIR), "lichen lay on a block can_place_on leaves out.");
+        helper.succeed();
+    }
+
+    /**
+     * `tp:striped_column` grows five blocks up from stone: a base, two middles, a frustum and a tip.
+     * Under a ceiling three high it keeps its base, frustum and tip, and it grows from nothing but
+     * stone.
+     */
+    @GameTest()
+    public void aMultipartColumnStacksItsParts(GameTestHelper helper) {
+        if (noPack()) {
+            helper.succeed();
+            return;
+        }
+
+        BlockPos tall = helper.absolutePos(new BlockPos(1, 2, 1));
+        set(helper, tall.below(), Blocks.STONE);
+        List<String> heard = place(helper, "tp:striped_column", tall);
+        List<Block> expected = List.of(Blocks.EMERALD_BLOCK, Blocks.DIAMOND_BLOCK, Blocks.DIAMOND_BLOCK,
+            Blocks.IRON_BLOCK, Blocks.GOLD_BLOCK);
+        for (int up = 0; up < expected.size(); up++) {
+            helper.assertTrue(is(helper, tall.above(up), expected.get(up)), "the column has no "
+                + expected.get(up) + " " + up + " up: " + heard);
+        }
+
+        BlockPos low = helper.absolutePos(new BlockPos(4, 2, 4));
+        set(helper, low.below(), Blocks.STONE);
+        set(helper, low.above(3), Blocks.STONE);
+        place(helper, "tp:striped_column", low);
+        helper.assertTrue(is(helper, low, Blocks.EMERALD_BLOCK) && is(helper, low.above(), Blocks.IRON_BLOCK)
+            && gold(helper, low.above(2)), "a column three high did not keep its base, frustum and tip.");
+
+        BlockPos onIron = helper.absolutePos(new BlockPos(6, 2, 6));
+        set(helper, onIron.below(), Blocks.IRON_BLOCK);
+        place(helper, "tp:striped_column", onIron);
+        helper.assertTrue(is(helper, onIron, Blocks.AIR), "the column grew from a block may_place_on leaves out.");
+        helper.succeed();
+    }
+
+    /**
+     * `tp:gold_blob` turns the stone within one block of where it is placed to gold wherever only the
+     * face above may be open: the top layer and the layer under it of a block of stone, eighteen in all.
+     */
+    @GameTest()
+    public void aPartiallyExposedBlobStaysInItsSurface(GameTestHelper helper) {
+        if (noPack()) {
+            helper.succeed();
+            return;
+        }
+
+        BlockPos origin = helper.absolutePos(new BlockPos(3, 3, 3));
+        fill(helper, origin.offset(-2, -2, -2), origin.offset(2, 0, 2), Blocks.STONE);
+        List<String> heard = place(helper, "tp:gold_blob", origin);
+        int found = count(helper, origin.offset(-2, -2, -2), origin.offset(2, 1, 2)).getOrDefault(Blocks.GOLD_BLOCK, 0);
+        helper.assertTrue(found == 18, "the blob placed " + found + " blocks where 18 are embedded: " + heard);
+        helper.assertTrue(is(helper, origin.offset(0, -2, 0), Blocks.STONE), "the blob reached past its radius.");
+        helper.succeed();
+    }
+
+    /**
+     * `tp:desert_or_not` places a mark one block east where its position is a desert, and otherwise
+     * falls through to the entry with no condition, a mark two blocks east.
+     */
+    @GameTest()
+    public void aConditionalListPlacesTheFirstEntryThatHolds(GameTestHelper helper) {
+        if (noPack()) {
+            helper.succeed();
+            return;
+        }
+
+        BlockPos origin = helper.absolutePos(new BlockPos(0, 2, 0));
+        net.minecraft.server.MinecraftServer server = helper.getLevel().getServer();
+        for (String biome : List.of("minecraft:desert", "minecraft:plains")) {
+            server.getCommands().performPrefixedCommand(server.createCommandSourceStack(), "fillbiome "
+                + (origin.getX() - 4) + " " + (origin.getY() - 4) + " " + (origin.getZ() - 4) + " "
+                + (origin.getX() + 7) + " " + (origin.getY() + 4) + " " + (origin.getZ() + 4) + " " + biome);
+            fill(helper, origin, origin.east(3), Blocks.AIR);
+            List<String> heard = place(helper, "tp:desert_or_not", origin);
+            boolean desert = biome.equals("minecraft:desert");
+            helper.assertTrue(gold(helper, origin.east()) == desert && gold(helper, origin.east(2)) != desert,
+                "in " + biome + " the list did not place the first entry that holds: " + heard);
+        }
+        helper.succeed();
+    }
+
+    /**
+     * Two searches along x over five positions for a mark that needs stone above it, with stone over
+     * the second and the fourth. Needing two, the search finds both and marks both; needing three, it
+     * marks neither.
+     */
+    @GameTest()
+    public void aSearchPlacesOnlyOnceItFindsEnough(GameTestHelper helper) {
+        if (noPack()) {
+            helper.succeed();
+            return;
+        }
+
+        BlockPos two = helper.absolutePos(new BlockPos(0, 2, 1));
+        BlockPos three = helper.absolutePos(new BlockPos(0, 2, 4));
+        for (BlockPos row : List.of(two, three)) {
+            set(helper, row.offset(1, 1, 0), Blocks.STONE);
+            set(helper, row.offset(3, 1, 0), Blocks.STONE);
+        }
+        List<String> heard = place(helper, "tp:search_under_stone_2", two);
+        for (int x = 0; x < 5; x++) {
+            helper.assertTrue(gold(helper, two.east(x)) == (x == 1 || x == 3),
+                "the search needing two left x " + x + " wrong: " + heard);
+        }
+        place(helper, "tp:search_under_stone_3", three);
+        for (int x = 0; x < 5; x++) {
+            helper.assertFalse(gold(helper, three.east(x)), "the search needing three placed at x " + x);
+        }
+        helper.succeed();
+    }
+
+    /**
+     * `tp:scan_iron` places a mark on the surface of every column of the chunk, which takes only on top
+     * of iron. An iron block laid on top of one column is the one place it lands.
+     */
+    @GameTest()
+    public void aSurfaceScanPlacesOnEveryColumnOfTheChunk(GameTestHelper helper) {
+        if (noPack()) {
+            helper.succeed();
+            return;
+        }
+
+        BlockPos column = helper.absolutePos(new BlockPos(2, 1, 2));
+        int top = helper.getLevel().getHeight(net.minecraft.world.level.levelgen.Heightmap.Types.WORLD_SURFACE,
+            column.getX(), column.getZ());
+        BlockPos iron = new BlockPos(column.getX(), top, column.getZ());
+        set(helper, iron, Blocks.IRON_BLOCK);
+        List<String> heard = place(helper, "tp:scan_iron", column);
+        boolean landed = gold(helper, iron.above());
+        set(helper, iron.above(), Blocks.AIR);
+        set(helper, iron, Blocks.AIR);
+        helper.assertTrue(landed, "the scan placed nothing on the iron at the top of the column: " + heard);
+        helper.succeed();
+    }
+
+    private static boolean is(GameTestHelper helper, BlockPos at, Block block) {
+        return helper.getLevel().getBlockState(at).is(block);
+    }
+
+    private static void set(GameTestHelper helper, BlockPos at, Block block) {
+        helper.getLevel().setBlock(at, block.defaultBlockState(), Block.UPDATE_CLIENTS);
+    }
+
+    private static void fill(GameTestHelper helper, BlockPos from, BlockPos to, Block block) {
+        BlockPos.betweenClosed(from, to).forEach(at -> set(helper, at, block));
+    }
+
+    private static Map<Block, Integer> count(GameTestHelper helper, BlockPos from, BlockPos to) {
+        Map<Block, Integer> counted = new java.util.HashMap<>();
+        BlockPos.betweenClosed(from, to).forEach(at ->
+            counted.merge(helper.getLevel().getBlockState(at).getBlock(), 1, Integer::sum));
+        return counted;
+    }
+
     private static boolean noPack() {
         return AddonEntities.typeOf("tp:ember") == null || !Platform.convertsWorldgen();
     }

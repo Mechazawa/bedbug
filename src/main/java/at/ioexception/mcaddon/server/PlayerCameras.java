@@ -26,10 +26,15 @@ import java.util.UUID;
  * is kept for as long as the player is connected, because a target and a spline are only taken by a
  * free camera; Bedrock forgets a player's camera when they leave, and so does this.
  *
+ * A position and a turn a `/camera set` states are kept for that preset until the player leaves or a
+ * `default` drops them, so setting the preset again without them, even after a `clear`, stands the
+ * camera where it stood. Mojang's camera command introduction describes this.
+ *
  * Each order answers why it was refused, in words a player reads, or null once it is on its way.
  */
 public final class PlayerCameras {
     private static final Map<UUID, CameraPreset> SET = new HashMap<>();
+    private static final Map<UUID, Map<String, CameraRequest>> KEPT = new HashMap<>();
 
     private PlayerCameras() {
     }
@@ -41,8 +46,17 @@ public final class PlayerCameras {
         String refused = preset.refusal(request);
         if (refused != null) return refused;
 
+        Map<String, CameraRequest> kept = KEPT.computeIfAbsent(player.getUUID(), uuid -> new HashMap<>());
+        CameraRequest stated = request.resets() ? request
+            : request.over(kept.getOrDefault(preset.identifier(), CameraRequest.NOTHING));
+        if (request.resets()) {
+            kept.remove(preset.identifier());
+        } else {
+            kept.put(preset.identifier(), stated);
+        }
+
         SET.put(player.getUUID(), preset);
-        send(player, preset.view(request));
+        send(player, preset.view(stated));
         PlayerControlSchemes.refresh(player);
         PlayerAimAssists.send(player);
         return null;
@@ -99,6 +113,7 @@ public final class PlayerCameras {
 
     public static void forget(ServerPlayer player) {
         SET.remove(player.getUUID());
+        KEPT.remove(player.getUUID());
     }
 
     /** Why an order only a free camera takes is refused for this player, or null when they are on one. */

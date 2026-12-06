@@ -2,16 +2,16 @@
 
 ## Biomes
 
-- A biome whose tags put it in the nether or the end is added to that dimension's biome list, so it
-  generates in an ordinary world. Its climate and tags place it in Java's climate space.
-- `minecraft:replace_biomes` places a biome in the overworld, and from Bedrock 1.26.0 in the nether
-  too. It takes the share `amount` of each vanilla biome in `targets`, in patches. A higher
+- `minecraft:replace_biomes` is the only way a pack's biome generates, as in Bedrock. It places a
+  biome in the overworld, and from Bedrock 1.26.0 in the nether too. It takes the share `amount` of each vanilla biome in `targets`, in patches. A higher
   `noise_frequency_scale` makes smaller patches: at 1 a patch is about 256 blocks across. Where two
   biomes replace the same target, each takes its own patches and the lower roll wins where they meet.
   The land keeps the shape of the biome it replaced.
-- A pack biome with no `minecraft:replace_biomes` does not generate in the overworld, as in Bedrock.
-  `minecraft:overworld_generation_rules` is Bedrock's placement from before 1.18 and does nothing for
-  a pack's biome in either edition.
+- A pack biome with no `minecraft:replace_biomes` does not generate, as in Bedrock.
+  `minecraft:overworld_generation_rules` and `minecraft:multinoise_generation_rules` are Bedrock's
+  older placement and do nothing for a pack's biome in either edition.
+- A pack biome never generates in the end. Bedrock's replacements name only the overworld and the
+  nether, and its end is one biome.
 - A converted biome starts with no carvers, features or spawns. The pack's `feature_rules/` and
   `spawn_rules/` fill it. A biome with neither generates as bare terrain, with no caves.
 
@@ -32,8 +32,29 @@ checked first. 35 of the 70 engine names have a different Java name and are mapp
 
 ## Features and feature rules
 
+21 of Bedrock's 29 feature types are converted.
+
 - `ore_feature` becomes `minecraft:ore`.
 - `weighted_random_feature` becomes `minecraft:random_selector`.
+- `geode_feature`, `sculk_patch_feature` and `vegetation_patch_feature` become Java's geode, sculk
+  patch and vegetation patch. A geode's `max_radius` limits how far its shell reaches. A sculk
+  patch places no catalyst.
+- `tree_feature` becomes a Java tree with the trunk and leaves of the same shape: straight, forking,
+  fancy, mega, cherry, mangrove (with its roots) and fallen trunks, and blob, fancy, spruce, pine,
+  mega pine, jungle, acacia, dark oak, cherry and random spread canopies. The tree grows only on a
+  block `may_grow_on` lists, and `base_block` goes under the trunk.
+- `structure_template_feature` places a pack's structure, turned by `facing_direction`, at the
+  nearest spot within `adjustment_radius` where its `grounded`, `unburied`, `leveled` and
+  `block_intersection` constraints hold.
+- `growing_plant_feature`, `multiface_feature`, `multipart_block_column_feature` and
+  `partially_exposed_blob_feature` place their blocks as the Bedrock wiki describes.
+- `fossil_feature` places one of the game's skulls or spines at the position it is given, with
+  `ore_block` in its overlay.
+- `sequence_feature` places each feature at the same position and stops at the first that fails.
+- `conditional_list` places the first entry whose Molang condition holds.
+- `search_feature` checks its volume layer by layer and places the feature at every spot it finds,
+  once it has found `required_successes` of them.
+- `scan_surface` places its feature on the surface of every column of the chunk.
 - `single_block_feature` places its block only where `may_replace`, `may_attach_to` and
   `may_not_attach_to` allow, and `randomize_rotation` turns it. Either `enforce_survivability_rules`
   or `enforce_placement_rules` keeps the block off a spot where it cannot stay. With neither, the
@@ -92,10 +113,13 @@ overworld.
 
 ## What does not work
 
-- **Most feature types.** 21 of 28 are reported. Five have nothing behind them in Java
-  (`conditional_list`, `beards_and_shavers`, `rect_layout`, `multi_block_feature`,
-  `horizontal_tree_decoration_feature`). Three are carvers. Thirteen map to a
-  Java feature with a different model, trees and geodes among them.
+- **Eight feature types.** The three cave carvers are reported, because a Java carver belongs to a
+  biome's carver list and has no width setting. `height_difference_filter_feature` places what it
+  wraps without its filter. `beards_and_shavers`, `rect_layout`, `multi_block_feature` and
+  `horizontal_tree_decoration_feature` are reported.
+- **Parts of trees**: poplar trunks and canopies, `may_replace` and `may_grow_through`, base
+  clusters, decorations, branch canopies, the acacia lean and the proportions Java fixes for each
+  shape.
 - **Biome fields with no Java place**: surface builders, overworld height,
   `minecraft:mountain_parameters`, `minecraft:village_type`, `minecraft:humidity`, a grass tint as noise, three underwater ambient sounds, water surface
   transparency and the renderer identifiers.

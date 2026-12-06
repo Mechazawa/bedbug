@@ -24,6 +24,7 @@
       "at.ioexception.mcaddon.clientgametest.VanillaVoiceClientGameTest",
       "at.ioexception.mcaddon.clientgametest.SwingSoundClientGameTest",
       "at.ioexception.mcaddon.clientgametest.SoundRangeClientGameTest",
+      "at.ioexception.mcaddon.clientgametest.TrimClientGameTest",
       "at.ioexception.mcaddon.clientgametest.JavaModelPoseClientGameTest",
       "at.ioexception.mcaddon.clientgametest.ItemUseClientGameTest",
       "at.ioexception.mcaddon.clientgametest.BlockClientGameTest",

@@ -1,6 +1,10 @@
 package at.ioexception.mcaddon.bedrock.camera;
 
 import net.minecraft.util.Mth;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.level.BlockGetter;
+import net.minecraft.world.level.ClipContext;
+import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 
 /**
@@ -36,5 +40,27 @@ public record CameraPlacement(Vec3 position, float xRot, float yRot, boolean det
         double across = Math.sqrt(towards.x * towards.x + towards.z * towards.z);
         return new CameraPlacement(position, (float) -Math.toDegrees(Math.atan2(towards.y, across)),
             Mth.wrapDegrees((float) Math.toDegrees(Math.atan2(towards.z, towards.x)) - 90f), detached);
+    }
+
+    /**
+     * This placement moved towards `centre` until no block stands between the two, the way Java pulls
+     * its third person camera in: eight rays from the corners of a box a fifth of a block wide round
+     * `centre`, each cast as far as the camera stands, and the nearest hit decides.
+     */
+    public CameraPlacement pulledIn(Vec3 centre, BlockGetter level, Entity viewer) {
+        Vec3 out = position.subtract(centre);
+        double reach = out.length();
+        if (reach < 1e-6) return this;
+
+        for (int corner = 0; corner < 8; corner++) {
+            Vec3 from = centre.add(((corner & 1) * 2 - 1) * 0.1, ((corner >> 1 & 1) * 2 - 1) * 0.1,
+                ((corner >> 2 & 1) * 2 - 1) * 0.1);
+            HitResult hit = level.clip(new ClipContext(from, from.add(out.scale(reach / out.length())),
+                ClipContext.Block.VISUAL, ClipContext.Fluid.NONE, viewer));
+            if (hit.getType() != HitResult.Type.MISS) {
+                reach = Math.min(reach, hit.getLocation().distanceTo(centre));
+            }
+        }
+        return new CameraPlacement(centre.add(out.normalize().scale(reach)), xRot, yRot, detached);
     }
 }
