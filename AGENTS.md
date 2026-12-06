@@ -3168,10 +3168,18 @@ ids `spawn_egg / N`). Decided here:
   `set_random_potion` for a range of potions, `set_components` for decay, `set_instrument` with the
   listed instruments), a trade item and `random_aux_value` in a trade, a recipe result
   (`RecipeDefinition.resultComponents`) and a command's item argument (`give`, `replaceitem`,
-  `clear`). An ingredient and a brewing mix cannot match on components in Java's recipes, so a value
-  on those stays reported, as do a range of tipped arrows and the maps (`map` and `emptymap` values
-  are world ids and locator kinds with no component). `hasitem` with a potion's value is still
-  refused. A script's `ItemStack` has no data value to read.
+  `clear`). An ingredient is written as Fabric's `fabric:components` ingredient (the base item plus
+  the variant's components), so a value on a recipe ingredient matches only that potion, arrow, stew
+  or horn: `RecipeDefinition` keeps it as `<item>[<components json>]` in the ingredient string
+  (`itemId` and `ingredientComponents` split it) and `PackConverter.ingredient` writes it. Java's
+  own brewing recipes match components only on the input bottle and Bedrock's brewing parts carry
+  no data value, so nothing there needs one. Fabric's ingredient matches a component by equality, so
+  a stack with extra custom effects still matches a plain potion's value. `hasitem` with a potion,
+  arrow, stew or horn value matches the stacks whose components equal the variant's (`HasItem.variant`);
+  data 0 on a potion is the water bottle, and no data is any stack of the item. A range of tipped
+  arrows and the maps (`map` and `emptymap` values are world ids and locator kinds with no
+  component) and the long mundane potion (2, no such Java potion) stay reported, in a `hasitem` as a
+  refused argument. A script's `ItemStack` has no data value to read.
 
 ## Bedrock item tags and vanilla textures
 

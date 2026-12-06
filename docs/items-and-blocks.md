@@ -164,8 +164,8 @@ potion, and a potion with no value is the water bottle, as in Bedrock. `minecraf
 tipped arrow of night vision (the value less one is the potion). `minecraft:potion:8`, in Mojang's
 wandering trader table, is the long invisibility potion. A suspicious stew's value is its effect
 and a goat horn's 0 to 7 its call. This works in a loot table, a trade item (and `random_aux_value`
-there), a recipe result, `give` and `replaceitem`. The numbering is the Minecraft Wiki's tables of
-Bedrock data values. The potion of decay (36) is forty seconds of wither, since Java has no such
+there), a recipe result or ingredient, a `hasitem` test, `give` and `replaceitem`. The numbering is
+the Minecraft Wiki's tables of Bedrock data values. The potion of decay (36) is forty seconds of wither, since Java has no such
 potion.
 
 ## What does not work
@@ -177,8 +177,8 @@ potion.
   write one on `piston` and `mangrove_planks`. A family member this version has no item for
   empties that one loot entry.
 - A value Bedrock reads and Java has no place for is kept as the plain item and reported: a map's
-  kind, a long mundane potion (value 2), a freezing arrow (48 and 49), and a potion, arrow or stew
-  value on an ingredient, a brewing recipe or a `hasitem` test.
+  kind, a long mundane potion (value 2) and a freezing arrow (48 and 49). In a `hasitem` test such
+  a value makes the selector fail to parse.
 - `minecraft:stacked_by_data` changes nothing. Java stacks by id already.
 - `recipe_material_reduction` (Education Edition material reducer).
 - Bedrock add-ons cannot add trim patterns or trim materials, so a smithing trim recipe whose

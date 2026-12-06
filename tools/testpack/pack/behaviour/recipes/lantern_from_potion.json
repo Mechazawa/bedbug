@@ -1,0 +1,19 @@
+{
+  "format_version": "1.20.0",
+  "minecraft:recipe_shapeless": {
+    "description": {
+      "identifier": "tp:lantern_from_potion"
+    },
+    "tags": ["crafting_table"],
+    "ingredients": [
+      {
+        "item": "minecraft:potion",
+        "data": 5
+      }
+    ],
+    "result": {
+      "item": "minecraft:soul_lantern",
+      "count": 1
+    }
+  }
+}

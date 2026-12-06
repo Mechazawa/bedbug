@@ -184,10 +184,10 @@ class RecipeDefinitionTest {
     /**
      * Mojang's own recipes write a data value on `piston` and on `mangrove_planks`, which Bedrock
      * ignores, so the item stays and nothing is reported. A potion's value is a variant Java keeps
-     * in the stack, which is reported.
+     * in the stack, and the long mundane potion has none, so it is reported.
      */
     @Test
-    void passesOverADataValueOnAnItemWithNoVariantsAndReportsOneOnAPotion() throws IOException {
+    void passesOverADataValueOnAnItemWithNoVariantsAndReportsOneOnALongMundanePotion() throws IOException {
         int before = reports("recipe item data value");
         RecipeDefinition flat = read("""
             {"minecraft:recipe_shaped": {
@@ -207,10 +207,30 @@ class RecipeDefinitionTest {
               "description": {"identifier": "probe:brew"},
               "tags": ["crafting_table"],
               "pattern": ["#"],
-              "key": {"#": {"item": "minecraft:potion", "data": 8}},
+              "key": {"#": {"item": "minecraft:potion", "data": 2}},
               "result": {"item": "minecraft:stick"}}}
             """);
         assertTrue(reports("recipe item data value") > before);
+    }
+
+    /** An ingredient asks for the potion its value names, as components after the item. */
+    @Test
+    void asksAnIngredientForThePotionItsDataValueNames() throws IOException {
+        int before = reports("recipe item data value");
+        RecipeDefinition brewed = read("""
+            {"minecraft:recipe_shaped": {
+              "description": {"identifier": "probe:brew"},
+              "tags": ["crafting_table"],
+              "pattern": ["#"],
+              "key": {"#": {"item": "minecraft:potion", "data": 8}},
+              "result": {"item": "minecraft:stick"}}}
+            """);
+
+        String ingredient = brewed.key().get("#");
+        assertEquals("minecraft:potion", RecipeDefinition.itemId(ingredient));
+        assertEquals("minecraft:long_invisibility", RecipeDefinition.ingredientComponents(ingredient)
+            .getAsJsonObject("minecraft:potion_contents").get("potion").getAsString());
+        assertEquals(before, reports("recipe item data value"));
     }
 
     /** A result is a stack, so the variant a potion's value names goes on it as components. */
