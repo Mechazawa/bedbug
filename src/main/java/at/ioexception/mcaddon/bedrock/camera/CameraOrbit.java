@@ -4,6 +4,8 @@ import at.ioexception.mcaddon.util.Json;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import net.minecraft.util.Mth;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.phys.Vec3;
 
 /**
@@ -13,7 +15,8 @@ import net.minecraft.world.phys.Vec3;
  * The camera stands `radius` blocks back from the point it circles along the way it looks. That point
  * is the middle of the entity's box moved by `entityOffset`, in blocks along the world's axes, and
  * `viewX` and `viewY` then slide the camera across its own screen, right and up, which puts the
- * entity off to one side of it. Bedrock holds the radius between a tenth of a block and a hundred.
+ * entity off to one side of it. Bedrock holds the radius between a tenth of a block and a hundred,
+ * and a block between the camera and that point pulls the camera in.
  *
  * `startXRot` and `startYRot` are the turn the camera starts at, null where nothing states one, and
  * `alignsFollowed` turns the entity to look the way the camera does when it is set.
@@ -54,6 +57,11 @@ public record CameraOrbit(float radius, float viewX, float viewY, Vec3 entityOff
             .add(right.scale(viewX))
             .add(up.scale(viewY));
         return new CameraPlacement(position, xRot, yRot, true);
+    }
+
+    /** The same place, pulled in towards the point it circles where a block stands between them. */
+    public CameraPlacement around(Vec3 pivot, float xRot, float yRot, BlockGetter level, Entity viewer) {
+        return around(pivot, xRot, yRot).pulledIn(pivot.add(entityOffset), level, viewer);
     }
 
     JsonObject json() {

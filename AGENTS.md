@@ -1340,7 +1340,11 @@ These are the checks it runs, and what each one catches:
     and `entity_offset`, `minecraft:control_scheme_camera`, and `tp:orbit` (a radius of six and both
     offsets), set by `/camera` and by `tp:camera_orbit`'s `Camera.setCamera` with a view offset of its
     own. An orbit circles the middle of the box, so the expected place is worked out from the
-    client's own player.
+    client's own player. A wall behind the player pulls the camera in to the wall's face. Mojang
+    publishes nothing on what stops an orbit camera, so `CameraPlacement.pulledIn` is Java's own
+    `Camera.getMaxZoom`: eight rays from the corners of a box a fifth of a block wide round the point
+    circled (the entity's middle plus `entity_offset`), cast to where the camera would stand, view
+    offset included, the nearest hit deciding.
   - `BoomCameraClientGameTest`: `tp:boom` (a radius of four and a starting turn of 45 and 30), a
     fixed boom that keeps the player's turn as it was set, `rot` over the preset's turn,
     `tp:boom_aligned` turning the player to the camera's yaw, and `tp:camera_boom`'s two offsets.
