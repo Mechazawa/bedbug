@@ -21,7 +21,6 @@ import at.ioexception.mcaddon.registry.AddonEntities;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientEntityEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
-import net.fabricmc.fabric.api.client.rendering.v1.EntityRendererRegistry;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.world.entity.EntityType;
 
@@ -173,7 +172,7 @@ public final class McAddonClient implements ClientModInitializer {
         at.ioexception.mcaddon.client.render.ColourGrading.load();
         at.ioexception.mcaddon.client.render.EndFlash.load();
         AddonEntities.all().keySet().stream().filter(PREPARED::add)
-            .forEach(type -> EntityRendererRegistry.register(cast(type), AddonEntityRenderer::new));
+            .forEach(type -> Platform.registerEntityRenderer(cast(type), AddonEntityRenderer::new));
         at.ioexception.mcaddon.registry.AddonParticles.all().keySet().stream()
             .filter(identifier -> PREPARED.add(at.ioexception.mcaddon.registry.AddonParticles.typeOf(identifier)))
             .forEach(identifier -> Platform.registerParticle(

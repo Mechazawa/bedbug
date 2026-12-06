@@ -2400,16 +2400,42 @@ public final class Platform {
     }
 
     /**
+     * Tells the client how to draw one entity type. From 26.4 the renderers are a registry of the
+     * client's own, frozen once the client has started, and Fabric's registry of them is gone.
+     */
+    public static <T extends net.minecraft.world.entity.Entity> void registerEntityRenderer(
+        net.minecraft.world.entity.EntityType<T> type,
+        net.minecraft.client.renderer.entity.EntityRendererProvider<T> provider) {
+        //? if >=26.4 {
+        /*at.ioexception.mcaddon.registry.RegistryEdits.alsoWrites(
+            net.minecraft.client.core.registries.BuiltInClientRegistries.ENTITY_RENDERER);
+        at.ioexception.mcaddon.registry.RegistryEdits.adding(() ->
+            net.minecraft.client.renderer.entity.EntityRenderers.register(
+                net.minecraft.client.core.registries.BuiltInClientRegistries.ENTITY_RENDERER, type, provider));
+        *///?} else {
+        net.fabricmc.fabric.api.client.rendering.v1.EntityRendererRegistry.register(type, provider);
+        //?}
+    }
+
+    /**
      * Tells the client how to make one kind of particle.
      *
      * Fabric renamed both the registry and the sprite set it hands over in 26, and the sprite set is
-     * the game's own interface in both, so only the name of the registry differs here.
+     * the game's own interface in both, so only the name of the registry differs here. From 26.4
+     * Fabric writes the provider into a registry of the client's own, frozen once the client has
+     * started.
      */
     public static void registerParticle(net.minecraft.core.particles.SimpleParticleType type,
         java.util.function.Function<net.minecraft.client.particle.SpriteSet,
             net.minecraft.client.particle.ParticleProvider<net.minecraft.core.particles.SimpleParticleType>>
             provider) {
-        //? if >=26 {
+        //? if >=26.4 {
+        /*at.ioexception.mcaddon.registry.RegistryEdits.alsoWrites(
+            net.minecraft.client.core.registries.BuiltInClientRegistries.PARTICLE_PROVIDER);
+        at.ioexception.mcaddon.registry.RegistryEdits.adding(() ->
+            net.fabricmc.fabric.api.client.particle.v1.ParticleProviderRegistry.getInstance()
+                .register(type, provider::apply));
+        *///?} elif >=26 {
         net.fabricmc.fabric.api.client.particle.v1.ParticleProviderRegistry.getInstance()
             .register(type, provider::apply);
         //?} else {
