@@ -191,7 +191,7 @@ public record StructureTemplateFeature(Identifier structure, int adjustmentRadiu
             .apply(instance, Intersection::new));
 
         boolean allows(WorldGenLevel level, Cell cell) {
-            if (motionBlockingOnly && !cell.state().blocksMotion()) return true;
+            if (motionBlockingOnly && !Platform.blocksMotion(cell.state())) return true;
             BlockState there = level.getBlockState(cell.at());
             return allowed.stream().anyMatch(match -> match.matches(there));
         }
