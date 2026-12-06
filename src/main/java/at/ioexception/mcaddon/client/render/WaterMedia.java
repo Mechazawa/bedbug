@@ -4,9 +4,8 @@ import at.ioexception.mcaddon.bedrock.ClientBiomeDefinition;
 import at.ioexception.mcaddon.bedrock.water.WaterFrame;
 import at.ioexception.mcaddon.bedrock.water.WaterOptics;
 import at.ioexception.mcaddon.bedrock.water.WaterSettings;
-import at.ioexception.mcaddon.bedrock.water.WaterVolume;
+import at.ioexception.mcaddon.bedrock.fog.Volumetric;
 import at.ioexception.mcaddon.convert.ConvertedPack;
-import at.ioexception.mcaddon.convert.Names;
 import at.ioexception.mcaddon.platform.Platform;
 import at.ioexception.mcaddon.registry.ActiveAddons;
 import net.minecraft.client.Camera;
@@ -19,10 +18,8 @@ import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.material.FogType;
 
 import java.util.HashMap;
-import java.util.HashSet;
 import java.util.IdentityHashMap;
 import java.util.Map;
-import java.util.Set;
 
 /**
  * Which water each biome holds, and the water a frame is seen through when the camera is in it.
@@ -30,7 +27,8 @@ import java.util.Set;
  * A biome takes the `water/` collection its client biome names through `minecraft:water_identifier`,
  * and else the one in a pack's `water/water.json`. Every one of Bedrock's own biomes names
  * `minecraft:default_water`, so a pack defining that identifier in any file sets the water of the
- * game's own biomes. The fog a biome names may state a water medium in its `volumetric` block.
+ * game's own biomes. The fog in force, pushed or the biome's (`PlayerFog.volumetric`), may state a
+ * water medium in its `volumetric` block.
  *
  * Where both are stated, the water file decides how the water dims what is seen through it, which
  * is the per channel extinction no fog volume can carry, and the fog's medium decides the light the
@@ -46,12 +44,12 @@ public final class WaterMedia {
 
     /** One biome's water and how much of its water colour tints it. */
     record Body(WaterOptics optics, float contribution) {
-        static Body of(WaterSettings settings, WaterVolume volume) {
-            if (settings == null && volume == null) return null;
-            if (settings == null) return new Body(volume.optics(), 0);
+        Body with(Volumetric.Volume volume) {
+            return volume == null ? this : new Body(optics.scatteringAs(WaterOptics.of(volume)), contribution);
+        }
 
-            WaterOptics optics = volume == null ? settings.optics() : settings.optics().scatteringAs(volume.optics());
-            return new Body(optics, settings.contribution());
+        static Body of(WaterSettings settings) {
+            return settings == null ? null : new Body(settings.optics(), settings.contribution());
         }
     }
 
@@ -66,36 +64,25 @@ public final class WaterMedia {
 
     public static void load() {
         Map<String, WaterSettings> settings = new HashMap<>();
-        Map<String, WaterVolume> volumes = new HashMap<>();
         Map<String, String> named = new HashMap<>();
-        Map<String, String> fogs = new HashMap<>();
         String wholeWorld = null;
 
         for (ConvertedPack converted : ActiveAddons.active().converted()) {
             settings.putAll(WaterSettings.readAll(converted.pack()));
-            volumes.putAll(WaterVolume.readAll(converted.pack()));
             String packWide = WaterSettings.wholeWorld(converted.pack());
             if (packWide != null) wholeWorld = packWide;
             named.putAll(ClientBiomeDefinition.collectionsNamed(converted.pack(), converted.namespace(),
                 "water_identifier"));
-            ClientBiomeDefinition.fogNames(converted.pack()).forEach((biome, fog) -> {
-                Names.Identifier id = Names.split(biome, "minecraft");
-                fogs.put(id.namespace() + ":" + id.path(), fog);
-            });
         }
 
         BY_BIOME.clear();
         BY_HOLDER.clear();
         WaterSettings whole = wholeWorld == null ? null : settings.get(wholeWorld);
-        unnamed = Body.of(whole, null);
-        vanilla = Body.of(settings.getOrDefault(VANILLA, whole), null);
-        Set<String> biomes = new HashSet<>(named.keySet());
-        biomes.addAll(fogs.keySet());
-        for (String biome : biomes) {
-            WaterSettings water = named.containsKey(biome) ? settings.get(named.get(biome)) : null;
-            if (water == null) water = biome.startsWith("minecraft:") ? settings.getOrDefault(VANILLA, whole) : whole;
-            BY_BIOME.put(biome, Body.of(water, volumes.get(fogs.get(biome))));
-        }
+        unnamed = Body.of(whole);
+        WaterSettings ownDefault = settings.getOrDefault(VANILLA, whole);
+        named.forEach((biome, collection) -> BY_BIOME.put(biome, Body.of(settings.containsKey(collection)
+            ? settings.get(collection) : biome.startsWith("minecraft:") ? ownDefault : whole)));
+        vanilla = Body.of(ownDefault);
     }
 
     /** The water one biome holds, or null where no pack states any. */
@@ -131,8 +118,10 @@ public final class WaterMedia {
 
         BlockPos at = camera.blockPosition();
         Holder<Biome> biome = level.getBiome(at);
+        Volumetric.Volume volume = PlayerFog.volumetric(level, at, "water");
         Body body = of(biome);
-        if (body == null) return null;
+        if (body == null && volume == null) return null;
+        body = body == null ? new Body(WaterOptics.of(volume), 0) : body.with(volume);
 
         float sky = level.getBrightness(LightLayer.SKY, at)
             * camera.attributeProbe().getValue(EnvironmentAttributes.SKY_LIGHT_FACTOR, partialTick);

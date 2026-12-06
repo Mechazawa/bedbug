@@ -158,7 +158,6 @@ public final class PackConverter {
         Map<String, at.ioexception.mcaddon.bedrock.AtmosphereDefinition> atmospheres =
             at.ioexception.mcaddon.bedrock.AtmosphereDefinition.readAll(pack);
         at.ioexception.mcaddon.bedrock.water.WaterSettings.report(pack);
-        at.ioexception.mcaddon.bedrock.water.WaterVolume.report(pack);
         at.ioexception.mcaddon.bedrock.grading.ColourGrade.readAll(pack).values()
             .forEach(at.ioexception.mcaddon.bedrock.grading.ColourGrade::report);
         Map<String, SpawnEggAppearance> eggs = new LinkedHashMap<>();

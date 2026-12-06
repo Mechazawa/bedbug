@@ -52,12 +52,6 @@ public final class WaterPass {
     private static final String LABEL = "mcaddon water medium";
     private static final int BYTES = 16 * Float.BYTES + WaterFrame.BYTES;
 
-    //? if >=26.4 {
-    /*private static final String VERTEX = "core/screentriangle";
-    *///?} else {
-    private static final String VERTEX = "core/screenquad";
-    //?}
-
     private static RenderPipeline pipeline;
     private static GpuBuffer uniforms;
     private static GpuTexture copy;
@@ -69,56 +63,13 @@ public final class WaterPass {
     /** Builds the pass's pipeline, as `GradePass.register` does. */
     public static void register() {
         //? if >=26.3 {
-        /*pipeline = pipeline(McAddon.id("post/water_medium_spirv"));
+        /*pipeline = Platform.screenPipeline(McAddon.id("pipeline/water_medium"),
+            McAddon.id("post/water_medium_spirv"), "WaterMedium", "InSampler", "DepthSampler");
         *///?} else {
-        pipeline = net.minecraft.client.renderer.RenderPipelines.register(pipeline(McAddon.id("post/water_medium")));
+        pipeline = net.minecraft.client.renderer.RenderPipelines.register(Platform.screenPipeline(
+            McAddon.id("pipeline/water_medium"), McAddon.id("post/water_medium"), "WaterMedium", "InSampler",
+            "DepthSampler"));
         //?}
-    }
-
-    private static RenderPipeline pipeline(net.minecraft.resources.Identifier fragment) {
-        //? if >=26.3 {
-        /*return RenderPipeline.builder()
-            .withLocation(McAddon.id("pipeline/water_medium"))
-            .withVertexShader(net.minecraft.resources.Identifier.withDefaultNamespace(VERTEX))
-            .withFragmentShader(fragment)
-            .withBindGroupLayout(com.mojang.renderpearl.api.pipeline.BindGroupLayout.builder()
-                .withUniform("InSampler", com.mojang.renderpearl.api.pipeline.UniformType.COMBINED_IMAGE_SAMPLER)
-                .withUniform("DepthSampler", com.mojang.renderpearl.api.pipeline.UniformType.COMBINED_IMAGE_SAMPLER)
-                .withUniform("WaterMedium", com.mojang.renderpearl.api.pipeline.UniformType.UNIFORM_BUFFER)
-                .build())
-            .withDepthStencilState(java.util.Optional.empty())
-            .withCull(false)
-            .withColorTargetState(com.mojang.renderpearl.api.pipeline.ColorTargetState.DEFAULT)
-            .withPrimitiveTopology(com.mojang.renderpearl.api.pipeline.PrimitiveTopology.TRIANGLES)
-            .build();
-        *///?} elif >=26.2 {
-        return RenderPipeline.builder()
-            .withLocation(McAddon.id("pipeline/water_medium"))
-            .withVertexShader(net.minecraft.resources.Identifier.withDefaultNamespace(VERTEX))
-            .withFragmentShader(fragment)
-            .withBindGroupLayout(com.mojang.blaze3d.pipeline.BindGroupLayout.builder()
-                .withSampler("InSampler")
-                .withSampler("DepthSampler")
-                .withUniform("WaterMedium", com.mojang.blaze3d.shaders.UniformType.UNIFORM_BUFFER)
-                .build())
-            .withDepthStencilState(java.util.Optional.empty())
-            .withCull(false)
-            .withPrimitiveTopology(com.mojang.blaze3d.PrimitiveTopology.TRIANGLES)
-            .build();
-        //?} else {
-        /*return RenderPipeline.builder()
-            .withLocation(McAddon.id("pipeline/water_medium"))
-            .withVertexShader(net.minecraft.resources.Identifier.withDefaultNamespace(VERTEX))
-            .withFragmentShader(fragment)
-            .withSampler("InSampler")
-            .withSampler("DepthSampler")
-            .withUniform("WaterMedium", com.mojang.blaze3d.shaders.UniformType.UNIFORM_BUFFER)
-            .withDepthStencilState(java.util.Optional.empty())
-            .withCull(false)
-            .withVertexFormat(com.mojang.blaze3d.vertex.DefaultVertexFormat.EMPTY,
-                com.mojang.blaze3d.vertex.VertexFormat.Mode.TRIANGLES)
-            .build();
-        *///?}
     }
 
     /** @param projection the projection the level was drawn with */

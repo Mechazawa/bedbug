@@ -1,0 +1,106 @@
+package at.ioexception.mcaddon.clientgametest;
+
+import at.ioexception.mcaddon.client.render.PlayerFog;
+import at.ioexception.mcaddon.client.render.VibrantVisuals;
+import at.ioexception.mcaddon.client.render.VolumetricFogPass;
+import at.ioexception.mcaddon.platform.Platform;
+import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
+import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
+import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
+import net.minecraft.client.Screenshot;
+import org.joml.Vector3f;
+
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
+
+/**
+ * The volumetric air of the fog in force is the air the world is seen through.
+ *
+ * The player pushes `tp:haze`, whose only block is a volumetric one: air 0.2 dense up to height 100,
+ * thinning to nothing at 200, scattering more red than blue. They look south at a wall of black
+ * concrete 29.5 blocks off, level with their eyes at 121.62. The middle pixel with the option on has
+ * to be the same pixel with it off, dimmed by that much air and lit by what it scatters, which is
+ * what the pass and `Volumetric.Volume.shade` both have to get right. The same holds with Fabulous
+ * graphics, which draw the translucent layers into targets of their own and compose them into the
+ * main one before the pass runs.
+ */
+public final class VolumetricFogClientGameTest implements FabricClientGameTest {
+    private static final int PATIENCE = 100;
+    /** Two steps of an eight bit channel either way, for the rounding on each side of the pass. */
+    private static final int CHANNEL_TOLERANCE = 2;
+    private static final int WALL = 30;
+
+    @Override
+    public void runTest(ClientGameTestContext context) {
+        try (TestSingleplayerContext world = context.worldBuilder().create()) {
+            Worlds.waitForChunks(world);
+            Stage.build(context, world, "creative");
+            world.getServer().runCommand("fill -6 112 " + WALL + " 6 132 " + WALL + " minecraft:black_concrete");
+            world.getServer().runCommand("fillbiome -12 108 -12 12 136 40 minecraft:plains");
+            world.getServer().runCommand("bedrock fog @a push tp:haze haze");
+            context.runOnClient(client -> Platform.hideHud(client, true));
+            Worlds.waitForClient(context, client -> PlayerFog.active() != null, PATIENCE,
+                () -> "the pushed tp:haze never reached the client.");
+            Worlds.waitForChunks(world);
+
+            seenThroughTheAir(context, world, "the default graphics");
+            context.runOnClient(client -> client.options.improvedTransparency().set(true));
+            context.waitTicks(10);
+            Worlds.waitForChunks(world);
+            seenThroughTheAir(context, world, "Fabulous graphics");
+            context.runOnClient(client -> client.options.improvedTransparency().set(false));
+
+            world.getServer().runCommand("bedrock fog @a pop haze");
+            context.runOnClient(client -> Platform.hideHud(client, false));
+        }
+    }
+
+    private static void seenThroughTheAir(ClientGameTestContext context, TestSingleplayerContext world,
+        String graphics) {
+        context.runOnClient(client -> VibrantVisuals.VOLUMETRIC_FOG.option.set(false));
+        Worlds.waitForClient(context, client -> VolumetricFogPass.last() == null, PATIENCE,
+            () -> "with the option off the pass still draws.");
+        int off = centre(context, world);
+
+        context.runOnClient(client -> VibrantVisuals.VOLUMETRIC_FOG.option.set(true));
+        Worlds.waitForClient(context, client -> VolumetricFogPass.last() != null, PATIENCE,
+            () -> "with the option on and tp:haze pushed the pass draws nothing.");
+        int on = centre(context, world);
+        VolumetricFogPass.Frame frame = context.computeOnClient(client -> VolumetricFogPass.last());
+        float distance = context.computeOnClient(client -> WALL - (float) Platform.cameraPosition().z);
+        context.runOnClient(client -> VibrantVisuals.VOLUMETRIC_FOG.option.set(false));
+
+        Assert.near(frame.eyeHeight(), Stage.FLOOR + 1 + 1.62, 1e-3, "the eye height the pass reads");
+        Vector3f wanted = frame.shade(new Vector3f((off >> 16 & 0xFF) / 255f, (off >> 8 & 0xFF) / 255f,
+            (off & 0xFF) / 255f), new Vector3f(0, 0, 1), distance);
+        int[] found = {on >> 16 & 0xFF, on >> 8 & 0xFF, on & 0xFF};
+        float[] expected = {wanted.x, wanted.y, wanted.z};
+        for (int channel = 0; channel < 3; channel++) {
+            int target = Math.round(Math.min(expected[channel], 1f) * 255);
+            int channelIndex = channel;
+            Assert.that(Math.abs(found[channel] - target) <= CHANNEL_TOLERANCE, () -> "with " + graphics
+                + " channel " + channelIndex + " of the wall " + distance + " blocks off through tp:haze is "
+                + found[channelIndex] + " where the air makes " + target + " of the clear " + Integer.toHexString(
+                off & 0xFFFFFF) + ", and the frame is " + Integer.toHexString(on & 0xFFFFFF) + ".");
+        }
+    }
+
+    /**
+     * The pixel in the middle of the last frame drawn at noon, read out of the main target the way
+     * the game's own screenshot key reads it, so no frame is drawn outside the game's own loop.
+     */
+    private static int centre(ClientGameTestContext context, TestSingleplayerContext world) {
+        world.getServer().runCommand("time set noon");
+        context.waitTicks(2);
+        AtomicInteger pixel = new AtomicInteger();
+        AtomicBoolean read = new AtomicBoolean();
+        context.runOnClient(client -> Screenshot.takeScreenshot(Platform.mainRenderTarget(client), image -> {
+            try (image) {
+                pixel.set(image.getPixel(image.getWidth() / 2, image.getHeight() / 2));
+            }
+            read.set(true);
+        }));
+        context.waitFor(client -> read.get());
+        return pixel.get();
+    }
+}

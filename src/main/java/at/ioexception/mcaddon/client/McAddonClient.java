@@ -31,6 +31,7 @@ public final class McAddonClient implements ClientModInitializer {
     public void onInitializeClient() {
         at.ioexception.mcaddon.client.render.GradePass.register();
         at.ioexception.mcaddon.client.render.WaterPass.register();
+        at.ioexception.mcaddon.client.render.VolumetricFogPass.register();
         at.ioexception.mcaddon.bedrock.entity.EntityReference.readOnClientWith(Animators::scopeOf);
         follow();
         ActiveAddons.onActivate(set -> follow());
@@ -175,6 +176,7 @@ public final class McAddonClient implements ClientModInitializer {
         at.ioexception.mcaddon.client.render.ColourGrading.load();
         at.ioexception.mcaddon.client.render.WaterMedia.load();
         at.ioexception.mcaddon.client.render.EndFlash.load();
+        at.ioexception.mcaddon.client.render.SkyScattering.load();
         AddonEntities.all().keySet().stream().filter(PREPARED::add)
             .forEach(type -> Platform.registerEntityRenderer(cast(type), AddonEntityRenderer::new));
         at.ioexception.mcaddon.registry.AddonParticles.all().keySet().stream()

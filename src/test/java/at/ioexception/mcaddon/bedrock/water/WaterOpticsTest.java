@@ -1,6 +1,8 @@
 package at.ioexception.mcaddon.bedrock.water;
 
+import at.ioexception.mcaddon.bedrock.fog.Volumetric;
 import at.ioexception.mcaddon.util.Json;
+import org.joml.Vector3f;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
@@ -49,16 +51,15 @@ class WaterOpticsTest {
 
     @Test
     void aFogsWaterMediumIsItsDensityTimesItsCoefficientsWithTheAbsorptionInOneChannel() {
-        WaterVolume volume = WaterVolume.tryFrom(Json.parse("""
-            {"density": {"water": {"max_density": 0.25, "uniform": true}},
-             "media_coefficients": {"water": {"scattering": [0.01811, 0.02126, 0.027953],
-                                              "absorption": [0.2, 0.07874, 0.083465]}}}
-            """).getAsJsonObject());
-        WaterOptics optics = volume.optics();
+        Volumetric.Volume volume = new Volumetric.Volume(new Volumetric.Density(0.25f, true, 0, 0),
+            new Volumetric.Coefficients(new Vector3f(0.01811f, 0.02126f, 0.027953f),
+                new Vector3f(0.2f, 0.07874f, 0.083465f)), 0);
+        WaterOptics optics = WaterOptics.of(volume);
 
-        // The absorption's luminance is 0.104861, a quarter of it 0.026215 in every channel.
+        // The absorption's luminance is 0.104861 and the scattering's 0.021074, so the extinction is
+        // 0.125934 on one channel. A quarter of the absorption, 0.026215, dims every channel.
         assertArrayEquals(new float[] {0.030743f, 0.031530f, 0.033204f}, optics.extinction(), CLOSE);
-        assertArrayEquals(new float[] {0.147270f, 0.168568f, 0.210467f}, optics.albedo(), CLOSE);
+        assertArrayEquals(new float[] {0.143805f, 0.168818f, 0.221964f}, optics.albedo(), CLOSE);
         assertEquals(0.031484f, optics.volumeExtinction(), CLOSE);
     }
 

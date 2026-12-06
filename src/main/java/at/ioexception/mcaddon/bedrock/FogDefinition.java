@@ -38,8 +38,11 @@ public record FogDefinition(Location air, Location water) {
     private static final List<String> CLIENT_DRAWN =
         List.of("lava", "lava_resistance", "powder_snow", "weather");
 
-    /** What a fog states beside its distances, which is the deferred renderer's half. */
-    private static final List<String> DROPPED = List.of("volumetric");
+    /**
+     * The volumetric media the client draws; the others are named once per medium a fog states. The
+     * water pass scatters evenly, so a water medium's `henyey_greenstein_g` is named.
+     */
+    private static final Set<String> VOLUMETRIC_DRAWN = Set.of("air", "water");
 
     /**
      * One camera location: the colour it paints, and where what it paints begins and ends.
@@ -82,12 +85,29 @@ public record FogDefinition(Location air, Location water) {
         JsonObject distance = body.getAsJsonObject("distance");
         if (identifier == null || distance == null) return;
 
-        AddonEntities.unsupportedFields("fog", body, DROPPED);
+        reportVolumetric(body.getAsJsonObject("volumetric"));
         distance.keySet().stream().filter(name -> !READ.contains(name) && !CLIENT_DRAWN.contains(name))
             .forEach(name -> AddonEntities.unsupported("fog distance " + name));
 
         into.put(identifier,
             new FogDefinition(location(distance, "air"), location(distance, "water")));
+    }
+
+    private static void reportVolumetric(JsonObject volumetric) {
+        if (volumetric == null) return;
+
+        //? if >=26 {
+        java.util.stream.Stream.of("density", "media_coefficients", "henyey_greenstein_g")
+            .map(volumetric::getAsJsonObject).filter(java.util.Objects::nonNull)
+            .flatMap(part -> part.keySet().stream()).distinct().filter(medium -> !VOLUMETRIC_DRAWN.contains(medium))
+            .forEach(medium -> AddonEntities.unsupported("fog volumetric " + medium));
+        JsonObject phase = volumetric.getAsJsonObject("henyey_greenstein_g");
+        if (phase != null && phase.has("water")) {
+            AddonEntities.unsupported("fog volumetric henyey_greenstein_g water");
+        }
+        //?} else {
+        /*AddonEntities.unsupported("fog volumetric");
+        *///?}
     }
 
     private static Location location(JsonObject distance, String name) {

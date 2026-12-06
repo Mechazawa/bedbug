@@ -1,5 +1,7 @@
 package at.ioexception.mcaddon.bedrock.water;
 
+import at.ioexception.mcaddon.bedrock.fog.Volumetric;
+
 /**
  * How a body of water dims what is seen through it and how much light it scatters back toward the
  * eye, per block, in the red, green and blue channels.
@@ -26,6 +28,24 @@ public record WaterOptics(float[] extinction, float[] albedo, float volumeExtinc
             albedo[channel] = extinction[channel] <= 0 ? 0 : scattering[channel] / extinction[channel];
         }
         return new WaterOptics(extinction, albedo, luminance(extinction));
+    }
+
+    /**
+     * A fog's water medium: its density times its coefficients, with the absorption reduced to its
+     * luminance and the volume's albedo and extinction as `Volumetric.Coefficients` gives them. The
+     * density is `max_density`, which Mojang's page states with `uniform` for water.
+     */
+    public static WaterOptics of(Volumetric.Volume volume) {
+        float density = volume.density().maxDensity();
+        Volumetric.Coefficients light = volume.coefficients();
+        float[] scattering = {light.scattering().x(), light.scattering().y(), light.scattering().z()};
+        float absorbed = light.extinction() - luminance(scattering);
+        float[] extinction = new float[3];
+        for (int channel = 0; channel < 3; channel++) {
+            extinction[channel] = density * (absorbed + scattering[channel]);
+        }
+        org.joml.Vector3f albedo = light.albedo();
+        return new WaterOptics(extinction, new float[] {albedo.x, albedo.y, albedo.z}, density * light.extinction());
     }
 
     /** This water's dimming of the scene, scattering light as `volume` does. */

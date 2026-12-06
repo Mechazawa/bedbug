@@ -192,6 +192,26 @@ From 26, the water a resource pack describes is drawn while the camera is under 
 - It is off by default, as Bedrock draws this only under Vibrant Visuals. Turn on **Vibrant
   Visuals Water**.
 
+## Volumetric fog
+
+From 26, the `volumetric` block of a resource pack's fog is drawn over the world, before the hand
+and the colour grade.
+
+- The fog in force is the one `/fog` pushed last, else the one the camera's biome names. A pushed fog
+  with no volumetric air leaves the biome's in force.
+- Only `air` is drawn, and only while the camera is in air. The sky is left as it is.
+- `max_density` is per block. Between `max_density_height` and `zero_density_height` the density
+  falls in a straight line. Equal heights put the whole density below that height. `uniform`, or no
+  heights, makes it the same everywhere.
+- `scattering` and `absorption` work on one channel, their luminance, as Mojang's page says.
+  `scattering` still sets the colour of the scattered light.
+- `henyey_greenstein_g` sets how much light the fog throws forward. A fog that states none scatters
+  the same way in all directions.
+- The light is Java's: the sun, or the moon at night, at the strength of Java's sky light, and the
+  colour Java fogs the frame with from all around. A dimension with no sky light has no sun or moon.
+- It is off by default, as Bedrock draws it only under Vibrant Visuals. Turn on **Vibrant Visuals
+  Volumetric Fog**.
+
 ## What does not work
 
 - A depth mask pass with no later pass testing for equal depth is left out.
@@ -214,5 +234,7 @@ From 26, the water a resource pack describes is drawn while the camera is under 
   blend at biome edges. With improved transparency on 26.3 and later, the water surface seen from
   below is not in the depth buffer, so the view through it counts as water up to the render
   distance.
+- Volumetric fog has no light shafts and casts no shadows: Java has no shadow map of the sun, so
+  every part of the fog is lit. A volumetric medium other than `air` and `water` is reported.
 - A colour grading's `generic` tonemapping operator is reported. Before 26, lighting, atmosphere and
   colour grading files are reported.

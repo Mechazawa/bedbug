@@ -125,12 +125,19 @@ overworld.
 - The game's own day, moon and early game timelines stay.
 - Sun and moon light fold into Java's one sky light, each measured against the brightest the file
   makes it.
-- Only the collection that Bedrock gives every biome with no other applies. A collection that one
-  biome names is reported.
+- Only the collection that Bedrock gives every biome with no other becomes the timeline. A lighting
+  collection that one biome names is reported. An atmospherics collection that one biome names is
+  drawn only by the Sky Scattering option below.
 - The End flash's `flash` light comes from the collection the camera's biome names, which is
   `minecraft:end_lighting` in the End. It raises Java's flash in proportion to its lux, Mojang's 3 lux
   being Java's own flash, and tints the sky light with its colour.
 - `emissive.desaturation` greys the glowing copy of a texture set's emissive pixels.
+- With the Sky Scattering video option on (a Vibrant Visuals option, off by default), the client
+  paints the overworld sky the way Bedrock scatters it: zenith and horizon colours, the rayleigh and
+  mie strengths, the glare shape and the horizon blend stops, lit by the sun and moon of the lighting
+  file. Each biome takes the atmospherics and lighting its client biome names, and the sky blends
+  between biomes as the player moves. The sky overhead, the horizon and the glow toward the sun
+  become Java's sky, fog and sunrise colours.
 
 ## What does not work
 
@@ -150,13 +157,15 @@ overworld.
   the filter. `biome_has_tag` for it is false.
 - **Dimensions**: a generator other than `void` is reported. A `minecraft:default_biome` naming the
   pack's own biome is reported and the dimension is void, because a client cannot load it.
-- **Fog**: `volumetric`, apart from its water medium from 26 on. The lava, lava resistance, powder
-  snow and weather parts, the water part's `transition_fog`, and a distance as a fraction of the render distance, are drawn by the
+- **Fog**: a `volumetric` medium other than `air` and `water`, and every `volumetric` block before
+  26. The volumetric air is drawn under the Vibrant Visuals volumetric fog option (see
+  [Rendering](rendering.md#volumetric-fog)), and the water medium under the water option (see
+  [Rendering](rendering.md#water)). The lava, lava resistance, powder snow and weather parts, the water
+  part's `transition_fog`, and a distance as a fraction of the render distance, are drawn by the
   client in biomes the pack paints. A fog id no pack defines (Bedrock's `minecraft:fog_*`) keeps Java's fog.
-- **Sky**: the scattering fields of `atmospherics` (`rayleigh_strength`, the `mie` strengths,
-  `sun_glare_shape`, `horizon_blend_stops`). Java draws its sky from two colours and has no
-  scattering model to give them to. Before 26, `water/` files are reported. From 26 their waves
-  and caustics are reported (see the rendering notes).
+- **Sky**: without the Sky Scattering option, the scattering fields of `atmospherics` do nothing.
+  With it on, the sky still turns to Java's own colours in rain. Before 26, `water/` files are
+  reported. From 26 their waves and caustics are reported (see [Rendering](rendering.md#water)).
 - **Music**: the volume multiplier and the underwater track need 26.
 - **Before 26**: lighting and atmosphere files are reported.
 - **1.21.1**: dimensions are reported, since a fourth dimension makes a world experimental before 26.
