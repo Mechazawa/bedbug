@@ -3023,7 +3023,40 @@ public final class Platform {
         //?}
     }
 
-    //? if >=26.3 {
+    //? if >=26.4 {
+    /*/^*
+     * A pipeline drawing one screen covering triangle from no vertices, reading one texture and one
+     * uniform block. 26.4 moved the pipeline back to `com.mojang.blaze3d.pipeline`, and a render
+     * pass names the layout of its attachments.
+     ^/
+    public static com.mojang.blaze3d.pipeline.RenderPipeline screenPipeline(Identifier location,
+        Identifier fragmentShader, String sampler, String uniformBlock) {
+        return com.mojang.blaze3d.pipeline.RenderPipeline.builder()
+            .withLocation(location)
+            .withVertexShader(Identifier.withDefaultNamespace("core/screenquad"))
+            .withFragmentShader(fragmentShader)
+            .withBindGroupLayout(com.mojang.renderpearl.api.pipeline.BindGroupLayout.builder()
+                .withUniform(sampler, com.mojang.renderpearl.api.pipeline.UniformType.COMBINED_IMAGE_SAMPLER)
+                .withUniform(uniformBlock, com.mojang.renderpearl.api.pipeline.UniformType.UNIFORM_BUFFER)
+                .build())
+            .withDepthStencilState(java.util.Optional.empty())
+            .withCull(false)
+            .withColorTargetState(com.mojang.renderpearl.api.pipeline.ColorTargetState.DEFAULT)
+            .withPrimitiveTopology(com.mojang.renderpearl.api.pipeline.PrimitiveTopology.TRIANGLES)
+            .build();
+    }
+
+    public static com.mojang.renderpearl.api.commands.RenderPass screenPass(
+        com.mojang.renderpearl.api.commands.CommandEncoder encoder, java.util.function.Supplier<String> label,
+        com.mojang.renderpearl.api.textures.GpuTextureView colour) {
+        return encoder.createRenderPass(label, net.minecraft.client.renderer.RenderPassLayouts.COLOR_ONLY, colour,
+            java.util.Optional.empty());
+    }
+
+    public static void drawScreenTriangle(com.mojang.renderpearl.api.commands.RenderPass pass) {
+        pass.draw(3, 1, 0, 0);
+    }
+    *///?} elif >=26.3 {
     /*/^*
      * A pipeline drawing one screen covering triangle from no vertices, reading one texture and one
      * uniform block. 26.3 moved the device API into a package of its own and declares a sampler as
