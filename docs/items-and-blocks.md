@@ -162,8 +162,10 @@ colours. Forty families are mapped. This works for `set_data`, `random_aux_value
 - About 110 item ids and 300 block ids have no Java counterpart: Education Edition chemistry and
   hardened glass, building permission blocks, Bedrock's technical blocks and experiments, and items
   Java does not keep. Each costs the one entry, line or recipe that names it.
-- A data value with no family keeps the id and is reported. A family member this version has no item
-  for empties that one loot entry.
+- A data value on an item with no variants is ignored, as Bedrock ignores it: Mojang's own recipes
+  write one on `piston` and `mangrove_planks`. A value Bedrock reads and Java keeps inside the
+  stack (a potion's kind, a spawn egg's mob, a map's kind) keeps the id and is reported. A family
+  member this version has no item for empties that one loot entry.
 - `minecraft:stacked_by_data` changes nothing. Java stacks by id already.
 - `recipe_material_reduction` (Education Edition material reducer).
 - Bedrock add-ons cannot add trim patterns or trim materials, so a smithing trim recipe whose

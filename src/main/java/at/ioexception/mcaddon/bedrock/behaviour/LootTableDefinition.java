@@ -373,6 +373,8 @@ public record LootTableDefinition(String path, JsonObject java) {
             : Span.tryFrom(statedData(bedrock));
         if (span == null) return null;
 
+        if (!fromColour && DataValues.ignoresData(item)) return null;
+
         String family = DataValues.vanilla(item);
         if ("suspicious_stew".equals(family)) return stew(span);
         if ("goat_horn".equals(family)) return instrument(span);

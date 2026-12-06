@@ -2423,7 +2423,9 @@ Mojang's geometry is not committed, so that list is the one place this knowledge
 
   Measured on 26.2 against bedrock-samples, over 1979 item ids and 1711 block ids written there:
   1632 items and 1166 blocks resolved as written, and with the mapping 1869 items and 1408 blocks
-  resolve, the 110 and 303 left being Bedrock's own and none unanswered.
+  resolve, the 109 and 302 left being Bedrock's own and none unanswered. Every one of them was checked
+  against the 26.2 and 26.3 registries and language files: only `frosted_ice` has a Java name, as a
+  block, and Java keeps no item for it. The 26.3 additions are already answered under `>=26.3`.
 
 **A trade table path naming one of Mojang's own tables, which no pack ships, borrows Java's offers.**
 `TradeTable.read` maps `trading/economy_trades/wandering_trader_trades.json` to the wandering trader
@@ -2894,6 +2896,15 @@ and reads the selection back as a tag, then opens the same form under a plain ti
 buttons. It sends a `tp_banner:` title and a `tp_tally:` action bar and reads the pack's labels, their
 places and Java's own hidden title and action bar back, then a plain one of each. The pack side is
 `tools/testpack/pack/resources/ui/`.
+
+**A data value on an id with no variants is ignored.** `DataValues.ignoresData` is true for a vanilla
+id that is not in `FAMILIES` and not in `READS_DATA`. Mojang's own files write one on `piston`,
+`dispenser` and `mangrove_planks` in recipes and on `birch_log:2` in the wandering trader's table,
+and each means that item, so recipes, trades and loot entries keep the item and report nothing. The
+ids in `READS_DATA` (potions, tipped arrows, spawn eggs, maps, goat horns, suspicious stew) carry a
+variant Java keeps inside the stack or not at all, so a value there is still reported. Mojang
+publishes no list of which ids read their value; the list is decided here from the item texture
+arrays and the aux values the vanilla recipes and trades write.
 
 ## Bedrock item tags and vanilla textures
 

@@ -4,6 +4,7 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import at.ioexception.mcaddon.registry.AddonEntities;
 import net.minecraft.SharedConstants;
 import net.minecraft.server.Bootstrap;
 import org.junit.jupiter.api.BeforeAll;
@@ -193,15 +194,51 @@ class LootTableConversionTest {
         assertEquals("#minecraft:regular_goat_horns", function.get("options").getAsString());
     }
 
+    /** A data value on an item with no variants means nothing in Bedrock, so nothing is reported. */
+    @Test
+    void passesOverADataValueOnAnItemWithNoVariants() throws IOException {
+        int before = reports("loot function");
+        JsonObject entry = firstEntry("""
+            {"pools": [{"rolls": 1, "entries": [{"type": "item", "name": "minecraft:piston",
+              "functions": [{"function": "set_data", "data": 1}]}]}]}
+            """);
+        JsonObject ranged = firstEntry("""
+            {"pools": [{"rolls": 1, "entries": [{"type": "item", "name": "minecraft:piston",
+              "functions": [{"function": "set_data", "data": {"min": 1, "max": 3}}]}]}]}
+            """);
+
+        assertEquals("minecraft:piston", entry.get("name").getAsString());
+        assertFalse(hasFunctions(entry));
+        assertFalse(hasFunctions(ranged));
+        assertEquals(before, reports("loot function"));
+    }
+
+    /** A data value nothing answers on a potion keeps the item and reports itself. */
+    @Test
+    void reportsADataValueOnAPotionBecauseJavaKeepsItInTheStack() throws IOException {
+        int before = reports("loot function");
+        firstEntry("""
+            {"pools": [{"rolls": 1, "entries": [{"type": "item", "name": "minecraft:potion",
+              "functions": [{"function": "set_data", "data": 8}]}]}]}
+            """);
+
+        assertTrue(reports("loot function") > before);
+    }
+
+    private static int reports(String text) {
+        return AddonEntities.report().stream().filter(line -> line.contains(text))
+            .mapToInt(line -> Integer.parseInt(line.substring(line.lastIndexOf(" x") + 2))).sum();
+    }
+
     /** A data value nothing answers leaves the item the pack named and reports itself. */
     @Test
     void keepsTheItemWhenTheDataValueBesideItNamesNothing() throws IOException {
         JsonObject entry = firstEntry("""
-            {"pools": [{"rolls": 1, "entries": [{"type": "item", "name": "minecraft:oak_sign",
+            {"pools": [{"rolls": 1, "entries": [{"type": "item", "name": "minecraft:potion",
               "functions": [{"function": "set_data", "data": 1}]}]}]}
             """);
 
-        assertEquals("minecraft:oak_sign", entry.get("name").getAsString());
+        assertEquals("minecraft:potion", entry.get("name").getAsString());
         assertFalse(hasFunctions(entry));
     }
 

@@ -97,8 +97,8 @@ The numbers do not depend on which pack is installed.
 | Geometry, animation and controller fields | 98% |
 | Pack file kinds | 98% |
 | Manifest fields | 81% |
-| Vanilla item ids Bedrock writes (less the 110 Java has nothing for) | 100% |
-| Vanilla block ids Bedrock writes (less the 303 Java has nothing for) | 100% |
+| Vanilla item ids Bedrock writes (less the 109 Java has nothing for) | 100% |
+| Vanilla block ids Bedrock writes (less the 302 Java has nothing for) | 100% |
 | `@minecraft/server` and the other script modules | 100% |
 
 `/mcaddon entities` and `/mcaddon scripts` name everything in the missing share, so a pack that uses

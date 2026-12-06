@@ -5,7 +5,9 @@ import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * What a Bedrock id and the data value beside it name, which is a table and nothing else.
@@ -73,5 +75,15 @@ class DataValuesTest {
         assertNull(DataValues.vanilla("tp:wool"));
         assertEquals("wool", DataValues.vanilla("minecraft:wool"));
         assertEquals("wool", DataValues.vanilla("wool"));
+    }
+
+    @Test
+    void ignoresADataValueOnlyOnAnItemWithNoVariants() {
+        assertTrue(DataValues.ignoresData("minecraft:piston"));
+        assertTrue(DataValues.ignoresData("minecraft:mangrove_planks"));
+        assertFalse(DataValues.ignoresData("minecraft:wool"));
+        assertFalse(DataValues.ignoresData("minecraft:potion"));
+        assertFalse(DataValues.ignoresData("minecraft:emptymap"));
+        assertFalse(DataValues.ignoresData("tp:potion"));
     }
 }
