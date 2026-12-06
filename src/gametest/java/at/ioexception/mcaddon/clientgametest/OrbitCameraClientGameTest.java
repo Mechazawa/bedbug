@@ -17,6 +17,8 @@ import net.minecraft.world.phys.Vec3;
  * The test pack's `tp:orbit` inherits from `minecraft:follow_orbit` with a radius of six, a view
  * offset of one block right and one up, and an entity offset of one block up. Its script sets the
  * same preset with a view offset of three blocks up in place of the preset's own.
+ *
+ * A wall between the player and where the camera would stand pulls the camera in to the wall.
  */
 public final class OrbitCameraClientGameTest implements FabricClientGameTest {
     private static final Vec3 RAISED = new Vec3(0, 1, 0);
@@ -63,9 +65,25 @@ public final class OrbitCameraClientGameTest implements FabricClientGameTest {
                     .add(Cameras.up(0, 0).scale(3)), 0, 0,
                 "Camera.setCamera(\"tp:orbit\", { viewOffset: { x: 0, y: 3 } })");
 
+            walled(context, world);
             refused(world);
             world.getServer().runCommand("bedrock camera @a clear");
         }
+    }
+
+    /**
+     * A wall four blocks behind the player pulls the camera in to its face, the way Java pulls its third
+     * person camera in. Java casts eight rays from the corners of a box a fifth of a block wide round the
+     * point circled, so the nearest hit lies a little off the straight line back.
+     */
+    private static void walled(ClientGameTestContext context, TestSingleplayerContext world) {
+        world.getServer().runCommand("tp @a 0.5 120 0.5 0 0");
+        world.getServer().runCommand("fill -8 120 -4 8 124 -4 stone");
+        world.getServer().runCommand("bedrock camera @a set minecraft:follow_orbit default");
+        Cameras.placed(context, client -> Cameras.behind(Cameras.middle(client), 0, 0,
+                Math.sqrt(Math.pow(Cameras.middle(client).z + 3, 2) + 0.02)), 0, 0,
+            "minecraft:follow_orbit with a wall whose face is three and a half blocks behind the player");
+        world.getServer().runCommand("fill -8 120 -4 8 124 -4 air");
     }
 
     /** A position belongs to a camera that stands still and an offset to one that follows. */

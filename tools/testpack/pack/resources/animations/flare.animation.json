@@ -24,6 +24,10 @@
             "locator": "tip"
           },
           {
+            "effect": "plane",
+            "locator": "tip"
+          },
+          {
             "effect": "fling",
             "locator": "tip"
           }

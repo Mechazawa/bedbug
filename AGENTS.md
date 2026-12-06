@@ -1325,6 +1325,16 @@ These are the checks it runs, and what each one catches:
   spline in a pack's own namespace unread, because the functions are converted before the cameras
   are read; the command looks the name up as it runs.
 
+  **A position and a turn stated for a preset stay with it.** Mojang's camera command introduction
+  ("Persistence of Camera State") says a player keeps the `pos` and `rot` a `/camera set` stated
+  until `default` or a rejoin, through a `clear` too. `PlayerCameras` keeps them per player and per
+  preset as a `CameraRequest`, and `CameraRequest.over` fills a later request's gaps from it. Decided
+  here, since Mojang's example names only `pos`: the position and the turn are kept apart, a
+  `facing` is a turn and replaces a kept rotation, a script's `setCamera` keeps them as the command
+  does and `setDefaultCamera` is `default`, and an orbit camera keeps its `rot`, which turns the
+  player again each time it is set. The offsets are not kept. `CameraPresetClientGameTest.kept`
+  reads them back.
+
   `aim_assist/` holds the preset `tp:aim` and the categories `tp:cow_first` and `tp:pig_first`. An
   empty hand takes `tp:cow_first`, which gives a cow ten times the priority of anything else, and
   the preset leaves sheep out. `cameras/presets/aimed.json` is `tp:aimed`, a third person camera whose
@@ -1341,7 +1351,11 @@ These are the checks it runs, and what each one catches:
     and `entity_offset`, `minecraft:control_scheme_camera`, and `tp:orbit` (a radius of six and both
     offsets), set by `/camera` and by `tp:camera_orbit`'s `Camera.setCamera` with a view offset of its
     own. An orbit circles the middle of the box, so the expected place is worked out from the
-    client's own player.
+    client's own player. A wall behind the player pulls the camera in to the wall's face. Mojang
+    publishes nothing on what stops an orbit camera, so `CameraPlacement.pulledIn` is Java's own
+    `Camera.getMaxZoom`: eight rays from the corners of a box a fifth of a block wide round the point
+    circled (the entity's middle plus `entity_offset`), cast to where the camera would stand, view
+    offset included, the nearest hit deciding.
   - `BoomCameraClientGameTest`: `tp:boom` (a radius of four and a starting turn of 45 and 30), a
     fixed boom that keeps the player's turn as it was set, `rot` over the preset's turn,
     `tp:boom_aligned` turning the player to the camera's yaw, and `tp:camera_boom`'s two offsets.
@@ -3576,6 +3590,20 @@ first standing place; 0, the default, checks every place in one tick and picks t
   off the speed along the ground, down to nothing, as Blockbench's Wintersky does.
   `coefficient_of_restitution` sends a landing particle back up at that share of the speed it came
   down at; a horizontal collision stops that axis, as Java's move does.
+
+- The three `emitter_transform_*` modes lay the quad in that plane of the emitter's transform, its
+  face towards the positive third axis (`AddonParticle.lay`). Mojang's particle documentation says
+  only that the billboard plane matches the transform's plane, so which side faces out is decided
+  here. The transform is the world's, turned by the entity's body yaw where the emitter's
+  `emitter_local_space` has `position` and `rotation`, the same turn `carry` applies; a locator's
+  own orientation is not used. `ParticleClientGameTest.planes` reads the three planes back from a
+  camera looking away from every axis, and `turned` reads `tp:tether_plane` on the turned flare.
+- `query.effect_emitter_count` and `query.effect_particle_count` count the running emitters and the
+  live particles of the effect whose own Molang asks, as Mojang's query list says ("the callee's
+  particle effect type"). An emitter answers them before it hands a query to its entity, and its
+  particles ask through it. A particle outlives its emitter and still counts. Asked by an entity,
+  which belongs to no effect, both answer zero; Mojang publishes nothing on that case.
+  `ParticleClientGameTest.census` reads `tp:census`'s tint, which its counts set.
 
 ## Molang in entity components and events
 

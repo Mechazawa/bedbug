@@ -184,10 +184,11 @@ public final class PlayerCamera {
      * The view's own placement.
      *
      * An orbit camera circles the entity it follows: the one the camera is attached to, or the
-     * player. An attachment puts any other camera but a free one at the entity's eyes. A free or a
-     * gameplay camera is whatever the preset gives, with the parts the command named on top, and a
-     * point to face is turned into a rotation on the first frame the view is drawn, from where its
-     * camera stands on that frame. A spline then carries a free camera along its curve.
+     * player, and is pulled in by a block in the way. An attachment puts any other camera but a free
+     * one at the entity's eyes. A free or a gameplay camera is whatever the preset gives, with the
+     * parts the command named on top, and a point to face is turned into a rotation on the first
+     * frame the view is drawn, from where its camera stands on that frame. A spline then carries a
+     * free camera along its curve.
      */
     private static CameraPlacement framed(CameraPlacement natural, float partialTick, long now) {
         Entity attached = attached();
@@ -196,7 +197,8 @@ public final class PlayerCamera {
             Vec3 pivot = attached != null ? attachment.pivotOn(attached, partialTick)
                 : AttachPoint.BODY.on(Minecraft.getInstance().player, partialTick);
             return view.orbit().around(pivot, boom != null ? boom.xRot() : natural.xRot(),
-                boom != null ? boom.yRot() : natural.yRot());
+                boom != null ? boom.yRot() : natural.yRot(), Minecraft.getInstance().level,
+                attached != null ? attached : Minecraft.getInstance().player);
         }
         if (attached != null && (!set || view.preset() != CameraView.Preset.FREE)) {
             return attachment.viewFrom(attached, partialTick);

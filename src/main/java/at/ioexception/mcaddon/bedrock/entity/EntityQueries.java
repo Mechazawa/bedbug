@@ -671,9 +671,9 @@ public final class EntityQueries implements MolangEnvironment.Queries {
             case "is_pack_setting_selected" ->
                 MolangValue.of(packSetting(text(arguments, 0)).selected(text(arguments, 1)));
 
-            // Both count what belongs to the particle effect whose own Molang is being evaluated.
-            // This answers for an entity, which belongs to no effect.
-            case "effect_emitter_count", "effect_particle_count" -> unanswered(name);
+            // Both count what belongs to the particle effect whose own Molang is being evaluated, which
+            // AddonEmitters answers. An entity belongs to no effect, so it has none to count.
+            case "effect_emitter_count", "effect_particle_count" -> MolangValue.ZERO;
 
             default -> unanswered(name);
         };

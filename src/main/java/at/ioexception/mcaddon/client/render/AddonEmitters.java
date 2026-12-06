@@ -45,6 +45,9 @@ public final class AddonEmitters {
 
     private static final List<Running> RUNNING = new ArrayList<>();
 
+    /** Every particle an effect made that may still be alive, which `effect_particle_count` counts. */
+    private static final List<AddonParticle> PARTICLES = new ArrayList<>();
+
     /** What ends an effect that started no emitter. */
     public static final Runnable NOTHING = () -> { };
 
@@ -120,7 +123,11 @@ public final class AddonEmitters {
             this.space = local == null || !local.position() || following == null ? null
                 : new Space(anchor, following, local.rotation());
 
-            if (queries != null) environment.setQueries(queries);
+            environment.setQueries((name, arguments) -> switch (name) {
+                case "effect_emitter_count" -> MolangValue.of(emitters(definition));
+                case "effect_particle_count" -> MolangValue.of(particles(definition));
+                default -> queries == null ? MolangValue.ZERO : queries.query(name, arguments);
+            });
             randomise(environment, "emitter_random_");
             preEffectScript.forEach(statement -> statement.evaluate(environment));
             ParticleDefinition.Emitter.Initialization start = definition.emitter().initialization();
@@ -206,6 +213,7 @@ public final class AddonEmitters {
      * walked from a copy and anything started meanwhile first moves on the tick after.
      */
     public static void tick() {
+        PARTICLES.removeIf(particle -> !particle.isAlive());
         if (RUNNING.isEmpty() || Minecraft.getInstance().level == null) return;
 
         for (Running effect : List.copyOf(RUNNING)) {
@@ -218,6 +226,18 @@ public final class AddonEmitters {
 
     public static void clear() {
         RUNNING.clear();
+        PARTICLES.clear();
+    }
+
+    /** How many emitters of one effect are running, which is what an effect's own Molang counts. */
+    private static int emitters(ParticleDefinition definition) {
+        return (int) RUNNING.stream()
+            .filter(effect -> effect.definition.identifier().equals(definition.identifier())).count();
+    }
+
+    /** How many particles of one effect are alive, whether or not the emitter that made them still runs. */
+    private static int particles(ParticleDefinition definition) {
+        return (int) PARTICLES.stream().filter(particle -> particle.isAlive() && particle.madeBy(definition)).count();
     }
 
     /**
@@ -253,10 +273,11 @@ public final class AddonEmitters {
     }
 
     /**
-     * Counts a particle the emitter making particles at this moment just made among its own, and
+     * Counts a particle among its effect's, and among the emitter making particles at this moment, and
      * puts it in the entity's space where the emitter's `emitter_local_space` asks for that.
      */
     public static void adopt(AddonParticle particle) {
+        PARTICLES.add(particle);
         if (emitting == null) return;
         emitting.alive.add(particle);
         if (emitting.space != null) particle.carriedBy(emitting.space);

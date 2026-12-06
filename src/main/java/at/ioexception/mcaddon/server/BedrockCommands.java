@@ -664,7 +664,8 @@ public final class BedrockCommands {
             given(command, "yViewOffset") ? FloatArgumentType.getFloat(command, "yViewOffset") : null,
             given(command, "xEntityOffset") ? new Vec3(FloatArgumentType.getFloat(command, "xEntityOffset"),
                 FloatArgumentType.getFloat(command, "yEntityOffset"),
-                FloatArgumentType.getFloat(command, "zEntityOffset")) : null);
+                FloatArgumentType.getFloat(command, "zEntityOffset")) : null,
+            given(command, "default"));
         return toPlayers(command, player -> PlayerCameras.set(player, written, request));
     }
 
