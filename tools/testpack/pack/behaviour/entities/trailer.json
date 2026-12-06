@@ -1,0 +1,73 @@
+{
+  "format_version": "1.21.0",
+  "minecraft:entity": {
+    "description": {
+      "identifier": "tp:trailer",
+      "is_spawnable": false,
+      "is_summonable": true,
+      "is_experimental": false
+    },
+    "components": {
+      "minecraft:type_family": {
+        "family": [
+          "tp_trailer",
+          "mob"
+        ]
+      },
+      "minecraft:collision_box": {
+        "width": 0.6,
+        "height": 0.9
+      },
+      "minecraft:health": {
+        "value": 10,
+        "max": 10
+      },
+      "minecraft:movement": {
+        "value": 0.25,
+        "max": 0.25
+      },
+      "minecraft:follow_range": {
+        "value": 12,
+        "max": 12
+      },
+      "minecraft:knockback_resistance": {
+        "value": 0.25,
+        "max": 0.25
+      },
+      "minecraft:physics": {
+        "has_gravity": false
+      },
+      "minecraft:navigation.walk": {},
+      "minecraft:movement.basic": {},
+      "minecraft:jump.static": {}
+    },
+    "component_groups": {
+      "tp:trailing": {
+        "minecraft:trail": {
+          "block_type": "minecraft:cobblestone",
+          "spawn_filter": {
+            "test": "is_family",
+            "subject": "self",
+            "value": "tp_trailer"
+          }
+        }
+      }
+    },
+    "events": {
+      "tp:trail_on": {
+        "add": {
+          "component_groups": [
+            "tp:trailing"
+          ]
+        }
+      },
+      "tp:trail_off": {
+        "remove": {
+          "component_groups": [
+            "tp:trailing"
+          ]
+        }
+      }
+    }
+  }
+}
