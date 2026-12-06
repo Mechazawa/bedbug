@@ -3,6 +3,7 @@ package at.ioexception.mcaddon.entity;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.Vec3;
 
 import java.util.List;
@@ -20,8 +21,8 @@ final class Buoyancy {
     /** The lift a `base_buoyancy` of one gives each tick, in blocks a tick each tick. */
     static final double LIFT = 0.03;
 
-    /** The vertical speed `LivingEntity.jumpOutOfFluid` sets as it steps a mob out onto a bank. */
-    private static final double STEP_OUT = 0.30000001192092896;
+    /** How far up `LivingEntity.jumpOutOfFluid` looks for room to step a mob out onto a bank. */
+    private static final double STEP_HEIGHT = 0.6;
 
     private final List<String> liquids;
     private final double lift;
@@ -79,11 +80,20 @@ final class Buoyancy {
         entity.setDeltaMovement(moving.add(0, lift + wave, 0));
     }
 
-    /** Undoes Java's step out onto a bank for an entity that may not take it. */
+    /**
+     * Stops an entity that may not step out onto a bank from rising along one.
+     *
+     * The bank is one Java's own step out would take: the entity is pressed against it and, lifted
+     * the step out's 0.6, stands clear of blocks and liquid. Java's step out is such a rise, and so
+     * is the lift of an entity bobbing up past the bank's top, which from 26.4 Java no longer stops
+     * with a step out of its own.
+     */
     void holdOffTheBank(Entity entity) {
         Vec3 moving = entity.getDeltaMovement();
-        if (stepsOut || !entity.horizontalCollision || moving.y != STEP_OUT || !floats(entity)) return;
+        if (stepsOut || !entity.horizontalCollision || moving.y <= 0 || !floats(entity)) return;
 
+        AABB stepped = entity.getBoundingBox().move(moving.x, STEP_HEIGHT, moving.z);
+        if (!entity.level().noCollision(entity, stepped) || entity.level().containsAnyLiquid(stepped)) return;
         entity.setDeltaMovement(moving.x, 0, moving.z);
     }
 

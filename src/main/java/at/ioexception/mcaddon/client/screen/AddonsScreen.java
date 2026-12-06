@@ -177,7 +177,7 @@ public final class AddonsScreen extends ColumnScreen {
             if (!Files.isRegularFile(file)) return AddonRow.unknownIcon();
             Identifier id = Platform.id("mcaddon", "addon_icon/" + Integer.toHexString(key.toString().hashCode()));
             try (InputStream stream = Files.newInputStream(file)) {
-                Platform.registerImage(id, NativeImage.read(stream));
+                at.ioexception.mcaddon.client.render.MadeImages.register(id, NativeImage.read(stream));
                 return id;
             } catch (IOException | RuntimeException unreadable) {
                 return AddonRow.unknownIcon();
@@ -188,7 +188,7 @@ public final class AddonsScreen extends ColumnScreen {
     @Override
     public void removed() {
         icons.values().stream().filter(id -> !id.equals(AddonRow.unknownIcon()))
-            .forEach(Platform::releaseImage);
+            .forEach(at.ioexception.mcaddon.client.render.MadeImages::release);
         icons.clear();
         super.removed();
     }

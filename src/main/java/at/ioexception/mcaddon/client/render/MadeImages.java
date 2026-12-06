@@ -1,47 +1,71 @@
 package at.ioexception.mcaddon.client.render;
 
-//? if >=26.4 {
-/*import com.mojang.blaze3d.platform.NativeImage;
+import com.mojang.blaze3d.platform.NativeImage;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.texture.ExternalTextureProvider;
-import net.minecraft.client.renderer.texture.TextureResources;
 import net.minecraft.resources.Identifier;
+//? if >=26.4 {
+/*import net.minecraft.client.renderer.texture.ExternalTextureProvider;
+import net.minecraft.client.renderer.texture.TextureResources;
 
 import java.util.HashMap;
 import java.util.Map;
 import java.util.Optional;
+*///?} else {
+import net.minecraft.client.renderer.texture.DynamicTexture;
+//?}
 
-/^*
- * The images the client made while the game runs, each with the texture uploaded from it.
+/**
+ * The images the client makes while the game runs, each handed to the texture manager by an id in
+ * place of whatever the id named.
  *
- * From 26.4 the texture manager never closes a texture it was handed, so this owns them. The class
- * names client types in its signatures, so a dedicated server never loads it.
- ^/
+ * Before 26.4 a dynamic texture keeps its image. From 26.4 a texture is uploaded once from an image
+ * and the texture manager never closes one it was handed, so this keeps both and closes them. The
+ * class names client types in its signatures, so a dedicated server never loads it.
+ */
 public final class MadeImages {
-    private static final Map<Identifier, MadeImage> MADE = new HashMap<>();
+    //? if >=26.4 {
+    /*private static final Map<Identifier, MadeImage> MADE = new HashMap<>();
+    *///?}
 
     private MadeImages() {
     }
 
     public static void register(Identifier id, NativeImage image) {
-        TextureResources texture = TextureResources.from2dImage(id::toString, image);
+        //? if >=26.4 {
+        /*TextureResources texture = TextureResources.from2dImage(id::toString, image);
         Minecraft.getInstance().getTextureManager().registerProvider(id, new ExternalTextureProvider(texture));
         Optional.ofNullable(MADE.put(id, new MadeImage(image, texture))).ifPresent(MadeImage::close);
+        *///?} elif >=1.21.5 {
+        Minecraft.getInstance().getTextureManager().register(id, new DynamicTexture(id::toString, image));
+        //?} else {
+        /*Minecraft.getInstance().getTextureManager().register(id, new DynamicTexture(image));
+        *///?}
     }
 
+    /** The pixels of an image handed over by that id, or null where the id names none. */
     public static NativeImage pixels(Identifier id) {
-        return Optional.ofNullable(MADE.get(id)).map(MadeImage::pixels).orElse(null);
+        //? if >=26.4 {
+        /*return Optional.ofNullable(MADE.get(id)).map(MadeImage::pixels).orElse(null);
+        *///?} else {
+        return Minecraft.getInstance().getTextureManager().getTexture(id) instanceof DynamicTexture made
+            ? made.getPixels() : null;
+        //?}
     }
 
+    /** Forgets an image handed over by that id, and frees it. */
     public static void release(Identifier id) {
-        Optional.ofNullable(MADE.remove(id)).ifPresent(MadeImage::close);
+        Minecraft.getInstance().getTextureManager().release(id);
+        //? if >=26.4 {
+        /*Optional.ofNullable(MADE.remove(id)).ifPresent(MadeImage::close);
+        *///?}
     }
 
-    private record MadeImage(NativeImage pixels, TextureResources texture) {
+    //? if >=26.4 {
+    /*private record MadeImage(NativeImage pixels, TextureResources texture) {
         private void close() {
             texture.close();
             pixels.close();
         }
     }
+    *///?}
 }
-*///?}
