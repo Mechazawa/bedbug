@@ -22,6 +22,7 @@ import java.util.Locale;
 import java.util.Map;
 import java.util.Objects;
 import java.util.stream.IntStream;
+import java.util.stream.StreamSupport;
 
 /**
  * One item Bedrock's `hasitem` selector argument asks an entity to carry.
@@ -124,8 +125,9 @@ public record HasItem(Item item, ItemVariant variant, Range quantity, String loc
     private boolean carriesVariant(ItemStack stack, Entity entity) {
         if (variant == null) return true;
 
-        return variant.stack(item, 1, entity.level().registryAccess()).getComponentsPatch().entrySet().stream()
-            .allMatch(component -> Objects.equals(stack.get(component.getKey()), component.getValue().orElse(null)));
+        return StreamSupport.stream(variant.stack(item, 1, entity.level().registryAccess())
+            .getComponentsPatch().split().added().spliterator(), false)
+            .allMatch(component -> Objects.equals(stack.get(component.type()), component.value()));
     }
 
     private static boolean slotsIn(String location) {
