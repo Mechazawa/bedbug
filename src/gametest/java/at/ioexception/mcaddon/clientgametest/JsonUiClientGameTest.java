@@ -3,9 +3,9 @@ package at.ioexception.mcaddon.clientgametest;
 import at.ioexception.mcaddon.bedrock.ui.UiPlaced;
 import at.ioexception.mcaddon.client.render.PackHudText;
 import at.ioexception.mcaddon.client.screen.AddonFormScreen;
-import at.ioexception.mcaddon.client.screen.PackUi;
 import at.ioexception.mcaddon.clientgametest.mixin.HudTextAccessor;
 import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.registry.ActiveAddons;
 import com.mojang.blaze3d.platform.InputConstants;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
@@ -68,7 +68,7 @@ public final class JsonUiClientGameTest implements FabricClientGameTest {
 
         UiPlaced icon = named(layout, "icon").get(0);
         expect(icon.texture().equals("textures/items/berry")
-            && context.computeOnClient(client -> PackUi.texture(icon.texture())) != null,
+            && context.computeOnClient(client -> ActiveAddons.active().texture(icon.texture())) != null,
             "each tile's icon drawn from the button's own texture, not " + icon.texture());
 
         List<String> labels = labels(context);

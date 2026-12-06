@@ -106,6 +106,7 @@
     "GameRendererGradeMixin",
     "HudMixin",
     "HudTextMixin",
+    "LocatorBarPictureMixin",
     "KeyboardInputMixin",
     "MouseHandlerMixin",
     "RiderInventoryKeyMixin",

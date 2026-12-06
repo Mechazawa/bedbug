@@ -4,12 +4,15 @@ import at.ioexception.mcaddon.convert.ConvertedPack;
 import at.ioexception.mcaddon.convert.FunctionNames;
 import at.ioexception.mcaddon.pack.BedrockPack;
 import at.ioexception.mcaddon.pack.PackSet;
+import at.ioexception.mcaddon.platform.Platform;
+import net.minecraft.resources.Identifier;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 import java.util.function.Predicate;
 import java.util.stream.Collectors;
@@ -41,6 +44,21 @@ public record AddonSet(PackSet packs, List<ConvertedPack> converted, FunctionNam
                     return false;
                 }
             });
+    }
+
+    /**
+     * The image an add-on of this set ships under a Bedrock texture path, with or without its
+     * extension, the first add-on's where several do, or null where none does.
+     */
+    public Identifier texture(String bedrockPath) {
+        String path = bedrockPath.replaceFirst("\\.(png|tga)$", "");
+        return converted.stream()
+            .map(one -> one.texturePaths().get(path))
+            .filter(Objects::nonNull)
+            .findFirst()
+            .map(mapped -> Platform.id(mapped.substring(0, mapped.indexOf(':')),
+                "textures/" + mapped.substring(mapped.indexOf(':') + 1) + ".png"))
+            .orElse(null);
     }
 
     /** The namespace the add-on this pack came out of was converted to, or null for a pack of none. */
