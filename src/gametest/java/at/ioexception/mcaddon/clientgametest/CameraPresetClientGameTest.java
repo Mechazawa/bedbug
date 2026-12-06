@@ -17,6 +17,9 @@ import net.minecraft.world.phys.Vec3;
  * Each preset is read back off the camera the client draws from and the place its sound engine
  * hears from: an inherited field that went missing leaves the camera somewhere else, and a listener
  * left on the camera hears from 120 blocks up.
+ *
+ * A position and a turn stated for a preset stay with it until `default`, so setting the preset again
+ * without them stands the camera where it stood.
  */
 public final class CameraPresetClientGameTest implements FabricClientGameTest {
     private static final double TOLERANCE = 1e-3;
@@ -49,7 +52,41 @@ public final class CameraPresetClientGameTest implements FabricClientGameTest {
                     + " client hears from " + hearing(Minecraft.getInstance()) + ".");
 
             script(context, world);
+            kept(context, world);
         }
+    }
+
+    /**
+     * A position and a turn `/camera set` states are kept for that preset until `default`, even
+     * through a `clear`, as Mojang's camera command introduction describes.
+     */
+    private static void kept(ClientGameTestContext context, TestSingleplayerContext world) {
+        Vec3 stated = new Vec3(2.5, 115, 3.5);
+        world.getServer().runCommand("bedrock camera @a set tp:overlook_east pos 2.5 115 3.5 rot 5 30");
+        placed(context, stated, 5, 30, "/camera @a set tp:overlook_east pos 2.5 115 3.5 rot 5 30");
+
+        world.getServer().runCommand("bedrock camera @a clear");
+        Worlds.waitForClient(context,
+            client -> Worlds.camera(client).position().distanceTo(client.player.getEyePosition()) < 0.01, PATIENCE,
+            () -> "/camera @a clear gave the camera back to the player, and it stands at "
+                + Worlds.camera(Minecraft.getInstance()).position() + ".");
+        world.getServer().runCommand("bedrock camera @a set tp:overlook_east");
+        placed(context, stated, 5, 30, "/camera @a set tp:overlook_east after a clear, which keeps the stated"
+            + " position and turn");
+
+        world.getServer().runCommand("bedrock camera @a set tp:overlook_east rot 15 60");
+        placed(context, stated, 15, 60, "/camera @a set tp:overlook_east rot 15 60, which keeps the position");
+
+        world.getServer().runCommand("bedrock camera @a set tp:overlook_east default");
+        placed(context, EAST, 20, -90, "/camera @a set tp:overlook_east default");
+        world.getServer().runCommand("bedrock camera @a set tp:overlook_east pos 2.5 115 3.5");
+        world.getServer().runCommand("bedrock camera @a set tp:overlook");
+        placed(context, OVERLOOK, 20, 45, "/camera @a set tp:overlook, whose position is kept apart from"
+            + " tp:overlook_east's");
+        world.getServer().runCommand("bedrock camera @a set tp:overlook_east");
+        placed(context, new Vec3(2.5, 115, 3.5), 20, -90, "/camera @a set tp:overlook_east, which keeps the"
+            + " position stated after the default and no turn");
+        world.getServer().runCommand("bedrock camera @a clear");
     }
 
     /** `Camera.setCamera` and `Camera.setDefaultCamera` set the same presets, and `Camera.clear` ends them. */

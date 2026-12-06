@@ -378,7 +378,8 @@ public final class Players extends Surface {
             easing == null ? 0f : (float) Json.number(options, "easeTime", 1), easing,
             viewOffset == null ? null : (float) Json.number(viewOffset, "x", 0),
             viewOffset == null ? null : (float) Json.number(viewOffset, "y", 0),
-            vector(options.getAsJsonObject("entityOffset")));
+            vector(options.getAsJsonObject("entityOffset")),
+            Json.bool(options, "resets", false));
         String refused = PlayerCameras.set(player, preset, request);
         if (refused != null || !options.has("targetEntity")) return refused;
 

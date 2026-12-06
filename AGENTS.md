@@ -1324,6 +1324,16 @@ These are the checks it runs, and what each one catches:
   spline in a pack's own namespace unread, because the functions are converted before the cameras
   are read; the command looks the name up as it runs.
 
+  **A position and a turn stated for a preset stay with it.** Mojang's camera command introduction
+  ("Persistence of Camera State") says a player keeps the `pos` and `rot` a `/camera set` stated
+  until `default` or a rejoin, through a `clear` too. `PlayerCameras` keeps them per player and per
+  preset as a `CameraRequest`, and `CameraRequest.over` fills a later request's gaps from it. Decided
+  here, since Mojang's example names only `pos`: the position and the turn are kept apart, a
+  `facing` is a turn and replaces a kept rotation, a script's `setCamera` keeps them as the command
+  does and `setDefaultCamera` is `default`, and an orbit camera keeps its `rot`, which turns the
+  player again each time it is set. The offsets are not kept. `CameraPresetClientGameTest.kept`
+  reads them back.
+
   `aim_assist/` holds the preset `tp:aim` and the categories `tp:cow_first` and `tp:pig_first`. An
   empty hand takes `tp:cow_first`, which gives a cow ten times the priority of anything else, and
   the preset leaves sheep out. `cameras/presets/aimed.json` is `tp:aimed`, a third person camera whose

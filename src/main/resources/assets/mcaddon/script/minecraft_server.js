@@ -3363,7 +3363,7 @@ export class Camera {
 
     /** `/camera set <preset> default`: the preset's own placement, with nothing stated over it. */
     setDefaultCamera(cameraPreset, easeOptions) {
-        this.#set(cameraPreset, {}, easeOptions);
+        this.#set(cameraPreset, { resets: true }, easeOptions);
     }
 
     /** Bedrock writes an ease `InOutCubic` here and `in_out_cubic` in `/camera`. */

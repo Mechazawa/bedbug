@@ -90,6 +90,8 @@ Notes:
 ### `camera` and `camerashake`
 
 - All seven Bedrock presets, with a position and rotation, or a point or an entity to face.
+- A position and a rotation stay with the preset for the player until `default` or a rejoin, as in
+  Bedrock. Setting the preset again without them, also after `clear`, uses the kept values.
 - All thirty-one Bedrock easing curves. An ease to one of the three gameplay cameras is refused, as
   in Bedrock.
 - A shake that moves or turns the camera.
@@ -300,5 +302,3 @@ WebSocket server, such as Code Builder or a tool built on `mcpews` or `socket-be
 - Camera presets: `player_effects` and `extend_player_rendering` are reported. Java always draws
   player effects and every loaded entity.
 - Java's camera has no roll, so a spline's roll is reported.
-- Bedrock keeps a player's `pos` and `rot` for a preset until `default` or a rejoin. Here, a
-  `/camera set` without them uses the preset's values.

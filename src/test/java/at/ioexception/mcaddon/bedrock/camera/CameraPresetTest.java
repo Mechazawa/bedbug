@@ -46,7 +46,7 @@ class CameraPresetTest {
      */
     @Test
     void refusesAnEaseToACameraThatFollowsThePlayersOwnView() {
-        CameraRequest eased = new CameraRequest(null, null, null, null, 1f, Easing.LINEAR, null, null, null);
+        CameraRequest eased = new CameraRequest(null, null, null, null, 1f, Easing.LINEAR, null, null, null, false);
         assertEquals("Easing to non-stationary cameras is not supported, and minecraft:third_person follows the"
             + " player.", CameraPreset.builtIn("third_person").refusal(eased));
         assertNull(FREE.inheritedBy("tp:overlook", body("{}")).refusal(eased));
@@ -56,8 +56,8 @@ class CameraPresetTest {
     /** A camera that follows an entity takes no place to stand, and one that does not takes no offset. */
     @Test
     void refusesWhatTheCameraHasNoUseFor() {
-        CameraRequest placed = new CameraRequest(Vec3.ZERO, null, null, null, 0f, null, null, null, null);
-        CameraRequest offset = new CameraRequest(null, null, null, null, 0f, null, 1f, 1f, null);
+        CameraRequest placed = new CameraRequest(Vec3.ZERO, null, null, null, 0f, null, null, null, null, false);
+        CameraRequest offset = new CameraRequest(null, null, null, null, 0f, null, 1f, 1f, null, false);
         CameraPreset orbit = CameraPreset.builtIn("follow_orbit").inheritedBy("tp:orbit", body("{\"radius\": 4}"));
 
         assertEquals("tp:orbit follows an entity, so it takes no position and no point to face.",
@@ -78,7 +78,7 @@ class CameraPresetTest {
         assertEquals(CameraView.Preset.FIXED_BOOM, boom.camera());
         assertEquals(new CameraOrbit(100f, 1f, 2f, new Vec3(0, 1, 0), 45f, null, true), boom.orbit());
         assertEquals(new CameraOrbit(100f, 1f, 5f, new Vec3(0, 1, 0), 45f, null, true),
-            boom.view(new CameraRequest(null, null, null, null, 0f, null, null, 5f, null)).orbit());
+            boom.view(new CameraRequest(null, null, null, null, 0f, null, null, 5f, null, false)).orbit());
     }
 
     /** A free preset carries how it follows a target, and leaves what it does not state at Bedrock's defaults. */
@@ -131,7 +131,7 @@ class CameraPresetTest {
             CameraOrbit.DEFAULT, CameraTracking.DEFAULT), bare);
 
         CameraView moved = preset.view(
-            new CameraRequest(new Vec3(7, 8, 9), 30f, 40f, null, 1f, Easing.tryFrom("linear"), null, null, null));
+            new CameraRequest(new Vec3(7, 8, 9), 30f, 40f, null, 1f, Easing.tryFrom("linear"), null, null, null, false));
         assertEquals(new Vec3(7, 8, 9), moved.position());
         assertEquals(30f, moved.xRot());
         assertEquals(40f, moved.yRot());
