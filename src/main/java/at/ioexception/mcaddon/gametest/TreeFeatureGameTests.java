@@ -245,6 +245,36 @@ public final class TreeFeatureGameTests {
     }
 
     /**
+     * `tp:tree_fallen_vined` is a fallen trunk whose decoration hangs a vine off every open side of
+     * the log lying on the ground, each facing the log it hangs from.
+     */
+    @GameTest()
+    public void aFallenTrunksDecorationHangsOffTheLyingLog(GameTestHelper helper) {
+        if (noPack()) {
+            helper.succeed();
+            return;
+        }
+
+        BlockPos origin = aboveTheBox(helper);
+        for (BlockPos floor : BlockPos.betweenClosed(origin.offset(-8, -1, -8), origin.offset(8, -1, 8))) {
+            helper.getLevel().setBlock(floor, Blocks.STONE.defaultBlockState(), Block.UPDATE_CLIENTS);
+        }
+        List<String> heard = place(helper, "tp:tree_fallen_vined", origin);
+
+        int vines = 0;
+        for (BlockPos at : BlockPos.betweenClosed(origin.offset(-8, 0, -8), origin.offset(8, 1, 8))) {
+            BlockState vine = helper.getLevel().getBlockState(at);
+            if (!vine.is(Blocks.VINE)) continue;
+            vines++;
+            boolean hangsOffALog = Direction.Plane.HORIZONTAL.stream().anyMatch(side ->
+                vine.getValue(VineBlock.getPropertyForFace(side)) && is(helper, at.relative(side), Blocks.OAK_LOG));
+            helper.assertTrue(hangsOffALog, "a vine faces no log at " + at.subtract(origin).toShortString());
+        }
+        helper.assertTrue(vines > 0, "no vine hangs off the fallen log: " + heard);
+        helper.succeed();
+    }
+
+    /**
      * `tp:tree_poplar` grows from 26.3 only: a trunk of eight logs with a support log on each of its
      * four sides at the sixth log, two below its top, under a poplar canopy.
      */

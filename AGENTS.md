@@ -2862,7 +2862,7 @@ that kind:
 
 `TreeFeatureGameTests` reads each back block by block: the decorations off `tp:tree_vined`, the
 replace rules of `tp:tree_through`, the patches of `tp:tree_clustered`, the lean of `tp:tree_leaning`
-and the support logs of `tp:tree_poplar` (26.3).
+and the support logs of `tp:tree_poplar` (26.3) and the vines off `tp:tree_fallen_vined`'s log.
 
 ### Structure templates
 

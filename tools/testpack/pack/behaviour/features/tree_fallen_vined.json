@@ -1,0 +1,16 @@
+{
+  "format_version": "1.21.40",
+  "minecraft:tree_feature": {
+    "description": {
+      "identifier": "tp:tree_fallen_vined"
+    },
+    "fallen_trunk": {
+      "log_length": 4,
+      "trunk_block": "minecraft:oak_log",
+      "trunk_decoration": {
+        "decoration_block": "minecraft:vine",
+        "decoration_chance": 100.0
+      }
+    }
+  }
+}
