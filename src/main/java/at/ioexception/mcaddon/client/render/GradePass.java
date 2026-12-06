@@ -57,10 +57,10 @@ public final class GradePass {
     public static void register() {
         //? if >=26.3 {
         /*pipeline = Platform.screenPipeline(McAddon.id("pipeline/colour_grade"),
-            McAddon.id("post/colour_grade_spirv"), "InSampler", "ColourGrade");
+            McAddon.id("post/colour_grade_spirv"), "ColourGrade", "InSampler");
         *///?} else {
         pipeline = net.minecraft.client.renderer.RenderPipelines.register(Platform.screenPipeline(
-            McAddon.id("pipeline/colour_grade"), McAddon.id("post/colour_grade"), "InSampler", "ColourGrade"));
+            McAddon.id("pipeline/colour_grade"), McAddon.id("post/colour_grade"), "ColourGrade", "InSampler"));
         //?}
     }
 

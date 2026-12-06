@@ -104,6 +104,7 @@
     "EndFlashLightMixin",
     "FogRendererMixin",
     "GameRendererGradeMixin",
+    "GameRendererVolumetricFogMixin",
     "HudMixin",
     "HudTextMixin",
     "KeyboardInputMixin",

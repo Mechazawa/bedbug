@@ -21,7 +21,8 @@ import java.util.Set;
  * One `fogs/*.json` file, as far as Java's renderer can carry it.
  *
  * Bedrock describes fog for each medium the camera can be in and, in a second block, a volumetric
- * fog with its own scattering. Java has one fog: a colour and the two distances it fades between.
+ * fog with its own scattering ({@link Volumetric}). Java has one fog: a colour and the two distances
+ * it fades between.
  * The `air` block is the fog drawn in the open and `water` the one drawn under water. `lava`,
  * `lava_resistance`, `powder_snow` and `weather` replace it while the camera is in that medium or
  * while precipitation falls at it.
@@ -31,9 +32,10 @@ import java.util.Set;
  * resolves it.
  *
  * @param transition how the water fog clears after the camera goes under, or null to draw it at once
+ * @param volumetric the `volumetric` block, or null where the file has none
  */
 public record FogDefinition(String identifier, Medium air, Medium lava, Medium lavaResistance,
-    Medium powderSnow, Medium weather, Medium water, Transition transition) {
+    Medium powderSnow, Medium weather, Medium water, Transition transition, Volumetric volumetric) {
 
     private static final String[] MEDIA = {"air", "lava", "lava_resistance", "powder_snow", "weather",
         "water"};
@@ -156,7 +158,7 @@ public record FogDefinition(String identifier, Medium air, Medium lava, Medium l
         return fireResistant && lavaResistance != null ? lavaResistance : lava;
     }
 
-    /** Null when the file names no fog block at all, which leaves nothing Java can be told to draw. */
+    /** Null when the file names no fog block and no volumetric block, which leaves nothing to draw. */
     public static FogDefinition tryFrom(Path file) {
         try {
             JsonObject settings = Json.parseObject(file).getAsJsonObject("minecraft:fog_settings");
@@ -165,24 +167,26 @@ public record FogDefinition(String identifier, Medium air, Medium lava, Medium l
             JsonObject description = settings.getAsJsonObject("description");
             String identifier = description == null ? null : Json.text(description, "identifier", null);
             JsonObject distance = settings.getAsJsonObject("distance");
-            if (identifier == null || distance == null) return null;
+            Volumetric volumetric = Volumetric.tryFrom(settings.getAsJsonObject("volumetric"));
+            if (identifier == null || distance == null && volumetric == null) return null;
 
             Medium[] media = new Medium[MEDIA.length];
             for (int i = 0; i < MEDIA.length; i++) {
-                media[i] = Medium.tryFrom(distance.getAsJsonObject(MEDIA[i]));
+                media[i] = distance == null ? null : Medium.tryFrom(distance.getAsJsonObject(MEDIA[i]));
             }
             FogDefinition fog = of(identifier, media,
-                Transition.tryFrom(distance.getAsJsonObject("water")));
-            return Arrays.stream(media).allMatch(Objects::isNull) ? null : fog;
+                distance == null ? null : Transition.tryFrom(distance.getAsJsonObject("water")), volumetric);
+            return volumetric == null && Arrays.stream(media).allMatch(Objects::isNull) ? null : fog;
         } catch (IOException | RuntimeException error) {
             McAddon.LOGGER.warn("Could not read {}: {}", file.getFileName(), error.toString());
             return null;
         }
     }
 
-    private static FogDefinition of(String identifier, Medium[] media, Transition transition) {
+    private static FogDefinition of(String identifier, Medium[] media, Transition transition,
+        Volumetric volumetric) {
         return new FogDefinition(identifier, media[0], media[1], media[2], media[3], media[4], media[5],
-            transition);
+            transition, volumetric);
     }
 
     /** Every fog a pack ships, by the identifier a `/fog` names. */
@@ -219,6 +223,7 @@ public record FogDefinition(String identifier, Medium air, Medium lava, Medium l
             if (media[i] != null) json.add(MEDIA[i], media[i].encode());
         }
         if (transition != null) json.add("transition", transition.encode());
+        if (volumetric != null) json.add("volumetric", volumetric.encode());
         return json.toString();
     }
 
@@ -234,7 +239,8 @@ public record FogDefinition(String identifier, Medium air, Medium lava, Medium l
         for (int i = 0; i < MEDIA.length; i++) {
             media[i] = Medium.decode(json.getAsJsonObject(MEDIA[i]));
         }
-        return of(Json.text(json, "id", ""), media, Transition.decode(json.getAsJsonObject("transition")));
+        return of(Json.text(json, "id", ""), media, Transition.decode(json.getAsJsonObject("transition")),
+            Volumetric.decode(json.getAsJsonObject("volumetric")));
     }
 
     /**
