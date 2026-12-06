@@ -933,6 +933,13 @@ public final class GoalGameTests {
     private static final int VOLLEY_TICKS = 160;
     private static final double VOLLEY_SEARCH = 12;
 
+    /**
+     * Where a pig stands to be hit by an arrow. The shot is aimed a fifth of a block higher for
+     * every block of distance, as Java's skeleton aims, so at four blocks it skims a pig's back
+     * and more than half the arrows miss. At two blocks it lands well inside the pig.
+     */
+    private static final BlockPos ARROW_REACH = STAND.east(2);
+
     /** The game time of every projectile the brute fires from now on, in the order they appear. */
     private static List<Long> shotsBy(GameTestHelper helper, AddonEntity brute) {
         java.util.Set<java.util.UUID> seen = new java.util.HashSet<>();
@@ -956,7 +963,7 @@ public final class GoalGameTests {
             return;
         }
 
-        Mob pig = pig(helper, STAND.east(4), BLOWS_TO_KILL);
+        Mob pig = pig(helper, ARROW_REACH, BLOWS_TO_KILL);
         brute.setTarget(pig);
         helper.succeedWhen(() -> helper.assertTrue(pig.getActiveEffects().stream()
                 .anyMatch(active -> Platform.effectId(active).equals("minecraft:poison")),
@@ -976,7 +983,7 @@ public final class GoalGameTests {
             return;
         }
 
-        Mob pig = pig(helper, STAND.east(4), BLOWS_TO_KILL);
+        Mob pig = pig(helper, ARROW_REACH, BLOWS_TO_KILL);
         brute.setTarget(pig);
         // Each shot lets the pig go, so it is handed back until an arrow has landed.
         AtomicBoolean letGo = new AtomicBoolean();
