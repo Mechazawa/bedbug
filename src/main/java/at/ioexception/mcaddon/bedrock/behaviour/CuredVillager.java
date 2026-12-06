@@ -12,6 +12,9 @@ import net.minecraft.world.entity.npc.villager.VillagerDataHolder;
  * first tick. Bedrock takes a job only from a villager that lost the job site it held, so the kept
  * job is held until the villager claims a job site. Up to 26.1.2 Java also gives the villager the
  * biome it stands in rather than the zombie villager's.
+ *
+ * A cure goes this way only in a world whose add-on list turns on Bedrock behaviour for vanilla;
+ * otherwise it is Java's own.
  */
 public interface CuredVillager {
     void mcaddon$cured(VillagerDataHolder zombie);

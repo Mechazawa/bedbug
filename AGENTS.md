@@ -1108,8 +1108,8 @@ These are the checks it runs, and what each one catches:
   blocks with each family the script reads, and `ScriptGameTests.aVillagersFamiliesNameItsJob`
   reads them back off a jobless villager, a nitwit, a farmer and a jobless zombie villager.
 
-  **A cured zombie villager keeps its job.** Bedrock's `villager_v2` takes the zombie's profession
-  group in `minecraft:entity_transformed`, and the Minecraft Wiki's zombie villager page says a
+  **A cured zombie villager keeps its job, in a world that asks for it.** Bedrock's `villager_v2`
+  takes the zombie's profession group in `minecraft:entity_transformed`, and the Minecraft Wiki's zombie villager page says a
   Bedrock cured villager keeps its job, while Java's `ResetProfession` takes the job of every
   villager with no job site, no experience and level 1 on its first tick. `MobEventsMixin` calls
   `CuredVillager.mcaddon$cured` on a villager a zombie villager became: an adult keeps its job until
@@ -1122,7 +1122,10 @@ These are the checks it runs, and what each one catches:
   villager's and a zombie villager's `skin_id`: `EntityPropertySync.seed` rolls it from the UUID the
   entity first arrives with and `EntityPropertySync.passSkin` gives the converted entity the old one.
   `ScriptGameTests.aCuredZombieVillagerKeepsItsJob` cures a snowy farmer and a nitwit and reads both
-  back.
+  back. All of this is behind the world's Bedrock behaviour for vanilla setting (see "Bedrock
+  behaviour for vanilla" below): with it off `MobEventsMixin` never calls `mcaddon$cured`, so
+  nothing is kept and a cure is Java's own. `aCuredZombieVillagerKeepsItsJob` turns it on around the
+  cure and `aCureWithoutBedrockBehaviourForVanillaIsJavas` cures with it off.
 
   **A pack's `sounds.json` entry for a mob of the game's own decides what it sounds like.** Villager
   News keys `villager`, `villager_v2` and `wandering_trader` with every moment at a volume of
@@ -3308,6 +3311,13 @@ in some cases; Java has none, so the block becomes air.
 `RemovedAddonsClientGameTest` places `tp:lamp`, an idler and `tp:dust` in the player's inventory,
 ender chest, a chest and on the ground, each beside something of the game's own, writes `tp` off,
 reopens and finds none of the first and all of the second.
+
+**Bedrock behaviour for vanilla.** `WorldAddonList.bedrockForVanilla`, written as
+`bedrock_for_vanilla` in the same file and off unless the list says so, lets the game's own mobs act
+as in Bedrock where no add-on asks for it. The server reads it from `ActiveAddons.world()`, so a
+dedicated server takes it from its world's file. Create World and Edit World switch it in the
+Add-Ons screen. **Any change this mod makes to vanilla gameplay that no add-on asked for goes behind
+this setting.** Today it holds the cured villager's job and biome.
 
 **Create World and Edit World switch the list.** `CreateWorldMoreTabMixin` puts an Add-Ons button
 under Data Packs, which opens `AddonsScreen.forNewWorld`: every installed add-on on, or the choice

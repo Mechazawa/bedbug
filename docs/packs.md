@@ -45,6 +45,14 @@ To choose the add-ons of a world:
   world at once and applies the next time the world opens.
 - **Re-Create** starts from the add-ons of the world it copies.
 
+### Bedrock behaviour for vanilla
+
+The Add-Ons screen of Create World and Edit World also has **Bedrock behaviour for vanilla**. It is
+off by default. When it is on, the game's own mobs act as in Bedrock where Bedbug knows a difference,
+also when no add-on asks for it. Today this changes one thing: a cured zombie villager keeps its job,
+and a cured nitwit becomes jobless. When it is off, a cure works as in Java. The setting is saved in
+the world's `data/mcaddon-addons.json`, so a dedicated server reads it from its world.
+
 An add-on that adds a dimension shows a warning when it is off in a saved world: the world may not
 open without that dimension.
 

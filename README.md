@@ -49,7 +49,8 @@ administration.
   name, version, authors, description, packs and whether each is active. Each world keeps its own
   list of add-ons (see [Add-ons per world](docs/packs.md#add-ons-per-world)), and an add-on is
   inactive while you visit a server that does not have it. Create World (on the **More** tab) and
-  Edit World also have an **Add-Ons** button, where you turn each add-on on or off for that world.
+  Edit World also have an **Add-Ons** button, where you turn each add-on on or off for that world,
+  and **Bedrock behaviour for vanilla** (off by default), which lets vanilla mobs act as in Bedrock.
   - **Settings** opens the add-on's own settings. See [Pack settings](docs/packs.md#pack-settings).
   - **What does not work** shows what `/mcaddon packs`, `/mcaddon entities` and `/mcaddon scripts`
     report for it.

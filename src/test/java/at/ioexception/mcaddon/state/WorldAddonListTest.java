@@ -33,9 +33,16 @@ class WorldAddonListTest {
     @Test
     void readsBackWhatItWrote() {
         WorldAddonList list = new WorldAddonList(List.of(
-            new WorldAddonList.Entry(ONE, "One", true), new WorldAddonList.Entry(TWO, "Two", false)));
+            new WorldAddonList.Entry(ONE, "One", true), new WorldAddonList.Entry(TWO, "Two", false)), true);
         list.write(world);
         assertEquals(Optional.of(list), WorldAddonList.read(world));
+    }
+
+    @Test
+    void bedrockBehaviourForVanillaIsOffUntilTheListTurnsItOn() {
+        assertFalse(WorldAddonList.allOn(installed(ONE)).bedrockForVanilla());
+        WorldAddonList on = WorldAddonList.allOn(installed(ONE)).withBedrockForVanilla(true);
+        assertTrue(on.with(TWO, true).naming(installed(ONE, THREE)).bedrockForVanilla());
     }
 
     @Test

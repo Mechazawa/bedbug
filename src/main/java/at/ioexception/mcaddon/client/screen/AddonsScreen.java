@@ -114,6 +114,16 @@ public final class AddonsScreen extends ColumnScreen {
         List<AddonEntry> addons = AddonEntry.loaded().stream()
             .map(addon -> chosen == null ? addon : new AddonEntry(addon.converted(), chosen.plays(addon.uuid())))
             .toList();
+        if (chosen != null) {
+            text(Component.translatable("mcaddon.addons.bedrock_for_vanilla.about").getString());
+            widget(Button.builder(Component.translatable("mcaddon.addons.bedrock_for_vanilla",
+                    Component.translatable(chosen.bedrockForVanilla() ? "mcaddon.addons.state.on"
+                        : "mcaddon.addons.state.off")),
+                button -> choose(chosen.withBedrockForVanilla(!chosen.bedrockForVanilla())))
+                .bounds(left(), 0, WIDTH, BUTTON_HEIGHT).build());
+            nextRow();
+            gap();
+        }
         if (addons.isEmpty()) {
             text(Component.translatable("mcaddon.addons.none").getString());
         } else if (chosen == null) {
@@ -136,7 +146,8 @@ public final class AddonsScreen extends ColumnScreen {
 
         if (switchable) {
             Button turn = widgetBelow(Button.builder(Component.translatable(addon.active()
-                    ? "mcaddon.addons.state.on" : "mcaddon.addons.state.off"), button -> turn(addon))
+                    ? "mcaddon.addons.state.on" : "mcaddon.addons.state.off"),
+                    button -> choose(chosen.with(addon.uuid(), !addon.active())))
                 .size(AddonRow.SWITCH, BUTTON_HEIGHT).build(), (AddonRow.HEADER - BUTTON_HEIGHT) / 2);
             turn.setX(left() + row.controlsLeft());
         }
@@ -156,9 +167,9 @@ public final class AddonsScreen extends ColumnScreen {
         skip(row.getHeight() + AddonRow.GAP);
     }
 
-    /** Switches one add-on in the list, which Edit World writes into the world at once. */
-    private void turn(AddonEntry addon) {
-        chosen = chosen.with(addon.uuid(), !addon.active());
+    /** Takes a changed list, which Edit World writes into the world at once. */
+    private void choose(WorldAddonList list) {
+        chosen = list;
         if (mode == Mode.EDIT_WORLD) chosen.write(world);
         rebuildWidgets();
     }

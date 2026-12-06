@@ -1,7 +1,9 @@
 package at.ioexception.mcaddon.gametest;
 
 import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.registry.ActiveAddons;
 import at.ioexception.mcaddon.server.ServerHooks;
+import at.ioexception.mcaddon.state.WorldAddonList;
 import com.mojang.authlib.GameProfile;
 import com.mojang.datafixers.util.Either;
 import io.netty.buffer.ByteBuf;
@@ -647,16 +649,13 @@ public final class ScriptGameTests {
      * group in `minecraft:entity_transformed`, and a cured nitwit is jobless, which that event names no
      * group for. Both keep the zombie's biome. Neither has traded or holds a job site, which Java alone
      * takes a job away for. The script reads the job, the biome and the zombie's skin the moment the
-     * villager arrives.
+     * villager arrives. The world's add-on list turns Bedrock behaviour for vanilla on.
      */
     @GameTest(maxTicks = 100)
     public void aCuredZombieVillagerKeepsItsJob(GameTestHelper helper) {
         ZombieVillager farmer = zombieVillager(helper, STAND, VillagerProfession.FARMER);
         ZombieVillager nitwit = zombieVillager(helper, STAND.east(3), VillagerProfession.NITWIT);
-        helper.runAfterDelay(1, () -> {
-            cure(helper, farmer);
-            cure(helper, nitwit);
-        });
+        helper.runAfterDelay(1, () -> cure(helper, true, farmer, nitwit));
         helper.runAfterDelay(60, () -> {
             Villager curedFarmer = curedAt(helper, farmer);
             Villager curedNitwit = curedAt(helper, nitwit);
@@ -682,6 +681,39 @@ public final class ScriptGameTests {
             }
             helper.succeed();
         });
+    }
+
+    /**
+     * With Bedrock behaviour for vanilla off, which is a world's default, a cure is Java's own: the
+     * farmer, which never traded and holds no job site, loses its job and the nitwit stays a nitwit.
+     */
+    @GameTest(maxTicks = 100)
+    public void aCureWithoutBedrockBehaviourForVanillaIsJavas(GameTestHelper helper) {
+        ZombieVillager farmer = zombieVillager(helper, STAND, VillagerProfession.FARMER);
+        ZombieVillager nitwit = zombieVillager(helper, STAND.east(3), VillagerProfession.NITWIT);
+        helper.runAfterDelay(1, () -> cure(helper, false, farmer, nitwit));
+        helper.runAfterDelay(60, () -> {
+            Villager curedFarmer = curedAt(helper, farmer);
+            Villager curedNitwit = curedAt(helper, nitwit);
+            helper.assertTrue(curedFarmer.getVillagerData().profession().is(VillagerProfession.NONE),
+                "A cured farmer kept its job as " + curedFarmer.getVillagerData().profession() + ".");
+            helper.assertTrue(curedNitwit.getVillagerData().profession().is(VillagerProfession.NITWIT),
+                "A cured nitwit is now " + curedNitwit.getVillagerData().profession() + ".");
+            helper.succeed();
+        });
+    }
+
+    /** Cures the zombie villagers in a world whose add-on list has Bedrock behaviour for vanilla `on`. */
+    private static void cure(GameTestHelper helper, boolean on, ZombieVillager... zombies) {
+        WorldAddonList world = ActiveAddons.world();
+        helper.assertTrue(ActiveAddons.isActive(world.resolve(ActiveAddons.installed())),
+            "The server's add-on list does not play the active set, so opening it again would change the set.");
+        ActiveAddons.open(world.withBedrockForVanilla(on));
+        try {
+            for (ZombieVillager zombie : zombies) cure(helper, zombie);
+        } finally {
+            ActiveAddons.open(world);
+        }
     }
 
     private static ZombieVillager zombieVillager(GameTestHelper helper, BlockPos relative,
