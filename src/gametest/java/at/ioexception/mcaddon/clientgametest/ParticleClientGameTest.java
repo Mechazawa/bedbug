@@ -31,7 +31,7 @@ import java.util.List;
  * `tp:fade` is painted and sized by curves, one of each of the four kinds.
  *
  * The three `tp:plane_*` effects lie in a plane of their emitter, and `tp:tether_plane` in one that
- * turns with the flare.
+ * turns with the flare. `tp:census` is painted by its own effect counts.
  */
 public final class ParticleClientGameTest implements FabricClientGameTest {
     private static final double SPEED_TOLERANCE = 1e-4;
@@ -74,6 +74,7 @@ public final class ParticleClientGameTest implements FabricClientGameTest {
             skid(context, world);
             unmapped(context, world);
             planes(context, world);
+            census(context, world);
         }
     }
 
@@ -465,6 +466,24 @@ public final class ParticleClientGameTest implements FabricClientGameTest {
             + face + ".");
     }
 
+    /**
+     * `tp:census` is tinted by its own counts: red is a tenth of its live particles and green a tenth
+     * of its running emitters. Started twice, it runs two emitters of three particles each.
+     */
+    private static void census(ClientGameTestContext context, TestSingleplayerContext world) {
+        context.runOnClient(client -> Born.clear());
+        world.getServer().runCommand("bedrock execute as @p at @s run particle tp:census ~ ~ ~3");
+        world.getServer().runCommand("bedrock execute as @p at @s run particle tp:census ~1 ~ ~3");
+        Worlds.waitForClient(context, client -> Born.of("tp:census").size() >= 6, PATIENCE,
+            () -> "tp:census was started twice with three particles each, and " + Born.of("tp:census").size()
+                + " were made.");
+        context.waitTicks(2);
+        int colour = context.computeOnClient(client -> Born.drawn(Born.of("tp:census").get(0).particle(),
+            Worlds.camera(client)).colour());
+        Assert.near(colour >> 16 & 0xFF, 0.6 * 255, 2, "the red of tp:census, a tenth of its six particles");
+        Assert.near(colour >> 8 & 0xFF, 0.2 * 255, 2, "the green of tp:census, a tenth of its two emitters");
+        context.runOnClient(client -> AddonEmitters.clear());
+    }
 
     /**
      * `tp:thud_soft` lands at about a block a second and `tp:thud_hard` at about ten. Both raise an event

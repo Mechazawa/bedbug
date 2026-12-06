@@ -115,6 +115,8 @@ Each texel has both broad faces and a side where its neighbour is clear. The mes
   direction, stated or taken from velocity above a threshold.
 - `emitter_transform_xy`, `_xz` and `_yz` lay the particle in that plane of its emitter. An emitter
   whose `emitter_local_space` turns with its entity turns the plane with the entity's body.
+- An effect's own Molang can ask `query.effect_emitter_count` and `query.effect_particle_count`.
+  Asked by an entity, they answer zero, as an entity is no effect.
 
 ## Subpacks
 
@@ -160,8 +162,6 @@ From 26, a resource pack's colour grading is drawn over the world, before the HU
 
 - A material pass that only writes a stencil mask is left out.
 - On 1.20.1 the four direction modes and the three `emitter_transform_` modes face the camera.
-- `effect_emitter_count` and `effect_particle_count` during entity drawing are reported. The
-  `total_` counts work.
 - `bone_orientation_matrix` returns a matrix, which is reported. Mojang does not say what its
   members are called.
   A query with several numbers works one member at a time (`q.bone_aabb('leg1a').max.y`). Storing

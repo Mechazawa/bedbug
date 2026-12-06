@@ -142,6 +142,10 @@ public class AddonParticle extends SingleQuadParticle {
         if (beyondKillPlane() || inWrongBlock()) remove();
     }
 
+    boolean madeBy(ParticleDefinition effect) {
+        return definition.identifier().equals(effect.identifier());
+    }
+
         /** Puts the particle in an entity's space, from where the entity stands and faces now. */
     void carriedBy(AddonEmitters.Space space) {
         this.space = space;

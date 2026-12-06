@@ -3325,6 +3325,12 @@ first standing place; 0, the default, checks every place in one tick and picks t
   `emitter_local_space` has `position` and `rotation`, the same turn `carry` applies; a locator's
   own orientation is not used. `ParticleClientGameTest.planes` reads the three planes back from a
   camera looking away from every axis, and `turned` reads `tp:tether_plane` on the turned flare.
+- `query.effect_emitter_count` and `query.effect_particle_count` count the running emitters and the
+  live particles of the effect whose own Molang asks, as Mojang's query list says ("the callee's
+  particle effect type"). An emitter answers them before it hands a query to its entity, and its
+  particles ask through it. A particle outlives its emitter and still counts. Asked by an entity,
+  which belongs to no effect, both answer zero; Mojang publishes nothing on that case.
+  `ParticleClientGameTest.census` reads `tp:census`'s tint, which its counts set.
 
 ## Molang in entity components and events
 
