@@ -318,6 +318,23 @@ def prism_mer(x: int, y: int) -> tuple[int, int, int, int]:
     return (0, 0, 220, 255)
 
 
+# `tp:burnish` is grey all over. Its normal map leaves the top half of each side of the sprite's body
+# flat and tilts the bottom half 45 degrees up, toward the top of the image, written with green
+# pointing down the image as Bedrock reads a normal map.
+BURNISH_GREY = (128, 128, 128, 255)
+BURNISH_FLAT = (128, 128, 255, 255)
+BURNISH_TILTED = (128, 37, 218, 255)
+
+
+def burnish(x: int, y: int) -> tuple[int, int, int, int]:
+    return BURNISH_GREY
+
+
+def burnish_normal(x: int, y: int) -> tuple[int, int, int, int]:
+    """The sprite's body takes rows 0 to 15 of the sheet, eight rows a side."""
+    return BURNISH_TILTED if y < 16 and y % 8 >= 4 else BURNISH_FLAT
+
+
 # The texels the vane's texture draws: an L standing in column 1 from row 1 to row 5 and running along
 # row 5 to column 3, on an otherwise clear eight by eight field. The vane's texture mesh is built
 # from exactly these, so `TextureMeshClientGameTest` names the same seven.
@@ -391,6 +408,8 @@ TEXTURES = (
     ("textures/entity/prism_dyed.png", 64, prism_skin((200, 70, 120, 255))),
     ("textures/entity/prism_mer.png", 64, prism_mer),
     ("textures/entity/vane.png", 8, vane),
+    ("textures/entity/burnish.png", 64, burnish),
+    ("textures/entity/burnish_normal.png", 64, burnish_normal),
     ("textures/entity/tailor_base.png", 64, tailor_base),
     ("textures/entity/tailor_outfit.png", 64, tailor_outfit),
     ("textures/entity/apprentice_base.png", 64, apprentice_base),

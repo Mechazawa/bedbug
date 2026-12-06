@@ -80,6 +80,16 @@ public record ConvertedPack(BedrockPack pack, List<BedrockPack> behaviours, Path
         return weights != null && written(weights) != null ? weights : null;
     }
 
+    /**
+     * The resource id of a map the conversion wrote beside a texture, by the suffix
+     * {@link TextureSet} gives it, or null where it wrote none.
+     */
+    public String beside(String bedrockPath, String suffix) {
+        String mapped = texturePaths.get(bedrockPath);
+        String map = mapped == null ? null : mapped + suffix;
+        return map != null && written(map) != null ? map : null;
+    }
+
     /** The file a texture's resource id names inside this pack, or null where none was written. */
     private Path written(String id) {
         int colon = id.indexOf(':');

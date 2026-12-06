@@ -1,0 +1,40 @@
+#version 330
+
+#moj_import <minecraft:fog.glsl>
+#moj_import <minecraft:dynamictransforms.glsl>
+#moj_import <mcaddon:surface.glsl>
+
+uniform sampler2D Sampler0;
+uniform sampler2D NormalSampler;
+uniform sampler2D MerSampler;
+
+in float sphericalVertexDistance;
+in float cylindricalVertexDistance;
+in vec4 vertexColor;
+in vec4 overlayColor;
+in vec2 texCoord0;
+in vec3 surfacePosition;
+in vec3 surfaceNormal;
+in vec3 skyLight;
+in vec3 blockLight;
+
+out vec4 fragColor;
+
+void main() {
+    vec4 color = texture(Sampler0, texCoord0);
+    if (color.a < ALPHA_CUTOUT) {
+        discard;
+    }
+    color *= vertexColor * ColorModulator;
+    color.rgb = mix(overlayColor.rgb, color.rgb, overlayColor.a);
+
+    vec3 face = normalize(gl_FrontFacing ? surfaceNormal : -surfaceNormal);
+    vec3 normal = surface_to_world(surface_normal(NormalSampler, texCoord0), face, surfacePosition, texCoord0);
+    // SurfaceShading hands the direction of the light over in the first column of the texture matrix.
+    vec3 light = normalize(TextureMat[0].xyz);
+    vec3 lit = surface_light(surface_linear(color.rgb), normal, normalize(-surfacePosition), light,
+        texture(MerSampler, texCoord0).rgb, surface_linear(skyLight), surface_linear(blockLight));
+    color.rgb = surface_encoded(lit);
+
+    fragColor = apply_fog(color, sphericalVertexDistance, cylindricalVertexDistance, FogEnvironmentalStart, FogEnvironmentalEnd, FogRenderDistanceStart, FogRenderDistanceEnd, FogColor);
+}
