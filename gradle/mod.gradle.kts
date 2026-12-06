@@ -311,6 +311,14 @@ project.tasks.matching { it.name == "runClientGameTest" }.configureEach {
         File(baseDirectory, "options.txt").writeText("simulationDistance:5\nenableVsync:false\nmaxFps:60\n")
 
         val jvm = run.allJvmArgs
+        // Loom names an argument file among the JVM arguments and writes it only as its own launch
+        // runs, which this replaces.
+        if (jvm.any { it.startsWith("@") }) {
+            generateSequence<Class<*>>(run.javaClass) { it.superclass }
+                .flatMap { it.declaredMethods.asSequence() }
+                .first { it.name == "writeArgFile" && it.parameterCount == 0 }
+                .apply { isAccessible = true }.invoke(run)
+        }
         val classpath = if (jvm.any { it.startsWith("@") }) listOf() else listOf("-cp", run.classpath.asPath)
         val launch = listOf(run.javaLauncher.get().executablePath.asFile.absolutePath) + jvm + classpath
         val arguments = listOf(run.mainClass.get()) + run.args + run.argumentProviders.flatMap { it.asArguments() }
