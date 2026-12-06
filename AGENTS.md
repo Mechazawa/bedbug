@@ -203,6 +203,11 @@ These are the checks it runs, and what each one catches:
     over a pig's back at the height of its top, so the spread decides each shot and about 60 in a
     hundred missed. A test waiting for a hit had one run in hundreds where every arrow of its time
     missed. A test that needs an arrow to land puts the pig two blocks off (`ARROW_REACH`).
+  - **A player's attack cooldown starts again when its main hand changes.** `tp:simulated` broke a
+    block of dirt and swung at a pig 30 ticks later. When the dirt landed within the player's reach
+    it was picked up into the empty hand ten ticks after it dropped, which reset the cooldown about
+    five ticks before the swing, and `attackEntity` answered false about one run in a hundred. The
+    swing now comes 45 ticks after the break.
   - **A mock player is a real player to every test beside it.** `makeMockServerPlayerInLevel` adds
     the player to the level, so a tempt, a look or a follow reaching past the structure sees the
     players of the tests beside it. A snowball held next door drew `aFloatTemptReachesAndStopsAsFarAsItsPackSays`'s
@@ -2428,7 +2433,9 @@ Mojang's geometry is not committed, so that list is the one place this knowledge
 
   Measured on 26.2 against bedrock-samples, over 1979 item ids and 1711 block ids written there:
   1632 items and 1166 blocks resolved as written, and with the mapping 1869 items and 1408 blocks
-  resolve, the 110 and 303 left being Bedrock's own and none unanswered.
+  resolve, the 109 and 302 left being Bedrock's own and none unanswered. Every one of them was checked
+  against the 26.2 and 26.3 registries and language files: only `frosted_ice` has a Java name, as a
+  block, and Java keeps no item for it. The 26.3 additions are already answered under `>=26.3`.
 
 **A trade table path naming one of Mojang's own tables, which no pack ships, borrows Java's offers.**
 `TradeTable.read` maps `trading/economy_trades/wandering_trader_trades.json` to the wandering trader
@@ -2900,6 +2907,15 @@ buttons. It sends a `tp_banner:` title and a `tp_tally:` action bar and reads th
 places and Java's own hidden title and action bar back, then a plain one of each. The pack side is
 `tools/testpack/pack/resources/ui/`.
 
+**A data value on an id with no variants is ignored.** `DataValues.ignoresData` is true for a vanilla
+id that is not in `FAMILIES` and not in `READS_DATA`. Mojang's own files write one on `piston`,
+`dispenser` and `mangrove_planks` in recipes and on `birch_log:2` in the wandering trader's table,
+and each means that item, so recipes, trades and loot entries keep the item and report nothing. The
+ids in `READS_DATA` (potions, tipped arrows, spawn eggs, maps, goat horns, suspicious stew) carry a
+variant Java keeps inside the stack or not at all, so a value there is still reported. Mojang
+publishes no list of which ids read their value; the list is decided here from the item texture
+arrays and the aux values the vanilla recipes and trades write.
+
 ## Bedrock item tags and vanilla textures
 
 `convert/BedrockItemTags` answers a pack's `minecraft:sign`, `is_axe`, `is_food` and the other vanilla Bedrock item tags through the Java tag or item property that is the same set. Script `hasTag` and `getTags` (which report Bedrock's names for covered sets), `has_equipment_tag`, Molang's item tag queries and recipe `tag` keys all go through it. A tag with no entry is asked of Java as written, so a pack's own tag works. Mojang publishes no list of the vanilla item tags, so the table is built from the tags Bedrock's own behaviour pack and script bindings use; a missing tag is a one line addition. `ItemTagGameTests` and the `tp:item_tags` probe assert it.
@@ -3291,6 +3307,14 @@ the component. Both become Java block tags in the converted data pack, a bare na
 
 ## Recipe unlock context, priority and symmetry
 
+Mojang's recipes write four unlock contexts: `AlwaysUnlocked`, `PlayerInWater`, `PlayerHasManyItems`
+and `None`, and publish no rule for any of them. `RecipeDefinition.UnlockContext` gives each the
+criterion Java's own recipe advancements use for the same recipes: the boats' `minecraft:enter_block`
+on water (`blocks` from 26.3, `block` before) and the chest's `minecraft:inventory_changed` with ten
+occupied slots. `None` is on Mojang's suspicious stews and writes no advancement, so the recipe crafts
+and never enters the book. Any other context is reported.
+`PackGameTests.aRecipeUnlockedByAGameEventWaitsForThatEvent` triggers each criterion.
+
 `AlwaysUnlocked` adds a `minecraft:tick` criterion to the recipe's unlock advancement, which grants
 the recipe on a player's first tick. Mojang publishes nothing on `priority`: the rule used is that a
 lower number wins and a missing one is 0. The converter writes each recipe stating a priority other
@@ -3623,8 +3647,19 @@ movement over them. Mojang publishes the members and their one line each. Decide
 - `swim` sprints while in water, which is when Java swims. `chat` broadcasts the line as the
   player's chat.
 - The players leave when the test settles and when the scripts stop.
-- `navigate*` stays reported: Java's path finders belong to mobs. `startBuild` and `stopBuild` stay
-  reported: Java has nothing like Bedrock's build mode.
+- `navigate*` plans with Java's `GroundPathNavigation` on a throwaway `PathfinderMob` that is never
+  added to the level, sized to the standing player and given a follow range of the target's distance
+  plus 16 blocks, so the search may go round an obstacle. The doors stay shut to it. The player faces
+  along the path, passes a node within Java's waypoint distance for its width, jumps to a node above
+  its step height and ends the walk on `PathNavigation.doStuckDetection`'s rule, which for a player
+  at its usual movement speed is under a quarter block of progress in 100 ticks. A location or a block is reached within a
+  quarter block across. `navigateToEntity` plans with a reach of one block, stands still within one
+  block of the entity, plans again once the entity has moved a block from the path's target, and
+  only ends on another order. `navigateToLocations` plans each leg as the last one ends. A player
+  off the ground plans nothing, as the documentation says. `getPath` lists the path's nodes as
+  block locations relative to the test, as every other location of the class is.
+  `ScriptGameTests.aSimulatedPlayerNavigatesRoundAWall` runs the test pack's `tp:navigating`.
+- `startBuild` and `stopBuild` stay reported: Java has nothing like Bedrock's build mode.
 
 `ScriptGameTests.aSimulatedPlayerDoesWhatItsTestAsks` runs the test pack's `tp:simulated`.
 

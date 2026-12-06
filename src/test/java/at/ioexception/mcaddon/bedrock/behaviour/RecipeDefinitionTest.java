@@ -1,5 +1,6 @@
 package at.ioexception.mcaddon.bedrock.behaviour;
 
+import at.ioexception.mcaddon.registry.AddonEntities;
 import net.minecraft.SharedConstants;
 import net.minecraft.server.Bootstrap;
 import org.junit.jupiter.api.BeforeAll;
@@ -11,6 +12,7 @@ import java.nio.file.Path;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * What a recipe file is read as, for the parts that decide which Java recipe it becomes.
@@ -177,6 +179,43 @@ class RecipeDefinitionTest {
               "ingredients": [{"item": "minecraft:allow"}],
               "result": {"item": "minecraft:stick", "count": 1}}}
             """)).size());
+    }
+
+    /**
+     * Mojang's own recipes write a data value on `piston` and on `mangrove_planks`, which Bedrock
+     * ignores, so the item stays and nothing is reported. A potion's value is a variant Java keeps
+     * in the stack, which is reported.
+     */
+    @Test
+    void passesOverADataValueOnAnItemWithNoVariantsAndReportsOneOnAPotion() throws IOException {
+        int before = reports("recipe item data value");
+        RecipeDefinition flat = read("""
+            {"minecraft:recipe_shaped": {
+              "description": {"identifier": "probe:raft"},
+              "tags": ["crafting_table"],
+              "pattern": ["#"],
+              "key": {"#": {"item": "minecraft:mangrove_planks", "data": 4}},
+              "result": {"item": "minecraft:piston", "data": 1}}}
+            """);
+
+        assertEquals("minecraft:mangrove_planks", flat.key().get("#"));
+        assertEquals("minecraft:piston", flat.result());
+        assertEquals(before, reports("recipe item data value"));
+
+        read("""
+            {"minecraft:recipe_shaped": {
+              "description": {"identifier": "probe:brew"},
+              "tags": ["crafting_table"],
+              "pattern": ["#"],
+              "key": {"#": {"item": "minecraft:potion", "data": 8}},
+              "result": {"item": "minecraft:stick"}}}
+            """);
+        assertTrue(reports("recipe item data value") > before);
+    }
+
+    private static int reports(String text) {
+        return AddonEntities.report().stream().filter(line -> line.contains(text))
+            .mapToInt(line -> Integer.parseInt(line.substring(line.lastIndexOf(" x") + 2))).sum();
     }
 
     private RecipeDefinition read(String recipe) throws IOException {
