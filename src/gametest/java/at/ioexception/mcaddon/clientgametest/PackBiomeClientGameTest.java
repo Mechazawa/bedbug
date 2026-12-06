@@ -184,7 +184,8 @@ public final class PackBiomeClientGameTest implements FabricClientGameTest {
             player.getAbilities().flying = true;
             player.onUpdateAbilities();
         });
-        server.runCommand("tp @a " + (surface.getX() + 0.5) + " " + (surface.getY() + 20) + " " + (surface.getZ() + 0.5));
+        server.runCommand("tp @a " + (surface.getX() + 0.5) + " " + (surface.getY() + 20) + " "
+            + (surface.getZ() + 0.5));
         Biome biome = clientBiome(context, surface, GLADE);
         colour(biome.getGrassColor(surface.getX(), surface.getZ()), 0x79c05a, "grass of tp:glade");
     }

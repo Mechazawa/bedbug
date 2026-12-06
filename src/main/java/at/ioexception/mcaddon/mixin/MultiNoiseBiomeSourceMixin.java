@@ -24,17 +24,17 @@ import java.util.stream.Stream;
 @Mixin(MultiNoiseBiomeSource.class)
 public abstract class MultiNoiseBiomeSourceMixin {
     @Unique
-    private volatile BiomeReplacements mcaddon$replacements;
+    private volatile BiomeReplacements resolvedReplacements;
 
     @Shadow
     protected abstract Climate.ParameterList<Holder<Biome>> parameters();
 
     @Unique
     private BiomeReplacements mcaddon$replacements() {
-        BiomeReplacements replacements = mcaddon$replacements;
+        BiomeReplacements replacements = resolvedReplacements;
         if (replacements == null) {
             replacements = BiomeReplacements.of(parameters().values().stream().map(Pair::getSecond));
-            mcaddon$replacements = replacements;
+            resolvedReplacements = replacements;
         }
         return replacements;
     }

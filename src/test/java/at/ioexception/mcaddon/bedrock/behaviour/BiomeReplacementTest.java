@@ -57,7 +57,8 @@ class BiomeReplacementTest {
         assertNull(BiomeReplacement.read(Json.parse("""
             {"dimension": "minecraft:overworld", "targets": ["plains"], "amount": 0, "noise_frequency_scale": 2}""")));
         assertNull(BiomeReplacement.read(Json.parse("""
-            {"dimension": "minecraft:overworld", "targets": ["plains"], "amount": 0.4, "noise_frequency_scale": 101}""")));
+            {"dimension": "minecraft:overworld", "targets": ["plains"], "amount": 0.4,
+             "noise_frequency_scale": 101}""")));
         assertNull(BiomeReplacement.read(Json.parse("""
             {"dimension": "minecraft:overworld", "targets": ["hell"], "amount": 0.4, "noise_frequency_scale": 2}""")));
     }
