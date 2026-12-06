@@ -936,13 +936,17 @@ export class FenceConnectivity {
     }
 }
 
+/** The path a navigation planned, as block locations relative to the test. */
 export class NavigationResult {
-    constructor() {
-        this.isFullPath = false;
+    #path;
+
+    constructor(isFullPath, path) {
+        this.isFullPath = isFullPath === true;
+        this.#path = path ?? [];
     }
 
     getPath() {
-        return runtime().unsupported("NavigationResult.getPath", []);
+        return this.#path.map(location => ({ ...location }));
     }
 }
 
@@ -1146,8 +1150,37 @@ export class SimulatedPlayer extends Player {
             faceLocation === undefined ? null : [faceLocation.x, faceLocation.y, faceLocation.z]);
     }
 
+    navigateToBlock(blockLocation, speed) {
+        const at = this.#at(blockLocation);
+        return this.#navigation(bridge.simulatedPlayers.navigateTo(this.id, at.x + 0.5, at.y, at.z + 0.5, speed ?? 1));
+    }
+
+    navigateToEntity(entity, speed) {
+        return this.#navigation(bridge.simulatedPlayers.navigateToEntity(this.id, entity.id, speed ?? 1));
+    }
+
+    navigateToLocation(location, speed) {
+        const at = this.#test.worldLocation(location);
+        return this.#navigation(bridge.simulatedPlayers.navigateTo(this.id, at.x, at.y, at.z, speed ?? 1));
+    }
+
+    navigateToLocations(locations, speed) {
+        const spots = [];
+        for (const location of locations ?? []) {
+            const at = this.#test.worldLocation(location);
+            spots.push(at.x, at.y, at.z);
+        }
+        bridge.simulatedPlayers.navigateRoute(this.id, spots, speed ?? 1);
+    }
+
+    #navigation(answer) {
+        const planned = JSON.parse(answer);
+        return new NavigationResult(planned.full,
+            planned.path.map(([x, y, z]) => this.#test.relativeBlockLocation({ x, y, z })));
+    }
+
     // Bedrock's build mode places a row of blocks as the player walks, which Java has no counterpart
-    // for, and navigation runs a mob's path finder, which a Java player does not carry.
+    // for.
 
     startBuild() {
         runtime().unsupported("SimulatedPlayer.startBuild");
@@ -1156,19 +1189,7 @@ export class SimulatedPlayer extends Player {
     stopBuild() {
         runtime().unsupported("SimulatedPlayer.stopBuild");
     }
-
-    navigateToLocations() {
-        runtime().unsupported("SimulatedPlayer.navigateToLocations");
-    }
 }
-
-for (const member of ["navigateToBlock", "navigateToEntity", "navigateToLocation"]) {
-    SimulatedPlayer.prototype[member] = () =>
-        runtime().unsupported("SimulatedPlayer." + member, new NavigationResult());
-}
-
-SimulatedPlayer.prototype.navigateToLocations = () =>
-    runtime().unsupported("SimulatedPlayer.navigateToLocations");
 
 /**
  * What Java calls into. Kept off the module exports so a pack cannot reach it through an import.

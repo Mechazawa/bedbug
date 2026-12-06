@@ -3626,8 +3626,19 @@ movement over them. Mojang publishes the members and their one line each. Decide
 - `swim` sprints while in water, which is when Java swims. `chat` broadcasts the line as the
   player's chat.
 - The players leave when the test settles and when the scripts stop.
-- `navigate*` stays reported: Java's path finders belong to mobs. `startBuild` and `stopBuild` stay
-  reported: Java has nothing like Bedrock's build mode.
+- `navigate*` plans with Java's `GroundPathNavigation` on a throwaway `PathfinderMob` that is never
+  added to the level, sized to the standing player and given a follow range of the target's distance
+  plus 16 blocks, so the search may go round an obstacle. The doors stay shut to it. The player faces
+  along the path, passes a node within Java's waypoint distance for its width, jumps to a node above
+  its step height and ends the walk on `PathNavigation.doStuckDetection`'s rule, which for a player
+  at its usual movement speed is under a quarter block of progress in 100 ticks. A location or a block is reached within a
+  quarter block across. `navigateToEntity` plans with a reach of one block, stands still within one
+  block of the entity, plans again once the entity has moved a block from the path's target, and
+  only ends on another order. `navigateToLocations` plans each leg as the last one ends. A player
+  off the ground plans nothing, as the documentation says. `getPath` lists the path's nodes as
+  block locations relative to the test, as every other location of the class is.
+  `ScriptGameTests.aSimulatedPlayerNavigatesRoundAWall` runs the test pack's `tp:navigating`.
+- `startBuild` and `stopBuild` stay reported: Java has nothing like Bedrock's build mode.
 
 `ScriptGameTests.aSimulatedPlayerDoesWhatItsTestAsks` runs the test pack's `tp:simulated`.
 

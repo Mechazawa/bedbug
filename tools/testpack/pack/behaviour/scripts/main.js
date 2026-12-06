@@ -819,6 +819,46 @@ register("tp", "simulated", test => {
     .maxTicks(120)
     .tag("tp:simulated");
 
+// A simulated player navigates round a wall across the floor, up a step in its one gap and down
+// again, follows a pig back the same way, and then walks a route of two spots.
+register("tp", "navigating", test => {
+    for (let z = 0; z < 4; z++) {
+        for (let y = 1; y < 4; y++) test.setBlockType("minecraft:stone", { x: 2, y, z });
+    }
+    test.setBlockType("minecraft:stone", { x: 2, y: 1, z: 4 });
+    const player = test.spawnSimulatedPlayer({ x: 0, y: 1, z: 0 }, "Navi");
+    const near = (spot, within) => {
+        const at = test.relativeLocation(player.location);
+        test.assert(Math.hypot(at.x - spot.x, at.z - spot.z) < within && Math.abs(at.y - spot.y) < 0.6,
+            "The player stood at " + JSON.stringify(at) + " short of " + JSON.stringify(spot));
+    };
+    let pig;
+    test.startSequence()
+        .thenExecuteAfter(5, () => {
+            const result = player.navigateToLocation({ x: 4.5, y: 1, z: 0.5 });
+            const path = result.getPath();
+            test.assert(result.isFullPath, "The path round the wall does not reach.");
+            test.assert(path.some(node => node.x === 2 && node.y === 2 && node.z === 4),
+                "The path missed the step in the gap: " + JSON.stringify(path));
+            test.assert(path.every(node => node.x !== 2 || node.z === 4), "The path went through the wall: " + JSON.stringify(path));
+        })
+        .thenExecuteAfter(100, () => {
+            near({ x: 4.5, y: 1, z: 0.5 }, 0.5);
+            pig = test.spawnWithoutBehaviors("minecraft:pig", { x: 0, y: 1, z: 0 });
+            test.assert(player.navigateToEntity(pig).isFullPath, "The path to the pig does not reach.");
+        })
+        .thenExecuteAfter(100, () => {
+            const from = test.relativeLocation(pig.location);
+            near({ x: from.x, y: from.y, z: from.z }, 1.6);
+            pig.remove();
+            player.navigateToLocations([{ x: 0.5, y: 1, z: 4.5 }, { x: 4.5, y: 1, z: 4.5 }]);
+        })
+        .thenExecuteAfter(100, () => near({ x: 4.5, y: 1, z: 4.5 }, 0.5))
+        .thenSucceed();
+})
+    .maxTicks(400)
+    .tag("tp:simulated");
+
 let roundsRun = 0;
 register("tp", "fails_the_second_time", test => {
     roundsRun++;

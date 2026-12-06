@@ -2,6 +2,8 @@ package at.ioexception.mcaddon.script.surface;
 
 import at.ioexception.mcaddon.platform.Platform;
 import at.ioexception.mcaddon.script.ScriptCoverage;
+import com.google.gson.JsonArray;
+import com.google.gson.JsonObject;
 import com.mojang.authlib.GameProfile;
 import io.netty.channel.embedded.EmbeddedChannel;
 import net.minecraft.core.BlockPos;
@@ -19,11 +21,18 @@ import net.minecraft.server.network.CommonListenerCookie;
 import net.minecraft.util.Mth;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.EntityDimensions;
+import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.PathfinderMob;
+import net.minecraft.world.entity.Pose;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.entity.monster.zombie.Zombie;
 import net.minecraft.world.entity.projectile.ProjectileUtil;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.level.pathfinder.Path;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.EntityHitResult;
@@ -31,7 +40,11 @@ import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import org.graalvm.polyglot.HostAccess;
 
+import java.util.ArrayDeque;
+import java.util.ArrayList;
+import java.util.Deque;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.UUID;
 import java.util.function.Supplier;
@@ -49,6 +62,9 @@ public final class SimulatedPlayers extends Surface {
     private static final double INTERACT_REACH = 6;
     /** How close a straight walk has to come to its target to count as there. */
     private static final double ARRIVED = 0.25;
+    /** How near `navigateToEntity` comes to the entity, which Bedrock gives as one block. */
+    private static final double FOLLOW_RADIUS = 1;
+    private static final String NOT_NAVIGATING = "{\"full\":false,\"path\":[]}";
 
     private final Map<UUID, Simulated> players = new HashMap<>();
 
@@ -307,6 +323,43 @@ public final class SimulatedPlayers extends Surface {
         if (simulated != null) simulated.stopWalking();
     }
 
+    /**
+     * Walks along a path Java's ground path finder plans to a spot, and answers what was planned as
+     * JSON: whether the path reaches the spot, and its nodes as block positions.
+     */
+    @HostAccess.Export
+    public String navigateTo(String id, double x, double y, double z, double speed) {
+        Simulated simulated = simulated(id);
+        if (simulated == null) return NOT_NAVIGATING;
+
+        Vec3 target = new Vec3(x, y, z);
+        return simulated.navigate(List.of(() -> target), 0, speed);
+    }
+
+    /** Follows an entity along planned paths to within a block of it, until told otherwise. */
+    @HostAccess.Export
+    public String navigateToEntity(String id, String targetId, double speed) {
+        Simulated simulated = simulated(id);
+        Entity target = entity(targetId);
+        if (simulated == null || target == null) return NOT_NAVIGATING;
+
+        return simulated.navigate(List.of(target::position), FOLLOW_RADIUS, speed);
+    }
+
+    /** Walks to each spot of a route in turn, each leg along its own planned path. */
+    @HostAccess.Export
+    public void navigateRoute(String id, double[] spots, double speed) {
+        Simulated simulated = simulated(id);
+        if (simulated == null || spots.length < 3) return;
+
+        List<Supplier<Vec3>> route = new ArrayList<>();
+        for (int i = 0; i + 2 < spots.length; i += 3) {
+            Vec3 spot = new Vec3(spots[i], spots[i + 1], spots[i + 2]);
+            route.add(() -> spot);
+        }
+        simulated.navigate(route, 0, speed);
+    }
+
     @HostAccess.Export
     public void lookAt(String id, double x, double y, double z, String duration) {
         Simulated simulated = simulated(id);
@@ -376,6 +429,7 @@ public final class SimulatedPlayers extends Surface {
         private BlockPos breaking;
         private Direction breakingFace;
         private int breakingTicks;
+        private Navigation navigation;
 
         private Simulated(ServerPlayer player, EmbeddedChannel channel) {
             this.player = player;
@@ -390,6 +444,7 @@ public final class SimulatedPlayers extends Surface {
                 face(lookTarget.get());
                 if (lookDuration.equals("Instant")) lookTarget = null;
             }
+            if (navigation != null) navigation.steer();
             Vec3 heading = heading();
             player.xxa = (float) heading.x;
             player.zza = (float) heading.z;
@@ -411,6 +466,7 @@ public final class SimulatedPlayers extends Surface {
                 stopWalking();
                 return Vec3.ZERO;
             }
+            if (flat.lengthSqr() < 1.0E-8) return Vec3.ZERO;
             if (faceWalk) player.setYRot((float) (Mth.atan2(flat.z, flat.x) * Mth.RAD_TO_DEG) - 90f);
 
             double yaw = player.getYRot() * Mth.DEG_TO_RAD;
@@ -422,6 +478,7 @@ public final class SimulatedPlayers extends Surface {
 
         private void walkTowards(Supplier<Vec3> target, double pace, boolean faceTarget, boolean stops) {
             if (target != null) relative = null;
+            navigation = null;
             walkTarget = target;
             speed = pace;
             faceWalk = faceTarget;
@@ -432,6 +489,156 @@ public final class SimulatedPlayers extends Surface {
         private void stopWalking() {
             walkTarget = null;
             relative = null;
+            navigation = null;
+        }
+
+        /**
+         * Starts a walk along planned paths through each spot of a route, and answers the first
+         * leg's plan. A player off the ground plans nothing and stays where it is.
+         */
+        private String navigate(List<Supplier<Vec3>> route, double radius, double pace) {
+            stopWalking();
+            if (!player.onGround()) return NOT_NAVIGATING;
+
+            navigation = new Navigation(new ArrayDeque<>(route), radius);
+            speed = pace;
+            faceWalk = true;
+            stopsOnArrival = false;
+            if ("UntilMove".equals(lookDuration)) lookTarget = null;
+            walkTarget = navigation::waypoint;
+            return navigation.planned();
+        }
+
+        /**
+         * A walk along the path Java's ground path finder plans for a mob of the player's size.
+         *
+         * A spot is reached within a quarter of a block across, and a moving spot within the
+         * follow radius, planned again once it has moved a block from where the path ends. A node
+         * is passed within Java's own waypoint distance for the player's width, a node a block
+         * up is jumped to, and a walk that stays stuck by Java's rule for a mob ends.
+         */
+        private final class Navigation {
+            private static final int STUCK_CHECK_TICKS = 100;
+            /** How far past the target's own distance the search may go round an obstacle. */
+            private static final int DETOUR = 16;
+
+            private final Deque<Supplier<Vec3>> route;
+            private final double radius;
+            private Path path;
+            private BlockPos plannedFor;
+            private Vec3 stuckCheckFrom;
+            private int sinceStuckCheck;
+
+            private Navigation(Deque<Supplier<Vec3>> route, double radius) {
+                this.route = route;
+                this.radius = radius;
+                plan();
+            }
+
+            private void plan() {
+                Vec3 goal = route.peekFirst().get();
+                plannedFor = BlockPos.containing(goal);
+                stuckCheckFrom = player.position();
+                sinceStuckCheck = 0;
+
+                //? if >=26.2 {
+                EntityType<Zombie> type = net.minecraft.world.entity.EntityTypes.ZOMBIE;
+                //?} else {
+                /*EntityType<Zombie> type = EntityType.ZOMBIE;
+                *///?}
+                PathfinderMob walker = new PathfinderMob(type, player.level()) {
+                    @Override
+                    protected EntityDimensions getDefaultDimensions(Pose pose) {
+                        return player.getDimensions(Pose.STANDING);
+                    }
+                };
+                walker.refreshDimensions();
+                walker.setPos(player.position());
+                walker.setOnGround(true);
+                double distance = Math.sqrt(player.blockPosition().distSqr(plannedFor));
+                walker.getAttribute(Attributes.FOLLOW_RANGE).setBaseValue(distance + DETOUR);
+                walker.getNavigation().updatePathfinderMaxVisitedNodes();
+                path = walker.getNavigation().createPath(plannedFor, (int) radius);
+            }
+
+            /** The plan as the script hands it back. */
+            private String planned() {
+                JsonArray nodes = new JsonArray();
+                for (int i = 0; path != null && i < path.getNodeCount(); i++) {
+                    BlockPos node = path.getNodePos(i);
+                    JsonArray position = new JsonArray();
+                    position.add(node.getX());
+                    position.add(node.getY());
+                    position.add(node.getZ());
+                    nodes.add(position);
+                }
+                JsonObject json = new JsonObject();
+                json.addProperty("full", path != null && path.canReach());
+                json.add("path", nodes);
+                return json.toString();
+            }
+
+            /** Moves the walk on: passes the nodes reached, jumps, plans again or ends. */
+            private void steer() {
+                Vec3 goal = route.peekFirst().get();
+                if (radius > 0 && BlockPos.containing(goal).distManhattan(plannedFor) > 1) plan();
+                if (path == null) {
+                    stopWalking();
+                    return;
+                }
+
+                double width = player.getBbWidth();
+                double reach = width > 0.75 ? width / 2 : 0.75 - width / 2;
+                while (!path.isDone() && flat(path.getNextEntityPos(player)) < reach
+                    && Math.abs(path.getNextEntityPos(player).y - player.getY()) < 1) {
+                    path.advance();
+                }
+
+                if (path.isDone()) {
+                    double left = radius > 0 ? player.position().distanceTo(goal) : flat(goal);
+                    if (left <= Math.max(radius, ARRIVED)) {
+                        if (radius > 0) return;
+                        route.removeFirst();
+                        if (route.isEmpty()) {
+                            stopWalking();
+                            return;
+                        }
+                        plan();
+                        return;
+                    }
+                    if (!path.canReach()) {
+                        stopWalking();
+                        return;
+                    }
+                } else if (path.getNextNodePos().getY() > player.getY() + player.maxUpStep()
+                    && flat(path.getNextEntityPos(player)) < 1 && player.onGround()) {
+                    jumping = true;
+                }
+
+                if (++sinceStuckCheck >= STUCK_CHECK_TICKS) {
+                    float pace = player.getSpeed() >= 1 ? player.getSpeed() : player.getSpeed() * player.getSpeed();
+                    double threshold = pace * STUCK_CHECK_TICKS * 0.25;
+                    if (player.position().distanceToSqr(stuckCheckFrom) < threshold * threshold) {
+                        stopWalking();
+                        return;
+                    }
+                    stuckCheckFrom = player.position();
+                    sinceStuckCheck = 0;
+                }
+            }
+
+            /** Where the player heads this tick: the next node, then the spot itself, or nowhere. */
+            private Vec3 waypoint() {
+                if (path == null) return player.position();
+                if (!path.isDone()) return path.getNextEntityPos(player);
+
+                Vec3 goal = route.peekFirst().get();
+                return radius > 0 && player.position().distanceTo(goal) <= radius ? player.position() : goal;
+            }
+
+            private double flat(Vec3 to) {
+                return new Vec3(to.x - player.getX(), 0, to.z - player.getZ()).length();
+            }
         }
 
         private void look(Supplier<Vec3> target, String duration) {
