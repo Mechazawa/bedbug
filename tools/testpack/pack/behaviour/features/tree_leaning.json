@@ -1,0 +1,18 @@
+{
+  "format_version": "1.21.40",
+  "minecraft:tree_feature": {
+    "description": {
+      "identifier": "tp:tree_leaning"
+    },
+    "acacia_trunk": {
+      "trunk_width": 1,
+      "trunk_height": { "base": 6 },
+      "trunk_block": "minecraft:acacia_log",
+      "trunk_lean": {
+        "allow_diagonal_growth": false,
+        "lean_height": { "range_min": 2, "range_max": 3 },
+        "lean_steps": { "range_min": 2, "range_max": 3 }
+      }
+    }
+  }
+}

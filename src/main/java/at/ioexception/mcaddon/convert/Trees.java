@@ -3,6 +3,7 @@ package at.ioexception.mcaddon.convert;
 import at.ioexception.mcaddon.platform.Platform;
 import at.ioexception.mcaddon.registry.AddonEntities;
 import at.ioexception.mcaddon.util.Json;
+import at.ioexception.mcaddon.worldgen.BedrockFeatures;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -26,6 +27,9 @@ final class Trees {
         "fancy_canopy", "mangrove_canopy", "mega_canopy", "mega_pine_canopy", "pine_canopy",
         "poplar_canopy", "roofed_canopy", "spruce_canopy", "random_spread_canopy");
 
+    private static final List<String> TRUNKS = List.of("trunk", "acacia_trunk", "fancy_trunk", "mega_trunk",
+        "cherry_trunk", "mangrove_trunk", "poplar_trunk");
+
     private Trees() {
     }
 
@@ -34,7 +38,6 @@ final class Trees {
         JsonObject tree = body.has("fallen_trunk") ? fallen(body.getAsJsonObject("fallen_trunk")) : standing(body);
         if (tree == null) return null;
 
-        unread(body, "", "base_cluster", "may_replace", "may_grow_through");
         JsonObject placed = new JsonObject();
         placed.add("feature", tree);
         placed.add("placement", new JsonArray());
@@ -43,6 +46,9 @@ final class Trees {
         config.add("tree", placed);
         JsonElement ground = body.get("may_grow_on");
         if (ground != null) config.add("may_grow_on", Worldgen.matches(ground));
+        List.of("may_replace", "may_grow_through").forEach(field -> {
+            if (body.has(field)) config.add(field, Worldgen.matches(body.get(field)));
+        });
         return config;
     }
 
@@ -50,7 +56,7 @@ final class Trees {
         String canopyKey = CANOPIES.stream().filter(body::has).findFirst().orElse(null);
         JsonObject canopy = canopyKey == null ? null : body.getAsJsonObject(canopyKey);
 
-        Trunk trunk = trunk(body, canopyKey);
+        Trunk trunk = trunk(body, canopyKey, canopy);
         if (trunk == null) return null;
         JsonObject foliage = canopy == null ? bare() : foliage(canopyKey, canopy, trunk);
         if (foliage == null) return null;
@@ -75,7 +81,7 @@ final class Trees {
             size.addProperty("upper_size", 2);
         }
         config.add("minimum_size", size);
-        config.add("decorators", new JsonArray());
+        config.add("decorators", decorators(body, canopy));
         config.addProperty("ignore_vines", true);
         config.add("below_trunk_provider", base(body.get("base_block")));
         return Platform.feature("minecraft:tree", config);
@@ -88,20 +94,20 @@ final class Trees {
     private record Trunk(JsonObject placer, JsonObject provider, boolean wide, int radiusOffset) {
     }
 
-    private static Trunk trunk(JsonObject body, String canopyKey) {
+    private static Trunk trunk(JsonObject body, String canopyKey, JsonObject canopy) {
         if (body.has("trunk")) return straight(body.getAsJsonObject("trunk"));
-        if (body.has("acacia_trunk")) return acacia(body.getAsJsonObject("acacia_trunk"), canopyKey);
+        if (body.has("acacia_trunk")) return acacia(body.getAsJsonObject("acacia_trunk"), canopyKey, canopy);
         if (body.has("fancy_trunk")) return fancy(body.getAsJsonObject("fancy_trunk"));
-        if (body.has("mega_trunk")) return mega(body.getAsJsonObject("mega_trunk"));
-        if (body.has("cherry_trunk")) return cherry(body.getAsJsonObject("cherry_trunk"));
+        if (body.has("mega_trunk")) return mega(body.getAsJsonObject("mega_trunk"), canopyKey, canopy);
+        if (body.has("cherry_trunk")) return cherry(body.getAsJsonObject("cherry_trunk"), canopyKey, canopy);
         if (body.has("mangrove_trunk")) return mangrove(body.getAsJsonObject("mangrove_trunk"));
-        // Java grows a poplar from 26.3 only, and through placers whose fields differ from Bedrock's.
+        if (body.has("poplar_trunk") && Platform.growsPoplars()) return poplar(body.getAsJsonObject("poplar_trunk"));
         AddonEntities.unsupported("feature " + TYPE + (body.has("poplar_trunk") ? " poplar_trunk" : " with no trunk"));
         return null;
     }
 
     private static Trunk straight(JsonObject trunk) {
-        unread(trunk, "trunk", "can_be_submerged", "trunk_decoration");
+        unread(trunk, "trunk", "can_be_submerged");
         Span height = Span.of(trunk.get("trunk_height"));
         Span modifier = trunk.has("height_modifier") ? Span.of(trunk.get("height_modifier")) : new Span(0, 0);
         JsonObject placer = heights("minecraft:straight_trunk_placer", height.min() + modifier.min(),
@@ -110,8 +116,7 @@ final class Trees {
     }
 
     /** An acacia trunk leans and forks, a roofed canopy sits on a dark oak's and a random spread on an azalea's. */
-    private static Trunk acacia(JsonObject trunk, String canopyKey) {
-        unread(trunk, "acacia_trunk", "trunk_decoration", "branches");
+    private static Trunk acacia(JsonObject trunk, String canopyKey, JsonObject canopy) {
         int width = (int) Json.number(trunk, "trunk_width", 1);
         JsonObject heights = trunk.getAsJsonObject("trunk_height");
         JsonObject lean = trunk.has("trunk_lean") ? trunk.getAsJsonObject("trunk_lean") : new JsonObject();
@@ -120,12 +125,14 @@ final class Trees {
             if (width != 2) {
                 AddonEntities.unsupported("feature " + TYPE + " acacia_trunk trunk_width under a roofed_canopy");
             }
+            unread(trunk, "acacia_trunk", "branches");
             unread(lean, "acacia_trunk trunk_lean", "allow_diagonal_growth", "lean_height", "lean_steps",
                 "lean_length");
             return built(intervals("minecraft:dark_oak_trunk_placer", heights, false), trunk, true, 0);
         }
         if (width != 1) AddonEntities.unsupported("feature " + TYPE + " acacia_trunk trunk_width");
         if ("random_spread_canopy".equals(canopyKey)) {
+            unread(trunk, "acacia_trunk", "branches");
             JsonObject placer = intervals("minecraft:bending_trunk_placer", heights, false);
             if (placer == null) return null;
             placer.addProperty("min_height_for_leaves",
@@ -136,8 +143,36 @@ final class Trees {
             return built(placer, trunk, false, 0);
         }
         unread(heights, "acacia_trunk trunk_height", "min_height_for_canopy");
-        unread(lean, "acacia_trunk trunk_lean", "allow_diagonal_growth", "lean_height", "lean_steps", "lean_length");
-        return built(intervals("minecraft:forking_trunk_placer", heights, false), trunk, false, 1);
+        unread(lean, "acacia_trunk trunk_lean", "lean_length");
+        JsonObject placer = intervals(BedrockFeatures.LEANING_TRUNK, heights, false);
+        if (placer == null) return null;
+        placer.add("lean_height", (lean.has("lean_height") ? Span.of(lean.get("lean_height")) : new Span(1, 4)).json());
+        placer.add("lean_steps", (lean.has("lean_steps") ? Span.of(lean.get("lean_steps")) : new Span(1, 3)).json());
+        placer.addProperty("diagonal", Json.bool(lean, "allow_diagonal_growth", true));
+        if (trunk.has("branches")) {
+            JsonObject branches = trunk.getAsJsonObject("branches");
+            sameCanopy(branches, "acacia_trunk", canopyKey, canopy);
+            JsonObject branch = new JsonObject();
+            branch.addProperty("chance", chance(branches.get("branch_chance"), 1));
+            branch.add("length", (branches.has("branch_length") ? Span.of(branches.get("branch_length"))
+                : new Span(1, 3)).json());
+            branch.add("position", (branches.has("branch_position") ? Span.of(branches.get("branch_position"))
+                : new Span(1, 2)).json());
+            placer.add("branch", branch);
+        }
+        return built(placer, trunk, false, 1);
+    }
+
+    /**
+     * Names a branch canopy unless it is the tree's own canopy, which is the one Java hangs off every
+     * branch.
+     */
+    private static void sameCanopy(JsonObject branches, String path, String canopyKey, JsonObject canopy) {
+        JsonElement declared = branches.get("branch_canopy");
+        if (declared == null || !declared.isJsonObject()) return;
+        JsonObject branchCanopy = declared.getAsJsonObject();
+        boolean same = canopyKey != null && branchCanopy.size() == 1 && canopy.equals(branchCanopy.get(canopyKey));
+        if (!same) AddonEntities.unsupported("feature " + TYPE + " " + path + " branches branch_canopy");
     }
 
     /**
@@ -166,8 +201,7 @@ final class Trees {
      * A mega trunk is Java's giant trunk, and the mega jungle trunk where it carries branches, whose
      * length, slope, spacing and height Java fixes at the values both editions' own jungle tree states.
      */
-    private static Trunk mega(JsonObject trunk) {
-        unread(trunk, "mega_trunk", "trunk_decoration");
+    private static Trunk mega(JsonObject trunk, String canopyKey, JsonObject canopy) {
         differs(trunk, "mega_trunk", "trunk_width", 2);
         JsonObject heights = trunk.getAsJsonObject("trunk_height");
         if (!trunk.has("branches")) {
@@ -175,7 +209,7 @@ final class Trees {
         }
 
         JsonObject branches = trunk.getAsJsonObject("branches");
-        unread(branches, "mega_trunk branches", "branch_canopy");
+        sameCanopy(branches, "mega_trunk", canopyKey, canopy);
         differs(branches, "mega_trunk branches", "branch_length", 5);
         differs(branches, "mega_trunk branches", "branch_slope", 0.5);
         if (branches.has("branch_interval") && !Span.of(branches.get("branch_interval")).equals(new Span(2, 5))) {
@@ -190,11 +224,11 @@ final class Trees {
     }
 
     /** A cherry trunk counts its height intervals and branch ranges with their upper end included. */
-    private static Trunk cherry(JsonObject trunk) {
+    private static Trunk cherry(JsonObject trunk, String canopyKey, JsonObject canopy) {
         JsonObject placer = intervals("minecraft:cherry_trunk_placer", trunk.getAsJsonObject("trunk_height"), true);
         if (placer == null) return null;
         JsonObject branches = trunk.has("branches") ? trunk.getAsJsonObject("branches") : new JsonObject();
-        unread(branches, "cherry_trunk branches", "branch_canopy");
+        sameCanopy(branches, "cherry_trunk", canopyKey, canopy);
 
         JsonObject weights = branches.has("tree_type_weights") ? branches.getAsJsonObject("tree_type_weights") : null;
         JsonArray distribution = new JsonArray();
@@ -224,7 +258,6 @@ final class Trees {
 
     /** A mangrove trunk's height and branch fields are Java's upwards branching trunk's under other names. */
     private static Trunk mangrove(JsonObject trunk) {
-        unread(trunk, "mangrove_trunk", "trunk_decoration");
         differs(trunk, "mangrove_trunk", "trunk_width", 1);
         JsonObject heights = trunk.getAsJsonObject("trunk_height");
         JsonObject placer = heights("minecraft:upwards_branching_trunk_placer", (int) Json.number(heights, "base", 1),
@@ -238,6 +271,26 @@ final class Trees {
             : new Span(0, 0)).json());
         placer.addProperty("place_branch_per_log_probability", chance(branches.get("branch_chance"), 0));
         placer.addProperty("can_grow_through", "#minecraft:mangrove_logs_can_grow_through");
+        return built(placer, trunk, false, 0);
+    }
+
+    /**
+     * A poplar trunk is Java's poplar trunk: a column carrying short support logs under its canopy,
+     * `remaining_trunk_height_above_branches` below its top. A field the pack leaves out takes the
+     * value of Java's own poplar, which is Bedrock's.
+     */
+    private static Trunk poplar(JsonObject trunk) {
+        unread(trunk, "poplar_trunk", "log_decoration_feature");
+        Span height = Span.of(trunk.get("trunk_height"));
+        JsonObject placer = heights("minecraft:poplar_trunk_placer", height.min(), height.max() - height.min(), 0);
+        if (placer == null) return null;
+        Span above = trunk.has("remaining_trunk_height_above_branches")
+            ? Span.of(trunk.get("remaining_trunk_height_above_branches")) : new Span(4, 4);
+        placer.add("trunk_height_above_branches", above.clamped(8).json());
+        Span branches = trunk.has("amount_of_foliage_support_branches")
+            ? Span.of(trunk.get("amount_of_foliage_support_branches")) : new Span(1, 4);
+        placer.add("branch_amount",
+            new Span(Math.clamp(branches.min(), 1, 4), Math.clamp(branches.max(), 1, 4)).json());
         return built(placer, trunk, false, 0);
     }
 
@@ -350,7 +403,7 @@ final class Trees {
                 yield placer;
             }
             case "random_spread_canopy", "mangrove_canopy" -> {
-                unread(canopy, key, "canopy_decoration", "hanging_block", "hanging_block_placement_chance");
+                unread(canopy, key, "hanging_block", "hanging_block_placement_chance");
                 JsonObject placer = spans("minecraft:random_spread_foliage_placer", canopy.get("canopy_radius"), null);
                 if (placer == null) yield null;
                 Span height = Span.of(canopy.get("canopy_height"));
@@ -359,12 +412,142 @@ final class Trees {
                     Math.clamp((int) Json.number(canopy, "leaf_placement_attempts", 1), 0, 256));
                 yield placer;
             }
-            default -> {
-                // Java grows a poplar canopy from 26.3 only, through a placer whose fields differ from Bedrock's.
-                AddonEntities.unsupported("feature " + TYPE + " " + key);
-                yield null;
-            }
+            case "poplar_canopy" -> Platform.growsPoplars() ? poplarCanopy(canopy) : unconverted(key);
+            default -> unconverted(key);
         };
+    }
+
+    /** Java grows a poplar from 26.3 only. */
+    private static JsonObject unconverted(String key) {
+        AddonEntities.unsupported("feature " + TYPE + " " + key);
+        return null;
+    }
+
+    /**
+     * A poplar canopy as Java's poplar foliage, whose radius is drawn by weight and whose height counts
+     * with its upper end included. Java draws the logs crossing it from the trunk's block, so a
+     * `branch_block` of another kind is named.
+     */
+    private static JsonObject poplarCanopy(JsonObject canopy) {
+        differs(canopy, "poplar_canopy", "trunk_width", 1);
+        unread(canopy, "poplar_canopy", "branch_block");
+        JsonArray distribution = new JsonArray();
+        JsonElement radii = canopy.get("radius");
+        List<JsonElement> listed = radii != null && radii.isJsonArray() ? radii.getAsJsonArray().asList() : List.of();
+        listed.forEach(entry -> {
+            if (!entry.isJsonObject()) return;
+            int value = (int) Json.number(entry.getAsJsonObject(), "value", 0);
+            int weight = (int) Json.number(entry.getAsJsonObject(), "weight", 1);
+            if (value < 0 || value > 16 || weight <= 0) return;
+            JsonObject weighted = new JsonObject();
+            weighted.addProperty("data", value);
+            weighted.addProperty("weight", weight);
+            distribution.add(weighted);
+        });
+        JsonObject placer = foliagePlacer("minecraft:poplar_foliage_placer", 0, 0);
+        if (placer == null) return null;
+        if (distribution.isEmpty()) {
+            AddonEntities.unsupported("feature " + TYPE + " poplar_canopy with no radius");
+            return null;
+        }
+        JsonObject radius = new JsonObject();
+        radius.addProperty("type", "minecraft:weighted_list");
+        radius.add("distribution", distribution);
+        placer.add("radius", radius);
+        Span height = inclusive(canopy, "height", 5, 6);
+        placer.add("height", new Span(Math.clamp(height.min(), 5, 16), Math.clamp(height.max(), 5, 16)).json());
+        placer.addProperty("side_hole_chance", chance(canopy.get("side_hole_chance"), 0.15));
+        return placer;
+    }
+
+    /**
+     * The Bedrock decorations as tree decorators of this mod's own: the trunk's, the canopy's and
+     * the roots' decoration and the base cluster.
+     */
+    private static JsonArray decorators(JsonObject body, JsonObject canopy) {
+        JsonArray decorators = new JsonArray();
+        TRUNKS.stream().filter(body::has).findFirst().map(body::getAsJsonObject)
+            .map(trunk -> decoration(trunk, "trunk_decoration", "logs")).ifPresent(decorators::add);
+        if (canopy != null) {
+            JsonObject leaves = decoration(canopy, "canopy_decoration", "leaves");
+            if (leaves != null) decorators.add(leaves);
+        }
+        if (body.has("mangrove_roots")) {
+            JsonObject roots = decoration(body.getAsJsonObject("mangrove_roots"), "root_decoration", "roots");
+            if (roots != null) decorators.add(roots);
+        }
+        JsonObject cluster = baseCluster(body);
+        if (cluster != null) decorators.add(cluster);
+        return decorators;
+    }
+
+    /**
+     * One decoration: `decoration_blocks_sequence` one block per step, or `decoration_block` repeated
+     * `num_steps` times (once where it states none), at `decoration_chance` (certain where it states
+     * none). `step_direction` `away` is named, since Mojang does not say away from what.
+     */
+    private static JsonObject decoration(JsonObject owner, String key, String part) {
+        JsonElement declared = owner.get(key);
+        if (declared == null || !declared.isJsonObject()) return null;
+        JsonObject body = declared.getAsJsonObject();
+        String step = Json.text(body, "step_direction", "down");
+        if (!List.of("down", "up", "out").contains(step)) {
+            AddonEntities.unsupported("feature " + TYPE + " " + key + " step_direction " + step);
+            return null;
+        }
+
+        JsonArray blocks = new JsonArray();
+        JsonElement sequence = body.get("decoration_blocks_sequence");
+        if (sequence != null && sequence.isJsonArray()) {
+            for (JsonElement entry : sequence.getAsJsonArray()) {
+                if (!entry.isJsonPrimitive()) {
+                    AddonEntities.unsupported("feature " + TYPE + " " + key + " decoration_blocks_sequence object");
+                    return null;
+                }
+                Worldgen.BlockReference block = Worldgen.block(entry);
+                if (block == null) return null;
+                blocks.add(block.json());
+            }
+        } else {
+            Worldgen.BlockReference block = Worldgen.block(body.get("decoration_block"));
+            if (block == null) return null;
+            int steps = Math.clamp((int) Json.number(body, "num_steps", 1), 1, 64);
+            for (int i = 0; i < steps; i++) blocks.add(block.json());
+        }
+        if (blocks.isEmpty()) return null;
+
+        JsonObject decorator = new JsonObject();
+        decorator.addProperty("type", BedrockFeatures.DECORATION);
+        decorator.addProperty("on", part);
+        decorator.addProperty("chance", chance(body.get("decoration_chance"), 1));
+        decorator.add("blocks", blocks);
+        decorator.addProperty("step", step);
+        return decorator;
+    }
+
+    /**
+     * The base cluster, laying the first `base_block`. A field it leaves out takes the value of Java's
+     * mega spruce, five clusters of radius two.
+     */
+    private static JsonObject baseCluster(JsonObject body) {
+        if (!body.has("base_cluster") || !body.get("base_cluster").isJsonObject()) return null;
+        JsonObject cluster = body.getAsJsonObject("base_cluster");
+        JsonElement base = body.get("base_block");
+        JsonElement first = base == null ? null : base.isJsonArray()
+            ? (base.getAsJsonArray().isEmpty() ? null : base.getAsJsonArray().get(0)) : base;
+        Worldgen.BlockReference block = Worldgen.block(first);
+        if (block == null) {
+            AddonEntities.unsupported("feature " + TYPE + " base_cluster with no base_block");
+            return null;
+        }
+
+        JsonObject decorator = new JsonObject();
+        decorator.addProperty("type", BedrockFeatures.BASE_CLUSTER);
+        decorator.add("block", block.json());
+        decorator.addProperty("count", Math.clamp((int) Json.number(cluster, "num_clusters", 5), 0, 64));
+        decorator.addProperty("radius", Math.clamp((int) Json.number(cluster, "cluster_radius", 2), 0, 8));
+        if (cluster.has("may_replace")) decorator.add("may_replace", Worldgen.matches(cluster.get("may_replace")));
+        return decorator;
     }
 
     /**
@@ -379,7 +562,6 @@ final class Trees {
      * another chance, another slope or a canopy reaching below that block is told so.
      */
     private static JsonObject blob(JsonObject canopy) {
-        unread(canopy, "canopy", "canopy_decoration");
         JsonObject offset = canopy.has("canopy_offset") ? canopy.getAsJsonObject("canopy_offset") : new JsonObject();
         int top = (int) Json.number(offset, "max", 0);
         int bottom = (int) Json.number(offset, "min", -3);
@@ -520,7 +702,6 @@ final class Trees {
 
     /** Mangrove roots as Java's mangrove root placer, which reads the same fields. */
     private static JsonObject roots(JsonObject roots) {
-        unread(roots, "mangrove_roots", "root_decoration");
         JsonObject root = provider(roots.get("root_block"));
         JsonObject muddy = provider(roots.get("muddy_root_block"));
         Worldgen.BlockReference mud = Worldgen.block(roots.get("mud_block"));
@@ -565,7 +746,7 @@ final class Trees {
 
     /** A fallen trunk as Java's fallen tree, a stump one log tall with a log lying beside it. */
     private static JsonObject fallen(JsonObject trunk) {
-        unread(trunk, "fallen_trunk", "trunk_decoration", "log_decoration_feature", "height_modifier");
+        unread(trunk, "fallen_trunk", "log_decoration_feature", "height_modifier");
         if (trunk.has("stump_height") && !Span.of(trunk.get("stump_height")).equals(new Span(1, 1))) {
             AddonEntities.unsupported("feature " + TYPE + " fallen_trunk stump_height");
         }
@@ -577,7 +758,10 @@ final class Trees {
         config.add("log_length", (trunk.has("log_length") ? Span.of(trunk.get("log_length")) : new Span(4, 6))
             .clamped(16).json());
         config.add("stump_decorators", new JsonArray());
-        config.add("log_decorators", new JsonArray());
+        JsonArray logDecorators = new JsonArray();
+        JsonObject vines = decoration(trunk, "trunk_decoration", "logs");
+        if (vines != null) logDecorators.add(vines);
+        config.add("log_decorators", logDecorators);
         return Platform.feature("minecraft:fallen_tree", config);
     }
 

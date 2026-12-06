@@ -106,7 +106,7 @@ it is told. Run the censuses for current figures.
 
 ## What does not work
 
-- 8 of Bedrock's 29 feature types, among them the cave carvers.
+- 4 of Bedrock's 29 feature types.
 - Worldgen on 1.20.1, and pack dimensions before 26.
 - Bedrock's own screens changed through `ui/` files. Forms and the HUD title work.
 - A simulated player in a game test cannot use build mode.

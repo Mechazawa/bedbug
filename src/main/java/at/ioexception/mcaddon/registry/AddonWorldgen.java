@@ -18,6 +18,7 @@ import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.level.levelgen.GenerationStep;
 import net.minecraft.world.level.levelgen.placement.PlacedFeature;
 
+import java.nio.file.Files;
 import java.util.List;
 import java.util.function.Predicate;
 
@@ -74,7 +75,7 @@ public final class AddonWorldgen {
                     BiomeReplacements.declare(ResourceKey.create(Registries.BIOME,
                         Platform.id(id.namespace(), id.path())), biome.replacements());
                 });
-                attached.forEach(rule -> attach(rule, converted.namespace()));
+                attached.forEach(rule -> attach(rule, converted));
                 biomes += declared.size();
                 rules += attached.size();
             }
@@ -111,10 +112,17 @@ public final class AddonWorldgen {
      * Hangs one rule's placed feature on every biome its filter accepts.
      *
      * The filter is Bedrock's own, answered against each biome's Java id, and the pass the rule
-     * names decides which of Java's eleven decoration steps the feature runs in.
+     * names decides which of Java's eleven decoration steps the feature runs in. A rule the
+     * conversion wrote no placed feature for, because what it places did not convert, is left off:
+     * a biome naming a placed feature the registries lack stops the world loading.
      */
-    private static void attach(FeatureRuleDefinition rule, String namespace) {
+    private static void attach(FeatureRuleDefinition rule, ConvertedPack converted) {
+        String namespace = converted.namespace();
         Names.Identifier id = Names.split(rule.identifier(), namespace);
+        if (!Files.isRegularFile(converted.root().resolve("data").resolve(id.namespace())
+            .resolve("worldgen/placed_feature").resolve(id.path() + ".json"))) {
+            return;
+        }
         ResourceKey<PlacedFeature> feature = ResourceKey.create(Registries.PLACED_FEATURE,
             Platform.id(id.namespace(), id.path()));
         GenerationStep.Decoration step = step(rule.decorationStep());
