@@ -2809,6 +2809,10 @@ The rest are features of this mod's own in `worldgen/`:
     and dropped, and a composite feature naming a carver is not built. The rule's distribution is
     kept, so the carver runs where and as often as the scatter lands.
   `aCaveCarverCarvesItsChunkWithWhatItFillsWith` carves three chunks 6144 blocks from the tests.
+  `tp:carve_rule` names `mooshroom_island`, so it reaches Java's mushroom fields alone. A tag no
+  biome carries is left out of a filter, which then matches every biome, the pack's own included,
+  and a pack biome a rule reaches loses its `KnownPack` (`PackDimensionClientGameTest` asks for one
+  that keeps it).
 - **A feature rule whose placed feature was not written is attached to no biome.** Fabric's
   `addFeature` throws on a key the registries lack, which stopped the server starting.
 - **Reported:** `multi_block_feature` (no block here has `minecraft:multi_block`),

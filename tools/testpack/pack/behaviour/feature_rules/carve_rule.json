@@ -8,7 +8,7 @@
     "conditions": {
       "placement_pass": "pregeneration_pass",
       "minecraft:biome_filter": [
-        { "test": "has_biome_tag", "operator": "==", "value": "tp_carved_nowhere" }
+        { "test": "has_biome_tag", "operator": "==", "value": "mooshroom_island" }
       ]
     },
     "distribution": {
