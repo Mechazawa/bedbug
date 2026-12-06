@@ -4303,7 +4303,10 @@ sprinting does to it.
 **A server's identity is a key the client remembers.** `server.ServerIdentity` takes
 `keys/server_identity_key.pem` in the game directory as the session's P-384 key when the server
 starts, or generates one and keeps it in memory, and sends the public half to every joining client as
-the `server_identity` instruction. Bedrock's own server documentation says this much and no more: the
+the `server_identity` instruction, but only while the running key is the saved one (`saved`, set as
+the file is read or written by `serveridentity save` and cleared by `delete`). A generated key would
+have every returning player asked to trust the server again after each restart, and Bedrock's own
+documentation names that cost of a generated key. Bedrock's own server documentation says this much and no more: the
 key identifies the server to clients, a generated key makes players re-accept server trust, and the
 server validates the key at start. It does not say what a server does with a key that fails that
 check, so a bad file is logged at `ERROR` and a generated key used. It publishes no wording for the
@@ -4311,9 +4314,10 @@ client's question either, so `client.TrustedServers` asks in plain words of its 
 `mcaddon.server_trust.*` keys in `en_us.json`), keeps the trusted keys by the address the player
 typed in `mcaddon_trusted_servers.json` in the game directory, and asks once the world is up with no
 other screen open. The key is one per process, so a dedicated server and a client in one process
-(the client game tests) read the same `running()`. `ServerTrustClientGameTest` starts two servers on
+(the client game tests) read the same `running()`. `ServerTrustClientGameTest` starts three servers on
 one port with `Worlds.server(context, port)`, because every other server test takes a free port and
-so a new address, which a client trusts without asking.
+so a new address, which a client trusts without asking: one with no saved key that the client keeps
+nothing of, one with the saved key it keeps, and one whose new key is asked about only once saved.
 
 **A goal's waits are not counted in `tick()` calls.** The selector runs `canUse`, `canContinueToUse` and a running goal's `tick` only every second tick, unless the goal's `requiresUpdateEveryTick` is true. A wait a pack states in seconds is counted against `tickCount` or the game clock, or the goal asks for every tick when it also steers each one. `aGrazerEatsWhenItsTimeUntilEatIsUp` reads the first.
 

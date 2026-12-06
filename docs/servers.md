@@ -117,9 +117,11 @@ Scripts read the server configuration through `@minecraft/server-admin`.
 
 - At start, the server reads the unencrypted P-384 private key at `keys/server_identity_key.pem`.
   SEC1 and PKCS#8 PEM both work. `openssl ecparam -name secp384r1 -genkey -noout` writes one.
-- With no key file, the server makes a key and keeps it in memory. Clients then see a new server at
-  each start until you save a key.
-- If the key file cannot be read, the server logs it and uses a generated key.
+- With no key file, the server makes a key and keeps it in memory, and it does not show that key to
+  clients. So players are not asked to trust the server again after each restart. Run
+  `serveridentity save` to save the key; from then on joining clients get it.
+- If the key file cannot be read, the server logs it, uses a generated key and shows none.
+- `serveridentity delete` deletes the file, and the server shows no key until one is saved again.
 - Each Bedbug client keeps the key a server showed, by address, in `mcaddon_trusted_servers.json`.
   If a known address shows a different key, the client asks the player. Accept keeps the new key.
   Refuse disconnects. A world the client hosts is not checked.

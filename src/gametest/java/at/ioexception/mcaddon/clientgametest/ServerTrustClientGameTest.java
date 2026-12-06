@@ -16,35 +16,61 @@ import java.io.UncheckedIOException;
 import java.nio.file.Files;
 
 /**
- * A client keeps the identity a server presented and asks the player before it plays on a server at
- * the same address presenting another.
+ * A client keeps the identity a server presents and asks the player before it plays on a server at
+ * the same address presenting another, and a server presents only a saved key.
  *
- * Neither server has a saved key, so each generates its own as it starts: the first is trusted as
- * the client meets it, and the second, started on the first's port, is a known address with a new
- * identity. Accepting it puts the player in the world and keeps the new key.
+ * Three servers start in turn on one port. The first has no saved key, so it presents nothing and
+ * the client keeps nothing; it then saves its key. The second starts with that saved key, which the
+ * client keeps as it meets it, and deletes it. The third makes a key of its own and presents nothing
+ * until it saves it; joined again it presents the new key, the client asks, and accepting puts the
+ * player in the world and keeps the new key.
  */
 public final class ServerTrustClientGameTest implements FabricClientGameTest {
     private static final int PATIENCE = 200;
+    /** Long enough for an identity sent on joining to have reached the client. */
+    private static final int SETTLE = 40;
 
     @Override
     public void runTest(ClientGameTestContext context) {
+        deleteSavedKey();
         int port = Worlds.freePort();
         String first;
         try (TestDedicatedServerContext server = Worlds.server(context, port)) {
-            server.runCommand("bedrock serveridentity delete");
             first = server.computeOnServer(minecraft -> ServerIdentity.running().publicText());
             try (var connection = server.connect()) {
                 Worlds.waitForChunks(connection);
+                context.waitTicks(SETTLE);
+                Assert.that(context.computeOnClient(client -> trusted(address(client))) == null,
+                    "The client kept the identity of a server whose key is made for one session.");
+                Assert.that(context.computeOnClient(client -> !asking(Platform.currentScreen())),
+                    "The client asked about a server that presented no identity.");
+            }
+            server.runCommand("bedrock serveridentity save");
+        }
+
+        try (TestDedicatedServerContext server = Worlds.server(context, port)) {
+            Assert.that(first.equals(server.computeOnServer(minecraft -> ServerIdentity.running().publicText())),
+                "The second server did not start with the saved key.");
+            try (var connection = server.connect()) {
+                Worlds.waitForChunks(connection);
                 Worlds.waitForClient(context, client -> first.equals(trusted(address(client))), PATIENCE,
-                    () -> "The client did not keep the identity of a server it met for the first time.");
+                    () -> "The client did not keep the saved identity of a server it met for the first time.");
                 Assert.that(context.computeOnClient(client -> !asking(Platform.currentScreen())),
                     "The client asked about a server it had never met.");
             }
+            server.runCommand("bedrock serveridentity delete");
         }
 
         try (TestDedicatedServerContext server = Worlds.server(context, port)) {
             String second = server.computeOnServer(minecraft -> ServerIdentity.running().publicText());
-            Assert.that(!second.equals(first), "The second server started with the first one's identity.");
+            Assert.that(!second.equals(first), "The third server started with the deleted key.");
+            try (var connection = server.connect()) {
+                Worlds.waitForChunks(connection);
+                context.waitTicks(SETTLE);
+                Assert.that(context.computeOnClient(client -> !asking(Platform.currentScreen())),
+                    "The client asked about a server that presented no identity.");
+            }
+            server.runCommand("bedrock serveridentity save");
             try (var connection = server.connect()) {
                 Worlds.waitForClient(context, client -> asking(Platform.currentScreen()), PATIENCE,
                     () -> "The client did not ask about a known server presenting a new identity; the screen is "
@@ -60,6 +86,16 @@ public final class ServerTrustClientGameTest implements FabricClientGameTest {
                 Assert.that(server.computeOnServer(minecraft -> minecraft.getPlayerCount()) == 1,
                     "The server does not hold the player after the new identity was accepted.");
             }
+        } finally {
+            deleteSavedKey();
+        }
+    }
+
+    private static void deleteSavedKey() {
+        try {
+            Files.deleteIfExists(ServerIdentity.savedKey());
+        } catch (IOException undeleted) {
+            throw new UncheckedIOException(undeleted);
         }
     }
 
