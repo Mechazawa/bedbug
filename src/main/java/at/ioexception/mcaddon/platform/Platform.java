@@ -3602,6 +3602,15 @@ public final class Platform {
         *///?}
     }
 
+    /** Java grows poplars from 26.3, with placers of their own. */
+    public static boolean growsPoplars() {
+        //? if >=26.3 {
+        /*return true;
+        *///?} else {
+        return false;
+        //?}
+    }
+
     /**
      * Whether a pack's lighting and atmospherics are converted at all on this version.
      *

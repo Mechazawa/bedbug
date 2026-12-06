@@ -3,7 +3,9 @@ package at.ioexception.mcaddon.bedrock.behaviour;
 import net.minecraft.world.item.DyeColor;
 
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
 import java.util.stream.IntStream;
 
 /**
@@ -295,6 +297,26 @@ public final class DataValues {
         List<String> family = named == null ? null : FAMILIES.get(named);
         if (family == null || data < 0 || data >= family.size()) return null;
         return family.get(data).isEmpty() ? null : "minecraft:" + family.get(data);
+    }
+
+    /**
+     * Ids whose data value Bedrock still reads and Java keeps inside the stack or nowhere: a
+     * potion's kind, an arrow's effect, a spawn egg's mob, a map's kind, a goat horn's call and a
+     * stew's effect.
+     */
+    private static final Set<String> READS_DATA = Set.of("potion", "splash_potion", "lingering_potion",
+        "tipped_arrow", "spawn_egg", "emptymap", "empty_map", "map", "filled_map", "goat_horn",
+        "suspicious_stew");
+
+    /**
+     * Whether a data value beside this id means nothing. Bedrock ignores the number on an item
+     * with no variants, and Mojang's own recipes and trades write one on `piston`, `dispenser`
+     * and on flat ids such as `mangrove_planks` and `birch_log`, all of which name that item.
+     */
+    public static boolean ignoresData(String bedrock) {
+        String named = vanilla(bedrock);
+        return named != null && !FAMILIES.containsKey(named)
+            && !READS_DATA.contains(named.toLowerCase(Locale.ROOT));
     }
 
     /** Whether Java split this id into one item per data value. */

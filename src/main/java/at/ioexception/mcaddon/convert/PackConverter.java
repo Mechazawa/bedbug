@@ -899,7 +899,9 @@ public final class PackConverter {
     private static void writeRecipe(Path root, RecipeDefinition recipe, String suffix, JsonObject json,
         JsonObject rules) throws IOException {
         if (recipe.group() != null) json.addProperty("group", recipe.group());
-        if (recipe.alwaysUnlocked()) json.addProperty("show_notification", false);
+        if (recipe.contexts().contains(RecipeDefinition.UnlockContext.ALWAYS_UNLOCKED)) {
+            json.addProperty("show_notification", false);
+        }
 
         Names.Identifier id = Names.split(recipe.identifier(), "minecraft");
         Path data = root.resolve("data").resolve(id.namespace());
@@ -908,11 +910,11 @@ public final class PackConverter {
         RecipeRules.Rule rule = new RecipeRules.Rule(recipe.priority(), recipe.mirrors());
         if (!rule.equals(RecipeRules.Rule.DEFAULT)) rules.add(id.namespace() + ":" + id.path() + suffix, rule.json());
 
-        if (recipe.unlock().isEmpty() && !recipe.alwaysUnlocked()) return;
+        if (recipe.unlock().isEmpty() && recipe.contexts().isEmpty()) return;
         write(data.resolve(dataDirectory("advancement")).resolve("recipes")
             .resolve(id.path() + suffix + ".json"),
             unlockAdvancement(id.namespace() + ":" + id.path() + suffix, recipe.unlock(),
-                recipe.alwaysUnlocked()));
+                recipe.contexts()));
     }
 
     /**
@@ -1011,12 +1013,12 @@ public final class PackConverter {
      * Java keeps a recipe out of the book until an advancement rewards it, so a Bedrock `unlock`
      * list becomes one criterion per item named and holding any of them is enough. The recipe
      * itself is a criterion too, which is what gives the book entry to a player handed the recipe
-     * by a command. The `AlwaysUnlocked` context adds a criterion on the tick trigger, which every
-     * player meets on the first tick after joining. The advancement carries no display, so nothing
-     * is shown when it is met. Such a recipe also asks for no unlock toast, because it was never
-     * locked.
+     * by a command. Each context adds its own criterion. The advancement carries no display, so
+     * nothing is shown when it is met. An `AlwaysUnlocked` recipe also asks for no unlock toast,
+     * because it was never locked.
      */
-    private static JsonObject unlockAdvancement(String recipe, List<String> unlock, boolean always) {
+    private static JsonObject unlockAdvancement(String recipe, List<String> unlock,
+        Set<RecipeDefinition.UnlockContext> contexts) {
         JsonObject criteria = new JsonObject();
         JsonArray names = new JsonArray();
 
@@ -1029,9 +1031,10 @@ public final class PackConverter {
         criteria.add("has_the_recipe", trigger("minecraft:recipe_unlocked", recipeConditions));
         names.add("has_the_recipe");
 
-        if (always) {
-            criteria.add("always", trigger("minecraft:tick", new JsonObject()));
-            names.add("always");
+        for (RecipeDefinition.UnlockContext context : contexts) {
+            String name = context.name().toLowerCase(Locale.ROOT);
+            criteria.add(name, context.criterion());
+            names.add(name);
         }
 
         for (int i = 0; i < unlock.size(); i++) {

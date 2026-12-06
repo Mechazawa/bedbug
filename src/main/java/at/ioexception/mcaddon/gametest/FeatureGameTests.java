@@ -9,6 +9,7 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.level.levelgen.Heightmap;
 
 import java.util.HashSet;
 import java.util.List;
@@ -510,6 +511,121 @@ public final class FeatureGameTests {
         set(helper, iron, Blocks.AIR);
         helper.assertTrue(landed, "the scan placed nothing on the iron at the top of the column: " + heard);
         helper.succeed();
+    }
+
+    /**
+     * `tp:mark_near_wall` places a mark only where some column within two blocks rises at least three
+     * above it and none drops more than one below it. A bare floor has no wall, a pillar two blocks
+     * off is one, and a hole beside the mark is too deep a drop.
+     */
+    @GameTest()
+    public void aHeightDifferenceFilterAsksTheColumnsAroundIt(GameTestHelper helper) {
+        if (noPack()) {
+            helper.succeed();
+            return;
+        }
+
+        BlockPos middle = helper.absolutePos(new BlockPos(3, 1, 3));
+        int top = 0;
+        for (BlockPos column : BlockPos.betweenClosed(middle.offset(-2, 0, -2), middle.offset(2, 0, 2))) {
+            top = Math.max(top, helper.getLevel().getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,
+                column.getX(), column.getZ()));
+        }
+        BlockPos floor = middle.atY(top + 2);
+        BlockPos at = floor.above();
+        fill(helper, floor.offset(-2, 0, -2), floor.offset(2, 0, 2), Blocks.STONE);
+
+        List<String> heard = filtered(helper, at);
+        boolean bare = gold(helper, at);
+        fill(helper, at.east(2), at.east(2).above(2), Blocks.STONE);
+        boolean walled = gold(helper, filteredAgain(helper, at));
+        set(helper, floor.west(), Blocks.AIR);
+        boolean holed = gold(helper, filteredAgain(helper, at));
+
+        fill(helper, floor.offset(-2, 0, -2), floor.offset(2, 3, 2), Blocks.AIR);
+        helper.assertFalse(bare, "the filter placed on a bare floor with no wall: " + heard);
+        helper.assertTrue(walled, "the filter placed nothing beside a wall three high: " + heard);
+        helper.assertFalse(holed, "the filter placed beside a hole deeper than it allows: " + heard);
+        helper.succeed();
+    }
+
+    private static List<String> filtered(GameTestHelper helper, BlockPos at) {
+        return BedrockCommandGameTests.typed(helper,
+            "place featurerule tp:mark_near_wall " + at.getX() + " " + at.getY() + " " + at.getZ());
+    }
+
+    private static BlockPos filteredAgain(GameTestHelper helper, BlockPos at) {
+        set(helper, at, Blocks.AIR);
+        filtered(helper, at);
+        return at;
+    }
+
+    /**
+     * Each cave carver carves the chunk it is placed in, far from every other test: `tp:carve_gold`
+     * fills stone with gold under its height limit and leaves an obsidian layer whole,
+     * `tp:carve_flooded` floods the stone layers it crosses and glazes the air layers between them,
+     * and `tp:carve_magma` turns netherrack to magma and leaves sandstone alone.
+     */
+    @GameTest(maxTicks = 200)
+    public void aCaveCarverCarvesItsChunkWithWhatItFillsWith(GameTestHelper helper) {
+        if (noPack()) {
+            helper.succeed();
+            return;
+        }
+
+        BlockPos corner = new BlockPos((helper.absolutePos(BlockPos.ZERO).getX() >> 4 << 4) + 6144, -60,
+            helper.absolutePos(BlockPos.ZERO).getZ() >> 4 << 4);
+        layers(helper, corner, y -> y == -40 ? Blocks.OBSIDIAN : Blocks.STONE);
+        List<String> heard = carve(helper, "tp:carve_gold", corner);
+        Map<Block, Integer> carved = count(helper, corner, corner.offset(15, 36, 15));
+        Map<Block, Integer> above = count(helper, corner.atY(-23), corner.offset(15, 0, 15).atY(-21));
+        helper.assertTrue(carved.getOrDefault(Blocks.GOLD_BLOCK, 0) > 0, "the cave carved no gold: " + heard);
+        helper.assertTrue(count(helper, corner.atY(-40), corner.offset(15, 0, 15).atY(-40))
+            .getOrDefault(Blocks.OBSIDIAN, 0) == 256, "the cave carved obsidian.");
+        helper.assertFalse(above.containsKey(Blocks.GOLD_BLOCK), "the cave carved over its height limit.");
+
+        BlockPos flooded = corner.offset(32, 0, 0);
+        layers(helper, flooded, y -> y % 2 == 0 ? Blocks.STONE : Blocks.AIR);
+        heard = carve(helper, "tp:carve_flooded", flooded);
+        carved = count(helper, flooded, flooded.offset(15, 35, 15));
+        helper.assertTrue(carved.getOrDefault(Blocks.WATER, 0) > 0, "the underwater cave flooded no stone: " + heard);
+        helper.assertTrue(carved.getOrDefault(Blocks.GLASS, 0) > 0, "the underwater cave glazed no air: " + heard);
+
+        BlockPos magma = corner.offset(64, 0, 0);
+        layers(helper, magma, y -> y % 2 == 0 ? Blocks.NETHERRACK : Blocks.SANDSTONE);
+        heard = carve(helper, "tp:carve_magma", magma);
+        carved = count(helper, magma, magma.offset(15, 35, 15));
+        helper.assertTrue(carved.getOrDefault(Blocks.MAGMA_BLOCK, 0) > 0, "the nether cave left no magma: " + heard);
+        helper.assertTrue(carved.getOrDefault(Blocks.SANDSTONE, 0) == 18 * 256, "the nether cave carved sandstone.");
+        helper.succeed();
+    }
+
+    /** A carver is placed by a rule in the pregeneration pass, and a rule in any other pass is dropped. */
+    @GameTest()
+    public void aCarverRuleTakesOnlyThePregenerationPass(GameTestHelper helper) {
+        if (noPack()) {
+            helper.succeed();
+            return;
+        }
+
+        helper.assertTrue(Platform.placedFeature(helper.getLevel(), Platform.id("tp", "carve_rule")) != null,
+            "the pregeneration rule placing a carver was not written.");
+        helper.assertTrue(Platform.placedFeature(helper.getLevel(), Platform.id("tp", "carve_rule_late")) == null,
+            "the surface rule placing a carver was written.");
+        helper.succeed();
+    }
+
+    /** Fills the chunk from the corner up to 43 blocks over it, one block to a layer. */
+    private static void layers(GameTestHelper helper, BlockPos corner,
+        java.util.function.IntFunction<Block> layer) {
+        for (BlockPos at : BlockPos.betweenClosed(corner, corner.offset(15, 43, 15))) {
+            helper.getLevel().setBlock(at, layer.apply(at.getY()).defaultBlockState(), Block.UPDATE_CLIENTS);
+        }
+    }
+
+    private static List<String> carve(GameTestHelper helper, String carver, BlockPos at) {
+        return BedrockCommandGameTests.typed(helper,
+            "place featurerule " + carver + " " + at.getX() + " " + at.getY() + " " + at.getZ());
     }
 
     private static boolean is(GameTestHelper helper, BlockPos at, Block block) {

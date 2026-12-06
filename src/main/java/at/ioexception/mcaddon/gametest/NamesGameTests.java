@@ -1,5 +1,6 @@
 package at.ioexception.mcaddon.gametest;
 
+import at.ioexception.mcaddon.bedrock.behaviour.TradeTable;
 import at.ioexception.mcaddon.platform.Platform;
 import at.ioexception.mcaddon.registry.AddonEntities;
 import at.ioexception.mcaddon.server.ServerHooks;
@@ -11,6 +12,7 @@ import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 
@@ -53,6 +55,30 @@ public final class NamesGameTests {
             helper.assertBlockPresent(Blocks.JACK_O_LANTERN, STAND.above());
             helper.assertBlockPresent(Blocks.GOLD_BLOCK, STAND.above(2));
         });
+    }
+
+    /**
+     * A trade names `minecraft:birch_log:2`, as the wandering trader's own table does, and Bedrock
+     * ignores the number on a flat id. The item is birch logs and nothing is reported. A potion's
+     * number is a variant Java keeps in the stack, so that one is reported.
+     */
+    @GameTest()
+    public void aTradeItemsDataValueOnAFlatIdIsIgnoredAndOnAPotionReported(GameTestHelper helper) {
+        int before = tradeItemReports();
+        ItemStack logs = new TradeTable.TradeItem("minecraft:birch_log:2", 1, List.of(), null)
+            .build(helper.getLevel().getRandom(), null).stack();
+        helper.assertTrue(logs.is(Items.BIRCH_LOG), "The flat id with a number is " + logs);
+        helper.assertTrue(tradeItemReports() == before, "The ignored number was reported");
+
+        new TradeTable.TradeItem("minecraft:potion:8", 1, List.of(), null)
+            .build(helper.getLevel().getRandom(), null);
+        helper.assertTrue(tradeItemReports() > before, "The potion's number was not reported");
+        helper.succeed();
+    }
+
+    private static int tradeItemReports() {
+        return AddonEntities.report().stream().filter(line -> line.contains("trade item"))
+            .mapToInt(line -> Integer.parseInt(line.substring(line.lastIndexOf(" x") + 2))).sum();
     }
 
     /** A run cleared by another run of the same tick never fires. */

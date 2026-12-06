@@ -198,6 +198,16 @@ These are the checks it runs, and what each one catches:
     `Sensors.INTERVAL_TICKS` block tries at most once in ten ticks, whatever interval the pack
     states. `minecraft:teleport` was there, so a teleport stated for every tick tried four times in
     two seconds and missed all four about one run in sixteen. It now runs every tick on its own timer.
+  - **An arrow aimed as Java's skeleton aims skims a pig four blocks off.** `performRangedAttack`
+    lifts the aim a fifth of a block per block of distance, which at four blocks brings the arrow
+    over a pig's back at the height of its top, so the spread decides each shot and about 60 in a
+    hundred missed. A test waiting for a hit had one run in hundreds where every arrow of its time
+    missed. A test that needs an arrow to land puts the pig two blocks off (`ARROW_REACH`).
+  - **A player's attack cooldown starts again when its main hand changes.** `tp:simulated` broke a
+    block of dirt and swung at a pig 30 ticks later. When the dirt landed within the player's reach
+    it was picked up into the empty hand ten ticks after it dropped, which reset the cooldown about
+    five ticks before the swing, and `attackEntity` answered false about one run in a hundred. The
+    swing now comes 45 ticks after the break.
   - **A mock player is a real player to every test beside it.** `makeMockServerPlayerInLevel` adds
     the player to the level, so a tempt, a look or a follow reaching past the structure sees the
     players of the tests beside it. A snowball held next door drew `aFloatTemptReachesAndStopsAsFarAsItsPackSays`'s
@@ -2497,7 +2507,9 @@ Mojang's geometry is not committed, so that list is the one place this knowledge
 
   Measured on 26.2 against bedrock-samples, over 1979 item ids and 1711 block ids written there:
   1632 items and 1166 blocks resolved as written, and with the mapping 1869 items and 1408 blocks
-  resolve, the 110 and 303 left being Bedrock's own and none unanswered.
+  resolve, the 109 and 302 left being Bedrock's own and none unanswered. Every one of them was checked
+  against the 26.2 and 26.3 registries and language files: only `frosted_ice` has a Java name, as a
+  block, and Java keeps no item for it. The 26.3 additions are already answered under `>=26.3`.
 
 **A trade table path naming one of Mojang's own tables, which no pack ships, borrows Java's offers.**
 `TradeTable.read` maps `trading/economy_trades/wandering_trader_trades.json` to the wandering trader
@@ -2846,6 +2858,55 @@ The rest are features of this mod's own in `worldgen/`:
   rule. It refuses a spot where more than `max_empty_corners` of its box's corners are air or a
   liquid, keeps nine in ten bones, and lays the `_coal` overlay at one in ten with the coal turned
   into `ore_block`.
+- **`height_difference_filter_feature`** is the placement modifier `HeightDifferencePlacement`.
+  Mojang says the filter checks the surface in each cardinal direction within `search_radius`
+  against every condition, relative to the placement position, and publishes no more. Decided here:
+  the surface is the heightmap `query.heightmap` reads (`MOTION_BLOCKING_NO_LEAVES`), columns 1 to
+  `search_radius` away count, a column above the position rises and one below it drops, every
+  column must stay inside each `max_allowed_*` and some column must reach each `min_required_*`.
+  Mojang's own example, a dripstone cluster "close to wall on flat ground" asking a rise of 10 and
+  a drop of at most 2, reads only that way: a rise of 10 in every column would describe a pit.
+  `aHeightDifferenceFilterAsksTheColumnsAroundIt` builds a floor, a pillar and a hole.
+- **The cave carvers** are `CaveCarverFeature`, a feature placed in `RAW_GENERATION` that carves the
+  chunk holding its position. Java's own carvers run from a biome's carver list and differ between
+  26.2 and 26.3: from 26.3 a carver only marks positions and the generator's aquifer decides every
+  carved block. Neither carries `fill_with` or `width_modifier`, and a feature of this mod's own
+  carries both on every version. The tunnel walk is the classic one Java's `CaveWorldCarver` still
+  uses, whose fields (`y_scale`, the two radius multipliers, `floor_level`) Bedrock's carvers name
+  too. Each run walks the tunnels started in the 17 by 17 chunks round it, each from a random seeded
+  by `setLargeFeatureSeed(world seed + salt, x, z)` as Java seeds a carver, so neighbouring chunks
+  carve the same tunnel. The salt is the hash of the feature's id. Decided where Mojang publishes
+  nothing:
+  - `skip_carve_chance` N starts caves in a chunk at one in N, as old Java's `nextInt(7) != 0` skip
+    did. Read the other way, Mojang's example of 15 would start caves in 14 chunks of 15, several
+    times Java's densest carver. It is 15 when absent, Mojang's example.
+  - `width_modifier` is added to the horizontal radius of every room and tunnel piece and leaves the
+    vertical radius alone (the Bedrock wiki). It is evaluated once per cave at its start, with the
+    scatter's Molang.
+  - `height_limit` is the highest block carved and the top of the start heights, which run from 8
+    above the floor of the world. An underwater cave also stays under Bedrock's sea level of 63.
+  - `fill_with` is air by default and water underwater. Every carved block becomes it, with no lava
+    level. `replace_air_with` turns air a tunnel passes through into that block. The Bedrock wiki
+    found it doing nothing in Bedrock, and Mojang's docs describe it, so it is read.
+  - The stripped blocks are the wiki's: stone, dirt, gravel, sand and sandstone for a cave, water as
+    well underwater, and for a nether cave the same less sand and sandstone, plus the nether's
+    stone, soils and water. An overworld cave skips any piece whose box holds water.
+  - Only a feature rule in `pregeneration_pass` places a carver. A rule in another pass is reported
+    and dropped, and a composite feature naming a carver is not built. The rule's distribution is
+    kept, so the carver runs where and as often as the scatter lands.
+  `aCaveCarverCarvesItsChunkWithWhatItFillsWith` carves three chunks 6144 blocks from the tests.
+  `tp:carve_rule` names `mooshroom_island`, so it reaches Java's mushroom fields alone. A tag no
+  biome carries is left out of a filter, which then matches every biome, the pack's own included,
+  and a pack biome a rule reaches loses its `KnownPack` (`PackDimensionClientGameTest` asks for one
+  that keeps it).
+- **A feature rule whose placed feature was not written is attached to no biome.** Fabric's
+  `addFeature` throws on a key the registries lack, which stopped the server starting.
+- **Reported:** `multi_block_feature` (no block here has `minecraft:multi_block`),
+  `beards_and_shavers` (its raggedness fields are described only as "Y Delta for BAS"),
+  `rect_layout` (no layout rule for `feature_areas` and `ratio_of_empty_space`) and
+  `horizontal_tree_decoration_feature` (Mojang says only that it places a block facing a random
+  horizontal way, and not whether at the position or beside a log there, nor which state takes the
+  direction).
 
 A game test places through the server level, which updates the neighbours' shapes on every write,
 where world generation does not. A flower placed on gold beside another flower breaks the first, so
@@ -2888,14 +2949,55 @@ that kind:
   Bedrock states nothing for.
 - `base_block` is the below trunk provider: the first entry, unless the ground is already one of them,
   so grass turns to dirt and coarse dirt stays. A tree stating none leaves its ground alone.
-- Reported where read: `may_replace` and `may_grow_through` (Java replaces air and
-  `#replaceable_by_trees`), `base_cluster`, every decoration, `branch_canopy` (Java hangs the tree's
-  own canopy off each branch), the lean and branch fields of an acacia trunk, `can_be_submerged`, and
-  any proportion stated other than the one Java fixes (a fancy trunk's scale, slope, density and
+- **`may_replace` and `may_grow_through`.** Java asks one rule of every block, air or
+  `#replaceable_by_trees`, when it measures the trunk's room (`getMaxFreeTreeHeight`) and when it
+  places a log or a leaf (`validTreePos`). While a pack tree grows, `TreeRoomMixin` asks
+  `TreeFeature.frees`: air is always free, `may_replace` replaces Java's rule where stated, and while
+  the room is measured a block `may_grow_through` lists is free too. So a listed block in the way
+  lets the tree grow and stays where it is. Mojang says nothing beyond the field names; every vanilla
+  tree lists its ground blocks under `may_grow_through` and dragonfly reads it the same way, as the
+  room check. The fallen tree reads `may_replace` through the same call.
+- **Decorations** are `worldgen/TreeDecoration` (`mcaddon:decoration`), a Java tree decorator: off
+  every side of a log, leaf or root that holds air, at `decoration_chance` (a percentage; certain
+  where unstated), a run of blocks stepping `down`, `up` or `out` from that side, stopping at the
+  first block that is not air. `decoration_blocks_sequence` gives one block per step; otherwise
+  `decoration_block` repeats `num_steps` times, once where unstated. A block with a face property is
+  turned to face what it hangs from, as Java's vines are. `away` and object entries of the sequence
+  are reported: Mojang names neither. A fallen trunk's decoration is a log decorator of Java's
+  fallen tree.
+- **`base_cluster`** is `worldgen/BaseCluster` (`mcaddon:base_cluster`), Java's alter ground
+  decorator with Bedrock's fields: a patch of `cluster_radius` with its corners cut at each corner of
+  the trunk and one for each of `num_clusters` draws landing on the edge of the eight by eight
+  square, each column searched from two above the foot to three below for the first block
+  `may_replace` names (grass or dirt where it names none), laying the first `base_block`. Java runs
+  its decorator once per lowest log; this runs once per tree from the trunk's corner, as dragonfly
+  does. Unstated fields take the mega spruce's 5 and 2.
+- **The acacia lean** under an acacia canopy (or none) is `worldgen/LeaningTrunkPlacer`
+  (`mcaddon:leaning_trunk_placer`), Java's forking trunk with the pack's numbers: the lean starts
+  `lean_height` logs below the top and takes `lean_steps` steps, and the branch leaves
+  `branch_position` logs below the lean at `branch_chance` for `branch_length` steps. Bedrock's
+  savanna states exactly Java's fixed numbers, which is what the reading rests on. Without
+  `allow_diagonal_growth` each step also lays a log beside the last before it rises, so the lean is
+  joined face to face; Mojang says only that true makes diagonal branches. A trunk stating no
+  `branches` grows none. Unstated lean fields take Java's 1 to 4 and 1 to 3.
+- **`branch_canopy`** is reported only where it is not the tree's own canopy, since Java hangs that
+  one off every branch.
+- **Poplars (26.3)**: `poplar_trunk` is Java's poplar trunk placer (`remaining_trunk_height_above_branches`
+  and `amount_of_foliage_support_branches` as its two fields, unstated ones Java's 4 and 1 to 4) and
+  `poplar_canopy` its foliage placer, the `radius` list as a weighted list, `height` with its upper
+  end included and `side_hole_chance` read as a percentage. Java's own poplar states Bedrock's
+  numbers (dragonfly's copy of Bedrock's poplar agrees). A `branch_block` is reported, since Java
+  draws the logs through the canopy from the trunk block. Before 26.3 the tree stays unconverted.
+- Reported where read: an acacia trunk's lean and branches under a roofed or random spread canopy,
+  `can_be_submerged`, `log_decoration_feature`, a mangrove canopy's hanging blocks, and any
+  proportion stated other than the one Java fixes (a fancy trunk's scale, slope, density and
   altitudes, a mega jungle trunk's branch length, slope, spacing and altitude, a mega pine canopy's
   `radius_step_modifier`, a roofed canopy's height and inner radius, a plain canopy's slope and corner
-  chances). A `poplar_trunk` or `poplar_canopy` leaves the tree unconverted: Java has poplar placers
-  from 26.3 only. A height or radius past Java's limits does as well.
+  chances). A height or radius past Java's limits leaves the tree unconverted.
+
+`TreeFeatureGameTests` reads each back block by block: the decorations off `tp:tree_vined`, the
+replace rules of `tp:tree_through`, the patches of `tp:tree_clustered`, the lean of `tp:tree_leaning`
+and the support logs of `tp:tree_poplar` (26.3) and the vines off `tp:tree_fallen_vined`'s log.
 
 ### Structure templates
 
@@ -2968,6 +3070,15 @@ and reads the selection back as a tag, then opens the same form under a plain ti
 buttons. It sends a `tp_banner:` title and a `tp_tally:` action bar and reads the pack's labels, their
 places and Java's own hidden title and action bar back, then a plain one of each. The pack side is
 `tools/testpack/pack/resources/ui/`.
+
+**A data value on an id with no variants is ignored.** `DataValues.ignoresData` is true for a vanilla
+id that is not in `FAMILIES` and not in `READS_DATA`. Mojang's own files write one on `piston`,
+`dispenser` and `mangrove_planks` in recipes and on `birch_log:2` in the wandering trader's table,
+and each means that item, so recipes, trades and loot entries keep the item and report nothing. The
+ids in `READS_DATA` (potions, tipped arrows, spawn eggs, maps, goat horns, suspicious stew) carry a
+variant Java keeps inside the stack or not at all, so a value there is still reported. Mojang
+publishes no list of which ids read their value; the list is decided here from the item texture
+arrays and the aux values the vanilla recipes and trades write.
 
 ## Bedrock item tags and vanilla textures
 
@@ -3383,6 +3494,14 @@ the component. Both become Java block tags in the converted data pack, a bare na
 
 ## Recipe unlock context, priority and symmetry
 
+Mojang's recipes write four unlock contexts: `AlwaysUnlocked`, `PlayerInWater`, `PlayerHasManyItems`
+and `None`, and publish no rule for any of them. `RecipeDefinition.UnlockContext` gives each the
+criterion Java's own recipe advancements use for the same recipes: the boats' `minecraft:enter_block`
+on water (`blocks` from 26.3, `block` before) and the chest's `minecraft:inventory_changed` with ten
+occupied slots. `None` is on Mojang's suspicious stews and writes no advancement, so the recipe crafts
+and never enters the book. Any other context is reported.
+`PackGameTests.aRecipeUnlockedByAGameEventWaitsForThatEvent` triggers each criterion.
+
 `AlwaysUnlocked` adds a `minecraft:tick` criterion to the recipe's unlock advancement, which grants
 the recipe on a player's first tick. Mojang publishes nothing on `priority`: the rule used is that a
 lower number wins and a missing one is 0. The converter writes each recipe stating a priority other
@@ -3715,8 +3834,19 @@ movement over them. Mojang publishes the members and their one line each. Decide
 - `swim` sprints while in water, which is when Java swims. `chat` broadcasts the line as the
   player's chat.
 - The players leave when the test settles and when the scripts stop.
-- `navigate*` stays reported: Java's path finders belong to mobs. `startBuild` and `stopBuild` stay
-  reported: Java has nothing like Bedrock's build mode.
+- `navigate*` plans with Java's `GroundPathNavigation` on a throwaway `PathfinderMob` that is never
+  added to the level, sized to the standing player and given a follow range of the target's distance
+  plus 16 blocks, so the search may go round an obstacle. The doors stay shut to it. The player faces
+  along the path, passes a node within Java's waypoint distance for its width, jumps to a node above
+  its step height and ends the walk on `PathNavigation.doStuckDetection`'s rule, which for a player
+  at its usual movement speed is under a quarter block of progress in 100 ticks. A location or a block is reached within a
+  quarter block across. `navigateToEntity` plans with a reach of one block, stands still within one
+  block of the entity, plans again once the entity has moved a block from the path's target, and
+  only ends on another order. `navigateToLocations` plans each leg as the last one ends. A player
+  off the ground plans nothing, as the documentation says. `getPath` lists the path's nodes as
+  block locations relative to the test, as every other location of the class is.
+  `ScriptGameTests.aSimulatedPlayerNavigatesRoundAWall` runs the test pack's `tp:navigating`.
+- `startBuild` and `stopBuild` stay reported: Java has nothing like Bedrock's build mode.
 
 `ScriptGameTests.aSimulatedPlayerDoesWhatItsTestAsks` runs the test pack's `tp:simulated`.
 

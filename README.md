@@ -97,8 +97,8 @@ The numbers do not depend on which pack is installed.
 | Geometry, animation and controller fields | 98% |
 | Pack file kinds | 98% |
 | Manifest fields | 81% |
-| Vanilla item ids Bedrock writes (less the 110 Java has nothing for) | 100% |
-| Vanilla block ids Bedrock writes (less the 303 Java has nothing for) | 100% |
+| Vanilla item ids Bedrock writes (less the 109 Java has nothing for) | 100% |
+| Vanilla block ids Bedrock writes (less the 302 Java has nothing for) | 100% |
 | `@minecraft/server` and the other script modules | 100% |
 
 `/mcaddon entities` and `/mcaddon scripts` name everything in the missing share, so a pack that uses
@@ -106,10 +106,10 @@ it is told. Run the censuses for current figures.
 
 ## What does not work
 
-- 8 of Bedrock's 29 feature types, among them the cave carvers.
+- 4 of Bedrock's 29 feature types.
 - Worldgen on 1.20.1, and pack dimensions before 26.
 - Bedrock's own screens changed through `ui/` files. Forms and the HUD title work.
-- A simulated player in a game test cannot navigate or use build mode.
+- A simulated player in a game test cannot use build mode.
 - Education Edition content: chemistry, the material reducer, the camera item.
 - Touch controls, the Bedrock Editor and marketplace commands.
 - Water, volumetric fog and scattering from Vibrant Visuals.

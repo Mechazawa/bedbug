@@ -688,6 +688,47 @@ public final class PackGameTests {
     }
 
     /**
+     * A recipe unlocked by a game event is unlocked by the Java criterion met at that moment.
+     *
+     * `tp:dust_soaked` is `PlayerInWater` and `tp:dust_hoarded` `PlayerHasManyItems`, which take
+     * water entered and ten occupied slots. `tp:dust_hidden` is `None`: it crafts and nothing
+     * unlocks it.
+     */
+    @GameTest()
+    public void aRecipeUnlockedByAGameEventWaitsForThatEvent(GameTestHelper helper) {
+        if (BuiltInRegistries.ITEM.getOptional(Platform.id("tp", "dust")).isEmpty()) {
+            helper.succeed();
+            return;
+        }
+
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        ResourceKey<Recipe<?>> soaked = ResourceKey.create(Registries.RECIPE, Platform.id("tp", "dust_soaked"));
+        ResourceKey<Recipe<?>> hoarded = ResourceKey.create(Registries.RECIPE, Platform.id("tp", "dust_hoarded"));
+        ResourceKey<Recipe<?>> hidden = ResourceKey.create(Registries.RECIPE, Platform.id("tp", "dust_hidden"));
+
+        CriteriaTriggers.ENTER_BLOCK.trigger(player, Blocks.STONE.defaultBlockState());
+        helper.assertFalse(player.getRecipeBook().contains(soaked), "Entering stone unlocked tp:dust_soaked.");
+        CriteriaTriggers.ENTER_BLOCK.trigger(player, Blocks.WATER.defaultBlockState());
+        helper.assertTrue(player.getRecipeBook().contains(soaked), "Entering water left tp:dust_soaked locked.");
+
+        ItemStack stick = new ItemStack(Items.STICK);
+        for (int slot = 0; slot < 9; slot++) player.getInventory().setItem(slot, stick.copy());
+        CriteriaTriggers.INVENTORY_CHANGED.trigger(player, player.getInventory(), stick);
+        helper.assertFalse(player.getRecipeBook().contains(hoarded), "Nine slots unlocked tp:dust_hoarded.");
+        player.getInventory().setItem(9, stick.copy());
+        CriteriaTriggers.INVENTORY_CHANGED.trigger(player, player.getInventory(), stick);
+        helper.assertTrue(player.getRecipeBook().contains(hoarded), "Ten slots left tp:dust_hoarded locked.");
+
+        CriteriaTriggers.TICK.trigger(player);
+        helper.assertFalse(player.getRecipeBook().contains(hidden), "A context of None unlocked tp:dust_hidden.");
+        helper.assertTrue(helper.getLevel().getServer().getRecipeManager().byKey(hidden).isPresent(),
+            "tp:dust_hidden was not converted.");
+        helper.assertTrue(AddonEntities.report().stream().noneMatch(gap -> gap.contains("recipe unlock context")),
+            "An unlock context was reported: " + AddonEntities.report());
+        helper.succeed();
+    }
+
+    /**
      * A block's `tag:` components are its tags wherever a pack asks about one.
      *
      * The pillar carries `tag:tp:sturdy` and `tag:carvable`, and the lamp neither.

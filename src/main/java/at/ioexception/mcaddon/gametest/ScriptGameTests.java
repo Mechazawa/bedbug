@@ -319,6 +319,24 @@ public final class ScriptGameTests {
         });
     }
 
+    /**
+     * The test pack's game test navigates a simulated player round a wall and up a step, after a pig
+     * and along a route, each along a path Java's ground path finder planned.
+     */
+    @GameTest(structure = "fabric-gametest-api-v1:empty", maxTicks = 500)
+    public void aSimulatedPlayerNavigatesRoundAWall(GameTestHelper helper) {
+        if (ServerHooks.scripts() == null) {
+            helper.succeed();
+            return;
+        }
+
+        BlockPos stand = helper.absolutePos(new BlockPos(1, 1, 1));
+        List<String> ran = BedrockCommandGameTests.typed(helper, "execute positioned " + stand.getX() + " "
+            + stand.getY() + " " + stand.getZ() + " run gametest run tp:navigating");
+        helper.succeedWhen(() -> helper.assertTrue(ran.contains("tp:navigating passed."),
+            "The navigating player's test said " + ran));
+    }
+
     /** A Java player is always on a keyboard and a mouse. */
     @GameTest(structure = "mcaddon:platform")
     public void aPlayersInputModeIsTheKeyboardAndMouse(GameTestHelper helper) {
