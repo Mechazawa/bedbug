@@ -275,13 +275,13 @@ public final class AddonGameTests {
     }
 
     /**
-     * A pack's `cameras/presets` and `camera/splines` are read, and each preset field that Java has
-     * nothing to draw with is named: `tp:overlook` asks for the player's effects and a longer
-     * rendering reach. The orbit fields `tp:orbit` and `tp:boom` state and the target fields of
-     * `tp:watch`, `tp:slow` and `tp:lookout` are drawn, so none of those is named.
+     * A pack's `cameras/presets` and `camera/splines` are read, and no preset field the test pack
+     * states is named as unread: `tp:overlook`'s player effects and rendering reach, the orbit fields
+     * `tp:orbit` and `tp:boom` state and the target fields of `tp:watch`, `tp:slow` and `tp:lookout`
+     * are all drawn.
      */
     @GameTest()
-    public void aCameraPresetsDroppedFieldsAreNamed(GameTestHelper helper) {
+    public void aCameraPresetsReadFieldsAreNotNamed(GameTestHelper helper) {
         if (ActiveAddons.active().converted().stream().noneMatch(one -> one.namespace().equals("tp"))) {
             helper.succeed();
             return;
@@ -293,12 +293,9 @@ public final class AddonGameTests {
                     .noneMatch(line -> line.startsWith("    behaviour pack " + directory + ",")),
                 "the pack's " + directory + " directory is named as one nothing reads: " + report);
         }
-        for (String field : java.util.List.of("player_effects", "extend_player_rendering")) {
-            helper.assertTrue(report.stream().anyMatch(line -> line.startsWith("    camera preset " + field + " x")),
-                "the camera preset field " + field + " is not named among what the packs asked for: " + report);
-        }
         for (String field : java.util.List.of("radius", "view_offset", "entity_offset", "starting_rot_x",
-            "rotation_speed", "horizontal_rotation_limit", "tracking_radius", "align_target_and_camera_forward")) {
+            "rotation_speed", "horizontal_rotation_limit", "tracking_radius", "align_target_and_camera_forward",
+            "player_effects", "extend_player_rendering")) {
             helper.assertTrue(report.stream().noneMatch(line -> line.startsWith("    camera preset " + field + " x")),
                 "the camera preset field " + field + " is read and is named as one that is not: " + report);
         }

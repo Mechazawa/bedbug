@@ -101,6 +101,9 @@
   "client": [
     "AimAssistPickMixin",
     "CameraMixin",
+    "ClientTickMixin",
+    "EntityRenderDistanceMixin",
+    "PlayerEffectsMixin",
     "EndFlashLightMixin",
     "FogRendererMixin",
     "GameRendererGradeMixin",

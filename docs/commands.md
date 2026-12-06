@@ -123,6 +123,12 @@ A behaviour pack's `cameras/presets/` are presets too:
 - `/camera set`, `Camera.setCamera` and `Camera.setDefaultCamera` set it. What the command or script
   states wins over the preset.
 - `"listener": "player"` puts the sound listener at the player's head.
+- `minecraft:free` and the presets built on it draw the world without the player's night vision,
+  blindness, darkness, nausea and conduit power. `"player_effects": true` draws them. The other
+  cameras draw them unless a preset states false.
+- The player, what it rides and what it leads are drawn however far the camera is from them.
+  `"extend_player_rendering": false` turns this off. Which mobs the server sends is still decided
+  around the player.
 - A fixed boom with `align_target_and_camera_forward` turns the player to the camera's direction
   when it is set.
 - A script also has `Camera.attachToEntity` and `Camera.playAnimation`.
@@ -301,5 +307,3 @@ WebSocket server, such as Code Builder or a tool built on `mcpews` or `socket-be
 - `/hud` touch controls and tooltips (button prompts) are dropped and reported.
 - `/fog` uses the `air`, `lava`, `lava_resistance`, `powder_snow` and `weather` parts of a fog. Java
   draws its own fog for water, and has no volumetric fog.
-- Camera presets: `player_effects` and `extend_player_rendering` are reported. Java always draws
-  player effects and every loaded entity.

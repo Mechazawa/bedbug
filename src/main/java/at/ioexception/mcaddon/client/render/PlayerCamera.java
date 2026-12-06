@@ -15,11 +15,16 @@ import net.minecraft.client.Camera;
 import net.minecraft.client.CameraType;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.player.LocalPlayer;
+import net.minecraft.core.Holder;
+import net.minecraft.world.effect.MobEffect;
+import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.Leashable;
 import net.minecraft.world.phys.Vec3;
 
 import java.util.ArrayList;
 import java.util.List;
+import java.util.Set;
 
 /**
  * What `/camera` and `/camerashake` did to this client's own view.
@@ -37,6 +42,10 @@ import java.util.List;
 public final class PlayerCamera {
     private static final List<Running> SHAKES = new ArrayList<>();
 
+    /** The mob effects Java draws the world through: the light, the fog, the sky and the warp. */
+    private static final Set<Holder<MobEffect>> DRAWN_EFFECTS = Set.of(MobEffects.NIGHT_VISION,
+        MobEffects.BLINDNESS, MobEffects.DARKNESS, MobEffects.NAUSEA, MobEffects.CONDUIT_POWER);
+
     private static CameraView view = CameraView.CLEARED;
     private static long viewStart;
     private static CameraPlacement easeFrom;
@@ -53,6 +62,7 @@ public final class PlayerCamera {
     private static CameraSpline spline;
     private static long splineStart;
     private static long lastFrame;
+    private static boolean ticking;
 
     private record Running(CameraShake shake, long start) {
     }
@@ -254,6 +264,33 @@ public final class PlayerCamera {
         if (attachment.detached()) return null;
         Entity entity = Minecraft.getInstance().level.getEntity(attachment.entity());
         return entity == null || entity.isRemoved() ? null : entity;
+    }
+
+    /** Whether the client is running its game tick, where an effect counts for play. */
+    public static void ticking(boolean running) {
+        ticking = running;
+    }
+
+    /**
+     * Whether the player's own effect is left out of what is drawn: the view's camera draws without
+     * the player's effects, and the client is outside its game tick. The game tick still sees
+     * every effect, so blindness stops a sprint and night vision changes nothing it decides.
+     */
+    public static boolean hidesEffect(Holder<MobEffect> effect) {
+        return !ticking && !view.cleared() && !view.shown().effects() && DRAWN_EFFECTS.contains(effect);
+    }
+
+    /**
+     * Whether an entity is drawn however far the camera stands from it: the player, everything in the
+     * player's stack of riders, and what the player leads, while the camera stands apart from the
+     * player and draws it that far.
+     */
+    public static boolean drawsAtAnyDistance(Entity entity) {
+        LocalPlayer player = Minecraft.getInstance().player;
+        boolean apart = view.cleared() ? !attachment.detached() : view.shown().extended();
+        if (player == null || !apart) return false;
+        return entity.getRootVehicle() == player.getRootVehicle()
+            || entity instanceof Leashable leashed && leashed.getLeashHolder() == player;
     }
 
     /** Where the camera stood on the last frame drawn under an order, or null before any. */
