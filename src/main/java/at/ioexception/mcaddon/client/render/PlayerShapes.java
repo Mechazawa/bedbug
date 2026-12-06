@@ -83,7 +83,7 @@ public final class PlayerShapes {
 
         poseStack.pushPose();
         poseStack.translate(offset.x, offset.y, offset.z);
-        poseStack.mulPose(turn);
+        Platform.rotate(poseStack, turn);
         poseStack.scale(size * flip, -size, size * flip);
         if (drawsPlate) {
             Platform.submitTextBackground(collector, poseStack, -width / 2f - 1, top - 1, width / 2f + 1,

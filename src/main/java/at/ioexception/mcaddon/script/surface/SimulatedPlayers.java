@@ -466,7 +466,7 @@ public final class SimulatedPlayers extends Surface {
             if (player.getAttackStrengthScale(0.5f) < 1f) return false;
 
             player.attack(target);
-            player.swing(InteractionHand.MAIN_HAND);
+            Platform.swing(player, InteractionHand.MAIN_HAND, true);
             return true;
         }
 
