@@ -47,12 +47,26 @@ public final class ServerEntityClientGameTest implements FabricClientGameTest {
 
             int near = summon(context, server, "~ ~ ~3", "near");
             AddonEntity wisp = arrived(context, near);
+            levelSeed(context, server);
             animation(context, server, wisp);
             scriptAnimation(context, server, wisp);
             groups(context, server, wisp);
             lateTracked(context, server);
             vanillaAnimation(context, server);
         }
+    }
+
+    /**
+     * `query.get_level_seed_based_fraction` answers the same on the client as on the server, which
+     * the client learns from the server as it joins.
+     */
+    private static void levelSeed(ClientGameTestContext context, TestDedicatedServerContext server) {
+        double served = server.computeOnServer(minecraft ->
+            at.ioexception.mcaddon.bedrock.entity.LevelSeed.fraction(minecraft.overworld()));
+        double known = context.computeOnClient(client ->
+            at.ioexception.mcaddon.bedrock.entity.LevelSeed.fraction(client.level));
+        Assert.that(served != 0 && known == served,
+            "Expected the client's level seed fraction to be the server's " + served + " and found " + known + ".");
     }
 
     /** The client holds the entity under the server's id and as the pack's own type. */
