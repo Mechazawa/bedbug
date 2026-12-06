@@ -163,4 +163,24 @@ public final class RegistryGameTests {
         private SoundEvent sound;
         private SimpleParticleType particle;
     }
+
+    /**
+     * A registry an activation holds open is left for the activation to freeze.
+     *
+     * A client logging in freezes every built-in registry that reads as open, on the network thread,
+     * and from 26 one held open by an activation still has its tags bound, which `freeze` refuses.
+     */
+    @GameTest()
+    public void aRegistryHeldOpenIsLeftForTheEditToFreeze(GameTestHelper helper) {
+        RegistryEdits.adding(() -> {
+            BuiltInRegistries.ITEM.freeze();
+            Registry.register(BuiltInRegistries.SOUND_EVENT, Platform.id(NAMESPACE, "held_open"),
+                SoundEvent.createVariableRangeEvent(Platform.id(NAMESPACE, "held_open")));
+        });
+        helper.assertTrue(((MappedRegistryAccessor) BuiltInRegistries.ITEM).mcaddon$frozen(),
+            "The item registry was left open after the edit.");
+        helper.assertTrue(BuiltInRegistries.SOUND_EVENT.containsKey(Platform.id(NAMESPACE, "held_open")),
+            "A sound event registered after another registry was asked to freeze is missing.");
+        helper.succeed();
+    }
 }

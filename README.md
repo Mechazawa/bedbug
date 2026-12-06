@@ -110,7 +110,6 @@ it is told. Run the censuses for current figures.
 - Worldgen on 1.20.1, and pack dimensions before 26.
 - Bedrock's own screens changed through `ui/` files. Forms and the HUD title work.
 - A simulated player in a game test cannot navigate or use build mode.
-- Smithing trim patterns that Java does not already have.
 - Education Edition content: chemistry, the material reducer, the camera item.
 - Touch controls, the Bedrock Editor and marketplace commands.
 - Water, volumetric fog and scattering from Vibrant Visuals.
