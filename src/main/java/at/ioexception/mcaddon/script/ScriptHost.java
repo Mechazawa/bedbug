@@ -1,6 +1,7 @@
 package at.ioexception.mcaddon.script;
 
 import at.ioexception.mcaddon.McAddon;
+import at.ioexception.mcaddon.bedrock.behaviour.ServerSoundDefinition;
 import at.ioexception.mcaddon.pack.BedrockPack;
 import at.ioexception.mcaddon.pack.PackManifest;
 import at.ioexception.mcaddon.pack.PackRole;
@@ -104,7 +105,7 @@ public final class ScriptHost {
             scripted.stream().map(BedrockPack::manifest).toList());
         List<String> namespaces = scripted.stream().map(ActiveAddons.active()::namespaceOf).distinct().toList();
         ScriptBridge bridge = new ScriptBridge(server, state, coverage, config,
-            namespaces.size() == 1 ? namespaces.get(0) : null);
+            namespaces.size() == 1 ? namespaces.get(0) : null, ServerSoundDefinition.readAll(packs));
 
         Context context = Context.newBuilder("js")
             // Explicit, so only annotated members are reachable, but with array and list access on:

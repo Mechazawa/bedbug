@@ -1,0 +1,25 @@
+{
+  "format_version": "beta",
+  "minecraft:server_sound_definitions": [
+    {
+      "sound_event_name": "tp:sprite.chime",
+      "duration_info": { "mode": "game_time", "seconds": 1.0 },
+      "music_info": {
+        "title": "SpriteChime",
+        "artist": "Testpack",
+        "genres": ["Calm"],
+        "moods": ["bright"]
+      },
+      "tags": { "mood": ["calm", "short"], "kind": "chime" }
+    },
+    {
+      "sound_event_name": "TP:Wand.Hit",
+      "duration_info": { "mode": "real_time", "seconds": 30.0 },
+      "tags": { "kind": "hit" },
+      "broadcast_range": 3.0
+    },
+    {
+      "sound_event_name": "tp:wand.crit"
+    }
+  ]
+}

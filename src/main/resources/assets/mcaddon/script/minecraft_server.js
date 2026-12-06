@@ -2892,8 +2892,8 @@ export class Entity {
     }
 
     playSound(soundId, options) {
-        bridge.playSoundAt(this.id, soundIdOf(soundId), options?.volume ?? 1, options?.pitch ?? 1);
-        return new SoundInstance(soundIdOf(soundId));
+        return new SoundInstance(soundIdOf(soundId), undefined, bridge.sounds.playAt(this.id,
+            soundIdOf(soundId), options?.volume ?? 1, options?.pitch ?? 1));
     }
 
     playAnimation(animation, options) {
@@ -3146,8 +3146,8 @@ export class Player extends Entity {
 
     playSound(soundId, options) {
         if (options?.location !== undefined) unsupported("PlayerSoundOptions.location");
-        bridge.playSoundTo(this.id, soundIdOf(soundId), options?.volume ?? 1, options?.pitch ?? 1);
-        return new SoundInstance(soundIdOf(soundId), this);
+        return new SoundInstance(soundIdOf(soundId), this, bridge.sounds.playTo(this.id, soundIdOf(soundId),
+            options?.volume ?? 1, options?.pitch ?? 1));
     }
 
     // Java has no track queue, so a queued track starts now, which is what `/music queue` does too.
@@ -4149,9 +4149,8 @@ export class Dimension {
     }
 
     playSound(soundId, location, options) {
-        bridge.playSoundAtLocation(this.id, soundIdOf(soundId), location.x, location.y, location.z,
-            options?.volume ?? 1, options?.pitch ?? 1);
-        return new SoundInstance(soundIdOf(soundId));
+        return new SoundInstance(soundIdOf(soundId), undefined, bridge.sounds.playAtLocation(this.id,
+            soundIdOf(soundId), location.x, location.y, location.z, options?.volume ?? 1, options?.pitch ?? 1));
     }
 
     runCommand(command) {
@@ -4786,7 +4785,7 @@ export class World {
     }
 
     get soundDefinitionRegistry() {
-        return unsupported("World.soundDefinitionRegistry", new SoundDefinitionRegistry());
+        return soundDefinitionRegistry;
     }
 
     get primitiveShapesManager() {
@@ -7439,17 +7438,26 @@ export class PrimitiveShapesManager {
  * A sound a script played, which is what `playSound` hands back.
  *
  * Bedrock follows a sound's lifetime on the server only when a server sound definition gives it a
- * duration, and nothing here reads one, so no instance carries duration information.
+ * duration, so only such an instance carries duration information.
  */
 export class SoundInstance {
     #id;
     #soundEventId;
     #recipient;
+    #heardBy;
+    #durationInfo;
 
-    constructor(soundEventId, recipient) {
+    constructor(soundEventId, recipient, heardBy) {
         this.#id = String(++soundsPlayed);
         this.#soundEventId = soundEventId;
         this.#recipient = recipient;
+        this.#heardBy = [...(heardBy ?? [])];
+        const definition = soundDefinitions().find(known => known.soundEventId.toLowerCase()
+            === String(soundEventId).toLowerCase());
+        if (definition?.durationInfo !== undefined) {
+            this.#durationInfo = new SoundDurationInfo(new SoundClock(definition.durationInfo.duration,
+                definitionRealTime.get(definition)));
+        }
     }
 
     get id() {
@@ -7465,7 +7473,7 @@ export class SoundInstance {
     }
 
     get durationInfo() {
-        return undefined;
+        return this.#durationInfo;
     }
 
     stop() {
@@ -7474,6 +7482,41 @@ export class SoundInstance {
 }
 
 let soundsPlayed = 0;
+
+/**
+ * How far into its declared length a played sound is.
+ *
+ * A length in game time counts the server's ticks, twenty to the second, so it stands still while
+ * the server does. One in real time counts the wall clock.
+ */
+class SoundClock {
+    #seconds;
+    #realTime;
+    #started;
+    #ended;
+
+    constructor(seconds, realTime) {
+        this.#seconds = seconds;
+        this.#realTime = realTime;
+        this.#started = this.#now();
+    }
+
+    #now() {
+        return this.#realTime ? Date.now() / 1000 : bridge.currentTick() / 20;
+    }
+
+    get seconds() {
+        return this.#seconds;
+    }
+
+    get position() {
+        return Math.min(this.#seconds, (this.#ended ?? this.#now()) - this.#started);
+    }
+
+    get running() {
+        return this.#ended === undefined && this.position < this.#seconds;
+    }
+}
 
 /** The sound a pack names, which it may hand over as a definition it looked up or as its id. */
 function soundIdOf(sound) {
@@ -7486,39 +7529,102 @@ export class SoundCompletedAfterEvent {
     }
 }
 export class SoundCompletedAfterEventSignal extends EventSignal {}
+
+/** A behaviour pack's server sound definition, as `SoundDefinitionRegistry` hands it out. */
 export class SoundDefinition {
+    #soundEventId;
+    #durationInfo;
+    #musicInfo;
+    #tags;
+
+    constructor(fields) {
+        this.#soundEventId = fields.soundEventId;
+        if (fields.seconds !== undefined) this.#durationInfo = { duration: fields.seconds };
+        if (fields.music !== undefined) this.#musicInfo = { ...fields.music };
+        if (fields.tags !== undefined) this.#tags = { ...fields.tags };
+        definitionRealTime.set(this, fields.realTime === true);
+    }
+
     get durationInfo() {
-        return unsupported("SoundDefinition.durationInfo");
+        return this.#durationInfo === undefined ? undefined : { ...this.#durationInfo };
     }
 
     get musicInfo() {
-        return unsupported("SoundDefinition.musicInfo");
+        return this.#musicInfo === undefined ? undefined : { ...this.#musicInfo };
     }
 
     get soundEventId() {
-        return unsupported("SoundDefinition.soundEventId");
+        return this.#soundEventId;
     }
 
     get tags() {
-        return unsupported("SoundDefinition.tags");
+        return this.#tags === undefined ? undefined : { ...this.#tags };
     }
 }
+
+/** Whether each definition's length runs on the wall clock, which the published class does not show. */
+const definitionRealTime = new WeakMap();
+
+let loadedSoundDefinitions;
+
+function soundDefinitions() {
+    loadedSoundDefinitions ??= JSON.parse(bridge.sounds.definitions()).map(fields => new SoundDefinition(fields));
+    return loadedSoundDefinitions;
+}
+
+/** Whether two lists of words share one, compared without case. */
+function overlaps(wanted, held) {
+    const lower = (held ?? []).map(word => String(word).toLowerCase());
+    return wanted.some(word => lower.includes(String(word).toLowerCase()));
+}
+
+/**
+ * Whether a definition answers a filter.
+ *
+ * Every field the filter states has to hold. A list holds when one of its words is among the
+ * definition's, compared without case, and a definition stating no length answers no length bound.
+ */
+function admitsSound(filter, definition) {
+    const duration = definition.durationInfo?.duration;
+    const music = definition.musicInfo ?? {};
+    const tags = definition.tags ?? {};
+    return (filter.minDuration === undefined || (duration !== undefined && duration >= filter.minDuration))
+        && (filter.maxDuration === undefined || (duration !== undefined && duration <= filter.maxDuration))
+        && (filter.genres === undefined || overlaps(filter.genres, music.genres))
+        && (filter.moods === undefined || overlaps(filter.moods, music.moods))
+        && (filter.artists === undefined || overlaps(filter.artists, [music.artist].filter(Boolean)))
+        && (filter.titles === undefined || overlaps(filter.titles, [music.title].filter(Boolean)))
+        && Object.entries(filter.tags ?? {}).every(([key, wanted]) => {
+            const held = Object.entries(tags).find(([name]) => name.toLowerCase() === key.toLowerCase());
+            return held !== undefined && overlaps([wanted].flat(), [held[1]].flat());
+        });
+}
+
 export class SoundDefinitionRegistry {
-    getDefinitions() {
-        return unsupported("SoundDefinitionRegistry.getDefinitions", []);
+    getDefinitions(filter) {
+        return soundDefinitions().filter(definition => filter === undefined || admitsSound(filter, definition));
     }
 }
+
+const soundDefinitionRegistry = new SoundDefinitionRegistry();
+
 export class SoundDurationInfo {
+    #clock;
+
+    constructor(clock) {
+        this.#clock = clock;
+    }
+
     get duration() {
-        return unsupported("SoundDurationInfo.duration");
+        return this.#clock.seconds;
     }
 
     get isActive() {
-        return unsupported("SoundDurationInfo.isActive");
+        return this.#clock.running;
     }
 
     getPlaybackPosition() {
-        return unsupported("SoundDurationInfo.getPlaybackPosition");
+        return this.#clock.position;
     }
 }
 export class WaypointTexture {}

@@ -4,6 +4,7 @@ import at.ioexception.mcaddon.platform.Platform;
 import at.ioexception.mcaddon.server.ServerHooks;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.fabricmc.loader.api.FabricLoader;
+import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gametest.framework.GameTestHelper;
@@ -23,6 +24,7 @@ import net.minecraft.world.entity.npc.villager.VillagerType;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.phys.AABB;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
@@ -238,6 +240,69 @@ public final class ScriptGameTests {
         probe(helper, "tp:vector_property", "", player -> {
             expectTag(helper, player, "tp:vector_object_1_2.5_-3");
             expectTag(helper, player, "tp:text_string");
+        });
+    }
+
+    /**
+     * A script reads the behaviour pack's server sound definitions through the registry, whole and
+     * through a filter on each field, every word compared without case.
+     */
+    @GameTest()
+    public void aScriptReadsTheServerSoundDefinitions(GameTestHelper helper) {
+        probe(helper, "tp:sound_definitions", "", player -> {
+            List.of("all_3", "long_1", "short_1", "calm_1", "titled_1", "kind_2")
+                .forEach(count -> expectTag(helper, player, "tp:sounddefs_" + count));
+            expectTag(helper, player, "tp:sounddef_chime_1_SpriteChime_calm,short_chime");
+        });
+    }
+
+    /**
+     * A sound whose definition gives it a second of game time is half way through after ten ticks
+     * and over after twenty, counted on the server's clock.
+     */
+    @GameTest(maxTicks = 60)
+    public void aSoundWithADurationRunsOutOnTheServerClock(GameTestHelper helper) {
+        if (ServerHooks.scripts() == null) {
+            helper.succeed();
+            return;
+        }
+
+        KeeperGoalGameTests.Listener listener = KeeperGoalGameTests.Listener.join(helper, STAND);
+        CommandSourceStack source = Platform.commandSourceOf(listener.player(), helper.getLevel());
+        BedrockLines.run(helper, source, "scriptevent tp:sound_play");
+        helper.runAfterDelay(10, () -> BedrockLines.run(helper, source, "scriptevent tp:sound_check"));
+        helper.runAfterDelay(30, () -> BedrockLines.run(helper, source, "scriptevent tp:sound_check"));
+        helper.runAfterDelay(30 + DELIVERED, () -> {
+            listener.leave();
+            expectTag(helper, listener.player(), "tp:sound_duration_1_true");
+            expectTag(helper, listener.player(), "tp:sound_check_true_midway");
+            expectTag(helper, listener.player(), "tp:sound_check_false_end");
+            helper.succeed();
+        });
+    }
+
+    /**
+     * A broadcast sound whose definition states a `broadcast_range` of three reaches a player a
+     * block away and not one six blocks away, where Java's own reach would carry it.
+     */
+    @GameTest()
+    public void aBroadcastSoundCarriesOnlyAsFarAsItsDefinitionSays(GameTestHelper helper) {
+        if (ServerHooks.scripts() == null) {
+            helper.succeed();
+            return;
+        }
+
+        KeeperGoalGameTests.Listener listener = KeeperGoalGameTests.Listener.join(helper, STAND);
+        BedrockLines.run(helper, Platform.commandSourceOf(listener.player(), helper.getLevel()),
+            "scriptevent tp:sound_broadcast");
+        helper.runAfterDelay(DELIVERED, () -> {
+            listener.leave();
+            AABB around = new AABB(listener.player().position(), listener.player().position()).inflate(0.5);
+            helper.assertTrue(listener.heard("tp:wand.hit", around.move(1, 0, 0)).size() == 1,
+                "The hit a block away never reached the player.");
+            helper.assertTrue(listener.heard("tp:wand.hit", around.move(6, 0, 0)).isEmpty(),
+                "The hit six blocks away reached the player past its broadcast range.");
+            helper.succeed();
         });
     }
 

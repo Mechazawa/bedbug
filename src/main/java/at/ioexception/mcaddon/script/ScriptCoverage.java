@@ -27,7 +27,7 @@ public final class ScriptCoverage implements CommandReport {
         count(unsupported, member);
     }
 
-    void missingSound(String sound) {
+    public void missingSound(String sound) {
         count(missingSounds, sound);
     }
 

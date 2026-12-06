@@ -3183,6 +3183,33 @@ searching test reaches.
 A pushed `v*` tag runs `.github/workflows/release.yml`, which builds the jars, makes the GitHub release and then runs `tools/release/modrinth.py` to publish each jar to Modrinth.
 The repository secret `MODRINTH_TOKEN` must hold a Modrinth token with the read-project, read-version, create-version and write-version scopes. The read scopes are needed while the project is a draft. `--dry-run` prints the requests without a token.
 
+## Server sound definitions
+
+A behaviour pack's `sounds/sound_definitions.json` holds `minecraft:server_sound_definitions`, an
+array Mojang's beta schemas (`metadata/json_schemas/server/sound/beta/`) and the Bedrock wiki's
+"Server Sound Definitions" page describe. It shares only its name with the resource pack's index.
+`bedrock.behaviour.ServerSoundDefinition` reads it for every behaviour pack as the scripts start,
+keyed by `sound_event_name` in lower case (the wiki says the name matches without case), a later
+pack replacing an earlier one. `script.surface.Sounds` plays a script's sounds and hands the
+definitions to `world.soundDefinitionRegistry`. Decided where nothing is published:
+
+- **Only a definition gives a sound a length.** Mojang's `duration_info` is "server-authoritative
+  duration metadata" and the wiki says without it the game does not know when the sound ends, so no
+  Ogg file is measured. Vanilla ships no server definitions and a definition must name a namespaced
+  event, so Java's own sounds carry none either, and a dedicated server needs no client assets.
+- **The clock lives in the script runtime.** `SoundClock` in `minecraft_server.js` counts a
+  `game_time` length in server ticks, twenty to the second, so it stops while the server stops, and a
+  `real_time` length on the wall clock. `getPlaybackPosition` stops at the length.
+- **`broadcast_range` replaces Java's reach** for a sound a dimension plays: every player in the
+  dimension within that distance across (height left out) and no more chunks away than the server's
+  view distance hears it. Without one, Java's own reach (`SoundEvent.getRange`) decides, as `Level.playSound`
+  does.
+- **A filter** (`getDefinitions`) asks every field it states. A list holds when one of its words is
+  among the definition's, without case. A length bound refuses a definition stating no length.
+
+`ScriptGameTests.aScriptReadsTheServerSoundDefinitions`, `aSoundWithADurationRunsOutOnTheServerClock`
+and `aBroadcastSoundCarriesOnlyAsFarAsItsDefinitionSays` read the test pack's three definitions back.
+
 ## Script and entity details worth knowing
 
 - `minecraft:entity_spawned` runs once per entity: `AddonState.firstAnnouncement` records it, and `ServerHooks.announce` raises it from the load event.

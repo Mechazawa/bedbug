@@ -1,10 +1,10 @@
 package at.ioexception.mcaddon.script;
 
 import at.ioexception.mcaddon.convert.BedrockItemTags;
-import at.ioexception.mcaddon.convert.BedrockSoundNames;
 import at.ioexception.mcaddon.McAddon;
 import at.ioexception.mcaddon.bedrock.behaviour.BedrockVillager;
 import at.ioexception.mcaddon.bedrock.behaviour.DamageCause;
+import at.ioexception.mcaddon.bedrock.behaviour.ServerSoundDefinition;
 import at.ioexception.mcaddon.network.Channels;
 import at.ioexception.mcaddon.platform.Platform;
 import at.ioexception.mcaddon.structure.McStructure;
@@ -19,6 +19,7 @@ import at.ioexception.mcaddon.script.surface.GameTests;
 import at.ioexception.mcaddon.script.surface.Items;
 import at.ioexception.mcaddon.script.surface.Players;
 import at.ioexception.mcaddon.script.surface.Registries;
+import at.ioexception.mcaddon.script.surface.Sounds;
 import at.ioexception.mcaddon.script.surface.TickingAreas;
 import at.ioexception.mcaddon.script.surface.Worlds;
 import at.ioexception.mcaddon.server.PackCommand;
@@ -30,16 +31,13 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonPrimitive;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.game.ClientboundSetSubtitleTextPacket;
 import net.minecraft.network.protocol.game.ClientboundSetTitleTextPacket;
-import net.minecraft.network.protocol.game.ClientboundSoundPacket;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Mth;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.effect.MobEffectInstance;
@@ -129,8 +127,11 @@ public final class ScriptBridge {
     @HostAccess.Export
     public final Admin admin;
 
+    @HostAccess.Export
+    public final Sounds sounds;
+
     ScriptBridge(MinecraftServer server, AddonState state, ScriptCoverage coverage, ScriptConfig config,
-        String namespace) {
+        String namespace, Map<String, ServerSoundDefinition> soundDefinitions) {
         this.server = server;
         this.state = state;
         this.coverage = coverage;
@@ -145,6 +146,7 @@ public final class ScriptBridge {
         this.gametests = new GameTests(server, coverage);
         this.tickingAreas = new TickingAreas(server, coverage);
         this.admin = new Admin(server, coverage, config);
+        this.sounds = new Sounds(server, coverage, namespace, soundDefinitions);
     }
 
     void beginTick(long budgetNanos) {
@@ -1037,45 +1039,6 @@ public final class ScriptBridge {
 
         remember(dropped);
         return dropped.getStringUUID();
-    }
-
-    @HostAccess.Export
-    public void playSoundAt(String id, String sound, double volume, double pitch) {
-        Entity entity = entity(id);
-        if (entity == null) return;
-        playSoundAtLocation(Platform.idOf(entity.level().dimension()).toString(), sound,
-            entity.getX(), entity.getY(), entity.getZ(), volume, pitch);
-    }
-
-    /**
-     * A sound only one player hears, played where that player is standing.
-     *
-     * Sent down that player's own connection rather than through the level, because a level plays a
-     * sound to everybody in range of it.
-     */
-    @HostAccess.Export
-    public void playSoundTo(String id, String sound, double volume, double pitch) {
-        Identifier parsed = BedrockSoundNames.played(sound, namespace);
-        if (parsed == null || !(entity(id) instanceof ServerPlayer player)) return;
-
-        BuiltInRegistries.SOUND_EVENT.getOptional(parsed).ifPresentOrElse(
-            event -> player.connection.send(new ClientboundSoundPacket(
-                BuiltInRegistries.SOUND_EVENT.wrapAsHolder(event), SoundSource.NEUTRAL,
-                player.getX(), player.getY(), player.getZ(), (float) volume, (float) pitch,
-                player.getRandom().nextLong())),
-            () -> coverage.missingSound(parsed.toString()));
-    }
-
-    @HostAccess.Export
-    public void playSoundAtLocation(String dimension, String sound, double x, double y, double z,
-        double volume, double pitch) {
-        ServerLevel level = level(dimension);
-        Identifier parsed = BedrockSoundNames.played(sound, namespace);
-        if (level == null || parsed == null) return;
-
-        BuiltInRegistries.SOUND_EVENT.getOptional(parsed).ifPresentOrElse(
-            event -> level.playSound(null, x, y, z, event, SoundSource.NEUTRAL, (float) volume, (float) pitch),
-            () -> coverage.missingSound(parsed.toString()));
     }
 
     @HostAccess.Export

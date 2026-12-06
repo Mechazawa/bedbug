@@ -340,6 +340,48 @@ world.afterEvents.packSettingChange.subscribe(({ settingName, settingValue }) =>
     world.getPlayers().forEach(player => player.addTag(`tp:setting_heard_${settingName.slice(3)}_${settingValue}`));
 });
 
+// `/scriptevent tp:sound_definitions` asks the registry for the pack's server sound definitions, all
+// of them and through each kind of filter, and tags the player with each count and with what the
+// chime's definition says.
+function readTheSoundDefinitions(player) {
+    const registry = world.soundDefinitionRegistry;
+    const counts = {
+        all: registry.getDefinitions(),
+        long: registry.getDefinitions({ minDuration: 10 }),
+        short: registry.getDefinitions({ maxDuration: 10 }),
+        calm: registry.getDefinitions({ genres: ["CALM"] }),
+        titled: registry.getDefinitions({ titles: ["spritechime"], artists: ["Testpack"] }),
+        kind: registry.getDefinitions({ tags: { KIND: ["HIT", "chime"] } }),
+    };
+    Object.entries(counts).forEach(([name, found]) => player.addTag(`tp:sounddefs_${name}_${found.length}`));
+    const chime = counts.all.find(definition => definition.soundEventId === "tp:sprite.chime");
+    player.addTag(`tp:sounddef_chime_${chime?.durationInfo?.duration}_${chime?.musicInfo?.title}`
+        + `_${chime?.tags?.mood?.join(",")}_${chime?.tags?.kind}`);
+}
+
+// `/scriptevent tp:sound_play` plays the chime, whose definition gives it a second of game time, to
+// the player, and `tp:sound_check` tags the player with how far into that second it is.
+let chime;
+
+function playTheChime(player) {
+    chime = player.playSound("tp:sprite.chime");
+    player.addTag(`tp:sound_duration_${chime.durationInfo?.duration}_${chime.durationInfo?.isActive}`);
+}
+
+function checkTheChime(player) {
+    const position = chime?.durationInfo?.getPlaybackPosition() ?? -1;
+    const stage = position >= 1 ? "end" : position > 0 ? "midway" : "start";
+    player.addTag(`tp:sound_check_${chime?.durationInfo?.isActive}_${stage}`);
+}
+
+// `/scriptevent tp:sound_broadcast` plays the wand's hit, whose definition carries it three blocks
+// across, a block east of the player and six blocks east.
+function broadcastTheHit(player) {
+    const { x, y, z } = player.location;
+    player.dimension.playSound("tp:wand.hit", { x: x + 1, y, z });
+    player.dimension.playSound("tp:wand.hit", { x: x + 6, y, z });
+}
+
 // `/scriptevent tp:board` seats a sprite in the empty boat nearest the player through the boat's own
 // `minecraft:rideable`, the way a pack moves a model of its own into the boat a villager boarded.
 function boardTheBoat(player) {
@@ -444,6 +486,10 @@ system.afterEvents.scriptEventReceive.subscribe(event => {
         case "tp:item_tags": askItemTags(player); break;
         case "tp:pack_settings": readThePackSettings(player); break;
         case "tp:vector_property": keepAVector(player); break;
+        case "tp:sound_definitions": readTheSoundDefinitions(player); break;
+        case "tp:sound_play": playTheChime(player); break;
+        case "tp:sound_check": checkTheChime(player); break;
+        case "tp:sound_broadcast": broadcastTheHit(player); break;
         default: break;
     }
 });
