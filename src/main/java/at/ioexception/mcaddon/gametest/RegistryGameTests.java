@@ -154,6 +154,47 @@ public final class RegistryGameTests {
         helper.succeed();
     }
 
+    /**
+     * While one thread adds to the registries, another sees them frozen: it builds a
+     * `RegistryAccess` over them, which freezes every registry it holds, as a client does when a
+     * login finishes, and its own write is refused.
+     */
+    @GameTest()
+    public void aRegistryBeingAddedToStaysFrozenToOtherThreads(GameTestHelper helper) {
+        Identifier soundId = Platform.id(NAMESPACE, "hum");
+        Identifier strayId = Platform.id(NAMESPACE, "stray_hum");
+        List<String> failures = new java.util.concurrent.CopyOnWriteArrayList<>();
+        RegistryEdits.adding(() -> {
+            Registry.register(BuiltInRegistries.SOUND_EVENT, soundId, SoundEvent.createVariableRangeEvent(soundId));
+            Thread other = new Thread(() -> {
+                try {
+                    new net.minecraft.core.RegistryAccess.ImmutableRegistryAccess(List.of(BuiltInRegistries.SOUND_EVENT,
+                        BuiltInRegistries.BLOCK, BuiltInRegistries.ITEM)).freeze();
+                } catch (RuntimeException error) {
+                    failures.add("Freezing a RegistryAccess failed: " + error.getMessage());
+                }
+                try {
+                    Registry.register(BuiltInRegistries.SOUND_EVENT, strayId,
+                        SoundEvent.createVariableRangeEvent(strayId));
+                    failures.add("Another thread wrote into the sound event registry.");
+                } catch (IllegalStateException refused) {
+                    // Refused, as the registry is frozen to this thread.
+                }
+            });
+            other.start();
+            try {
+                other.join();
+            } catch (InterruptedException error) {
+                Thread.currentThread().interrupt();
+                failures.add("Interrupted.");
+            }
+        });
+        helper.assertTrue(failures.isEmpty(), String.join(" ", failures));
+        helper.assertTrue(BuiltInRegistries.SOUND_EVENT.containsKey(soundId),
+            "The registering thread's own sound event was not added.");
+        helper.succeed();
+    }
+
     /** What the registration built, read back once the registries are frozen again. */
     private static final class Added {
         private Block block;
@@ -162,25 +203,5 @@ public final class RegistryGameTests {
         private Item egg;
         private SoundEvent sound;
         private SimpleParticleType particle;
-    }
-
-    /**
-     * A registry an activation holds open is left for the activation to freeze.
-     *
-     * A client logging in freezes every built-in registry that reads as open, on the network thread,
-     * and from 26 one held open by an activation still has its tags bound, which `freeze` refuses.
-     */
-    @GameTest()
-    public void aRegistryHeldOpenIsLeftForTheEditToFreeze(GameTestHelper helper) {
-        RegistryEdits.adding(() -> {
-            BuiltInRegistries.ITEM.freeze();
-            Registry.register(BuiltInRegistries.SOUND_EVENT, Platform.id(NAMESPACE, "held_open"),
-                SoundEvent.createVariableRangeEvent(Platform.id(NAMESPACE, "held_open")));
-        });
-        helper.assertTrue(((MappedRegistryAccessor) BuiltInRegistries.ITEM).mcaddon$frozen(),
-            "The item registry was left open after the edit.");
-        helper.assertTrue(BuiltInRegistries.SOUND_EVENT.containsKey(Platform.id(NAMESPACE, "held_open")),
-            "A sound event registered after another registry was asked to freeze is missing.");
-        helper.succeed();
     }
 }
