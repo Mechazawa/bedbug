@@ -8,6 +8,7 @@ import at.ioexception.mcaddon.bedrock.behaviour.FeatureDefinition;
 import at.ioexception.mcaddon.bedrock.behaviour.FeatureRuleDefinition;
 import at.ioexception.mcaddon.platform.Platform;
 import at.ioexception.mcaddon.registry.AddonEntities;
+import at.ioexception.mcaddon.structure.McStructure;
 import at.ioexception.mcaddon.util.Json;
 import at.ioexception.mcaddon.worldgen.BedrockFeatures;
 import com.google.gson.JsonArray;
@@ -265,8 +266,9 @@ public final class Worldgen {
      *
      * An ore vein has a Java feature that takes the same fields and builds the same thing. A single
      * block has Java's `simple_block`, which always asks whether the block can stay where it lands and
-     * has nothing for the neighbours a pack may ask for, so it takes a type of this mod's own. The
-     * rest name a Java feature whose configuration is a different model of the same idea, and a
+     * has nothing for the neighbours a pack may ask for, so it takes a type of this mod's own, and so
+     * does a structure template, which Java places only from inside its own features. The rest name
+     * a Java feature whose configuration is a different model of the same idea, and a
      * converted entry would be a guess at what the pack meant rather than what it wrote, so each is
      * named against the pack instead.
      */
@@ -274,6 +276,8 @@ public final class Worldgen {
         return switch (feature.type()) {
             case "minecraft:ore_feature" -> typed("minecraft:ore", ore(feature.body()));
             case "minecraft:single_block_feature" -> typed(BedrockFeatures.SINGLE_BLOCK, singleBlock(feature.body()));
+            case "minecraft:structure_template_feature" ->
+                typed(BedrockFeatures.STRUCTURE_TEMPLATE, structureTemplate(feature.body()));
             default -> null;
         };
     }
@@ -425,6 +429,55 @@ public final class Worldgen {
         config.addProperty("enforce_rules", Json.bool(body, "enforce_survivability_rules", false)
             || Json.bool(body, "enforce_placement_rules", false));
         config.addProperty("randomize_rotation", Json.bool(body, "randomize_rotation", false));
+        return config;
+    }
+
+    /** Bedrock's facings, each as the clockwise turn Java gives a template for it. */
+    private static final Map<String, String> FACINGS = Map.of(
+        "south", "none", "west", "clockwise_90", "north", "180", "east", "counterclockwise_90");
+
+    /**
+     * A structure template, as the configuration of this mod's own structure feature.
+     *
+     * The structure is named by the Java id the pack's structures are held under, and a facing of
+     * `random`, or none, is left out so the feature picks one each time it places.
+     */
+    private static JsonObject structureTemplate(JsonObject body) {
+        String name = Json.text(body, "structure_name", null);
+        if (name == null) return null;
+        String structure = McStructure.javaName(name);
+        if (net.minecraft.resources.Identifier.tryParse(structure) == null) {
+            AddonEntities.unsupported("feature minecraft:structure_template_feature structure_name " + name);
+            return null;
+        }
+
+        JsonObject config = new JsonObject();
+        config.addProperty("structure", structure);
+        config.addProperty("adjustment_radius", Math.clamp((int) Json.number(body, "adjustment_radius", 0), 0, 16));
+        String facing = FACINGS.get(Json.text(body, "facing_direction", "random"));
+        if (facing != null) config.addProperty("facing", facing);
+        config.addProperty("rotate_around_center", Json.bool(body, "rotate_around_center", false));
+        config.addProperty("ground_level", Math.max(0, (int) Json.number(body, "ground_level", 0)));
+
+        JsonObject declared = body.getAsJsonObject("constraints");
+        JsonObject constraints = new JsonObject();
+        if (declared != null) {
+            constraints.addProperty("grounded", declared.has("grounded"));
+            constraints.addProperty("unburied", declared.has("unburied"));
+            if (declared.get("leveled") instanceof JsonObject leveled) {
+                constraints.addProperty("leveled", Math.clamp((int) Json.number(leveled, "max_steepness", 2), 0, 8));
+            }
+            if (declared.get("block_intersection") instanceof JsonObject intersection) {
+                JsonElement allowed = intersection.has("block_allowlist")
+                    ? intersection.get("block_allowlist") : intersection.get("block_whitelist");
+                JsonObject written = new JsonObject();
+                written.add("allowed", allowed == null ? new JsonArray() : matches(allowed));
+                written.addProperty("motion_blocking_only",
+                    Json.bool(intersection, "only_check_intersection_for_motion_blocking_blocks", false));
+                constraints.add("block_intersection", written);
+            }
+        }
+        config.add("constraints", constraints);
         return config;
     }
 

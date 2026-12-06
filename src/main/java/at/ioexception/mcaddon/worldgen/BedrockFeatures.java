@@ -20,6 +20,7 @@ public final class BedrockFeatures {
     public static final String SCATTER = McAddon.MOD_ID + ":scatter";
     public static final String AGGREGATE = McAddon.MOD_ID + ":aggregate";
     public static final String SINGLE_BLOCK = McAddon.MOD_ID + ":single_block";
+    public static final String STRUCTURE_TEMPLATE = McAddon.MOD_ID + ":structure_template";
 
     private BedrockFeatures() {
     }
@@ -29,6 +30,8 @@ public final class BedrockFeatures {
         /*Registry.register(BuiltInRegistries.FEATURE_TYPE, McAddon.id("scatter"), ScatterFeature.CODEC);
         Registry.register(BuiltInRegistries.FEATURE_TYPE, McAddon.id("aggregate"), AggregateFeature.CODEC);
         Registry.register(BuiltInRegistries.FEATURE_TYPE, McAddon.id("single_block"), SingleBlockFeature.CODEC);
+        Registry.register(BuiltInRegistries.FEATURE_TYPE, McAddon.id("structure_template"),
+            StructureTemplateFeature.CODEC);
         Registry.register(BuiltInRegistries.PLACEMENT_MODIFIER_TYPE, McAddon.id("scatter"), ScatterPlacement.CODEC);
         *///?} else {
         Registry.register(BuiltInRegistries.FEATURE, McAddon.id("scatter"),
@@ -37,6 +40,8 @@ public final class BedrockFeatures {
             new Placing<>(AggregateFeature.CODEC.codec()));
         Registry.register(BuiltInRegistries.FEATURE, McAddon.id("single_block"),
             new Placing<>(SingleBlockFeature.CODEC.codec()));
+        Registry.register(BuiltInRegistries.FEATURE, McAddon.id("structure_template"),
+            new Placing<>(StructureTemplateFeature.CODEC.codec()));
         Registry.register(BuiltInRegistries.PLACEMENT_MODIFIER_TYPE, McAddon.id("scatter"), ScatterPlacement.TYPE);
         //?}
     }

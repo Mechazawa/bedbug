@@ -2578,7 +2578,8 @@ up `tp:settled` over two wisps through `->` inside `for_each` and count them thr
 
 A pack's `features/` become configured features and its `feature_rules/` placed features, in
 `convert/Worldgen`. Where Java has no type with the same fields, the feature is one of this mod's
-own, in `worldgen/`: `mcaddon:scatter`, `mcaddon:aggregate` and `mcaddon:single_block`, and the
+own, in `worldgen/`: `mcaddon:scatter`, `mcaddon:aggregate`, `mcaddon:single_block` and
+`mcaddon:structure_template`, and the
 placement modifier `mcaddon:scatter` that a feature rule's `distribution` becomes. From 26.3 each
 record is a Java `Feature`; before, it is the configuration of `BedrockFeatures.Placing`. Every
 feature gets a placed feature under its own name, so another can name it, and one naming a feature
@@ -2616,6 +2617,40 @@ always match; `auto_rotate` defaults to true and then tries the side lists in al
 both `enforce_*` flags ask `canSurvive`, because Java folds a block's placement and survival rules
 into that one call. An aggregate places its list in order, as the wiki says, though Mojang's page
 promises no order.
+
+### Structure templates
+
+`minecraft:structure_template_feature` is `worldgen/StructureTemplateFeature`
+(`mcaddon:structure_template`). It looks `structure_name` up in the world's template manager as it
+places, because `PackStructures` fills that manager only once the server has started, and places
+the template there with Java's `placeInWorld`. Every field is read. Decided where Mojang publishes
+nothing, from the Bedrock wiki's feature page where it says anything:
+
+- The search is lateral only, as the wiki says: every offset within `adjustment_radius` across the
+  ground, nearest first, offsets at the same distance in the order of a walk along x and then z from
+  the most negative corner. The facing is picked once, before the search.
+- A facing turns clockwise about the origin corner, south being no turn (the wiki's table).
+  `rotate_around_center` turns about the cell at half the size along x and z, which lands on the
+  position the feature is given. `ground_level` lowers the structure so that layer lands on that
+  height.
+- `block_intersection` asks every block of the structure, air included and structure void left out,
+  whether the block there now matches the list; `only_check_intersection_for_motion_blocking_blocks`
+  asks only those that block motion. A feature with no `block_intersection` replaces anything.
+- `grounded` asks every block of the ground layer that is not air whether the block under it is air
+  or a liquid block (the wiki's air, water and lava). `unburied` asks every block of the top layer
+  that is not air whether the block over it is air.
+- `leveled` samples the middle of each side of the footprint, at the lower cell for an even length.
+  A sample holds where some height within `max_steepness` of the ground level has a solid block
+  under a block that is not solid.
+- The structure is placed without waterlogging (the wiki's warning) and only inside the feature's
+  chunk and the ring of chunks around it, as Java's fossil does. Cells outside that box are neither
+  checked nor placed. A name no pack ships is listed with `AddonEntities.undeclared` as `structure
+  <id>`.
+
+`tools/testpack/build.py` writes `structures/tp/post.mcstructure`, a three by two floor with a
+block of its own at each corner, and the `tp:post_*` features place it.
+`StructureFeatureGameTests` reads each corner back: at the origin, turned, moved by the search,
+refused by each constraint, on level ground and sunk by `ground_level`.
 
 ## JSON UI
 

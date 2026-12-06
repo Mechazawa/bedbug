@@ -1,0 +1,17 @@
+{
+  "format_version": "1.21.40",
+  "minecraft:structure_template_feature": {
+    "description": {
+      "identifier": "tp:post_seeking"
+    },
+    "structure_name": "tp:post",
+    "facing_direction": "south",
+    "adjustment_radius": 4,
+    "constraints": {
+      "grounded": {},
+      "block_intersection": {
+        "block_allowlist": ["minecraft:air"]
+      }
+    }
+  }
+}

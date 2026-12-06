@@ -378,6 +378,23 @@ def hut_cell(x: int, y: int, z: int) -> int:
     return 3 if x != 1 and z != 1 else -1
 
 
+# The structure features place this: a floor of three by two whose corners are gold at the origin,
+# iron along x and diamond along z, stone between, and above it emerald over the gold, air over the
+# far diamond corner and nothing anywhere else, so every turn puts each corner somewhere of its own.
+POST_PATH = "structures/tp/post.mcstructure"
+POST_PALETTE = [("minecraft:air", {}), ("minecraft:stone", {}), ("minecraft:gold_block", {}),
+                ("minecraft:iron_block", {}), ("minecraft:diamond_block", {}), ("minecraft:emerald_block", {})]
+POST_FLOOR = {(0, 0): 2, (2, 0): 3, (0, 1): 4}
+
+
+def post_cell(x: int, y: int, z: int) -> int:
+    if y == 0:
+        return POST_FLOOR.get((x, z), 1)
+    if (x, z) == (0, 0):
+        return 5
+    return 0 if (x, z) == (1, 1) else -1
+
+
 def pack_files(directory: Path) -> dict[str, bytes]:
     """Everything one pack ships, keyed by its path inside that pack."""
     if not directory.is_dir():
@@ -388,13 +405,14 @@ def pack_files(directory: Path) -> dict[str, bytes]:
 
 def addon_contents() -> dict[str, bytes]:
     """Both packs, each under the name it takes inside the archive, with the textures painted in
-    and the structure written."""
+    and the structures written."""
     packed = {f"{inside}/{name}": body
               for source, inside in PACK_DIRECTORIES
               for name, body in pack_files(SOURCE / source).items()}
     painted = {f"{PACK_DIRECTORIES[1][1]}/{name}": png(size, size, paint)
                for name, size, paint in TEXTURES}
-    hut = {f"{PACK_DIRECTORIES[0][1]}/{HUT_PATH}": structure((3, 3, 3), HUT_PALETTE, hut_cell)}
+    hut = {f"{PACK_DIRECTORIES[0][1]}/{HUT_PATH}": structure((3, 3, 3), HUT_PALETTE, hut_cell),
+           f"{PACK_DIRECTORIES[0][1]}/{POST_PATH}": structure((3, 2, 2), POST_PALETTE, post_cell)}
     return packed | painted | hut
 
 
