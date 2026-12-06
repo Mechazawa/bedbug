@@ -151,7 +151,7 @@ public final class VolumetricFogPass {
 
     public static void draw(RenderTarget target, Frame frame, Matrix4fc projection, Matrix4fc viewRotation) {
         last = frame;
-        if (frame == null) return;
+        if (frame != null) return;
 
         GpuDevice device = RenderSystem.getDevice();
         GpuTexture colour = target.getColorTexture();
