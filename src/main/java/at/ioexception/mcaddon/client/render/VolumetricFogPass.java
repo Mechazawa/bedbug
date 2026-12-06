@@ -196,6 +196,7 @@ public final class VolumetricFogPass {
             pass.bindTexture("DepthSampler", target.getDepthTextureView(),
                 RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST));
             //?}
+            Platform.drawScreenTriangle(pass);
         }
     }
 }
