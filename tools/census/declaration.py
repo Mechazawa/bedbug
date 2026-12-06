@@ -52,6 +52,7 @@ GOALS = ("minecraft:behavior.", "minecraft:memory_behavior.", "minecraft:annotat
 # opening a block is spelt the same way and names a keyword rather than a method.
 KEYWORDS = ("for", "if", "while", "switch", "catch", "synchronized", "do", "else", "try", "return")
 METHOD = re.compile(r'\b(\w+)\s*\(([^);]*\bString\s+\w+[^);]*)\)\s*\{')
+TABLE = re.compile(r'\b(\w+)\s*=\s*(?:java\.util\.)?List\.of\s*\(')
 LOOP = re.compile(r'\bfor\s*\(\s*(?:final\s+)?String\s+(\w+)\s*:\s*'
                   r'(?:new\s+String\s*\[\]\s*|List\.of|Set\.of)\s*[{(]([^})]*)[})]\s*\)')
 
@@ -136,6 +137,32 @@ def loops(body, reach):
                 continue
             for name in names:
                 found.setdefault(name, set()).add(kind)
+    return found
+
+
+def tables(body, reach):
+    """Per component, the reads a loop over a constant list of records performs on each of them.
+
+    A list of records pairing a component name with what it feeds is walked by a loop whose variable
+    is the record, and the call reading the component is handed one of the record's accessors. The
+    records name the components and the loop body decides how widely each of them is read.
+    """
+    found = {}
+    for table in TABLE.finditer(body):
+        names = re.findall(r'"(minecraft:[^"]+)"', body[table.end():body.index(";", table.end())])
+        if not names:
+            continue
+        loop = re.compile(r'\bfor\s*\(\s*(?:final\s+)?\w+\s+(\w+)\s*:\s*%s\s*\)'
+                          % re.escape(table.group(1)))
+        for match in loop.finditer(body):
+            inner = block(body, match.end())
+            for kind, calls in reach:
+                if not any(re.search(r'%s\s*%s\.\w+\(\)\s*[,)]' % (re.escape(call),
+                                                                  re.escape(match.group(1))), inner)
+                           for call in calls):
+                    continue
+                for name in names:
+                    found.setdefault(name, set()).add(kind)
     return found
 
 
@@ -237,8 +264,9 @@ def main():
 
     through_loops = {}
     for body in bodies:
-        for name, kinds in loops(body, reach).items():
-            through_loops.setdefault(name, set()).update(kinds)
+        for found in (loops(body, reach), tables(body, reach)):
+            for name, kinds in found.items():
+                through_loops.setdefault(name, set()).update(kinds)
 
     markers = marker_names()
 

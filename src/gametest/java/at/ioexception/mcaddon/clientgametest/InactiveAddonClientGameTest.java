@@ -28,15 +28,16 @@ import java.util.TreeSet;
  * A world opened while the test pack is outside the active set holds nothing of it, and the same
  * world settings with the pack active hold all of it.
  *
- * Fabric keeps the pack's nether biomes and its end biome for the life of the process and resolves
- * them as a world builds its nether and end, so without the pack's data pack such a world would not
- * load, and `tp:glade` replaces a share of the overworld's plains. What is read back is the possible
- * biomes of all three dimensions, the tag the pack's script
+ * `tp:glade` replaces a share of the overworld's plains and the two nether biomes a share of the
+ * nether's, each through its `minecraft:replace_biomes`. `tp:smoulder` states only
+ * `minecraft:multinoise_generation_rules` and `tp:hush` is an end biome, and Bedrock generates
+ * neither, so they are never among the possible biomes. What is read back is the possible biomes of
+ * all three dimensions, the tag the pack's script
  * puts on a villager it sees spawn, and the `tp:lamp` ore its feature rule places round the spawn.
  */
 public final class InactiveAddonClientGameTest implements FabricClientGameTest {
     private static final String NAMESPACE = "tp";
-    private static final Set<String> BIOMES = Set.of("tp:cinder_wastes", "tp:soot_fields", "tp:hush", "tp:glade");
+    private static final Set<String> BIOMES = Set.of("tp:cinder_wastes", "tp:soot_fields", "tp:glade");
     private static final String SEEN = "tp:spawn_seen";
     private static final int SCRIPT_TICKS = 60;
     private static final int REACH = 2;

@@ -1,5 +1,5 @@
 {
-  "format_version": "1.21.110",
+  "format_version": "1.26.0",
   "minecraft:biome": {
     "description": {
       "identifier": "tp:soot_fields"
@@ -20,8 +20,24 @@
         "grass": "#8c5a3c",
         "foliage": "#5c3a28"
       },
+      "minecraft:replace_biomes": {
+        "replacements": [
+          {
+            "dimension": "minecraft:nether",
+            "targets": [
+              "soulsand_valley",
+              "basalt_deltas"
+            ],
+            "amount": 0.6,
+            "noise_frequency_scale": 1.0
+          }
+        ]
+      },
       "minecraft:tags": {
-        "tags": ["nether", "soot"]
+        "tags": [
+          "nether",
+          "soot"
+        ]
       }
     }
   }

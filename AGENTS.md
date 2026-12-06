@@ -897,13 +897,15 @@ These are the checks it runs, and what each one catches:
   `minecraft:destruction_particles` names `lamp_on`, and the name of the lamp's item, which from
   1.21.2 is the block's only because `Platform.blockItemProperties` asks for the block's key.
 
-  The worldgen side is four biomes, five features and two rules. The overworld biome, `tp:glade`,
+  The worldgen side is five biomes, five features and two rules. The overworld biome, `tp:glade`,
   carries the components a Java biome has a field for and three it has none of, so both halves of the
   reporting path run, and a `minecraft:replace_biomes` taking half of the plains, which
   `PackBiomeClientGameTest` finds at the surface of a normal world. It carries no `forest` tag, so the
-  bloom rule's torchflowers stay in Java's forests. The two nether biomes, `tp:cinder_wastes` and `tp:soot_fields`, are
-  added to the list the nether searches and are the ones a player can stand in. The end biome,
-  `tp:hush`, is added to the end's highlands. The features cover
+  bloom rule's torchflowers stay in Java's forests. The two nether biomes, `tp:cinder_wastes` and `tp:soot_fields`, take
+  shares of the nether's biomes through `minecraft:replace_biomes` and are the ones a player can
+  stand in; each also keeps a `minecraft:multinoise_generation_rules` Bedrock ignores. `tp:smoulder`
+  states only that component and `tp:hush` is an end biome, so neither generates, which
+  `InactiveAddonClientGameTest` asserts. The features cover
   every kind that converts, and one of them wraps another in a scatter, which is what makes the
   placement chain more than one link. The `mark*` features and `tp:turned_pumpkin` are placed by
   `FeatureGameTests` with `place feature` and read back block by block: a grid walked in the order
@@ -2366,9 +2368,12 @@ Mojang's geometry is not committed, so that list is the one place this knowledge
   **The `read` column ranks the work rather than deciding it.** `elsewhere` means only that no
   recognised call names that literal.
 
-  **Two indirections are worked out rather than listed.** A name walked over in a `new String[]` or
-  a `List.of` is read through the loop's own variable, so the line carrying the name carries no call
-  and the line carrying the call carries no name; the loop body decides for every name in the list.
+  **Three indirections are worked out rather than listed.** A name walked over in a `new String[]`
+  or a `List.of` is read through the loop's own variable, so the line carrying the name carries no
+  call and the line carrying the call carries no name; the loop body decides for every name in the
+  list. A constant `List.of` of records naming components, walked by a loop that hands one of the
+  record's accessors to a recognised call, reads every name in it the same way:
+  `AddonEntity.STATED_ATTRIBUTES` is how `minecraft:knockback_resistance` is read live.
   And a helper taking the name as a parameter and handing it to one of the recognised calls reads it
   exactly as widely, so `raise("minecraft:on_hurt", ...)` is a live read that looks like a bare
   string. Each such helper is found by its own parameter reaching a recognised call inside its body,
@@ -2611,12 +2616,18 @@ fields with one line each and the Bedrock wiki adds nothing, so these are decide
 - `minecraft:is_experimental` stays reported. It has no published fields, and Java has no Bedrock
   experiment toggle to ask.
 
-## Pack biomes in the overworld
+## Pack biomes in the overworld and the nether
 
-Bedrock places a pack's biome in the overworld only through `minecraft:replace_biomes` (the Bedrock
-wiki's biome page: `minecraft:overworld_generation_rules` "does nothing for custom biomes"), so that
-is what is read, and an overworld biome without it is not generated or reported. From Mojang's
-1.26.0 schema a replacement may name `minecraft:nether` as well. `BiomeReplacement` reads an entry;
+Bedrock places a pack's biome only through `minecraft:replace_biomes`, so that is what is read, and
+a biome without it is not generated or reported. Sources: the Bedrock wiki's biome page calls it
+"the only way to make a custom biome generate" and says `minecraft:overworld_generation_rules` and
+`minecraft:multinoise_generation_rules` do "nothing for custom biomes" (its page before September
+2026 already said custom biomes cannot generate through the multinoise rules, since 1.16.210, and
+that the End "does not allow for either adding new biomes or removing the default one"). Mojang's
+1.26.0 schema and `doc_modules/biomes.json` let a replacement name only `minecraft:overworld` or
+`minecraft:nether`, so a pack biome never generates in the end; Bedrock's end is one biome with
+nothing to replace. A nether biome's tags and multinoise rules therefore place nothing, and neither
+the nether's parameter list nor the end's highlands take a pack biome. `BiomeReplacement` reads an entry;
 `BiomeReplacements` keeps every entry by its Java target and resolves them per biome source;
 `MultiNoiseBiomeSourceMixin` swaps the biome `getNoiseBiome` chose and adds the replacements to
 `collectPossibleBiomes`, which Java's feature placement and structure checks read. Every multi-noise
@@ -2914,7 +2925,7 @@ burn time and its composting chance are files in the converted data pack (`minec
 recipes and `context_int_provider` entries the item's components name), so they follow the active
 set by the pack being offered and change on the reload an activation runs. An add-on registered and not
 active is dormant: its entries stay registered with their last definitions and nothing offers it.
-Spawn rules, feature rules and the nether and end biome lists are registered once for the installed
+Spawn rules, feature rules and biome replacements are registered once for the installed
 set and asked as each world loads whether their add-on is active, as the next paragraphs say.
 Before 26 the model bakery asks for a model for every registered item and block, so
 `ModelBakeryMixin` and `BlockStateModelLoaderMixin` leave out what `ActiveAddons.isDormant` names;
@@ -2928,13 +2939,10 @@ scripts (`ServerHooks.start`), the pack structures and the script gametest struc
 `ActiveAddons.active()`. `/mcaddon packs` and the resource pack listing of `ServerAdmin` stay on the
 installed set, since they describe what a server holds and can hand out. `ActiveAddons.isActive(set)`
 compares converted roots, so a resolved subset equals the active set whichever object carries it.
-Fabric holds every nether and end biome `AddonWorldgen` hands it for the life of the process and
-resolves each one as a world builds its nether and end, which fails with `Unbound values in
-registry ... worldgen/biome` when the add-on's data pack is not offered. `NetherBiomeDataMixin`
-leaves such a biome out of the nether's parameter list, and `TheEndBiomeOverridesMixin` leaves it
-out of the end's biome set and resolves it as the biome it replaces, because Fabric's weighted
-pickers cannot drop an entry. Both ask `AddonWorldgen.isDormant`, which is false for a biome no
-add-on placed. An add-on item's component naming an entry of the add-on's data pack is built so
+No pack biome is handed to Fabric's nether or end lists, which Fabric would hold for the life of
+the process and resolve as every world builds its nether and end, failing with `Unbound values in
+registry ... worldgen/biome` for a dormant add-on. A replacement finds its biome through the
+world's own registry and so places nothing for an add-on outside the active set. An add-on item's component naming an entry of the add-on's data pack is built so
 it is left off when the entry is missing: from 26 every component is built again on each data
 load, and a lookup that throws ends the load. `Platform.jukeboxPlayable` is the one such component
 today. `InactiveAddonClientGameTest` opens a world with the test pack inactive and finds none of
