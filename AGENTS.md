@@ -3265,6 +3265,79 @@ searching test reaches.
 A pushed `v*` tag runs `.github/workflows/release.yml`, which builds the jars, makes the GitHub release and then runs `tools/release/modrinth.py` to publish each jar to Modrinth.
 The repository secret `MODRINTH_TOKEN` must hold a Modrinth token with the read-project, read-version, create-version and write-version scopes. The read scopes are needed while the project is a draft. `--dry-run` prints the requests without a token.
 
+## Primitive shapes
+
+`world.primitiveShapesManager` adds `TextPrimitive`s, the one shape `@minecraft/server` 2.9.0 and
+2.10.0 publish. The script side (`minecraft_server.js`) keeps each shape's fields and hands the whole
+description to `script/surface/Shapes` (`bridge.shapes`) whenever one changes. `Shapes` counts
+durations down and, at the end of every script tick, sends each player the shapes that player may
+see as one `primitive_shapes` instruction (`bedrock/shape/ShownText`), only when the set differs
+from the last one sent. A shape is for a player when `visibleTo` is empty or names them, its
+dimension is none or theirs and the entity it is attached to stands in their level. Text is built
+per player through `script/RawMessage`, so a `translate` is read in the client's language and a `*`
+score is the reader's. `client/render/PlayerShapes` draws the set from Fabric's
+`LevelRenderEvents.COLLECT_SUBMITS`. `ShapesClientGameTest` reads it back through
+`Submitted.shapes()` and the bystander's queue.
+
+Mojang publishes the members and not these, so they are decided here:
+
+- `maxShapes` is 1000. `addText` raises `PrimitiveShapeError` when the world holds that many, and
+  when the shape is already added. A shape whose time ran out may be added again.
+- A shape is drawn the way Java draws a name tag: full brightness, a font pixel 0.025 blocks at a
+  `scale` of 1, centred on its location, the lines of the text stacked and centred, and a plate one
+  font pixel wider than the text all round. The default plate is Java's name tag plate, black at a
+  quarter alpha. The default `color` is opaque white.
+- `depthTest` false draws in Java's see-through text mode; true draws the text with polygon offset
+  and the plate tested against depth.
+- `useRotation` false faces the camera. True turns the text by yaw about Y, then pitch about X, then
+  roll about Z, in degrees, with yaw 0 facing south and positive pitch tilting it down, as an entity's
+  angles do. Seen from behind it is drawn turned half a circle so it reads the right way round;
+  `backfaceVisible` and `textBackfaceVisible` false leave out the plate or the text from that side.
+- With `maximumRenderDistance` unset a shape is drawn out to the client's render distance.
+- Setting `timeLeft` starts the count down again from that many seconds, and `totalTimeLeft` is
+  then that number. Undefined takes the duration away.
+- `scale` outside -1000 to 1000 and a negative `maximumRenderDistance` raise
+  `PropertyOutOfBoundsError`. `setText` raises `RawMessageError` for anything but a string or an
+  object. No length limit is published, so none is applied.
+- An attached shape's location is the offset from the entity's feet. While that entity is not in a
+  player's level the shape is not sent to that player.
+
+## Server sound definitions
+
+A behaviour pack's `sounds/sound_definitions.json` holds `minecraft:server_sound_definitions`, an
+array Mojang's beta schemas (`metadata/json_schemas/server/sound/beta/`) and the Bedrock wiki's
+"Server Sound Definitions" page describe. It shares only its name with the resource pack's index.
+`bedrock.behaviour.ServerSoundDefinition` reads it for every behaviour pack as the scripts start,
+keyed by `sound_event_name` in lower case (the wiki says the name matches without case), a later
+pack replacing an earlier one. `script.surface.Sounds` plays a script's sounds and hands the
+definitions to `world.soundDefinitionRegistry`. Decided where nothing is published:
+
+- **Only a definition gives a sound a length.** Mojang's `duration_info` is "server-authoritative
+  duration metadata" and the wiki says without it the game does not know when the sound ends, so no
+  Ogg file is measured. Vanilla ships no server definitions and a definition must name a namespaced
+  event, so Java's own sounds carry none either, and a dedicated server needs no client assets.
+- **The clock lives in the script runtime.** `SoundClock` in `minecraft_server.js` counts a
+  `game_time` length in server ticks, twenty to the second, so it stops while the server stops, and a
+  `real_time` length on the wall clock. `getPlaybackPosition` stops at the length.
+- **`broadcast_range` replaces Java's reach** for a sound a dimension plays: every player in the
+  dimension within that distance across (height left out) and no more chunks away than the server's
+  view distance hears it. Without one, Java's own reach (`SoundEvent.getRange`) decides, as
+  `Level.playSound` does.
+- **`soundCompleted` fires only for a length that ran out**, on the first script tick at or past it
+  (`completeSounds`), as Microsoft's page for the event says ("a sound thats declared duration
+  elapsed"). A stopped sound raises nothing and its `isActive` is false from the stop on.
+- **`stop` reaches the players the sound was sent to.** Each play hands back their ids, and the
+  instance sends each of them Java's stop packet for the event under `SoundSource.NEUTRAL`, which is
+  what a script's sounds play under. Java's client stops by name and source, so every copy of the
+  event on that client stops, also one another instance played.
+- **A filter** (`getDefinitions`) asks every field it states. A list holds when one of its words is
+  among the definition's, without case. A length bound refuses a definition stating no length.
+
+`ScriptGameTests.aScriptReadsTheServerSoundDefinitions`, `aSoundWithADurationRunsOutOnTheServerClock`,
+`aStoppedSoundStopsOnItsClientsAndNeverCompletes` and `aBroadcastSoundCarriesOnlyAsFarAsItsDefinitionSays`
+read the test pack's three definitions back. `KeeperGoalGameTests.Listener` records the stop packets
+a player is sent.
+
 ## Script and entity details worth knowing
 
 - `minecraft:entity_spawned` runs once per entity: `AddonState.firstAnnouncement` records it, and `ServerHooks.announce` raises it from the load event.
@@ -3277,6 +3350,124 @@ The repository secret `MODRINTH_TOKEN` must hold a Modrinth token with the read-
 - The census scripts need `scratchpad/bedrock` in the worktree and run without `python -I`, because they import each other.
 - A script's `addRider` asks only the vehicle (`Rides.hasRoom`) and then seats the rider by force, as `/ride` does. Java's own boarding refuses a rider for three seconds after it last got off, and Villager News takes each new villager off its vehicle, seats it on an entity of its own and puts it back in one tick. `ScriptGameTests.aScriptMovesAPigFromOneMinecartToAnotherAtOnce` holds it.
 - A script's `teleport` of a rider onto the spot where it already is keeps it seated and only turns it; Java's teleport always ends a ride. Mojang publishes nothing on a rider's script teleport. Villager News holds a speaking villager still by teleporting it onto its own position every tick, also while it sits in a minecart, and its minecart chatter needs the villager to stay in. A teleport anywhere else still ends the ride, as Bedrock's `/tp` does. `ScriptGameTests.aScriptHoldingARiderInPlaceLeavesItSeated` holds it.
+
+## Script errors
+
+Every error class `@minecraft/server` publishes with data carries it: a `reason`, a book error's
+`pageIndex`, an invalid entity error's `id` and `type`, an invalid item stack error's `itemType`.
+Where the bridge throws them:
+
+- **An entity that has gone.** The members Mojang's type definitions mark as throwing
+  `InvalidEntityError` (56 on `Entity`, 5 on `Player`) are wrapped by `throwsWhenGone`, which asks
+  `entityExists` first: the entity is in no loaded level and in no pending spawn. A dead mob still
+  lying there exists. `isValid` keeps its own answer, which also asks whether the entity is alive.
+  The entity's type is kept from when its wrapper was made, so the error names it once it has gone.
+  Fabric's unload event fires after the level has dropped the entity from its index, so
+  `ScriptBridge.whileLeaving` holds it while `beforeEvents.entityRemove` runs, when Bedrock still
+  counts it valid.
+- **A book.** The limits are the ones Mojang's documentation states: 256 characters a page (a raw
+  message counted as its JSON), 50 pages, 16 characters of title. `setPageContent` and `insertPage`
+  past the end fill the gap with empty pages, as documented; `removePage` past the end does nothing.
+- **Names.** A custom command, a command enum, a block or item custom component and a script event
+  id need a namespace, and may not use `minecraft` (`NamespaceNameError`). The aim assist ids need a
+  namespace only, since Mojang names none disallowed there.
+- **The command registry.** `AlreadyRegistered` for a name registered twice, `EnumDependencyMissing`
+  for an `Enum` parameter whose name no enum registered before it carries, and `RegistryInvalid`
+  outside the startup event. `NamespaceMismatch` and `ParameterLimit` are never thrown: Mojang
+  publishes no parameter limit, and every pack shares one copy of the module, so a registration
+  cannot be told apart by add-on there.
+- `ContainerRulesError`, `CustomComponentNameError` and `InvalidItemStackError` are built with their
+  data and thrown nowhere, since nothing behind them exists here: container rules are not read, and
+  an item stack is never invalid.
+
+`ScriptGameTests.anErrorCarriesWhatBedrockPutsOnIt` reads each back through `tp:errors`.
+
+## Simulated players
+
+`Test.spawnSimulatedPlayer` joins a `ServerPlayer` through a connection whose far end is an
+`EmbeddedChannel`, the way Mojang's mock players join, and `script/surface/SimulatedPlayers` drives
+it once per script tick. A server player moves only on its client's word, so the tick sets the inputs
+a client would send (`xxa`, `zza`, jumping, sprinting) and calls `doTick`, which runs Java's own player
+movement over them. Mojang publishes the members and their one line each. Decided here:
+
+- `speed` scales the walking input, so 1 is a walking pace. `move` walks along the test's axes and
+  `moveRelative` along the player's facing until `stopMoving`; `moveToLocation` and `moveToBlock`
+  walk a straight line and stop within a quarter block.
+- `breakBlock` starts breaking and sends the finish once the block's destroy progress over the ticks
+  spent reaches one, as a client does. "Solid" is `isSolidRender`.
+- `useItem` puts a copy of the stack in the main hand for the use and puts the hand back, which is
+  what "does not consume the item" asks.
+- A look with no duration is `Instant`. `Continuous` follows the target every tick and `UntilMove`
+  until the next move order.
+- `swim` sprints while in water, which is when Java swims. `chat` broadcasts the line as the
+  player's chat.
+- The players leave when the test settles and when the scripts stop.
+- `navigate*` stays reported: Java's path finders belong to mobs. `startBuild` and `stopBuild` stay
+  reported: Java has nothing like Bedrock's build mode.
+
+`ScriptGameTests.aSimulatedPlayerDoesWhatItsTestAsks` runs the test pack's `tp:simulated`.
+
+## Script events Java has no moment for
+
+- **`entityUpgrade`** names a data driven upgrade. Mojang's entity schema lists an `upgrades` key
+  beside `components` and `events` as "Dynamic value" and nothing more, no vanilla entity writes one,
+  and no other published material describes it, so nothing can raise it.
+- **`playerEmote`** names a persona emote. Java has no emotes.
+- **`playerInputModeChange`.** A Java client has a keyboard and a mouse only. The 26.2 and 26.3
+  client jars have no touchscreen option and no controller input, so the mode never changes and
+  `InputInfo.lastInputModeUsed` answers `KeyboardAndMouse`
+  (`ScriptGameTests.aPlayersInputModeIsTheKeyboardAndMouse`).
+
+## A block's store carried on an item
+
+`ItemBlockDynamicPropertiesComponent` (`minecraft:block_actor_dynamic_properties`, the name Mojang's
+bindings map it to) is on a stack whose item places a block that keeps a store (`placesStore` in
+`Items.describe`). Its values live in the stack's custom data under `mcaddon_block_properties`, beside
+the stack's own dynamic properties, and `AddonBlock.setPlacedBy` writes them into the placed block's
+store. Mojang publishes only the three members. Decided here: breaking the block forgets its store as
+before and drops an item carrying nothing, and a stack carrying values stacks only with stacks
+carrying the same, which is Java's custom data rule.
+`ScriptGameTests.aBlockPlacedFromAnItemKeepsTheStoreTheItemCarried` reads it back.
+
+## Locator bar waypoints
+
+`script/surface/Waypoints` holds every waypoint a script made and each player's locator bar. A
+waypoint is tracked on the client under a UUID of its own through `ClientboundTrackedWaypointPacket`
+as a position waypoint, sent only to the players whose bar holds it. `ScriptHost.tick` calls
+`Waypoints.send` after the scripts' tick: for each player it works out what that player sees of each
+waypoint on their bar and sends a track, an update or an untrack for what changed. A new connection
+for the same player (a rejoin) is sent everything again. Java's own player waypoints and the
+`locatorBar` game rule are left alone. A script's waypoints are sent whatever the rule says, since Bedrock's `playerWaypoints` rule covers only the player waypoints.
+
+Each of Bedrock's four `WaypointTexture`s is a waypoint style of this mod's own
+(`assets/mcaddon/waypoint_style/<name>.json`, one sprite each under
+`textures/gui/sprites/hud/locator_bar_dot/`, painted here, white so the colour tints them). Java picks
+a style's sprite by distance on the client, so the selector is evaluated on the server instead: the
+first bound in list order whose `lowerBound` the distance is past and whose `upperBound` it is not past
+picks the style, and a distance no bound holds hides the waypoint. Decided here where Mojang publishes
+nothing:
+
+- `maxCount` is 64.
+- A waypoint shows only to a player in the same dimension as it.
+- A waypoint with no `color` sends Java no colour, so the client colours it from its id, as Java does
+  for players.
+- A selector is refused (`InvalidWaypointTextureSelectorError`) with more than 16 bounds, a bound
+  below 0, or an `upperBound` under its `lowerBound`.
+- `remove()` makes the waypoint invalid for good, as `InvalidWaypointError`'s documentation says, so
+  it cannot be added again.
+- The entity rules hide an entity waypoint while the entity is sneaking (`isShiftKeyDown`),
+  invisible or dead. `showHidden` false hides a player whose `waypoint_transmit_range` is 0, which is
+  what Java's carved pumpkin and mob heads do through `Waypoint.WAYPOINT_TRANSMIT_RANGE_HIDE_MODIFIER`.
+- Every pack shares one bridge, so every pack sees and changes every waypoint on a bar.
+
+A `CustomTexture` names a picture in a resource pack, and Java draws a waypoint only from a sprite
+its styles name, so such a bound is drawn with Java's `minecraft:default` style and reported as
+`WaypointTextureBounds.texture (CustomTexture)`.
+
+`ScriptGameTests.aScriptsWaypointsReachOnlyTheBarTheyWereAddedTo` joins two players over connections
+whose far ends are queues and applies each waypoint packet to a `TrackedWaypointManager` of its own,
+the way a client does, while the test pack's `tp:waypoint` probe adds, moves, recolours and disables
+waypoints.
 
 ## Random look around
 

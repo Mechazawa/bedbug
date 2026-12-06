@@ -42,6 +42,9 @@ public final class Containers extends Surface {
     /** Where a pack's own per-item values live on the stack, as one JSON object of primitives. */
     private static final String PROPERTIES_KEY = "mcaddon_properties";
 
+    /** The store an item hands the block it places, kept the same way. */
+    private static final String BLOCK_PROPERTIES_KEY = "mcaddon_block_properties";
+
     public Containers(MinecraftServer server, ScriptCoverage coverage) {
         super(server, coverage);
     }
@@ -287,7 +290,8 @@ public final class Containers extends Surface {
         JsonArray lore = new JsonArray();
         lore(stack).forEach(lore::add);
         item.add("lore", lore);
-        item.add("properties", properties(stack));
+        item.add("properties", properties(stack, PROPERTIES_KEY));
+        item.add("blockProperties", properties(stack, BLOCK_PROPERTIES_KEY));
 
         JsonObject book = book(stack);
         if (book != null) item.add("book", book);
@@ -295,7 +299,7 @@ public final class Containers extends Surface {
     }
 
     /** The stack the JSON describes, built on `present` when that already holds the same item. */
-    private static ItemStack stack(String itemJson, ItemStack present) {
+    static ItemStack stack(String itemJson, ItemStack present) {
         if (itemJson == null || itemJson.isBlank()) return ItemStack.EMPTY;
 
         JsonObject item = JsonParser.parseString(itemJson).getAsJsonObject();
@@ -317,8 +321,11 @@ public final class Containers extends Surface {
         }
         setLore(built, lore);
 
-        setProperties(built, item.has("properties") && item.get("properties").isJsonObject()
+        setProperties(built, PROPERTIES_KEY, item.has("properties") && item.get("properties").isJsonObject()
             ? item.getAsJsonObject("properties") : new JsonObject());
+        setProperties(built, BLOCK_PROPERTIES_KEY,
+            item.has("blockProperties") && item.get("blockProperties").isJsonObject()
+                ? item.getAsJsonObject("blockProperties") : new JsonObject());
 
         if (item.has("book") && item.get("book").isJsonObject()) {
             setBook(built, item.getAsJsonObject("book"));
@@ -326,16 +333,21 @@ public final class Containers extends Surface {
         return built;
     }
 
-    private static JsonObject properties(ItemStack stack) {
-        String stored = storedProperties(stack);
+    /** The store the stack hands the block placed from it, by name. */
+    public static JsonObject blockProperties(ItemStack stack) {
+        return properties(stack, BLOCK_PROPERTIES_KEY);
+    }
+
+    private static JsonObject properties(ItemStack stack, String key) {
+        String stored = storedProperties(stack, key);
         if (stored.isBlank()) return new JsonObject();
 
         JsonElement parsed = JsonParser.parseString(stored);
         return parsed.isJsonObject() ? parsed.getAsJsonObject() : new JsonObject();
     }
 
-    private static void setProperties(ItemStack stack, JsonObject values) {
-        storeProperties(stack, values.size() == 0 ? "" : values.toString());
+    private static void setProperties(ItemStack stack, String key, JsonObject values) {
+        storeProperties(stack, key, values.size() == 0 ? "" : values.toString());
     }
 
     // Everything below moved between the supported versions and belongs in Platform once the rest of
@@ -504,35 +516,35 @@ public final class Containers extends Surface {
         *///?}
     }
 
-    private static String storedProperties(ItemStack stack) {
+    private static String storedProperties(ItemStack stack, String key) {
         //? if >=26 {
         return stack.getOrDefault(net.minecraft.core.component.DataComponents.CUSTOM_DATA,
-            net.minecraft.world.item.component.CustomData.EMPTY).copyTag().getStringOr(PROPERTIES_KEY, "");
+            net.minecraft.world.item.component.CustomData.EMPTY).copyTag().getStringOr(key, "");
         //?} else if >=1.21 {
         /*return stack.getOrDefault(net.minecraft.core.component.DataComponents.CUSTOM_DATA,
-            net.minecraft.world.item.component.CustomData.EMPTY).copyTag().getString(PROPERTIES_KEY);
+            net.minecraft.world.item.component.CustomData.EMPTY).copyTag().getString(key);
         *///?} else {
         /*net.minecraft.nbt.CompoundTag tag = stack.getTag();
-        return tag == null ? "" : tag.getString(PROPERTIES_KEY);
+        return tag == null ? "" : tag.getString(key);
         *///?}
     }
 
-    private static void storeProperties(ItemStack stack, String values) {
+    private static void storeProperties(ItemStack stack, String key, String values) {
         //? if >=1.21 {
         net.minecraft.world.item.component.CustomData.update(
             net.minecraft.core.component.DataComponents.CUSTOM_DATA, stack, tag -> {
                 if (values.isEmpty()) {
-                    tag.remove(PROPERTIES_KEY);
+                    tag.remove(key);
                 } else {
-                    tag.putString(PROPERTIES_KEY, values);
+                    tag.putString(key, values);
                 }
             });
         //?} else {
         /*if (values.isEmpty()) {
-            if (stack.getTag() != null) stack.getTag().remove(PROPERTIES_KEY);
+            if (stack.getTag() != null) stack.getTag().remove(key);
             return;
         }
-        stack.getOrCreateTag().putString(PROPERTIES_KEY, values);
+        stack.getOrCreateTag().putString(key, values);
         *///?}
     }
 }

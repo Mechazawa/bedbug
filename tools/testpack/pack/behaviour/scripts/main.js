@@ -26,12 +26,13 @@
 
 import {
     BlockPermutation, BlockVolume, CameraShakeType, CatmullRomSpline, CloneMode, EasingType, EntityAttachPoint,
-    HudElement, HudVisibility, ItemStack, system, world,
+    EntityWaypoint, HudElement, HudVisibility, ItemStack, LocationWaypoint, system, TextPrimitive, WaypointTexture,
+    world,
 } from "@minecraft/server";
 import {
     ActionFormData, CustomForm, MessageFormData, ModalFormData, ObservableBoolean, ObservableNumber, ObservableString,
 } from "@minecraft/server-ui";
-import { register } from "@minecraft/server-gametest";
+import { register, SimulatedPlayer } from "@minecraft/server-gametest";
 import { weighTheProbe } from "./weigh.js";
 import { dedicatedServer, deopPlayer, opPlayer, secrets, SecretString, variables } from "@minecraft/server-admin";
 
@@ -340,6 +341,70 @@ world.afterEvents.packSettingChange.subscribe(({ settingName, settingValue }) =>
     world.getPlayers().forEach(player => player.addTag(`tp:setting_heard_${settingName.slice(3)}_${settingValue}`));
 });
 
+// `/scriptevent tp:sound_definitions` asks the registry for the pack's server sound definitions, all
+// of them and through each kind of filter, and tags the player with each count and with what the
+// chime's definition says.
+function readTheSoundDefinitions(player) {
+    const registry = world.soundDefinitionRegistry;
+    const counts = {
+        all: registry.getDefinitions(),
+        long: registry.getDefinitions({ minDuration: 10 }),
+        short: registry.getDefinitions({ maxDuration: 10 }),
+        calm: registry.getDefinitions({ genres: ["CALM"] }),
+        titled: registry.getDefinitions({ titles: ["spritechime"], artists: ["Testpack"] }),
+        kind: registry.getDefinitions({ tags: { KIND: ["HIT", "chime"] } }),
+    };
+    Object.entries(counts).forEach(([name, found]) => player.addTag(`tp:sounddefs_${name}_${found.length}`));
+    const chime = counts.all.find(definition => definition.soundEventId === "tp:sprite.chime");
+    player.addTag(`tp:sounddef_chime_${chime?.durationInfo?.duration}_${chime?.musicInfo?.title}`
+        + `_${chime?.tags?.mood?.join(",")}_${chime?.tags?.kind}`);
+}
+
+// `/scriptevent tp:sound_play` plays the chime, whose definition gives it a second of game time, to
+// the player, and `tp:sound_check` tags the player with how far into that second it is. Once the
+// second is up the player is tagged with whether the chime was still active as it completed.
+// `tp:sound_stop` plays the chime to the player and where the player stands, and stops both at once.
+let chime;
+const awaitedSounds = new Map();
+
+world.afterEvents.soundCompleted.subscribe(({ soundInstanceId }) => {
+    const awaited = awaitedSounds.get(soundInstanceId);
+    if (awaited === undefined) return;
+    awaitedSounds.delete(soundInstanceId);
+    awaited.player.addTag(`tp:sound_completed_${awaited.label}_${awaited.sound.durationInfo?.isActive}`);
+});
+
+function awaitSound(player, label, sound) {
+    awaitedSounds.set(sound.id, { player, label, sound });
+    return sound;
+}
+
+function stopTheChimes(player) {
+    const sounds = [player.playSound("tp:sprite.chime"),
+        player.dimension.playSound("tp:sprite.chime", player.location)];
+    sounds.forEach(sound => awaitSound(player, "stopped", sound).stop());
+    player.addTag(`tp:sound_stopped_${sounds.map(sound => sound.durationInfo?.isActive).join("_")}`);
+}
+
+function playTheChime(player) {
+    chime = awaitSound(player, "chime", player.playSound("tp:sprite.chime"));
+    player.addTag(`tp:sound_duration_${chime.durationInfo?.duration}_${chime.durationInfo?.isActive}`);
+}
+
+function checkTheChime(player) {
+    const position = chime?.durationInfo?.getPlaybackPosition() ?? -1;
+    const stage = position >= 1 ? "end" : position > 0 ? "midway" : "start";
+    player.addTag(`tp:sound_check_${chime?.durationInfo?.isActive}_${stage}`);
+}
+
+// `/scriptevent tp:sound_broadcast` plays the wand's hit, whose definition carries it three blocks
+// across, a block east of the player and six blocks east.
+function broadcastTheHit(player) {
+    const { x, y, z } = player.location;
+    player.dimension.playSound("tp:wand.hit", { x: x + 1, y, z });
+    player.dimension.playSound("tp:wand.hit", { x: x + 6, y, z });
+}
+
 // `/scriptevent tp:board` seats a sprite in the empty boat nearest the player through the boat's own
 // `minecraft:rideable`, the way a pack moves a model of its own into the boat a villager boarded.
 function boardTheBoat(player) {
@@ -444,9 +509,77 @@ system.afterEvents.scriptEventReceive.subscribe(event => {
         case "tp:item_tags": askItemTags(player); break;
         case "tp:pack_settings": readThePackSettings(player); break;
         case "tp:vector_property": keepAVector(player); break;
+        case "tp:errors": readTheErrors(player); break;
+        case "tp:input_mode": player.addTag(`tp_input_${player.inputInfo.lastInputModeUsed}`); break;
+        case "tp:carry_store": carryAStore(player); break;
+        case "tp:placed_store": readThePlacedStore(player, event.message); break;
+        case "tp:shapes": drawShapes(player, event.message); break;
+        case "tp:waypoint": markTheWay(player, event.message); break;
+        case "tp:sound_definitions": readTheSoundDefinitions(player); break;
+        case "tp:sound_play": playTheChime(player); break;
+        case "tp:sound_check": checkTheChime(player); break;
+        case "tp:sound_broadcast": broadcastTheHit(player); break;
+        case "tp:sound_stop": stopTheChimes(player); break;
         default: break;
     }
 });
+
+// The text primitives `/scriptevent tp:shapes <step>` adds, changes and removes, which the client
+// test reads back off the client. `add` puts up one label for the player alone, one for the
+// bystander alone, one that lasts a second and one riding on the player's head, and tags the player
+// with what the manager answered; `text` rewrites and moves the first; `remove` takes the first away;
+// `clear` takes away the rest.
+const shapes = {};
+
+function drawShapes(player, step) {
+    const manager = world.primitiveShapesManager;
+    const at = (x, y, z) => ({ x: player.location.x + x, y: player.location.y + y, z: player.location.z + z });
+    const failure = (name, call) => {
+        try {
+            call();
+            player.addTag(`tp:shapes_${name}_none`);
+        } catch (error) {
+            player.addTag(`tp:shapes_${name}_${error.constructor.name}`);
+        }
+    };
+    switch (step) {
+        case "add": {
+            shapes.mine = new TextPrimitive(at(0, 2, 3), "tp shape mine");
+            shapes.mine.color = { red: 1, green: 0, blue: 0, alpha: 1 };
+            shapes.mine.backgroundColorOverride = { red: 0, green: 0, blue: 1, alpha: 1 };
+            shapes.mine.depthTest = true;
+            shapes.mine.visibleTo = [player];
+            manager.addText(shapes.mine, player.dimension);
+
+            const bystander = world.getAllPlayers().find(each => each.name === "Bystander");
+            shapes.theirs = new TextPrimitive(at(0, 2, -3), "tp shape theirs");
+            shapes.theirs.visibleTo = bystander === undefined ? [] : [bystander];
+            manager.addText(shapes.theirs);
+
+            shapes.brief = new TextPrimitive(at(3, 2, 0), "tp shape brief");
+            shapes.brief.timeLeft = 1;
+            manager.addText(shapes.brief);
+
+            shapes.worn = new TextPrimitive({ x: 0, y: 2.5, z: 0 }, "tp shape worn");
+            shapes.worn.attachedTo = player;
+            manager.addText(shapes.worn);
+
+            player.addTag(`tp:shapes_max_${manager.maxShapes}`);
+            player.addTag(`tp:shapes_brief_total_${shapes.brief.totalTimeLeft}`);
+            player.addTag(`tp:shapes_listed_${manager.getShapes().length}`);
+            failure("again", () => manager.addText(shapes.mine));
+            failure("scale", () => { shapes.worn.scale = 2000; });
+            break;
+        }
+        case "text":
+            shapes.mine.setText({ rawtext: [{ text: "tp shape " }, { text: "changed" }] });
+            shapes.mine.setLocation(at(0, 3, 3));
+            break;
+        case "remove": shapes.mine.remove(); break;
+        case "clear": manager.removeAll(); break;
+        default: break;
+    }
+}
 
 // `/scriptevent tp:item_tags` asks stacks about Bedrock's vanilla item tags and tags the player with
 // each answer: a sign is a `minecraft:sign` and an axe a `minecraft:is_axe`, and neither is the other.
@@ -486,6 +619,8 @@ function steer(player, scheme) {
 }
 
 world.afterEvents.entitySpawn.subscribe(({ entity, cause }) => {
+    // An entity removed in the tick it spawned in is gone by the time the event arrives.
+    if (!entity.isValid) return;
     if (entity.typeId === "minecraft:cow") entity.addTag("tp:cow_cause_" + cause);
     if (entity.typeId === VILLAGER) entity.addTag("tp:spawn_seen");
     // A pack drawing its own villager dresses it here, from the job, the biome and the face it reads.
@@ -648,6 +783,38 @@ register("tp", "hut_stands", test => {
     .maxTicks(40)
     .tag("tp:commands");
 
+// A simulated player walks across the floor, breaks a block by hand, hits a pig and takes a sword,
+// each read back off the world. The run ends with the player gone, as Bedrock's does.
+register("tp", "simulated", test => {
+    const player = test.spawnSimulatedPlayer({ x: 0, y: 1, z: 2 }, "Simmy");
+    test.assert(player instanceof SimulatedPlayer && player.name === "Simmy", "The player is " + player.name);
+    test.setBlockType("minecraft:dirt", { x: 4, y: 1, z: 0 });
+    const pig = test.spawnWithoutBehaviors("minecraft:pig", { x: 1, y: 1, z: 4 });
+    test.startSequence()
+        .thenExecute(() => player.moveToLocation({ x: 3.5, y: 1, z: 2.5 }))
+        .thenExecuteAfter(40, () => {
+            const at = test.relativeLocation(player.location);
+            test.assert(Math.abs(at.x - 3.5) < 0.5 && Math.abs(at.z - 2.5) < 0.5,
+                "The player walked to " + JSON.stringify(at));
+            player.lookAtBlock({ x: 4, y: 1, z: 0 });
+            test.assert(player.breakBlock({ x: 4, y: 1, z: 0 }), "The player found nothing solid to break.");
+        })
+        .thenExecuteAfter(30, () => {
+            test.assertBlockPresent("minecraft:air", { x: 4, y: 1, z: 0 });
+            test.assert(player.attackEntity(pig), "The player did not swing at the pig.");
+            test.assert(pig.getComponent("minecraft:health").currentValue < 10, "The pig took no damage.");
+            test.assert(player.giveItem(new ItemStack("minecraft:diamond_sword"), true), "The player took no sword.");
+            test.assert(player.getComponent("minecraft:equippable").getEquipment("Mainhand")?.typeId
+                === "minecraft:diamond_sword", "The sword is not in the player's hand.");
+            test.assert(player.jump(), "The player could not jump off the floor.");
+        })
+        .thenExecuteAfter(4, () => test.assert(test.relativeLocation(player.location).y > 1.2,
+            "The player stayed on the floor."))
+        .thenSucceed();
+})
+    .maxTicks(120)
+    .tag("tp:simulated");
+
 let roundsRun = 0;
 register("tp", "fails_the_second_time", test => {
     roundsRun++;
@@ -657,3 +824,116 @@ register("tp", "fails_the_second_time", test => {
     .structureName("tp:hut")
     .maxTicks(40)
     .tag("tp:until_fail");
+
+// What the registry refused while the startup event ran, kept for `tp:errors` to report.
+const refusedAtStartup = [];
+let commandRegistry;
+system.beforeEvents.startup.subscribe(event => {
+    commandRegistry = event.customCommandRegistry;
+    const attempts = {
+        bare: () => commandRegistry.registerEnum("plain", ["a"]),
+        missing_enum: () => commandRegistry.registerCommand(
+            { name: "tp:pick", description: "", permissionLevel: 0, mandatoryParameters: [{ name: "tp:colour", type: "Enum" }] },
+            () => undefined),
+        twice: () => {
+            commandRegistry.registerEnum("tp:shade", ["dark"]);
+            commandRegistry.registerEnum("tp:shade", ["light"]);
+        },
+    };
+    Object.entries(attempts).forEach(([name, attempt]) => {
+        try {
+            attempt();
+        } catch (error) {
+            refusedAtStartup.push(`tp_err_${name}_${error.reason}`);
+        }
+    });
+});
+
+// `/scriptevent tp:errors` makes the surface throw each error that carries data, and tags the
+// player with what each error says: its reason, the page it names, the entity it names.
+function readTheErrors(player) {
+    const tags = [...refusedAtStartup];
+    const refused = (name, attempt, describe) => {
+        try {
+            attempt();
+            tags.push(`tp_err_${name}_none`);
+        } catch (error) {
+            tags.push(`tp_err_${name}_${describe(error)}`);
+        }
+    };
+    const book = new ItemStack("minecraft:writable_book").getComponent("minecraft:book");
+    refused("page", () => book.setPageContent(3, "x".repeat(257)),
+        error => `${error.constructor.name}_${error.reason}_${error.pageIndex}`);
+    refused("pages", () => book.setPageContent(50, "x"), error => `${error.constructor.name}_${error.reason}`);
+    book.setPageContent(2, "third");
+    tags.push(`tp_err_filled_${book.pageCount}_${book.getPageContent(0) === ""}`);
+    refused("title", () => book.signBook("a title far too long", "tp"), error => error.reason);
+    refused("event_bare", () => system.sendScriptEvent("bare", ""), error => error.reason);
+    refused("event_game", () => system.sendScriptEvent("minecraft:hello", ""), error => error.reason);
+    refused("late", () => commandRegistry.registerEnum("tp:late", ["x"]), error => error.reason);
+    const pig = player.dimension.spawnEntity("minecraft:pig", player.location);
+    const id = pig.id;
+    pig.remove();
+    refused("gone", () => pig.location,
+        error => `${error.constructor.name}_${error.type.replace(":", "_")}_${error.id === id}`);
+    tags.forEach(tag => player.addTag(tag));
+}
+
+// `/scriptevent tp:carry_store` puts a lamp carrying a store into the player's first slot, and tags
+// the player with what the stack holds and whether stone, which places no store, has one at all.
+function carryAStore(player) {
+    const lamp = new ItemStack("tp:lamp");
+    lamp.getComponent("minecraft:block_actor_dynamic_properties").set("tp:carried", 9);
+    const container = player.getComponent("minecraft:inventory").container;
+    container.setItem(0, lamp);
+    const held = container.getItem(0).getComponent("minecraft:block_actor_dynamic_properties");
+    player.addTag(`tp_store_held_${held?.get("tp:carried")}`);
+    player.addTag(`tp_store_stone_${new ItemStack("minecraft:stone").hasComponent("minecraft:block_actor_dynamic_properties")}`);
+}
+
+// `/scriptevent tp:placed_store <x> <y> <z>` reads what the block placed there from that lamp keeps.
+function readThePlacedStore(player, message) {
+    const [x, y, z] = message.split(" ").map(Number);
+    const kept = player.dimension.getBlock({ x, y, z }).getComponent("minecraft:dynamic_properties");
+    player.addTag(`tp_store_placed_${kept?.get("tp:carried")}`);
+}
+
+// `/scriptevent tp:waypoint add|move|check|hide` puts a waypoint ten blocks east of the player and
+// one on the pig tagged `tp_beacon` on the player's locator bar, then moves the first two blocks
+// east of where the player stood and turns it green, then reads the bar back, then disables the
+// first. The location waypoint is a square within five blocks and a circle past them.
+const placedWaypoints = new Map();
+
+function markTheWay(player, step) {
+    const east = blocks => ({
+        dimension: player.dimension, x: player.location.x + blocks, y: player.location.y, z: player.location.z,
+    });
+    const bar = player.locatorBar;
+    if (step === "add") {
+        const spot = new LocationWaypoint(east(10), {
+            textureBoundsList: [
+                { lowerBound: 0, upperBound: 5, texture: WaypointTexture.Square },
+                { lowerBound: 5, texture: WaypointTexture.Circle },
+            ],
+        }, { red: 1, green: 0, blue: 0 });
+        const pig = player.dimension.getEntities({ tags: ["tp_beacon"] })[0];
+        const beacon = new EntityWaypoint(pig,
+            { textureBoundsList: [{ lowerBound: 0, texture: WaypointTexture.SmallStar }] }, { showSneaking: false });
+        bar.addWaypoint(spot);
+        bar.addWaypoint(beacon);
+        try {
+            bar.addWaypoint(spot);
+        } catch (error) {
+            player.addTag(`tp:waypoint_again_${error.constructor.name}_${error.reason}`);
+        }
+        placedWaypoints.set(player.id, { spot, beacon });
+    }
+    const { spot, beacon } = placedWaypoints.get(player.id);
+    if (step === "move") {
+        spot.setDimensionLocation(east(2));
+        spot.color = { red: 0, green: 1, blue: 0 };
+    }
+    if (step === "hide") spot.isEnabled = false;
+    player.addTag(`tp:waypoint_${step}_count_${bar.count}`);
+    player.addTag(`tp:waypoint_${step}_beacon_${beacon.isValid}_${bar.hasWaypoint(beacon)}`);
+}

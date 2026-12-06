@@ -226,6 +226,11 @@ public final class AddonState {
         put(blockDynamic.computeIfAbsent(block, key -> new LinkedHashMap<>()), name, value);
     }
 
+    /** Fills a block's store from the values an item carried as JSON, the way a saved store is read. */
+    public void setBlockProperties(String block, JsonObject values) {
+        values.entrySet().forEach(entry -> setBlockProperty(block, entry.getKey(), value(entry.getValue())));
+    }
+
     public Set<String> blockPropertyNames(String block) {
         return blockDynamic.getOrDefault(block, Map.of()).keySet();
     }

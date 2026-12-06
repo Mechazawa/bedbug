@@ -7,6 +7,8 @@
 // Everything that touches the game goes through `bridge`, a Java object of primitives and handles.
 // An entity handle is its UUID string; a dimension handle is its id.
 
+import { PropertyOutOfBoundsError } from "@minecraft/common";
+
 const bridge = globalThis.__mcaddon_bridge__;
 
 function unsupported(member, answer) {
@@ -629,7 +631,7 @@ export class ItemStack {
 
     get isStackable() {
         return this.maxAmount > 1 && !this.nameTag && this.getLore().length === 0
-            && this.getDynamicPropertyIds().length === 0;
+            && this.getDynamicPropertyIds().length === 0 && Object.keys(this.blockProperties ?? {}).length === 0;
     }
 
     /** Bedrock counts four units per item, and nothing here carries a storage weight modifier. */
@@ -665,6 +667,7 @@ export class ItemStack {
         copy.unbreakable = this.unbreakable;
         copy.lore = [...(this.lore ?? [])];
         copy.properties = { ...(this.properties ?? {}) };
+        copy.blockProperties = { ...(this.blockProperties ?? {}) };
         copy.enchantments = [...(this.enchantments ?? [])];
         copy.dyeColor = this.dyeColor;
         copy.canDestroy = [...(this.canDestroy ?? [])];
@@ -1925,24 +1928,30 @@ export class ItemComponent {
 }
 
 /**
- * The store of the block an item places, carried on the item until it is placed.
- *
- * Java carries a block entity's data on an item as the data the block entity writes, and nothing
- * here moves a script's store onto an item or back off it, so each member reports itself.
+ * The store of the block an item places, carried on the item and handed to the block placed from it.
+ * Only an item placing a block that keeps a store has one.
  */
 export class ItemBlockDynamicPropertiesComponent extends ItemComponent {
     static componentId = "minecraft:block_actor_dynamic_properties";
 
-    get() {
-        return unsupported("ItemBlockDynamicPropertiesComponent.get");
+    static declaredOn(stack) {
+        return itemInfo(stack.typeId).placesStore === true ? {} : undefined;
     }
 
-    set() {
-        unsupported("ItemBlockDynamicPropertiesComponent.set");
+    get(key) {
+        return this.stack().blockProperties?.[key];
+    }
+
+    set(key, value) {
+        const values = { ...(this.stack().blockProperties ?? {}) };
+        if (value === undefined || value === null) delete values[key];
+        else values[key] = value;
+        this.stack().blockProperties = values;
     }
 
     totalByteCount() {
-        return unsupported("ItemBlockDynamicPropertiesComponent.totalByteCount", 0);
+        return Object.entries(this.stack().blockProperties ?? {})
+            .reduce((total, [key, value]) => total + key.length + String(value).length, 0);
     }
 }
 
@@ -2168,14 +2177,29 @@ export class ItemBookComponent extends ItemComponent {
         return this.stack().book;
     }
 
-    /** Bedrock raises rather than growing the book when a pack names a page that is not there. */
-    #page(pageIndex) {
-        const pages = this.#book().pages;
-        if (!(pageIndex >= 0 && pageIndex < pages.length)) {
-            throw new BookPageContentError(
-                "No page " + pageIndex + " in a book of " + pages.length, pageIndex);
+    /**
+     * A page as the book keeps it, refused past Bedrock's 256 characters, which a raw message counts
+     * in its JSON.
+     */
+    static #page(pageIndex, content) {
+        const length = typeof content === "string" ? content.length : JSON.stringify(content).length;
+        if (length > 256) {
+            throw new BookPageContentError("Page " + pageIndex + " holds " + length
+                + " characters, more than the 256 a page holds.", pageIndex, BookErrorReason.ExceedsMaxPageLength);
         }
-        return pages;
+        return rawText(content);
+    }
+
+    static #fits(size) {
+        if (size > 50) {
+            throw new BookError("A book holds at most 50 pages, and this one would hold " + size + ".",
+                BookErrorReason.ExceedsMaxPages);
+        }
+    }
+
+    /** Bedrock fills the gap up to a page named past the end with empty pages. */
+    static #fill(pages, size) {
+        while (pages.length < size) pages.push("");
     }
 
     get isSigned() {
@@ -2212,23 +2236,36 @@ export class ItemBookComponent extends ItemComponent {
     }
 
     setContents(contents) {
-        this.#book().pages = (contents ?? []).map(rawText);
+        const pages = (contents ?? []).map((content, pageIndex) => ItemBookComponent.#page(pageIndex, content));
+        ItemBookComponent.#fits(pages.length);
+        this.#book().pages = pages;
     }
 
     setPageContent(pageIndex, content) {
-        this.#page(pageIndex)[pageIndex] = rawText(content);
+        const page = ItemBookComponent.#page(pageIndex, content);
+        const pages = this.#book().pages;
+        ItemBookComponent.#fits(Math.max(pages.length, pageIndex + 1));
+        ItemBookComponent.#fill(pages, pageIndex);
+        pages[pageIndex] = page;
     }
 
     insertPage(pageIndex, content) {
-        this.#book().pages.splice(pageIndex, 0, rawText(content));
+        const page = ItemBookComponent.#page(pageIndex, content);
+        const pages = this.#book().pages;
+        ItemBookComponent.#fits(Math.max(pages.length, pageIndex) + 1);
+        ItemBookComponent.#fill(pages, pageIndex);
+        pages.splice(pageIndex, 0, page);
     }
 
     removePage(pageIndex) {
-        this.#page(pageIndex).splice(pageIndex, 1);
+        this.#book().pages.splice(pageIndex, 1);
     }
 
     /** Signing turns the stack into the other item, which is what carries a title and an author. */
     signBook(title, author) {
+        if (String(title).length > 16) {
+            throw new BookError("A book's title holds at most 16 characters.", BookErrorReason.ExceedsTitleLength);
+        }
         const book = this.#book();
         book.signed = true;
         book.title = title;
@@ -2240,6 +2277,7 @@ export class ItemBookComponent extends ItemComponent {
 // Every component this mod answers for a stack, by the name a pack asks for it under. Each class
 // says for itself whether the kind of item carries it, and undefined means it does not.
 const ITEM_COMPONENTS = Object.freeze({
+    "minecraft:block_actor_dynamic_properties": ItemBlockDynamicPropertiesComponent,
     "minecraft:book": ItemBookComponent,
     "minecraft:compostable": ItemCompostableComponent,
     "minecraft:cooldown": ItemCooldownComponent,
@@ -2673,12 +2711,16 @@ export class EntityQueryOptions {
 const entityCache = new Map();
 
 export class Entity {
+    #knownType;
+
     constructor(id) {
         this.id = id;
+        this.#knownType = bridge.entityTypeId(id);
     }
 
+    /** An entity that has gone still answers the type it had, which its invalid entity error names. */
     get typeId() {
-        return bridge.entityTypeId(this.id);
+        return bridge.entityTypeId(this.id) ?? this.#knownType;
     }
 
     get isValid() {
@@ -2892,8 +2934,8 @@ export class Entity {
     }
 
     playSound(soundId, options) {
-        bridge.playSoundAt(this.id, soundIdOf(soundId), options?.volume ?? 1, options?.pitch ?? 1);
-        return new SoundInstance(soundIdOf(soundId));
+        return new SoundInstance(soundIdOf(soundId), undefined, bridge.sounds.playAt(this.id,
+            soundIdOf(soundId), options?.volume ?? 1, options?.pitch ?? 1));
     }
 
     playAnimation(animation, options) {
@@ -3092,7 +3134,7 @@ export class Player extends Entity {
     }
 
     get locatorBar() {
-        return unsupported("Player.locatorBar", new LocatorBar());
+        return new LocatorBar(this.id);
     }
 
     getAimAssist() {
@@ -3123,7 +3165,7 @@ export class Player extends Entity {
 
     clearPropertyOverridesForEntity(targetEntity) {
         const id = typeof targetEntity === "string" ? targetEntity : targetEntity?.id;
-        if (!bridge.players.clearPropertyOverrides(this.id, id)) throw new Error("The entity is not valid.");
+        if (!bridge.players.clearPropertyOverrides(this.id, id)) throw goneError(this, "clearPropertyOverrides");
     }
 
     get onScreenDisplay() {
@@ -3146,8 +3188,8 @@ export class Player extends Entity {
 
     playSound(soundId, options) {
         if (options?.location !== undefined) unsupported("PlayerSoundOptions.location");
-        bridge.playSoundTo(this.id, soundIdOf(soundId), options?.volume ?? 1, options?.pitch ?? 1);
-        return new SoundInstance(soundIdOf(soundId), this);
+        return new SoundInstance(soundIdOf(soundId), this, bridge.sounds.playTo(this.id, soundIdOf(soundId),
+            options?.volume ?? 1, options?.pitch ?? 1));
     }
 
     // Java has no track queue, so a queued track starts now, which is what `/music queue` does too.
@@ -3464,8 +3506,9 @@ export class ClientSystemInfo {
 
 /** What a Bedrock client reports about the controls being held, which a Java client never sends. */
 export class InputInfo {
+    /** A Java client has a keyboard and a mouse and nothing else: no controller and no touch screen. */
     get lastInputModeUsed() {
-        return unsupported("InputInfo.lastInputModeUsed");
+        return InputMode.KeyboardAndMouse;
     }
 
     get touchOnlyAffectsHotbar() {
@@ -3529,8 +3572,18 @@ export class PlayerInputPermissions {
 }
 
 function requireNamespace(identifier) {
-    if (typeof identifier !== "string" || !identifier.includes(":")) {
-        throw new NamespaceNameError("An aim assist id needs a namespace, and " + identifier + " has none.");
+    if (typeof identifier !== "string" || !identifier.includes(":") || identifier.startsWith(":")) {
+        throw new NamespaceNameError("The name " + identifier + " needs a namespace.",
+            NamespaceNameErrorReason.NoNamespace);
+    }
+}
+
+/** A name a pack declares for itself, which Bedrock keeps out of the game's own namespace. */
+function requireOwnNamespace(identifier) {
+    requireNamespace(identifier);
+    if (identifier.startsWith("minecraft:")) {
+        throw new NamespaceNameError("The name " + identifier + " may not use the minecraft namespace.",
+            NamespaceNameErrorReason.DisallowedNamespace);
     }
 }
 
@@ -3889,6 +3942,7 @@ function itemFrom(handle) {
     stack.maxDurability = handle.maxDurability ?? 0;
     stack.lore = handle.lore ?? [];
     stack.properties = handle.properties ?? {};
+    stack.blockProperties = handle.blockProperties ?? {};
     stack.book = handle.book;
     return stack;
 }
@@ -3903,6 +3957,7 @@ function itemJson(stack) {
         nameTag: stack.nameTag ?? "",
         lore: stack.lore ?? [],
         properties: stack.properties ?? {},
+        blockProperties: stack.blockProperties ?? {},
         book: stack.book,
     });
 }
@@ -3926,6 +3981,41 @@ export function entityFor(id, knownPlayer) {
     }
     return wrapper;
 }
+
+function goneError(entity, member) {
+    return new InvalidEntityError("Failed to call " + member + " on entity " + entity.id
+        + " because the entity has been removed or unloaded.", entity.id, entity.typeId);
+}
+
+/**
+ * The members Mojang's type definitions say throw an invalid entity error, which they do once the
+ * entity is no longer in any loaded level.
+ */
+function throwsWhenGone(type, members) {
+    for (const member of members) {
+        const descriptor = Object.getOwnPropertyDescriptor(type.prototype, member);
+        const guarded = answer => function (...args) {
+            if (!bridge.entityExists(this.id)) throw goneError(this, member);
+            return answer.apply(this, args);
+        };
+        if (descriptor.get !== undefined) descriptor.get = guarded(descriptor.get);
+        if (descriptor.value !== undefined) descriptor.value = guarded(descriptor.value);
+        Object.defineProperty(type.prototype, member, descriptor);
+    }
+}
+
+throwsWhenGone(Entity, ["dimension", "isClimbing", "isFalling", "isInWater", "isOnGround", "isSleeping",
+    "isSprinting", "isSwimming", "localizationKey", "location", "addEffect", "addItem", "addTag",
+    "applyDamage", "applyImpulse", "applyKnockback", "clearDynamicProperties", "clearVelocity",
+    "extinguishFire", "getAABB", "getAllBlocksStandingOn", "getBlockFromViewDirection",
+    "getBlockStandingOn", "getComponent", "getComponents", "getDynamicProperty", "getDynamicPropertyIds",
+    "getDynamicPropertyTotalByteCount", "getEffect", "getEffects", "getEntitiesFromViewDirection",
+    "getHeadLocation", "getProperty", "getRotation", "getTags", "getVelocity", "getViewDirection",
+    "hasComponent", "hasTag", "kill", "lookAt", "matches", "playAnimation", "remove", "removeEffect",
+    "removeTag", "resetProperty", "runCommand", "setDynamicProperties", "setDynamicProperty", "setOnFire",
+    "setProperty", "setRotation", "teleport", "triggerEvent", "tryTeleport"]);
+throwsWhenGone(Player, ["graphicsMode", "playerPermissionLevel", "getControlScheme", "sendMessage",
+    "setControlScheme"]);
 
 const dimensionCache = new Map();
 
@@ -4149,9 +4239,8 @@ export class Dimension {
     }
 
     playSound(soundId, location, options) {
-        bridge.playSoundAtLocation(this.id, soundIdOf(soundId), location.x, location.y, location.z,
-            options?.volume ?? 1, options?.pitch ?? 1);
-        return new SoundInstance(soundIdOf(soundId));
+        return new SoundInstance(soundIdOf(soundId), undefined, bridge.sounds.playAtLocation(this.id,
+            soundIdOf(soundId), location.x, location.y, location.z, options?.volume ?? 1, options?.pitch ?? 1));
     }
 
     runCommand(command) {
@@ -4505,6 +4594,7 @@ function payloadsFor(group) {
         entityStopSneaking: EntityStopSneakingAfterEvent,
         entityTamed: EntityTamedAfterEvent,
         packSettingChange: PackSettingChangeAfterEvent,
+        soundCompleted: SoundCompletedAfterEvent,
     },
     worldBefore: {
         entityTamed: EntityTamedBeforeEvent,
@@ -4542,7 +4632,6 @@ function unraisedFor(group) {
         entityUpgrade: EntityUpgradeAfterEventSignal,
         playerEmote: PlayerEmoteAfterEventSignal,
         playerInputModeChange: PlayerInputModeChangeAfterEventSignal,
-        soundCompleted: SoundCompletedAfterEventSignal,
     },
     worldBefore: {},
     systemAfter: {},
@@ -4653,6 +4742,7 @@ export class EntityStartSneakingAfterEventSignal extends EventSignal {}
 export class EntityStopSneakingAfterEventSignal extends EventSignal {}
 export class EntityTamedAfterEventSignal extends EventSignal {}
 export class PackSettingChangeAfterEventSignal extends EventSignal {}
+export class SoundCompletedAfterEventSignal extends EventSignal {}
 export class EntityTamedBeforeEventSignal extends EventSignal {}
 
 const RAISED = {
@@ -4703,6 +4793,7 @@ const RAISED = {
         entityStopSneaking: EntityStopSneakingAfterEventSignal,
         entityTamed: EntityTamedAfterEventSignal,
         packSettingChange: PackSettingChangeAfterEventSignal,
+        soundCompleted: SoundCompletedAfterEventSignal,
     },
     worldBefore: {
         entityTamed: EntityTamedBeforeEventSignal,
@@ -4786,11 +4877,11 @@ export class World {
     }
 
     get soundDefinitionRegistry() {
-        return unsupported("World.soundDefinitionRegistry", new SoundDefinitionRegistry());
+        return soundDefinitionRegistry;
     }
 
     get primitiveShapesManager() {
-        return unsupported("World.primitiveShapesManager", new PrimitiveShapesManager());
+        return primitiveShapesManager;
     }
 
     get seed() {
@@ -5385,6 +5476,7 @@ export class System {
     }
 
     sendScriptEvent(id, message) {
+        requireOwnNamespace(id);
         bridge.worlds.sendScriptEvent(id, message);
     }
 
@@ -5440,6 +5532,7 @@ export const system = new System();
  */
 const customCommands = [];
 const customEnums = new Map();
+let commandRegistryOpen = false;
 
 /*
  * The custom components a pack registered, by the name its blocks and items name them under.
@@ -5459,8 +5552,14 @@ globalThis.__mcaddon_runtime__ = {
     blockPosition,
     typeIdOf,
 
+    itemJson,
+    rememberEntity(wrapper) {
+        entityCache.set(wrapper.id, wrapper);
+    },
+
     tick(tick) {
         system.pump(tick);
+        completeSounds();
         // Only a pack importing `@minecraft/server-gametest` installs this, so its absence means no
         // pack ships tests and there is nothing to advance.
         globalThis.__mcaddon_gametests__?.pump(tick);
@@ -5487,7 +5586,12 @@ globalThis.__mcaddon_runtime__ = {
             blockComponentRegistry: new BlockComponentRegistry(),
             itemComponentRegistry: new ItemComponentRegistry(),
         };
-        system.beforeEvents.startup.emit(event);
+        commandRegistryOpen = true;
+        try {
+            system.beforeEvents.startup.emit(event);
+        } finally {
+            commandRegistryOpen = false;
+        }
 
         return JSON.stringify(customCommands.map(entry => ({
             name: entry.spec?.name ?? "",
@@ -5707,6 +5811,7 @@ export class BlockComponentRedstoneUpdateEvent {
 }
 export class BlockComponentRegistry {
     registerCustomComponent(name, component) {
+        requireOwnNamespace(name);
         customBlockComponents.set(name, component ?? {});
     }
 }
@@ -5864,11 +5969,37 @@ export class CustomCommandOrigin {
 /** What a pack registers its own commands on, handed to it by the startup event. */
 export class CustomCommandRegistry {
     registerCommand(spec, callback) {
+        CustomCommandRegistry.#open();
+        requireOwnNamespace(spec?.name);
+        if (customCommands.some(entry => entry.spec.name === spec.name)) {
+            throw new CustomCommandError("A command named " + spec.name + " is already registered.",
+                CustomCommandErrorReason.AlreadyRegistered);
+        }
+        const missing = [...(spec.mandatoryParameters ?? []), ...(spec.optionalParameters ?? [])]
+            .find(declared => declared?.type === CustomCommandParamType.Enum && !customEnums.has(declared.name));
+        if (missing !== undefined) {
+            throw new CustomCommandError("The command " + spec.name + " names the enum " + missing.name
+                + ", which is not registered.", CustomCommandErrorReason.EnumDependencyMissing);
+        }
         customCommands.push({ spec, callback });
     }
 
     registerEnum(name, values) {
+        CustomCommandRegistry.#open();
+        requireOwnNamespace(name);
+        if (customEnums.has(name)) {
+            throw new CustomCommandError("An enum named " + name + " is already registered.",
+                CustomCommandErrorReason.AlreadyRegistered);
+        }
         customEnums.set(name, Array.from(values ?? []));
+    }
+
+    /** Bedrock takes commands only while the startup event runs. */
+    static #open() {
+        if (!commandRegistryOpen) {
+            throw new CustomCommandError("Commands can only be registered during the startup event.",
+                CustomCommandErrorReason.RegistryInvalid);
+        }
     }
 }
 export class CustomComponentParameters {
@@ -6357,6 +6488,7 @@ export class ItemComponentMineBlockEvent {
 }
 export class ItemComponentRegistry {
     registerCustomComponent(name, component) {
+        requireOwnNamespace(name);
         customItemComponents.set(name, component ?? {});
     }
 }
@@ -7347,32 +7479,41 @@ export class EntityUpgradeAfterEvent {
 export class EntityUpgradeAfterEventSignal extends EventSignal {}
 export class ISerializable {}
 export class LocatorBar {
+    #playerId;
+
+    constructor(playerId) {
+        this.#playerId = playerId;
+    }
+
     get count() {
-        return unsupported("LocatorBar.count");
+        return list(bridge.waypoints.held(this.#playerId)).length;
     }
 
     get maxCount() {
-        return unsupported("LocatorBar.maxCount");
+        return bridge.waypoints.maxCount();
     }
 
-    addWaypoint() {
-        return unsupported("LocatorBar.addWaypoint");
+    addWaypoint(waypoint) {
+        const refused = bridge.waypoints.add(this.#playerId, waypointHandle(waypoint));
+        if (refused === "InvalidWaypoint") throw new InvalidWaypointError("The waypoint is no longer valid.");
+        if (refused !== null) throw new LocatorBarError("The locator bar refused the waypoint: " + refused + ".", refused);
     }
 
     getAllWaypoints() {
-        return unsupported("LocatorBar.getAllWaypoints");
+        return list(bridge.waypoints.held(this.#playerId)).map(handle => waypointObjects.get(handle));
     }
 
-    hasWaypoint() {
-        return unsupported("LocatorBar.hasWaypoint");
+    hasWaypoint(waypoint) {
+        return bridge.waypoints.has(this.#playerId, waypointHandle(waypoint));
     }
 
     removeAllWaypoints() {
-        return unsupported("LocatorBar.removeAllWaypoints");
+        bridge.waypoints.clear(this.#playerId);
     }
 
-    removeWaypoint() {
-        return unsupported("LocatorBar.removeWaypoint");
+    removeWaypoint(waypoint) {
+        const refused = bridge.waypoints.take(this.#playerId, waypointHandle(waypoint));
+        if (refused !== null) throw new LocatorBarError("The locator bar holds no such waypoint.", refused);
     }
 }
 export class PlayerCancelBreakingBlockAfterEvent extends BlockEvent {
@@ -7414,42 +7555,81 @@ export class PlayerStartBreakingBlockAfterEvent extends BlockEvent {
         return unsupported("PlayerStartBreakingBlockAfterEvent.player");
     }
 }
+// What a shape and the manager say to each other, which a pack has no name for.
+const SHAPE = Object.freeze({ add: Symbol("add"), changed: Symbol("changed"), describe: Symbol("describe"),
+    id: Symbol("id") });
+// Every shape the manager added, by its id, until it is removed or runs out of time.
+const addedShapes = new Map();
+
+/**
+ * The shapes the server keeps and shows to each player.
+ *
+ * A shape keeps its own fields here and hands them all over whenever one changes. The server counts
+ * a duration down, so a shape whose time ran out is one the server no longer holds.
+ */
 export class PrimitiveShapesManager {
     get maxShapes() {
-        return unsupported("PrimitiveShapesManager.maxShapes");
+        return bridge.shapes.maxShapes();
     }
 
-    getShapes() {
-        return unsupported("PrimitiveShapesManager.getShapes", []);
+    getShapes(options) {
+        const near = options?.location;
+        const attached = options?.attachedTo?.id;
+        return [...addedShapes.entries()].filter(([id, shape]) => {
+            if (!bridge.shapes.holds(id)) {
+                addedShapes.delete(id);
+                return false;
+            }
+            if (attached !== undefined && shape.attachedTo?.id !== attached) return false;
+            if (near === undefined) return true;
+            const at = shape.location;
+            const distance = Math.hypot(at.x - near.x, at.y - near.y, at.z - near.z);
+            return distance >= (options.minDistance ?? 0) && distance <= (options.maxDistance ?? Infinity);
+        }).map(([, shape]) => shape);
     }
 
-    addText() {
-        return unsupported("PrimitiveShapesManager.addText");
+    addText(text, dimension) {
+        if (!(text instanceof TextPrimitive)) throw new TypeError("addText takes a TextPrimitive.");
+        text[SHAPE.add](dimension);
     }
 
     removeAll() {
-        return unsupported("PrimitiveShapesManager.removeAll");
+        bridge.shapes.removeAll();
+        addedShapes.clear();
     }
 
-    removeText() {
-        return unsupported("PrimitiveShapesManager.removeText");
+    removeText(text) {
+        text.remove();
     }
 }
+const primitiveShapesManager = new PrimitiveShapesManager();
+
 /**
  * A sound a script played, which is what `playSound` hands back.
  *
  * Bedrock follows a sound's lifetime on the server only when a server sound definition gives it a
- * duration, and nothing here reads one, so no instance carries duration information.
+ * duration, so only such an instance carries duration information.
  */
 export class SoundInstance {
     #id;
     #soundEventId;
     #recipient;
+    #heardBy;
+    #clock;
+    #durationInfo;
 
-    constructor(soundEventId, recipient) {
+    constructor(soundEventId, recipient, heardBy) {
         this.#id = String(++soundsPlayed);
         this.#soundEventId = soundEventId;
         this.#recipient = recipient;
+        this.#heardBy = [...(heardBy ?? [])];
+        const definition = soundDefinitions().find(known => known.soundEventId.toLowerCase()
+            === String(soundEventId).toLowerCase());
+        if (definition?.durationInfo !== undefined) {
+            this.#clock = new SoundClock(definition.durationInfo.duration, definitionRealTime.get(definition));
+            this.#durationInfo = new SoundDurationInfo(this.#clock);
+            runningSounds.set(this.#id, this.#clock);
+        }
     }
 
     get id() {
@@ -7465,15 +7645,73 @@ export class SoundInstance {
     }
 
     get durationInfo() {
-        return undefined;
+        return this.#durationInfo;
     }
 
+    /**
+     * Stops the sound on every client it was sent to. A stopped sound is no longer tracked, and it
+     * raises no `soundCompleted`, whose sound is one whose declared duration elapsed.
+     */
     stop() {
-        return unsupported("SoundInstance.stop");
+        bridge.sounds.stop(this.#soundEventId, this.#heardBy);
+        this.#clock?.end();
+        runningSounds.delete(this.#id);
     }
 }
 
 let soundsPlayed = 0;
+
+/** The clock of every sound still running out its declared duration, by its instance's id. */
+const runningSounds = new Map();
+
+/** Raises `soundCompleted` for each sound whose declared duration has run out. */
+function completeSounds() {
+    for (const [id, clock] of [...runningSounds]) {
+        if (clock.position < clock.seconds) continue;
+        clock.end();
+        runningSounds.delete(id);
+        world.afterEvents.soundCompleted.emit({ soundInstanceId: id });
+    }
+}
+
+/**
+ * How far into its declared length a played sound is.
+ *
+ * A length in game time counts the server's ticks, twenty to the second, so it stands still while
+ * the server does. One in real time counts the wall clock.
+ */
+class SoundClock {
+    #seconds;
+    #realTime;
+    #started;
+    #ended;
+
+    constructor(seconds, realTime) {
+        this.#seconds = seconds;
+        this.#realTime = realTime;
+        this.#started = this.#now();
+    }
+
+    #now() {
+        return this.#realTime ? Date.now() / 1000 : bridge.currentTick() / 20;
+    }
+
+    get seconds() {
+        return this.#seconds;
+    }
+
+    get position() {
+        return Math.min(this.#seconds, (this.#ended ?? this.#now()) - this.#started);
+    }
+
+    get running() {
+        return this.#ended === undefined;
+    }
+
+    end() {
+        this.#ended ??= this.#now();
+    }
+}
 
 /** The sound a pack names, which it may hand over as a definition it looked up or as its id. */
 function soundIdOf(sound) {
@@ -7485,177 +7723,529 @@ export class SoundCompletedAfterEvent {
         return unsupported("SoundCompletedAfterEvent.soundInstanceId");
     }
 }
-export class SoundCompletedAfterEventSignal extends EventSignal {}
+
+/** A behaviour pack's server sound definition, as `SoundDefinitionRegistry` hands it out. */
 export class SoundDefinition {
+    #soundEventId;
+    #durationInfo;
+    #musicInfo;
+    #tags;
+
+    constructor(fields) {
+        this.#soundEventId = fields.soundEventId;
+        if (fields.seconds !== undefined) this.#durationInfo = { duration: fields.seconds };
+        if (fields.music !== undefined) this.#musicInfo = { ...fields.music };
+        if (fields.tags !== undefined) this.#tags = { ...fields.tags };
+        definitionRealTime.set(this, fields.realTime === true);
+    }
+
     get durationInfo() {
-        return unsupported("SoundDefinition.durationInfo");
+        return this.#durationInfo === undefined ? undefined : { ...this.#durationInfo };
     }
 
     get musicInfo() {
-        return unsupported("SoundDefinition.musicInfo");
+        return this.#musicInfo === undefined ? undefined : { ...this.#musicInfo };
     }
 
     get soundEventId() {
-        return unsupported("SoundDefinition.soundEventId");
+        return this.#soundEventId;
     }
 
     get tags() {
-        return unsupported("SoundDefinition.tags");
+        return this.#tags === undefined ? undefined : { ...this.#tags };
     }
 }
+
+/** Whether each definition's length runs on the wall clock, which the published class does not show. */
+const definitionRealTime = new WeakMap();
+
+let loadedSoundDefinitions;
+
+function soundDefinitions() {
+    loadedSoundDefinitions ??= JSON.parse(bridge.sounds.definitions()).map(fields => new SoundDefinition(fields));
+    return loadedSoundDefinitions;
+}
+
+/** Whether two lists of words share one, compared without case. */
+function overlaps(wanted, held) {
+    const lower = (held ?? []).map(word => String(word).toLowerCase());
+    return wanted.some(word => lower.includes(String(word).toLowerCase()));
+}
+
+/**
+ * Whether a definition answers a filter.
+ *
+ * Every field the filter states has to hold. A list holds when one of its words is among the
+ * definition's, compared without case, and a definition stating no length answers no length bound.
+ */
+function admitsSound(filter, definition) {
+    const duration = definition.durationInfo?.duration;
+    const music = definition.musicInfo ?? {};
+    const tags = definition.tags ?? {};
+    return (filter.minDuration === undefined || (duration !== undefined && duration >= filter.minDuration))
+        && (filter.maxDuration === undefined || (duration !== undefined && duration <= filter.maxDuration))
+        && (filter.genres === undefined || overlaps(filter.genres, music.genres))
+        && (filter.moods === undefined || overlaps(filter.moods, music.moods))
+        && (filter.artists === undefined || overlaps(filter.artists, [music.artist].filter(Boolean)))
+        && (filter.titles === undefined || overlaps(filter.titles, [music.title].filter(Boolean)))
+        && Object.entries(filter.tags ?? {}).every(([key, wanted]) => {
+            const held = Object.entries(tags).find(([name]) => name.toLowerCase() === key.toLowerCase());
+            return held !== undefined && overlaps([wanted].flat(), [held[1]].flat());
+        });
+}
+
 export class SoundDefinitionRegistry {
-    getDefinitions() {
-        return unsupported("SoundDefinitionRegistry.getDefinitions", []);
+    getDefinitions(filter) {
+        return soundDefinitions().filter(definition => filter === undefined || admitsSound(filter, definition));
     }
 }
+
+const soundDefinitionRegistry = new SoundDefinitionRegistry();
+
 export class SoundDurationInfo {
+    #clock;
+
+    constructor(clock) {
+        this.#clock = clock;
+    }
+
     get duration() {
-        return unsupported("SoundDurationInfo.duration");
+        return this.#clock.seconds;
     }
 
     get isActive() {
-        return unsupported("SoundDurationInfo.isActive");
+        return this.#clock.running;
     }
 
     getPlaybackPosition() {
-        return unsupported("SoundDurationInfo.getPlaybackPosition");
+        return this.#clock.position;
     }
 }
-export class WaypointTexture {}
+export const WaypointTexture = Object.freeze({
+    Circle: "minecraft:circle",
+    SmallSquare: "minecraft:small_square",
+    SmallStar: "minecraft:small_star",
+    Square: "minecraft:square",
+});
 
 // A shape and a waypoint each come in kinds that carry what the base holds, and a class body reads
 // the one it extends as it is declared, so each base stands ahead of the kinds built on it.
 export class PrimitiveShape {
+    #id;
+    #location;
+    #dimension;
+    #attachedTo;
+    #color = { red: 1, green: 1, blue: 1, alpha: 1 };
+    #rotation = { x: 0, y: 0, z: 0 };
+    #scale = 1;
+    #maximumRenderDistance;
+    #timeLeft;
+    #visibleTo = [];
+
+    constructor(location) {
+        this.#place(location);
+    }
+
     get attachedTo() {
-        return unsupported("PrimitiveShape.attachedTo");
+        return this.#attachedTo === undefined ? undefined : entityFor(this.#attachedTo);
+    }
+
+    set attachedTo(entity) {
+        this.#attachedTo = entity?.id;
+        this[SHAPE.changed]();
     }
 
     get color() {
-        return unsupported("PrimitiveShape.color");
+        return { ...this.#color };
+    }
+
+    set color(color) {
+        this.#color = { red: color.red, green: color.green, blue: color.blue, alpha: color.alpha ?? 1 };
+        this[SHAPE.changed]();
     }
 
     get dimension() {
-        return unsupported("PrimitiveShape.dimension");
+        return this.#dimension === null ? undefined : dimensionOf(this.#dimension);
     }
 
     get hasDuration() {
-        return unsupported("PrimitiveShape.hasDuration");
+        return this.timeLeft !== undefined;
     }
 
     get location() {
-        return unsupported("PrimitiveShape.location");
+        return { ...this.#location };
     }
 
     get maximumRenderDistance() {
-        return unsupported("PrimitiveShape.maximumRenderDistance");
+        return this.#maximumRenderDistance;
+    }
+
+    set maximumRenderDistance(distance) {
+        if (distance !== undefined && !(distance >= 0)) throw new PropertyOutOfBoundsError(distance, 0, Infinity);
+        this.#maximumRenderDistance = distance;
+        this[SHAPE.changed]();
     }
 
     get rotation() {
-        return unsupported("PrimitiveShape.rotation");
+        return { ...this.#rotation };
+    }
+
+    set rotation(rotation) {
+        this.#rotation = { x: rotation.x, y: rotation.y, z: rotation.z };
+        this[SHAPE.changed]();
     }
 
     get scale() {
-        return unsupported("PrimitiveShape.scale");
+        return this.#scale;
+    }
+
+    set scale(scale) {
+        if (!(scale >= -1000 && scale <= 1000)) throw new PropertyOutOfBoundsError(scale, -1000, 1000);
+        this.#scale = scale;
+        this[SHAPE.changed]();
     }
 
     get timeLeft() {
-        return unsupported("PrimitiveShape.timeLeft");
+        if (!this.#held()) return this.#timeLeft;
+        return bridge.shapes.timeLeft(this.#id) ?? undefined;
+    }
+
+    /** Starts the count down again from this many seconds, which is also the new total. */
+    set timeLeft(seconds) {
+        this.#timeLeft = seconds;
+        if (this.#held()) bridge.shapes.setTimeLeft(this.#id, seconds ?? -1);
     }
 
     get totalTimeLeft() {
-        return unsupported("PrimitiveShape.totalTimeLeft");
+        if (!this.#held()) return this.#timeLeft;
+        return bridge.shapes.totalTimeLeft(this.#id) ?? undefined;
     }
 
     get visibleTo() {
-        return unsupported("PrimitiveShape.visibleTo");
+        return this.#visibleTo.map(id => entityFor(id, true));
+    }
+
+    set visibleTo(players) {
+        this.#visibleTo = (players ?? []).map(player => player.id);
+        this[SHAPE.changed]();
     }
 
     remove() {
-        return unsupported("PrimitiveShape.remove");
+        if (this.#id === undefined) return;
+        bridge.shapes.remove(this.#id);
+        addedShapes.delete(this.#id);
+        this.#id = undefined;
     }
 
-    setLocation() {
-        return unsupported("PrimitiveShape.setLocation");
+    setLocation(location) {
+        this.#place(location);
+        this[SHAPE.changed]();
+    }
+
+    #place(location) {
+        this.#location = { x: location.x, y: location.y, z: location.z };
+        this.#dimension = location.dimension?.id ?? null;
+    }
+
+    #held() {
+        return this.#id !== undefined && bridge.shapes.holds(this.#id);
+    }
+
+    [SHAPE.add](dimension) {
+        if (this.#held()) throw new PrimitiveShapeError("This shape is already in the world.");
+        if (dimension !== undefined) this.#dimension = dimension.id;
+        const id = bridge.shapes.add(JSON.stringify(this[SHAPE.describe]()), this.#timeLeft ?? -1);
+        if (id < 0) throw new PrimitiveShapeError("The world already holds " + bridge.shapes.maxShapes() + " shapes.");
+        this.#id = id;
+        addedShapes.set(id, this);
+    }
+
+    [SHAPE.changed]() {
+        if (this.#id !== undefined) bridge.shapes.update(this.#id, JSON.stringify(this[SHAPE.describe]()));
+    }
+
+    [SHAPE.describe]() {
+        return {
+            location: this.#location,
+            dimension: this.#dimension,
+            attachedTo: this.#attachedTo ?? null,
+            color: this.#color,
+            rotation: this.#rotation,
+            scale: this.#scale,
+            maximumRenderDistance: this.#maximumRenderDistance ?? null,
+            visibleTo: this.#visibleTo,
+        };
     }
 }
 export class TextPrimitive extends PrimitiveShape {
+    #text;
+    #backfaceVisible = true;
+    #backgroundColorOverride;
+    #depthTest = false;
+    #textBackfaceVisible = true;
+    #useRotation = false;
+
+    constructor(location, text) {
+        super(location);
+        this.setText(text);
+    }
+
     get backfaceVisible() {
-        return unsupported("TextPrimitive.backfaceVisible");
+        return this.#useRotation && this.#backfaceVisible;
+    }
+
+    set backfaceVisible(visible) {
+        this.#backfaceVisible = Boolean(visible);
+        this[SHAPE.changed]();
     }
 
     get backgroundColorOverride() {
-        return unsupported("TextPrimitive.backgroundColorOverride");
+        return this.#backgroundColorOverride === undefined ? undefined : { ...this.#backgroundColorOverride };
+    }
+
+    set backgroundColorOverride(color) {
+        this.#backgroundColorOverride = color === undefined ? undefined
+            : { red: color.red, green: color.green, blue: color.blue, alpha: color.alpha ?? 1 };
+        this[SHAPE.changed]();
     }
 
     get depthTest() {
-        return unsupported("TextPrimitive.depthTest");
+        return this.#depthTest;
+    }
+
+    set depthTest(tested) {
+        this.#depthTest = Boolean(tested);
+        this[SHAPE.changed]();
     }
 
     get text() {
-        return unsupported("TextPrimitive.text");
+        return this.#text;
     }
 
     get textBackfaceVisible() {
-        return unsupported("TextPrimitive.textBackfaceVisible");
+        return this.#useRotation && this.#textBackfaceVisible;
+    }
+
+    set textBackfaceVisible(visible) {
+        this.#textBackfaceVisible = Boolean(visible);
+        this[SHAPE.changed]();
     }
 
     get useRotation() {
-        return unsupported("TextPrimitive.useRotation");
+        return this.#useRotation;
     }
 
-    setText() {
-        return unsupported("TextPrimitive.setText");
+    set useRotation(used) {
+        this.#useRotation = Boolean(used);
+        this[SHAPE.changed]();
+    }
+
+    setText(text) {
+        if (typeof text !== "string" && (typeof text !== "object" || text === null)) {
+            throw new RawMessageError("A text primitive shows a string or a RawMessage.");
+        }
+        this.#text = text;
+        this[SHAPE.changed]();
+    }
+
+    [SHAPE.describe]() {
+        return {
+            ...super[SHAPE.describe](),
+            text: this.#text,
+            background: this.#backgroundColorOverride ?? null,
+            depthTest: this.#depthTest,
+            backfaceVisible: this.backfaceVisible,
+            textBackfaceVisible: this.textBackfaceVisible,
+            useRotation: this.#useRotation,
+        };
     }
 }
+// What a waypoint is to the bridge is a handle, and a bar hands back handles, so the waypoint each
+// one stands for is kept here.
+const waypointObjects = new Map();
+let waypointHandle;
+let waypointRules;
+let moveWaypoint;
+
+// Each of Bedrock's waypoint textures is a waypoint style this mod ships.
+const WAYPOINT_STYLES = Object.freeze({
+    "minecraft:circle": "mcaddon:circle",
+    "minecraft:small_square": "mcaddon:small_square",
+    "minecraft:small_star": "mcaddon:small_star",
+    "minecraft:square": "mcaddon:square",
+});
+const MAX_TEXTURE_BOUNDS = 16;
+
+function textureBounds(textureSelector) {
+    const bounds = textureSelector?.textureBoundsList;
+    if (!Array.isArray(bounds) || bounds.length > MAX_TEXTURE_BOUNDS) {
+        throw new InvalidWaypointTextureSelectorError(
+            "A texture selector holds a list of at most " + MAX_TEXTURE_BOUNDS + " bounds.");
+    }
+    return bounds.map(bound => {
+        const lower = bound?.lowerBound;
+        const upper = bound?.upperBound;
+        if (typeof lower !== "number" || lower < 0 || (upper !== undefined && (upper < 0 || upper < lower))) {
+            throw new InvalidWaypointTextureSelectorError(
+                "A texture bound runs from 0 or more up to at least its lower bound.");
+        }
+        return { lower, upper: upper ?? null, style: waypointStyle(bound.texture) };
+    });
+}
+
+// A custom texture names a picture in a resource pack, and Java draws a waypoint only from the
+// sprites its waypoint styles name, so one is drawn with Java's own style.
+function waypointStyle(texture) {
+    if (typeof texture === "string" && texture in WAYPOINT_STYLES) return WAYPOINT_STYLES[texture];
+    if (typeof texture === "object" && texture !== null) {
+        return unsupported("WaypointTextureBounds.texture (CustomTexture)", "minecraft:default");
+    }
+    throw new InvalidWaypointTextureSelectorError("No waypoint texture is named " + texture + ".");
+}
+
+function rgbNumber(color) {
+    const channel = value => Math.round(Math.min(Math.max(Number(value) || 0, 0), 1) * 255);
+    return (channel(color.red) << 16) | (channel(color.green) << 8) | channel(color.blue);
+}
+
+function waypointTarget(dimensionLocation) {
+    const { dimension, x, y, z } = dimensionLocation;
+    return { dimension: dimension.id, x, y, z };
+}
+
+function requireValidWaypoint(waypoint) {
+    if (!waypoint.isValid) throw new InvalidWaypointError("The waypoint is no longer valid.");
+}
+
 export class Waypoint {
+    #handle;
+    #target;
+    #textureSelector;
+    #bounds;
+    #color;
+    #isEnabled = true;
+    #rules;
+
+    constructor(target, textureSelector, color, rules) {
+        if (new.target === Waypoint) throw new TypeError("A waypoint is made as one of its kinds.");
+        this.#bounds = textureBounds(textureSelector);
+        this.#textureSelector = textureSelector;
+        this.#target = target;
+        this.#color = color;
+        this.#rules = rules ?? {};
+        this.#handle = bridge.waypoints.create(this.#described());
+        waypointObjects.set(this.#handle, this);
+    }
+
+    static {
+        waypointHandle = waypoint => waypoint.#handle;
+        waypointRules = waypoint => ({ ...waypoint.#rules });
+        moveWaypoint = (waypoint, target) => {
+            waypoint.#target = target;
+            waypoint.#update();
+        };
+    }
+
+    #described() {
+        return JSON.stringify({
+            ...this.#target,
+            bounds: this.#bounds,
+            color: this.#color === undefined ? undefined : rgbNumber(this.#color),
+            enabled: this.#isEnabled,
+            rules: this.#rules,
+        });
+    }
+
+    #update() {
+        bridge.waypoints.update(this.#handle, this.#described());
+    }
+
     get color() {
-        return unsupported("Waypoint.color");
+        return this.#color === undefined ? undefined : { ...this.#color };
+    }
+
+    set color(color) {
+        this.#color = color === undefined ? undefined : { ...color };
+        this.#update();
     }
 
     get isEnabled() {
-        return unsupported("Waypoint.isEnabled");
+        return this.#isEnabled;
+    }
+
+    set isEnabled(isEnabled) {
+        this.#isEnabled = Boolean(isEnabled);
+        this.#update();
     }
 
     get isValid() {
-        return unsupported("Waypoint.isValid");
+        return bridge.waypoints.isValid(this.#handle);
     }
 
     get textureSelector() {
-        return unsupported("Waypoint.textureSelector");
+        return { textureBoundsList: this.#textureSelector.textureBoundsList.map(bound => ({ ...bound })) };
+    }
+
+    set textureSelector(textureSelector) {
+        this.#bounds = textureBounds(textureSelector);
+        this.#textureSelector = textureSelector;
+        this.#update();
     }
 
     getDimensionLocation() {
-        return unsupported("Waypoint.getDimensionLocation");
+        const at = bridge.waypoints.location(this.#handle);
+        if (at === null || at === undefined) throw new InvalidWaypointError("The waypoint is no longer valid.");
+        return { dimension: dimensionOf(at[0]), x: at[1], y: at[2], z: at[3] };
     }
 
     remove() {
-        return unsupported("Waypoint.remove");
+        bridge.waypoints.remove(this.#handle);
     }
 }
 export class EntityWaypoint extends Waypoint {
+    #entity;
+
+    constructor(entity, textureSelector, entityRules, color) {
+        super({ entity: entity.id }, textureSelector, color, entityRules);
+        this.#entity = entity;
+    }
+
     get entity() {
-        return unsupported("EntityWaypoint.entity");
+        requireValidWaypoint(this);
+        return this.#entity;
     }
 
     get entityRules() {
-        return unsupported("EntityWaypoint.entityRules");
+        requireValidWaypoint(this);
+        const { showDead, showInvisible, showSneaking } = waypointRules(this);
+        return { showDead, showInvisible, showSneaking };
     }
 }
 export class LocationWaypoint extends Waypoint {
-    setDimensionLocation() {
-        return unsupported("LocationWaypoint.setDimensionLocation");
+    constructor(dimensionLocation, textureSelector, color) {
+        super(waypointTarget(dimensionLocation), textureSelector, color, {});
+    }
+
+    setDimensionLocation(dimensionLocation) {
+        moveWaypoint(this, waypointTarget(dimensionLocation));
     }
 }
 export class PlayerWaypoint extends EntityWaypoint {
+    constructor(player, textureSelector, playerRules, color) {
+        super(player, textureSelector, playerRules, color);
+    }
+
     get playerRules() {
-        return unsupported("PlayerWaypoint.playerRules");
+        requireValidWaypoint(this);
+        return waypointRules(this);
     }
 }
 
 export const AimAssistTargetMode = Object.freeze({ Angle: "Angle", Distance: "Distance" });
 export const LocatorBarErrorReason = Object.freeze({
-    InvalidPlayer: "InvalidPlayer",
-    InvalidWaypoint: "InvalidWaypoint",
+    WaypointAlreadyExists: "WaypointAlreadyExists",
+    WaypointLimitExceeded: "WaypointLimitExceeded",
+    WaypointNotFound: "WaypointNotFound",
 });
 
 /** A failure a pack catches by name, which is why each of these is a real error. */
@@ -7665,11 +8255,22 @@ export class CustomDimensionInvalidRegistryError extends Error {}
 export class CustomDimensionNameError extends Error {}
 export class CustomDimensionReloadNewDimensionError extends Error {}
 export class InvalidEntityComponentError extends Error {}
-export class InvalidWaypointError extends Error {}
-export class InvalidWaypointTextureSelectorError extends Error {}
+export class InvalidWaypointError extends Error {
+    constructor(message, reason) {
+        super(message);
+        this.reason = reason;
+    }
+}
+export class InvalidWaypointTextureSelectorError extends Error {
+    constructor(message, reason) {
+        super(message);
+        this.reason = reason;
+    }
+}
 export class LocatorBarError extends Error {
-    get reason() {
-        return unsupported("LocatorBarError.reason");
+    constructor(message, reason) {
+        super(message);
+        this.reason = reason;
     }
 }
 export class PrimitiveShapeError extends Error {}
@@ -7677,35 +8278,36 @@ export class BlockCustomComponentReloadNewComponentError extends Error {}
 export class BlockCustomComponentReloadNewEventError extends Error {}
 export class BlockCustomComponentReloadVersionError extends Error {}
 export class BookError extends Error {
-    get reason() {
-        return unsupported("BookError.reason");
+    constructor(message, reason) {
+        super(message);
+        this.reason = reason;
     }
 }
 export class BookPageContentError extends Error {
-    constructor(message, pageIndex) {
+    constructor(message, pageIndex, reason) {
         super(message);
         this.pageIndex = pageIndex;
-    }
-
-    get reason() {
-        return unsupported("BookPageContentError.reason");
+        this.reason = reason;
     }
 }
 export class CommandError extends Error {}
 export class ContainerRulesError extends Error {
-    get reason() {
-        return unsupported("ContainerRulesError.reason");
+    constructor(message, reason) {
+        super(message);
+        this.reason = reason;
     }
 }
 export class CustomCommandError extends Error {
-    get reason() {
-        return unsupported("CustomCommandError.reason");
+    constructor(message, reason) {
+        super(message);
+        this.reason = reason;
     }
 }
 export class CustomComponentInvalidRegistryError extends Error {}
 export class CustomComponentNameError extends Error {
-    get reason() {
-        return unsupported("CustomComponentNameError.reason");
+    constructor(message, reason) {
+        super(message);
+        this.reason = reason;
     }
 }
 export class EnchantmentLevelOutOfBoundsError extends Error {}
@@ -7716,17 +8318,16 @@ export class InvalidBlockComponentError extends Error {}
 export class InvalidContainerError extends Error {}
 export class InvalidContainerSlotError extends Error {}
 export class InvalidEntityError extends Error {
-    get id() {
-        return unsupported("InvalidEntityError.id");
-    }
-
-    get type() {
-        return unsupported("InvalidEntityError.type");
+    constructor(message, id, type) {
+        super(message);
+        this.id = id;
+        this.type = type;
     }
 }
 export class InvalidItemStackError extends Error {
-    get itemType() {
-        return unsupported("InvalidItemStackError.itemType");
+    constructor(message, itemType) {
+        super(message);
+        this.itemType = itemType;
     }
 }
 export class InvalidIteratorError extends Error {}
@@ -7740,8 +8341,9 @@ export class ItemCustomComponentReloadVersionError extends Error {}
 export class LocationInUnloadedChunkError extends Error {}
 export class LocationOutOfWorldBoundariesError extends Error {}
 export class NamespaceNameError extends Error {
-    get reason() {
-        return unsupported("NamespaceNameError.reason");
+    constructor(message, reason) {
+        super(message);
+        this.reason = reason;
     }
 }
 export class PlaceJigsawError extends Error {}

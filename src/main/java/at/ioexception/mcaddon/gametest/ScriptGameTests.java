@@ -2,13 +2,28 @@ package at.ioexception.mcaddon.gametest;
 
 import at.ioexception.mcaddon.platform.Platform;
 import at.ioexception.mcaddon.server.ServerHooks;
+import com.mojang.authlib.GameProfile;
+import com.mojang.datafixers.util.Either;
+import io.netty.buffer.ByteBuf;
+import io.netty.buffer.Unpooled;
+import io.netty.channel.embedded.EmbeddedChannel;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.fabricmc.loader.api.FabricLoader;
+import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.network.Connection;
+import net.minecraft.network.VarInt;
+import net.minecraft.network.protocol.PacketFlow;
+import net.minecraft.network.protocol.game.ClientboundTrackedWaypointPacket;
+import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ClientInformation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.server.network.CommonListenerCookie;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.AgeableMob;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
@@ -20,15 +35,26 @@ import net.minecraft.world.entity.npc.villager.VillagerData;
 import net.minecraft.world.entity.npc.villager.VillagerDataHolder;
 import net.minecraft.world.entity.npc.villager.VillagerProfession;
 import net.minecraft.world.entity.npc.villager.VillagerType;
+import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.context.BlockPlaceContext;
+import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.BlockHitResult;
+import net.minecraft.world.phys.Vec3;
+import net.minecraft.world.waypoints.TrackedWaypoint;
+import net.minecraft.world.waypoints.TrackedWaypointManager;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.HashMap;
 import java.util.List;
+import java.util.Map;
+import java.util.UUID;
 import java.util.function.Consumer;
 
 /**
@@ -238,6 +264,170 @@ public final class ScriptGameTests {
         probe(helper, "tp:vector_property", "", player -> {
             expectTag(helper, player, "tp:vector_object_1_2.5_-3");
             expectTag(helper, player, "tp:text_string");
+        });
+    }
+
+    /** A lamp carrying a store hands it to the lamp placed from it. */
+    @GameTest(structure = "mcaddon:platform")
+    public void aBlockPlacedFromAnItemKeepsTheStoreTheItemCarried(GameTestHelper helper) {
+        if (ServerHooks.scripts() == null
+            || BuiltInRegistries.ITEM.getOptional(Platform.id("tp", "lamp")).isEmpty()) {
+            helper.succeed();
+            return;
+        }
+
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        BlockPos stand = helper.absolutePos(STAND);
+        Platform.placeAt(player, stand.getX() + 0.5, stand.getY(), stand.getZ() + 0.5, 0f, 0f);
+        BedrockLines.run(helper, Platform.commandSourceOf(player, helper.getLevel()), "scriptevent tp:carry_store");
+        helper.runAfterDelay(DELIVERED, () -> {
+            net.minecraft.world.item.ItemStack lamp = player.getInventory().getItem(0);
+            BlockPos at = helper.absolutePos(ON_FLOOR.east(2));
+            BlockPos floor = at.below();
+            BlockHitResult onFloor = new BlockHitResult(Vec3.atCenterOf(at), Direction.UP, floor, false);
+            ((BlockItem) lamp.getItem()).place(
+                new BlockPlaceContext(player, InteractionHand.MAIN_HAND, lamp, onFloor));
+            BedrockLines.run(helper, Platform.commandSourceOf(player, helper.getLevel()),
+                "scriptevent tp:placed_store " + at.getX() + " " + at.getY() + " " + at.getZ());
+            helper.runAfterDelay(DELIVERED, () -> {
+                helper.getLevel().getServer().getPlayerList().remove(player);
+                List.of("tp_store_held_9", "tp_store_stone_false", "tp_store_placed_9")
+                    .forEach(tag -> expectTag(helper, player, tag));
+                helper.succeed();
+            });
+        });
+    }
+
+    /**
+     * The test pack's game test drives a simulated player across its floor, through a block and into
+     * a pig, and the player is gone once the run has its verdict.
+     */
+    @GameTest(structure = "fabric-gametest-api-v1:empty", maxTicks = 200)
+    public void aSimulatedPlayerDoesWhatItsTestAsks(GameTestHelper helper) {
+        if (ServerHooks.scripts() == null) {
+            helper.succeed();
+            return;
+        }
+
+        BlockPos stand = helper.absolutePos(new BlockPos(1, 1, 1));
+        List<String> ran = BedrockCommandGameTests.typed(helper, "execute positioned " + stand.getX() + " "
+            + stand.getY() + " " + stand.getZ() + " run gametest run tp:simulated");
+        helper.succeedWhen(() -> {
+            helper.assertTrue(ran.contains("tp:simulated passed."), "The simulated player's test said " + ran);
+            helper.assertTrue(helper.getLevel().getServer().getPlayerList().getPlayerByName("Simmy") == null,
+                "The simulated player stayed after its test.");
+        });
+    }
+
+    /** A Java player is always on a keyboard and a mouse. */
+    @GameTest(structure = "mcaddon:platform")
+    public void aPlayersInputModeIsTheKeyboardAndMouse(GameTestHelper helper) {
+        probe(helper, "tp:input_mode", "", player -> expectTag(helper, player, "tp_input_KeyboardAndMouse"));
+    }
+
+    /** Each error Bedrock throws with data on it carries that data: a reason, a page, an entity. */
+    @GameTest(structure = "mcaddon:platform")
+    public void anErrorCarriesWhatBedrockPutsOnIt(GameTestHelper helper) {
+        probe(helper, "tp:errors", "", player -> List.of(
+            "tp_err_bare_NoNamespace", "tp_err_missing_enum_EnumDependencyMissing",
+            "tp_err_twice_AlreadyRegistered", "tp_err_page_BookPageContentError_ExceedsMaxPageLength_3",
+            "tp_err_pages_BookError_ExceedsMaxPages", "tp_err_filled_3_true", "tp_err_title_ExceedsTitleLength",
+            "tp_err_event_bare_NoNamespace", "tp_err_event_game_DisallowedNamespace", "tp_err_late_RegistryInvalid",
+            "tp_err_gone_InvalidEntityError_minecraft_pig_true").forEach(tag -> expectTag(helper, player, tag)));
+    }
+
+    /**
+     * A script reads the behaviour pack's server sound definitions through the registry, whole and
+     * through a filter on each field, every word compared without case.
+     */
+    @GameTest()
+    public void aScriptReadsTheServerSoundDefinitions(GameTestHelper helper) {
+        probe(helper, "tp:sound_definitions", "", player -> {
+            List.of("all_3", "long_1", "short_1", "calm_1", "titled_1", "kind_2")
+                .forEach(count -> expectTag(helper, player, "tp:sounddefs_" + count));
+            expectTag(helper, player, "tp:sounddef_chime_1_SpriteChime_calm,short_chime");
+        });
+    }
+
+    /**
+     * A sound whose definition gives it a second of game time is half way through after ten ticks
+     * and over after twenty, counted on the server's clock, and raises `soundCompleted` then.
+     */
+    @GameTest(maxTicks = 60)
+    public void aSoundWithADurationRunsOutOnTheServerClock(GameTestHelper helper) {
+        if (ServerHooks.scripts() == null) {
+            helper.succeed();
+            return;
+        }
+
+        KeeperGoalGameTests.Listener listener = KeeperGoalGameTests.Listener.join(helper, STAND);
+        CommandSourceStack source = Platform.commandSourceOf(listener.player(), helper.getLevel());
+        BedrockLines.run(helper, source, "scriptevent tp:sound_play");
+        helper.runAfterDelay(10, () -> {
+            BedrockLines.run(helper, source, "scriptevent tp:sound_check");
+            helper.assertFalse(Platform.tagsOf(listener.player()).contains("tp:sound_completed_chime_false"),
+                "The chime completed half way through its second.");
+        });
+        helper.runAfterDelay(30, () -> BedrockLines.run(helper, source, "scriptevent tp:sound_check"));
+        helper.runAfterDelay(30 + DELIVERED, () -> {
+            listener.leave();
+            expectTag(helper, listener.player(), "tp:sound_duration_1_true");
+            expectTag(helper, listener.player(), "tp:sound_check_true_midway");
+            expectTag(helper, listener.player(), "tp:sound_check_false_end");
+            expectTag(helper, listener.player(), "tp:sound_completed_chime_false");
+            helper.succeed();
+        });
+    }
+
+    /**
+     * A sound a script stops is stopped on the client of every player it was sent to, is no longer
+     * active and never raises `soundCompleted`.
+     */
+    @GameTest(maxTicks = 60)
+    public void aStoppedSoundStopsOnItsClientsAndNeverCompletes(GameTestHelper helper) {
+        if (ServerHooks.scripts() == null) {
+            helper.succeed();
+            return;
+        }
+
+        KeeperGoalGameTests.Listener listener = KeeperGoalGameTests.Listener.join(helper, STAND);
+        BedrockLines.run(helper, Platform.commandSourceOf(listener.player(), helper.getLevel()),
+            "scriptevent tp:sound_stop");
+        helper.runAfterDelay(30, () -> {
+            listener.leave();
+            expectTag(helper, listener.player(), "tp:sound_stopped_false_false");
+            // A chime another test plays where this player hears it is stopped on this client too.
+            helper.assertTrue(listener.stopped().stream().filter("tp:sprite.chime"::equals).count() >= 2,
+                "The player's client was told to stop " + listener.stopped() + " rather than both chimes.");
+            helper.assertFalse(Platform.tagsOf(listener.player()).stream()
+                    .anyMatch(tag -> tag.startsWith("tp:sound_completed_stopped")),
+                "A stopped chime raised soundCompleted.");
+            helper.succeed();
+        });
+    }
+
+    /**
+     * A broadcast sound whose definition states a `broadcast_range` of three reaches a player a
+     * block away and not one six blocks away, where Java's own reach would carry it.
+     */
+    @GameTest()
+    public void aBroadcastSoundCarriesOnlyAsFarAsItsDefinitionSays(GameTestHelper helper) {
+        if (ServerHooks.scripts() == null) {
+            helper.succeed();
+            return;
+        }
+
+        KeeperGoalGameTests.Listener listener = KeeperGoalGameTests.Listener.join(helper, STAND);
+        BedrockLines.run(helper, Platform.commandSourceOf(listener.player(), helper.getLevel()),
+            "scriptevent tp:sound_broadcast");
+        helper.runAfterDelay(DELIVERED, () -> {
+            listener.leave();
+            AABB near = listener.player().getBoundingBox().inflate(2.5);
+            helper.assertTrue(listener.heard("tp:wand.hit", near).size() == 1,
+                "The hit a block away never reached the player.");
+            helper.assertTrue(listener.heard("tp:wand.hit", near.inflate(8)).size() == 1,
+                "The hit six blocks away reached the player past its broadcast range.");
+            helper.succeed();
         });
     }
 
@@ -792,6 +982,154 @@ public final class ScriptGameTests {
         husk.setCanPickUpLoot(true);
         helper.spawnItem(item, where);
         return husk;
+    }
+
+
+    /**
+     * A script's waypoints reach the locator bar of the player whose bar holds them and nobody else's.
+     *
+     * The probe puts a location waypoint ten blocks east and an entity waypoint on a pig on the bar,
+     * moves the first two blocks east, which its selector draws as a square rather than a circle,
+     * and recolours it, then the pig goes, and last the first waypoint is disabled. A second player
+     * stands beside the first and is sent none of it.
+     */
+    @GameTest(maxTicks = 100)
+    public void aScriptsWaypointsReachOnlyTheBarTheyWereAddedTo(GameTestHelper helper) {
+        if (ServerHooks.scripts() == null) {
+            helper.succeed();
+            return;
+        }
+
+        LocatorBarViewer viewer = LocatorBarViewer.join(helper, STAND);
+        LocatorBarViewer bystander = LocatorBarViewer.join(helper, STAND.east(2));
+        //? if >=26.2 {
+        Mob pig = helper.spawnWithNoFreeWill(net.minecraft.world.entity.EntityTypes.PIG, STAND.south(3));
+        //?} else {
+        /*Mob pig = helper.spawnWithNoFreeWill(EntityType.PIG, STAND.south(3));
+        *///?}
+        pig.setNoGravity(true);
+        pig.addTag("tp_beacon");
+        Vec3 stood = viewer.player().position();
+        Runnable leave = () -> {
+            viewer.leave();
+            bystander.leave();
+        };
+        Consumer<String> step = name -> BedrockLines.run(helper,
+            Platform.commandSourceOf(viewer.player(), helper.getLevel()), "scriptevent tp:waypoint " + name);
+
+        step.accept("add");
+        LocatorBarViewer.after(helper, DELIVERED, leave, () -> {
+            expectTag(helper, viewer.player(), "tp:waypoint_again_LocatorBarError_WaypointAlreadyExists");
+            expectTag(helper, viewer.player(), "tp:waypoint_add_count_2");
+            viewer.expect(helper, "mcaddon:circle", BlockPos.containing(stood.add(10, 0, 0)), 0xFF0000);
+            viewer.expect(helper, "mcaddon:small_star", pig.blockPosition(), null);
+            helper.assertTrue(viewer.shown().size() == 2, "The bar shows " + viewer.shown() + ".");
+            helper.assertTrue(bystander.shown().isEmpty(), "A player whose bar holds nothing was sent "
+                + bystander.shown() + ".");
+            step.accept("move");
+        });
+        LocatorBarViewer.after(helper, 2 * DELIVERED, leave, () -> {
+            viewer.expect(helper, "mcaddon:square", BlockPos.containing(stood.add(2, 0, 0)), 0x00FF00);
+            helper.assertTrue(viewer.shown().size() == 2, "Moving a waypoint left " + viewer.shown() + ".");
+            pig.discard();
+        });
+        LocatorBarViewer.after(helper, 3 * DELIVERED, leave, () -> {
+            helper.assertTrue(viewer.shown().size() == 1, "A waypoint on a pig that is gone is still shown: "
+                + viewer.shown() + ".");
+            step.accept("check");
+        });
+        LocatorBarViewer.after(helper, 4 * DELIVERED, leave, () -> {
+            expectTag(helper, viewer.player(), "tp:waypoint_check_count_1");
+            expectTag(helper, viewer.player(), "tp:waypoint_check_beacon_false_false");
+            step.accept("hide");
+        });
+        LocatorBarViewer.after(helper, 5 * DELIVERED, leave, () -> {
+            helper.assertTrue(viewer.shown().isEmpty(), "A disabled waypoint is still shown: " + viewer.shown() + ".");
+            leave.run();
+            helper.succeed();
+        });
+    }
+
+    /**
+     * A player with no client, joined through a connection whose far end is a queue, which keeps the
+     * waypoints the server tracks on its locator bar the way a client's waypoint manager does.
+     */
+    record LocatorBarViewer(ServerPlayer player, EmbeddedChannel channel,
+        Map<Either<UUID, String>, TrackedWaypoint> waypoints) implements TrackedWaypointManager {
+        static LocatorBarViewer join(GameTestHelper helper, BlockPos at) {
+            MinecraftServer server = helper.getLevel().getServer();
+            GameProfile profile = new GameProfile(UUID.randomUUID(), "Viewer");
+            ServerPlayer player =
+                new ServerPlayer(server, helper.getLevel(), profile, ClientInformation.createDefault());
+            Connection connection = new Connection(PacketFlow.SERVERBOUND);
+            EmbeddedChannel channel = new EmbeddedChannel(connection);
+            server.getPlayerList()
+                .placeNewPlayer(connection, player, CommonListenerCookie.createInitial(profile, false));
+            BlockPos spot = helper.absolutePos(at);
+            Platform.placeAt(player, spot.getX() + 0.5, spot.getY(), spot.getZ() + 0.5, 0f, 0f);
+            player.setGameMode(GameType.SPECTATOR);
+            LocatorBarViewer viewer = new LocatorBarViewer(player, channel, new HashMap<>());
+            helper.onEachTick(viewer::drain);
+            return viewer;
+        }
+
+        /** Runs a stage of a test later, taking the viewers out of the world when it fails. */
+        static void after(GameTestHelper helper, int ticks, Runnable leave, Runnable stage) {
+            helper.runAfterDelay(ticks, () -> {
+                try {
+                    stage.run();
+                } catch (RuntimeException | AssertionError failed) {
+                    leave.run();
+                    throw failed;
+                }
+            });
+        }
+
+        /** The waypoints a script put on this bar, leaving out the players Java shows by itself. */
+        List<String> shown() {
+            return waypoints.values().stream()
+                .filter(waypoint -> waypoint.icon().style.identifier().getNamespace().equals("mcaddon"))
+                .map(waypoint -> waypoint.icon().style.identifier() + " at " + position(waypoint)
+                    + " in " + waypoint.icon().color)
+                .toList();
+        }
+
+        void expect(GameTestHelper helper, String style, BlockPos at, Integer color) {
+            String wanted = style + " at " + at.toShortString() + " in " + java.util.Optional.ofNullable(color);
+            helper.assertTrue(shown().contains(wanted), "The bar shows " + shown() + " rather than " + wanted + ".");
+        }
+
+        private static String position(TrackedWaypoint waypoint) {
+            ByteBuf contents = Unpooled.buffer();
+            waypoint.writeContents(contents);
+            return new BlockPos(VarInt.read(contents), VarInt.read(contents), VarInt.read(contents)).toShortString();
+        }
+
+        void leave() {
+            player.level().getServer().getPlayerList().remove(player);
+        }
+
+        private void drain() {
+            Object packet;
+            while ((packet = channel.readOutbound()) != null) {
+                if (packet instanceof ClientboundTrackedWaypointPacket tracked) tracked.apply(this);
+            }
+        }
+
+        @Override
+        public void trackWaypoint(TrackedWaypoint waypoint) {
+            waypoints.put(waypoint.id(), waypoint);
+        }
+
+        @Override
+        public void updateWaypoint(TrackedWaypoint waypoint) {
+            waypoints.put(waypoint.id(), waypoint);
+        }
+
+        @Override
+        public void untrackWaypoint(TrackedWaypoint waypoint) {
+            waypoints.remove(waypoint.id());
+        }
     }
 
     private static void expectTag(GameTestHelper helper, Entity entity, String tag) {

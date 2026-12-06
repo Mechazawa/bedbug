@@ -14,6 +14,7 @@ import at.ioexception.mcaddon.network.Channels;
 import at.ioexception.mcaddon.platform.Platform;
 import at.ioexception.mcaddon.registry.AddonEntities;
 import at.ioexception.mcaddon.registry.AddonParticles;
+import at.ioexception.mcaddon.script.RawMessage;
 import at.ioexception.mcaddon.script.ScriptCoverage;
 import at.ioexception.mcaddon.server.PlayerAimAssists;
 import at.ioexception.mcaddon.server.PlayerCameras;
@@ -31,7 +32,6 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.particles.ParticleOptions;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
-import net.minecraft.network.chat.MutableComponent;
 import net.minecraft.network.protocol.game.ClientboundClearTitlesPacket;
 import net.minecraft.network.protocol.game.ClientboundSetSubtitleTextPacket;
 import net.minecraft.network.protocol.game.ClientboundSetTitleTextPacket;
@@ -45,7 +45,6 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.phys.Vec3;
-import net.minecraft.world.scores.Objective;
 import org.graalvm.polyglot.HostAccess;
 
 import java.util.Arrays;
@@ -260,13 +259,13 @@ public final class Players extends Surface {
     @HostAccess.Export
     public void sendMessage(String id, String messageJson) {
         ServerPlayer player = player(id);
-        if (player != null) player.sendSystemMessage(message(parse(messageJson), player));
+        if (player != null) player.sendSystemMessage(RawMessage.parse(messageJson).to(server, player));
     }
 
     @HostAccess.Export
     public void setActionBar(String id, String messageJson) {
         ServerPlayer player = player(id);
-        if (player != null) player.sendSystemMessage(message(parse(messageJson), player), true);
+        if (player != null) player.sendSystemMessage(RawMessage.parse(messageJson).to(server, player), true);
     }
 
     /**
@@ -281,7 +280,7 @@ public final class Players extends Surface {
         ServerPlayer player = player(id);
         if (player == null) return;
 
-        Component title = message(parse(titleJson), player);
+        Component title = RawMessage.parse(titleJson).to(server, player);
         if (title.getString().isEmpty()) {
             player.connection.send(new ClientboundClearTitlesPacket(false));
             return;
@@ -293,7 +292,7 @@ public final class Players extends Surface {
             setTitleTimes(player, options);
             if (options.has("subtitle")) {
                 player.connection.send(new ClientboundSetSubtitleTextPacket(
-                    message(options.get("subtitle"), player)));
+                    new RawMessage(options.get("subtitle")).to(server, player)));
             }
         }
         player.connection.send(new ClientboundSetTitleTextPacket(title));
@@ -314,7 +313,8 @@ public final class Players extends Surface {
     public void updateSubtitle(String id, String messageJson) {
         ServerPlayer player = player(id);
         if (player != null) {
-            player.connection.send(new ClientboundSetSubtitleTextPacket(message(parse(messageJson), player)));
+            player.connection.send(
+                new ClientboundSetSubtitleTextPacket(RawMessage.parse(messageJson).to(server, player)));
         }
     }
 
@@ -670,62 +670,6 @@ public final class Players extends Surface {
     private static Vec3 vector(JsonObject point) {
         return point == null ? null
             : new Vec3(Json.number(point, "x", 0), Json.number(point, "y", 0), Json.number(point, "z", 0));
-    }
-
-    /**
-     * A `RawMessage` as the component the player is sent.
-     *
-     * Built here rather than flattened to a string on the script side so a `translate` reaches the
-     * client as a translatable component and is read in the language that client is set to.
-     */
-    private Component message(JsonElement raw, ServerPlayer viewer) {
-        if (raw == null || raw.isJsonNull()) return Component.empty();
-        if (raw.isJsonPrimitive()) return Component.literal(raw.getAsString());
-        if (raw.isJsonArray()) return join(raw.getAsJsonArray(), viewer);
-
-        JsonObject message = raw.getAsJsonObject();
-        if (message.has("rawtext")) return message(message.get("rawtext"), viewer);
-        if (message.has("translate")) {
-            return Component.translatable(message.get("translate").getAsString(),
-                arguments(message.get("with"), viewer));
-        }
-        if (message.has("score")) return score(message.getAsJsonObject("score"), viewer);
-        return Component.literal(message.has("text") ? message.get("text").getAsString() : "");
-    }
-
-    private MutableComponent join(JsonArray parts, ServerPlayer viewer) {
-        MutableComponent joined = Component.empty();
-        for (JsonElement part : parts) joined.append(message(part, viewer));
-        return joined;
-    }
-
-    private Object[] arguments(JsonElement with, ServerPlayer viewer) {
-        JsonArray parts = argumentList(with);
-        return parts == null ? new Object[0]
-            : parts.asList().stream().map(part -> (Object) message(part, viewer)).toArray();
-    }
-
-    /** `with` is either the list itself or an object carrying one under `rawtext`. */
-    private static JsonArray argumentList(JsonElement with) {
-        if (with == null) return null;
-        if (with.isJsonArray()) return with.getAsJsonArray();
-        if (!with.isJsonObject()) return null;
-
-        JsonObject wrapper = with.getAsJsonObject();
-        return wrapper.has("rawtext") && wrapper.get("rawtext").isJsonArray()
-            ? wrapper.getAsJsonArray("rawtext") : null;
-    }
-
-    /** `*` as the name means the reader's own score, which is why a message is built per player. */
-    private Component score(JsonObject score, ServerPlayer viewer) {
-        String name = score.has("name") ? score.get("name").getAsString() : null;
-        String objective = score.has("objective") ? score.get("objective").getAsString() : null;
-        String participant = "*".equals(name) ? viewer.getScoreboardName() : name;
-
-        Objective found = objective == null ? null : server.getScoreboard().getObjective(objective);
-        Integer value = found == null || participant == null ? null
-            : Platform.score(server.getScoreboard(), found, participant);
-        return Component.literal(value == null ? "" : String.valueOf(value));
     }
 
     private static JsonElement parse(String json) {

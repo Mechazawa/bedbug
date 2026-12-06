@@ -2930,6 +2930,42 @@ public final class Platform {
         *///?}
     }
 
+    /** Which way the player is looking, the turn a name tag is drawn at to face them. */
+    public static org.joml.Quaternionf cameraRotation() {
+        //? if >=26.2 {
+        return net.minecraft.client.Minecraft.getInstance().gameRenderer.mainCamera().rotation();
+        //?} else {
+        /*return net.minecraft.client.Minecraft.getInstance().gameRenderer.getMainCamera().rotation();
+        *///?}
+    }
+
+    /**
+     * The plate behind a line of world text, from its corners in the text's own units.
+     *
+     * 26.3 submits the plate itself; before it, the plate is a quad in Java's text background
+     * render type.
+     */
+    public static void submitTextBackground(net.minecraft.client.renderer.SubmitNodeCollector collector,
+        com.mojang.blaze3d.vertex.PoseStack poseStack, float left, float top, float right, float bottom, float depth,
+        int colour, net.minecraft.client.gui.Font.DisplayMode mode, int light) {
+        //? if >=26.3 {
+        /*poseStack.pushPose();
+        poseStack.translate(0, 0, depth);
+        collector.submitTextBackground(poseStack, left, top, right, bottom, colour, mode, light);
+        poseStack.popPose();
+        *///?} else {
+        collector.submitCustomGeometry(poseStack, mode == net.minecraft.client.gui.Font.DisplayMode.SEE_THROUGH
+                ? net.minecraft.client.renderer.rendertype.RenderTypes.textBackgroundSeeThrough()
+                : net.minecraft.client.renderer.rendertype.RenderTypes.textBackground(),
+            (pose, buffer) -> {
+                buffer.addVertex(pose, left, top, depth).setColor(colour).setLight(light);
+                buffer.addVertex(pose, left, bottom, depth).setColor(colour).setLight(light);
+                buffer.addVertex(pose, right, bottom, depth).setColor(colour).setLight(light);
+                buffer.addVertex(pose, right, top, depth).setColor(colour).setLight(light);
+            });
+        //?}
+    }
+
     //? if >=26.3 {
     /*/^*
      * A pipeline drawing one screen covering triangle from no vertices, reading one texture and one

@@ -1,10 +1,10 @@
 package at.ioexception.mcaddon.script;
 
 import at.ioexception.mcaddon.convert.BedrockItemTags;
-import at.ioexception.mcaddon.convert.BedrockSoundNames;
 import at.ioexception.mcaddon.McAddon;
 import at.ioexception.mcaddon.bedrock.behaviour.BedrockVillager;
 import at.ioexception.mcaddon.bedrock.behaviour.DamageCause;
+import at.ioexception.mcaddon.bedrock.behaviour.ServerSoundDefinition;
 import at.ioexception.mcaddon.network.Channels;
 import at.ioexception.mcaddon.platform.Platform;
 import at.ioexception.mcaddon.structure.McStructure;
@@ -19,7 +19,11 @@ import at.ioexception.mcaddon.script.surface.GameTests;
 import at.ioexception.mcaddon.script.surface.Items;
 import at.ioexception.mcaddon.script.surface.Players;
 import at.ioexception.mcaddon.script.surface.Registries;
+import at.ioexception.mcaddon.script.surface.Shapes;
+import at.ioexception.mcaddon.script.surface.SimulatedPlayers;
+import at.ioexception.mcaddon.script.surface.Sounds;
 import at.ioexception.mcaddon.script.surface.TickingAreas;
+import at.ioexception.mcaddon.script.surface.Waypoints;
 import at.ioexception.mcaddon.script.surface.Worlds;
 import at.ioexception.mcaddon.server.PackCommand;
 import at.ioexception.mcaddon.server.Rides;
@@ -30,16 +34,13 @@ import com.google.gson.JsonObject;
 import com.google.gson.JsonPrimitive;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.core.BlockPos;
-import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.game.ClientboundSetSubtitleTextPacket;
 import net.minecraft.network.protocol.game.ClientboundSetTitleTextPacket;
-import net.minecraft.network.protocol.game.ClientboundSoundPacket;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.sounds.SoundSource;
 import net.minecraft.util.Mth;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.effect.MobEffectInstance;
@@ -129,8 +130,20 @@ public final class ScriptBridge {
     @HostAccess.Export
     public final Admin admin;
 
+    @HostAccess.Export
+    public final Shapes shapes;
+
+    @HostAccess.Export
+    public final Waypoints waypoints;
+
+    @HostAccess.Export
+    public final Sounds sounds;
+
+    @HostAccess.Export
+    public final SimulatedPlayers simulatedPlayers;
+
     ScriptBridge(MinecraftServer server, AddonState state, ScriptCoverage coverage, ScriptConfig config,
-        String namespace) {
+        String namespace, Map<String, ServerSoundDefinition> soundDefinitions) {
         this.server = server;
         this.state = state;
         this.coverage = coverage;
@@ -145,6 +158,10 @@ public final class ScriptBridge {
         this.gametests = new GameTests(server, coverage);
         this.tickingAreas = new TickingAreas(server, coverage);
         this.admin = new Admin(server, coverage, config);
+        this.shapes = new Shapes(server, coverage);
+        this.waypoints = new Waypoints(server, coverage);
+        this.sounds = new Sounds(server, coverage, namespace, soundDefinitions);
+        this.simulatedPlayers = new SimulatedPlayers(server, coverage);
     }
 
     void beginTick(long budgetNanos) {
@@ -303,6 +320,11 @@ public final class ScriptBridge {
     }
 
     // Entities
+
+    @HostAccess.Export
+    public boolean entityExists(String id) {
+        return entity(id) != null;
+    }
 
     @HostAccess.Export
     public boolean entityIsValid(String id) {
@@ -1040,45 +1062,6 @@ public final class ScriptBridge {
     }
 
     @HostAccess.Export
-    public void playSoundAt(String id, String sound, double volume, double pitch) {
-        Entity entity = entity(id);
-        if (entity == null) return;
-        playSoundAtLocation(Platform.idOf(entity.level().dimension()).toString(), sound,
-            entity.getX(), entity.getY(), entity.getZ(), volume, pitch);
-    }
-
-    /**
-     * A sound only one player hears, played where that player is standing.
-     *
-     * Sent down that player's own connection rather than through the level, because a level plays a
-     * sound to everybody in range of it.
-     */
-    @HostAccess.Export
-    public void playSoundTo(String id, String sound, double volume, double pitch) {
-        Identifier parsed = BedrockSoundNames.played(sound, namespace);
-        if (parsed == null || !(entity(id) instanceof ServerPlayer player)) return;
-
-        BuiltInRegistries.SOUND_EVENT.getOptional(parsed).ifPresentOrElse(
-            event -> player.connection.send(new ClientboundSoundPacket(
-                BuiltInRegistries.SOUND_EVENT.wrapAsHolder(event), SoundSource.NEUTRAL,
-                player.getX(), player.getY(), player.getZ(), (float) volume, (float) pitch,
-                player.getRandom().nextLong())),
-            () -> coverage.missingSound(parsed.toString()));
-    }
-
-    @HostAccess.Export
-    public void playSoundAtLocation(String dimension, String sound, double x, double y, double z,
-        double volume, double pitch) {
-        ServerLevel level = level(dimension);
-        Identifier parsed = BedrockSoundNames.played(sound, namespace);
-        if (level == null || parsed == null) return;
-
-        BuiltInRegistries.SOUND_EVENT.getOptional(parsed).ifPresentOrElse(
-            event -> level.playSound(null, x, y, z, event, SoundSource.NEUTRAL, (float) volume, (float) pitch),
-            () -> coverage.missingSound(parsed.toString()));
-    }
-
-    @HostAccess.Export
     public int runCommandAs(String id, String command) {
         Entity entity = entity(id);
         if (entity == null) return 0;
@@ -1363,12 +1346,29 @@ public final class ScriptBridge {
             if (found != null) return found;
         }
 
+        if (leaving != null && leaving.getUUID().equals(uuid)) return leaving;
+
         java.lang.ref.WeakReference<Entity> pending = PENDING.get(uuid);
         Entity fresh = pending == null ? null : pending.get();
         return fresh == null || fresh.isRemoved() ? null : fresh;
     }
 
     private static final Map<UUID, java.lang.ref.WeakReference<Entity>> PENDING = new WeakHashMap<>();
+
+    private static Entity leaving;
+
+    /**
+     * Keeps an entity the level has already dropped from its index answering while a script hears it
+     * leave, which is when Bedrock still counts it valid.
+     */
+    public static void whileLeaving(Entity entity, Runnable told) {
+        leaving = entity;
+        try {
+            told.run();
+        } finally {
+            leaving = null;
+        }
+    }
 
     /** Remembers an entity a script is about to be told about, before the level has indexed it. */
     public static void remember(Entity entity) {
@@ -1423,7 +1423,7 @@ public final class ScriptBridge {
         return found;
     }
 
-    private static UUID uuid(String id) {
+    public static UUID uuid(String id) {
         try {
             return id == null ? null : UUID.fromString(id);
         } catch (IllegalArgumentException ignored) {

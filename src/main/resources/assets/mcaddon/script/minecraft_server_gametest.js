@@ -330,6 +330,7 @@ class TestRun {
         this.sequences = [];
         this.delayed = [];
         this.started = false;
+        this.simulatedPlayers = [];
         this.test = new Test(this);
     }
 
@@ -441,11 +442,18 @@ class TestRun {
 
     abandon() {
         this.#settled = true;
+        this.#dismiss();
+    }
+
+    #dismiss() {
+        this.simulatedPlayers.forEach(player => player.disconnect());
+        this.simulatedPlayers = [];
     }
 
     #settle(passed, message) {
         if (this.#settled) return;
         this.#settled = true;
+        this.#dismiss();
         bridge.gametests.report(this.runId, passed, this.entry.name, message);
     }
 }
@@ -811,12 +819,20 @@ export class Test {
     // What this mod has no counterpart for. Each reports itself so a pack is told rather than left
     // watching a test that never moves.
 
+    /** The player leaves when the test ends, as Bedrock's does. */
     spawnSimulatedPlayer(blockLocation, name, gameMode) {
-        return runtime().unsupported("Test.spawnSimulatedPlayer", new SimulatedPlayer(""));
+        const at = this.worldBlockLocation(blockLocation);
+        const id = bridge.simulatedPlayers.spawn(this.#run.dimensionId, at.x + 0.5, at.y, at.z + 0.5,
+            name ?? "Simulated Player", String(gameMode ?? "Survival"));
+        if (id === null) throw new GameTestError("Could not spawn a simulated player", GameTestErrorType.Unknown);
+        const player = new SimulatedPlayer(id, this);
+        runtime().rememberEntity(player);
+        this.#run.simulatedPlayers.push(player);
+        return player;
     }
 
     removeSimulatedPlayer(simulatedPlayer) {
-        runtime().unsupported("Test.removeSimulatedPlayer");
+        simulatedPlayer.disconnect();
     }
 
     assertCanReachLocation(mob, blockLocation, canReach) {
@@ -930,47 +946,220 @@ export class NavigationResult {
     }
 }
 
+/** Java's face numbers, which `Direction.from3DDataValue` reads, in the order Bedrock's names take. */
+const FACES = Object.freeze(["Down", "Up", "North", "South", "West", "East"]);
+
+function faceOf(direction) {
+    return Math.max(0, FACES.indexOf(direction ?? "Up"));
+}
+
 /**
- * A player the game drives for a test, which this mod has no entity for.
- *
- * Java's own fake player exists only inside its test framework and carries none of Bedrock's
- * vocabulary, so every member here reports itself and leaves the world alone. A pack calling one is
- * told through `/mcaddon scripts` rather than watching a test that never moves.
+ * A player the game drives for a test: a server player with no client, which the server moves every
+ * tick by what the test last asked of it. Every location is relative to the test, as in `Test`.
  */
 export class SimulatedPlayer extends Player {
+    #test;
+
+    constructor(id, test) {
+        super(id);
+        this.#test = test;
+    }
+
+    #at(blockLocation) {
+        return this.#test.worldBlockLocation(blockLocation);
+    }
+
     get headRotation() {
-        return runtime().unsupported("SimulatedPlayer.headRotation", { x: 0, y: 0 });
+        const [x, y] = bridge.simulatedPlayers.headRotation(this.id);
+        return { x, y };
     }
 
     get isSprinting() {
-        return runtime().unsupported("SimulatedPlayer.isSprinting", false);
+        return super.isSprinting;
     }
 
     set isSprinting(sprinting) {
-        runtime().unsupported("SimulatedPlayer.isSprinting");
+        bridge.simulatedPlayers.setSprinting(this.id, sprinting === true);
+    }
+
+    attack() {
+        return bridge.simulatedPlayers.attack(this.id);
+    }
+
+    attackEntity(entity) {
+        return bridge.simulatedPlayers.attackEntity(this.id, entity.id);
+    }
+
+    breakBlock(blockLocation, direction) {
+        const at = this.#at(blockLocation);
+        return bridge.simulatedPlayers.breakBlock(this.id, at.x, at.y, at.z, faceOf(direction));
+    }
+
+    stopBreakingBlock() {
+        bridge.simulatedPlayers.stopBreaking(this.id);
+    }
+
+    chat(message) {
+        bridge.simulatedPlayers.chat(this.id, String(message));
+    }
+
+    disconnect() {
+        bridge.simulatedPlayers.remove(this.id);
+    }
+
+    dropSelectedItem() {
+        return bridge.simulatedPlayers.dropSelected(this.id);
     }
 
     fly() {
-        runtime().unsupported("SimulatedPlayer.fly");
+        bridge.simulatedPlayers.setFlying(this.id, true);
     }
-}
 
-// Every remaining member of a simulated player, named so that calling one reports it. Written as a
-// list because each answers the same way and forty near-identical bodies would say nothing more.
-const SIMULATED_PLAYER_MEMBERS = Object.freeze({
-    attack: false, attackEntity: false, breakBlock: false, chat: undefined, disconnect: undefined,
-    dropSelectedItem: false, giveItem: false, glide: false, interact: false,
-    interactWithBlock: false, interactWithEntity: false, jump: false, lookAtBlock: undefined,
-    lookAtEntity: undefined, lookAtLocation: undefined, move: undefined, moveRelative: undefined,
-    moveToBlock: undefined, moveToLocation: undefined, respawn: false, rotateBody: undefined,
-    setBodyRotation: undefined, setItem: false, startBuild: undefined, stopBreakingBlock: undefined,
-    stopBuild: undefined, stopFlying: undefined, stopGliding: undefined, stopInteracting: undefined,
-    stopMoving: undefined, stopSwimming: undefined, stopUsingItem: undefined, swim: undefined,
-    useItem: false, useItemInSlot: false, useItemInSlotOnBlock: false, useItemOnBlock: false,
-});
+    stopFlying() {
+        bridge.simulatedPlayers.setFlying(this.id, false);
+    }
 
-for (const [member, answer] of Object.entries(SIMULATED_PLAYER_MEMBERS)) {
-    SimulatedPlayer.prototype[member] = () => runtime().unsupported("SimulatedPlayer." + member, answer);
+    glide() {
+        return bridge.simulatedPlayers.glide(this.id);
+    }
+
+    stopGliding() {
+        bridge.simulatedPlayers.stopGliding(this.id);
+    }
+
+    swim() {
+        bridge.simulatedPlayers.setSwimming(this.id, true);
+    }
+
+    stopSwimming() {
+        bridge.simulatedPlayers.setSwimming(this.id, false);
+    }
+
+    giveItem(itemStack, selectSlot) {
+        const container = this.getComponent("minecraft:inventory").container;
+        const free = container.firstEmptySlot();
+        if (free === undefined) return false;
+        container.setItem(free, itemStack);
+        if (selectSlot === true) bridge.simulatedPlayers.selectSlot(this.id, free);
+        return true;
+    }
+
+    setItem(itemStack, slot, selectSlot) {
+        this.getComponent("minecraft:inventory").container.setItem(slot, itemStack);
+        if (selectSlot === true) bridge.simulatedPlayers.selectSlot(this.id, slot);
+        return true;
+    }
+
+    interact() {
+        return bridge.simulatedPlayers.interact(this.id);
+    }
+
+    interactWithBlock(blockLocation, direction) {
+        const at = this.#at(blockLocation);
+        return bridge.simulatedPlayers.interactWithBlock(this.id, at.x, at.y, at.z, faceOf(direction));
+    }
+
+    interactWithEntity(entity) {
+        return bridge.simulatedPlayers.interactWithEntity(this.id, entity.id);
+    }
+
+    stopInteracting() {
+        bridge.simulatedPlayers.stopUsingItem(this.id);
+    }
+
+    jump() {
+        return bridge.simulatedPlayers.jump(this.id);
+    }
+
+    lookAtBlock(blockLocation, duration) {
+        const at = this.#at(blockLocation);
+        bridge.simulatedPlayers.lookAt(this.id, at.x + 0.5, at.y + 0.5, at.z + 0.5, duration ?? LookDuration.Instant);
+    }
+
+    lookAtEntity(entity, duration) {
+        bridge.simulatedPlayers.lookAtEntity(this.id, entity.id, duration ?? LookDuration.Instant);
+    }
+
+    lookAtLocation(location, duration) {
+        const at = this.#test.worldLocation(location);
+        bridge.simulatedPlayers.lookAt(this.id, at.x, at.y, at.z, duration ?? LookDuration.Instant);
+    }
+
+    move(westEast, northSouth, speed) {
+        bridge.simulatedPlayers.walk(this.id, westEast, northSouth, speed ?? 1);
+    }
+
+    moveRelative(leftRight, backwardForward, speed) {
+        bridge.simulatedPlayers.walkRelative(this.id, leftRight, backwardForward, speed ?? 1);
+    }
+
+    moveToBlock(blockLocation, options) {
+        const at = this.#at(blockLocation);
+        bridge.simulatedPlayers.walkTo(this.id, at.x + 0.5, at.y, at.z + 0.5, options?.speed ?? 1,
+            options?.faceTarget !== false);
+    }
+
+    moveToLocation(location, options) {
+        const at = this.#test.worldLocation(location);
+        bridge.simulatedPlayers.walkTo(this.id, at.x, at.y, at.z, options?.speed ?? 1, options?.faceTarget !== false);
+    }
+
+    stopMoving() {
+        bridge.simulatedPlayers.stopMoving(this.id);
+    }
+
+    respawn() {
+        return bridge.simulatedPlayers.respawn(this.id);
+    }
+
+    rotateBody(angleInDegrees) {
+        bridge.simulatedPlayers.turnBody(this.id, angleInDegrees, true);
+    }
+
+    setBodyRotation(angleInDegrees) {
+        bridge.simulatedPlayers.turnBody(this.id, angleInDegrees, false);
+    }
+
+    stopUsingItem() {
+        const held = this.getComponent("minecraft:equippable")?.getEquipment("Mainhand");
+        bridge.simulatedPlayers.stopUsingItem(this.id);
+        return held;
+    }
+
+    useItem(itemStack) {
+        return bridge.simulatedPlayers.useItem(this.id, runtime().itemJson(itemStack));
+    }
+
+    useItemInSlot(slot) {
+        return bridge.simulatedPlayers.useItemInSlot(this.id, slot);
+    }
+
+    useItemOnBlock(itemStack, blockLocation, direction, faceLocation) {
+        const at = this.#at(blockLocation);
+        return bridge.simulatedPlayers.useItemOnBlock(this.id, runtime().itemJson(itemStack), at.x, at.y, at.z,
+            faceOf(direction), faceLocation === undefined ? null : [faceLocation.x, faceLocation.y, faceLocation.z]);
+    }
+
+    useItemInSlotOnBlock(slot, blockLocation, direction, faceLocation) {
+        const at = this.#at(blockLocation);
+        return bridge.simulatedPlayers.useItemInSlotOnBlock(this.id, slot, at.x, at.y, at.z, faceOf(direction),
+            faceLocation === undefined ? null : [faceLocation.x, faceLocation.y, faceLocation.z]);
+    }
+
+    // Bedrock's build mode places a row of blocks as the player walks, which Java has no counterpart
+    // for, and navigation runs a mob's path finder, which a Java player does not carry.
+
+    startBuild() {
+        runtime().unsupported("SimulatedPlayer.startBuild");
+    }
+
+    stopBuild() {
+        runtime().unsupported("SimulatedPlayer.stopBuild");
+    }
+
+    navigateToLocations() {
+        runtime().unsupported("SimulatedPlayer.navigateToLocations");
+    }
 }
 
 for (const member of ["navigateToBlock", "navigateToEntity", "navigateToLocation"]) {

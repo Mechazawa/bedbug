@@ -49,6 +49,17 @@ A Java villager also gives Bedrock's states:
 
 - A player's fog stack is the one `/fog` uses. A camera shake is the one `/camerashake` sends.
 - A dimension clones a region with Java's `/clone`. A filter picks blocks one at a time.
+- Text primitives from `world.primitiveShapesManager` are drawn in the world like name tags, for the
+  players they are visible to. The world holds at most 1000.
+- Waypoints a script adds to `Player.locatorBar` show on that player's locator bar only. The four
+  Bedrock textures are drawn as dots of this mod's own, picked by distance as the selector says.
+- A behaviour pack's `sounds/sound_definitions.json` (the server sound definitions) gives a sound a
+  script plays its length, music, tags and broadcast range. `world.soundDefinitionRegistry` lists
+  them, and the `SoundInstance` of such a sound carries `durationInfo` and raises
+  `world.afterEvents.soundCompleted` once its length has run out. Java's own sounds carry no length,
+  as Bedrock's vanilla sounds carry none.
+- `SoundInstance.stop` stops the sound on the clients it was sent to. Java stops a sound by its name,
+  so every copy of that sound a script played on those clients stops with it.
 
 ## Forms
 
@@ -96,20 +107,16 @@ A behaviour pack's `@minecraft/server-gametest` tests run through `/bedrock game
 - `runthis` runs the test of the nearest structure block within 15 blocks. `runthese` runs every one
   within 200. `pos` gives your position in the nearest test area.
 - A test is always built unrotated. Rotation steps are refused.
+- `spawnSimulatedPlayer` adds a player with no client, which walks, looks, jumps, breaks blocks, uses
+  items and attacks as the test asks. It leaves when the test ends.
 
 ## What does not work
 
 `/mcaddon scripts` reports each of these:
 
-- `Test.spawnSimulatedPlayer` and all of `SimulatedPlayer`. Repeated or rotated runs of one test.
-- `world.primitiveShapesManager` and its shapes.
-- `Player.locatorBar` and all of `Waypoint`, `EntityWaypoint`, `LocationWaypoint` and
-  `PlayerWaypoint`.
-- The data members of errors: `BookError.reason`, `InvalidEntityError.id`,
-  `InvalidItemStackError.itemType` and the `reason` of the container, command and namespace errors.
-  The error classes exist, so a pack that catches one by name still loads.
-- Sound durations: `durationInfo`, `SoundDefinitionRegistry`, `SoundDurationInfo`,
-  `world.afterEvents.soundCompleted` and `SoundInstance.stop`.
-- `ItemBlockDynamicPropertiesComponent`.
-- The events `entityUpgrade`, `playerEmote`, `playerInputModeChange` and `soundCompleted` never fire.
-  Subscribing to them works.
+- `SimulatedPlayer.navigateToBlock`, `navigateToEntity`, `navigateToLocation`, `navigateToLocations`,
+  `startBuild` and `stopBuild`. Repeated or rotated runs of one test.
+- A waypoint texture bound naming a `CustomTexture`. Such a waypoint is drawn with Java's own dot.
+- The events `entityUpgrade`, `playerEmote` and `playerInputModeChange` never fire, because Java has
+  no moment for them: Mojang publishes no shape for an entity's `upgrades`, Java has no emotes, and a
+  Java player only ever uses a keyboard and a mouse. Subscribing to them works.

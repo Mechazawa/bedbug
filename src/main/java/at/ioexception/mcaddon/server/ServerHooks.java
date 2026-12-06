@@ -9,6 +9,7 @@ import at.ioexception.mcaddon.registry.AddonEntities;
 import at.ioexception.mcaddon.registry.AddonItems;
 import at.ioexception.mcaddon.network.Channels;
 import at.ioexception.mcaddon.script.CustomCommands;
+import at.ioexception.mcaddon.script.ScriptBridge;
 import at.ioexception.mcaddon.script.ScriptDebugger;
 import at.ioexception.mcaddon.script.ScriptDiagnostics;
 import at.ioexception.mcaddon.script.ScriptHost;
@@ -417,7 +418,7 @@ public final class ServerHooks {
 
         Map<String, Object> leaving = new LinkedHashMap<>();
         leaving.put("removedEntity", ScriptHost.EntityHandle.of(entity));
-        scripts.raiseCancellable("entityRemove", leaving);
+        ScriptBridge.whileLeaving(entity, () -> scripts.raiseCancellable("entityRemove", leaving));
 
         Map<String, Object> removed = new LinkedHashMap<>();
         removed.put("removedEntityId", entity.getStringUUID());
