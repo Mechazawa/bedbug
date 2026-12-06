@@ -1056,10 +1056,8 @@ public final class Worldgen {
     /**
      * The modifiers one feature that states a position adds to the placement around it.
      *
-     * Two of the five have a Java placement modifier that asks the same question. The other three
-     * search for a spot where the feature they wrap would succeed, which Java decides inside the
-     * feature rather than before it, so each is named against the pack and the rest of the chain
-     * still places.
+     * Two have a Java placement modifier that asks the same question, and the height difference
+     * filter has one of this mod's own.
      */
     private static void wrapperPlacement(FeatureDefinition feature, JsonArray placement) {
         switch (feature.type()) {
@@ -1084,9 +1082,19 @@ public final class Worldgen {
                 heightmap.addProperty("heightmap", "OCEAN_FLOOR_WG");
                 placement.add(heightmap);
             }
-            // The three left state a position Java decides inside the feature rather than before
-            // it. Each is named where every other feature type is, and the rest of the chain still
-            // places what it wraps.
+            case "minecraft:height_difference_filter_feature" -> {
+                JsonObject filter = new JsonObject();
+                filter.addProperty("type", BedrockFeatures.HEIGHT_DIFFERENCE);
+                filter.addProperty("search_radius", Math.max(0, (int) Json.number(feature.body(), "search_radius", 0)));
+                for (String field : new String[] {"min_required_upward_height_diff",
+                    "min_required_downward_height_diff", "max_allowed_upward_height_diff",
+                    "max_allowed_downward_height_diff"}) {
+                    if (feature.body().has(field)) {
+                        filter.addProperty(field, Math.max(0, (int) Json.number(feature.body(), field, 0)));
+                    }
+                }
+                placement.add(filter);
+            }
             default -> { }
         }
     }

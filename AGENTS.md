@@ -2772,6 +2772,15 @@ The rest are features of this mod's own in `worldgen/`:
   rule. It refuses a spot where more than `max_empty_corners` of its box's corners are air or a
   liquid, keeps nine in ten bones, and lays the `_coal` overlay at one in ten with the coal turned
   into `ore_block`.
+- **`height_difference_filter_feature`** is the placement modifier `HeightDifferencePlacement`.
+  Mojang says the filter checks the surface in each cardinal direction within `search_radius`
+  against every condition, relative to the placement position, and publishes no more. Decided here:
+  the surface is the heightmap `query.heightmap` reads (`MOTION_BLOCKING_NO_LEAVES`), columns 1 to
+  `search_radius` away count, a column above the position rises and one below it drops, every
+  column must stay inside each `max_allowed_*` and some column must reach each `min_required_*`.
+  Mojang's own example, a dripstone cluster "close to wall on flat ground" asking a rise of 10 and
+  a drop of at most 2, reads only that way: a rise of 10 in every column would describe a pit.
+  `aHeightDifferenceFilterAsksTheColumnsAroundIt` builds a floor, a pillar and a hole.
 - **The cave carvers** are `CaveCarverFeature`, a feature placed in `RAW_GENERATION` that carves the
   chunk holding its position. Java's own carvers run from a biome's carver list and differ between
   26.2 and 26.3: from 26.3 a carver only marks positions and the generator's aquifer decides every

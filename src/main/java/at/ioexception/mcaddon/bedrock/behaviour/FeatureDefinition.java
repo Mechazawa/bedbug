@@ -20,7 +20,7 @@ import java.util.Set;
  * Bedrock splits worldgen the same way Java does, under other names. A feature says what to build
  * and a feature rule says where, which is Java's configured feature and its placed feature. The
  * split is not in the same place, though: six of Bedrock's feature types state a position rather
- * than a thing. Two of those Java states on the placed feature, so `minecraft:snap_to_surface_feature`
+ * than a thing. Three of those are stated on the placed feature, so `minecraft:snap_to_surface_feature`
  * around an ore becomes the ore's configured feature with a heightmap written into the placement
  * beside it. A scatter, a search and a surface scan place what they wrap at positions no placed
  * feature reaches, so each is a feature type of this mod's own.
@@ -116,13 +116,13 @@ public record FeatureDefinition(String identifier, String type, JsonObject body)
     /**
      * The types this mod builds something out of, which is where the taxonomy stops being a plan.
      *
-     * Each is a Java feature that takes the same fields, a feature of this mod's own, or, for two
-     * that state a position, a Java placement modifier that asks the same question. Everything else
-     * is named against the pack.
+     * Each is a Java feature that takes the same fields, a feature of this mod's own, or, for the
+     * three that filter or move a position, a placement modifier. Everything else is named against
+     * the pack.
      */
     public static final Set<String> CONVERTED = Set.of(
         "minecraft:cave_carver_feature", "minecraft:nether_cave_carver_feature",
-        "minecraft:underwater_cave_carver_feature",
+        "minecraft:underwater_cave_carver_feature", "minecraft:height_difference_filter_feature",
         "minecraft:ore_feature", "minecraft:single_block_feature", "minecraft:tree_feature",
         "minecraft:structure_template_feature", "minecraft:aggregate_feature",
         "minecraft:sequence_feature", "minecraft:weighted_random_feature", "minecraft:scatter_feature",

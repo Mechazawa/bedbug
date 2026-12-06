@@ -33,7 +33,7 @@ checked first. 35 of the 70 engine names have a different Java name and are mapp
 
 ## Features and feature rules
 
-24 of Bedrock's 29 feature types are converted.
+25 of Bedrock's 29 feature types are converted.
 
 - `ore_feature` becomes `minecraft:ore`.
 - `weighted_random_feature` becomes `minecraft:random_selector`.
@@ -71,6 +71,9 @@ checked first. 35 of the 70 engine names have a different Java name and are mapp
   A scatter can place another scatter.
 - `snap_to_surface_feature` and `surface_relative_threshold_feature` become placement modifiers on
   the feature they wrap.
+- `height_difference_filter_feature` places its feature only where the surface within
+  `search_radius` blocks north, south, east and west stays inside the `max_allowed_*` differences
+  from the position, and somewhere reaches each `min_required_*` difference.
 - `cave_carver_feature`, `underwater_cave_carver_feature` and `nether_cave_carver_feature` carve
   tunnels and rooms through the chunk, started there and in every chunk within eight of it. They
   read `fill_with`, `width_modifier`, `skip_carve_chance`, `height_limit`, `y_scale`,
@@ -122,8 +125,7 @@ overworld.
 
 ## What does not work
 
-- **Five feature types.** `height_difference_filter_feature` places what it wraps without its
-  filter. Four are reported. `multi_block_feature` places a block with the
+- **Four feature types** are reported. `multi_block_feature` places a block with the
   `minecraft:multi_block` trait, which no block has here. `beards_and_shavers`, `rect_layout` and
   `horizontal_tree_decoration_feature` have no published rule for where their blocks go.
 - **Parts of trees**: poplar trunks and canopies, `may_replace` and `may_grow_through`, base

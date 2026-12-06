@@ -1,0 +1,12 @@
+{
+  "format_version": "1.26.30",
+  "minecraft:height_difference_filter_feature": {
+    "description": {
+      "identifier": "tp:mark_near_wall"
+    },
+    "places_feature": "tp:mark",
+    "min_required_upward_height_diff": 3,
+    "max_allowed_downward_height_diff": 1,
+    "search_radius": 2
+  }
+}

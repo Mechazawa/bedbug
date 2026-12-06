@@ -9,6 +9,7 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.state.properties.BlockStateProperties;
+import net.minecraft.world.level.levelgen.Heightmap;
 
 import java.util.HashSet;
 import java.util.List;
@@ -510,6 +511,53 @@ public final class FeatureGameTests {
         set(helper, iron, Blocks.AIR);
         helper.assertTrue(landed, "the scan placed nothing on the iron at the top of the column: " + heard);
         helper.succeed();
+    }
+
+    /**
+     * `tp:mark_near_wall` places a mark only where some column within two blocks rises at least three
+     * above it and none drops more than one below it. A bare floor has no wall, a pillar two blocks
+     * off is one, and a hole beside the mark is too deep a drop.
+     */
+    @GameTest()
+    public void aHeightDifferenceFilterAsksTheColumnsAroundIt(GameTestHelper helper) {
+        if (noPack()) {
+            helper.succeed();
+            return;
+        }
+
+        BlockPos middle = helper.absolutePos(new BlockPos(3, 1, 3));
+        int top = 0;
+        for (BlockPos column : BlockPos.betweenClosed(middle.offset(-2, 0, -2), middle.offset(2, 0, 2))) {
+            top = Math.max(top, helper.getLevel().getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES,
+                column.getX(), column.getZ()));
+        }
+        BlockPos floor = middle.atY(top + 2);
+        BlockPos at = floor.above();
+        fill(helper, floor.offset(-2, 0, -2), floor.offset(2, 0, 2), Blocks.STONE);
+
+        List<String> heard = filtered(helper, at);
+        boolean bare = gold(helper, at);
+        fill(helper, at.east(2), at.east(2).above(2), Blocks.STONE);
+        boolean walled = gold(helper, filteredAgain(helper, at));
+        set(helper, floor.west(), Blocks.AIR);
+        boolean holed = gold(helper, filteredAgain(helper, at));
+
+        fill(helper, floor.offset(-2, 0, -2), floor.offset(2, 3, 2), Blocks.AIR);
+        helper.assertFalse(bare, "the filter placed on a bare floor with no wall: " + heard);
+        helper.assertTrue(walled, "the filter placed nothing beside a wall three high: " + heard);
+        helper.assertFalse(holed, "the filter placed beside a hole deeper than it allows: " + heard);
+        helper.succeed();
+    }
+
+    private static List<String> filtered(GameTestHelper helper, BlockPos at) {
+        return BedrockCommandGameTests.typed(helper,
+            "place featurerule tp:mark_near_wall " + at.getX() + " " + at.getY() + " " + at.getZ());
+    }
+
+    private static BlockPos filteredAgain(GameTestHelper helper, BlockPos at) {
+        set(helper, at, Blocks.AIR);
+        filtered(helper, at);
+        return at;
     }
 
     /**
