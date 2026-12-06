@@ -1,0 +1,20 @@
+{
+  "format_version": "1.10.0",
+  "minecraft:client_entity": {
+    "description": {
+      "identifier": "tp:wane",
+      "materials": {
+        "mask": "entity_dissolve_layer0.skinning",
+        "drawn": "entity_dissolve_layer1.skinning"
+      },
+      "textures": {
+        "default": "textures/entity/tailor_base",
+        "mask": "textures/entity/wane_mask"
+      },
+      "geometry": {
+        "default": "geometry.tp.sprite"
+      },
+      "render_controllers": ["controller.render.tp.wane.mask", "controller.render.tp.wane.drawn"]
+    }
+  }
+}

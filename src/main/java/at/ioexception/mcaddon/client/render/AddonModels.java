@@ -5,10 +5,12 @@ import at.ioexception.mcaddon.bedrock.entity.ClientEntityDefinition;
 import at.ioexception.mcaddon.bedrock.entity.EntityAnimator;
 import at.ioexception.mcaddon.bedrock.model.BakedGeometry;
 import at.ioexception.mcaddon.bedrock.model.BedrockGeometry;
+import at.ioexception.mcaddon.bedrock.model.ColouredThirdTexture;
 import at.ioexception.mcaddon.bedrock.model.ControllerColour;
 import at.ioexception.mcaddon.bedrock.model.GeometryBaker;
 import at.ioexception.mcaddon.bedrock.model.MaskedMultitexture;
 import at.ioexception.mcaddon.bedrock.model.MaterialDefinition;
+import at.ioexception.mcaddon.bedrock.model.MultiColourTint;
 import at.ioexception.mcaddon.bedrock.model.PartVisibility;
 import at.ioexception.mcaddon.bedrock.model.RenderController;
 import at.ioexception.mcaddon.bedrock.model.TexelMask;
@@ -24,6 +26,7 @@ import at.ioexception.mcaddon.platform.Platform;
 import at.ioexception.mcaddon.registry.AddonEntities;
 import com.mojang.blaze3d.platform.NativeImage;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.resources.Identifier;
@@ -63,10 +66,20 @@ public final class AddonModels {
      * false for a pass whose controller states an `is_hurt_color`, which replaces the red Bedrock
      * otherwise flashes a hurt entity with and is folded into `colour` instead, and for a pass whose
      * material removes `USE_OVERLAY`.
+     *
+     * `mask` is set on a pass drawn only where a mask pass before it kept a texel, and on the mask
+     * pass itself, and is null otherwise.
      */
     public record Pass(BakedGeometry geometry, Identifier texture, PartVisibility visibility, PartVisibility owned,
         UvShift shift, MaterialDefinition material, int colour, boolean ignoresLighting, float lightMultiplier,
-        boolean redWhenHurt) {
+        boolean redWhenHurt, Mask mask) {
+        public Pass(BakedGeometry geometry, Identifier texture, PartVisibility visibility, PartVisibility owned,
+            UvShift shift, MaterialDefinition material, int colour, boolean ignoresLighting, float lightMultiplier,
+            boolean redWhenHurt) {
+            this(geometry, texture, visibility, owned, shift, material, colour, ignoresLighting, lightMultiplier,
+                redWhenHurt, null);
+        }
+
         /** Whether this pass draws the boxes of the bone of that name. */
         public boolean draws(String bone) {
             return !owned.hides(bone);
@@ -95,6 +108,42 @@ public final class AddonModels {
             return Math.min(FULL_BRIGHT & 0xFFFF, Math.round(channel * lightMultiplier));
         }
 
+        /**
+         * The render type the pass draws with, taken from the material its pack named.
+         *
+         * Without a material the pack meant Bedrock's default for an entity, which is an alpha test
+         * with back faces kept. A masked pass is drawn with Java's dissolve, which keeps a texel where
+         * the mask's alpha is no more than the vertex colour's.
+         */
+        public RenderType renderType() {
+            if (mask != null) return Platform.dissolvingRenderType(texture, mask.texture());
+
+            return Platform.renderType(texture, material != null && material.blends(),
+                material != null && material.culls(), material != null && material.emissive());
+        }
+
+        /**
+         * This pass drawn only where the mask keeps a texel, or null where the mask keeps none.
+         *
+         * Java keeps a texel where the inverted mask's alpha is no more than the vertex colour's, and
+         * both are whole steps of 255, so a texel kept from the first step at or over `kept` up is a
+         * vertex alpha of 255 less that step.
+         */
+        private Pass maskedBy(Mask over) {
+            if (over.kept() <= 0f) return this;
+            if (over.kept() > 1f) return null;
+
+            int alpha = 0xFF - (int) Math.ceil(over.kept() * 0xFF);
+            return new Pass(geometry, texture, visibility, owned, shift, material, colour & 0xFFFFFF | alpha << 24,
+                ignoresLighting, lightMultiplier, redWhenHurt, over);
+        }
+    }
+
+    /**
+     * What a pass writing only depth leaves for a later pass testing for equal depth: its texture
+     * with the alpha inverted, and the alpha a texel needs to be kept.
+     */
+    public record Mask(Identifier texture, float kept) {
     }
 
     /** Both light channels at their maximum, which is how Minecraft says "lit as if by the sun". */
@@ -116,6 +165,9 @@ public final class AddonModels {
     private final Map<String, Optional<String>> alphaTested = new HashMap<>();
     private final Map<String, Optional<String>> tintWeights = new HashMap<>();
     private final Map<String, Optional<Identifier>> masked = new HashMap<>();
+    private final Map<String, Optional<ChannelLayers>> channels = new HashMap<>();
+    private final Map<String, Optional<ThirdLayers>> layered = new HashMap<>();
+    private final Map<String, Optional<Identifier>> inverted = new HashMap<>();
     private final Map<String, Optional<Identifier>> vanilla = new HashMap<>();
 
     public AddonModels(BedrockAssets assets, ConvertedPack converted) {
@@ -144,7 +196,29 @@ public final class AddonModels {
 
             passes.addAll(resolvePasses(controller, definition, environment));
         }
-        return passes.isEmpty() ? fallback(definition) : passes;
+        return passes.isEmpty() ? fallback(definition) : masked(passes);
+    }
+
+    /**
+     * The passes as drawn, each mask pass folded into the passes after it that test for equal depth.
+     *
+     * Bedrock draws a mask pass into the depth buffer alone, and a later pass testing for equal depth
+     * then draws only where the mask kept a texel. Java draws that as one pass dissolved by the mask.
+     * A mask pass no later pass tests against shows nothing and is left out.
+     */
+    private static List<Pass> masked(List<Pass> passes) {
+        List<Pass> drawn = new ArrayList<>();
+        Mask mask = null;
+        for (Pass pass : passes) {
+            if (pass.material() != null && pass.material().invisible()) {
+                mask = pass.mask();
+            } else if (mask != null && pass.material() != null && pass.material().testsEqualDepth()) {
+                Optional.ofNullable(pass.maskedBy(mask)).ifPresent(drawn::add);
+            } else {
+                drawn.add(pass);
+            }
+        }
+        return drawn;
     }
 
     /**
@@ -218,13 +292,24 @@ public final class AddonModels {
             : boneMaterials.stream().map(BoneMaterial::material).distinct().toList();
         List<Pass> passes = new ArrayList<>();
         for (MaterialDefinition material : materials) {
-            if (material != null && material.invisible()) continue;
+            if (material != null && material.invisible()) {
+                Identifier inverted = inverted(texturePath);
+                passes.add(new Pass(geometry, inverted, new PartVisibility(visibility), PartVisibility.EVERYTHING,
+                    shift, material, OPAQUE_WHITE, false, 1f, false, inverted == null ? null
+                    : new Mask(inverted, material.keptAlpha(overlayAlpha(controller, environment)))));
+                continue;
+            }
 
             boolean tested = material != null && material.dropsFaintTexels();
-            Identifier composed = material != null && material.masksSecondTexture() && texturePaths.size() > 1
+            ThirdLayers third = material != null && material.tintsThirdTexture()
+                ? layered(texturePaths, tested) : null;
+            Identifier composed = third != null ? third.composed()
+                : material != null && material.masksSecondTexture() && texturePaths.size() > 1
                 ? masked(texturePaths.get(0), texturePaths.get(1), tested) : null;
             String alphaTested = composed == null && tested ? alphaTested(texturePath) : null;
-            Identifier texture = composed != null ? composed
+            ChannelLayers split = material != null && material.tintsByChannel()
+                ? channelLayers(texturePath, material.blends()) : null;
+            Identifier texture = split != null ? split.red() : composed != null ? composed
                 : alphaTested == null ? textureId(texturePath) : identifierOf(alphaTested);
 
             PartVisibility owned = materials.size() < 2 ? PartVisibility.EVERYTHING
@@ -233,7 +318,8 @@ public final class AddonModels {
                     .toList());
             int tinted = overlaid(controllerColour(controller, environment, material), controller, environment,
                 material);
-            Identifier weights = composed == null ? tintLayer(controller, material, texturePath) : null;
+            Identifier weights = third != null && controller.colour() != null ? third.weights()
+                : composed == null ? tintLayer(controller, material, texturePath) : null;
             float lightMultiplier = number(controller.lightMultiplier(), environment, 1f);
             boolean redWhenHurt = (material == null || material.laysOverlay()) && controller.hurt() == null;
             Pass pass = new Pass(geometry, texture, new PartVisibility(visibility), owned, shift, material,
@@ -243,6 +329,11 @@ public final class AddonModels {
             if (weights != null) {
                 passes.add(new Pass(geometry, weights, pass.visibility(), owned, shift, material.blended(),
                     tinted, controller.ignoresLighting(), lightMultiplier, redWhenHurt));
+            }
+            if (split != null) {
+                passes.add(new Pass(geometry, split.green(), pass.visibility(), owned, shift, material,
+                    overlaid(OPAQUE_WHITE, controller, environment, material), controller.ignoresLighting(),
+                    lightMultiplier, redWhenHurt));
             }
             Pass glow = emissivePass(pass, definition, environment, controller);
             if (glow != null) passes.add(glow);
@@ -290,18 +381,21 @@ public final class AddonModels {
     private static final MolangExpression ON_FIRE = MolangParser.parse("query.is_on_fire");
 
     /**
-     * The controller's `color`, which Bedrock's entity shaders read only under a colour mask, or
-     * white for a pass drawn with any other material.
+     * The controller's `color`, which Bedrock's entity shaders read only under a colour mask, as the
+     * colour of a channel tint's red texels and as the tint of a coloured third texture, or white for
+     * a pass drawn with any other material.
+     *
+     * The last two keep the alpha of a texture, so the colour's alpha is left out there.
      */
     private static int controllerColour(RenderController controller, MolangEnvironment environment,
         MaterialDefinition material) {
-        boolean tinted = controller.colour() != null && material != null && material.readsControllerColour();
-        if (controller.colour() != null && material != null && material.readsControllerColourOtherwise()
-            && REPORTED.add(controller.name() + " " + material.name())) {
-            AddonEntities.unsupported("color of " + controller.name() + " under " + material.name()
-                + ", which tints one channel or a layered texture; drawn untinted");
+        if (controller.colour() == null || material == null) return OPAQUE_WHITE;
+        if (material.tintsByChannel() || material.tintsThirdTexture()) {
+            return controller.colour().evaluate(environment, OPAQUE_WHITE) | 0xFF000000;
         }
-        return tinted ? controller.colour().evaluate(environment, OPAQUE_WHITE) : OPAQUE_WHITE;
+
+        return material.readsControllerColour()
+            ? controller.colour().evaluate(environment, OPAQUE_WHITE) : OPAQUE_WHITE;
     }
 
     /**
@@ -323,6 +417,17 @@ public final class AddonModels {
             laid = over(laid, controller.onFire(), environment);
         }
         return laid;
+    }
+
+    /**
+     * The alpha of the overlay Bedrock lays over a pass: the group laid last of those that apply, the
+     * way {@link #overlaid} lays them, or nothing where none does.
+     */
+    private static float overlayAlpha(RenderController controller, MolangEnvironment environment) {
+        ControllerColour group = controller.overlay();
+        if (controller.hurt() != null && HURT.evaluate(environment).truthy()) group = controller.hurt();
+        if (controller.onFire() != null && ON_FIRE.evaluate(environment).truthy()) group = controller.onFire();
+        return group == null ? 0f : (group.evaluate(environment, TRANSPARENT) >>> 24) / 255f;
     }
 
     private static int over(int colour, ControllerColour group, MolangEnvironment environment) {
@@ -495,6 +600,117 @@ public final class AddonModels {
     private String alphaTested(String path) {
         return alphaTested.computeIfAbsent(path, bedrock -> Optional.ofNullable(converted.alphaTested(bedrock)))
             .orElse(null);
+    }
+
+    /**
+     * A mask pass's texture as painted with its alpha inverted, which is how Java's dissolve reads a
+     * mask, or null where the texture was not converted. Each is made once and kept.
+     */
+    private Identifier inverted(String path) {
+        return inverted.computeIfAbsent(path, key -> Optional.ofNullable(invert(path))).orElse(null);
+    }
+
+    private Identifier invert(String path) {
+        Path file = converted.paintedFile(path);
+        if (file == null) return null;
+
+        try {
+            BufferedImage painted = ImageIO.read(file.toFile());
+            BufferedImage mask =
+                new BufferedImage(painted.getWidth(), painted.getHeight(), BufferedImage.TYPE_INT_ARGB);
+            for (int y = 0; y < painted.getHeight(); y++) {
+                for (int x = 0; x < painted.getWidth(); x++) {
+                    int texel = painted.getRGB(x, y);
+                    mask.setRGB(x, y, (0xFF - (texel >>> 24)) << 24 | texel & 0xFFFFFF);
+                }
+            }
+            Identifier texture = Platform.id(converted.namespace(),
+                "textures/masks/" + converted.texturePaths().get(path).replace(':', '/'));
+            register(texture, mask);
+            return texture;
+        } catch (IOException | RuntimeException error) {
+            AddonEntities.unsupported("texture " + path + " as a mask, which could not be read");
+            return null;
+        }
+    }
+
+    /** The two halves of a texture a channel tint draws, each in a pass of its own. */
+    private record ChannelLayers(Identifier red, Identifier green) {
+    }
+
+    /**
+     * The halves of a texture a `MULTI_COLOR_TINT` pass draws, null where the texture was not
+     * converted. Each texture is split once and kept, because a pass is resolved every frame.
+     *
+     * The split is made from the texture as the pack painted it. The shader drops only a fully clear
+     * texel, so an alpha tested pass draws every other texel whole.
+     */
+    private ChannelLayers channelLayers(String path, boolean blends) {
+        return channels.computeIfAbsent(path + "\n" + blends,
+            key -> Optional.ofNullable(split(path, blends))).orElse(null);
+    }
+
+    private ChannelLayers split(String path, boolean blends) {
+        Path file = converted.paintedFile(path);
+        if (file == null) return null;
+
+        try {
+            MultiColourTint tint = new MultiColourTint(ImageIO.read(file.toFile()));
+            String base = "textures/channels/" + converted.texturePaths().get(path).replace(':', '/')
+                + (blends ? "_blended" : "");
+            Identifier red = Platform.id(converted.namespace(), base + "_red");
+            Identifier green = Platform.id(converted.namespace(), base + "_green");
+            register(red, blends ? tint.red() : opaque(tint.red()));
+            register(green, blends ? tint.green() : opaque(tint.green()));
+            return new ChannelLayers(red, green);
+        } catch (IOException | RuntimeException error) {
+            AddonEntities.unsupported("texture " + path + " split by channel, which could not be read");
+            return null;
+        }
+    }
+
+    private static BufferedImage opaque(BufferedImage image) {
+        return Optional.ofNullable(AlphaMask.tryFrom(image)).map(AlphaMask::opaque).orElse(image);
+    }
+
+    /** What a `COLOR_SECOND_TEXTURE` pass draws: the untinted image and the weights its tint is laid by. */
+    private record ThirdLayers(Identifier composed, Identifier weights) {
+    }
+
+    /**
+     * The two images a `COLOR_SECOND_TEXTURE` pass draws, its three textures composed and the third
+     * one's tint weights, null where its first texture was not converted. Each set is put together
+     * once and kept, because a pass is resolved every frame.
+     */
+    private ThirdLayers layered(List<String> paths, boolean tested) {
+        List<String> three = java.util.stream.IntStream.range(0, 3)
+            .mapToObj(index -> index < paths.size() ? paths.get(index) : null).toList();
+        return layered.computeIfAbsent(three + "\n" + tested,
+            key -> Optional.ofNullable(layer(three, tested))).orElse(null);
+    }
+
+    private ThirdLayers layer(List<String> paths, boolean tested) {
+        List<Path> files = paths.stream().map(path -> path == null ? null : converted.paintedFile(path)).toList();
+        if (files.get(0) == null) return null;
+
+        try {
+            List<BufferedImage> images = new ArrayList<>();
+            for (Path file : files) images.add(file == null ? null : ImageIO.read(file.toFile()));
+            ColouredThirdTexture textures =
+                new ColouredThirdTexture(images.get(0), images.get(1), images.get(2), tested);
+            String base = "textures/layered/" + paths.stream()
+                .map(path -> path == null ? "none" : converted.texturePaths().getOrDefault(path, "none"))
+                .map(id -> id.replace(':', '/'))
+                .collect(java.util.stream.Collectors.joining("/")) + (tested ? AlphaTested.SUFFIX : "");
+            Identifier composed = Platform.id(converted.namespace(), base);
+            Identifier weights = Platform.id(converted.namespace(), base + "_tint_weights");
+            register(composed, textures.composed());
+            register(weights, textures.tintWeights());
+            return new ThirdLayers(composed, weights);
+        } catch (IOException | RuntimeException error) {
+            AddonEntities.unsupported("textures " + paths + " layered, which could not be read");
+            return null;
+        }
     }
 
     /**

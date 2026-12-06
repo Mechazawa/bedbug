@@ -18,13 +18,18 @@ import java.util.Set;
  *
  * A Bedrock material is a shader variant: a list of defines and render states layered onto a parent.
  * Most of what it says has a Java counterpart, because alpha testing, blending, culling and depth
- * behaviour are what a render type is. What has none is the stencil buffer programming some
- * materials use to mask one pass against another.
+ * behaviour are what a render type is.
  *
  * @param parent the material this one is written on top of, which carries the base behaviour
+ * @param depthTest the `depthFunc` the material or a parent in its pack states, null where none does
  */
 public record MaterialDefinition(String name, String parent, Set<String> defines, Set<String> states,
-    Set<String> removedStates, Set<String> removedDefines) {
+    Set<String> removedStates, Set<String> removedDefines, String depthTest) {
+
+    public MaterialDefinition(String name, String parent, Set<String> defines, Set<String> states,
+        Set<String> removedStates, Set<String> removedDefines) {
+        this(name, parent, defines, states, removedStates, removedDefines, null);
+    }
 
     /** Drawn with blending rather than an alpha test, so the texture's alpha is a real fade. */
     public boolean blends() {
@@ -41,10 +46,11 @@ public record MaterialDefinition(String name, String parent, Set<String> defines
      */
     public boolean dropsFaintTexels() {
         boolean tested = defines.contains("ALPHA_TEST") || parent.contains("alphatest")
-            || (GAME_MASKED.contains(parent) || GAME_ALPHA_TESTED.contains(parent))
+            || (GAME_MASKED.contains(parent) || GAME_ALPHA_TESTED.contains(parent)
+                || GAME_THIRD_TINTED_TESTED.contains(parent))
             && !removedDefines.contains("ALPHA_TEST");
         boolean readsAlpha = readsControllerColour() || defines.contains("MULTIPLICATIVE_TINT")
-            || defines.contains("MULTI_COLOR_TINT") || parent.contains("change_color");
+            || tintsByChannel() || parent.contains("change_color");
         return tested && !readsAlpha && !emissive() && !blends();
     }
 
@@ -63,20 +69,32 @@ public record MaterialDefinition(String name, String parent, Set<String> defines
     }
 
     /**
-     * Whether the material reads the controller's `color` in a way one colour over the pass cannot
-     * carry: `MULTI_COLOR_TINT` tints by the texture's red channel alone, and `COLOR_SECOND_TEXTURE`
-     * tints a third texture layered over the first.
+     * Whether the pass is tinted by the red and the green of each texel apart, which `MULTI_COLOR_TINT`
+     * asks for: a texel with no green is its red times the controller's `color`, and any other is its
+     * green times the multiplicative tint.
      */
-    public boolean readsControllerColourOtherwise() {
-        return defines.contains("MULTI_COLOR_TINT") || defines.contains("COLOR_SECOND_TEXTURE")
-            || GAME_COLOUR_LAYERED.contains(parent);
+    public boolean tintsByChannel() {
+        return defines.contains("MULTI_COLOR_TINT")
+            || GAME_CHANNEL_TINTED.contains(parent) && !removedDefines.contains("MULTI_COLOR_TINT");
+    }
+
+    /** The game's own entity material that defines `MULTI_COLOR_TINT`, from its `entity.material`. */
+    private static final Set<String> GAME_CHANNEL_TINTED = Set.of("entity_alphatest_multicolor_tint");
+
+    /**
+     * Whether the pass lays its second texture over its first and draws its third over both, tinted
+     * by the controller's `color`, which `COLOR_SECOND_TEXTURE` asks for.
+     */
+    public boolean tintsThirdTexture() {
+        return defines.contains("COLOR_SECOND_TEXTURE")
+            || GAME_THIRD_TINTED.contains(parent) && !removedDefines.contains("COLOR_SECOND_TEXTURE");
     }
 
     /** This material drawn blended, which is how a colour mask's tint is laid over the pass it tints. */
     public MaterialDefinition blended() {
         Set<String> blending = new LinkedHashSet<>(states);
         blending.add("Blending");
-        return new MaterialDefinition(name, parent, defines, blending, removedStates, removedDefines);
+        return new MaterialDefinition(name, parent, defines, blending, removedStates, removedDefines, depthTest);
     }
 
     /**
@@ -119,9 +137,13 @@ public record MaterialDefinition(String name, String parent, Set<String> defines
         "player_spectator", "warden_bioluminescent_layer", "breeze_eyes", "creaking_eyes", "armor_leather",
         "armor_leather_enchanted", "cat", "sheep", "wolf", "wolf_armor", "tropicalfish");
 
-    /** The game's own entity materials that define `MULTI_COLOR_TINT` or `COLOR_SECOND_TEXTURE`. */
-    private static final Set<String> GAME_COLOUR_LAYERED = Set.of("entity_alphatest_multicolor_tint",
-        "entity_multitexture_color_mask", "entity_multitexture_alpha_test_color_mask", "horse_leather_armor");
+    /** The game's own entity materials that define `COLOR_SECOND_TEXTURE`, from its `entity.material`. */
+    private static final Set<String> GAME_THIRD_TINTED = Set.of("entity_multitexture_color_mask",
+        "entity_multitexture_alpha_test_color_mask", "horse_leather_armor");
+
+    /** Those of them that also define `ALPHA_TEST`. */
+    private static final Set<String> GAME_THIRD_TINTED_TESTED =
+        Set.of("entity_multitexture_alpha_test_color_mask", "horse_leather_armor");
 
     /**
      * Whether the pass draws its second texture over its first, with the second's clear but coloured
@@ -161,19 +183,36 @@ public record MaterialDefinition(String name, String parent, Set<String> defines
     }
 
     /**
-     * A pass that writes no colour is a stencil prepass and has nothing to show.
+     * A pass that writes no colour, which only writes the depth of the texels it keeps.
      *
-     * Java cannot mask a later pass against it, so the choice is drawing it as an opaque shape that
-     * does not belong there or leaving it out. Leaving it out is the closer of the two.
+     * What it is drawn for is a later pass testing for that same depth, which then draws only where
+     * this pass kept a texel. The game's `entity_dissolve_layer0` is one, under its ender dragon's
+     * `entity_dissolve_layer1` as it dies.
      */
     public boolean invisible() {
-        return states.contains("DisableColorWrite");
+        return states.contains("DisableColorWrite") || DISSOLVE_MASK.equals(parent);
     }
 
-    /** Whether the material asks for something only a stencil buffer can do. */
-    public boolean needsStencil() {
-        return states.contains("EnableStencilTest") || states.contains("StencilWrite");
+    /**
+     * The alpha a texel needs for this pass to keep it, under an overlay of that alpha.
+     *
+     * `TINTED_ALPHA_TEST` multiplies the texel's alpha by the overlay's before the test against
+     * half, `ALPHA_TEST` tests the alpha alone, and a material with neither keeps every texel.
+     */
+    public float keptAlpha(float overlayAlpha) {
+        if (defines.contains("TINTED_ALPHA_TEST") || DISSOLVE_MASK.equals(parent)) return 0.5f / overlayAlpha;
+
+        return defines.contains("ALPHA_TEST") || parent.contains("alphatest") ? 0.5f : 0f;
     }
+
+    /** Whether the pass draws only where the depth is already its own, which a mask pass leaves. */
+    public boolean testsEqualDepth() {
+        return "Equal".equals(depthTest) || DISSOLVE_DRAWN.equals(parent);
+    }
+
+    /** The game's own materials the ender dragon dissolves with, from its `entity.material`. */
+    private static final String DISSOLVE_MASK = "entity_dissolve_layer0";
+    private static final String DISSOLVE_DRAWN = "entity_dissolve_layer1";
 
     /**
      * One of the game's own materials, which a pack names without writing a file for it.
@@ -182,7 +221,9 @@ public record MaterialDefinition(String name, String parent, Set<String> defines
      * blends and `entity_emissive_alpha` glows.
      */
     public static MaterialDefinition ofGame(String name) {
-        return new MaterialDefinition(name, name, Set.of(), Set.of(), Set.of(), Set.of());
+        int variant = name.indexOf('.');
+        return new MaterialDefinition(name, variant < 0 ? name : name.substring(0, variant), Set.of(), Set.of(),
+            Set.of(), Set.of());
     }
 
     public static Map<String, MaterialDefinition> readAll(BedrockPack pack) {
@@ -233,7 +274,9 @@ public record MaterialDefinition(String name, String parent, Set<String> defines
         }
         defines.removeAll(removedDefines);
         states.removeAll(removed);
-        return new MaterialDefinition(name, parent, defines, states, removed, removedDefines);
+        String depthTest = body.has("depthFunc") && body.get("depthFunc").isJsonPrimitive()
+            ? body.get("depthFunc").getAsString() : null;
+        return new MaterialDefinition(name, parent, defines, states, removed, removedDefines, depthTest);
     }
 
     /**
@@ -262,6 +305,6 @@ public record MaterialDefinition(String name, String parent, Set<String> defines
         Set<String> removedDefines = new LinkedHashSet<>(base.removedDefines());
         removedDefines.addAll(material.removedDefines());
         return new MaterialDefinition(material.name(), base.parent(), defines, states, removed,
-            removedDefines);
+            removedDefines, material.depthTest() != null ? material.depthTest() : base.depthTest());
     }
 }

@@ -1,0 +1,11 @@
+{
+  "format_version": "1.10.0",
+  "render_controllers": {
+    "controller.render.tp.charger": {
+      "geometry": "Geometry.default",
+      "materials": [{ "*": "Material.default" }],
+      "textures": ["Texture.coat", "Texture.marks", "Texture.armour"],
+      "color": { "r": 1.0, "g": 0.5, "b": 0.5, "a": 0.5 }
+    }
+  }
+}

@@ -272,6 +272,45 @@ def apprentice_outfit(x: int, y: int) -> tuple[int, int, int, int]:
     return TAILOR_OUTFIT if x < 16 else (255, 255, 255, 0)
 
 
+def dyer(x: int, y: int) -> tuple[int, int, int, int]:
+    """Four bands a channel tint reads apart: red alone, green alone, both, and red at an alpha of three.
+
+    A texel with no green is its red times the controller's colour, and any other is its green.
+    """
+    return ((200, 0, 0, 255), (0, 100, 0, 255), (200, 100, 0, 255), (200, 0, 0, 3))[x // 16]
+
+
+# The charger is drawn the way a horse wears dyed leather: a coat, markings laid over it and armour
+# tinted by the controller's colour over both.
+CHARGER_COAT = (40, 70, 200)
+CHARGER_MARKS = (250, 250, 250)
+CHARGER_ARMOUR = (150, 100, 50)
+
+
+def charger_coat(x: int, y: int) -> tuple[int, int, int, int]:
+    """Opaque over the first three bands and at an alpha under half over the last."""
+    return CHARGER_COAT + ((255,) if x < 48 else (64,))
+
+
+def charger_marks(x: int, y: int) -> tuple[int, int, int, int]:
+    """Opaque, then at half, then clear, and opaque again over the last eight columns."""
+    if x < 16 or x >= 56:
+        return CHARGER_MARKS + (255,)
+    return CHARGER_MARKS + (128,) if x < 32 else TRANSPARENT
+
+
+def charger_armour(x: int, y: int) -> tuple[int, int, int, int]:
+    """Opaque over eight columns and at half over the next eight, clear elsewhere."""
+    if 32 <= x < 40:
+        return CHARGER_ARMOUR + (255,)
+    return CHARGER_ARMOUR + (128,) if 40 <= x < 48 else TRANSPARENT
+
+
+def wane_mask(x: int, y: int) -> tuple[int, int, int, int]:
+    """The mask the wane dissolves by: opaque, then either side of half, then clear."""
+    return (255, 255, 255, (255, 128, 127, 0)[x // 16])
+
+
 def prism_mer(x: int, y: int) -> tuple[int, int, int, int]:
     """Metalness, emissive and roughness: only the mark's patch of the sheet glows."""
     if 32 <= x < 40 and y < 8:
@@ -356,6 +395,11 @@ TEXTURES = (
     ("textures/entity/tailor_outfit.png", 64, tailor_outfit),
     ("textures/entity/apprentice_base.png", 64, apprentice_base),
     ("textures/entity/apprentice_outfit.png", 64, apprentice_outfit),
+    ("textures/entity/dyer.png", 64, dyer),
+    ("textures/entity/wane_mask.png", 64, wane_mask),
+    ("textures/entity/charger_coat.png", 64, charger_coat),
+    ("textures/entity/charger_marks.png", 64, charger_marks),
+    ("textures/entity/charger_armour.png", 64, charger_armour),
     ("textures/particle/particles.png", 128, particle_atlas),
 )
 
