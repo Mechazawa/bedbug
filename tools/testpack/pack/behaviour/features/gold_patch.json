@@ -1,0 +1,16 @@
+{
+  "format_version": "1.13.0",
+  "minecraft:vegetation_patch_feature": {
+    "description": {
+      "identifier": "tp:gold_patch"
+    },
+    "replaceable_blocks": ["minecraft:stone"],
+    "ground_block": "minecraft:iron_block",
+    "vegetation_feature": "tp:mark",
+    "surface": "floor",
+    "depth": 1,
+    "vertical_range": 3,
+    "vegetation_chance": 1,
+    "horizontal_radius": 2
+  }
+}

@@ -55,17 +55,13 @@ public record Scatter(JsonObject body, MolangExpression iterations, MolangExpres
 
     /** The positions one placement of this scatter reaches from `origin`, or none when the chance fails. */
     public List<BlockPos> positions(LevelReader level, RandomSource random, BlockPos origin) {
-        MolangEnvironment environment = new MolangEnvironment();
-        environment.setQueries((name, arguments) -> query(level, environment, name, arguments));
-        int[] at = {origin.getX(), origin.getY(), origin.getZ()};
-        moveTo(environment, at);
-
+        MolangEnvironment environment = environment(level, origin);
         if (random.nextDouble() * 100 >= chance.evaluate(environment).number()) return List.of();
 
         int count = (int) iterations.evaluate(environment).number();
         List<BlockPos> positions = new ArrayList<>();
         for (int iteration = 0; iteration < count; iteration++) {
-            at = new int[] {origin.getX(), origin.getY(), origin.getZ()};
+            int[] at = {origin.getX(), origin.getY(), origin.getZ()};
             moveTo(environment, at);
 
             // The first grid axis evaluated steps every iteration, and each later one steps once the
@@ -86,6 +82,17 @@ public record Scatter(JsonObject body, MolangExpression iterations, MolangExpres
             positions.add(new BlockPos(at[0], at[1], at[2]));
         }
         return positions;
+    }
+
+    /**
+     * Bedrock's `world_gen` Molang at one position: the three `variable.world*` and the queries a
+     * scatter answers, which is what a conditional list's conditions are evaluated against too.
+     */
+    public static MolangEnvironment environment(LevelReader level, BlockPos origin) {
+        MolangEnvironment environment = new MolangEnvironment();
+        environment.setQueries((name, arguments) -> query(level, environment, name, arguments));
+        moveTo(environment, new int[] {origin.getX(), origin.getY(), origin.getZ()});
+        return environment;
     }
 
     private static void moveTo(MolangEnvironment environment, int[] at) {

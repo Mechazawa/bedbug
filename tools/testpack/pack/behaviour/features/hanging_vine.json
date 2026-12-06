@@ -1,0 +1,12 @@
+{
+  "format_version": "1.13.0",
+  "minecraft:growing_plant_feature": {
+    "description": {
+      "identifier": "tp:hanging_vine"
+    },
+    "body_blocks": [["minecraft:gold_block", 1]],
+    "head_blocks": [["minecraft:iron_block", 1]],
+    "growth_direction": "DOWN",
+    "height_distribution": [[4, 1]]
+  }
+}

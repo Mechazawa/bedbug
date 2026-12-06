@@ -3670,6 +3670,18 @@ public final class Platform {
         return state;
     }
 
+    /** A block state provider of one state. 26.3 reads the state itself as one. */
+    public static com.google.gson.JsonObject simpleProvider(com.google.gson.JsonObject state) {
+        //? if >=26.3 {
+        /*return state;
+        *///?} else {
+        com.google.gson.JsonObject provider = new com.google.gson.JsonObject();
+        provider.addProperty("type", stateProvider("simple"));
+        provider.add("state", state);
+        return provider;
+        //?}
+    }
+
     /**
      * The type name of a block state provider, given as the part both versions share: `simple` or
      * `weighted`. Up to 26.2 each ends in `_state_provider`.

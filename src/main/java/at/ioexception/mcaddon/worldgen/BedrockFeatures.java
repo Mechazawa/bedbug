@@ -20,6 +20,14 @@ public final class BedrockFeatures {
     public static final String SCATTER = McAddon.MOD_ID + ":scatter";
     public static final String AGGREGATE = McAddon.MOD_ID + ":aggregate";
     public static final String SINGLE_BLOCK = McAddon.MOD_ID + ":single_block";
+    public static final String GROWING_PLANT = McAddon.MOD_ID + ":growing_plant";
+    public static final String MULTIFACE = McAddon.MOD_ID + ":multiface";
+    public static final String MULTIPART_BLOCK_COLUMN = McAddon.MOD_ID + ":multipart_block_column";
+    public static final String PARTIALLY_EXPOSED_BLOB = McAddon.MOD_ID + ":partially_exposed_blob";
+    public static final String CONDITIONAL_LIST = McAddon.MOD_ID + ":conditional_list";
+    public static final String SEARCH = McAddon.MOD_ID + ":search";
+    public static final String SCAN_SURFACE = McAddon.MOD_ID + ":scan_surface";
+    public static final String FOSSIL = McAddon.MOD_ID + ":fossil";
 
     private BedrockFeatures() {
     }
@@ -29,6 +37,16 @@ public final class BedrockFeatures {
         /*Registry.register(BuiltInRegistries.FEATURE_TYPE, McAddon.id("scatter"), ScatterFeature.CODEC);
         Registry.register(BuiltInRegistries.FEATURE_TYPE, McAddon.id("aggregate"), AggregateFeature.CODEC);
         Registry.register(BuiltInRegistries.FEATURE_TYPE, McAddon.id("single_block"), SingleBlockFeature.CODEC);
+        Registry.register(BuiltInRegistries.FEATURE_TYPE, McAddon.id("growing_plant"), GrowingPlantFeature.CODEC);
+        Registry.register(BuiltInRegistries.FEATURE_TYPE, McAddon.id("multiface"), MultifaceFeature.CODEC);
+        Registry.register(BuiltInRegistries.FEATURE_TYPE, McAddon.id("multipart_block_column"),
+            MultipartBlockColumnFeature.CODEC);
+        Registry.register(BuiltInRegistries.FEATURE_TYPE, McAddon.id("partially_exposed_blob"),
+            PartiallyExposedBlobFeature.CODEC);
+        Registry.register(BuiltInRegistries.FEATURE_TYPE, McAddon.id("conditional_list"), ConditionalListFeature.CODEC);
+        Registry.register(BuiltInRegistries.FEATURE_TYPE, McAddon.id("search"), SearchFeature.CODEC);
+        Registry.register(BuiltInRegistries.FEATURE_TYPE, McAddon.id("scan_surface"), ScanSurfaceFeature.CODEC);
+        Registry.register(BuiltInRegistries.FEATURE_TYPE, McAddon.id("fossil"), FossilFeature.CODEC);
         Registry.register(BuiltInRegistries.PLACEMENT_MODIFIER_TYPE, McAddon.id("scatter"), ScatterPlacement.CODEC);
         *///?} else {
         Registry.register(BuiltInRegistries.FEATURE, McAddon.id("scatter"),
@@ -37,6 +55,22 @@ public final class BedrockFeatures {
             new Placing<>(AggregateFeature.CODEC.codec()));
         Registry.register(BuiltInRegistries.FEATURE, McAddon.id("single_block"),
             new Placing<>(SingleBlockFeature.CODEC.codec()));
+        Registry.register(BuiltInRegistries.FEATURE, McAddon.id("growing_plant"),
+            new Placing<>(GrowingPlantFeature.CODEC.codec()));
+        Registry.register(BuiltInRegistries.FEATURE, McAddon.id("multiface"),
+            new Placing<>(MultifaceFeature.CODEC.codec()));
+        Registry.register(BuiltInRegistries.FEATURE, McAddon.id("multipart_block_column"),
+            new Placing<>(MultipartBlockColumnFeature.CODEC.codec()));
+        Registry.register(BuiltInRegistries.FEATURE, McAddon.id("partially_exposed_blob"),
+            new Placing<>(PartiallyExposedBlobFeature.CODEC.codec()));
+        Registry.register(BuiltInRegistries.FEATURE, McAddon.id("conditional_list"),
+            new Placing<>(ConditionalListFeature.CODEC.codec()));
+        Registry.register(BuiltInRegistries.FEATURE, McAddon.id("search"),
+            new Placing<>(SearchFeature.CODEC.codec()));
+        Registry.register(BuiltInRegistries.FEATURE, McAddon.id("scan_surface"),
+            new Placing<>(ScanSurfaceFeature.CODEC.codec()));
+        Registry.register(BuiltInRegistries.FEATURE, McAddon.id("fossil"),
+            new Placing<>(FossilFeature.CODEC.codec()));
         Registry.register(BuiltInRegistries.PLACEMENT_MODIFIER_TYPE, McAddon.id("scatter"), ScatterPlacement.TYPE);
         //?}
     }

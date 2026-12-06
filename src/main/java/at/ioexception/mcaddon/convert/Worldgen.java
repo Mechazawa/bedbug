@@ -41,6 +41,13 @@ public final class Worldgen {
     /** Java's eleven decoration steps, which a biome lists one feature list per. */
     private static final int DECORATION_STEPS = 11;
 
+    /**
+     * The types that state a position around another feature and become placement modifiers on it,
+     * where the other position types are features of this mod's own.
+     */
+    private static final Set<String> UNWRAPPED = Set.of("minecraft:snap_to_surface_feature",
+        "minecraft:surface_relative_threshold_feature", "minecraft:height_difference_filter_feature");
+
     /** How deep a chain of features stating a position is followed before it is called a loop. */
     private static final int WRAPPER_LIMIT = 8;
 
@@ -90,18 +97,26 @@ public final class Worldgen {
         features.forEach(feature -> byIdentifier.put(featureId(feature.identifier(), namespace), feature));
 
         Map<String, JsonObject> leaves = new LinkedHashMap<>();
+        Map<String, JsonObject> composites = new LinkedHashMap<>();
         byIdentifier.forEach((id, feature) -> {
             JsonObject leaf = leaf(feature);
-            if (leaf != null) leaves.put(id, leaf);
+            if (leaf != null) {
+                leaves.put(id, leaf);
+                return;
+            }
+            JsonObject composite = UNWRAPPED.contains(feature.type()) ? null : composite(feature, namespace);
+            if (composite != null) composites.put(id, composite);
         });
-        Set<String> placeable = placeable(byIdentifier, leaves.keySet(), namespace);
+        Set<String> placeable = placeable(byIdentifier, leaves.keySet(), composites.keySet(), namespace);
 
         for (String id : placeable) {
             FeatureDefinition feature = byIdentifier.get(id);
-            JsonObject configured = leaves.containsKey(id) ? leaves.get(id) : composite(feature, namespace);
+            JsonObject configured = leaves.containsKey(id) ? leaves.get(id) : composites.get(id);
             Names.Identifier at = Names.split(id, namespace);
             if (configured != null) {
                 write(fresh, path(root, at, Platform.featureDirectory()), configured);
+                JsonObject replaceable = replaceableTag(feature);
+                if (replaceable != null) write(fresh, path(root, replaceableTagId(at), "tags/block"), replaceable);
                 write(fresh, path(root, at, "worldgen/placed_feature"), placed(id, new JsonArray()));
             } else {
                 JsonArray placement = new JsonArray();
@@ -143,13 +158,14 @@ public final class Worldgen {
      * reference the game cannot resolve stops the whole data pack loading.
      */
     private static Set<String> placeable(Map<String, FeatureDefinition> features, Set<String> leaves,
-        String namespace) {
+        Set<String> composites, String namespace) {
         Set<String> placeable = new LinkedHashSet<>(leaves);
         boolean grew = true;
         while (grew) {
             grew = false;
             for (Map.Entry<String, FeatureDefinition> feature : features.entrySet()) {
                 if (placeable.contains(feature.getKey())) continue;
+                if (!composites.contains(feature.getKey()) && !UNWRAPPED.contains(feature.getValue().type())) continue;
 
                 List<String> named = references(feature.getValue(), namespace);
                 if (named.isEmpty() || !placeable.containsAll(named)) continue;
@@ -162,13 +178,28 @@ public final class Worldgen {
 
     private static List<String> references(FeatureDefinition feature, String namespace) {
         JsonElement listed = feature.body().get("features");
-        if (feature.type().equals("minecraft:weighted_random_feature")
-            || feature.type().equals("minecraft:aggregate_feature")) {
-            return listed == null || !listed.isJsonArray() ? List.of() : listed.getAsJsonArray().asList()
-                .stream().map(entry -> featureOf(entry, namespace)).toList();
+        switch (feature.type()) {
+            case "minecraft:weighted_random_feature", "minecraft:aggregate_feature",
+                "minecraft:sequence_feature" -> {
+                return listed == null || !listed.isJsonArray() ? List.of() : listed.getAsJsonArray().asList()
+                    .stream().map(entry -> featureOf(entry, namespace)).toList();
+            }
+            case "minecraft:conditional_list" -> {
+                JsonElement entries = feature.body().get("conditional_features");
+                return entries == null || !entries.isJsonArray() ? List.of() : entries.getAsJsonArray().asList()
+                    .stream().filter(JsonElement::isJsonObject)
+                    .map(entry -> Json.text(entry.getAsJsonObject(), "places_feature", null))
+                    .map(named -> named == null ? null : featureId(named, namespace)).toList();
+            }
+            case "minecraft:vegetation_patch_feature" -> {
+                String vegetation = Json.text(feature.body(), "vegetation_feature", null);
+                return vegetation == null ? List.of() : List.of(featureId(vegetation, namespace));
+            }
+            default -> {
+                String wrapped = feature.wraps();
+                return wrapped == null ? List.of() : List.of(featureId(wrapped, namespace));
+            }
         }
-        String wrapped = feature.wraps();
-        return wrapped == null ? List.of() : List.of(featureId(wrapped, namespace));
     }
 
     /**
@@ -180,10 +211,7 @@ public final class Worldgen {
         String named = id;
         for (int step = 0; step < WRAPPER_LIMIT; step++) {
             FeatureDefinition feature = features.get(named);
-            if (feature == null || !FeatureDefinition.PLACEMENT.contains(feature.type())
-                || feature.type().equals("minecraft:scatter_feature")) {
-                break;
-            }
+            if (feature == null || !UNWRAPPED.contains(feature.type())) break;
             wrapperPlacement(feature, placement);
             named = featureId(feature.wraps(), namespace);
         }
@@ -271,9 +299,19 @@ public final class Worldgen {
      * named against the pack instead.
      */
     private static JsonObject leaf(FeatureDefinition feature) {
+        JsonObject body = feature.body();
         return switch (feature.type()) {
-            case "minecraft:ore_feature" -> typed("minecraft:ore", ore(feature.body()));
-            case "minecraft:single_block_feature" -> typed(BedrockFeatures.SINGLE_BLOCK, singleBlock(feature.body()));
+            case "minecraft:ore_feature" -> typed("minecraft:ore", ore(body));
+            case "minecraft:single_block_feature" -> typed(BedrockFeatures.SINGLE_BLOCK, singleBlock(body));
+            case "minecraft:geode_feature" -> typed("minecraft:geode", geode(body));
+            case "minecraft:sculk_patch_feature" -> typed("minecraft:sculk_patch", sculkPatch(body));
+            case "minecraft:fossil_feature" -> typed(BedrockFeatures.FOSSIL, fossil(body));
+            case "minecraft:growing_plant_feature" -> typed(BedrockFeatures.GROWING_PLANT, growingPlant(body));
+            case "minecraft:multiface_feature" -> typed(BedrockFeatures.MULTIFACE, multiface(body));
+            case "minecraft:multipart_block_column_feature" ->
+                typed(BedrockFeatures.MULTIPART_BLOCK_COLUMN, multipartColumn(body));
+            case "minecraft:partially_exposed_blob_feature" ->
+                typed(BedrockFeatures.PARTIALLY_EXPOSED_BLOB, blob(body));
             default -> null;
         };
     }
@@ -287,6 +325,23 @@ public final class Worldgen {
             case "minecraft:weighted_random_feature" ->
                 typed("minecraft:random_selector", weighted(feature.body(), namespace));
             case "minecraft:aggregate_feature" -> typed(BedrockFeatures.AGGREGATE, aggregate(feature, namespace));
+            case "minecraft:sequence_feature" -> {
+                JsonObject config = aggregate(feature, namespace);
+                config.addProperty("early_out", "first_failure");
+                config.addProperty("sequence", true);
+                yield typed(BedrockFeatures.AGGREGATE, config);
+            }
+            case "minecraft:conditional_list" ->
+                typed(BedrockFeatures.CONDITIONAL_LIST, conditionalList(feature, namespace));
+            case "minecraft:search_feature" -> typed(BedrockFeatures.SEARCH, search(feature, namespace));
+            case "minecraft:scan_surface" -> {
+                JsonObject config = new JsonObject();
+                config.addProperty("places_feature", featureId(feature.wraps(), namespace));
+                yield typed(BedrockFeatures.SCAN_SURFACE, config);
+            }
+            case "minecraft:vegetation_patch_feature" -> typed(Json.bool(feature.body(), "waterlogged", false)
+                ? "minecraft:waterlogged_vegetation_patch" : "minecraft:vegetation_patch",
+                vegetationPatch(feature, namespace));
             case "minecraft:scatter_feature" -> {
                 JsonObject config = new JsonObject();
                 config.add("distribution", feature.scatter().body());
@@ -304,6 +359,357 @@ public final class Worldgen {
         JsonObject config = new JsonObject();
         config.add("features", named);
         config.addProperty("early_out", Json.text(feature.body(), "early_out", "none"));
+        return config;
+    }
+
+    /**
+     * A geode, which Java builds from the same fields under the same names. Java has no radius and
+     * bounds the geode's distance field by an offset either way, which `max_radius` becomes.
+     */
+    private static JsonObject geode(JsonObject body) {
+        JsonObject blocks = new JsonObject();
+        for (String[] layer : new String[][] {{"filler", "filling_provider"}, {"inner_layer", "inner_layer_provider"},
+            {"alternate_inner_layer", "alternate_inner_layer_provider"}, {"middle_layer", "middle_layer_provider"},
+            {"outer_layer", "outer_layer_provider"}}) {
+            BlockReference state = block(body.get(layer[0]));
+            if (state == null) return null;
+            blocks.add(layer[1], Platform.simpleProvider(state.json()));
+        }
+        JsonArray placements = new JsonArray();
+        JsonElement inner = body.get("inner_placements");
+        if (inner != null && inner.isJsonArray()) {
+            inner.getAsJsonArray().forEach(one -> {
+                BlockReference state = block(one);
+                if (state != null) placements.add(state.json());
+            });
+        }
+        // Java requires a placement, and a geode stating none never places one.
+        boolean placesNothing = placements.isEmpty();
+        if (placesNothing) placements.add(block(body.get("filler")).json());
+        blocks.add("inner_placements", placements);
+        blocks.addProperty("cannot_replace", "#minecraft:features_cannot_replace");
+        blocks.addProperty("invalid_blocks", "#minecraft:geode_invalid_blocks");
+
+        JsonObject crack = new JsonObject();
+        crack.addProperty("generate_crack_chance", Json.number(body, "generate_crack_chance", 1));
+        crack.addProperty("base_crack_size", Json.number(body, "base_crack_size", 2));
+        crack.addProperty("crack_point_offset", (int) Json.number(body, "crack_point_offset", 2));
+
+        int radius = (int) Json.number(body, "max_radius", 16);
+        JsonObject config = new JsonObject();
+        config.add("blocks", blocks);
+        config.add("layers", new JsonObject());
+        config.add("crack", crack);
+        config.addProperty("use_potential_placements_chance",
+            placesNothing ? 0 : Json.number(body, "use_potential_placements_chance", 0.35));
+        config.addProperty("use_alternate_layer0_chance", Json.number(body, "use_alternate_layer0_chance", 0));
+        config.addProperty("placements_require_layer0_alternate",
+            Json.bool(body, "placements_require_layer0_alternate", true));
+        config.add("outer_wall_distance", between(body, "outer_wall_distance", 4, 5));
+        config.add("distribution_points", between(body, "distribution_points", 3, 4));
+        config.add("point_offset", between(body, "point_offset", 1, 2));
+        config.addProperty("min_gen_offset", -radius);
+        config.addProperty("max_gen_offset", radius);
+        config.addProperty("noise_multiplier", Json.number(body, "noise_multiplier", 0.05));
+        config.addProperty("invalid_blocks_threshold", (int) Json.number(body, "invalid_blocks_threshold", 0));
+        return config;
+    }
+
+    /** A uniform range written as Bedrock's `min_` and `max_` pair of one name. */
+    private static JsonObject between(JsonObject body, String name, int low, int high) {
+        JsonObject range = new JsonObject();
+        range.addProperty("type", "minecraft:uniform");
+        int min = (int) Json.number(body, "min_" + name, low);
+        range.addProperty("min_inclusive", min);
+        range.addProperty("max_inclusive", Math.max(min, (int) Json.number(body, "max_" + name, high)));
+        return range;
+    }
+
+    /** A whole number Bedrock writes as one number or as a `range_min` and `range_max` pair. */
+    private static JsonElement intProvider(JsonElement declared, int fallback) {
+        if (declared != null && declared.isJsonObject()) {
+            JsonObject range = new JsonObject();
+            range.addProperty("type", "minecraft:uniform");
+            int min = (int) Json.number(declared.getAsJsonObject(), "range_min", fallback);
+            range.addProperty("min_inclusive", min);
+            range.addProperty("max_inclusive", Math.max(min,
+                (int) Json.number(declared.getAsJsonObject(), "range_max", min)));
+            return range;
+        }
+        return new com.google.gson.JsonPrimitive(declared != null && declared.isJsonPrimitive()
+            ? declared.getAsInt() : fallback);
+    }
+
+    /**
+     * A sculk patch, Java's feature of the same name and the same rounds. Bedrock's cursors are
+     * Java's charges.
+     */
+    private static JsonObject sculkPatch(JsonObject body) {
+        if (body.has("can_place_sculk_patch_on")) {
+            AddonEntities.unsupported("feature minecraft:sculk_patch_feature can_place_sculk_patch_on");
+        }
+        JsonObject config = new JsonObject();
+        config.addProperty("charge_count", (int) Json.number(body, "cursor_count", 1));
+        config.addProperty("amount_per_charge", (int) Json.number(body, "charge_amount", 1));
+        config.addProperty("spread_attempts", (int) Json.number(body, "spread_attempts", 1));
+        config.addProperty("growth_rounds", (int) Json.number(body, "growth_rounds", 0));
+        config.addProperty("spread_rounds", (int) Json.number(body, "spread_rounds", 1));
+        //? if <26.3 {
+        config.addProperty("extra_rare_growths", 0);
+        config.addProperty("catalyst_chance", 0f);
+        //?}
+        return config;
+    }
+
+    private static JsonObject fossil(JsonObject body) {
+        BlockReference ore = block(body.has("ore_block") ? body.get("ore_block")
+            : new com.google.gson.JsonPrimitive("minecraft:coal_ore"));
+        if (ore == null) return null;
+
+        JsonObject config = new JsonObject();
+        config.add("ore", ore.json());
+        config.addProperty("max_empty_corners", Math.clamp((int) Json.number(body, "max_empty_corners", 4), 0, 8));
+        return config;
+    }
+
+    /** A growing plant: weighted body and head blocks, and weighted heights each one number or a range. */
+    private static JsonObject growingPlant(JsonObject body) {
+        JsonArray bodies = weightedStates(body.get("body_blocks"));
+        JsonArray heads = weightedStates(body.get("head_blocks"));
+        JsonArray heights = new JsonArray();
+        JsonElement distribution = body.get("height_distribution");
+        if (distribution != null && distribution.isJsonArray()) {
+            distribution.getAsJsonArray().forEach(entry -> {
+                boolean weighted = entry.isJsonArray() && entry.getAsJsonArray().size() == 2;
+                JsonObject height = height(weighted ? entry.getAsJsonArray().get(0) : entry);
+                if (height == null) return;
+                height.addProperty("weight", weighted ? entry.getAsJsonArray().get(1).getAsInt() : 1);
+                heights.add(height);
+            });
+        }
+        if (bodies.isEmpty() || heads.isEmpty() || heights.isEmpty()) return null;
+
+        JsonObject config = new JsonObject();
+        config.add("body", bodies);
+        config.add("head", heads);
+        config.add("heights", heights);
+        config.addProperty("direction",
+            Json.text(body, "growth_direction", "up").equalsIgnoreCase("down") ? "down" : "up");
+        config.addProperty("allow_water", Json.bool(body, "allow_water", false));
+        JsonObject age = height(body.get("age"));
+        if (age != null) config.add("age", age);
+        return config;
+    }
+
+    /** A height or a `range_min` and `range_max` pair, as the minimum and maximum it is drawn between. */
+    private static JsonObject height(JsonElement declared) {
+        if (declared == null) return null;
+        JsonObject height = new JsonObject();
+        if (declared.isJsonObject()) {
+            int min = (int) Json.number(declared.getAsJsonObject(), "range_min", 0);
+            height.addProperty("min", min);
+            height.addProperty("max", Math.max(min, (int) Json.number(declared.getAsJsonObject(), "range_max", min)));
+        } else if (declared.isJsonPrimitive()) {
+            height.addProperty("min", declared.getAsInt());
+            height.addProperty("max", declared.getAsInt());
+        } else {
+            return null;
+        }
+        return height;
+    }
+
+    /** A list of `[block, weight]` pairs or bare blocks, as weighted states. */
+    private static JsonArray weightedStates(JsonElement declared) {
+        JsonArray choices = new JsonArray();
+        if (declared == null) return choices;
+        List<JsonElement> listed = declared.isJsonArray() ? declared.getAsJsonArray().asList() : List.of(declared);
+        listed.forEach(entry -> {
+            boolean weighted = entry.isJsonArray() && entry.getAsJsonArray().size() == 2;
+            BlockReference state = block(weighted ? entry.getAsJsonArray().get(0) : entry);
+            if (state == null) return;
+            JsonObject choice = new JsonObject();
+            choice.add("state", state.json());
+            choice.addProperty("weight", weighted ? Math.max(1, entry.getAsJsonArray().get(1).getAsInt()) : 1);
+            choices.add(choice);
+        });
+        return choices;
+    }
+
+    private static JsonObject multiface(JsonObject body) {
+        BlockReference places = block(body.get("places_block"));
+        if (places == null) return null;
+
+        JsonObject config = new JsonObject();
+        config.add("places", places.json());
+        config.addProperty("search_range", Math.clamp((int) Json.number(body, "search_range", 1), 1, 64));
+        config.addProperty("chance_of_spreading",
+            (float) Math.clamp(Json.number(body, "chance_of_spreading", 0), 0, 1));
+        config.addProperty("floor", Json.bool(body, "can_place_on_floor", false));
+        config.addProperty("ceiling", Json.bool(body, "can_place_on_ceiling", false));
+        config.addProperty("wall", Json.bool(body, "can_place_on_wall", false));
+        JsonElement on = body.get("can_place_on");
+        if (on != null) config.add("can_place_on", matches(on));
+        return config;
+    }
+
+    private static JsonObject multipartColumn(JsonObject body) {
+        BlockReference tip = block(body.get("tip_block"));
+        if (tip == null) return null;
+        BlockReference frustum = body.has("frustum_block") ? block(body.get("frustum_block")) : tip;
+        BlockReference middle = body.has("middle_block") ? block(body.get("middle_block")) : frustum;
+        BlockReference base = body.has("base_block") ? block(body.get("base_block")) : middle;
+        if (frustum == null || middle == null || base == null) return null;
+
+        JsonArray heights = new JsonArray();
+        JsonElement weighted = body.get("weighted_heights");
+        if (weighted != null && weighted.isJsonArray()) {
+            weighted.getAsJsonArray().forEach(entry -> {
+                boolean pair = entry.isJsonArray() && entry.getAsJsonArray().size() == 2;
+                JsonObject height = height(pair ? entry.getAsJsonArray().get(0) : entry);
+                if (height == null) return;
+                height.addProperty("weight", pair ? entry.getAsJsonArray().get(1).getAsInt() : 1);
+                heights.add(height);
+            });
+        } else {
+            JsonObject height = height(body.get("height_range"));
+            if (height != null) heights.add(height);
+        }
+        if (heights.isEmpty()) return null;
+
+        JsonObject config = new JsonObject();
+        config.add("tip", tip.json());
+        config.add("frustum", frustum.json());
+        config.add("middle", middle.json());
+        config.add("base", base.json());
+        config.add("heights", heights);
+        config.addProperty("direction", Json.text(body, "direction", "up").toLowerCase(java.util.Locale.ROOT));
+        JsonElement on = body.get("may_place_on");
+        if (on != null) config.add("may_place_on", matches(on));
+        return config;
+    }
+
+    private static JsonObject blob(JsonObject body) {
+        BlockReference places = block(body.get("places_block"));
+        if (places == null) return null;
+
+        JsonObject config = new JsonObject();
+        config.add("places", places.json());
+        config.addProperty("radius", Math.clamp((int) Json.number(body, "placement_radius_around_floor", 0), 0, 8));
+        config.addProperty("probability",
+            (float) Math.clamp(Json.number(body, "placement_probability_per_valid_position", 1), 0, 1));
+        config.addProperty("exposed_face", Json.text(body, "exposed_face", "up").toLowerCase(java.util.Locale.ROOT));
+        return config;
+    }
+
+    /**
+     * A vegetation patch, Java's feature of the same name and the same fields. Java takes the blocks
+     * a patch may replace as a block tag, so the converted pack writes one per patch.
+     */
+    private static JsonObject vegetationPatch(FeatureDefinition feature, String namespace) {
+        JsonObject body = feature.body();
+        BlockReference ground = block(body.get("ground_block"));
+        String vegetation = Json.text(body, "vegetation_feature", null);
+        if (ground == null || vegetation == null) return null;
+
+        Names.Identifier tag = replaceableTagId(Names.split(feature.identifier(), namespace));
+        JsonObject config = new JsonObject();
+        config.addProperty("replaceable", "#" + tag.namespace() + ":" + tag.path());
+        config.add("ground_state", Platform.simpleProvider(ground.json()));
+        JsonObject placed = new JsonObject();
+        placed.addProperty("feature", featureId(vegetation, namespace));
+        placed.add("placement", new JsonArray());
+        config.add("vegetation_feature", placed);
+        config.addProperty("surface",
+            Json.text(body, "surface", "floor").equalsIgnoreCase("ceiling") ? "ceiling" : "floor");
+        config.add("depth", intProvider(body.get("depth"), 1));
+        config.addProperty("vertical_range", (int) Json.number(body, "vertical_range", 1));
+        config.addProperty("extra_bottom_block_chance", (float) Json.number(body, "extra_deep_block_chance", 0));
+        config.addProperty("vegetation_chance", (float) Json.number(body, "vegetation_chance", 0));
+        config.add("xz_radius", intProvider(body.get("horizontal_radius"), 1));
+        config.addProperty("extra_edge_column_chance", (float) Json.number(body, "extra_edge_column_chance", 0));
+        return config;
+    }
+
+    private static Names.Identifier replaceableTagId(Names.Identifier feature) {
+        return new Names.Identifier(feature.namespace(), "mcaddon_replaceable/" + feature.path());
+    }
+
+    /** The block tag a vegetation patch replaces, or null for any other feature. */
+    private static JsonObject replaceableTag(FeatureDefinition feature) {
+        if (!feature.type().equals("minecraft:vegetation_patch_feature")) return null;
+
+        JsonArray values = new JsonArray();
+        JsonElement listed = feature.body().get("replaceable_blocks");
+        if (listed != null && listed.isJsonArray()) {
+            listed.getAsJsonArray().forEach(one -> {
+                BlockReference block = block(one);
+                if (block == null) return;
+                // A pack's own block is not in the registry yet when the tag is written, and a
+                // tag naming a block that never arrives fails as a whole.
+                JsonObject entry = new JsonObject();
+                entry.addProperty("id", block.id());
+                entry.addProperty("required", false);
+                values.add(entry);
+            });
+        }
+        JsonObject tag = new JsonObject();
+        tag.add("values", values);
+        return tag;
+    }
+
+    /** Each entry's feature and its Molang condition, and whether the list runs until one places. */
+    private static JsonObject conditionalList(FeatureDefinition feature, String namespace) {
+        JsonArray entries = new JsonArray();
+        JsonElement listed = feature.body().get("conditional_features");
+        if (listed == null || !listed.isJsonArray()) return null;
+        listed.getAsJsonArray().forEach(one -> {
+            if (!one.isJsonObject()) return;
+            String named = Json.text(one.getAsJsonObject(), "places_feature", null);
+            if (named == null) return;
+            JsonObject entry = new JsonObject();
+            entry.addProperty("feature", featureId(named, namespace));
+            String condition = Json.text(one.getAsJsonObject(), "condition", null);
+            if (condition != null) entry.addProperty("condition", condition);
+            entries.add(entry);
+        });
+
+        JsonObject config = new JsonObject();
+        config.add("entries", entries);
+        config.addProperty("until_placed",
+            Json.text(feature.body(), "early_out_scheme", "condition_success").equals("placement_success"));
+        return config;
+    }
+
+    /** Bedrock's search axes, each as the Java direction the sweep walks. */
+    private static final Map<String, String> SEARCH_AXES = Map.of(
+        "+x", "east", "x", "east", "-x", "west", "+y", "up", "y", "up", "-y", "down",
+        "+z", "south", "z", "south", "-z", "north");
+
+    private static JsonObject search(FeatureDefinition feature, String namespace) {
+        JsonObject body = feature.body();
+        JsonElement volume = body.get("search_volume");
+        if (volume == null || !volume.isJsonObject()) return null;
+        JsonElement min = volume.getAsJsonObject().get("min");
+        JsonElement max = volume.getAsJsonObject().get("max");
+        if (min == null || !min.isJsonArray() || min.getAsJsonArray().size() != 3
+            || max == null || !max.isJsonArray() || max.getAsJsonArray().size() != 3) {
+            return null;
+        }
+
+        JsonArray low = new JsonArray();
+        JsonArray high = new JsonArray();
+        for (int axis = 0; axis < 3; axis++) {
+            int one = (int) Math.floor(min.getAsJsonArray().get(axis).getAsDouble());
+            int other = (int) Math.floor(max.getAsJsonArray().get(axis).getAsDouble());
+            low.add(Math.min(one, other));
+            high.add(Math.max(one, other));
+        }
+        JsonObject config = new JsonObject();
+        config.addProperty("places_feature", featureId(feature.wraps(), namespace));
+        config.add("min", low);
+        config.add("max", high);
+        config.addProperty("axis", SEARCH_AXES.getOrDefault(Json.text(body, "search_axis", "+y"), "up"));
+        config.addProperty("required_successes", Math.max(1, (int) Json.number(body, "required_successes", 1)));
         return config;
     }
 

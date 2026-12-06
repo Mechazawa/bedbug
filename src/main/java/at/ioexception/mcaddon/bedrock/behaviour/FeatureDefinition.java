@@ -19,16 +19,15 @@ import java.util.Set;
  *
  * Bedrock splits worldgen the same way Java does, under other names. A feature says what to build
  * and a feature rule says where, which is Java's configured feature and its placed feature. The
- * split is not in the same place, though: six of Bedrock's twenty-eight feature types state a
- * position rather than a thing, and Java states most of those on the placed feature instead. Such a
- * type is read here as a wrapper, so `minecraft:snap_to_surface_feature` around an ore becomes the
- * ore's configured feature with a heightmap written into the placement beside it. A scatter places
- * whatever it wraps any number of times from one position, which no placed feature can, so it is a
- * feature type of this mod's own.
+ * split is not in the same place, though: six of Bedrock's feature types state a position rather
+ * than a thing. Two of those Java states on the placed feature, so `minecraft:snap_to_surface_feature`
+ * around an ore becomes the ore's configured feature with a heightmap written into the placement
+ * beside it. A scatter, a search and a surface scan place what they wrap at positions no placed
+ * feature reaches, so each is a feature type of this mod's own.
  *
  * Three more are carvers. Java keeps carvers in a registry of their own, outside the eleven
- * decoration steps a feature is placed in, and a data pack cannot add one to a dimension that is
- * already generating, so each is named against the pack. Six have nothing on any of the three.
+ * decoration steps a feature is placed in, so each is named against the pack. Four have nothing on
+ * any of the three.
  */
 public record FeatureDefinition(String identifier, String type, JsonObject body) {
 
@@ -40,7 +39,7 @@ public record FeatureDefinition(String identifier, String type, JsonObject body)
         "minecraft:partially_exposed_blob_feature", "minecraft:sculk_patch_feature",
         "minecraft:single_block_feature", "minecraft:structure_template_feature",
         "minecraft:tree_feature", "minecraft:vegetation_patch_feature",
-        "minecraft:weighted_random_feature");
+        "minecraft:weighted_random_feature", "minecraft:multipart_block_column_feature");
 
     /** The types that state where, which Java states on a placed feature. */
     public static final Set<String> PLACEMENT = Set.of(
@@ -55,8 +54,8 @@ public record FeatureDefinition(String identifier, String type, JsonObject body)
 
     /** The types with no Java configured feature, no placement and no carver behind them. */
     public static final Set<String> UNANSWERED = Set.of(
-        "minecraft:conditional_list", "minecraft:beards_and_shavers", "minecraft:rect_layout",
-        "minecraft:multi_block_feature", "minecraft:horizontal_tree_decoration_feature");
+        "minecraft:beards_and_shavers", "minecraft:rect_layout", "minecraft:multi_block_feature",
+        "minecraft:horizontal_tree_decoration_feature");
 
     /** Which field of a placement type names the feature it wraps. */
     private static final Map<String, String> WRAPPED = Map.of(
@@ -114,14 +113,18 @@ public record FeatureDefinition(String identifier, String type, JsonObject body)
     /**
      * The types this mod builds something out of, which is where the taxonomy stops being a plan.
      *
-     * Four state a thing to build, through a Java feature that takes the same fields or one of this
-     * mod's own; the scatter is a feature of this mod's own as well; two state a position and have a
-     * Java placement modifier that asks the same question. Everything else is named against the pack.
+     * Each is a Java feature that takes the same fields, a feature of this mod's own, or, for two
+     * that state a position, a Java placement modifier that asks the same question. Everything else
+     * is named against the pack.
      */
     public static final Set<String> CONVERTED = Set.of(
         "minecraft:ore_feature", "minecraft:single_block_feature", "minecraft:aggregate_feature",
-        "minecraft:weighted_random_feature", "minecraft:scatter_feature",
-        "minecraft:snap_to_surface_feature", "minecraft:surface_relative_threshold_feature");
+        "minecraft:sequence_feature", "minecraft:weighted_random_feature", "minecraft:scatter_feature",
+        "minecraft:snap_to_surface_feature", "minecraft:surface_relative_threshold_feature",
+        "minecraft:geode_feature", "minecraft:sculk_patch_feature", "minecraft:fossil_feature",
+        "minecraft:vegetation_patch_feature", "minecraft:growing_plant_feature", "minecraft:multiface_feature",
+        "minecraft:multipart_block_column_feature", "minecraft:partially_exposed_blob_feature",
+        "minecraft:conditional_list", "minecraft:search_feature", "minecraft:scan_surface");
 
     /** Names the type against the pack when nothing here builds it, and says which kind of gap it is. */
     public void report() {

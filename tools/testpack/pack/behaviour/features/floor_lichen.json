@@ -1,0 +1,15 @@
+{
+  "format_version": "1.13.0",
+  "minecraft:multiface_feature": {
+    "description": {
+      "identifier": "tp:floor_lichen"
+    },
+    "places_block": "minecraft:glow_lichen",
+    "search_range": 1,
+    "chance_of_spreading": 0,
+    "can_place_on_floor": true,
+    "can_place_on_ceiling": false,
+    "can_place_on_wall": false,
+    "can_place_on": ["minecraft:stone"]
+  }
+}
