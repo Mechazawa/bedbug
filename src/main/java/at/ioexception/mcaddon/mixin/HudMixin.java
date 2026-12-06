@@ -1,7 +1,10 @@
 package at.ioexception.mcaddon.mixin;
 
 import at.ioexception.mcaddon.bedrock.hud.HudElement;
+import at.ioexception.mcaddon.bedrock.ui.HudPiece;
+import at.ioexception.mcaddon.client.render.PackHudText;
 import at.ioexception.mcaddon.client.render.PlayerHud;
+import at.ioexception.mcaddon.platform.Platform;
 import com.llamalad7.mixinextras.injector.WrapWithCondition;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
@@ -9,7 +12,9 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
- * Leaves undrawn the pieces of the heads-up display `/hud` hid for this player.
+ * Leaves undrawn the pieces of the heads-up display `/hud` hid for this player, and those the active
+ * packs' `hud_screen.json` hides. From 26 a pack also hides the boss bars, the scoreboard sidebar, the
+ * vignette and the chat, which leaves the chat drawn while the chat screen is open.
  *
  * Java draws each piece from a private method of its own, which is skipped, except where a version
  * draws one inline: 1.20.1 draws the armour, the hunger and the air bubbles inside the method that
@@ -69,6 +74,29 @@ public abstract class HudMixin {
     @Inject(method = "extractAirBubbles", at = @At("HEAD"), cancellable = true)
     private void mcaddon$hideAirBubbles(CallbackInfo info) {
         if (PlayerHud.hides(HudElement.AIR_BUBBLES)) info.cancel();
+    }
+
+    @Inject(method = "extractBossOverlay", at = @At("HEAD"), cancellable = true)
+    private void mcaddon$hideBossBar(CallbackInfo info) {
+        if (PackHudText.hides(HudPiece.BOSS_BAR)) info.cancel();
+    }
+
+    @Inject(method = "extractScoreboardSidebar", at = @At("HEAD"), cancellable = true)
+    private void mcaddon$hideSidebar(CallbackInfo info) {
+        if (PackHudText.hides(HudPiece.SIDEBAR)) info.cancel();
+    }
+
+    @Inject(method = "extractChat", at = @At("HEAD"), cancellable = true)
+    private void mcaddon$hideChat(CallbackInfo info) {
+        if (!(Platform.currentScreen() instanceof net.minecraft.client.gui.screens.ChatScreen)
+            && PackHudText.hides(HudPiece.CHAT)) {
+            info.cancel();
+        }
+    }
+
+    @Inject(method = "extractVignette", at = @At("HEAD"), cancellable = true)
+    private void mcaddon$hideVignette(CallbackInfo info) {
+        if (PackHudText.hides(HudPiece.VIGNETTE)) info.cancel();
     }
     //?} else {
     /*@Inject(method = "renderCrosshair", at = @At("HEAD"), cancellable = true)

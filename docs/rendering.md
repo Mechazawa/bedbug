@@ -134,7 +134,8 @@ subpack that loaded.
 
 ## Interface files
 
-A resource pack's `ui/server_form.json` and `ui/hud_screen.json` work as far as packs use them.
+A resource pack's `ui/server_form.json`, `ui/hud_screen.json`, and the sidebar and crosshair parts of
+`ui/scoreboards.json` and `ui/hud_crosshair_overlay.json`, work as far as packs use them.
 
 - An action or message form that a pack routes to its own layout with a `#visible` binding on the
   title is drawn in that layout.
@@ -145,6 +146,12 @@ A resource pack's `ui/server_form.json` and `ui/hud_screen.json` work as far as 
 - Controls inserted into the HUD's `root_panel` are drawn over the game. They read the last title,
   subtitle and `$actionbar_text`.
 - A pack that hides Bedrock's title or action bar for some texts hides Java's for the same texts.
+- A pack that hides a piece of Bedrock's HUD hides Java's: the hotbar, the experience bar, the
+  hearts, the horse hearts, the armour, the hunger, the air bubbles, the status effects, the paper
+  doll, the item name, the crosshair, the boss bars, the scoreboard sidebar, the chat, the vignette,
+  the coordinates and the day count. Hiding works through `ignored`, `visible`, an `alpha` of 0,
+  bindings, `remove` and `replace` modifications and path keys. Other changes to these pieces, such
+  as a new texture or position, are reported.
 - A texture the pack ships is drawn. Textures of the Bedrock client are not available.
 
 ## Paper doll
@@ -179,8 +186,9 @@ From 26, a resource pack's colour grading is drawn over the world, before the HU
 - A `parent_setup` on a player or a vanilla mob is reported. A `binding` to a bone the Java model
   has no part for is reported.
 - `filter_lighting` in a render controller is ignored. Mojang does not document what it does.
-- `ui/` files that change Bedrock's own screens (inventory, settings, chat, pause menu) are reported.
-  Java draws those screens itself. Inside drawn layouts, `scroll_view`, toggles, sliders, text
+- `ui/` files that change Bedrock's own screens (inventory, chest, settings, chat, pause menu, start
+  screen) are reported. Java draws those screens itself, with widgets that do not match Bedrock's
+  controls. Inside drawn layouts, `scroll_view`, toggles, sliders, text
   boxes, `anims`, `font_size` and a modal form's `custom_form` layout are reported.
 - `textures/texture_list.json` adds nothing. Paths it lists that the pack does not ship are reported.
 - A colour grading's `generic` tonemapping operator is reported. Before 26, lighting, atmosphere and

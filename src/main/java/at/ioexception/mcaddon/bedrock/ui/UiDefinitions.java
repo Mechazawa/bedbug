@@ -144,6 +144,40 @@ public final class UiDefinitions {
         return edited.has(arrayName) ? edited.getAsJsonArray(arrayName).asList() : List.of();
     }
 
+    /**
+     * What becomes of one of Bedrock's own children of `container` once every pack has edited it: the
+     * body the packs give that child, empty where none touched it, or null where a pack removed it,
+     * replaced it with a control of another name, or wrote the whole `controls` list without it.
+     */
+    public JsonObject entry(String container, String entry) {
+        Definition definition = definitions.get(container);
+        if (definition == null) return new JsonObject();
+        int at = entry.indexOf('@');
+        String name = at < 0 ? entry : entry.substring(0, at);
+        JsonArray controls = new JsonArray();
+        if (definition.body.has("controls") && definition.body.get("controls").isJsonArray()) {
+            controls = definition.body.getAsJsonArray("controls").deepCopy();
+        } else {
+            JsonObject placeholder = new JsonObject();
+            placeholder.add(entry, new JsonObject());
+            controls.add(placeholder);
+        }
+        JsonObject start = new JsonObject();
+        start.add("controls", controls);
+        return applied(start, definition.modifications).getAsJsonArray("controls").asList().stream()
+            .filter(JsonElement::isJsonObject)
+            .map(JsonElement::getAsJsonObject)
+            .filter(item -> item.size() == 1)
+            .filter(item -> {
+                String key = item.keySet().iterator().next();
+                return key.equals(name) || key.startsWith(name + "@");
+            })
+            .findFirst()
+            .map(item -> item.entrySet().iterator().next().getValue())
+            .map(body -> body.isJsonObject() ? body.getAsJsonObject().deepCopy() : new JsonObject())
+            .orElse(null);
+    }
+
     /** Every name a pack defines under a namespace, which is how the stand-ins' child paths are found. */
     public List<String> names(String namespace) {
         return definitions.keySet().stream().filter(name -> name.startsWith(namespace + ".")).toList();
@@ -153,7 +187,9 @@ public final class UiDefinitions {
      * Hands each thing the packs asked of the UI and this mod does not do to the consumer, once.
      *
      * Only an action form, a message form and the heads-up display's title, subtitle and action bar
-     * are drawn from a pack's JSON UI. Every other screen of Bedrock's is one Java draws with classes
+     * are drawn from a pack's JSON UI, and a piece of the display Java draws itself is hidden where a
+     * pack hides it; a change to such a piece is named, because nothing else of it is followed. Every
+     * other screen of Bedrock's is one Java draws with classes
      * of its own, and a pack's change to one is a change to Bedrock's definition of that screen, which
      * is Mojang's and is not shipped, so each file changing one is named with its namespace. Inside
      * what is drawn, a control type, an animation and a font size this layout does not draw are named.
@@ -171,6 +207,9 @@ public final class UiDefinitions {
             if (!type.isEmpty() && !DRAWN.contains(type)) {
                 notes.add(name + " is a " + type + ", which the form screen and the heads-up display do not draw");
             }
+            pieceOf(name).ifPresent(piece -> notes.add(name + " changes Bedrock's own "
+                + piece.name().toLowerCase(java.util.Locale.ROOT) + ", which Java draws itself, so only a change "
+                + "hiding it is followed"));
             if (definition.body.has("anims")) notes.add(name + " anims, which are not run");
             if (definition.body.has("font_size") || definition.body.has("font_scale_factor")) {
                 notes.add(name + " font size, drawn at the one size Java's font has");
@@ -186,16 +225,26 @@ public final class UiDefinitions {
         notes.forEach(note -> consumer.accept("ui " + note));
     }
 
+    /** The piece of the display a definition of Bedrock's draws, or a key naming a control inside it. */
+    private static java.util.Optional<HudPiece> pieceOf(String name) {
+        String definition = name.contains("/") ? name.substring(0, name.indexOf('/')) : name;
+        return java.util.Arrays.stream(HudPiece.values())
+            .filter(piece -> piece.definitions().contains(definition))
+            .findFirst();
+    }
+
     private static final Set<String> DRAWN = Set.of("panel", "stack_panel", "grid", "image", "label", "button",
         "input_panel", "collection_panel", "factory");
 
     /**
      * Every definition the form screen or the heads-up display can reach: the `server_form` and `hud`
-     * namespaces and whatever their definitions name, followed through every name they mention.
+     * namespaces, the pieces of the display of other namespaces, and whatever their definitions name,
+     * followed through every name they mention.
      */
     private Set<String> reached() {
         java.util.Deque<String> pending = new java.util.ArrayDeque<>(definitions.keySet().stream()
-            .filter(name -> name.startsWith("server_form.") || name.startsWith("hud.")).toList());
+            .filter(name -> name.startsWith("server_form.") || name.startsWith("hud.") || pieceOf(name).isPresent())
+            .toList());
         Set<String> reached = new LinkedHashSet<>();
         while (!pending.isEmpty()) {
             String name = pending.pop();

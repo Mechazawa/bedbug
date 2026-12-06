@@ -70,6 +70,63 @@ public final class HudUi implements UiData {
         });
     }
 
+    /**
+     * Whether the packs hide a piece Java draws: on each of its ways some entry is removed from the
+     * control holding it, or is ignored, not visible or wholly transparent as the packs write it, its
+     * definition, or a key naming it by its path from the nearest named control.
+     */
+    public boolean hides(HudPiece piece) {
+        return piece.ways().stream().allMatch(this::hidesWay);
+    }
+
+    private boolean hidesWay(List<String> way) {
+        String container = way.get(0);
+        String named = container;
+        StringBuilder path = new StringBuilder();
+        for (String entry : way.subList(1, way.size())) {
+            String namespace = named.substring(0, named.indexOf('.'));
+            int at = entry.indexOf('@');
+            String name = at < 0 ? entry : entry.substring(0, at);
+            String reference = at < 0 ? null : entry.substring(at + 1);
+            JsonObject body = name.isEmpty() || container == null ? new JsonObject()
+                : definitions.entry(container, entry);
+            if (body == null) return true;
+            if (!name.isEmpty()) {
+                path.append('/').append(name);
+                JsonObject byPath = definitions.written(named + path);
+                if (byPath != null) {
+                    byPath.entrySet().forEach(property -> body.add(property.getKey(), property.getValue()));
+                }
+            }
+
+            String qualified = reference == null ? null
+                : reference.contains(".") ? reference : namespace + "." + reference;
+            if (qualified != null && definitions.defines(qualified) || body.size() > 0) {
+                body.remove("controls");
+                body.remove("modifications");
+                body.addProperty("type", "panel");
+                body.add("size", Json.parse("[0, 0]"));
+                UiControl control = definitions.instantiate(name.isEmpty() ? reference : name, qualified, body,
+                    namespace, Map.of());
+                if (control == null || transparent(control)
+                    || new UiLayout(this).place(control, 0, 0, 0, 0) == null) {
+                    return true;
+                }
+            }
+            container = qualified;
+            if (qualified != null) {
+                named = qualified;
+                path.setLength(0);
+            }
+        }
+        return false;
+    }
+
+    private static boolean transparent(UiControl control) {
+        com.google.gson.JsonElement alpha = control.property("alpha");
+        return alpha != null && UiDefinitions.value(alpha, control.variables()) instanceof Double level && level <= 0;
+    }
+
     /** What the packs inserted into `root_panel`, laid out over the whole display, or null. */
     public UiPlaced layout(int displayWidth, int displayHeight) {
         List<com.google.gson.JsonElement> inserted = definitions.inserted("hud.root_panel", "controls");

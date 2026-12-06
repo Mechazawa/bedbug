@@ -1,5 +1,6 @@
 package at.ioexception.mcaddon.client.render;
 
+import at.ioexception.mcaddon.bedrock.ui.HudPiece;
 import at.ioexception.mcaddon.bedrock.ui.HudUi;
 import at.ioexception.mcaddon.bedrock.ui.UiPlaced;
 import at.ioexception.mcaddon.client.screen.PackUi;
@@ -8,6 +9,7 @@ import net.minecraft.client.Minecraft;
 
 import java.util.List;
 import java.util.Objects;
+import java.util.Set;
 
 /**
  * The title, subtitle and action bar this client was sent last, and what the active packs'
@@ -22,8 +24,12 @@ public final class PackHudText {
     private static volatile String subtitle;
     private static volatile String actionbar;
     private static volatile Laid laid;
+    private static volatile Hidden hidden;
 
     private record Laid(List<Object> key, UiPlaced placed) {
+    }
+
+    private record Hidden(List<Object> key, Set<HudPiece> pieces) {
     }
 
     private PackHudText() {
@@ -54,6 +60,7 @@ public final class PackHudText {
         clearTitles();
         actionbar = null;
         laid = null;
+        hidden = null;
     }
 
     private static HudUi ui() {
@@ -69,6 +76,19 @@ public final class PackHudText {
         UiPlaced placed = ui().layout(width, height);
         laid = new Laid(key, placed);
         return placed;
+    }
+
+    /** Whether the active packs hide a piece of the display Java draws, asked again only when it can have changed. */
+    public static boolean hides(HudPiece piece) {
+        List<Object> key = java.util.Arrays.asList(PackUi.definitions(), title, subtitle, actionbar);
+        Hidden last = hidden;
+        if (last == null || !Objects.equals(last.key(), key)) {
+            HudUi ui = ui();
+            last = new Hidden(key, java.util.Arrays.stream(HudPiece.values()).filter(ui::hides)
+                .collect(java.util.stream.Collectors.toCollection(() -> java.util.EnumSet.noneOf(HudPiece.class))));
+            hidden = last;
+        }
+        return last.pieces().contains(piece);
     }
 
     public static void draw(Platform.Painter painter) {

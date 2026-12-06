@@ -12,6 +12,7 @@
     "ConnectionCloseMixin",
     "EndFlashAccessor",
     "GuiGraphicsExtractorMixin",
+    "HudPieceDrawMixin",
     "HudTextAccessor",
     "IntegratedServerHaltMixin",
     "LightmapExtractorAccessor",

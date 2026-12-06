@@ -1,8 +1,64 @@
 {
   // A title starting with "tp_banner:" is shown, without its prefix, as a green line near the top left
   // corner in place of Bedrock's own title, and an action bar starting with "tp_tally:" as a line near
-  // the top right corner in place of Bedrock's own action bar.
+  // the top right corner in place of Bedrock's own action bar. While the title is "tp_bare" the hearts,
+  // the hotbar, the boss bars, the chat and the coordinates are hidden, each named its own way.
   "namespace": "hud",
+
+  "heart_renderer": {
+    "bindings": [
+      { "binding_name": "#hud_title_text_string" },
+      {
+        "binding_type": "view",
+        "source_property_name": "(not (#hud_title_text_string = 'tp_bare'))",
+        "target_property_name": "#visible"
+      }
+    ]
+  },
+
+  "hotbar_panel": {
+    "bindings": [
+      { "binding_name": "#hud_title_text_string" },
+      {
+        "binding_type": "view",
+        "source_property_name": "(not (#hud_title_text_string = 'tp_bare'))",
+        "target_property_name": "#visible"
+      }
+    ]
+  },
+
+  "player_position": {
+    "bindings": [
+      { "binding_name": "#hud_title_text_string" },
+      {
+        "binding_type": "view",
+        "source_property_name": "(not (#hud_title_text_string = 'tp_bare'))",
+        "target_property_name": "#visible"
+      }
+    ]
+  },
+
+  "root_panel/chat_stack/chat_panel": {
+    "bindings": [
+      { "binding_name": "#hud_title_text_string" },
+      {
+        "binding_type": "view",
+        "source_property_name": "(not (#hud_title_text_string = 'tp_bare'))",
+        "target_property_name": "#visible"
+      }
+    ]
+  },
+
+  "root_panel/boss_health_panel": {
+    "bindings": [
+      { "binding_name": "#hud_title_text_string" },
+      {
+        "binding_type": "view",
+        "source_property_name": "(not (#hud_title_text_string = 'tp_bare'))",
+        "target_property_name": "#visible"
+      }
+    ]
+  },
 
   "hud_title_text": {
     "modifications": [

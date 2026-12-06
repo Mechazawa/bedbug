@@ -18,6 +18,7 @@
       "at.ioexception.mcaddon.clientgametest.FormClientGameTest",
       "at.ioexception.mcaddon.clientgametest.PackSettingsClientGameTest",
       "at.ioexception.mcaddon.clientgametest.JsonUiClientGameTest",
+      "at.ioexception.mcaddon.clientgametest.PackHudPiecesClientGameTest",
       "at.ioexception.mcaddon.clientgametest.GroupGoalClientGameTest",
       "at.ioexception.mcaddon.clientgametest.GoalSoundClientGameTest",
       "at.ioexception.mcaddon.clientgametest.SentinelSoundClientGameTest",
