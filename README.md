@@ -59,8 +59,11 @@ administration.
   screen.
   - **Paper Doll** (off by default) draws the player at the top left while sneaking, swimming,
     flying, gliding or riding, as Bedrock does. `mcaddon.paperDoll` in `options.txt`.
-  - **Vibrant Visuals Colour Grading** (off by default, 26 and later) draws a resource pack's colour
-    grading.
+  - **Vibrant Visuals** (each off by default, 26 and later): **Colour Grading** draws a resource
+    pack's colour grading, **Sky Scattering** paints the overworld sky from its `atmospherics/` and
+    `lighting/` files, **Volumetric Fog** draws a fog's `volumetric` air, **Water** tints and dims the
+    view under water from its `water/` files, and **PBR** lights add-on entities by their normal,
+    roughness, metalness and emissive maps without a shader pack.
 - `/mcaddon packs` lists what loaded, with authors, licence and URL. `/mcaddon` needs operator
   permission (level 2).
 - `/mcaddon entities` and `/mcaddon scripts` list what a pack asked for that Bedbug does not do. On
@@ -97,7 +100,7 @@ The numbers do not depend on which pack is installed.
 | Trade table fields | 100% |
 | Trade item functions | 100% |
 | Geometry, animation and controller fields | 98% |
-| Pack file kinds | 98% |
+| Pack file kinds | 100% |
 | Manifest fields | 81% |
 | Vanilla item ids Bedrock writes (less the 109 Java has nothing for) | 100% |
 | Vanilla block ids Bedrock writes (less the 302 Java has nothing for) | 100% |
