@@ -29,7 +29,10 @@ public final class SettingsClientGameTest implements FabricClientGameTest {
     @Override
     public void runTest(ClientGameTestContext context) {
         modMenu(context);
+        // Sodium has no 26.4 build, so a 26.4 run carries none to ask.
+        //? if <26.4 {
         sodium(context);
+        //?}
     }
 
     private static void modMenu(ClientGameTestContext context) {
