@@ -1,0 +1,20 @@
+{
+  "format_version": "1.20.10",
+  "minecraft:recipe_shapeless": {
+    "description": {
+      "identifier": "tp:dust_hoarded"
+    },
+    "tags": ["stonecutter"],
+    "unlock": {
+      "context": "PlayerHasManyItems"
+    },
+    "ingredients": [
+      {
+        "item": "tp:berry"
+      }
+    ],
+    "result": {
+      "item": "tp:dust"
+    }
+  }
+}

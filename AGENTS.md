@@ -3286,6 +3286,14 @@ the component. Both become Java block tags in the converted data pack, a bare na
 
 ## Recipe unlock context, priority and symmetry
 
+Mojang's recipes write four unlock contexts: `AlwaysUnlocked`, `PlayerInWater`, `PlayerHasManyItems`
+and `None`, and publish no rule for any of them. `RecipeDefinition.UnlockContext` gives each the
+criterion Java's own recipe advancements use for the same recipes: the boats' `minecraft:enter_block`
+on water (`blocks` from 26.3, `block` before) and the chest's `minecraft:inventory_changed` with ten
+occupied slots. `None` is on Mojang's suspicious stews and writes no advancement, so the recipe crafts
+and never enters the book. Any other context is reported.
+`PackGameTests.aRecipeUnlockedByAGameEventWaitsForThatEvent` triggers each criterion.
+
 `AlwaysUnlocked` adds a `minecraft:tick` criterion to the recipe's unlock advancement, which grants
 the recipe on a player's first tick. Mojang publishes nothing on `priority`: the rule used is that a
 lower number wins and a missing one is 0. The converter writes each recipe stating a priority other

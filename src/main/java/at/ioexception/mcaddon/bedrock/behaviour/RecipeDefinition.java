@@ -13,6 +13,7 @@ import java.io.IOException;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
+import java.util.EnumSet;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -27,8 +28,58 @@ import java.util.Set;
  */
 public record RecipeDefinition(String identifier, Kind kind, List<String> pattern,
     Map<String, String> key, List<Ingredient> ingredients, String result, int resultCount,
-    String group, List<String> tags, Smithing smithing, List<String> unlock, boolean alwaysUnlocked,
+    String group, List<String> tags, Smithing smithing, List<String> unlock, Set<UnlockContext> contexts,
     int priority, Brewing brewing, boolean mirrors) {
+
+    /**
+     * A Bedrock game event that unlocks a recipe, and the Java advancement criterion met at the same
+     * moment. Java's own boats and chest are unlocked by these two criteria, with ten occupied slots
+     * as the chest's threshold.
+     */
+    public enum UnlockContext {
+        ALWAYS_UNLOCKED("AlwaysUnlocked", "minecraft:tick"),
+        PLAYER_IN_WATER("PlayerInWater", "minecraft:enter_block"),
+        PLAYER_HAS_MANY_ITEMS("PlayerHasManyItems", "minecraft:inventory_changed");
+
+        private final String bedrockName;
+        private final String trigger;
+
+        UnlockContext(String bedrockName, String trigger) {
+            this.bedrockName = bedrockName;
+            this.trigger = trigger;
+        }
+
+        public static UnlockContext tryFrom(String bedrockName) {
+            return Arrays.stream(values()).filter(context -> context.bedrockName.equals(bedrockName))
+                .findFirst().orElse(null);
+        }
+
+        /** The criterion as an advancement writes it, under the trigger this context waits on. */
+        public JsonObject criterion() {
+            JsonObject conditions = new JsonObject();
+            switch (this) {
+                case PLAYER_IN_WATER -> {
+                    //? if >=26.3 {
+                    /*conditions.addProperty("blocks", "minecraft:water");
+                    *///?} else {
+                    conditions.addProperty("block", "minecraft:water");
+                    //?}
+                }
+                case PLAYER_HAS_MANY_ITEMS -> {
+                    JsonObject occupied = new JsonObject();
+                    occupied.addProperty("min", 10);
+                    JsonObject slots = new JsonObject();
+                    slots.add("occupied", occupied);
+                    conditions.add("slots", slots);
+                }
+                default -> { }
+            }
+            JsonObject criterion = new JsonObject();
+            criterion.addProperty("trigger", trigger);
+            criterion.add("conditions", conditions);
+            return criterion;
+        }
+    }
 
     public enum Kind {
         SHAPED, SHAPELESS, FURNACE, SMITHING_TRANSFORM, SMITHING_TRIM,
@@ -97,7 +148,8 @@ public record RecipeDefinition(String identifier, Kind kind, List<String> patter
         "brewing_container.input", "brewing_container.reagent", "brewing_container.output",
         "brewing_container.tags");
 
-    private static final String ALWAYS_UNLOCKED = "AlwaysUnlocked";
+    /** The context a recipe states to stay out of every player's book while it still crafts. */
+    private static final String NEVER_UNLOCKED = "None";
 
     private static final Map<Kind, String> SECTIONS = Map.of(
         Kind.SHAPED, "minecraft:recipe_shaped",
@@ -152,7 +204,7 @@ public record RecipeDefinition(String identifier, Kind kind, List<String> patter
         }
         if (kind.brews()) {
             return new RecipeDefinition(identifier, kind, List.of(), Map.of(), List.of(), null, 1,
-                null, tags, null, List.of(), false, 0, new Brewing(Json.text(body, "input", null),
+                null, tags, null, List.of(), Set.of(), 0, new Brewing(Json.text(body, "input", null),
                     Json.text(body, "reagent", null), Json.text(body, "output", null)), true);
         }
 
@@ -196,7 +248,7 @@ public record RecipeDefinition(String identifier, Kind kind, List<String> patter
 
         RecipeDefinition recipe = new RecipeDefinition(identifier, kind, pattern, key, ingredients, result,
             count(output), Json.text(body, "group", null), tags, smithing, unlock(body),
-            alwaysUnlocked(body), (int) Json.number(body, "priority", 0), null,
+            contexts(body), (int) Json.number(body, "priority", 0), null,
             Json.bool(body, "assume_symmetry", true));
         return recipe.complete() ? recipe : null;
     }
@@ -221,34 +273,40 @@ public record RecipeDefinition(String identifier, Kind kind, List<String> patter
      * What a player has to have held before the recipe is theirs, as item and tag references.
      *
      * Java keeps the same idea in an advancement rewarding the recipe, which is what a converted
-     * one is written alongside. A context names a Bedrock game event instead of a thing to hold, and
-     * an advancement trigger waits on none of them, so a context is reported and the list is empty,
-     * except `AlwaysUnlocked`, which {@link #alwaysUnlocked} answers.
+     * one is written alongside. A context names a game event instead, which {@link #contexts}
+     * answers.
      */
     private static List<String> unlock(JsonObject body) {
         List<String> items = new ArrayList<>();
         for (JsonElement element : Json.list(body, "unlock")) {
-            if (!element.isJsonObject()) continue;
+            if (!element.isJsonObject() || element.getAsJsonObject().has("context")) continue;
 
-            JsonObject entry = element.getAsJsonObject();
-            String context = Json.text(entry, "context", null);
-            if (context != null) {
-                if (context.equals(ALWAYS_UNLOCKED)) continue;
-
-                AddonEntities.unsupported("recipe unlock context " + context);
-                continue;
-            }
-
-            String item = itemOf(entry);
+            String item = itemOf(element.getAsJsonObject());
             if (item != null && !item.equals(MISSING)) items.add(item);
         }
         return items;
     }
 
-    /** Whether an `unlock` entry names the context that gives the recipe to every player. */
-    private static boolean alwaysUnlocked(JsonObject body) {
-        return Json.list(body, "unlock").stream().anyMatch(element -> element.isJsonObject()
-            && ALWAYS_UNLOCKED.equals(Json.text(element.getAsJsonObject(), "context", null)));
+    /**
+     * The game events an `unlock` list names. `None` names none, so the recipe crafts and no
+     * advancement ever puts it in the book. A context Java has no criterion for is reported.
+     */
+    private static Set<UnlockContext> contexts(JsonObject body) {
+        Set<UnlockContext> contexts = EnumSet.noneOf(UnlockContext.class);
+        for (JsonElement element : Json.list(body, "unlock")) {
+            if (!element.isJsonObject()) continue;
+
+            String name = Json.text(element.getAsJsonObject(), "context", null);
+            if (name == null || name.equals(NEVER_UNLOCKED)) continue;
+
+            UnlockContext context = UnlockContext.tryFrom(name);
+            if (context == null) {
+                AddonEntities.unsupported("recipe unlock context " + name);
+            } else {
+                contexts.add(context);
+            }
+        }
+        return contexts;
     }
 
     /**
