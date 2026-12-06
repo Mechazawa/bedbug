@@ -422,12 +422,9 @@ def addon_contents() -> dict[str, bytes]:
               for name, body in pack_files(SOURCE / source).items()}
     painted = {f"{PACK_DIRECTORIES[1][1]}/{name}": png(size, size, paint)
                for name, size, paint in TEXTURES}
+    painted[f"{PACK_DIRECTORIES[1][1]}/{COAST_TRIM_PATH}"] = png(64, 32, coast_trim)
     hut = {f"{PACK_DIRECTORIES[0][1]}/{HUT_PATH}": structure((3, 3, 3), HUT_PALETTE, hut_cell),
            f"{PACK_DIRECTORIES[0][1]}/{POST_PATH}": structure((3, 2, 2), POST_PALETTE, post_cell)}
-
-
-    painted[f"{PACK_DIRECTORIES[1][1]}/{COAST_TRIM_PATH}"] = png(64, 32, coast_trim)
-    hut = {f"{PACK_DIRECTORIES[0][1]}/{HUT_PATH}": structure((3, 3, 3), HUT_PALETTE, hut_cell)}
     return packed | painted | hut
 
 
