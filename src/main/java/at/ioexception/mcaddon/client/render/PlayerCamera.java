@@ -185,9 +185,10 @@ public final class PlayerCamera {
      *
      * An orbit camera circles the entity it follows: the one the camera is attached to, or the
      * player, and is pulled in by a block in the way. An attachment puts any other camera but a free
-     * one at the entity's eyes. A free or a gameplay camera is whatever the preset gives, with the parts the command named on top, and a
-     * point to face is turned into a rotation on the first frame the view is drawn, from where its
-     * camera stands on that frame. A spline then carries a free camera along its curve.
+     * one at the entity's eyes. A free or a gameplay camera is whatever the preset gives, with the
+     * parts the command named on top, and a point to face is turned into a rotation on the first
+     * frame the view is drawn, from where its camera stands on that frame. A spline then carries a
+     * free camera along its curve.
      */
     private static CameraPlacement framed(CameraPlacement natural, float partialTick, long now) {
         Entity attached = attached();
