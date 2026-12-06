@@ -51,8 +51,11 @@ A Java villager also gives Bedrock's states:
 - A dimension clones a region with Java's `/clone`. A filter picks blocks one at a time.
 - A behaviour pack's `sounds/sound_definitions.json` (the server sound definitions) gives a sound a
   script plays its length, music, tags and broadcast range. `world.soundDefinitionRegistry` lists
-  them, and the `SoundInstance` of such a sound carries `durationInfo`. Java's own sounds carry no
-  length, as Bedrock's vanilla sounds carry none.
+  them, and the `SoundInstance` of such a sound carries `durationInfo` and raises
+  `world.afterEvents.soundCompleted` once its length has run out. Java's own sounds carry no length,
+  as Bedrock's vanilla sounds carry none.
+- `SoundInstance.stop` stops the sound on the clients it was sent to. Java stops a sound by its name,
+  so every copy of that sound a script played on those clients stops with it.
 
 ## Forms
 
@@ -112,7 +115,6 @@ A behaviour pack's `@minecraft/server-gametest` tests run through `/bedrock game
 - The data members of errors: `BookError.reason`, `InvalidEntityError.id`,
   `InvalidItemStackError.itemType` and the `reason` of the container, command and namespace errors.
   The error classes exist, so a pack that catches one by name still loads.
-- `world.afterEvents.soundCompleted` and `SoundInstance.stop`.
 - `ItemBlockDynamicPropertiesComponent`.
-- The events `entityUpgrade`, `playerEmote`, `playerInputModeChange` and `soundCompleted` never fire.
-  Subscribing to them works.
+- The events `entityUpgrade`, `playerEmote` and `playerInputModeChange` never fire. Subscribing to
+  them works.

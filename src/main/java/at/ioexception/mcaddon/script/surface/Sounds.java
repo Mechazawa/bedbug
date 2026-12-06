@@ -7,6 +7,7 @@ import com.google.gson.JsonArray;
 import net.minecraft.core.Holder;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.protocol.game.ClientboundSoundPacket;
+import net.minecraft.network.protocol.game.ClientboundStopSoundPacket;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
@@ -15,6 +16,7 @@ import net.minecraft.sounds.SoundEvent;
 import net.minecraft.sounds.SoundSource;
 import net.minecraft.world.entity.Entity;
 import org.graalvm.polyglot.HostAccess;
+import org.graalvm.polyglot.Value;
 
 import java.util.List;
 import java.util.Locale;
@@ -103,6 +105,25 @@ public final class Sounds extends Surface {
         return player -> definition.carriesAcross(x, z, player.getX(), player.getZ())
             && Math.abs((int) Math.floor(x) - player.getBlockX()) >> 4 <= chunks
             && Math.abs((int) Math.floor(z) - player.getBlockZ()) >> 4 <= chunks;
+    }
+
+    /**
+     * Stops one sound on the clients it was sent to.
+     *
+     * Java's client stops a sound by its event and its source, so every copy of that event a script
+     * played on those clients stops with it.
+     */
+    @HostAccess.Export
+    public void stop(String sound, Value players) {
+        Identifier parsed = BedrockSoundNames.played(sound, namespace);
+        if (parsed == null || players == null || !players.hasArrayElements()) return;
+
+        ClientboundStopSoundPacket packet = new ClientboundStopSoundPacket(parsed, SoundSource.NEUTRAL);
+        for (long i = 0; i < players.getArraySize(); i++) {
+            if (entity(players.getArrayElement(i).asString()) instanceof ServerPlayer player) {
+                player.connection.send(packet);
+            }
+        }
     }
 
     private Holder<SoundEvent> event(String sound) {

@@ -3202,13 +3202,22 @@ definitions to `world.soundDefinitionRegistry`. Decided where nothing is publish
   `real_time` length on the wall clock. `getPlaybackPosition` stops at the length.
 - **`broadcast_range` replaces Java's reach** for a sound a dimension plays: every player in the
   dimension within that distance across (height left out) and no more chunks away than the server's
-  view distance hears it. Without one, Java's own reach (`SoundEvent.getRange`) decides, as `Level.playSound`
-  does.
+  view distance hears it. Without one, Java's own reach (`SoundEvent.getRange`) decides, as
+  `Level.playSound` does.
+- **`soundCompleted` fires only for a length that ran out**, on the first script tick at or past it
+  (`completeSounds`), as Microsoft's page for the event says ("a sound thats declared duration
+  elapsed"). A stopped sound raises nothing and its `isActive` is false from the stop on.
+- **`stop` reaches the players the sound was sent to.** Each play hands back their ids, and the
+  instance sends each of them Java's stop packet for the event under `SoundSource.NEUTRAL`, which is
+  what a script's sounds play under. Java's client stops by name and source, so every copy of the
+  event on that client stops, also one another instance played.
 - **A filter** (`getDefinitions`) asks every field it states. A list holds when one of its words is
   among the definition's, without case. A length bound refuses a definition stating no length.
 
-`ScriptGameTests.aScriptReadsTheServerSoundDefinitions`, `aSoundWithADurationRunsOutOnTheServerClock`
-and `aBroadcastSoundCarriesOnlyAsFarAsItsDefinitionSays` read the test pack's three definitions back.
+`ScriptGameTests.aScriptReadsTheServerSoundDefinitions`, `aSoundWithADurationRunsOutOnTheServerClock`,
+`aStoppedSoundStopsOnItsClientsAndNeverCompletes` and `aBroadcastSoundCarriesOnlyAsFarAsItsDefinitionSays`
+read the test pack's three definitions back. `KeeperGoalGameTests.Listener` records the stop packets
+a player is sent.
 
 ## Script and entity details worth knowing
 

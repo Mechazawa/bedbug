@@ -13,6 +13,7 @@ import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.Connection;
 import net.minecraft.network.protocol.PacketFlow;
 import net.minecraft.network.protocol.game.ClientboundSoundPacket;
+import net.minecraft.network.protocol.game.ClientboundStopSoundPacket;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ClientInformation;
 import net.minecraft.server.level.ServerPlayer;
@@ -543,9 +544,10 @@ public final class KeeperGoalGameTests {
 
     /**
      * A player with no client, joined through a connection whose far end is a queue, which hears
-     * every sound the server sends near it.
+     * every sound the server sends near it and every sound the server tells it to stop.
      */
-    record Listener(ServerPlayer player, EmbeddedChannel channel, Map<String, List<Heard>> sounds) {
+    record Listener(ServerPlayer player, EmbeddedChannel channel, Map<String, List<Heard>> sounds,
+        List<String> stopped) {
         static Listener join(GameTestHelper helper, BlockPos at) {
             MinecraftServer server = helper.getLevel().getServer();
             GameProfile profile = new GameProfile(UUID.randomUUID(), "Listener");
@@ -558,7 +560,7 @@ public final class KeeperGoalGameTests {
             BlockPos spot = helper.absolutePos(at);
             Platform.placeAt(player, spot.getX() + 0.5, spot.getY(), spot.getZ() + 0.5, 0f, 0f);
             player.setGameMode(GameType.SPECTATOR);
-            Listener listener = new Listener(player, channel, new HashMap<>());
+            Listener listener = new Listener(player, channel, new HashMap<>(), new ArrayList<>());
             helper.onEachTick(() -> listener.drain(helper.getLevel().getGameTime()));
             return listener;
         }
@@ -597,6 +599,8 @@ public final class KeeperGoalGameTests {
                 if (packet instanceof ClientboundSoundPacket sound) {
                     sounds.computeIfAbsent(sound.getSound().value().location().toString(), key -> new ArrayList<>())
                         .add(new Heard(now, new Vec3(sound.getX(), sound.getY(), sound.getZ())));
+                } else if (packet instanceof ClientboundStopSoundPacket stop && stop.getName() != null) {
+                    stopped.add(stop.getName().toString());
                 }
             }
         }

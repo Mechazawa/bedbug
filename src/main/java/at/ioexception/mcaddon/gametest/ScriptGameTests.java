@@ -258,7 +258,7 @@ public final class ScriptGameTests {
 
     /**
      * A sound whose definition gives it a second of game time is half way through after ten ticks
-     * and over after twenty, counted on the server's clock.
+     * and over after twenty, counted on the server's clock, and raises `soundCompleted` then.
      */
     @GameTest(maxTicks = 60)
     public void aSoundWithADurationRunsOutOnTheServerClock(GameTestHelper helper) {
@@ -270,13 +270,45 @@ public final class ScriptGameTests {
         KeeperGoalGameTests.Listener listener = KeeperGoalGameTests.Listener.join(helper, STAND);
         CommandSourceStack source = Platform.commandSourceOf(listener.player(), helper.getLevel());
         BedrockLines.run(helper, source, "scriptevent tp:sound_play");
-        helper.runAfterDelay(10, () -> BedrockLines.run(helper, source, "scriptevent tp:sound_check"));
+        helper.runAfterDelay(10, () -> {
+            BedrockLines.run(helper, source, "scriptevent tp:sound_check");
+            helper.assertFalse(Platform.tagsOf(listener.player()).contains("tp:sound_completed_chime_false"),
+                "The chime completed half way through its second.");
+        });
         helper.runAfterDelay(30, () -> BedrockLines.run(helper, source, "scriptevent tp:sound_check"));
         helper.runAfterDelay(30 + DELIVERED, () -> {
             listener.leave();
             expectTag(helper, listener.player(), "tp:sound_duration_1_true");
             expectTag(helper, listener.player(), "tp:sound_check_true_midway");
             expectTag(helper, listener.player(), "tp:sound_check_false_end");
+            expectTag(helper, listener.player(), "tp:sound_completed_chime_false");
+            helper.succeed();
+        });
+    }
+
+    /**
+     * A sound a script stops is stopped on the client of every player it was sent to, is no longer
+     * active and never raises `soundCompleted`.
+     */
+    @GameTest(maxTicks = 60)
+    public void aStoppedSoundStopsOnItsClientsAndNeverCompletes(GameTestHelper helper) {
+        if (ServerHooks.scripts() == null) {
+            helper.succeed();
+            return;
+        }
+
+        KeeperGoalGameTests.Listener listener = KeeperGoalGameTests.Listener.join(helper, STAND);
+        BedrockLines.run(helper, Platform.commandSourceOf(listener.player(), helper.getLevel()),
+            "scriptevent tp:sound_stop");
+        helper.runAfterDelay(30, () -> {
+            listener.leave();
+            expectTag(helper, listener.player(), "tp:sound_stopped_false_false");
+            // A chime another test plays where this player hears it is stopped on this client too.
+            helper.assertTrue(listener.stopped().stream().filter("tp:sprite.chime"::equals).count() >= 2,
+                "The player's client was told to stop " + listener.stopped() + " rather than both chimes.");
+            helper.assertFalse(Platform.tagsOf(listener.player()).stream()
+                    .anyMatch(tag -> tag.startsWith("tp:sound_completed_stopped")),
+                "A stopped chime raised soundCompleted.");
             helper.succeed();
         });
     }
@@ -297,10 +329,10 @@ public final class ScriptGameTests {
             "scriptevent tp:sound_broadcast");
         helper.runAfterDelay(DELIVERED, () -> {
             listener.leave();
-            AABB around = new AABB(listener.player().position(), listener.player().position()).inflate(0.5);
-            helper.assertTrue(listener.heard("tp:wand.hit", around.move(1, 0, 0)).size() == 1,
+            AABB near = listener.player().getBoundingBox().inflate(2.5);
+            helper.assertTrue(listener.heard("tp:wand.hit", near).size() == 1,
                 "The hit a block away never reached the player.");
-            helper.assertTrue(listener.heard("tp:wand.hit", around.move(6, 0, 0)).isEmpty(),
+            helper.assertTrue(listener.heard("tp:wand.hit", near.inflate(8)).size() == 1,
                 "The hit six blocks away reached the player past its broadcast range.");
             helper.succeed();
         });

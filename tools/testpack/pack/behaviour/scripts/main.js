@@ -360,11 +360,33 @@ function readTheSoundDefinitions(player) {
 }
 
 // `/scriptevent tp:sound_play` plays the chime, whose definition gives it a second of game time, to
-// the player, and `tp:sound_check` tags the player with how far into that second it is.
+// the player, and `tp:sound_check` tags the player with how far into that second it is. Once the
+// second is up the player is tagged with whether the chime was still active as it completed.
+// `tp:sound_stop` plays the chime to the player and where the player stands, and stops both at once.
 let chime;
+const awaitedSounds = new Map();
+
+world.afterEvents.soundCompleted.subscribe(({ soundInstanceId }) => {
+    const awaited = awaitedSounds.get(soundInstanceId);
+    if (awaited === undefined) return;
+    awaitedSounds.delete(soundInstanceId);
+    awaited.player.addTag(`tp:sound_completed_${awaited.label}_${awaited.sound.durationInfo?.isActive}`);
+});
+
+function awaitSound(player, label, sound) {
+    awaitedSounds.set(sound.id, { player, label, sound });
+    return sound;
+}
+
+function stopTheChimes(player) {
+    const sounds = [player.playSound("tp:sprite.chime"),
+        player.dimension.playSound("tp:sprite.chime", player.location)];
+    sounds.forEach(sound => awaitSound(player, "stopped", sound).stop());
+    player.addTag(`tp:sound_stopped_${sounds.map(sound => sound.durationInfo?.isActive).join("_")}`);
+}
 
 function playTheChime(player) {
-    chime = player.playSound("tp:sprite.chime");
+    chime = awaitSound(player, "chime", player.playSound("tp:sprite.chime"));
     player.addTag(`tp:sound_duration_${chime.durationInfo?.duration}_${chime.durationInfo?.isActive}`);
 }
 
@@ -490,6 +512,7 @@ system.afterEvents.scriptEventReceive.subscribe(event => {
         case "tp:sound_play": playTheChime(player); break;
         case "tp:sound_check": checkTheChime(player); break;
         case "tp:sound_broadcast": broadcastTheHit(player); break;
+        case "tp:sound_stop": stopTheChimes(player); break;
         default: break;
     }
 });

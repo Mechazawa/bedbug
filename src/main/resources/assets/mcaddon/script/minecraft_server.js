@@ -4504,6 +4504,7 @@ function payloadsFor(group) {
         entityStopSneaking: EntityStopSneakingAfterEvent,
         entityTamed: EntityTamedAfterEvent,
         packSettingChange: PackSettingChangeAfterEvent,
+        soundCompleted: SoundCompletedAfterEvent,
     },
     worldBefore: {
         entityTamed: EntityTamedBeforeEvent,
@@ -4541,7 +4542,6 @@ function unraisedFor(group) {
         entityUpgrade: EntityUpgradeAfterEventSignal,
         playerEmote: PlayerEmoteAfterEventSignal,
         playerInputModeChange: PlayerInputModeChangeAfterEventSignal,
-        soundCompleted: SoundCompletedAfterEventSignal,
     },
     worldBefore: {},
     systemAfter: {},
@@ -4652,6 +4652,7 @@ export class EntityStartSneakingAfterEventSignal extends EventSignal {}
 export class EntityStopSneakingAfterEventSignal extends EventSignal {}
 export class EntityTamedAfterEventSignal extends EventSignal {}
 export class PackSettingChangeAfterEventSignal extends EventSignal {}
+export class SoundCompletedAfterEventSignal extends EventSignal {}
 export class EntityTamedBeforeEventSignal extends EventSignal {}
 
 const RAISED = {
@@ -4702,6 +4703,7 @@ const RAISED = {
         entityStopSneaking: EntityStopSneakingAfterEventSignal,
         entityTamed: EntityTamedAfterEventSignal,
         packSettingChange: PackSettingChangeAfterEventSignal,
+        soundCompleted: SoundCompletedAfterEventSignal,
     },
     worldBefore: {
         entityTamed: EntityTamedBeforeEventSignal,
@@ -5460,6 +5462,7 @@ globalThis.__mcaddon_runtime__ = {
 
     tick(tick) {
         system.pump(tick);
+        completeSounds();
         // Only a pack importing `@minecraft/server-gametest` installs this, so its absence means no
         // pack ships tests and there is nothing to advance.
         globalThis.__mcaddon_gametests__?.pump(tick);
@@ -7445,6 +7448,7 @@ export class SoundInstance {
     #soundEventId;
     #recipient;
     #heardBy;
+    #clock;
     #durationInfo;
 
     constructor(soundEventId, recipient, heardBy) {
@@ -7455,8 +7459,9 @@ export class SoundInstance {
         const definition = soundDefinitions().find(known => known.soundEventId.toLowerCase()
             === String(soundEventId).toLowerCase());
         if (definition?.durationInfo !== undefined) {
-            this.#durationInfo = new SoundDurationInfo(new SoundClock(definition.durationInfo.duration,
-                definitionRealTime.get(definition)));
+            this.#clock = new SoundClock(definition.durationInfo.duration, definitionRealTime.get(definition));
+            this.#durationInfo = new SoundDurationInfo(this.#clock);
+            runningSounds.set(this.#id, this.#clock);
         }
     }
 
@@ -7476,12 +7481,31 @@ export class SoundInstance {
         return this.#durationInfo;
     }
 
+    /**
+     * Stops the sound on every client it was sent to. A stopped sound is no longer tracked, and it
+     * raises no `soundCompleted`, whose sound is one whose declared duration elapsed.
+     */
     stop() {
-        return unsupported("SoundInstance.stop");
+        bridge.sounds.stop(this.#soundEventId, this.#heardBy);
+        this.#clock?.end();
+        runningSounds.delete(this.#id);
     }
 }
 
 let soundsPlayed = 0;
+
+/** The clock of every sound still running out its declared duration, by its instance's id. */
+const runningSounds = new Map();
+
+/** Raises `soundCompleted` for each sound whose declared duration has run out. */
+function completeSounds() {
+    for (const [id, clock] of [...runningSounds]) {
+        if (clock.position < clock.seconds) continue;
+        clock.end();
+        runningSounds.delete(id);
+        world.afterEvents.soundCompleted.emit({ soundInstanceId: id });
+    }
+}
 
 /**
  * How far into its declared length a played sound is.
@@ -7514,7 +7538,11 @@ class SoundClock {
     }
 
     get running() {
-        return this.#ended === undefined && this.position < this.#seconds;
+        return this.#ended === undefined;
+    }
+
+    end() {
+        this.#ended ??= this.#now();
     }
 }
 
@@ -7528,7 +7556,6 @@ export class SoundCompletedAfterEvent {
         return unsupported("SoundCompletedAfterEvent.soundInstanceId");
     }
 }
-export class SoundCompletedAfterEventSignal extends EventSignal {}
 
 /** A behaviour pack's server sound definition, as `SoundDefinitionRegistry` hands it out. */
 export class SoundDefinition {
