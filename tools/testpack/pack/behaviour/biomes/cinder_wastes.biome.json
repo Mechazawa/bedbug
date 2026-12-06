@@ -16,6 +16,13 @@
         "target_weirdness": 0.0,
         "weight": 0.2
       },
+      "minecraft:capped_surface": {
+        "floor_materials": ["minecraft:soul_soil", "minecraft:basalt"],
+        "ceiling_materials": ["minecraft:nether_wart_block"],
+        "foundation_material": "minecraft:blackstone",
+        "beach_material": "minecraft:gravel",
+        "sea_material": "minecraft:lava"
+      },
       "minecraft:replace_biomes": {
         "replacements": [
           {

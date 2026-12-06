@@ -27,7 +27,8 @@ import java.util.Set;
  *
  * Surfaces and heights have no field on a Java biome at all: Java states those in
  * `worldgen/noise_settings` and in density functions, one set for a whole dimension rather than one
- * per biome. Every component naming one is reported against the pack.
+ * per biome. A surface builder becomes a rule laid ahead of the dimension's (`SurfaceBuilder`); every
+ * component naming a height is reported against the pack.
  */
 public record BiomeDefinition(String identifier, List<String> tags,
     Map<String, JsonObject> components) {
@@ -152,10 +153,18 @@ public record BiomeDefinition(String identifier, List<String> tags,
             .toList();
     }
 
+    /** The materials the biome's surface is built from, or null when it states none. */
+    public SurfaceBuilder surface() {
+        return SurfaceBuilder.tryFrom(components);
+    }
+
     /** Names every component the conversion has no Java field for, against the pack that wrote it. */
     public void report() {
-        components.keySet().stream().filter(name -> !READ.contains(name) && !IGNORED_BY_BEDROCK.contains(name))
+        components.keySet().stream().filter(name -> !READ.contains(name) && !IGNORED_BY_BEDROCK.contains(name)
+                && !SurfaceBuilder.names(name))
             .forEach(name -> AddonEntities.unsupported("biome " + name));
+        SurfaceBuilder surface = surface();
+        if (surface != null) surface.report();
         Json.list(components.get("minecraft:replace_biomes"), "replacements").stream()
             .filter(entry -> BiomeReplacement.read(entry) == null)
             .forEach(entry -> AddonEntities.unsupported(

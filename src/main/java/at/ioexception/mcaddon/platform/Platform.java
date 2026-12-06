@@ -3806,6 +3806,26 @@ public final class Platform {
     }
 
     /**
+     * The block a dimension's terrain is made of before its surface is painted. From 26.4 the
+     * settings name none and the material rule lays every block, ending in the dimension's own, so
+     * it is told from the fluid the dimension's seas are filled with.
+     */
+    public static net.minecraft.world.level.block.state.BlockState defaultBlock(
+        net.minecraft.world.level.levelgen.NoiseGeneratorSettings settings) {
+        //? if >=26.4 {
+        /*net.minecraft.world.level.block.state.BlockState fluid = settings.defaultFluid();
+        if (fluid.is(net.minecraft.world.level.block.Blocks.WATER)) {
+            return net.minecraft.world.level.block.Blocks.STONE.defaultBlockState();
+        }
+        return fluid.is(net.minecraft.world.level.block.Blocks.LAVA)
+            ? net.minecraft.world.level.block.Blocks.NETHERRACK.defaultBlockState()
+            : net.minecraft.world.level.block.Blocks.END_STONE.defaultBlockState();
+        *///?} else {
+        return settings.defaultBlock();
+        //?}
+    }
+
+    /**
      * Whether a pack's own dimensions are converted at all on this version.
      *
      * `WorldDimensions.bake` decides the level stem registry's lifecycle from the set of dimensions

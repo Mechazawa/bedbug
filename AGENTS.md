@@ -2873,6 +2873,41 @@ Decided where Mojang publishes nothing:
 `BiomeReplacementTest` holds the share and the patch size, `PackBiomeClientGameTest.glade` the
 generated surface, and `InactiveAddonClientGameTest` the possible biomes with the add-on on and off.
 
+**A pack biome's surface builder is a surface rule laid ahead of the dimension's own.**
+`SurfaceBuilder` reads `minecraft:surface_builder` and the older `minecraft:surface_parameters` and
+`minecraft:*_surface` components, and `NoiseGeneratorSettingsMixin` wraps `surfaceRule()` (from 26.3
+`materialRule()`) in `PackSurfaces.around`, a sequence of one rule per pack biome and then the
+dimension's. Each rule asks for its biome by holder, so `PackSurfaces` builds them against the biome
+registry of the server `SERVER_STARTING` names, once per original rule. Mojang publishes the fields
+with a line each and the Bedrock wiki adds little, so these are decided here:
+
+- **Bedrock's overworld builder is Java's pre-1.18 layering**, whose constant 7 is Bedrock's default
+  `sea_floor_depth`: `top_material` on a floor that is dry or at most one block under sea level,
+  `mid_material` on a floor under water down to `sea_floor_depth` below sea level and under any floor
+  above that line as deep as Java's surface depth, and `sea_floor_material` on a floor deeper. The
+  layers are laid only above Java's preliminary surface, as Java's own are.
+- **`foundation_material` replaces the dimension's default block** at every height, deepslate and ore
+  veins included, and only when it names another block, so a foundation of stone leaves Java's
+  deepslate where it is. Every layer stays above the five bedrock layers at the floor and below the
+  five under the top, because the wiki says Bedrock places its bedrock whatever the builder says.
+- **`capped`** lays `floor_materials` from the floor down and `ceiling_materials` from the ceiling up,
+  one block each, at any height. `beach_material` takes the floor from two blocks under sea level to
+  one over it, the band Java's nether lays gravel and soul sand in round its lava sea.
+- **`swamp`** lays water on a floor from `max_puddle_depth_below_sea_level` below sea level to the sea
+  where Java's swamp noise is above nothing. Mojang's swamp states 1 and its mangrove swamp 3, the two
+  heights Java's swamp and mangrove swamp rules use.
+- **`mesa`** is Java's badlands rule with `top_material`, `hard_clay_material` (Java's terracotta
+  bands) and `clay_material` (Java's white terracotta) in their places, and `has_forest` adds Java's
+  wooded badlands top. The coloured strata are Java's `bandlands`.
+- **`the_end`** paints nothing: the replaced columns keep the dimension's default block near the
+  surface.
+- **Reported:** `frozen_ocean`'s icebergs and `mesa`'s `bryce_pillars` (Java draws both in
+  `SurfaceSystem` for its own biome keys alone), `noise_gradient`, and a `sea_material` other than
+  water or lava, since a surface rule changes no fluid.
+
+`PackBiomeClientGameTest` reads the glade's podzol over coarse dirt and the cinder wastes' soul soil
+floors, nether wart ceilings and blackstone foundation back from a generated world.
+
 ## Bedrock features
 
 A pack's `features/` become configured features and its `feature_rules/` placed features, in
