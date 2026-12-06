@@ -241,6 +241,17 @@ public final class ScriptGameTests {
         });
     }
 
+    /** Each error Bedrock throws with data on it carries that data: a reason, a page, an entity. */
+    @GameTest(structure = "mcaddon:platform")
+    public void anErrorCarriesWhatBedrockPutsOnIt(GameTestHelper helper) {
+        probe(helper, "tp:errors", "", player -> List.of(
+            "tp_err_bare_NoNamespace", "tp_err_missing_enum_EnumDependencyMissing",
+            "tp_err_twice_AlreadyRegistered", "tp_err_page_BookPageContentError_ExceedsMaxPageLength_3",
+            "tp_err_pages_BookError_ExceedsMaxPages", "tp_err_filled_3_true", "tp_err_title_ExceedsTitleLength",
+            "tp_err_event_bare_NoNamespace", "tp_err_event_game_DisallowedNamespace", "tp_err_late_RegistryInvalid",
+            "tp_err_gone_InvalidEntityError_minecraft_pig_true").forEach(tag -> expectTag(helper, player, tag)));
+    }
+
     /** The pack's own lamp asks for a store, which `minecraft:dynamic_properties` writes into. */
     @GameTest(structure = "mcaddon:platform")
     public void aBlockKeepingAStoreKeepsWhatAScriptPutsInIt(GameTestHelper helper) {

@@ -105,9 +105,6 @@ A behaviour pack's `@minecraft/server-gametest` tests run through `/bedrock game
 - `world.primitiveShapesManager` and its shapes.
 - `Player.locatorBar` and all of `Waypoint`, `EntityWaypoint`, `LocationWaypoint` and
   `PlayerWaypoint`.
-- The data members of errors: `BookError.reason`, `InvalidEntityError.id`,
-  `InvalidItemStackError.itemType` and the `reason` of the container, command and namespace errors.
-  The error classes exist, so a pack that catches one by name still loads.
 - Sound durations: `durationInfo`, `SoundDefinitionRegistry`, `SoundDurationInfo`,
   `world.afterEvents.soundCompleted` and `SoundInstance.stop`.
 - `ItemBlockDynamicPropertiesComponent`.

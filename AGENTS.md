@@ -3196,6 +3196,37 @@ The repository secret `MODRINTH_TOKEN` must hold a Modrinth token with the read-
 - A script's `addRider` asks only the vehicle (`Rides.hasRoom`) and then seats the rider by force, as `/ride` does. Java's own boarding refuses a rider for three seconds after it last got off, and Villager News takes each new villager off its vehicle, seats it on an entity of its own and puts it back in one tick. `ScriptGameTests.aScriptMovesAPigFromOneMinecartToAnotherAtOnce` holds it.
 - A script's `teleport` of a rider onto the spot where it already is keeps it seated and only turns it; Java's teleport always ends a ride. Mojang publishes nothing on a rider's script teleport. Villager News holds a speaking villager still by teleporting it onto its own position every tick, also while it sits in a minecart, and its minecart chatter needs the villager to stay in. A teleport anywhere else still ends the ride, as Bedrock's `/tp` does. `ScriptGameTests.aScriptHoldingARiderInPlaceLeavesItSeated` holds it.
 
+## Script errors
+
+Every error class `@minecraft/server` publishes with data carries it: a `reason`, a book error's
+`pageIndex`, an invalid entity error's `id` and `type`, an invalid item stack error's `itemType`.
+Where the bridge throws them:
+
+- **An entity that has gone.** The members Mojang's type definitions mark as throwing
+  `InvalidEntityError` (56 on `Entity`, 5 on `Player`) are wrapped by `throwsWhenGone`, which asks
+  `entityExists` first: the entity is in no loaded level and in no pending spawn. A dead mob still
+  lying there exists. `isValid` keeps its own answer, which also asks whether the entity is alive.
+  The entity's type is kept from when its wrapper was made, so the error names it once it has gone.
+  Fabric's unload event fires after the level has dropped the entity from its index, so
+  `ScriptBridge.whileLeaving` holds it while `beforeEvents.entityRemove` runs, when Bedrock still
+  counts it valid.
+- **A book.** The limits are the ones Mojang's documentation states: 256 characters a page (a raw
+  message counted as its JSON), 50 pages, 16 characters of title. `setPageContent` and `insertPage`
+  past the end fill the gap with empty pages, as documented; `removePage` past the end does nothing.
+- **Names.** A custom command, a command enum, a block or item custom component and a script event
+  id need a namespace, and may not use `minecraft` (`NamespaceNameError`). The aim assist ids need a
+  namespace only, since Mojang names none disallowed there.
+- **The command registry.** `AlreadyRegistered` for a name registered twice, `EnumDependencyMissing`
+  for an `Enum` parameter whose name no enum registered before it carries, and `RegistryInvalid`
+  outside the startup event. `NamespaceMismatch` and `ParameterLimit` are never thrown: Mojang
+  publishes no parameter limit, and every pack shares one copy of the module, so a registration
+  cannot be told apart by add-on there.
+- `ContainerRulesError`, `CustomComponentNameError` and `InvalidItemStackError` are built with their
+  data and thrown nowhere, since nothing behind them exists here: container rules are not read, and
+  an item stack is never invalid.
+
+`ScriptGameTests.anErrorCarriesWhatBedrockPutsOnIt` reads each back through `tp:errors`.
+
 ## Random look around
 
 `minecraft:behavior.random_look_around` is `entity/LookAroundGoal`, Java's `RandomLookAroundGoal`

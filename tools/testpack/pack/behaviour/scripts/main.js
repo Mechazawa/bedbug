@@ -444,6 +444,7 @@ system.afterEvents.scriptEventReceive.subscribe(event => {
         case "tp:item_tags": askItemTags(player); break;
         case "tp:pack_settings": readThePackSettings(player); break;
         case "tp:vector_property": keepAVector(player); break;
+        case "tp:errors": readTheErrors(player); break;
         default: break;
     }
 });
@@ -486,6 +487,8 @@ function steer(player, scheme) {
 }
 
 world.afterEvents.entitySpawn.subscribe(({ entity, cause }) => {
+    // An entity removed in the tick it spawned in is gone by the time the event arrives.
+    if (!entity.isValid) return;
     if (entity.typeId === "minecraft:cow") entity.addTag("tp:cow_cause_" + cause);
     if (entity.typeId === VILLAGER) entity.addTag("tp:spawn_seen");
     // A pack drawing its own villager dresses it here, from the job, the biome and the face it reads.
@@ -657,3 +660,57 @@ register("tp", "fails_the_second_time", test => {
     .structureName("tp:hut")
     .maxTicks(40)
     .tag("tp:until_fail");
+
+// What the registry refused while the startup event ran, kept for `tp:errors` to report.
+const refusedAtStartup = [];
+let commandRegistry;
+system.beforeEvents.startup.subscribe(event => {
+    commandRegistry = event.customCommandRegistry;
+    const attempts = {
+        bare: () => commandRegistry.registerEnum("plain", ["a"]),
+        missing_enum: () => commandRegistry.registerCommand(
+            { name: "tp:pick", description: "", permissionLevel: 0, mandatoryParameters: [{ name: "tp:colour", type: "Enum" }] },
+            () => undefined),
+        twice: () => {
+            commandRegistry.registerEnum("tp:shade", ["dark"]);
+            commandRegistry.registerEnum("tp:shade", ["light"]);
+        },
+    };
+    Object.entries(attempts).forEach(([name, attempt]) => {
+        try {
+            attempt();
+        } catch (error) {
+            refusedAtStartup.push(`tp_err_${name}_${error.reason}`);
+        }
+    });
+});
+
+// `/scriptevent tp:errors` makes the surface throw each error that carries data, and tags the
+// player with what each error says: its reason, the page it names, the entity it names.
+function readTheErrors(player) {
+    const tags = [...refusedAtStartup];
+    const refused = (name, attempt, describe) => {
+        try {
+            attempt();
+            tags.push(`tp_err_${name}_none`);
+        } catch (error) {
+            tags.push(`tp_err_${name}_${describe(error)}`);
+        }
+    };
+    const book = new ItemStack("minecraft:writable_book").getComponent("minecraft:book");
+    refused("page", () => book.setPageContent(3, "x".repeat(257)),
+        error => `${error.constructor.name}_${error.reason}_${error.pageIndex}`);
+    refused("pages", () => book.setPageContent(50, "x"), error => `${error.constructor.name}_${error.reason}`);
+    book.setPageContent(2, "third");
+    tags.push(`tp_err_filled_${book.pageCount}_${book.getPageContent(0) === ""}`);
+    refused("title", () => book.signBook("a title far too long", "tp"), error => error.reason);
+    refused("event_bare", () => system.sendScriptEvent("bare", ""), error => error.reason);
+    refused("event_game", () => system.sendScriptEvent("minecraft:hello", ""), error => error.reason);
+    refused("late", () => commandRegistry.registerEnum("tp:late", ["x"]), error => error.reason);
+    const pig = player.dimension.spawnEntity("minecraft:pig", player.location);
+    const id = pig.id;
+    pig.remove();
+    refused("gone", () => pig.location,
+        error => `${error.constructor.name}_${error.type.replace(":", "_")}_${error.id === id}`);
+    tags.forEach(tag => player.addTag(tag));
+}

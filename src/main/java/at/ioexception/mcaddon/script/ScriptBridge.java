@@ -305,6 +305,11 @@ public final class ScriptBridge {
     // Entities
 
     @HostAccess.Export
+    public boolean entityExists(String id) {
+        return entity(id) != null;
+    }
+
+    @HostAccess.Export
     public boolean entityIsValid(String id) {
         Entity entity = entity(id);
         return entity != null && entity.isAlive();
@@ -1363,12 +1368,29 @@ public final class ScriptBridge {
             if (found != null) return found;
         }
 
+        if (leaving != null && leaving.getUUID().equals(uuid)) return leaving;
+
         java.lang.ref.WeakReference<Entity> pending = PENDING.get(uuid);
         Entity fresh = pending == null ? null : pending.get();
         return fresh == null || fresh.isRemoved() ? null : fresh;
     }
 
     private static final Map<UUID, java.lang.ref.WeakReference<Entity>> PENDING = new WeakHashMap<>();
+
+    private static Entity leaving;
+
+    /**
+     * Keeps an entity the level has already dropped from its index answering while a script hears it
+     * leave, which is when Bedrock still counts it valid.
+     */
+    public static void whileLeaving(Entity entity, Runnable told) {
+        leaving = entity;
+        try {
+            told.run();
+        } finally {
+            leaving = null;
+        }
+    }
 
     /** Remembers an entity a script is about to be told about, before the level has indexed it. */
     public static void remember(Entity entity) {

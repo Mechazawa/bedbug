@@ -2168,14 +2168,29 @@ export class ItemBookComponent extends ItemComponent {
         return this.stack().book;
     }
 
-    /** Bedrock raises rather than growing the book when a pack names a page that is not there. */
-    #page(pageIndex) {
-        const pages = this.#book().pages;
-        if (!(pageIndex >= 0 && pageIndex < pages.length)) {
-            throw new BookPageContentError(
-                "No page " + pageIndex + " in a book of " + pages.length, pageIndex);
+    /**
+     * A page as the book keeps it, refused past Bedrock's 256 characters, which a raw message counts
+     * in its JSON.
+     */
+    static #page(pageIndex, content) {
+        const length = typeof content === "string" ? content.length : JSON.stringify(content).length;
+        if (length > 256) {
+            throw new BookPageContentError("Page " + pageIndex + " holds " + length
+                + " characters, more than the 256 a page holds.", pageIndex, BookErrorReason.ExceedsMaxPageLength);
         }
-        return pages;
+        return rawText(content);
+    }
+
+    static #fits(size) {
+        if (size > 50) {
+            throw new BookError("A book holds at most 50 pages, and this one would hold " + size + ".",
+                BookErrorReason.ExceedsMaxPages);
+        }
+    }
+
+    /** Bedrock fills the gap up to a page named past the end with empty pages. */
+    static #fill(pages, size) {
+        while (pages.length < size) pages.push("");
     }
 
     get isSigned() {
@@ -2212,23 +2227,36 @@ export class ItemBookComponent extends ItemComponent {
     }
 
     setContents(contents) {
-        this.#book().pages = (contents ?? []).map(rawText);
+        const pages = (contents ?? []).map((content, pageIndex) => ItemBookComponent.#page(pageIndex, content));
+        ItemBookComponent.#fits(pages.length);
+        this.#book().pages = pages;
     }
 
     setPageContent(pageIndex, content) {
-        this.#page(pageIndex)[pageIndex] = rawText(content);
+        const page = ItemBookComponent.#page(pageIndex, content);
+        const pages = this.#book().pages;
+        ItemBookComponent.#fits(Math.max(pages.length, pageIndex + 1));
+        ItemBookComponent.#fill(pages, pageIndex);
+        pages[pageIndex] = page;
     }
 
     insertPage(pageIndex, content) {
-        this.#book().pages.splice(pageIndex, 0, rawText(content));
+        const page = ItemBookComponent.#page(pageIndex, content);
+        const pages = this.#book().pages;
+        ItemBookComponent.#fits(Math.max(pages.length, pageIndex) + 1);
+        ItemBookComponent.#fill(pages, pageIndex);
+        pages.splice(pageIndex, 0, page);
     }
 
     removePage(pageIndex) {
-        this.#page(pageIndex).splice(pageIndex, 1);
+        this.#book().pages.splice(pageIndex, 1);
     }
 
     /** Signing turns the stack into the other item, which is what carries a title and an author. */
     signBook(title, author) {
+        if (String(title).length > 16) {
+            throw new BookError("A book's title holds at most 16 characters.", BookErrorReason.ExceedsTitleLength);
+        }
         const book = this.#book();
         book.signed = true;
         book.title = title;
@@ -2673,12 +2701,16 @@ export class EntityQueryOptions {
 const entityCache = new Map();
 
 export class Entity {
+    #knownType;
+
     constructor(id) {
         this.id = id;
+        this.#knownType = bridge.entityTypeId(id);
     }
 
+    /** An entity that has gone still answers the type it had, which its invalid entity error names. */
     get typeId() {
-        return bridge.entityTypeId(this.id);
+        return bridge.entityTypeId(this.id) ?? this.#knownType;
     }
 
     get isValid() {
@@ -3123,7 +3155,7 @@ export class Player extends Entity {
 
     clearPropertyOverridesForEntity(targetEntity) {
         const id = typeof targetEntity === "string" ? targetEntity : targetEntity?.id;
-        if (!bridge.players.clearPropertyOverrides(this.id, id)) throw new Error("The entity is not valid.");
+        if (!bridge.players.clearPropertyOverrides(this.id, id)) throw goneError(this, "clearPropertyOverrides");
     }
 
     get onScreenDisplay() {
@@ -3529,8 +3561,18 @@ export class PlayerInputPermissions {
 }
 
 function requireNamespace(identifier) {
-    if (typeof identifier !== "string" || !identifier.includes(":")) {
-        throw new NamespaceNameError("An aim assist id needs a namespace, and " + identifier + " has none.");
+    if (typeof identifier !== "string" || !identifier.includes(":") || identifier.startsWith(":")) {
+        throw new NamespaceNameError("The name " + identifier + " needs a namespace.",
+            NamespaceNameErrorReason.NoNamespace);
+    }
+}
+
+/** A name a pack declares for itself, which Bedrock keeps out of the game's own namespace. */
+function requireOwnNamespace(identifier) {
+    requireNamespace(identifier);
+    if (identifier.startsWith("minecraft:")) {
+        throw new NamespaceNameError("The name " + identifier + " may not use the minecraft namespace.",
+            NamespaceNameErrorReason.DisallowedNamespace);
     }
 }
 
@@ -3926,6 +3968,41 @@ export function entityFor(id, knownPlayer) {
     }
     return wrapper;
 }
+
+function goneError(entity, member) {
+    return new InvalidEntityError("Failed to call " + member + " on entity " + entity.id
+        + " because the entity has been removed or unloaded.", entity.id, entity.typeId);
+}
+
+/**
+ * The members Mojang's type definitions say throw an invalid entity error, which they do once the
+ * entity is no longer in any loaded level.
+ */
+function throwsWhenGone(type, members) {
+    for (const member of members) {
+        const descriptor = Object.getOwnPropertyDescriptor(type.prototype, member);
+        const guarded = answer => function (...args) {
+            if (!bridge.entityExists(this.id)) throw goneError(this, member);
+            return answer.apply(this, args);
+        };
+        if (descriptor.get !== undefined) descriptor.get = guarded(descriptor.get);
+        if (descriptor.value !== undefined) descriptor.value = guarded(descriptor.value);
+        Object.defineProperty(type.prototype, member, descriptor);
+    }
+}
+
+throwsWhenGone(Entity, ["dimension", "isClimbing", "isFalling", "isInWater", "isOnGround", "isSleeping",
+    "isSprinting", "isSwimming", "localizationKey", "location", "addEffect", "addItem", "addTag",
+    "applyDamage", "applyImpulse", "applyKnockback", "clearDynamicProperties", "clearVelocity",
+    "extinguishFire", "getAABB", "getAllBlocksStandingOn", "getBlockFromViewDirection",
+    "getBlockStandingOn", "getComponent", "getComponents", "getDynamicProperty", "getDynamicPropertyIds",
+    "getDynamicPropertyTotalByteCount", "getEffect", "getEffects", "getEntitiesFromViewDirection",
+    "getHeadLocation", "getProperty", "getRotation", "getTags", "getVelocity", "getViewDirection",
+    "hasComponent", "hasTag", "kill", "lookAt", "matches", "playAnimation", "remove", "removeEffect",
+    "removeTag", "resetProperty", "runCommand", "setDynamicProperties", "setDynamicProperty", "setOnFire",
+    "setProperty", "setRotation", "teleport", "triggerEvent", "tryTeleport"]);
+throwsWhenGone(Player, ["graphicsMode", "playerPermissionLevel", "getControlScheme", "sendMessage",
+    "setControlScheme"]);
 
 const dimensionCache = new Map();
 
@@ -5385,6 +5462,7 @@ export class System {
     }
 
     sendScriptEvent(id, message) {
+        requireOwnNamespace(id);
         bridge.worlds.sendScriptEvent(id, message);
     }
 
@@ -5440,6 +5518,7 @@ export const system = new System();
  */
 const customCommands = [];
 const customEnums = new Map();
+let commandRegistryOpen = false;
 
 /*
  * The custom components a pack registered, by the name its blocks and items name them under.
@@ -5487,7 +5566,12 @@ globalThis.__mcaddon_runtime__ = {
             blockComponentRegistry: new BlockComponentRegistry(),
             itemComponentRegistry: new ItemComponentRegistry(),
         };
-        system.beforeEvents.startup.emit(event);
+        commandRegistryOpen = true;
+        try {
+            system.beforeEvents.startup.emit(event);
+        } finally {
+            commandRegistryOpen = false;
+        }
 
         return JSON.stringify(customCommands.map(entry => ({
             name: entry.spec?.name ?? "",
@@ -5707,6 +5791,7 @@ export class BlockComponentRedstoneUpdateEvent {
 }
 export class BlockComponentRegistry {
     registerCustomComponent(name, component) {
+        requireOwnNamespace(name);
         customBlockComponents.set(name, component ?? {});
     }
 }
@@ -5864,11 +5949,37 @@ export class CustomCommandOrigin {
 /** What a pack registers its own commands on, handed to it by the startup event. */
 export class CustomCommandRegistry {
     registerCommand(spec, callback) {
+        CustomCommandRegistry.#open();
+        requireOwnNamespace(spec?.name);
+        if (customCommands.some(entry => entry.spec.name === spec.name)) {
+            throw new CustomCommandError("A command named " + spec.name + " is already registered.",
+                CustomCommandErrorReason.AlreadyRegistered);
+        }
+        const missing = [...(spec.mandatoryParameters ?? []), ...(spec.optionalParameters ?? [])]
+            .find(declared => declared?.type === CustomCommandParamType.Enum && !customEnums.has(declared.name));
+        if (missing !== undefined) {
+            throw new CustomCommandError("The command " + spec.name + " names the enum " + missing.name
+                + ", which is not registered.", CustomCommandErrorReason.EnumDependencyMissing);
+        }
         customCommands.push({ spec, callback });
     }
 
     registerEnum(name, values) {
+        CustomCommandRegistry.#open();
+        requireOwnNamespace(name);
+        if (customEnums.has(name)) {
+            throw new CustomCommandError("An enum named " + name + " is already registered.",
+                CustomCommandErrorReason.AlreadyRegistered);
+        }
         customEnums.set(name, Array.from(values ?? []));
+    }
+
+    /** Bedrock takes commands only while the startup event runs. */
+    static #open() {
+        if (!commandRegistryOpen) {
+            throw new CustomCommandError("Commands can only be registered during the startup event.",
+                CustomCommandErrorReason.RegistryInvalid);
+        }
     }
 }
 export class CustomComponentParameters {
@@ -6357,6 +6468,7 @@ export class ItemComponentMineBlockEvent {
 }
 export class ItemComponentRegistry {
     registerCustomComponent(name, component) {
+        requireOwnNamespace(name);
         customItemComponents.set(name, component ?? {});
     }
 }
@@ -7677,35 +7789,36 @@ export class BlockCustomComponentReloadNewComponentError extends Error {}
 export class BlockCustomComponentReloadNewEventError extends Error {}
 export class BlockCustomComponentReloadVersionError extends Error {}
 export class BookError extends Error {
-    get reason() {
-        return unsupported("BookError.reason");
+    constructor(message, reason) {
+        super(message);
+        this.reason = reason;
     }
 }
 export class BookPageContentError extends Error {
-    constructor(message, pageIndex) {
+    constructor(message, pageIndex, reason) {
         super(message);
         this.pageIndex = pageIndex;
-    }
-
-    get reason() {
-        return unsupported("BookPageContentError.reason");
+        this.reason = reason;
     }
 }
 export class CommandError extends Error {}
 export class ContainerRulesError extends Error {
-    get reason() {
-        return unsupported("ContainerRulesError.reason");
+    constructor(message, reason) {
+        super(message);
+        this.reason = reason;
     }
 }
 export class CustomCommandError extends Error {
-    get reason() {
-        return unsupported("CustomCommandError.reason");
+    constructor(message, reason) {
+        super(message);
+        this.reason = reason;
     }
 }
 export class CustomComponentInvalidRegistryError extends Error {}
 export class CustomComponentNameError extends Error {
-    get reason() {
-        return unsupported("CustomComponentNameError.reason");
+    constructor(message, reason) {
+        super(message);
+        this.reason = reason;
     }
 }
 export class EnchantmentLevelOutOfBoundsError extends Error {}
@@ -7716,17 +7829,16 @@ export class InvalidBlockComponentError extends Error {}
 export class InvalidContainerError extends Error {}
 export class InvalidContainerSlotError extends Error {}
 export class InvalidEntityError extends Error {
-    get id() {
-        return unsupported("InvalidEntityError.id");
-    }
-
-    get type() {
-        return unsupported("InvalidEntityError.type");
+    constructor(message, id, type) {
+        super(message);
+        this.id = id;
+        this.type = type;
     }
 }
 export class InvalidItemStackError extends Error {
-    get itemType() {
-        return unsupported("InvalidItemStackError.itemType");
+    constructor(message, itemType) {
+        super(message);
+        this.itemType = itemType;
     }
 }
 export class InvalidIteratorError extends Error {}
@@ -7740,8 +7852,9 @@ export class ItemCustomComponentReloadVersionError extends Error {}
 export class LocationInUnloadedChunkError extends Error {}
 export class LocationOutOfWorldBoundariesError extends Error {}
 export class NamespaceNameError extends Error {
-    get reason() {
-        return unsupported("NamespaceNameError.reason");
+    constructor(message, reason) {
+        super(message);
+        this.reason = reason;
     }
 }
 export class PlaceJigsawError extends Error {}
