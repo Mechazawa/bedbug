@@ -1887,9 +1887,19 @@ public final class PackConverter {
      * One ingredient, as the running version writes one.
      *
      * A name opening with `#` is a tag, which the object form states under its own key and the bare
-     * form states with the marker left where it is.
+     * form states with the marker left where it is. Components after the id make the ingredient
+     * match only a stack carrying them, which Fabric's components ingredient does.
      */
-    private static JsonElement ingredient(String item, boolean bare) {
+    private static JsonElement ingredient(String named, boolean bare) {
+        JsonObject components = RecipeDefinition.ingredientComponents(named);
+        String item = RecipeDefinition.itemId(named);
+        if (components != null) {
+            JsonObject matching = new JsonObject();
+            matching.addProperty("fabric:type", "fabric:components");
+            matching.add("base", ingredient(item, bare));
+            matching.add("components", components);
+            return matching;
+        }
         if (bare) return new com.google.gson.JsonPrimitive(item);
         JsonObject wrapped = new JsonObject();
         wrapped.addProperty(item.startsWith("#") ? "tag" : "item",

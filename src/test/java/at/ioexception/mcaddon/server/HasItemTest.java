@@ -74,4 +74,23 @@ class HasItemTest {
         assertThrows(CommandSyntaxException.class,
             () -> HasItem.readAll(new StringReader("{item=apple,location=slot.saddle}")));
     }
+
+    /** A potion's data value is the potion Java keeps in the stack, and zero is the water bottle. */
+    @Test
+    void readsAPotionDataValueAsTheVariantItStandsFor() throws CommandSyntaxException {
+        HasItem night = HasItem.readAll(new StringReader("{item=potion,data=5}")).get(0);
+        assertEquals(Items.POTION, night.item());
+        assertEquals("minecraft:night_vision", night.variant().potion());
+
+        assertEquals("minecraft:water", HasItem.readAll(new StringReader("{item=potion,data=0}")).get(0)
+            .variant().potion());
+        assertEquals(null, HasItem.readAll(new StringReader("{item=potion}")).get(0).variant());
+    }
+
+    /** The long mundane potion is a value Java has no potion for, so it is refused. */
+    @Test
+    void refusesTheLongMundanePotion() {
+        assertThrows(CommandSyntaxException.class,
+            () -> HasItem.readAll(new StringReader("{item=potion,data=2}")));
+    }
 }

@@ -1,6 +1,7 @@
 package at.ioexception.mcaddon.server;
 
 import at.ioexception.mcaddon.bedrock.behaviour.DataValues;
+import at.ioexception.mcaddon.bedrock.behaviour.ItemVariant;
 import at.ioexception.mcaddon.registry.AddonItems;
 import com.mojang.brigadier.StringReader;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
@@ -19,7 +20,9 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Objects;
 import java.util.stream.IntStream;
+import java.util.stream.StreamSupport;
 
 /**
  * One item Bedrock's `hasitem` selector argument asks an entity to carry.
@@ -29,11 +32,14 @@ import java.util.stream.IntStream;
  * has no way to ask about an inventory, so {@link SelectorTags} asks each entity here and hands
  * Java's selector a tag on the ones that answer yes.
  *
+ * A `data` value on a potion, a tipped arrow, a suspicious stew or a goat horn matches the stacks
+ * carrying the components that value stands for, and data zero on a potion is the water bottle.
+ *
  * `quantity` counts every matching item across the slots asked about, and `slot` narrows those
  * slots by their index within the `location`. With no location, everything the entity carries is
  * asked about.
  */
-public record HasItem(Item item, Range quantity, String location, Range slot) {
+public record HasItem(Item item, ItemVariant variant, Range quantity, String location, Range slot) {
     private static final Range AT_LEAST_ONE = new Range(1, Integer.MAX_VALUE, false);
     private static final Range EVERY_SLOT = new Range(0, Integer.MAX_VALUE, false);
 
@@ -77,16 +83,19 @@ public record HasItem(Item item, Range quantity, String location, Range slot) {
                 throw UNREADABLE.createWithContext(reader, "the field " + key);
             }
         }
-        // A data value picks a member of a family Java split, and picks nothing Java keeps apart
-        // anywhere else: `-1` is any value at all, and zero is what an id with none beside it means.
+        // A data value picks a member of a family Java split or a variant Java keeps in the stack,
+        // and picks nothing Java keeps apart anywhere else: `-1` is any value at all, and zero is
+        // what an id with none beside it means.
         String named = fields.get("item");
         String data = fields.getOrDefault("data", "-1");
-        boolean picks = named != null && DataValues.split(named) && data.matches("\\d+");
-        if (!data.equals("-1") && !data.equals("0") && !picks) {
+        boolean numeric = named != null && data.matches("\\d+");
+        boolean picks = numeric && DataValues.split(named);
+        ItemVariant variant = numeric ? ItemVariant.tryFrom(named, Integer.parseInt(data)) : null;
+        if (!data.equals("-1") && !data.equals("0") && !picks && variant == null) {
             throw UNREADABLE.createWithContext(reader, "a data value, which Java items have none of");
         }
 
-        Item item = named == null ? null : AddonItems.named(picks ? named + ":" + data : named);
+        Item item = named == null ? null : AddonItems.named(picks || variant != null ? named + ":" + data : named);
         if (item == null) throw UNREADABLE.createWithContext(reader, "the item " + named);
 
         String location = fields.get("location");
@@ -94,7 +103,7 @@ public record HasItem(Item item, Range quantity, String location, Range slot) {
             throw UNREADABLE.createWithContext(reader, "the location " + location);
         }
         try {
-            return new HasItem(item, Range.parse(fields.get("quantity"), AT_LEAST_ONE),
+            return new HasItem(item, variant, Range.parse(fields.get("quantity"), AT_LEAST_ONE),
                 location == null ? null : location.toLowerCase(Locale.ROOT),
                 Range.parse(fields.get("slot"), EVERY_SLOT));
         } catch (NumberFormatException unreadable) {
@@ -107,10 +116,18 @@ public record HasItem(Item item, Range quantity, String location, Range slot) {
         int count = IntStream.range(0, stacks.size())
             .filter(slot::contains)
             .mapToObj(stacks::get)
-            .filter(stack -> !stack.isEmpty() && stack.is(item))
+            .filter(stack -> !stack.isEmpty() && stack.is(item) && carriesVariant(stack, entity))
             .mapToInt(ItemStack::getCount)
             .sum();
         return quantity.contains(count);
+    }
+
+    private boolean carriesVariant(ItemStack stack, Entity entity) {
+        if (variant == null) return true;
+
+        return StreamSupport.stream(variant.stack(item, 1, entity.level().registryAccess())
+            .getComponentsPatch().split().added().spliterator(), false)
+            .allMatch(component -> Objects.equals(stack.get(component.type()), component.value()));
     }
 
     private static boolean slotsIn(String location) {

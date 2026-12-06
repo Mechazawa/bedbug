@@ -8,6 +8,7 @@ import at.ioexception.mcaddon.registry.AddonEntities;
 import at.ioexception.mcaddon.util.Json;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
 
 import java.io.IOException;
 import java.nio.file.Path;
@@ -218,17 +219,17 @@ public record RecipeDefinition(String identifier, Kind kind, List<String> patter
         JsonObject keys = body.getAsJsonObject("key");
         if (keys != null) {
             for (Map.Entry<String, JsonElement> entry : keys.entrySet()) {
-                String item = itemOf(entry.getValue());
+                String item = ingredientOf(entry.getValue());
                 if (item != null) key.put(entry.getKey(), item);
             }
         }
 
         List<Ingredient> ingredients = new ArrayList<>();
         for (JsonElement element : Json.list(body, "ingredients")) {
-            String item = itemOf(element);
+            String item = ingredientOf(element);
             if (item != null) ingredients.add(new Ingredient(item, count(element)));
         }
-        String input = itemOf(body.get("input"));
+        String input = ingredientOf(body.get("input"));
         if (input != null) ingredients.add(new Ingredient(input, 1));
 
         JsonElement output = body.has("result") ? body.get("result") : body.get("output");
@@ -239,8 +240,8 @@ public record RecipeDefinition(String identifier, Kind kind, List<String> patter
 
         boolean smiths = kind == Kind.SMITHING_TRANSFORM || kind == Kind.SMITHING_TRIM;
         Smithing smithing = smiths
-            ? new Smithing(itemOf(body.get("template")), itemOf(body.get("base")),
-                itemOf(body.get("addition")))
+            ? new Smithing(ingredientOf(body.get("template")), ingredientOf(body.get("base")),
+                ingredientOf(body.get("addition")))
             : null;
         if (smiths && (smithing.base() == null || smithing.template() == null)) return null;
 
@@ -317,12 +318,40 @@ public record RecipeDefinition(String identifier, Kind kind, List<String> patter
      * everywhere a converted recipe writes an ingredient.
      */
     private static String itemOf(JsonElement element) {
-        return itemOf(element, false);
+        return itemOf(element, Use.PLAIN);
+    }
+
+    /** What a reference is read for, which decides how a data value Java keeps in the stack is met. */
+    private enum Use {
+        /** An item id alone, as an unlock's advancement wants. */
+        PLAIN,
+        /** An ingredient, which carries the variant as a suffix of components. */
+        INGREDIENT,
+        /** A result, whose variant goes on the stack. */
+        RESULT
+    }
+
+    /** The ingredient a recipe names, with a potion or arrow value kept as a suffix of components. */
+    private static String ingredientOf(JsonElement element) {
+        return itemOf(element, Use.INGREDIENT);
     }
 
     /** The item a recipe's result names, where a data value on a potion or an arrow is answered. */
     private static String resultOf(JsonElement element) {
-        return itemOf(element, true);
+        return itemOf(element, Use.RESULT);
+    }
+
+    /** The item an ingredient string names, without the components after it. */
+    public static String itemId(String ingredient) {
+        int at = ingredient.indexOf('[');
+        return at < 0 ? ingredient : ingredient.substring(0, at);
+    }
+
+    /** The components an ingredient string asks the stack to carry, or null for any stack of the item. */
+    public static JsonObject ingredientComponents(String ingredient) {
+        int at = ingredient.indexOf('[');
+        return at < 0 ? null : JsonParser.parseString(ingredient.substring(at + 1, ingredient.length() - 1))
+            .getAsJsonObject();
     }
 
     /** The components a result's data value puts on the stack, or null where it puts none. */
@@ -339,12 +368,12 @@ public record RecipeDefinition(String identifier, Kind kind, List<String> patter
         return variant == null ? null : variant.components();
     }
 
-    private static String itemOf(JsonElement element, boolean result) {
+    private static String itemOf(JsonElement element, Use use) {
         if (element == null || element.isJsonNull()) return null;
-        if (element.isJsonPrimitive()) return javaItem(element.getAsString(), 0, false);
+        if (element.isJsonPrimitive()) return javaItem(element.getAsString(), 0, use);
         if (element.isJsonArray()) {
             return element.getAsJsonArray().isEmpty() ? null
-                : itemOf(element.getAsJsonArray().get(0), result);
+                : itemOf(element.getAsJsonArray().get(0), use);
         }
         if (!element.isJsonObject()) return null;
 
@@ -357,7 +386,7 @@ public record RecipeDefinition(String identifier, Kind kind, List<String> patter
         }
 
         String item = Json.text(body, "item", null);
-        return item == null ? null : javaItem(item, (int) Json.number(body, "data", 0), result);
+        return item == null ? null : javaItem(item, (int) Json.number(body, "data", 0), use);
     }
 
     /** What an item reference that names an item Java has nothing for reads as. */
@@ -369,20 +398,24 @@ public record RecipeDefinition(String identifier, Kind kind, List<String> patter
      * A data value picks one of the blocks or items an id used to stand for, which Java stopped
      * having when it gave each of them an id of its own, so `wool` beside a fourteen is red wool.
      * Bedrock's own wildcard, and a value on an id whose variant Java keeps inside the stack or
-     * not at all (a potion, a map), pick something an ingredient cannot ask for, so each is
-     * reported. A result holds components, so a potion or an arrow there takes its variant. A value
+     * not at all (a map) pick something an ingredient cannot ask for, so each is reported. A result
+     * holds components, so a potion or an arrow there takes its variant. An ingredient takes it as
+     * a suffix of components, which the converter writes as an ingredient matching them. A value
      * on an item with no variants means nothing and is passed over.
      */
-    private static String javaItem(String bedrock, int data, boolean result) {
+    private static String javaItem(String bedrock, int data, Use use) {
         boolean any = data == WILDCARD || data < 0;
-        boolean answered = result && !any && ItemVariant.tryFrom(bedrock, data) != null;
+        ItemVariant variant = any || use == Use.PLAIN ? null : ItemVariant.tryFrom(bedrock, data);
+        boolean answered = variant != null;
         if (data != 0 && !answered && !DataValues.ignoresData(bedrock)
             && (any || !DataValues.split(bedrock))) {
             AddonEntities.unsupported("recipe item data value");
         }
 
         String java = BedrockItemNames.java(bedrock, any && !DataValues.split(bedrock) ? 0 : data);
-        if (java != null) return java;
+        if (java != null) {
+            return variant != null && use == Use.INGREDIENT ? java + "[" + variant.components() + "]" : java;
+        }
 
         AddonEntities.unsupported("recipe item " + bedrock + (data == 0 ? "" : " " + data));
         return MISSING;

@@ -7,6 +7,7 @@ import at.ioexception.mcaddon.server.ServerHooks;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonParser;
+import net.minecraft.core.Holder;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -16,6 +17,8 @@ import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.effect.MobEffects;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.item.alchemy.Potion;
+import net.minecraft.world.item.alchemy.PotionContents;
 import net.minecraft.world.item.alchemy.Potions;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
@@ -160,6 +163,30 @@ public final class NamesGameTests {
             && made.get(DataComponents.POTION_CONTENTS).is(Potions.NIGHT_VISION),
             "A stick and a bottle crafted into " + made);
         helper.succeed();
+    }
+
+    /** An ingredient naming a potion by data value takes that potion and no other. */
+    @GameTest()
+    public void aRecipeIngredientTakesOnlyThePotionItsDataValueNames(GameTestHelper helper) {
+        if (!packLoaded()) {
+            helper.succeed();
+            return;
+        }
+
+        ItemStack night = potion(Potions.NIGHT_VISION);
+        ItemStack water = potion(Potions.WATER);
+        ServerLevel level = helper.getLevel();
+        helper.assertTrue(Platform.crafted(level, List.of(night)).is(Items.SOUL_LANTERN),
+            "A night vision potion crafted into " + Platform.crafted(level, List.of(night)));
+        helper.assertTrue(Platform.crafted(level, List.of(water)).isEmpty(),
+            "A water bottle crafted into " + Platform.crafted(level, List.of(water)));
+        helper.succeed();
+    }
+
+    private static ItemStack potion(Holder<Potion> kind) {
+        ItemStack stack = new ItemStack(Items.POTION);
+        stack.set(DataComponents.POTION_CONTENTS, new PotionContents(kind));
+        return stack;
     }
 
     private static int tradeItemReports() {
