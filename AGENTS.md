@@ -2772,6 +2772,51 @@ The rest are features of this mod's own in `worldgen/`:
   rule. It refuses a spot where more than `max_empty_corners` of its box's corners are air or a
   liquid, keeps nine in ten bones, and lays the `_coal` overlay at one in ten with the coal turned
   into `ore_block`.
+- **`height_difference_filter_feature`** is the placement modifier `HeightDifferencePlacement`.
+  Mojang says the filter checks the surface in each cardinal direction within `search_radius`
+  against every condition, relative to the placement position, and publishes no more. Decided here:
+  the surface is the heightmap `query.heightmap` reads (`MOTION_BLOCKING_NO_LEAVES`), columns 1 to
+  `search_radius` away count, a column above the position rises and one below it drops, every
+  column must stay inside each `max_allowed_*` and some column must reach each `min_required_*`.
+  Mojang's own example, a dripstone cluster "close to wall on flat ground" asking a rise of 10 and
+  a drop of at most 2, reads only that way: a rise of 10 in every column would describe a pit.
+  `aHeightDifferenceFilterAsksTheColumnsAroundIt` builds a floor, a pillar and a hole.
+- **The cave carvers** are `CaveCarverFeature`, a feature placed in `RAW_GENERATION` that carves the
+  chunk holding its position. Java's own carvers run from a biome's carver list and differ between
+  26.2 and 26.3: from 26.3 a carver only marks positions and the generator's aquifer decides every
+  carved block. Neither carries `fill_with` or `width_modifier`, and a feature of this mod's own
+  carries both on every version. The tunnel walk is the classic one Java's `CaveWorldCarver` still
+  uses, whose fields (`y_scale`, the two radius multipliers, `floor_level`) Bedrock's carvers name
+  too. Each run walks the tunnels started in the 17 by 17 chunks round it, each from a random seeded
+  by `setLargeFeatureSeed(world seed + salt, x, z)` as Java seeds a carver, so neighbouring chunks
+  carve the same tunnel. The salt is the hash of the feature's id. Decided where Mojang publishes
+  nothing:
+  - `skip_carve_chance` N starts caves in a chunk at one in N, as old Java's `nextInt(7) != 0` skip
+    did. Read the other way, Mojang's example of 15 would start caves in 14 chunks of 15, several
+    times Java's densest carver. It is 15 when absent, Mojang's example.
+  - `width_modifier` is added to the horizontal radius of every room and tunnel piece and leaves the
+    vertical radius alone (the Bedrock wiki). It is evaluated once per cave at its start, with the
+    scatter's Molang.
+  - `height_limit` is the highest block carved and the top of the start heights, which run from 8
+    above the floor of the world. An underwater cave also stays under Bedrock's sea level of 63.
+  - `fill_with` is air by default and water underwater. Every carved block becomes it, with no lava
+    level. `replace_air_with` turns air a tunnel passes through into that block. The Bedrock wiki
+    found it doing nothing in Bedrock, and Mojang's docs describe it, so it is read.
+  - The stripped blocks are the wiki's: stone, dirt, gravel, sand and sandstone for a cave, water as
+    well underwater, and for a nether cave the same less sand and sandstone, plus the nether's
+    stone, soils and water. An overworld cave skips any piece whose box holds water.
+  - Only a feature rule in `pregeneration_pass` places a carver. A rule in another pass is reported
+    and dropped, and a composite feature naming a carver is not built. The rule's distribution is
+    kept, so the carver runs where and as often as the scatter lands.
+  `aCaveCarverCarvesItsChunkWithWhatItFillsWith` carves three chunks 6144 blocks from the tests.
+- **A feature rule whose placed feature was not written is attached to no biome.** Fabric's
+  `addFeature` throws on a key the registries lack, which stopped the server starting.
+- **Reported:** `multi_block_feature` (no block here has `minecraft:multi_block`),
+  `beards_and_shavers` (its raggedness fields are described only as "Y Delta for BAS"),
+  `rect_layout` (no layout rule for `feature_areas` and `ratio_of_empty_space`) and
+  `horizontal_tree_decoration_feature` (Mojang says only that it places a block facing a random
+  horizontal way, and not whether at the position or beside a log there, nor which state takes the
+  direction).
 
 A game test places through the server level, which updates the neighbours' shapes on every write,
 where world generation does not. A flower placed on gold beside another flower breaks the first, so

@@ -33,6 +33,8 @@ public final class BedrockFeatures {
     public static final String DECORATION = McAddon.MOD_ID + ":decoration";
     public static final String BASE_CLUSTER = McAddon.MOD_ID + ":base_cluster";
     public static final String LEANING_TRUNK = McAddon.MOD_ID + ":leaning_trunk_placer";
+    public static final String CAVE_CARVER = McAddon.MOD_ID + ":cave_carver";
+    public static final String HEIGHT_DIFFERENCE = McAddon.MOD_ID + ":height_difference";
 
     private BedrockFeatures() {
     }
@@ -55,7 +57,10 @@ public final class BedrockFeatures {
         Registry.register(BuiltInRegistries.FEATURE_TYPE, McAddon.id("tree"), TreeFeature.CODEC);
         Registry.register(BuiltInRegistries.FEATURE_TYPE, McAddon.id("structure_template"),
             StructureTemplateFeature.CODEC);
+        Registry.register(BuiltInRegistries.FEATURE_TYPE, McAddon.id("cave_carver"), CaveCarverFeature.CODEC);
         Registry.register(BuiltInRegistries.PLACEMENT_MODIFIER_TYPE, McAddon.id("scatter"), ScatterPlacement.CODEC);
+        Registry.register(BuiltInRegistries.PLACEMENT_MODIFIER_TYPE, McAddon.id("height_difference"),
+            HeightDifferencePlacement.CODEC);
         *///?} else {
         Registry.register(BuiltInRegistries.FEATURE, McAddon.id("scatter"),
             new Placing<>(ScatterFeature.CODEC.codec()));
@@ -83,7 +88,11 @@ public final class BedrockFeatures {
             new Placing<>(TreeFeature.CODEC.codec()));
         Registry.register(BuiltInRegistries.FEATURE, McAddon.id("structure_template"),
             new Placing<>(StructureTemplateFeature.CODEC.codec()));
+        Registry.register(BuiltInRegistries.FEATURE, McAddon.id("cave_carver"),
+            new Placing<>(CaveCarverFeature.CODEC.codec()));
         Registry.register(BuiltInRegistries.PLACEMENT_MODIFIER_TYPE, McAddon.id("scatter"), ScatterPlacement.TYPE);
+        Registry.register(BuiltInRegistries.PLACEMENT_MODIFIER_TYPE, McAddon.id("height_difference"),
+            HeightDifferencePlacement.TYPE);
         //?}
         Registry.register(BuiltInRegistries.TREE_DECORATOR_TYPE, McAddon.id("decoration"), TreeDecoration.TYPE);
         Registry.register(BuiltInRegistries.TREE_DECORATOR_TYPE, McAddon.id("base_cluster"), BaseCluster.TYPE);
