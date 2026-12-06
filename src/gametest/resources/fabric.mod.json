@@ -122,6 +122,7 @@
       "at.ioexception.mcaddon.clientgametest.LightingClientGameTest",
       "at.ioexception.mcaddon.clientgametest.ColourGradingClientGameTest",
       "at.ioexception.mcaddon.clientgametest.SurfaceShadingClientGameTest",
+      "at.ioexception.mcaddon.clientgametest.WaterMediumClientGameTest",
       "at.ioexception.mcaddon.clientgametest.SkyScatteringClientGameTest",
       "at.ioexception.mcaddon.clientgametest.VolumetricFogClientGameTest",
       "at.ioexception.mcaddon.clientgametest.OrbitCameraClientGameTest",

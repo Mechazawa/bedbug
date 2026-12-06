@@ -93,17 +93,17 @@ public final class PlayerFog {
     }
 
     /**
-     * The volumetric air the camera stands in, or null where neither the pushed fog nor the camera
-     * biome's fog states any. A pushed fog without volumetric air leaves the biome's in force, as
-     * Bedrock's fog stack falls through a layer that does not state a setting.
+     * One volumetric medium (`air` or `water`) where the camera stands, or null where neither the
+     * pushed fog nor the camera biome's fog states it. A pushed fog without that medium leaves the
+     * biome's in force, as Bedrock's fog stack falls through a layer that does not state a setting.
      */
-    public static Volumetric.Volume volumetricAir(ClientLevel level, BlockPos at) {
+    public static Volumetric.Volume volumetric(ClientLevel level, BlockPos at, String medium) {
         Volumetric.Volume pushed = active == null || active.volumetric() == null ? null
-            : active.volumetric().volume("air");
+            : active.volumetric().volume(medium);
         if (pushed != null) return pushed;
 
         FogDefinition biome = AddonFogs.forBiome(level.getBiome(at).getRegisteredName());
-        return biome == null || biome.volumetric() == null ? null : biome.volumetric().volume("air");
+        return biome == null || biome.volumetric() == null ? null : biome.volumetric().volume(medium);
     }
 
     /**

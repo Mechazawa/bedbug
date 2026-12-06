@@ -112,10 +112,11 @@ it is told. Run the censuses for current figures.
 - Worldgen on 1.20.1, and pack dimensions before 26.
 - Bedrock's own screens changed through `ui/` files. Forms, the HUD title and hiding HUD pieces work.
 - A simulated player in a game test cannot use build mode.
-- Education Edition content: chemistry, the material reducer, the camera item.
+- Education Edition content (chemistry, the material reducer, the camera item). It is out of scope.
 - Touch controls, the Bedrock Editor and marketplace commands.
-- Water, volumetric fog and scattering from Vibrant Visuals.
-- Normal, roughness and metalness maps need Iris or OptiFine with a labPBR shader pack.
+- Vibrant Visuals light shafts and fog shadows, water seen from above, waves and caustics. Sky scattering,
+  volumetric fog, water seen from inside and entity PBR work, each behind an option that is off by default.
+- PBR on blocks needs Iris or OptiFine with a labPBR shader pack.
 
 Each detail page lists its own limits.
 

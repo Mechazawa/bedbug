@@ -130,7 +130,7 @@ public final class VolumetricFogPass {
     public static Frame frame(ClientLevel level, Camera camera, CameraRenderState state, float partialTicks) {
         if (!VibrantVisuals.VOLUMETRIC_FOG.on() || state.fogType != FogType.NONE) return null;
 
-        Volumetric.Volume volume = PlayerFog.volumetricAir(level, BlockPos.containing(state.pos));
+        Volumetric.Volume volume = PlayerFog.volumetric(level, BlockPos.containing(state.pos), "air");
         if (volume == null) return null;
 
         Vector3f toward = celestial(camera.attributeProbe().getValue(EnvironmentAttributes.SUN_ANGLE, partialTicks));

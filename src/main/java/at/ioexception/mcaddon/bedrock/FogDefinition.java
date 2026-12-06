@@ -38,8 +38,11 @@ public record FogDefinition(Location air, Location water) {
     private static final List<String> CLIENT_DRAWN =
         List.of("lava", "lava_resistance", "powder_snow", "weather");
 
-    /** The volumetric media the client draws; the others are named once per medium a fog states. */
-    private static final Set<String> VOLUMETRIC_DRAWN = Set.of("air");
+    /**
+     * The volumetric media the client draws; the others are named once per medium a fog states. The
+     * water pass scatters evenly, so a water medium's `henyey_greenstein_g` is named.
+     */
+    private static final Set<String> VOLUMETRIC_DRAWN = Set.of("air", "water");
 
     /**
      * One camera location: the colour it paints, and where what it paints begins and ends.
@@ -98,6 +101,10 @@ public record FogDefinition(Location air, Location water) {
             .map(volumetric::getAsJsonObject).filter(java.util.Objects::nonNull)
             .flatMap(part -> part.keySet().stream()).distinct().filter(medium -> !VOLUMETRIC_DRAWN.contains(medium))
             .forEach(medium -> AddonEntities.unsupported("fog volumetric " + medium));
+        JsonObject phase = volumetric.getAsJsonObject("henyey_greenstein_g");
+        if (phase != null && phase.has("water")) {
+            AddonEntities.unsupported("fog volumetric henyey_greenstein_g water");
+        }
         //?} else {
         /*AddonEntities.unsupported("fog volumetric");
         *///?}

@@ -6,7 +6,7 @@
     },
     "particle_concentrations": {
       "chlorophyll": 1.4,
-      "cdom": 6.0,
+      "cdom": 1.0,
       "suspended_sediment": 0.5
     },
     "caustics": {
