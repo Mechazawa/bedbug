@@ -1,0 +1,17 @@
+{
+  "format_version": "1.21.40",
+  "minecraft:structure_template_feature": {
+    "description": {
+      "identifier": "tp:post_open"
+    },
+    "structure_name": "tp:post",
+    "facing_direction": "south",
+    "constraints": {
+      "unburied": {},
+      "block_intersection": {
+        "block_whitelist": ["minecraft:air", "minecraft:stone"],
+        "only_check_intersection_for_motion_blocking_blocks": true
+      }
+    }
+  }
+}

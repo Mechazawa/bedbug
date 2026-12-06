@@ -119,7 +119,7 @@ public record FeatureDefinition(String identifier, String type, JsonObject body)
      */
     public static final Set<String> CONVERTED = Set.of(
         "minecraft:ore_feature", "minecraft:single_block_feature", "minecraft:tree_feature",
-        "minecraft:aggregate_feature",
+        "minecraft:structure_template_feature", "minecraft:aggregate_feature",
         "minecraft:sequence_feature", "minecraft:weighted_random_feature", "minecraft:scatter_feature",
         "minecraft:snap_to_surface_feature", "minecraft:surface_relative_threshold_feature",
         "minecraft:geode_feature", "minecraft:sculk_patch_feature", "minecraft:fossil_feature",

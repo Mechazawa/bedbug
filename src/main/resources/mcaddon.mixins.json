@@ -23,6 +23,7 @@
     "JumpingAccessor",
     "AreaEffectCloudAccessor",
     "JigsawStructureAccessor",
+    "StructureTemplateAccessor",
     "PassengerInvoker",
     "EntityTravelMixin",
     "PlayerListLimitMixin",
