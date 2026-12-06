@@ -4888,3 +4888,7 @@ through `tp:shirker`. Mojang publishes the fields and not how they meet the goal
 - **`priority`** orders entries the way a goal priority does: the lowest wins, then the nearest
   candidate. **`max_height`** below nothing leaves the height unbounded.
 - **`reevaluate_description`** ends a flight once what is fled stops answering the entry's filters.
+
+## Trail offset
+
+`minecraft:trail` `spawn_offset` is blocks right, up and forward of the entity's feet block, each capped at 16 and turned with the body yaw. Mojang documents the axes (X left/right as -/+, Z backward/forward as -/+, Y below/above) and nothing on the frame, so the turn with the body is decided here. The default is [0, 0, 0], the feet block itself, where a block with a collision shape is refused as Mojang says. `aTrailLeavesItsBlockAtTheOffsetTurnedWithTheBody` reads it back.

@@ -42,9 +42,16 @@
       "minecraft:jump.static": {}
     },
     "component_groups": {
+      "tp:trailing_aside": {
+        "minecraft:trail": {
+          "block_type": "minecraft:cobblestone",
+          "spawn_offset": [2, -1, 1]
+        }
+      },
       "tp:trailing": {
         "minecraft:trail": {
           "block_type": "minecraft:cobblestone",
+          "spawn_offset": [0, -1, 0],
           "spawn_filter": {
             "test": "is_family",
             "subject": "self",
@@ -58,6 +65,13 @@
         "add": {
           "component_groups": [
             "tp:trailing"
+          ]
+        }
+      },
+      "tp:trail_aside_on": {
+        "add": {
+          "component_groups": [
+            "tp:trailing_aside"
           ]
         }
       },
