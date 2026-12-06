@@ -341,6 +341,70 @@ world.afterEvents.packSettingChange.subscribe(({ settingName, settingValue }) =>
     world.getPlayers().forEach(player => player.addTag(`tp:setting_heard_${settingName.slice(3)}_${settingValue}`));
 });
 
+// `/scriptevent tp:sound_definitions` asks the registry for the pack's server sound definitions, all
+// of them and through each kind of filter, and tags the player with each count and with what the
+// chime's definition says.
+function readTheSoundDefinitions(player) {
+    const registry = world.soundDefinitionRegistry;
+    const counts = {
+        all: registry.getDefinitions(),
+        long: registry.getDefinitions({ minDuration: 10 }),
+        short: registry.getDefinitions({ maxDuration: 10 }),
+        calm: registry.getDefinitions({ genres: ["CALM"] }),
+        titled: registry.getDefinitions({ titles: ["spritechime"], artists: ["Testpack"] }),
+        kind: registry.getDefinitions({ tags: { KIND: ["HIT", "chime"] } }),
+    };
+    Object.entries(counts).forEach(([name, found]) => player.addTag(`tp:sounddefs_${name}_${found.length}`));
+    const chime = counts.all.find(definition => definition.soundEventId === "tp:sprite.chime");
+    player.addTag(`tp:sounddef_chime_${chime?.durationInfo?.duration}_${chime?.musicInfo?.title}`
+        + `_${chime?.tags?.mood?.join(",")}_${chime?.tags?.kind}`);
+}
+
+// `/scriptevent tp:sound_play` plays the chime, whose definition gives it a second of game time, to
+// the player, and `tp:sound_check` tags the player with how far into that second it is. Once the
+// second is up the player is tagged with whether the chime was still active as it completed.
+// `tp:sound_stop` plays the chime to the player and where the player stands, and stops both at once.
+let chime;
+const awaitedSounds = new Map();
+
+world.afterEvents.soundCompleted.subscribe(({ soundInstanceId }) => {
+    const awaited = awaitedSounds.get(soundInstanceId);
+    if (awaited === undefined) return;
+    awaitedSounds.delete(soundInstanceId);
+    awaited.player.addTag(`tp:sound_completed_${awaited.label}_${awaited.sound.durationInfo?.isActive}`);
+});
+
+function awaitSound(player, label, sound) {
+    awaitedSounds.set(sound.id, { player, label, sound });
+    return sound;
+}
+
+function stopTheChimes(player) {
+    const sounds = [player.playSound("tp:sprite.chime"),
+        player.dimension.playSound("tp:sprite.chime", player.location)];
+    sounds.forEach(sound => awaitSound(player, "stopped", sound).stop());
+    player.addTag(`tp:sound_stopped_${sounds.map(sound => sound.durationInfo?.isActive).join("_")}`);
+}
+
+function playTheChime(player) {
+    chime = awaitSound(player, "chime", player.playSound("tp:sprite.chime"));
+    player.addTag(`tp:sound_duration_${chime.durationInfo?.duration}_${chime.durationInfo?.isActive}`);
+}
+
+function checkTheChime(player) {
+    const position = chime?.durationInfo?.getPlaybackPosition() ?? -1;
+    const stage = position >= 1 ? "end" : position > 0 ? "midway" : "start";
+    player.addTag(`tp:sound_check_${chime?.durationInfo?.isActive}_${stage}`);
+}
+
+// `/scriptevent tp:sound_broadcast` plays the wand's hit, whose definition carries it three blocks
+// across, a block east of the player and six blocks east.
+function broadcastTheHit(player) {
+    const { x, y, z } = player.location;
+    player.dimension.playSound("tp:wand.hit", { x: x + 1, y, z });
+    player.dimension.playSound("tp:wand.hit", { x: x + 6, y, z });
+}
+
 // `/scriptevent tp:board` seats a sprite in the empty boat nearest the player through the boat's own
 // `minecraft:rideable`, the way a pack moves a model of its own into the boat a villager boarded.
 function boardTheBoat(player) {
@@ -451,6 +515,11 @@ system.afterEvents.scriptEventReceive.subscribe(event => {
         case "tp:placed_store": readThePlacedStore(player, event.message); break;
         case "tp:shapes": drawShapes(player, event.message); break;
         case "tp:waypoint": markTheWay(player, event.message); break;
+        case "tp:sound_definitions": readTheSoundDefinitions(player); break;
+        case "tp:sound_play": playTheChime(player); break;
+        case "tp:sound_check": checkTheChime(player); break;
+        case "tp:sound_broadcast": broadcastTheHit(player); break;
+        case "tp:sound_stop": stopTheChimes(player); break;
         default: break;
     }
 });

@@ -36,7 +36,8 @@ public final class PackFiles {
         "manifest.json", "pack_icon.png", "aim_assist", "animation_controllers", "animations", "biomes", "blocks",
         "camera", "cameras", "dialogue", "dimensions", "entities", "feature_rules", "features", "functions",
         "item_catalog", "items", "loot_tables", "recipes", "scripts", "shapes", "spawn_rules",
-        "structures", "subpacks", "texts", "trading", "texts/language_names.json",
+        "sounds/sound_definitions.json", "structures", "subpacks", "texts", "trading",
+        "texts/language_names.json",
         "texts/languages.json");
 
     /** The resource pack paths Bedrock defines and no reader opens, each with the reason. */

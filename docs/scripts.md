@@ -53,6 +53,13 @@ A Java villager also gives Bedrock's states:
   players they are visible to. The world holds at most 1000.
 - Waypoints a script adds to `Player.locatorBar` show on that player's locator bar only. The four
   Bedrock textures are drawn as dots of this mod's own, picked by distance as the selector says.
+- A behaviour pack's `sounds/sound_definitions.json` (the server sound definitions) gives a sound a
+  script plays its length, music, tags and broadcast range. `world.soundDefinitionRegistry` lists
+  them, and the `SoundInstance` of such a sound carries `durationInfo` and raises
+  `world.afterEvents.soundCompleted` once its length has run out. Java's own sounds carry no length,
+  as Bedrock's vanilla sounds carry none.
+- `SoundInstance.stop` stops the sound on the clients it was sent to. Java stops a sound by its name,
+  so every copy of that sound a script played on those clients stops with it.
 
 ## Forms
 
@@ -107,8 +114,6 @@ A behaviour pack's `@minecraft/server-gametest` tests run through `/bedrock game
 
 - `Test.spawnSimulatedPlayer` and all of `SimulatedPlayer`. Repeated or rotated runs of one test.
 - A waypoint texture bound naming a `CustomTexture`. Such a waypoint is drawn with Java's own dot.
-- Sound durations: `durationInfo`, `SoundDefinitionRegistry`, `SoundDurationInfo`,
-  `world.afterEvents.soundCompleted` and `SoundInstance.stop`.
 - The events `entityUpgrade`, `playerEmote` and `playerInputModeChange` never fire, because Java has
   no moment for them: Mojang publishes no shape for an entity's `upgrades`, Java has no emotes, and a
   Java player only ever uses a keyboard and a mouse. Subscribing to them works.

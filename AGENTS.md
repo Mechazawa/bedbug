@@ -3220,6 +3220,42 @@ Mojang publishes the members and not these, so they are decided here:
 - An attached shape's location is the offset from the entity's feet. While that entity is not in a
   player's level the shape is not sent to that player.
 
+## Server sound definitions
+
+A behaviour pack's `sounds/sound_definitions.json` holds `minecraft:server_sound_definitions`, an
+array Mojang's beta schemas (`metadata/json_schemas/server/sound/beta/`) and the Bedrock wiki's
+"Server Sound Definitions" page describe. It shares only its name with the resource pack's index.
+`bedrock.behaviour.ServerSoundDefinition` reads it for every behaviour pack as the scripts start,
+keyed by `sound_event_name` in lower case (the wiki says the name matches without case), a later
+pack replacing an earlier one. `script.surface.Sounds` plays a script's sounds and hands the
+definitions to `world.soundDefinitionRegistry`. Decided where nothing is published:
+
+- **Only a definition gives a sound a length.** Mojang's `duration_info` is "server-authoritative
+  duration metadata" and the wiki says without it the game does not know when the sound ends, so no
+  Ogg file is measured. Vanilla ships no server definitions and a definition must name a namespaced
+  event, so Java's own sounds carry none either, and a dedicated server needs no client assets.
+- **The clock lives in the script runtime.** `SoundClock` in `minecraft_server.js` counts a
+  `game_time` length in server ticks, twenty to the second, so it stops while the server stops, and a
+  `real_time` length on the wall clock. `getPlaybackPosition` stops at the length.
+- **`broadcast_range` replaces Java's reach** for a sound a dimension plays: every player in the
+  dimension within that distance across (height left out) and no more chunks away than the server's
+  view distance hears it. Without one, Java's own reach (`SoundEvent.getRange`) decides, as
+  `Level.playSound` does.
+- **`soundCompleted` fires only for a length that ran out**, on the first script tick at or past it
+  (`completeSounds`), as Microsoft's page for the event says ("a sound thats declared duration
+  elapsed"). A stopped sound raises nothing and its `isActive` is false from the stop on.
+- **`stop` reaches the players the sound was sent to.** Each play hands back their ids, and the
+  instance sends each of them Java's stop packet for the event under `SoundSource.NEUTRAL`, which is
+  what a script's sounds play under. Java's client stops by name and source, so every copy of the
+  event on that client stops, also one another instance played.
+- **A filter** (`getDefinitions`) asks every field it states. A list holds when one of its words is
+  among the definition's, without case. A length bound refuses a definition stating no length.
+
+`ScriptGameTests.aScriptReadsTheServerSoundDefinitions`, `aSoundWithADurationRunsOutOnTheServerClock`,
+`aStoppedSoundStopsOnItsClientsAndNeverCompletes` and `aBroadcastSoundCarriesOnlyAsFarAsItsDefinitionSays`
+read the test pack's three definitions back. `KeeperGoalGameTests.Listener` records the stop packets
+a player is sent.
+
 ## Script and entity details worth knowing
 
 - `minecraft:entity_spawned` runs once per entity: `AddonState.firstAnnouncement` records it, and `ServerHooks.announce` raises it from the load event.
