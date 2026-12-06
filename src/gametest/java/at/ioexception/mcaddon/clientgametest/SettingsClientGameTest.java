@@ -42,17 +42,17 @@ public final class SettingsClientGameTest implements FabricClientGameTest {
 
         List<String> labels = context.computeOnClient(client -> widgets(Worlds.screen(client))
             .map(widget -> widget.getMessage().getString()).toList());
-        Assert.that(labels.contains("Paper Doll: ON"), "The Mod Menu screen has no Paper Doll button: " + labels);
+        Assert.that(labels.contains("Paper Doll: OFF"), "The Mod Menu screen has no Paper Doll button: " + labels);
         Assert.that(labels.contains("Vibrant Visuals Colour Grading: OFF"),
             "The Mod Menu screen has no colour grading button: " + labels);
 
-        press(context, "Paper Doll: ON");
-        Assert.that(!PaperDoll.OPTION.get(), "Pressing the Paper Doll button left the option on.");
+        press(context, "Paper Doll: OFF");
+        Assert.that(PaperDoll.OPTION.get(), "Pressing the Paper Doll button left the option off.");
         press(context, "Vibrant Visuals Colour Grading: OFF");
         Assert.that(ColourGrading.OPTION.get(), "Pressing the colour grading button left the option off.");
 
         context.runOnClient(client -> {
-            PaperDoll.OPTION.set(true);
+            PaperDoll.OPTION.set(false);
             ColourGrading.OPTION.set(false);
         });
         context.setScreen(() -> new TitleScreen());

@@ -57,7 +57,7 @@ administration.
 - Bedbug's own options are under **Options > Video Settings**. With Sodium, they are on the
   **Bedrock Add-ons** page of Sodium's video settings. From 26.1 they are also on the Mod Menu
   screen.
-  - **Paper Doll** (on by default) draws the player at the top left while sneaking, swimming,
+  - **Paper Doll** (off by default) draws the player at the top left while sneaking, swimming,
     flying, gliding or riding, as Bedrock does. `mcaddon.paperDoll` in `options.txt`.
   - **Vibrant Visuals Colour Grading** (off by default, 26 and later) draws a resource pack's colour
     grading.
