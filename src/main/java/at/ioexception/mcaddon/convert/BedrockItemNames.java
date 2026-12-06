@@ -1,6 +1,7 @@
 package at.ioexception.mcaddon.convert;
 
 import at.ioexception.mcaddon.bedrock.behaviour.DataValues;
+import at.ioexception.mcaddon.bedrock.behaviour.ItemVariant;
 import at.ioexception.mcaddon.platform.Platform;
 import net.minecraft.core.registries.BuiltInRegistries;
 
@@ -94,8 +95,9 @@ public final class BedrockItemNames {
     /**
      * The Java item a Bedrock id and a data value name together.
      *
-     * The value picks a member of a family Java split, and is no answer outside it. Any other id
-     * keeps its item whatever number stands beside it, the way Bedrock ignores one there.
+     * The value picks a member of a family Java split, and is no answer outside it. An arrow with a
+     * value is a tipped arrow. Any other id keeps its item whatever number stands beside it, the way
+     * Bedrock ignores one there, or holds the variant in a component {@link ItemVariant} writes.
      */
     public static String java(String bedrock, int data) {
         String name = DataValues.vanilla(bedrock);
@@ -104,6 +106,9 @@ public final class BedrockItemNames {
         name = name.toLowerCase(Locale.ROOT);
         String built = BedrockBlockNames.BUILT_HERE.get(name);
         if (built != null) return built;
+
+        String tipped = ItemVariant.item(name, data);
+        if (tipped != null) return shipped(DataValues.vanilla(tipped));
         if (DataValues.split(name)) {
             String member = DataValues.item(name, data);
             return member == null ? null : shipped(DataValues.vanilla(member));

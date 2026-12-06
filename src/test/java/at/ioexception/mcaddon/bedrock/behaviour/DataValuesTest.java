@@ -44,6 +44,10 @@ class DataValuesTest {
         "stone_slab 6            -> minecraft:quartz_slab",
         "stone_slab 7            -> minecraft:nether_brick_slab",
         "cobblestone_wall 10     -> minecraft:end_stone_brick_wall",
+        "spawn_egg 10            -> minecraft:chicken_spawn_egg",
+        "spawn_egg 36            -> minecraft:zombified_piglin_spawn_egg",
+        "spawn_egg 57            -> minecraft:vindicator_spawn_egg",
+        "spawn_egg 131           -> minecraft:warden_spawn_egg",
     })
     void namesTheJavaItemABedrockIdAndItsDataValueStandFor(String pair, String expected) {
         String[] stated = pair.strip().split(" ");

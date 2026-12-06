@@ -1151,11 +1151,13 @@ public final class Platform {
      * 1.20.1 names the item directly beside the recipe and puts a stonecutter's count beside it;
      * 1.21 gave both the same result object every other recipe type carries.
      */
-    public static void simpleResult(com.google.gson.JsonObject json, String item, int count) {
+    public static void simpleResult(com.google.gson.JsonObject json, String item, int count,
+        com.google.gson.JsonObject components) {
         //? if >=1.21 {
         com.google.gson.JsonObject result = new com.google.gson.JsonObject();
         result.addProperty("id", item);
         result.addProperty("count", Math.max(1, count));
+        if (components != null) result.add("components", components);
         json.add("result", result);
         //?} else {
         /*json.addProperty("result", item);

@@ -28,6 +28,7 @@ import java.util.Set;
  */
 public record RecipeDefinition(String identifier, Kind kind, List<String> pattern,
     Map<String, String> key, List<Ingredient> ingredients, String result, int resultCount,
+    JsonObject resultComponents,
     String group, List<String> tags, Smithing smithing, List<String> unlock, Set<UnlockContext> contexts,
     int priority, Brewing brewing, boolean mirrors) {
 
@@ -204,7 +205,7 @@ public record RecipeDefinition(String identifier, Kind kind, List<String> patter
         }
         if (kind.brews()) {
             return new RecipeDefinition(identifier, kind, List.of(), Map.of(), List.of(), null, 1,
-                null, tags, null, List.of(), Set.of(), 0, new Brewing(Json.text(body, "input", null),
+                null, null, tags, null, List.of(), Set.of(), 0, new Brewing(Json.text(body, "input", null),
                     Json.text(body, "reagent", null), Json.text(body, "output", null)), true);
         }
 
@@ -243,11 +244,11 @@ public record RecipeDefinition(String identifier, Kind kind, List<String> patter
             : null;
         if (smiths && (smithing.base() == null || smithing.template() == null)) return null;
 
-        String result = itemOf(output);
+        String result = resultOf(output);
         if (result == null && kind != Kind.SMITHING_TRIM) return null;
 
         RecipeDefinition recipe = new RecipeDefinition(identifier, kind, pattern, key, ingredients, result,
-            count(output), Json.text(body, "group", null), tags, smithing, unlock(body),
+            count(output), variantOf(output), Json.text(body, "group", null), tags, smithing, unlock(body),
             contexts(body), (int) Json.number(body, "priority", 0), null,
             Json.bool(body, "assume_symmetry", true));
         return recipe.complete() ? recipe : null;
@@ -316,10 +317,34 @@ public record RecipeDefinition(String identifier, Kind kind, List<String> patter
      * everywhere a converted recipe writes an ingredient.
      */
     private static String itemOf(JsonElement element) {
+        return itemOf(element, false);
+    }
+
+    /** The item a recipe's result names, where a data value on a potion or an arrow is answered. */
+    private static String resultOf(JsonElement element) {
+        return itemOf(element, true);
+    }
+
+    /** The components a result's data value puts on the stack, or null where it puts none. */
+    private static JsonObject variantOf(JsonElement element) {
+        if (element != null && element.isJsonArray() && !element.getAsJsonArray().isEmpty()) {
+            return variantOf(element.getAsJsonArray().get(0));
+        }
+        if (element == null || !element.isJsonObject()) return null;
+
+        JsonObject body = element.getAsJsonObject();
+        String item = Json.text(body, "item", null);
+        ItemVariant variant = item == null ? null
+            : ItemVariant.tryFrom(item, (int) Json.number(body, "data", 0));
+        return variant == null ? null : variant.components();
+    }
+
+    private static String itemOf(JsonElement element, boolean result) {
         if (element == null || element.isJsonNull()) return null;
-        if (element.isJsonPrimitive()) return javaItem(element.getAsString(), 0);
+        if (element.isJsonPrimitive()) return javaItem(element.getAsString(), 0, false);
         if (element.isJsonArray()) {
-            return element.getAsJsonArray().isEmpty() ? null : itemOf(element.getAsJsonArray().get(0));
+            return element.getAsJsonArray().isEmpty() ? null
+                : itemOf(element.getAsJsonArray().get(0), result);
         }
         if (!element.isJsonObject()) return null;
 
@@ -332,7 +357,7 @@ public record RecipeDefinition(String identifier, Kind kind, List<String> patter
         }
 
         String item = Json.text(body, "item", null);
-        return item == null ? null : javaItem(item, (int) Json.number(body, "data", 0));
+        return item == null ? null : javaItem(item, (int) Json.number(body, "data", 0), result);
     }
 
     /** What an item reference that names an item Java has nothing for reads as. */
@@ -344,12 +369,15 @@ public record RecipeDefinition(String identifier, Kind kind, List<String> patter
      * A data value picks one of the blocks or items an id used to stand for, which Java stopped
      * having when it gave each of them an id of its own, so `wool` beside a fourteen is red wool.
      * Bedrock's own wildcard, and a value on an id whose variant Java keeps inside the stack or
-     * not at all (a potion, a spawn egg), pick something a recipe cannot ask for, so each is
-     * reported. A value on an item with no variants means nothing and is passed over.
+     * not at all (a potion, a map), pick something an ingredient cannot ask for, so each is
+     * reported. A result holds components, so a potion or an arrow there takes its variant. A value
+     * on an item with no variants means nothing and is passed over.
      */
-    private static String javaItem(String bedrock, int data) {
+    private static String javaItem(String bedrock, int data, boolean result) {
         boolean any = data == WILDCARD || data < 0;
-        if (data != 0 && !DataValues.ignoresData(bedrock) && (any || !DataValues.split(bedrock))) {
+        boolean answered = result && !any && ItemVariant.tryFrom(bedrock, data) != null;
+        if (data != 0 && !answered && !DataValues.ignoresData(bedrock)
+            && (any || !DataValues.split(bedrock))) {
             AddonEntities.unsupported("recipe item data value");
         }
 

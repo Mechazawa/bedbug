@@ -1106,7 +1106,7 @@ public final class PackConverter {
         json.add("ingredient", ingredient(firstIngredient(recipe), Platform.bareRecipeIngredients()));
         json.addProperty("experience", 0.1);
         json.addProperty("cookingtime", cookingTicks(type));
-        Platform.simpleResult(json, recipe.result(), 1);
+        Platform.simpleResult(json, recipe.result(), 1, recipe.resultComponents());
         return json;
     }
 
@@ -1123,7 +1123,8 @@ public final class PackConverter {
         JsonObject json = new JsonObject();
         json.addProperty("type", "minecraft:stonecutting");
         json.add("ingredient", ingredient(firstIngredient(recipe), Platform.bareRecipeIngredients()));
-        Platform.simpleResult(json, recipe.result(), Math.max(1, recipe.resultCount()));
+        Platform.simpleResult(json, recipe.result(), Math.max(1, recipe.resultCount()),
+            recipe.resultComponents());
         return json;
     }
 
@@ -1189,6 +1190,7 @@ public final class PackConverter {
         JsonObject result = new JsonObject();
         result.addProperty(Platform.recipeResultKey(), recipe.result());
         result.addProperty("count", Math.max(1, recipe.resultCount()));
+        if (recipe.resultComponents() != null) result.add("components", recipe.resultComponents());
         json.add("result", result);
         return json;
     }

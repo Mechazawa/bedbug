@@ -167,7 +167,7 @@ public record TradeTable(List<Offer> offers, List<Integer> tierExperience, Borro
         /** The stack this describes, with every function it names run over it. */
         public Built build(RandomSource random, Entity trader) {
             Named named = Named.of(item);
-            Built built = new Built(named.stack(Math.max(1, count)), 0);
+            Built built = new Built(named.stack(Math.max(1, count), trader.level().registryAccess()), 0);
 
             for (JsonElement element : functions) {
                 if (element.isJsonObject()) {
@@ -193,14 +193,21 @@ public record TradeTable(List<Offer> offers, List<Integer> tierExperience, Borro
                 ? new Named(named.substring(0, colon), Integer.parseInt(tail)) : new Named(named, 0);
         }
 
-        ItemStack stack(int count) {
+        ItemStack stack(int count, RegistryAccess registries) {
             if (id == null) return ItemStack.EMPTY;
 
             Item item = AddonItems.named(id + (data == 0 ? "" : ":" + data));
-            if (item == null || data != 0 && !DataValues.split(id) && !DataValues.ignoresData(id)) {
+            if (item == null) {
                 AddonEntities.unsupported("trade item " + id + (data == 0 ? "" : " " + data));
+                return ItemStack.EMPTY;
             }
-            return item == null ? ItemStack.EMPTY : new ItemStack(item, count);
+
+            ItemVariant variant = ItemVariant.tryFrom(id, data);
+            if (variant != null) return variant.stack(item, count, registries);
+            if (data != 0 && !DataValues.split(id) && !DataValues.ignoresData(id)) {
+                AddonEntities.unsupported("trade item " + id + " " + data);
+            }
+            return new ItemStack(item, count);
         }
     }
 
@@ -245,7 +252,7 @@ public record TradeTable(List<Offer> offers, List<Integer> tierExperience, Borro
             case "random_dye" -> built.holding(Platform.dyed(stack,
                 net.minecraft.world.item.DyeColor.byId(random.nextInt(DataValues.COLOURS))));
             case "random_aux_value" -> built.holding(
-                picked(stack, item, (int) between(function.get("values"))));
+                picked(stack, item, (int) between(function.get("values")), registries));
             case "exploration_map" -> {
                 String tag = LootTableDefinition.mapDestination(
                     Json.text(function, "destination", "buriedtreasure"));
@@ -268,13 +275,16 @@ public record TradeTable(List<Offer> offers, List<Integer> tierExperience, Borro
      * The trade named one Bedrock id and the roll picks which of the items Java split it into is on
      * the counter, so the whole of the change is which item the stack holds.
      */
-    private static ItemStack picked(ItemStack stack, String item, int data) {
-        Item found = DataValues.item(item, data) == null ? null : AddonItems.named(item + ":" + data);
+    private static ItemStack picked(ItemStack stack, String item, int data, RegistryAccess registries) {
+        ItemVariant variant = ItemVariant.tryFrom(item, data);
+        Item found = variant != null || DataValues.item(item, data) != null
+            ? AddonItems.named(item + ":" + data) : null;
         if (found == null) {
             AddonEntities.unsupported("trade function random_aux_value " + item + " " + data);
             return stack;
         }
-        return new ItemStack(found, stack.getCount());
+        return variant == null ? new ItemStack(found, stack.getCount())
+            : variant.stack(found, stack.getCount(), registries);
     }
 
     /**

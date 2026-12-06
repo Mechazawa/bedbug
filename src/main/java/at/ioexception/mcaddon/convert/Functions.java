@@ -2,6 +2,7 @@ package at.ioexception.mcaddon.convert;
 
 import at.ioexception.mcaddon.bedrock.behaviour.DamageCause;
 import at.ioexception.mcaddon.bedrock.behaviour.DataValues;
+import at.ioexception.mcaddon.bedrock.behaviour.ItemVariant;
 import at.ioexception.mcaddon.bedrock.hud.HudElement;
 import at.ioexception.mcaddon.McAddon;
 import at.ioexception.mcaddon.pack.BedrockPack;
@@ -606,8 +607,9 @@ public final class Functions {
     /**
      * The Java id an item argument and the data value beside it name, or null after reporting.
      *
-     * A data value picks a member of a family Java split. Anywhere else it picks a variant Java
-     * keeps inside the item, which a command line has no room for, so it is reported.
+     * A data value picks a member of a family Java split, or a variant Java keeps in a component of
+     * the stack, which is written after the id as Java's own item arguments. A value on an id with
+     * no such variant is reported. `clear` reads no value as any value, so it names no variant then.
      */
     private static String item(String name, String data, String command, Set<String> unsupported) {
         int value = data != null && NUMBER.matcher(data).matches() ? Integer.parseInt(data) : 0;
@@ -616,6 +618,9 @@ public final class Functions {
             unsupported.add("command " + command + ", which names an item Java does not have");
             return null;
         }
+
+        ItemVariant variant = data == null && command.equals("clear") ? null : ItemVariant.tryFrom(name, value);
+        if (variant != null) return java + variant.suffix();
         if (value > 0 && !DataValues.split(name)) {
             unsupported.add("command " + command + " with an item data value");
         }
