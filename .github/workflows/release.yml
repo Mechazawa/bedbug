@@ -11,6 +11,11 @@ on:
 permissions:
   contents: write
 
+env:
+  # The Minecraft versions a release builds, tests and publishes. A version Mojang has only released
+  # candidates of stays out until its full release; add it here then.
+  RELEASED: "26.1.2 26.2 26.3"
+
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -36,8 +41,17 @@ jobs:
       - name: Build and test
         run: >
           ./gradlew --no-daemon $VERSION_ARG
-          :26.1.2:assemble :26.2:assemble :26.3:assemble
+          $(for version in $RELEASED; do echo ":$version:assemble"; done)
           :26.2:checkstyleMain :26.2:test :26.2:runGameTest
+
+      # One jar path a line, which the upload and release steps read as one pattern each.
+      - name: List the jars to release
+        run: |
+          {
+            echo "JARS<<EOF"
+            for version in $RELEASED; do ls versions/$version/build/libs/*.jar; done
+            echo "EOF"
+          } >> "$GITHUB_ENV"
 
       # The tests run for the active Stonecutter version only, so 26.3's run after switching to it.
       # The switch rewrites the sources in place, which is why it comes after every other step that
@@ -58,7 +72,7 @@ jobs:
         with:
           name: mcaddon-jars
           path: |
-            versions/26.*/build/libs/*.jar
+            ${{ env.JARS }}
             dist/*.mcaddon
 
       - name: Publish the release
@@ -66,7 +80,7 @@ jobs:
         uses: softprops/action-gh-release@v2
         with:
           files: |
-            versions/26.*/build/libs/*.jar
+            ${{ env.JARS }}
             dist/bedbug-showcase.mcaddon
             dist/bedbug-test-addon.mcaddon
           body: |
@@ -85,4 +99,4 @@ jobs:
         if: startsWith(github.ref, 'refs/tags/v')
         env:
           MODRINTH_TOKEN: ${{ secrets.MODRINTH_TOKEN }}
-        run: python3 tools/release/modrinth.py --version "${GITHUB_REF_NAME#v}" versions/26.*/build/libs/*.jar
+        run: python3 tools/release/modrinth.py --version "${GITHUB_REF_NAME#v}" $JARS

@@ -495,8 +495,13 @@ public final class PackGameTests {
             return;
         }
 
+        //? if >=26.4 {
+        /*helper.assertTrue(block.defaultBlockState().getSounds()
+                .equals(java.util.Optional.of(net.minecraft.world.level.block.sounds.BlockSoundSets.GLASS)),
+        *///?} else {
         helper.assertTrue(block.defaultBlockState().getSoundType()
                 == net.minecraft.world.level.block.SoundType.GLASS,
+        //?}
             BLOCK + " names the glass sound group and does not sound like glass.");
         helper.succeed();
     }

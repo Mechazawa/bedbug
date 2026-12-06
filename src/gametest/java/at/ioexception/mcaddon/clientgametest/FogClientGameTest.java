@@ -113,7 +113,7 @@ public final class FogClientGameTest implements FabricClientGameTest {
         world.getServer().runCommand("gamemode creative @a");
         world.getServer().runCommand("execute as @p at @s run fillbiome ~-16 ~-4 ~-16 ~16 ~16 ~16 tp:glade");
         world.getServer().runCommand("execute as @p at @s run setblock ~ ~1.62 ~ water");
-        Worlds.waitForClient(context, client -> Worlds.camera(client).getFluidInCamera() == FogType.WATER,
+        Worlds.waitForClient(context, client -> Worlds.cameraMedium(client) == FogType.WATER,
             PATIENCE, () -> "the water set at the camera never reached the camera.");
         long under = context.computeOnClient(client -> client.level.getGameTime());
 
@@ -139,7 +139,7 @@ public final class FogClientGameTest implements FabricClientGameTest {
     /** Takes away the water set at the camera and what flowed from it, and waits for the camera to be out. */
     private static void dry(ClientGameTestContext context, TestSingleplayerContext world) {
         world.getServer().runCommand("execute as @p at @s run fill ~-8 ~-1 ~-8 ~8 ~3 ~8 air replace water");
-        Worlds.waitForClient(context, client -> Worlds.camera(client).getFluidInCamera() != FogType.WATER,
+        Worlds.waitForClient(context, client -> Worlds.cameraMedium(client) != FogType.WATER,
             PATIENCE, () -> "the water at the camera was taken away and the camera is still in it.");
     }
 

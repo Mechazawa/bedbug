@@ -13,62 +13,9 @@
   "entrypoints": {
     "main": [
       "at.ioexception.mcaddon.McAddon"
-    ],
+    ],${settings_entrypoints}
     "client": [
       "at.ioexception.mcaddon.client.McAddonClient"
-    ],${settings_entrypoints}
-    "fabric-gametest": [
-      "at.ioexception.mcaddon.gametest.AddonGameTests",
-      "at.ioexception.mcaddon.gametest.SurfaceGameTests",
-      "at.ioexception.mcaddon.gametest.PackGameTests",
-      "at.ioexception.mcaddon.gametest.BehaviourGameTests",
-      "at.ioexception.mcaddon.gametest.ComponentGameTests",
-      "at.ioexception.mcaddon.gametest.GoalGameTests",
-      "at.ioexception.mcaddon.gametest.IdleGoalGameTests",
-      "at.ioexception.mcaddon.gametest.RoamGoalGameTests",
-      "at.ioexception.mcaddon.gametest.PathingGameTests",
-      "at.ioexception.mcaddon.gametest.NapperGameTests",
-      "at.ioexception.mcaddon.gametest.DeathMessageGameTests",
-      "at.ioexception.mcaddon.gametest.PhysicsGameTests",
-      "at.ioexception.mcaddon.gametest.RoverGameTests",
-      "at.ioexception.mcaddon.gametest.ShirkerGameTests",
-      "at.ioexception.mcaddon.gametest.SpawnRuleGameTests",
-      "at.ioexception.mcaddon.gametest.DriftGoalGameTests",
-      "at.ioexception.mcaddon.gametest.KeeperGoalGameTests",
-      "at.ioexception.mcaddon.gametest.ItemGoalGameTests",
-      "at.ioexception.mcaddon.gametest.DigGoalGameTests",
-      "at.ioexception.mcaddon.gametest.SensorGameTests",
-      "at.ioexception.mcaddon.gametest.LookedAtGameTests",
-      "at.ioexception.mcaddon.gametest.StructureGameTests",
-      "at.ioexception.mcaddon.gametest.PlayerGameTests",
-      "at.ioexception.mcaddon.gametest.CommandGameTests",
-      "at.ioexception.mcaddon.gametest.BedrockCommandGameTests",
-      "at.ioexception.mcaddon.gametest.FeatureGameTests",
-      "at.ioexception.mcaddon.gametest.TreeFeatureGameTests",
-      "at.ioexception.mcaddon.gametest.StructureFeatureGameTests",
-      "at.ioexception.mcaddon.gametest.PermissionGameTests",
-      "at.ioexception.mcaddon.gametest.NamesGameTests",
-      "at.ioexception.mcaddon.gametest.ItemTagGameTests",
-      "at.ioexception.mcaddon.gametest.TrimGameTests",
-      "at.ioexception.mcaddon.gametest.FoalGameTests",
-      "at.ioexception.mcaddon.gametest.HagglerGameTests",
-      "at.ioexception.mcaddon.gametest.CureDecayGameTests",
-      "at.ioexception.mcaddon.gametest.PackerGameTests",
-      "at.ioexception.mcaddon.gametest.SettlerGameTests",
-      "at.ioexception.mcaddon.gametest.DwellerRoleGameTests",
-      "at.ioexception.mcaddon.gametest.ScriptGameTests",
-      "at.ioexception.mcaddon.gametest.ScriptToolGameTests",
-      "at.ioexception.mcaddon.gametest.RegistryGameTests",
-      "at.ioexception.mcaddon.gametest.ActiveAddonsGameTests",
-      "at.ioexception.mcaddon.gametest.ShapeGameTests",
-      "at.ioexception.mcaddon.gametest.BorderGameTests",
-      "at.ioexception.mcaddon.gametest.ServedArchivesGameTests",
-      "at.ioexception.mcaddon.gametest.StorageGameTests",
-      "at.ioexception.mcaddon.gametest.MojangCopyGameTests",
-      "at.ioexception.mcaddon.gametest.InteractGameTests",
-      "at.ioexception.mcaddon.gametest.SentinelGameTests",
-      "at.ioexception.mcaddon.gametest.AbacusGameTests",
-      "at.ioexception.mcaddon.gametest.RepairGameTests"
     ]
   },
   "mixins": [

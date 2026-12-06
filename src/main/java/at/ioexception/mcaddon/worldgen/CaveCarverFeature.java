@@ -136,7 +136,11 @@ public record CaveCarverFeature(Kind kind, BlockState fill, Optional<BlockState>
             boolean ground = state.is(BlockTags.BASE_STONE_OVERWORLD) || state.is(BlockTags.DIRT)
                 || state.is(Blocks.GRAVEL);
             boolean sand = state.is(BlockTags.SAND) || state.is(Blocks.SANDSTONE) || state.is(Blocks.RED_SANDSTONE);
+            //? if >=26.4 {
+            /*boolean water = state.getFluidState().is(Fluids.WATER);
+            *///?} else {
             boolean water = state.getFluidState().is(Fluids.WATER) || state.getFluidState().is(Fluids.FLOWING_WATER);
+            //?}
             return switch (this) {
                 case CAVE -> ground || sand;
                 case UNDERWATER -> ground || sand || water;

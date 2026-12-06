@@ -171,13 +171,17 @@ public final class AddonRow extends AbstractWidget {
     }
 
     @Override
+    //? if >=26.4 {
+    /*protected void extractWidgetRenderState(GuiGraphicsExtractor graphics) {
+    *///?} else {
     protected void extractWidgetRenderState(GuiGraphicsExtractor graphics, int mouseX, int mouseY,
         float partialTick) {
+    //?}
         int left = getX();
         int top = getY();
         Platform.paint(graphics, painter -> {
             painter.fill(left, top, left + width, top + height, BACKGROUND);
-            if (isHoveredOrFocused()) {
+            if (isHovered() || isFocused()) {
                 painter.fill(left, top, left + width, top + 1, OUTLINE);
                 painter.fill(left, top + height - 1, left + width, top + height, OUTLINE);
                 painter.fill(left, top, left + 1, top + height, OUTLINE);

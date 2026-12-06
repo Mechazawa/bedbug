@@ -130,7 +130,25 @@ public abstract class HudMixin {
     }
     *///?}
 
-    //? if >=26.2 {
+    //? if >=26.4 {
+    /*@WrapWithCondition(method = "extractHotbarAndDecorations", at = {
+        @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/contextualbar/ContextualBar;extractBackground("
+            + "Lnet/minecraft/client/gui/GuiGraphicsExtractor;)V"),
+        @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/contextualbar/ContextualBar;extractRenderState("
+            + "Lnet/minecraft/client/gui/GuiGraphicsExtractor;)V")})
+    private boolean mcaddon$drawsProgressBar(net.minecraft.client.gui.contextualbar.ContextualBar bar,
+        net.minecraft.client.gui.GuiGraphicsExtractor graphics) {
+        return !PlayerHud.hides(HudElement.PROGRESS_BAR);
+    }
+
+    @WrapWithCondition(method = "extractHotbarAndDecorations", at = @At(value = "INVOKE",
+        target = "Lnet/minecraft/client/gui/contextualbar/ContextualBar;extractExperienceLevel("
+            + "Lnet/minecraft/client/gui/GuiGraphicsExtractor;Lnet/minecraft/client/gui/Font;I)V"))
+    private boolean mcaddon$drawsExperienceLevel(net.minecraft.client.gui.GuiGraphicsExtractor graphics,
+        net.minecraft.client.gui.Font font, int level) {
+        return !PlayerHud.hides(HudElement.PROGRESS_BAR);
+    }
+    *///?} else if >=26.2 {
     @WrapWithCondition(method = "extractHotbarAndDecorations", at = {
         @At(value = "INVOKE", target = "Lnet/minecraft/client/gui/contextualbar/ContextualBar;extractBackground("
             + "Lnet/minecraft/client/gui/GuiGraphicsExtractor;Lnet/minecraft/client/DeltaTracker;)V"),

@@ -25,9 +25,7 @@ import at.ioexception.mcaddon.convert.ConvertedPack;
 import at.ioexception.mcaddon.platform.Platform;
 import at.ioexception.mcaddon.registry.AddonEntities;
 import com.mojang.blaze3d.platform.NativeImage;
-import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.rendertype.RenderType;
-import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.phys.AABB;
@@ -752,20 +750,11 @@ public final class AddonModels {
         }
     }
 
-    /**
-     * Hands the client an image it draws from by that id, which is how an image made while the game
-     * runs reaches a render type. 1.21.5 gave a texture a label to be known by in debugging.
-     */
+    /** Hands the client an image it draws from by that id, which is how a made image reaches a render type. */
     private static void register(Identifier id, BufferedImage image) throws IOException {
         ByteArrayOutputStream png = new ByteArrayOutputStream();
         ImageIO.write(image, "PNG", png);
-        NativeImage pixels = NativeImage.read(new ByteArrayInputStream(png.toByteArray()));
-        //? if >=1.21.5 {
-        DynamicTexture texture = new DynamicTexture(id::toString, pixels);
-        //?} else {
-        /*DynamicTexture texture = new DynamicTexture(pixels);
-        *///?}
-        Minecraft.getInstance().getTextureManager().register(id, texture);
+        MadeImages.register(id, NativeImage.read(new ByteArrayInputStream(png.toByteArray())));
     }
 
     private static Identifier identifierOf(String mapped) {

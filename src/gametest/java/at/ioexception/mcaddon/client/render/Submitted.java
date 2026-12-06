@@ -64,7 +64,7 @@ public final class Submitted {
     private final List<Model<?>> models = new ArrayList<>();
     private final List<Text> texts = new ArrayList<>();
     private final List<Integer> plates = new ArrayList<>();
-    private final List<net.minecraft.client.renderer.texture.TextureAtlasSprite> sprites = new ArrayList<>();
+    private final List<Object> mappings = new ArrayList<>();
     private int light;
 
     private static final Map<Integer, Submitted> WATCHED = new ConcurrentHashMap<>();
@@ -129,11 +129,12 @@ public final class Submitted {
 
     /**
      * Keeps a model the frame is about to draw for a watched entity, posed as it is handed to the
-     * buffer, measured from the model's own origin. A sprite is the atlas piece the model was drawn
-     * over, null where it was drawn over a whole texture.
+     * buffer, measured from the model's own origin. A mapping is what the model's texture points
+     * were moved onto, an atlas piece or from 26.4 a slot of a palette's texture, and null where the
+     * model was drawn over a whole texture.
      */
     public static void drawn(Object state, Model<?> model, RenderType renderType, int light, int overlay, int colour,
-        net.minecraft.client.renderer.texture.TextureAtlasSprite sprite) {
+        Object mapping) {
         LivingEntity entity = RenderStates.of(state);
         Submitted submitted = entity == null ? null : WATCHED.get(entity.getId());
         if (submitted == null) return;
@@ -143,12 +144,12 @@ public final class Submitted {
         recording.close();
         submitted.geometry.add(new Geometry(renderType, recording.vertices));
         submitted.models.add(model);
-        if (sprite != null) submitted.sprites.add(sprite);
+        if (mapping != null) submitted.mappings.add(mapping);
     }
 
-    /** The atlas pieces a watched entity's models were drawn over, once per time. */
-    public List<net.minecraft.client.renderer.texture.TextureAtlasSprite> sprites() {
-        return sprites;
+    /** What a watched entity's models' texture points were moved onto, once per time. */
+    public List<Object> mappings() {
+        return mappings;
     }
 
     /** Every model a watched entity was drawn with, or one frame submitted, once per time. */

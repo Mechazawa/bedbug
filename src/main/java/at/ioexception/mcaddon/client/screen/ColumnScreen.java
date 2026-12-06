@@ -50,9 +50,9 @@ abstract class ColumnScreen extends Screen {
         row = 0;
 
         StringWidget heading = addRenderableWidget(new StringWidget(title, font));
-        addRenderableOnly(column.clip());
+        Platform.addRenderable(this, column.clip());
         fill();
-        addRenderableOnly(column.unclip());
+        Platform.addRenderable(this, column.unclip());
 
         column.place(left(), WIDTH, TOP_MARGIN, height - FOOTER, row);
         column.scrollTo(scrolled);

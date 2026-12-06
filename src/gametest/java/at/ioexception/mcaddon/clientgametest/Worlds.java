@@ -76,6 +76,15 @@ final class Worlds {
         *///?}
     }
 
+    /** What the client's camera is in, as far as fog is concerned. 26.4 renamed the question. */
+    static net.minecraft.world.level.material.FogType cameraMedium(Minecraft client) {
+        //? if >=26.4 {
+        /*return camera(client).getFogType();
+        *///?} else {
+        return camera(client).getFluidInCamera();
+        //?}
+    }
+
     /** The fog the client's last frame was drawn with. */
     static FogData fog(Minecraft client) {
         //? if >=26.2 {

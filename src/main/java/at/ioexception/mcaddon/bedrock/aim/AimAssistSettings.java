@@ -63,9 +63,9 @@ public record AimAssistSettings(String presetId, TargetMode mode, float xAngle, 
         TargetMode mode = TargetMode.tryFrom(Json.text(aimAssist, "target_mode", ""));
         return new AimAssistSettings(namespaced(Json.text(aimAssist, "preset", DEFAULT_PRESET)),
             mode == null ? TargetMode.ANGLE : mode,
-            Mth.clamp(angle.size() > 0 ? angle.get(0).getAsFloat() : DEFAULT_ANGLE, MIN_ANGLE, MAX_ANGLE),
-            Mth.clamp(angle.size() > 1 ? angle.get(1).getAsFloat() : DEFAULT_ANGLE, MIN_ANGLE, MAX_ANGLE),
-            Mth.clamp((float) Json.number(aimAssist, "distance", DEFAULT_DISTANCE), MIN_DISTANCE, MAX_DISTANCE));
+            Math.clamp(angle.size() > 0 ? angle.get(0).getAsFloat() : DEFAULT_ANGLE, MIN_ANGLE, MAX_ANGLE),
+            Math.clamp(angle.size() > 1 ? angle.get(1).getAsFloat() : DEFAULT_ANGLE, MIN_ANGLE, MAX_ANGLE),
+            Math.clamp((float) Json.number(aimAssist, "distance", DEFAULT_DISTANCE), MIN_DISTANCE, MAX_DISTANCE));
     }
 
     /** A preset or a category named without a namespace is one of the game's own. */
@@ -100,7 +100,7 @@ public record AimAssistSettings(String presetId, TargetMode mode, float xAngle, 
 
         if (mode == TargetMode.DISTANCE) return length / priority;
         double facing = Vec3.directionFromRotation(xRot, yRot).dot(toPoint.scale(1 / length));
-        return Math.toDegrees(Math.acos(Mth.clamp(facing, -1, 1))) / priority;
+        return Math.toDegrees(Math.acos(Math.clamp(facing, -1, 1))) / priority;
     }
 
     /** The camera preset's own shape, which `fromCamera` reads back. */

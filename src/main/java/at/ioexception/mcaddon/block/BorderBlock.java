@@ -12,7 +12,11 @@ import net.minecraft.world.item.CreativeModeTabs;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.Block;
+//? if >=26.4 {
+/*import net.minecraft.world.level.block.sounds.BlockSoundSets;
+*///?} else {
 import net.minecraft.world.level.block.SoundType;
+//?}
 import net.minecraft.world.level.block.WallBlock;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.block.state.BlockState;
@@ -43,7 +47,11 @@ public final class BorderBlock extends WallBlock {
             .strength(-1.0F, 3600000.0F)
             .noLootTable()
             .pushReaction(Platform.IMMOVABLE)
+            //? if >=26.4 {
+            /*.sound(BlockSoundSets.STONE);
+            *///?} else {
             .sound(SoundType.STONE);
+            //?}
         Block block = Registry.register(BuiltInRegistries.BLOCK, ID, new BorderBlock(Platform.named(properties, ID)));
         Item item = Registry.register(BuiltInRegistries.ITEM, ID,
             Platform.buildBlockItem(block, new Item.Properties(), ID));

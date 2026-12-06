@@ -103,18 +103,18 @@ public final class Dialogues {
      */
     public static void registerCommand(CommandDispatcher<CommandSourceStack> dispatcher) {
         dispatcher.register(Commands.literal("dialogue")
-            .requires(source -> Platform.allowedAt(source, 1))
+            .requires(Platform.requiring(1))
             .then(Commands.literal("open")
-                .then(Commands.argument("npc", EntityArgument.entity())
-                    .then(Commands.argument("player", EntityArgument.players())
+                .then(BedrockTree.argument("npc", EntityArgument.entity())
+                    .then(BedrockTree.argument("player", EntityArgument.players())
                         .executes(command -> open(command, null))
-                        .then(Commands.argument("scene", StringArgumentType.string())
+                        .then(BedrockTree.argument("scene", StringArgumentType.string())
                             .suggests(Dialogues::suggestScenes)
                             .executes(command -> open(command,
                                 StringArgumentType.getString(command, "scene")))))))
             .then(Commands.literal("change")
-                .then(Commands.argument("npc", EntityArgument.entities())
-                    .then(Commands.argument("scene", StringArgumentType.string())
+                .then(BedrockTree.argument("npc", EntityArgument.entities())
+                    .then(BedrockTree.argument("scene", StringArgumentType.string())
                         .suggests(Dialogues::suggestScenes)
                         .executes(Dialogues::change)))));
     }

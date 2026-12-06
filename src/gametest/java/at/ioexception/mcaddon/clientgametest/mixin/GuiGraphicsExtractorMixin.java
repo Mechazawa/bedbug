@@ -1,7 +1,9 @@
 package at.ioexception.mcaddon.clientgametest.mixin;
 
 import at.ioexception.mcaddon.clientgametest.Drawn;
-//? if >=26.3 {
+//? if >=26.4 {
+/*import net.minecraft.client.gui.GuiPipeline;
+*///?} elif >=26.3 {
 /*import com.mojang.renderpearl.api.pipeline.RenderPipeline;
 *///?} else {
 import com.mojang.blaze3d.pipeline.RenderPipeline;
@@ -20,15 +22,22 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
  */
 @Mixin(GuiGraphicsExtractor.class)
 public abstract class GuiGraphicsExtractorMixin {
-    //? if >=26.3 {
+    //? if >=26.4 {
+    /*@Inject(method = "blitSprite(Lnet/minecraft/client/gui/GuiPipeline;"
+        + "Lnet/minecraft/resources/Identifier;IIII)V", at = @At("HEAD"))
+    private void mcaddon$recordSprite(GuiPipeline pipeline, Identifier sprite, int x, int y, int width, int height,
+        CallbackInfo info) {
+    *///?} elif >=26.3 {
     /*@Inject(method = "blitSprite(Lcom/mojang/renderpearl/api/pipeline/RenderPipeline;"
         + "Lnet/minecraft/resources/Identifier;IIII)V", at = @At("HEAD"))
+    private void mcaddon$recordSprite(RenderPipeline pipeline, Identifier sprite, int x, int y, int width, int height,
+        CallbackInfo info) {
     *///?} else {
     @Inject(method = "blitSprite(Lcom/mojang/blaze3d/pipeline/RenderPipeline;"
         + "Lnet/minecraft/resources/Identifier;IIII)V", at = @At("HEAD"))
-    //?}
     private void mcaddon$recordSprite(RenderPipeline pipeline, Identifier sprite, int x, int y, int width, int height,
         CallbackInfo info) {
+    //?}
         Drawn.record(sprite);
     }
 

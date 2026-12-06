@@ -2868,8 +2868,11 @@ public final class BehaviourGameTests {
         Entity spawned = Platform.createMob(type, level);
         BlockPos at = helper.absolutePos(where);
         Platform.placeAt(spawned, at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0f, 0f);
-        level.addFreshEntity(spawned);
         helper.assertTrue(spawned instanceof AddonEntity, identifier + " is not an add-on entity.");
+        // A mob is made facing a random way, and placing it turns only its yaw, not its head or body.
+        ((AddonEntity) spawned).setYHeadRot(0f);
+        ((AddonEntity) spawned).setYBodyRot(0f);
+        level.addFreshEntity(spawned);
         // Still, so a test the server ticks keeps its subject inside the structure.
         ((AddonEntity) spawned).setNoAi(true);
         return (AddonEntity) spawned;

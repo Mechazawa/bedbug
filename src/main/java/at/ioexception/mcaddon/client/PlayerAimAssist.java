@@ -7,7 +7,6 @@ import net.minecraft.client.CameraType;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.Identifier;
-import net.minecraft.util.Mth;
 import net.minecraft.world.phys.AABB;
 import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.EntityHitResult;
@@ -65,8 +64,8 @@ public final class PlayerAimAssist {
 
         Vec3 eye = client.player.getEyePosition();
         AABB box = target instanceof EntityHitResult hit ? hit.getEntity().getBoundingBox() : null;
-        Vec3 nearest = box == null ? target.getLocation() : new Vec3(Mth.clamp(eye.x, box.minX, box.maxX),
-            Mth.clamp(eye.y, box.minY, box.maxY), Mth.clamp(eye.z, box.minZ, box.maxZ));
+        Vec3 nearest = box == null ? target.getLocation() : new Vec3(Math.clamp(eye.x, box.minX, box.maxX),
+            Math.clamp(eye.y, box.minY, box.maxY), Math.clamp(eye.z, box.minZ, box.maxZ));
         if (nearest.distanceTo(eye) > Platform.interactionRange(client.player, box != null)) return;
 
         client.hitResult = target;

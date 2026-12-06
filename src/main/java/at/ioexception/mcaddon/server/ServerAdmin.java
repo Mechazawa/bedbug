@@ -45,12 +45,12 @@ public final class ServerAdmin {
 
     public static void registerCommand(CommandDispatcher<CommandSourceStack> dispatcher) {
         dispatcher.register(Commands.literal("save")
-            .requires(source -> Platform.allowedAt(source, 4))
+            .requires(Platform.requiring(4))
             .then(Commands.literal("query").executes(ServerAdmin::query)));
 
         dispatcher.register(Commands.literal("setmaxplayers")
-            .requires(source -> Platform.allowedAt(source, 3))
-            .then(Commands.argument("maxPlayers", IntegerArgumentType.integer())
+            .requires(Platform.requiring(3))
+            .then(BedrockTree.argument("maxPlayers", IntegerArgumentType.integer())
                 .executes(ServerAdmin::limitPlayers)));
 
         dispatcher.register(Commands.literal("packstack")
@@ -58,16 +58,16 @@ public final class ServerAdmin {
             .then(stack("client")));
 
         LiteralCommandNode<CommandSourceStack> permission = dispatcher.register(Commands.literal("permission")
-            .requires(source -> Platform.allowedAt(source, 2))
+            .requires(Platform.requiring(2))
             .then(Commands.literal("list").executes(ServerAdmin::listOperators))
             .then(Commands.literal("reload").executes(ServerAdmin::reloadOperators))
             .then(Commands.literal("set")
-                .then(Commands.argument("player", EntityArgument.players())
+                .then(BedrockTree.argument("player", EntityArgument.players())
                     .then(Commands.literal("operator").executes(command -> setLevel(command, true, false)))
                     .then(Commands.literal("member").executes(command -> setLevel(command, false, false)))
                     .then(Commands.literal("visitor").executes(command -> setLevel(command, false, true))))));
         dispatcher.register(Commands.literal("ops")
-            .requires(source -> Platform.allowedAt(source, 2))
+            .requires(Platform.requiring(2))
             .redirect(permission));
     }
 

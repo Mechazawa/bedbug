@@ -3,7 +3,6 @@ package at.ioexception.mcaddon.bedrock.camera;
 import at.ioexception.mcaddon.util.Json;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
-import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.phys.Vec3;
@@ -34,7 +33,7 @@ public record CameraOrbit(float radius, float viewX, float viewY, Vec3 entityOff
         float[] view = Vectors.pair(body.get("view_offset"));
         Vec3 offset = Vectors.read(body.get("entity_offset"));
         return new CameraOrbit(
-            Mth.clamp((float) Json.number(body, "radius", radius), NEAREST, FURTHEST),
+            Math.clamp((float) Json.number(body, "radius", radius), NEAREST, FURTHEST),
             view == null ? viewX : view[0], view == null ? viewY : view[1],
             offset == null ? entityOffset : offset,
             body.has("starting_rot_x") ? Float.valueOf((float) Json.number(body, "starting_rot_x", 0)) : startXRot,

@@ -1706,7 +1706,7 @@ public class AddonEntity extends PathfinderMob
             if (random.nextDouble() < Goals.number(body, "target_teleport_chance", 1)) {
                 net.minecraft.world.phys.Vec3 towards =
                     target.position().subtract(position()).normalize().scale(reach);
-                Platform.randomTeleport(this, getX() + towards.x, getY() + towards.y, getZ() + towards.z);
+                jumpTo(getX() + towards.x, getY() + towards.y, getZ() + towards.z);
             }
             return;
         }
@@ -1733,7 +1733,18 @@ public class AddonEntity extends PathfinderMob
         double x = getX() + (random.nextDouble() - 0.5) * cube.x;
         double y = getY() + (random.nextDouble() - 0.5) * cube.y;
         double z = getZ() + (random.nextDouble() - 0.5) * cube.z;
-        return Platform.randomTeleport(this, x, y, z);
+        return jumpTo(x, y, z);
+    }
+
+    /**
+     * Java's enderman jump, which drops from a target to the first block below it that stops
+     * movement. Java starts that search under the block the target lies in, so a target inside a
+     * floor one block thick dropped through it to the ground below. Such a target lands on the block.
+     */
+    private boolean jumpTo(double x, double y, double z) {
+        net.minecraft.core.BlockPos inside = net.minecraft.core.BlockPos.containing(x, y, z);
+        double landing = Platform.blocksMotion(level().getBlockState(inside)) ? inside.getY() + 1 : y;
+        return Platform.randomTeleport(this, x, landing, z);
     }
 
     /**
@@ -1910,7 +1921,7 @@ public class AddonEntity extends PathfinderMob
         if (lock == null || !lock.isJsonPrimitive() || !lock.getAsJsonPrimitive().isNumber()) return;
 
         float off = net.minecraft.util.Mth.wrapDegrees(passenger.getYRot() - facing);
-        float kept = net.minecraft.util.Mth.clamp(off, -lock.getAsFloat(), lock.getAsFloat());
+        float kept = Math.max(-lock.getAsFloat(), Math.min(off, lock.getAsFloat()));
         passenger.yRotO += kept - off;
         passenger.setYRot(passenger.getYRot() + kept - off);
         passenger.setYHeadRot(passenger.getYRot());
@@ -6166,10 +6177,29 @@ public class AddonEntity extends PathfinderMob
      * Bedrock lists the effects by their own names, which carry no namespace, so both spellings are
      * compared against the effect Java is about to apply.
      */
+    //? if >=26.4 {
+    /*@Override
+    public boolean addEffect(net.minecraft.world.effect.MobEffectInstance effect,
+        net.minecraft.world.entity.Entity source) {
+        return !immuneTo(effect) && super.addEffect(effect, source);
+    }
+
+    @Override
+    public void forceAddEffect(net.minecraft.world.effect.MobEffectInstance effect,
+        net.minecraft.world.entity.Entity source) {
+        if (!immuneTo(effect)) super.forceAddEffect(effect, source);
+    }
+
+    /^* From 26.4 the game's own question is final, so the two ways an effect lands ask this first. ^/
+    private boolean immuneTo(net.minecraft.world.effect.MobEffectInstance effect) {
+        com.google.gson.JsonObject component = liveComponent("minecraft:mob_effect_immunity");
+        if (component == null) return false;
+    *///?} else {
     @Override
     public boolean canBeAffected(net.minecraft.world.effect.MobEffectInstance effect) {
         com.google.gson.JsonObject component = liveComponent("minecraft:mob_effect_immunity");
         if (component == null) return super.canBeAffected(effect);
+    //?}
 
         String id = Platform.effectId(effect);
         for (com.google.gson.JsonElement named
@@ -6177,9 +6207,15 @@ public class AddonEntity extends PathfinderMob
             if (!named.isJsonPrimitive()) continue;
 
             String wanted = named.getAsString();
+            //? if >=26.4 {
+            /*if (wanted.equals(id) || ("minecraft:" + wanted).equals(id)) return true;
+        }
+        return false;
+            *///?} else {
             if (wanted.equals(id) || ("minecraft:" + wanted).equals(id)) return false;
         }
         return super.canBeAffected(effect);
+            //?}
     }
 
     /**

@@ -135,7 +135,7 @@ public final class ServerIdentity {
 
     public static void registerCommand(CommandDispatcher<CommandSourceStack> dispatcher) {
         dispatcher.register(Commands.literal("serveridentity")
-            .requires(source -> Platform.allowedAt(source, 4))
+            .requires(Platform.requiring(4))
             .then(Commands.literal("save").executes(ServerIdentity::save))
             .then(Commands.literal("delete").executes(ServerIdentity::delete))
             .then(Commands.literal("status").executes(ServerIdentity::status)));

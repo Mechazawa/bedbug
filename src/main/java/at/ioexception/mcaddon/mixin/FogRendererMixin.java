@@ -33,14 +33,24 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public abstract class FogRendererMixin {
     //? if >=26 {
     @Inject(method = "setupFog", at = @At("RETURN"))
+    //? if >=26.4 {
+    /*private void mcaddon$paintAddonFog(Camera camera, int renderDistance, DeltaTracker delta,
+        float skyDarken, ClientLevel level, boolean bossFog, CallbackInfoReturnable<FogData> info) {
+    *///?} else {
     private void mcaddon$paintAddonFog(Camera camera, int renderDistance, DeltaTracker delta,
         float skyDarken, ClientLevel level, CallbackInfoReturnable<FogData> info) {
+    //?}
         FogData data = info.getReturnValue();
         FogDefinition.Medium drawn = new FogDefinition.Medium(data.color.x(), data.color.y(),
             data.color.z(), data.environmentalStart, data.environmentalEnd, false);
         boolean fireResistant = camera.entity() instanceof LivingEntity living
             && living.hasEffect(MobEffects.FIRE_RESISTANCE);
-        FogDefinition.Medium paint = PlayerFog.paint(camera.getFluidInCamera(), level,
+        //? if >=26.4 {
+        /*net.minecraft.world.level.material.FogType medium = camera.getFogType();
+        *///?} else {
+        net.minecraft.world.level.material.FogType medium = camera.getFluidInCamera();
+        //?}
+        FogDefinition.Medium paint = PlayerFog.paint(medium, level,
             camera.blockPosition(), fireResistant, level.getRainLevel(delta.getGameTimeDeltaPartialTick(false)),
             drawn);
         if (paint == null) return;

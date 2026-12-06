@@ -54,7 +54,6 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.trading.Merchant;
 import net.minecraft.world.level.GameType;
-import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate;
 import net.minecraft.world.scores.Objective;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.Property;
@@ -1164,9 +1163,8 @@ public final class ScriptBridge {
         Identifier id = structureId(structure);
         if (level == null || id == null) return false;
 
-        StructureTemplate template = Platform.structureTemplates(server).getOrCreate(id);
-        Platform.fillFromWorld(template, level, new BlockPos(x, y, z),
-            new net.minecraft.core.Vec3i(width, height, depth), false);
+        Platform.storeTemplate(Platform.structureTemplates(server), id, Platform.captured(level,
+            new BlockPos(x, y, z), new net.minecraft.core.Vec3i(width, height, depth), false));
         return Platform.structureTemplates(server).save(id);
     }
 

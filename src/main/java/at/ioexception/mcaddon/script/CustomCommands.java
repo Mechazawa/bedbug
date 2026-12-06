@@ -63,7 +63,7 @@ public final class CustomCommands {
 
         int permission = command.has("permissionLevel") ? command.get("permissionLevel").getAsInt() : 0;
         LiteralArgumentBuilder<CommandSourceStack> literal = Commands.literal(name)
-            .requires(source -> at.ioexception.mcaddon.platform.Platform.allowedAt(source, permission));
+            .requires(at.ioexception.mcaddon.platform.Platform.requiring(permission));
 
         // Every prefix of the argument list is executable, which is what makes the optional ones
         // optional without declaring the command several times over.
@@ -73,7 +73,7 @@ public final class CustomCommands {
         for (int at = all.size() - 1; at >= 0; at--) {
             JsonObject parameter = all.get(at);
             RequiredArgumentBuilder<CommandSourceStack, ?> argument =
-                Commands.argument(Json.text(parameter, "name", "arg" + at), type(parameter));
+                BedrockTree.argument(Json.text(parameter, "name", "arg" + at), type(parameter));
 
             int count = at + 1;
             if (count >= mandatory.size()) {

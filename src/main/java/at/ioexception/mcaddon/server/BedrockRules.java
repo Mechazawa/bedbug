@@ -87,7 +87,7 @@ public final class BedrockRules {
 
     public static void registerCommand(CommandDispatcher<CommandSourceStack> dispatcher) {
         LiteralArgumentBuilder<CommandSourceStack> gamerule = Commands.literal("gamerule")
-            .requires(source -> Platform.allowedAt(source, 1));
+            .requires(Platform.requiring(1));
         for (String rule : DEFAULTS.keySet()) {
             gamerule.then(Commands.literal(rule)
                 .executes(command -> {
@@ -95,7 +95,7 @@ public final class BedrockRules {
                     command.getSource().sendSuccess(() -> Component.literal(rule + " = " + on), false);
                     return on ? 1 : 0;
                 })
-                .then(Commands.argument("value", BoolArgumentType.bool())
+                .then(BedrockTree.argument("value", BoolArgumentType.bool())
                     .executes(command -> {
                         boolean on = BoolArgumentType.getBool(command, "value");
                         set(command.getSource().getServer(), rule, on);

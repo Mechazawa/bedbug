@@ -44,8 +44,12 @@ public class AddonWaterloggedBlock extends AddonBlock implements SimpleWaterlogg
 
     @Override
     public FluidState getFluidState(BlockState state) {
-        return state.getValue(BlockStateProperties.WATERLOGGED)
-            ? Fluids.WATER.getSource(false) : super.getFluidState(state);
+        if (!state.getValue(BlockStateProperties.WATERLOGGED)) return super.getFluidState(state);
+        //? if >=26.4 {
+        /*return Fluids.WATER.getSource();
+        *///?} else {
+        return Fluids.WATER.getSource(false);
+        //?}
     }
 
     @Override

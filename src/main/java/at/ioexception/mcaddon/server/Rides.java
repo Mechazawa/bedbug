@@ -39,24 +39,24 @@ public final class Rides {
 
     public static void registerCommand(CommandDispatcher<CommandSourceStack> dispatcher) {
         dispatcher.register(Commands.literal("ride")
-            .requires(source -> Platform.allowedAt(source, 1))
-            .then(Commands.argument("targets", EntityArgument.entities())
+            .requires(Platform.requiring(1))
+            .then(BedrockTree.argument("targets", EntityArgument.entities())
                 .then(Commands.literal("start_riding")
-                    .then(Commands.argument("ride", EntityArgument.entity())
+                    .then(BedrockTree.argument("ride", EntityArgument.entity())
                         .executes(command -> startRiding(command, false, Fill.UNTIL_FULL))
                         .then(teleportRule("teleport_ride", true))
                         .then(teleportRule("teleport_rider", false))))
                 .then(Commands.literal("stop_riding").executes(Rides::stopRiding))
                 .then(Commands.literal("evict_riders").executes(Rides::evictRiders))
                 .then(Commands.literal("summon_rider")
-                    .then(Commands.argument("entityType", IdentifierArgument.id())
+                    .then(BedrockTree.argument("entityType", IdentifierArgument.id())
                         .executes(Rides::summonRider)
-                        .then(Commands.argument("spawnEvent", BasicString.basicString())
+                        .then(BedrockTree.argument("spawnEvent", BasicString.basicString())
                             .executes(Rides::summonRider)
-                            .then(Commands.argument("nameTag", BasicString.basicString())
+                            .then(BedrockTree.argument("nameTag", BasicString.basicString())
                                 .executes(Rides::summonRider)))))
                 .then(Commands.literal("summon_ride")
-                    .then(Commands.argument("entityType", IdentifierArgument.id())
+                    .then(BedrockTree.argument("entityType", IdentifierArgument.id())
                         .executes(command -> summonRide(command, Rule.REASSIGN_RIDES))
                         .then(rideRule("reassign_rides", Rule.REASSIGN_RIDES))
                         .then(rideRule("no_ride_change", Rule.NO_RIDE_CHANGE))
@@ -75,9 +75,9 @@ public final class Rides {
     private static LiteralArgumentBuilder<CommandSourceStack> rideRule(String word, Rule rule) {
         return Commands.literal(word)
             .executes(command -> summonRide(command, rule))
-            .then(Commands.argument("spawnEvent", BasicString.basicString())
+            .then(BedrockTree.argument("spawnEvent", BasicString.basicString())
                 .executes(command -> summonRide(command, rule))
-                .then(Commands.argument("nameTag", BasicString.basicString())
+                .then(BedrockTree.argument("nameTag", BasicString.basicString())
                     .executes(command -> summonRide(command, rule))));
     }
 

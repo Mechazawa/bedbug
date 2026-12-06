@@ -71,15 +71,17 @@ public final class StructureCommand {
      * optional from the end.
      */
     public static void registerCommand(CommandDispatcher<CommandSourceStack> dispatcher) {
-        CommandNode<CommandSourceStack> seed = Commands.argument("seed", BasicString.basicString())
+        CommandNode<CommandSourceStack> seed = BedrockTree.argument("seed", BasicString.basicString())
             .executes(StructureCommand::load).build();
-        CommandNode<CommandSourceStack> integrity = Commands.argument("integrity", FloatArgumentType.floatArg(0, 100))
+        CommandNode<CommandSourceStack> integrity =
+            BedrockTree.argument("integrity", FloatArgumentType.floatArg(0, 100))
             .executes(StructureCommand::load).then(seed).build();
-        CommandNode<CommandSourceStack> waterlogged = Commands.argument("waterlogged", BoolArgumentType.bool())
+        CommandNode<CommandSourceStack> waterlogged = BedrockTree.argument("waterlogged", BoolArgumentType.bool())
             .executes(StructureCommand::load).then(integrity).build();
-        CommandNode<CommandSourceStack> includeBlocks = Commands.argument("includeBlocks", BoolArgumentType.bool())
+        CommandNode<CommandSourceStack> includeBlocks = BedrockTree.argument("includeBlocks", BoolArgumentType.bool())
             .executes(StructureCommand::load).then(waterlogged).build();
-        CommandNode<CommandSourceStack> includeEntities = Commands.argument("includeEntities", BoolArgumentType.bool())
+        CommandNode<CommandSourceStack> includeEntities =
+            BedrockTree.argument("includeEntities", BoolArgumentType.bool())
             .executes(StructureCommand::load).then(includeBlocks).build();
 
         CommandNode<CommandSourceStack>[] mirrorNodes = MIRRORS.keySet().stream().map(name -> {
@@ -87,12 +89,12 @@ public final class StructureCommand {
                 .executes(StructureCommand::load).then(includeEntities);
             ANIMATIONS.keySet().forEach(animation -> mirror.then(Commands.literal(animation)
                 .executes(StructureCommand::load)
-                .then(Commands.argument("animationSeconds", FloatArgumentType.floatArg(0))
+                .then(BedrockTree.argument("animationSeconds", FloatArgumentType.floatArg(0))
                     .executes(StructureCommand::load).then(includeEntities))));
             return mirror.build();
         }).toArray(CommandNode[]::new);
 
-        var to = Commands.argument("to", BlockPosArgument.blockPos()).executes(StructureCommand::load);
+        var to = BedrockTree.argument("to", BlockPosArgument.blockPos()).executes(StructureCommand::load);
         ROTATIONS.keySet().forEach(name -> {
             LiteralArgumentBuilder<CommandSourceStack> rotation =
                 Commands.literal(name).executes(StructureCommand::load);
@@ -100,25 +102,25 @@ public final class StructureCommand {
             to.then(rotation);
         });
 
-        CommandNode<CommandSourceStack> savedBlocks = Commands.argument("includeBlocks", BoolArgumentType.bool())
+        CommandNode<CommandSourceStack> savedBlocks = BedrockTree.argument("includeBlocks", BoolArgumentType.bool())
             .executes(StructureCommand::save).build();
-        var corners = Commands.argument("to", BlockPosArgument.blockPos()).executes(StructureCommand::save)
+        var corners = BedrockTree.argument("to", BlockPosArgument.blockPos()).executes(StructureCommand::save)
             .then(Commands.literal("disk").executes(StructureCommand::save))
             .then(Commands.literal("memory").executes(StructureCommand::save))
-            .then(Commands.argument("includeEntities", BoolArgumentType.bool())
+            .then(BedrockTree.argument("includeEntities", BoolArgumentType.bool())
                 .executes(StructureCommand::save)
                 .then(Commands.literal("disk").executes(StructureCommand::save).then(savedBlocks))
                 .then(Commands.literal("memory").executes(StructureCommand::save).then(savedBlocks)));
 
         dispatcher.register(Commands.literal("structure")
-            .requires(source -> Platform.allowedAt(source, 1))
+            .requires(Platform.requiring(1))
             .then(Commands.literal("save")
-                .then(Commands.argument("name", StringArgumentType.string())
-                    .then(Commands.argument("from", BlockPosArgument.blockPos()).then(corners))))
+                .then(BedrockTree.argument("name", StringArgumentType.string())
+                    .then(BedrockTree.argument("from", BlockPosArgument.blockPos()).then(corners))))
             .then(Commands.literal("load")
-                .then(Commands.argument("name", StringArgumentType.string()).then(to)))
+                .then(BedrockTree.argument("name", StringArgumentType.string()).then(to)))
             .then(Commands.literal("delete")
-                .then(Commands.argument("name", StringArgumentType.string())
+                .then(BedrockTree.argument("name", StringArgumentType.string())
                     .executes(StructureCommand::delete))));
     }
 
@@ -139,14 +141,14 @@ public final class StructureCommand {
             Math.abs(from.getY() - to.getY()) + 1, Math.abs(from.getZ() - to.getZ()) + 1);
 
         StructureTemplateManager manager = Platform.structureTemplates(command.getSource().getServer());
-        StructureTemplate template = manager.getOrCreate(id);
-        Platform.fillFromWorld(template, command.getSource().getLevel(), corner, size,
+        StructureTemplate template = Platform.captured(command.getSource().getLevel(), corner, size,
             flag(command, "includeEntities", true));
         if (!flag(command, "includeBlocks", true)) {
             CompoundTag saved = template.save(new CompoundTag());
             saved.put("blocks", new ListTag());
-            Platform.loadTemplate(template, saved);
+            template = Platform.templateOf(saved);
         }
+        Platform.storeTemplate(manager, id, template);
         if (typed(command, "disk") && !manager.save(id)) return failed(command, "The structure could not be written.");
 
         command.getSource().sendSuccess(() -> Component.literal("Saved the structure " + id + "."), true);

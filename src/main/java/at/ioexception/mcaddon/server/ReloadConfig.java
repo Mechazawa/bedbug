@@ -18,7 +18,7 @@ public final class ReloadConfig {
 
     public static void registerCommand(CommandDispatcher<CommandSourceStack> dispatcher) {
         dispatcher.register(Commands.literal("reloadconfig")
-            .requires(source -> Platform.allowedAt(source, 4))
+            .requires(Platform.requiring(4))
             .executes(command -> {
                 ScriptHost scripts = ServerHooks.scripts();
                 if (scripts != null) scripts.config().reload();

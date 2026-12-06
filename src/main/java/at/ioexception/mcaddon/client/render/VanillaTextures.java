@@ -4,7 +4,6 @@ import at.ioexception.mcaddon.McAddon;
 import at.ioexception.mcaddon.platform.Platform;
 import com.mojang.blaze3d.platform.NativeImage;
 import net.minecraft.client.Minecraft;
-import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.resources.Identifier;
 
 import java.io.IOException;
@@ -71,7 +70,7 @@ final class VanillaTextures {
             NativeImage sign = new NativeImage(64, 32, true);
             SIGN_FACES.forEach(face -> source.copyRect(sign, face.fromX(), face.fromY(), face.x(), face.y(),
                 face.width(), face.height(), false, face.flipped()));
-            client.getTextureManager().register(composed, new DynamicTexture(composed::toString, sign));
+            MadeImages.register(composed, sign);
             return composed;
         } catch (IOException missing) {
             return null;

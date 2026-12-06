@@ -19,7 +19,6 @@ import net.minecraft.client.gui.components.StringWidget;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
-import net.minecraft.util.Mth;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -169,7 +168,7 @@ public final class AddonFormScreen extends Screen {
         // screen draws nothing of its own title. It stays put while the rest scrolls under it.
         StringWidget heading = addRenderableWidget(new StringWidget(left, 0, WIDGET_WIDTH, LINE_HEIGHT,
             heading(description), font));
-        addRenderableOnly(column.clip());
+        Platform.addRenderable(this, column.clip());
 
         for (JsonObject widget : elements()) {
             String type = Json.text(widget, "type", "label");
@@ -191,7 +190,7 @@ public final class AddonFormScreen extends Screen {
                     List<String> options = new ArrayList<>();
                     for (JsonElement option : Json.list(widget, "options")) options.add(option.getAsString());
                     if (options.isEmpty()) options.add("");
-                    widget.addProperty(VALUE, Mth.clamp((int) Json.number(widget, VALUE, 0), 0, options.size() - 1));
+                    widget.addProperty(VALUE, Math.clamp((int) Json.number(widget, VALUE, 0), 0, options.size() - 1));
 
                     drawn = Button.builder(Component.literal(text + ": " + options.get(widget.get(VALUE).getAsInt())),
                         button -> {
@@ -248,7 +247,7 @@ public final class AddonFormScreen extends Screen {
                 .bounds(left, 0, WIDGET_WIDTH, 20).build(), row));
             row += ROW_HEIGHT;
         }
-        addRenderableOnly(column.unclip());
+        Platform.addRenderable(this, column.unclip());
 
         int top = Math.max(TOP_MARGIN, (height - row) / 2);
         column.place(left, WIDGET_WIDTH, top, Math.min(height - BOTTOM_MARGIN, top + row), row);
@@ -277,7 +276,8 @@ public final class AddonFormScreen extends Screen {
                     font.lineHeight,
                     Component.literal(text).withStyle(style -> style.withColor(control.colour())), font));
             }
-            case "image" -> addRenderableOnly(Platform.renderable(painter -> PackUi.drawImage(painter, control)));
+            case "image" -> Platform.addRenderable(this,
+                Platform.renderable(painter -> PackUi.drawImage(painter, control)));
             case "button" -> {
                 JsonObject element = form.element(control.index());
                 Button unseen = Button.builder(Component.empty(), button -> pressItem(element))
@@ -440,7 +440,7 @@ public final class AddonFormScreen extends Screen {
         lines.add(Json.text(element, "tooltip", ""));
         List<JsonElement> descriptions = Json.list(element, "descriptions");
         if (element.has(VALUE) && element.get(VALUE).isJsonPrimitive() && !descriptions.isEmpty()) {
-            int chosen = Mth.clamp(element.get(VALUE).getAsInt(), 0, descriptions.size() - 1);
+            int chosen = Math.clamp(element.get(VALUE).getAsInt(), 0, descriptions.size() - 1);
             lines.add(descriptions.get(chosen).getAsString());
         }
 

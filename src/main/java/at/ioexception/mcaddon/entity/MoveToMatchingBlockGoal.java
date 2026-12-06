@@ -229,8 +229,12 @@ public final class MoveToMatchingBlockGoal extends MoveToBlockGoal {
     /** `minecraft:behavior.move_to_lava`, which a pack gives to something that lives in it. */
     public static MoveToMatchingBlockGoal lava(PathfinderMob mob, JsonObject component) {
         return new MoveToMatchingBlockGoal(mob, component,
+            //? if >=26.4 {
+            /*state -> state.getFluidState().is(Fluids.LAVA), null);
+            *///?} else {
             state -> state.getFluidState().is(Fluids.LAVA)
                 || state.getFluidState().is(Fluids.FLOWING_LAVA), null);
+            //?}
     }
 
     /** `minecraft:behavior.move_to_water`, which looks as far for water as its pack says. */

@@ -152,9 +152,18 @@ public final class TradeClientGameTest implements FabricClientGameTest {
     }
 
     /** The screen's trade buttons, top to bottom, which is the order of the offers they stand for. */
+    /** The screen's buttons, those inside a scrolling list of them included, as 26.4 holds the offers. */
     private static List<Button> tradeButtons(Minecraft client) {
-        return Platform.currentScreen().children().stream()
+        return Platform.currentScreen().children().stream().flatMap(TradeClientGameTest::within)
             .filter(Button.class::isInstance).map(Button.class::cast).toList();
+    }
+
+    private static java.util.stream.Stream<net.minecraft.client.gui.components.events.GuiEventListener> within(
+        net.minecraft.client.gui.components.events.GuiEventListener listener) {
+        return java.util.stream.Stream.concat(java.util.stream.Stream.of(listener),
+            listener instanceof net.minecraft.client.gui.components.events.ContainerEventHandler container
+                ? container.children().stream().flatMap(TradeClientGameTest::within)
+                : java.util.stream.Stream.empty());
     }
 
     private static String describe(MerchantOffer offer) {

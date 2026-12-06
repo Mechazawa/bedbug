@@ -4,14 +4,19 @@ import at.ioexception.mcaddon.platform.Platform;
 import at.ioexception.mcaddon.registry.AddonEntities;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.level.block.Block;
+//? if >=26.4 {
+/*import net.minecraft.resources.ResourceKey;
+import net.minecraft.world.level.block.sounds.BlockSoundSet;
+*///?} else {
 import net.minecraft.world.level.block.SoundType;
+//?}
 
 import java.util.Map;
 
 /**
  * The sound a block makes, from the group `blocks.json` names it by.
  *
- * Bedrock keeps a table of groups and Java keeps a `SoundType` per block, and the two hold the same
+ * Bedrock keeps a table of groups and Java keeps a sound set per block, and the two hold the same
  * sounds under different names. Rather than pairing a hundred group names with a hundred Java
  * constants, a group is answered by the vanilla block Java already gives that sound to: `stone` is
  * the sound of stone, so the block named `stone` carries the answer. Most groups are named after
@@ -61,7 +66,11 @@ public final class BlockSounds {
      * pack defined for itself in `sounds.json`, which names sound events rather than a Java sound
      * type. Either way the block keeps the sound its material gives it and the group is named.
      */
+    //? if >=26.4 {
+    /*public static ResourceKey<BlockSoundSet> of(String group) {
+    *///?} else {
     public static SoundType of(String group) {
+    //?}
         if (group == null) return null;
 
         Block block = blockNamed(NAMED_AFTER.getOrDefault(group, group));
@@ -70,7 +79,11 @@ public final class BlockSounds {
             AddonEntities.unsupported("blocks.json sound group " + group);
             return null;
         }
+        //? if >=26.4 {
+        /*return block.defaultBlockState().getSounds().orElse(null);
+        *///?} else {
         return block.defaultBlockState().getSoundType();
+        //?}
     }
 
     private static Block blockNamed(String name) {

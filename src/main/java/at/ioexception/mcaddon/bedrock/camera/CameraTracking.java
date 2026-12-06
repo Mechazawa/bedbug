@@ -61,9 +61,10 @@ public record CameraTracking(float rotationSpeed, boolean snapToTarget, float le
         if (reached && inside) {
             goal = wanted;
         } else if (continueTargeting) {
-            float yaw = turnsFreely() ? wanted.yRot() : initial.yRot() + Mth.clamp(yawOff, -leftLimit, rightLimit);
+            float yaw = turnsFreely() ? wanted.yRot()
+                : initial.yRot() + Math.max(-leftLimit, Math.min(yawOff, rightLimit));
             goal = new CameraPlacement(current.position(),
-                HORIZON - Mth.clamp(elevation, lowestLimit, highestLimit), yaw, current.detached());
+                HORIZON - Math.max(lowestLimit, Math.min(elevation, highestLimit)), yaw, current.detached());
         } else {
             goal = new CameraPlacement(current.position(), initial.xRot(), initial.yRot(), current.detached());
         }
@@ -71,8 +72,8 @@ public record CameraTracking(float rotationSpeed, boolean snapToTarget, float le
         if (rotationSpeed <= 0f || (snapToTarget && first)) return goal;
         float step = rotationSpeed * seconds;
         return new CameraPlacement(current.position(),
-            current.xRot() + Mth.clamp(goal.xRot() - current.xRot(), -step, step),
-            current.yRot() + Mth.clamp(Mth.wrapDegrees(goal.yRot() - current.yRot()), -step, step),
+            current.xRot() + Math.clamp(goal.xRot() - current.xRot(), -step, step),
+            current.yRot() + Math.clamp(Mth.wrapDegrees(goal.yRot() - current.yRot()), -step, step),
             current.detached());
     }
 

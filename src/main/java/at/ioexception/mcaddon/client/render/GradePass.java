@@ -9,7 +9,6 @@ import com.mojang.blaze3d.pipeline.RenderTarget;
 import com.mojang.renderpearl.api.commands.CommandEncoder;
 import com.mojang.renderpearl.api.commands.RenderPass;
 import com.mojang.renderpearl.api.device.GpuDevice;
-import com.mojang.renderpearl.api.pipeline.RenderPipeline;
 import com.mojang.renderpearl.api.textures.FilterMode;
 import com.mojang.renderpearl.api.textures.GpuTexture;
 import com.mojang.renderpearl.api.textures.GpuTextureView;
@@ -23,6 +22,11 @@ import com.mojang.blaze3d.textures.FilterMode;
 import com.mojang.blaze3d.textures.GpuTexture;
 import com.mojang.blaze3d.textures.GpuTextureView;
 //?}
+//? if >=26.4 {
+/*import com.mojang.blaze3d.pipeline.RenderPipeline;
+*///?} elif >=26.3 {
+/*import com.mojang.renderpearl.api.pipeline.RenderPipeline;
+*///?}
 import com.mojang.blaze3d.systems.RenderSystem;
 import org.lwjgl.system.MemoryStack;
 
@@ -87,7 +91,9 @@ public final class GradePass {
         }
         encoder.copyTextureToTexture(colour, copy, 0, 0, 0, 0, 0, width, height);
         try (RenderPass pass = Platform.screenPass(encoder, () -> LABEL, target.getColorTextureView())) {
-            //? if >=26.3 {
+            //? if >=26.4 {
+            /*pass.setPipeline(RenderSystem.getCompiledPipeline(pipeline, pass.activeSubpass()));
+            *///?} elif >=26.3 {
             /*pass.setPipeline(RenderSystem.getCompiledPipeline(pipeline));
             *///?} else {
             pass.setPipeline(pipeline);

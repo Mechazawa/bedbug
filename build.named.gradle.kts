@@ -1,6 +1,6 @@
 // From 26.x Mojang ships the jar already named, so Loom skips remapping entirely.
 plugins {
-    id("net.fabricmc.fabric-loom") version "1.17.20"
+    id("net.fabricmc.fabric-loom") version "1.19.7"
 }
 
 fun prop(key: String) = property(key) as String
@@ -44,7 +44,7 @@ dependencies {
     compileOnly("com.terraformersmc:modmenu:${prop("deps.modmenu")}")
     localRuntime("com.terraformersmc:modmenu:${prop("deps.modmenu")}")
     // Optional at runtime: Sodium reads the config entrypoint only when it is installed.
-    compileOnly("maven.modrinth:sodium:${prop("deps.sodium")}")
+    compileOnly("maven.modrinth:sodium:${findProperty("deps.sodium_compile") ?: prop("deps.sodium")}")
     companionMods().forEach { localRuntime(it) }
 }
 

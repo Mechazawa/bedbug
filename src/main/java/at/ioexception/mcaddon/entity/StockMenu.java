@@ -28,7 +28,11 @@ public final class StockMenu extends ChestMenu {
         this.owner = owner;
         for (int cell = stock.getContainerSize(); cell < rows * COLUMNS; cell++) {
             Slot padding = slots.get(cell);
+            //? if >=26.4 {
+            /*Slot shut = new Slot(padding.container, cell, padding.x, padding.y, padding.getSection()) {
+            *///?} else {
             Slot shut = new Slot(padding.container, cell, padding.x, padding.y) {
+            //?}
                 @Override
                 public boolean mayPlace(ItemStack stack) {
                     return false;

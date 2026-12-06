@@ -30,7 +30,11 @@ final class IconButton extends AbstractButton {
     }
 
     @Override
+    //? if >=26.4 {
+    /*protected void extractContents(GuiGraphicsExtractor graphics) {
+    *///?} else {
     protected void extractContents(GuiGraphicsExtractor graphics, int mouseX, int mouseY, float partialTick) {
+    //?}
         extractDefaultSprite(graphics);
         Platform.paint(graphics, painter -> painter.image(active ? picture : dimmed,
             getX() + (SIZE - PICTURE) / 2, getY() + (SIZE - PICTURE) / 2, PICTURE, PICTURE));

@@ -54,8 +54,8 @@ public final class PackStructures {
                     AddonEntities.unsupported("structure file that does not read as one");
                     continue;
                 }
-                Platform.loadTemplate(templates.getOrCreate(id),
-                    structure.javaTemplate(AddonEntities::unsupported));
+                Platform.storeTemplate(templates, id,
+                    Platform.templateOf(structure.javaTemplate(AddonEntities::unsupported)));
             }
         }
     }

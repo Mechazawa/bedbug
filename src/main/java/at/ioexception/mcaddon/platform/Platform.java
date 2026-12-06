@@ -26,6 +26,7 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.enchantment.EnchantmentHelper;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockBehaviour;
+import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.entity.Entity;
@@ -173,16 +174,33 @@ public final class Platform {
      * once that command is done, so the line gets a context of its own. A failure there reaches the
      * source as a message rather than being thrown, so the source has to be one that hears it.
      */
-    public static int runToEnd(com.mojang.brigadier.ParseResults<CommandSourceStack> parsed, String line)
-        throws com.mojang.brigadier.exceptions.CommandSyntaxException {
+    public static int runToEnd(ReadLine read) throws com.mojang.brigadier.exceptions.CommandSyntaxException {
         //? if >=1.21 {
-        com.mojang.brigadier.context.ContextChain<CommandSourceStack> chain =
-            com.mojang.brigadier.context.ContextChain.tryFlatten(parsed.getContext().build(line))
-                .orElseThrow(() -> com.mojang.brigadier.exceptions.CommandSyntaxException.BUILT_IN_EXCEPTIONS
-                    .dispatcherUnknownCommand().createWithContext(parsed.getReader()));
+        var chain = com.mojang.brigadier.context.ContextChain.tryFlatten(read.parsed().getContext().build(read.line()))
+            .orElseThrow(() -> com.mojang.brigadier.exceptions.CommandSyntaxException.BUILT_IN_EXCEPTIONS
+                .dispatcherUnknownCommand().createWithContext(read.parsed().getReader()));
+        return runToEnd(chain, read.line(), read.source());
+        //?} else {
+        /*return read.source().getServer().getCommands().getDispatcher().execute(read.parsed());
+        *///?}
+    }
+
+    /** What Java's own tree returns for a line, run to its end as this source. */
+    public static int runJava(net.minecraft.server.MinecraftServer server, String line, CommandSourceStack source)
+        throws com.mojang.brigadier.exceptions.CommandSyntaxException {
+        //? if >=26.4 {
+        /*return runToEnd(server.getCommands().parseBox().parse(line, net.minecraft.commands.ParseContext.of(source))
+            .unpack(), line, source);
+        *///?} else {
+        return server.getCommands().getDispatcher().execute(line, source);
+        //?}
+    }
+
+    //? if >=1.21 {
+    private static int runToEnd(com.mojang.brigadier.context.ContextChain<CommandSourceStack> chain, String line,
+        CommandSourceStack source) {
         int[] returned = {0};
-        CommandSourceStack counted = parsed.getContext().getSource()
-            .withCallback((success, result) -> returned[0] += success ? result : 0);
+        CommandSourceStack counted = source.withCallback((success, result) -> returned[0] += success ? result : 0);
         try (net.minecraft.commands.execution.ExecutionContext<CommandSourceStack> context =
             new net.minecraft.commands.execution.ExecutionContext<>(COMMAND_LIMIT, COMMAND_LIMIT,
                 net.minecraft.util.profiling.InactiveProfiler.INSTANCE)) {
@@ -191,14 +209,19 @@ public final class Platform {
             context.runCommandQueue();
         }
         return returned[0];
-        //?} else {
-        /*return parsed.getContext().getSource().getServer().getCommands().getDispatcher().execute(parsed);
-        *///?}
     }
+    //?}
 
-    /** A line read against a tree other than the one the command reading it sits in. */
+    /**
+     * A line read against a tree other than the one the command reading it sits in.
+     *
+     * From 26.4 the parsed context holds what the line was parsed for rather than the source, so the
+     * source it runs as is kept beside it.
+     */
     public interface ReadLine {
         com.mojang.brigadier.ParseResults<CommandSourceStack> parsed();
+
+        CommandSourceStack source();
 
         String line();
 
@@ -236,7 +259,7 @@ public final class Platform {
             ReadLine read = reader.read(command, command.getSource(), false);
             if (read == null) return 0;
             try {
-                return runToEnd(read.parsed(), read.line());
+                return runToEnd(read);
             } finally {
                 read.finish();
             }
@@ -376,7 +399,11 @@ public final class Platform {
         var fields = (at.ioexception.mcaddon.mixin.JigsawStructureAccessor) (Object) structure;
         var generator = level.getChunkSource().getGenerator();
         var start = ignoreStartHeight ? at : at.atY(fields.mcaddon$startHeight().sample(level.getRandom(),
+            //? if >=26.4 {
+            /*net.minecraft.world.level.levelgen.VerticalAnchor.Context.from(generator, level)));
+            *///?} else {
             new net.minecraft.world.level.levelgen.WorldGenerationContext(generator, level)));
+            //?}
         return place(level, fields.mcaddon$startPool(), fields.mcaddon$startJigsawName(), fields.mcaddon$maxDepth(),
             start, fields.mcaddon$useExpansionHack(),
             ignoreStartHeight ? Optional.empty() : fields.mcaddon$projectStartToHeightmap(), structure, settings);
@@ -1026,7 +1053,11 @@ public final class Platform {
         // From 1.21.4 the two colours are tints in the item's own model definition, which the
         // conversion writes, so the item itself carries only the entity it spawns.
         return new net.minecraft.world.item.SpawnEggItem(new Item.Properties()
+            //? if >=26.4 {
+            /*.spawns(type)
+            *///?} else {
             .spawnEgg(type)
+            //?}
             .setId(ResourceKey.create(net.minecraft.core.registries.Registries.ITEM, id)));
         //?} else {
         /*return new net.minecraft.world.item.SpawnEggItem(castType(type), baseColour, overlayColour,
@@ -1470,7 +1501,11 @@ public final class Platform {
      */
     public static net.minecraft.world.item.ItemStack dyed(net.minecraft.world.item.ItemStack stack,
         net.minecraft.world.item.DyeColor colour) {
-        //? if >=26 {
+        //? if >=26.4 {
+        /*stack.set(net.minecraft.core.component.DataComponents.DYED_COLOR,
+            new net.minecraft.world.item.component.DyedItemColor(
+                net.minecraft.util.CommonColors.TEXTURE_TINT_COLORS.pick(colour)));
+        *///?} else if >=26 {
         stack.set(net.minecraft.core.component.DataComponents.DYED_COLOR,
             new net.minecraft.world.item.component.DyedItemColor(colour.getTextureDiffuseColor()));
         //?} else if >=1.21 {
@@ -1989,31 +2024,72 @@ public final class Platform {
     public static boolean allowedAt(CommandSourceStack source, int bedrockLevel) {
         if (bedrockLevel <= 0) return true;
         //? if >=26 {
-        net.minecraft.server.permissions.PermissionLevel level = switch (bedrockLevel) {
-            case 1 -> net.minecraft.server.permissions.PermissionLevel.GAMEMASTERS;
-            case 2 -> net.minecraft.server.permissions.PermissionLevel.ADMINS;
-            default -> net.minecraft.server.permissions.PermissionLevel.OWNERS;
-        };
-        return source.permissions().hasPermission(
-            new net.minecraft.server.permissions.Permission.HasCommandLevel(level));
+        return source.permissions().hasPermission(commandLevel(bedrockLevel));
         //?} else {
         /*return source.hasPermission(Math.min(4, bedrockLevel + 1));
         *///?}
     }
 
+    //? if >=26 {
+    private static net.minecraft.server.permissions.Permission commandLevel(int bedrockLevel) {
+        net.minecraft.server.permissions.PermissionLevel level = switch (bedrockLevel) {
+            case 1 -> net.minecraft.server.permissions.PermissionLevel.GAMEMASTERS;
+            case 2 -> net.minecraft.server.permissions.PermissionLevel.ADMINS;
+            default -> net.minecraft.server.permissions.PermissionLevel.OWNERS;
+        };
+        return new net.minecraft.server.permissions.Permission.HasCommandLevel(level);
+    }
+    //?}
+
+    /**
+     * A command node's requirement of a Bedrock permission level.
+     *
+     * From 26.4 a node's requirement may only be a permission check, which the game can ask of the
+     * source a line is parsed for before any command source exists.
+     */
+    public static java.util.function.Predicate<CommandSourceStack> requiring(int bedrockLevel) {
+        //? if >=26.4 {
+        /*return net.minecraft.commands.Commands.hasPermission(bedrockLevel <= 0
+            ? net.minecraft.server.permissions.PermissionCheck.AlwaysPass.INSTANCE
+            : new net.minecraft.server.permissions.PermissionCheck.Require(commandLevel(bedrockLevel)));
+        *///?} else {
+        return source -> allowedAt(source, bedrockLevel);
+        //?}
+    }
+
     /**
      * Reads a template out of Java's structure NBT, its block names looked up in the registry.
      *
-     * A registry is its own lookup from 1.21.2; before that it hands one out.
+     * A registry is its own lookup from 1.21.2; before that it hands one out. From 26.4 a template
+     * is made by reading it, and nothing reads into one that exists.
      */
-    public static void loadTemplate(
-        net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate template,
-        net.minecraft.nbt.CompoundTag tag) {
+    public static StructureTemplate templateOf(net.minecraft.nbt.CompoundTag tag) {
+        //? if >=26.4 {
+        /*return StructureTemplate.load(BuiltInRegistries.BLOCK, tag);
+        *///?} else {
+        StructureTemplate template = new StructureTemplate();
         //? if >=1.21.2 {
         template.load(BuiltInRegistries.BLOCK, tag);
         //?} else {
         /*template.load(BuiltInRegistries.BLOCK.asLookup(), tag);
         *///?}
+        return template;
+        //?}
+    }
+
+    /**
+     * Keeps a template under an id, where a load finds it and the world's save of that id writes it.
+     *
+     * Before 26.4 the manager hands out an empty template of its own to fill.
+     */
+    public static void storeTemplate(
+        net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplateManager manager,
+        Identifier id, StructureTemplate template) {
+        //? if >=26.4 {
+        /*manager.store(id, template);
+        *///?} else {
+        manager.getOrCreate(id).load(BuiltInRegistries.BLOCK, template.save(new net.minecraft.nbt.CompoundTag()));
+        //?}
     }
 
     /** Where a structure the world saved under this id is written. */
@@ -2044,16 +2120,17 @@ public final class Platform {
      * Copies a region of the world into a structure template, leaving out structure voids the way a
      * structure block does in either edition.
      */
-    public static void fillFromWorld(
-        net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate template,
-        ServerLevel level, net.minecraft.core.BlockPos corner, net.minecraft.core.Vec3i size, boolean entities) {
-        //? if >=1.21.2 {
+    public static StructureTemplate captured(ServerLevel level, net.minecraft.core.BlockPos corner,
+        net.minecraft.core.Vec3i size, boolean entities) {
+        //? if >=26.4 {
+        /*return StructureTemplate.createFromWorld(level, corner, size, "?", entities,
+            List.of(net.minecraft.world.level.block.Blocks.STRUCTURE_VOID));
+        *///?} else {
+        StructureTemplate template = new StructureTemplate();
         template.fillFromWorld(level, corner, size, entities,
             List.of(net.minecraft.world.level.block.Blocks.STRUCTURE_VOID));
-        //?} else {
-        /*template.fillFromWorld(level, corner, size, entities,
-            net.minecraft.world.level.block.Blocks.STRUCTURE_VOID);
-        *///?}
+        return template;
+        //?}
     }
 
     /**
@@ -2135,8 +2212,13 @@ public final class Platform {
      */
     public static boolean transfer(ServerPlayer player, String host, int port) {
         //? if >=1.21 {
+        //? if >=26.4 {
+        /*player.connection.send(
+            new net.minecraft.network.protocol.common.ClientboundTransferPacket(host, port, Map.of()));
+        *///?} else {
         player.connection.send(
             new net.minecraft.network.protocol.common.ClientboundTransferPacket(host, port));
+        //?}
         return true;
         //?} else {
         /*return false;
@@ -2284,7 +2366,10 @@ public final class Platform {
 
     /** Draws a layer of this mod's own over everything the heads-up display draws, every frame. */
     public static void drawOverHud(Identifier id, java.util.function.Consumer<Painter> layer) {
-        //? if >=26 {
+        //? if >=26.4 {
+        /*net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry.addLast(id, graphics ->
+            layer.accept(painter(graphics)));
+        *///?} elif >=26 {
         net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry.addLast(id, (graphics, delta) ->
             layer.accept(painter(graphics)));
         //?} else {
@@ -2296,7 +2381,20 @@ public final class Platform {
     /** Something a screen draws among its widgets through a painter. */
     public static net.minecraft.client.gui.components.Renderable renderable(
         java.util.function.Consumer<Painter> layer) {
+        //? if >=26.4 {
+        /*return graphics -> layer.accept(painter(graphics));
+        *///?} else {
         return (graphics, mouseX, mouseY, delta) -> layer.accept(painter(graphics));
+        //?}
+    }
+
+    /**
+     * Adds something a screen draws among its widgets, in the order it is added. 26.4 took the
+     * screen's own method for it away.
+     */
+    public static void addRenderable(net.minecraft.client.gui.screens.Screen screen,
+        net.minecraft.client.gui.components.Renderable renderable) {
+        ((at.ioexception.mcaddon.mixin.ScreenAccessor) screen).mcaddon$renderables().add(renderable);
     }
 
     //? if >=26 {
@@ -2328,12 +2426,35 @@ public final class Platform {
                 graphics.text(net.minecraft.client.Minecraft.getInstance().font, line, left, top, argb, true);
             }
 
+            /**
+             * 26.4 reads the point looked at from the pointer alone, so the turns the inventory works
+             * out from it are worked out here.
+             */
             @Override
             public void entity(LivingEntity entity, int left, int top, int right, int bottom, int size,
                 float lookX, float lookY) {
+                //? if >=26.4 {
+                /*float across = (float) Math.atan(-lookX / 40F) * 20F;
+                float down = (float) Math.atan(-lookY / 40F) * 20F;
+                org.joml.Quaternionf tilt = new org.joml.Quaternionf().rotateX(down * (float) (Math.PI / 180));
+                net.minecraft.client.renderer.entity.state.LivingEntityRenderState state =
+                    (net.minecraft.client.renderer.entity.state.LivingEntityRenderState)
+                        net.minecraft.client.Minecraft.getInstance().getEntityRenderDispatcher()
+                            .getRenderer(entity).createRenderState(entity, 1F);
+                state.shadowPieces.clear();
+                state.outlineColor = 0;
+                state.bodyRot = 180F + across;
+                state.yRot = across;
+                state.xRot = state.pose == net.minecraft.world.entity.Pose.FALL_FLYING ? 0F : -down;
+                state.boundingBoxHeight /= state.scale;
+                state.scale = 1F;
+                graphics.entity(state, size, new org.joml.Vector3f(0F, state.boundingBoxHeight / 2F + 0.0625F, 0F),
+                    new org.joml.Quaternionf().rotateZ((float) Math.PI).mul(tilt), tilt, left, top, right, bottom);
+                *///?} else {
                 net.minecraft.client.gui.screens.inventory.InventoryScreen.extractEntityInInventoryFollowsMouse(
                     graphics, left, top, right, bottom, size, 0.0625F,
                     (left + right) / 2F + lookX, (top + bottom) / 2F + lookY, entity);
+                //?}
             }
 
             @Override
@@ -2400,16 +2521,44 @@ public final class Platform {
     }
 
     /**
+     * Tells the client how to draw one entity type. From 26.4 the renderers are a registry of the
+     * client's own, frozen once the client has started, and Fabric's registry of them is gone.
+     */
+    public static <T extends net.minecraft.world.entity.Entity> void registerEntityRenderer(
+        net.minecraft.world.entity.EntityType<T> type,
+        net.minecraft.client.renderer.entity.EntityRendererProvider<T> provider) {
+        //? if >=26.4 {
+        /*at.ioexception.mcaddon.registry.RegistryEdits.alsoWrites(
+            net.minecraft.client.core.registries.BuiltInClientRegistries.ENTITY_RENDERER);
+        // A registry refuses one value under two names, and every add-on type shares one constructor.
+        net.minecraft.client.renderer.entity.EntityRendererProvider<T> own = context -> provider.create(context);
+        at.ioexception.mcaddon.registry.RegistryEdits.adding(() ->
+            net.minecraft.client.renderer.entity.EntityRenderers.register(
+                net.minecraft.client.core.registries.BuiltInClientRegistries.ENTITY_RENDERER, type, own));
+        *///?} else {
+        net.fabricmc.fabric.api.client.rendering.v1.EntityRendererRegistry.register(type, provider);
+        //?}
+    }
+
+    /**
      * Tells the client how to make one kind of particle.
      *
      * Fabric renamed both the registry and the sprite set it hands over in 26, and the sprite set is
-     * the game's own interface in both, so only the name of the registry differs here.
+     * the game's own interface in both, so only the name of the registry differs here. From 26.4
+     * Fabric writes the provider into a registry of the client's own, frozen once the client has
+     * started.
      */
     public static void registerParticle(net.minecraft.core.particles.SimpleParticleType type,
         java.util.function.Function<net.minecraft.client.particle.SpriteSet,
             net.minecraft.client.particle.ParticleProvider<net.minecraft.core.particles.SimpleParticleType>>
             provider) {
-        //? if >=26 {
+        //? if >=26.4 {
+        /*at.ioexception.mcaddon.registry.RegistryEdits.alsoWrites(
+            net.minecraft.client.core.registries.BuiltInClientRegistries.PARTICLE_PROVIDER);
+        at.ioexception.mcaddon.registry.RegistryEdits.adding(() ->
+            net.fabricmc.fabric.api.client.particle.v1.ParticleProviderRegistry.getInstance()
+                .register(type, provider::apply));
+        *///?} elif >=26 {
         net.fabricmc.fabric.api.client.particle.v1.ParticleProviderRegistry.getInstance()
             .register(type, provider::apply);
         //?} else {
@@ -3023,7 +3172,40 @@ public final class Platform {
         //?}
     }
 
-    //? if >=26.3 {
+    //? if >=26.4 {
+    /*/^*
+     * A pipeline drawing one screen covering triangle from no vertices, reading one texture and one
+     * uniform block. 26.4 moved the pipeline back to `com.mojang.blaze3d.pipeline`, and a render
+     * pass names the layout of its attachments.
+     ^/
+    public static com.mojang.blaze3d.pipeline.RenderPipeline screenPipeline(Identifier location,
+        Identifier fragmentShader, String sampler, String uniformBlock) {
+        return com.mojang.blaze3d.pipeline.RenderPipeline.builder()
+            .withLocation(location)
+            .withVertexShader(Identifier.withDefaultNamespace("core/screentriangle"))
+            .withFragmentShader(fragmentShader)
+            .withBindGroupLayout(com.mojang.renderpearl.api.pipeline.BindGroupLayout.builder()
+                .withUniform(sampler, com.mojang.renderpearl.api.pipeline.UniformType.COMBINED_IMAGE_SAMPLER)
+                .withUniform(uniformBlock, com.mojang.renderpearl.api.pipeline.UniformType.UNIFORM_BUFFER)
+                .build())
+            .withDepthStencilState(java.util.Optional.empty())
+            .withCull(false)
+            .withColorTargetState(com.mojang.renderpearl.api.pipeline.ColorTargetState.DEFAULT)
+            .withPrimitiveTopology(com.mojang.renderpearl.api.pipeline.PrimitiveTopology.TRIANGLES)
+            .build();
+    }
+
+    public static com.mojang.renderpearl.api.commands.RenderPass screenPass(
+        com.mojang.renderpearl.api.commands.CommandEncoder encoder, java.util.function.Supplier<String> label,
+        com.mojang.renderpearl.api.textures.GpuTextureView colour) {
+        return encoder.createRenderPass(label, net.minecraft.client.renderer.RenderPassLayouts.COLOR_ONLY, colour,
+            java.util.Optional.empty());
+    }
+
+    public static void drawScreenTriangle(com.mojang.renderpearl.api.commands.RenderPass pass) {
+        pass.draw(3, 1, 0, 0);
+    }
+    *///?} elif >=26.3 {
     /*/^*
      * A pipeline drawing one screen covering triangle from no vertices, reading one texture and one
      * uniform block. 26.3 moved the device API into a package of its own and declares a sampler as

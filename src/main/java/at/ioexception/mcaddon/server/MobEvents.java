@@ -60,13 +60,13 @@ public final class MobEvents {
 
     public static void registerCommand(CommandDispatcher<CommandSourceStack> dispatcher) {
         LiteralArgumentBuilder<CommandSourceStack> mobevent = Commands.literal("mobevent")
-            .requires(source -> Platform.allowedAt(source, 1));
+            .requires(Platform.requiring(1));
         // Each event is a literal because its Bedrock name carries a colon, which an unquoted string
         // argument stops at.
         for (String event : List.of(ALL, PATROLS, TRADER, DRAGON)) {
             mobevent.then(Commands.literal(event)
                 .executes(command -> query(command.getSource(), event))
-                .then(Commands.argument("value", BoolArgumentType.bool())
+                .then(BedrockTree.argument("value", BoolArgumentType.bool())
                     .executes(command -> set(command.getSource(), event,
                         BoolArgumentType.getBool(command, "value")))));
         }
@@ -109,7 +109,7 @@ public final class MobEvents {
     /** A boolean rule's value, which Java's own `gamerule` query returns as its result. */
     private static boolean ruleIsOn(MinecraftServer server, String rule) {
         try {
-            return server.getCommands().getDispatcher().execute("gamerule " + rule,
+            return Platform.runJava(server, "gamerule " + rule,
                 server.createCommandSourceStack().withSuppressedOutput()) != 0;
         } catch (CommandSyntaxException unknown) {
             return true;

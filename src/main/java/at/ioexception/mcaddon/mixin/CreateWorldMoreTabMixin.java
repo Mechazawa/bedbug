@@ -16,9 +16,14 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 public abstract class CreateWorldMoreTabMixin extends GridLayoutTab {
     private static final int BUTTON_WIDTH = 210;
 
+    //? if >=26.4 {
+    /*private CreateWorldMoreTabMixin() {
+    }
+    *///?} else {
     private CreateWorldMoreTabMixin(Component title) {
         super(title);
     }
+    //?}
 
     @Inject(method = "<init>", at = @At("RETURN"))
     private void mcaddon$addAddons(CallbackInfo info) {

@@ -76,8 +76,20 @@ public final class HeightDifferencePlacement extends PlacementModifier {
     /*@Override
     public void modify(PlacementContext context, RandomSource random, BlockPos origin,
         java.util.function.Consumer<BlockPos> placed) {
+        //? if >=26.4 {
+        /^if (allows(context.level(), origin)) placed.accept(origin);
+        ^///?} else {
         if (allows(context.getLevel(), origin)) placed.accept(origin);
+        //?}
     }
+
+    //? if >=26.4 {
+    /^@Override
+    public net.minecraft.util.InclusiveRange<Integer> modifyXzDomain(
+        net.minecraft.util.InclusiveRange<Integer> domain) {
+        return domain;
+    }
+    ^///?}
 
     @Override
     public MapCodec<HeightDifferencePlacement> codec() {

@@ -170,6 +170,7 @@ public final class ServerHooks {
             BedrockRules.joined(handler.player);
             WorldPackSettings.tell(handler.player);
             ServerIdentity.joined(handler.player);
+            at.ioexception.mcaddon.bedrock.entity.LevelSeed.joined(handler.player);
             playerJoined(handler.player);
         });
         // A connection is dropped on the thread reading it, and a script and the fog stacks belong
@@ -435,7 +436,7 @@ public final class ServerHooks {
         BedrockTree.register(dispatcher, context);
 
         dispatcher.register(Commands.literal("mcaddon")
-            .requires(source -> at.ioexception.mcaddon.platform.Platform.allowedAt(source, 2))
+            .requires(at.ioexception.mcaddon.platform.Platform.requiring(2))
             .then(Commands.literal("packs").executes(command -> {
                 McAddon.packs().report().forEach(line ->
                     command.getSource().sendSuccess(() -> Component.literal(line), false));

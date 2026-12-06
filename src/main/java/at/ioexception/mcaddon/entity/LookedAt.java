@@ -7,7 +7,6 @@ import at.ioexception.mcaddon.util.Json;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import net.minecraft.server.level.ServerLevel;
-import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.player.Player;
@@ -98,7 +97,7 @@ final class LookedAt {
             double distance = line.length();
             double allowed = scaled ? Math.atan(Math.tan(half) / Math.max(1, distance)) : half;
             boolean inView = distance < 1.0E-6
-                || Math.acos(Mth.clamp(view.dot(line) / distance, -1, 1)) <= allowed;
+                || Math.acos(Math.clamp(view.dot(line) / distance, -1, 1)) <= allowed;
 
             return inView && mob.level().clip(new ClipContext(eye, spot, obstruction,
                 ClipContext.Fluid.NONE, candidate)).getType() == HitResult.Type.MISS;

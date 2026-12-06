@@ -3,7 +3,6 @@ package at.ioexception.mcaddon.entity;
 import at.ioexception.mcaddon.server.ServerHooks;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
-import net.minecraft.util.Mth;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.ai.attributes.AttributeInstance;
 import net.minecraft.world.entity.ai.attributes.Attributes;
@@ -132,8 +131,8 @@ public final class Offspring {
 
         double value = (fromFirst.getBaseValue() + fromSecond.getBaseValue()) / 2;
         if (high > low) {
-            double firstValue = Mth.clamp(fromFirst.getBaseValue(), low, high);
-            double secondValue = Mth.clamp(fromSecond.getBaseValue(), low, high);
+            double firstValue = Math.clamp(fromFirst.getBaseValue(), low, high);
+            double secondValue = Math.clamp(fromSecond.getBaseValue(), low, high);
             double spread = Math.abs(firstValue - secondValue) + 2 * HORSE_MARGIN * (high - low);
             double quality = (random.nextDouble() + random.nextDouble() + random.nextDouble()) / 3 - 0.5;
             value = (firstValue + secondValue) / 2 + spread * quality;

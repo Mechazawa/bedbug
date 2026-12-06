@@ -23,7 +23,6 @@ import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.PauseScreen;
 import net.minecraft.client.gui.screens.Screen;
-import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 
@@ -125,7 +124,7 @@ public final class PackSettingsClientGameTest implements FabricClientGameTest {
                 0, row.summary().length() - 3)),
             "Expected one line of the behaviour pack's description cut short, and found " + row.summary());
         boolean registered = context.computeOnClient(client ->
-            client.getTextureManager().getTexture(row.icon()) instanceof DynamicTexture);
+            at.ioexception.mcaddon.client.render.MadeImages.pixels(row.icon()) != null);
         Assert.that(registered, "Expected the test add-on's own icon registered as a texture, and found " + row.icon());
         Assert.that(context.computeOnClient(client -> widget(Platform.currentScreen(), "Settings").active),
             "Expected the add-on with settings to have its settings button on.");

@@ -989,3 +989,8 @@ function markTheWay(player, step) {
     player.addTag(`tp:waypoint_${step}_count_${bar.count}`);
     player.addTag(`tp:waypoint_${step}_beacon_${beacon.isValid}_${bar.hasWaypoint(beacon)}`);
 }
+
+// A player mending on its own, from its food, is tagged.
+world.afterEvents.entityHeal.subscribe(({ healedEntity }) => {
+    if (healedEntity.typeId === "minecraft:player" && healedEntity.isValid) healedEntity.addTag("tp:mended");
+});

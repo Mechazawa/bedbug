@@ -35,7 +35,6 @@
     "ShapedRecipeMirrorMixin",
     "RespawnBlockMixin",
     "RespawnAnchorMixin",
-    "BiomeSeedAccessor",
     "ItemEntityMixin",
     "ProjectileMixin",
     "ButtonBlockMixin",
@@ -130,6 +129,7 @@
     "AttackMissMixin",
     "ModelBakeryMixin",
     "BlockStateModelLoaderMixin",
-    "ParticleCollisionAccessor"
+    "ParticleCollisionAccessor",
+    "ScreenAccessor"
   ]
 }

@@ -475,6 +475,36 @@ public final class ScriptGameTests {
      * The pack refuses to let anything carrying `tp:untameable` be tamed and tags whatever a player
      * tamed, so one of the two wolves ends up tame and tagged and the other neither.
      */
+    /**
+     * A full player mends from its food on its own, which the pack's script hears as a heal.
+     *
+     * From 26.4 that mending never passes through `heal`, so this is the hook on the other path.
+     */
+    @GameTest()
+    public void aScriptHearsAPlayerMendFromItsFood(GameTestHelper helper) {
+        if (ServerHooks.scripts() == null) {
+            helper.succeed();
+            return;
+        }
+
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        player.setHealth(player.getMaxHealth() / 2);
+        player.getFoodData().setFoodLevel(FULL);
+        player.getFoodData().setSaturation(FULL);
+        for (int tick = 0; tick < MEND_TICKS; tick++) player.getFoodData().tick(player);
+        helper.runAfterDelay(DELIVERED, () -> {
+            helper.getLevel().getServer().getPlayerList().remove(player);
+            helper.assertTrue(player.getHealth() > player.getMaxHealth() / 2, "The player did not mend from its food.");
+            helper.assertTrue(Platform.tagsOf(player).contains("tp:mended"),
+                "The pack's script never heard a player mend from its food.");
+            helper.succeed();
+        });
+    }
+
+    private static final int FULL = 20;
+    /** Java mends a full player every ten ticks. */
+    private static final int MEND_TICKS = 11;
+
     @GameTest()
     public void aScriptHearsATameAndMayRefuseOne(GameTestHelper helper) {
         if (ServerHooks.scripts() == null) {
