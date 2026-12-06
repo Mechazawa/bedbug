@@ -11,6 +11,8 @@
     "RepairItemRecipeMixin",
     "NetherBiomeDataMixin",
     "TheEndBiomeOverridesMixin",
+    "MultiNoiseBiomeSourceMixin",
+    "HolderReferenceAccessor",
     "ServerPacksSourceMixin",
     "EntityVoiceMixin",
     "BlockItemMixin",

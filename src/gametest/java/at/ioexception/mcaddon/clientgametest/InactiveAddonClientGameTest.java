@@ -30,12 +30,13 @@ import java.util.TreeSet;
  *
  * Fabric keeps the pack's nether biomes and its end biome for the life of the process and resolves
  * them as a world builds its nether and end, so without the pack's data pack such a world would not
- * load. What is read back is the nether's and the end's possible biomes, the tag the pack's script
+ * load, and `tp:glade` replaces a share of the overworld's plains. What is read back is the possible
+ * biomes of all three dimensions, the tag the pack's script
  * puts on a villager it sees spawn, and the `tp:lamp` ore its feature rule places round the spawn.
  */
 public final class InactiveAddonClientGameTest implements FabricClientGameTest {
     private static final String NAMESPACE = "tp";
-    private static final Set<String> BIOMES = Set.of("tp:cinder_wastes", "tp:soot_fields", "tp:hush");
+    private static final Set<String> BIOMES = Set.of("tp:cinder_wastes", "tp:soot_fields", "tp:hush", "tp:glade");
     private static final String SEEN = "tp:spawn_seen";
     private static final int SCRIPT_TICKS = 60;
     private static final int REACH = 2;
@@ -53,7 +54,7 @@ public final class InactiveAddonClientGameTest implements FabricClientGameTest {
         try (TestSingleplayerContext world = create(context)) {
             TestServerContext server = world.getServer();
             Set<String> biomes = server.computeOnServer(InactiveAddonClientGameTest::packBiomes);
-            Assert.that(biomes.isEmpty(), "Expected no biome of the inactive test add-on in the nether or the end"
+            Assert.that(biomes.isEmpty(), "Expected no biome of the inactive test add-on in any dimension"
                 + " and found " + biomes + ".");
 
             summonVillager(server);
@@ -71,7 +72,7 @@ public final class InactiveAddonClientGameTest implements FabricClientGameTest {
         try (TestSingleplayerContext world = create(context)) {
             TestServerContext server = world.getServer();
             Set<String> biomes = server.computeOnServer(InactiveAddonClientGameTest::packBiomes);
-            Assert.that(biomes.equals(BIOMES), "Expected " + BIOMES + " in the nether and the end with the test"
+            Assert.that(biomes.equals(BIOMES), "Expected " + BIOMES + " in the three dimensions with the test"
                 + " add-on active and found " + biomes + ".");
 
             summonVillager(server);
@@ -94,10 +95,10 @@ public final class InactiveAddonClientGameTest implements FabricClientGameTest {
         return world;
     }
 
-    /** The pack's biomes the nether's and the end's biome sources can place. */
+    /** The pack's biomes the three dimensions' biome sources can place. */
     private static Set<String> packBiomes(MinecraftServer server) {
         Set<String> found = new TreeSet<>();
-        for (ResourceKey<Level> dimension : Set.of(Level.NETHER, Level.END)) {
+        for (ResourceKey<Level> dimension : Set.of(Level.OVERWORLD, Level.NETHER, Level.END)) {
             server.getLevel(dimension).getChunkSource().getGenerator().getBiomeSource().possibleBiomes().stream()
                 .flatMap(holder -> holder.unwrapKey().stream())
                 .map(key -> key.identifier().toString())

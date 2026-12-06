@@ -31,6 +31,7 @@ import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.NaturalSpawner;
 import net.minecraft.world.level.biome.Biome;
+import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.AABB;
 
 import java.util.List;
@@ -39,8 +40,9 @@ import java.util.TreeSet;
 import java.util.stream.Collectors;
 
 /**
- * The nether biomes the test pack declares generate in a normal world, reach a player standing in
- * them as the pack painted them, and are where the pack's spawn rule puts its entity.
+ * The biomes the test pack declares generate in a normal world. `tp:glade` takes half of the plains
+ * through its `minecraft:replace_biomes`. The nether biomes reach a player standing in them as the
+ * pack painted them, and are where the pack's spawn rule puts its entity.
  *
  * `tp:soot_fields` is painted by a `biomes/*.client_biome.json` and `tp:cinder_wastes` by an entry in
  * `biomes_client.json`, so the two shapes a resource pack writes a biome in each reach a client. What
@@ -57,6 +59,10 @@ import java.util.stream.Collectors;
 public final class PackBiomeClientGameTest implements FabricClientGameTest {
     private static final ResourceKey<Biome> SOOT = biome("tp:soot_fields");
     private static final ResourceKey<Biome> CINDER = biome("tp:cinder_wastes");
+    private static final ResourceKey<Biome> GLADE = biome("tp:glade");
+
+    /** How far round where the search landed a column whose surface is the glade is looked for. */
+    private static final int SURFACE_REACH = 64;
 
     /** The radius and steps `/locate biome` searches with. */
     private static final int SEARCH_RADIUS = 6400;
@@ -84,6 +90,7 @@ public final class PackBiomeClientGameTest implements FabricClientGameTest {
             Worlds.waitForChunks(world);
             TestServerContext server = world.getServer();
             lighting(context);
+            glade(context, server);
 
             BlockPos soot = locate(context, server, SOOT);
             soot(context, soot);
@@ -161,6 +168,46 @@ public final class PackBiomeClientGameTest implements FabricClientGameTest {
     private static boolean ready(ServerLevel nether, BlockPos centre) {
         return nether.players().size() == 1 && nether.isPositionEntityTicking(centre)
             && nether.areEntitiesLoaded(ChunkPos.containing(centre).pack());
+    }
+
+    /**
+     * The glade generates at the surface of the overworld, in a chunk the world generated rather than
+     * one a command filled, and reaches the client painted with the pack's grass.
+     */
+    private static void glade(ClientGameTestContext context, TestServerContext server) {
+        BlockPos surface = server.computeOnServer(minecraft -> gladeSurface(minecraft.overworld()));
+        Assert.that(surface != null, "No tp:glade generated at the surface of the overworld within "
+            + SEARCH_RADIUS + " blocks of the origin, though it replaces half of the plains.");
+
+        server.runOnServer(minecraft -> {
+            ServerPlayer player = player(minecraft);
+            player.getAbilities().flying = true;
+            player.onUpdateAbilities();
+        });
+        server.runCommand("tp @a " + (surface.getX() + 0.5) + " " + (surface.getY() + 20) + " "
+            + (surface.getZ() + 0.5));
+        Biome biome = clientBiome(context, surface, GLADE);
+        colour(biome.getGrassColor(surface.getX(), surface.getZ()), 0x79c05a, "grass of tp:glade");
+    }
+
+    /** A column near where the search for the glade landed whose generated surface is the glade. */
+    private static BlockPos gladeSurface(ServerLevel overworld) {
+        var found = overworld.findClosestBiome3d(holder -> holder.is(GLADE), new BlockPos(0, 64, 0),
+            SEARCH_RADIUS, HORIZONTAL_STEP, VERTICAL_STEP);
+        if (found == null) return null;
+
+        BlockPos near = found.getFirst();
+        for (int dx = -SURFACE_REACH; dx <= SURFACE_REACH; dx += 16) {
+            for (int dz = -SURFACE_REACH; dz <= SURFACE_REACH; dz += 16) {
+                int x = near.getX() + dx;
+                int z = near.getZ() + dz;
+                overworld.getChunk(x >> 4, z >> 4);
+                BlockPos surface = new BlockPos(x,
+                    overworld.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z), z);
+                if (overworld.getBiome(surface).is(GLADE)) return surface;
+            }
+        }
+        return null;
     }
 
     /**

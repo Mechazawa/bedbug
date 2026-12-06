@@ -38,8 +38,9 @@ import java.util.function.Predicate;
  * takes here.
  *
  * A biome a pack adds reaches the nether and the end through calls of the same kind, each of which
- * puts one more entry in the list that world already searches. The overworld has no such call and no
- * such list, so an overworld biome is registered and then reported.
+ * puts one more entry in the list that world already searches. A biome stating
+ * `minecraft:replace_biomes` takes a share of the vanilla biomes it names, through
+ * `BiomeReplacements`.
  */
 public final class AddonWorldgen {
     /** The weight an end biome is offered at, which Bedrock states nowhere. */
@@ -116,15 +117,13 @@ public final class AddonWorldgen {
     }
 
     /**
-     * Puts one biome where its own tags say it belongs.
+     * Puts one biome where its own tags and its `minecraft:replace_biomes` say it belongs.
      *
      * The nether and the end each take a biome through a call of its own, which adds the biome to
-     * the list that world already searches and leaves everything else in it alone. The overworld has
-     * no such call. The only way to put a biome into its search is to state the whole of the
-     * overworld's own generator in a `dimension` entry, which replaces the noise settings a world
-     * was created with as well, so a world made amplified or large biomes would read the default
-     * ones instead for as long as the pack is installed. That is a worse thing to do to somebody's
-     * world than to say the biome is not placed, so it is said instead.
+     * the list that world already searches and leaves everything else in it alone. Bedrock places a
+     * pack's biome in the overworld only through `minecraft:replace_biomes`, which takes a share of
+     * vanilla biomes, so an overworld biome stating none is left out of the overworld as Bedrock
+     * leaves it out.
      */
     private static void place(BiomeDefinition biome, String namespace) {
         Names.Identifier id = Names.split(biome.identifier(), namespace);
@@ -143,9 +142,9 @@ public final class AddonWorldgen {
                 PLACED.put(key, namespace);
                 TheEndBiomes.addHighlandsBiome(key, END_WEIGHT);
             }
-            default -> AddonEntities.unsupported(
-                "biome in the overworld, which is read and registered but never generated");
+            default -> { }
         }
+        BiomeReplacements.declare(key, biome.replacements());
     }
 
     /**

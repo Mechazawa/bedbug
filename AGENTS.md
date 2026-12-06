@@ -898,9 +898,10 @@ These are the checks it runs, and what each one catches:
   1.21.2 is the block's only because `Platform.blockItemProperties` asks for the block's key.
 
   The worldgen side is four biomes, five features and two rules. The overworld biome, `tp:glade`,
-  carries the components a Java biome has a field for and four it has none of, so both halves of the
-  reporting path run; Java's overworld has no list a biome can be added to, so it is registered and
-  named rather than generated. The two nether biomes, `tp:cinder_wastes` and `tp:soot_fields`, are
+  carries the components a Java biome has a field for and three it has none of, so both halves of the
+  reporting path run, and a `minecraft:replace_biomes` taking half of the plains, which
+  `PackBiomeClientGameTest` finds at the surface of a normal world. It carries no `forest` tag, so the
+  bloom rule's torchflowers stay in Java's forests. The two nether biomes, `tp:cinder_wastes` and `tp:soot_fields`, are
   added to the list the nether searches and are the ones a player can stand in. The end biome,
   `tp:hush`, is added to the end's highlands. The features cover
   every kind that converts, and one of them wraps another in a scatter, which is what makes the
@@ -2595,6 +2596,40 @@ fields with one line each and the Bedrock wiki adds nothing, so these are decide
   the sections around claimed beds, bells and job sites.
 - `minecraft:is_experimental` stays reported. It has no published fields, and Java has no Bedrock
   experiment toggle to ask.
+
+## Pack biomes in the overworld
+
+Bedrock places a pack's biome in the overworld only through `minecraft:replace_biomes` (the Bedrock
+wiki's biome page: `minecraft:overworld_generation_rules` "does nothing for custom biomes"), so that
+is what is read, and an overworld biome without it is not generated or reported. From Mojang's
+1.26.0 schema a replacement may name `minecraft:nether` as well. `BiomeReplacement` reads an entry;
+`BiomeReplacements` keeps every entry by its Java target and resolves them per biome source;
+`MultiNoiseBiomeSourceMixin` swaps the biome `getNoiseBiome` chose and adds the replacements to
+`collectPossibleBiomes`, which Java's feature placement and structure checks read. Every multi-noise
+source is changed, so a datapack's explicit overworld list (Terralith's) is replaced into too.
+
+Decided where Mojang publishes nothing:
+
+- **The noise is cellular.** The world is cut into square cells of `256 / noise_frequency_scale`
+  blocks, each with one jittered point and one roll from 0 to 1 hashed from the world seed (Fabric's
+  `MultiNoiseSamplerHooks.fabric_getSeed`), the biome's id and the entry's index. A column takes the
+  roll of its nearest point and is replaced when the roll is under `amount`, so `amount` is the share
+  of the target's area replaced. 256 blocks at a scale of 1 is about the width of one of Java's
+  biomes. The index is in the seed because Mojang says inserting an entry ahead of others changes
+  the world.
+- **The lower roll wins** where two replacements of one target both take a column, as the Bedrock
+  wiki says.
+- **A replacement is two dimensional.** It takes every height of the column where the target was
+  chosen, so a cave biome under a replaced plains stays a cave biome.
+- **Targets are Bedrock's names** (`BedrockBiomeNames`), with a namespace stripped. An overworld entry
+  ignores Bedrock's five nether biomes and a nether entry takes only those. A name Java does not
+  generate, such as a `_hills` variant, replaces nothing, as Bedrock no longer generates those either.
+- **The pack biome is found through its target's registry** (`HolderReferenceAccessor` reads the
+  owner of the target's holder). An add-on outside the active set offers no data pack, so its biome is
+  not in that registry and it replaces nothing; a world's add-on list switches it with the rest.
+
+`BiomeReplacementTest` holds the share and the patch size, `PackBiomeClientGameTest.glade` the
+generated surface, and `InactiveAddonClientGameTest` the possible biomes with the add-on on and off.
 
 ## Bedrock features
 
