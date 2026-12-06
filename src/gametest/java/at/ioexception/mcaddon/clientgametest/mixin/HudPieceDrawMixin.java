@@ -23,10 +23,17 @@ public abstract class HudPieceDrawMixin {
         Drawn.recordPiece("boss_bar");
     }
 
+    //? if >=26.4 {
+    /*@Inject(method = "extractChat", at = @At(value = "INVOKE",
+        target = "Lnet/minecraft/client/gui/components/ChatComponent;extractRenderState("
+            + "Lnet/minecraft/client/gui/GuiGraphicsExtractor;Lnet/minecraft/client/gui/Font;ILnet/minecraft/client/"
+            + "gui/components/ChatComponent$DisplayMode;Z)V"))
+    *///?} else {
     @Inject(method = "extractChat", at = @At(value = "INVOKE",
         target = "Lnet/minecraft/client/gui/components/ChatComponent;extractRenderState("
             + "Lnet/minecraft/client/gui/GuiGraphicsExtractor;Lnet/minecraft/client/gui/Font;IIILnet/minecraft/client/"
             + "gui/components/ChatComponent$DisplayMode;Z)V"))
+    //?}
     private void mcaddon$recordChat(CallbackInfo info) {
         Drawn.recordPiece("chat");
     }
