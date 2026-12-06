@@ -1,0 +1,28 @@
+{
+  "format_version": "1.21.90",
+  "minecraft:fog_settings": {
+    "description": {
+      "identifier": "tp:haze"
+    },
+    "volumetric": {
+      "density": {
+        "air": {
+          "max_density": 0.2,
+          "zero_density_height": 200.0,
+          "max_density_height": 100.0
+        }
+      },
+      "media_coefficients": {
+        "air": {
+          "scattering": [0.2, 0.1, 0.05],
+          "absorption": [0.05, 0.05, 0.05]
+        }
+      },
+      "henyey_greenstein_g": {
+        "air": {
+          "henyey_greenstein_g": 0.5
+        }
+      }
+    }
+  }
+}
