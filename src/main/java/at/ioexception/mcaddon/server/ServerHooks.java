@@ -65,6 +65,7 @@ public final class ServerHooks {
 
     public static void register() {
         at.ioexception.mcaddon.registry.RemovedAddons.register();
+        at.ioexception.mcaddon.registry.PackSurfaces.register();
         ServerLifecycleEvents.SERVER_STARTED.register(ServerHooks::start);
         ServerLifecycleEvents.SERVER_STARTED.register(at.ioexception.mcaddon.registry.RecipeRules::collect);
         ServerLifecycleEvents.END_DATA_PACK_RELOAD.register((server, resources, reloaded) ->

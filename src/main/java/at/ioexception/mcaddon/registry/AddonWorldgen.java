@@ -15,6 +15,7 @@ import net.fabricmc.fabric.api.biome.v1.BiomeSelectors;
 import net.fabricmc.fabric.api.biome.v1.ModificationPhase;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.levelgen.GenerationStep;
 import net.minecraft.world.level.levelgen.placement.PlacedFeature;
 
@@ -72,8 +73,10 @@ public final class AddonWorldgen {
                 features.forEach(FeatureDefinition::report);
                 declared.forEach(biome -> {
                     Names.Identifier id = Names.split(biome.identifier(), converted.namespace());
-                    BiomeReplacements.declare(ResourceKey.create(Registries.BIOME,
-                        Platform.id(id.namespace(), id.path())), biome.replacements());
+                    ResourceKey<Biome> key =
+                        ResourceKey.create(Registries.BIOME, Platform.id(id.namespace(), id.path()));
+                    BiomeReplacements.declare(key, biome.replacements());
+                    PackSurfaces.declare(key, biome.surface());
                 });
                 attached.forEach(rule -> attach(rule, converted));
                 biomes += declared.size();

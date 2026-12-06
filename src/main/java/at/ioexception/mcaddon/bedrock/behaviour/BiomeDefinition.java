@@ -27,7 +27,8 @@ import java.util.Set;
  *
  * Surfaces and heights have no field on a Java biome at all: Java states those in
  * `worldgen/noise_settings` and in density functions, one set for a whole dimension rather than one
- * per biome. Every component naming one is reported against the pack.
+ * per biome. A surface builder becomes a rule laid ahead of the dimension's (`SurfaceBuilder`); every
+ * component naming a height is reported against the pack.
  */
 public record BiomeDefinition(String identifier, List<String> tags,
     Map<String, JsonObject> components) {
@@ -36,7 +37,16 @@ public record BiomeDefinition(String identifier, List<String> tags,
     private static final Set<String> READ = Set.of(
         "minecraft:climate", "minecraft:tags",
         "minecraft:map_tints", "minecraft:creature_spawn_probability",
-        "minecraft:partially_frozen", "minecraft:replace_biomes");
+        "minecraft:partially_frozen", "minecraft:replace_biomes", "minecraft:humidity",
+        "minecraft:village_type");
+
+    /** Bedrock's village types by the Java biome tag that lets the same village style generate. */
+    private static final Map<String, String> VILLAGES = Map.of(
+        "default", "has_structure/village_plains",
+        "desert", "has_structure/village_desert",
+        "ice", "has_structure/village_snowy",
+        "savanna", "has_structure/village_savanna",
+        "taiga", "has_structure/village_taiga");
 
     /**
      * The components Bedrock itself ignores on a pack's own biome: the overworld's and the nether's
@@ -128,15 +138,34 @@ public record BiomeDefinition(String identifier, List<String> tags,
         if (grass == null) return -1;
         if (grass.isJsonPrimitive()) return Json.colour(grass.getAsString());
 
-        JsonObject body = grass.getAsJsonObject();
-        // A grass tint stated as noise is sampled per block by Bedrock's own renderer. Java offers
-        // two named modifiers instead, one per vanilla biome that uses them, and no way to say which
-        // a pack meant.
-        if ("noise".equals(Json.text(body, "type", "tint"))) {
-            AddonEntities.unsupported("biome minecraft:map_tints grass noise");
-            return -1;
-        }
-        return Json.colour(Json.text(body, "tint", null));
+        return grassNoise() ? -1 : Json.colour(Json.text(grass.getAsJsonObject(), "tint", null));
+    }
+
+    /**
+     * Whether the grass is tinted by Bedrock's noise pattern, which only Mojang's swamps state. Java
+     * paints its swamp's grass with the same two colour noise, under its `swamp` grass modifier.
+     */
+    public boolean grassNoise() {
+        JsonObject tints = components.get("minecraft:map_tints");
+        JsonElement grass = tints == null ? null : tints.get("grass");
+        return grass != null && grass.isJsonObject()
+            && "noise".equals(Json.text(grass.getAsJsonObject(), "type", "tint"));
+    }
+
+    /**
+     * Whether `minecraft:humidity` makes the biome humid, which Bedrock says lowers the chance and rate
+     * of fire spreading; null where the biome does not say. Java's increased fire burnout makes fire
+     * burn out sooner in the biomes its own rule calls humid.
+     */
+    public Boolean humid() {
+        JsonObject humidity = components.get("minecraft:humidity");
+        return humidity == null ? null : Json.bool(humidity, "is_humid", false);
+    }
+
+    /** The Java biome tag the biome's village type lets villages generate through, or null. */
+    public String villageTag() {
+        JsonObject village = components.get("minecraft:village_type");
+        return village == null ? null : VILLAGES.get(Json.text(village, "type", "default"));
     }
 
     public int foliageColour() {
@@ -152,14 +181,27 @@ public record BiomeDefinition(String identifier, List<String> tags,
             .toList();
     }
 
+    /** The materials the biome's surface is built from, or null when it states none. */
+    public SurfaceBuilder surface() {
+        return SurfaceBuilder.tryFrom(components);
+    }
+
     /** Names every component the conversion has no Java field for, against the pack that wrote it. */
     public void report() {
-        components.keySet().stream().filter(name -> !READ.contains(name) && !IGNORED_BY_BEDROCK.contains(name))
+        components.keySet().stream().filter(name -> !READ.contains(name) && !IGNORED_BY_BEDROCK.contains(name)
+                && !SurfaceBuilder.names(name))
             .forEach(name -> AddonEntities.unsupported("biome " + name));
+        SurfaceBuilder surface = surface();
+        if (surface != null) surface.report();
         Json.list(components.get("minecraft:replace_biomes"), "replacements").stream()
             .filter(entry -> BiomeReplacement.read(entry) == null)
             .forEach(entry -> AddonEntities.unsupported(
                 "biome minecraft:replace_biomes entry with no dimension, amount, scale or target Java has"));
+
+        JsonObject village = components.get("minecraft:village_type");
+        if (village != null && villageTag() == null) {
+            AddonEntities.unsupported("biome minecraft:village_type " + Json.text(village, "type", ""));
+        }
 
         JsonObject climate = components.get("minecraft:climate");
         if (climate != null) {

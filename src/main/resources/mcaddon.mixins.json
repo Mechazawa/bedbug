@@ -11,6 +11,7 @@
     "AnvilRepairMixin",
     "RepairItemRecipeMixin",
     "MultiNoiseBiomeSourceMixin",
+    "NoiseGeneratorSettingsMixin",
     "HolderReferenceAccessor",
     "MappedRegistryWriteMixin",
     "ServerPacksSourceMixin",

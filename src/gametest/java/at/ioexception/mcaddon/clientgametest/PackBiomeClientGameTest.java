@@ -30,7 +30,9 @@ import net.minecraft.world.entity.MobCategory;
 import net.minecraft.world.level.ChunkPos;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.NaturalSpawner;
+import net.minecraft.tags.BlockTags;
 import net.minecraft.world.level.biome.Biome;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.levelgen.Heightmap;
 import net.minecraft.world.phys.AABB;
 
@@ -98,6 +100,9 @@ public final class PackBiomeClientGameTest implements FabricClientGameTest {
             TestServerContext server = world.getServer();
             lighting(context);
             glade(context, server);
+            String painted = server.computeOnServer(minecraft -> gladeSurfaces(minecraft.overworld()));
+            Assert.that(painted.isEmpty(), "tp:glade is not podzol over coarse dirt, its surface builder's top"
+                + " and mid materials: " + painted);
 
             BlockPos soot = locate(context, server, SOOT);
             soot(context, soot);
@@ -105,6 +110,9 @@ public final class PackBiomeClientGameTest implements FabricClientGameTest {
 
             BlockPos cinder = locate(context, server, CINDER);
             cinder(context, cinder);
+            String built = server.computeOnServer(minecraft ->
+                cinderLayers(minecraft.getLevel(Level.NETHER), cinder));
+            Assert.that(built.isEmpty(), "tp:cinder_wastes is not built from its capped surface builder: " + built);
         }
     }
 
@@ -215,6 +223,70 @@ public final class PackBiomeClientGameTest implements FabricClientGameTest {
             }
         }
         return null;
+    }
+
+    /**
+     * The dry columns of the glade near where the search landed, out of the sea and with no fluid or
+     * tree trunk on them, are topped with podzol and have coarse dirt under it, where Java's own rule
+     * paints grass over dirt. A cave a neighbouring plains carves can take the top off a column, so
+     * no column may be grass and podzol has to be found, rather than every top being podzol.
+     */
+    private static String gladeSurfaces(ServerLevel overworld) {
+        BlockPos near = gladeSurface(overworld);
+        if (near == null) return "no glade found";
+
+        int podzol = 0;
+        int under = 0;
+        for (int dx = -SURFACE_REACH; dx <= SURFACE_REACH; dx += 4) {
+            for (int dz = -SURFACE_REACH; dz <= SURFACE_REACH; dz += 4) {
+                int x = near.getX() + dx;
+                int z = near.getZ() + dz;
+                overworld.getChunk(x >> 4, z >> 4);
+                BlockPos top = new BlockPos(x,
+                    overworld.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z) - 1, z);
+                if (!overworld.getBiome(top).is(GLADE) || top.getY() < overworld.getSeaLevel()
+                    || !overworld.getFluidState(top).isEmpty() || overworld.getBlockState(top).is(BlockTags.LOGS)) {
+                    continue;
+                }
+                if (overworld.getBlockState(top).is(Blocks.GRASS_BLOCK)) return "grass at " + top.toShortString();
+                if (!overworld.getBlockState(top).is(Blocks.PODZOL)) continue;
+                podzol++;
+                if (overworld.getBlockState(top.below()).is(Blocks.COARSE_DIRT)) under++;
+            }
+        }
+        if (podzol == 0) return "no podzol round " + near.toShortString();
+        return under > 0 ? "" : "no coarse dirt under the podzol round " + near.toShortString();
+    }
+
+    /**
+     * What is missing from four cinder wastes columns just outside the arena, or nothing. Where they
+     * are the cinder wastes no netherrack is left, blackstone is the foundation, and the floors and
+     * ceilings carry soul soil and nether wart blocks. A neighbouring biome's features may hang
+     * something off a ceiling, so a floor and a ceiling are each looked for rather than every one
+     * checked.
+     */
+    private static String cinderLayers(ServerLevel nether, BlockPos centre) {
+        Set<String> missing = new TreeSet<>(List.of("blackstone", "soul soil floor", "nether wart ceiling"));
+        int reach = ARENA_HALF + 3;
+        for (BlockPos column : List.of(centre.offset(reach, 0, 0), centre.offset(-reach, 0, 0),
+            centre.offset(0, 0, reach), centre.offset(0, 0, -reach))) {
+            nether.getChunk(column.getX() >> 4, column.getZ() >> 4);
+            for (int y = nether.getMinY() + 6; y < nether.getMinY() + nether.dimensionType().logicalHeight() - 6; y++) {
+                BlockPos at = column.atY(y);
+                if (!nether.getBiome(at).is(CINDER)) continue;
+
+                var block = nether.getBlockState(at);
+                if (block.is(Blocks.NETHERRACK)) return "netherrack at " + at.toShortString();
+                if (block.is(Blocks.BLACKSTONE)) missing.remove("blackstone");
+                if (block.is(Blocks.SOUL_SOIL) && nether.getBlockState(at.above()).isAir()) {
+                    missing.remove("soul soil floor");
+                }
+                if (block.is(Blocks.NETHER_WART_BLOCK) && nether.getBlockState(at.below()).isAir()) {
+                    missing.remove("nether wart ceiling");
+                }
+            }
+        }
+        return missing.isEmpty() ? "" : "no " + String.join(", ", missing) + " round " + centre.toShortString();
     }
 
     /**

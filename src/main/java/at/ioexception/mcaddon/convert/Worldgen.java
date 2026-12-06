@@ -88,10 +88,21 @@ public final class Worldgen {
                 voidDimension(id.namespace() + ":" + id.path(), dimension.biome()));
         }
 
+        Map<String, JsonArray> villages = new LinkedHashMap<>();
         for (BiomeDefinition biome : biomes) {
             Names.Identifier id = Names.split(biome.identifier(), namespace);
             write(fresh, path(root, id, "worldgen/biome"),
                 biome(biome, colours.getOrDefault(biome.identifier(), ClientBiomeDefinition.NONE)));
+            if (biome.villageTag() != null) {
+                villages.computeIfAbsent(biome.villageTag(), tag -> new JsonArray())
+                    .add(id.namespace() + ":" + id.path());
+            }
+        }
+        for (Map.Entry<String, JsonArray> village : villages.entrySet()) {
+            JsonObject tag = new JsonObject();
+            tag.addProperty("replace", false);
+            tag.add("values", village.getValue());
+            write(fresh, path(root, new Names.Identifier("minecraft", village.getKey()), "tags/worldgen/biome"), tag);
         }
 
         Map<String, FeatureDefinition> byIdentifier = new LinkedHashMap<>();
@@ -256,6 +267,8 @@ public final class Worldgen {
         json.addProperty("downfall", biome.downfall());
 
         Platform.biomeEffects(json, colours.tinted(biome.grassColour(), biome.foliageColour()));
+        if (biome.grassNoise()) json.getAsJsonObject("effects").addProperty("grass_color_modifier", "swamp");
+        if (biome.humid() != null) Platform.fireBurnout(json, biome.humid());
 
         Platform.emptyCarvers(json);
         JsonArray steps = new JsonArray();
