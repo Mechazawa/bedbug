@@ -234,9 +234,10 @@ These are the checks it runs, and what each one catches:
 - **`./gradlew :26.2:runGameTest`** runs the Mojang game tests in
   `src/main/java/at/ioexception/mcaddon/gametest/`, headless, against a real world. The run takes
   one class or one test at a time through Fabric's selector property, which the forked game reads
-  from the environment: `JAVA_TOOL_OPTIONS='-Dfabric-api.gametest.filter=mcaddon:bedrock_command_game_tests_*'`
-  in front of `./gradlew :26.2:runGameTest`. A test's id is `mcaddon:` and its class and method
-  names in snake case, joined by an underscore. `check` depends
+  from the environment: `JAVA_TOOL_OPTIONS='-Dfabric-api.gametest.filter=mcaddon-gametest:bedrock_command_game_tests_*'`
+  in front of `./gradlew :26.2:runGameTest`. A test's id is `mcaddon-gametest:` (the test mod lists the classes, so
+  Fabric names them under its id) and its class and method names in snake case, joined by an
+  underscore. `check` depends
   on it, so a failing one fails `./gradlew build`, and it is gated to the checked-out version like
   everything else. What it covers is the half a unit test cannot reach: that `/bedrock playanimation`
   and `/bedrock event entity` still parse and run, that Java's own tree reads none of Bedrock's
@@ -264,8 +265,8 @@ These are the checks it runs, and what each one catches:
   it did not force.
 
   **Hunting a flaky game test.** The whole suite takes about forty seconds, so repeat it. A single
-  test runs with `JAVA_TOOL_OPTIONS=-Dfabric-api.gametest.filter='mcaddon:*<snake_case_name>*'` (the
-  id is the class and method in snake case, and the wildcard needs the `mcaddon:` prefix).
+  test runs with `JAVA_TOOL_OPTIONS=-Dfabric-api.gametest.filter='mcaddon-gametest:*<snake_case_name>*'`
+  (the id is the class and method in snake case, and the wildcard needs the `mcaddon-gametest:` prefix).
   Adding `-Dfabric-api.gametest.verify=true` runs 400 copies of each match, 100 in each of four
   rotations, at once. A test that reads absolute offsets fails in the three turned copies by
   construction, so read only the unturned ones. Fabric's `@GameTest` allows 20 ticks unless `maxTicks`
@@ -1089,10 +1090,10 @@ These are the checks it runs, and what each one catches:
   `/bedrock scriptevent tp:hut <x> <y> <z>` has the script place it through `world.structureManager`, and
   `StructureGameTests.aPacksStructureLoadsByItsName` reads both copies back on all four versions.
 
-  Three dimension files and one dialogue file are there for the two directories with no count of
+  Four dimension files and one dialogue file are there for the two directories with no count of
   their own. Two of the dimensions state their band of height in each of the spellings Bedrock
-  writes it in and the third names a generator nothing converts, so the read half and the reported
-  half both run. A game test server cannot say whether a dimension became a level, so
+  writes it in, `tp:chasm` names the overworld's generator and `tp:mire` states only a height in a
+  format before 1.26.50, so the read half and the named half both run. A game test server cannot say whether a dimension became a level, so
   `AddonGameTests.aPackDimensionIsWrittenOrNamed` asks only whether the conversion wrote it or named
   it on the version that runs, and `PackDimensionClientGameTest` takes a player into `tp:grove` on 26
   and reads its band back from the client. The dialogue file holds one scene with a name, text and two
@@ -1458,14 +1459,37 @@ These are the checks it runs, and what each one catches:
   `cameras/presets/` holds the presets. `tp:overlook` is a free camera at 0.5 120 0.5 turned to a
   pitch of 20 and a yaw of 45 that hears from the player, and also asks for `player_effects` and
   `extend_player_rendering`; `tp:overlook_east` inherits from it and states only its x and its yaw,
-  so a chain walked wrongly leaves the camera at another height, pitch or listener.
+  so a chain walked wrongly leaves the camera at another height, pitch or listener. `tp:distant`
+  inherits from it and turns both of those off.
   `CameraPresetClientGameTest` reads those back off the client's camera and its sound engine's
   listener, through `/camera` and through three script events (`tp:camera`, `tp:camera_default` and
   `tp:camera_clear`) calling `Camera.setCamera`, `Camera.setDefaultCamera` and `Camera.clear`, and
-  `AddonGameTests.aCameraPresetsDroppedFieldsAreNamed` asks for the two dropped fields among what
-  `/mcaddon entities` names and for none of the read ones. A function translates a preset or a
+  `AddonGameTests.aCameraPresetsReadFieldsAreNotNamed` asks that none of the read fields is among
+  what `/mcaddon entities` names. A function translates a preset or a
   spline in a pack's own namespace unread, because the functions are converted before the cameras
   are read; the command looks the name up as it runs.
+
+  **What of the player a camera draws is `PlayerShown`.** Mojang's camera command introduction says
+  `minecraft:free` and every preset built on it draw without "the state of the player", such as
+  night vision and blindness, unless the preset states `"player_effects": true`. The cameras tied to
+  the player draw with them, and a stated `player_effects` decides on any camera. Java reads those
+  effects off the player wherever it draws them (the lightmap, the fog, the sky, the nausea warp and
+  a shader mod's uniforms), so `PlayerEffectsMixin` answers `hasEffect` and `getEffect` of the local
+  player with nothing for night vision, blindness, darkness, nausea and conduit power while the
+  camera hides them. `ClientTickMixin` marks the client's game tick, where the real answer stands, so
+  blindness still stops a sprint. The effect list on the heads-up display reads the effects whole.
+  Java draws no fire, water or in-block overlay on a camera away from the eyes, which matches what
+  the introduction says of a free camera.
+
+  `extend_player_rendering` is in no field of Mojang's camera preset protocol, and the introduction
+  says the extension needs no action. Decided here: it is on unless a preset states false, and while
+  it is on under a set view or an attached camera, `EntityRenderDistanceMixin` draws the player,
+  everything in its stack of riders and what it leads however far the camera is (Java stops at 64
+  blocks for a player at the tests' render distance). The frustum still decides. Which entities the
+  server sends stays Java's choice around the player; within the client's loaded chunks that covers
+  the mobs between the player and the camera. `CameraPresetClientGameTest.effects` reads night
+  vision and blindness off the frame's lightmap and fog, and `afar` reads the player and a leashed
+  pig off the models the frame drew from a hundred blocks up.
 
   **A position and a turn stated for a preset stay with it.** Mojang's camera command introduction
   ("Persistence of Camera State") says a player keeps the `pos` and `rot` a `/camera set` stated
@@ -1510,8 +1534,17 @@ These are the checks it runs, and what each one catches:
     at thirty degrees a second, `tp:snap` on the target at once, and `tp:camera_target`'s
     `targetEntity`.
   - `SplineCameraClientGameTest`: `play_spline tp:sweep` seen on its first leg and held at its end,
-    `tp:camera_spline`'s Catmull-Rom curve through four points, and a missing spline and a third
-    person camera refused.
+    rolled 40 degrees, `tp:camera_spline`'s Catmull-Rom curve through four points, and a missing
+    spline and a third person camera refused.
+
+  **A spline's roll turns the view the frame is drawn with.** Java's camera holds a pitch and a yaw,
+  so `CameraMixin.mcaddon$placeAt` turns the camera's quaternion and its up and left vectors about
+  the forward one after the game's own `setRotation`. The view matrix, the particles and the name
+  tags all read that quaternion. From 26 the view is placed before `Camera.update` builds the cull
+  frustum, so the frustum is built from the rolled view. Picking a block or an entity goes from the
+  player and does not move. Mojang publishes no sign for the roll. Here a positive roll tilts the top
+  of the view to its right, as an aircraft's does, and `Cameras.roll` reads it off the frame's view
+  matrix.
 **Fog media are drawn from the fog file on the client.** Java has no environment attribute for lava
 or powder snow fog, so `FogRendererMixin` (26 and later) asks `PlayerFog.paint` after `setupFog`.
 `paint` takes the pushed `/fog`, else the camera biome's fog (`AddonFogs.forBiome`, built from each
@@ -2721,6 +2754,20 @@ second tick, an 11 tick interval came out at 12. The flight tests lay stone over
 because no spot a flight picks lies on the barrier floor, and a flight over it heads off the
 structure on paths that end at once, so it stopped and started again at random.
 
+## Pack dimensions
+
+Measured on Bedrock Dedicated Server 1.26.52 with `execute in` and `testforblock` inside a ticking
+area. Mojang's schemas and Microsoft Learn's void generation page name only `void` as a
+`generator_type`; the server builds a pack's own dimension empty whatever the field names
+(`overworld`, `flat`, `nether`, `the_end` and a made-up name all gave air from -64 to 62), and logs
+nothing. So `DimensionDefinition` ignores the field and every dimension becomes Java's flat
+generator with one layer of air. The same server makes no dimension of a file without
+`minecraft:generation` (in both formats), nor of one written in a format before 1.26.50 without
+`minecraft:dimension_bounds` (a `minecraft:dimension_height` alone does not count there), and logs
+nothing either. Those files are left out and listed with the answers through
+`AddonEntities.unloaded`. The probe scripts are in `scratchpad/edu-camera/run_dims.py`; the server
+binary is not committed.
+
 ## Molang structs
 
 A `MolangValue` is a number, a string or a struct of lowercase members, and it is never changed in
@@ -2871,6 +2918,58 @@ Decided where Mojang publishes nothing:
 
 `BiomeReplacementTest` holds the share and the patch size, `PackBiomeClientGameTest.glade` the
 generated surface, and `InactiveAddonClientGameTest` the possible biomes with the add-on on and off.
+
+**A pack biome's surface builder is a surface rule laid ahead of the dimension's own.**
+`SurfaceBuilder` reads `minecraft:surface_builder` and the older `minecraft:surface_parameters` and
+`minecraft:*_surface` components, and `NoiseGeneratorSettingsMixin` wraps `surfaceRule()` (from 26.3
+`materialRule()`) in `PackSurfaces.around`, a sequence of one rule per pack biome and then the
+dimension's. Each rule asks for its biome by holder, so `PackSurfaces` builds them against the biome
+registry of the server `SERVER_STARTING` names, once per original rule. Mojang publishes the fields
+with a line each and the Bedrock wiki adds little, so these are decided here:
+
+- **Bedrock's overworld builder is Java's pre-1.18 layering**, whose constant 7 is Bedrock's default
+  `sea_floor_depth`: `top_material` on a floor that is dry or at most one block under sea level,
+  `mid_material` on a floor under water down to `sea_floor_depth` below sea level and under any floor
+  above that line as deep as Java's surface depth, and `sea_floor_material` on a floor deeper. The
+  layers are laid only above Java's preliminary surface, as Java's own are.
+- **`foundation_material` replaces the dimension's default block** at every height, deepslate and ore
+  veins included, and only when it names another block, so a foundation of stone leaves Java's
+  deepslate where it is. Every layer stays above the five bedrock layers at the floor and below the
+  five under the top, because the wiki says Bedrock places its bedrock whatever the builder says.
+- **`capped`** lays `floor_materials` from the floor down and `ceiling_materials` from the ceiling up,
+  one block each, at any height. `beach_material` takes the floor from two blocks under sea level to
+  one over it, the band Java's nether lays gravel and soul sand in round its lava sea.
+- **`swamp`** lays water on a floor from `max_puddle_depth_below_sea_level` below sea level to the sea
+  where Java's swamp noise is above nothing. Mojang's swamp states 1 and its mangrove swamp 3, the two
+  heights Java's swamp and mangrove swamp rules use.
+- **`mesa`** is Java's badlands rule with `top_material`, `hard_clay_material` (Java's terracotta
+  bands) and `clay_material` (Java's white terracotta) in their places, and `has_forest` adds Java's
+  wooded badlands top. The coloured strata are Java's `bandlands`.
+- **`the_end`** paints nothing: the replaced columns keep the dimension's default block near the
+  surface.
+- **Reported:** `frozen_ocean`'s icebergs and `mesa`'s `bryce_pillars` (Java draws both in
+  `SurfaceSystem` for its own biome keys alone), `noise_gradient`, and a `sea_material` other than
+  water or lava, since a surface rule changes no fluid.
+
+`PackBiomeClientGameTest` reads the glade's podzol over coarse dirt and the cinder wastes' soul soil
+floors, nether wart ceilings and blackstone foundation back from a generated world.
+
+**Three more biome fields reach the Java biome**, each through the field Java holds for the same
+thing:
+
+- `minecraft:map_tints` grass `{"type": "noise"}` is Java's `swamp` grass colour modifier. Mojang's
+  swamps are the only vanilla biomes stating it, and Java's swamp modifier is its two colour noise.
+  The wiki says map tints colour only map items; this mod already paints a stated grass tint onto
+  the biome's grass, so the noise is read the same way.
+- `minecraft:humidity` is the environment attribute `minecraft:gameplay/increased_fire_burnout`,
+  from 26. Bedrock says a humid biome lowers the chance and rate of fire spreading, and Java's
+  attribute makes fire burn out sooner in the biomes Java calls humid. Before 26 it is reported.
+- `minecraft:village_type` adds the biome to the `has_structure/village_*` tag of the same style
+  (`default` is plains, `ice` is snowy), written into the converted data pack. A biome stating none
+  has no villages, as the wiki says of Bedrock.
+
+`tp:smoulder`, which never generates, states all three, and
+`PackGameTests.aBiomesGrassNoiseHumidityAndVillageTypeReachTheJavaBiome` reads them back.
 
 ## Bedrock features
 
@@ -4167,9 +4266,33 @@ nothing:
   what Java's carved pumpkin and mob heads do through `Waypoint.WAYPOINT_TRANSMIT_RANGE_HIDE_MODIFIER`.
 - Every pack shares one bridge, so every pack sees and changes every waypoint on a bar.
 
-A `CustomTexture` names a picture in a resource pack, and Java draws a waypoint only from a sprite
-its styles name, so such a bound is drawn with Java's `minecraft:default` style and reported as
-`WaypointTextureBounds.texture (CustomTexture)`.
+A `CustomTexture` names a picture in a resource pack, which Java's styles cannot carry: a style
+names sprites of the GUI atlas, which is stitched from the game's own resources, and a script can
+name any path at any moment. So the server looks the path up in the active add-ons
+(`AddonSet.texture`) and sends a style no file defines, `bedrock.hud.WaypointPicture`'s
+`mcaddon:pack_texture/<width>/<height>/<namespace>/<path>`, with the shares in thousandths and the
+converted image's resource id. `LocatorBarPictureMixin` wraps the dot's `blitSprite` inside
+`LocatorBar`'s waypoint lambda (`lambda$extractRenderState$1`, `LocatorBarRenderer` on 26.1.2) and
+draws such a waypoint's image with `blit` instead; every other style goes to Java's own call, so
+nothing changes unless a pack's script names a picture. The bound's distances are kept exactly,
+because the server picks the bound per player before the style is sent, and the style's own near
+and far distances are never read. Decided here where Mojang publishes nothing:
+
+- `iconWidth` and `iconHeight` are shares of the dot's 9 pixels, a share of 1 being the size of a
+  close dot, which is how Geyser's waypoint mapping reads its own `[1, 1]` size. The picture stands
+  in the middle of the dot's square, and a share rounding to no pixel draws nothing.
+- The picture is tinted by the waypoint's `color` and drawn as painted when it states none. Java
+  colours an uncoloured dot from its id, which would tint a picture at random.
+- A path is looked up with or without its extension, among the active add-ons in order. A path no
+  active add-on ships (a vanilla Bedrock texture, or a typo) is drawn with Java's `minecraft:default`
+  style and reported as `WaypointTextureBounds.texture (CustomTexture naming an image no add-on
+  ships)`.
+- A `CustomTexture` with no string `path`, or a share outside 0 to 1, is refused with
+  `InvalidWaypointTextureSelectorError`, as the bounds Mojang's types state.
+
+`WaypointPictureClientGameTest` runs the test pack's `tp:waypoint_picture` probe and reads the
+locator bar back through the test source set's `GuiGraphicsExtractorMixin`, which counts tinted
+sprites and records the size each texture `blit` is drawn at.
 
 `ScriptGameTests.aScriptsWaypointsReachOnlyTheBarTheyWereAddedTo` joins two players over connections
 whose far ends are queues and applies each waypoint packet to a `TrackedWaypointManager` of its own,
@@ -5108,3 +5231,7 @@ mixins into Sodium's internals for each of its releases. Normal and MER atlases 
 block atlas could be built from the stitched sprite positions, so the missing piece is the terrain
 program, not the data. Block texture sets keep their labPBR sidecars for shader packs and their
 glowing copy.
+
+## Trail offset
+
+`minecraft:trail` `spawn_offset` is blocks right, up and forward of the entity's feet block, each capped at 16 and turned with the body yaw. Mojang documents the axes (X left/right as -/+, Z backward/forward as -/+, Y below/above) and nothing on the frame, so the turn with the body is decided here. The default is [0, 0, 0], the feet block itself, where a block with a collision shape is refused as Mojang says. `aTrailLeavesItsBlockAtTheOffsetTurnedWithTheBody` reads it back.

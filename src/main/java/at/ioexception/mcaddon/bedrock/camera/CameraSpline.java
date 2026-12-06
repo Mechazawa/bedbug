@@ -51,11 +51,6 @@ public record CameraSpline(boolean catmullRom, List<Vec3> points, float totalSec
         return name != null ? name : Json.text(body, "identifier", null);
     }
 
-    /** Whether any rotation frame turns the camera about its own forward axis, which Java's camera cannot. */
-    public boolean rolls() {
-        return rotation.stream().anyMatch(key -> key.value().z != 0);
-    }
-
     /** The file's own object when it carries the points, or else the one object inside it that does. */
     private static JsonObject body(JsonObject file) {
         if (file.has("control_points")) return file;
@@ -75,10 +70,10 @@ public record CameraSpline(boolean catmullRom, List<Vec3> points, float totalSec
     public CameraPlacement placementAt(float elapsed, CameraPlacement before) {
         float along = progress.isEmpty() ? elapsed / totalSeconds : (float) valueAt(progress, elapsed).x;
         Vec3 position = positionAt(Math.max(0f, Math.min(1f, along)));
-        if (rotation.isEmpty()) return new CameraPlacement(position, before.xRot(), before.yRot(), true);
+        if (rotation.isEmpty()) return new CameraPlacement(position, before.xRot(), before.yRot(), true, before.roll());
 
         Vec3 turned = valueAt(rotation, elapsed);
-        return new CameraPlacement(position, (float) turned.x, (float) turned.y, true);
+        return new CameraPlacement(position, (float) turned.x, (float) turned.y, true, (float) turned.z);
     }
 
     /** The point `along` of the way down the curve, spread evenly over its stretches. */

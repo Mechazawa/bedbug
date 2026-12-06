@@ -24,6 +24,9 @@ import net.minecraft.advancements.triggers.CriteriaTriggers;
 *///?}
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
+import net.minecraft.tags.BiomeTags;
+import net.minecraft.world.attribute.EnvironmentAttributes;
+import net.minecraft.world.level.biome.BiomeSpecialEffects;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.item.ItemStack;
@@ -753,6 +756,31 @@ public final class PackGameTests {
         helper.assertTrue(any.matches(pillar.defaultBlockState()), "q.any_tag missed tp:pillar's tag:tp:sturdy.");
         helper.assertTrue(all.matches(pillar.defaultBlockState()), "q.all_tags missed tp:pillar's tag:carvable.");
         helper.assertFalse(any.matches(lamp.defaultBlockState()), "q.any_tag found tp:sturdy on tp:lamp.");
+        helper.succeed();
+    }
+
+    /**
+     * `tp:smoulder` states a grass tint as noise, a humidity and a taiga village type, and its Java
+     * biome carries the swamp's grass modifier, fire burning out sooner and the tag taiga villages
+     * generate in.
+     */
+    @GameTest()
+    public void aBiomesGrassNoiseHumidityAndVillageTypeReachTheJavaBiome(GameTestHelper helper) {
+        var smoulder = helper.getLevel().registryAccess().lookupOrThrow(Registries.BIOME)
+            .get(ResourceKey.create(Registries.BIOME, Platform.id("tp", "smoulder"))).orElse(null);
+        if (smoulder == null) {
+            helper.succeed();
+            return;
+        }
+
+        helper.assertTrue(smoulder.value().getSpecialEffects().grassColorModifier()
+            == BiomeSpecialEffects.GrassColorModifier.SWAMP, "tp:smoulder's grass noise is not the swamp modifier.");
+        helper.assertTrue(Boolean.TRUE.equals(smoulder.value().getAttributes()
+            .applyModifier(EnvironmentAttributes.INCREASED_FIRE_BURNOUT, false)),
+            "tp:smoulder's humidity does not make fire burn out sooner.");
+        helper.assertTrue(smoulder.is(BiomeTags.HAS_VILLAGE_TAIGA),
+            "tp:smoulder is not where taiga villages generate.");
+        helper.assertFalse(smoulder.is(BiomeTags.HAS_VILLAGE_PLAINS), "tp:smoulder is where plains villages generate.");
         helper.succeed();
     }
 

@@ -1,5 +1,6 @@
 package at.ioexception.mcaddon.server;
 
+import at.ioexception.mcaddon.bedrock.behaviour.BedrockUnits;
 import at.ioexception.mcaddon.bedrock.behaviour.EntityEvent;
 import at.ioexception.mcaddon.bedrock.behaviour.Filter;
 import at.ioexception.mcaddon.bedrock.behaviour.ServerEntityDefinition;
@@ -247,7 +248,7 @@ public final class EntityEvents {
                 effect(at.ioexception.mcaddon.util.Json.text(added, "effect", null));
             if (id == null) continue;
 
-            Platform.addEffect(living, id, (int) (number(added, "duration", 1) * TICKS_PER_SECOND),
+            Platform.addEffect(living, id, BedrockUnits.ticks(number(added, "duration", 1)),
                 (int) number(added, "amplifier", 0), false, true);
         }
         for (JsonElement element : at.ioexception.mcaddon.util.Json.list(values, "remove_effects")) {
@@ -265,12 +266,10 @@ public final class EntityEvents {
     }
 
     private static double number(JsonObject body, String key, double fallback) {
-        JsonElement value = body.get(key);
-        return value == null || !value.isJsonPrimitive() ? fallback : value.getAsDouble();
+        return at.ioexception.mcaddon.bedrock.behaviour.ServerEntityDefinition
+            .number(body, key, fallback);
     }
 
-    /** Bedrock states a spell's duration in seconds, where an effect is measured in ticks. */
-    private static final int TICKS_PER_SECOND = 20;
 
     /**
      * `minecraft:hide` sends the entity to whatever it calls home and leaves it there.

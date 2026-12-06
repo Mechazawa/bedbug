@@ -16,6 +16,23 @@
   `spawn_rules/` fill it, cave carvers included. A biome with neither generates as bare terrain,
   with no caves.
 
+A pack biome's surface builder paints the columns it replaced, in `minecraft:surface_builder` or the
+older `minecraft:surface_parameters` and `minecraft:*_surface` form:
+
+- `overworld`, `frozen_ocean` and `swamp` lay `top_material` on dry ground, `mid_material` under it
+  and on shallow sea floors, and `sea_floor_material` on floors deeper than `sea_floor_depth` below
+  sea level. A swamp adds puddles down to `max_puddle_depth_below_sea_level`.
+- `mesa` lays Java's badlands strata with the pack's top, clay and hard clay materials, and
+  `has_forest` adds coarse dirt and grass on high plateaus.
+- `capped` lays `floor_materials` and `ceiling_materials` on every floor and ceiling, and
+  `beach_material` where the floor meets the sea.
+- `foundation_material` replaces the rest of the terrain. Bedrock at the floor and the roof stays.
+- `the_end` keeps the plain terrain.
+
+A biome's `minecraft:village_type` lets villages of that style generate in it, `minecraft:humidity`
+makes fire burn out sooner (from 26), and a grass tint stated as noise paints the grass with the
+swamp's two colour noise.
+
 What the resource pack paints goes into the biome:
 
 - water, sky, grass and foliage colours from `biomes/` and `biomes_client.json`. Dry foliage colour
@@ -110,7 +127,10 @@ checked first. 35 of the 70 engine names have a different Java name and are mapp
 From 26, a `dimensions/` file becomes a Java dimension.
 
 - It is a flat generator with one layer of air and the biome the pack names, as Bedrock builds it
-  empty.
+  empty. Bedrock builds it empty whatever `generator_type` names, so every generator type converts.
+- As in Bedrock, a file without `minecraft:generation`, or one in a format before 1.26.50 without
+  `minecraft:dimension_bounds`, makes no dimension. `/mcaddon entities` names such a file among the
+  answers.
 - `minecraft:dimension_bounds` (floor and ceiling) and `minecraft:dimension_height` (floor and
   height) both set its height range.
 - A dimension added to an existing world appears the next time the world opens. Removing the pack
@@ -148,14 +168,16 @@ overworld.
   lean and branches of an acacia trunk under a roofed or random spread canopy, a decoration stepping
   `away` or listing its sequence as objects, `can_be_submerged`, `log_decoration_feature`, a
   mangrove canopy's hanging blocks, and the proportions Java fixes for each shape.
-- **Biome fields with no Java place**: surface builders, overworld height,
-  `minecraft:mountain_parameters`, `minecraft:village_type`, `minecraft:humidity`, a grass tint as noise, three underwater ambient sounds, water surface
+- **Surface builder parts**: icebergs from `frozen_ocean`, `bryce_pillars` on `mesa`, the
+  `noise_gradient` builder, and a `sea_material` other than water or lava.
+- **Biome fields with no Java place**: overworld height, `minecraft:mountain_parameters`,
+  `minecraft:surface_material_adjustments`, three underwater ambient sounds, water surface
   transparency and the renderer identifiers.
 - **Spawn rule conditions**: `minecraft:is_experimental` (Java has no Bedrock experiment toggles)
   and `permute_type`'s `min_guaranteed`. A Bedrock biome tag with no
   Java equivalent, such as `sulfur_caves` or the `spawn_*` nether tags, is reported and left out of
   the filter. `biome_has_tag` for it is false.
-- **Dimensions**: a generator other than `void` is reported. A `minecraft:default_biome` naming the
+- **Dimensions**: a `minecraft:default_biome` naming the
   pack's own biome is reported and the dimension is void, because a client cannot load it.
 - **Fog**: a `volumetric` medium other than `air` and `water`, and every `volumetric` block before
   26. The volumetric air is drawn under the Vibrant Visuals volumetric fog option (see

@@ -87,10 +87,24 @@ final class Worlds {
 
     /** The fog the client's last frame was drawn with. */
     static FogData fog(Minecraft client) {
+        return frameCamera(client).fogData;
+    }
+
+    /** The lightmap the last frame was drawn with. */
+    static net.minecraft.client.renderer.state.LightmapRenderState lightmap(Minecraft client) {
         //? if >=26.2 {
-        return client.gameRenderer.gameRenderState().levelRenderState.cameraRenderState.fogData;
+        return client.gameRenderer.gameRenderState().lightmapRenderState;
         //?} else {
-        /*return client.gameRenderer.getGameRenderState().levelRenderState.cameraRenderState.fogData;
+        /*return client.gameRenderer.getGameRenderState().lightmapRenderState;
+        *///?}
+    }
+
+    /** The camera the last frame was drawn from, as the game handed it to the renderer. */
+    static net.minecraft.client.renderer.state.level.CameraRenderState frameCamera(Minecraft client) {
+        //? if >=26.2 {
+        return client.gameRenderer.gameRenderState().levelRenderState.cameraRenderState;
+        //?} else {
+        /*return client.gameRenderer.getGameRenderState().levelRenderState.cameraRenderState;
         *///?}
     }
 

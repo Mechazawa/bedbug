@@ -515,6 +515,7 @@ system.afterEvents.scriptEventReceive.subscribe(event => {
         case "tp:placed_store": readThePlacedStore(player, event.message); break;
         case "tp:shapes": drawShapes(player, event.message); break;
         case "tp:waypoint": markTheWay(player, event.message); break;
+        case "tp:waypoint_picture": pictureTheWay(player, event.message); break;
         case "tp:sound_definitions": readTheSoundDefinitions(player); break;
         case "tp:sound_play": playTheChime(player); break;
         case "tp:sound_check": checkTheChime(player); break;
@@ -988,6 +989,29 @@ function markTheWay(player, step) {
     if (step === "hide") spot.isEnabled = false;
     player.addTag(`tp:waypoint_${step}_count_${bar.count}`);
     player.addTag(`tp:waypoint_${step}_beacon_${beacon.isValid}_${bar.hasWaypoint(beacon)}`);
+}
+
+// `/scriptevent tp:waypoint_picture near|far` puts two waypoints on the player's locator bar, 12
+// blocks south for `near` and 40 for `far`. The first is drawn with the pack's berry, a full dot
+// wide and half a dot high, within 20 blocks and as a circle past them; the second names an image
+// no add-on ships.
+function pictureTheWay(player, step) {
+    const south = blocks => ({
+        dimension: player.dimension, x: player.location.x, y: player.location.y + 1, z: player.location.z + blocks,
+    });
+    const bar = player.locatorBar;
+    bar.removeAllWaypoints();
+    const blocks = step === "far" ? 40 : 12;
+    bar.addWaypoint(new LocationWaypoint(south(blocks), {
+        textureBoundsList: [
+            { lowerBound: 0, upperBound: 20, texture: { path: "textures/items/berry", iconWidth: 1, iconHeight: 0.5 } },
+            { lowerBound: 20, texture: WaypointTexture.Circle },
+        ],
+    }));
+    bar.addWaypoint(new LocationWaypoint(south(blocks), {
+        textureBoundsList: [{ lowerBound: 0, texture: { path: "textures/ui/unshipped", iconWidth: 1, iconHeight: 1 } }],
+    }));
+    player.addTag(`tp:waypoint_picture_${step}_${bar.count}`);
 }
 
 // A player mending on its own, from its food, is tagged.

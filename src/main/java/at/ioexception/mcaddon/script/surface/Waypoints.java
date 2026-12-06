@@ -1,5 +1,6 @@
 package at.ioexception.mcaddon.script.surface;
 
+import at.ioexception.mcaddon.bedrock.hud.WaypointPicture;
 import at.ioexception.mcaddon.script.ScriptCoverage;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -211,7 +212,7 @@ public final class Waypoints extends Surface {
                 location = new Vec3(json.get("x").getAsDouble(), json.get("y").getAsDouble(),
                     json.get("z").getAsDouble());
             }
-            bounds = json.getAsJsonArray("bounds").asList().stream().map(Bound::of).toList();
+            bounds = json.getAsJsonArray("bounds").asList().stream().map(bound -> Bound.of(bound, coverage)).toList();
             color = json.has("color") ? json.get("color").getAsInt() : null;
             enabled = json.get("enabled").getAsBoolean();
             rules = json.getAsJsonObject("rules");
@@ -265,13 +266,27 @@ public final class Waypoints extends Surface {
         }
     }
 
-    /** One entry of a texture selector: the texture shown past `lower` and up to `upper`. */
+    /**
+     * One entry of a texture selector: the texture shown past `lower` and up to `upper`. A style
+     * written as an object is a `CustomTexture`, drawn as a {@link WaypointPicture}, or with Java's
+     * own dot and reported where no active add-on ships its image.
+     */
     private record Bound(double lower, Double upper, String style) {
-        static Bound of(JsonElement element) {
+        static Bound of(JsonElement element, ScriptCoverage coverage) {
             JsonObject json = element.getAsJsonObject();
             JsonElement upper = json.get("upper");
+            JsonElement style = json.get("style");
             return new Bound(json.get("lower").getAsDouble(),
-                upper == null || upper.isJsonNull() ? null : upper.getAsDouble(), json.get("style").getAsString());
+                upper == null || upper.isJsonNull() ? null : upper.getAsDouble(),
+                style.isJsonObject() ? pictured(style.getAsJsonObject(), coverage) : style.getAsString());
+        }
+
+        private static String pictured(JsonObject texture, ScriptCoverage coverage) {
+            WaypointPicture picture = WaypointPicture.tryFrom(texture.get("path").getAsString(),
+                texture.get("width").getAsDouble(), texture.get("height").getAsDouble());
+            if (picture != null) return picture.style();
+            coverage.unsupported("WaypointTextureBounds.texture (CustomTexture naming an image no add-on ships)");
+            return "minecraft:default";
         }
 
         boolean holds(double distance) {

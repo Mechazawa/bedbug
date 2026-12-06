@@ -53,7 +53,7 @@ class CameraViewTest {
         CameraView sent = new CameraView(CameraView.Preset.FOLLOW_ORBIT, new Vec3(1.5, 2.5, -3.5), 12f,
             -45f, new Vec3(4, 5, 6), 2.5f, Easing.tryFrom("in_out_cubic"), true,
             new CameraOrbit(6f, 1f, -2f, new Vec3(0, 1, 0), 10f, null, true),
-            new CameraTracking(30f, true, 45f, 30f, 45f, 120f, true, 20f));
+            new CameraTracking(30f, true, 45f, 30f, 45f, 120f, true, 20f), new PlayerShown(true, false));
 
         assertEquals(sent, CameraInstruction.decode(sent.encode()));
     }
@@ -93,6 +93,6 @@ class CameraViewTest {
 
     private static CameraView view(CameraView.Preset preset, Vec3 position, Vec3 facing) {
         return new CameraView(preset, position, null, null, facing, 0f, null, false, CameraOrbit.DEFAULT,
-            CameraTracking.DEFAULT);
+            CameraTracking.DEFAULT, PlayerShown.DEFAULT);
     }
 }

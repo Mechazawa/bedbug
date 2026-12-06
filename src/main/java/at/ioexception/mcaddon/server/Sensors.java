@@ -1,5 +1,6 @@
 package at.ioexception.mcaddon.server;
 
+import at.ioexception.mcaddon.bedrock.behaviour.BedrockUnits;
 import at.ioexception.mcaddon.bedrock.behaviour.DamageCause;
 import at.ioexception.mcaddon.bedrock.behaviour.Filter;
 import at.ioexception.mcaddon.bedrock.behaviour.ServerEntityDefinition;
@@ -93,8 +94,8 @@ public final class Sensors {
         if (entity.calmAtTick() < 0) {
             double seconds = number(angry, "duration", 25);
             double spread = number(angry, "duration_delta", 0);
-            entity.setCalmAtTick(entity.tickCount + (int) ((seconds
-                + (spread > 0 ? ThreadLocalRandom.current().nextDouble(-spread, spread) : 0)) * 20));
+            entity.setCalmAtTick(entity.tickCount + at.ioexception.mcaddon.bedrock.behaviour.BedrockUnits.ticks(seconds
+                + (spread > 0 ? ThreadLocalRandom.current().nextDouble(-spread, spread) : 0)));
             return;
         }
         if (entity.tickCount < entity.calmAtTick()) return;
@@ -139,7 +140,7 @@ public final class Sensors {
     private static boolean due(JsonObject spawn) {
         double minimum = number(spawn, "min_wait_time", 300);
         double maximum = number(spawn, "max_wait_time", 600);
-        double expected = Math.max(1, (minimum + maximum) / 2) * 20 / INTERVAL_TICKS;
+        double expected = BedrockUnits.ticks(Math.max(1, (minimum + maximum) / 2)) / (double) INTERVAL_TICKS;
         return ThreadLocalRandom.current().nextDouble() <= 1 / expected;
     }
 
@@ -208,7 +209,7 @@ public final class Sensors {
         JsonObject component = entity.liveComponent("minecraft:drying_out_timer");
         if (component == null) return;
 
-        int total = (int) (number(component, "total_time", 0) * 20);
+        int total = BedrockUnits.ticks(number(component, "total_time", 0));
         if (entity.isInWaterOrRain()) {
             if (entity.dryTicks() <= 0) return;
 
@@ -238,8 +239,8 @@ public final class Sensors {
         JsonObject scheduler = entity.liveComponent("minecraft:scheduler");
         if (scheduler == null || entity.tickCount < entity.schedulerDueTick()) return;
 
-        int low = (int) (number(scheduler, "min_delay_secs", 0) * 20);
-        int high = (int) (number(scheduler, "max_delay_secs", 0) * 20);
+        int low = BedrockUnits.ticks(number(scheduler, "min_delay_secs", 0));
+        int high = BedrockUnits.ticks(number(scheduler, "max_delay_secs", 0));
         entity.setSchedulerDueTick(entity.tickCount + low
             + (high > low ? ThreadLocalRandom.current().nextInt(high - low) : 0));
 
@@ -321,17 +322,17 @@ public final class Sensors {
      */
     private static int delay(JsonObject timer) {
         List<JsonElement> choices = Json.list(timer, "random_time_choices");
-        if (!choices.isEmpty()) return (int) (weighted(choices) * 20);
+        if (!choices.isEmpty()) return BedrockUnits.ticks(weighted(choices));
 
         JsonElement time = timer.get("time");
         if (time == null) return 20;
-        if (time.isJsonPrimitive()) return (int) (time.getAsDouble() * 20);
+        if (time.isJsonPrimitive()) return BedrockUnits.ticks(ServerEntityDefinition.number(timer, "time", 1));
         if (!time.isJsonArray() || time.getAsJsonArray().size() < 2) return 20;
 
         double low = time.getAsJsonArray().get(0).getAsDouble();
         double high = time.getAsJsonArray().get(1).getAsDouble();
-        if (!flag(timer, "randomInterval", true)) return (int) (low * 20);
-        return (int) ((low + ThreadLocalRandom.current().nextDouble() * (high - low)) * 20);
+        if (!flag(timer, "randomInterval", true)) return BedrockUnits.ticks(low);
+        return BedrockUnits.ticks(low + ThreadLocalRandom.current().nextDouble() * (high - low));
     }
 
     private static double weighted(List<JsonElement> choices) {

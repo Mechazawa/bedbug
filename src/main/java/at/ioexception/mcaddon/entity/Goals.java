@@ -1,5 +1,6 @@
 package at.ioexception.mcaddon.entity;
 
+import at.ioexception.mcaddon.bedrock.behaviour.BedrockUnits;
 import at.ioexception.mcaddon.bedrock.behaviour.Descriptor;
 import at.ioexception.mcaddon.bedrock.behaviour.Filter;
 import at.ioexception.mcaddon.util.Json;
@@ -72,15 +73,15 @@ final class Goals {
     }
 
     static int ticks(JsonObject component, String key, double seconds) {
-        return (int) (number(component, key, seconds) * TICKS_PER_SECOND);
+        return BedrockUnits.ticks(number(component, key, seconds));
     }
 
     static int ticksLow(JsonObject component, String key, double seconds) {
-        return (int) (low(component, key, seconds) * TICKS_PER_SECOND);
+        return BedrockUnits.ticks(low(component, key, seconds));
     }
 
     static int ticksHigh(JsonObject component, String key, double seconds) {
-        return (int) (high(component, key, seconds) * TICKS_PER_SECOND);
+        return BedrockUnits.ticks(high(component, key, seconds));
     }
 
     /** A range of waits or durations in ticks, which a pack states in seconds. */
@@ -92,8 +93,8 @@ final class Goals {
 
     /** The range a pack wrote under `key`, or the seconds given here for each end where it wrote none. */
     static Span span(JsonObject component, String key, double lowSeconds, double highSeconds) {
-        return new Span((int) (low(component, key, lowSeconds) * TICKS_PER_SECOND),
-            (int) (high(component, key, highSeconds) * TICKS_PER_SECOND));
+        return new Span(BedrockUnits.ticks(low(component, key, lowSeconds)),
+            BedrockUnits.ticks(high(component, key, highSeconds)));
     }
 
     /** Somewhere inside a range a pack gave both ends of, which may be the same number twice. */
