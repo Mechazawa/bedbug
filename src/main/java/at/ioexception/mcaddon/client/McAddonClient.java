@@ -75,6 +75,8 @@ public final class McAddonClient implements ClientModInitializer {
                 case at.ioexception.mcaddon.server.WebSockets.CONNECT, at.ioexception.mcaddon.server.WebSockets.ANSWER,
                     at.ioexception.mcaddon.server.WebSockets.EVENT -> WebSocketLink.accept(kind, body);
                 case at.ioexception.mcaddon.server.ServerIdentity.KIND -> TrustedServers.presented(body);
+                case at.ioexception.mcaddon.bedrock.entity.LevelSeed.KIND ->
+                    at.ioexception.mcaddon.bedrock.entity.LevelSeed.accept(body);
                 case at.ioexception.mcaddon.server.WorldPackSettings.KIND -> PlayerPackSettings.accept(body);
                 case at.ioexception.mcaddon.bedrock.shape.ShownText.KIND ->
                     at.ioexception.mcaddon.client.render.PlayerShapes.accept(body);
