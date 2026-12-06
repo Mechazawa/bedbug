@@ -1067,6 +1067,21 @@ public final class BehaviourGameTests {
 
     private static final int TRAIL_TICKS = 10;
 
+    /** A duration written as a range counts as the middle of it, three seconds for two to four. */
+    @GameTest()
+    public void aGrowingUpDurationWrittenAsARangeIsItsMiddle(GameTestHelper helper) {
+        AddonEntity ager = spawn(helper, "tp:ager");
+        if (ager == null) {
+            helper.succeed();
+            return;
+        }
+
+        at.ioexception.mcaddon.entity.Age age = at.ioexception.mcaddon.entity.Age.tryFrom(ager);
+        helper.assertTrue(age != null && !age.advance(59) && age.advance(1),
+            "tp:ager with a duration of two to four seconds did not finish growing after sixty ticks.");
+        helper.succeed();
+    }
+
     /** A group's `minecraft:health` sets the ceiling and the health, and leaving puts the ceiling back. */
     @GameTest()
     public void aGroupsHealthHoldsWhileTheGroupDoes(GameTestHelper helper) {

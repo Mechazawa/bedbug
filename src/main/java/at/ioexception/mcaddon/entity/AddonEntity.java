@@ -368,17 +368,8 @@ public class AddonEntity extends PathfinderMob
      * number behind `false` throws, so the two states are counted as one and nothing instead.
      */
     private static double number(com.google.gson.JsonObject body, String field, double fallback) {
-        com.google.gson.JsonElement value = body == null ? null : body.get(field);
-        if (value == null) return fallback;
-        if (value.isJsonPrimitive() && value.getAsJsonPrimitive().isBoolean()) {
-            return value.getAsBoolean() ? 1 : 0;
-        }
-        if (value.isJsonPrimitive()) return value.getAsDouble();
-        if (!value.isJsonObject()) return fallback;
-
-        com.google.gson.JsonObject range = value.getAsJsonObject();
-        if (!range.has("range_min") || !range.has("range_max")) return fallback;
-        return (range.get("range_min").getAsDouble() + range.get("range_max").getAsDouble()) / 2;
+        return at.ioexception.mcaddon.bedrock.behaviour.ServerEntityDefinition
+            .number(body, field, fallback);
     }
 
     /**

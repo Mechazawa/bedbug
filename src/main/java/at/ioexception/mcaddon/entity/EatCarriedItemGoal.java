@@ -22,7 +22,7 @@ public final class EatCarriedItemGoal extends Goal {
 
     public EatCarriedItemGoal(Mob mob, JsonObject component) {
         this.mob = mob;
-        this.delay = (int) (number(component, "delay_before_eating", 3) * 20);
+        this.delay = at.ioexception.mcaddon.bedrock.behaviour.BedrockUnits.ticks(number(component, "delay_before_eating", 3));
         setFlags(EnumSet.of(Goal.Flag.MOVE));
     }
 
@@ -51,7 +51,7 @@ public final class EatCarriedItemGoal extends Goal {
     }
 
     private static double number(JsonObject component, String key, double fallback) {
-        return component == null || !component.has(key) || !component.get(key).isJsonPrimitive()
-            ? fallback : component.get(key).getAsDouble();
+        return at.ioexception.mcaddon.bedrock.behaviour.ServerEntityDefinition
+            .number(component, key, fallback);
     }
 }
