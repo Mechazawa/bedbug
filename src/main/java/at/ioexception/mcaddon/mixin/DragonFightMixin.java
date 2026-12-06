@@ -26,6 +26,6 @@ public abstract class DragonFightMixin {
 
     @Inject(method = "findOrCreateDragon", at = @At("HEAD"), cancellable = true)
     private void mcaddon$withoutTheEvent(CallbackInfo info) {
-        if (!MobEvents.dragonSpawns() && level.getDragons().isEmpty()) info.cancel();
+        if (!MobEvents.isOn(MobEvents.DRAGON) && level.getDragons().isEmpty()) info.cancel();
     }
 }

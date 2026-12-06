@@ -2574,6 +2574,28 @@ is the item repairing another in an item's `repair_amount`, which `item.Repairab
 up `tp:settled` over two wisps through `->` inside `for_each` and count them through
 `combine_entities`; `MolangTest` runs Mojang's struct examples against stub entities.
 
+## Spawn rule conditions
+
+`SpawnRuleDefinition.Condition` answers every condition Java's natural spawner asks at a spot, in
+`AddonEntity.checkSpawnRules`. `SpawnRuleGameTests` asks `tp:idler`'s rule, whose four conditions
+stand on four kinds of command block and whose biome filter matches no biome. Mojang publishes the
+fields with one line each and the Bedrock wiki adds nothing, so these are decided here:
+
+- `minecraft:permute_type` is drawn once for each entity the spawner places, so a herd can mix.
+  An entry with no `entity_type` keeps the entity. A drawn type is created, finalised as a natural
+  spawn and added at the spot, and the entity the spawner tried is refused. `name<event>` raises
+  that event in place of `minecraft:spawn_event`. `min_guaranteed` is reported: no vanilla rule
+  states it, and Java's spawner keeps no herd to count against.
+- `minecraft:mob_event_filter` holds while `MobEvents.isOn` its event. An event `/mobevent` does not
+  know is on while `events_enabled` is.
+- `minecraft:player_in_village_filter` follows the Minecraft Wiki's patrol page, which says
+  Bedrock's patrols spawn more than 48 blocks off while the player is in a village. The spot is
+  refused within `distance` of any player for whom `ServerLevel.isCloseToVillage` holds at one
+  section plus `village_border_tolerance` (default 10) in sections, rounded up. Java's village is
+  the sections around claimed beds, bells and job sites.
+- `minecraft:is_experimental` stays reported. It has no published fields, and Java has no Bedrock
+  experiment toggle to ask.
+
 ## Bedrock features
 
 A pack's `features/` become configured features and its `feature_rules/` placed features, in

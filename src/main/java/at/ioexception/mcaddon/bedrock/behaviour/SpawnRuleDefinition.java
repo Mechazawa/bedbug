@@ -4,11 +4,14 @@ import at.ioexception.mcaddon.McAddon;
 import at.ioexception.mcaddon.pack.BedrockPack;
 import at.ioexception.mcaddon.registry.AddonBlocks;
 import at.ioexception.mcaddon.registry.AddonEntities;
+import at.ioexception.mcaddon.server.MobEvents;
 import at.ioexception.mcaddon.util.Json;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.FluidTags;
+import net.minecraft.util.RandomSource;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.MobCategory;
@@ -52,7 +55,8 @@ public record SpawnRuleDefinition(String identifier, String category, List<Condi
         "minecraft:spawns_on_surface", "minecraft:spawns_underground", "minecraft:spawns_underwater",
         "minecraft:spawns_lava", "minecraft:disallow_spawns_in_bubble",
         "minecraft:spawns_on_block_filter", "minecraft:spawns_on_block_prevented_filter",
-        "minecraft:spawns_above_block_filter", "minecraft:spawn_event", "minecraft:is_persistent");
+        "minecraft:spawns_above_block_filter", "minecraft:spawn_event", "minecraft:is_persistent",
+        "minecraft:permute_type", "minecraft:mob_event_filter", "minecraft:player_in_village_filter");
 
     /** `minecraft:delay_filter` is a cooldown shared by every rule writing the same identifier. */
     private static final Map<String, Long> DELAYS = new ConcurrentHashMap<>();
@@ -141,7 +145,7 @@ public record SpawnRuleDefinition(String identifier, String category, List<Condi
      */
     public record Condition(JsonObject source, int weight, int minimumHerd, int maximumHerd,
         BiomeMatch biomes, String world, List<Block> onBlocks, List<Block> notOnBlocks,
-        List<Block> aboveBlocks, String spawnEvent, boolean persistent) {
+        List<Block> aboveBlocks, String spawnEvent, boolean persistent, List<Permutation> permutations) {
 
         static Condition read(JsonObject source) {
             count(source);
@@ -162,14 +166,57 @@ public record SpawnRuleDefinition(String identifier, String category, List<Condi
                 blocks(source.get("minecraft:spawns_on_block_prevented_filter")),
                 above == null ? List.of() : blocks(above.get("blocks")),
                 spawnEvent == null ? null : Json.text(spawnEvent, "event", null),
-                source.has("minecraft:is_persistent"));
+                source.has("minecraft:is_persistent"),
+                Json.list(source, "minecraft:permute_type").stream()
+                    .filter(JsonElement::isJsonObject)
+                    .map(entry -> Permutation.read(entry.getAsJsonObject()))
+                    .toList());
+        }
+
+        /**
+         * What the spawn becomes, drawn by weight, or null to stay the entity the game is placing.
+         *
+         * Each entity of a herd draws on its own.
+         */
+        public Permutation permute(RandomSource random) {
+            int total = permutations.stream().mapToInt(Permutation::weight).sum();
+            if (total <= 0) return null;
+
+            int roll = random.nextInt(total);
+            for (Permutation permutation : permutations) {
+                roll -= permutation.weight();
+                if (roll < 0) return permutation;
+            }
+            return null;
         }
 
         /** Whether the pack allows its entity at this spot. */
         public boolean allows(Level level, BlockPos pos, EntityType<?> type) {
             return height(pos) && difficulty(level) && worldAge(level) && placement(level, pos)
                 && light(level, pos) && blocksUnder(level, pos) && distance(level, pos)
-                && density(level, pos, type) && delay(level);
+                && density(level, pos, type) && mobEvent() && village(level, pos) && delay(level);
+        }
+
+        private boolean mobEvent() {
+            JsonObject filter = source.getAsJsonObject("minecraft:mob_event_filter");
+            return filter == null || MobEvents.isOn(Json.text(filter, "event", ""));
+        }
+
+        /**
+         * Bedrock's patrols keep `distance` blocks away from a player standing in a village.
+         *
+         * A player is in a village within `village_border_tolerance` blocks of one, measured the way
+         * Java measures a village: in sections around the beds, bells and job sites.
+         */
+        private boolean village(Level level, BlockPos pos) {
+            JsonObject filter = source.getAsJsonObject("minecraft:player_in_village_filter");
+            if (filter == null || !(level instanceof ServerLevel server)) return true;
+
+            int distance = integer(filter, "distance", 0);
+            int sections = 1 + Math.ceilDiv(integer(filter, "village_border_tolerance", 10), 16);
+            return server.players().stream().noneMatch(player ->
+                player.distanceToSqr(net.minecraft.world.phys.Vec3.atCenterOf(pos)) < (double) distance * distance
+                    && server.isCloseToVillage(player.blockPosition(), sections));
         }
 
         private boolean height(BlockPos pos) {
@@ -326,10 +373,29 @@ public record SpawnRuleDefinition(String identifier, String category, List<Condi
             if (herd != null && (herd.has("event") || herd.has("initial_event"))) {
                 AddonEntities.unsupported("spawn rule minecraft:herd events");
             }
+            if (Json.list(source, "minecraft:permute_type").stream()
+                .anyMatch(entry -> entry.isJsonObject() && entry.getAsJsonObject().has("min_guaranteed"))) {
+                AddonEntities.unsupported("spawn rule minecraft:permute_type min_guaranteed");
+            }
             JsonObject weight = source.getAsJsonObject("minecraft:weight");
             if (weight != null && weight.has("rarity")) {
                 AddonEntities.unsupported("spawn rule minecraft:weight rarity");
             }
+        }
+    }
+
+    /**
+     * One entry of `minecraft:permute_type`. No `entity_type` keeps the entity the rule is for, and
+     * `name<event>` raises that event on what spawns.
+     */
+    public record Permutation(int weight, String type, String event) {
+        static Permutation read(JsonObject entry) {
+            String named = Json.text(entry, "entity_type", null);
+            int opened = named == null ? -1 : named.indexOf('<');
+            boolean withEvent = opened >= 0 && named.endsWith(">");
+            return new Permutation(Math.max(0, integer(entry, "weight", 0)),
+                withEvent ? named.substring(0, opened) : named,
+                withEvent ? named.substring(opened + 1, named.length() - 1) : null);
         }
     }
 

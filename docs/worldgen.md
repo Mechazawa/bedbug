@@ -56,6 +56,11 @@ checked first. 35 of the 70 engine names have a different Java name and are mapp
 - Brightness, height, difficulty, world age, distance, density, delay, surface, underwater and lava
   markers, and allowed blocks are checked at the spawn spot.
 - The rule's population is the mob cap the entity counts against.
+- `minecraft:permute_type` draws by weight what each spawn becomes: the entity itself or another
+  type, as Bedrock's zombie rule makes zombie villagers. `name<event>` raises that event on it.
+- `minecraft:mob_event_filter` spawns only while its `/mobevent` event and `events_enabled` are on.
+- `minecraft:player_in_village_filter` keeps a spawn `distance` blocks from a player standing in a
+  village, as Bedrock's patrols do.
 
 ## Dimensions
 
@@ -93,8 +98,8 @@ overworld.
   rules, `minecraft:mountain_parameters`, `minecraft:village_type`, `minecraft:humidity`,
   `minecraft:replace_biomes`, a grass tint as noise, three underwater ambient sounds, water surface
   transparency and the renderer identifiers.
-- **Spawn rule conditions**: `minecraft:permute_type`, `minecraft:mob_event_filter`,
-  `minecraft:is_experimental` and `minecraft:player_in_village_filter`. A Bedrock biome tag with no
+- **Spawn rule conditions**: `minecraft:is_experimental` (Java has no Bedrock experiment toggles)
+  and `permute_type`'s `min_guaranteed`. A Bedrock biome tag with no
   Java equivalent, such as `sulfur_caves` or the `spawn_*` nether tags, is reported and left out of
   the filter. `biome_has_tag` for it is false.
 - **Dimensions**: a generator other than `void` is reported. A `minecraft:default_biome` naming the
