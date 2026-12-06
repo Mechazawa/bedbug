@@ -2311,9 +2311,8 @@ nothing added (`villager_v2`, `wandering_trader` and the rest), read off the sam
 copies, so a pass naming one drops faint texels as `entity_alphatest` does.
 
 **A `color_grading/` file grades the frame through a pass of this mod's own, from 26, and only when
-the player turns on `ColourGrading.OPTION`.** The option is off by default because Bedrock grades only
-under Vibrant Visuals. `OptionsMixin` saves it as `mcaddon.colourGrading` and `VideoSettingsScreenMixin`
-lists it beside Paper Doll. With it off `ColourGrading.at` returns no grade, so `GradePass` skips the
+the player turns on `VibrantVisuals.COLOUR_GRADING`.** The option is off by default because Bedrock
+grades only under Vibrant Visuals. With it off `ColourGrading.at` returns no grade, so `GradePass` skips the
 copy and the draw.
 `GameRendererGradeMixin` runs `client/render/GradePass` after `renderLevel`, which copies the main
 target's colour aside and draws one triangle back over it through
@@ -3315,7 +3314,7 @@ glowing copy back.
 
 ## Client options
 
-`PaperDoll.OPTION` and `ColourGrading.OPTION` are reachable three ways on 26.1.2 and 26.2, and only the first on 1.20.1 and 1.21.1. `VideoSettingsScreenMixin` lists them in Java's Video Settings. `client/integration/ModMenuIntegration` opens `client/screen/AddonOptionsScreen` from Mod Menu. `client/integration/SodiumIntegration` adds a "Bedrock Add-ons" page to Sodium's video settings, which replace Java's screen. Sodium reads that class from a `sodium:config_api_user` key under `entrypoints` (not under `custom`) in `fabric.mod.json`. Both entrypoints are written by the `settings_entrypoints` token in `gradle/mod.gradle.kts` for 26 and later only, and both classes are wrapped in a `//? if >=26` block. Sodium and Mod Menu are `compileOnly`, so the jar does not need either. `SettingsClientGameTest` presses the Mod Menu screen's buttons and asks Sodium's `ConfigManager.CONFIG` for both options; it fails when either `fabric.mod.json` key is missing.
+`PaperDoll.OPTION` and the options of `client/render/VibrantVisuals` are reachable three ways from 26, and only the first on 1.20.1 and 1.21.1. `VibrantVisuals` holds one option per part of a pack Bedrock draws only under Vibrant Visuals, each off by default and saved by `OptionsMixin` as `mcaddon.<optionName>`; a new part is one more constant there and two lines in `en_us.json`. `VideoSettingsScreenMixin` lists them in Java's Video Settings. `client/integration/ModMenuIntegration` opens `client/screen/AddonOptionsScreen` from Mod Menu. `client/integration/SodiumIntegration` adds a "Bedrock Add-ons" page to Sodium's video settings, which replace Java's screen. Sodium reads that class from a `sodium:config_api_user` key under `entrypoints` (not under `custom`) in `fabric.mod.json`. Both entrypoints are written by the `settings_entrypoints` token in `gradle/mod.gradle.kts` for 26 and later only, and both classes are wrapped in a `//? if >=26` block. Sodium and Mod Menu are `compileOnly`, so the jar does not need either. `SettingsClientGameTest` presses the Mod Menu screen's buttons and asks Sodium's `ConfigManager.CONFIG` for every option; it fails when either `fabric.mod.json` key is missing.
 
 ## Add-ons handed over at join
 
