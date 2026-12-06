@@ -2423,7 +2423,9 @@ Mojang's geometry is not committed, so that list is the one place this knowledge
 
   Measured on 26.2 against bedrock-samples, over 1979 item ids and 1711 block ids written there:
   1632 items and 1166 blocks resolved as written, and with the mapping 1869 items and 1408 blocks
-  resolve, the 110 and 303 left being Bedrock's own and none unanswered.
+  resolve, the 109 and 302 left being Bedrock's own and none unanswered. Every one of them was checked
+  against the 26.2 and 26.3 registries and language files: only `frosted_ice` has a Java name, as a
+  block, and Java keeps no item for it. The 26.3 additions are already answered under `>=26.3`.
 
 **A trade table path naming one of Mojang's own tables, which no pack ships, borrows Java's offers.**
 `TradeTable.read` maps `trading/economy_trades/wandering_trader_trades.json` to the wandering trader
