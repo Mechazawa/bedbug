@@ -1385,7 +1385,12 @@ fire resistance, `lava` when that block is absent), `powder_snow`, or, in open a
 precipitation with sky above the camera, `weather` mixed over the fog the game or a pushed air fog
 drew by `ClientLevel.getRainLevel`. Mojang publishes no blend rule for weather, so the rain level is
 the weight. `FogClientGameTest.media` reads each back off the frame's `FogData`. Biome `air` and
-`water` still travel as environment attributes at conversion.
+`water` still travel as environment attributes at conversion, which hold blocks only, so a biome's
+air or water distance written as a fraction of the render distance is resolved by `paint` against
+the client's render distance and drawn with the colour the attributes blended. A pushed fog paints
+each medium it states and leaves the others to the biome and the game: one with no `water` block
+leaves the water fog alone. Bedrock documents its fog stack as layers a setting falls through when a
+layer leaves it out. A fog file with no `air` block, as most of Mojang's own are, is still read.
 
 - **`tools/testpack/build_modules.py`** builds a second add-on, whose script imports every
   `@minecraft/*` module the mod provides and calls one thing from each. Its sources are a manifest

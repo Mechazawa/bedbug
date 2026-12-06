@@ -9,28 +9,29 @@ import com.google.gson.JsonObject;
 
 import java.io.IOException;
 import java.nio.file.Path;
+import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.Map;
+import java.util.Objects;
 
 /**
  * One `fogs/*.json` file, as far as Java's renderer can carry it.
  *
  * Bedrock describes fog for each medium the camera can be in and, in a second block, a volumetric
  * fog with its own scattering. Java has one fog: a colour and the two distances it fades between.
- * The `air` block is the fog drawn in the open. `lava`, `lava_resistance`, `powder_snow` and `weather`
- * replace it while the camera is in that medium or while precipitation falls at it. The `water`
- * block stays with the water fog a biome carries, which Java already draws through its own
- * attributes.
+ * The `air` block is the fog drawn in the open and `water` the one drawn under water. `lava`,
+ * `lava_resistance`, `powder_snow` and `weather` replace it while the camera is in that medium or
+ * while precipitation falls at it.
  *
  * `render_distance_type` says whether the two distances are blocks or a multiple of the render
  * distance. The render distance belongs to the client, so the multiple travels and the client
  * resolves it.
  */
-public record FogDefinition(String identifier, float red, float green, float blue, float start,
-    float end, boolean scaledToRenderDistance, Medium lava, Medium lavaResistance,
-    Medium powderSnow, Medium weather) {
+public record FogDefinition(String identifier, Medium air, Medium lava, Medium lavaResistance,
+    Medium powderSnow, Medium weather, Medium water) {
 
-    private static final String[] MEDIA = {"lava", "lava_resistance", "powder_snow", "weather"};
+    private static final String[] MEDIA = {"air", "lava", "lava_resistance", "powder_snow", "weather",
+        "water"};
 
     /**
      * One fog block: a colour and the two distances it fades between.
@@ -54,6 +55,11 @@ public record FogDefinition(String identifier, float red, float green, float blu
                 ? new Medium(red, green, blue, start * renderDistanceBlocks, end * renderDistanceBlocks,
                     false)
                 : this;
+        }
+
+        /** This colour, fading between where `other` starts and ends. */
+        public Medium reaching(Medium other) {
+            return new Medium(red, green, blue, other.start, other.end, other.scaledToRenderDistance);
         }
 
         /** Both must already be in blocks. A weight of one is `other`. */
@@ -87,21 +93,12 @@ public record FogDefinition(String identifier, float red, float green, float blu
         }
     }
 
-    public FogDefinition(String identifier, float red, float green, float blue, float start,
-        float end, boolean scaledToRenderDistance) {
-        this(identifier, red, green, blue, start, end, scaledToRenderDistance, null, null, null, null);
-    }
-
-    public Medium air() {
-        return new Medium(red, green, blue, start, end, scaledToRenderDistance);
-    }
-
     /** The lava block, or the one for fire resistance while the camera entity has it. */
     public Medium lava(boolean fireResistant) {
         return fireResistant && lavaResistance != null ? lavaResistance : lava;
     }
 
-    /** Null when the file names no fog for air, which leaves nothing Java can be told to draw. */
+    /** Null when the file names no fog block at all, which leaves nothing Java can be told to draw. */
     public static FogDefinition tryFrom(Path file) {
         try {
             JsonObject settings = Json.parseObject(file).getAsJsonObject("minecraft:fog_settings");
@@ -110,20 +107,22 @@ public record FogDefinition(String identifier, float red, float green, float blu
             JsonObject description = settings.getAsJsonObject("description");
             String identifier = description == null ? null : Json.text(description, "identifier", null);
             JsonObject distance = settings.getAsJsonObject("distance");
-            JsonObject air = distance == null ? null : distance.getAsJsonObject("air");
-            if (identifier == null || air == null) return null;
+            if (identifier == null || distance == null) return null;
 
-            Medium open = Medium.tryFrom(air);
-            return new FogDefinition(identifier, open.red, open.green, open.blue, open.start,
-                open.end, open.scaledToRenderDistance,
-                Medium.tryFrom(distance.getAsJsonObject(MEDIA[0])),
-                Medium.tryFrom(distance.getAsJsonObject(MEDIA[1])),
-                Medium.tryFrom(distance.getAsJsonObject(MEDIA[2])),
-                Medium.tryFrom(distance.getAsJsonObject(MEDIA[3])));
+            Medium[] media = new Medium[MEDIA.length];
+            for (int i = 0; i < MEDIA.length; i++) {
+                media[i] = Medium.tryFrom(distance.getAsJsonObject(MEDIA[i]));
+            }
+            FogDefinition fog = of(identifier, media);
+            return Arrays.stream(media).allMatch(Objects::isNull) ? null : fog;
         } catch (IOException | RuntimeException error) {
             McAddon.LOGGER.warn("Could not read {}: {}", file.getFileName(), error.toString());
             return null;
         }
+    }
+
+    private static FogDefinition of(String identifier, Medium[] media) {
+        return new FogDefinition(identifier, media[0], media[1], media[2], media[3], media[4], media[5]);
     }
 
     /** Every fog a pack ships, by the identifier a `/fog` names. */
@@ -136,24 +135,10 @@ public record FogDefinition(String identifier, float red, float green, float blu
         return fogs;
     }
 
-    public float startAt(float renderDistanceBlocks) {
-        return air().inBlocks(renderDistanceBlocks).start;
-    }
-
-    public float endAt(float renderDistanceBlocks) {
-        return air().inBlocks(renderDistanceBlocks).end;
-    }
-
     public String encode() {
         JsonObject json = new JsonObject();
         json.addProperty("id", identifier);
-        json.addProperty("red", red);
-        json.addProperty("green", green);
-        json.addProperty("blue", blue);
-        json.addProperty("start", start);
-        json.addProperty("end", end);
-        json.addProperty("scaled", scaledToRenderDistance);
-        Medium[] media = {lava, lavaResistance, powderSnow, weather};
+        Medium[] media = {air, lava, lavaResistance, powderSnow, weather, water};
         for (int i = 0; i < media.length; i++) {
             if (media[i] != null) json.add(MEDIA[i], media[i].encode());
         }
@@ -168,11 +153,11 @@ public record FogDefinition(String identifier, float red, float green, float blu
         if (!parsed.isJsonObject()) return null;
 
         JsonObject json = parsed.getAsJsonObject();
-        return new FogDefinition(Json.text(json, "id", ""), number(json, "red", 1f),
-            number(json, "green", 1f), number(json, "blue", 1f), number(json, "start", 0f),
-            number(json, "end", 1f), json.has("scaled") && json.get("scaled").getAsBoolean(),
-            Medium.decode(json.getAsJsonObject(MEDIA[0])), Medium.decode(json.getAsJsonObject(MEDIA[1])),
-            Medium.decode(json.getAsJsonObject(MEDIA[2])), Medium.decode(json.getAsJsonObject(MEDIA[3])));
+        Medium[] media = new Medium[MEDIA.length];
+        for (int i = 0; i < MEDIA.length; i++) {
+            media[i] = Medium.decode(json.getAsJsonObject(MEDIA[i]));
+        }
+        return of(Json.text(json, "id", ""), media);
     }
 
     /**

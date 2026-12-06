@@ -44,22 +44,22 @@ class FogDefinitionTest {
             """);
 
         assertEquals("test:dusk", fog.identifier());
-        assertEquals(1f, fog.red(), TOLERANCE);
-        assertEquals(0.5019f, fog.green(), TOLERANCE);
-        assertEquals(0f, fog.blue(), TOLERANCE);
-        assertTrue(fog.scaledToRenderDistance());
+        assertEquals(1f, fog.air().red(), TOLERANCE);
+        assertEquals(0.5019f, fog.air().green(), TOLERANCE);
+        assertEquals(0f, fog.air().blue(), TOLERANCE);
+        assertTrue(fog.air().scaledToRenderDistance());
     }
 
     /** `render` makes the distances a multiple of the render distance; `fixed` makes them blocks. */
     @Test
     void resolvesTheDistancesAgainstTheRenderDistanceOnlyWhenAsked() throws IOException {
         FogDefinition scaled = read(file("test:scaled", "0.25", "0.75", "render"));
-        assertEquals(32f, scaled.startAt(128f), TOLERANCE);
-        assertEquals(96f, scaled.endAt(128f), TOLERANCE);
+        assertEquals(32f, scaled.air().inBlocks(128f).start(), TOLERANCE);
+        assertEquals(96f, scaled.air().inBlocks(128f).end(), TOLERANCE);
 
         FogDefinition fixed = read(file("test:fixed", "8", "40", "fixed"));
-        assertEquals(8f, fixed.startAt(128f), TOLERANCE);
-        assertEquals(40f, fixed.endAt(128f), TOLERANCE);
+        assertEquals(8f, fixed.air().inBlocks(128f).start(), TOLERANCE);
+        assertEquals(40f, fixed.air().inBlocks(128f).end(), TOLERANCE);
     }
 
     /** A colour written as three numbers is a fraction of full, which is what the format's own are. */
@@ -74,21 +74,23 @@ class FogDefinitionTest {
             }
             """);
 
-        assertEquals(0.25f, fog.red(), TOLERANCE);
-        assertEquals(0.5f, fog.green(), TOLERANCE);
-        assertEquals(1f, fog.blue(), TOLERANCE);
+        assertEquals(0.25f, fog.air().red(), TOLERANCE);
+        assertEquals(0.5f, fog.air().green(), TOLERANCE);
+        assertEquals(1f, fog.air().blue(), TOLERANCE);
     }
 
     @Test
-    void readsNothingFromAFileThatNamesNoAirFog() throws IOException {
-        assertNull(read("""
+    void readsAFileThatNamesOnlyWaterFogAndNothingFromOneNamingNone() throws IOException {
+        FogDefinition water = read("""
             {
               "minecraft:fog_settings": {
                 "description": {"identifier": "test:water_only"},
                 "distance": {"water": {"fog_start": 0.1, "fog_end": 0.4}}
               }
             }
-            """));
+            """);
+        assertNull(water.air());
+        assertEquals(51.2f, water.water().inBlocks(128f).end(), TOLERANCE);
         assertNull(read("{\"format_version\": \"1.16.100\"}"));
     }
 

@@ -13,11 +13,13 @@ import net.minecraft.world.attribute.EnvironmentAttributes;
  * The fog a pack describes is the fog a frame is drawn with.
  *
  * `/fog` keeps a stack per player. `tp:dusk` paints the air `#3A2E5C` from a fifth of the render
- * distance to nine tenths of it, and `tp:fog_glade` pushed over it paints `#d2661e`; popping the top
- * gives the one under it back and popping the last gives the game's own fog back.
+ * distance to nine tenths of it and the water `#123A5C` up to four tenths of it, and `tp:fog_glade`
+ * pushed over it paints `#d2661e`; popping the top gives the one under it back and popping the last
+ * gives the game's own fog back.
  *
  * `tp:glade`'s client biome names `tp:fog_glade` as well, so standing in that biome puts its air
- * colour and its water fog's eighteen blocks on the environment the game draws fog from.
+ * colour and its water fog's eighteen blocks on the environment the game draws fog from, and its air
+ * fog reaches from three tenths of the render distance to 85 hundredths of it.
  */
 public final class FogClientGameTest implements FabricClientGameTest {
     private static final float COLOUR_TOLERANCE = 0.002f;
@@ -48,6 +50,12 @@ public final class FogClientGameTest implements FabricClientGameTest {
         Assert.near(dusk.environmentalEnd, 0.9f * distance, DISTANCE_TOLERANCE,
             "where tp:dusk's fog ends, nine tenths of the render distance");
 
+        world.getServer().runCommand("execute as @p at @s run setblock ~ ~1.62 ~ water");
+        waitForFog(context, 0x123A5C, 0f, 0.4f * distance,
+            "the camera is under water below tp:dusk and the frame never took its water fog");
+        world.getServer().runCommand("execute as @p at @s run setblock ~ ~1.62 ~ air");
+        waitForColour(context, DUSK, "the camera left the water and the frame never went back to tp:dusk.");
+
         world.getServer().runCommand("bedrock fog @a push tp:fog_glade glade");
         waitForColour(context, GLADE, "tp:fog_glade was pushed over tp:dusk and the frame's fog never took it.");
         world.getServer().runCommand("bedrock fog @a pop glade");
@@ -73,6 +81,12 @@ public final class FogClientGameTest implements FabricClientGameTest {
                 + ", whose client biome names tp:fog_glade, and the fog colour there is "
                 + Integer.toHexString(fogColour(Minecraft.getInstance(), standing)) + " where it was "
                 + Integer.toHexString(before) + ".");
+        float distance = context.computeOnClient(client -> PlayerFog.renderDistanceBlocks());
+        FogData air = context.computeOnClient(Worlds::fog);
+        Assert.near(air.environmentalStart, 0.3f * distance, DISTANCE_TOLERANCE,
+            "where tp:glade's fog starts, three tenths of the render distance");
+        Assert.near(air.environmentalEnd, 0.85f * distance, DISTANCE_TOLERANCE,
+            "where tp:glade's fog ends, 85 hundredths of the render distance");
         float waterEnd = context.computeOnClient(client ->
             client.level.environmentAttributes().getValue(EnvironmentAttributes.WATER_FOG_END_DISTANCE, standing));
         Assert.near(waterEnd, GLADE_WATER_END, DISTANCE_TOLERANCE,
