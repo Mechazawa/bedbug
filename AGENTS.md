@@ -112,6 +112,10 @@ code and the 26.2 ones are commented, so an edit made then is written in that fo
 - Armour trims left the `armor_trims` atlas for `PalettedTextureManager`: a model submit carries a
   `UvMapping` (a palette texture's slot) rather than a sprite, a trim pattern's `.mcmeta` names its
   base palette, and the palettes moved to `textures/palettes/`.
+- Sodium's 26.3 build wraps the whole of `EntityRenderer.shouldRender` and refuses an entity whose
+  box lies in no section of its render graph, where its 26.2 build wrapped only the first frustum
+  test, so the leash test after it drew a led mob. `SodiumEntityCullingMixin` answers Sodium's
+  `isEntityVisible` for what `PlayerCamera.drawsAtAnyDistance` names.
 
 **What 26.4 moved**, each handled where it is used. 26.4 builds against a release candidate
 (`26.4-rc-1`) and is kept out of releases until Mojang's full release (see "Releasing"). It needs
