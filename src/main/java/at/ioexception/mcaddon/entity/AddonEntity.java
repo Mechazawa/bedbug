@@ -368,17 +368,8 @@ public class AddonEntity extends PathfinderMob
      * number behind `false` throws, so the two states are counted as one and nothing instead.
      */
     private static double number(com.google.gson.JsonObject body, String field, double fallback) {
-        com.google.gson.JsonElement value = body == null ? null : body.get(field);
-        if (value == null) return fallback;
-        if (value.isJsonPrimitive() && value.getAsJsonPrimitive().isBoolean()) {
-            return value.getAsBoolean() ? 1 : 0;
-        }
-        if (value.isJsonPrimitive()) return value.getAsDouble();
-        if (!value.isJsonObject()) return fallback;
-
-        com.google.gson.JsonObject range = value.getAsJsonObject();
-        if (!range.has("range_min") || !range.has("range_max")) return fallback;
-        return (range.get("range_min").getAsDouble() + range.get("range_max").getAsDouble()) / 2;
+        return at.ioexception.mcaddon.bedrock.behaviour.ServerEntityDefinition
+            .number(body, field, fallback);
     }
 
     /**
@@ -2829,15 +2820,16 @@ public class AddonEntity extends PathfinderMob
      * makes something freeze the water it swims over or scorch the ground it walks on.
      */
     private void leaveTrail() {
-        if (!declares("minecraft:trail")) return;
+        com.google.gson.JsonObject live = liveComponent("minecraft:trail");
+        if (live == null) return;
         if (!(level() instanceof net.minecraft.server.level.ServerLevel level)) return;
 
-        String named = liveText("minecraft:trail", "block_type");
+        String named = at.ioexception.mcaddon.util.Json.text(live, "block_type", null);
         net.minecraft.world.level.block.state.BlockState trail = named == null ? null
             : AddonBlocks.stateOf(named, java.util.Map.of(), AddonEntities::unsupported);
         if (trail == null) return;
 
-        if (!Filter.parse(componentBody("minecraft:trail").get("spawn_filter"))
+        if (!Filter.parse(live.get("spawn_filter"))
             .matches(new Filter.Context(this, this, null, ServerHooks.state()))) {
             return;
         }

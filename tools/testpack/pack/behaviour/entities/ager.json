@@ -1,0 +1,49 @@
+{
+  "format_version": "1.21.0",
+  "minecraft:entity": {
+    "description": {
+      "identifier": "tp:ager",
+      "is_spawnable": false,
+      "is_summonable": true,
+      "is_experimental": false
+    },
+    "components": {
+      "minecraft:type_family": {
+        "family": [
+          "tp_ager",
+          "mob"
+        ]
+      },
+      "minecraft:collision_box": {
+        "width": 0.6,
+        "height": 0.9
+      },
+      "minecraft:health": {
+        "value": 10,
+        "max": 10
+      },
+      "minecraft:movement": {
+        "value": 0.25,
+        "max": 0.25
+      },
+      "minecraft:follow_range": {
+        "value": 12,
+        "max": 12
+      },
+      "minecraft:knockback_resistance": {
+        "value": 0.25,
+        "max": 0.25
+      },
+      "minecraft:physics": {},
+      "minecraft:navigation.walk": {},
+      "minecraft:movement.basic": {},
+      "minecraft:jump.static": {},
+      "minecraft:ageable": {
+        "duration": {
+          "range_min": 2,
+          "range_max": 4
+        }
+      }
+    }
+  }
+}

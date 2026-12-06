@@ -521,7 +521,7 @@ public final class MoveToMatchingBlockGoal extends MoveToBlockGoal {
     }
 
     private static double number(JsonObject component, String key, double fallback) {
-        return component == null || !component.has(key) || !component.get(key).isJsonPrimitive()
-            ? fallback : component.get(key).getAsDouble();
+        return at.ioexception.mcaddon.bedrock.behaviour.ServerEntityDefinition
+            .number(component, key, fallback);
     }
 }

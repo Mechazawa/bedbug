@@ -19,6 +19,11 @@ public final class BedrockUnits {
     private BedrockUnits() {
     }
 
+    /** A duration stated in seconds, as the whole ticks Java counts it in. */
+    public static int ticks(double seconds) {
+        return (int) (seconds * TICKS_PER_SECOND);
+    }
+
     /**
      * A speed stated in blocks a second, as the blocks a tick Java moves something by.
      *

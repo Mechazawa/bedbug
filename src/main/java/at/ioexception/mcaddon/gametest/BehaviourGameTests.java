@@ -1038,6 +1038,51 @@ public final class BehaviourGameTests {
         helper.succeed();
     }
 
+    /** A trail written inside a group leaves its block while the group is on and stops when it goes. */
+    @GameTest()
+    public void aTrailInAGroupRunsOnlyWhileTheGroupIsOn(GameTestHelper helper) {
+        AddonEntity trailer = spawn(helper, "tp:trailer");
+        if (trailer == null) {
+            helper.succeed();
+            return;
+        }
+
+        BlockPos under = helper.absolutePos(STAND.below());
+        net.minecraft.world.level.block.Block trail = net.minecraft.world.level.block.Blocks.COBBLESTONE;
+        helper.assertTrue(!helper.getLevel().getBlockState(under).is(trail),
+            "The trail left a block before its group was on.");
+
+        EntityEvents.trigger(trailer, "tp:trail_on", null, ServerHooks.state());
+        helper.runAfterDelay(TRAIL_TICKS, () -> {
+            helper.assertTrue(helper.getLevel().getBlockState(under).is(trail),
+                "tp:trailer left no block under it with the trail group on.");
+            helper.getLevel().setBlockAndUpdate(under, net.minecraft.world.level.block.Blocks.AIR.defaultBlockState());
+            EntityEvents.trigger(trailer, "tp:trail_off", null, ServerHooks.state());
+        });
+        helper.runAfterDelay(2 * TRAIL_TICKS, () -> {
+            helper.assertTrue(!helper.getLevel().getBlockState(under).is(trail),
+                "tp:trailer left a block with the trail group off.");
+            helper.succeed();
+        });
+    }
+
+    private static final int TRAIL_TICKS = 10;
+
+    /** A duration written as a range counts as the middle of it, three seconds for two to four. */
+    @GameTest()
+    public void aGrowingUpDurationWrittenAsARangeIsItsMiddle(GameTestHelper helper) {
+        AddonEntity ager = spawn(helper, "tp:ager");
+        if (ager == null) {
+            helper.succeed();
+            return;
+        }
+
+        at.ioexception.mcaddon.entity.Age age = at.ioexception.mcaddon.entity.Age.tryFrom(ager);
+        helper.assertTrue(age != null && !age.advance(59) && age.advance(1),
+            "tp:ager with a duration of two to four seconds did not finish growing after sixty ticks.");
+        helper.succeed();
+    }
+
     /** A group's `minecraft:health` sets the ceiling and the health, and leaving puts the ceiling back. */
     @GameTest()
     public void aGroupsHealthHoldsWhileTheGroupDoes(GameTestHelper helper) {
