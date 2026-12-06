@@ -4887,3 +4887,57 @@ through `tp:shirker`. Mojang publishes the fields and not how they meet the goal
 - **`priority`** orders entries the way a goal priority does: the lowest wins, then the nearest
   candidate. **`max_height`** below nothing leaves the height unbounded.
 - **`reevaluate_description`** ends a flight once what is fled stops answering the entry's filters.
+
+## Vibrant Visuals: water
+
+`client/render/WaterPass` draws the water the camera is in, behind `VibrantVisuals.WATER`, from 26.
+`GameRendererWaterMixin` works out the frame's water (`WaterMedia.at`) where `GameRenderer.renderLevel`
+hands the fog to `FogRenderer.updateBuffer`, and draws the pass right after `LevelRenderer.render`
+(`renderLevel` on 26.1.2), which is before the held hand and before `GradePass`. The pass copies the
+colour aside and reads the main depth with the inverse of the projection the level was drawn with
+(captured with `@Local Matrix4f`). Depth reaches clip space as is where the device says
+`isZZeroToOne` (26.2 with `GL_ARB_clip_control`, and 26.3 on), and as `2d - 1` on 26.1.2. A pixel
+`d` blocks away is drawn as `decode(c) exp(-extinction d) + scattered (1 - exp(-volumeExtinction d))`,
+`d` at most the render distance (`WaterFrame.seen` is the same arithmetic, `water_medium.glsl` the
+shader). `WaterMediumClientGameTest` reads a wall in a closed room dry and flooded.
+
+Decided where Mojang publishes nothing:
+
+- **Concentrations to coefficients** (`bedrock.water.WaterSettings.optics`), at 650, 550 and 450 nm
+  for red, green and blue, a block being a metre: pure water absorbs as Pope and Fry (1997) and
+  scatters `0.00288 (l/500)^-4.32` (Morel 1974); chlorophyll absorbs `A Chl^E` with Bricaud et al.
+  (1998) `A` and `E` as Mobley's Case 1 IOP model tabulates them and scatters
+  `0.30 Chl^0.62 (550/l)` (Morel and Maritorena 2001), Chl read in mg per cubic metre; CDOM is
+  dissolved organic carbon in mg per litre absorbing `0.868 DOC exp(-0.014 (l - 440))` (the slope of
+  Brezonik et al. 2019's fit over 434 lakes without its intercept, and Bricaud, Morel and Prieur
+  1981's spectral slope); sediment in mg per litre absorbs `0.05 SPM exp(-0.012 (l - 443))` and
+  scatters `0.51 SPM (555/l)` (Babin et al. 2003). Values outside Mojang's documented ranges are
+  clamped. Copies of the sources are in `scratchpad/vibrant-water/` of the main checkout.
+- **Two inputs, as Bedrock's shaders take them** (`WaterOptics`): the extinction per channel is
+  absorption plus scattering and dims the scene; the volume's albedo is scattering over extinction
+  per channel and its extinction is the extinction's luminance, one channel as Bedrock's volumes
+  hold. The scattered light is white at the camera's light, `max(block, sky * SKY_LIGHT_FACTOR) / 15`,
+  scattered evenly (single scattering of an even light, integrated along the ray). No sun direction
+  or shadow is used, so the fog's water `henyey_greenstein_g` is reported.
+- **A fog's water medium** (`WaterVolume`, read from the fog file without touching
+  `bedrock.fog.FogDefinition`): its coefficients times `max_density` (one when unstated), the
+  absorption reduced to its luminance as Mojang's volumetric fog page says. Where a biome has both a
+  water file and a fog water medium, the water file decides the extinction and the fog decides the
+  scattering (`WaterOptics.scatteringAs`). Either alone decides both. A pushed `/fog` carries no
+  volumetric block and changes nothing here.
+- **Which water a biome holds** (`WaterMedia`): `minecraft:water_identifier`, else
+  `minecraft:default_water` for Java's own biomes (every Bedrock biome names it), else
+  `water/water.json`. Nothing is drawn when no pack states any. The camera biome's water is used,
+  unblended.
+- `biome_water_color_contribution` multiplies the scattered light by `1 + (colour - 1) * c`, the
+  biome's water colour in linear light: a dye in the water, as Mojang's page describes it.
+- **Java's water fog** is moved out to the render distance while the pass draws, so the extinction
+  alone dims the view, and Java's fog still hides the edge of the world.
+- **Only the camera under water.** Seen from above, Java has already blended its water surface over
+  the floor in the same colour target, so the floor cannot be dimmed alone, and 26.3 and 26.4 draw
+  the opaque and translucent layers in one open render pass (with improved transparency off), where
+  no pass of this mod can run between them. With improved transparency on, the water surface writes
+  no depth, so the view up through it counts as water to the render distance.
+- Waves stay reported (image based surface normals Java's water shader has no input for), and so do
+  caustics (projected onto the surfaces the sun reaches, which needs a sun shadow map Java has not
+  got, and the default texture is Mojang's).

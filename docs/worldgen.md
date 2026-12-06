@@ -150,12 +150,13 @@ overworld.
   the filter. `biome_has_tag` for it is false.
 - **Dimensions**: a generator other than `void` is reported. A `minecraft:default_biome` naming the
   pack's own biome is reported and the dimension is void, because a client cannot load it.
-- **Fog**: `volumetric`. The lava, lava resistance, powder snow and weather parts, the water
-  part's `transition_fog`, and a distance as a fraction of the render distance, are drawn by the
+- **Fog**: `volumetric`, apart from its water medium from 26 on. The lava, lava resistance, powder
+  snow and weather parts, the water part's `transition_fog`, and a distance as a fraction of the render distance, are drawn by the
   client in biomes the pack paints. A fog id no pack defines (Bedrock's `minecraft:fog_*`) keeps Java's fog.
 - **Sky**: the scattering fields of `atmospherics` (`rayleigh_strength`, the `mie` strengths,
   `sun_glare_shape`, `horizon_blend_stops`). Java draws its sky from two colours and has no
-  scattering model to give them to. `water/` files are reported on every version.
+  scattering model to give them to. Before 26, `water/` files are reported. From 26 their waves
+  and caustics are reported (see the rendering notes).
 - **Music**: the volume multiplier and the underwater track need 26.
 - **Before 26**: lighting and atmosphere files are reported.
 - **1.21.1**: dimensions are reported, since a fourth dimension makes a world experimental before 26.

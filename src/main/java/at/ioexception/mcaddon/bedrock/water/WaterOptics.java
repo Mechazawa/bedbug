@@ -1,0 +1,55 @@
+package at.ioexception.mcaddon.bedrock.water;
+
+/**
+ * How a body of water dims what is seen through it and how much light it scatters back toward the
+ * eye, per block, in the red, green and blue channels.
+ *
+ * Bedrock's shaders take water as two inputs. `WaterExtinctionCoefficients` is a per channel
+ * extinction that dims the scene behind the water over the distance travelled in it.
+ * `WaterAlbedoExtinction` is the water's volume: an albedo per channel and one extinction, since
+ * Bedrock's volumes hold a single channel of extinction. Here the extinction is the sum of the
+ * absorption and the scattering, the albedo is the scattering over that sum in each channel, which is
+ * the single scattering albedo, and the volume's extinction is the sum's luminance.
+ *
+ * A block is a metre, so a coefficient per metre is a coefficient per block.
+ */
+public record WaterOptics(float[] extinction, float[] albedo, float volumeExtinction) {
+
+    /** The weights Bedrock reduces a colour to one channel with. */
+    static final float[] LUMA = {0.2126f, 0.7152f, 0.0722f};
+
+    public static WaterOptics of(float[] absorption, float[] scattering) {
+        float[] extinction = new float[3];
+        float[] albedo = new float[3];
+        for (int channel = 0; channel < 3; channel++) {
+            extinction[channel] = absorption[channel] + scattering[channel];
+            albedo[channel] = extinction[channel] <= 0 ? 0 : scattering[channel] / extinction[channel];
+        }
+        return new WaterOptics(extinction, albedo, luminance(extinction));
+    }
+
+    /** This water's dimming of the scene, scattering light as `volume` does. */
+    public WaterOptics scatteringAs(WaterOptics volume) {
+        return new WaterOptics(extinction, volume.albedo, volume.volumeExtinction);
+    }
+
+    /**
+     * The numbers one frame is drawn with.
+     *
+     * @param light the brightness of the light the water scatters, from nothing to full
+     * @param dye the biome's water colour in linear light
+     * @param contribution how much of `dye` colours the scattered light, from nothing to all
+     * @param reach the farthest distance travelled in water, which is what the sky is
+     */
+    public WaterFrame lit(float light, float[] dye, float contribution, float reach) {
+        float[] scattered = new float[3];
+        for (int channel = 0; channel < 3; channel++) {
+            scattered[channel] = light * albedo[channel] * (1 + (dye[channel] - 1) * contribution);
+        }
+        return new WaterFrame(extinction.clone(), scattered, volumeExtinction, reach);
+    }
+
+    static float luminance(float[] colour) {
+        return LUMA[0] * colour[0] + LUMA[1] * colour[1] + LUMA[2] * colour[2];
+    }
+}

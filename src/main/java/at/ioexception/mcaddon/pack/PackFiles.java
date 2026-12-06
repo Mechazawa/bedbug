@@ -41,17 +41,14 @@ public final class PackFiles {
         "texts/languages.json");
 
     /** The resource pack paths Bedrock defines and no reader opens, each with the reason. */
-    private static final Map<String, String> RESOURCE_UNREAD = Map.ofEntries(
-        Map.entry("water", "read by Vibrant Visuals alone, whose engine turns the three particle "
-            + "concentrations into the extinction and albedo its shaders take by a model Mojang does "
-            + "not publish, and whose default caustics texture is built into the game"));
+    private static final Map<String, String> RESOURCE_UNREAD = Map.of();
 
     /** The resource pack paths a reader opens. */
     private static final Set<String> RESOURCE_READ = Set.of(
         "manifest.json", "pack_icon.png", "animations", "animation_controllers", "atmospherics",
         "attachables", "biomes", "biomes_client.json", "blocks.json", "color_grading", "entity", "fogs", "font",
         "lighting", "materials", "models", "particles", "render_controllers", "sounds",
-        "sounds.json", "subpacks", "texts", "textures", "ui",
+        "sounds.json", "subpacks", "texts", "textures", "ui", "water",
         "sounds/music_definitions.json", "sounds/sound_definitions.json",
         "textures/flipbook_textures.json", "textures/item_texture.json",
         "textures/terrain_texture.json", "textures/texture_list.json",

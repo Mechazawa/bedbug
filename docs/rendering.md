@@ -176,6 +176,22 @@ From 26, a resource pack's colour grading is drawn over the world, before the HU
 - It is off by default, as Bedrock grades only under Vibrant Visuals. Turn on **Vibrant Visuals
   Colour Grading**.
 
+## Water
+
+From 26, the water a resource pack describes is drawn while the camera is under water.
+
+- A biome uses the water its client biome names with `minecraft:water_identifier`. A vanilla biome
+  uses `minecraft:default_water`. Other biomes use `water/water.json`.
+- `particle_concentrations` set how the water dims and tints what you see through it. CDOM makes it
+  yellow-brown, chlorophyll green, and sediment murky. The look is worked out from published
+  measurements of natural water, because Mojang does not publish its own.
+- A fog's `volumetric` water medium sets the light the water scatters. When a biome has both, the
+  water file sets the dimming and the fog sets the glow.
+- `biome_water_color_contribution` tints that glow with the biome's water colour.
+- Java's own underwater fog moves out to the render distance while this is drawn.
+- It is off by default, as Bedrock draws this only under Vibrant Visuals. Turn on **Vibrant
+  Visuals Water**.
+
 ## What does not work
 
 - A depth mask pass with no later pass testing for equal depth is left out.
@@ -192,5 +208,11 @@ From 26, a resource pack's colour grading is drawn over the world, before the HU
   controls. Inside drawn layouts, `scroll_view`, toggles, sliders, text
   boxes, `anims`, `font_size` and a modal form's `custom_form` layout are reported.
 - `textures/texture_list.json` adds nothing. Paths it lists that the pack does not ship are reported.
+- Water seen from above stays as Java draws it. Java blends the water surface into the same pixel
+  as the floor under it, so the floor cannot be dimmed alone. Water `waves`, `caustics` and the
+  fog's water `henyey_greenstein_g` are reported. The water is the camera biome's and does not
+  blend at biome edges. With improved transparency on 26.3 and later, the water surface seen from
+  below is not in the depth buffer, so the view through it counts as water up to the render
+  distance.
 - A colour grading's `generic` tonemapping operator is reported. Before 26, lighting, atmosphere and
   colour grading files are reported.
