@@ -8,6 +8,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.fog.FogData;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.attribute.EnvironmentAttributes;
+import net.minecraft.world.level.material.FogType;
 
 /**
  * The fog a pack describes is the fog a frame is drawn with.
@@ -29,6 +30,9 @@ public final class FogClientGameTest implements FabricClientGameTest {
     private static final int DUSK = 0x3A2E5C;
     private static final int GLADE = 0xD2661E;
     private static final float GLADE_WATER_END = 18f;
+    private static final float GLADE_WATER_INITIAL_END = 0.01f;
+    /** A tick of the transition at its steepest is 0.18 blocks. */
+    private static final float TRANSITION_TOLERANCE = 0.1f;
 
     @Override
     public void runTest(ClientGameTestContext context) {
@@ -36,6 +40,7 @@ public final class FogClientGameTest implements FabricClientGameTest {
             Worlds.waitForChunks(world);
             stack(context, world);
             biome(context, world);
+            transition(context, world);
             media(context, world);
         }
     }
@@ -53,7 +58,7 @@ public final class FogClientGameTest implements FabricClientGameTest {
         world.getServer().runCommand("execute as @p at @s run setblock ~ ~1.62 ~ water");
         waitForFog(context, 0x123A5C, 0f, 0.4f * distance,
             "the camera is under water below tp:dusk and the frame never took its water fog");
-        world.getServer().runCommand("execute as @p at @s run setblock ~ ~1.62 ~ air");
+        dry(context, world);
         waitForColour(context, DUSK, "the camera left the water and the frame never went back to tp:dusk.");
 
         world.getServer().runCommand("bedrock fog @a push tp:fog_glade glade");
@@ -82,15 +87,63 @@ public final class FogClientGameTest implements FabricClientGameTest {
                 + Integer.toHexString(fogColour(Minecraft.getInstance(), standing)) + " where it was "
                 + Integer.toHexString(before) + ".");
         float distance = context.computeOnClient(client -> PlayerFog.renderDistanceBlocks());
-        FogData air = context.computeOnClient(Worlds::fog);
-        Assert.near(air.environmentalStart, 0.3f * distance, DISTANCE_TOLERANCE,
-            "where tp:glade's fog starts, three tenths of the render distance");
-        Assert.near(air.environmentalEnd, 0.85f * distance, DISTANCE_TOLERANCE,
-            "where tp:glade's fog ends, 85 hundredths of the render distance");
+        Worlds.waitForClient(context, client -> Math.abs(Worlds.fog(client).environmentalStart - 0.3f * distance)
+            < DISTANCE_TOLERANCE && Math.abs(Worlds.fog(client).environmentalEnd - 0.85f * distance) < DISTANCE_TOLERANCE,
+            PATIENCE, () -> "tp:glade's fog reaches from three tenths of the render distance to 85 hundredths of it, "
+                + distance + " blocks, and the frame's fog reaches from " + Worlds.fog(Minecraft.getInstance()).environmentalStart
+                + " to " + Worlds.fog(Minecraft.getInstance()).environmentalEnd + " in "
+                + Minecraft.getInstance().level.getBiome(Worlds.camera(Minecraft.getInstance()).blockPosition())
+                    .getRegisteredName() + ".");
         float waterEnd = context.computeOnClient(client ->
             client.level.environmentAttributes().getValue(EnvironmentAttributes.WATER_FOG_END_DISTANCE, standing));
         Assert.near(waterEnd, GLADE_WATER_END, DISTANCE_TOLERANCE,
             "where tp:glade's water fog ends, the eighteen blocks tp:fog_glade states for water");
+    }
+
+    /**
+     * `tp:fog_glade`'s water clears from a fog ending at a hundredth of a block, a tenth of the way
+     * toward its eighteen blocks as the camera goes under, half of the way after two seconds and the
+     * whole way after six. The frame read a second and a half after the camera went under has to be
+     * that far along, with the tolerance of the tick either side of it the frame may have been drawn
+     * in, and the frame read after six seconds ends where the water block does.
+     */
+    private static void transition(ClientGameTestContext context, TestSingleplayerContext world) {
+        world.getServer().runCommand("gamemode creative @a");
+        world.getServer().runCommand("execute as @p at @s run fillbiome ~-16 ~-4 ~-16 ~16 ~16 ~16 tp:glade");
+        world.getServer().runCommand("execute as @p at @s run setblock ~ ~1.62 ~ water");
+        Worlds.waitForClient(context, client -> Worlds.camera(client).getFluidInCamera() == FogType.WATER,
+            PATIENCE, () -> "the water set at the camera never reached the camera.");
+        long under = context.computeOnClient(client -> client.level.getGameTime());
+
+        context.waitTicks(30);
+        float[] read = context.computeOnClient(client -> new float[] {Worlds.fog(client).environmentalEnd,
+            client.level.getGameTime() - under});
+        boolean near = false;
+        for (float ticks = read[1] - 2; ticks <= read[1] + 2; ticks++) {
+            near |= Math.abs(read[0] - GLADE_WATER_INITIAL_END - (GLADE_WATER_END - GLADE_WATER_INITIAL_END)
+                * gladeProgress(ticks / 20f)) < TRANSITION_TOLERANCE;
+        }
+        Assert.that(near, "the water fog ends at " + read[0] + " blocks " + read[1]
+            + " ticks after the camera went under, where tp:fog_glade's transition puts it at "
+            + (GLADE_WATER_INITIAL_END + (GLADE_WATER_END - GLADE_WATER_INITIAL_END) * gladeProgress(read[1] / 20f)));
+
+        context.waitTicks(100);
+        FogData cleared = context.computeOnClient(Worlds::fog);
+        Assert.near(cleared.environmentalEnd, GLADE_WATER_END, DISTANCE_TOLERANCE,
+            "where the water fog ends once the camera was under water for longer than tp:fog_glade's transition");
+        dry(context, world);
+    }
+
+    /** Takes away the water set at the camera and what flowed from it, and waits for the camera to be out. */
+    private static void dry(ClientGameTestContext context, TestSingleplayerContext world) {
+        world.getServer().runCommand("execute as @p at @s run fill ~-8 ~-1 ~-8 ~8 ~3 ~8 air replace water");
+        Worlds.waitForClient(context, client -> Worlds.camera(client).getFluidInCamera() != FogType.WATER,
+            PATIENCE, () -> "the water at the camera was taken away and the camera is still in it.");
+    }
+
+    /** The share of the way the glade's water fog has cleared, as its transition states it. */
+    private static float gladeProgress(float seconds) {
+        return seconds < 2f ? 0.1f + 0.4f * seconds / 2f : Math.min(1f, 0.5f + 0.5f * (seconds - 2f) / 4f);
     }
 
     /**

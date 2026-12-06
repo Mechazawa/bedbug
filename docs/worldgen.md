@@ -130,9 +130,9 @@ overworld.
   the filter. `biome_has_tag` for it is false.
 - **Dimensions**: a generator other than `void` is reported. A `minecraft:default_biome` naming the
   pack's own biome is reported and the dimension is void, because a client cannot load it.
-- **Fog**: `transition_fog` and `volumetric`. The lava, lava resistance, powder snow and weather
-  parts, and a distance as a fraction of the render distance, are drawn by the client in biomes the
-  pack paints. A fog id no pack defines (Bedrock's `minecraft:fog_*`) keeps Java's fog.
+- **Fog**: `volumetric`. The lava, lava resistance, powder snow and weather parts, the water
+  part's `transition_fog`, and a distance as a fraction of the render distance, are drawn by the
+  client in biomes the pack paints. A fog id no pack defines (Bedrock's `minecraft:fog_*`) keeps Java's fog.
 - **Sky**: the lightning `flash`, `emissive.desaturation`, and the scattering fields of
   `atmospherics` (`rayleigh_strength`, the `mie` strengths, `sun_glare_shape`,
   `horizon_blend_stops`). `water/` files are reported on every version.

@@ -26,9 +26,11 @@ import java.util.Objects;
  * `render_distance_type` says whether the two distances are blocks or a multiple of the render
  * distance. The render distance belongs to the client, so the multiple travels and the client
  * resolves it.
+ *
+ * @param transition how the water fog clears after the camera goes under, or null to draw it at once
  */
 public record FogDefinition(String identifier, Medium air, Medium lava, Medium lavaResistance,
-    Medium powderSnow, Medium weather, Medium water) {
+    Medium powderSnow, Medium weather, Medium water, Transition transition) {
 
     private static final String[] MEDIA = {"air", "lava", "lava_resistance", "powder_snow", "weather",
         "water"};
@@ -93,6 +95,59 @@ public record FogDefinition(String identifier, Medium air, Medium lava, Medium l
         }
     }
 
+    /**
+     * The `transition_fog` of a water block: the fog a camera going under water starts from, and how
+     * far it has cleared toward the water block with time.
+     *
+     * Mojang names the four numbers and publishes no curve. Here the progress starts at
+     * `min_percent`, reaches `mid_percent` after `mid_seconds` and is whole after `max_seconds`, in
+     * straight lines between those three points. A number left out takes the value all of Mojang's
+     * own fogs state.
+     */
+    public record Transition(Medium initial, float minPercent, float midSeconds, float midPercent,
+        float maxSeconds) {
+
+        static Transition tryFrom(JsonObject water) {
+            JsonObject body = water == null ? null : water.getAsJsonObject("transition_fog");
+            Medium initial = body == null ? null : Medium.tryFrom(body.getAsJsonObject("init_fog"));
+            if (initial == null) return null;
+
+            return new Transition(initial, number(body, "min_percent", 0.25f),
+                number(body, "mid_seconds", 5f), number(body, "mid_percent", 0.6f),
+                number(body, "max_seconds", 30f));
+        }
+
+        public float progress(float seconds) {
+            if (seconds < midSeconds) {
+                return minPercent + (midPercent - minPercent) * seconds / midSeconds;
+            }
+            if (seconds >= maxSeconds) return 1f;
+            return midPercent + (1f - midPercent) * (seconds - midSeconds) / (maxSeconds - midSeconds);
+        }
+
+        /** The fog drawn this long after the camera went under, with `water` already in blocks. */
+        public Medium after(float seconds, Medium water, float renderDistanceBlocks) {
+            return initial.inBlocks(renderDistanceBlocks).mix(water, Math.clamp(progress(seconds), 0f, 1f));
+        }
+
+        JsonObject encode() {
+            JsonObject json = new JsonObject();
+            json.add("initial", initial.encode());
+            json.addProperty("min", minPercent);
+            json.addProperty("mid_seconds", midSeconds);
+            json.addProperty("mid", midPercent);
+            json.addProperty("max_seconds", maxSeconds);
+            return json;
+        }
+
+        static Transition decode(JsonObject json) {
+            if (json == null) return null;
+
+            return new Transition(Medium.decode(json.getAsJsonObject("initial")), number(json, "min", 0f),
+                number(json, "mid_seconds", 0f), number(json, "mid", 1f), number(json, "max_seconds", 0f));
+        }
+    }
+
     /** The lava block, or the one for fire resistance while the camera entity has it. */
     public Medium lava(boolean fireResistant) {
         return fireResistant && lavaResistance != null ? lavaResistance : lava;
@@ -113,7 +168,8 @@ public record FogDefinition(String identifier, Medium air, Medium lava, Medium l
             for (int i = 0; i < MEDIA.length; i++) {
                 media[i] = Medium.tryFrom(distance.getAsJsonObject(MEDIA[i]));
             }
-            FogDefinition fog = of(identifier, media);
+            FogDefinition fog = of(identifier, media,
+                Transition.tryFrom(distance.getAsJsonObject("water")));
             return Arrays.stream(media).allMatch(Objects::isNull) ? null : fog;
         } catch (IOException | RuntimeException error) {
             McAddon.LOGGER.warn("Could not read {}: {}", file.getFileName(), error.toString());
@@ -121,8 +177,9 @@ public record FogDefinition(String identifier, Medium air, Medium lava, Medium l
         }
     }
 
-    private static FogDefinition of(String identifier, Medium[] media) {
-        return new FogDefinition(identifier, media[0], media[1], media[2], media[3], media[4], media[5]);
+    private static FogDefinition of(String identifier, Medium[] media, Transition transition) {
+        return new FogDefinition(identifier, media[0], media[1], media[2], media[3], media[4], media[5],
+            transition);
     }
 
     /** Every fog a pack ships, by the identifier a `/fog` names. */
@@ -142,6 +199,7 @@ public record FogDefinition(String identifier, Medium air, Medium lava, Medium l
         for (int i = 0; i < media.length; i++) {
             if (media[i] != null) json.add(MEDIA[i], media[i].encode());
         }
+        if (transition != null) json.add("transition", transition.encode());
         return json.toString();
     }
 
@@ -157,7 +215,7 @@ public record FogDefinition(String identifier, Medium air, Medium lava, Medium l
         for (int i = 0; i < MEDIA.length; i++) {
             media[i] = Medium.decode(json.getAsJsonObject(MEDIA[i]));
         }
-        return of(Json.text(json, "id", ""), media);
+        return of(Json.text(json, "id", ""), media, Transition.decode(json.getAsJsonObject("transition")));
     }
 
     /**

@@ -41,9 +41,6 @@ public record FogDefinition(Location air, Location water) {
     /** What a fog states beside its distances, which is the deferred renderer's half. */
     private static final List<String> DROPPED = List.of("volumetric");
 
-    /** The fade one location states for the moment the camera enters it. */
-    private static final List<String> LOCATION_DROPPED = List.of("transition_fog");
-
     /**
      * One camera location: the colour it paints, and where what it paints begins and ends.
      *
@@ -88,9 +85,6 @@ public record FogDefinition(Location air, Location water) {
         AddonEntities.unsupportedFields("fog", body, DROPPED);
         distance.keySet().stream().filter(name -> !READ.contains(name) && !CLIENT_DRAWN.contains(name))
             .forEach(name -> AddonEntities.unsupported("fog distance " + name));
-        CLIENT_DRAWN.stream().filter(distance::has).forEach(name ->
-            AddonEntities.unsupportedFields("fog " + name, distance.getAsJsonObject(name),
-                LOCATION_DROPPED));
 
         into.put(identifier,
             new FogDefinition(location(distance, "air"), location(distance, "water")));
@@ -99,8 +93,6 @@ public record FogDefinition(Location air, Location water) {
     private static Location location(JsonObject distance, String name) {
         JsonObject body = distance.getAsJsonObject(name);
         if (body == null) return Location.NONE;
-
-        AddonEntities.unsupportedFields("fog " + name, body, LOCATION_DROPPED);
 
         boolean blocks = "fixed".equals(Json.text(body, "render_distance_type", "render"));
         return new Location(Json.colour(Json.text(body, "fog_color", null)),

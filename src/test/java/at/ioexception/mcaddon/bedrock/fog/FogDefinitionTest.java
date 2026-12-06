@@ -136,6 +136,31 @@ class FogDefinitionTest {
     }
 
     @Test
+    void aWaterTransitionClearsInStraightLinesBetweenItsThreePoints() throws IOException {
+        FogDefinition fog = read("""
+            {
+              "minecraft:fog_settings": {
+                "description": {"identifier": "test:clearing"},
+                "distance": {
+                  "water": {"fog_start": 0, "fog_end": 40, "render_distance_type": "fixed",
+                    "transition_fog": {
+                      "init_fog": {"fog_start": 0, "fog_end": 0, "render_distance_type": "fixed"},
+                      "min_percent": 0.2, "mid_seconds": 4, "mid_percent": 0.6, "max_seconds": 12}}
+                }
+              }
+            }
+            """);
+
+        FogDefinition.Transition transition = FogDefinition.decode(fog.encode()).transition();
+        assertEquals(0.2f, transition.progress(0f), TOLERANCE);
+        assertEquals(0.4f, transition.progress(2f), TOLERANCE);
+        assertEquals(0.8f, transition.progress(8f), TOLERANCE);
+        assertEquals(1f, transition.progress(20f), TOLERANCE);
+        assertEquals(16f, transition.after(2f, fog.water(), 128f).end(), TOLERANCE);
+        assertNull(read(file("test:plain", "0", "1", "fixed")).transition());
+    }
+
+    @Test
     void mixesTwoFogsByWeight() {
         FogDefinition.Medium dry = new FogDefinition.Medium(1f, 0f, 0f, 0f, 100f, false);
         FogDefinition.Medium wet = new FogDefinition.Medium(0f, 0f, 1f, 20f, 60f, false);

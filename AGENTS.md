@@ -1392,6 +1392,19 @@ each medium it states and leaves the others to the biome and the game: one with 
 leaves the water fog alone. Bedrock documents its fog stack as layers a setting falls through when a
 layer leaves it out. A fog file with no `air` block, as most of Mojang's own are, is still read.
 
+**A pack's water fog is drawn by the client, clearing through its `transition_fog`.** Mojang says
+only that the transition runs from `init_fog` to the water block as the camera goes under, and names
+`min_percent`, `mid_seconds`, `mid_percent` and `max_seconds` without a curve. Decided here
+(`FogDefinition.Transition`): the share of the way cleared starts at `min_percent`, reaches
+`mid_percent` at `mid_seconds` and the whole way at `max_seconds`, in straight lines, colour and
+distances alike, counted from the client game time the camera went under and started again each
+time it does. A field left out takes the value all 79 of Mojang's water fogs state (0.25, 5, 0.6,
+30). Those numbers are exactly Java's own `LocalPlayer.getWaterVision` curve, so a vanilla fog
+clears as Java's water does. Java's own clearing is skipped wherever a pack's water block is drawn,
+because a water block with no transition is drawn at once in Bedrock. `transition_fog` on any other
+medium means nothing in Bedrock and is not read. `FogClientGameTest.transition` reads `tp:fog_glade`'s
+water, whose numbers differ from Java's, a second and a half after the camera went under.
+
 - **`tools/testpack/build_modules.py`** builds a second add-on, whose script imports every
   `@minecraft/*` module the mod provides and calls one thing from each. Its sources are a manifest
   and one script under `tools/testpack/modules/`.
