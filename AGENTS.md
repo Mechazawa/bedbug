@@ -2617,6 +2617,77 @@ both `enforce_*` flags ask `canSurvive`, because Java folds a block's placement 
 into that one call. An aggregate places its list in order, as the wiki says, though Mojang's page
 promises no order.
 
+**A composite feature is built before the placeable set is worked out.** A feature naming others is
+placeable only when its own configuration builds, as well as everything it names. A placed feature
+naming a configured feature that was never written stops the whole data pack loading.
+
+Where a Java feature takes the same fields, the feature becomes that one: `geode_feature` is
+`minecraft:geode`, `sculk_patch_feature` is `minecraft:sculk_patch` and `vegetation_patch_feature`
+is `minecraft:vegetation_patch` (`minecraft:waterlogged_vegetation_patch` under `waterlogged`). What
+was decided where Mojang publishes nothing:
+
+- **Geode.** Java has no radius, so `max_radius` bounds the distance field either way
+  (`min_gen_offset` and `max_gen_offset`). Java requires an inner placement, so a geode listing none
+  gets its filler and a placement chance of nothing. The blocks a geode cannot replace and the ones
+  that stop it are Java's tags.
+- **Sculk patch.** `cursor_count` is Java's `charge_count` and `charge_amount` its
+  `amount_per_charge`. It places no catalyst. `can_place_sculk_patch_on` is reported, since Java's
+  spreader decides that by its own tag.
+- **Vegetation patch.** Java takes the replaceable blocks as a block tag, so the conversion writes
+  `<namespace>:mcaddon_replaceable/<feature>` beside it, each entry not required, because a pack's
+  own block is not registered yet when the tag is written. `horizontal_radius` is Java's `xz_radius`:
+  both give a square of that radius with the edge columns one further out left to
+  `extra_edge_column_chance`, corners never, as the Bedrock wiki describes.
+  `extra_deep_block_chance` is Java's `extra_bottom_block_chance`.
+
+The rest are features of this mod's own in `worldgen/`:
+
+- **`sequence_feature`** is `AggregateFeature` with `sequence` set: every feature at the one
+  position, stopping at the first failure, succeeding only when all did. Mojang says each feature
+  starts where the one before ended, and the Bedrock wiki says Bedrock places them all at the same
+  position. Java features hand back no end position, so the wiki's behaviour is the one built.
+- **`conditional_list`** asks each entry's `condition` against Bedrock's `world_gen` Molang at the
+  position (`Scatter.environment`). An entry with no condition holds. `early_out_scheme` defaults
+  to `condition_success`, which places the first entry that holds and succeeds; `placement_success`
+  goes on to the next entry that holds while a placement fails.
+- **`search_feature`** sweeps the volume layer by layer along `search_axis`, `min` and `max` both
+  included, the first of x and y that is not the axis stepping fastest (the wiki's order). An axis
+  written without a sign (`"y"`) is the positive one. Whether the feature would succeed at a
+  position is learnt by placing it into `DryRunLevel`, a proxy of the level that keeps block writes
+  in an overlay, with a random seeded per position; the real placement reuses each seed. The search
+  stops once `required_successes` positions answered yes and places at all of them.
+- **`scan_surface`** places its feature at the first air above the highest block that is not air
+  (`WORLD_SURFACE`) of every column of the chunk holding the position.
+- **`growing_plant_feature`** follows the wiki: the height counts from the origin, blocks in the way
+  before the first air are skipped and still count, the first block that is not air ends the
+  column, and the last block placed is a head. `allow_water` lets the first spot be still water,
+  and such a spot with no air above it holds the head alone. `age` sets an `age` property of the
+  head that has that value, and is left out otherwise.
+- **`multiface_feature`** places at the origin, then for as long as `chance_of_spreading` comes up
+  at a random spot in the cube of `search_range` round the origin, until one fails. A spot holds air
+  or still water and touches, by a face the feature allows, a block `can_place_on` lists, or a block
+  with a sturdy face there when it lists none. A Java multiface block (glow lichen) is given every
+  allowed face it touches. The wiki reports Bedrock placing at most two whatever the chance; the
+  documented spread is the one built.
+- **`multipart_block_column_feature`** takes the spots that hold air or a replaceable block, from
+  the origin up to the drawn height, so a blocked column is shorter and still ends in its tip. A
+  missing `frustum_block` is the tip, a missing `middle_block` the frustum and a missing `base_block`
+  the middle. `may_place_on` is asked of the block behind the origin.
+- **`partially_exposed_blob_feature`** puts its block in place of each solid block in the cube of
+  `placement_radius_around_floor` round the origin whose neighbours are all solid but the one past
+  `exposed_face` (default `up`), each at its chance. It is Java's underwater magma without the
+  floor search, since a Bedrock feature rule states the position.
+- **`fossil_feature`** places one of Java's eight `fossil/` templates, the shapes both editions
+  share, turned at random, centred on the origin with its floor at the origin's height. Java's own
+  fossil feature buries itself under the surface, where Bedrock leaves the height to the feature
+  rule. It refuses a spot where more than `max_empty_corners` of its box's corners are air or a
+  liquid, keeps nine in ten bones, and lays the `_coal` overlay at one in ten with the coal turned
+  into `ore_block`.
+
+A game test places through the server level, which updates the neighbours' shapes on every write,
+where world generation does not. A flower placed on gold beside another flower breaks the first, so
+the vegetation patch test grows gold blocks.
+
 ## JSON UI
 
 `bedrock/ui/` reads a resource pack's `ui/` files and lays out what packs do with them to a server's
