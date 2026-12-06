@@ -143,6 +143,10 @@ against the 26.3 build (`deps.sodium_compile`).
 - **A client is no longer told the scrambled biome seed** (`CommonPlayerSpawnInfo.seed` is gone, and
   biomes are stored per block), so `query.get_level_seed_based_fraction` reads `LevelSeed`, which
   the server sends each player as they join.
+- **A client's level can answer `minecraft:plains` under a player just sent to another dimension**,
+  with the chunk already counted as loaded, for a few ticks before the dimension's biome arrives.
+  A client test that reads the camera's biome waits for the biome it expects
+  (`LightingClientGameTest` waits for `minecraft:the_end`).
 - **Natural healing is `healNaturally`**, which food, taming and the self-mending mobs call and which
   never calls `heal`, so `LivingEntityMixin` hooks both.
 - **Java steps a mob out of water onto a bank only while it jumps**, so `Buoyancy.holdOffTheBank`
