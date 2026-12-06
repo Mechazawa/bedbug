@@ -26,7 +26,7 @@
 
 import {
     BlockPermutation, BlockVolume, CameraShakeType, CatmullRomSpline, CloneMode, EasingType, EntityAttachPoint,
-    HudElement, HudVisibility, ItemStack, system, world,
+    EntityWaypoint, HudElement, HudVisibility, ItemStack, LocationWaypoint, system, WaypointTexture, world,
 } from "@minecraft/server";
 import {
     ActionFormData, CustomForm, MessageFormData, ModalFormData, ObservableBoolean, ObservableNumber, ObservableString,
@@ -444,6 +444,7 @@ system.afterEvents.scriptEventReceive.subscribe(event => {
         case "tp:item_tags": askItemTags(player); break;
         case "tp:pack_settings": readThePackSettings(player); break;
         case "tp:vector_property": keepAVector(player); break;
+        case "tp:waypoint": markTheWay(player, event.message); break;
         default: break;
     }
 });
@@ -657,3 +658,43 @@ register("tp", "fails_the_second_time", test => {
     .structureName("tp:hut")
     .maxTicks(40)
     .tag("tp:until_fail");
+
+// `/scriptevent tp:waypoint add|move|check|hide` puts a waypoint ten blocks east of the player and
+// one on the pig tagged `tp_beacon` on the player's locator bar, then moves the first two blocks
+// east of where the player stood and turns it green, then reads the bar back, then disables the
+// first. The location waypoint is a square within five blocks and a circle past them.
+const placedWaypoints = new Map();
+
+function markTheWay(player, step) {
+    const east = blocks => ({
+        dimension: player.dimension, x: player.location.x + blocks, y: player.location.y, z: player.location.z,
+    });
+    const bar = player.locatorBar;
+    if (step === "add") {
+        const spot = new LocationWaypoint(east(10), {
+            textureBoundsList: [
+                { lowerBound: 0, upperBound: 5, texture: WaypointTexture.Square },
+                { lowerBound: 5, texture: WaypointTexture.Circle },
+            ],
+        }, { red: 1, green: 0, blue: 0 });
+        const pig = player.dimension.getEntities({ tags: ["tp_beacon"] })[0];
+        const beacon = new EntityWaypoint(pig,
+            { textureBoundsList: [{ lowerBound: 0, texture: WaypointTexture.SmallStar }] }, { showSneaking: false });
+        bar.addWaypoint(spot);
+        bar.addWaypoint(beacon);
+        try {
+            bar.addWaypoint(spot);
+        } catch (error) {
+            player.addTag(`tp:waypoint_again_${error.constructor.name}_${error.reason}`);
+        }
+        placedWaypoints.set(player.id, { spot, beacon });
+    }
+    const { spot, beacon } = placedWaypoints.get(player.id);
+    if (step === "move") {
+        spot.setDimensionLocation(east(2));
+        spot.color = { red: 0, green: 1, blue: 0 };
+    }
+    if (step === "hide") spot.isEnabled = false;
+    player.addTag(`tp:waypoint_${step}_count_${bar.count}`);
+    player.addTag(`tp:waypoint_${step}_beacon_${beacon.isValid}_${bar.hasWaypoint(beacon)}`);
+}

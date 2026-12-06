@@ -238,6 +238,7 @@ public final class ScriptHost {
         bridge.beginTick(TICK_BUDGET_NANOS);
         deliverQueued();
         enter("during tick " + tick, () -> runtime.invokeMember("tick", tick), null);
+        bridge.waypoints.send();
         lastTickNanos = System.nanoTime() - started;
     }
 
@@ -479,6 +480,7 @@ public final class ScriptHost {
     }
 
     public void stop() {
+        bridge.waypoints.close();
         coverage.logReport();
         context.close(true);
     }

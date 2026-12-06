@@ -49,6 +49,8 @@ A Java villager also gives Bedrock's states:
 
 - A player's fog stack is the one `/fog` uses. A camera shake is the one `/camerashake` sends.
 - A dimension clones a region with Java's `/clone`. A filter picks blocks one at a time.
+- Waypoints a script adds to `Player.locatorBar` show on that player's locator bar only. The four
+  Bedrock textures are drawn as dots of this mod's own, picked by distance as the selector says.
 
 ## Forms
 
@@ -103,8 +105,7 @@ A behaviour pack's `@minecraft/server-gametest` tests run through `/bedrock game
 
 - `Test.spawnSimulatedPlayer` and all of `SimulatedPlayer`. Repeated or rotated runs of one test.
 - `world.primitiveShapesManager` and its shapes.
-- `Player.locatorBar` and all of `Waypoint`, `EntityWaypoint`, `LocationWaypoint` and
-  `PlayerWaypoint`.
+- A waypoint texture bound naming a `CustomTexture`. Such a waypoint is drawn with Java's own dot.
 - The data members of errors: `BookError.reason`, `InvalidEntityError.id`,
   `InvalidItemStackError.itemType` and the `reason` of the container, command and namespace errors.
   The error classes exist, so a pack that catches one by name still loads.
