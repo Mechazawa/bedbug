@@ -1,5 +1,6 @@
 package at.ioexception.mcaddon.script.surface;
 
+import at.ioexception.mcaddon.platform.Platform;
 import at.ioexception.mcaddon.script.ScriptCoverage;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
@@ -38,26 +39,7 @@ public final class TickingAreas extends Surface {
     /** Bedrock refuses an area longer than this along either horizontal edge. */
     private static final int MAX_SIDE = 128;
 
-    /**
-     * How far a ticket reaches around the chunk it names.
-     *
-     * A ticket drops one level of detail per chunk of radius, and a chunk only ticks its entities two
-     * levels below full. Nothing short of this leaves an area loaded but standing still, which is not
-     * what a pack asks a ticking area for.
-     */
-    private static final int HOLD_RADIUS = 2;
-
-    /** The ticket a held chunk carries, which is not the one a forced chunk carries. */
-    //? if >=26 {
-    private static final net.minecraft.server.level.TicketType HELD =
-        new net.minecraft.server.level.TicketType(net.minecraft.server.level.TicketType.NO_TIMEOUT,
-            net.minecraft.server.level.TicketType.FLAG_LOADING
-                | net.minecraft.server.level.TicketType.FLAG_SIMULATION);
-    //?} else {
-    /*private static final net.minecraft.server.level.TicketType<ChunkPos> HELD =
-        net.minecraft.server.level.TicketType.create("mcaddon_ticking_area",
-            java.util.Comparator.comparingLong(ChunkPos::toLong));
-    *///?}
+    private static final Platform.ChunkHold HELD = new Platform.ChunkHold("mcaddon_ticking_area");
 
     private final Map<String, Area> areas = new LinkedHashMap<>();
 
@@ -100,7 +82,9 @@ public final class TickingAreas extends Surface {
 
         areas.put(identifier, area);
         area.chunks().forEach(chunk -> {
-            if (holders.merge(key(dimension, chunk), 1, Integer::sum) == 1) hold(level, chunk);
+            if (holders.merge(key(dimension, chunk), 1, Integer::sum) == 1) {
+                HELD.hold(level, new ChunkPos(chunk.x(), chunk.z()));
+            }
         });
         return null;
     }
@@ -163,7 +147,7 @@ public final class TickingAreas extends Surface {
         area.chunks().forEach(chunk -> {
             String key = key(area.dimension(), chunk);
             Integer left = holders.compute(key, (name, count) -> count == null || count <= 1 ? null : count - 1);
-            if (left == null && level != null) letGo(level, chunk);
+            if (left == null && level != null) HELD.release(level, new ChunkPos(chunk.x(), chunk.z()));
         });
     }
 
@@ -194,24 +178,6 @@ public final class TickingAreas extends Surface {
 
     private static String key(String dimension, Chunk chunk) {
         return dimension + "/" + chunk.x() + "," + chunk.z();
-    }
-
-    private static void hold(ServerLevel level, Chunk chunk) {
-        ChunkPos at = new ChunkPos(chunk.x(), chunk.z());
-        //? if >=26 {
-        level.getChunkSource().addTicketWithRadius(HELD, at, HOLD_RADIUS);
-        //?} else {
-        /*level.getChunkSource().addRegionTicket(HELD, at, HOLD_RADIUS, at);
-        *///?}
-    }
-
-    private static void letGo(ServerLevel level, Chunk chunk) {
-        ChunkPos at = new ChunkPos(chunk.x(), chunk.z());
-        //? if >=26 {
-        level.getChunkSource().removeTicketWithRadius(HELD, at, HOLD_RADIUS);
-        //?} else {
-        /*level.getChunkSource().removeRegionTicket(HELD, at, HOLD_RADIUS, at);
-        *///?}
     }
 
     /** One area a script asked for, and the chunks its corners cover. */

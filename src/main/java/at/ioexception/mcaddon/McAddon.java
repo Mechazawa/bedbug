@@ -88,5 +88,7 @@ public final class McAddon implements ModInitializer {
         at.ioexception.mcaddon.server.PacketLimits.register();
         ServerHooks.register();
         at.ioexception.mcaddon.structure.PackStructures.register();
+        at.ioexception.mcaddon.gametest.ServerHangWatchdog.fromProperty()
+            .ifPresent(at.ioexception.mcaddon.gametest.ServerHangWatchdog::start);
     }
 }

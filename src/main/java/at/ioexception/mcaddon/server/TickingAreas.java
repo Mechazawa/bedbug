@@ -27,13 +27,14 @@ import java.util.Set;
 import java.util.function.Predicate;
 
 /**
- * Bedrock's ticking areas, which are Java's force-loaded chunks under a name.
+ * Bedrock's ticking areas, which keep their chunks loaded and ticking with nobody near them.
  *
- * Java keeps a chunk loaded and ticking with nobody near it once it is forced, which is what a
- * ticking area is for, and it already loads every forced chunk before the world starts, which is
- * what Bedrock's `preload` asks for; the flag is kept and reported, since a pack reads it back. What
- * Java has no word for is the area itself: its name, its shape and the chunks it holds. Those are
- * kept here, beside the world, and a chunk is released only once no area covers it any more.
+ * Each chunk is held with a ticket of this class's own rather than forced the way `/forceload`
+ * forces one. The forced flag is one per chunk and shared with `/forceload`, every data pack and the
+ * game tests, so removing an area that forced a chunk would let go of a chunk somebody else had
+ * forced as well. The areas themselves are kept beside the world, held again as the server starts,
+ * and a chunk is let go of once no area covers it any more. The `preload` flag is kept and
+ * reported, since a pack reads it back; every area is held as the server starts either way.
  *
  * Bedrock's limits hold: ten areas in a world, a hundred chunks to an area and a circle of at most
  * four chunks across its radius.
@@ -45,6 +46,8 @@ public final class TickingAreas {
     private static final int WIDEST_CIRCLE = 4;
 
     private static final List<Area> AREAS = new ArrayList<>();
+
+    private static final Platform.ChunkHold HELD = new Platform.ChunkHold("mcaddon_command_ticking_area");
 
     /**
      * One area: the chunks it holds in one dimension, the corners or the circle it was added as, which
@@ -71,6 +74,7 @@ public final class TickingAreas {
             json.addProperty("dimension", dimension);
             json.addProperty("shape", shape);
             json.addProperty("preload", preload);
+            json.addProperty("ticket", true);
             JsonArray held = new JsonArray();
             chunks.forEach(held::add);
             json.add("chunks", held);
@@ -88,13 +92,36 @@ public final class TickingAreas {
     private TickingAreas() {
     }
 
-    /** The areas this world was left with, which are read once as the server starts. */
-    public static void load(AddonState state) {
+    /**
+     * Reads the areas this world was left with and holds their chunks again. An area saved before
+     * the areas held tickets forced its chunks, which are let go of first.
+     */
+    public static void load(AddonState state, MinecraftServer server) {
         AREAS.clear();
         JsonElement saved = state == null ? null : state.section(SECTION);
-        if (saved != null && saved.isJsonArray()) {
-            saved.getAsJsonArray().forEach(area -> AREAS.add(Area.decode(area.getAsJsonObject())));
-        }
+        if (saved == null || !saved.isJsonArray()) return;
+        saved.getAsJsonArray().forEach(element -> {
+            JsonObject json = element.getAsJsonObject();
+            Area area = Area.decode(json);
+            ServerLevel level = levelOf(server, area.dimension());
+            if (level != null) {
+                area.chunks().stream()
+                    .filter(chunk -> !json.has("ticket"))
+                    .forEach(chunk -> level.setChunkForced(ChunkPos.getX(chunk), ChunkPos.getZ(chunk), false));
+                area.chunks().forEach(chunk -> HELD.hold(level, chunkAt(chunk)));
+            }
+            AREAS.add(area);
+        });
+        save();
+    }
+
+    /** Whether an area holds the chunk with the given key. */
+    public static boolean holds(ServerLevel level, long chunk) {
+        return HELD.holds(level, chunkAt(chunk));
+    }
+
+    private static ChunkPos chunkAt(long chunk) {
+        return new ChunkPos(ChunkPos.getX(chunk), ChunkPos.getZ(chunk));
     }
 
     /** The area of that name, or null, which is what a schedule waiting on a ticking area asks for. */
@@ -186,14 +213,14 @@ public final class TickingAreas {
         Area area = new Area(name, dimension(level), chunks, shape,
             BedrockCommands.given(command, "preload") && BoolArgumentType.getBool(command, "preload"));
         AREAS.add(area);
-        chunks.forEach(chunk -> level.setChunkForced(ChunkPos.getX(chunk), ChunkPos.getZ(chunk), true));
+        chunks.forEach(chunk -> HELD.hold(level, chunkAt(chunk)));
         save();
 
         command.getSource().sendSuccess(() -> Component.literal("Added the ticking area " + area.describe()), true);
         return 1;
     }
 
-    /** Removes every area the test picks, and lets go of each chunk no area left covers. */
+    /** Removes every area the test picks, and lets go of its hold on each chunk. */
     private static int remove(CommandContext<CommandSourceStack> command, Predicate<Area> picked) {
         List<Area> removed = AREAS.stream().filter(picked).toList();
         if (removed.isEmpty()) return failed(command, "No ticking area matches.");
@@ -203,10 +230,7 @@ public final class TickingAreas {
         for (Area area : removed) {
             ServerLevel level = levelOf(server, area.dimension());
             if (level == null) continue;
-            area.chunks().stream()
-                .filter(chunk -> AREAS.stream().noneMatch(other -> other.dimension().equals(area.dimension())
-                    && other.chunks().contains(chunk)))
-                .forEach(chunk -> level.setChunkForced(ChunkPos.getX(chunk), ChunkPos.getZ(chunk), false));
+            area.chunks().forEach(chunk -> HELD.release(level, chunkAt(chunk)));
         }
         save();
 

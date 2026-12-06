@@ -167,6 +167,24 @@ These are the checks it runs, and what each one catches:
   tick costs the tick rather than the server, and that a converted dimension and its dimension type
   decode through this version's own codecs, whose field lists differ on each of the four.
 
+  **A game test run that stops moving ends itself.** `runGameTest` sets
+  `mcaddon.serverHangMinutes` (3, or `-PserverHangMinutes=<n>`), and only then does
+  `gametest/ServerHangWatchdog` start. Once no server tick has ended, or no test has finished, for
+  that long it writes every thread, locks included, to `hang-<timestamp>.txt` in
+  `versions/<version>/build/run/gameTest/`, logs `GAME TEST HANG: <file>` at `ERROR` with the test
+  class on a stack, the tests running and the tests waiting to start, logs the server thread (and
+  the thread holding what it waits on) so a CI log shows it, and halts with exit code 124.
+  `gametest/HangDump` writes the dump for it and for the client's `HangWatchdog`.
+
+  **A test waits for its chunks with no timeout.** Mojang's `GameTestInfo.tick` starts a test only
+  once `areEntitiesActuallyLoadedAndTicking` holds for every chunk under it, and counts no tick
+  until then. The game test framework forces those chunks with the flag `/forceload` uses, so
+  anything letting go of a forced chunk that is not its own leaves the test beside it waiting for
+  good while the server ticks on. `/tickingarea` once released its chunks that way, which stopped a
+  CI run in a batch with 50 tests left. The areas now hold a ticket of their own
+  (`Platform.ChunkHold`), and nothing in this mod may call `setChunkForced(..., false)` on a chunk
+  it did not force.
+
   **Hunting a flaky game test.** The whole suite takes about forty seconds, so repeat it. A single
   test runs with `JAVA_TOOL_OPTIONS=-Dfabric-api.gametest.filter='mcaddon:*<snake_case_name>*'` (the
   id is the class and method in snake case, and the wildcard needs the `mcaddon:` prefix).
@@ -1158,9 +1176,10 @@ These are the checks it runs, and what each one catches:
   alone and fills an armour stand's empty head; `/structure` saves a region of six different blocks
   to memory and to disk, deletes the disk copy, and loads the region mirrored both ways, turned a
   quarter, without its blocks, at no integrity, into water with and without waterlogging, and a
-  layer at a time, each checked block by block where Bedrock puts it; `/tickingarea` forces a
-  rectangle's and a circle's chunks, marks and unmarks one to preload and releases a rectangle
-  removed by a position inside it; and `/schedule on_area_loaded` holds the test pack's
+  layer at a time, each checked block by block where Bedrock puts it; `/tickingarea` holds a
+  rectangle's and a circle's chunks, marks and unmarks one to preload, keeps a chunk two areas
+  cover until both are removed, the second by a position inside it, and leaves the chunk the game
+  test forced for itself forced; and `/schedule on_area_loaded` holds the test pack's
   `tp/loaded`, which counts its runs on a scoreboard, until a ticking area loads the far chunk it
   waits for. `place featurerule` puts the test pack's ore rule into stone the test lays far from
   every other test, and `place jigsaw` places the mod's own one piece pool,
