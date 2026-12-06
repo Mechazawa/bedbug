@@ -70,6 +70,25 @@ public final class PlacementTraits {
         return with(state, VERTICAL_HALF, top ? "top" : "bottom");
     }
 
+    /** The direction `minecraft:cardinal_direction` holds in this state, or null where it has none. */
+    Direction cardinal(BlockState state) {
+        String named = value(state, CARDINAL);
+        return named == null ? null : Direction.byName(named);
+    }
+
+    /** Whether `minecraft:vertical_half` puts this state in the upper half. */
+    boolean top(BlockState state) {
+        return "top".equals(value(state, VERTICAL_HALF));
+    }
+
+    private String value(BlockState state, String name) {
+        if (!(properties.get(name) instanceof IntegerProperty index) || !state.hasProperty(index)) return null;
+
+        List<JsonElement> declared = values.getOrDefault(name, List.of());
+        int at = state.getValue(index);
+        return at < declared.size() ? declared.get(at).getAsString() : null;
+    }
+
     private Direction turned(Direction horizontal) {
         Direction turned = horizontal;
         for (int turn = 0; turn < quarterTurns; turn++) turned = turned.getCounterClockWise();

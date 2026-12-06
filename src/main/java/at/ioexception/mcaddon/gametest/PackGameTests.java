@@ -755,6 +755,43 @@ public final class PackGameTests {
     }
 
     /**
+     * `tp:step`'s stair support is full on the side `minecraft:cardinal_direction` names and on the
+     * face of its slab, and turned upside down in the `minecraft:vertical_half` `top` half.
+     */
+    @GameTest()
+    public void aStairSupportFollowsItsDirectionAndHalf(GameTestHelper helper) {
+        Block step = BuiltInRegistries.BLOCK.getOptional(Platform.id("tp", "step")).orElse(null);
+        if (step == null) {
+            helper.succeed();
+            return;
+        }
+
+        ServerLevel level = helper.getLevel();
+        BlockPos middle = helper.absolutePos(STAND);
+        IntegerProperty cardinal =
+            (IntegerProperty) step.getStateDefinition().getProperty("minecraft_cardinal_direction");
+        IntegerProperty half = (IntegerProperty) step.getStateDefinition().getProperty("minecraft_vertical_half");
+        // The traits list north, south, east and west, then bottom and top.
+        List<Direction> sides = List.of(Direction.NORTH, Direction.SOUTH, Direction.EAST, Direction.WEST);
+        for (int top = 0; top < 2; top++) {
+            for (Direction raised : sides) {
+                BlockState state = step.defaultBlockState()
+                    .setValue(cardinal, sides.indexOf(raised))
+                    .setValue(half, top);
+                level.setBlockAndUpdate(middle, state);
+                Direction slab = top == 1 ? Direction.UP : Direction.DOWN;
+                for (Direction face : Direction.values()) {
+                    boolean full = face == raised || face == slab;
+                    helper.assertTrue(state.isFaceSturdy(level, middle, face) == full, "tp:step raised to the "
+                        + raised.getName() + (top == 1 ? " upside down" : "") + " is "
+                        + (full ? "not " : "") + "sturdy on its " + face.getName() + " face.");
+                }
+            }
+        }
+        helper.succeed();
+    }
+
+    /**
      * A pack's block runs the event it names for whoever stands on it.
      *
      * Java calls `stepOn` from the entity's own movement, so a mob that lands on the block is what

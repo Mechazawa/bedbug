@@ -63,7 +63,8 @@ condition is checked against the block in the world.
 - A chest under the block opens when the block allows it.
 - A block that accepts no connections gets no fence, wall or pane connection. One that accepts only
   fences joins wooden fences and nothing else.
-- A block with fence support carries what rests on it like a fence post.
+- A block with fence support carries what rests on it like a fence post. One with stair support
+  carries it like a stair, turned by its direction and half.
 - A block that obstructs rain stops it, and collects snow on top if it asks to.
 
 ## Records
@@ -162,6 +163,7 @@ colours. Forty families are mapped. This works for `set_data`, `random_aux_value
   Java's existing patterns apply. Other templates are reported.
 - `enchant_book_for_trading` in a loot table: the book is enchanted and the four cost fields are
   reported.
-- `minecraft:support` stair shape and `snowlogging` are reported. The rest of each component works.
+- `snowlogging` in `minecraft:precipitation_interactions` is reported. Java holds one block in a
+  space, so snow cannot share it with the pack's block. The rest of the component works.
 - `item_display_transforms`: the `embedded` context, rotation and scale pivots and `fit_to_frame`
   are reported.

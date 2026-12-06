@@ -17,6 +17,7 @@ tile.tp:lamp.name=Testlamp
 tile.tp:totem.name=Testtotem
 tile.tp:pillar.name=Testpilaar
 tile.tp:paling.name=Testpaal
+tile.tp:step.name=Testtrede
 tile.tp:crown.name=Testkroon
 entity.tp:sprite.name=Testgeest
 entity.tp:ember.name=Testsintel

@@ -3044,6 +3044,17 @@ redirects the neighbour's `isFaceSturdy(side)` call inside a pane's `getStateFor
 nether brick one, which is Java's `minecraft:wooden_fences` tag; a wall and a pane are refused.
 `tp:paling` carries it and `aConnectionRuleForFencesAdmitsOnlyWoodenFences` reads it back.
 
+## Stair support
+
+`minecraft:support` `stair` is `BlockComponents.Support.STAIR`, the support shape of a Java stair:
+a half block slab and a quarter raised on one side. Mojang documents only the name. Decided here:
+the quarter stands on the side `minecraft:cardinal_direction` names, as a Java stair placed by a
+player facing that way stands; `minecraft:vertical_half` `top` turns it upside down; a block with
+neither trait is raised to the north and stands on its slab. The shape answers Java's
+`getBlockSupportShape`, so it decides what rests on each face and leaves the collision box alone.
+`tp:step` carries it and `aStairSupportFollowsItsDirectionAndHalf` reads every face of its eight
+states back.
+
 ## Block tags
 
 A block's tags are its `minecraft:tags` list and every `tag:<name>` component, the form packs wrote

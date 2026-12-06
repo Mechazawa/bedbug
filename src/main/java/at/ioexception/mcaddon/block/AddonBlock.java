@@ -179,8 +179,9 @@ public class AddonBlock extends Block {
 
     @Override
     public VoxelShape getBlockSupportShape(BlockState state, BlockGetter level, BlockPos position) {
-        VoxelShape support = components == null ? null : components.support();
-        return support == null ? super.getBlockSupportShape(state, level, position) : support;
+        return components == null || components.support() == null
+            ? super.getBlockSupportShape(state, level, position)
+            : components.support().shape(state, components.traits());
     }
 
     /**

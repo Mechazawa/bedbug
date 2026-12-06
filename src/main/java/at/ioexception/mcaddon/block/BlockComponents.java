@@ -68,7 +68,7 @@ public record BlockComponents(VoxelShape collision, VoxelShape selection, int li
     Component craftingTitle, int catchChance, int destroyChance, Redstone redstone,
     List<Placement> placement, BlockEvents events,
     at.ioexception.mcaddon.bedrock.behaviour.CustomComponents scripted,
-    boolean dynamicProperties, ChestObstruction chestObstruction, VoxelShape support,
+    boolean dynamicProperties, ChestObstruction chestObstruction, Support support,
     Connections connections, Set<Direction> connectionSides, VoxelShape occlusion, Permutations permutations,
     PlacementTraits traits) {
 
@@ -76,12 +76,49 @@ public record BlockComponents(VoxelShape collision, VoxelShape selection, int li
     private static final float BLAST_PROOF = 3600000f;
 
     /**
-     * The post of a Java fence, which is what `minecraft:support` calls a fence shape.
+     * The shape `minecraft:support` asks other blocks to rest on.
      *
-     * Java measures a shape across the whole block and Bedrock writes the same post as six to ten
-     * sixteenths on both horizontal axes.
+     * A fence is the post of a Java fence, six to ten sixteenths on both horizontal axes. A stair is
+     * a Java stair: a half block slab and a quarter raised on the side `minecraft:cardinal_direction`
+     * names, turned upside down by `minecraft:vertical_half` `top`. A block with neither trait is a
+     * stair raised to the north and standing on its slab.
      */
-    private static final VoxelShape FENCE_POST = Shapes.box(0.375, 0, 0.375, 0.625, 1, 0.625);
+    public enum Support {
+        FENCE, STAIR;
+
+        private static final VoxelShape FENCE_POST = Shapes.box(0.375, 0, 0.375, 0.625, 1, 0.625);
+
+        /** By upper half, then by the raised side's horizontal index. */
+        private static final VoxelShape[][] STAIRS = {stairs(false), stairs(true)};
+
+        static Support of(String named) {
+            return switch (named) {
+                case "fence" -> FENCE;
+                case "stair" -> STAIR;
+                default -> null;
+            };
+        }
+
+        public VoxelShape shape(BlockState state, PlacementTraits traits) {
+            if (this == FENCE) return FENCE_POST;
+
+            Direction raised = traits == null ? null : traits.cardinal(state);
+            boolean top = traits != null && traits.top(state);
+            return STAIRS[top ? 1 : 0][(raised == null ? Direction.NORTH : raised).get2DDataValue()];
+        }
+
+        private static VoxelShape[] stairs(boolean top) {
+            double slab = top ? 0.5 : 0;
+            double step = top ? 0 : 0.5;
+            VoxelShape[] shapes = new VoxelShape[4];
+            for (Direction raised : Direction.Plane.HORIZONTAL) {
+                shapes[raised.get2DDataValue()] = Shapes.or(Shapes.box(0, slab, 0, 1, slab + 0.5, 1),
+                    Shapes.box(raised == Direction.EAST ? 0.5 : 0, step, raised == Direction.SOUTH ? 0.5 : 0,
+                        raised == Direction.WEST ? 0.5 : 1, step + 0.5, raised == Direction.NORTH ? 0.5 : 1));
+            }
+            return shapes;
+        }
+    }
 
     /** What `minecraft:redstone_producer` puts out, and which faces of the block carry it. */
     public record Redstone(int power, List<Direction> connected, Direction strong) {
@@ -225,20 +262,14 @@ public record BlockComponents(VoxelShape collision, VoxelShape selection, int li
         return sides;
     }
 
-    /**
-     * The shape `minecraft:support` asks other blocks to rest on, or null to keep Java's own.
-     *
-     * A stair shape is read off the block's facing and its upper or lower half, which Bedrock
-     * carries in the `minecraft:placement_direction` traits. A pack's traits become no Java state
-     * here, so a block asking for one is reported and keeps the shape its collision box gives.
-     */
-    private static VoxelShape support(JsonObject components) {
+    /** The shape `minecraft:support` asks other blocks to rest on, or null to keep Java's own. */
+    private static Support support(JsonObject components) {
         String shape = text(components, "minecraft:support", "shape");
         if (shape == null) return null;
-        if ("fence".equals(shape)) return FENCE_POST;
 
-        AddonEntities.unsupported("minecraft:support " + shape);
-        return null;
+        Support support = Support.of(shape);
+        if (support == null) AddonEntities.unsupported("minecraft:support " + shape);
+        return support;
     }
 
     /** Zero unless the block produces a signal and the asking neighbour touches a connected face. */
