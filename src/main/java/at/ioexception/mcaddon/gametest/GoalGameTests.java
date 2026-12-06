@@ -309,6 +309,37 @@ public final class GoalGameTests {
     private static final int FLIT_TICKS = 20;
 
     /**
+     * A random teleport whose target lies inside the floor the entity stands on lands on that floor.
+     *
+     * The skimming group jumps every tick in a box one block high, so about half its targets lie
+     * inside the one block thick floor and a drop searched from below them reaches the ground under it.
+     */
+    @GameTest(structure = "fabric-gametest-api-v1:empty", maxTicks = GOAL_TICKS)
+    public void aRandomTeleportNeverFallsThroughTheFloorItStandsOn(GameTestHelper helper) {
+        raisedFloor(helper);
+        AddonEntity brute = heldInPlace(helper, "tp:brute_skim", MIDDLE.above(RAISED + 1));
+        if (brute == null) {
+            helper.succeed();
+            return;
+        }
+
+        double floor = helper.absolutePos(MIDDLE.above(RAISED + 1)).getY();
+        Vec3 start = brute.position();
+        boolean[] moved = {false};
+        // Put back after every jump, so a run of jumps never walks it off the edge of the floor.
+        helper.onEachTick(() -> {
+            helper.assertTrue(brute.getY() >= floor,
+                BRUTE + " teleported from " + start + " through the floor it stood on, to " + brute.position() + ".");
+            moved[0] |= brute.position().distanceTo(start) > 0;
+            brute.setPos(start);
+        });
+        helper.runAfterDelay(FLIT_TICKS, () -> {
+            helper.assertTrue(moved[0], BRUTE + " never teleported.");
+            helper.succeed();
+        });
+    }
+
+    /**
      * An entity with `teleports_on_projectile_hit` blinks away from a projectile, which then does it
      * no harm.
      */
