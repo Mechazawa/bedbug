@@ -50,6 +50,20 @@ public record LightingDefinition(String identifier, Keyframes ambientColour, Key
     }
 
     /**
+     * One orbital light as the sky scatters it.
+     *
+     * @param direction where the light stands, of length one
+     * @param colour its colour in linear light
+     * @param intensity its illuminance in the lux the file states
+     */
+    public record Orbital(float[] direction, float[] colour, float intensity) {
+        /** The cosine between the light and a direction of length one. */
+        public float towards(float[] view) {
+            return direction[0] * view[0] + direction[1] * view[1] + direction[2] * view[2];
+        }
+    }
+
+    /**
      * The fraction of full sky light Java's own night runs at.
      *
      * Bedrock's moon is stated in lux beside a sun hundreds of times stronger, and a sky light level
@@ -79,11 +93,30 @@ public record LightingDefinition(String identifier, Keyframes ambientColour, Key
                 if (copiesMojang(root)) continue;
                 LightingDefinition lighting = tryFrom(root);
                 if (lighting == null) continue;
+                report(root.getAsJsonObject("minecraft:lighting_settings"));
                 if (!lighting.wholeWorld() && lighting.carriesMoreThanAFlash()) {
                     AddonEntities.unsupported(
                         "lighting one biome names, which Java gives a dimension");
                 }
                 found.put(lighting.identifier(), lighting);
+            } catch (IOException | RuntimeException error) {
+                McAddon.LOGGER.warn("Could not read {}: {}", file.getFileName(), error.toString());
+            }
+        }
+        return found;
+    }
+
+    /**
+     * Every collection the resource pack ships, read for the client without reporting anything: the
+     * conversion already named what the files drop.
+     */
+    public static Map<String, LightingDefinition> collections(BedrockPack pack) {
+        Map<String, LightingDefinition> found = new LinkedHashMap<>();
+        for (Path file : pack.list("lighting", ".json")) {
+            try {
+                JsonObject root = Json.parseObject(file);
+                LightingDefinition lighting = copiesMojang(root) ? null : tryFrom(root);
+                if (lighting != null) found.put(lighting.identifier(), lighting);
             } catch (IOException | RuntimeException error) {
                 McAddon.LOGGER.warn("Could not read {}: {}", file.getFileName(), error.toString());
             }
@@ -123,6 +156,18 @@ public record LightingDefinition(String identifier, Keyframes ambientColour, Key
         return identifier != null && MojangCopy.LIGHTING.leftToJava(identifier, body);
     }
 
+    /** Names what the file states that nothing draws. */
+    private static void report(JsonObject body) {
+        body.keySet().stream().filter(name -> !KNOWN.contains(name))
+            .forEach(name -> AddonEntities.unsupported("lighting " + name));
+
+        JsonObject ambient = body.getAsJsonObject("ambient");
+        if (ambient != null && ambient.has("illuminance")) {
+            AddonEntities.unsupported("lighting ambient illuminance, which is a strength in lux "
+                + "beside a colour Java states on its own");
+        }
+    }
+
     /** One file, or nothing where it carries no lighting settings collection. */
     public static LightingDefinition tryFrom(JsonObject root) {
         JsonObject body = root.getAsJsonObject("minecraft:lighting_settings");
@@ -132,15 +177,7 @@ public record LightingDefinition(String identifier, Keyframes ambientColour, Key
         String identifier = description == null ? null : Json.text(description, "identifier", null);
         if (identifier == null) return null;
 
-        body.keySet().stream().filter(name -> !KNOWN.contains(name))
-            .forEach(name -> AddonEntities.unsupported("lighting " + name));
-
         JsonObject ambient = body.getAsJsonObject("ambient");
-        if (ambient != null && ambient.has("illuminance")) {
-            AddonEntities.unsupported("lighting ambient illuminance, which is a strength in lux "
-                + "beside a colour Java states on its own");
-        }
-
         JsonObject orbital = orbital(body.getAsJsonObject("directional_lights"));
         JsonObject sun = orbital == null ? null : orbital.getAsJsonObject("sun");
         JsonObject moon = orbital == null ? null : orbital.getAsJsonObject("moon");
@@ -210,6 +247,47 @@ public record LightingDefinition(String identifier, Keyframes ambientColour, Key
             momentsOf(sunIlluminance, moonIlluminance, sunColour, moonColour),
             tick -> mixed(fraction(sunIlluminance, sunPeak, tick),
                 fraction(moonIlluminance, moonPeak, tick), tick));
+    }
+
+    /**
+     * The sun at one moment, standing where Java draws it.
+     *
+     * Java turns its sun about the north-south axis, overhead at noon; `orbital_offset_degrees`
+     * tilts that orbit toward the south. A file stating no sun illuminance lights the sky fully while
+     * the sun stands more than a tenth above the horizon, fading to nothing a tenth below it.
+     *
+     * @param angle Java's `SUN_ANGLE`, in radians
+     */
+    public Orbital sun(int tick, float angle) {
+        float[] direction = orbit(tick, angle);
+        float intensity = sunIlluminance == null ? Math.clamp((direction[1] + 0.1f) / 0.2f, 0f, 1f)
+            : sunIlluminance.at(tick).getFirst();
+        return new Orbital(direction, linear(sunColour, tick), intensity);
+    }
+
+    /** The moon at one moment, which gives no light where the file states none. */
+    public Orbital moon(int tick, float angle) {
+        return new Orbital(orbit(tick, angle), linear(moonColour, tick),
+            moonIlluminance == null ? 0 : moonIlluminance.at(tick).getFirst());
+    }
+
+    /** The brightest the sun gets, one where the file states no illuminance for it. */
+    public float sunPeak() {
+        return sunIlluminance == null ? 1 : sunIlluminance.peak();
+    }
+
+    private float[] orbit(int tick, float angle) {
+        double tilt = orbitalOffset == null ? 0 : Math.toRadians(orbitalOffset.at(tick).getFirst());
+        double height = Math.cos(angle);
+        return new float[] {(float) -Math.sin(angle), (float) (height * Math.cos(tilt)),
+            (float) (height * Math.sin(tilt))};
+    }
+
+    private static float[] linear(Keyframes colour, int tick) {
+        List<Float> channels = colour == null ? WHITE : colour.at(tick);
+        return new float[] {AtmosphereDefinition.decoded(channels.get(0) / 255f),
+            AtmosphereDefinition.decoded(channels.get(1) / 255f),
+            AtmosphereDefinition.decoded(channels.get(2) / 255f)};
     }
 
     private List<Float> mixed(float sunShare, float moonShare, int tick) {

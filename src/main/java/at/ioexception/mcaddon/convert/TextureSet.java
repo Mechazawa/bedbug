@@ -3,6 +3,7 @@ package at.ioexception.mcaddon.convert;
 import at.ioexception.mcaddon.McAddon;
 import at.ioexception.mcaddon.pack.BedrockPack;
 import at.ioexception.mcaddon.util.Json;
+import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 
 import javax.imageio.ImageIO;
@@ -21,9 +22,17 @@ import java.util.Set;
  * A set names its layers by bare file name, relative to the directory the set itself is in, so every
  * name here is already resolved to a pack-relative path without its extension.
  *
- * @param combined metalness, emissive, roughness and subsurface packed into one image's four channels
+ * @param combined        metalness, emissive, roughness and subsurface packed into one image's four channels
+ * @param uniformCombined the same written in the set itself as one value for every texel, as a
+ *     one texel image, or null where the set names an image or nothing
  */
-public record TextureSet(String colour, String normal, String heightmap, String combined) {
+public record TextureSet(String colour, String normal, String heightmap, String combined,
+    BufferedImage uniformCombined) {
+    /** The suffix of the copy of a set's combined map the game draws with. */
+    public static final String MER = "_mer";
+    /** The suffix of the labPBR normal sidecar, which the game draws with as well. */
+    public static final String NORMAL = "_n";
+
     /** Null for a file that is not a texture set, which is what the caller skips. */
     public static TextureSet tryFrom(BedrockPack pack, Path file) {
         try {
@@ -33,18 +42,53 @@ public record TextureSet(String colour, String normal, String heightmap, String 
             String relative = pack.relative(file).toString().replace('\\', '/');
             String directory = relative.substring(0, relative.lastIndexOf('/') + 1);
 
-            String combined = Json.text(body, "metalness_emissive_roughness", null);
-            if (combined == null) combined = Json.text(body, "metalness_emissive_roughness_subsurface", null);
+            JsonElement combined = body.has("metalness_emissive_roughness")
+                ? body.get("metalness_emissive_roughness") : body.get("metalness_emissive_roughness_subsurface");
+            BufferedImage uniform = uniform(combined);
 
             return new TextureSet(
                 resolve(directory, Json.text(body, "color", null)),
                 resolve(directory, Json.text(body, "normal", null)),
                 resolve(directory, Json.text(body, "heightmap", null)),
-                resolve(directory, combined));
+                uniform == null && combined != null && combined.isJsonPrimitive()
+                    ? resolve(directory, combined.getAsString()) : null,
+                uniform);
         } catch (IOException | RuntimeException error) {
             McAddon.LOGGER.warn("Could not read {}.", file.getFileName());
             return null;
         }
+    }
+
+    /**
+     * A layer written as values rather than named: an array of channels from 0 to 255, or a hex
+     * string, `#RRGGBB` for three channels and `#AARRGGBB` for four. Null for an image's name.
+     */
+    private static BufferedImage uniform(JsonElement value) {
+        if (value == null) return null;
+
+        int[] channels;
+        if (value.isJsonArray()) {
+            channels = new int[value.getAsJsonArray().size()];
+            for (int i = 0; i < channels.length; i++) channels[i] = value.getAsJsonArray().get(i).getAsInt();
+        } else if (value.isJsonPrimitive() && value.getAsString().startsWith("#")) {
+            String hex = value.getAsString().substring(1);
+            channels = new int[hex.length() / 2];
+            for (int i = 0; i < channels.length; i++) {
+                channels[i] = Integer.parseInt(hex.substring(i * 2, i * 2 + 2), 16);
+            }
+            // ARGB puts the fourth channel first.
+            if (channels.length == 4) channels = new int[] {channels[1], channels[2], channels[3], channels[0]};
+        } else {
+            return null;
+        }
+        if (channels.length < 3) return null;
+
+        boolean subsurface = channels.length > 3;
+        BufferedImage image = new BufferedImage(1, 1,
+            subsurface ? BufferedImage.TYPE_INT_ARGB : BufferedImage.TYPE_INT_RGB);
+        image.setRGB(0, 0, (subsurface ? channels[3] : 0xFF) << 24 | channels[0] << 16 | channels[1] << 8
+            | channels[2]);
+        return image;
     }
 
     private static String resolve(String directory, String name) {
@@ -67,7 +111,7 @@ public record TextureSet(String colour, String normal, String heightmap, String 
 
     public Layers layers(BedrockPack pack) {
         return new Layers(read(pack, colour), read(pack, normal), read(pack, heightmap),
-            read(pack, combined));
+            uniformCombined != null ? uniformCombined : read(pack, combined));
     }
 
     /**
@@ -136,7 +180,7 @@ public record TextureSet(String colour, String normal, String heightmap, String 
 
         List<Sidecar> sidecars = new ArrayList<>();
         if (layers.normal() != null || layers.heightmap() != null) {
-            sidecars.add(new Sidecar("_n", normals(base, layers.normal(), layers.heightmap())));
+            sidecars.add(new Sidecar(NORMAL, normals(base, layers.normal(), layers.heightmap())));
         }
         if (layers.combined() != null) sidecars.add(new Sidecar("_s", specular(base, layers.combined())));
         return sidecars;

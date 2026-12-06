@@ -3,6 +3,7 @@ package at.ioexception.mcaddon.clientgametest;
 import at.ioexception.mcaddon.bedrock.grading.GradeUniforms;
 import at.ioexception.mcaddon.bedrock.grading.ToneMapper;
 import at.ioexception.mcaddon.client.render.ColourGrading;
+import at.ioexception.mcaddon.client.render.VibrantVisuals;
 import at.ioexception.mcaddon.platform.Platform;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
@@ -44,7 +45,7 @@ public final class ColourGradingClientGameTest implements FabricClientGameTest {
             // The box covers every quarter chunk the camera's blend weighs and stays under fillbiome's limit.
             world.getServer().runCommand("fillbiome -12 108 -12 12 136 12 minecraft:plains");
             context.runOnClient(client -> Platform.hideHud(client, true));
-            context.runOnClient(client -> ColourGrading.OPTION.set(true));
+            context.runOnClient(client -> VibrantVisuals.COLOUR_GRADING.option.set(true));
             context.waitTicks(5);
 
             GradeUniforms soot = context.computeOnClient(client -> ColourGrading.of(client.level.registryAccess()
@@ -75,7 +76,7 @@ public final class ColourGradingClientGameTest implements FabricClientGameTest {
                 () -> "the player stands in tp:soot_fields and the frame is not tone mapped with hable.");
             assertGraded("tp:soot_fields", plain, centre(context, world));
 
-            context.runOnClient(client -> ColourGrading.OPTION.set(false));
+            context.runOnClient(client -> VibrantVisuals.COLOUR_GRADING.option.set(false));
             Worlds.waitForClient(context, client -> ColourGrading.current().leavesFrameAlone(), PATIENCE,
                 () -> "the grading option is off and the frame is still graded.");
             int off = centre(context, world);

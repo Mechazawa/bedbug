@@ -1,0 +1,268 @@
+package at.ioexception.mcaddon.bedrock.fog;
+
+import at.ioexception.mcaddon.util.Json;
+import com.google.gson.JsonArray;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonObject;
+import org.joml.Vector3f;
+import org.joml.Vector3fc;
+
+import java.util.LinkedHashMap;
+import java.util.LinkedHashSet;
+import java.util.Map;
+import java.util.Set;
+import java.util.function.Function;
+
+/**
+ * The `volumetric` block of a fog file: for each medium Bedrock names (`air`, `water`), how dense the
+ * fog is, how much light it scatters and absorbs, and which way it scatters.
+ *
+ * A density is per block, so a medium's extinction per block is its density times its coefficients.
+ */
+public record Volumetric(Map<String, Density> density, Map<String, Coefficients> coefficients,
+    Map<String, Float> henyeyGreensteinG) {
+
+    private static final Vector3fc LUMA = new Vector3f(0.2126f, 0.7152f, 0.0722f);
+
+    /**
+     * How dense a medium is at a height.
+     *
+     * The density is `max_density` at and past `max_density_height`, nothing at and past
+     * `zero_density_height`, and falls in a straight line between the two, which is Bedrock's
+     * `HeightFogScaleBias` ramp. Two equal heights make a step with the fog below it, which is what
+     * Mojang's own files mean by stating 320 for both. A medium stating `uniform`, or no height at
+     * all, is as dense everywhere.
+     */
+    public record Density(float maxDensity, boolean uniform, float zeroDensityHeight, float maxDensityHeight) {
+
+        static Density tryFrom(JsonObject block) {
+            if (block == null) return null;
+
+            boolean heights = block.has("zero_density_height") && block.has("max_density_height");
+            return new Density(number(block, "max_density", 0f),
+                !heights || block.has("uniform") && block.get("uniform").getAsBoolean(),
+                number(block, "zero_density_height", 0f), number(block, "max_density_height", 0f));
+        }
+
+        /** The share of `max_density` at this height, from nothing to one. */
+        public float share(float height) {
+            if (uniform) return 1f;
+            if (zeroDensityHeight == maxDensityHeight) return height <= zeroDensityHeight ? 1f : 0f;
+            return Math.clamp((zeroDensityHeight - height) / (zeroDensityHeight - maxDensityHeight), 0f, 1f);
+        }
+
+        /**
+         * The density summed along a straight path `length` blocks long that runs from height `from`
+         * to height `to`. Heights are taken from `from`, which keeps the sum exact in floats for a
+         * path that hardly rises.
+         */
+        public float along(float from, float to, float length) {
+            float rise = to - from;
+            if (uniform || Math.abs(rise) < 1e-4f) return maxDensity * share((from + to) / 2) * length;
+
+            float zero = zeroDensityHeight - from;
+            float full = maxDensityHeight - from;
+            return maxDensity * (rampIntegral(rise, zero, full) - rampIntegral(0f, zero, full)) / rise * length;
+        }
+
+        /** An antiderivative of {@link #share} over the height `at`, with both heights taken from the same base. */
+        private static float rampIntegral(float at, float zero, float full) {
+            if (zero == full) return Math.min(at, zero);
+            if (full > zero) return -rampIntegral(-at, -zero, -full);
+            if (at <= full) return at;
+            float span = zero - full;
+            if (at >= zero) return full + span / 2;
+            float above = zero - at;
+            return full + (span * span - above * above) / (2 * span);
+        }
+
+        JsonObject encode() {
+            JsonObject json = new JsonObject();
+            json.addProperty("max_density", maxDensity);
+            json.addProperty("uniform", uniform);
+            json.addProperty("zero_density_height", zeroDensityHeight);
+            json.addProperty("max_density_height", maxDensityHeight);
+            return json;
+        }
+
+        static Density decode(JsonObject json) {
+            return new Density(number(json, "max_density", 0f), json.get("uniform").getAsBoolean(),
+                number(json, "zero_density_height", 0f), number(json, "max_density_height", 0f));
+        }
+    }
+
+    /**
+     * How much light a medium scatters and absorbs per unit of density, per channel.
+     *
+     * Mojang's page on volumetric fog says Vibrant Visuals absorbs on one channel, the luminance of
+     * `absorption`. The extinction is that single channel too: the luminance of both coefficients
+     * summed. The scattered colour is kept per channel as the albedo, the scattering over that
+     * extinction.
+     */
+    public record Coefficients(Vector3fc scattering, Vector3fc absorption) {
+
+        static Coefficients tryFrom(JsonObject block) {
+            if (block == null) return null;
+
+            return new Coefficients(rgb(block.get("scattering")), rgb(block.get("absorption")));
+        }
+
+        public float extinction() {
+            return scattering.dot(LUMA) + absorption.dot(LUMA);
+        }
+
+        /** The share of the light lost on the way that is scattered toward the eye, per channel. */
+        public Vector3f albedo() {
+            float extinction = extinction();
+            return extinction <= 0 ? new Vector3f() : new Vector3f(scattering).div(extinction);
+        }
+
+        JsonObject encode() {
+            JsonObject json = new JsonObject();
+            json.add("scattering", array(scattering));
+            json.add("absorption", array(absorption));
+            return json;
+        }
+
+        static Coefficients decode(JsonObject json) {
+            return tryFrom(json);
+        }
+
+        private static JsonArray array(Vector3fc value) {
+            JsonArray array = new JsonArray();
+            array.add(value.x());
+            array.add(value.y());
+            array.add(value.z());
+            return array;
+        }
+
+        private static Vector3fc rgb(JsonElement value) {
+            if (value == null || !value.isJsonArray() || value.getAsJsonArray().size() < 3) return new Vector3f();
+
+            JsonArray channels = value.getAsJsonArray();
+            return new Vector3f(channels.get(0).getAsFloat(), channels.get(1).getAsFloat(),
+                channels.get(2).getAsFloat());
+        }
+    }
+
+    /**
+     * One medium whole: where the fog is and what it does to the light crossing it.
+     *
+     * A path through it keeps `exp(-tau)` of what lies behind it, `tau` being the extinction summed
+     * along the path. The light it scatters toward the eye is the same at every point of the path, so
+     * the scattered light reaching the eye is that light times `1 - exp(-tau)`, whatever the density
+     * does on the way. That is the closed form of Bedrock's `VolumeScattering` march.
+     */
+    public record Volume(Density density, Coefficients coefficients, float henyeyGreensteinG) {
+
+        /** The extinction summed along a path, which `exp(-tau)` turns into what is left of the light. */
+        public float opticalDepth(float fromHeight, float toHeight, float length) {
+            return coefficients.extinction() * density.along(fromHeight, toHeight, length);
+        }
+
+        /**
+         * The Henyey-Greenstein phase function for light leaving at `cosine` to the way it came, per
+         * steradian. Bedrock's `PopulateVolume` evaluates it with the view ray and the light's
+         * direction.
+         */
+        public float phase(float cosine) {
+            float g = henyeyGreensteinG;
+            float denominator = 1 + g * g - 2 * g * cosine;
+            return (float) ((1 - g * g) / (4 * Math.PI * denominator * Math.sqrt(denominator)));
+        }
+
+        /**
+         * A surface seen through the medium: `surface` dimmed by the path, plus the light the path
+         * scatters toward the eye. `directional` is the radiance of the sun or moon, which reaches the
+         * eye through the phase function, and `ambient` a radiance arriving evenly from all around,
+         * which any phase function scatters whole.
+         *
+         * @param directionHeight the rise of the view ray per block
+         * @param cosineToLight the cosine between the view ray and the way to the light
+         */
+        public Vector3f shade(Vector3fc surface, float eyeHeight, float directionHeight, float distance,
+            float cosineToLight, Vector3fc directional, Vector3fc ambient) {
+            float transmittance = (float) Math.exp(-opticalDepth(eyeHeight, eyeHeight + directionHeight * distance,
+                distance));
+            Vector3f scattered = new Vector3f(directional).mul(phase(cosineToLight)).add(ambient)
+                .mul(coefficients.albedo()).mul(1 - transmittance);
+            return new Vector3f(surface).mul(transmittance).add(scattered);
+        }
+    }
+
+    static Volumetric tryFrom(JsonObject block) {
+        if (block == null) return null;
+
+        Map<String, Float> phase = new LinkedHashMap<>();
+        JsonObject asymmetry = block.getAsJsonObject("henyey_greenstein_g");
+        if (asymmetry != null) {
+            asymmetry.entrySet().forEach(entry -> {
+                JsonElement value = entry.getValue();
+                if (value.isJsonObject()) value = value.getAsJsonObject().get("henyey_greenstein_g");
+                if (value != null && value.isJsonPrimitive()) phase.put(entry.getKey(), value.getAsFloat());
+            });
+        }
+        return new Volumetric(media(block.getAsJsonObject("density"), Density::tryFrom),
+            media(block.getAsJsonObject("media_coefficients"), Coefficients::tryFrom), phase);
+    }
+
+    /**
+     * The medium Bedrock would draw, or null where it would draw nothing: no density stated, a density
+     * of nothing, or neither scattering nor absorption. A medium stating no `henyey_greenstein_g`
+     * scatters evenly.
+     */
+    public Volume volume(String medium) {
+        Density stated = density.get(medium);
+        Coefficients light = coefficients.get(medium);
+        if (stated == null || light == null || stated.maxDensity() <= 0 || light.extinction() <= 0) return null;
+
+        return new Volume(stated, light, henyeyGreensteinG.getOrDefault(medium, 0f));
+    }
+
+    /** Every medium any of the three parts names. */
+    public Set<String> media() {
+        Set<String> named = new LinkedHashSet<>(density.keySet());
+        named.addAll(coefficients.keySet());
+        named.addAll(henyeyGreensteinG.keySet());
+        return named;
+    }
+
+    JsonObject encode() {
+        JsonObject json = new JsonObject();
+        json.add("density", encode(density, Density::encode));
+        json.add("media_coefficients", encode(coefficients, Coefficients::encode));
+        JsonObject phase = new JsonObject();
+        henyeyGreensteinG.forEach(phase::addProperty);
+        json.add("henyey_greenstein_g", phase);
+        return json;
+    }
+
+    static Volumetric decode(JsonObject json) {
+        if (json == null) return null;
+
+        Map<String, Float> phase = new LinkedHashMap<>();
+        json.getAsJsonObject("henyey_greenstein_g").entrySet()
+            .forEach(entry -> phase.put(entry.getKey(), entry.getValue().getAsFloat()));
+        return new Volumetric(media(json.getAsJsonObject("density"), Density::decode),
+            media(json.getAsJsonObject("media_coefficients"), Coefficients::decode), phase);
+    }
+
+    private static <T> JsonObject encode(Map<String, T> media, Function<T, JsonObject> encoder) {
+        JsonObject json = new JsonObject();
+        media.forEach((medium, value) -> json.add(medium, encoder.apply(value)));
+        return json;
+    }
+
+    private static <T> Map<String, T> media(JsonObject block, Function<JsonObject, T> reader) {
+        Map<String, T> media = new LinkedHashMap<>();
+        if (block == null) return media;
+
+        block.entrySet().stream().filter(entry -> entry.getValue().isJsonObject())
+            .forEach(entry -> media.put(entry.getKey(), reader.apply(entry.getValue().getAsJsonObject())));
+        return media;
+    }
+
+    private static float number(JsonObject json, String key, float fallback) {
+        return (float) Json.number(json, key, fallback);
+    }
+}

@@ -4,9 +4,16 @@
 
 - PNG and Targa.
 - A `pbr` pack's texture sets become labPBR sidecars, which Iris and OptiFine shader packs read.
-  Without a shader pack they cost nothing.
-- The emissive channel glows with or without a shader pack. Normal, roughness, metalness and
-  subsurface need Iris or OptiFine with a labPBR shader pack.
+  Without a shader pack they cost nothing unless the PBR option below is on.
+- The emissive channel glows with or without a shader pack.
+- With the PBR option in Video Settings on and no shader pack in use, add-on entities and what they
+  wear are lit by their texture sets: the normal map or heightmap, metalness, roughness and
+  emission, by Java's sun and Java's light levels. It approximates Vibrant Visuals: no shadows, no
+  reflections of the sky, no subsurface scattering, and blended or glowing materials stay as Java
+  draws them.
+- Blocks are not lit by their texture sets without a shader pack, because Java's and Sodium's terrain
+  shaders cannot read the maps. Iris or OptiFine with a labPBR shader pack reads them, and
+  subsurface scattering needs one too.
 - Bedrock reads a texture's alpha by the material that draws it:
   - A colour mask drops only fully clear texels. Bedbug makes every texel with any alpha opaque for
     it.
@@ -176,6 +183,42 @@ From 26, a resource pack's colour grading is drawn over the world, before the HU
 - It is off by default, as Bedrock grades only under Vibrant Visuals. Turn on **Vibrant Visuals
   Colour Grading**.
 
+## Water
+
+From 26, the water a resource pack describes is drawn while the camera is under water.
+
+- A biome uses the water its client biome names with `minecraft:water_identifier`. A vanilla biome
+  uses `minecraft:default_water`. Other biomes use `water/water.json`.
+- `particle_concentrations` set how the water dims and tints what you see through it. CDOM makes it
+  yellow-brown, chlorophyll green, and sediment murky. The look is worked out from published
+  measurements of natural water, because Mojang does not publish its own.
+- A fog's `volumetric` water medium sets the light the water scatters. When a biome has both, the
+  water file sets the dimming and the fog sets the glow.
+- `biome_water_color_contribution` tints that glow with the biome's water colour.
+- Java's own underwater fog moves out to the render distance while this is drawn.
+- It is off by default, as Bedrock draws this only under Vibrant Visuals. Turn on **Vibrant
+  Visuals Water**.
+
+## Volumetric fog
+
+From 26, the `volumetric` block of a resource pack's fog is drawn over the world, before the hand
+and the colour grade.
+
+- The fog in force is the one `/fog` pushed last, else the one the camera's biome names. A pushed fog
+  with no volumetric air leaves the biome's in force.
+- Only `air` is drawn, and only while the camera is in air. The sky is left as it is.
+- `max_density` is per block. Between `max_density_height` and `zero_density_height` the density
+  falls in a straight line. Equal heights put the whole density below that height. `uniform`, or no
+  heights, makes it the same everywhere.
+- `scattering` and `absorption` work on one channel, their luminance, as Mojang's page says.
+  `scattering` still sets the colour of the scattered light.
+- `henyey_greenstein_g` sets how much light the fog throws forward. A fog that states none scatters
+  the same way in all directions.
+- The light is Java's: the sun, or the moon at night, at the strength of Java's sky light, and the
+  colour Java fogs the frame with from all around. A dimension with no sky light has no sun or moon.
+- It is off by default, as Bedrock draws it only under Vibrant Visuals. Turn on **Vibrant Visuals
+  Volumetric Fog**.
+
 ## What does not work
 
 - A depth mask pass with no later pass testing for equal depth is left out.
@@ -192,5 +235,13 @@ From 26, a resource pack's colour grading is drawn over the world, before the HU
   controls. Inside drawn layouts, `scroll_view`, toggles, sliders, text
   boxes, `anims`, `font_size` and a modal form's `custom_form` layout are reported.
 - `textures/texture_list.json` adds nothing. Paths it lists that the pack does not ship are reported.
+- Water seen from above stays as Java draws it. Java blends the water surface into the same pixel
+  as the floor under it, so the floor cannot be dimmed alone. Water `waves`, `caustics` and the
+  fog's water `henyey_greenstein_g` are reported. The water is the camera biome's and does not
+  blend at biome edges. With improved transparency on 26.3 and later, the water surface seen from
+  below is not in the depth buffer, so the view through it counts as water up to the render
+  distance.
+- Volumetric fog has no light shafts and casts no shadows: Java has no shadow map of the sun, so
+  every part of the fog is lit. A volumetric medium other than `air` and `water` is reported.
 - A colour grading's `generic` tonemapping operator is reported. Before 26, lighting, atmosphere and
   colour grading files are reported.

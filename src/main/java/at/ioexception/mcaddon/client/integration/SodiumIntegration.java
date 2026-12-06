@@ -1,8 +1,8 @@
 package at.ioexception.mcaddon.client.integration;
 
 //? if >=26 {
-import at.ioexception.mcaddon.client.render.ColourGrading;
 import at.ioexception.mcaddon.client.render.PaperDoll;
+import at.ioexception.mcaddon.client.render.VibrantVisuals;
 import net.caffeinemc.mods.sodium.api.config.ConfigEntryPoint;
 import net.caffeinemc.mods.sodium.api.config.structure.BooleanOptionBuilder;
 import net.caffeinemc.mods.sodium.api.config.structure.ConfigBuilder;
@@ -11,20 +11,25 @@ import net.minecraft.client.OptionInstance;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 
-/** Adds the paper doll and colour grading options to Sodium's video settings, which replace Java's screen. */
+/** Adds the paper doll and Vibrant Visuals options to Sodium's video settings, which replace Java's screen. */
 public final class SodiumIntegration implements ConfigEntryPoint {
     public static final Identifier PAPER_DOLL = Identifier.fromNamespaceAndPath("mcaddon", "paper_doll");
-    public static final Identifier COLOUR_GRADING = Identifier.fromNamespaceAndPath("mcaddon", "colour_grading");
 
     @Override
     public void registerConfigLate(ConfigBuilder builder) {
+        var group = builder.createOptionGroup()
+            .addOption(option(builder, PAPER_DOLL, "options.mcaddon.paperDoll", PaperDoll.OPTION, true));
+        for (VibrantVisuals part : VibrantVisuals.values()) {
+            group.addOption(option(builder, idOf(part), part.key(), part.option, false));
+        }
         builder.registerOwnModOptions()
             .addPage(builder.createOptionPage()
                 .setName(Component.translatable("options.mcaddon.title"))
-                .addOptionGroup(builder.createOptionGroup()
-                    .addOption(option(builder, PAPER_DOLL, "options.mcaddon.paperDoll", PaperDoll.OPTION, true))
-                    .addOption(option(builder, COLOUR_GRADING, "options.mcaddon.colourGrading",
-                        ColourGrading.OPTION, false))));
+                .addOptionGroup(group));
+    }
+
+    public static Identifier idOf(VibrantVisuals part) {
+        return Identifier.fromNamespaceAndPath("mcaddon", part.sodiumPath);
     }
 
     private static BooleanOptionBuilder option(ConfigBuilder builder, Identifier id, String key,

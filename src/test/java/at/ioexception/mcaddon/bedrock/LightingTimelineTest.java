@@ -247,19 +247,23 @@ class LightingTimelineTest {
     }
 
     /**
-     * Every setting Java has no attribute for is named, rather than dropped in silence.
+     * Every setting nothing draws is named, rather than dropped in silence.
      *
-     * A pack author whose ambient illuminance or whose rayleigh strength does nothing has no way
-     * to tell that from a pack that failed to load, which is what `/mcaddon entities` answers.
+     * A pack author whose ambient illuminance does nothing has no way to tell that from a pack that
+     * failed to load, which is what `/mcaddon entities` answers. The scattering terms are drawn by the
+     * client from 26, so they are not named.
      */
     @Test
-    void whatJavaHasNoAttributeForIsNamedAgainstThePack() {
-        lighting(LIGHTING);
-        AtmosphereDefinition.tryFrom(Json.parse(ATMOSPHERE).getAsJsonObject());
+    void whatNothingDrawsIsNamedAgainstThePack(@TempDir Path root) throws IOException {
+        BedrockPack pack = packHolding(root, Map.of("lighting/global.json", LIGHTING,
+            "atmospherics/atmospherics.json", ATMOSPHERE));
+        LightingDefinition.readAll(pack);
+        AtmosphereDefinition.readAll(pack);
 
         assertNamed("lighting ambient illuminance");
-        assertNamed("atmospherics rayleigh_strength");
-        assertNamed("atmospherics sun_glare_shape");
+        assertTrue(at.ioexception.mcaddon.registry.AddonEntities.report().stream()
+                .noneMatch(line -> line.trim().startsWith("atmospherics")),
+            "a scattering term the client draws was named against the pack.");
     }
 
     /** The End flash and the emissive desaturation are read for the client and the conversion. */

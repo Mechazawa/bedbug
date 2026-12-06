@@ -51,7 +51,7 @@ class TextureSetTest {
         texture(COMBINED, BufferedImage.TYPE_INT_ARGB, hex(map));
 
         List<TextureSet.Sidecar> sidecars =
-            TextureSet.shaderSidecars(new TextureSet(COLOUR, null, null, COMBINED).layers(pack()));
+            TextureSet.shaderSidecars(new TextureSet(COLOUR, null, null, COMBINED, null).layers(pack()));
 
         assertEquals(1, sidecars.size());
         assertEquals("_s", sidecars.get(0).suffix());
@@ -65,7 +65,7 @@ class TextureSetTest {
         texture(COMBINED, BufferedImage.TYPE_INT_RGB, 0xFF000000);
 
         List<TextureSet.Sidecar> sidecars =
-            TextureSet.shaderSidecars(new TextureSet(COLOUR, null, null, COMBINED).layers(pack()));
+            TextureSet.shaderSidecars(new TextureSet(COLOUR, null, null, COMBINED, null).layers(pack()));
 
         assertEquals(0xFFFF0A00, sidecars.get(0).image().getRGB(0, 0));
     }
@@ -77,18 +77,18 @@ class TextureSetTest {
         texture("textures/blocks/stone_normal", BufferedImage.TYPE_INT_RGB, 0xFF8080FF);
 
         assertEquals(List.of("_s"),
-            suffixes(new TextureSet(COLOUR, null, null, COMBINED)));
+            suffixes(new TextureSet(COLOUR, null, null, COMBINED, null)));
         assertEquals(List.of("_n", "_s"),
-            suffixes(new TextureSet(COLOUR, "textures/blocks/stone_normal", null, COMBINED)));
+            suffixes(new TextureSet(COLOUR, "textures/blocks/stone_normal", null, COMBINED, null)));
     }
 
     @Test
     void listsEveryLayerThatIsNotTheColourOne() {
         assertEquals(List.of("normal", "height", "combined"),
-            List.copyOf(new TextureSet("colour", "normal", "height", "combined").auxiliary()));
+            List.copyOf(new TextureSet("colour", "normal", "height", "combined", null).auxiliary()));
         assertEquals(List.of("combined"),
-            List.copyOf(new TextureSet("colour", null, null, "combined").auxiliary()));
-        assertEquals(List.of(), List.copyOf(new TextureSet("colour", null, null, null).auxiliary()));
+            List.copyOf(new TextureSet("colour", null, null, "combined", null).auxiliary()));
+        assertEquals(List.of(), List.copyOf(new TextureSet("colour", null, null, null, null).auxiliary()));
     }
 
     /** A set names its layers by bare file name, which means relative to the set's own directory. */
@@ -125,6 +125,28 @@ class TextureSetTest {
             """);
 
         assertEquals("textures/blocks/stone_mers", TextureSet.tryFrom(pack(), file).combined());
+    }
+
+    /**
+     * A combined layer written as values fills every texel with them: three channels as an array or
+     * as `#RRGGBB`, four with subsurface last in an array and first in `#AARRGGBB`.
+     */
+    @ParameterizedTest
+    @CsvSource(delimiter = ';', value = {
+        "metalness_emissive_roughness; [130, 135, 140]; FF82878C",
+        "metalness_emissive_roughness; \"#FBA34C\"; FFFBA34C",
+        "metalness_emissive_roughness_subsurface; [64, 0, 0, 128]; 80400000",
+        "metalness_emissive_roughness_subsurface; \"#80400000\"; 80400000",
+    })
+    void readsACombinedLayerWrittenAsValues(String key, String value, String expected) throws IOException {
+        texture(COLOUR, BufferedImage.TYPE_INT_RGB, 0xFF808080);
+        Path file = write("textures/blocks/stone.texture_set.json",
+            "{\"minecraft:texture_set\": {\"color\": \"stone\", \"" + key + "\": " + value + "}}");
+
+        TextureSet set = TextureSet.tryFrom(pack(), file);
+
+        assertNull(set.combined());
+        assertEquals(hex(expected), set.layers(pack()).combined().getRGB(0, 0));
     }
 
     @Test

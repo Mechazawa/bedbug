@@ -1,0 +1,39 @@
+package at.ioexception.mcaddon.client.render;
+
+import net.minecraft.client.OptionInstance;
+import net.minecraft.network.chat.Component;
+
+/**
+ * The parts of a resource pack Bedrock draws only under Vibrant Visuals, each one a player's own
+ * choice.
+ *
+ * Each is off by default, which matches Bedrock's default graphics. The option is saved in
+ * `options.txt` as `mcaddon.<name>` and named by `options.mcaddon.<name>` and its tooltip.
+ */
+public enum VibrantVisuals {
+    COLOUR_GRADING("colourGrading", "colour_grading"),
+    SKY_SCATTERING("skyScattering", "sky_scattering"),
+    VOLUMETRIC_FOG("volumetricFog", "volumetric_fog"),
+    WATER("water", "water"),
+    PBR("pbr", "pbr");
+
+    public final String optionName;
+    /** The path of the option's identifier on Sodium's page. */
+    public final String sodiumPath;
+    public final OptionInstance<Boolean> option;
+
+    VibrantVisuals(String optionName, String sodiumPath) {
+        this.optionName = optionName;
+        this.sodiumPath = sodiumPath;
+        this.option = OptionInstance.createBoolean(key(),
+            OptionInstance.cachedConstantTooltip(Component.translatable(key() + ".tooltip")), false);
+    }
+
+    public String key() {
+        return "options.mcaddon." + optionName;
+    }
+
+    public boolean on() {
+        return option.get();
+    }
+}

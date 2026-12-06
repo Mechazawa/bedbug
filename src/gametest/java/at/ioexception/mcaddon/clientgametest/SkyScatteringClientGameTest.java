@@ -1,0 +1,151 @@
+package at.ioexception.mcaddon.clientgametest;
+
+import at.ioexception.mcaddon.client.render.VibrantVisuals;
+import at.ioexception.mcaddon.platform.Platform;
+import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
+import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
+import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
+import net.minecraft.client.CloudStatus;
+import net.minecraft.client.Minecraft;
+import net.minecraft.client.Screenshot;
+import net.minecraft.world.attribute.EnvironmentAttribute;
+import net.minecraft.world.attribute.EnvironmentAttributes;
+import net.minecraft.world.phys.Vec3;
+
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
+
+/**
+ * The sky the client draws is the one Bedrock's scattering paints, while the option is on.
+ *
+ * The test pack's whole-world atmosphere states a zenith of `[84, 134, 198]`, a horizon of
+ * `#b9c6d8` at noon, a rayleigh strength of 8 and blend stops of 0, 0.5, 0.5 and 0.25, under a sun of
+ * 80 lux whose orbit `lighting/global.json` tilts 12 degrees south. `SkyScatteringTest` works the
+ * untilted noon through by hand. The tilt leaves the sun's cosine with straight up at cos 12 and with
+ * the horizon to the north and south at plus and minus sin 12, so the rayleigh phase is
+ * `(1 + cos^2 12) / 2`, 0.97839, of its peak overhead and `(1 + sin^2 12) / 2`, 0.52161, across: sRGB
+ * (83, 133, 196) overhead and (101, 122, 153) across. `tp:glade` names `tp:glade_atmospherics` and
+ * `tp:glade_lighting`, whose orbit is not tilted, so its noon sky overhead is its zenith, `#6696cd`.
+ *
+ * Early in the morning the sky straight up is read off the frame, with the option on and off, and
+ * has to be the sky colour the camera reads in each case.
+ */
+public final class SkyScatteringClientGameTest implements FabricClientGameTest {
+    private static final int PATIENCE = 100;
+    private static final int CHANNEL_TOLERANCE = 2;
+    private static final float SKY_DISC_HEIGHT = 16;
+
+    @Override
+    public void runTest(ClientGameTestContext context) {
+        try (TestSingleplayerContext world = context.worldBuilder().create()) {
+            Worlds.waitForChunks(world);
+            Stage.build(context, world, "creative");
+            world.getServer().runCommand("fillbiome -12 108 -12 12 136 12 minecraft:plains");
+            world.getServer().runCommand("tick freeze");
+            world.getServer().runCommand("time set noon");
+            CloudStatus clouds = context.computeOnClient(client -> client.options.cloudStatus().get());
+            context.runOnClient(client -> {
+                Platform.hideHud(client, true);
+                client.options.cloudStatus().set(CloudStatus.OFF);
+            });
+            context.waitTicks(5);
+
+            int javaFog = attribute(context, EnvironmentAttributes.FOG_COLOR);
+            context.runOnClient(client -> VibrantVisuals.SKY_SCATTERING.option.set(true));
+            waitFor(context, EnvironmentAttributes.FOG_COLOR, 0x657a99, "the horizon across the noon sun");
+            waitFor(context, EnvironmentAttributes.SKY_COLOR, 0x5385c4, "the zenith at noon");
+            Assert.that(!near(javaFog, 0x657a99), () -> "Java's own fog colour "
+                + Integer.toHexString(javaFog) + " is already the scattered horizon.");
+
+            world.getServer().runCommand("time set 1000");
+            Stage.lookAt(context, context.computeOnClient(client -> client.player.getEyePosition())
+                .add(new Vec3(0.001, 50, 0)));
+            context.waitTicks(3);
+            int scatteredSky = attribute(context, EnvironmentAttributes.SKY_COLOR);
+            int scatteredOverhead = context.computeOnClient(client -> overhead(client, scatteredSky));
+            int scatteredPixel = centre(context);
+            context.runOnClient(client -> VibrantVisuals.SKY_SCATTERING.option.set(false));
+            context.waitTicks(3);
+            int javaSky = attribute(context, EnvironmentAttributes.SKY_COLOR);
+            int javaOverhead = context.computeOnClient(client -> overhead(client, javaSky));
+            int javaPixel = centre(context);
+            Assert.that(!near(javaSky, scatteredSky), () -> "the morning sky is "
+                + Integer.toHexString(scatteredSky) + " with the option on and off.");
+            Assert.that(near(scatteredPixel, scatteredOverhead), () -> "the sky overhead is drawn "
+                + Integer.toHexString(scatteredPixel) + " where the scattering paints "
+                + Integer.toHexString(scatteredSky) + ", fogged to " + Integer.toHexString(scatteredOverhead) + ".");
+            Assert.that(near(javaPixel, javaOverhead), () -> "with the option off the sky overhead is drawn "
+                + Integer.toHexString(javaPixel) + " where Java's sky colour is " + Integer.toHexString(javaSky)
+                + ", fogged to " + Integer.toHexString(javaOverhead) + ".");
+
+            context.runOnClient(client -> VibrantVisuals.SKY_SCATTERING.option.set(true));
+            world.getServer().runCommand("time set noon");
+            world.getServer().runCommand("fillbiome -12 108 -12 12 136 12 tp:glade");
+            waitFor(context, EnvironmentAttributes.SKY_COLOR, 0x6696cd, "the zenith of tp:glade at noon");
+
+            context.runOnClient(client -> {
+                VibrantVisuals.SKY_SCATTERING.option.set(false);
+                client.options.cloudStatus().set(clouds);
+                Platform.hideHud(client, false);
+            });
+            world.getServer().runCommand("tick unfreeze");
+        }
+    }
+
+    private static void waitFor(ClientGameTestContext context, EnvironmentAttribute<?> attribute, int colour,
+        String what) {
+        Worlds.waitForClient(context, client -> near(read(client, attribute), colour), PATIENCE,
+            () -> what + " is " + Integer.toHexString(read(Minecraft.getInstance(), attribute) & 0xFFFFFF)
+                + " where the scattering paints " + Integer.toHexString(colour) + ".");
+    }
+
+    private static int attribute(ClientGameTestContext context, EnvironmentAttribute<?> attribute) {
+        return context.computeOnClient(client -> read(client, attribute));
+    }
+
+    /** A colour attribute as the camera reads it, which 26.3 keeps as a vector of three channels. */
+    private static int read(Minecraft client, EnvironmentAttribute<?> attribute) {
+        Object value = Worlds.camera(client).attributeProbe().getValue(attribute, 0);
+        //? if >=26.3 {
+        /*return net.minecraft.util.ARGB.colorFromVector3f((org.joml.Vector3fc) value);
+        *///?} else {
+        return (Integer) value;
+        //?}
+    }
+
+    /**
+     * The sky colour as the frame draws it straight up: the sky disc sixteen blocks overhead, fogged
+     * toward the frame's fog colour by its distance over the sky's fog end, as `sky.fsh` does.
+     */
+    private static int overhead(Minecraft client, int sky) {
+        net.minecraft.client.renderer.fog.FogData fog = Worlds.fog(client);
+        float share = Math.min(SKY_DISC_HEIGHT / fog.skyEnd, 1) * fog.color.w();
+        float[] fogged = {fog.color.x(), fog.color.y(), fog.color.z()};
+        int drawn = 0;
+        for (int channel = 0; channel < 3; channel++) {
+            float own = (sky >> (16 - channel * 8) & 0xFF) / 255f;
+            drawn |= Math.round((own + (fogged[channel] - own) * share) * 255) << (16 - channel * 8);
+        }
+        return drawn;
+    }
+
+    private static boolean near(int found, int wanted) {
+        return Math.abs((found >> 16 & 0xFF) - (wanted >> 16 & 0xFF)) <= CHANNEL_TOLERANCE
+            && Math.abs((found >> 8 & 0xFF) - (wanted >> 8 & 0xFF)) <= CHANNEL_TOLERANCE
+            && Math.abs((found & 0xFF) - (wanted & 0xFF)) <= CHANNEL_TOLERANCE;
+    }
+
+    /** The pixel in the middle of the last frame, read out of the main target. */
+    private static int centre(ClientGameTestContext context) {
+        AtomicInteger pixel = new AtomicInteger();
+        AtomicBoolean read = new AtomicBoolean();
+        context.runOnClient(client -> Screenshot.takeScreenshot(Platform.mainRenderTarget(client), image -> {
+            try (image) {
+                pixel.set(image.getPixel(image.getWidth() / 2, image.getHeight() / 2));
+            }
+            read.set(true);
+        }));
+        context.waitFor(client -> read.get());
+        return pixel.get();
+    }
+}
