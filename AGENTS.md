@@ -198,6 +198,11 @@ These are the checks it runs, and what each one catches:
     `Sensors.INTERVAL_TICKS` block tries at most once in ten ticks, whatever interval the pack
     states. `minecraft:teleport` was there, so a teleport stated for every tick tried four times in
     two seconds and missed all four about one run in sixteen. It now runs every tick on its own timer.
+  - **An arrow aimed as Java's skeleton aims skims a pig four blocks off.** `performRangedAttack`
+    lifts the aim a fifth of a block per block of distance, which at four blocks brings the arrow
+    over a pig's back at the height of its top, so the spread decides each shot and about 60 in a
+    hundred missed. A test waiting for a hit had one run in hundreds where every arrow of its time
+    missed. A test that needs an arrow to land puts the pig two blocks off (`ARROW_REACH`).
   - **A mock player is a real player to every test beside it.** `makeMockServerPlayerInLevel` adds
     the player to the level, so a tempt, a look or a follow reaching past the structure sees the
     players of the tests beside it. A snowball held next door drew `aFloatTemptReachesAndStopsAsFarAsItsPackSays`'s
