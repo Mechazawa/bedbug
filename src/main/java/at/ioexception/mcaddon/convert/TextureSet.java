@@ -75,8 +75,11 @@ public record TextureSet(String colour, String normal, String heightmap, String 
      *
      * This is the one part of a physically based set vanilla Java can show without a shader pack: a
      * copy drawn again at full brightness. Null when the set has no emissive pixels to speak of.
+     *
+     * @param desaturation how far toward its own grey each pixel's light is mixed, in linear light,
+     *     as Bedrock's lighting does with the emissive term
      */
-    public static BufferedImage emissiveLayer(Layers layers, int threshold) {
+    public static BufferedImage emissiveLayer(Layers layers, int threshold, float desaturation) {
         BufferedImage base = layers.colour();
         BufferedImage map = layers.combined();
         if (base == null || map == null) return null;
@@ -88,11 +91,34 @@ public record TextureSet(String colour, String normal, String heightmap, String 
         for (int y = 0; y < base.getHeight(); y++) {
             for (int x = 0; x < base.getWidth(); x++) {
                 if ((sample(map, base, x, y) >> 8 & 0xFF) < threshold) continue;
-                glow.setRGB(x, y, base.getRGB(x, y));
+                glow.setRGB(x, y, desaturated(base.getRGB(x, y), desaturation));
                 any = true;
             }
         }
         return any ? glow : null;
+    }
+
+    private static int desaturated(int argb, float desaturation) {
+        if (desaturation <= 0) return argb;
+
+        double[] linear = {linear(argb >> 16 & 0xFF), linear(argb >> 8 & 0xFF), linear(argb & 0xFF)};
+        double grey = 0.2126 * linear[0] + 0.7152 * linear[1] + 0.0722 * linear[2];
+        int mixed = argb & 0xFF000000;
+        for (int channel = 0; channel < 3; channel++) {
+            double value = linear[channel] + (grey - linear[channel]) * desaturation;
+            mixed |= encoded(value) << (16 - channel * 8);
+        }
+        return mixed;
+    }
+
+    private static double linear(int channel) {
+        double value = channel / 255.0;
+        return value <= 0.04045 ? value / 12.92 : Math.pow((value + 0.055) / 1.055, 2.4);
+    }
+
+    private static int encoded(double value) {
+        double srgb = value <= 0.0031308 ? value * 12.92 : 1.055 * Math.pow(value, 1 / 2.4) - 0.055;
+        return (int) Math.round(Math.clamp(srgb, 0, 1) * 255);
     }
 
     /**

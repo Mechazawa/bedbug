@@ -147,12 +147,14 @@ public final class PackConverter {
             pack.manifest().uuid(), pack.manifest().version(), Platform.resourcePackFormat(),
             pack.archive() == null ? "" : "-" + pack.archive().substring(0, 8)));
 
-        Textures textures = new Textures(namespace);
+        Map<String, at.ioexception.mcaddon.bedrock.LightingDefinition> lightings =
+            at.ioexception.mcaddon.bedrock.LightingDefinition.readAll(pack);
+        at.ioexception.mcaddon.bedrock.LightingDefinition wholeWorld =
+            lightings.get(at.ioexception.mcaddon.bedrock.LightingDefinition.WHOLE_WORLD);
+        Textures textures = new Textures(namespace, wholeWorld == null ? 0 : wholeWorld.emissiveDesaturation());
         Map<String, String> icons = new TreeMap<>();
         List<String> sounds = new ArrayList<>();
         BedrockAssets assets = BedrockAssets.read(pack);
-        Map<String, at.ioexception.mcaddon.bedrock.LightingDefinition> lightings =
-            at.ioexception.mcaddon.bedrock.LightingDefinition.readAll(pack);
         Map<String, at.ioexception.mcaddon.bedrock.AtmosphereDefinition> atmospheres =
             at.ioexception.mcaddon.bedrock.AtmosphereDefinition.readAll(pack);
         at.ioexception.mcaddon.bedrock.RendererSettings.WATER.report(pack);
@@ -268,10 +270,13 @@ public final class PackConverter {
         private final String namespace;
         private final Map<String, String> paths = new TreeMap<>();
         private final Map<String, String> emissive = new TreeMap<>();
+        /** The whole-world lighting's `emissive.desaturation`, which every glowing copy is written with. */
+        private final float emissiveDesaturation;
         private int written;
 
-        Textures(String namespace) {
+        Textures(String namespace, float emissiveDesaturation) {
             this.namespace = namespace;
+            this.emissiveDesaturation = emissiveDesaturation;
         }
 
         Map<String, String> paths() {
@@ -391,7 +396,7 @@ public final class PackConverter {
         private void writeSurface(BedrockPack pack, TextureSet set, Path target, String inside)
             throws IOException {
             TextureSet.Layers layers = set.layers(pack);
-            BufferedImage glow = TextureSet.emissiveLayer(layers, EMISSIVE_THRESHOLD);
+            BufferedImage glow = TextureSet.emissiveLayer(layers, EMISSIVE_THRESHOLD, emissiveDesaturation);
             if (glow != null) {
                 Path destination = target.resolve(inside + "_emissive.png");
                 Files.createDirectories(destination.getParent());

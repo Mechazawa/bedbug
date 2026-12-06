@@ -2931,7 +2931,7 @@ places and Java's own hidden title and action bar back, then a plain one of each
 
 `client/render/VanillaTextures` maps a Bedrock vanilla texture path a pack names without shipping (the signs) to the game's own. Bedrock's sign texture is 64 by 32 in the layout Java's `textures/entity/signs/<wood>.png` had up to 26.1.2. From 26.2 Java ships only `textures/block/<wood>_sign.png`, 32 by 32, which the block models `template_sign_rot_*` and `template_wall_sign` sample at two texels per model unit. `VanillaTextures.SIGN_FACES` copies each face out of it into a 64 by 32 `DynamicTexture`, `mcaddon:textures/vanilla/sign/<wood>`, made once per `AddonModels`; checked against 26.1.2's entity textures, every texel matches except the post's two ends, which the block model draws only at the bottom. A hanging sign still maps to the block texture. `tp:placard` and `RenderControllerClientGameTest.vanillaSignTexture` assert the board front and the post.
 
-## The End flash
+## The End flash and emissive desaturation
 
 `directional_lights.flash` in a `lighting/` file is the light of the End flash (Microsoft's lighting
 customisation page: "the flash section, which contains properties for the End light flash"). Java's
@@ -2946,6 +2946,13 @@ Mojang publishes no rule linking lux to Java's light, so decided here: Java's ra
 factor each gives. A collection that states only a flash is not reported as one a biome names.
 `LightingClientGameTest` extracts a lightmap at the start of a tick during a flash and reads the test
 pack's 6 lux green flash back.
+
+`emissive.desaturation` of the whole-world collection is written into the glowing copy of every
+texture set the pack converts (`TextureSet.emissiveLayer`): each glowing texel mixed that far toward
+its own luminance in linear light, the term Bedrock's forward PBR shaders apply to an emissive pixel
+(`EmissiveMultiplierAndDesaturationAndCloudPCFAndContribution.y`). A collection one biome names keeps
+being reported, desaturation included. `LightingClientGameTest` reads `tp:lamp`'s lit texture and its
+glowing copy back.
 
 ## Hidden from Java's pack screens
 

@@ -249,7 +249,7 @@ class LightingTimelineTest {
     /**
      * Every setting Java has no attribute for is named, rather than dropped in silence.
      *
-     * A pack author whose emissive desaturation or whose rayleigh strength does nothing has no way
+     * A pack author whose ambient illuminance or whose rayleigh strength does nothing has no way
      * to tell that from a pack that failed to load, which is what `/mcaddon entities` answers.
      */
     @Test
@@ -257,15 +257,15 @@ class LightingTimelineTest {
         lighting(LIGHTING);
         AtmosphereDefinition.tryFrom(Json.parse(ATMOSPHERE).getAsJsonObject());
 
-        assertNamed("lighting emissive");
         assertNamed("lighting ambient illuminance");
         assertNamed("atmospherics rayleigh_strength");
         assertNamed("atmospherics sun_glare_shape");
     }
 
-    /** The End flash is read for the client. */
+    /** The End flash and the emissive desaturation are read for the client and the conversion. */
     @Test
-    void theFlashIsRead(@TempDir Path root) throws IOException {
+    void theFlashAndTheEmissiveDesaturationAreRead(@TempDir Path root) throws IOException {
+        assertEquals(0.15f, lighting(LIGHTING).emissiveDesaturation(), 1e-6f);
         assertEquals(new LightingDefinition.Flash(8f, 228f, 93f, 255f),
             LightingDefinition.flashes(packHolding(root, Map.of("lighting/global.json", LIGHTING)))
                 .get(LightingDefinition.WHOLE_WORLD));

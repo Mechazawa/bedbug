@@ -24,15 +24,16 @@ import java.util.Set;
  * the moon's share is scaled to the fraction Java's own night runs at.
  *
  * What is left over is named against the pack. `ambient.illuminance` is a strength in lux and
- * `AMBIENT_LIGHT_COLOR` is a colour with no luminance beside it. `emissive.desaturation` shapes the
- * light a Bedrock emissive pixel gives off, which this mod draws through a labPBR sidecar a shader
- * pack reads rather than through an attribute. `directional_lights.flash` is the light the End's
- * flashes throw, which the client reads on its own through {@link #flashes} and lays over Java's own
- * flash.
+ * `AMBIENT_LIGHT_COLOR` is a colour with no luminance beside it. `directional_lights.flash` is the
+ * light the End's flashes throw, which the client reads on its own through {@link #flashes} and lays
+ * over Java's own flash.
+ *
+ * @param emissiveDesaturation how far toward grey a glowing pixel's light is, which the conversion
+ *     writes into the glowing copy of a texture set
  */
 public record LightingDefinition(String identifier, Keyframes ambientColour, Keyframes skyIntensity,
     Keyframes orbitalOffset, Keyframes sunIlluminance, Keyframes sunColour,
-    Keyframes moonIlluminance, Keyframes moonColour) {
+    Keyframes moonIlluminance, Keyframes moonColour, float emissiveDesaturation) {
 
     /** The light the End's flashes throw: a strength in lux and a colour, each channel from 0 to 255. */
     public record Flash(float illuminance, float red, float green, float blue) {
@@ -120,11 +121,6 @@ public record LightingDefinition(String identifier, Keyframes ambientColour, Key
         body.keySet().stream().filter(name -> !KNOWN.contains(name))
             .forEach(name -> AddonEntities.unsupported("lighting " + name));
 
-        if (body.has("emissive")) {
-            AddonEntities.unsupported("lighting emissive, which shapes the light an emissive pixel "
-                + "gives off and this mod draws through a labPBR sidecar instead");
-        }
-
         JsonObject ambient = body.getAsJsonObject("ambient");
         if (ambient != null && ambient.has("illuminance")) {
             AddonEntities.unsupported("lighting ambient illuminance, which is a strength in lux "
@@ -143,13 +139,16 @@ public record LightingDefinition(String identifier, Keyframes ambientColour, Key
             sun == null ? null : Keyframes.tryFrom(sun.get("illuminance")),
             sun == null ? null : Keyframes.tryFrom(sun.get("color")),
             moon == null ? null : Keyframes.tryFrom(moon.get("illuminance")),
-            moon == null ? null : Keyframes.tryFrom(moon.get("color")));
+            moon == null ? null : Keyframes.tryFrom(moon.get("color")),
+            body.has("emissive") && body.get("emissive").isJsonObject()
+                ? (float) Json.number(body.getAsJsonObject("emissive"), "desaturation", 0) : 0);
     }
 
     /** Whether anything here but the End flash, which the client reads for any biome, was stated. */
     private boolean carriesMoreThanAFlash() {
         return ambientColour != null || skyIntensity != null || orbitalOffset != null
-            || sunIlluminance != null || sunColour != null || moonIlluminance != null || moonColour != null;
+            || sunIlluminance != null || sunColour != null || moonIlluminance != null || moonColour != null
+            || emissiveDesaturation != 0;
     }
 
     /**
