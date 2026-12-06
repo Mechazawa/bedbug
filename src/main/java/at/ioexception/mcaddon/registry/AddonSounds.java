@@ -106,7 +106,7 @@ public final class AddonSounds {
     public static void readVoices(List<ConvertedPack> packs) {
         Map<String, Voice> read = new LinkedHashMap<>();
         for (ConvertedPack pack : packs) {
-            EntitySounds.readAll(pack.pack()).forEach((name, sounds) ->
+            EntitySounds.readChanged(pack.pack()).forEach((name, sounds) ->
                 read.put(name, new Voice(sounds, pack.namespace(), pack.soundEvents())));
         }
         voices = Map.copyOf(read);

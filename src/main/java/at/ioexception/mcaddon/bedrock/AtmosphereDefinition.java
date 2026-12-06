@@ -47,7 +47,9 @@ public record AtmosphereDefinition(String identifier, Keyframes zenithColour,
 
         for (Path file : pack.list("atmospherics", ".json")) {
             try {
-                AtmosphereDefinition atmosphere = tryFrom(Json.parseObject(file));
+                JsonObject root = Json.parseObject(file);
+                if (copiesMojang(root)) continue;
+                AtmosphereDefinition atmosphere = tryFrom(root);
                 if (atmosphere == null) continue;
                 if (!atmosphere.wholeWorld()) {
                     AddonEntities.unsupported(
@@ -59,6 +61,17 @@ public record AtmosphereDefinition(String identifier, Keyframes zenithColour,
             }
         }
         return found;
+    }
+
+    /**
+     * Whether the file is one of Mojang's own copied unchanged, which leaves the game's own
+     * sky as it is.
+     */
+    private static boolean copiesMojang(JsonObject root) {
+        JsonObject body = root.getAsJsonObject("minecraft:atmosphere_settings");
+        JsonObject description = body == null ? null : body.getAsJsonObject("description");
+        String identifier = description == null ? null : Json.text(description, "identifier", null);
+        return identifier != null && MojangCopy.ATMOSPHERICS.leftToJava(identifier, body);
     }
 
     /** One file, or nothing where it carries no atmospheric settings collection. */

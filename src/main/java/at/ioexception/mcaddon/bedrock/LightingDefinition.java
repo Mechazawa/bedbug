@@ -75,7 +75,9 @@ public record LightingDefinition(String identifier, Keyframes ambientColour, Key
 
         for (Path file : pack.list("lighting", ".json")) {
             try {
-                LightingDefinition lighting = tryFrom(Json.parseObject(file));
+                JsonObject root = Json.parseObject(file);
+                if (copiesMojang(root)) continue;
+                LightingDefinition lighting = tryFrom(root);
                 if (lighting == null) continue;
                 if (!lighting.wholeWorld() && lighting.carriesMoreThanAFlash()) {
                     AddonEntities.unsupported(
@@ -100,13 +102,25 @@ public record LightingDefinition(String identifier, Keyframes ambientColour, Key
                 JsonObject body = Json.parseObject(file).getAsJsonObject("minecraft:lighting_settings");
                 JsonObject description = body == null ? null : body.getAsJsonObject("description");
                 String identifier = description == null ? null : Json.text(description, "identifier", null);
-                Flash flash = body == null ? null : Flash.tryFrom(body.getAsJsonObject("directional_lights"));
-                if (identifier != null && flash != null) found.put(identifier, flash);
+                if (identifier == null || MojangCopy.LIGHTING.leftToJava(identifier, body)) continue;
+                Flash flash = Flash.tryFrom(body.getAsJsonObject("directional_lights"));
+                if (flash != null) found.put(identifier, flash);
             } catch (IOException | RuntimeException error) {
                 McAddon.LOGGER.warn("Could not read {}: {}", file.getFileName(), error.toString());
             }
         }
         return found;
+    }
+
+    /**
+     * Whether the file is one of Mojang's own copied unchanged, which leaves the game's own
+     * lighting as it is.
+     */
+    private static boolean copiesMojang(JsonObject root) {
+        JsonObject body = root.getAsJsonObject("minecraft:lighting_settings");
+        JsonObject description = body == null ? null : body.getAsJsonObject("description");
+        String identifier = description == null ? null : Json.text(description, "identifier", null);
+        return identifier != null && MojangCopy.LIGHTING.leftToJava(identifier, body);
     }
 
     /** One file, or nothing where it carries no lighting settings collection. */
