@@ -1,6 +1,6 @@
 # Working on this repository
 
-A Fabric mod that loads Bedrock `.mcaddon` files at runtime, built for five Minecraft versions from
+A Fabric mod that loads Bedrock `.mcaddon` files at runtime, built for six Minecraft versions from
 one source tree. Read `README.md` first for what the mod does; this file is about how to change it.
 
 ## Commands
@@ -9,7 +9,7 @@ one source tree. Read `README.md` first for what the mod does; this file is abou
 export JAVA_HOME=/opt/homebrew/opt/openjdk@25   # macOS; Gradle has to run on Java 25 or newer
 export JAVA_HOME=/usr/lib/jvm/java-27-openjdk   # the Linux equivalent; the tools read it too
 
-./gradlew build                 # all five versions, plus checkstyle and the tool parse gate
+./gradlew build                 # all six versions, plus checkstyle and the tool parse gate
 ./gradlew check                 # verification only
 ./gradlew :26.2:compileJava     # one version, for fast iteration
 ./gradlew :26.2:runGameTest     # the in-game tests, headless, part of check
@@ -75,6 +75,10 @@ Two traps:
 Anything whose spelling differs between versions belongs in `platform/Platform.java`. A whole class
 that differs (the entity renderer, the network channels) carries two bodies instead.
 
+**A branch must not start a line with `?`.** Commented, it reads `/*?`, which Stonecutter takes for
+one of its own comments, and the switch fails with "Unclosed scope". Branch whole statements, not
+the half of a ternary.
+
 **A branch holding nothing but `//` comment lines loses the slashes in the other form.** Stonecutter
 reads such lines as commented code and uncomments them, which leaves bare prose for javac. Keep at
 least one line of code in every branch, or put the comment outside the branch.
@@ -105,6 +109,80 @@ code and the 26.2 ones are commented, so an edit made then is written in that fo
   so a target 26.3 removed shows only as the game failing to start.
 - Java ships the cushions, the poplar wood, the shrubs, the shelf mushroom, the straw bed and the
   wool and concrete slabs and stairs, so none of them is Bedrock's own on 26.3.
+
+**What 26.4 moved**, each handled where it is used. 26.4 builds against a release candidate
+(`26.4-rc-1`) and is kept out of releases until Mojang's full release (see "Releasing"). It needs
+Loom 1.19, which needs Gradle 9.8; Loom 1.19 writes the client game test argument file only inside
+its own launch, so `gradle/mod.gradle.kts` asks it to write the file before the sharded launch.
+Fabric Loader is 0.20.1 there. No 26.4 build of Sodium, Iris, Lithium, Ferrite Core, Entity
+Texture Features, Entity Model Features or Terralith exists yet; Sodium's config API is compiled
+against the 26.3 build (`deps.sodium_compile`).
+
+- **Commands are parsed for a `ParseContext`** and run as the source afterwards. Java keeps no
+  `CommandDispatcher` once it has built its command set: it converts the tree into a `ParseBox` and
+  a `SuggestionBox`. `server.BedrockTree` converts its own tree the same way, keeping the Bedrock
+  suggestions, is tied to the command set by `CommandsMixin` as that is built, and hands back
+  `ParseResults` whose source is the `ParseContext`, so `Platform.ReadLine` carries the real source.
+  `Platform.runJava` runs a line on Java's own tree. `Commands.performCommand` is static and takes
+  the source, the parsed line and the text.
+- **A node's requirement must be a `PermissionProviderCheck`**, so every `requires` is
+  `Platform.requiring(level)` on all versions.
+- **Java's argument builder refuses an argument it cannot send a client.** Brigadier's own types are
+  refused through `Commands.argument` (Fabric checks), and 26.4 has its own `StringArgument`,
+  `IntegerArgument` and the rest. `/bedrock` takes `StringArgument.greedyString()` and its
+  suggestions are a `ServerOnlyCustomSuggestion`. Bedrock's commands are never sent, so they are
+  built with `BedrockTree.argument`, which skips the check. The conversion refuses a redirect to a
+  node outside the tree, so a Java alias of a command the Bedrock tree replaces (`tp`) leads to the
+  Bedrock one, and a Java command leading anywhere else outside the tree is left out.
+  `SharedSuggestionProvider` is `SuggestionContext`, `ResourceKeyArgument` is `ResourceArgument`.
+- **Block sounds are a registry**: `SoundType` became `BlockSoundSet` keys (`BlockSoundSets`), and a
+  state's `getSounds()` answers the key. `BlockSounds.of` answers a key on 26.4.
+- **A client is no longer told the scrambled biome seed** (`CommonPlayerSpawnInfo.seed` is gone, and
+  biomes are stored per block), so `query.get_level_seed_based_fraction` reads `LevelSeed`, which
+  the server sends each player as they join.
+- **Natural healing is `healNaturally`**, which food, taming and the self-mending mobs call and which
+  never calls `heal`, so `LivingEntityMixin` hooks both.
+- **Java steps a mob out of water onto a bank only while it jumps**, so `Buoyancy.holdOffTheBank`
+  stops any rise against a bank Java's step out would take.
+- **A standing mob's body no longer settles to its yaw**, and a mob is made facing a random way, so
+  `BehaviourGameTests.spawn` turns its head and body to the way it is placed.
+- `LivingEntity.canBeAffected` is final; `AddonEntity` refuses an effect in `addEffect` and
+  `forceAddEffect`.
+- Loot conditions answer `constantValue` and conditions and functions `validate`. Placements state
+  `modifyXzDomain`, which a biome refuses past -16 to 31; a feature rule's scatter states the
+  chunk it places in.
+- Structure templates are made by reading (`StructureTemplate.load`, static) or capturing
+  (`createFromWorld`) and kept with `StructureTemplateManager.store`; `getOrCreate` is gone
+  (`Platform.templateOf`, `captured`, `storeTemplate`).
+- `Mth.clamp` is gone; every clamp is `Math.clamp`, which throws on bounds given the wrong way round,
+  so the clamps whose bounds come from a pack use `min` and `max`.
+- Flowing water and lava are the same fluid as the source (`Fluids.FLOWING_*` is gone), a `Slot`
+  names its `Section`, the transfer packet carries properties, `DyeColor`'s colours are in
+  `CommonColors.TEXTURE_TINT_COLORS`, `WorldGenerationContext` is `VerticalAnchor.Context`,
+  `Item.Properties.spawnEgg` is `spawns`, `LookControl` is an interface whose target is
+  `getWantedPosition()`, and a `MultiNoiseBiomeSource` resolver is a `NoiseBiomeResolver`.
+- `DynamicTexture` is gone. An image made at runtime is `TextureResources.from2dImage` registered
+  through `registerProvider` with an `ExternalTextureProvider`, and its owner closes it
+  (`client/render/MadeImages`, for every version). A method of a class a server loads must not hand
+  a client object where a supertype is taken: verifying the class then loads client classes on a
+  dedicated server, and the mod does not start.
+- `RenderPipeline` moved back to `com.mojang.blaze3d.pipeline`, and `RenderPipelines` moved to
+  `net.minecraft.client.renderer.pipeline`. A render pass takes a `RenderPassLayout`
+  (`RenderPassLayouts.COLOR_ONLY`), and `getCompiledPipeline` takes the pass's `activeSubpass()`.
+- Entity renderers and particle providers are client registries (`BuiltInClientRegistries`), frozen
+  once the client has started. Fabric's `EntityRendererRegistry` is gone
+  (`Platform.registerEntityRenderer`). A late add-on writes into them through
+  `RegistryEdits.adding`. One provider value cannot be registered under two names.
+- `Renderable`, `extractWidgetRenderState` and `extractContents` take only the graphics, and the
+  pointer is `graphics.mouseX()`. `Screen.addRenderableOnly` is gone (`Platform.addRenderable`),
+  and so is `isHoveredOrFocused`. Fabric's HUD element has no delta. `GridLayoutTab` has no title
+  constructor. `extractEntityInInventoryFollowsMouse` moved to `EntityPortraitWidget` and reads the
+  pointer only, so the paper doll works out its turns itself.
+- `FogRenderer.setupFog` gained a trailing boss-fog boolean, and `Camera.getFluidInCamera` is
+  `getFogType`. Colour grading reads the biome of the middle block of each 4 by 4 by 4 cell.
+- `ContextualBar.extractBackground` and `extractRenderState` lost `DeltaTracker`,
+  `ChatComponent.extractRenderState` lost its two mouse ints, and `blitSprite` takes a
+  `GuiPipeline`. `ChunkGenerator.getBaseHeight` is gone; tests use `getFirstFreeHeight`.
 
 ## Verifying a change
 
@@ -140,8 +218,8 @@ path. Run it while the main checkout is not building.
 
 These are the checks it runs, and what each one catches:
 
-- **`./gradlew build`** compiles all five versions and runs every test on each of them: the unit
-  tests for the checked-out form, and the game tests for all five. The game test task builds
+- **`./gradlew build`** compiles all six versions and runs every test on each of them: the unit
+  tests for the checked-out form, and the game tests for all six. The game test task builds
   `tools/testpack` into its own run directory first, so the tests that assert on a loaded add-on have
   one; with no pack each of those succeeds without asserting., which is what catches a call that exists on only
   one of them.
@@ -3788,6 +3866,7 @@ searching test reaches.
 ## Releasing
 
 A pushed `v*` tag runs `.github/workflows/release.yml`, which builds the jars, makes the GitHub release and then runs `tools/release/modrinth.py` to publish each jar to Modrinth.
+**`RELEASED` at the top of `release.yml` is the switch for which Minecraft versions a release builds, tests and publishes.** 26.4 stays out of it while only release candidates exist; once Mojang releases 26.4, set `deps.minecraft=26.4` in `versions/26.4/gradle.properties`, add `26.4` to `RELEASED`, and add it to the README and the Modrinth text. `modrinth.py` also skips any jar whose `deps.minecraft` names a snapshot, pre-release or release candidate, since Modrinth lists no game version for one.
 The repository secret `MODRINTH_TOKEN` must hold a Modrinth token with the read-project, read-version, create-version and write-version scopes. The read scopes are needed while the project is a draft. `--dry-run` prints the requests without a token.
 
 ## Primitive shapes
