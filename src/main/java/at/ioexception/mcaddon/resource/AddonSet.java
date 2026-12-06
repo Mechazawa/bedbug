@@ -5,7 +5,11 @@ import at.ioexception.mcaddon.convert.FunctionNames;
 import at.ioexception.mcaddon.pack.BedrockPack;
 import at.ioexception.mcaddon.pack.PackSet;
 
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.nio.file.Files;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.function.Predicate;
 import java.util.stream.Collectors;
@@ -20,6 +24,24 @@ import java.util.stream.Stream;
 public record AddonSet(PackSet packs, List<ConvertedPack> converted, FunctionNames functions) {
     public static final AddonSet EMPTY = new AddonSet(new PackSet(List.of(), List.of()), List.of(),
         FunctionNames.NONE);
+
+    /** The files a pack asks about an entity in: its scripts, its entities and what draws them. */
+    private static final Map<String, String> READERS = Map.of("scripts", ".js", "entities", ".json",
+        "entity", ".json", "render_controllers", ".json", "animations", ".json", "animation_controllers", ".json");
+
+    /** Whether a script, an entity file, a render controller or an animation of this set names `word`. */
+    public boolean names(String word) {
+        return packs.packs().stream()
+            .flatMap(pack -> READERS.entrySet().stream().flatMap(reader -> pack.list(reader.getKey(),
+                reader.getValue()).stream()))
+            .anyMatch(file -> {
+                try {
+                    return Files.readString(file).contains(word);
+                } catch (IOException | UncheckedIOException unreadable) {
+                    return false;
+                }
+            });
+    }
 
     /** The namespace the add-on this pack came out of was converted to, or null for a pack of none. */
     public String namespaceOf(BedrockPack pack) {

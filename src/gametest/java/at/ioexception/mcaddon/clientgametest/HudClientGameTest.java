@@ -132,15 +132,20 @@ public final class HudClientGameTest implements FabricClientGameTest {
     }
 
     /**
-     * The paper doll is drawn while the player rides and for a moment after, and not while they stand.
-     * `/hud` hides it while the hotbar goes on being drawn, and `reset` draws it again. The video
-     * settings' paper doll button turns it off and on again, and the screen saves that to `options.txt`.
+     * The paper doll is not drawn while its option is off, which it is in a game that never turned it
+     * on. Once the video settings' paper doll button turns it on, which the screen saves to
+     * `options.txt`, it is drawn while the player rides and for a moment after, and not while they
+     * stand. `/hud` hides it while the hotbar goes on being drawn, and `reset` draws it again. The
+     * button turns it off again.
      */
     private static void paperDoll(ClientGameTestContext context, TestServerContext server, String player) {
         dollUndrawn(context, "while " + player + " stood still");
 
         server.runCommand("execute at " + player + " run summon minecraft:oak_boat ~ ~ ~ {Tags:[\"mcaddon_doll\"]}");
         server.runCommand("ride " + player + " mount @e[tag=mcaddon_doll,limit=1]");
+        context.waitTicks(LINGER);
+        dollUndrawn(context, "while " + player + " rode a boat with the paper doll option as the game started");
+        pressPaperDollOption(context, true);
         dollDrawn(context, "while " + player + " rode a boat");
 
         server.runCommand("bedrock hud " + player + " hide paperdoll");
@@ -157,15 +162,18 @@ public final class HudClientGameTest implements FabricClientGameTest {
             () -> "Expected /hud reset paperdoll to reach the client.");
         dollDrawn(context, "once /hud reset it");
 
-        pressPaperDollOption(context, false);
-        dollUndrawn(context, "once the paper doll option was turned off");
-        pressPaperDollOption(context, true);
-        dollDrawn(context, "once the paper doll option was turned on again");
-
         server.runCommand("ride " + player + " dismount");
         server.runCommand("kill @e[tag=mcaddon_doll]");
         context.waitTicks(LINGER);
         dollUndrawn(context, "once " + player + " had left the boat");
+
+        pressPaperDollOption(context, false);
+        server.runCommand("execute at " + player + " run summon minecraft:oak_boat ~ ~ ~ {Tags:[\"mcaddon_doll\"]}");
+        server.runCommand("ride " + player + " mount @e[tag=mcaddon_doll,limit=1]");
+        context.waitTicks(LINGER);
+        dollUndrawn(context, "while " + player + " rode a boat once the paper doll option was turned off");
+        server.runCommand("ride " + player + " dismount");
+        server.runCommand("kill @e[tag=mcaddon_doll]");
     }
 
     /** Presses the paper doll's button in the video settings and closes them, which saves the options. */

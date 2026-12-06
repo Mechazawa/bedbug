@@ -33,9 +33,24 @@ class WorldAddonListTest {
     @Test
     void readsBackWhatItWrote() {
         WorldAddonList list = new WorldAddonList(List.of(
-            new WorldAddonList.Entry(ONE, "One", true), new WorldAddonList.Entry(TWO, "Two", false)));
+            new WorldAddonList.Entry(ONE, "One", true), new WorldAddonList.Entry(TWO, "Two", false)), true);
         list.write(world);
         assertEquals(Optional.of(list), WorldAddonList.read(world));
+    }
+
+    @Test
+    void bedrockBehaviourForVanillaIsOffUntilTheListTurnsItOn() {
+        assertFalse(WorldAddonList.allOn(installed(ONE)).bedrockForVanilla());
+        WorldAddonList on = WorldAddonList.allOn(installed(ONE)).withBedrockForVanilla(true);
+        assertTrue(on.with(TWO, true).naming(installed(ONE, THREE)).bedrockForVanilla());
+    }
+
+    @Test
+    void aGameWithNoAddonsWritesNoList() {
+        WorldAddonList.open(world, Optional::empty, installed());
+        assertTrue(WorldAddonList.read(world).isEmpty());
+        WorldAddonList.open(world, Optional::empty, installed(ONE));
+        assertTrue(WorldAddonList.read(world).orElseThrow().plays(ONE));
     }
 
     @Test
@@ -72,6 +87,23 @@ class WorldAddonListTest {
         assertEquals(List.of(TWO, ONE), list.addons().stream().map(WorldAddonList.Entry::uuid).toList());
         assertTrue(list.plays(TWO));
         assertFalse(list.plays(ONE));
+    }
+
+    @Test
+    void aListNamingEveryInstalledAddonHasNoNewcomers() {
+        WorldAddonList list = new WorldAddonList(List.of(new WorldAddonList.Entry(TWO, "Two", false),
+            new WorldAddonList.Entry(ONE, "One", true)));
+        assertTrue(list.withNewcomers(installed(ONE, TWO)).isEmpty());
+        assertTrue(new WorldAddonList(List.of()).withNewcomers(installed()).isEmpty());
+    }
+
+    @Test
+    void aNewcomerIsAddedOff() {
+        WorldAddonList asked = new WorldAddonList(List.of(new WorldAddonList.Entry(ONE, "One", true)), true)
+            .withNewcomers(installed(ONE, TWO)).orElseThrow();
+        assertTrue(asked.plays(ONE));
+        assertTrue(asked.turnsOff(TWO));
+        assertTrue(asked.bedrockForVanilla());
     }
 
     @Test

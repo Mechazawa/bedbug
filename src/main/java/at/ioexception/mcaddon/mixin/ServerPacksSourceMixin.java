@@ -3,13 +3,18 @@ package at.ioexception.mcaddon.mixin;
 import at.ioexception.mcaddon.registry.ActiveAddons;
 import at.ioexception.mcaddon.resource.AddonSet;
 import at.ioexception.mcaddon.state.WorldAddonList;
+import net.fabricmc.api.EnvType;
+import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.server.packs.repository.ServerPacksSource;
 import net.minecraft.world.level.storage.LevelResource;
 import net.minecraft.world.level.storage.LevelStorageSource;
 import org.spongepowered.asm.mixin.Mixin;
+import org.spongepowered.asm.mixin.Unique;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
+
+import java.util.Optional;
 
 /**
  * Plays a world with the add-ons its list turns on, before the data packs are offered to it.
@@ -27,6 +32,14 @@ public abstract class ServerPacksSourceMixin {
         // A world made before it kept a list had every installed add-on; one being made without a
         // list chosen takes the set its data packs were just loaded with.
         AddonSet fallback = access.hasWorldData() ? ActiveAddons.installed() : ActiveAddons.active();
-        ActiveAddons.open(WorldAddonList.open(access.getLevelPath(LevelResource.ROOT), fallback));
+        ActiveAddons.open(WorldAddonList.open(access.getLevelPath(LevelResource.ROOT),
+            () -> mcaddon$chosen(), fallback));
+    }
+
+    /** The list Create World picked for the world being made, which only a client holds. */
+    @Unique
+    private static Optional<WorldAddonList> mcaddon$chosen() {
+        return FabricLoader.getInstance().getEnvironmentType() == EnvType.CLIENT
+            ? at.ioexception.mcaddon.client.WorldAddons.takePending() : Optional.empty();
     }
 }

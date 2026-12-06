@@ -21,11 +21,14 @@ import java.util.List;
  * An installed add-on the list does not name reads Off. The test add-on ships a dimension, so its
  * row warns that the world may not open without it while it is off, and does not while it is on.
  * Each switch is written into the world's file at once. Every control is clicked with the pointer,
- * and Edit World with its Add-Ons button still fits the test window, 240 high at its scale.
+ * and Edit World with its Add-Ons button still fits the test window, 240 high at its scale. Bedrock
+ * behaviour for vanilla reads Off for a world whose list does not turn it on, and its switch is
+ * written into the same file.
  */
 public final class EditWorldAddonsClientGameTest implements FabricClientGameTest {
     private static final String NAMESPACE = "tp";
     private static final String HINT = "Turn add-ons on or off for a world in Edit World.";
+    private static final String VANILLA = "Bedrock behaviour for vanilla: ";
 
     @Override
     public void runTest(ClientGameTestContext context) {
@@ -68,6 +71,13 @@ public final class EditWorldAddonsClientGameTest implements FabricClientGameTest
             "The test add-on's row gives no warning about its dimension once it is turned off.");
         Assert.that(!list(root).plays(AddonRows.uuid(NAMESPACE)),
             "Switching the test add-on off did not write it off.");
+        AddonRows.clickInColumn(context, VANILLA + "Off");
+        Assert.that(list(root).bedrockForVanilla(), "Switching Bedrock behaviour for vanilla on did not write it on.");
+        Assert.that(!list(root).plays(AddonRows.uuid(NAMESPACE)),
+            "Switching Bedrock behaviour for vanilla turned the test add-on on.");
+        AddonRows.clickInColumn(context, VANILLA + "On");
+        Assert.that(!list(root).bedrockForVanilla(),
+            "Switching Bedrock behaviour for vanilla off did not write it off.");
         Assert.that(ActiveAddons.active() == active, "Switching an add-on in Edit World activated a set.");
 
         AddonRows.click(context, "Done");

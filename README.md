@@ -49,18 +49,20 @@ administration.
   name, version, authors, description, packs and whether each is active. Each world keeps its own
   list of add-ons (see [Add-ons per world](docs/packs.md#add-ons-per-world)), and an add-on is
   inactive while you visit a server that does not have it. Create World (on the **More** tab) and
-  Edit World also have an **Add-Ons** button, where you turn each add-on on or off for that world.
+  Edit World also have an **Add-Ons** button, where you turn each add-on on or off for that world,
+  and **Bedrock behaviour for vanilla** (off by default), which lets vanilla mobs act as in Bedrock.
   - **Settings** opens the add-on's own settings. See [Pack settings](docs/packs.md#pack-settings).
   - **What does not work** shows what `/mcaddon packs`, `/mcaddon entities` and `/mcaddon scripts`
     report for it.
 - Bedbug's own options are under **Options > Video Settings**. With Sodium, they are on the
   **Bedrock Add-ons** page of Sodium's video settings. From 26.1 they are also on the Mod Menu
   screen.
-  - **Paper Doll** (on by default) draws the player at the top left while sneaking, swimming,
+  - **Paper Doll** (off by default) draws the player at the top left while sneaking, swimming,
     flying, gliding or riding, as Bedrock does. `mcaddon.paperDoll` in `options.txt`.
   - **Vibrant Visuals Colour Grading** (off by default, 26 and later) draws a resource pack's colour
     grading.
-- `/mcaddon packs` lists what loaded, with authors, licence and URL.
+- `/mcaddon packs` lists what loaded, with authors, licence and URL. `/mcaddon` needs operator
+  permission (level 2).
 - `/mcaddon entities` and `/mcaddon scripts` list what a pack asked for that Bedbug does not do. On
   a server, run `/mcaddon scripts` there to get the server's script report.
 

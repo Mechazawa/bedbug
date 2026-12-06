@@ -15,6 +15,10 @@ import java.util.function.Function;
 
 /** An add-on's row on the open Add-Ons screen, and the On/Off switch laid over it. */
 final class AddonRows {
+    /** How far the column of the Add-Ons screen lies from the window's top and bottom edges. */
+    private static final int COLUMN_MARGIN = 32;
+    private static final int PATIENCE = 50;
+
     private AddonRows() {
     }
 
@@ -50,7 +54,7 @@ final class AddonRows {
 
     /** Clicks the switch over the add-on's row with the pointer, the way a player does. */
     static void turn(ClientGameTestContext context, String namespace) {
-        press(context, screen -> {
+        pressInColumn(context, screen -> {
             AddonRow row = row(namespace);
             return screen.children().stream()
                 .filter(Button.class::isInstance)
@@ -77,6 +81,36 @@ final class AddonRows {
             .filter(one -> one.getMessage().getString().equals(label))
             .findFirst()
             .orElseThrow(() -> new AssertionError("No widget labelled " + label + " on " + screen + ".")));
+    }
+
+    /** Clicks the first widget in the Add-Ons screen's column labelled `label`, turning the wheel to it first. */
+    static void clickInColumn(ClientGameTestContext context, String label) {
+        pressInColumn(context, screen -> screen.children().stream()
+            .filter(AbstractWidget.class::isInstance)
+            .map(AbstractWidget.class::cast)
+            .filter(one -> one.getMessage().getString().equals(label))
+            .findFirst()
+            .orElseThrow(() -> new AssertionError("No widget labelled " + label + " on " + screen + ".")));
+    }
+
+    private static void pressInColumn(ClientGameTestContext context, Function<Screen, AbstractWidget> find) {
+        for (int notch = 0; notch < PATIENCE; notch++) {
+            int off = context.computeOnClient(client -> {
+                Screen screen = Platform.currentScreen();
+                AbstractWidget widget = find.apply(screen);
+                if (widget.getY() < COLUMN_MARGIN) return 1;
+                return widget.getY() + widget.getHeight() > screen.height - COLUMN_MARGIN ? -1 : 0;
+            });
+            if (off == 0) {
+                press(context, find);
+                return;
+            }
+            context.getInput().setCursorPos(context.computeOnClient(client -> client.getWindow().getWidth() / 2.0),
+                context.computeOnClient(client -> client.getWindow().getHeight() / 2.0));
+            context.getInput().scroll(off);
+            context.waitTick();
+        }
+        throw new AssertionError("The wheel never brought the widget into the Add-Ons column.");
     }
 
     private static void press(ClientGameTestContext context, Function<Screen, AbstractWidget> find) {

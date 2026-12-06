@@ -23,9 +23,13 @@ A Java villager also gives Bedrock's states:
 
 - `minecraft:variant`: its profession
 - `minecraft:mark_variant`: its biome
-- `minecraft:skin_id`: a face, picked once and kept through a cure or an infection
+- `minecraft:skin_id`: a face, picked once and kept through a cure or an infection. A villager gets
+  one only while an active add-on names `skin_id` in a script, an entity, a render controller or an
+  animation.
 - Taking a job fires the `minecraft:become_*` event.
-- A cured zombie villager keeps its job, and a cured nitwit has none.
+- With **Bedrock behaviour for vanilla** on for the world (see
+  [Add-ons per world](packs.md#bedrock-behaviour-for-vanilla)), a cured zombie villager keeps its
+  job, and a cured nitwit has none. With it off, a cure works as in Java.
 
 ### Events
 

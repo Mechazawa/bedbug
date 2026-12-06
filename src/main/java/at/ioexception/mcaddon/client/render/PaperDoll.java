@@ -13,8 +13,8 @@ import net.minecraft.network.chat.Component;
  *
  * Bedrock's `hud_screen.json` anchors it 15 pixels in from that corner and moves the text written
  * there {@link #PADDING} pixels down while it is shown. `/hud` and `ScreenDisplay.setHudVisibility`
- * hide it as `paperdoll`, and a player turns it off for good with {@link #OPTION}, listed in the video
- * settings and kept in `options.txt`.
+ * hide it as `paperdoll`. It is drawn only once a player turns on {@link #OPTION}, listed in the video
+ * settings and kept in `options.txt`, because Java draws no such thing.
  */
 public final class PaperDoll {
     public static final int PADDING = 50;
@@ -29,7 +29,7 @@ public final class PaperDoll {
     private static final float LOOK_RIGHT = 40;
 
     public static final OptionInstance<Boolean> OPTION = OptionInstance.createBoolean("options.mcaddon.paperDoll",
-        OptionInstance.cachedConstantTooltip(Component.translatable("options.mcaddon.paperDoll.tooltip")), true);
+        OptionInstance.cachedConstantTooltip(Component.translatable("options.mcaddon.paperDoll.tooltip")), false);
 
     private static int remaining;
 

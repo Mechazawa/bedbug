@@ -156,9 +156,10 @@ A resource pack's `ui/server_form.json`, `ui/hud_screen.json`, and the sidebar a
 
 ## Paper doll
 
-The paper doll is drawn as in Bedrock, with or without an add-on: the player, small and turned, at
-the top left while they sneak, swim, fly, glide or ride, and for 15 ticks after. The coordinates
-and day count move below it. Turn it off with **Paper Doll** (see the README).
+Bedbug can draw Bedrock's paper doll: the player, small and turned, at the top left while they
+sneak, swim, fly, glide or ride, and for 15 ticks after. The coordinates and day count move below
+it. It is off by default, because Java has no paper doll. Turn it on with **Paper Doll** (see the
+README).
 
 ## Colour grading
 
