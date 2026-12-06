@@ -234,9 +234,10 @@ These are the checks it runs, and what each one catches:
 - **`./gradlew :26.2:runGameTest`** runs the Mojang game tests in
   `src/main/java/at/ioexception/mcaddon/gametest/`, headless, against a real world. The run takes
   one class or one test at a time through Fabric's selector property, which the forked game reads
-  from the environment: `JAVA_TOOL_OPTIONS='-Dfabric-api.gametest.filter=mcaddon:bedrock_command_game_tests_*'`
-  in front of `./gradlew :26.2:runGameTest`. A test's id is `mcaddon:` and its class and method
-  names in snake case, joined by an underscore. `check` depends
+  from the environment: `JAVA_TOOL_OPTIONS='-Dfabric-api.gametest.filter=mcaddon-gametest:bedrock_command_game_tests_*'`
+  in front of `./gradlew :26.2:runGameTest`. A test's id is `mcaddon-gametest:` (the test mod lists the classes, so
+  Fabric names them under its id) and its class and method names in snake case, joined by an
+  underscore. `check` depends
   on it, so a failing one fails `./gradlew build`, and it is gated to the checked-out version like
   everything else. What it covers is the half a unit test cannot reach: that `/bedrock playanimation`
   and `/bedrock event entity` still parse and run, that Java's own tree reads none of Bedrock's
@@ -264,8 +265,8 @@ These are the checks it runs, and what each one catches:
   it did not force.
 
   **Hunting a flaky game test.** The whole suite takes about forty seconds, so repeat it. A single
-  test runs with `JAVA_TOOL_OPTIONS=-Dfabric-api.gametest.filter='mcaddon:*<snake_case_name>*'` (the
-  id is the class and method in snake case, and the wildcard needs the `mcaddon:` prefix).
+  test runs with `JAVA_TOOL_OPTIONS=-Dfabric-api.gametest.filter='mcaddon-gametest:*<snake_case_name>*'`
+  (the id is the class and method in snake case, and the wildcard needs the `mcaddon-gametest:` prefix).
   Adding `-Dfabric-api.gametest.verify=true` runs 400 copies of each match, 100 in each of four
   rotations, at once. A test that reads absolute offsets fails in the three turned copies by
   construction, so read only the unturned ones. Fabric's `@GameTest` allows 20 ticks unless `maxTicks`
@@ -2907,6 +2908,23 @@ with a line each and the Bedrock wiki adds little, so these are decided here:
 
 `PackBiomeClientGameTest` reads the glade's podzol over coarse dirt and the cinder wastes' soul soil
 floors, nether wart ceilings and blackstone foundation back from a generated world.
+
+**Three more biome fields reach the Java biome**, each through the field Java holds for the same
+thing:
+
+- `minecraft:map_tints` grass `{"type": "noise"}` is Java's `swamp` grass colour modifier. Mojang's
+  swamps are the only vanilla biomes stating it, and Java's swamp modifier is its two colour noise.
+  The wiki says map tints colour only map items; this mod already paints a stated grass tint onto
+  the biome's grass, so the noise is read the same way.
+- `minecraft:humidity` is the environment attribute `minecraft:gameplay/increased_fire_burnout`,
+  from 26. Bedrock says a humid biome lowers the chance and rate of fire spreading, and Java's
+  attribute makes fire burn out sooner in the biomes Java calls humid. Before 26 it is reported.
+- `minecraft:village_type` adds the biome to the `has_structure/village_*` tag of the same style
+  (`default` is plains, `ice` is snowy), written into the converted data pack. A biome stating none
+  has no villages, as the wiki says of Bedrock.
+
+`tp:smoulder`, which never generates, states all three, and
+`PackGameTests.aBiomesGrassNoiseHumidityAndVillageTypeReachTheJavaBiome` reads them back.
 
 ## Bedrock features
 

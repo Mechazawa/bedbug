@@ -3998,6 +3998,16 @@ public final class Platform {
         //?}
     }
 
+    /** Whether fire burns out sooner in a converted biome, an environment attribute from 26. */
+    public static void fireBurnout(com.google.gson.JsonObject biome, boolean humid) {
+        //? if >=26 {
+        if (!biome.has("attributes")) biome.add("attributes", new com.google.gson.JsonObject());
+        biome.getAsJsonObject("attributes").addProperty("minecraft:gameplay/increased_fire_burnout", humid);
+        //?} else {
+        /*at.ioexception.mcaddon.registry.AddonEntities.unsupported("biome minecraft:humidity (needs 26 or newer)");
+        *///?}
+    }
+
     /**
      * How a converted biome looks and sounds, as the version writes it.
      *

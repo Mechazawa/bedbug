@@ -16,6 +16,15 @@
         "target_weirdness": 0.0,
         "weight": 0.0
       },
+      "minecraft:map_tints": {
+        "grass": { "type": "noise" }
+      },
+      "minecraft:humidity": {
+        "is_humid": true
+      },
+      "minecraft:village_type": {
+        "type": "taiga"
+      },
       "minecraft:tags": {
         "tags": [
           "nether"

@@ -29,6 +29,10 @@ older `minecraft:surface_parameters` and `minecraft:*_surface` form:
 - `foundation_material` replaces the rest of the terrain. Bedrock at the floor and the roof stays.
 - `the_end` keeps the plain terrain.
 
+A biome's `minecraft:village_type` lets villages of that style generate in it, `minecraft:humidity`
+makes fire burn out sooner (from 26), and a grass tint stated as noise paints the grass with the
+swamp's two colour noise.
+
 What the resource pack paints goes into the biome:
 
 - water, sky, grass and foliage colours from `biomes/` and `biomes_client.json`. Dry foliage colour
@@ -156,8 +160,8 @@ overworld.
   mangrove canopy's hanging blocks, and the proportions Java fixes for each shape.
 - **Surface builder parts**: icebergs from `frozen_ocean`, `bryce_pillars` on `mesa`, the
   `noise_gradient` builder, and a `sea_material` other than water or lava.
-- **Biome fields with no Java place**: overworld height,
-  `minecraft:mountain_parameters`, `minecraft:village_type`, `minecraft:humidity`, a grass tint as noise, three underwater ambient sounds, water surface
+- **Biome fields with no Java place**: overworld height, `minecraft:mountain_parameters`,
+  `minecraft:surface_material_adjustments`, three underwater ambient sounds, water surface
   transparency and the renderer identifiers.
 - **Spawn rule conditions**: `minecraft:is_experimental` (Java has no Bedrock experiment toggles)
   and `permute_type`'s `min_guaranteed`. A Bedrock biome tag with no
