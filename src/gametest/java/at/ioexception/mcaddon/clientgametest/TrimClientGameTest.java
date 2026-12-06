@@ -4,7 +4,7 @@ import at.ioexception.mcaddon.client.render.Submitted;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
-//? if >=26.4 {
+//? if >=26.3 {
 /*import com.mojang.blaze3d.platform.NativeImage;
 import net.minecraft.client.resources.metadata.texture.PaletteMetadataSection;
 import net.minecraft.core.registries.Registries;
@@ -17,7 +17,7 @@ import net.minecraft.client.renderer.texture.TextureAtlasSprite;
 import net.minecraft.world.entity.LivingEntity;
 
 import java.util.List;
-//? if >=26.4 {
+//? if >=26.3 {
 /*import java.io.IOException;
 import java.io.InputStream;
 *///?}
@@ -29,7 +29,7 @@ import java.io.InputStream;
  * of the helmet's front, where the game's own coast leaves the head clear, and leaves clear the
  * band across the head the game's own draws. An armour stand wears a diamond helmet trimmed with
  * coast in iron, and the frames it is drawn in have to draw it over the coast and iron trim sprite,
- * holding the pack's texels rather than the game's. From 26.4 a trim is a pattern texture coloured
+ * holding the pack's texels rather than the game's. From 26.3 a trim is a pattern texture coloured
  * through the palette its metadata names, drawn from a palette texture's slot, so the frames have to
  * draw the slot made of the coast pattern in iron's palette, and the pattern the game reads has to be
  * the pack's, naming the base palette.
@@ -53,11 +53,14 @@ public final class TrimClientGameTest implements FabricClientGameTest {
             List<Object> mappings = context.computeOnClient(client -> Submitted.watched(stand).mappings());
             context.runOnClient(client -> Submitted.unwatch(stand));
 
-            //? if >=26.4 {
+            //? if >=26.3 {
             /*Object coast = context.computeOnClient(client -> client.getPalettedTextureManager().getOrPrepare(
                 Identifier.withDefaultNamespace("trims/entity/humanoid/coast"),
                 client.level.registryAccess().lookupOrThrow(Registries.TRIM_MATERIAL)
                     .getOrThrow(TrimMaterials.IRON).value().paletteId()));
+            // A slot of a palette texture is a record; the missing texture's handle is not.
+            Assert.that(coast instanceof Record, () -> "The coast pattern in iron's palette is the missing "
+                + "texture, " + coast + ", so the game could not read the pack's pattern.");
             Assert.that(mappings.contains(coast), () -> "An armour stand wearing a coast and iron trim was drawn over "
                 + mappings + " and never over the coast pattern in iron's palette, " + coast + ".");
             context.runOnClient(client -> {
