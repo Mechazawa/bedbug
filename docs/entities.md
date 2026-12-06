@@ -314,7 +314,6 @@ A pack's `entities/player.json` can state `minecraft:player.hunger`, `player.sat
 - `has_gravity` false keeps an add-on entity afloat. Mojang's fish declare it off and still fall,
   because their own class decides that in Bedrock.
 - A `hostile` dweller counts for nothing: Java's raids hold only Java's raiders.
-- A tempt sound's interval is ignored.
 - How often an entity is sent over the network is Java's choice.
 - `has_damage` with `fatal` works only inside a damage sensor. There it compares the damage before
   armour with the health left.
