@@ -2584,9 +2584,11 @@ public final class Platform {
         //? if >=26.4 {
         /*at.ioexception.mcaddon.registry.RegistryEdits.alsoWrites(
             net.minecraft.client.core.registries.BuiltInClientRegistries.ENTITY_RENDERER);
+        // A registry refuses one value under two names, and every add-on type shares one constructor.
+        net.minecraft.client.renderer.entity.EntityRendererProvider<T> own = context -> provider.create(context);
         at.ioexception.mcaddon.registry.RegistryEdits.adding(() ->
             net.minecraft.client.renderer.entity.EntityRenderers.register(
-                net.minecraft.client.core.registries.BuiltInClientRegistries.ENTITY_RENDERER, type, provider));
+                net.minecraft.client.core.registries.BuiltInClientRegistries.ENTITY_RENDERER, type, own));
         *///?} else {
         net.fabricmc.fabric.api.client.rendering.v1.EntityRendererRegistry.register(type, provider);
         //?}
