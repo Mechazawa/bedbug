@@ -1,5 +1,6 @@
 package at.ioexception.mcaddon.entity;
 
+import at.ioexception.mcaddon.bedrock.behaviour.BedrockUnits;
 import at.ioexception.mcaddon.bedrock.behaviour.Filter;
 import at.ioexception.mcaddon.registry.AddonItems;
 import at.ioexception.mcaddon.util.Json;
@@ -62,7 +63,7 @@ public final class Age {
         // drawn small says so with `minecraft:scale` in the group that makes it young, which is
         // what all forty-two of the vanilla entities that age at a different size do.
         return new Age(
-            at.ioexception.mcaddon.bedrock.behaviour.BedrockUnits.ticks(number(ageable, "duration", 1200)),
+            BedrockUnits.ticks(number(ageable, "duration", 1200)),
             items(ageable, "feed_items"),
             items(ageable, "pause_growth_items"),
             items(ageable, "reset_growth_items"),

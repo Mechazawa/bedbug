@@ -1,5 +1,6 @@
 package at.ioexception.mcaddon.server;
 
+import at.ioexception.mcaddon.bedrock.behaviour.BedrockUnits;
 import at.ioexception.mcaddon.bedrock.behaviour.EntityEvent;
 import at.ioexception.mcaddon.bedrock.behaviour.Filter;
 import at.ioexception.mcaddon.bedrock.behaviour.ServerEntityDefinition;
@@ -247,7 +248,7 @@ public final class EntityEvents {
                 effect(at.ioexception.mcaddon.util.Json.text(added, "effect", null));
             if (id == null) continue;
 
-            Platform.addEffect(living, id, at.ioexception.mcaddon.bedrock.behaviour.BedrockUnits.ticks(number(added, "duration", 1)),
+            Platform.addEffect(living, id, BedrockUnits.ticks(number(added, "duration", 1)),
                 (int) number(added, "amplifier", 0), false, true);
         }
         for (JsonElement element : at.ioexception.mcaddon.util.Json.list(values, "remove_effects")) {

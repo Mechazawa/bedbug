@@ -1049,7 +1049,8 @@ public final class BehaviourGameTests {
 
         BlockPos under = helper.absolutePos(STAND.below());
         net.minecraft.world.level.block.Block trail = net.minecraft.world.level.block.Blocks.COBBLESTONE;
-        helper.assertTrue(!helper.getLevel().getBlockState(under).is(trail), "The trail left a block before its group was on.");
+        helper.assertTrue(!helper.getLevel().getBlockState(under).is(trail),
+            "The trail left a block before its group was on.");
 
         EntityEvents.trigger(trailer, "tp:trail_on", null, ServerHooks.state());
         helper.runAfterDelay(TRAIL_TICKS, () -> {
