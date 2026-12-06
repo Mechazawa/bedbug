@@ -88,9 +88,11 @@ public final class FogClientGameTest implements FabricClientGameTest {
                 + Integer.toHexString(before) + ".");
         float distance = context.computeOnClient(client -> PlayerFog.renderDistanceBlocks());
         Worlds.waitForClient(context, client -> Math.abs(Worlds.fog(client).environmentalStart - 0.3f * distance)
-            < DISTANCE_TOLERANCE && Math.abs(Worlds.fog(client).environmentalEnd - 0.85f * distance) < DISTANCE_TOLERANCE,
+            < DISTANCE_TOLERANCE
+            && Math.abs(Worlds.fog(client).environmentalEnd - 0.85f * distance) < DISTANCE_TOLERANCE,
             PATIENCE, () -> "tp:glade's fog reaches from three tenths of the render distance to 85 hundredths of it, "
-                + distance + " blocks, and the frame's fog reaches from " + Worlds.fog(Minecraft.getInstance()).environmentalStart
+                + distance + " blocks, and the frame's fog reaches from "
+                + Worlds.fog(Minecraft.getInstance()).environmentalStart
                 + " to " + Worlds.fog(Minecraft.getInstance()).environmentalEnd + " in "
                 + Minecraft.getInstance().level.getBiome(Worlds.camera(Minecraft.getInstance()).blockPosition())
                     .getRegisteredName() + ".");
