@@ -98,6 +98,11 @@ code and the 26.2 ones are commented, so an edit made then is written in that fo
 - `blocksMotion` is the `minecraft:blocks_motion` block tag, the piston reactions carry Bedrock's
   names, colour environment attributes are vectors and a biome's spawns are an environment attribute.
 - Cooking recipes must state their time, and `recipe_unlocked` names its recipes under `recipes`.
+- A multi-noise source picks a biome only through the `BiomeResolver` its `createResolver` and
+  `createResolverForChunk` return, and `getNoiseBiome` takes a `Climate.TargetPoint` rather than a
+  sampler. `MultiNoiseBiomeSourceMixin` wraps both resolvers there. Fabric still puts the world seed
+  on the `Climate.Sampler` they are given. A mixin's method string is not checked when it compiles,
+  so a target 26.3 removed shows only as the game failing to start.
 - Java ships the cushions, the poplar wood, the shrubs, the shelf mushroom, the straw bed and the
   wool and concrete slabs and stairs, so none of them is Bedrock's own on 26.3.
 
@@ -2629,7 +2634,8 @@ that the End "does not allow for either adding new biomes or removing the defaul
 nothing to replace. A nether biome's tags and multinoise rules therefore place nothing, and neither
 the nether's parameter list nor the end's highlands take a pack biome. `BiomeReplacement` reads an entry;
 `BiomeReplacements` keeps every entry by its Java target and resolves them per biome source;
-`MultiNoiseBiomeSourceMixin` swaps the biome `getNoiseBiome` chose and adds the replacements to
+`MultiNoiseBiomeSourceMixin` swaps the biome `getNoiseBiome` chose (from 26.3, the biome the
+source's resolvers chose) and adds the replacements to
 `collectPossibleBiomes`, which Java's feature placement and structure checks read. Every multi-noise
 source is changed, so a datapack's explicit overworld list (Terralith's) is replaced into too.
 
