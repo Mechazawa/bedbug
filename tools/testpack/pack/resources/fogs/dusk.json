@@ -15,7 +15,7 @@
         "fog_start": 0.0,
         "fog_end": 0.4,
         "fog_color": "#123A5C",
-        "render_distance_type": "fixed"
+        "render_distance_type": "render"
       }
     }
   }

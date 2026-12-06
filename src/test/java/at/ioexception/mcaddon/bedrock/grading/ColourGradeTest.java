@@ -83,4 +83,27 @@ class ColourGradeTest {
         assertEquals(0.8f, halfway.value(GradeUniforms.SATURATION + 1, 2), TOLERANCE);
         assertEquals(0.5f, halfway.value(GradeUniforms.GAIN, 3), TOLERANCE);
     }
+
+    @Test
+    void aNamedToneMapperMapsTheGradedFrame() {
+        GradeUniforms reinhard = ColourGrade.tryFrom(
+            (JsonObject) Json.parse("{\"tone_mapping\": {\"operator\": \"reinhard\"}}")).uniforms();
+        GradeUniforms hable = ColourGrade.tryFrom(
+            (JsonObject) Json.parse("{\"tone_mapping\": {\"operator\": \"hable\"}}")).uniforms();
+
+        assertArrayEquals(new float[] {0.19656f, 0.45691f, 0.69474f}, reinhard.grade(0.2f, 0.5f, 0.9f), TOLERANCE);
+        assertArrayEquals(new float[] {0.31900f, 0.73062f, 0.31900f}, hable.grade(0.2f, 0.5f, 0.2f), TOLERANCE);
+        assertEquals(-1f, grade().uniforms().value(GradeUniforms.TONE_MAPPER, 0));
+    }
+
+    @Test
+    void aBlendTakesTheToneMapperWeighingMost() {
+        GradeUniforms hable = ColourGrade.tryFrom(
+            (JsonObject) Json.parse("{\"tone_mapping\": {\"operator\": \"hable\"}}")).uniforms();
+        GradeUniforms.Blend blend = new GradeUniforms.Blend();
+        blend.add(hable, 2);
+        blend.add(GradeUniforms.NONE, 1);
+
+        assertEquals(ToneMapper.HABLE.ordinal(), blend.result().value(GradeUniforms.TONE_MAPPER, 0));
+    }
 }

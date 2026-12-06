@@ -22,11 +22,8 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 *///?}
 
 /**
- * Paints the fog a pack's `/fog` pushed onto this player's stack.
- *
- * A pushed fog replaces the air fog. The lava, lava resistance, powder snow and weather blocks of
- * the pushed fog, or of the camera biome's fog file, replace what Java draws in that medium. The
- * water block is the biome's water fog attributes.
+ * Paints the fog a pack's `/fog` pushed onto this player's stack, or the camera biome's fog file
+ * where its environment attributes cannot carry it, as `PlayerFog.paint` says.
  *
  * 26 gathers a frame's fog into one object and hands it back, so the colour and both distances are
  * written on the way out of the one call. Before that the fog lived in three static setters on the
@@ -59,19 +56,19 @@ public abstract class FogRendererMixin {
     private static void mcaddon$paintAddonFog(Camera camera, FogRenderer.FogMode mode,
         float renderDistance, boolean thick, float partialTick, CallbackInfo info) {
         FogDefinition fog = PlayerFog.active();
-        if (fog == null) return;
+        if (fog == null || fog.air() == null) return;
 
-        float distance = PlayerFog.renderDistanceBlocks();
-        RenderSystem.setShaderFogStart(fog.startAt(distance));
-        RenderSystem.setShaderFogEnd(fog.endAt(distance));
+        FogDefinition.Medium air = fog.air().inBlocks(PlayerFog.renderDistanceBlocks());
+        RenderSystem.setShaderFogStart(air.start());
+        RenderSystem.setShaderFogEnd(air.end());
     }
 
     @Inject(method = "levelFogColor", at = @At("RETURN"))
     private static void mcaddon$paintAddonFogColour(CallbackInfo info) {
         FogDefinition fog = PlayerFog.active();
-        if (fog == null) return;
+        if (fog == null || fog.air() == null) return;
 
-        RenderSystem.setShaderFogColor(fog.red(), fog.green(), fog.blue());
+        RenderSystem.setShaderFogColor(fog.air().red(), fog.air().green(), fog.air().blue());
     }
     *///?}
 }

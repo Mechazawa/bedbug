@@ -76,6 +76,20 @@ public final class RenderControllerClientGameTest implements FabricClientGameTes
     private static final int TAILOR_BASE = 0xFF2846C8;
     private static final int TAILOR_OUTFIT = 0xFFC82828;
 
+    /** `tp:dyer`'s red and green as grey, and its controller's colour with the alpha left out. */
+    private static final int DYER_RED = 0xFFC8C8C8;
+    private static final int DYER_GREEN = 0xFF646464;
+    private static final int DYER_COLOUR = 0xFF80FF40;
+
+    /** What `tp:charger`'s three textures compose into, and its controller's colour without its alpha. */
+    private static final int CHARGER_MARKS = 0xFFFAFAFA;
+    private static final int CHARGER_HALF_MARKED = 0xFF91A0E1;
+    private static final int CHARGER_ARMOUR = 0xFF966432;
+    private static final int CHARGER_DYE = 0xFFFF8080;
+
+    /** The vertex colour that keeps an inverted mask's texels up to 127. */
+    private static final int WANE_KEPT = 0x7FFFFFFF;
+
     private static final int NO_OVERLAY = OverlayTexture.NO_OVERLAY;
     private static final int HURT_RED = OverlayTexture.pack(OverlayTexture.u(0f), OverlayTexture.v(true));
 
@@ -94,6 +108,9 @@ public final class RenderControllerClientGameTest implements FabricClientGameTes
             colourMask(context, world);
             maskedTextures(context, world);
             maskedMarkers(context, world);
+            channelTint(context, world);
+            colouredThirdTexture(context, world);
+            depthMask(context, world);
             vanillaSignTexture(context, world);
             boneMaterials(context, world);
             hiddenParent(context, world);
@@ -418,6 +435,112 @@ public final class RenderControllerClientGameTest implements FabricClientGameTes
         List<String> masked = List.of(texel(TAILOR_OUTFIT), texel(TAILOR_BASE), texel(0));
         Assert.that(drawn.equals(List.of(masked, masked)), "tp:apprentice's two masked passes should draw the"
             + " outfit, the base and the dropped marker as " + masked + ", and drew " + drawn + ".");
+    }
+
+    /**
+     * A `MULTI_COLOR_TINT` material tints a texel with no green by its red and the controller's
+     * `color`, and any other texel by its green.
+     *
+     * `tp:dyer` draws `entity_alphatest_multicolor_tint` over four bands: red alone, green alone,
+     * both, and red at an alpha of three. The first pass has to bind the red texels as grey and be
+     * drawn in the controller's colour, its alpha left out; the second has to bind the green ones as
+     * grey and be drawn white. The shader drops only a fully clear texel, so the faint band is whole.
+     */
+    private static void channelTint(ClientGameTestContext context, TestSingleplayerContext world) {
+        world.getServer().runCommand("summon tp:dyer ~ ~ ~-6");
+        AddonEntity dyer = Entities.waitForClient(context, "tp:dyer");
+
+        List<List<String>> drawn = context.computeOnClient(client -> ScriptClock.of(dyer).passes().stream()
+            .map(pass -> IntStream.of(8, 24, 40, 56)
+                .mapToObj(x -> texel(PackTextures.colourAt(pass.texture(), x, 8))).toList())
+            .toList());
+        List<String> red = List.of(texel(DYER_RED), texel(0), texel(0), texel(DYER_RED));
+        List<String> green = List.of(texel(0), texel(DYER_GREEN), texel(DYER_GREEN), texel(0));
+        Assert.that(drawn.equals(List.of(red, green)), "tp:dyer's two passes should bind its red texels as "
+            + red + " and its green ones as " + green + ", and bound " + drawn + ".");
+
+        Submitted frame = Frames.waitFor(context, dyer, submitted -> submitted.geometry().size() == 2,
+            last -> "tp:dyer's two passes were never submitted; " + last.geometry().size() + " were.");
+        Assert.that(colours(frame.geometry().get(0), DYER_COLOUR), "tp:dyer's red texels take its controller's"
+            + " colour without its alpha, and were drawn in "
+            + Integer.toHexString(frame.geometry().get(0).vertices().get(0).colour()) + ".");
+        Assert.that(colours(frame.geometry().get(1), WHITE), "tp:dyer's green texels take no controller colour,"
+            + " and were drawn in " + Integer.toHexString(frame.geometry().get(1).vertices().get(0).colour()) + ".");
+    }
+
+    /**
+     * A `COLOR_SECOND_TEXTURE` material lays its second texture over its first and draws its third
+     * over both, tinted by the controller's `color` by the third's own alpha.
+     *
+     * `tp:charger` draws the game's `horse_leather_armor` over a coat, markings and armour. The first
+     * pass binds the three composed untinted: the markings opaque, then laid over the coat at half,
+     * then the armour wherever it holds any alpha, then nothing where the coat is under half and the
+     * markings are clear, then the markings again where they are opaque over that faint coat. The
+     * second pass lays the armour over it, blended by the armour's alpha, in the controller's colour
+     * with its alpha left out.
+     */
+    private static void colouredThirdTexture(ClientGameTestContext context, TestSingleplayerContext world) {
+        world.getServer().runCommand("summon tp:charger ~6 ~ ~");
+        AddonEntity charger = Entities.waitForClient(context, "tp:charger");
+
+        List<List<String>> drawn = context.computeOnClient(client -> ScriptClock.of(charger).passes().stream()
+            .map(pass -> IntStream.of(8, 24, 36, 44, 52, 60)
+                .mapToObj(x -> texel(PackTextures.colourAt(pass.texture(), x, 8))).toList())
+            .toList());
+        List<String> composed = Stream.of(CHARGER_MARKS, CHARGER_HALF_MARKED, CHARGER_ARMOUR, CHARGER_ARMOUR, 0,
+            CHARGER_MARKS).map(RenderControllerClientGameTest::texel).toList();
+        List<String> weights = Stream.of(0, 0, CHARGER_ARMOUR, 0x80966432, 0, 0)
+            .map(RenderControllerClientGameTest::texel).toList();
+        Assert.that(drawn.equals(List.of(composed, weights)), "tp:charger's two passes should bind " + composed
+            + " and " + weights + ", and bound " + drawn + ".");
+
+        List<AddonModels.Pass> passes = context.computeOnClient(client -> ScriptClock.of(charger).passes());
+        Submitted frame = Frames.waitFor(context, charger, submitted -> submitted.geometry().size() == 2,
+            last -> "tp:charger's two passes were never submitted; " + last.geometry().size() + " were.");
+        Assert.that(colours(frame.geometry().get(0), WHITE), "tp:charger's composed pass is untinted, and was"
+            + " drawn in " + Integer.toHexString(frame.geometry().get(0).vertices().get(0).colour()) + ".");
+        Assert.that(frame.geometry().get(1).renderType() == Platform.renderType(passes.get(1).texture(), true, false,
+            false), "tp:charger's armour is blended over the pass, and was drawn with "
+            + frame.geometry().get(1).renderType() + ".");
+        Assert.that(colours(frame.geometry().get(1), CHARGER_DYE), "tp:charger's armour takes its controller's"
+            + " colour without its alpha, and was drawn in "
+            + Integer.toHexString(frame.geometry().get(1).vertices().get(0).colour()) + ".");
+    }
+
+    /**
+     * A pass writing only depth masks the later pass that tests for equal depth, which then draws
+     * only where the mask kept a texel.
+     *
+     * `tp:wane` draws the game's ender dragon dissolve: `entity_dissolve_layer0` over a mask whose
+     * bands are opaque, at 128, at 127 and clear, under a whole overlay, and then
+     * `entity_dissolve_layer1` over its skin. The mask keeps a texel whose alpha times the overlay's
+     * is at least half, so the skin is drawn over the first two bands alone. Java draws that as one
+     * pass dissolved by the mask with its alpha inverted, which keeps a texel where that alpha is no
+     * more than the vertex colour's: 127.
+     */
+    private static void depthMask(ClientGameTestContext context, TestSingleplayerContext world) {
+        world.getServer().runCommand("summon tp:wane ~-6 ~ ~");
+        AddonEntity wane = Entities.waitForClient(context, "tp:wane");
+
+        List<AddonModels.Pass> passes = context.computeOnClient(client -> ScriptClock.of(wane).passes());
+        Assert.that(passes.size() == 1 && passes.get(0).mask() != null, "tp:wane's mask pass should fold into"
+            + " the pass after it, and resolved " + passes.size() + " passes.");
+        AddonModels.Pass drawn = passes.get(0);
+        List<Integer> mask = context.computeOnClient(client -> IntStream.of(8, 24, 40, 56)
+            .mapToObj(x -> PackTextures.alphaAt(drawn.mask().texture(), x, 8)).toList());
+        Assert.that(mask.equals(List.of(0, 127, 128, 255)), "tp:wane's mask is bound with its alpha inverted,"
+            + " and holds " + mask + ".");
+        int skin = context.computeOnClient(client -> PackTextures.colourAt(drawn.texture(), 8, 8));
+        Assert.that(skin == TAILOR_BASE, "tp:wane's dissolved pass draws its skin, and bound " + drawn.texture()
+            + ".");
+
+        Submitted frame = Frames.waitFor(context, wane, submitted -> submitted.geometry().size() == 1,
+            last -> "tp:wane's one pass was never submitted alone; " + last.geometry().size() + " were.");
+        Submitted.Geometry dissolved = frame.geometry().get(0);
+        Assert.that(dissolved.renderType() == Platform.dissolvingRenderType(drawn.texture(), drawn.mask().texture()),
+            "tp:wane's pass is drawn with Java's dissolve, and was drawn with " + dissolved.renderType() + ".");
+        Assert.that(colours(dissolved, WANE_KEPT), "tp:wane's pass keeps the mask's texels from half up, and was"
+            + " drawn in " + Integer.toHexString(dissolved.vertices().get(0).colour()) + ".");
     }
 
     /**

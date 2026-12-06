@@ -1402,7 +1402,25 @@ fire resistance, `lava` when that block is absent), `powder_snow`, or, in open a
 precipitation with sky above the camera, `weather` mixed over the fog the game or a pushed air fog
 drew by `ClientLevel.getRainLevel`. Mojang publishes no blend rule for weather, so the rain level is
 the weight. `FogClientGameTest.media` reads each back off the frame's `FogData`. Biome `air` and
-`water` still travel as environment attributes at conversion.
+`water` still travel as environment attributes at conversion, which hold blocks only, so a biome's
+air or water distance written as a fraction of the render distance is resolved by `paint` against
+the client's render distance and drawn with the colour the attributes blended. A pushed fog paints
+each medium it states and leaves the others to the biome and the game: one with no `water` block
+leaves the water fog alone. Bedrock documents its fog stack as layers a setting falls through when a
+layer leaves it out. A fog file with no `air` block, as most of Mojang's own are, is still read.
+
+**A pack's water fog is drawn by the client, clearing through its `transition_fog`.** Mojang says
+only that the transition runs from `init_fog` to the water block as the camera goes under, and names
+`min_percent`, `mid_seconds`, `mid_percent` and `max_seconds` without a curve. Decided here
+(`FogDefinition.Transition`): the share of the way cleared starts at `min_percent`, reaches
+`mid_percent` at `mid_seconds` and the whole way at `max_seconds`, in straight lines, colour and
+distances alike, counted from the client game time the camera went under and started again each
+time it does. A field left out takes the value all 79 of Mojang's water fogs state (0.25, 5, 0.6,
+30). Those numbers are exactly Java's own `LocalPlayer.getWaterVision` curve, so a vanilla fog
+clears as Java's water does. Java's own clearing is skipped wherever a pack's water block is drawn,
+because a water block with no transition is drawn at once in Bedrock. `transition_fog` on any other
+medium means nothing in Bedrock and is not read. `FogClientGameTest.transition` reads `tp:fog_glade`'s
+water, whose numbers differ from Java's, a second and a half after the camera went under.
 
 - **`tools/testpack/build_modules.py`** builds a second add-on, whose script imports every
   `@minecraft/*` module the mod provides and calls one thing from each. Its sources are a manifest
@@ -2122,8 +2140,52 @@ overlay off a material removing it, as `entity_beam_additive`, `entity_dissolve_
 `item_in_hand_multicolor_tint` do. Every vanilla render controller stating a `color` names a material that reads
 it: `player_spectator`, `warden_bioluminescent_layer` and `horse_leather_armor`.
 `MaterialDefinition.readsControllerColour` names the game's own materials defining
-`USE_COLOR_MASK`, read off the game's `entity.material`; `MULTI_COLOR_TINT` (the red channel alone)
-and `COLOR_SECOND_TEXTURE` (a third texture layered over the first) are reported rather than drawn.
+`USE_COLOR_MASK`, read off the game's `entity.material`.
+
+**A `MULTI_COLOR_TINT` pass is drawn as two.** The `CHANGE_COLOR__MULTI` branch of the same shaders,
+and Microsoft's material page, draw a texel as `mix(r * ChangeColor, g * MultiplicativeTintColor,
+ceil(g))` and keep its alpha; the alpha test drops only a fully clear texel. `bedrock.model.MultiColourTint`
+splits the texture as painted into its texels with no green, as grey at their red, and the rest, as
+grey at their green, and `AddonModels` draws the first in the controller's `color` with its alpha
+left out and the second white, each from an image registered at runtime. No render controller field
+sets `MultiplicativeTintColor` and Mojang publishes no value for an entity, so it is taken as white,
+which leaves the green texels as painted in grey. `tp:dyer` draws `entity_alphatest_multicolor_tint`
+over four bands, and `RenderControllerClientGameTest.channelTint` reads both images and both colours.
+
+**A `COLOR_SECOND_TEXTURE` pass is drawn as two.** `ActorMultiTexture` with that define lays the
+second texture over the first by the second's alpha, draws the third instead wherever its alpha is
+over `ActorFPEpsilon`, as `mix(third, third * ChangeColor, third.a)`, and keeps the first texture's
+alpha; its alpha tested form drops a texel only where that alpha is under half and the second
+texture is clear. `bedrock.model.ColouredThirdTexture` composes the three untinted and writes the
+third, weighted by its alpha, as a second image, which `AddonModels` lays over the first blended in
+the controller's `color`, the way a colour mask's `_tint_weights` pass is laid. A texture the
+controller does not name is read as clear, and `ActorFPEpsilon` as nothing. This is the game's
+`horse_leather_armor`, whose third texture is the dyed armour. `tp:charger` draws it over a coat,
+markings and armour, and `RenderControllerClientGameTest.colouredThirdTexture` reads both images,
+both colours and the blending back.
+
+**A pass writing no colour masks the passes after it that test for equal depth.** Microsoft's
+material page lists `stencilRef`, `depthStencilFaceName` and the other stencil keys as deprecated and
+ignored, and no vanilla material in `scratchpad/bedrock-legacy-materials/` uses them. The pass that
+writes no colour is `DisableColorWrite`, which the game uses once: its ender dragon's
+`entity_dissolve_layer0` (`TINTED_ALPHA_TEST`) draws the `exploding` texture into the depth buffer
+alone, and `entity_dissolve_layer1` (`depthFunc` `Equal`) then draws the dragon only where that pass
+kept a texel. `TINTED_ALPHA_TEST` drops a texel whose alpha times `OverlayColor.a` is under half
+(`Actor` fragment shaders, `TintedAlphaTestEnabled`), and the dragon's prepass controller fades that
+alpha through `is_hurt_color`. Java has the same effect for its own dragon:
+`RenderTypes.entityCutoutDissolve(texture, mask)` drops a texel where the mask's alpha is over the
+vertex colour's. `AddonModels.masked` folds a mask pass into each later pass whose material
+`testsEqualDepth`, which then binds the mask texture with its alpha inverted and a vertex alpha of
+255 less the first step of 255 at or over the alpha the mask keeps (`MaterialDefinition.keptAlpha`),
+so the two tests keep the same texels. Decided here, as Mojang publishes nothing on them: the overlay
+alpha is that of the group `overlaid` lays last (`on_fire_color` while burning, else `is_hurt_color`
+while hurt or dying, else `overlay_color`) and nothing where none applies, so such a mask keeps no
+texel; a mask pass's own geometry and bone visibility are taken to be the drawn pass's; a mask with no
+later pass testing against it, which would only hide what is behind it, is left out; and a pass
+testing for equal depth with no mask before it is drawn as Java's usual depth test. A material
+named with a variant, `entity_dissolve_layer0.skinning`, is the game's material before the dot.
+`tp:wane` draws the dragon's pair, and `RenderControllerClientGameTest.depthMask` reads the folded
+pass, its inverted mask, its render type and its vertex alpha back.
 `scratchpad/bedrock-legacy-materials/` and `scratchpad/mcbe-shader-codebase-veka0/` hold the copies
 this was read from.
 `MaterialDefinition.GAME_ALPHA_TESTED` names the game's materials written as `entity_alphatest` with
@@ -2141,8 +2203,8 @@ target's colour aside and draws one triangle back over it through
 as the client starts so the shader manager compiles it with the game's own. `Platform.screenPipeline`,
 `screenPass` and `drawScreenTriangle` hold what 26.1.2 and 26.2 spell differently. Before 26 the pass
 draws nothing and the conversion names every grading file. The arithmetic is Bedrock's
-`ColorPostProcessing` fragment shader (veka0/mcbe-shader-codebase) with its tone mapper off and the
-average luminance at its fixed 0.18, and `bedrock.grading.GradeUniforms.grade` is the same arithmetic
+`ColorPostProcessing` fragment shader (veka0/mcbe-shader-codebase) with the average luminance at its
+fixed 0.18, and `bedrock.grading.GradeUniforms.grade` is the same arithmetic
 in Java, which `ColourGradeTest` checks against numbers worked out by hand. Three things the
 published material gets wrong or leaves out: the documentation says `color_temperature` warms the
 image as the number rises, while the vanilla pack grades its hot biomes at 4000 K and its cold ones at
@@ -2156,6 +2218,18 @@ the first through `tp:glade_grade`. It reads through `Screenshot.takeScreenshot`
 test API's `takeScreenshot`, which draws a frame of its own that Sodium refuses on 26.1.2 (`Global
 terrain uniforms have not been updated`). A blend of one grade alone hands back that grade, because
 the weighted sum divided back out is not the same floats and the pass would never be skipped.
+
+**A named tone mapper maps the graded frame.** `bedrock.grading.ToneMapper` holds the shader's five
+operators by the number its switch gives each: `reinhard` 0, `reinhard_luma` 1 (the extended curve per
+channel), `reinhard_luminance` 2 (the extended curve on the luminance), `hable` 3 and `aces` 4.
+Bedrock maps a frame of scene light whose exposure and white point the engine sets and no file states.
+Decided here: Java's linear frame is the scene light, the exposure is one (the fixed average of 0.18
+with a compensation of one) and the white point is one, the brightest a Java frame holds. So
+`reinhard_luma` and `reinhard_luminance` leave a frame in range as it was, `reinhard` halves white,
+`hable` brightens and `aces` dims a little. `generic` reads four uniforms Mojang does not publish, so
+a file naming it, as the vanilla pack does, is graded with no tone mapper and reported. A tone mapper
+does not blend: a frame between two biomes takes the one with the most weight in the blend. The
+client test reads the wall again in `tp:soot_fields`, whose `color_grading.json` names `hable`.
 
 `blend_transition` is acted on as well: a state declaring one is crossed out of rather than left, its
 clips staying at a falling weight while the state it moved to comes up. `blend_via_shortest_path`
@@ -3018,6 +3092,29 @@ arrays and the aux values the vanilla recipes and trades write.
 `convert/BedrockItemTags` answers a pack's `minecraft:sign`, `is_axe`, `is_food` and the other vanilla Bedrock item tags through the Java tag or item property that is the same set. Script `hasTag` and `getTags` (which report Bedrock's names for covered sets), `has_equipment_tag`, Molang's item tag queries and recipe `tag` keys all go through it. A tag with no entry is asked of Java as written, so a pack's own tag works. Mojang publishes no list of the vanilla item tags, so the table is built from the tags Bedrock's own behaviour pack and script bindings use; a missing tag is a one line addition. `ItemTagGameTests` and the `tp:item_tags` probe assert it.
 
 `client/render/VanillaTextures` maps a Bedrock vanilla texture path a pack names without shipping (the signs) to the game's own. Bedrock's sign texture is 64 by 32 in the layout Java's `textures/entity/signs/<wood>.png` had up to 26.1.2. From 26.2 Java ships only `textures/block/<wood>_sign.png`, 32 by 32, which the block models `template_sign_rot_*` and `template_wall_sign` sample at two texels per model unit. `VanillaTextures.SIGN_FACES` copies each face out of it into a 64 by 32 `DynamicTexture`, `mcaddon:textures/vanilla/sign/<wood>`, made once per `AddonModels`; checked against 26.1.2's entity textures, every texel matches except the post's two ends, which the block model draws only at the bottom. A hanging sign still maps to the block texture. `tp:placard` and `RenderControllerClientGameTest.vanillaSignTexture` assert the board front and the post.
+
+## The End flash and emissive desaturation
+
+`directional_lights.flash` in a `lighting/` file is the light of the End flash (Microsoft's lighting
+customisation page: "the flash section, which contains properties for the End light flash"). Java's
+flash raises the lightmap's sky light factor by its intensity, a third of it under a boss's world fog,
+in white (`LightmapRenderStateExtractor.extract`). `EndFlashLightMixin` hands that raise to
+`client/render/EndFlash.light`, which reads the flash of the lighting collection the camera's biome
+names: the client biome's `minecraft:lighting_identifier`, Java's five End biomes taking
+`minecraft:end_lighting` as Bedrock's one End biome does, anything else `minecraft:default_lighting`.
+Mojang publishes no rule linking lux to Java's light, so decided here: Java's raise stands for the
+3 lux Mojang's own `end_lighting` states, a flash raises the factor by Java's raise times its lux over
+3, and the sky light colour becomes the attribute's colour and the flash's weighed by how much of the
+factor each gives. A collection that states only a flash is not reported as one a biome names.
+`LightingClientGameTest` extracts a lightmap at the start of a tick during a flash and reads the test
+pack's 6 lux green flash back.
+
+`emissive.desaturation` of the whole-world collection is written into the glowing copy of every
+texture set the pack converts (`TextureSet.emissiveLayer`): each glowing texel mixed that far toward
+its own luminance in linear light, the term Bedrock's forward PBR shaders apply to an emissive pixel
+(`EmissiveMultiplierAndDesaturationAndCloudPCFAndContribution.y`). A collection one biome names keeps
+being reported, desaturation included. `LightingClientGameTest` reads `tp:lamp`'s lit texture and its
+glowing copy back.
 
 ## Hidden from Java's pack screens
 

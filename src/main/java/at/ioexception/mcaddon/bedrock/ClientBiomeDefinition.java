@@ -1,6 +1,7 @@
 package at.ioexception.mcaddon.bedrock;
 
 import at.ioexception.mcaddon.McAddon;
+import at.ioexception.mcaddon.convert.Names;
 import at.ioexception.mcaddon.pack.BedrockPack;
 import at.ioexception.mcaddon.registry.AddonEntities;
 import at.ioexception.mcaddon.util.Json;
@@ -112,6 +113,33 @@ public record ClientBiomeDefinition(int water, int sky, int grass, int foliage, 
             }
         } catch (IOException | RuntimeException error) {
             McAddon.LOGGER.warn("Could not read the fogs of the client biomes: {}", error.toString());
+        }
+        return names;
+    }
+
+    /**
+     * The settings collection each client biome of the pack names through one of the
+     * `minecraft:<kind>_identifier` components, by the biome as Java registers it.
+     *
+     * @param field the component's one field, such as `lighting_identifier`
+     */
+    public static Map<String, String> collectionsNamed(BedrockPack pack, String namespace, String field) {
+        Map<String, String> names = new LinkedHashMap<>();
+        for (Path file : pack.list("biomes", ".json")) {
+            try {
+                JsonObject body = Json.parseObject(file).getAsJsonObject("minecraft:client_biome");
+                JsonObject description = body == null ? null : body.getAsJsonObject("description");
+                JsonObject components = body == null ? null : body.getAsJsonObject("components");
+                JsonObject naming = components == null ? null : components.getAsJsonObject("minecraft:" + field);
+                String biome = description == null ? null : Json.text(description, "identifier", null);
+                String collection = naming == null ? null : Json.text(naming, field, null);
+                if (biome == null || collection == null) continue;
+
+                Names.Identifier id = Names.split(biome, biome.indexOf(':') > 0 ? namespace : "minecraft");
+                names.put(id.namespace() + ":" + id.path(), collection);
+            } catch (IOException | RuntimeException error) {
+                McAddon.LOGGER.warn("Could not read {}: {}", file.getFileName(), error.toString());
+            }
         }
         return names;
     }

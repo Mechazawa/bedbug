@@ -1,0 +1,18 @@
+{
+  "format_version": "1.10.0",
+  "minecraft:client_entity": {
+    "description": {
+      "identifier": "tp:dyer",
+      "materials": {
+        "default": "entity_alphatest_multicolor_tint"
+      },
+      "textures": {
+        "default": "textures/entity/dyer"
+      },
+      "geometry": {
+        "default": "geometry.tp.sprite"
+      },
+      "render_controllers": ["controller.render.tp.dyer"]
+    }
+  }
+}

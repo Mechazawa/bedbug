@@ -20,7 +20,8 @@ What the resource pack paints goes into the biome:
 
 - water, sky, grass and foliage colours from `biomes/` and `biomes_client.json`. Dry foliage colour
   from 26.
-- the fog colours for air and water from `fogs/`, and from 26 the fog start and end distances
+- the fog colours for air and water from `fogs/`, and from 26 the fog start and end distances, in
+  blocks or as a fraction of the render distance
 - `minecraft:precipitation` as the biome's ambient particle. The density converts to Java's chance,
   anchored on Mojang's own four biomes.
 - `minecraft:ambient_sounds` as the loop, mood and addition
@@ -126,6 +127,10 @@ overworld.
   makes it.
 - Only the collection that Bedrock gives every biome with no other applies. A collection that one
   biome names is reported.
+- The End flash's `flash` light comes from the collection the camera's biome names, which is
+  `minecraft:end_lighting` in the End. It raises Java's flash in proportion to its lux, Mojang's 3 lux
+  being Java's own flash, and tints the sky light with its colour.
+- `emissive.desaturation` greys the glowing copy of a texture set's emissive pixels.
 
 ## What does not work
 
@@ -145,14 +150,12 @@ overworld.
   the filter. `biome_has_tag` for it is false.
 - **Dimensions**: a generator other than `void` is reported. A `minecraft:default_biome` naming the
   pack's own biome is reported and the dimension is void, because a client cannot load it.
-- **Fog**: a distance as a fraction of the render distance, `transition_fog`, and
-  `volumetric`. The lava, lava resistance, powder snow and weather parts are drawn by the client
-  while the camera is in that medium or it rains or snows at the camera, in biomes the pack paints.
-  A fog id no pack defines (Bedrock's `minecraft:fog_*`) keeps
-  Java's fog.
-- **Sky**: the lightning `flash`, `emissive.desaturation`, and the scattering fields of
-  `atmospherics` (`rayleigh_strength`, the `mie` strengths, `sun_glare_shape`,
-  `horizon_blend_stops`). `water/` files are reported on every version.
+- **Fog**: `volumetric`. The lava, lava resistance, powder snow and weather parts, the water
+  part's `transition_fog`, and a distance as a fraction of the render distance, are drawn by the
+  client in biomes the pack paints. A fog id no pack defines (Bedrock's `minecraft:fog_*`) keeps Java's fog.
+- **Sky**: the scattering fields of `atmospherics` (`rayleigh_strength`, the `mie` strengths,
+  `sun_glare_shape`, `horizon_blend_stops`). Java draws its sky from two colours and has no
+  scattering model to give them to. `water/` files are reported on every version.
 - **Music**: the volume multiplier and the underwater track need 26.
 - **Before 26**: lighting and atmosphere files are reported.
 - **1.21.1**: dimensions are reported, since a fourth dimension makes a world experimental before 26.

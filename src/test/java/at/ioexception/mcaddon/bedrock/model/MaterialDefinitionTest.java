@@ -73,10 +73,27 @@ class MaterialDefinitionTest {
     }
 
     @Test
-    void needsAStencilOnlyForTheStatesJavaCannotDraw() {
-        assertTrue(material("entity", "", "EnableStencilTest", "").needsStencil());
-        assertTrue(material("entity", "", "StencilWrite", "").needsStencil());
-        assertFalse(material("entity", "", "Blending", "").needsStencil());
+    void dissolvesLikeTheGamesDragonByItsOwnFieldsOrByTheGamesNames() throws IOException {
+        Map<String, MaterialDefinition> materials = readMaterials("""
+            {
+              "materials": {
+                "mask:entity": {"+defines": ["TINTED_ALPHA_TEST"], "+states": ["DisableColorWrite"]},
+                "drawn:entity": {"depthFunc": "Equal", "+defines": ["ALPHA_TEST"]},
+                "child:drawn": {}
+              }
+            }
+            """);
+
+        assertTrue(materials.get("mask").invisible());
+        assertEquals(0.8f, materials.get("mask").keptAlpha(0.625f), 1e-6);
+        assertTrue(materials.get("child").testsEqualDepth());
+        assertFalse(materials.get("mask").testsEqualDepth());
+
+        assertTrue(MaterialDefinition.ofGame("entity_dissolve_layer0.skinning").invisible());
+        assertEquals(0.25f, MaterialDefinition.ofGame("entity_dissolve_layer0").keptAlpha(2f), 1e-6);
+        assertTrue(MaterialDefinition.ofGame("entity_dissolve_layer1.skinning").testsEqualDepth());
+        assertEquals(0.5f, material("entity_alphatest", "", "DisableColorWrite", "").keptAlpha(1f), 1e-6);
+        assertEquals(0f, material("entity", "", "DisableColorWrite", "").keptAlpha(1f), 1e-6);
     }
 
     @ParameterizedTest
@@ -95,6 +112,37 @@ class MaterialDefinitionTest {
         MaterialDefinition material = new MaterialDefinition("test", parent, words(defines), Set.of(), Set.of(),
             words(removedDefines));
         assertEquals(masks, material.masksSecondTexture());
+        assertEquals(tests, material.dropsFaintTexels());
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+        "entity, 'MULTI_COLOR_TINT ALPHA_TEST', '', true",
+        "entity_alphatest_multicolor_tint, '', '', true",
+        "entity_alphatest_multicolor_tint, '', 'MULTI_COLOR_TINT', false",
+        "entity_alphatest_change_color, '', '', false",
+    })
+    void tintsByChannelOnItsDefineOrOnTheGamesMaterial(String parent, String defines, String removedDefines,
+        boolean tints) {
+        MaterialDefinition material = new MaterialDefinition("test", parent, words(defines), Set.of(), Set.of(),
+            words(removedDefines));
+        assertEquals(tints, material.tintsByChannel());
+        assertFalse(material.readsControllerColour() && tints);
+    }
+
+    @ParameterizedTest
+    @CsvSource({
+        "entity_multitexture, COLOR_SECOND_TEXTURE, '', true, false",
+        "entity_multitexture_color_mask, '', '', true, false",
+        "horse_leather_armor, '', '', true, true",
+        "entity_multitexture_alpha_test_color_mask, '', 'ALPHA_TEST', true, false",
+        "horse_leather_armor, '', 'COLOR_SECOND_TEXTURE', false, true",
+    })
+    void tintsTheThirdTextureOnItsDefineOrOnTheGamesMaterials(String parent, String defines,
+        String removedDefines, boolean tints, boolean tests) {
+        MaterialDefinition material = new MaterialDefinition("test", parent, words(defines), Set.of(), Set.of(),
+            words(removedDefines));
+        assertEquals(tints, material.tintsThirdTexture());
         assertEquals(tests, material.dropsFaintTexels());
     }
 

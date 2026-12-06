@@ -1104,9 +1104,10 @@ public final class PackGameTests {
             return;
         }
 
-        helper.assertTrue(fog.scaledToRenderDistance(), FOG + " lost the render distance it scales to.");
-        helper.assertTrue(fog.endAt(160f) > fog.startAt(160f), FOG + " ends before it starts.");
-        helper.assertTrue(fog.red() > 0f || fog.green() > 0f || fog.blue() > 0f,
+        FogDefinition.Medium air = fog.air();
+        helper.assertTrue(air.scaledToRenderDistance(), FOG + " lost the render distance it scales to.");
+        helper.assertTrue(air.inBlocks(160f).end() > air.inBlocks(160f).start(), FOG + " ends before it starts.");
+        helper.assertTrue(air.red() > 0f || air.green() > 0f || air.blue() > 0f,
             FOG + " came out black, so its colour was not read.");
         helper.succeed();
     }

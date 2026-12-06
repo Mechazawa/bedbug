@@ -20,13 +20,13 @@
           "init_fog": {
             "fog_start": 0.0,
             "fog_end": 0.01,
-            "fog_color": "#1ed2a0",
+            "fog_color": "#0a3d30",
             "render_distance_type": "fixed"
           },
-          "min_percent": 0.25,
-          "mid_seconds": 5,
-          "mid_percent": 0.6,
-          "max_seconds": 30
+          "min_percent": 0.1,
+          "mid_seconds": 2,
+          "mid_percent": 0.5,
+          "max_seconds": 6
         }
       },
       "weather": {

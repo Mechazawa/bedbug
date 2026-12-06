@@ -61,6 +61,14 @@
   removes `USE_OVERLAY`.
 - `MASKED_MULTITEXTURE` (the villager outfits) draws the second texture over the first. The mix is
   then alpha tested, so a nearly clear marker texel is dropped as in Bedrock.
+- `MULTI_COLOR_TINT` tints a texel with no green by its red in the controller's `color`, and draws
+  any other texel as grey at its green.
+- `COLOR_SECOND_TEXTURE` (a horse's dyed leather armour) lays the second texture over the first and
+  the third over both, tinted by the controller's `color`.
+- A pass that writes no colour (`DisableColorWrite`, such as the ender dragon's
+  `entity_dissolve_layer0`) masks the later passes that test for equal depth (`depthFunc` `Equal`,
+  such as `entity_dissolve_layer1`): they are drawn only where the mask kept a texel. This is how a
+  dying ender dragon dissolves.
 - `materials` gives each bone the material of the last entry that matches it. `*` matches any
   letters, so a villager's hat can be masked and its body not.
 
@@ -155,12 +163,14 @@ From 26, a resource pack's colour grading is drawn over the world, before the HU
 - The grade blends between biomes as the camera moves.
 - `contrast`, `saturation`, `gain`, `offset` and `gamma` per tonal band, and the Kelvin
   `temperature`, use Bedrock's maths.
+- The tonemapping `operator` maps the graded frame, with Java's frame as the scene light. `generic`
+  is reported, because Mojang does not publish its curve.
 - It is off by default, as Bedrock grades only under Vibrant Visuals. Turn on **Vibrant Visuals
   Colour Grading**.
 
 ## What does not work
 
-- A material pass that only writes a stencil mask is left out.
+- A depth mask pass with no later pass testing for equal depth is left out.
 - On 1.20.1 the four direction modes and the three `emitter_transform_` modes face the camera.
 - `bone_orientation_matrix` returns a matrix, which is reported. Mojang does not say what its
   members are called.
@@ -169,10 +179,9 @@ From 26, a resource pack's colour grading is drawn over the world, before the HU
 - A `parent_setup` on a player or a vanilla mob is reported. A `binding` to a bone the Java model
   has no part for is reported.
 - `filter_lighting` in a render controller is ignored. Mojang does not document what it does.
-- `MULTI_COLOR_TINT` and `COLOR_SECOND_TEXTURE` materials are reported.
 - `ui/` files that change Bedrock's own screens (inventory, settings, chat, pause menu) are reported.
   Java draws those screens itself. Inside drawn layouts, `scroll_view`, toggles, sliders, text
   boxes, `anims`, `font_size` and a modal form's `custom_form` layout are reported.
 - `textures/texture_list.json` adds nothing. Paths it lists that the pack does not ship are reported.
-- A colour grading's tonemapping `operator` is reported. Before 26, lighting, atmosphere and colour
-  grading files are reported.
+- A colour grading's `generic` tonemapping operator is reported. Before 26, lighting, atmosphere and
+  colour grading files are reported.

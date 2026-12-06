@@ -1,0 +1,11 @@
+{
+  "format_version": "1.10.0",
+  "render_controllers": {
+    "controller.render.tp.dyer": {
+      "geometry": "Geometry.default",
+      "materials": [{ "*": "Material.default" }],
+      "textures": ["Texture.default"],
+      "color": { "r": 0.5, "g": 1.0, "b": 0.25, "a": 0.5 }
+    }
+  }
+}

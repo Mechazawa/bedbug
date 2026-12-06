@@ -16,8 +16,12 @@ import net.minecraft.world.level.material.FogType;
  */
 public final class PlayerFog {
     private static final int BLOCKS_PER_CHUNK = 16;
+    private static final int TICKS_PER_SECOND = 20;
 
     private static FogDefinition active;
+
+    /** The client's game time when the camera last went under water, or -1 while it is not. */
+    private static long underWaterSince = -1;
 
     private PlayerFog() {
     }
@@ -39,26 +43,64 @@ public final class PlayerFog {
      * The fog block the frame should be painted with, or null to keep what the game computed.
      *
      * The pushed fog wins over the camera biome's. Lava and powder snow replace the whole frame's
-     * fog. Weather is mixed over what the game drew, or over the pushed air fog, by how hard it
-     * rains at the camera.
+     * fog. Weather is mixed over the air fog by how hard it rains at the camera. The biome's air and
+     * water fog travel as environment attributes, which carry the colour blended across biomes and
+     * distances only in blocks, so a biome's air distance written as a multiple of the render
+     * distance is resolved here and drawn with the colour the game computed.
      *
      * @param drawn the fog the game already computed for this frame, in blocks
      */
     public static FogDefinition.Medium paint(FogType medium, ClientLevel level, BlockPos at,
         boolean fireResistant, float rainLevel, FogDefinition.Medium drawn) {
+        if (medium != FogType.WATER) {
+            underWaterSince = -1;
+        } else if (underWaterSince < 0) {
+            underWaterSince = level.getGameTime();
+        }
+
         FogDefinition fog = active != null ? active
             : AddonFogs.forBiome(level.getBiome(at).getRegisteredName());
+        if (fog == null) return null;
+
         float blocks = renderDistanceBlocks();
+        if (medium == FogType.LAVA) return inBlocks(fog.lava(fireResistant), blocks);
+        if (medium == FogType.POWDER_SNOW) return inBlocks(fog.powderSnow(), blocks);
+        if (medium == FogType.WATER) return underWater(fog, drawn, blocks, level.getGameTime());
+        if (medium != FogType.NONE) return null;
 
-        if (medium == FogType.LAVA) return inBlocks(fog == null ? null : fog.lava(fireResistant), blocks);
-        if (medium == FogType.POWDER_SNOW) return inBlocks(fog == null ? null : fog.powderSnow(), blocks);
+        FogDefinition.Medium air = openAir(fog.air(), drawn, blocks);
+        FogDefinition.Medium weather = inBlocks(fog.weather(), blocks);
+        boolean falling = weather != null && level.precipitationAt(at) != Biome.Precipitation.NONE
+            && level.canSeeSky(at);
+        return falling ? (air == null ? drawn : air).mix(weather, rainLevel) : air;
+    }
 
-        FogDefinition.Medium base = active == null ? drawn : active.air().inBlocks(blocks);
-        FogDefinition.Medium weather = fog == null ? null : inBlocks(fog.weather(), blocks);
-        if (weather == null || medium != FogType.NONE) return active == null ? null : base;
+    /**
+     * The water block, drawn at once or cleared toward from its `transition_fog`.
+     *
+     * Java clears the water fog with its own timer, so a pack's water block is always drawn here,
+     * with the colour the biome's attributes blended unless it was pushed.
+     */
+    private static FogDefinition.Medium underWater(FogDefinition fog, FogDefinition.Medium drawn,
+        float blocks, long now) {
+        if (fog.water() == null) return null;
 
-        boolean falling = level.precipitationAt(at) != Biome.Precipitation.NONE && level.canSeeSky(at);
-        return falling ? base.mix(weather, rainLevel) : active == null ? null : base;
+        FogDefinition.Medium water = fog.water().inBlocks(blocks);
+        if (active == null) water = drawn.reaching(water);
+        return fog.transition() == null ? water
+            : fog.transition().after((now - underWaterSince) / (float) TICKS_PER_SECOND, water, blocks);
+    }
+
+    /**
+     * A pushed fog's block whole, or the part of a biome's block its attributes cannot carry.
+     * Null where the game's own numbers already are the block.
+     */
+    private static FogDefinition.Medium openAir(FogDefinition.Medium stated, FogDefinition.Medium drawn,
+        float blocks) {
+        if (stated == null) return null;
+        if (active != null) return stated.inBlocks(blocks);
+
+        return stated.scaledToRenderDistance() ? drawn.reaching(stated.inBlocks(blocks)) : null;
     }
 
     private static FogDefinition.Medium inBlocks(FogDefinition.Medium medium, float blocks) {

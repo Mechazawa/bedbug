@@ -1,6 +1,7 @@
 package at.ioexception.mcaddon.clientgametest;
 
 import at.ioexception.mcaddon.bedrock.grading.GradeUniforms;
+import at.ioexception.mcaddon.bedrock.grading.ToneMapper;
 import at.ioexception.mcaddon.client.render.ColourGrading;
 import at.ioexception.mcaddon.platform.Platform;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
@@ -25,7 +26,8 @@ import java.util.concurrent.atomic.AtomicInteger;
  * The option is off by default, as Bedrock grades only under Vibrant Visuals, so the test turns it on first
  * and turns it off again to read the ungraded wall.
  *
- * `tp:soot_fields` names no grade, so it takes the test pack's `color_grading/color_grading.json`.
+ * `tp:soot_fields` names no grade, so it takes the test pack's `color_grading/color_grading.json`,
+ * whose `hable` tone mapper the wall's pixel is then read back through.
  */
 public final class ColourGradingClientGameTest implements FabricClientGameTest {
     private static final int PATIENCE = 100;
@@ -65,28 +67,36 @@ public final class ColourGradingClientGameTest implements FabricClientGameTest {
                         + biome.getRegisteredName() + " there, which takes "
                         + midtoneContrast(ColourGrading.of(biome)) + ".";
                 });
-            int graded = centre(context, world);
+            assertGraded("tp:glade", plain, centre(context, world));
 
-            float[] wanted = ColourGrading.current().grade((plain >> 16 & 0xFF) / 255f,
-                (plain >> 8 & 0xFF) / 255f, (plain & 0xFF) / 255f);
-            int[] found = {graded >> 16 & 0xFF, graded >> 8 & 0xFF, graded & 0xFF};
-            for (int channel = 0; channel < 3; channel++) {
-                int expected = Math.round(wanted[channel] * 255);
-                int channelIndex = channel;
-                Assert.that(Math.abs(found[channel] - expected) <= CHANNEL_TOLERANCE, () -> "channel "
-                    + channelIndex + " of the wall in tp:glade is " + found[channelIndex] + " where the grade makes "
-                    + expected + " of the ungraded " + Integer.toHexString(plain & 0xFFFFFF) + ", and the frame is "
-                    + Integer.toHexString(graded & 0xFFFFFF) + ".");
-            }
+            world.getServer().runCommand("fillbiome -12 108 -12 12 136 12 tp:soot_fields");
+            Worlds.waitForClient(context, client -> ColourGrading.current().value(GradeUniforms.TONE_MAPPER, 0)
+                == ToneMapper.HABLE.ordinal(), PATIENCE,
+                () -> "the player stands in tp:soot_fields and the frame is not tone mapped with hable.");
+            assertGraded("tp:soot_fields", plain, centre(context, world));
 
             context.runOnClient(client -> ColourGrading.OPTION.set(false));
             Worlds.waitForClient(context, client -> ColourGrading.current().leavesFrameAlone(), PATIENCE,
                 () -> "the grading option is off and the frame is still graded.");
             int off = centre(context, world);
             Assert.that(channelsWithin(off, plain), () -> "with the grading option off the wall in "
-                + "tp:glade is " + Integer.toHexString(off & 0xFFFFFF) + " where the ungraded wall is "
+                + "tp:soot_fields is " + Integer.toHexString(off & 0xFFFFFF) + " where the ungraded wall is "
                 + Integer.toHexString(plain & 0xFFFFFF) + ".");
             context.runOnClient(client -> Platform.hideHud(client, false));
+        }
+    }
+
+    private static void assertGraded(String biome, int plain, int graded) {
+        float[] wanted = ColourGrading.current().grade((plain >> 16 & 0xFF) / 255f,
+            (plain >> 8 & 0xFF) / 255f, (plain & 0xFF) / 255f);
+        int[] found = {graded >> 16 & 0xFF, graded >> 8 & 0xFF, graded & 0xFF};
+        for (int channel = 0; channel < 3; channel++) {
+            int expected = Math.round(wanted[channel] * 255);
+            int channelIndex = channel;
+            Assert.that(Math.abs(found[channel] - expected) <= CHANNEL_TOLERANCE, () -> "channel "
+                + channelIndex + " of the wall in " + biome + " is " + found[channelIndex] + " where the grade makes "
+                + expected + " of the ungraded " + Integer.toHexString(plain & 0xFFFFFF) + ", and the frame is "
+                + Integer.toHexString(graded & 0xFFFFFF) + ".");
         }
     }
 

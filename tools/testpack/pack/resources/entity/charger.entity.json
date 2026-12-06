@@ -1,0 +1,20 @@
+{
+  "format_version": "1.10.0",
+  "minecraft:client_entity": {
+    "description": {
+      "identifier": "tp:charger",
+      "materials": {
+        "default": "horse_leather_armor"
+      },
+      "textures": {
+        "coat": "textures/entity/charger_coat",
+        "marks": "textures/entity/charger_marks",
+        "armour": "textures/entity/charger_armour"
+      },
+      "geometry": {
+        "default": "geometry.tp.sprite"
+      },
+      "render_controllers": ["controller.render.tp.charger"]
+    }
+  }
+}

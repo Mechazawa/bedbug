@@ -22,8 +22,8 @@ import java.util.Map;
  * shader applies.
  *
  * Bedrock grades a frame of scene light and then tone maps it into range. Java's finished frame is
- * already in range, so the grade is applied to it the way Bedrock's shader does with its tone mapper
- * off, and the operator a file names is reported.
+ * the scene light here, as {@link ToneMapper} says. A file naming no operator, or `generic`, is graded
+ * the way Bedrock's shader does with its tone mapper off, and `generic` is reported.
  *
  * @param toneMapping the operator the file names, or null
  */
@@ -136,9 +136,9 @@ public record ColourGrade(Band shadows, Band midtones, Band highlights, float sh
         //? if <26 {
         /*AddonEntities.unsupported("color grading (needs 26 or newer)");
         *///?}
-        if (toneMapping != null) {
+        if (toneMapping != null && ToneMapper.tryFrom(toneMapping) == null) {
             AddonEntities.unsupported("color grading tone_mapping " + toneMapping
-                + ", which maps a frame of scene light into range where Java's finished frame is in range already");
+                + ", whose curve reads values Mojang does not publish");
         }
     }
 
@@ -160,6 +160,9 @@ public record ColourGrade(Band shadows, Band midtones, Band highlights, float sh
         }
         put(values, GradeUniforms.MISC, new float[] {CONTRAST_PIVOT, highlightsMin, shadowsMax}, false);
         values[GradeUniforms.MISC * 4 + 3] = GradeUniforms.AVERAGE_LUMINANCE;
+        ToneMapper mapper = ToneMapper.tryFrom(toneMapping);
+        put(values, GradeUniforms.TONE_MAPPER,
+            new float[] {mapper == null ? -1 : mapper.ordinal(), ToneMapper.WHITE_SQUARED, 0}, false);
         return new GradeUniforms(values);
     }
 
