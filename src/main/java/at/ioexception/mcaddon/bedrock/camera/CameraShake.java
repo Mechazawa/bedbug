@@ -44,10 +44,10 @@ public record CameraShake(float intensity, float seconds, boolean rotational) {
 
         if (rotational) {
             return new CameraPlacement(placement.position(), placement.xRot() + first * DEGREES,
-                placement.yRot() + second * DEGREES, placement.detached());
+                placement.yRot() + second * DEGREES, placement.detached(), placement.roll());
         }
         return new CameraPlacement(placement.position().add(first * BLOCKS, second * BLOCKS,
-            third * BLOCKS), placement.xRot(), placement.yRot(), placement.detached());
+            third * BLOCKS), placement.xRot(), placement.yRot(), placement.detached(), placement.roll());
     }
 
     /** Three rates that share no common period, so the wobble does not repeat visibly. */

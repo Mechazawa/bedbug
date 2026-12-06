@@ -2,6 +2,7 @@ package at.ioexception.mcaddon.bedrock.behaviour;
 
 import at.ioexception.mcaddon.McAddon;
 import at.ioexception.mcaddon.pack.BedrockPack;
+import at.ioexception.mcaddon.pack.SemVer;
 import at.ioexception.mcaddon.registry.AddonEntities;
 import at.ioexception.mcaddon.util.Json;
 import com.google.gson.JsonObject;
@@ -12,15 +13,14 @@ import java.util.ArrayList;
 import java.util.List;
 
 /**
- * A world of a pack's own: an identifier, a generator and the band of height it occupies.
+ * A world of a pack's own: an identifier and the band of height it occupies.
  *
  * Bedrock generates a dimension a pack declares as empty space and leaves the pack to build in it,
- * which is why `void` is the only generator type it accepts. The band is stated in two spellings.
+ * whatever its `generator_type` names. The band is stated in two spellings.
  * `minecraft:dimension_bounds` gives the floor and the ceiling, `minecraft:dimension_height` gives
  * the floor and how tall the band is, and Java writes the second pair.
  */
-public record DimensionDefinition(String identifier, String generatorType, String declaredBiome,
-    int minimumY, int height) {
+public record DimensionDefinition(String identifier, String declaredBiome, int minimumY, int height) {
 
     /** The band Bedrock gives a dimension that states none, which is the overworld's own. */
     public static final int DEFAULT_MINIMUM_Y = -64;
@@ -33,14 +33,14 @@ public record DimensionDefinition(String identifier, String generatorType, Strin
     private static final int LOWEST_Y = -2032;
     private static final int TALLEST = 4064;
 
-    /** The only generator Bedrock builds a pack's own dimension with. */
-    private static final String VOID = "void";
+    /** The format from which a dimension needs no `minecraft:dimension_bounds` to be made. */
+    private static final SemVer BAND_OPTIONAL = new SemVer(1, 26, 50);
 
     public static List<DimensionDefinition> readAll(BedrockPack pack) {
         List<DimensionDefinition> dimensions = new ArrayList<>();
         for (Path file : pack.list("dimensions", ".json")) {
             try {
-                DimensionDefinition dimension = read(Json.parseObject(file));
+                DimensionDefinition dimension = read(Json.parseObject(file), file.getFileName().toString());
                 if (dimension != null) dimensions.add(dimension);
             } catch (IOException | RuntimeException error) {
                 McAddon.LOGGER.warn("Could not read {}: {}", file.getFileName(), error.toString());
@@ -49,7 +49,13 @@ public record DimensionDefinition(String identifier, String generatorType, Strin
         return dimensions;
     }
 
-    private static DimensionDefinition read(JsonObject root) {
+    /**
+     * The dimension a file declares, or null where Bedrock makes none of it.
+     *
+     * Bedrock makes no dimension of a file without `minecraft:generation`, nor of one written in a
+     * format before 1.26.50 without `minecraft:dimension_bounds`, and says nothing about either.
+     */
+    private static DimensionDefinition read(JsonObject root, String file) {
         if (!root.has("minecraft:dimension") || !root.get("minecraft:dimension").isJsonObject()) {
             return null;
         }
@@ -62,14 +68,21 @@ public record DimensionDefinition(String identifier, String generatorType, Strin
         JsonObject components = body.getAsJsonObject("components");
         if (components == null) components = new JsonObject();
 
-        JsonObject generation = components.getAsJsonObject("minecraft:generation");
-        String generator = generation == null ? VOID : Json.text(generation, "generator_type", VOID);
-
         JsonObject named = components.getAsJsonObject("minecraft:default_biome");
         JsonObject bounds = components.getAsJsonObject("minecraft:dimension_bounds");
         JsonObject band = components.getAsJsonObject("minecraft:dimension_height");
 
-        return new DimensionDefinition(identifier, generator,
+        if (!components.has("minecraft:generation")) {
+            AddonEntities.unloaded("dimensions/" + file + ": no minecraft:generation");
+            return null;
+        }
+        SemVer format = SemVer.tryFrom(root.get("format_version"));
+        if (bounds == null && (format == null || format.compareTo(BAND_OPTIONAL) < 0)) {
+            AddonEntities.unloaded("dimensions/" + file + ": no minecraft:dimension_bounds before format 1.26.50");
+            return null;
+        }
+
+        return new DimensionDefinition(identifier,
             named == null ? null : Json.text(named, "biome", null),
             floor(bounds, band), height(bounds, band));
     }
@@ -114,20 +127,6 @@ public record DimensionDefinition(String identifier, String generatorType, Strin
     private static int fitted(int minimumY, int height) {
         int highest = Math.min(TALLEST, -LOWEST_Y - minimumY);
         return Math.max(SECTION, Math.min(highest, height));
-    }
-
-    /**
-     * Whether this is a dimension Java can be given, naming what stops it when it is not.
-     *
-     * Bedrock builds a pack's own dimension as empty space, so any other generator name is one
-     * neither edition has published a shape for and there is nothing to guess a Java generator out
-     * of.
-     */
-    public boolean convertible() {
-        if (VOID.equalsIgnoreCase(generatorType)) return true;
-
-        AddonEntities.unsupported("dimension generator_type " + generatorType);
-        return false;
     }
 
     /**

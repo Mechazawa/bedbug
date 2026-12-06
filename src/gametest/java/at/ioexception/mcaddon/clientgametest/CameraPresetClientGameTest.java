@@ -1,5 +1,6 @@
 package at.ioexception.mcaddon.clientgametest;
 
+import at.ioexception.mcaddon.client.render.Submitted;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
@@ -20,6 +21,9 @@ import net.minecraft.world.phys.Vec3;
  *
  * A position and a turn stated for a preset stay with it until `default`, so setting the preset again
  * without them stands the camera where it stood.
+ *
+ * `tp:overlook` also asks for the player's effects and for the player drawn from afar, and
+ * `tp:distant` inherits from it and asks for neither.
  */
 public final class CameraPresetClientGameTest implements FabricClientGameTest {
     private static final double TOLERANCE = 1e-3;
@@ -53,7 +57,99 @@ public final class CameraPresetClientGameTest implements FabricClientGameTest {
 
             script(context, world);
             kept(context, world);
+            effects(context, world);
+            afar(context, world);
         }
+    }
+
+    /**
+     * A free camera draws the world without the player's night vision and blindness, as Mojang's camera
+     * command introduction says, unless its preset states `player_effects`. A camera tied to the player
+     * draws them. They are read off the frame's lightmap and fog.
+     */
+    private static void effects(ClientGameTestContext context, TestSingleplayerContext world) {
+        world.getServer().runCommand("effect give @a minecraft:night_vision infinite 0 true");
+        world.getServer().runCommand("effect give @a minecraft:blindness infinite 0 true");
+        Worlds.waitForClient(context, client -> client.player.getActiveEffects().size() == 2, PATIENCE,
+            () -> "the player was given night vision and blindness, and the client never had both.");
+
+        world.getServer().runCommand("bedrock camera @a set minecraft:free pos 0.5 100 0.5 rot 0 0");
+        drawnThrough(context, false, "minecraft:free, which draws without the player's effects");
+        world.getServer().runCommand("bedrock camera @a set tp:overlook");
+        drawnThrough(context, true, "tp:overlook, which states \"player_effects\": true");
+        world.getServer().runCommand("bedrock camera @a set tp:distant");
+        drawnThrough(context, false, "tp:distant, which turns tp:overlook's player_effects off");
+        world.getServer().runCommand("bedrock camera @a set minecraft:third_person");
+        drawnThrough(context, true, "minecraft:third_person, which is tied to the player");
+        Assert.that(context.computeOnClient(client -> client.player.hasEffect(
+                net.minecraft.world.effect.MobEffects.BLINDNESS)),
+            "the player's game tick still has the blindness a free camera leaves out of the frame.");
+
+        world.getServer().runCommand("bedrock camera @a clear");
+        world.getServer().runCommand("effect clear @a");
+    }
+
+    private static void drawnThrough(ClientGameTestContext context, boolean shown, String what) {
+        Worlds.waitForClient(context, client -> {
+            boolean night = Worlds.lightmap(client).nightVisionEffectIntensity > 0.5f;
+            boolean blind = Worlds.fog(client).environmentalEnd < 10f;
+            return night == shown && blind == shown;
+        }, PATIENCE, () -> {
+            Minecraft client = Minecraft.getInstance();
+            return "Expected the frame under " + what + (shown ? " with" : " without") + " night vision and"
+                + " blindness, and it was drawn with a night vision of "
+                + Worlds.lightmap(client).nightVisionEffectIntensity + " and fog ending at "
+                + Worlds.fog(client).environmentalEnd + ".";
+        });
+    }
+
+    /**
+     * A camera a hundred blocks over the player still draws the player and the pig it leads, which
+     * Java leaves undrawn past 64 blocks, unless its preset turns `extend_player_rendering` off. The
+     * models are read from the frames the client drew.
+     */
+    private static void afar(ClientGameTestContext context, TestSingleplayerContext world) {
+        Stage.build(context, world, "creative");
+        world.getServer().runCommand("summon minecraft:pig 2.5 120 0.5 {NoAI:1b}");
+        world.getServer().runOnServer(server -> {
+            net.minecraft.server.level.ServerPlayer player = server.getPlayerList().getPlayers().get(0);
+            player.level().getEntitiesOfClass(net.minecraft.world.entity.animal.pig.Pig.class,
+                player.getBoundingBox().inflate(8)).forEach(pig -> pig.setLeashedTo(player, true));
+        });
+        Worlds.waitForClient(context, client -> pig(client) != null
+                && ((net.minecraft.world.entity.Leashable) pig(client)).getLeashHolder() == client.player,
+            PATIENCE, () -> "a pig was summoned beside the player and leashed to it, and the client never had it so.");
+
+        world.getServer().runCommand("bedrock camera @a set tp:overlook pos 0.5 220 0.5 rot 90 0");
+        drawnFromAfar(context, new Vec3(0.5, 220, 0.5), true, "tp:overlook, which leaves extend_player_rendering on");
+        world.getServer().runCommand("bedrock camera @a set tp:distant pos 0.5 221 0.5 rot 90 0");
+        drawnFromAfar(context, new Vec3(0.5, 221, 0.5), false, "tp:distant, which turns extend_player_rendering off");
+        world.getServer().runCommand("bedrock camera @a clear");
+        world.getServer().runCommand("kill @e[type=minecraft:pig]");
+    }
+
+    private static void drawnFromAfar(ClientGameTestContext context, Vec3 camera, boolean drawn, String what) {
+        Cameras.placed(context, camera, 90, 0, what);
+        context.runOnClient(client -> {
+            Submitted.watch(client.player);
+            Submitted.watch(pig(client));
+        });
+        context.waitTicks(10);
+        context.runOnClient(client -> {
+            for (net.minecraft.world.entity.Entity entity : java.util.List.of(client.player, pig(client))) {
+                boolean seen = !Submitted.watched(entity).models().isEmpty();
+                Submitted.unwatch(entity);
+                Assert.that(seen == drawn, "Expected " + entity.getType().getDescription().getString()
+                    + (drawn ? " drawn" : " left undrawn") + " a hundred blocks under " + what + ".");
+            }
+        });
+    }
+
+    private static net.minecraft.world.entity.Entity pig(Minecraft client) {
+        for (net.minecraft.world.entity.Entity entity : client.level.entitiesForRendering()) {
+            if (entity instanceof net.minecraft.world.entity.animal.pig.Pig) return entity;
+        }
+        return null;
     }
 
     /**

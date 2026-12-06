@@ -8093,12 +8093,16 @@ function textureBounds(textureSelector) {
     });
 }
 
-// A custom texture names a picture in a resource pack, and Java draws a waypoint only from the
-// sprites its waypoint styles name, so one is drawn with Java's own style.
+// A custom texture names a picture in a resource pack, which the server finds among the add-ons.
 function waypointStyle(texture) {
     if (typeof texture === "string" && texture in WAYPOINT_STYLES) return WAYPOINT_STYLES[texture];
     if (typeof texture === "object" && texture !== null) {
-        return unsupported("WaypointTextureBounds.texture (CustomTexture)", "minecraft:default");
+        const share = value => typeof value === "number" && value >= 0 && value <= 1;
+        if (typeof texture.path !== "string" || !share(texture.iconWidth) || !share(texture.iconHeight)) {
+            throw new InvalidWaypointTextureSelectorError(
+                "A custom texture names a path and an icon width and height from 0 to 1.");
+        }
+        return { path: texture.path, width: texture.iconWidth, height: texture.iconHeight };
     }
     throw new InvalidWaypointTextureSelectorError("No waypoint texture is named " + texture + ".");
 }

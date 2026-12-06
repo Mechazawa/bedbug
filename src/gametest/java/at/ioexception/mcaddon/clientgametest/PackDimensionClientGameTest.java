@@ -34,8 +34,9 @@ import java.util.stream.Stream;
  * empty generator the pack stated, and the world holding it opens as a stable one.
  *
  * `tp:grove` states its band as a floor and a height and names the plains, `tp:hollow` states its
- * band as a floor and a ceiling and names no biome, and `tp:chasm` names a generator nothing
- * converts. The band is read back from the client, which holds the dimension type only as the
+ * band as a floor and a ceiling and names no biome, `tp:chasm` names the overworld's generator and
+ * is empty all the same, and `tp:mire` states only a height in a format that needs a ceiling, so
+ * Bedrock makes no dimension of it. The band is read back from the client, which holds the dimension type only as the
  * registry sync delivered it.
  *
  * A world holding a registry entry from a pack with no `KnownPack` is experimental, and a client
@@ -48,6 +49,7 @@ public final class PackDimensionClientGameTest implements FabricClientGameTest {
     private static final ResourceKey<Level> GROVE = level("tp:grove");
     private static final ResourceKey<Level> HOLLOW = level("tp:hollow");
     private static final ResourceKey<Level> CHASM = level("tp:chasm");
+    private static final ResourceKey<Level> MIRE = level("tp:mire");
 
     private static final BlockPos ARRIVAL = new BlockPos(0, 64, 0);
 
@@ -63,7 +65,7 @@ public final class PackDimensionClientGameTest implements FabricClientGameTest {
         }
     }
 
-    /** The two dimensions with an empty generator are levels with their bands, and the third is named. */
+    /** The three dimensions are empty levels with their bands, and the one Bedrock leaves out is named. */
     private static void levels(TestServerContext server) {
         String grove = server.computeOnServer(minecraft -> describe(minecraft.getLevel(GROVE)));
         Assert.that(grove.equals("0 128 flat minecraft:plains"),
@@ -72,11 +74,14 @@ public final class PackDimensionClientGameTest implements FabricClientGameTest {
         Assert.that(hollow.equals("-64 384 flat minecraft:the_void"),
             "Expected tp:hollow from y -64 to 320, empty and of the void, and found " + hollow + ".");
 
-        Assert.that(server.computeOnServer(minecraft -> minecraft.getLevel(CHASM) == null),
-            "tp:chasm names a generator nothing converts and became a level anyway.");
-        Assert.that(AddonEntities.report().stream()
-            .anyMatch(line -> line.contains("dimension generator_type overworld")),
-            "tp:chasm's generator is not named among what the packs asked for: " + AddonEntities.report());
+        String chasm = server.computeOnServer(minecraft -> describe(minecraft.getLevel(CHASM)));
+        Assert.that(chasm.equals("-64 384 flat minecraft:the_void"),
+            "Expected tp:chasm empty from y -64 to 320 whatever generator it names, and found " + chasm + ".");
+
+        Assert.that(server.computeOnServer(minecraft -> minecraft.getLevel(MIRE) == null),
+            "tp:mire is a dimension Bedrock does not make and became a level anyway.");
+        Assert.that(AddonEntities.answers().stream().anyMatch(line -> line.contains("dimensions/mire.json")),
+            "tp:mire is not named among the files Bedrock does not load: " + AddonEntities.answers());
     }
 
     /** The floor, the height, the generator and the biome at the arrival point, or what is missing. */

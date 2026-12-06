@@ -242,17 +242,17 @@ public final class AddonGameTests {
         java.util.List<String> report = AddonEntities.report();
         if (Platform.convertsDimensions()) {
             helper.assertTrue(written, "tp:grove was not written as a dimension and its type.");
-            helper.assertTrue(!java.nio.file.Files.exists(data.resolve("dimension").resolve("chasm.json")),
-                "tp:chasm names a generator nothing converts and was written anyway.");
+            helper.assertTrue(java.nio.file.Files.isRegularFile(data.resolve("dimension").resolve("chasm.json")),
+                "tp:chasm names the overworld's generator, which Bedrock builds empty, and was not written.");
+            helper.assertTrue(!java.nio.file.Files.exists(data.resolve("dimension").resolve("mire.json")),
+                "tp:mire is a dimension Bedrock does not make and was written anyway.");
         } else {
             helper.assertTrue(!written, "tp:grove was written on a version that makes such a world experimental.");
             helper.assertTrue(report.stream().anyMatch(line -> line.contains("behaviour pack dimensions (needs ")),
                 "tp:grove is not named among what the packs asked for: " + report);
         }
-        if (Platform.convertsWorldgen()) {
-            helper.assertTrue(report.stream().anyMatch(line -> line.contains("dimension generator_type overworld")),
-                "tp:chasm's generator is not named among what the packs asked for: " + report);
-        }
+        helper.assertTrue(AddonEntities.answers().stream().anyMatch(line -> line.contains("dimensions/mire.json")),
+            "tp:mire is not named among the files Bedrock does not load: " + AddonEntities.answers());
         helper.succeed();
     }
 
@@ -275,13 +275,13 @@ public final class AddonGameTests {
     }
 
     /**
-     * A pack's `cameras/presets` and `camera/splines` are read, and each preset field that Java has
-     * nothing to draw with is named: `tp:overlook` asks for the player's effects and a longer
-     * rendering reach. The orbit fields `tp:orbit` and `tp:boom` state and the target fields of
-     * `tp:watch`, `tp:slow` and `tp:lookout` are drawn, so none of those is named.
+     * A pack's `cameras/presets` and `camera/splines` are read, and no preset field the test pack
+     * states is named as unread: `tp:overlook`'s player effects and rendering reach, the orbit fields
+     * `tp:orbit` and `tp:boom` state and the target fields of `tp:watch`, `tp:slow` and `tp:lookout`
+     * are all drawn.
      */
     @GameTest()
-    public void aCameraPresetsDroppedFieldsAreNamed(GameTestHelper helper) {
+    public void aCameraPresetsReadFieldsAreNotNamed(GameTestHelper helper) {
         if (ActiveAddons.active().converted().stream().noneMatch(one -> one.namespace().equals("tp"))) {
             helper.succeed();
             return;
@@ -293,12 +293,9 @@ public final class AddonGameTests {
                     .noneMatch(line -> line.startsWith("    behaviour pack " + directory + ",")),
                 "the pack's " + directory + " directory is named as one nothing reads: " + report);
         }
-        for (String field : java.util.List.of("player_effects", "extend_player_rendering")) {
-            helper.assertTrue(report.stream().anyMatch(line -> line.startsWith("    camera preset " + field + " x")),
-                "the camera preset field " + field + " is not named among what the packs asked for: " + report);
-        }
         for (String field : java.util.List.of("radius", "view_offset", "entity_offset", "starting_rot_x",
-            "rotation_speed", "horizontal_rotation_limit", "tracking_radius", "align_target_and_camera_forward")) {
+            "rotation_speed", "horizontal_rotation_limit", "tracking_radius", "align_target_and_camera_forward",
+            "player_effects", "extend_player_rendering")) {
             helper.assertTrue(report.stream().noneMatch(line -> line.startsWith("    camera preset " + field + " x")),
                 "the camera preset field " + field + " is read and is named as one that is not: " + report);
         }

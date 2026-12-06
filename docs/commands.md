@@ -110,7 +110,8 @@ Notes:
   file uses Bedrock's field names (`name`, `spline_type`, `total_time`, `control_points`,
   `progress_key_frames`, `rotation_key_frames`), at the top level or in its one object. A
   Catmull-Rom spline passes through every point, the first and last too, and its time is spread
-  evenly over its points.
+  evenly over its points. The third number of a rotation key frame rolls the view. A positive roll
+  tilts the top of the view to the right.
 - `fade` covers the screen in black or a colour. The defaults are 1 s in, 0.5 s hold, 1 s out. A
   second fade during a fade is combined the way Bedrock combines them.
 - `fov_set` and `fov_clear` change the field of view over the given time and ease. Sprinting and
@@ -122,6 +123,12 @@ A behaviour pack's `cameras/presets/` are presets too:
 - `/camera set`, `Camera.setCamera` and `Camera.setDefaultCamera` set it. What the command or script
   states wins over the preset.
 - `"listener": "player"` puts the sound listener at the player's head.
+- `minecraft:free` and the presets built on it draw the world without the player's night vision,
+  blindness, darkness, nausea and conduit power. `"player_effects": true` draws them. The other
+  cameras draw them unless a preset states false.
+- The player, what it rides and what it leads are drawn however far the camera is from them.
+  `"extend_player_rendering": false` turns this off. Which mobs the server sends is still decided
+  around the player.
 - A fixed boom with `align_target_and_camera_forward` turns the player to the camera's direction
   when it is set.
 - A script also has `Camera.attachToEntity` and `Camera.playAnimation`.
@@ -300,6 +307,3 @@ WebSocket server, such as Code Builder or a tool built on `mcpews` or `socket-be
 - `/hud` touch controls and tooltips (button prompts) are dropped and reported.
 - `/fog` uses the `air`, `lava`, `lava_resistance`, `powder_snow` and `weather` parts of a fog. Java
   draws its own fog for water, and has no volumetric fog.
-- Camera presets: `player_effects` and `extend_player_rendering` are reported. Java always draws
-  player effects and every loaded entity.
-- Java's camera has no roll, so a spline's roll is reported.

@@ -72,7 +72,7 @@ class CameraSplineTest {
         assertTrue(spline.catmullRom());
         assertEquals(List.of(new Vec3(1, 2, 3), new Vec3(4, 5, 6)), spline.points());
         assertEquals(Easing.tryFrom("in_out_sine"), spline.progress().get(0).easing());
-        assertTrue(spline.rolls());
+        assertEquals(30f, spline.placementAt(1f, BEFORE).roll(), 1e-4f);
     }
 
     private static CameraSpline.Key key(float seconds, double progress, Easing easing) {

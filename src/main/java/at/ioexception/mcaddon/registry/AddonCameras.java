@@ -62,8 +62,7 @@ public final class AddonCameras {
 
     /**
      * A spline is named by its own `name`, or by its file's name where it states none. The first pack
-     * to name one keeps it, as with presets. A turn about the camera's own forward axis is reported,
-     * because Java's camera has none.
+     * to name one keeps it, as with presets.
      */
     private static void readSplines(BedrockPack pack) {
         for (Path file : pack.list("camera/splines", ".json")) {
@@ -74,7 +73,6 @@ public final class AddonCameras {
 
                 String stated = CameraSpline.nameIn(json);
                 String name = stated != null ? stated : file.getFileName().toString().replace(".json", "");
-                if (spline.rolls()) AddonEntities.unsupported("camera spline roll");
                 SPLINES.putIfAbsent(name.toLowerCase(Locale.ROOT), spline);
             } catch (IOException | RuntimeException error) {
                 McAddon.LOGGER.warn("Could not read {}: {}", file.getFileName(), error.toString());

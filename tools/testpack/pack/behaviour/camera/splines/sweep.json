@@ -15,7 +15,7 @@
     ],
     "rotation_key_frames": [
       { "rotation": [0.0, 0.0, 0.0], "time": 0.0, "easing": "linear" },
-      { "rotation": [30.0, 90.0, 0.0], "time": 8.0, "easing": "linear" }
+      { "rotation": [30.0, 90.0, 40.0], "time": 8.0, "easing": "linear" }
     ]
   }
 }
