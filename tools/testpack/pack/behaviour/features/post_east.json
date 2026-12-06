@@ -1,0 +1,11 @@
+{
+  "format_version": "1.21.40",
+  "minecraft:structure_template_feature": {
+    "description": {
+      "identifier": "tp:post_east"
+    },
+    "structure_name": "tp:post",
+    "facing_direction": "east",
+    "constraints": {}
+  }
+}

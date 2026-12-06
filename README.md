@@ -106,10 +106,10 @@ it is told. Run the censuses for current figures.
 
 ## What does not work
 
-- 21 of Bedrock's 28 feature types, among them trees, geodes and carvers.
+- 8 of Bedrock's 29 feature types, among them the cave carvers.
 - Worldgen on 1.20.1, and pack dimensions before 26.
 - Bedrock's own screens changed through `ui/` files. Forms and the HUD title work.
-- Simulated players in game tests and primitive shapes in scripts.
+- A simulated player in a game test cannot navigate or use build mode.
 - Smithing trim patterns that Java does not already have.
 - Education Edition content: chemistry, the material reducer, the camera item.
 - Touch controls, the Bedrock Editor and marketplace commands.

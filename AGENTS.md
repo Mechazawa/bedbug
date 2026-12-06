@@ -2649,7 +2649,8 @@ generated surface, and `InactiveAddonClientGameTest` the possible biomes with th
 
 A pack's `features/` become configured features and its `feature_rules/` placed features, in
 `convert/Worldgen`. Where Java has no type with the same fields, the feature is one of this mod's
-own, in `worldgen/`: `mcaddon:scatter`, `mcaddon:aggregate` and `mcaddon:single_block`, and the
+own, in `worldgen/`: `mcaddon:scatter`, `mcaddon:aggregate`, `mcaddon:single_block` and
+`mcaddon:structure_template`, and the
 placement modifier `mcaddon:scatter` that a feature rule's `distribution` becomes. From 26.3 each
 record is a Java `Feature`; before, it is the configuration of `BedrockFeatures.Placing`. Every
 feature gets a placed feature under its own name, so another can name it, and one naming a feature
@@ -2687,6 +2688,157 @@ always match; `auto_rotate` defaults to true and then tries the side lists in al
 both `enforce_*` flags ask `canSurvive`, because Java folds a block's placement and survival rules
 into that one call. An aggregate places its list in order, as the wiki says, though Mojang's page
 promises no order.
+
+**A composite feature is built before the placeable set is worked out.** A feature naming others is
+placeable only when its own configuration builds, as well as everything it names. A placed feature
+naming a configured feature that was never written stops the whole data pack loading.
+
+Where a Java feature takes the same fields, the feature becomes that one: `geode_feature` is
+`minecraft:geode`, `sculk_patch_feature` is `minecraft:sculk_patch` and `vegetation_patch_feature`
+is `minecraft:vegetation_patch` (`minecraft:waterlogged_vegetation_patch` under `waterlogged`). What
+was decided where Mojang publishes nothing:
+
+- **Geode.** Java has no radius, so `max_radius` bounds the distance field either way
+  (`min_gen_offset` and `max_gen_offset`). Java requires an inner placement, so a geode listing none
+  gets its filler and a placement chance of nothing. The blocks a geode cannot replace and the ones
+  that stop it are Java's tags.
+- **Sculk patch.** `cursor_count` is Java's `charge_count` and `charge_amount` its
+  `amount_per_charge`. It places no catalyst. `can_place_sculk_patch_on` is reported, since Java's
+  spreader decides that by its own tag.
+- **Vegetation patch.** Java takes the replaceable blocks as a block tag, so the conversion writes
+  `<namespace>:mcaddon_replaceable/<feature>` beside it, each entry not required, because a pack's
+  own block is not registered yet when the tag is written. `horizontal_radius` is Java's `xz_radius`:
+  both give a square of that radius with the edge columns one further out left to
+  `extra_edge_column_chance`, corners never, as the Bedrock wiki describes.
+  `extra_deep_block_chance` is Java's `extra_bottom_block_chance`.
+
+The rest are features of this mod's own in `worldgen/`:
+
+- **`sequence_feature`** is `AggregateFeature` with `sequence` set: every feature at the one
+  position, stopping at the first failure, succeeding only when all did. Mojang says each feature
+  starts where the one before ended, and the Bedrock wiki says Bedrock places them all at the same
+  position. Java features hand back no end position, so the wiki's behaviour is the one built.
+- **`conditional_list`** asks each entry's `condition` against Bedrock's `world_gen` Molang at the
+  position (`Scatter.environment`). An entry with no condition holds. `early_out_scheme` defaults
+  to `condition_success`, which places the first entry that holds and succeeds; `placement_success`
+  goes on to the next entry that holds while a placement fails.
+- **`search_feature`** sweeps the volume layer by layer along `search_axis`, `min` and `max` both
+  included, the first of x and y that is not the axis stepping fastest (the wiki's order). An axis
+  written without a sign (`"y"`) is the positive one. Whether the feature would succeed at a
+  position is learnt by placing it into `DryRunLevel`, a proxy of the level that keeps block writes
+  in an overlay, with a random seeded per position; the real placement reuses each seed. The search
+  stops once `required_successes` positions answered yes and places at all of them.
+- **`scan_surface`** places its feature at the first air above the highest block that is not air
+  (`WORLD_SURFACE`) of every column of the chunk holding the position.
+- **`growing_plant_feature`** follows the wiki: the height counts from the origin, blocks in the way
+  before the first air are skipped and still count, the first block that is not air ends the
+  column, and the last block placed is a head. `allow_water` lets the first spot be still water,
+  and such a spot with no air above it holds the head alone. `age` sets an `age` property of the
+  head that has that value, and is left out otherwise.
+- **`multiface_feature`** places at the origin, then for as long as `chance_of_spreading` comes up
+  at a random spot in the cube of `search_range` round the origin, until one fails. A spot holds air
+  or still water and touches, by a face the feature allows, a block `can_place_on` lists, or a block
+  with a sturdy face there when it lists none. A Java multiface block (glow lichen) is given every
+  allowed face it touches. The wiki reports Bedrock placing at most two whatever the chance; the
+  documented spread is the one built.
+- **`multipart_block_column_feature`** takes the spots that hold air or a replaceable block, from
+  the origin up to the drawn height, so a blocked column is shorter and still ends in its tip. A
+  missing `frustum_block` is the tip, a missing `middle_block` the frustum and a missing `base_block`
+  the middle. `may_place_on` is asked of the block behind the origin.
+- **`partially_exposed_blob_feature`** puts its block in place of each solid block in the cube of
+  `placement_radius_around_floor` round the origin whose neighbours are all solid but the one past
+  `exposed_face` (default `up`), each at its chance. It is Java's underwater magma without the
+  floor search, since a Bedrock feature rule states the position.
+- **`fossil_feature`** places one of Java's eight `fossil/` templates, the shapes both editions
+  share, turned at random, centred on the origin with its floor at the origin's height. Java's own
+  fossil feature buries itself under the surface, where Bedrock leaves the height to the feature
+  rule. It refuses a spot where more than `max_empty_corners` of its box's corners are air or a
+  liquid, keeps nine in ten bones, and lays the `_coal` overlay at one in ten with the coal turned
+  into `ore_block`.
+
+A game test places through the server level, which updates the neighbours' shapes on every write,
+where world generation does not. A flower placed on gold beside another flower breaks the first, so
+the vegetation patch test grows gold blocks.
+
+### Trees
+
+`convert/Trees` turns a `minecraft:tree_feature` into Java's `minecraft:tree` (or `minecraft:fallen_tree`
+for a `fallen_trunk`), held by `worldgen/TreeFeature` (`mcaddon:tree`), which places it only when the
+block under the origin is one `may_grow_on` names. Java's tree asks nothing about its ground, and with
+no `may_grow_on` nothing is asked. Mojang publishes the fields and none of the shapes, and ships no
+vanilla tree feature in bedrock-samples. The rules below come from reading Java's placers against the
+tree features Bedrock shipped before 1.20.30 (copies in `scratchpad/tree-feature-refs/`, with
+df-mc/dragonfly's reimplementation of them), each vanilla Bedrock tree mapping to Java's own tree of
+that kind:
+
+- **Ranges leave `range_max` out**, as Bedrock's oak states 4 to 7 and grows 4 to 6 logs, and a
+  `trunk_height` interval adds 0 up to one less than itself. A cherry counts both with the upper end
+  included, which is what makes Bedrock's cherry Java's.
+- **Trunks:** `trunk` is the straight trunk (`height_modifier` added to its spread), `fancy_trunk`
+  the fancy trunk with its base two lower (Java grows a fancy tree two taller than its height),
+  `mega_trunk` the giant trunk, or the mega jungle trunk when it states `branches`, `cherry_trunk`
+  the cherry trunk (`tree_type_weights` as `branch_count` 1, 2 and 3), `mangrove_trunk` the upwards
+  branching trunk with the same fields renamed. An `acacia_trunk` is the forking trunk, the dark oak
+  trunk under a `roofed_canopy` and the bending trunk under a `random_spread_canopy`, which is how
+  Bedrock's savanna, roofed and azalea trees use it.
+- **Canopies:** `canopy` is the blob foliage. A Bedrock layer at `o` is `min_width + trunc(max/2) -
+  trunc(o/2)` wide when the slope rises 2 per 1 it runs (the defaults, with `min_width` 1), which is
+  Java's blob at radius `min_width + 1 + max/2`, offset `max` and height `max - min`. A
+  `variation_chance` is the chance a layer's corner is left out, from the lowest layer up; Java's is
+  an even chance, and certain on the layer over the trunk. `fancy_canopy` is the fancy foliage at one
+  less radius and an offset of its height, `spruce_canopy` the spruce foliage (`max_radius`,
+  `upper_offset` and `lower_offset` as radius, offset and trunk height), `pine_canopy` the pine
+  foliage at offset 0, `mega_pine_canopy` the mega pine foliage, `mega_canopy` the jungle foliage one
+  layer lower, `acacia_canopy` the acacia foliage at one less radius on the forking trunk (whose top
+  attachment Java widens by one), `roofed_canopy` the dark oak foliage at `outer_radius - 2`,
+  `cherry_canopy` the cherry foliage and `random_spread_canopy` and `mangrove_canopy` the random
+  spread foliage with `leaf_blocks` as a weighted provider. A trunk with no canopy grows no leaves.
+- `mangrove_roots` is the mangrove root placer, with Java's mangrove's skew chance of 0.2, which
+  Bedrock states nothing for.
+- `base_block` is the below trunk provider: the first entry, unless the ground is already one of them,
+  so grass turns to dirt and coarse dirt stays. A tree stating none leaves its ground alone.
+- Reported where read: `may_replace` and `may_grow_through` (Java replaces air and
+  `#replaceable_by_trees`), `base_cluster`, every decoration, `branch_canopy` (Java hangs the tree's
+  own canopy off each branch), the lean and branch fields of an acacia trunk, `can_be_submerged`, and
+  any proportion stated other than the one Java fixes (a fancy trunk's scale, slope, density and
+  altitudes, a mega jungle trunk's branch length, slope, spacing and altitude, a mega pine canopy's
+  `radius_step_modifier`, a roofed canopy's height and inner radius, a plain canopy's slope and corner
+  chances). A `poplar_trunk` or `poplar_canopy` leaves the tree unconverted: Java has poplar placers
+  from 26.3 only. A height or radius past Java's limits does as well.
+
+### Structure templates
+
+`minecraft:structure_template_feature` is `worldgen/StructureTemplateFeature`
+(`mcaddon:structure_template`). It looks `structure_name` up in the world's template manager as it
+places, because `PackStructures` fills that manager only once the server has started, and places
+the template there with Java's `placeInWorld`. Every field is read. Decided where Mojang publishes
+nothing, from the Bedrock wiki's feature page where it says anything:
+
+- The search is lateral only, as the wiki says: every offset within `adjustment_radius` across the
+  ground, nearest first, offsets at the same distance in the order of a walk along x and then z from
+  the most negative corner. The facing is picked once, before the search.
+- A facing turns clockwise about the origin corner, south being no turn (the wiki's table).
+  `rotate_around_center` turns about the cell at half the size along x and z, which lands on the
+  position the feature is given. `ground_level` lowers the structure so that layer lands on that
+  height.
+- `block_intersection` asks every block of the structure, air included and structure void left out,
+  whether the block there now matches the list; `only_check_intersection_for_motion_blocking_blocks`
+  asks only those that block motion. A feature with no `block_intersection` replaces anything.
+- `grounded` asks every block of the ground layer that is not air whether the block under it is air
+  or a liquid block (the wiki's air, water and lava). `unburied` asks every block of the top layer
+  that is not air whether the block over it is air.
+- `leveled` samples the middle of each side of the footprint, at the lower cell for an even length.
+  A sample holds where some height within `max_steepness` of the ground level has a solid block
+  under a block that is not solid.
+- The structure is placed without waterlogging (the wiki's warning) and only inside the feature's
+  chunk and the ring of chunks around it, as Java's fossil does. Cells outside that box are neither
+  checked nor placed. A name no pack ships is listed with `AddonEntities.undeclared` as `structure
+  <id>`.
+
+`tools/testpack/build.py` writes `structures/tp/post.mcstructure`, a three by two floor with a
+block of its own at each corner, and the `tp:post_*` features place it.
+`StructureFeatureGameTests` reads each corner back: at the origin, turned, moved by the search,
+refused by each constraint, on level ground and sunk by `ground_level`.
 
 ## JSON UI
 
