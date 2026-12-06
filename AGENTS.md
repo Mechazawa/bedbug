@@ -3039,6 +3039,11 @@ redirects the neighbour's `isFaceSturdy(side)` call inside a pane's `getStateFor
 `updateShape`, the only place a pane knows the side. `tp:pillar` carries the rule and
 `aConnectionRuleNamesTheSidesNeighboursReach` reads fence, bars and wall back.
 
+`only_fences` is answered in the same two places, with the fence, wall or pane asking as
+`Connections.admits` the asker. Mojang's documentation says it admits every vanilla fence but the
+nether brick one, which is Java's `minecraft:wooden_fences` tag; a wall and a pane are refused.
+`tp:paling` carries it and `aConnectionRuleForFencesAdmitsOnlyWoodenFences` reads it back.
+
 ## Block tags
 
 A block's tags are its `minecraft:tags` list and every `tag:<name>` component, the form packs wrote

@@ -726,6 +726,35 @@ public final class PackGameTests {
     }
 
     /**
+     * `only_fences` lets a wooden fence reach `tp:paling` and keeps a nether brick fence, a pane
+     * and a wall away, as Mojang's documentation says.
+     */
+    @GameTest()
+    public void aConnectionRuleForFencesAdmitsOnlyWoodenFences(GameTestHelper helper) {
+        Block paling = BuiltInRegistries.BLOCK.getOptional(Platform.id("tp", "paling")).orElse(null);
+        if (paling == null) {
+            helper.succeed();
+            return;
+        }
+
+        ServerLevel level = helper.getLevel();
+        BlockPos middle = helper.absolutePos(STAND);
+        for (Block reaching : List.of(Blocks.OAK_FENCE, Blocks.NETHER_BRICK_FENCE, Blocks.IRON_BARS,
+            Blocks.COBBLESTONE_WALL)) {
+            level.setBlockAndUpdate(middle, Blocks.AIR.defaultBlockState());
+            level.setBlockAndUpdate(middle.north(), reaching.defaultBlockState());
+            level.setBlockAndUpdate(middle, paling.defaultBlockState());
+            BlockState neighbour = level.getBlockState(middle.north());
+            boolean reached = reaching == Blocks.COBBLESTONE_WALL
+                ? neighbour.getValue(WALL_SIDES.get(Direction.SOUTH)) != WallSide.NONE
+                : neighbour.getValue(ARMS.get(Direction.SOUTH));
+            helper.assertTrue(reached == (reaching == Blocks.OAK_FENCE), "A " + reaching.getName().getString()
+                + (reached ? " joined" : " stayed away from") + " tp:paling.");
+        }
+        helper.succeed();
+    }
+
+    /**
      * A pack's block runs the event it names for whoever stands on it.
      *
      * Java calls `stepOn` from the entity's own movement, so a mob that lands on the block is what

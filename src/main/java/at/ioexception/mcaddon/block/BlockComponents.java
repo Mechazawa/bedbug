@@ -16,6 +16,7 @@ import net.minecraft.core.Direction;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.LevelReader;
+import net.minecraft.tags.BlockTags;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.state.BlockBehaviour;
@@ -95,6 +96,11 @@ public record BlockComponents(VoxelShape collision, VoxelShape selection, int li
      */
     public enum Connections {
         NONE, ONLY_FENCES, ALL;
+
+        /** Mojang's `only_fences` admits every vanilla fence but the nether brick one, the wooden ones. */
+        public boolean admits(Block asker) {
+            return this != ONLY_FENCES || asker.defaultBlockState().is(BlockTags.WOODEN_FENCES);
+        }
 
         /** Bedrock's default is `all`, and so is anything written here that names no type. */
         static Connections of(String named) {
@@ -196,21 +202,11 @@ public record BlockComponents(VoxelShape collision, VoxelShape selection, int li
             ? Json.text(geometry.getAsJsonObject(), "culling_shape", null) : null;
     }
 
-    /**
-     * Which blocks `minecraft:connection_rule` lets reach across to this one.
-     *
-     * `only_fences` is a separate question per asker, and the one Java asks a pane or a bar
-     * carries no asker, so it is reported and the rest of the rule still decides.
-     */
+    /** Which blocks `minecraft:connection_rule` lets reach across to this one. */
     private static Connections connections(JsonObject components) {
-        if (!components.has("minecraft:connection_rule")) return Connections.ALL;
-
-        Connections accepted =
-            Connections.of(text(components, "minecraft:connection_rule", "accepts_connections_from"));
-        if (accepted == Connections.ONLY_FENCES) {
-            AddonEntities.unsupported("minecraft:connection_rule only_fences");
-        }
-        return accepted;
+        return components.has("minecraft:connection_rule")
+            ? Connections.of(text(components, "minecraft:connection_rule", "accepts_connections_from"))
+            : Connections.ALL;
     }
 
     /**

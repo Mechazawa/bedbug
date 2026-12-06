@@ -215,13 +215,12 @@ public class AddonBlock extends Block {
     }
 
     /**
-     * Whether a fence, a wall or a pane may reach across to this block on the given side of it.
-     *
-     * `minecraft:connection_rule` narrows the four horizontal sides; the vertical ones are never
-     * narrowed.
+     * Whether a fence, a wall or a pane, `asker`, may reach across to this block on the given side
+     * of it. `minecraft:connection_rule` narrows the askers and the four horizontal sides.
      */
-    public boolean connectsOnSide(Direction side) {
-        return components == null || side.getAxis().isVertical() || components.connectionSides().contains(side);
+    public boolean acceptsConnection(Block asker, Direction side) {
+        return components == null || components.connections().admits(asker)
+            && (side.getAxis().isVertical() || components.connectionSides().contains(side));
     }
 
     /**
