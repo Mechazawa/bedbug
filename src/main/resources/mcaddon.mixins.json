@@ -13,6 +13,7 @@
     "TheEndBiomeOverridesMixin",
     "MultiNoiseBiomeSourceMixin",
     "HolderReferenceAccessor",
+    "MappedRegistryWriteMixin",
     "ServerPacksSourceMixin",
     "EntityVoiceMixin",
     "BlockItemMixin",

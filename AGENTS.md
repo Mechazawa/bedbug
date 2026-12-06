@@ -2737,7 +2737,13 @@ particle type, entity type, block, item) after the freeze and freezes them again
 `MappedRegistry.freeze` would: the intrusive holder map comes back and goes, and from 26 the
 component lookup is rebuilt and every holder's tags are bound. A registry that did not grow is
 closed without either, because the client game tests' server reads those from other threads at the
-same moment. `registry.AddonRegistry.ensureRegistered` runs the writers inside it, and startup goes
+same moment. The registries stay frozen to every other thread throughout: `MappedRegistryWriteMixin`
+lets only the thread inside `adding` past `validateWrite`. A client builds a `RegistryAccess` on
+the network thread as a login finishes (`ClientRegistryLayer.createRegistryAccess`), which calls
+`freeze` on every built-in registry, and a registry it found open threw "Tags already present
+before freezing". A transfer meets exactly that: the leave's activation runs on the render thread
+while the new connection logs in. `RegistryGameTests.aRegistryBeingAddedToStaysFrozenToOtherThreads`
+holds it. `registry.AddonRegistry.ensureRegistered` runs the writers inside it, and startup goes
 through it too.
 
 **What answers is the active set.** `registry.ActiveAddons` holds the installed set and the active
