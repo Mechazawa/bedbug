@@ -167,6 +167,15 @@ These are the checks it runs, and what each one catches:
   tick costs the tick rather than the server, and that a converted dimension and its dimension type
   decode through this version's own codecs, whose field lists differ on each of the four.
 
+  **A game test server that stops ticking ends itself.** `runGameTest` sets
+  `mcaddon.serverHangMinutes` (2, or `-PserverHangMinutes=<n>`), and only then does
+  `gametest/ServerHangWatchdog` start. Once no server tick has ended for that long it writes every
+  thread, locks included, to `hang-<timestamp>.txt` in `versions/<version>/build/run/gameTest/`,
+  logs `GAME TEST HANG: <file>` at `ERROR` with the test class on a stack and the tests still
+  running, logs the server thread (and the thread holding what it waits on) so a CI log shows it,
+  and halts with exit code 124. `gametest/HangDump` writes the dump for it and for the client's
+  `HangWatchdog`.
+
   **Hunting a flaky game test.** The whole suite takes about forty seconds, so repeat it. A single
   test runs with `JAVA_TOOL_OPTIONS=-Dfabric-api.gametest.filter='mcaddon:*<snake_case_name>*'` (the
   id is the class and method in snake case, and the wildcard needs the `mcaddon:` prefix).
