@@ -2617,6 +2617,52 @@ both `enforce_*` flags ask `canSurvive`, because Java folds a block's placement 
 into that one call. An aggregate places its list in order, as the wiki says, though Mojang's page
 promises no order.
 
+### Trees
+
+`convert/Trees` turns a `minecraft:tree_feature` into Java's `minecraft:tree` (or `minecraft:fallen_tree`
+for a `fallen_trunk`), held by `worldgen/TreeFeature` (`mcaddon:tree`), which places it only when the
+block under the origin is one `may_grow_on` names. Java's tree asks nothing about its ground, and with
+no `may_grow_on` nothing is asked. Mojang publishes the fields and none of the shapes, and ships no
+vanilla tree feature in bedrock-samples. The rules below come from reading Java's placers against the
+tree features Bedrock shipped before 1.20.30 (copies in `scratchpad/tree-feature-refs/`, with
+df-mc/dragonfly's reimplementation of them), each vanilla Bedrock tree mapping to Java's own tree of
+that kind:
+
+- **Ranges leave `range_max` out**, as Bedrock's oak states 4 to 7 and grows 4 to 6 logs, and a
+  `trunk_height` interval adds 0 up to one less than itself. A cherry counts both with the upper end
+  included, which is what makes Bedrock's cherry Java's.
+- **Trunks:** `trunk` is the straight trunk (`height_modifier` added to its spread), `fancy_trunk`
+  the fancy trunk with its base two lower (Java grows a fancy tree two taller than its height),
+  `mega_trunk` the giant trunk, or the mega jungle trunk when it states `branches`, `cherry_trunk`
+  the cherry trunk (`tree_type_weights` as `branch_count` 1, 2 and 3), `mangrove_trunk` the upwards
+  branching trunk with the same fields renamed. An `acacia_trunk` is the forking trunk, the dark oak
+  trunk under a `roofed_canopy` and the bending trunk under a `random_spread_canopy`, which is how
+  Bedrock's savanna, roofed and azalea trees use it.
+- **Canopies:** `canopy` is the blob foliage. A Bedrock layer at `o` is `min_width + trunc(max/2) -
+  trunc(o/2)` wide when the slope rises 2 per 1 it runs (the defaults, with `min_width` 1), which is
+  Java's blob at radius `min_width + 1 + max/2`, offset `max` and height `max - min`. A
+  `variation_chance` is the chance a layer's corner is left out, from the lowest layer up; Java's is
+  an even chance, and certain on the layer over the trunk. `fancy_canopy` is the fancy foliage at one
+  less radius and an offset of its height, `spruce_canopy` the spruce foliage (`max_radius`,
+  `upper_offset` and `lower_offset` as radius, offset and trunk height), `pine_canopy` the pine
+  foliage at offset 0, `mega_pine_canopy` the mega pine foliage, `mega_canopy` the jungle foliage one
+  layer lower, `acacia_canopy` the acacia foliage at one less radius on the forking trunk (whose top
+  attachment Java widens by one), `roofed_canopy` the dark oak foliage at `outer_radius - 2`,
+  `cherry_canopy` the cherry foliage and `random_spread_canopy` and `mangrove_canopy` the random
+  spread foliage with `leaf_blocks` as a weighted provider. A trunk with no canopy grows no leaves.
+- `mangrove_roots` is the mangrove root placer, with Java's mangrove's skew chance of 0.2, which
+  Bedrock states nothing for.
+- `base_block` is the below trunk provider: the first entry, unless the ground is already one of them,
+  so grass turns to dirt and coarse dirt stays. A tree stating none leaves its ground alone.
+- Reported where read: `may_replace` and `may_grow_through` (Java replaces air and
+  `#replaceable_by_trees`), `base_cluster`, every decoration, `branch_canopy` (Java hangs the tree's
+  own canopy off each branch), the lean and branch fields of an acacia trunk, `can_be_submerged`, and
+  any proportion stated other than the one Java fixes (a fancy trunk's scale, slope, density and
+  altitudes, a mega jungle trunk's branch length, slope, spacing and altitude, a mega pine canopy's
+  `radius_step_modifier`, a roofed canopy's height and inner radius, a plain canopy's slope and corner
+  chances). A `poplar_trunk` or `poplar_canopy` leaves the tree unconverted: Java has poplar placers
+  from 26.3 only. A height or radius past Java's limits does as well.
+
 ## JSON UI
 
 `bedrock/ui/` reads a resource pack's `ui/` files and lays out what packs do with them to a server's

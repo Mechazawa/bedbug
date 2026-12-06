@@ -265,15 +265,17 @@ public final class Worldgen {
      *
      * An ore vein has a Java feature that takes the same fields and builds the same thing. A single
      * block has Java's `simple_block`, which always asks whether the block can stay where it lands and
-     * has nothing for the neighbours a pack may ask for, so it takes a type of this mod's own. The
-     * rest name a Java feature whose configuration is a different model of the same idea, and a
-     * converted entry would be a guess at what the pack meant rather than what it wrote, so each is
-     * named against the pack instead.
+     * has nothing for the neighbours a pack may ask for, so it takes a type of this mod's own. A tree
+     * is Java's tree, built from the trunk and canopy placers that grow the same shape, inside a type
+     * of this mod's own that asks for the ground the pack names. The rest name a Java feature whose
+     * configuration is a different model of the same idea, and a converted entry would be a guess
+     * at what the pack meant rather than what it wrote, so each is named against the pack instead.
      */
     private static JsonObject leaf(FeatureDefinition feature) {
         return switch (feature.type()) {
             case "minecraft:ore_feature" -> typed("minecraft:ore", ore(feature.body()));
             case "minecraft:single_block_feature" -> typed(BedrockFeatures.SINGLE_BLOCK, singleBlock(feature.body()));
+            case "minecraft:tree_feature" -> typed(BedrockFeatures.TREE, Trees.of(feature.body()));
             default -> null;
         };
     }
@@ -446,7 +448,7 @@ public final class Worldgen {
     }
 
     /** One block reference or a list of them, as the blocks and named states a neighbour is matched by. */
-    private static JsonArray matches(JsonElement declared) {
+    static JsonArray matches(JsonElement declared) {
         JsonArray matches = new JsonArray();
         List<JsonElement> listed = declared.isJsonArray() ? declared.getAsJsonArray().asList() : List.of(declared);
         listed.forEach(one -> {
@@ -620,7 +622,7 @@ public final class Worldgen {
      * `spruce` is a spruce log. A pack's own block is registered after its features are written,
      * so its name is written as it stands and its states, which are its own, are named instead.
      */
-    private static BlockReference block(JsonElement declared) {
+    static BlockReference block(JsonElement declared) {
         String name = declared == null ? null : declared.isJsonPrimitive() ? declared.getAsString()
             : declared.isJsonObject() ? Json.text(declared.getAsJsonObject(), "name", null) : null;
         if (name == null) return null;
@@ -647,7 +649,7 @@ public final class Worldgen {
             resolved.stated().isEmpty() ? Map.of() : resolved.properties());
     }
 
-    private record BlockReference(String id, Map<String, String> properties) {
+    record BlockReference(String id, Map<String, String> properties) {
         JsonObject json() {
             return Platform.blockState(id, properties);
         }
