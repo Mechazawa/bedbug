@@ -1,6 +1,7 @@
 package at.ioexception.mcaddon.bedrock.fog;
 
 import at.ioexception.mcaddon.McAddon;
+import at.ioexception.mcaddon.bedrock.MojangCopy;
 import at.ioexception.mcaddon.pack.BedrockPack;
 import at.ioexception.mcaddon.util.Json;
 import com.google.gson.JsonArray;
@@ -10,9 +11,11 @@ import com.google.gson.JsonObject;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.util.Arrays;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Objects;
+import java.util.Set;
 
 /**
  * One `fogs/*.json` file, as far as Java's renderer can carry it.
@@ -190,6 +193,22 @@ public record FogDefinition(String identifier, Medium air, Medium lava, Medium l
             if (fog != null) fogs.put(fog.identifier(), fog);
         }
         return fogs;
+    }
+
+    /** The identifiers of the pack's fog files that are copies of Mojang's own, unchanged. */
+    public static Set<String> copiedFromMojang(BedrockPack pack) {
+        Set<String> copied = new HashSet<>();
+        for (Path file : pack.list("fogs", ".json")) {
+            try {
+                JsonObject settings = Json.parseObject(file).getAsJsonObject("minecraft:fog_settings");
+                JsonObject description = settings == null ? null : settings.getAsJsonObject("description");
+                String identifier = description == null ? null : Json.text(description, "identifier", null);
+                if (identifier != null && MojangCopy.FOG.matches(identifier, settings)) copied.add(identifier);
+            } catch (IOException | RuntimeException unreadable) {
+                // `tryFrom` has already said why the file does not read.
+            }
+        }
+        return copied;
     }
 
     public String encode() {

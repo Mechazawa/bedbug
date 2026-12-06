@@ -3793,6 +3793,49 @@ the order Java's `MoveToBlockGoal` tries them, and carries on from where it stop
 `DigGoalGameTests` covers all three with `tp:digger`, on a floor at height 12 that no other block
 searching test reaches.
 
+## Copies of Mojang's own entries
+
+A pack that ships Mojang's `sounds.json`, attachables, fogs or player definition to change one entry
+must not change the game's own mobs, armour, fog or hunger with the rest. `bedrock.MojangCopy` holds
+a fingerprint of every version of each entry Mojang published in `bedrock-samples` (its history
+starts at 1.19.30, September 2022), and an entry whose fingerprint is Mojang's is left to Java and
+named under the answers of `/mcaddon entities`. A changed entry applies whole.
+
+- **The table** is `src/main/resources/mcaddon/mojang_copies.tsv`, a line per kind and id with the
+  fingerprints after it, written by `python3 tools/mojang/fingerprints.py`. Mojang's files are not
+  committed, only the hashes. The script clones `bedrock-samples` with no blobs into
+  `scratchpad/bedrock/bedrock-samples-history` and fetches only the files it reads (`--history`
+  points it at another clone). Run it again when Mojang publishes a version. 428 ids, 878
+  fingerprints as of 1.26.50.
+- **A fingerprint** is the first 16 hex digits of the SHA-256 of the value's canonical form: keys
+  sorted, numbers as the shortest plain decimal (`1.0` is `1`, `-0` is `0`), strings quoted with
+  only `\` and `"` escaped. `MojangCopy.canonical` and the script's `canonical` must agree;
+  `MojangCopyTest.aValueIsHashedAsTheGeneratorHashesIt` holds a value the script hashed, and
+  `everyEntryOfMojangsCurrentFilesIsInTheTable` hashes the checked-out Mojang files through the
+  mod's own reader when `scratchpad/bedrock/bedrock-samples` is there.
+- **What is judged, per kind:**
+  - `entity_sounds`: one mob's whole entry in `sounds.json` `entity_sounds.entities`, keyed as
+    written. Only `AddonSounds.readVoices` (the voices of the game's own mobs) leaves copies out;
+    a pack's own entity reads its entry as before. The `defaults` block is not part of it.
+  - `attachable`: a file's whole `minecraft:attachable` body, by identifier. A copy is not read, so
+    Java draws its own armour and held item for that item.
+  - `player`: each field of the six components `PlayerDefinition` reads, as `<component> <field>`.
+    Judged per field because Mojang's copy states every field and a pack usually changes one price;
+    a field equal to Mojang's stays Java's, even where Java's own value differs from Mojang's (the
+    exhaustion cap of 20 against Java's 40). Mojang publishes no rule for this; Bedrock reads the
+    copy as its own file, so a field that matches changes nothing there.
+  - `fog` and `biome_fog`: a vanilla biome (a client biome named without a namespace or under
+    `minecraft:`) keeps Java's fog when both its entry's `fog_identifier` and the fog file it names
+    are Mojang's for that biome. The fog file itself stays readable by `/fog`. A bare biome name in
+    `biomes_client.json` is the game's own biome, as `collectionsNamed` already read it.
+  - `lighting` and `atmospherics`: a file's whole settings body, by identifier. A copy is not read,
+    so it writes no overworld timeline and throws no End flash.
+- **Tests** mark an entry written here as Mojang's with `MojangCopy.<kind>.markForTest`, because no
+  test pack file may be Mojang's: `MojangCopyTest` (sounds, attachables, fog, lighting and
+  atmospherics), `PlayerDefinitionTest.aFieldCopiedFromMojangsPlayerIsLeftToJava` and
+  `MojangCopyGameTests`, which marks the test pack's `villager_v2` entry and reads the villager's
+  voice back.
+
 ## Releasing
 
 A pushed `v*` tag runs `.github/workflows/release.yml`, which builds the jars, makes the GitHub release and then runs `tools/release/modrinth.py` to publish each jar to Modrinth.
@@ -4343,6 +4386,7 @@ tools/checkall.sh            Every check, in the order that fails fastest
 tools/census/script.py       How much of the published script API this mod offers
 tools/scene/scene.py         Scenes run inside the game, with nobody at the keyboard
 tools/scene/zoom.py          One piece of a scene's picture, scaled up to look at
+tools/mojang/fingerprints.py The fingerprints of Mojang's own entries a pack may copy unchanged
 
 src/main/java/at/ioexception/mcaddon/
   pack/                      Discovery, manifests, dependency order

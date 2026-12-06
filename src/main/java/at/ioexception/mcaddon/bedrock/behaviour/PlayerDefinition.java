@@ -1,5 +1,6 @@
 package at.ioexception.mcaddon.bedrock.behaviour;
 
+import at.ioexception.mcaddon.bedrock.MojangCopy;
 import at.ioexception.mcaddon.mixin.FoodDataAccessor;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -9,6 +10,7 @@ import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.food.FoodData;
 
 import java.util.EnumMap;
+import java.util.HashMap;
 import java.util.LinkedHashSet;
 import java.util.Map;
 import java.util.Set;
@@ -24,7 +26,8 @@ import java.util.Set;
  * call site rather than applied once.
  *
  * A field the pack leaves out stays Java's own, so a pack that writes half a component keeps the
- * half it did not write.
+ * half it did not write. So does a field that says what Mojang's own player definition says, so a
+ * pack shipping a copy of that file changes only what it changed in it.
  */
 public final class PlayerDefinition {
     /** The identifier a pack has to write these on, because Bedrock ignores them anywhere else. */
@@ -99,7 +102,8 @@ public final class PlayerDefinition {
     private final Set<String> taken;
     private final boolean lunge;
 
-    private PlayerDefinition(Map<String, JsonObject> components) {
+    private PlayerDefinition(Map<String, JsonObject> written) {
+        Map<String, JsonObject> components = changed(written);
         hunger = attribute(components, "minecraft:player.hunger");
         saturation = attribute(components, "minecraft:player.saturation");
         exhaustion = attribute(components, "minecraft:player.exhaustion");
@@ -109,7 +113,23 @@ public final class PlayerDefinition {
         prices = prices(values);
         lunge = values != null && values.has("lunge");
         taken = new LinkedHashSet<>();
-        COMPONENTS.stream().filter(components::containsKey).forEach(taken::add);
+        COMPONENTS.stream().filter(written::containsKey).forEach(taken::add);
+    }
+
+    /**
+     * The six components with every field left out that says what Mojang's own player definition
+     * says, so a pack shipping a copy of Mojang's file to change one price changes that price alone.
+     */
+    private static Map<String, JsonObject> changed(Map<String, JsonObject> written) {
+        Map<String, JsonObject> changed = new HashMap<>();
+        COMPONENTS.stream().filter(written::containsKey).forEach(component -> {
+            JsonObject kept = new JsonObject();
+            written.get(component).entrySet().stream()
+                .filter(field -> !MojangCopy.PLAYER.leftToJava(component + " " + field.getKey(), field.getValue()))
+                .forEach(field -> kept.add(field.getKey(), field.getValue()));
+            changed.put(component, kept);
+        });
+        return changed;
     }
 
     /** Null unless the definition is the player's and writes at least one of the six components. */

@@ -7,6 +7,11 @@
 - Converted output is cached in `.mcaddon/` next to `addons/`. Deleting it costs one slower start.
 - `/mcaddon packs` lists what loaded, with the authors, licence and URL from the manifest's
   `metadata`, and the subpack that loaded.
+- Many packs ship a copy of one of Mojang's own files to change one entry of it. An entry for one of
+  the game's own mobs, items, biomes or the player that is the same as Mojang's own changes nothing,
+  as in Bedrock: the game keeps its own sounds, armour, fog, lighting and hunger. This covers the
+  mob entries of `sounds.json`, attachables, the fog a biome names, `lighting/`, `atmospherics/`
+  and each field of `entities/player.json`. `/mcaddon entities` lists such copies as left to Java.
 
 ## Example add-ons
 

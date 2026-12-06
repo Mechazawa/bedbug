@@ -29,6 +29,7 @@ import java.util.List;
 import java.util.Set;
 import java.util.Map;
 import java.util.TreeMap;
+import java.util.TreeSet;
 import java.util.concurrent.atomic.AtomicInteger;
 
 /**
@@ -45,6 +46,7 @@ public final class AddonEntities {
     private static final Map<String, String> DECLINED = new TreeMap<>();
     private static final Map<String, AtomicInteger> UNDECLARED = new TreeMap<>();
     private static final Map<String, AtomicInteger> UNKNOWN_BONES = new TreeMap<>();
+    private static final Set<String> MOJANG_COPIES = java.util.concurrent.ConcurrentHashMap.newKeySet();
     /** Per type, every trade table any of its declarations names, kept under the path it was read from. */
     private static final Map<EntityType<?>, Map<String, TradeTable>> TRADES = new LinkedHashMap<>();
     private static final Map<EntityType<?>, String> NAMESPACES = new LinkedHashMap<>();
@@ -210,6 +212,11 @@ public final class AddonEntities {
         UNKNOWN_BONES.computeIfAbsent(bone + " on " + mob, key -> new AtomicInteger()).incrementAndGet();
     }
 
+    /** An entry a pack copied unchanged out of one of Mojang's own files, which the game answers itself. */
+    public static void mojangCopy(String entry) {
+        MOJANG_COPIES.add(entry);
+    }
+
     public static List<String> answers() {
         List<String> lines = new ArrayList<>();
         section(lines, "Commands the packs' entities and blocks ran that the game declined:",
@@ -219,6 +226,8 @@ public final class AddonEntities {
         section(lines, "Bones clips played on the game's own mobs name that Java's model of the mob has no part"
             + " for. Bedrock's geometry of those mobs is not shipped here to check them against:",
             counted(UNKNOWN_BONES));
+        section(lines, "Entries the packs copy unchanged from Mojang's own files. Each matches Mojang's own,"
+            + " so it is left to Java:", new TreeSet<>(MOJANG_COPIES).stream().toList());
         return lines;
     }
 
