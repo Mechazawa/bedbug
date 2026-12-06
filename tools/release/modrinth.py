@@ -56,6 +56,17 @@ def minecraft_of(jar):
     return match.group(1) if match else None
 
 
+def prerelease(minecraft):
+    """Whether the build targets a snapshot, pre-release or release candidate, which Modrinth lists no game version for."""
+    properties = Path("versions") / minecraft / "gradle.properties"
+    if not properties.exists():
+        return False
+    for line in properties.read_text().splitlines():
+        if line.startswith("deps.minecraft="):
+            return "-" in line.split("=", 1)[1]
+    return False
+
+
 def sort_key(minecraft):
     return [int(part) for part in re.findall(r"\d+", minecraft)]
 
@@ -72,6 +83,9 @@ def main():
     for jar in args.jars:
         minecraft = minecraft_of(jar)
         if jar.name.endswith(("-sources.jar", "-dev.jar", "-javadoc.jar")) or minecraft is None:
+            continue
+        if prerelease(minecraft):
+            print(f"{jar}: built against a Minecraft pre-release, skipped")
             continue
         jars[minecraft] = jar
     if not jars:
