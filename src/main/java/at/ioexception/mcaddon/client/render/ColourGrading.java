@@ -133,12 +133,25 @@ public final class ColourGrading {
                 for (int z = 0; z < 6; z++) {
                     float weight = weightY * weight(quartZ - baseZ, z);
                     if (weight <= 0) continue;
-                    blend.add(of(level.getNoiseBiome(baseX - 2 + x, baseY - 2 + y, baseZ - 2 + z)), weight);
+                    blend.add(of(biomeOf(level, baseX - 2 + x, baseY - 2 + y, baseZ - 2 + z)), weight);
                 }
             }
         }
         current = blend.result();
         return current;
+    }
+
+    /**
+     * The biome of one cell four blocks a side. 26.4 keeps a biome per block rather than per cell, so
+     * the block in the middle of the cell answers for it there.
+     */
+    private static net.minecraft.core.Holder<net.minecraft.world.level.biome.Biome> biomeOf(ClientLevel level,
+        int quartX, int quartY, int quartZ) {
+        //? if >=26.4 {
+        /*return level.getBiome(quartX * 4 + 2, quartY * 4 + 2, quartZ * 4 + 2);
+        *///?} else {
+        return level.getNoiseBiome(quartX, quartY, quartZ);
+        //?}
     }
 
     private static float weight(double past, int index) {

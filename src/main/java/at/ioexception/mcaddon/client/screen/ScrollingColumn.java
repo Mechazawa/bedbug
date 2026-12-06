@@ -133,13 +133,21 @@ final class ScrollingColumn {
 
     /** Drawn before the column's widgets: everything after it is cut to the window. */
     Renderable clip() {
+        //? if >=26.4 {
+        /*return graphics -> graphics.enableScissor(left, top, barLeft() + BAR_WIDTH, bottom);
+        *///?} else {
         return (graphics, mouseX, mouseY, partialTick) ->
             graphics.enableScissor(left, top, barLeft() + BAR_WIDTH, bottom);
+        //?}
     }
 
     /** Drawn after the column's widgets: ends the cut and draws the scroll bar when there is one. */
     Renderable unclip() {
+        //? if >=26.4 {
+        /*return graphics -> {
+        *///?} else {
         return (graphics, mouseX, mouseY, partialTick) -> {
+        //?}
             graphics.disableScissor();
             if (furthest() == 0) return;
 

@@ -152,7 +152,7 @@ public final class PackFeatureClientGameTest implements FabricClientGameTest {
     }
 
     private static BlockPos surfaceAt(ServerLevel overworld, int x, int z) {
-        return new BlockPos(x, overworld.getChunkSource().getGenerator().getBaseHeight(x, z,
+        return new BlockPos(x, overworld.getChunkSource().getGenerator().getFirstFreeHeight(x, z,
             Heightmap.Types.WORLD_SURFACE_WG, overworld, overworld.getChunkSource().randomState()), z);
     }
 

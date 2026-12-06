@@ -6,6 +6,7 @@ import net.minecraft.core.registries.BuiltInRegistries;
 
 import java.util.IdentityHashMap;
 import java.util.List;
+import java.util.concurrent.CopyOnWriteArrayList;
 
 /**
  * Adds entries to the built-in registries an add-on writes into, frozen or not.
@@ -20,10 +21,10 @@ import java.util.List;
  * already holds stays what it was.
  */
 public final class RegistryEdits {
-    /** Every built-in registry an add-on's objects go into. */
-    private static final List<Registry<?>> WRITTEN = List.of(BuiltInRegistries.SOUND_EVENT,
-        BuiltInRegistries.PARTICLE_TYPE, BuiltInRegistries.ENTITY_TYPE, BuiltInRegistries.BLOCK,
-        BuiltInRegistries.ITEM);
+    /** Every built-in registry an add-on's objects go into, the client's own included once it starts. */
+    private static final List<Registry<?>> WRITTEN = new CopyOnWriteArrayList<>(List.of(
+        BuiltInRegistries.SOUND_EVENT, BuiltInRegistries.PARTICLE_TYPE, BuiltInRegistries.ENTITY_TYPE,
+        BuiltInRegistries.BLOCK, BuiltInRegistries.ITEM));
 
     /** The registries whose values ask for their holder as they are constructed. */
     private static final List<Registry<?>> INTRUSIVE = List.of(BuiltInRegistries.ENTITY_TYPE,
@@ -80,6 +81,14 @@ public final class RegistryEdits {
         }
         *///?}
         if (failure != null) throw failure;
+    }
+
+    /**
+     * Lets {@link #adding} write into one more registry. A client adds the registries of its own that
+     * an add-on's renderers go into, which a dedicated server does not have.
+     */
+    public static void alsoWrites(Registry<?> registry) {
+        if (!WRITTEN.contains(registry)) WRITTEN.add(registry);
     }
 
     /** Whether the calling thread may write into `registry` although it is frozen. */

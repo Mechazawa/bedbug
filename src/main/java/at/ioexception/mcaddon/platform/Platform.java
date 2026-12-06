@@ -2364,9 +2364,66 @@ public final class Platform {
         *///?}
     }
 
+    //? if >=26.4 {
+    /*private static final java.util.Map<Identifier, MadeImage> MADE_IMAGES = new java.util.HashMap<>();
+
+    /^*
+     * An image the client made while the game runs, with the texture uploaded from it. From 26.4 the
+     * texture manager never closes a texture it was handed, so its owner does.
+     ^/
+    private record MadeImage(com.mojang.blaze3d.platform.NativeImage pixels,
+        net.minecraft.client.renderer.texture.TextureResources texture) {
+        private void close() {
+            texture.close();
+            pixels.close();
+        }
+    }
+    *///?}
+
+    /**
+     * Hands the client an image it draws from by that id, in place of whatever the id named. The
+     * texture keeps the image. 1.21.5 gave a texture a label to be known by in debugging, and 26.4
+     * replaced the dynamic texture with a provider over a texture uploaded once.
+     */
+    public static void registerImage(Identifier id, com.mojang.blaze3d.platform.NativeImage image) {
+        net.minecraft.client.renderer.texture.TextureManager textures =
+            net.minecraft.client.Minecraft.getInstance().getTextureManager();
+        //? if >=26.4 {
+        /*net.minecraft.client.renderer.texture.TextureResources texture =
+            net.minecraft.client.renderer.texture.TextureResources.from2dImage(id::toString, image);
+        textures.registerProvider(id, new net.minecraft.client.renderer.texture.ExternalTextureProvider(texture));
+        java.util.Optional.ofNullable(MADE_IMAGES.put(id, new MadeImage(image, texture))).ifPresent(MadeImage::close);
+        *///?} elif >=1.21.5 {
+        textures.register(id, new net.minecraft.client.renderer.texture.DynamicTexture(id::toString, image));
+        //?} else {
+        /*textures.register(id, new net.minecraft.client.renderer.texture.DynamicTexture(image));
+        *///?}
+    }
+
+    /** Forgets an image {@link #registerImage} handed the client, and frees it. */
+    public static void releaseImage(Identifier id) {
+        net.minecraft.client.Minecraft.getInstance().getTextureManager().release(id);
+        //? if >=26.4 {
+        /*java.util.Optional.ofNullable(MADE_IMAGES.remove(id)).ifPresent(MadeImage::close);
+        *///?}
+    }
+
+    /** The pixels of an image {@link #registerImage} handed the client, or null where the id names none. */
+    public static com.mojang.blaze3d.platform.NativeImage madeImage(Identifier id) {
+        //? if >=26.4 {
+        /*return java.util.Optional.ofNullable(MADE_IMAGES.get(id)).map(MadeImage::pixels).orElse(null);
+        *///?} else {
+        return net.minecraft.client.Minecraft.getInstance().getTextureManager().getTexture(id)
+            instanceof net.minecraft.client.renderer.texture.DynamicTexture made ? made.getPixels() : null;
+        //?}
+    }
+
     /** Draws a layer of this mod's own over everything the heads-up display draws, every frame. */
     public static void drawOverHud(Identifier id, java.util.function.Consumer<Painter> layer) {
-        //? if >=26 {
+        //? if >=26.4 {
+        /*net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry.addLast(id, graphics ->
+            layer.accept(painter(graphics)));
+        *///?} elif >=26 {
         net.fabricmc.fabric.api.client.rendering.v1.hud.HudElementRegistry.addLast(id, (graphics, delta) ->
             layer.accept(painter(graphics)));
         //?} else {
@@ -2378,7 +2435,20 @@ public final class Platform {
     /** Something a screen draws among its widgets through a painter. */
     public static net.minecraft.client.gui.components.Renderable renderable(
         java.util.function.Consumer<Painter> layer) {
+        //? if >=26.4 {
+        /*return graphics -> layer.accept(painter(graphics));
+        *///?} else {
         return (graphics, mouseX, mouseY, delta) -> layer.accept(painter(graphics));
+        //?}
+    }
+
+    /**
+     * Adds something a screen draws among its widgets, in the order it is added. 26.4 took the
+     * screen's own method for it away.
+     */
+    public static void addRenderable(net.minecraft.client.gui.screens.Screen screen,
+        net.minecraft.client.gui.components.Renderable renderable) {
+        ((at.ioexception.mcaddon.mixin.ScreenAccessor) screen).mcaddon$renderables().add(renderable);
     }
 
     //? if >=26 {
@@ -2410,12 +2480,35 @@ public final class Platform {
                 graphics.text(net.minecraft.client.Minecraft.getInstance().font, line, left, top, argb, true);
             }
 
+            /**
+             * 26.4 reads the point looked at from the pointer alone, so the turns the inventory works
+             * out from it are worked out here.
+             */
             @Override
             public void entity(LivingEntity entity, int left, int top, int right, int bottom, int size,
                 float lookX, float lookY) {
+                //? if >=26.4 {
+                /*float across = (float) Math.atan(-lookX / 40F) * 20F;
+                float down = (float) Math.atan(-lookY / 40F) * 20F;
+                org.joml.Quaternionf tilt = new org.joml.Quaternionf().rotateX(down * (float) (Math.PI / 180));
+                net.minecraft.client.renderer.entity.state.LivingEntityRenderState state =
+                    (net.minecraft.client.renderer.entity.state.LivingEntityRenderState)
+                        net.minecraft.client.Minecraft.getInstance().getEntityRenderDispatcher()
+                            .getRenderer(entity).createRenderState(entity, 1F);
+                state.shadowPieces.clear();
+                state.outlineColor = 0;
+                state.bodyRot = 180F + across;
+                state.yRot = across;
+                state.xRot = state.pose == net.minecraft.world.entity.Pose.FALL_FLYING ? 0F : -down;
+                state.boundingBoxHeight /= state.scale;
+                state.scale = 1F;
+                graphics.entity(state, size, new org.joml.Vector3f(0F, state.boundingBoxHeight / 2F + 0.0625F, 0F),
+                    new org.joml.Quaternionf().rotateZ((float) Math.PI).mul(tilt), tilt, left, top, right, bottom);
+                *///?} else {
                 net.minecraft.client.gui.screens.inventory.InventoryScreen.extractEntityInInventoryFollowsMouse(
                     graphics, left, top, right, bottom, size, 0.0625F,
                     (left + right) / 2F + lookX, (top + bottom) / 2F + lookY, entity);
+                //?}
             }
 
             @Override
@@ -2482,16 +2575,42 @@ public final class Platform {
     }
 
     /**
+     * Tells the client how to draw one entity type. From 26.4 the renderers are a registry of the
+     * client's own, frozen once the client has started, and Fabric's registry of them is gone.
+     */
+    public static <T extends net.minecraft.world.entity.Entity> void registerEntityRenderer(
+        net.minecraft.world.entity.EntityType<T> type,
+        net.minecraft.client.renderer.entity.EntityRendererProvider<T> provider) {
+        //? if >=26.4 {
+        /*at.ioexception.mcaddon.registry.RegistryEdits.alsoWrites(
+            net.minecraft.client.core.registries.BuiltInClientRegistries.ENTITY_RENDERER);
+        at.ioexception.mcaddon.registry.RegistryEdits.adding(() ->
+            net.minecraft.client.renderer.entity.EntityRenderers.register(
+                net.minecraft.client.core.registries.BuiltInClientRegistries.ENTITY_RENDERER, type, provider));
+        *///?} else {
+        net.fabricmc.fabric.api.client.rendering.v1.EntityRendererRegistry.register(type, provider);
+        //?}
+    }
+
+    /**
      * Tells the client how to make one kind of particle.
      *
      * Fabric renamed both the registry and the sprite set it hands over in 26, and the sprite set is
-     * the game's own interface in both, so only the name of the registry differs here.
+     * the game's own interface in both, so only the name of the registry differs here. From 26.4
+     * Fabric writes the provider into a registry of the client's own, frozen once the client has
+     * started.
      */
     public static void registerParticle(net.minecraft.core.particles.SimpleParticleType type,
         java.util.function.Function<net.minecraft.client.particle.SpriteSet,
             net.minecraft.client.particle.ParticleProvider<net.minecraft.core.particles.SimpleParticleType>>
             provider) {
-        //? if >=26 {
+        //? if >=26.4 {
+        /*at.ioexception.mcaddon.registry.RegistryEdits.alsoWrites(
+            net.minecraft.client.core.registries.BuiltInClientRegistries.PARTICLE_PROVIDER);
+        at.ioexception.mcaddon.registry.RegistryEdits.adding(() ->
+            net.fabricmc.fabric.api.client.particle.v1.ParticleProviderRegistry.getInstance()
+                .register(type, provider::apply));
+        *///?} elif >=26 {
         net.fabricmc.fabric.api.client.particle.v1.ParticleProviderRegistry.getInstance()
             .register(type, provider::apply);
         //?} else {
@@ -3105,7 +3224,40 @@ public final class Platform {
         //?}
     }
 
-    //? if >=26.3 {
+    //? if >=26.4 {
+    /*/^*
+     * A pipeline drawing one screen covering triangle from no vertices, reading one texture and one
+     * uniform block. 26.4 moved the pipeline back to `com.mojang.blaze3d.pipeline`, and a render
+     * pass names the layout of its attachments.
+     ^/
+    public static com.mojang.blaze3d.pipeline.RenderPipeline screenPipeline(Identifier location,
+        Identifier fragmentShader, String sampler, String uniformBlock) {
+        return com.mojang.blaze3d.pipeline.RenderPipeline.builder()
+            .withLocation(location)
+            .withVertexShader(Identifier.withDefaultNamespace("core/screenquad"))
+            .withFragmentShader(fragmentShader)
+            .withBindGroupLayout(com.mojang.renderpearl.api.pipeline.BindGroupLayout.builder()
+                .withUniform(sampler, com.mojang.renderpearl.api.pipeline.UniformType.COMBINED_IMAGE_SAMPLER)
+                .withUniform(uniformBlock, com.mojang.renderpearl.api.pipeline.UniformType.UNIFORM_BUFFER)
+                .build())
+            .withDepthStencilState(java.util.Optional.empty())
+            .withCull(false)
+            .withColorTargetState(com.mojang.renderpearl.api.pipeline.ColorTargetState.DEFAULT)
+            .withPrimitiveTopology(com.mojang.renderpearl.api.pipeline.PrimitiveTopology.TRIANGLES)
+            .build();
+    }
+
+    public static com.mojang.renderpearl.api.commands.RenderPass screenPass(
+        com.mojang.renderpearl.api.commands.CommandEncoder encoder, java.util.function.Supplier<String> label,
+        com.mojang.renderpearl.api.textures.GpuTextureView colour) {
+        return encoder.createRenderPass(label, net.minecraft.client.renderer.RenderPassLayouts.COLOR_ONLY, colour,
+            java.util.Optional.empty());
+    }
+
+    public static void drawScreenTriangle(com.mojang.renderpearl.api.commands.RenderPass pass) {
+        pass.draw(3, 1, 0, 0);
+    }
+    *///?} elif >=26.3 {
     /*/^*
      * A pipeline drawing one screen covering triangle from no vertices, reading one texture and one
      * uniform block. 26.3 moved the device API into a package of its own and declares a sampler as
