@@ -13,18 +13,12 @@ import net.fabricmc.fabric.api.biome.v1.BiomeModifications;
 import net.fabricmc.fabric.api.biome.v1.BiomeSelectionContext;
 import net.fabricmc.fabric.api.biome.v1.BiomeSelectors;
 import net.fabricmc.fabric.api.biome.v1.ModificationPhase;
-import net.fabricmc.fabric.api.biome.v1.NetherBiomes;
-import net.fabricmc.fabric.api.biome.v1.TheEndBiomes;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceKey;
-import net.minecraft.world.level.biome.Biome;
-import net.minecraft.world.level.biome.Climate;
 import net.minecraft.world.level.levelgen.GenerationStep;
 import net.minecraft.world.level.levelgen.placement.PlacedFeature;
 
-import java.util.HashMap;
 import java.util.List;
-import java.util.Map;
 import java.util.function.Predicate;
 
 /**
@@ -37,18 +31,11 @@ import java.util.function.Predicate;
  * rule's Bedrock biome filter becomes that predicate, which is the same shape a spawn rule already
  * takes here.
  *
- * A biome a pack adds reaches the nether and the end through calls of the same kind, each of which
- * puts one more entry in the list that world already searches. A biome stating
- * `minecraft:replace_biomes` takes a share of the vanilla biomes it names, through
- * `BiomeReplacements`.
+ * A biome a pack adds generates only where its `minecraft:replace_biomes` takes a share of the
+ * vanilla biomes it names, through `BiomeReplacements`, in the overworld and the nether alike.
+ * Bedrock offers a pack's biome no other way into a world and no way into the end.
  */
 public final class AddonWorldgen {
-    /** The weight an end biome is offered at, which Bedrock states nowhere. */
-    private static final double END_WEIGHT = 1.0;
-
-    /** The nether and end biomes handed to Fabric, against the namespace of the add-on they came from. */
-    private static final Map<ResourceKey<Biome>, String> PLACED = new HashMap<>();
-
     private AddonWorldgen() {
     }
 
@@ -82,7 +69,11 @@ public final class AddonWorldgen {
 
                 declared.forEach(BiomeDefinition::report);
                 features.forEach(FeatureDefinition::report);
-                declared.forEach(biome -> place(biome, converted.namespace()));
+                declared.forEach(biome -> {
+                    Names.Identifier id = Names.split(biome.identifier(), converted.namespace());
+                    BiomeReplacements.declare(ResourceKey.create(Registries.BIOME,
+                        Platform.id(id.namespace(), id.path())), biome.replacements());
+                });
                 attached.forEach(rule -> attach(rule, converted.namespace()));
                 biomes += declared.size();
                 rules += attached.size();
@@ -114,53 +105,6 @@ public final class AddonWorldgen {
         for (int index = 0; index < count; index++) {
             AddonEntities.unsupported("behaviour pack " + directory + " (needs 1.21 or newer)");
         }
-    }
-
-    /**
-     * Puts one biome where its own tags and its `minecraft:replace_biomes` say it belongs.
-     *
-     * The nether and the end each take a biome through a call of its own, which adds the biome to
-     * the list that world already searches and leaves everything else in it alone. Bedrock places a
-     * pack's biome in the overworld only through `minecraft:replace_biomes`, which takes a share of
-     * vanilla biomes, so an overworld biome stating none is left out of the overworld as Bedrock
-     * leaves it out.
-     */
-    private static void place(BiomeDefinition biome, String namespace) {
-        Names.Identifier id = Names.split(biome.identifier(), namespace);
-        ResourceKey<Biome> key =
-            ResourceKey.create(Registries.BIOME, Platform.id(id.namespace(), id.path()));
-        float[][] bands = biome.climate();
-
-        switch (biome.world()) {
-            case "nether" -> {
-                PLACED.put(key, namespace);
-                NetherBiomes.addNetherBiome(key, Climate.parameters(
-                    band(bands[0]), band(bands[1]), band(bands[2]), band(bands[3]),
-                    band(bands[4]), band(bands[5]), bands[6][0]));
-            }
-            case "end" -> {
-                PLACED.put(key, namespace);
-                TheEndBiomes.addHighlandsBiome(key, END_WEIGHT);
-            }
-            default -> { }
-        }
-        BiomeReplacements.declare(key, biome.replacements());
-    }
-
-    /**
-     * Whether `key` is a nether or end biome of an add-on outside the active set.
-     *
-     * Fabric holds every biome handed to it for the life of the process and resolves each one as a
-     * world builds its nether and end, so a world whose data packs lack such a biome would fail to
-     * load. The mixins on Fabric's lists ask this to leave those biomes out.
-     */
-    public static boolean isDormant(ResourceKey<Biome> key) {
-        String namespace = PLACED.get(key);
-        return namespace != null && !ActiveAddons.isActive(namespace);
-    }
-
-    private static Climate.Parameter band(float[] bounds) {
-        return Climate.Parameter.span(bounds[0], bounds[1]);
     }
 
     /**

@@ -41,8 +41,9 @@ import java.util.stream.Collectors;
 
 /**
  * The biomes the test pack declares generate in a normal world. `tp:glade` takes half of the plains
- * through its `minecraft:replace_biomes`. The nether biomes reach a player standing in them as the
- * pack painted them, and are where the pack's spawn rule puts its entity.
+ * through its `minecraft:replace_biomes`, and `tp:cinder_wastes` and `tp:soot_fields` take shares of
+ * the nether's biomes the same way. The nether biomes reach a player standing in them as the pack
+ * painted them, and are where the pack's spawn rule puts its entity.
  *
  * `tp:soot_fields` is painted by a `biomes/*.client_biome.json` and `tp:cinder_wastes` by an entry in
  * `biomes_client.json`, so the two shapes a resource pack writes a biome in each reach a client. What
@@ -72,6 +73,12 @@ public final class PackBiomeClientGameTest implements FabricClientGameTest {
     /** Under the nether's roof and well above its lava sea. */
     private static final int ARENA_Y = 100;
     private static final int ARENA_HALF = 8;
+
+    /**
+     * How far round where the search landed an arena is looked for. A replacement takes only part
+     * of each biome it names, so the nearest patch can be narrower than an arena.
+     */
+    private static final int ARENA_SEARCH = 192;
 
     /** How far from the arena the player waits; nothing spawns within 24 blocks of a player. */
     private static final int PLAYER_OFFSET = 40;
@@ -143,7 +150,7 @@ public final class PackBiomeClientGameTest implements FabricClientGameTest {
         if (found == null) return null;
 
         BlockPos near = found.getFirst().atY(ARENA_Y);
-        for (int reach = 0; reach <= 64; reach += 8) {
+        for (int reach = 0; reach <= ARENA_SEARCH; reach += 8) {
             for (int dx = -reach; dx <= reach; dx += 8) {
                 for (int dz = -reach; dz <= reach; dz += 8) {
                     BlockPos centre = near.offset(dx, 0, dz);

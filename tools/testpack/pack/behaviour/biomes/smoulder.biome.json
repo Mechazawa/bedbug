@@ -1,0 +1,26 @@
+{
+  "format_version": "1.26.0",
+  "minecraft:biome": {
+    "description": {
+      "identifier": "tp:smoulder"
+    },
+    "components": {
+      "minecraft:climate": {
+        "downfall": 0.0,
+        "temperature": 2.0
+      },
+      "minecraft:multinoise_generation_rules": {
+        "target_temperature": 0.0,
+        "target_humidity": 0.0,
+        "target_altitude": 0.0,
+        "target_weirdness": 0.0,
+        "weight": 0.0
+      },
+      "minecraft:tags": {
+        "tags": [
+          "nether"
+        ]
+      }
+    }
+  }
+}

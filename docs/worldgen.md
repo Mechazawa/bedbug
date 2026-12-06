@@ -2,16 +2,16 @@
 
 ## Biomes
 
-- A biome whose tags put it in the nether or the end is added to that dimension's biome list, so it
-  generates in an ordinary world. Its climate and tags place it in Java's climate space.
-- `minecraft:replace_biomes` places a biome in the overworld, and from Bedrock 1.26.0 in the nether
-  too. It takes the share `amount` of each vanilla biome in `targets`, in patches. A higher
+- `minecraft:replace_biomes` is the only way a pack's biome generates, as in Bedrock. It places a
+  biome in the overworld, and from Bedrock 1.26.0 in the nether too. It takes the share `amount` of each vanilla biome in `targets`, in patches. A higher
   `noise_frequency_scale` makes smaller patches: at 1 a patch is about 256 blocks across. Where two
   biomes replace the same target, each takes its own patches and the lower roll wins where they meet.
   The land keeps the shape of the biome it replaced.
-- A pack biome with no `minecraft:replace_biomes` does not generate in the overworld, as in Bedrock.
-  `minecraft:overworld_generation_rules` is Bedrock's placement from before 1.18 and does nothing for
-  a pack's biome in either edition.
+- A pack biome with no `minecraft:replace_biomes` does not generate, as in Bedrock.
+  `minecraft:overworld_generation_rules` and `minecraft:multinoise_generation_rules` are Bedrock's
+  older placement and do nothing for a pack's biome in either edition.
+- A pack biome never generates in the end. Bedrock's replacements name only the overworld and the
+  nether, and its end is one biome.
 - A converted biome starts with no carvers, features or spawns. The pack's `feature_rules/` and
   `spawn_rules/` fill it. A biome with neither generates as bare terrain, with no caves.
 
