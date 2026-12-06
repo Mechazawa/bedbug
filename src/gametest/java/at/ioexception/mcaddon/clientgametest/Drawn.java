@@ -27,6 +27,15 @@ public final class Drawn {
         return SPRITES.getOrDefault(sprite, 0L);
     }
 
+    public static void recordPiece(String piece) {
+        SPRITES.merge("piece:" + piece, 1L, Long::sum);
+    }
+
+    /** How many frames handed a piece drawn through an overlay of its own, such as `chat`, to be drawn. */
+    public static long piece(String piece) {
+        return times("piece:" + piece);
+    }
+
     public static void recordEntity() {
         ENTITIES.incrementAndGet();
     }

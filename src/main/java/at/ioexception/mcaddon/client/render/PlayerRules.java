@@ -1,5 +1,6 @@
 package at.ioexception.mcaddon.client.render;
 
+import at.ioexception.mcaddon.bedrock.ui.HudPiece;
 import at.ioexception.mcaddon.platform.Platform;
 import at.ioexception.mcaddon.server.BedrockRules;
 import at.ioexception.mcaddon.util.Json;
@@ -40,12 +41,12 @@ public final class PlayerRules {
         if (player == null || client.level == null) return;
 
         int top = PaperDoll.shown() ? TOP + PaperDoll.PADDING : TOP;
-        if (on(BedrockRules.SHOW_COORDINATES, false)) {
+        if (on(BedrockRules.SHOW_COORDINATES, false) && !PackHudText.hides(HudPiece.PLAYER_POSITION)) {
             BlockPos at = player.blockPosition();
             painter.text("Position: " + at.getX() + ", " + at.getY() + ", " + at.getZ(), LEFT, top, WHITE);
             top += LINE;
         }
-        if (on(BedrockRules.SHOW_DAYS_PLAYED, false)) {
+        if (on(BedrockRules.SHOW_DAYS_PLAYED, false) && !PackHudText.hides(HudPiece.DAYS_PLAYED)) {
             painter.text("Days played: " + Platform.dayTime(client.level) / DAY, LEFT, top, WHITE);
         }
     }

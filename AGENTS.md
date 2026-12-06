@@ -3078,6 +3078,41 @@ buttons. It sends a `tp_banner:` title and a `tp_tally:` action bar and reads th
 places and Java's own hidden title and action bar back, then a plain one of each. The pack side is
 `tools/testpack/pack/resources/ui/`.
 
+**A pack hides a piece of the display Java draws, and nothing else of it is followed.** Counted over
+the `ui/` files of about a hundred public packs on GitHub, `hud_screen.json` is the file packs change
+most, then `settings_screen`, `inventory_screen`, `pause_screen`, `start_screen`, `play_screen`,
+`chest_screen`, `chat_screen`, `server_form` and `scoreboards`. Inside `hud_screen` they restyle or
+hide the item name, the sidebar, the hotbar, the title and action bar, the boss bars, the chat and the
+paper doll, mostly through `"ignored": true`, `"visible": false`, an `alpha` of nothing, a `remove`
+modification and keys naming a control by its path (`root_panel/chat_stack/chat_panel`).
+`bedrock/ui/HudPiece` names each piece Java draws with the chain of Bedrock's own entries from a
+control a pack can name down to it, read off the desktop layout of Mojang's `hud_screen.json`,
+`scoreboards.json` and `hud_crosshair_overlay.json` in bedrock-samples. `HudUi.hides(piece)` walks
+each chain: an entry a pack removed, replaced or left out of a restated `controls` list
+(`UiDefinitions.entry`), or one that its definition, its path key or the entry itself makes ignored,
+not visible or of an alpha of nothing (bindings included, so a title can hide it), hides the piece.
+Decided here: a piece Bedrock reaches by several entries (the two horse heart and air bubble
+renderers, the full and empty experience bar) is hidden only when all of them are, because Java
+draws it as one thing; the touch and pocket layouts are not followed. `PackHudText.hides` caches the
+answer per title state; `PlayerHud.hides` asks it beside `/hud`, and `HudMixin` asks it for the boss
+bars, the sidebar, the vignette and the chat, which stays drawn while the chat screen is open because
+Bedrock's chat screen is a screen of its own. `PlayerRules` leaves out the coordinates and the day
+count a pack hides. Any other change to a piece's own definition (a texture, a shadow, an offset) is
+reported by `UiDefinitions.report`, because Java draws the piece with its own sprites.
+
+The other screens stay reported. Java draws its inventory, chest, pause, title, settings and chat
+screens with widget classes of their own, laid out by code, whose widgets do not stand for the
+controls of Bedrock's screens: a re-layout or a hidden control there names a Bedrock control Java has
+no counterpart for, or one whose position Java computes. A title-keyed chest layout (a pack switching
+`chest_screen` by a word in the container's name) would also need Java's slots moved to where the
+pack's grids put them, which was seen in one of nine sampled chest files.
+
+`HudPieceTest` reads every technique back from in-memory packs, and `PackHudPiecesClientGameTest`
+sets the title the test pack's `hud_screen.json`, `scoreboards.json` and `hud_crosshair_overlay.json`
+hide the hearts, the hotbar, the crosshair, the boss bars, the chat, the sidebar and the coordinates
+for, and reads each back through its sprite, through `HudPieceDrawMixin` counting the overlays the
+display hands its boss bars, chat and sidebar to, and through the coordinates' line of text.
+
 **A data value on an id with no variants is ignored.** `DataValues.ignoresData` is true for a vanilla
 id that is not in `FAMILIES` and not in `READS_DATA`. Mojang's own files write one on `piston`,
 `dispenser` and `mangrove_planks` in recipes and on `birch_log:2` in the wandering trader's table,

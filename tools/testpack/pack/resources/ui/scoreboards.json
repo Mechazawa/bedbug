@@ -1,0 +1,15 @@
+{
+  // The scoreboard sidebar is hidden while the title is "tp_bare".
+  "namespace": "scoreboard",
+
+  "scoreboard_sidebar": {
+    "bindings": [
+      { "binding_name": "#hud_title_text_string" },
+      {
+        "binding_type": "view",
+        "source_property_name": "(not (#hud_title_text_string = 'tp_bare'))",
+        "target_property_name": "#visible"
+      }
+    ]
+  }
+}
