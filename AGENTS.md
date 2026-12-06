@@ -3318,6 +3318,14 @@ first standing place; 0, the default, checks every place in one tick and picks t
   `coefficient_of_restitution` sends a landing particle back up at that share of the speed it came
   down at; a horizontal collision stops that axis, as Java's move does.
 
+- The three `emitter_transform_*` modes lay the quad in that plane of the emitter's transform, its
+  face towards the positive third axis (`AddonParticle.lay`). Mojang's particle documentation says
+  only that the billboard plane matches the transform's plane, so which side faces out is decided
+  here. The transform is the world's, turned by the entity's body yaw where the emitter's
+  `emitter_local_space` has `position` and `rotation`, the same turn `carry` applies; a locator's
+  own orientation is not used. `ParticleClientGameTest.planes` reads the three planes back from a
+  camera looking away from every axis, and `turned` reads `tp:tether_plane` on the turned flare.
+
 ## Molang in entity components and events
 
 `tp:abacus` carries the Molang a behaviour pack writes into components and events, and

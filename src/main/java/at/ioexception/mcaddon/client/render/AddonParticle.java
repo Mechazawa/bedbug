@@ -142,7 +142,7 @@ public class AddonParticle extends SingleQuadParticle {
         if (beyondKillPlane() || inWrongBlock()) remove();
     }
 
-    /** Puts the particle in an entity's space, from where the entity stands and faces now. */
+        /** Puts the particle in an entity's space, from where the entity stands and faces now. */
     void carriedBy(AddonEmitters.Space space) {
         this.space = space;
         this.anchorWas = space.anchor().get();
@@ -483,8 +483,7 @@ public class AddonParticle extends SingleQuadParticle {
      * aiming modes are supplied here instead of being turned into one of them: `direction_x`,
      * `direction_y` and `direction_z` put the named local axis along the particle's direction and
      * `lookat_direction` stands the quad up along it while still turning its face to the camera.
-     * The three `emitter_transform_*` modes are reported, because the emitter's own transform is not
-     * carried on to the particles it made.
+     * The three `emitter_transform_*` modes lay the quad in a plane of the emitter's transform.
      */
     @Override
     public FacingCameraMode getFacingCameraMode() {
@@ -498,7 +497,7 @@ public class AddonParticle extends SingleQuadParticle {
         at.ioexception.mcaddon.bedrock.particle.FacingCameraMode mode = billboard == null
             ? at.ioexception.mcaddon.bedrock.particle.FacingCameraMode.ROTATE_XYZ : billboard.facing();
 
-        if (aim(store, mode, partialTick)) return;
+        if (aim(store, mode, partialTick) || lay(store, mode)) return;
         if (mode == at.ioexception.mcaddon.bedrock.particle.FacingCameraMode.ROTATE_Y
             || mode == at.ioexception.mcaddon.bedrock.particle.FacingCameraMode.LOOKAT_Y) {
             FacingCameraMode.LOOKAT_Y.setRotation(store, camera, partialTick);
@@ -532,6 +531,26 @@ public class AddonParticle extends SingleQuadParticle {
             case LOOKAT_DIRECTION -> set(store, new Vector3f(direction).cross(made), direction, made);
             default -> false;
         };
+    }
+
+    /**
+     * Lays the quad, which Java draws in its own XY plane, in the plane of the emitter's transform an
+     * `emitter_transform_*` mode names, its face towards the positive third axis. The emitter's
+     * transform is the world's, turned by the entity's body where the emitter's `emitter_local_space`
+     * turns with it. False for any other mode.
+     */
+    private boolean lay(Quaternionf store, at.ioexception.mcaddon.bedrock.particle.FacingCameraMode mode) {
+        Quaternionf plane = switch (mode) {
+            case EMITTER_TRANSFORM_XY -> new Quaternionf();
+            case EMITTER_TRANSFORM_XZ -> new Quaternionf().rotationX((float) -Math.PI / 2);
+            case EMITTER_TRANSFORM_YZ -> new Quaternionf().rotationY((float) Math.PI / 2);
+            default -> null;
+        };
+        if (plane == null) return false;
+
+        float turn = space != null && space.turns() ? (float) -Math.toRadians(space.yaw()) : 0f;
+        store.rotationY(turn).mul(plane);
+        return true;
     }
 
     /** A rotation whose local x, y and z axes are the three unit vectors given, in that order. */

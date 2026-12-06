@@ -19,6 +19,7 @@
         "loose": "tp:wake_loose",
         "glow": "tp:glow",
         "tether": "tp:tether",
+        "plane": "tp:tether_plane",
         "fling": "tp:fling"
       },
       "animations": {

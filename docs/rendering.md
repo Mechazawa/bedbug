@@ -113,6 +113,8 @@ Each texel has both broad faces and a side where its neighbour is clear. The mes
 - A Bedrock id for a vanilla effect shows the Java effect.
 - Facing modes: to the camera on all axes, about the vertical axis, or along the particle's
   direction, stated or taken from velocity above a threshold.
+- `emitter_transform_xy`, `_xz` and `_yz` lay the particle in that plane of its emitter. An emitter
+  whose `emitter_local_space` turns with its entity turns the plane with the entity's body.
 
 ## Subpacks
 
@@ -157,8 +159,7 @@ From 26, a resource pack's colour grading is drawn over the world, before the HU
 ## What does not work
 
 - A material pass that only writes a stencil mask is left out.
-- Particle facing modes `emitter_transform_xy`, `_xz` and `_yz` face the camera and are reported.
-  On 1.20.1 the four direction modes also face the camera.
+- On 1.20.1 the four direction modes and the three `emitter_transform_` modes face the camera.
 - `effect_emitter_count` and `effect_particle_count` during entity drawing are reported. The
   `total_` counts work.
 - `bone_orientation_matrix` returns a matrix, which is reported. Mojang does not say what its
