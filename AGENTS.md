@@ -2124,8 +2124,8 @@ target's colour aside and draws one triangle back over it through
 as the client starts so the shader manager compiles it with the game's own. `Platform.screenPipeline`,
 `screenPass` and `drawScreenTriangle` hold what 26.1.2 and 26.2 spell differently. Before 26 the pass
 draws nothing and the conversion names every grading file. The arithmetic is Bedrock's
-`ColorPostProcessing` fragment shader (veka0/mcbe-shader-codebase) with its tone mapper off and the
-average luminance at its fixed 0.18, and `bedrock.grading.GradeUniforms.grade` is the same arithmetic
+`ColorPostProcessing` fragment shader (veka0/mcbe-shader-codebase) with the average luminance at its
+fixed 0.18, and `bedrock.grading.GradeUniforms.grade` is the same arithmetic
 in Java, which `ColourGradeTest` checks against numbers worked out by hand. Three things the
 published material gets wrong or leaves out: the documentation says `color_temperature` warms the
 image as the number rises, while the vanilla pack grades its hot biomes at 4000 K and its cold ones at
@@ -2139,6 +2139,18 @@ the first through `tp:glade_grade`. It reads through `Screenshot.takeScreenshot`
 test API's `takeScreenshot`, which draws a frame of its own that Sodium refuses on 26.1.2 (`Global
 terrain uniforms have not been updated`). A blend of one grade alone hands back that grade, because
 the weighted sum divided back out is not the same floats and the pass would never be skipped.
+
+**A named tone mapper maps the graded frame.** `bedrock.grading.ToneMapper` holds the shader's five
+operators by the number its switch gives each: `reinhard` 0, `reinhard_luma` 1 (the extended curve per
+channel), `reinhard_luminance` 2 (the extended curve on the luminance), `hable` 3 and `aces` 4.
+Bedrock maps a frame of scene light whose exposure and white point the engine sets and no file states.
+Decided here: Java's linear frame is the scene light, the exposure is one (the fixed average of 0.18
+with a compensation of one) and the white point is one, the brightest a Java frame holds. So
+`reinhard_luma` and `reinhard_luminance` leave a frame in range as it was, `reinhard` halves white,
+`hable` brightens and `aces` dims a little. `generic` reads four uniforms Mojang does not publish, so
+a file naming it, as the vanilla pack does, is graded with no tone mapper and reported. A tone mapper
+does not blend: a frame between two biomes takes the one with the most weight in the blend. The
+client test reads the wall again in `tp:soot_fields`, whose `color_grading.json` names `hable`.
 
 `blend_transition` is acted on as well: a state declaring one is crossed out of rather than left, its
 clips staying at a falling weight while the state it moved to comes up. `blend_via_shortest_path`

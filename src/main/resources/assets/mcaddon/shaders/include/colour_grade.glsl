@@ -1,5 +1,5 @@
-// Bedrock's ColorPostProcessing grade with its tone mapper off, over a frame Java has finished.
-// GradeUniforms.grade is the same arithmetic and documents the block. The shader including this
+// Bedrock's ColorPostProcessing grade and tone mappers, over a frame Java has finished.
+// GradeUniforms.grade and ToneMapper are the same arithmetic and document the block. The shader including this
 // declares texCoord and fragColor first, in the form its version of the game compiles.
 
 uniform sampler2D InSampler;
@@ -12,6 +12,7 @@ layout(std140) uniform ColourGrade {
     vec4 Gamma[3];
     vec4 Temperature[3];
     vec4 Misc;
+    vec4 ToneMapping;
 };
 
 const vec3 LUMA = vec3(0.2126, 0.7152, 0.0722);
@@ -38,6 +39,30 @@ vec3 encode(vec3 value) {
     return mix(pow(abs(value), vec3(1.0 / 2.4)) * 1.055 - 0.055, value * 12.92, lessThanEqual(value, vec3(0.0031308)));
 }
 
+float hable(float value) {
+    return (value * (value * 0.15 + 0.05) + 0.004) / (value * (value * 0.15 + 0.5) + 0.06) - 0.06666666;
+}
+
+vec3 hable(vec3 value) {
+    return vec3(hable(value.r), hable(value.g), hable(value.b));
+}
+
+vec3 toneMap(vec3 colour, int mapper, float whiteSquared) {
+    if (mapper == 0) return colour / (1.0 + colour);
+    if (mapper == 1) return colour * (1.0 + colour / whiteSquared) / (1.0 + colour);
+    if (mapper == 2) {
+        float luminance = dot(colour, LUMA);
+        if (luminance <= 0.0) return vec3(0.0);
+        return colour * ((luminance * (1.0 + luminance / whiteSquared) / (1.0 + luminance)) / luminance);
+    }
+    if (mapper == 3) return hable(colour * 2.0) / hable(whiteSquared);
+    vec3 aces = transpose(mat3(vec3(0.59719, 0.35458, 0.04823), vec3(0.07600, 0.90834, 0.01566),
+        vec3(0.02840, 0.13383, 0.83777))) * colour;
+    aces = (aces * (aces + 0.0245786) - 0.000090537) / (aces * (aces * 0.983729 + 0.4329510) + 0.238081);
+    return clamp(transpose(mat3(vec3(1.60475, -0.53108, -0.07367), vec3(-0.10208, 1.10813, -0.00605),
+        vec3(-0.00327, -0.07276, 1.07602))) * aces, 0.0, 1.0);
+}
+
 void main() {
     vec4 frame = texture(InSampler, texCoord);
     vec3 linear = decode(frame.rgb);
@@ -55,6 +80,8 @@ void main() {
 
     colour = max(colour * band(Gain[0], Gain[1], Gain[2], luminance, average), 0.0);
     colour = max(colour + average * band(Offset[0], Offset[1], Offset[2], luminance, average), 0.0);
+    int mapper = int(ToneMapping.x);
+    if (mapper >= 0) colour = toneMap(colour, mapper, ToneMapping.y);
 
     vec3 gamma = band(Gamma[0], Gamma[1], Gamma[2], dot(colour, LUMA), 0.18);
     fragColor = vec4(clamp(pow(encode(colour), 2.2 / gamma), 0.0, 1.0), frame.a);

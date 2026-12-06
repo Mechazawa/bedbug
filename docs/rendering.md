@@ -155,6 +155,8 @@ From 26, a resource pack's colour grading is drawn over the world, before the HU
 - The grade blends between biomes as the camera moves.
 - `contrast`, `saturation`, `gain`, `offset` and `gamma` per tonal band, and the Kelvin
   `temperature`, use Bedrock's maths.
+- The tonemapping `operator` maps the graded frame, with Java's frame as the scene light. `generic`
+  is reported, because Mojang does not publish its curve.
 - It is off by default, as Bedrock grades only under Vibrant Visuals. Turn on **Vibrant Visuals
   Colour Grading**.
 
@@ -174,5 +176,5 @@ From 26, a resource pack's colour grading is drawn over the world, before the HU
   Java draws those screens itself. Inside drawn layouts, `scroll_view`, toggles, sliders, text
   boxes, `anims`, `font_size` and a modal form's `custom_form` layout are reported.
 - `textures/texture_list.json` adds nothing. Paths it lists that the pack does not ship are reported.
-- A colour grading's tonemapping `operator` is reported. Before 26, lighting, atmosphere and colour
-  grading files are reported.
+- A colour grading's `generic` tonemapping operator is reported. Before 26, lighting, atmosphere and
+  colour grading files are reported.

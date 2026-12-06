@@ -7,20 +7,21 @@ import java.util.Arrays;
 /**
  * One grade as the block of uniforms the grading pass reads, and the same arithmetic the pass runs.
  *
- * The block is nineteen four-component rows in the std140 layout: contrast, saturation, gain, offset
+ * The block is twenty four-component rows in the std140 layout: contrast, saturation, gain, offset
  * and gamma for shadows, midtones and highlights in that order, each row's fourth component saying
  * whether its band is on, then the three columns of the white balance matrix, then the contrast pivot
  * as a factor of the average luminance, the highlights minimum, the shadows maximum and the average
- * luminance itself. Two grades blend by blending their rows, which is how a frame between two biomes
- * gets a grade between theirs.
+ * luminance itself, then the number of the tone mapper in {@link ToneMapper} (-1 for none) and the
+ * square of its white point. Two grades blend by blending their rows, which is how a frame between two biomes
+ * gets a grade between theirs. A tone mapper does not blend, so the blend takes the one weighing most.
  *
- * {@link #grade} is Bedrock's `ColorPostProcessing` fragment shader with its tone mapper switched off,
- * the branch that shader takes when `TonemapParams0.y` is below one half, and with its average
- * luminance held at the 0.18 it uses when exposure does not adapt. `colour_grade.glsl` is the same
+ * {@link #grade} is Bedrock's `ColorPostProcessing` fragment shader with its average luminance held at
+ * the 0.18 it uses when exposure does not adapt. With no tone mapper it takes the branch that shader
+ * takes when `TonemapParams0.y` is below one half. `colour_grade.glsl` is the same
  * arithmetic on the frame.
  */
 public final class GradeUniforms {
-    public static final int ROWS = 19;
+    public static final int ROWS = 20;
     public static final int BYTES = ROWS * 4 * Float.BYTES;
 
     public static final int CONTRAST = 0;
@@ -30,6 +31,7 @@ public final class GradeUniforms {
     public static final int GAMMA = 12;
     public static final int TEMPERATURE = 15;
     public static final int MISC = 18;
+    public static final int TONE_MAPPER = 19;
 
     /** The scene's average luminance, the value Bedrock's shader uses when exposure is fixed. */
     static final float AVERAGE_LUMINANCE = 0.18f;
@@ -51,6 +53,8 @@ public final class GradeUniforms {
      */
     public static final class Blend {
         private final float[] sum = new float[ROWS * 4];
+        /** The weight behind each tone mapper, the last entry for none. */
+        private final float[] mappers = new float[ToneMapper.values().length + 1];
         private float total;
         private GradeUniforms only;
         private boolean mixed;
@@ -59,6 +63,8 @@ public final class GradeUniforms {
             for (int i = 0; i < sum.length; i++) {
                 sum[i] += grade.values[i] * weight;
             }
+            int mapper = (int) grade.value(TONE_MAPPER, 0);
+            mappers[mapper < 0 ? mappers.length - 1 : mapper] += weight;
             total += weight;
             mixed |= only != null && only != grade;
             only = grade;
@@ -72,6 +78,11 @@ public final class GradeUniforms {
             for (int i = 0; i < values.length; i++) {
                 values[i] = sum[i] / total;
             }
+            int heaviest = mappers.length - 1;
+            for (int mapper = 0; mapper < mappers.length; mapper++) {
+                if (mappers[mapper] > mappers[heaviest]) heaviest = mapper;
+            }
+            values[TONE_MAPPER * 4] = heaviest == mappers.length - 1 ? -1 : heaviest;
             return new GradeUniforms(values);
         }
     }
@@ -128,6 +139,9 @@ public final class GradeUniforms {
             colour[channel] = Math.max(Math.max(colour[channel] * gain[channel], 0)
                 + average * offset[channel], 0);
         }
+
+        int mapper = (int) value(TONE_MAPPER, 0);
+        if (mapper >= 0) colour = ToneMapper.values()[mapper].map(colour);
 
         float[] gamma = band(GAMMA, luminance(colour), AVERAGE_LUMINANCE);
         for (int channel = 0; channel < 3; channel++) {
