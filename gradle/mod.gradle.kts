@@ -63,6 +63,8 @@ project.tasks.named<ProcessResources>("processResources") {
 project.tasks.withType<JavaCompile>().configureEach {
     options.encoding = "UTF-8"
     options.release.set(prop("deps.java").toInt())
+    // A new Minecraft version breaks far more than javac's default of 100 lines at once.
+    options.compilerArgs.addAll(listOf("-Xmaxerrs", "5000"))
 }
 
 // Lint only, and no auto-formatter anywhere: Stonecutter rewrites src/main/java in place for the

@@ -3,7 +3,6 @@ package at.ioexception.mcaddon.entity;
 import at.ioexception.mcaddon.platform.Platform;
 import com.google.gson.JsonObject;
 import net.minecraft.core.BlockPos;
-import net.minecraft.util.Mth;
 import net.minecraft.world.entity.PathfinderMob;
 import net.minecraft.world.entity.ai.behavior.BehaviorUtils;
 import net.minecraft.world.entity.ai.goal.RandomStrollGoal;
@@ -208,7 +207,7 @@ final class StrollGoal extends RandomStrollGoal {
             if (mob.level().getBlockState(below).getCollisionShape(mob.level(), below).isEmpty()) continue;
 
             double ground = below.getY() + 1;
-            return new Vec3(spot.x, Mth.clamp(spot.y, ground + lowest, ground + Math.max(lowest, highest)), spot.z);
+            return new Vec3(spot.x, Math.clamp(spot.y, ground + lowest, ground + Math.max(lowest, highest)), spot.z);
         }
         return spot;
     }

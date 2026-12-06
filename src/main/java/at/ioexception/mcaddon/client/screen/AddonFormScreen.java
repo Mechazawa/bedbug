@@ -19,7 +19,6 @@ import net.minecraft.client.gui.components.StringWidget;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.Component;
-import net.minecraft.util.Mth;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -191,7 +190,7 @@ public final class AddonFormScreen extends Screen {
                     List<String> options = new ArrayList<>();
                     for (JsonElement option : Json.list(widget, "options")) options.add(option.getAsString());
                     if (options.isEmpty()) options.add("");
-                    widget.addProperty(VALUE, Mth.clamp((int) Json.number(widget, VALUE, 0), 0, options.size() - 1));
+                    widget.addProperty(VALUE, Math.clamp((int) Json.number(widget, VALUE, 0), 0, options.size() - 1));
 
                     drawn = Button.builder(Component.literal(text + ": " + options.get(widget.get(VALUE).getAsInt())),
                         button -> {
@@ -440,7 +439,7 @@ public final class AddonFormScreen extends Screen {
         lines.add(Json.text(element, "tooltip", ""));
         List<JsonElement> descriptions = Json.list(element, "descriptions");
         if (element.has(VALUE) && element.get(VALUE).isJsonPrimitive() && !descriptions.isEmpty()) {
-            int chosen = Mth.clamp(element.get(VALUE).getAsInt(), 0, descriptions.size() - 1);
+            int chosen = Math.clamp(element.get(VALUE).getAsInt(), 0, descriptions.size() - 1);
             lines.add(descriptions.get(chosen).getAsString());
         }
 

@@ -1910,7 +1910,7 @@ public class AddonEntity extends PathfinderMob
         if (lock == null || !lock.isJsonPrimitive() || !lock.getAsJsonPrimitive().isNumber()) return;
 
         float off = net.minecraft.util.Mth.wrapDegrees(passenger.getYRot() - facing);
-        float kept = net.minecraft.util.Mth.clamp(off, -lock.getAsFloat(), lock.getAsFloat());
+        float kept = Math.max(-lock.getAsFloat(), Math.min(off, lock.getAsFloat()));
         passenger.yRotO += kept - off;
         passenger.setYRot(passenger.getYRot() + kept - off);
         passenger.setYHeadRot(passenger.getYRot());

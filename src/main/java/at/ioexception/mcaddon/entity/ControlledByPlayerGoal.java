@@ -49,7 +49,7 @@ public final class ControlledByPlayerGoal extends Goal {
         if (rider == null) return;
 
         float wanted = Mth.wrapDegrees(rider.getYRot() - mob.getYRot());
-        float turn = (float) Mth.clamp(wanted * fraction, -limit, limit);
+        float turn = (float) Math.max(-limit, Math.min(wanted * fraction, limit));
         mob.setYRot(mob.getYRot() + turn);
         mob.setYBodyRot(mob.getYRot());
         mob.setYHeadRot(mob.getYRot());

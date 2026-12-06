@@ -2,7 +2,6 @@ package at.ioexception.mcaddon.client.screen;
 
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.Renderable;
-import net.minecraft.util.Mth;
 
 import java.util.ArrayList;
 import java.util.List;
@@ -75,7 +74,7 @@ final class ScrollingColumn {
     }
 
     void scrollTo(int position) {
-        scrolled = Mth.clamp(position, 0, furthest());
+        scrolled = Math.clamp(position, 0, furthest());
         placed.forEach(entry -> entry.widget().setY(top + entry.offset() - scrolled));
     }
 
@@ -119,7 +118,7 @@ final class ScrollingColumn {
         if (!dragging) return false;
         int travel = bottom - top - thumbHeight();
         double along = travel <= 0 ? 0 : (y - top - thumbHeight() / 2.0) / travel;
-        scrollTo((int) Math.round(Mth.clamp(along, 0, 1) * furthest()));
+        scrollTo((int) Math.round(Math.clamp(along, 0, 1) * furthest()));
         return true;
     }
 

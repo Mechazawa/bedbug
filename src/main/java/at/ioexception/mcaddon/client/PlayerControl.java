@@ -80,13 +80,13 @@ public final class PlayerControl {
     public static boolean takesMouse(double yaw, double pitch) {
         if (scheme.mouseTurnsCamera()) {
             cameraYRot += (float) (yaw * DEGREES_PER_UNIT);
-            cameraXRot = Mth.clamp(cameraXRot + (float) (pitch * DEGREES_PER_UNIT), -90f, 90f);
+            cameraXRot = Math.clamp(cameraXRot + (float) (pitch * DEGREES_PER_UNIT), -90f, 90f);
             return true;
         }
         if (scheme.looksAtPointer()) {
             Window window = Minecraft.getInstance().getWindow();
-            pointerX = Mth.clamp(pointerX + yaw, 0, window.getScreenWidth());
-            pointerY = Mth.clamp(pointerY + pitch, 0, window.getScreenHeight());
+            pointerX = Math.clamp(pointerX + yaw, 0, window.getScreenWidth());
+            pointerY = Math.clamp(pointerY + pitch, 0, window.getScreenHeight());
             return true;
         }
         return false;
