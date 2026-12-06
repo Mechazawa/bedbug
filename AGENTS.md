@@ -3183,6 +3183,43 @@ searching test reaches.
 A pushed `v*` tag runs `.github/workflows/release.yml`, which builds the jars, makes the GitHub release and then runs `tools/release/modrinth.py` to publish each jar to Modrinth.
 The repository secret `MODRINTH_TOKEN` must hold a Modrinth token with the read-project, read-version, create-version and write-version scopes. The read scopes are needed while the project is a draft. `--dry-run` prints the requests without a token.
 
+## Primitive shapes
+
+`world.primitiveShapesManager` adds `TextPrimitive`s, the one shape `@minecraft/server` 2.9.0 and
+2.10.0 publish. The script side (`minecraft_server.js`) keeps each shape's fields and hands the whole
+description to `script/surface/Shapes` (`bridge.shapes`) whenever one changes. `Shapes` counts
+durations down and, at the end of every script tick, sends each player the shapes that player may
+see as one `primitive_shapes` instruction (`bedrock/shape/ShownText`), only when the set differs
+from the last one sent. A shape is for a player when `visibleTo` is empty or names them, its
+dimension is none or theirs and the entity it is attached to stands in their level. Text is built
+per player through `script/RawMessage`, so a `translate` is read in the client's language and a `*`
+score is the reader's. `client/render/PlayerShapes` draws the set from Fabric's
+`LevelRenderEvents.COLLECT_SUBMITS`. `ShapesClientGameTest` reads it back through
+`Submitted.shapes()` and the bystander's queue.
+
+Mojang publishes the members and not these, so they are decided here:
+
+- `maxShapes` is 1000. `addText` raises `PrimitiveShapeError` when the world holds that many, and
+  when the shape is already added. A shape whose time ran out may be added again.
+- A shape is drawn the way Java draws a name tag: full brightness, a font pixel 0.025 blocks at a
+  `scale` of 1, centred on its location, the lines of the text stacked and centred, and a plate one
+  font pixel wider than the text all round. The default plate is Java's name tag plate, black at a
+  quarter alpha. The default `color` is opaque white.
+- `depthTest` false draws in Java's see-through text mode; true draws the text with polygon offset
+  and the plate tested against depth.
+- `useRotation` false faces the camera. True turns the text by yaw about Y, then pitch about X, then
+  roll about Z, in degrees, with yaw 0 facing south and positive pitch tilting it down, as an entity's
+  angles do. Seen from behind it is drawn turned half a circle so it reads the right way round;
+  `backfaceVisible` and `textBackfaceVisible` false leave out the plate or the text from that side.
+- With `maximumRenderDistance` unset a shape is drawn out to the client's render distance.
+- Setting `timeLeft` starts the count down again from that many seconds, and `totalTimeLeft` is
+  then that number. Undefined takes the duration away.
+- `scale` outside -1000 to 1000 and a negative `maximumRenderDistance` raise
+  `PropertyOutOfBoundsError`. `setText` raises `RawMessageError` for anything but a string or an
+  object. No length limit is published, so none is applied.
+- An attached shape's location is the offset from the entity's feet. While that entity is not in a
+  player's level the shape is not sent to that player.
+
 ## Script and entity details worth knowing
 
 - `minecraft:entity_spawned` runs once per entity: `AddonState.firstAnnouncement` records it, and `ServerHooks.announce` raises it from the load event.
