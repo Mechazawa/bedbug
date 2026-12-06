@@ -13,6 +13,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.Set;
 
 /**
@@ -35,7 +36,13 @@ public record BiomeDefinition(String identifier, List<String> tags,
     private static final Set<String> READ = Set.of(
         "minecraft:climate", "minecraft:tags", "minecraft:multinoise_generation_rules",
         "minecraft:map_tints", "minecraft:creature_spawn_probability",
-        "minecraft:partially_frozen");
+        "minecraft:partially_frozen", "minecraft:replace_biomes");
+
+    /**
+     * The components Bedrock itself ignores on a pack's own biome. `minecraft:overworld_generation_rules`
+     * is the overworld's placement from before 1.18 and places no pack biome today.
+     */
+    private static final Set<String> IGNORED_BY_BEDROCK = Set.of("minecraft:overworld_generation_rules");
 
     /** What a climate states beyond the two numbers Java carries. */
     private static final List<String> CLIMATE_DROPPED = List.of("snow_accumulation");
@@ -206,10 +213,22 @@ public record BiomeDefinition(String identifier, List<String> tags,
         return new float[] {clamp(centre - reach), clamp(centre + reach)};
     }
 
+    /** The entries of `minecraft:replace_biomes` that name something Java can replace. */
+    public List<BiomeReplacement> replacements() {
+        return Json.list(components.get("minecraft:replace_biomes"), "replacements").stream()
+            .map(BiomeReplacement::read)
+            .filter(Objects::nonNull)
+            .toList();
+    }
+
     /** Names every component the conversion has no Java field for, against the pack that wrote it. */
     public void report() {
-        components.keySet().stream().filter(name -> !READ.contains(name))
+        components.keySet().stream().filter(name -> !READ.contains(name) && !IGNORED_BY_BEDROCK.contains(name))
             .forEach(name -> AddonEntities.unsupported("biome " + name));
+        Json.list(components.get("minecraft:replace_biomes"), "replacements").stream()
+            .filter(entry -> BiomeReplacement.read(entry) == null)
+            .forEach(entry -> AddonEntities.unsupported(
+                "biome minecraft:replace_biomes entry with no dimension, amount, scale or target Java has"));
 
         JsonObject climate = components.get("minecraft:climate");
         if (climate != null) {

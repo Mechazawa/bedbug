@@ -34,8 +34,18 @@
       "minecraft:overworld_generation_rules": {
         "generate_for_climates": [["medium", 3]]
       },
+      "minecraft:replace_biomes": {
+        "replacements": [
+          {
+            "dimension": "minecraft:overworld",
+            "targets": ["plains"],
+            "amount": 0.5,
+            "noise_frequency_scale": 1.0
+          }
+        ]
+      },
       "minecraft:tags": {
-        "tags": ["animal", "monster", "overworld", "forest", "tp_glade"]
+        "tags": ["animal", "monster", "overworld", "tp_glade"]
       }
     }
   }

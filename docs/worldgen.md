@@ -2,11 +2,16 @@
 
 ## Biomes
 
-- A Bedrock biome's climate and tags place it in Java's climate space.
 - A biome whose tags put it in the nether or the end is added to that dimension's biome list, so it
-  generates in an ordinary world.
-- An overworld biome is converted and registered, but it does not generate. `/mcaddon entities` says
-  so. See [What does not work](#what-does-not-work).
+  generates in an ordinary world. Its climate and tags place it in Java's climate space.
+- `minecraft:replace_biomes` places a biome in the overworld, and from Bedrock 1.26.0 in the nether
+  too. It takes the share `amount` of each vanilla biome in `targets`, in patches. A higher
+  `noise_frequency_scale` makes smaller patches: at 1 a patch is about 256 blocks across. Where two
+  biomes replace the same target, each takes its own patches and the lower roll wins where they meet.
+  The land keeps the shape of the biome it replaced.
+- A pack biome with no `minecraft:replace_biomes` does not generate in the overworld, as in Bedrock.
+  `minecraft:overworld_generation_rules` is Bedrock's placement from before 1.18 and does nothing for
+  a pack's biome in either edition.
 - A converted biome starts with no carvers, features or spawns. The pack's `feature_rules/` and
   `spawn_rules/` fill it. A biome with neither generates as bare terrain, with no caves.
 
@@ -82,16 +87,12 @@ overworld.
 
 ## What does not work
 
-- **Overworld biomes do not generate.** Java's overworld has no biome list to add to. To add one, a
-  pack must replace the whole overworld generator. That changes amplified and large biome worlds and
-  breaks terrain made before the pack.
 - **Most feature types.** 21 of 28 are reported. Five have nothing behind them in Java
   (`conditional_list`, `beards_and_shavers`, `rect_layout`, `multi_block_feature`,
   `horizontal_tree_decoration_feature`). Three are carvers. Thirteen map to a
   Java feature with a different model, trees and geodes among them.
-- **Biome fields with no Java place**: surface builders, overworld height, overworld generation
-  rules, `minecraft:mountain_parameters`, `minecraft:village_type`, `minecraft:humidity`,
-  `minecraft:replace_biomes`, a grass tint as noise, three underwater ambient sounds, water surface
+- **Biome fields with no Java place**: surface builders, overworld height,
+  `minecraft:mountain_parameters`, `minecraft:village_type`, `minecraft:humidity`, a grass tint as noise, three underwater ambient sounds, water surface
   transparency and the renderer identifiers.
 - **Spawn rule conditions**: `minecraft:permute_type`, `minecraft:mob_event_filter`,
   `minecraft:is_experimental` and `minecraft:player_in_village_filter`. A Bedrock biome tag with no
