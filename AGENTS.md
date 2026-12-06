@@ -198,6 +198,11 @@ These are the checks it runs, and what each one catches:
     `Sensors.INTERVAL_TICKS` block tries at most once in ten ticks, whatever interval the pack
     states. `minecraft:teleport` was there, so a teleport stated for every tick tried four times in
     two seconds and missed all four about one run in sixteen. It now runs every tick on its own timer.
+  - **A player's attack cooldown starts again when its main hand changes.** `tp:simulated` broke a
+    block of dirt and swung at a pig 30 ticks later. When the dirt landed within the player's reach
+    it was picked up into the empty hand ten ticks after it dropped, which reset the cooldown about
+    five ticks before the swing, and `attackEntity` answered false about one run in a hundred. The
+    swing now comes 45 ticks after the break.
   - **A mock player is a real player to every test beside it.** `makeMockServerPlayerInLevel` adds
     the player to the level, so a tempt, a look or a follow reaching past the structure sees the
     players of the tests beside it. A snowball held next door drew `aFloatTemptReachesAndStopsAsFarAsItsPackSays`'s

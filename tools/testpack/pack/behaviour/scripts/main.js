@@ -803,8 +803,11 @@ register("tp", "simulated", test => {
             player.lookAtBlock({ x: 4, y: 1, z: 0 });
             test.assert(player.breakBlock({ x: 4, y: 1, z: 0 }), "The player found nothing solid to break.");
         })
-        .thenExecuteAfter(30, () => {
-            test.assertBlockPresent("minecraft:air", { x: 4, y: 1, z: 0 });
+        .thenExecuteAfter(30, () => test.assertBlockPresent("minecraft:air", { x: 4, y: 1, z: 0 }))
+        // The broken dirt may land within the player's reach and be picked up into its empty hand
+        // ten ticks after it drops, which starts the attack cooldown again. The swing waits until
+        // that cooldown is over.
+        .thenExecuteAfter(15, () => {
             test.assert(player.attackEntity(pig), "The player did not swing at the pig.");
             test.assert(pig.getComponent("minecraft:health").currentValue < 10, "The pig took no damage.");
             test.assert(player.giveItem(new ItemStack("minecraft:diamond_sword"), true), "The player took no sword.");
