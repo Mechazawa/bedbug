@@ -349,7 +349,16 @@ These are the checks it runs, and what each one catches:
 
   Only the 26.x targets ship that API, so the tests are a source set of their own (`gametest`, with
   its own `fabric.mod.json` listing them) that the two older targets never compile, and `check`
-  runs them for the checked-out version only. The two 26.x test APIs differ in a few spellings,
+  runs them for the checked-out version only.
+
+  **Test-only data lives in the `gametest` source set, never in `src/main`.** The mod's own data
+  pack is offered to every world it is installed in, so a structure, a template pool or a test
+  environment shipped there shows in `/place`, `/locate` and `/test` for every player. The test mod,
+  `mcaddon-gametest`, declares `"environment": "*"` so the server game tests load its
+  `src/gametest/resources/data/mcaddon/` as well; its entrypoints and mixins are all client ones,
+  so a server loads its data and nothing else. `ReleaseResourcesTest` fails on a main resource
+  under `data/` naming `gametest` or `test_environment`. The two older targets have no such source
+  set, so their game tests that place these structures have nothing to place. The two 26.x test APIs differ in a few spellings,
   which `Worlds` holds. A world built with the builder's consistent settings opens in survival on
   peaceful, so a test that needs the creative inventory, or a mob reacting to the player, sets the
   game mode and the difficulty itself: Java's target goals ignore a creative player and every player
@@ -1187,7 +1196,7 @@ These are the checks it runs, and what each one catches:
   waits for. `place featurerule` puts the test pack's ore rule into stone the test lays far from
   every other test, and `place jigsaw` places the mod's own one piece pool,
   `mcaddon:gametest/fence`, into water with its jigsaw kept and its fence dry, and again with both
-  words the other way. That pool and its template ship in `src/main/resources/data/mcaddon/`, the
+  words the other way. That pool and its template ship in `src/gametest/resources/data/mcaddon/`, the
   template under both `structure/` and `structures/` because 1.20.1 reads the plural; the template
   is a 248 byte NBT file written by hand, a jigsaw named `mcaddon:start` beside an oak fence.
   `place structure` is tested against `mcaddon:gametest/post`, a jigsaw structure (start height 150)
@@ -1547,7 +1556,7 @@ water, whose numbers differ from Java's, a second and a half after the camera we
 
   Three kinds of pack, measured on 26.2 with a client and the mod's own line read back:
 
-  - **The mod's own `src/main/resources/data/mcaddon/`** is safe. Fabric gives every mod pack a
+  - **A mod's own `data/` (this mod's, or the test mod's `src/gametest/resources/data/mcaddon/`)** is safe. Fabric gives every mod pack a
     `KnownPack`, so a `jukebox_song`, a `test_instance` and a `test_environment` shipped there all
     leave the world stable.
   - **A converted add-on pack** is safe too, because `Platform.directoryPack` gives it a name of its
