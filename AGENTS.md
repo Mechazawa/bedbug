@@ -2352,9 +2352,12 @@ Mojang's geometry is not committed, so that list is the one place this knowledge
   **The `read` column ranks the work rather than deciding it.** `elsewhere` means only that no
   recognised call names that literal.
 
-  **Two indirections are worked out rather than listed.** A name walked over in a `new String[]` or
-  a `List.of` is read through the loop's own variable, so the line carrying the name carries no call
-  and the line carrying the call carries no name; the loop body decides for every name in the list.
+  **Three indirections are worked out rather than listed.** A name walked over in a `new String[]`
+  or a `List.of` is read through the loop's own variable, so the line carrying the name carries no
+  call and the line carrying the call carries no name; the loop body decides for every name in the
+  list. A constant `List.of` of records naming components, walked by a loop that hands one of the
+  record's accessors to a recognised call, reads every name in it the same way:
+  `AddonEntity.STATED_ATTRIBUTES` is how `minecraft:knockback_resistance` is read live.
   And a helper taking the name as a parameter and handing it to one of the recognised calls reads it
   exactly as widely, so `raise("minecraft:on_hurt", ...)` is a live read that looks like a bare
   string. Each such helper is found by its own parameter reaching a recognised call inside its body,
