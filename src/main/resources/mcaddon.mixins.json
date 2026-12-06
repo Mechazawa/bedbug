@@ -73,6 +73,7 @@
     "ServerLevelGameEventMixin",
     "FoodDataAccessor",
     "MappedRegistryAccessor",
+    "MappedRegistryFreezeMixin",
     "CreativeModeTabsAccessor",
     "ServerCommonPacketListenerAccessor",
     "ServerLoginTimerMixin",

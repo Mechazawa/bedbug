@@ -6,6 +6,8 @@ import net.minecraft.core.registries.BuiltInRegistries;
 
 import java.util.IdentityHashMap;
 import java.util.List;
+import java.util.Set;
+import java.util.concurrent.ConcurrentHashMap;
 
 /**
  * Adds entries to the built-in registries an add-on writes into, frozen or not.
@@ -26,7 +28,14 @@ public final class RegistryEdits {
     private static final List<Registry<?>> INTRUSIVE = List.of(BuiltInRegistries.ENTITY_TYPE,
         BuiltInRegistries.BLOCK, BuiltInRegistries.ITEM);
 
+    /** The registries an activation holds open right now, which nothing else may freeze. */
+    private static final Set<Registry<?>> OPEN = ConcurrentHashMap.newKeySet();
+
     private RegistryEdits() {
+    }
+
+    public static boolean isOpen(Registry<?> registry) {
+        return OPEN.contains(registry);
     }
 
     /**
@@ -74,6 +83,7 @@ public final class RegistryEdits {
     private record Opened(Registry<?> registry, MappedRegistryAccessor fields, int size) {
         static Opened open(Registry<?> registry) {
             MappedRegistryAccessor fields = (MappedRegistryAccessor) registry;
+            OPEN.add(registry);
             fields.mcaddon$setFrozen(false);
             if (INTRUSIVE.contains(registry)) fields.mcaddon$setUnregisteredHolders(new IdentityHashMap<>());
             return new Opened(registry, fields, registry.size());
@@ -84,6 +94,7 @@ public final class RegistryEdits {
             var unregistered = fields.mcaddon$unregisteredHolders();
             fields.mcaddon$setUnregisteredHolders(null);
             fields.mcaddon$setFrozen(true);
+            OPEN.remove(registry);
             //? if >=26 {
             // A component lookup caches what it found per component type, and freezing is what
             // builds a new one; a holder added afterwards starts with no tags bound at all, where

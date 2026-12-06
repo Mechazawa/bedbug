@@ -2681,7 +2681,12 @@ particle type, entity type, block, item) after the freeze and freezes them again
 component lookup is rebuilt and every holder's tags are bound. A registry that did not grow is
 closed without either, because the client game tests' server reads those from other threads at the
 same moment. `registry.AddonRegistry.ensureRegistered` runs the writers inside it, and startup goes
-through it too.
+through it too. While a registry is open, `MappedRegistryFreezeMixin` makes `freeze` from anywhere
+else a no-op: a client logging in builds its registry access on the network thread
+(`ClientRegistryLayer.createRegistryAccess`), which freezes every built-in registry that reads as
+open, and one an activation on the render thread holds open still has its tags bound, so `freeze`
+threw `Tags already present before freezing` and ended the login. `AddonSyncTransferClientGameTest`
+met it in a shard whose order put a transfer's login beside an activation.
 
 **What answers is the active set.** `registry.ActiveAddons` holds the installed set and the active
 one, each a `resource.AddonSet` (the packs, their conversions and their function names). The active
