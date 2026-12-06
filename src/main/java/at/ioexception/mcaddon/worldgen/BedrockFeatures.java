@@ -30,6 +30,9 @@ public final class BedrockFeatures {
     public static final String FOSSIL = McAddon.MOD_ID + ":fossil";
     public static final String TREE = McAddon.MOD_ID + ":tree";
     public static final String STRUCTURE_TEMPLATE = McAddon.MOD_ID + ":structure_template";
+    public static final String DECORATION = McAddon.MOD_ID + ":decoration";
+    public static final String BASE_CLUSTER = McAddon.MOD_ID + ":base_cluster";
+    public static final String LEANING_TRUNK = McAddon.MOD_ID + ":leaning_trunk_placer";
 
     private BedrockFeatures() {
     }
@@ -82,6 +85,10 @@ public final class BedrockFeatures {
             new Placing<>(StructureTemplateFeature.CODEC.codec()));
         Registry.register(BuiltInRegistries.PLACEMENT_MODIFIER_TYPE, McAddon.id("scatter"), ScatterPlacement.TYPE);
         //?}
+        Registry.register(BuiltInRegistries.TREE_DECORATOR_TYPE, McAddon.id("decoration"), TreeDecoration.TYPE);
+        Registry.register(BuiltInRegistries.TREE_DECORATOR_TYPE, McAddon.id("base_cluster"), BaseCluster.TYPE);
+        Registry.register(BuiltInRegistries.TRUNK_PLACER_TYPE, McAddon.id("leaning_trunk_placer"),
+            LeaningTrunkPlacer.TYPE);
     }
 
     //? if <26.3 {

@@ -1,0 +1,14 @@
+{
+  "format_version": "1.21.40",
+  "minecraft:tree_feature": {
+    "description": {
+      "identifier": "tp:tree_through"
+    },
+    "trunk": {
+      "trunk_height": 5,
+      "trunk_block": "minecraft:birch_log"
+    },
+    "may_replace": ["minecraft:air", "minecraft:glass"],
+    "may_grow_through": ["minecraft:stone"]
+  }
+}

@@ -2814,14 +2814,55 @@ that kind:
   Bedrock states nothing for.
 - `base_block` is the below trunk provider: the first entry, unless the ground is already one of them,
   so grass turns to dirt and coarse dirt stays. A tree stating none leaves its ground alone.
-- Reported where read: `may_replace` and `may_grow_through` (Java replaces air and
-  `#replaceable_by_trees`), `base_cluster`, every decoration, `branch_canopy` (Java hangs the tree's
-  own canopy off each branch), the lean and branch fields of an acacia trunk, `can_be_submerged`, and
-  any proportion stated other than the one Java fixes (a fancy trunk's scale, slope, density and
+- **`may_replace` and `may_grow_through`.** Java asks one rule of every block, air or
+  `#replaceable_by_trees`, when it measures the trunk's room (`getMaxFreeTreeHeight`) and when it
+  places a log or a leaf (`validTreePos`). While a pack tree grows, `TreeRoomMixin` asks
+  `TreeFeature.frees`: air is always free, `may_replace` replaces Java's rule where stated, and while
+  the room is measured a block `may_grow_through` lists is free too. So a listed block in the way
+  lets the tree grow and stays where it is. Mojang says nothing beyond the field names; every vanilla
+  tree lists its ground blocks under `may_grow_through` and dragonfly reads it the same way, as the
+  room check. The fallen tree reads `may_replace` through the same call.
+- **Decorations** are `worldgen/TreeDecoration` (`mcaddon:decoration`), a Java tree decorator: off
+  every side of a log, leaf or root that holds air, at `decoration_chance` (a percentage; certain
+  where unstated), a run of blocks stepping `down`, `up` or `out` from that side, stopping at the
+  first block that is not air. `decoration_blocks_sequence` gives one block per step; otherwise
+  `decoration_block` repeats `num_steps` times, once where unstated. A block with a face property is
+  turned to face what it hangs from, as Java's vines are. `away` and object entries of the sequence
+  are reported: Mojang names neither. A fallen trunk's decoration is a log decorator of Java's
+  fallen tree.
+- **`base_cluster`** is `worldgen/BaseCluster` (`mcaddon:base_cluster`), Java's alter ground
+  decorator with Bedrock's fields: a patch of `cluster_radius` with its corners cut at each corner of
+  the trunk and one for each of `num_clusters` draws landing on the edge of the eight by eight
+  square, each column searched from two above the foot to three below for the first block
+  `may_replace` names (grass or dirt where it names none), laying the first `base_block`. Java runs
+  its decorator once per lowest log; this runs once per tree from the trunk's corner, as dragonfly
+  does. Unstated fields take the mega spruce's 5 and 2.
+- **The acacia lean** under an acacia canopy (or none) is `worldgen/LeaningTrunkPlacer`
+  (`mcaddon:leaning_trunk_placer`), Java's forking trunk with the pack's numbers: the lean starts
+  `lean_height` logs below the top and takes `lean_steps` steps, and the branch leaves
+  `branch_position` logs below the lean at `branch_chance` for `branch_length` steps. Bedrock's
+  savanna states exactly Java's fixed numbers, which is what the reading rests on. Without
+  `allow_diagonal_growth` each step also lays a log beside the last before it rises, so the lean is
+  joined face to face; Mojang says only that true makes diagonal branches. A trunk stating no
+  `branches` grows none. Unstated lean fields take Java's 1 to 4 and 1 to 3.
+- **`branch_canopy`** is reported only where it is not the tree's own canopy, since Java hangs that
+  one off every branch.
+- **Poplars (26.3)**: `poplar_trunk` is Java's poplar trunk placer (`remaining_trunk_height_above_branches`
+  and `amount_of_foliage_support_branches` as its two fields, unstated ones Java's 4 and 1 to 4) and
+  `poplar_canopy` its foliage placer, the `radius` list as a weighted list, `height` with its upper
+  end included and `side_hole_chance` read as a percentage. Java's own poplar states Bedrock's
+  numbers (dragonfly's copy of Bedrock's poplar agrees). A `branch_block` is reported, since Java
+  draws the logs through the canopy from the trunk block. Before 26.3 the tree stays unconverted.
+- Reported where read: an acacia trunk's lean and branches under a roofed or random spread canopy,
+  `can_be_submerged`, `log_decoration_feature`, a mangrove canopy's hanging blocks, and any
+  proportion stated other than the one Java fixes (a fancy trunk's scale, slope, density and
   altitudes, a mega jungle trunk's branch length, slope, spacing and altitude, a mega pine canopy's
   `radius_step_modifier`, a roofed canopy's height and inner radius, a plain canopy's slope and corner
-  chances). A `poplar_trunk` or `poplar_canopy` leaves the tree unconverted: Java has poplar placers
-  from 26.3 only. A height or radius past Java's limits does as well.
+  chances). A height or radius past Java's limits leaves the tree unconverted.
+
+`TreeFeatureGameTests` reads each back block by block: the decorations off `tp:tree_vined`, the
+replace rules of `tp:tree_through`, the patches of `tp:tree_clustered`, the lean of `tp:tree_leaning`
+and the support logs of `tp:tree_poplar` (26.3).
 
 ### Structure templates
 

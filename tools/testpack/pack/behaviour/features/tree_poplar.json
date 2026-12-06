@@ -1,0 +1,20 @@
+{
+  "format_version": "1.26.40",
+  "minecraft:tree_feature": {
+    "description": {
+      "identifier": "tp:tree_poplar"
+    },
+    "poplar_trunk": {
+      "trunk_height": 8,
+      "remaining_trunk_height_above_branches": 2,
+      "amount_of_foliage_support_branches": 4,
+      "trunk_block": "minecraft:oak_log"
+    },
+    "poplar_canopy": {
+      "leaf_block": "minecraft:oak_leaves",
+      "radius": [{ "value": 5, "weight": 1 }],
+      "height": 5,
+      "side_hole_chance": 0
+    }
+  }
+}

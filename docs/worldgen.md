@@ -41,8 +41,12 @@ checked first. 35 of the 70 engine names have a different Java name and are mapp
   patch places no catalyst.
 - `tree_feature` becomes a Java tree with the trunk and leaves of the same shape: straight, forking,
   fancy, mega, cherry, mangrove (with its roots) and fallen trunks, and blob, fancy, spruce, pine,
-  mega pine, jungle, acacia, dark oak, cherry and random spread canopies. The tree grows only on a
-  block `may_grow_on` lists, and `base_block` goes under the trunk.
+  mega pine, jungle, acacia, dark oak, cherry and random spread canopies, and from 26.3 poplar
+  trunks and canopies. The tree grows only on a block `may_grow_on` lists, replaces only air and
+  what `may_replace` lists, and finds room past what `may_grow_through` lists. `base_block` goes
+  under the trunk, and `base_cluster` lays it in patches round the trunk. Trunk, canopy and root
+  decorations hang off every open side, and an acacia trunk leans and branches as its
+  `trunk_lean` and `branches` say.
 - `structure_template_feature` places a pack's structure, turned by `facing_direction`, at the
   nearest spot within `adjustment_radius` where its `grounded`, `unburied`, `leveled` and
   `block_intersection` constraints hold.
@@ -117,9 +121,10 @@ overworld.
   biome's carver list and has no width setting. `height_difference_filter_feature` places what it
   wraps without its filter. `beards_and_shavers`, `rect_layout`, `multi_block_feature` and
   `horizontal_tree_decoration_feature` are reported.
-- **Parts of trees**: poplar trunks and canopies, `may_replace` and `may_grow_through`, base
-  clusters, decorations, branch canopies, the acacia lean and the proportions Java fixes for each
-  shape.
+- **Parts of trees**: poplars before 26.3, a branch canopy other than the tree's own canopy, the
+  lean and branches of an acacia trunk under a roofed or random spread canopy, a decoration stepping
+  `away` or listing its sequence as objects, `can_be_submerged`, `log_decoration_feature`, a
+  mangrove canopy's hanging blocks, and the proportions Java fixes for each shape.
 - **Biome fields with no Java place**: surface builders, overworld height,
   `minecraft:mountain_parameters`, `minecraft:village_type`, `minecraft:humidity`, a grass tint as noise, three underwater ambient sounds, water surface
   transparency and the renderer identifiers.
