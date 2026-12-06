@@ -285,12 +285,13 @@ public record RecipeDefinition(String identifier, Kind kind, List<String> patter
      *
      * A data value picks one of the blocks or items an id used to stand for, which Java stopped
      * having when it gave each of them an id of its own, so `wool` beside a fourteen is red wool.
-     * Bedrock's own wildcard, and a value on an id Java never split, pick a variant Java keeps
-     * inside the stack or not at all, which a recipe cannot ask for, so each is reported.
+     * Bedrock's own wildcard, and a value on an id whose variant Java keeps inside the stack or
+     * not at all (a potion, a spawn egg), pick something a recipe cannot ask for, so each is
+     * reported. A value on an item with no variants means nothing and is passed over.
      */
     private static String javaItem(String bedrock, int data) {
         boolean any = data == WILDCARD || data < 0;
-        if (data != 0 && (any || !DataValues.split(bedrock))) {
+        if (data != 0 && !DataValues.ignoresData(bedrock) && (any || !DataValues.split(bedrock))) {
             AddonEntities.unsupported("recipe item data value");
         }
 

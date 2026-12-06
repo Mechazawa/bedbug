@@ -197,7 +197,7 @@ public record TradeTable(List<Offer> offers, List<Integer> tierExperience, Borro
             if (id == null) return ItemStack.EMPTY;
 
             Item item = AddonItems.named(id + (data == 0 ? "" : ":" + data));
-            if (item == null || data != 0 && !DataValues.split(id)) {
+            if (item == null || data != 0 && !DataValues.split(id) && !DataValues.ignoresData(id)) {
                 AddonEntities.unsupported("trade item " + id + (data == 0 ? "" : " " + data));
             }
             return item == null ? ItemStack.EMPTY : new ItemStack(item, count);

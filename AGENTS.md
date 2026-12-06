@@ -2897,6 +2897,15 @@ buttons. It sends a `tp_banner:` title and a `tp_tally:` action bar and reads th
 places and Java's own hidden title and action bar back, then a plain one of each. The pack side is
 `tools/testpack/pack/resources/ui/`.
 
+**A data value on an id with no variants is ignored.** `DataValues.ignoresData` is true for a vanilla
+id that is not in `FAMILIES` and not in `READS_DATA`. Mojang's own files write one on `piston`,
+`dispenser` and `mangrove_planks` in recipes and on `birch_log:2` in the wandering trader's table,
+and each means that item, so recipes, trades and loot entries keep the item and report nothing. The
+ids in `READS_DATA` (potions, tipped arrows, spawn eggs, maps, goat horns, suspicious stew) carry a
+variant Java keeps inside the stack or not at all, so a value there is still reported. Mojang
+publishes no list of which ids read their value; the list is decided here from the item texture
+arrays and the aux values the vanilla recipes and trades write.
+
 ## Bedrock item tags and vanilla textures
 
 `convert/BedrockItemTags` answers a pack's `minecraft:sign`, `is_axe`, `is_food` and the other vanilla Bedrock item tags through the Java tag or item property that is the same set. Script `hasTag` and `getTags` (which report Bedrock's names for covered sets), `has_equipment_tag`, Molang's item tag queries and recipe `tag` keys all go through it. A tag with no entry is asked of Java as written, so a pack's own tag works. Mojang publishes no list of the vanilla item tags, so the table is built from the tags Bedrock's own behaviour pack and script bindings use; a missing tag is a one line addition. `ItemTagGameTests` and the `tp:item_tags` probe assert it.
