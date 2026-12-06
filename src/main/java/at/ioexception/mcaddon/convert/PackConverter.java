@@ -344,6 +344,14 @@ public final class PackConverter {
                             .resolve(trim + ".png");
                         Files.createDirectories(vanilla.getParent());
                         Files.copy(destination, vanilla, StandardCopyOption.REPLACE_EXISTING);
+                        //? if >=26.4 {
+                        /*// 26.4 colours a trim pattern through the palette its metadata names, and a
+                        // texture's metadata comes from the pack holding the texture.
+                        if (trim.startsWith("trims/entity/")) {
+                            Files.writeString(vanilla.resolveSibling(vanilla.getFileName() + ".mcmeta"),
+                                "{\"palette\": {\"base_palette\": \"trim_base\"}}");
+                        }
+                        *///?}
                     }
                     written++;
                 } catch (IOException | RuntimeException error) {
@@ -367,7 +375,8 @@ public final class PackConverter {
          *
          * Bedrock reads a trim's pattern, its leggings layer, its icon overlays and its colour
          * palettes from `textures/trims/`, so a pack shipping one of those files repaints the trim it
-         * names. Java keeps the same images, at the same sizes, under other names.
+         * names. Java keeps the same images, at the same sizes, under other names. 26.3 moved the
+         * palettes to `textures/palettes/`, the base one named `trim_base`.
          */
         private static String vanillaTrim(String relative) {
             String path = withoutExtension(relative).toLowerCase(Locale.ROOT);
@@ -375,7 +384,12 @@ public final class PackConverter {
 
             String name = path.substring(TRIMS.length());
             if (name.startsWith("color_palettes/") || name.startsWith("items/")) {
-                return name.indexOf('/') == name.lastIndexOf('/') ? "trims/" + name : null;
+                if (name.indexOf('/') != name.lastIndexOf('/')) return null;
+                //? if >=26.3 {
+                /*if (name.equals("color_palettes/trim_palette")) return "palettes/trim_base";
+                if (name.startsWith("color_palettes/")) return "palettes/trim/" + name.substring(name.indexOf('/') + 1);
+                *///?}
+                return "trims/" + name;
             }
             if (name.contains("/")) return null;
             return name.endsWith(LEGGINGS)

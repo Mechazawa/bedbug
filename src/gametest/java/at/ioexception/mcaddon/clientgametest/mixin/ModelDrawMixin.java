@@ -16,12 +16,12 @@ public abstract class ModelDrawMixin {
             + "Lcom/mojang/blaze3d/vertex/VertexConsumer;III)V"))
     private void mcaddon$keep(ModelFeatureRenderer.Submit<?> submit, CallbackInfo info) {
         //? if >=26.3 {
-        /*net.minecraft.client.renderer.texture.TextureAtlasSprite sprite = null;
+        /*Object mapping = submit.uvMapping();
         *///?} else {
-        net.minecraft.client.renderer.texture.TextureAtlasSprite sprite = submit.sprite();
+        Object mapping = submit.sprite();
         //?}
         Submitted.drawn(submit.state(), submit.model(), submit.renderType(), submit.lightCoords(),
-            submit.overlayCoords(), submit.tintedColor(), sprite);
+            submit.overlayCoords(), submit.tintedColor(), mapping);
     }
     //?} else {
     /*@Inject(method = "renderModel", at = @At(value = "INVOKE",

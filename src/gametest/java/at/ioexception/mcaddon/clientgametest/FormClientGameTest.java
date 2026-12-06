@@ -120,9 +120,16 @@ public final class FormClientGameTest implements FabricClientGameTest {
             holder.setAccessible(true);
             Tooltip tooltip = ((WidgetTooltipHolder) holder.get(widget(screen, label))).get();
             if (tooltip == null) return "";
+            //? if >=26.4 {
+            /*Field messages = Tooltip.class.getDeclaredField("messages");
+            messages.setAccessible(true);
+            return ((java.util.List<?>) messages.get(tooltip)).stream()
+                .map(line -> ((Component) line).getString()).collect(java.util.stream.Collectors.joining("\n"));
+            *///?} else {
             Field message = Tooltip.class.getDeclaredField("message");
             message.setAccessible(true);
             return ((Component) message.get(tooltip)).getString();
+            //?}
         } catch (ReflectiveOperationException failure) {
             throw new AssertionError(failure);
         }

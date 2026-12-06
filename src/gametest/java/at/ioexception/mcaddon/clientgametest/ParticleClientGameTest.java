@@ -2,6 +2,7 @@ package at.ioexception.mcaddon.clientgametest;
 
 import at.ioexception.mcaddon.client.render.AddonEmitters;
 import at.ioexception.mcaddon.client.render.AddonParticle;
+import at.ioexception.mcaddon.client.render.Animators;
 import at.ioexception.mcaddon.clientgametest.mixin.ParticleMotionAccessor;
 import at.ioexception.mcaddon.entity.AddonEntity;
 import at.ioexception.mcaddon.registry.AddonEntities;
@@ -117,7 +118,10 @@ public final class ParticleClientGameTest implements FabricClientGameTest {
     private static void unmapped(ClientGameTestContext context, TestSingleplayerContext world) {
         Stage.build(context, world, "creative");
         world.getServer().runCommand("summon tp:wisp 0.5 " + (Stage.FLOOR + 1) + " 3.5");
-        Entities.waitForClientLiving(context, "tp:wisp");
+        int wisp = Entities.waitForClientLiving(context, "tp:wisp").getId();
+        // A clip plays only on an animator that is drawing the entity, so the wisp is drawn first.
+        Worlds.waitForClient(context, client -> Animators.rootOf(wisp) != null, PATIENCE,
+            () -> "The wisp was never drawn.");
         world.getServer().runCommand("bedrock playanimation @e[type=tp:wisp] animation.tp.wisp.stray");
         String line = "particle effect stray, which the client entity tp:wisp does not map";
         Worlds.waitForClient(context,

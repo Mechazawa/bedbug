@@ -3182,7 +3182,7 @@ public final class Platform {
         Identifier fragmentShader, String sampler, String uniformBlock) {
         return com.mojang.blaze3d.pipeline.RenderPipeline.builder()
             .withLocation(location)
-            .withVertexShader(Identifier.withDefaultNamespace("core/screenquad"))
+            .withVertexShader(Identifier.withDefaultNamespace("core/screentriangle"))
             .withFragmentShader(fragmentShader)
             .withBindGroupLayout(com.mojang.renderpearl.api.pipeline.BindGroupLayout.builder()
                 .withUniform(sampler, com.mojang.renderpearl.api.pipeline.UniformType.COMBINED_IMAGE_SAMPLER)
