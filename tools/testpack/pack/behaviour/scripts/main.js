@@ -445,6 +445,8 @@ system.afterEvents.scriptEventReceive.subscribe(event => {
         case "tp:pack_settings": readThePackSettings(player); break;
         case "tp:vector_property": keepAVector(player); break;
         case "tp:errors": readTheErrors(player); break;
+        case "tp:carry_store": carryAStore(player); break;
+        case "tp:placed_store": readThePlacedStore(player, event.message); break;
         default: break;
     }
 });
@@ -713,4 +715,23 @@ function readTheErrors(player) {
     refused("gone", () => pig.location,
         error => `${error.constructor.name}_${error.type.replace(":", "_")}_${error.id === id}`);
     tags.forEach(tag => player.addTag(tag));
+}
+
+// `/scriptevent tp:carry_store` puts a lamp carrying a store into the player's first slot, and tags
+// the player with what the stack holds and whether stone, which places no store, has one at all.
+function carryAStore(player) {
+    const lamp = new ItemStack("tp:lamp");
+    lamp.getComponent("minecraft:block_actor_dynamic_properties").set("tp:carried", 9);
+    const container = player.getComponent("minecraft:inventory").container;
+    container.setItem(0, lamp);
+    const held = container.getItem(0).getComponent("minecraft:block_actor_dynamic_properties");
+    player.addTag(`tp_store_held_${held?.get("tp:carried")}`);
+    player.addTag(`tp_store_stone_${new ItemStack("minecraft:stone").hasComponent("minecraft:block_actor_dynamic_properties")}`);
+}
+
+// `/scriptevent tp:placed_store <x> <y> <z>` reads what the block placed there from that lamp keeps.
+function readThePlacedStore(player, message) {
+    const [x, y, z] = message.split(" ").map(Number);
+    const kept = player.dimension.getBlock({ x, y, z }).getComponent("minecraft:dynamic_properties");
+    player.addTag(`tp_store_placed_${kept?.get("tp:carried")}`);
 }

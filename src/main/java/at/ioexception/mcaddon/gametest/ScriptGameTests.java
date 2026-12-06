@@ -241,6 +241,37 @@ public final class ScriptGameTests {
         });
     }
 
+    /** A lamp carrying a store hands it to the lamp placed from it. */
+    @GameTest(structure = "mcaddon:platform")
+    public void aBlockPlacedFromAnItemKeepsTheStoreTheItemCarried(GameTestHelper helper) {
+        if (ServerHooks.scripts() == null
+            || BuiltInRegistries.ITEM.getOptional(Platform.id("tp", "lamp")).isEmpty()) {
+            helper.succeed();
+            return;
+        }
+
+        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        BlockPos stand = helper.absolutePos(STAND);
+        Platform.placeAt(player, stand.getX() + 0.5, stand.getY(), stand.getZ() + 0.5, 0f, 0f);
+        BedrockLines.run(helper, Platform.commandSourceOf(player, helper.getLevel()), "scriptevent tp:carry_store");
+        helper.runAfterDelay(DELIVERED, () -> {
+            net.minecraft.world.item.ItemStack lamp = player.getInventory().getItem(0);
+            BlockPos at = helper.absolutePos(ON_FLOOR.east(2));
+            BlockPos floor = at.below();
+            ((net.minecraft.world.item.BlockItem) lamp.getItem()).place(new net.minecraft.world.item.context.BlockPlaceContext(
+                player, net.minecraft.world.InteractionHand.MAIN_HAND, lamp,
+                new net.minecraft.world.phys.BlockHitResult(net.minecraft.world.phys.Vec3.atCenterOf(at), net.minecraft.core.Direction.UP, floor, false)));
+            BedrockLines.run(helper, Platform.commandSourceOf(player, helper.getLevel()),
+                "scriptevent tp:placed_store " + at.getX() + " " + at.getY() + " " + at.getZ());
+            helper.runAfterDelay(DELIVERED, () -> {
+                helper.getLevel().getServer().getPlayerList().remove(player);
+                List.of("tp_store_held_9", "tp_store_stone_false", "tp_store_placed_9")
+                    .forEach(tag -> expectTag(helper, player, tag));
+                helper.succeed();
+            });
+        });
+    }
+
     /** Each error Bedrock throws with data on it carries that data: a reason, a page, an entity. */
     @GameTest(structure = "mcaddon:platform")
     public void anErrorCarriesWhatBedrockPutsOnIt(GameTestHelper helper) {

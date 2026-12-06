@@ -629,7 +629,7 @@ export class ItemStack {
 
     get isStackable() {
         return this.maxAmount > 1 && !this.nameTag && this.getLore().length === 0
-            && this.getDynamicPropertyIds().length === 0;
+            && this.getDynamicPropertyIds().length === 0 && Object.keys(this.blockProperties ?? {}).length === 0;
     }
 
     /** Bedrock counts four units per item, and nothing here carries a storage weight modifier. */
@@ -665,6 +665,7 @@ export class ItemStack {
         copy.unbreakable = this.unbreakable;
         copy.lore = [...(this.lore ?? [])];
         copy.properties = { ...(this.properties ?? {}) };
+        copy.blockProperties = { ...(this.blockProperties ?? {}) };
         copy.enchantments = [...(this.enchantments ?? [])];
         copy.dyeColor = this.dyeColor;
         copy.canDestroy = [...(this.canDestroy ?? [])];
@@ -1925,24 +1926,30 @@ export class ItemComponent {
 }
 
 /**
- * The store of the block an item places, carried on the item until it is placed.
- *
- * Java carries a block entity's data on an item as the data the block entity writes, and nothing
- * here moves a script's store onto an item or back off it, so each member reports itself.
+ * The store of the block an item places, carried on the item and handed to the block placed from it.
+ * Only an item placing a block that keeps a store has one.
  */
 export class ItemBlockDynamicPropertiesComponent extends ItemComponent {
     static componentId = "minecraft:block_actor_dynamic_properties";
 
-    get() {
-        return unsupported("ItemBlockDynamicPropertiesComponent.get");
+    static declaredOn(stack) {
+        return itemInfo(stack.typeId).placesStore === true ? {} : undefined;
     }
 
-    set() {
-        unsupported("ItemBlockDynamicPropertiesComponent.set");
+    get(key) {
+        return this.stack().blockProperties?.[key];
+    }
+
+    set(key, value) {
+        const values = { ...(this.stack().blockProperties ?? {}) };
+        if (value === undefined || value === null) delete values[key];
+        else values[key] = value;
+        this.stack().blockProperties = values;
     }
 
     totalByteCount() {
-        return unsupported("ItemBlockDynamicPropertiesComponent.totalByteCount", 0);
+        return Object.entries(this.stack().blockProperties ?? {})
+            .reduce((total, [key, value]) => total + key.length + String(value).length, 0);
     }
 }
 
@@ -2268,6 +2275,7 @@ export class ItemBookComponent extends ItemComponent {
 // Every component this mod answers for a stack, by the name a pack asks for it under. Each class
 // says for itself whether the kind of item carries it, and undefined means it does not.
 const ITEM_COMPONENTS = Object.freeze({
+    "minecraft:block_actor_dynamic_properties": ItemBlockDynamicPropertiesComponent,
     "minecraft:book": ItemBookComponent,
     "minecraft:compostable": ItemCompostableComponent,
     "minecraft:cooldown": ItemCooldownComponent,
@@ -3931,6 +3939,7 @@ function itemFrom(handle) {
     stack.maxDurability = handle.maxDurability ?? 0;
     stack.lore = handle.lore ?? [];
     stack.properties = handle.properties ?? {};
+    stack.blockProperties = handle.blockProperties ?? {};
     stack.book = handle.book;
     return stack;
 }
@@ -3945,6 +3954,7 @@ function itemJson(stack) {
         nameTag: stack.nameTag ?? "",
         lore: stack.lore ?? [],
         properties: stack.properties ?? {},
+        blockProperties: stack.blockProperties ?? {},
         book: stack.book,
     });
 }

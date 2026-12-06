@@ -107,6 +107,5 @@ A behaviour pack's `@minecraft/server-gametest` tests run through `/bedrock game
   `PlayerWaypoint`.
 - Sound durations: `durationInfo`, `SoundDefinitionRegistry`, `SoundDurationInfo`,
   `world.afterEvents.soundCompleted` and `SoundInstance.stop`.
-- `ItemBlockDynamicPropertiesComponent`.
 - The events `entityUpgrade`, `playerEmote`, `playerInputModeChange` and `soundCompleted` never fire.
   Subscribing to them works.

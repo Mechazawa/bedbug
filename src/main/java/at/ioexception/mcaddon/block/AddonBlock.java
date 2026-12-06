@@ -2,8 +2,11 @@ package at.ioexception.mcaddon.block;
 
 import at.ioexception.mcaddon.bedrock.behaviour.BlockDefinition;
 import at.ioexception.mcaddon.convert.Names;
+import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.script.surface.Containers;
 import at.ioexception.mcaddon.server.BlockEvents;
 import at.ioexception.mcaddon.server.ServerHooks;
+import at.ioexception.mcaddon.state.AddonState;
 import com.google.gson.JsonElement;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -301,6 +304,11 @@ public class AddonBlock extends Block {
     public void setPlacedBy(Level level, BlockPos position, BlockState state, LivingEntity placer,
         ItemStack held) {
         super.setPlacedBy(level, position, state, placer, held);
+        AddonState kept = ServerHooks.state();
+        if (holdsState() && kept != null && !level.isClientSide()) {
+            kept.setBlockProperties(AddonState.blockKey(Platform.idOf(level.dimension()).toString(),
+                position.getX(), position.getY(), position.getZ()), Containers.blockProperties(held));
+        }
         if (placer instanceof Player player) {
             fire("minecraft:on_player_placing", level, position, player);
         }

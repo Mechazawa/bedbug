@@ -3227,6 +3227,17 @@ Where the bridge throws them:
 
 `ScriptGameTests.anErrorCarriesWhatBedrockPutsOnIt` reads each back through `tp:errors`.
 
+## A block's store carried on an item
+
+`ItemBlockDynamicPropertiesComponent` (`minecraft:block_actor_dynamic_properties`, the name Mojang's
+bindings map it to) is on a stack whose item places a block that keeps a store (`placesStore` in
+`Items.describe`). Its values live in the stack's custom data under `mcaddon_block_properties`, beside
+the stack's own dynamic properties, and `AddonBlock.setPlacedBy` writes them into the placed block's
+store. Mojang publishes only the three members. Decided here: breaking the block forgets its store as
+before and drops an item carrying nothing, and a stack carrying values stacks only with stacks
+carrying the same, which is Java's custom data rule.
+`ScriptGameTests.aBlockPlacedFromAnItemKeepsTheStoreTheItemCarried` reads it back.
+
 ## Random look around
 
 `minecraft:behavior.random_look_around` is `entity/LookAroundGoal`, Java's `RandomLookAroundGoal`

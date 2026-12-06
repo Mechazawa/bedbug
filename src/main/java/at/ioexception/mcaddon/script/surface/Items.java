@@ -88,6 +88,8 @@ public final class Items extends Surface {
         describeDyeable(described, stack, item);
         describePotion(described, id);
         describeCompostable(described, item);
+        described.addProperty("placesStore", item instanceof net.minecraft.world.item.BlockItem placing
+            && placing.getBlock() instanceof at.ioexception.mcaddon.block.AddonBlock block && block.holdsState());
         return described.toString();
     }
 
