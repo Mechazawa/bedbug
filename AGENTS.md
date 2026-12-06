@@ -4887,3 +4887,52 @@ through `tp:shirker`. Mojang publishes the fields and not how they meet the goal
 - **`priority`** orders entries the way a goal priority does: the lowest wins, then the nearest
   candidate. **`max_height`** below nothing leaves the height unbounded.
 - **`reevaluate_description`** ends a flight once what is fled stops answering the entry's filters.
+
+## Vibrant Visuals: sky scattering
+
+`client/render/SkyScattering` draws Java's sky from Bedrock's sky scattering while the player has
+`VibrantVisuals.SKY_SCATTERING` on. `EnvironmentAttributeProbeMixin` hands it `SKY_COLOR`,
+`FOG_COLOR` and `SUNRISE_SUNSET_COLOR` as the client's attribute probe (the camera's, the only one
+there is) gives them out, so the server's timelines stay as they are and the option off changes
+nothing. The arithmetic is `AtmosphereDefinition.scatter`, Bedrock's deferred shading sky term
+(`DoDeferredShading.Fragment.glsl` in veka0/mcbe-shader-codebase): the shader's `FogSkyBlend` is
+`horizon_blend_stops` in the order Mojang's doc module lists it (`min`, `start`, `mie_start`,
+`max`), `AtmosphericScattering` is rayleigh, sun mie, moon mie and glare shape, and `SunColor` and
+`MoonColor` are the lighting file's orbital colours with their illuminance in lux. `SkyScatteringTest`
+works three directions through by hand. Decided where nothing is published:
+
+- **The sun and the moon stand where Java draws them**, from `SUN_ANGLE` and `MOON_ANGLE`, with the
+  orbit tilted south by `orbital_offset_degrees`. A lighting file with no sun illuminance lights the
+  sky fully while the sun stands over a tenth above the horizon and fades to nothing a tenth below;
+  no moon illuminance is no moon light.
+- **The exposure is fixed per atmospherics collection.** Bedrock exposes its linear HDR frame by its
+  average brightness and tone maps it, and Java has no such pass. The exposure is the one at which
+  the collection's highest rayleigh strength, under the highest sun illuminance of the lighting it
+  is drawn with, shows the zenith colour as written straight up with the sun overhead. The result is
+  clipped to 0 to 1 and written as sRGB, with no tone mapper. The colour grading option grades the
+  frame afterwards as it grades anything else. File colours are read as sRGB and scattered in
+  linear light.
+- **Which directions:** `SKY_COLOR` is straight up. `FOG_COLOR` is the mean of the horizon to the
+  north and the south, the directions the sun's orbit is furthest from. `SUNRISE_SUNSET_COLOR` is
+  the horizon below the sun along Java's east-west line, at an alpha of the mie lobe's share of its
+  luminance, which is how much Java lays it over the fog toward the sun and how tall it paints the
+  band. With no mie term there is no band.
+- **Defaults** for a field a file leaves out (`AtmosphereDefinition.DEFAULTS`): stops 0, 0.5, 0.75
+  and 0.25, rayleigh 10, both mie strengths and the glare shape 0. A collection with neither colour
+  is not drawn; one with a single colour uses it for both.
+- **Per biome:** a biome takes the collections its client biome names (`atmosphere_identifier`,
+  `lighting_identifier`), else `minecraft:default_atmospherics` and `minecraft:default_lighting`. A
+  biome whose atmospherics no pack ships keeps Java's colours, and one whose lighting no pack ships
+  takes the whole-world lighting, else the fallback sun. The colours are blended over
+  `ColourGrading.weigh`'s lattice around the camera.
+- **Rain** fades the colours back to Java's own by the rain level, as Bedrock draws its classic sky
+  in weather. Lightning's sky flash rides on Java's colour, so it shows in that share.
+- **Only a dimension with Java's overworld skybox** is painted. Bedrock's underground fog colour,
+  its `AtmosphericScatteringToggles` and the Nether and End atmospherics are not drawn.
+- `pow(0, 0)` in the glare is taken as 1 (a glare shape of 0 is the sphere the wiki describes), and
+  GLSL's smoothstep with its edges the wrong way round is taken as the turned-over curve, which is
+  what the wiki describes for a `start` or `mie_start` under `min`.
+
+`SkyScatteringClientGameTest` reads the probe's colours back at noon in plains and in `tp:glade`, and
+the sky overhead off the frame in the morning with the option on and off (the disc is fogged toward
+the frame's fog colour by 16 blocks over the sky's fog end, as `sky.fsh` does).
