@@ -102,7 +102,7 @@ public final class SurfaceShading {
             SurfaceShading::lightMatrix);
 
     //? if >=26.4 {
-    /*    private static RenderPipeline pipeline(String name, boolean cull) {
+    /*private static RenderPipeline pipeline(String name, boolean cull) {
         return RenderPipeline.builder()
             .withLocation(McAddon.id("pipeline/" + name))
             .withVertexShader(McAddon.id("core/surface_spirv"))
@@ -125,7 +125,7 @@ public final class SurfaceShading {
             .build();
     }
     *///?} elif >=26.3 {
-    /*    private static RenderPipeline pipeline(String name, boolean cull) {
+    /*private static RenderPipeline pipeline(String name, boolean cull) {
         return RenderPipeline.builder(
                 net.minecraft.client.renderer.RenderPipelines.ENTITY_SNIPPET)
             .withLocation(McAddon.id("pipeline/" + name))
@@ -142,7 +142,7 @@ public final class SurfaceShading {
             .build();
     }
     *///?} elif >=26.2 {
-        private static RenderPipeline pipeline(String name, boolean cull) {
+    private static RenderPipeline pipeline(String name, boolean cull) {
         return net.minecraft.client.renderer.RenderPipelines.register(RenderPipeline.builder(
                 net.minecraft.client.renderer.RenderPipelines.ENTITY_SNIPPET)
             .withLocation(McAddon.id("pipeline/" + name))
@@ -158,7 +158,7 @@ public final class SurfaceShading {
             .build());
     }
     //?} else {
-    /*    private static RenderPipeline pipeline(String name, boolean cull) {
+    /*private static RenderPipeline pipeline(String name, boolean cull) {
         return net.minecraft.client.renderer.RenderPipelines.register(RenderPipeline.builder(
                 net.minecraft.client.renderer.RenderPipelines.ENTITY_SNIPPET)
             .withLocation(McAddon.id("pipeline/" + name))

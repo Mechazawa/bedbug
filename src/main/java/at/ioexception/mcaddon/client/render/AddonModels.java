@@ -127,10 +127,11 @@ public final class AddonModels {
          */
         public RenderType renderType() {
             if (mask != null) return Platform.dissolvingRenderType(texture, mask.texture());
-            if (shadedAsSurface()) return SurfaceShading.renderType(texture, surface, material != null && material.culls());
+            boolean culls = material != null && material.culls();
+            if (shadedAsSurface()) return SurfaceShading.renderType(texture, surface, culls);
 
-            return Platform.renderType(texture, material != null && material.blends(),
-                material != null && material.culls(), material != null && material.emissive());
+            return Platform.renderType(texture, material != null && material.blends(), culls,
+                material != null && material.emissive());
         }
 
         /**
