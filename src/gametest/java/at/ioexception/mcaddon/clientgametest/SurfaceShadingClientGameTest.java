@@ -62,8 +62,7 @@ public final class SurfaceShadingClientGameTest implements FabricClientGameTest 
             context.runOnClient(client -> VibrantVisuals.PBR.option.set(true));
             Submitted shaded = Frames.waitFor(context, burnish,
                 frame -> !frame.geometry().isEmpty()
-                    && frame.geometry().get(0).renderType().pipeline().getLocation()
-                    .equals(Platform.id("mcaddon", "pipeline/surface")),
+                    && frame.geometry().get(0).renderType().toString().startsWith("RenderType[mcaddon_surface:"),
                 "with physically based shading on tp:burnish is not drawn through the surface pipeline.");
             RenderType type = shaded.geometry().get(0).renderType();
             String setup = type.toString();
