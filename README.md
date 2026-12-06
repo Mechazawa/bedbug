@@ -107,7 +107,7 @@ it is told. Run the censuses for current figures.
 ## What does not work
 
 - Overworld biomes from a pack do not generate. Nether and end biomes do.
-- 21 of Bedrock's 28 feature types, among them trees, geodes and carvers.
+- 8 of Bedrock's 29 feature types, among them the cave carvers.
 - Worldgen on 1.20.1, and pack dimensions before 26.
 - Bedrock's own screens changed through `ui/` files. Forms and the HUD title work.
 - Simulated players in game tests, primitive shapes and locator bar waypoints in scripts.
