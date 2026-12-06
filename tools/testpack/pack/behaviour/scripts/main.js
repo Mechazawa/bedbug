@@ -26,7 +26,7 @@
 
 import {
     BlockPermutation, BlockVolume, CameraShakeType, CatmullRomSpline, CloneMode, EasingType, EntityAttachPoint,
-    HudElement, HudVisibility, ItemStack, system, world,
+    HudElement, HudVisibility, ItemStack, system, TextPrimitive, world,
 } from "@minecraft/server";
 import {
     ActionFormData, CustomForm, MessageFormData, ModalFormData, ObservableBoolean, ObservableNumber, ObservableString,
@@ -448,9 +448,67 @@ system.afterEvents.scriptEventReceive.subscribe(event => {
         case "tp:input_mode": player.addTag(`tp_input_${player.inputInfo.lastInputModeUsed}`); break;
         case "tp:carry_store": carryAStore(player); break;
         case "tp:placed_store": readThePlacedStore(player, event.message); break;
+        case "tp:shapes": drawShapes(player, event.message); break;
         default: break;
     }
 });
+
+// The text primitives `/scriptevent tp:shapes <step>` adds, changes and removes, which the client
+// test reads back off the client. `add` puts up one label for the player alone, one for the
+// bystander alone, one that lasts a second and one riding on the player's head, and tags the player
+// with what the manager answered; `text` rewrites and moves the first; `remove` takes the first away;
+// `clear` takes away the rest.
+const shapes = {};
+
+function drawShapes(player, step) {
+    const manager = world.primitiveShapesManager;
+    const at = (x, y, z) => ({ x: player.location.x + x, y: player.location.y + y, z: player.location.z + z });
+    const failure = (name, call) => {
+        try {
+            call();
+            player.addTag(`tp:shapes_${name}_none`);
+        } catch (error) {
+            player.addTag(`tp:shapes_${name}_${error.constructor.name}`);
+        }
+    };
+    switch (step) {
+        case "add": {
+            shapes.mine = new TextPrimitive(at(0, 2, 3), "tp shape mine");
+            shapes.mine.color = { red: 1, green: 0, blue: 0, alpha: 1 };
+            shapes.mine.backgroundColorOverride = { red: 0, green: 0, blue: 1, alpha: 1 };
+            shapes.mine.depthTest = true;
+            shapes.mine.visibleTo = [player];
+            manager.addText(shapes.mine, player.dimension);
+
+            const bystander = world.getAllPlayers().find(each => each.name === "Bystander");
+            shapes.theirs = new TextPrimitive(at(0, 2, -3), "tp shape theirs");
+            shapes.theirs.visibleTo = bystander === undefined ? [] : [bystander];
+            manager.addText(shapes.theirs);
+
+            shapes.brief = new TextPrimitive(at(3, 2, 0), "tp shape brief");
+            shapes.brief.timeLeft = 1;
+            manager.addText(shapes.brief);
+
+            shapes.worn = new TextPrimitive({ x: 0, y: 2.5, z: 0 }, "tp shape worn");
+            shapes.worn.attachedTo = player;
+            manager.addText(shapes.worn);
+
+            player.addTag(`tp:shapes_max_${manager.maxShapes}`);
+            player.addTag(`tp:shapes_brief_total_${shapes.brief.totalTimeLeft}`);
+            player.addTag(`tp:shapes_listed_${manager.getShapes().length}`);
+            failure("again", () => manager.addText(shapes.mine));
+            failure("scale", () => { shapes.worn.scale = 2000; });
+            break;
+        }
+        case "text":
+            shapes.mine.setText({ rawtext: [{ text: "tp shape " }, { text: "changed" }] });
+            shapes.mine.setLocation(at(0, 3, 3));
+            break;
+        case "remove": shapes.mine.remove(); break;
+        case "clear": manager.removeAll(); break;
+        default: break;
+    }
+}
 
 // `/scriptevent tp:item_tags` asks stacks about Bedrock's vanilla item tags and tags the player with
 // each answer: a sign is a `minecraft:sign` and an axe a `minecraft:is_axe`, and neither is the other.

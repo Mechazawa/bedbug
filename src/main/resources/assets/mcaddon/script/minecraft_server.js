@@ -7,6 +7,8 @@
 // Everything that touches the game goes through `bridge`, a Java object of primitives and handles.
 // An entity handle is its UUID string; a dimension handle is its id.
 
+import { PropertyOutOfBoundsError } from "@minecraft/common";
+
 const bridge = globalThis.__mcaddon_bridge__;
 
 function unsupported(member, answer) {
@@ -4878,7 +4880,7 @@ export class World {
     }
 
     get primitiveShapesManager() {
-        return unsupported("World.primitiveShapesManager", new PrimitiveShapesManager());
+        return primitiveShapesManager;
     }
 
     get seed() {
@@ -7537,27 +7539,55 @@ export class PlayerStartBreakingBlockAfterEvent extends BlockEvent {
         return unsupported("PlayerStartBreakingBlockAfterEvent.player");
     }
 }
+// What a shape and the manager say to each other, which a pack has no name for.
+const SHAPE = Object.freeze({ add: Symbol("add"), changed: Symbol("changed"), describe: Symbol("describe"),
+    id: Symbol("id") });
+// Every shape the manager added, by its id, until it is removed or runs out of time.
+const addedShapes = new Map();
+
+/**
+ * The shapes the server keeps and shows to each player.
+ *
+ * A shape keeps its own fields here and hands them all over whenever one changes. The server counts
+ * a duration down, so a shape whose time ran out is one the server no longer holds.
+ */
 export class PrimitiveShapesManager {
     get maxShapes() {
-        return unsupported("PrimitiveShapesManager.maxShapes");
+        return bridge.shapes.maxShapes();
     }
 
-    getShapes() {
-        return unsupported("PrimitiveShapesManager.getShapes", []);
+    getShapes(options) {
+        const near = options?.location;
+        const attached = options?.attachedTo?.id;
+        return [...addedShapes.entries()].filter(([id, shape]) => {
+            if (!bridge.shapes.holds(id)) {
+                addedShapes.delete(id);
+                return false;
+            }
+            if (attached !== undefined && shape.attachedTo?.id !== attached) return false;
+            if (near === undefined) return true;
+            const at = shape.location;
+            const distance = Math.hypot(at.x - near.x, at.y - near.y, at.z - near.z);
+            return distance >= (options.minDistance ?? 0) && distance <= (options.maxDistance ?? Infinity);
+        }).map(([, shape]) => shape);
     }
 
-    addText() {
-        return unsupported("PrimitiveShapesManager.addText");
+    addText(text, dimension) {
+        if (!(text instanceof TextPrimitive)) throw new TypeError("addText takes a TextPrimitive.");
+        text[SHAPE.add](dimension);
     }
 
     removeAll() {
-        return unsupported("PrimitiveShapesManager.removeAll");
+        bridge.shapes.removeAll();
+        addedShapes.clear();
     }
 
-    removeText() {
-        return unsupported("PrimitiveShapesManager.removeText");
+    removeText(text) {
+        text.remove();
     }
 }
+const primitiveShapesManager = new PrimitiveShapesManager();
+
 /**
  * A sound a script played, which is what `playSound` hands back.
  *
@@ -7649,85 +7679,233 @@ export class WaypointTexture {}
 // A shape and a waypoint each come in kinds that carry what the base holds, and a class body reads
 // the one it extends as it is declared, so each base stands ahead of the kinds built on it.
 export class PrimitiveShape {
+    #id;
+    #location;
+    #dimension;
+    #attachedTo;
+    #color = { red: 1, green: 1, blue: 1, alpha: 1 };
+    #rotation = { x: 0, y: 0, z: 0 };
+    #scale = 1;
+    #maximumRenderDistance;
+    #timeLeft;
+    #visibleTo = [];
+
+    constructor(location) {
+        this.#place(location);
+    }
+
     get attachedTo() {
-        return unsupported("PrimitiveShape.attachedTo");
+        return this.#attachedTo === undefined ? undefined : entityFor(this.#attachedTo);
+    }
+
+    set attachedTo(entity) {
+        this.#attachedTo = entity?.id;
+        this[SHAPE.changed]();
     }
 
     get color() {
-        return unsupported("PrimitiveShape.color");
+        return { ...this.#color };
+    }
+
+    set color(color) {
+        this.#color = { red: color.red, green: color.green, blue: color.blue, alpha: color.alpha ?? 1 };
+        this[SHAPE.changed]();
     }
 
     get dimension() {
-        return unsupported("PrimitiveShape.dimension");
+        return this.#dimension === null ? undefined : dimensionOf(this.#dimension);
     }
 
     get hasDuration() {
-        return unsupported("PrimitiveShape.hasDuration");
+        return this.timeLeft !== undefined;
     }
 
     get location() {
-        return unsupported("PrimitiveShape.location");
+        return { ...this.#location };
     }
 
     get maximumRenderDistance() {
-        return unsupported("PrimitiveShape.maximumRenderDistance");
+        return this.#maximumRenderDistance;
+    }
+
+    set maximumRenderDistance(distance) {
+        if (distance !== undefined && !(distance >= 0)) throw new PropertyOutOfBoundsError(distance, 0, Infinity);
+        this.#maximumRenderDistance = distance;
+        this[SHAPE.changed]();
     }
 
     get rotation() {
-        return unsupported("PrimitiveShape.rotation");
+        return { ...this.#rotation };
+    }
+
+    set rotation(rotation) {
+        this.#rotation = { x: rotation.x, y: rotation.y, z: rotation.z };
+        this[SHAPE.changed]();
     }
 
     get scale() {
-        return unsupported("PrimitiveShape.scale");
+        return this.#scale;
+    }
+
+    set scale(scale) {
+        if (!(scale >= -1000 && scale <= 1000)) throw new PropertyOutOfBoundsError(scale, -1000, 1000);
+        this.#scale = scale;
+        this[SHAPE.changed]();
     }
 
     get timeLeft() {
-        return unsupported("PrimitiveShape.timeLeft");
+        if (!this.#held()) return this.#timeLeft;
+        return bridge.shapes.timeLeft(this.#id) ?? undefined;
+    }
+
+    /** Starts the count down again from this many seconds, which is also the new total. */
+    set timeLeft(seconds) {
+        this.#timeLeft = seconds;
+        if (this.#held()) bridge.shapes.setTimeLeft(this.#id, seconds ?? -1);
     }
 
     get totalTimeLeft() {
-        return unsupported("PrimitiveShape.totalTimeLeft");
+        if (!this.#held()) return this.#timeLeft;
+        return bridge.shapes.totalTimeLeft(this.#id) ?? undefined;
     }
 
     get visibleTo() {
-        return unsupported("PrimitiveShape.visibleTo");
+        return this.#visibleTo.map(id => entityFor(id, true));
+    }
+
+    set visibleTo(players) {
+        this.#visibleTo = (players ?? []).map(player => player.id);
+        this[SHAPE.changed]();
     }
 
     remove() {
-        return unsupported("PrimitiveShape.remove");
+        if (this.#id === undefined) return;
+        bridge.shapes.remove(this.#id);
+        addedShapes.delete(this.#id);
+        this.#id = undefined;
     }
 
-    setLocation() {
-        return unsupported("PrimitiveShape.setLocation");
+    setLocation(location) {
+        this.#place(location);
+        this[SHAPE.changed]();
+    }
+
+    #place(location) {
+        this.#location = { x: location.x, y: location.y, z: location.z };
+        this.#dimension = location.dimension?.id ?? null;
+    }
+
+    #held() {
+        return this.#id !== undefined && bridge.shapes.holds(this.#id);
+    }
+
+    [SHAPE.add](dimension) {
+        if (this.#held()) throw new PrimitiveShapeError("This shape is already in the world.");
+        if (dimension !== undefined) this.#dimension = dimension.id;
+        const id = bridge.shapes.add(JSON.stringify(this[SHAPE.describe]()), this.#timeLeft ?? -1);
+        if (id < 0) throw new PrimitiveShapeError("The world already holds " + bridge.shapes.maxShapes() + " shapes.");
+        this.#id = id;
+        addedShapes.set(id, this);
+    }
+
+    [SHAPE.changed]() {
+        if (this.#id !== undefined) bridge.shapes.update(this.#id, JSON.stringify(this[SHAPE.describe]()));
+    }
+
+    [SHAPE.describe]() {
+        return {
+            location: this.#location,
+            dimension: this.#dimension,
+            attachedTo: this.#attachedTo ?? null,
+            color: this.#color,
+            rotation: this.#rotation,
+            scale: this.#scale,
+            maximumRenderDistance: this.#maximumRenderDistance ?? null,
+            visibleTo: this.#visibleTo,
+        };
     }
 }
 export class TextPrimitive extends PrimitiveShape {
+    #text;
+    #backfaceVisible = true;
+    #backgroundColorOverride;
+    #depthTest = false;
+    #textBackfaceVisible = true;
+    #useRotation = false;
+
+    constructor(location, text) {
+        super(location);
+        this.setText(text);
+    }
+
     get backfaceVisible() {
-        return unsupported("TextPrimitive.backfaceVisible");
+        return this.#useRotation && this.#backfaceVisible;
+    }
+
+    set backfaceVisible(visible) {
+        this.#backfaceVisible = Boolean(visible);
+        this[SHAPE.changed]();
     }
 
     get backgroundColorOverride() {
-        return unsupported("TextPrimitive.backgroundColorOverride");
+        return this.#backgroundColorOverride === undefined ? undefined : { ...this.#backgroundColorOverride };
+    }
+
+    set backgroundColorOverride(color) {
+        this.#backgroundColorOverride = color === undefined ? undefined
+            : { red: color.red, green: color.green, blue: color.blue, alpha: color.alpha ?? 1 };
+        this[SHAPE.changed]();
     }
 
     get depthTest() {
-        return unsupported("TextPrimitive.depthTest");
+        return this.#depthTest;
+    }
+
+    set depthTest(tested) {
+        this.#depthTest = Boolean(tested);
+        this[SHAPE.changed]();
     }
 
     get text() {
-        return unsupported("TextPrimitive.text");
+        return this.#text;
     }
 
     get textBackfaceVisible() {
-        return unsupported("TextPrimitive.textBackfaceVisible");
+        return this.#useRotation && this.#textBackfaceVisible;
+    }
+
+    set textBackfaceVisible(visible) {
+        this.#textBackfaceVisible = Boolean(visible);
+        this[SHAPE.changed]();
     }
 
     get useRotation() {
-        return unsupported("TextPrimitive.useRotation");
+        return this.#useRotation;
     }
 
-    setText() {
-        return unsupported("TextPrimitive.setText");
+    set useRotation(used) {
+        this.#useRotation = Boolean(used);
+        this[SHAPE.changed]();
+    }
+
+    setText(text) {
+        if (typeof text !== "string" && (typeof text !== "object" || text === null)) {
+            throw new RawMessageError("A text primitive shows a string or a RawMessage.");
+        }
+        this.#text = text;
+        this[SHAPE.changed]();
+    }
+
+    [SHAPE.describe]() {
+        return {
+            ...super[SHAPE.describe](),
+            text: this.#text,
+            background: this.#backgroundColorOverride ?? null,
+            depthTest: this.#depthTest,
+            backfaceVisible: this.backfaceVisible,
+            textBackfaceVisible: this.textBackfaceVisible,
+            useRotation: this.#useRotation,
+        };
     }
 }
 export class Waypoint {

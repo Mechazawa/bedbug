@@ -49,6 +49,8 @@ A Java villager also gives Bedrock's states:
 
 - A player's fog stack is the one `/fog` uses. A camera shake is the one `/camerashake` sends.
 - A dimension clones a region with Java's `/clone`. A filter picks blocks one at a time.
+- Text primitives from `world.primitiveShapesManager` are drawn in the world like name tags, for the
+  players they are visible to. The world holds at most 1000.
 
 ## Forms
 
@@ -102,7 +104,6 @@ A behaviour pack's `@minecraft/server-gametest` tests run through `/bedrock game
 `/mcaddon scripts` reports each of these:
 
 - `Test.spawnSimulatedPlayer` and all of `SimulatedPlayer`. Repeated or rotated runs of one test.
-- `world.primitiveShapesManager` and its shapes.
 - `Player.locatorBar` and all of `Waypoint`, `EntityWaypoint`, `LocationWaypoint` and
   `PlayerWaypoint`.
 - Sound durations: `durationInfo`, `SoundDefinitionRegistry`, `SoundDurationInfo`,

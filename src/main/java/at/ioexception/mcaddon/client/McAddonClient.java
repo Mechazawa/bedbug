@@ -76,10 +76,17 @@ public final class McAddonClient implements ClientModInitializer {
                     at.ioexception.mcaddon.server.WebSockets.EVENT -> WebSocketLink.accept(kind, body);
                 case at.ioexception.mcaddon.server.ServerIdentity.KIND -> TrustedServers.presented(body);
                 case at.ioexception.mcaddon.server.WorldPackSettings.KIND -> PlayerPackSettings.accept(body);
+                case at.ioexception.mcaddon.bedrock.shape.ShownText.KIND ->
+                    at.ioexception.mcaddon.client.render.PlayerShapes.accept(body);
                 default -> {
                 }
             }
         });
+        //? if >=26 {
+        net.fabricmc.fabric.api.client.rendering.v1.level.LevelRenderEvents.COLLECT_SUBMITS.register(context ->
+            at.ioexception.mcaddon.client.render.PlayerShapes.submit(context.submitNodeCollector(),
+                context.poseStack()));
+        //?}
         Platform.drawOverHud(at.ioexception.mcaddon.McAddon.id("paper_doll"),
             at.ioexception.mcaddon.client.render.PaperDoll::draw);
         Platform.drawOverHud(at.ioexception.mcaddon.McAddon.id("bedrock_rules"),
@@ -137,6 +144,7 @@ public final class McAddonClient implements ClientModInitializer {
             at.ioexception.mcaddon.client.render.PlayerFov.clear();
             at.ioexception.mcaddon.client.render.PlayerRules.clear();
             at.ioexception.mcaddon.client.render.PackHudText.clear();
+            at.ioexception.mcaddon.client.render.PlayerShapes.clear();
             at.ioexception.mcaddon.client.render.AddonEmitters.clear();
         }));
         // Bedrock starts every connection with no camera set and on the locked control scheme, and a

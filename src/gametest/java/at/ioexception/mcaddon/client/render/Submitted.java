@@ -4,11 +4,13 @@ import at.ioexception.mcaddon.entity.AddonEntity;
 import com.mojang.blaze3d.vertex.PoseStack;
 import com.mojang.blaze3d.vertex.VertexConsumer;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.gui.Font;
 import net.minecraft.client.model.Model;
 import net.minecraft.client.renderer.SubmitNodeCollector;
 import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.client.resources.model.geometry.BakedQuad;
+import net.minecraft.util.FormattedCharSequence;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.phys.AABB;
@@ -43,6 +45,13 @@ public final class Submitted {
         }
     }
 
+    /** A line of text with where it was put, measured from the camera in blocks. */
+    public record Text(String text, Font.DisplayMode mode, int colour, Matrix4f pose) {
+        public org.joml.Vector3f position() {
+            return pose.getTranslation(new org.joml.Vector3f());
+        }
+    }
+
     public record Item(Matrix4f pose, int light, int[] tints, List<BakedQuad> quads) {
         /** How much the pose grows a unit length, which is the item's drawn scale. */
         public float scale() {
@@ -53,6 +62,8 @@ public final class Submitted {
     private final List<Geometry> geometry = new ArrayList<>();
     private final List<Item> items = new ArrayList<>();
     private final List<Model<?>> models = new ArrayList<>();
+    private final List<Text> texts = new ArrayList<>();
+    private final List<Integer> plates = new ArrayList<>();
     private int light;
 
     private static final Map<Integer, Submitted> WATCHED = new ConcurrentHashMap<>();
@@ -91,6 +102,13 @@ public final class Submitted {
         Submitted submitted = new Submitted();
         submitted.light = state.lightCoords;
         renderer.submit(state, new PoseStack(), submitted.collector(), new CameraRenderState());
+        return submitted;
+    }
+
+    /** One frame of the text primitives the client holds, as the level renderer would collect them. */
+    public static Submitted shapes() {
+        Submitted submitted = new Submitted();
+        PlayerShapes.submit(submitted.collector(), new PoseStack());
         return submitted;
     }
 
@@ -137,6 +155,15 @@ public final class Submitted {
         return items;
     }
 
+    public List<Text> texts() {
+        return texts;
+    }
+
+    /** The colour of every plate drawn behind a line of text. */
+    public List<Integer> plates() {
+        return plates;
+    }
+
     /** The light the entity stood in, packed the way a vertex carries it. */
     public int light() {
         return light;
@@ -165,6 +192,14 @@ public final class Submitted {
                     keepItem(arguments);
                     yield null;
                 }
+                case "submitText" -> {
+                    keepText(arguments);
+                    yield null;
+                }
+                case "submitTextBackground" -> {
+                    plates.add((int) arguments[5]);
+                    yield null;
+                }
                 case "hashCode" -> System.identityHashCode(proxy);
                 case "equals" -> proxy == arguments[0];
                 case "toString" -> "a collector keeping what it is handed";
@@ -178,6 +213,19 @@ public final class Submitted {
         renderer.render(poseStack.last(), recording);
         recording.close();
         geometry.add(new Geometry(renderType, recording.vertices));
+        if (renderType.toString().contains("text_background") && !recording.vertices.isEmpty()) {
+            plates.add(recording.vertices.get(0).colour());
+        }
+    }
+
+    private void keepText(Object[] arguments) {
+        StringBuilder text = new StringBuilder();
+        ((FormattedCharSequence) arguments[3]).accept((index, style, codePoint) -> {
+            text.appendCodePoint(codePoint);
+            return true;
+        });
+        texts.add(new Text(text.toString(), (Font.DisplayMode) arguments[5], (int) arguments[7],
+            new Matrix4f(((PoseStack) arguments[0]).last().pose())));
     }
 
     @SuppressWarnings("unchecked")
