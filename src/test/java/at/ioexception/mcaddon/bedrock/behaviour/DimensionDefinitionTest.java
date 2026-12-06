@@ -70,7 +70,7 @@ class DimensionDefinitionTest {
         throws IOException {
         DimensionDefinition read = onlyOne("""
             {
-              "format_version": "1.21.90",
+              "format_version": "1.26.50",
               "minecraft:dimension": {
                 "description": {"identifier": "tp:band"},
                 "components": {
@@ -89,7 +89,7 @@ class DimensionDefinitionTest {
     void aDimensionStatingNoBandTakesTheOverworldsOwn() throws IOException {
         DimensionDefinition read = onlyOne("""
             {
-              "format_version": "1.21.60",
+              "format_version": "1.26.50",
               "minecraft:dimension": {
                 "description": {"identifier": "tp:band"},
                 "components": {"minecraft:generation": {"generator_type": "void"}}
@@ -101,10 +101,26 @@ class DimensionDefinitionTest {
         assertEquals(DimensionDefinition.DEFAULT_HEIGHT, read.height());
     }
 
+    /** Bedrock Dedicated Server 1.26.52 builds every one of these empty, and says nothing. */
+    @ParameterizedTest
+    @CsvSource({"void", "overworld", "flat", "nether", "the_end", "anything"})
+    void everyGeneratorIsBuiltEmpty(String type) throws IOException {
+        String components = """
+            "minecraft:generation": {"generator_type": "%s"}""".formatted(type);
+        assertEquals("tp:band", onlyOne(generator("1.26.50", components)).identifier());
+    }
+
+    /** Bedrock Dedicated Server 1.26.52 makes no dimension of either file and logs nothing about it. */
     @Test
-    void onlyTheVoidGeneratorConverts() throws IOException {
-        assertTrue(onlyOne(generator("void")).convertible());
-        assertFalse(onlyOne(generator("overworld")).convertible());
+    void bedrockMakesNoDimensionWithoutAGenerationOrBeforeItsBandWasOptional() throws IOException {
+        assertTrue(read(generator("1.26.50", """
+            "minecraft:dimension_height": {"min_y": 0, "height_range": 64}""")).isEmpty());
+        assertTrue(read(generator("1.21.90", """
+            "minecraft:dimension_height": {"min_y": 0, "height_range": 64},
+            "minecraft:generation": {"generator_type": "void"}""")).isEmpty());
+        assertFalse(read(generator("1.21.90", """
+            "minecraft:dimension_bounds": {"min": 0, "max": 64},
+            "minecraft:generation": {"generator_type": "void"}""")).isEmpty());
     }
 
     @Test
@@ -114,22 +130,22 @@ class DimensionDefinitionTest {
         assertEquals("minecraft:the_void", onlyOne(biome("tp:ashfield")).biome());
     }
 
-    private static String generator(String type) {
+    private static String generator(String format, String components) {
         return """
             {
-              "format_version": "1.21.60",
+              "format_version": "%s",
               "minecraft:dimension": {
                 "description": {"identifier": "tp:band"},
-                "components": {"minecraft:generation": {"generator_type": "%s"}}
+                "components": {%s}
               }
             }
-            """.formatted(type);
+            """.formatted(format, components);
     }
 
     private static String biome(String named) {
         return """
             {
-              "format_version": "1.21.90",
+              "format_version": "1.26.50",
               "minecraft:dimension": {
                 "description": {"identifier": "tp:band"},
                 "components": {
@@ -142,9 +158,12 @@ class DimensionDefinitionTest {
     }
 
     private DimensionDefinition onlyOne(String body) throws IOException {
-        List<DimensionDefinition> read = DimensionDefinition.readAll(
-            BehaviourPackFixture.holding(directory, "dimensions/band.json", body));
+        List<DimensionDefinition> read = read(body);
         assertEquals(1, read.size());
         return read.get(0);
+    }
+
+    private List<DimensionDefinition> read(String body) throws IOException {
+        return DimensionDefinition.readAll(BehaviourPackFixture.holding(directory, "dimensions/band.json", body));
     }
 }

@@ -242,17 +242,17 @@ public final class AddonGameTests {
         java.util.List<String> report = AddonEntities.report();
         if (Platform.convertsDimensions()) {
             helper.assertTrue(written, "tp:grove was not written as a dimension and its type.");
-            helper.assertTrue(!java.nio.file.Files.exists(data.resolve("dimension").resolve("chasm.json")),
-                "tp:chasm names a generator nothing converts and was written anyway.");
+            helper.assertTrue(java.nio.file.Files.isRegularFile(data.resolve("dimension").resolve("chasm.json")),
+                "tp:chasm names the overworld's generator, which Bedrock builds empty, and was not written.");
+            helper.assertTrue(!java.nio.file.Files.exists(data.resolve("dimension").resolve("mire.json")),
+                "tp:mire is a dimension Bedrock does not make and was written anyway.");
         } else {
             helper.assertTrue(!written, "tp:grove was written on a version that makes such a world experimental.");
             helper.assertTrue(report.stream().anyMatch(line -> line.contains("behaviour pack dimensions (needs ")),
                 "tp:grove is not named among what the packs asked for: " + report);
         }
-        if (Platform.convertsWorldgen()) {
-            helper.assertTrue(report.stream().anyMatch(line -> line.contains("dimension generator_type overworld")),
-                "tp:chasm's generator is not named among what the packs asked for: " + report);
-        }
+        helper.assertTrue(AddonEntities.answers().stream().anyMatch(line -> line.contains("dimensions/mire.json")),
+            "tp:mire is not named among the files Bedrock does not load: " + AddonEntities.answers());
         helper.succeed();
     }
 

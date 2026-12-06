@@ -75,7 +75,6 @@ public final class Worldgen {
         }
 
         for (DimensionDefinition dimension : dimensions) {
-            if (!dimension.convertible()) continue;
             if (!Platform.convertsDimensions()) {
                 AddonEntities.unsupported("behaviour pack dimensions (needs 26 or newer)");
                 continue;
@@ -1108,7 +1107,7 @@ public final class Worldgen {
     /**
      * The world a pack's own dimension generates, which is empty space.
      *
-     * Bedrock accepts `void` and nothing else as a dimension's generator, and Java's flat generator
+     * Bedrock builds every pack dimension empty whatever generator it names, and Java's flat generator
      * with one layer of air is the same world: no terrain, no lakes and no features, so what stands
      * in it is what the pack builds there.
      */

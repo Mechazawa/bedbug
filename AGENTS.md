@@ -234,8 +234,8 @@ These are the checks it runs, and what each one catches:
 - **`./gradlew :26.2:runGameTest`** runs the Mojang game tests in
   `src/main/java/at/ioexception/mcaddon/gametest/`, headless, against a real world. The run takes
   one class or one test at a time through Fabric's selector property, which the forked game reads
-  from the environment: `JAVA_TOOL_OPTIONS='-Dfabric-api.gametest.filter=mcaddon:bedrock_command_game_tests_*'`
-  in front of `./gradlew :26.2:runGameTest`. A test's id is `mcaddon:` and its class and method
+  from the environment: `JAVA_TOOL_OPTIONS='-Dfabric-api.gametest.filter=mcaddon-gametest:bedrock_command_game_tests_*'`
+  in front of `./gradlew :26.2:runGameTest`. A test's id is `mcaddon-gametest:` (the test mod lists the classes) and its class and method
   names in snake case, joined by an underscore. `check` depends
   on it, so a failing one fails `./gradlew build`, and it is gated to the checked-out version like
   everything else. What it covers is the half a unit test cannot reach: that `/bedrock playanimation`
@@ -264,8 +264,8 @@ These are the checks it runs, and what each one catches:
   it did not force.
 
   **Hunting a flaky game test.** The whole suite takes about forty seconds, so repeat it. A single
-  test runs with `JAVA_TOOL_OPTIONS=-Dfabric-api.gametest.filter='mcaddon:*<snake_case_name>*'` (the
-  id is the class and method in snake case, and the wildcard needs the `mcaddon:` prefix).
+  test runs with `JAVA_TOOL_OPTIONS=-Dfabric-api.gametest.filter='mcaddon-gametest:*<snake_case_name>*'`
+  (the id is the class and method in snake case, and the wildcard needs the namespace prefix).
   Adding `-Dfabric-api.gametest.verify=true` runs 400 copies of each match, 100 in each of four
   rotations, at once. A test that reads absolute offsets fails in the three turned copies by
   construction, so read only the unturned ones. Fabric's `@GameTest` allows 20 ticks unless `maxTicks`
@@ -1089,10 +1089,10 @@ These are the checks it runs, and what each one catches:
   `/bedrock scriptevent tp:hut <x> <y> <z>` has the script place it through `world.structureManager`, and
   `StructureGameTests.aPacksStructureLoadsByItsName` reads both copies back on all four versions.
 
-  Three dimension files and one dialogue file are there for the two directories with no count of
+  Four dimension files and one dialogue file are there for the two directories with no count of
   their own. Two of the dimensions state their band of height in each of the spellings Bedrock
-  writes it in and the third names a generator nothing converts, so the read half and the reported
-  half both run. A game test server cannot say whether a dimension became a level, so
+  writes it in, `tp:chasm` names the overworld's generator and `tp:mire` states only a height in a
+  format before 1.26.50, so the read half and the named half both run. A game test server cannot say whether a dimension became a level, so
   `AddonGameTests.aPackDimensionIsWrittenOrNamed` asks only whether the conversion wrote it or named
   it on the version that runs, and `PackDimensionClientGameTest` takes a player into `tp:grove` on 26
   and reads its band back from the client. The dialogue file holds one scene with a name, text and two
@@ -2721,6 +2721,20 @@ on the next check. The goal ticks every tick, so `sound_interval` is counted exa
 second tick, an 11 tick interval came out at 12. The flight tests lay stone over the structure first,
 because no spot a flight picks lies on the barrier floor, and a flight over it heads off the
 structure on paths that end at once, so it stopped and started again at random.
+
+## Pack dimensions
+
+Measured on Bedrock Dedicated Server 1.26.52 with `execute in` and `testforblock` inside a ticking
+area. Mojang's schemas and Microsoft Learn's void generation page name only `void` as a
+`generator_type`; the server builds a pack's own dimension empty whatever the field names
+(`overworld`, `flat`, `nether`, `the_end` and a made-up name all gave air from -64 to 62), and logs
+nothing. So `DimensionDefinition` ignores the field and every dimension becomes Java's flat
+generator with one layer of air. The same server makes no dimension of a file without
+`minecraft:generation` (in both formats), nor of one written in a format before 1.26.50 without
+`minecraft:dimension_bounds` (a `minecraft:dimension_height` alone does not count there), and logs
+nothing either. Those files are left out and listed with the answers through
+`AddonEntities.unloaded`. The probe scripts are in `scratchpad/edu-camera/run_dims.py`; the server
+binary is not committed.
 
 ## Molang structs
 
