@@ -5,6 +5,7 @@ import at.ioexception.mcaddon.bedrock.entity.ClientEntityDefinition;
 import at.ioexception.mcaddon.bedrock.entity.EntityAnimator;
 import at.ioexception.mcaddon.bedrock.model.BakedGeometry;
 import at.ioexception.mcaddon.bedrock.model.BedrockGeometry;
+import at.ioexception.mcaddon.bedrock.model.ColouredThirdTexture;
 import at.ioexception.mcaddon.bedrock.model.ControllerColour;
 import at.ioexception.mcaddon.bedrock.model.GeometryBaker;
 import at.ioexception.mcaddon.bedrock.model.MaskedMultitexture;
@@ -118,6 +119,7 @@ public final class AddonModels {
     private final Map<String, Optional<String>> tintWeights = new HashMap<>();
     private final Map<String, Optional<Identifier>> masked = new HashMap<>();
     private final Map<String, Optional<ChannelLayers>> channels = new HashMap<>();
+    private final Map<String, Optional<ThirdLayers>> layered = new HashMap<>();
     private final Map<String, Optional<Identifier>> vanilla = new HashMap<>();
 
     public AddonModels(BedrockAssets assets, ConvertedPack converted) {
@@ -223,7 +225,10 @@ public final class AddonModels {
             if (material != null && material.invisible()) continue;
 
             boolean tested = material != null && material.dropsFaintTexels();
-            Identifier composed = material != null && material.masksSecondTexture() && texturePaths.size() > 1
+            ThirdLayers third = material != null && material.tintsThirdTexture()
+                ? layered(texturePaths, tested) : null;
+            Identifier composed = third != null ? third.composed()
+                : material != null && material.masksSecondTexture() && texturePaths.size() > 1
                 ? masked(texturePaths.get(0), texturePaths.get(1), tested) : null;
             String alphaTested = composed == null && tested ? alphaTested(texturePath) : null;
             ChannelLayers split = material != null && material.tintsByChannel()
@@ -237,7 +242,8 @@ public final class AddonModels {
                     .toList());
             int tinted = overlaid(controllerColour(controller, environment, material), controller, environment,
                 material);
-            Identifier weights = composed == null ? tintLayer(controller, material, texturePath) : null;
+            Identifier weights = third != null && controller.colour() != null ? third.weights()
+                : composed == null ? tintLayer(controller, material, texturePath) : null;
             float lightMultiplier = number(controller.lightMultiplier(), environment, 1f);
             boolean redWhenHurt = (material == null || material.laysOverlay()) && controller.hurt() == null;
             Pass pass = new Pass(geometry, texture, new PartVisibility(visibility), owned, shift, material,
@@ -299,19 +305,18 @@ public final class AddonModels {
     private static final MolangExpression ON_FIRE = MolangParser.parse("query.is_on_fire");
 
     /**
-     * The controller's `color`, which Bedrock's entity shaders read only under a colour mask and as
-     * the colour of a channel tint's red texels, or white for a pass drawn with any other material.
+     * The controller's `color`, which Bedrock's entity shaders read only under a colour mask, as the
+     * colour of a channel tint's red texels and as the tint of a coloured third texture, or white for
+     * a pass drawn with any other material.
      *
-     * A channel tint keeps each texel's own alpha, so the colour's alpha is left out there.
+     * The last two keep the alpha of a texture, so the colour's alpha is left out there.
      */
     private static int controllerColour(RenderController controller, MolangEnvironment environment,
         MaterialDefinition material) {
         if (controller.colour() == null || material == null) return OPAQUE_WHITE;
-        if (material.readsControllerColourOtherwise() && REPORTED.add(controller.name() + " " + material.name())) {
-            AddonEntities.unsupported("color of " + controller.name() + " under " + material.name()
-                + ", which tints a layered texture; drawn untinted");
+        if (material.tintsByChannel() || material.tintsThirdTexture()) {
+            return controller.colour().evaluate(environment, OPAQUE_WHITE) | 0xFF000000;
         }
-        if (material.tintsByChannel()) return controller.colour().evaluate(environment, OPAQUE_WHITE) | 0xFF000000;
 
         return material.readsControllerColour()
             ? controller.colour().evaluate(environment, OPAQUE_WHITE) : OPAQUE_WHITE;
@@ -547,6 +552,46 @@ public final class AddonModels {
 
     private static BufferedImage opaque(BufferedImage image) {
         return Optional.ofNullable(AlphaMask.tryFrom(image)).map(AlphaMask::opaque).orElse(image);
+    }
+
+    /** What a `COLOR_SECOND_TEXTURE` pass draws: the untinted image and the weights its tint is laid by. */
+    private record ThirdLayers(Identifier composed, Identifier weights) {
+    }
+
+    /**
+     * The two images a `COLOR_SECOND_TEXTURE` pass draws, its three textures composed and the third
+     * one's tint weights, null where its first texture was not converted. Each set is put together
+     * once and kept, because a pass is resolved every frame.
+     */
+    private ThirdLayers layered(List<String> paths, boolean tested) {
+        List<String> three = java.util.stream.IntStream.range(0, 3)
+            .mapToObj(index -> index < paths.size() ? paths.get(index) : null).toList();
+        return layered.computeIfAbsent(three + "\n" + tested,
+            key -> Optional.ofNullable(layer(three, tested))).orElse(null);
+    }
+
+    private ThirdLayers layer(List<String> paths, boolean tested) {
+        List<Path> files = paths.stream().map(path -> path == null ? null : converted.paintedFile(path)).toList();
+        if (files.get(0) == null) return null;
+
+        try {
+            List<BufferedImage> images = new ArrayList<>();
+            for (Path file : files) images.add(file == null ? null : ImageIO.read(file.toFile()));
+            ColouredThirdTexture textures =
+                new ColouredThirdTexture(images.get(0), images.get(1), images.get(2), tested);
+            String base = "textures/layered/" + paths.stream()
+                .map(path -> path == null ? "none" : converted.texturePaths().getOrDefault(path, "none"))
+                .map(id -> id.replace(':', '/'))
+                .collect(java.util.stream.Collectors.joining("/")) + (tested ? AlphaTested.SUFFIX : "");
+            Identifier composed = Platform.id(converted.namespace(), base);
+            Identifier weights = Platform.id(converted.namespace(), base + "_tint_weights");
+            register(composed, textures.composed());
+            register(weights, textures.tintWeights());
+            return new ThirdLayers(composed, weights);
+        } catch (IOException | RuntimeException error) {
+            AddonEntities.unsupported("textures " + paths + " layered, which could not be read");
+            return null;
+        }
     }
 
     /**

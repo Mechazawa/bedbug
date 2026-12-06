@@ -81,6 +81,12 @@ public final class RenderControllerClientGameTest implements FabricClientGameTes
     private static final int DYER_GREEN = 0xFF646464;
     private static final int DYER_COLOUR = 0xFF80FF40;
 
+    /** What `tp:charger`'s three textures compose into, and its controller's colour without its alpha. */
+    private static final int CHARGER_MARKS = 0xFFFAFAFA;
+    private static final int CHARGER_HALF_MARKED = 0xFF91A0E1;
+    private static final int CHARGER_ARMOUR = 0xFF966432;
+    private static final int CHARGER_DYE = 0xFFFF8080;
+
     private static final int NO_OVERLAY = OverlayTexture.NO_OVERLAY;
     private static final int HURT_RED = OverlayTexture.pack(OverlayTexture.u(0f), OverlayTexture.v(true));
 
@@ -100,6 +106,7 @@ public final class RenderControllerClientGameTest implements FabricClientGameTes
             maskedTextures(context, world);
             maskedMarkers(context, world);
             channelTint(context, world);
+            colouredThirdTexture(context, world);
             vanillaSignTexture(context, world);
             boneMaterials(context, world);
             hiddenParent(context, world);
@@ -455,6 +462,45 @@ public final class RenderControllerClientGameTest implements FabricClientGameTes
             + Integer.toHexString(frame.geometry().get(0).vertices().get(0).colour()) + ".");
         Assert.that(colours(frame.geometry().get(1), WHITE), "tp:dyer's green texels take no controller colour,"
             + " and were drawn in " + Integer.toHexString(frame.geometry().get(1).vertices().get(0).colour()) + ".");
+    }
+
+    /**
+     * A `COLOR_SECOND_TEXTURE` material lays its second texture over its first and draws its third
+     * over both, tinted by the controller's `color` by the third's own alpha.
+     *
+     * `tp:charger` draws the game's `horse_leather_armor` over a coat, markings and armour. The first
+     * pass binds the three composed untinted: the markings opaque, then laid over the coat at half,
+     * then the armour wherever it holds any alpha, then nothing where the coat is under half and the
+     * markings are clear, then the markings again where they are opaque over that faint coat. The
+     * second pass lays the armour over it, blended by the armour's alpha, in the controller's colour
+     * with its alpha left out.
+     */
+    private static void colouredThirdTexture(ClientGameTestContext context, TestSingleplayerContext world) {
+        world.getServer().runCommand("summon tp:charger ~6 ~ ~");
+        AddonEntity charger = Entities.waitForClient(context, "tp:charger");
+
+        List<List<String>> drawn = context.computeOnClient(client -> ScriptClock.of(charger).passes().stream()
+            .map(pass -> IntStream.of(8, 24, 36, 44, 52, 60)
+                .mapToObj(x -> texel(PackTextures.colourAt(pass.texture(), x, 8))).toList())
+            .toList());
+        List<String> composed = Stream.of(CHARGER_MARKS, CHARGER_HALF_MARKED, CHARGER_ARMOUR, CHARGER_ARMOUR, 0,
+            CHARGER_MARKS).map(RenderControllerClientGameTest::texel).toList();
+        List<String> weights = Stream.of(0, 0, CHARGER_ARMOUR, 0x80966432, 0, 0)
+            .map(RenderControllerClientGameTest::texel).toList();
+        Assert.that(drawn.equals(List.of(composed, weights)), "tp:charger's two passes should bind " + composed
+            + " and " + weights + ", and bound " + drawn + ".");
+
+        List<AddonModels.Pass> passes = context.computeOnClient(client -> ScriptClock.of(charger).passes());
+        Submitted frame = Frames.waitFor(context, charger, submitted -> submitted.geometry().size() == 2,
+            last -> "tp:charger's two passes were never submitted; " + last.geometry().size() + " were.");
+        Assert.that(colours(frame.geometry().get(0), WHITE), "tp:charger's composed pass is untinted, and was"
+            + " drawn in " + Integer.toHexString(frame.geometry().get(0).vertices().get(0).colour()) + ".");
+        Assert.that(frame.geometry().get(1).renderType() == Platform.renderType(passes.get(1).texture(), true, false,
+            false), "tp:charger's armour is blended over the pass, and was drawn with "
+            + frame.geometry().get(1).renderType() + ".");
+        Assert.that(colours(frame.geometry().get(1), CHARGER_DYE), "tp:charger's armour takes its controller's"
+            + " colour without its alpha, and was drawn in "
+            + Integer.toHexString(frame.geometry().get(1).vertices().get(0).colour()) + ".");
     }
 
     /**

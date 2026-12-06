@@ -113,6 +113,22 @@ class MaterialDefinitionTest {
         assertFalse(material.readsControllerColour() && tints);
     }
 
+    @ParameterizedTest
+    @CsvSource({
+        "entity_multitexture, COLOR_SECOND_TEXTURE, '', true, false",
+        "entity_multitexture_color_mask, '', '', true, false",
+        "horse_leather_armor, '', '', true, true",
+        "entity_multitexture_alpha_test_color_mask, '', 'ALPHA_TEST', true, false",
+        "horse_leather_armor, '', 'COLOR_SECOND_TEXTURE', false, true",
+    })
+    void tintsTheThirdTextureOnItsDefineOrOnTheGamesMaterials(String parent, String defines,
+        String removedDefines, boolean tints, boolean tests) {
+        MaterialDefinition material = new MaterialDefinition("test", parent, words(defines), Set.of(), Set.of(),
+            words(removedDefines));
+        assertEquals(tints, material.tintsThirdTexture());
+        assertEquals(tests, material.dropsFaintTexels());
+    }
+
     /** A child inherits its parent's defines and states, and its own removals win over both. */
     @Test
     void foldsAParentIntoTheChild() throws IOException {

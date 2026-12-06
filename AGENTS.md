@@ -2105,8 +2105,7 @@ overlay off a material removing it, as `entity_beam_additive`, `entity_dissolve_
 `item_in_hand_multicolor_tint` do. Every vanilla render controller stating a `color` names a material that reads
 it: `player_spectator`, `warden_bioluminescent_layer` and `horse_leather_armor`.
 `MaterialDefinition.readsControllerColour` names the game's own materials defining
-`USE_COLOR_MASK`, read off the game's `entity.material`; `COLOR_SECOND_TEXTURE` (a third texture
-layered over the first) is reported rather than drawn.
+`USE_COLOR_MASK`, read off the game's `entity.material`.
 
 **A `MULTI_COLOR_TINT` pass is drawn as two.** The `CHANGE_COLOR__MULTI` branch of the same shaders,
 and Microsoft's material page, draw a texel as `mix(r * ChangeColor, g * MultiplicativeTintColor,
@@ -2117,6 +2116,18 @@ left out and the second white, each from an image registered at runtime. No rend
 sets `MultiplicativeTintColor` and Mojang publishes no value for an entity, so it is taken as white,
 which leaves the green texels as painted in grey. `tp:dyer` draws `entity_alphatest_multicolor_tint`
 over four bands, and `RenderControllerClientGameTest.channelTint` reads both images and both colours.
+
+**A `COLOR_SECOND_TEXTURE` pass is drawn as two.** `ActorMultiTexture` with that define lays the
+second texture over the first by the second's alpha, draws the third instead wherever its alpha is
+over `ActorFPEpsilon`, as `mix(third, third * ChangeColor, third.a)`, and keeps the first texture's
+alpha; its alpha tested form drops a texel only where that alpha is under half and the second
+texture is clear. `bedrock.model.ColouredThirdTexture` composes the three untinted and writes the
+third, weighted by its alpha, as a second image, which `AddonModels` lays over the first blended in
+the controller's `color`, the way a colour mask's `_tint_weights` pass is laid. A texture the
+controller does not name is read as clear, and `ActorFPEpsilon` as nothing. This is the game's
+`horse_leather_armor`, whose third texture is the dyed armour. `tp:charger` draws it over a coat,
+markings and armour, and `RenderControllerClientGameTest.colouredThirdTexture` reads both images,
+both colours and the blending back.
 `scratchpad/bedrock-legacy-materials/` and `scratchpad/mcbe-shader-codebase-veka0/` hold the copies
 this was read from.
 `MaterialDefinition.GAME_ALPHA_TESTED` names the game's materials written as `entity_alphatest` with

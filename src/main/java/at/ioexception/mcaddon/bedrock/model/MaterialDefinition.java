@@ -41,7 +41,8 @@ public record MaterialDefinition(String name, String parent, Set<String> defines
      */
     public boolean dropsFaintTexels() {
         boolean tested = defines.contains("ALPHA_TEST") || parent.contains("alphatest")
-            || (GAME_MASKED.contains(parent) || GAME_ALPHA_TESTED.contains(parent))
+            || (GAME_MASKED.contains(parent) || GAME_ALPHA_TESTED.contains(parent)
+                || GAME_THIRD_TINTED_TESTED.contains(parent))
             && !removedDefines.contains("ALPHA_TEST");
         boolean readsAlpha = readsControllerColour() || defines.contains("MULTIPLICATIVE_TINT")
             || tintsByChannel() || parent.contains("change_color");
@@ -76,11 +77,12 @@ public record MaterialDefinition(String name, String parent, Set<String> defines
     private static final Set<String> GAME_CHANNEL_TINTED = Set.of("entity_alphatest_multicolor_tint");
 
     /**
-     * Whether the material reads the controller's `color` in a way one colour over the pass cannot
-     * carry: `COLOR_SECOND_TEXTURE` tints a third texture layered over the first.
+     * Whether the pass lays its second texture over its first and draws its third over both, tinted
+     * by the controller's `color`, which `COLOR_SECOND_TEXTURE` asks for.
      */
-    public boolean readsControllerColourOtherwise() {
-        return defines.contains("COLOR_SECOND_TEXTURE") || GAME_COLOUR_LAYERED.contains(parent);
+    public boolean tintsThirdTexture() {
+        return defines.contains("COLOR_SECOND_TEXTURE")
+            || GAME_THIRD_TINTED.contains(parent) && !removedDefines.contains("COLOR_SECOND_TEXTURE");
     }
 
     /** This material drawn blended, which is how a colour mask's tint is laid over the pass it tints. */
@@ -130,9 +132,13 @@ public record MaterialDefinition(String name, String parent, Set<String> defines
         "player_spectator", "warden_bioluminescent_layer", "breeze_eyes", "creaking_eyes", "armor_leather",
         "armor_leather_enchanted", "cat", "sheep", "wolf", "wolf_armor", "tropicalfish");
 
-    /** The game's own entity materials that define `COLOR_SECOND_TEXTURE`. */
-    private static final Set<String> GAME_COLOUR_LAYERED = Set.of("entity_multitexture_color_mask",
+    /** The game's own entity materials that define `COLOR_SECOND_TEXTURE`, from its `entity.material`. */
+    private static final Set<String> GAME_THIRD_TINTED = Set.of("entity_multitexture_color_mask",
         "entity_multitexture_alpha_test_color_mask", "horse_leather_armor");
+
+    /** Those of them that also define `ALPHA_TEST`. */
+    private static final Set<String> GAME_THIRD_TINTED_TESTED =
+        Set.of("entity_multitexture_alpha_test_color_mask", "horse_leather_armor");
 
     /**
      * Whether the pass draws its second texture over its first, with the second's clear but coloured

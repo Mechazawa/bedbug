@@ -63,6 +63,8 @@
   then alpha tested, so a nearly clear marker texel is dropped as in Bedrock.
 - `MULTI_COLOR_TINT` tints a texel with no green by its red in the controller's `color`, and draws
   any other texel as grey at its green.
+- `COLOR_SECOND_TEXTURE` (a horse's dyed leather armour) lays the second texture over the first and
+  the third over both, tinted by the controller's `color`.
 - `materials` gives each bone the material of the last entry that matches it. `*` matches any
   letters, so a villager's hat can be masked and its body not.
 
@@ -171,7 +173,6 @@ From 26, a resource pack's colour grading is drawn over the world, before the HU
 - A `parent_setup` on a player or a vanilla mob is reported. A `binding` to a bone the Java model
   has no part for is reported.
 - `filter_lighting` in a render controller is ignored. Mojang does not document what it does.
-- `COLOR_SECOND_TEXTURE` materials are reported.
 - `ui/` files that change Bedrock's own screens (inventory, settings, chat, pause menu) are reported.
   Java draws those screens itself. Inside drawn layouts, `scroll_view`, toggles, sliders, text
   boxes, `anims`, `font_size` and a modal form's `custom_form` layout are reported.
