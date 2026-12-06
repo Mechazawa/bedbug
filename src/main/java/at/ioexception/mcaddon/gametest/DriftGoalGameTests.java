@@ -673,7 +673,7 @@ public final class DriftGoalGameTests {
         float[] facing = {drifter.getYRot()};
         helper.onEachTick(() -> {
             float now = drifter.getYRot();
-            if (Math.abs(net.minecraft.util.Mth.wrapDegrees(now - facing[0])) > 0.01f) {
+            if (now != facing[0]) {
                 turns.add(helper.getLevel().getGameTime());
                 turned.add(Math.abs(net.minecraft.util.Mth.wrapDegrees(now - facing[0])));
             }
