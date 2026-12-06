@@ -3063,14 +3063,23 @@ the component. Both become Java block tags in the converted data pack, a bare na
 `minecraft:`, so a descriptor's `q.any_tag`, the block tag queries and a filter ask Java's tag.
 `PackGameTests.aBlocksTagComponentsAreItsTags` reads `tp:pillar`'s two back.
 
-## Recipe unlock context and priority
+## Recipe unlock context, priority and symmetry
 
 `AlwaysUnlocked` adds a `minecraft:tick` criterion to the recipe's unlock advancement, which grants
 the recipe on a player's first tick. Mojang publishes nothing on `priority`: the rule used is that a
-lower number wins and a missing one is 0. The converter writes the non-zero ones to
-`mcaddon_recipe_priorities.json` in the converted root, `RecipePriorities` reads those of the active
-set, and `RecipePriorityMixin` stable-sorts `RecipeMap.getRecipesFor` (the one call every version's
-recipe lookup goes through) by them, so only recipes that already match are reordered.
+lower number wins and a missing one is 0. The converter writes each recipe stating a priority other
+than 0, or `assume_symmetry` false, to `mcaddon_recipe_rules.json` in the converted root, and
+`RecipeRules` reads those of the active set. `RecipePriorityMixin` stable-sorts
+`RecipeMap.getRecipesFor` (the one call every version's recipe lookup goes through) by priority, so
+only recipes that already match are reordered.
+
+`assume_symmetry` defaults to true, as Mojang's shaped recipe page says. Java's
+`ShapedRecipePattern.matches` tries a pattern's mirror image first unless the pattern is
+symmetrical, and holds no switch for it, so `RecipeRules.collect` finds the patterns of the recipes
+stating false as the server starts and after every data reload, and `ShapedRecipeMirrorMixin`
+refuses the mirrored try for those. The pattern is the place, because `RecipeManager.getRecipeFor`
+asks a player's last recipe directly and passes `getRecipesFor` by. `tp:zig` and `tp:zag` are the
+documentation's own pair, and `aRecipeNotAssumingSymmetryMatchesOnlyItsOwnHand` crafts both.
 
 ## Walking goals
 

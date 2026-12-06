@@ -640,6 +640,31 @@ public final class PackGameTests {
     }
 
     /**
+     * `tp:zig` and `tp:zag` are mirror images stating `assume_symmetry` false, so each grid crafts
+     * its own recipe and neither matches the other's grid, as Mojang's documentation example has it.
+     */
+    @GameTest()
+    public void aRecipeNotAssumingSymmetryMatchesOnlyItsOwnHand(GameTestHelper helper) {
+        Item dust = BuiltInRegistries.ITEM.getOptional(Platform.id("tp", "dust")).orElse(null);
+        if (dust == null) {
+            helper.succeed();
+            return;
+        }
+
+        ServerLevel level = helper.getLevel();
+        for (boolean stickFirst : new boolean[] {true, false}) {
+            List<ItemStack> row = stickFirst ? List.of(new ItemStack(Items.STICK), new ItemStack(dust))
+                : List.of(new ItemStack(dust), new ItemStack(Items.STICK));
+            String expected = stickFirst ? "tp:zig" : "tp:zag";
+            String crafted = level.getServer().getRecipeManager()
+                .getRecipeFor(RecipeType.CRAFTING, CraftingInput.of(2, 1, row), level)
+                .map(holder -> Platform.idOf(holder.id()).toString()).orElse("nothing");
+            helper.assertTrue(crafted.equals(expected), "A grid for " + expected + " crafted " + crafted + ".");
+        }
+        helper.succeed();
+    }
+
+    /**
      * A recipe unlocked by the `AlwaysUnlocked` context is in every player's book from the start.
      *
      * The converted advancement waits on the tick trigger, so one tick of a player is all it takes,
