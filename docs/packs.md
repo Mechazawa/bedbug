@@ -28,11 +28,14 @@ archives land in `build/showcase/` and `build/testpack/`.
 
 Each world keeps its own list of add-ons in `data/mcaddon-addons.json`:
 
-- A new world plays every installed add-on.
-- An add-on installed after the world was made is off in that world.
-- A world made before this list existed turns on every installed add-on the first time it opens.
+- A new world plays every installed add-on, or the ones you chose in Create World.
+- Bedbug never adds an add-on to a saved world by itself, as in Bedrock. When you open a saved
+  world that has not used an installed add-on before, or a world with no list, the world's add-on
+  list opens first, with a note that the world has not used these add-ons before. The new add-ons
+  are off. Turn on the ones you want and press **Done**, and the world opens.
 - A dedicated server uses the list of the world `level-name` names. It sends an add-on that is off
-  to joining players as inactive.
+  to joining players as inactive. Nobody can answer a question there, so a server world with no
+  list plays every installed add-on, and an add-on installed after the list was made is off.
 
 The Add-Ons screen in the pause menu shows which add-ons the world plays. It does not change them.
 

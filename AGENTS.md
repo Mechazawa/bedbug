@@ -3280,7 +3280,20 @@ created all call before their data packs load. It takes `WorldAddonList.open`: t
 else `client.WorldAddons.takePending()` (the list Create World chose), else every add-on of a
 fallback on, which is the installed set for a world that has `level.dat` and the active set for one
 being created. The list is written back and `ActiveAddons.open` activates `list.resolve(installed)`
-when it differs from the active set, and keeps the list as `ActiveAddons.world()`.
+when it differs from the active set, and keeps the list as `ActiveAddons.world()`. Only a dedicated
+server (or a client path that skips `openWorld`) reaches the all-on fallback for a saved world,
+because nobody there can answer a question: a client asks first, as the next paragraph says.
+
+**A saved world never takes a new add-on by itself.** Bedrock adds no pack to an existing world
+unless the player does. `AddonSession.holdOpen` reads the world's list (an empty one where the file
+is missing) and asks `WorldAddonList.withNewcomers(installed)`: when an installed add-on is unnamed,
+it opens `AddonsScreen.forFirstOpen` over the list with those add-ons off and a note that the world
+has not used them, and returns true so the open waits. Done (or Escape) writes the list and runs
+the open again, which then finds every add-on named and goes on as below. Create World keeps its
+own choice, since a new world never goes through `openWorld`. `FirstOpenAddonsClientGameTest`
+deletes a world's list, opens it through `openWorld`, turns the test add-on on with the pointer and
+reads the world and the file back, then opens it again through the test API, which would wait
+forever on the screen if it asked twice.
 
 A client has to reload its resources before a saved world loads, so `WorldOpenFlowsMixin` cancels
 `WorldOpenFlows.openWorld` while the world's set is not the active one, or while `AddonSession`'s

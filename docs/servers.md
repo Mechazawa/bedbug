@@ -7,6 +7,14 @@
 
 The server runs the game. The client draws it.
 
+## Which add-ons the world plays
+
+The server plays the add-ons that its world's list, `data/mcaddon-addons.json` in the world
+`level-name` names, turns on. A server world with no list plays every installed add-on, and the
+server writes that list. An add-on installed after the list was made is off until you turn it on in
+the file (`"on": true`) or in Edit World on a client. A single player world asks the player instead.
+See [Add-ons per world](packs.md#add-ons-per-world).
+
 ## What a joining player gets
 
 A client that joins a Bedbug server gets the server's add-ons during the join. No restart is needed.

@@ -39,11 +39,13 @@ import java.util.Set;
  * place to switch them. Create World and Edit World open it with a
  * switch on each row over the world's add-on list: Create World plays the choice once Done is
  * pressed, and Edit World writes each switch into the world's list at once and activates nothing.
+ * A saved world whose list leaves an installed add-on unnamed opens it the same way before the world
+ * loads, and Done writes the list and opens the world.
  */
 public final class AddonsScreen extends ColumnScreen {
     /** Where the list is opened from, which decides whether a row can be switched. */
     private enum Mode {
-        IN_WORLD, CREATE_WORLD, EDIT_WORLD
+        IN_WORLD, CREATE_WORLD, EDIT_WORLD, FIRST_OPEN
     }
 
     private static final Identifier GEAR = Platform.id("mcaddon", "textures/gui/gear.png");
@@ -53,19 +55,22 @@ public final class AddonsScreen extends ColumnScreen {
     private final Mode mode;
     /** The world whose list Edit World switches, or null. */
     private final Path world;
+    /** What Done runs for a world opening with this list, or null. */
+    private final Runnable open;
     private final WorldAddonList initial;
     private WorldAddonList chosen;
     private final Set<Path> opened = new HashSet<>();
     private final Map<Path, Identifier> icons = new HashMap<>();
 
     public AddonsScreen(Screen parent) {
-        this(parent, Mode.IN_WORLD, null, null);
+        this(parent, Mode.IN_WORLD, null, null, null);
     }
 
-    private AddonsScreen(Screen parent, Mode mode, Path world, WorldAddonList list) {
+    private AddonsScreen(Screen parent, Mode mode, Path world, WorldAddonList list, Runnable open) {
         super(Component.translatable("mcaddon.addons.title"), parent);
         this.mode = mode;
         this.world = world;
+        this.open = open;
         this.initial = list;
         this.chosen = list;
     }
@@ -73,14 +78,19 @@ public final class AddonsScreen extends ColumnScreen {
     /** The add-ons a world being created will play, every installed one on until the player chooses. */
     public static AddonsScreen forNewWorld(CreateWorldScreen parent) {
         return new AddonsScreen(parent, Mode.CREATE_WORLD, null,
-            WorldAddons.chosen().orElseGet(() -> WorldAddonList.allOn(ActiveAddons.installed())));
+            WorldAddons.chosen().orElseGet(() -> WorldAddonList.allOn(ActiveAddons.installed())), null);
     }
 
     /** The add-ons a saved world plays, switched in its own list. */
     public static AddonsScreen forWorld(Screen parent, Path world) {
         return new AddonsScreen(parent, Mode.EDIT_WORLD, world, WorldAddonList.read(world)
-            .map(list -> list.naming(ActiveAddons.installed()))
-            .orElseGet(() -> WorldAddonList.allOn(ActiveAddons.installed())));
+            .orElseGet(() -> new WorldAddonList(List.of()))
+            .naming(ActiveAddons.installed()), null);
+    }
+
+    /** A saved world's list, naming add-ons it has not used before, which Done writes before running `open`. */
+    public static AddonsScreen forFirstOpen(Screen parent, Path world, WorldAddonList list, Runnable open) {
+        return new AddonsScreen(parent, Mode.FIRST_OPEN, world, list, open);
     }
 
     /**
@@ -114,6 +124,10 @@ public final class AddonsScreen extends ColumnScreen {
         List<AddonEntry> addons = AddonEntry.loaded().stream()
             .map(addon -> chosen == null ? addon : new AddonEntry(addon.converted(), chosen.plays(addon.uuid())))
             .toList();
+        if (mode == Mode.FIRST_OPEN) {
+            text(Component.translatable("mcaddon.addons.first_open").getString());
+            gap();
+        }
         if (chosen != null) {
             text(Component.translatable("mcaddon.addons.bedrock_for_vanilla.about").getString());
             widget(Button.builder(Component.translatable("mcaddon.addons.bedrock_for_vanilla",
@@ -136,7 +150,8 @@ public final class AddonsScreen extends ColumnScreen {
     private void show(AddonEntry addon) {
         Path root = addon.converted().root();
         boolean switchable = chosen != null;
-        String warning = mode == Mode.EDIT_WORLD && !addon.active() && addon.converted().addsDimension()
+        boolean saved = mode == Mode.EDIT_WORLD || mode == Mode.FIRST_OPEN;
+        String warning = saved && !addon.active() && addon.converted().addsDimension()
             ? Component.translatable("mcaddon.addons.dimension_warning").getString() : "";
         AddonRow row = widget(new AddonRow(left(), WIDTH, font, addon, iconOf(root), opened.contains(root),
             switchable, warning, () -> {
@@ -174,12 +189,15 @@ public final class AddonsScreen extends ColumnScreen {
         rebuildWidgets();
     }
 
-    /** Create World plays a changed choice as it is shown again. */
+    /** Create World plays a changed choice as it is shown again, and a world opening takes its list and opens. */
     @Override
     public void onClose() {
         super.onClose();
         if (mode == Mode.CREATE_WORLD && !chosen.equals(initial)) {
             WorldAddons.choose((CreateWorldScreen) parent, chosen);
+        } else if (mode == Mode.FIRST_OPEN) {
+            chosen.write(world);
+            open.run();
         }
     }
 

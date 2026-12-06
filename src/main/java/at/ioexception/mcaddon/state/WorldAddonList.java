@@ -22,7 +22,8 @@ import java.util.stream.Collectors;
  * Which add-ons a world plays with, kept in `data/mcaddon-addons.json` inside the world.
  *
  * An installed add-on the list does not name is off, as in Bedrock, so an add-on installed after a
- * world was made stays out of it. A listed add-on that is no longer installed stays in the list, so
+ * world was made stays out of it. A client asks the player about such an add-on before the world
+ * opens. A listed add-on that is no longer installed stays in the list, so
  * installing it again restores its choice.
  *
  * `bedrockForVanilla` lets the game's own mobs act as they do in Bedrock where no add-on asks for
@@ -142,6 +143,15 @@ public record WorldAddonList(List<Entry> addons, boolean bedrockForVanilla) {
             .filter(added -> addons.stream().noneMatch(entry -> entry.uuid().equals(added.uuid())))
             .forEach(named::add);
         return new WorldAddonList(named, bedrockForVanilla);
+    }
+
+    /**
+     * This list with each installed add-on it does not name yet added as off, or empty when it names
+     * all of them: what a player is asked about before a saved world opens.
+     */
+    public Optional<WorldAddonList> withNewcomers(AddonSet installed) {
+        WorldAddonList named = naming(installed);
+        return named.addons.size() > addons.size() ? Optional.of(named) : Optional.empty();
     }
 
     /** Whether this list names the add-on carrying a pack of this uuid and has it off. */

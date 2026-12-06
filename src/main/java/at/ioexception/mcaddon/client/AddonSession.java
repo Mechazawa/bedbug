@@ -1,6 +1,7 @@
 package at.ioexception.mcaddon.client;
 
 import at.ioexception.mcaddon.McAddon;
+import at.ioexception.mcaddon.client.screen.AddonsScreen;
 import at.ioexception.mcaddon.pack.BedrockPack;
 import at.ioexception.mcaddon.pack.McAddonPaths;
 import at.ioexception.mcaddon.pack.PackOrder;
@@ -24,6 +25,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Objects;
+import java.util.Optional;
 import java.util.Set;
 import java.util.concurrent.CompletableFuture;
 import java.util.concurrent.TimeUnit;
@@ -225,15 +227,20 @@ public final class AddonSession {
      * reloaded for them, then runs `open` again. False when the world can open as it is.
      *
      * The resources have to be reloaded before the world loads, and the reload goes through the same
-     * chain as a join's, so the two never overlap.
+     * chain as a join's, so the two never overlap. A world whose list does not name every installed
+     * add-on, or that has none, first shows the player its list, and opens once they have chosen.
      */
     public static boolean holdOpen(Path world, Runnable open) {
         if (reopening) return false;
         leaveIfEnded();
         AddonSet installed = ActiveAddons.installed();
-        AddonSet set = WorldAddonList.read(world)
-            .orElseGet(() -> WorldAddonList.allOn(installed))
-            .resolve(installed);
+        WorldAddonList list = WorldAddonList.read(world).orElseGet(() -> new WorldAddonList(List.of()));
+        Optional<WorldAddonList> asked = list.withNewcomers(installed);
+        if (asked.isPresent()) {
+            Platform.setScreen(AddonsScreen.forFirstOpen(Platform.currentScreen(), world, asked.get(), open));
+            return true;
+        }
+        AddonSet set = list.resolve(installed);
         if (settled.isDone() && ActiveAddons.isActive(set)) return false;
 
         play(set).thenRun(() -> Platform.schedule(() -> {

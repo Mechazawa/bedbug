@@ -82,6 +82,23 @@ class WorldAddonListTest {
     }
 
     @Test
+    void aListNamingEveryInstalledAddonHasNoNewcomers() {
+        WorldAddonList list = new WorldAddonList(List.of(new WorldAddonList.Entry(TWO, "Two", false),
+            new WorldAddonList.Entry(ONE, "One", true)));
+        assertTrue(list.withNewcomers(installed(ONE, TWO)).isEmpty());
+        assertTrue(new WorldAddonList(List.of()).withNewcomers(installed()).isEmpty());
+    }
+
+    @Test
+    void aNewcomerIsAddedOff() {
+        WorldAddonList asked = new WorldAddonList(List.of(new WorldAddonList.Entry(ONE, "One", true)), true)
+            .withNewcomers(installed(ONE, TWO)).orElseThrow();
+        assertTrue(asked.plays(ONE));
+        assertTrue(asked.turnsOff(TWO));
+        assertTrue(asked.bedrockForVanilla());
+    }
+
+    @Test
     void resolveKeepsOrderAndFunctions() {
         AddonSet installed = installed(ONE, TWO, THREE);
         AddonSet resolved = new WorldAddonList(List.of(new WorldAddonList.Entry(THREE, "", true),
