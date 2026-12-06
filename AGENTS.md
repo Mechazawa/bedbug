@@ -3300,6 +3300,31 @@ Where the bridge throws them:
 
 `ScriptGameTests.anErrorCarriesWhatBedrockPutsOnIt` reads each back through `tp:errors`.
 
+## Simulated players
+
+`Test.spawnSimulatedPlayer` joins a `ServerPlayer` through a connection whose far end is an
+`EmbeddedChannel`, the way Mojang's mock players join, and `script/surface/SimulatedPlayers` drives
+it once per script tick. A server player moves only on its client's word, so the tick sets the inputs
+a client would send (`xxa`, `zza`, jumping, sprinting) and calls `doTick`, which runs Java's own player
+movement over them. Mojang publishes the members and their one line each. Decided here:
+
+- `speed` scales the walking input, so 1 is a walking pace. `move` walks along the test's axes and
+  `moveRelative` along the player's facing until `stopMoving`; `moveToLocation` and `moveToBlock`
+  walk a straight line and stop within a quarter block.
+- `breakBlock` starts breaking and sends the finish once the block's destroy progress over the ticks
+  spent reaches one, as a client does. "Solid" is `isSolidRender`.
+- `useItem` puts a copy of the stack in the main hand for the use and puts the hand back, which is
+  what "does not consume the item" asks.
+- A look with no duration is `Instant`. `Continuous` follows the target every tick and `UntilMove`
+  until the next move order.
+- `swim` sprints while in water, which is when Java swims. `chat` broadcasts the line as the
+  player's chat.
+- The players leave when the test settles and when the scripts stop.
+- `navigate*` stays reported: Java's path finders belong to mobs. `startBuild` and `stopBuild` stay
+  reported: Java has nothing like Bedrock's build mode.
+
+`ScriptGameTests.aSimulatedPlayerDoesWhatItsTestAsks` runs the test pack's `tp:simulated`.
+
 ## Script events Java has no moment for
 
 - **`entityUpgrade`** names a data driven upgrade. Mojang's entity schema lists an `upgrades` key

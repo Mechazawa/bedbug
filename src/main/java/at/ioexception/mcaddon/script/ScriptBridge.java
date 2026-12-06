@@ -20,6 +20,7 @@ import at.ioexception.mcaddon.script.surface.Items;
 import at.ioexception.mcaddon.script.surface.Players;
 import at.ioexception.mcaddon.script.surface.Registries;
 import at.ioexception.mcaddon.script.surface.Shapes;
+import at.ioexception.mcaddon.script.surface.SimulatedPlayers;
 import at.ioexception.mcaddon.script.surface.Sounds;
 import at.ioexception.mcaddon.script.surface.TickingAreas;
 import at.ioexception.mcaddon.script.surface.Waypoints;
@@ -131,8 +132,15 @@ public final class ScriptBridge {
 
     @HostAccess.Export
     public final Shapes shapes;
+
+    @HostAccess.Export
     public final Waypoints waypoints;
+
+    @HostAccess.Export
     public final Sounds sounds;
+
+    @HostAccess.Export
+    public final SimulatedPlayers simulatedPlayers;
 
     ScriptBridge(MinecraftServer server, AddonState state, ScriptCoverage coverage, ScriptConfig config,
         String namespace, Map<String, ServerSoundDefinition> soundDefinitions) {
@@ -153,6 +161,7 @@ public final class ScriptBridge {
         this.shapes = new Shapes(server, coverage);
         this.waypoints = new Waypoints(server, coverage);
         this.sounds = new Sounds(server, coverage, namespace, soundDefinitions);
+        this.simulatedPlayers = new SimulatedPlayers(server, coverage);
     }
 
     void beginTick(long budgetNanos) {
@@ -1414,7 +1423,7 @@ public final class ScriptBridge {
         return found;
     }
 
-    private static UUID uuid(String id) {
+    public static UUID uuid(String id) {
         try {
             return id == null ? null : UUID.fromString(id);
         } catch (IllegalArgumentException ignored) {

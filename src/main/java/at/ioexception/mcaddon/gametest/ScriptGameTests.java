@@ -11,6 +11,7 @@ import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.Connection;
@@ -22,6 +23,7 @@ import net.minecraft.server.level.ClientInformation;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.CommonListenerCookie;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.AgeableMob;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
@@ -33,11 +35,14 @@ import net.minecraft.world.entity.npc.villager.VillagerData;
 import net.minecraft.world.entity.npc.villager.VillagerDataHolder;
 import net.minecraft.world.entity.npc.villager.VillagerProfession;
 import net.minecraft.world.entity.npc.villager.VillagerType;
+import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.BlockHitResult;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.waypoints.TrackedWaypoint;
 import net.minecraft.world.waypoints.TrackedWaypointManager;
@@ -279,9 +284,9 @@ public final class ScriptGameTests {
             net.minecraft.world.item.ItemStack lamp = player.getInventory().getItem(0);
             BlockPos at = helper.absolutePos(ON_FLOOR.east(2));
             BlockPos floor = at.below();
-            ((net.minecraft.world.item.BlockItem) lamp.getItem()).place(new net.minecraft.world.item.context.BlockPlaceContext(
-                player, net.minecraft.world.InteractionHand.MAIN_HAND, lamp,
-                new net.minecraft.world.phys.BlockHitResult(net.minecraft.world.phys.Vec3.atCenterOf(at), net.minecraft.core.Direction.UP, floor, false)));
+            BlockHitResult onFloor = new BlockHitResult(Vec3.atCenterOf(at), Direction.UP, floor, false);
+            ((BlockItem) lamp.getItem()).place(
+                new BlockPlaceContext(player, InteractionHand.MAIN_HAND, lamp, onFloor));
             BedrockLines.run(helper, Platform.commandSourceOf(player, helper.getLevel()),
                 "scriptevent tp:placed_store " + at.getX() + " " + at.getY() + " " + at.getZ());
             helper.runAfterDelay(DELIVERED, () -> {
@@ -290,6 +295,27 @@ public final class ScriptGameTests {
                     .forEach(tag -> expectTag(helper, player, tag));
                 helper.succeed();
             });
+        });
+    }
+
+    /**
+     * The test pack's game test drives a simulated player across its floor, through a block and into
+     * a pig, and the player is gone once the run has its verdict.
+     */
+    @GameTest(structure = "fabric-gametest-api-v1:empty", maxTicks = 200)
+    public void aSimulatedPlayerDoesWhatItsTestAsks(GameTestHelper helper) {
+        if (ServerHooks.scripts() == null) {
+            helper.succeed();
+            return;
+        }
+
+        BlockPos stand = helper.absolutePos(new BlockPos(1, 1, 1));
+        List<String> ran = BedrockCommandGameTests.typed(helper, "execute positioned " + stand.getX() + " "
+            + stand.getY() + " " + stand.getZ() + " run gametest run tp:simulated");
+        helper.succeedWhen(() -> {
+            helper.assertTrue(ran.contains("tp:simulated passed."), "The simulated player's test said " + ran);
+            helper.assertTrue(helper.getLevel().getServer().getPlayerList().getPlayerByName("Simmy") == null,
+                "The simulated player stayed after its test.");
         });
     }
 

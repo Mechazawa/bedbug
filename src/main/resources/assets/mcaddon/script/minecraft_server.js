@@ -5552,6 +5552,11 @@ globalThis.__mcaddon_runtime__ = {
     blockPosition,
     typeIdOf,
 
+    itemJson,
+    rememberEntity(wrapper) {
+        entityCache.set(wrapper.id, wrapper);
+    },
+
     tick(tick) {
         system.pump(tick);
         completeSounds();

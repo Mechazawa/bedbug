@@ -299,7 +299,7 @@ public final class Containers extends Surface {
     }
 
     /** The stack the JSON describes, built on `present` when that already holds the same item. */
-    private static ItemStack stack(String itemJson, ItemStack present) {
+    static ItemStack stack(String itemJson, ItemStack present) {
         if (itemJson == null || itemJson.isBlank()) return ItemStack.EMPTY;
 
         JsonObject item = JsonParser.parseString(itemJson).getAsJsonObject();

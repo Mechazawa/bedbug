@@ -32,7 +32,7 @@ import {
 import {
     ActionFormData, CustomForm, MessageFormData, ModalFormData, ObservableBoolean, ObservableNumber, ObservableString,
 } from "@minecraft/server-ui";
-import { register } from "@minecraft/server-gametest";
+import { register, SimulatedPlayer } from "@minecraft/server-gametest";
 import { weighTheProbe } from "./weigh.js";
 import { dedicatedServer, deopPlayer, opPlayer, secrets, SecretString, variables } from "@minecraft/server-admin";
 
@@ -783,6 +783,38 @@ register("tp", "hut_stands", test => {
     .maxTicks(40)
     .tag("tp:commands");
 
+// A simulated player walks across the floor, breaks a block by hand, hits a pig and takes a sword,
+// each read back off the world. The run ends with the player gone, as Bedrock's does.
+register("tp", "simulated", test => {
+    const player = test.spawnSimulatedPlayer({ x: 0, y: 1, z: 2 }, "Simmy");
+    test.assert(player instanceof SimulatedPlayer && player.name === "Simmy", "The player is " + player.name);
+    test.setBlockType("minecraft:dirt", { x: 4, y: 1, z: 0 });
+    const pig = test.spawnWithoutBehaviors("minecraft:pig", { x: 1, y: 1, z: 4 });
+    test.startSequence()
+        .thenExecute(() => player.moveToLocation({ x: 3.5, y: 1, z: 2.5 }))
+        .thenExecuteAfter(40, () => {
+            const at = test.relativeLocation(player.location);
+            test.assert(Math.abs(at.x - 3.5) < 0.5 && Math.abs(at.z - 2.5) < 0.5,
+                "The player walked to " + JSON.stringify(at));
+            player.lookAtBlock({ x: 4, y: 1, z: 0 });
+            test.assert(player.breakBlock({ x: 4, y: 1, z: 0 }), "The player found nothing solid to break.");
+        })
+        .thenExecuteAfter(30, () => {
+            test.assertBlockPresent("minecraft:air", { x: 4, y: 1, z: 0 });
+            test.assert(player.attackEntity(pig), "The player did not swing at the pig.");
+            test.assert(pig.getComponent("minecraft:health").currentValue < 10, "The pig took no damage.");
+            test.assert(player.giveItem(new ItemStack("minecraft:diamond_sword"), true), "The player took no sword.");
+            test.assert(player.getComponent("minecraft:equippable").getEquipment("Mainhand")?.typeId
+                === "minecraft:diamond_sword", "The sword is not in the player's hand.");
+            test.assert(player.jump(), "The player could not jump off the floor.");
+        })
+        .thenExecuteAfter(4, () => test.assert(test.relativeLocation(player.location).y > 1.2,
+            "The player stayed on the floor."))
+        .thenSucceed();
+})
+    .maxTicks(120)
+    .tag("tp:simulated");
+
 let roundsRun = 0;
 register("tp", "fails_the_second_time", test => {
     roundsRun++;
@@ -864,6 +896,8 @@ function readThePlacedStore(player, message) {
     const [x, y, z] = message.split(" ").map(Number);
     const kept = player.dimension.getBlock({ x, y, z }).getComponent("minecraft:dynamic_properties");
     player.addTag(`tp_store_placed_${kept?.get("tp:carried")}`);
+}
+
 // `/scriptevent tp:waypoint add|move|check|hide` puts a waypoint ten blocks east of the player and
 // one on the pig tagged `tp_beacon` on the player's locator bar, then moves the first two blocks
 // east of where the player stood and turns it green, then reads the bar back, then disables the

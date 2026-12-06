@@ -107,12 +107,15 @@ A behaviour pack's `@minecraft/server-gametest` tests run through `/bedrock game
 - `runthis` runs the test of the nearest structure block within 15 blocks. `runthese` runs every one
   within 200. `pos` gives your position in the nearest test area.
 - A test is always built unrotated. Rotation steps are refused.
+- `spawnSimulatedPlayer` adds a player with no client, which walks, looks, jumps, breaks blocks, uses
+  items and attacks as the test asks. It leaves when the test ends.
 
 ## What does not work
 
 `/mcaddon scripts` reports each of these:
 
-- `Test.spawnSimulatedPlayer` and all of `SimulatedPlayer`. Repeated or rotated runs of one test.
+- `SimulatedPlayer.navigateToBlock`, `navigateToEntity`, `navigateToLocation`, `navigateToLocations`,
+  `startBuild` and `stopBuild`. Repeated or rotated runs of one test.
 - A waypoint texture bound naming a `CustomTexture`. Such a waypoint is drawn with Java's own dot.
 - The events `entityUpgrade`, `playerEmote` and `playerInputModeChange` never fire, because Java has
   no moment for them: Mojang publishes no shape for an entity's `upgrades`, Java has no emotes, and a
