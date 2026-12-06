@@ -51,6 +51,8 @@ A Java villager also gives Bedrock's states:
 - A dimension clones a region with Java's `/clone`. A filter picks blocks one at a time.
 - Text primitives from `world.primitiveShapesManager` are drawn in the world like name tags, for the
   players they are visible to. The world holds at most 1000.
+- Waypoints a script adds to `Player.locatorBar` show on that player's locator bar only. The four
+  Bedrock textures are drawn as dots of this mod's own, picked by distance as the selector says.
 
 ## Forms
 
@@ -104,8 +106,7 @@ A behaviour pack's `@minecraft/server-gametest` tests run through `/bedrock game
 `/mcaddon scripts` reports each of these:
 
 - `Test.spawnSimulatedPlayer` and all of `SimulatedPlayer`. Repeated or rotated runs of one test.
-- `Player.locatorBar` and all of `Waypoint`, `EntityWaypoint`, `LocationWaypoint` and
-  `PlayerWaypoint`.
+- A waypoint texture bound naming a `CustomTexture`. Such a waypoint is drawn with Java's own dot.
 - Sound durations: `durationInfo`, `SoundDefinitionRegistry`, `SoundDurationInfo`,
   `world.afterEvents.soundCompleted` and `SoundInstance.stop`.
 - The events `entityUpgrade`, `playerEmote` and `playerInputModeChange` never fire, because Java has

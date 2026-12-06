@@ -21,6 +21,7 @@ import at.ioexception.mcaddon.script.surface.Players;
 import at.ioexception.mcaddon.script.surface.Registries;
 import at.ioexception.mcaddon.script.surface.Shapes;
 import at.ioexception.mcaddon.script.surface.TickingAreas;
+import at.ioexception.mcaddon.script.surface.Waypoints;
 import at.ioexception.mcaddon.script.surface.Worlds;
 import at.ioexception.mcaddon.server.PackCommand;
 import at.ioexception.mcaddon.server.Rides;
@@ -132,6 +133,7 @@ public final class ScriptBridge {
 
     @HostAccess.Export
     public final Shapes shapes;
+    public final Waypoints waypoints;
 
     ScriptBridge(MinecraftServer server, AddonState state, ScriptCoverage coverage, ScriptConfig config,
         String namespace) {
@@ -150,6 +152,7 @@ public final class ScriptBridge {
         this.tickingAreas = new TickingAreas(server, coverage);
         this.admin = new Admin(server, coverage, config);
         this.shapes = new Shapes(server, coverage);
+        this.waypoints = new Waypoints(server, coverage);
     }
 
     void beginTick(long budgetNanos) {

@@ -3134,7 +3134,7 @@ export class Player extends Entity {
     }
 
     get locatorBar() {
-        return unsupported("Player.locatorBar", new LocatorBar());
+        return new LocatorBar(this.id);
     }
 
     getAimAssist() {
@@ -7472,32 +7472,41 @@ export class EntityUpgradeAfterEvent {
 export class EntityUpgradeAfterEventSignal extends EventSignal {}
 export class ISerializable {}
 export class LocatorBar {
+    #playerId;
+
+    constructor(playerId) {
+        this.#playerId = playerId;
+    }
+
     get count() {
-        return unsupported("LocatorBar.count");
+        return list(bridge.waypoints.held(this.#playerId)).length;
     }
 
     get maxCount() {
-        return unsupported("LocatorBar.maxCount");
+        return bridge.waypoints.maxCount();
     }
 
-    addWaypoint() {
-        return unsupported("LocatorBar.addWaypoint");
+    addWaypoint(waypoint) {
+        const refused = bridge.waypoints.add(this.#playerId, waypointHandle(waypoint));
+        if (refused === "InvalidWaypoint") throw new InvalidWaypointError("The waypoint is no longer valid.");
+        if (refused !== null) throw new LocatorBarError("The locator bar refused the waypoint: " + refused + ".", refused);
     }
 
     getAllWaypoints() {
-        return unsupported("LocatorBar.getAllWaypoints");
+        return list(bridge.waypoints.held(this.#playerId)).map(handle => waypointObjects.get(handle));
     }
 
-    hasWaypoint() {
-        return unsupported("LocatorBar.hasWaypoint");
+    hasWaypoint(waypoint) {
+        return bridge.waypoints.has(this.#playerId, waypointHandle(waypoint));
     }
 
     removeAllWaypoints() {
-        return unsupported("LocatorBar.removeAllWaypoints");
+        bridge.waypoints.clear(this.#playerId);
     }
 
-    removeWaypoint() {
-        return unsupported("LocatorBar.removeWaypoint");
+    removeWaypoint(waypoint) {
+        const refused = bridge.waypoints.take(this.#playerId, waypointHandle(waypoint));
+        if (refused !== null) throw new LocatorBarError("The locator bar holds no such waypoint.", refused);
     }
 }
 export class PlayerCancelBreakingBlockAfterEvent extends BlockEvent {
@@ -7674,7 +7683,12 @@ export class SoundDurationInfo {
         return unsupported("SoundDurationInfo.getPlaybackPosition");
     }
 }
-export class WaypointTexture {}
+export const WaypointTexture = Object.freeze({
+    Circle: "minecraft:circle",
+    SmallSquare: "minecraft:small_square",
+    SmallStar: "minecraft:small_star",
+    Square: "minecraft:square",
+});
 
 // A shape and a waypoint each come in kinds that carry what the base holds, and a class body reads
 // the one it extends as it is declared, so each base stands ahead of the kinds built on it.
@@ -7908,55 +7922,192 @@ export class TextPrimitive extends PrimitiveShape {
         };
     }
 }
+// What a waypoint is to the bridge is a handle, and a bar hands back handles, so the waypoint each
+// one stands for is kept here.
+const waypointObjects = new Map();
+let waypointHandle;
+let waypointRules;
+let moveWaypoint;
+
+// Each of Bedrock's waypoint textures is a waypoint style this mod ships.
+const WAYPOINT_STYLES = Object.freeze({
+    "minecraft:circle": "mcaddon:circle",
+    "minecraft:small_square": "mcaddon:small_square",
+    "minecraft:small_star": "mcaddon:small_star",
+    "minecraft:square": "mcaddon:square",
+});
+const MAX_TEXTURE_BOUNDS = 16;
+
+function textureBounds(textureSelector) {
+    const bounds = textureSelector?.textureBoundsList;
+    if (!Array.isArray(bounds) || bounds.length > MAX_TEXTURE_BOUNDS) {
+        throw new InvalidWaypointTextureSelectorError(
+            "A texture selector holds a list of at most " + MAX_TEXTURE_BOUNDS + " bounds.");
+    }
+    return bounds.map(bound => {
+        const lower = bound?.lowerBound;
+        const upper = bound?.upperBound;
+        if (typeof lower !== "number" || lower < 0 || (upper !== undefined && (upper < 0 || upper < lower))) {
+            throw new InvalidWaypointTextureSelectorError(
+                "A texture bound runs from 0 or more up to at least its lower bound.");
+        }
+        return { lower, upper: upper ?? null, style: waypointStyle(bound.texture) };
+    });
+}
+
+// A custom texture names a picture in a resource pack, and Java draws a waypoint only from the
+// sprites its waypoint styles name, so one is drawn with Java's own style.
+function waypointStyle(texture) {
+    if (typeof texture === "string" && texture in WAYPOINT_STYLES) return WAYPOINT_STYLES[texture];
+    if (typeof texture === "object" && texture !== null) {
+        return unsupported("WaypointTextureBounds.texture (CustomTexture)", "minecraft:default");
+    }
+    throw new InvalidWaypointTextureSelectorError("No waypoint texture is named " + texture + ".");
+}
+
+function rgbNumber(color) {
+    const channel = value => Math.round(Math.min(Math.max(Number(value) || 0, 0), 1) * 255);
+    return (channel(color.red) << 16) | (channel(color.green) << 8) | channel(color.blue);
+}
+
+function waypointTarget(dimensionLocation) {
+    const { dimension, x, y, z } = dimensionLocation;
+    return { dimension: dimension.id, x, y, z };
+}
+
+function requireValidWaypoint(waypoint) {
+    if (!waypoint.isValid) throw new InvalidWaypointError("The waypoint is no longer valid.");
+}
+
 export class Waypoint {
+    #handle;
+    #target;
+    #textureSelector;
+    #bounds;
+    #color;
+    #isEnabled = true;
+    #rules;
+
+    constructor(target, textureSelector, color, rules) {
+        if (new.target === Waypoint) throw new TypeError("A waypoint is made as one of its kinds.");
+        this.#bounds = textureBounds(textureSelector);
+        this.#textureSelector = textureSelector;
+        this.#target = target;
+        this.#color = color;
+        this.#rules = rules ?? {};
+        this.#handle = bridge.waypoints.create(this.#described());
+        waypointObjects.set(this.#handle, this);
+    }
+
+    static {
+        waypointHandle = waypoint => waypoint.#handle;
+        waypointRules = waypoint => ({ ...waypoint.#rules });
+        moveWaypoint = (waypoint, target) => {
+            waypoint.#target = target;
+            waypoint.#update();
+        };
+    }
+
+    #described() {
+        return JSON.stringify({
+            ...this.#target,
+            bounds: this.#bounds,
+            color: this.#color === undefined ? undefined : rgbNumber(this.#color),
+            enabled: this.#isEnabled,
+            rules: this.#rules,
+        });
+    }
+
+    #update() {
+        bridge.waypoints.update(this.#handle, this.#described());
+    }
+
     get color() {
-        return unsupported("Waypoint.color");
+        return this.#color === undefined ? undefined : { ...this.#color };
+    }
+
+    set color(color) {
+        this.#color = color === undefined ? undefined : { ...color };
+        this.#update();
     }
 
     get isEnabled() {
-        return unsupported("Waypoint.isEnabled");
+        return this.#isEnabled;
+    }
+
+    set isEnabled(isEnabled) {
+        this.#isEnabled = Boolean(isEnabled);
+        this.#update();
     }
 
     get isValid() {
-        return unsupported("Waypoint.isValid");
+        return bridge.waypoints.isValid(this.#handle);
     }
 
     get textureSelector() {
-        return unsupported("Waypoint.textureSelector");
+        return { textureBoundsList: this.#textureSelector.textureBoundsList.map(bound => ({ ...bound })) };
+    }
+
+    set textureSelector(textureSelector) {
+        this.#bounds = textureBounds(textureSelector);
+        this.#textureSelector = textureSelector;
+        this.#update();
     }
 
     getDimensionLocation() {
-        return unsupported("Waypoint.getDimensionLocation");
+        const at = bridge.waypoints.location(this.#handle);
+        if (at === null || at === undefined) throw new InvalidWaypointError("The waypoint is no longer valid.");
+        return { dimension: dimensionOf(at[0]), x: at[1], y: at[2], z: at[3] };
     }
 
     remove() {
-        return unsupported("Waypoint.remove");
+        bridge.waypoints.remove(this.#handle);
     }
 }
 export class EntityWaypoint extends Waypoint {
+    #entity;
+
+    constructor(entity, textureSelector, entityRules, color) {
+        super({ entity: entity.id }, textureSelector, color, entityRules);
+        this.#entity = entity;
+    }
+
     get entity() {
-        return unsupported("EntityWaypoint.entity");
+        requireValidWaypoint(this);
+        return this.#entity;
     }
 
     get entityRules() {
-        return unsupported("EntityWaypoint.entityRules");
+        requireValidWaypoint(this);
+        const { showDead, showInvisible, showSneaking } = waypointRules(this);
+        return { showDead, showInvisible, showSneaking };
     }
 }
 export class LocationWaypoint extends Waypoint {
-    setDimensionLocation() {
-        return unsupported("LocationWaypoint.setDimensionLocation");
+    constructor(dimensionLocation, textureSelector, color) {
+        super(waypointTarget(dimensionLocation), textureSelector, color, {});
+    }
+
+    setDimensionLocation(dimensionLocation) {
+        moveWaypoint(this, waypointTarget(dimensionLocation));
     }
 }
 export class PlayerWaypoint extends EntityWaypoint {
+    constructor(player, textureSelector, playerRules, color) {
+        super(player, textureSelector, playerRules, color);
+    }
+
     get playerRules() {
-        return unsupported("PlayerWaypoint.playerRules");
+        requireValidWaypoint(this);
+        return waypointRules(this);
     }
 }
 
 export const AimAssistTargetMode = Object.freeze({ Angle: "Angle", Distance: "Distance" });
 export const LocatorBarErrorReason = Object.freeze({
-    InvalidPlayer: "InvalidPlayer",
-    InvalidWaypoint: "InvalidWaypoint",
+    WaypointAlreadyExists: "WaypointAlreadyExists",
+    WaypointLimitExceeded: "WaypointLimitExceeded",
+    WaypointNotFound: "WaypointNotFound",
 });
 
 /** A failure a pack catches by name, which is why each of these is a real error. */
@@ -7966,11 +8117,22 @@ export class CustomDimensionInvalidRegistryError extends Error {}
 export class CustomDimensionNameError extends Error {}
 export class CustomDimensionReloadNewDimensionError extends Error {}
 export class InvalidEntityComponentError extends Error {}
-export class InvalidWaypointError extends Error {}
-export class InvalidWaypointTextureSelectorError extends Error {}
+export class InvalidWaypointError extends Error {
+    constructor(message, reason) {
+        super(message);
+        this.reason = reason;
+    }
+}
+export class InvalidWaypointTextureSelectorError extends Error {
+    constructor(message, reason) {
+        super(message);
+        this.reason = reason;
+    }
+}
 export class LocatorBarError extends Error {
-    get reason() {
-        return unsupported("LocatorBarError.reason");
+    constructor(message, reason) {
+        super(message);
+        this.reason = reason;
     }
 }
 export class PrimitiveShapeError extends Error {}

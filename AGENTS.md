@@ -3286,6 +3286,46 @@ before and drops an item carrying nothing, and a stack carrying values stacks on
 carrying the same, which is Java's custom data rule.
 `ScriptGameTests.aBlockPlacedFromAnItemKeepsTheStoreTheItemCarried` reads it back.
 
+## Locator bar waypoints
+
+`script/surface/Waypoints` holds every waypoint a script made and each player's locator bar. A
+waypoint is tracked on the client under a UUID of its own through `ClientboundTrackedWaypointPacket`
+as a position waypoint, sent only to the players whose bar holds it. `ScriptHost.tick` calls
+`Waypoints.send` after the scripts' tick: for each player it works out what that player sees of each
+waypoint on their bar and sends a track, an update or an untrack for what changed. A new connection
+for the same player (a rejoin) is sent everything again. Java's own player waypoints and the
+`locatorBar` game rule are left alone. A script's waypoints are sent whatever the rule says, since Bedrock's `playerWaypoints` rule covers only the player waypoints.
+
+Each of Bedrock's four `WaypointTexture`s is a waypoint style of this mod's own
+(`assets/mcaddon/waypoint_style/<name>.json`, one sprite each under
+`textures/gui/sprites/hud/locator_bar_dot/`, painted here, white so the colour tints them). Java picks
+a style's sprite by distance on the client, so the selector is evaluated on the server instead: the
+first bound in list order whose `lowerBound` the distance is past and whose `upperBound` it is not past
+picks the style, and a distance no bound holds hides the waypoint. Decided here where Mojang publishes
+nothing:
+
+- `maxCount` is 64.
+- A waypoint shows only to a player in the same dimension as it.
+- A waypoint with no `color` sends Java no colour, so the client colours it from its id, as Java does
+  for players.
+- A selector is refused (`InvalidWaypointTextureSelectorError`) with more than 16 bounds, a bound
+  below 0, or an `upperBound` under its `lowerBound`.
+- `remove()` makes the waypoint invalid for good, as `InvalidWaypointError`'s documentation says, so
+  it cannot be added again.
+- The entity rules hide an entity waypoint while the entity is sneaking (`isShiftKeyDown`),
+  invisible or dead. `showHidden` false hides a player whose `waypoint_transmit_range` is 0, which is
+  what Java's carved pumpkin and mob heads do through `Waypoint.WAYPOINT_TRANSMIT_RANGE_HIDE_MODIFIER`.
+- Every pack shares one bridge, so every pack sees and changes every waypoint on a bar.
+
+A `CustomTexture` names a picture in a resource pack, and Java draws a waypoint only from a sprite
+its styles name, so such a bound is drawn with Java's `minecraft:default` style and reported as
+`WaypointTextureBounds.texture (CustomTexture)`.
+
+`ScriptGameTests.aScriptsWaypointsReachOnlyTheBarTheyWereAddedTo` joins two players over connections
+whose far ends are queues and applies each waypoint packet to a `TrackedWaypointManager` of its own,
+the way a client does, while the test pack's `tp:waypoint` probe adds, moves, recolours and disables
+waypoints.
+
 ## Random look around
 
 `minecraft:behavior.random_look_around` is `entity/LookAroundGoal`, Java's `RandomLookAroundGoal`
