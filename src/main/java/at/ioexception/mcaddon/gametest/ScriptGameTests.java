@@ -272,6 +272,12 @@ public final class ScriptGameTests {
         });
     }
 
+    /** A Java player is always on a keyboard and a mouse. */
+    @GameTest(structure = "mcaddon:platform")
+    public void aPlayersInputModeIsTheKeyboardAndMouse(GameTestHelper helper) {
+        probe(helper, "tp:input_mode", "", player -> expectTag(helper, player, "tp_input_KeyboardAndMouse"));
+    }
+
     /** Each error Bedrock throws with data on it carries that data: a reason, a page, an entity. */
     @GameTest(structure = "mcaddon:platform")
     public void anErrorCarriesWhatBedrockPutsOnIt(GameTestHelper helper) {

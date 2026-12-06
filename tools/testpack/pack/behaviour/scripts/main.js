@@ -445,6 +445,7 @@ system.afterEvents.scriptEventReceive.subscribe(event => {
         case "tp:pack_settings": readThePackSettings(player); break;
         case "tp:vector_property": keepAVector(player); break;
         case "tp:errors": readTheErrors(player); break;
+        case "tp:input_mode": player.addTag(`tp_input_${player.inputInfo.lastInputModeUsed}`); break;
         case "tp:carry_store": carryAStore(player); break;
         case "tp:placed_store": readThePlacedStore(player, event.message); break;
         default: break;

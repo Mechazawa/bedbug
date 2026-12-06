@@ -3504,8 +3504,9 @@ export class ClientSystemInfo {
 
 /** What a Bedrock client reports about the controls being held, which a Java client never sends. */
 export class InputInfo {
+    /** A Java client has a keyboard and a mouse and nothing else: no controller and no touch screen. */
     get lastInputModeUsed() {
-        return unsupported("InputInfo.lastInputModeUsed");
+        return InputMode.KeyboardAndMouse;
     }
 
     get touchOnlyAffectsHotbar() {

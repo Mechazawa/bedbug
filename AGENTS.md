@@ -3227,6 +3227,17 @@ Where the bridge throws them:
 
 `ScriptGameTests.anErrorCarriesWhatBedrockPutsOnIt` reads each back through `tp:errors`.
 
+## Script events Java has no moment for
+
+- **`entityUpgrade`** names a data driven upgrade. Mojang's entity schema lists an `upgrades` key
+  beside `components` and `events` as "Dynamic value" and nothing more, no vanilla entity writes one,
+  and no other published material describes it, so nothing can raise it.
+- **`playerEmote`** names a persona emote. Java has no emotes.
+- **`playerInputModeChange`.** A Java client has a keyboard and a mouse only. The 26.2 and 26.3
+  client jars have no touchscreen option and no controller input, so the mode never changes and
+  `InputInfo.lastInputModeUsed` answers `KeyboardAndMouse`
+  (`ScriptGameTests.aPlayersInputModeIsTheKeyboardAndMouse`).
+
 ## A block's store carried on an item
 
 `ItemBlockDynamicPropertiesComponent` (`minecraft:block_actor_dynamic_properties`, the name Mojang's

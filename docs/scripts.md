@@ -107,5 +107,6 @@ A behaviour pack's `@minecraft/server-gametest` tests run through `/bedrock game
   `PlayerWaypoint`.
 - Sound durations: `durationInfo`, `SoundDefinitionRegistry`, `SoundDurationInfo`,
   `world.afterEvents.soundCompleted` and `SoundInstance.stop`.
-- The events `entityUpgrade`, `playerEmote`, `playerInputModeChange` and `soundCompleted` never fire.
-  Subscribing to them works.
+- The events `entityUpgrade`, `playerEmote` and `playerInputModeChange` never fire, because Java has
+  no moment for them: Mojang publishes no shape for an entity's `upgrades`, Java has no emotes, and a
+  Java player only ever uses a keyboard and a mouse. Subscribing to them works.
