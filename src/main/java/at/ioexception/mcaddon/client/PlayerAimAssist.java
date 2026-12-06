@@ -14,7 +14,6 @@ import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 import net.minecraft.world.phys.shapes.VoxelShape;
 
-import java.util.Objects;
 
 /**
  * The aim assist the server set for this client's player, and the target it settled on.
@@ -103,7 +102,8 @@ public final class PlayerAimAssist {
             bottom = Math.max(bottom, point[1]);
         }
 
-        Identifier image = reticle(target instanceof EntityHitResult ? ENTITY_RETICLE : BLOCK_RETICLE);
+        Identifier image = ActiveAddons.active()
+            .texture(target instanceof EntityHitResult ? ENTITY_RETICLE : BLOCK_RETICLE);
         if (image != null) {
             painter.image(image, (int) left, (int) top, (int) (right - left), (int) (bottom - top));
             return;
@@ -117,14 +117,5 @@ public final class PlayerAimAssist {
             painter.fill(Math.min(mark[0], mark[0] + mark[2]), Math.min(mark[1], mark[1] + mark[3] * size),
                 Math.max(mark[0], mark[0] + mark[2]), Math.max(mark[1], mark[1] + mark[3] * size), RETICLE_COLOUR);
         }
-    }
-
-    /** The image an active add-on ships under Bedrock's path, the first add-on's where several do. */
-    private static Identifier reticle(String bedrockPath) {
-        return ActiveAddons.active().converted().stream().map(pack -> pack.texturePaths().get(bedrockPath))
-            .filter(Objects::nonNull).findFirst()
-            .map(mapped -> Platform.id(mapped.substring(0, mapped.indexOf(':')),
-                "textures/" + mapped.substring(mapped.indexOf(':') + 1) + ".png"))
-            .orElse(null);
     }
 }

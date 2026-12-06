@@ -6,14 +6,15 @@ import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
 /**
- * How many times the client has drawn each sprite and a mob into the display, counted from the first
- * frame, the colour of the last rectangle filled over the whole screen, and every line of text drawn
+ * How many times the client has drawn each sprite, each image and a mob into the display, counted
+ * from the first frame, the colour of the last rectangle filled over the whole screen, and every line of text drawn
  * since it was cleared.
  */
 public final class Drawn {
     private static final Map<String, Long> SPRITES = new ConcurrentHashMap<>();
     private static final java.util.Set<String> TEXTS = ConcurrentHashMap.newKeySet();
     private static final java.util.concurrent.atomic.AtomicLong ENTITIES = new java.util.concurrent.atomic.AtomicLong();
+    private static final Map<String, String> SIZES = new ConcurrentHashMap<>();
     private static volatile int screenFill;
 
     private Drawn() {
@@ -21,6 +22,17 @@ public final class Drawn {
 
     public static void record(Identifier sprite) {
         SPRITES.merge(sprite.toString(), 1L, Long::sum);
+    }
+
+    /** An image drawn from a texture of its own rather than from an atlas, at the size it was drawn. */
+    public static void recordImage(Identifier texture, int width, int height) {
+        record(texture);
+        SIZES.put(texture.toString(), width + "x" + height);
+    }
+
+    /** The size, as `<width>x<height>`, the image was last drawn at, or null where it was never drawn. */
+    public static String lastSize(String texture) {
+        return SIZES.get(texture);
     }
 
     public static long times(String sprite) {

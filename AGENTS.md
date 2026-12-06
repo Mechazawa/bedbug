@@ -4168,9 +4168,33 @@ nothing:
   what Java's carved pumpkin and mob heads do through `Waypoint.WAYPOINT_TRANSMIT_RANGE_HIDE_MODIFIER`.
 - Every pack shares one bridge, so every pack sees and changes every waypoint on a bar.
 
-A `CustomTexture` names a picture in a resource pack, and Java draws a waypoint only from a sprite
-its styles name, so such a bound is drawn with Java's `minecraft:default` style and reported as
-`WaypointTextureBounds.texture (CustomTexture)`.
+A `CustomTexture` names a picture in a resource pack, which Java's styles cannot carry: a style
+names sprites of the GUI atlas, which is stitched from the game's own resources, and a script can
+name any path at any moment. So the server looks the path up in the active add-ons
+(`AddonSet.texture`) and sends a style no file defines, `bedrock.hud.WaypointPicture`'s
+`mcaddon:pack_texture/<width>/<height>/<namespace>/<path>`, with the shares in thousandths and the
+converted image's resource id. `LocatorBarPictureMixin` wraps the dot's `blitSprite` inside
+`LocatorBar`'s waypoint lambda (`lambda$extractRenderState$1`, `LocatorBarRenderer` on 26.1.2) and
+draws such a waypoint's image with `blit` instead; every other style goes to Java's own call, so
+nothing changes unless a pack's script names a picture. The bound's distances are kept exactly,
+because the server picks the bound per player before the style is sent, and the style's own near
+and far distances are never read. Decided here where Mojang publishes nothing:
+
+- `iconWidth` and `iconHeight` are shares of the dot's 9 pixels, a share of 1 being the size of a
+  close dot, which is how Geyser's waypoint mapping reads its own `[1, 1]` size. The picture stands
+  in the middle of the dot's square, and a share rounding to no pixel draws nothing.
+- The picture is tinted by the waypoint's `color` and drawn as painted when it states none. Java
+  colours an uncoloured dot from its id, which would tint a picture at random.
+- A path is looked up with or without its extension, among the active add-ons in order. A path no
+  active add-on ships (a vanilla Bedrock texture, or a typo) is drawn with Java's `minecraft:default`
+  style and reported as `WaypointTextureBounds.texture (CustomTexture naming an image no add-on
+  ships)`.
+- A `CustomTexture` with no string `path`, or a share outside 0 to 1, is refused with
+  `InvalidWaypointTextureSelectorError`, as the bounds Mojang's types state.
+
+`WaypointPictureClientGameTest` runs the test pack's `tp:waypoint_picture` probe and reads the
+locator bar back through the test source set's `GuiGraphicsExtractorMixin`, which counts tinted
+sprites and records the size each texture `blit` is drawn at.
 
 `ScriptGameTests.aScriptsWaypointsReachOnlyTheBarTheyWereAddedTo` joins two players over connections
 whose far ends are queues and applies each waypoint packet to a `TrackedWaypointManager` of its own,

@@ -56,7 +56,10 @@ A Java villager also gives Bedrock's states:
 - Text primitives from `world.primitiveShapesManager` are drawn in the world like name tags, for the
   players they are visible to. The world holds at most 1000.
 - Waypoints a script adds to `Player.locatorBar` show on that player's locator bar only. The four
-  Bedrock textures are drawn as dots of this mod's own, picked by distance as the selector says.
+  Bedrock textures are drawn as dots of this mod's own, picked by distance as the selector says. A
+  `CustomTexture` is drawn with the add-on's own image at the `iconWidth` and `iconHeight` share of a
+  dot, tinted by the waypoint's colour. A path no add-on ships is drawn with Java's own dot and
+  reported.
 - A behaviour pack's `sounds/sound_definitions.json` (the server sound definitions) gives a sound a
   script plays its length, music, tags and broadcast range. `world.soundDefinitionRegistry` lists
   them, and the `SoundInstance` of such a sound carries `durationInfo` and raises
@@ -124,7 +127,6 @@ A behaviour pack's `@minecraft/server-gametest` tests run through `/bedrock game
 `/mcaddon scripts` reports each of these:
 
 - `SimulatedPlayer.startBuild` and `stopBuild`. Repeated or rotated runs of one test.
-- A waypoint texture bound naming a `CustomTexture`. Such a waypoint is drawn with Java's own dot.
 - The events `entityUpgrade`, `playerEmote` and `playerInputModeChange` never fire, because Java has
   no moment for them: Mojang publishes no shape for an entity's `upgrades`, Java has no emotes, and a
   Java player only ever uses a keyboard and a mouse. Subscribing to them works.
