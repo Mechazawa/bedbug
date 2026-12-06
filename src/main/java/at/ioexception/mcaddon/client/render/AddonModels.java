@@ -22,6 +22,7 @@ import at.ioexception.mcaddon.bedrock.molang.MolangValue;
 import at.ioexception.mcaddon.convert.AlphaMask;
 import at.ioexception.mcaddon.convert.AlphaTested;
 import at.ioexception.mcaddon.convert.ConvertedPack;
+import at.ioexception.mcaddon.convert.TextureSet;
 import at.ioexception.mcaddon.platform.Platform;
 import at.ioexception.mcaddon.registry.AddonEntities;
 import com.mojang.blaze3d.platform.NativeImage;
@@ -66,16 +67,27 @@ public final class AddonModels {
      * material removes `USE_OVERLAY`.
      *
      * `mask` is set on a pass drawn only where a mask pass before it kept a texel, and on the mask
-     * pass itself, and is null otherwise.
+     * pass itself, and is null otherwise. `surface` names the maps of the texture's physically based
+     * texture set, and is null for a texture without one.
      */
     public record Pass(BakedGeometry geometry, Identifier texture, PartVisibility visibility, PartVisibility owned,
         UvShift shift, MaterialDefinition material, int colour, boolean ignoresLighting, float lightMultiplier,
-        boolean redWhenHurt, Mask mask) {
+        boolean redWhenHurt, Mask mask, SurfaceShading.Surface surface) {
         public Pass(BakedGeometry geometry, Identifier texture, PartVisibility visibility, PartVisibility owned,
             UvShift shift, MaterialDefinition material, int colour, boolean ignoresLighting, float lightMultiplier,
             boolean redWhenHurt) {
             this(geometry, texture, visibility, owned, shift, material, colour, ignoresLighting, lightMultiplier,
-                redWhenHurt, null);
+                redWhenHurt, null, null);
+        }
+
+        /**
+         * Whether the pass is drawn through {@link SurfaceShading}: its texture has a texture set, the
+         * player turned the shading on, and its material neither blends nor glows, which Bedrock's
+         * deferred pipeline leaves to its forward passes.
+         */
+        public boolean shadedAsSurface() {
+            return surface != null && mask == null && (material == null || !material.blends() && !material.emissive())
+                && SurfaceShading.active();
         }
 
         /** Whether this pass draws the boxes of the bone of that name. */
@@ -115,9 +127,11 @@ public final class AddonModels {
          */
         public RenderType renderType() {
             if (mask != null) return Platform.dissolvingRenderType(texture, mask.texture());
+            boolean culls = material != null && material.culls();
+            if (shadedAsSurface()) return SurfaceShading.renderType(texture, surface, culls);
 
-            return Platform.renderType(texture, material != null && material.blends(),
-                material != null && material.culls(), material != null && material.emissive());
+            return Platform.renderType(texture, material != null && material.blends(), culls,
+                material != null && material.emissive());
         }
 
         /**
@@ -133,7 +147,7 @@ public final class AddonModels {
 
             int alpha = 0xFF - (int) Math.ceil(over.kept() * 0xFF);
             return new Pass(geometry, texture, visibility, owned, shift, material, colour & 0xFFFFFF | alpha << 24,
-                ignoresLighting, lightMultiplier, redWhenHurt, over);
+                ignoresLighting, lightMultiplier, redWhenHurt, over, null);
         }
     }
 
@@ -162,6 +176,7 @@ public final class AddonModels {
     private final Map<String, AABB> bounds = new HashMap<>();
     private final Map<String, Optional<String>> alphaTested = new HashMap<>();
     private final Map<String, Optional<String>> tintWeights = new HashMap<>();
+    private final Map<String, Optional<SurfaceShading.Surface>> surfaces = new HashMap<>();
     private final Map<String, Optional<Identifier>> masked = new HashMap<>();
     private final Map<String, Optional<ChannelLayers>> channels = new HashMap<>();
     private final Map<String, Optional<ThirdLayers>> layered = new HashMap<>();
@@ -294,7 +309,7 @@ public final class AddonModels {
                 Identifier inverted = inverted(texturePath);
                 passes.add(new Pass(geometry, inverted, new PartVisibility(visibility), PartVisibility.EVERYTHING,
                     shift, material, OPAQUE_WHITE, false, 1f, false, inverted == null ? null
-                    : new Mask(inverted, material.keptAlpha(overlayAlpha(controller, environment)))));
+                    : new Mask(inverted, material.keptAlpha(overlayAlpha(controller, environment))), null));
                 continue;
             }
 
@@ -322,7 +337,8 @@ public final class AddonModels {
             boolean redWhenHurt = (material == null || material.laysOverlay()) && controller.hurt() == null;
             Pass pass = new Pass(geometry, texture, new PartVisibility(visibility), owned, shift, material,
                 weights == null ? tinted : overlaid(OPAQUE_WHITE, controller, environment, material),
-                controller.ignoresLighting(), lightMultiplier, redWhenHurt);
+                controller.ignoresLighting(), lightMultiplier, redWhenHurt, null,
+                split == null && composed == null ? surface(texturePath) : null);
             passes.add(pass);
             if (weights != null) {
                 passes.add(new Pass(geometry, weights, pass.visibility(), owned, shift, material.blended(),
@@ -333,7 +349,7 @@ public final class AddonModels {
                     overlaid(OPAQUE_WHITE, controller, environment, material), controller.ignoresLighting(),
                     lightMultiplier, redWhenHurt));
             }
-            Pass glow = emissivePass(pass, definition, environment, controller);
+            Pass glow = pass.shadedAsSurface() ? null : emissivePass(pass, definition, environment, controller);
             if (glow != null) passes.add(glow);
         }
         return passes;
@@ -589,6 +605,22 @@ public final class AddonModels {
             return Platform.id("minecraft", "textures/misc/white.png");
         }
         return identifierOf(mapped);
+    }
+
+    /**
+     * The normal and combined maps the conversion wrote for a texture's texture set, a flat normal or
+     * a rough surface standing in for the one a set leaves out, or null for a texture with no set.
+     * Asked once per texture, because a pass is resolved every frame.
+     */
+    private SurfaceShading.Surface surface(String path) {
+        return surfaces.computeIfAbsent(path, bedrock -> {
+            String normal = converted.beside(bedrock, TextureSet.NORMAL);
+            String mer = converted.beside(bedrock, TextureSet.MER);
+            if (normal == null && mer == null) return Optional.empty();
+            return Optional.of(new SurfaceShading.Surface(
+                normal == null ? SurfaceShading.FLAT_NORMAL : identifierOf(normal),
+                mer == null ? SurfaceShading.ROUGH_SURFACE : identifierOf(mer)));
+        }).orElse(null);
     }
 
     /**

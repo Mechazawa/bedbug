@@ -4987,3 +4987,69 @@ and `DeferredShading` shaders and Mojang's volumetric fog page:
 - **No light shafts.** Bedrock multiplies the directional term by a cascaded shadow volume. Java has
   no shadow map of the sun, so every part of the fog is lit; the docs say so. Point lights do not
   scatter in the fog either.
+
+## Vibrant Visuals: PBR
+
+With `VibrantVisuals.PBR` on and no Iris shader pack in use (`IrisApi.isShaderPackInUse`, asked by
+reflection, since Iris is no dependency of the jar), a pass of an add-on entity or attachable whose
+texture has a texture set is drawn through `client/render/SurfaceShading`: a pipeline of this mod's
+own, `assets/mcaddon/shaders/core/surface` (`surface_spirv` from 26.3) over `include/surface.glsl`,
+binding `NormalSampler` and `MerSampler` beside the colour. `AddonModels.Pass.surface` names the two
+maps, which the conversion writes as `<texture>_n` (the labPBR sidecar) and `<texture>_mer` (the
+combined map as the pack wrote it); a set with only one of them takes `textures/misc/flat_normal.png`
+or `rough_surface.png` for the other. `bedrock/pbr/SurfaceLight` is the shader's arithmetic in Java,
+which `SurfaceLightTest` checks by hand and `SurfaceShadingClientGameTest` reads back off the frame
+through `tp:burnish`. The emissive layer's second pass is left out of a shaded pass, whose shader
+adds the glow itself. Before 26 nothing changes.
+
+The pipeline has no uniform block of its own, because a render type binds only the game's default
+blocks. The direction of the light is the first column of the render type's texture matrix
+(`TextureTransform`, a supplier the game calls for every draw), which the shader reads nothing else
+from.
+
+Decided where Mojang publishes nothing, and where Java has no counterpart:
+
+- **The terms are Bedrock's**, read off `ActorForwardPBR`'s directional light: GGX, Smith-Schlick
+  with `k = a / 2`, Schlick's Fresnel term, a roughness of at least 0.05 squared into `a`, and a
+  reflectance of 0.04 mixed toward the albedo by the metalness. Colours are decoded with a gamma of
+  2.2, Bedrock's `pow` path, and encoded back after; there is no tone mapping.
+- **The light is Java's.** It comes from Java's sun angle at the camera (the `SUN_ANGLE` attribute)
+  the way Java draws the sun, `(-sin a, cos a, 0)`, and from the moon, opposite it, once the sun is
+  below the horizon. Its brightness is the light map at the texel's sky light and no block light.
+  Of that, 0.6 is the sun and 0.4 the ambient light, Java's own entity lighting constants, so a face
+  turned to the light at noon is as bright as Java draws it. The ambient light is the brighter of
+  that 0.4 and the light map at the texel's block light and no sky light. Bedrock divides its diffuse
+  term by pi and its specular term by nothing, so the specular term is multiplied by pi here to keep
+  their proportion. No shadows: the sun lights a texel by its sky light alone.
+- **A metal reflects the ambient light** by Schlick's Fresnel term with the roughness folded in,
+  since there is no sky probe to reflect.
+- **Emission** adds the albedo times the emissive channel, Bedrock's term with an emissive
+  multiplier of one and no desaturation.
+- **A normal map's green channel points down the image**, toward increasing v, as Bedrock's heightmap
+  path implies: its bitangent is `cross(normal, tangent)` with the image's rows running down, and the
+  slope it works out from a heightmap points downhill in that frame. Mojang's texture set page does
+  not state the convention. The tangent frame comes from screen derivatives of the position and the
+  texture point, because Java's entity vertex carries no tangent. `tp:burnish` paints its tilt with
+  green low, so the other convention fails its test.
+- **A heightmap slopes a texel only within a twelfth of a texel of each edge**, by the difference of
+  the two heights across it, at a depth of 0.25, which is what Bedrock's gather-based heightmap path
+  does. It is read from the labPBR sidecar's alpha.
+- **Subsurface scattering is not drawn.** Bedrock's wrap and falloff come from a lighting file and
+  its transmission from shadow maps Java lacks.
+- **Blended and emissive materials and masked passes keep Java's render types**, as Bedrock's
+  deferred pass draws only opaque and alpha tested geometry.
+- **A combined layer may be written as values** (`[m, e, r]`, `[m, e, r, s]`, `#RRGGBB`,
+  `#AARRGGBB`), which Mojang's texture set page allows; `TextureSet` makes a one texel image of it,
+  which every map reader already scales.
+
+**Blocks stay unshaded.** A pack block's textures are stitched into Java's block atlas and drawn by
+the terrain shader, which with Sodium installed is Sodium's own program. Neither vertex format
+carries a normal (Java's `BLOCK` format holds position, colour, texture point and light; Sodium's
+packs position, colour, texture point and light and nothing more), the face shade and ambient
+occlusion are already multiplied into the vertex colour, and neither program can be handed extra
+samplers or a light direction without replacing it: Java's `core/terrain` serves every block of
+every pack, and Sodium binds only the samplers its own chunk renderer knows, so the maps would need
+mixins into Sodium's internals for each of its releases. Normal and MER atlases laid out like the
+block atlas could be built from the stitched sprite positions, so the missing piece is the terrain
+program, not the data. Block texture sets keep their labPBR sidecars for shader packs and their
+glowing copy.

@@ -4,9 +4,16 @@
 
 - PNG and Targa.
 - A `pbr` pack's texture sets become labPBR sidecars, which Iris and OptiFine shader packs read.
-  Without a shader pack they cost nothing.
-- The emissive channel glows with or without a shader pack. Normal, roughness, metalness and
-  subsurface need Iris or OptiFine with a labPBR shader pack.
+  Without a shader pack they cost nothing unless the PBR option below is on.
+- The emissive channel glows with or without a shader pack.
+- With the PBR option in Video Settings on and no shader pack in use, add-on entities and what they
+  wear are lit by their texture sets: the normal map or heightmap, metalness, roughness and
+  emission, by Java's sun and Java's light levels. It approximates Vibrant Visuals: no shadows, no
+  reflections of the sky, no subsurface scattering, and blended or glowing materials stay as Java
+  draws them.
+- Blocks are not lit by their texture sets without a shader pack, because Java's and Sodium's terrain
+  shaders cannot read the maps. Iris or OptiFine with a labPBR shader pack reads them, and
+  subsurface scattering needs one too.
 - Bedrock reads a texture's alpha by the material that draws it:
   - A colour mask drops only fully clear texels. Bedbug makes every texel with any alpha opaque for
     it.
