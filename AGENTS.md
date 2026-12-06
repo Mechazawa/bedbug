@@ -1130,6 +1130,11 @@ These are the checks it runs, and what each one catches:
   The same event and the zombie villager's own copy the skin across, so the add-on state holds a
   villager's and a zombie villager's `skin_id`: `EntityPropertySync.seed` rolls it from the UUID the
   entity first arrives with and `EntityPropertySync.passSkin` gives the converted entity the old one.
+  The roll happens only while a pack of the active set names `skin_id` in a script, an entity file, a
+  render controller or an animation (`AddonSet.names`, followed on every activation through
+  `EntityPropertySync.follow`), because a face nobody reads would be stored per villager and sent to
+  every client. `aVillagerHasAFaceOnlyWhileAPackReadsIt` spawns one villager with an empty set
+  followed and one with the active set.
   `ScriptGameTests.aCuredZombieVillagerKeepsItsJob` cures a snowy farmer and a nitwit and reads both
   back. All of this is behind the world's Bedrock behaviour for vanilla setting (see "Bedrock
   behaviour for vanilla" below): with it off `MobEventsMixin` never calls `mcaddon$cured`, so
@@ -1556,8 +1561,8 @@ water, whose numbers differ from Java's, a second and a half after the camera we
 
   Three kinds of pack, measured on 26.2 with a client and the mod's own line read back:
 
-  - **A mod's own `data/` (this mod's, or the test mod's `src/gametest/resources/data/mcaddon/`)** is safe. Fabric gives every mod pack a
-    `KnownPack`, so a `jukebox_song`, a `test_instance` and a `test_environment` shipped there all
+  - **A mod's own `data/`** (this mod's, or the test mod's `src/gametest/resources/data/mcaddon/`)
+    is safe. Fabric gives every mod pack a `KnownPack`, so a `jukebox_song`, a `test_instance` and a `test_environment` shipped there all
     leave the world stable.
   - **A converted add-on pack** is safe too, because `Platform.directoryPack` gives it a name of its
     own: `KnownPack("mcaddon", <the manifest header uuid>, <the pack version> + "+" + <the first
@@ -3289,7 +3294,8 @@ which a dedicated server (the world `level-name` names), a single player world a
 created all call before their data packs load. It takes `WorldAddonList.open`: the world's own list,
 else `client.WorldAddons.takePending()` (the list Create World chose), else every add-on of a
 fallback on, which is the installed set for a world that has `level.dat` and the active set for one
-being created. The list is written back and `ActiveAddons.open` activates `list.resolve(installed)`
+being created. The list is written back once it names an add-on, so a game with none installed
+writes no file into its worlds, and `ActiveAddons.open` activates `list.resolve(installed)`
 when it differs from the active set, and keeps the list as `ActiveAddons.world()`. Only a dedicated
 server (or a client path that skips `openWorld`) reaches the all-on fallback for a saved world,
 because nobody there can answer a question: a client asks first, as the next paragraph says.

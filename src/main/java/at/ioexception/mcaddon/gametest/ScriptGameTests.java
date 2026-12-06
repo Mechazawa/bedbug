@@ -2,6 +2,8 @@ package at.ioexception.mcaddon.gametest;
 
 import at.ioexception.mcaddon.platform.Platform;
 import at.ioexception.mcaddon.registry.ActiveAddons;
+import at.ioexception.mcaddon.resource.AddonSet;
+import at.ioexception.mcaddon.server.EntityPropertySync;
 import at.ioexception.mcaddon.server.ServerHooks;
 import at.ioexception.mcaddon.state.WorldAddonList;
 import com.mojang.authlib.GameProfile;
@@ -701,6 +703,30 @@ public final class ScriptGameTests {
                 "A cured nitwit is now " + curedNitwit.getVillagerData().profession() + ".");
             helper.succeed();
         });
+    }
+
+    /**
+     * A Java villager is given a face only while a pack of the active set names `skin_id`, so a game
+     * whose add-ons never read it stores nothing about its villagers and sends nothing about them.
+     */
+    @GameTest()
+    public void aVillagerHasAFaceOnlyWhileAPackReadsIt(GameTestHelper helper) {
+        AddonSet active = ActiveAddons.active();
+        Villager unread;
+        try {
+            EntityPropertySync.follow(AddonSet.EMPTY);
+            unread = villager(helper, "villager", STAND);
+        } finally {
+            EntityPropertySync.follow(active);
+        }
+        Villager read = villager(helper, "villager", STAND.east(3));
+        helper.assertTrue(ServerHooks.state().properties(unread.getUUID()).isEmpty(),
+            "A villager was given " + ServerHooks.state().properties(unread.getUUID()) + " while no pack reads it.");
+        if (active.names("skin_id")) {
+            helper.assertTrue(ServerHooks.state().property(read.getUUID(), "skin_id") != null,
+                "A villager was given no face while a pack reads it.");
+        }
+        helper.succeed();
     }
 
     /** Cures the zombie villagers in a world whose add-on list has Bedrock behaviour for vanilla `on`. */

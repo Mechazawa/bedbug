@@ -46,6 +46,14 @@ class WorldAddonListTest {
     }
 
     @Test
+    void aGameWithNoAddonsWritesNoList() {
+        WorldAddonList.open(world, Optional::empty, installed());
+        assertTrue(WorldAddonList.read(world).isEmpty());
+        WorldAddonList.open(world, Optional::empty, installed(ONE));
+        assertTrue(WorldAddonList.read(world).orElseThrow().plays(ONE));
+    }
+
+    @Test
     void aWorldWithNoFileHasNoList() {
         assertTrue(WorldAddonList.read(world).isEmpty());
     }

@@ -4,6 +4,7 @@ import at.ioexception.mcaddon.bedrock.behaviour.BedrockVillager;
 import at.ioexception.mcaddon.bedrock.behaviour.ServerEntityDefinition;
 import at.ioexception.mcaddon.entity.AddonEntity;
 import at.ioexception.mcaddon.network.Channels;
+import at.ioexception.mcaddon.resource.AddonSet;
 import at.ioexception.mcaddon.state.AddonState;
 import at.ioexception.mcaddon.util.Json;
 import net.fabricmc.fabric.api.networking.v1.PlayerLookup;
@@ -36,9 +37,19 @@ public final class EntityPropertySync {
     private static final List<String> DRAWN_FROM =
         List.of("minecraft:variant", "minecraft:mark_variant", "minecraft:skin_id");
 
+    /**
+     * Whether a pack of the active set names `skin_id`, which is the only reader of a Java
+     * villager's face. While none does, a villager is given no face and nothing is sent about it.
+     */
+    private static volatile boolean skinsRead;
+
+    public static void follow(AddonSet active) {
+        skinsRead = active.names("skin_id");
+    }
+
     /** Fills in the values a pack declared defaults for, the first time the entity is seen. */
     public static void seed(Entity entity, AddonState state) {
-        BedrockVillager villager = BedrockVillager.tryFrom(entity);
+        BedrockVillager villager = skinsRead ? BedrockVillager.tryFrom(entity) : null;
         if (villager != null && state.property(entity.getUUID(), "skin_id") == null) {
             state.setProperty(entity.getUUID(), "skin_id", villager.rolledSkin());
         }

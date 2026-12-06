@@ -26,7 +26,8 @@ archives land in `build/showcase/` and `build/testpack/`.
 
 ## Add-ons per world
 
-Each world keeps its own list of add-ons in `data/mcaddon-addons.json`:
+Each world keeps its own list of add-ons in `data/mcaddon-addons.json`. The file is written only
+when an add-on is installed, so a game with no add-ons leaves its worlds as they are.
 
 - A new world plays every installed add-on, or the ones you chose in Create World.
 - Bedbug never adds an add-on to a saved world by itself, as in Bedrock. When you open a saved

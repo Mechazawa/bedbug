@@ -16,6 +16,7 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Supplier;
 import java.util.stream.Collectors;
 
 /**
@@ -69,19 +70,14 @@ public record WorldAddonList(List<Entry> addons, boolean bedrockForVanilla) {
     }
 
     /**
-     * The list a world opens with, written back into it: its own, else the one chosen for it while
-     * it was being created, else every add-on of `fallback` on.
+     * The list a world opens with: its own, else `chosen`, the one picked for it while it was being
+     * created, else every add-on of `fallback` on. It is written back into the world once it names an
+     * add-on, so a game with none installed leaves its worlds as it found them.
      */
-    public static WorldAddonList open(Path world, AddonSet fallback) {
-        WorldAddonList list = read(world).orElseGet(() -> pending().orElseGet(() -> allOn(fallback)));
-        list.write(world);
+    public static WorldAddonList open(Path world, Supplier<Optional<WorldAddonList>> chosen, AddonSet fallback) {
+        WorldAddonList list = read(world).or(chosen).orElseGet(() -> allOn(fallback));
+        if (!list.addons.isEmpty()) list.write(world);
         return list;
-    }
-
-    private static Optional<WorldAddonList> pending() {
-        boolean client = net.fabricmc.loader.api.FabricLoader.getInstance().getEnvironmentType()
-            == net.fabricmc.api.EnvType.CLIENT;
-        return client ? at.ioexception.mcaddon.client.WorldAddons.takePending() : Optional.empty();
     }
 
     /** Every installed add-on on, for a world that has no list yet. */

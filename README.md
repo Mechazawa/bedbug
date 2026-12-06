@@ -61,7 +61,8 @@ administration.
     flying, gliding or riding, as Bedrock does. `mcaddon.paperDoll` in `options.txt`.
   - **Vibrant Visuals Colour Grading** (off by default, 26 and later) draws a resource pack's colour
     grading.
-- `/mcaddon packs` lists what loaded, with authors, licence and URL.
+- `/mcaddon packs` lists what loaded, with authors, licence and URL. `/mcaddon` needs operator
+  permission (level 2).
 - `/mcaddon entities` and `/mcaddon scripts` list what a pack asked for that Bedbug does not do. On
   a server, run `/mcaddon scripts` there to get the server's script report.
 

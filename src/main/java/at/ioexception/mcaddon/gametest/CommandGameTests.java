@@ -357,6 +357,20 @@ public final class CommandGameTests {
         helper.succeed();
     }
 
+    /** `/mcaddon` reports a server's packs and gaps, which is an operator's business as `/bedrock` is. */
+    @GameTest()
+    public void mcaddonIsForOperators(GameTestHelper helper) {
+        net.minecraft.server.level.ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        try {
+            helper.assertFalse(readsAtTheRoot(helper, player.createCommandSourceStack(), "mcaddon packs"),
+                "a player who is no operator may run /mcaddon.");
+            helper.assertTrue(readsAtTheRoot(helper, "mcaddon packs"), "the server console may not run /mcaddon.");
+        } finally {
+            helper.getLevel().getServer().getPlayerList().remove(player);
+        }
+        helper.succeed();
+    }
+
     private static boolean readsAtTheRoot(GameTestHelper helper, String line) {
         return readsAtTheRoot(helper, helper.getLevel().getServer().createCommandSourceStack(), line);
     }
