@@ -433,8 +433,11 @@ These are the checks it runs, and what each one catches:
   pack is offered to every world it is installed in, so a structure, a template pool or a test
   environment shipped there shows in `/place`, `/locate` and `/test` for every player. The test mod,
   `mcaddon-gametest`, declares `"environment": "*"` so the server game tests load its
-  `src/gametest/resources/data/mcaddon/` as well; its entrypoints and mixins are all client ones,
-  so a server loads its data and nothing else. `ReleaseResourcesTest` fails on a main resource
+  `src/gametest/resources/data/mcaddon/` as well. Its `fabric-gametest` entrypoint lists the server
+  game test classes, which live in `src/main`: Fabric registers every listed test in any development
+  run, `runServer` and `runClient` included, and a test naming an environment only the test mod ships
+  stops a run without the test mod at `Missing element ResourceKey[minecraft:test_environment ...]`.
+  Its other entrypoints and mixins are client ones. `ReleaseResourcesTest` fails on a main resource
   under `data/` naming `gametest` or `test_environment`. The two older targets have no such source
   set, so their game tests that place these structures have nothing to place. The two 26.x test APIs differ in a few spellings,
   which `Worlds` holds. A world built with the builder's consistent settings opens in survival on
@@ -4537,7 +4540,7 @@ src/main/java/at/ioexception/mcaddon/
   server/                    Server lifecycle, `/bedrock` and the tree it reads a line against,
                              sensors, entity events, property sync, and the NPC dialogue an
                              add-on's own screen is opened from
-  gametest/                  The Mojang game tests, reached through the fabric-gametest entrypoint
+  gametest/                  The Mojang game tests, listed in the test mod's fabric-gametest entrypoint
   client/render/             Renderer, attachable layer, pass resolution, what only a client answers
   client/screen/             The screen a Bedrock form becomes, the add-on list and pack settings
   mixin/                     Pack repository source, the attachable layer, the camera and the fog
