@@ -14,32 +14,57 @@ import java.util.Map;
 import java.util.Set;
 
 /**
- * One `atmospherics/` file, as much of it as Java's environment attributes carry.
+ * One `atmospherics/` file: the colours of Bedrock's sky and the terms it scatters light with.
  *
- * Bedrock draws its sky by scattering light through an atmosphere: a rayleigh term, a mie term per
- * orbital light, a glare lobe and a set of heights the terms blend between. Java draws no atmosphere
- * at all. Its sky is the two colours `SKY_COLOR` and `SUNRISE_SUNSET_COLOR` are given, so the two
- * colours this file states land and the five terms that would feed a scattering model are named
- * against the pack.
+ * The conversion writes the two colours into the overworld's timeline, the zenith as `SKY_COLOR` and
+ * the horizon as the band Java paints around the sun, because the horizon itself is the fog colour in
+ * Java and that is what a pack's own `fogs/` files state. From 26 the client can draw the sky from
+ * the whole scattering model instead ({@link #scatter}), which is the Vibrant Visuals sky scattering
+ * option.
  *
- * The horizon colour lands on the band Java paints around the sun rather than on the whole horizon,
- * because the horizon itself is the fog colour in Java and that is already what a pack's own `fogs/`
- * files state.
+ * The scattering is Bedrock's deferred shading sky term: a rayleigh term over the zenith colour
+ * blended into the horizon colour below `horizon_blend_stops.start`, lit by each orbital light with
+ * a phase of three quarters of one plus the squared cosine, and a mie lobe on the horizon colour
+ * below `mie_start`, shaped by `sun_glare_shape`. A field a file leaves out takes the value in
+ * {@link #DEFAULTS}.
  */
 public record AtmosphereDefinition(String identifier, Keyframes zenithColour,
-    Keyframes horizonColour) {
+    Keyframes horizonColour, Keyframes blendMin, Keyframes blendStart, Keyframes mieStart,
+    Keyframes blendMax, Keyframes rayleighStrength, Keyframes sunMieStrength,
+    Keyframes moonMieStrength, Keyframes sunGlareShape) {
 
     /** The settings collection Bedrock gives every biome that names no other. */
     public static final String WHOLE_WORLD = "minecraft:default_atmospherics";
+
+    /**
+     * What a field the file leaves out reads as: `min`, `start`, `mie_start` and `max`, then the
+     * rayleigh, sun mie, moon mie and glare shape terms.
+     */
+    static final float[] DEFAULTS = {0f, 0.5f, 0.75f, 0.25f, 10f, 0f, 0f, 0f};
 
     /** Every field an atmospherics file may carry, whether this converts it or names it. */
     private static final Set<String> KNOWN = Set.of("format_version", "description",
         "sky_zenith_color", "sky_horizon_color", "horizon_blend_stops", "rayleigh_strength",
         "sun_mie_strength", "moon_mie_strength", "sun_glare_shape");
 
-    /** The terms of the scattering model Java's sky is not drawn with. */
-    private static final List<String> SCATTERING = List.of("horizon_blend_stops",
-        "rayleigh_strength", "sun_mie_strength", "moon_mie_strength", "sun_glare_shape");
+    /** The `1 / 4 pi` both of Bedrock's scattering terms are divided by. */
+    private static final float INVERSE_FOUR_PI = (float) (1 / (4 * Math.PI));
+
+    /** The rayleigh phase straight toward or away from a light, the most it reaches. */
+    private static final float PEAK_PHASE = 1.5f;
+
+    /** The light a direction scatters toward the eye, split into the two terms, in linear light. */
+    public record Scattered(float[] rayleigh, float[] mie) {
+        public float[] total() {
+            return new float[] {rayleigh[0] + mie[0], rayleigh[1] + mie[1], rayleigh[2] + mie[2]};
+        }
+
+        /** How much of the light's luminance the mie lobe gives, from nought to one. */
+        public float mieShare() {
+            float all = luminance(total());
+            return all <= 0 ? 0 : Math.clamp(luminance(mie) / all, 0f, 1f);
+        }
+    }
 
     /** Every atmospheric settings collection the resource pack ships, by identifier. */
     public static Map<String, AtmosphereDefinition> readAll(BedrockPack pack) {
@@ -51,16 +76,45 @@ public record AtmosphereDefinition(String identifier, Keyframes zenithColour,
                 if (copiesMojang(root)) continue;
                 AtmosphereDefinition atmosphere = tryFrom(root);
                 if (atmosphere == null) continue;
-                if (!atmosphere.wholeWorld()) {
-                    AddonEntities.unsupported(
-                        "atmospherics one biome names, which Java gives a dimension");
-                }
+                atmosphere.report(root.getAsJsonObject("minecraft:atmosphere_settings"));
                 found.put(atmosphere.identifier(), atmosphere);
             } catch (IOException | RuntimeException error) {
                 McAddon.LOGGER.warn("Could not read {}: {}", file.getFileName(), error.toString());
             }
         }
         return found;
+    }
+
+    /**
+     * The same collections read for the client, which names nothing: the conversion already named
+     * what the files drop.
+     */
+    public static Map<String, AtmosphereDefinition> collections(BedrockPack pack) {
+        Map<String, AtmosphereDefinition> found = new LinkedHashMap<>();
+        for (Path file : pack.list("atmospherics", ".json")) {
+            try {
+                JsonObject root = Json.parseObject(file);
+                AtmosphereDefinition atmosphere = copiesMojang(root) ? null : tryFrom(root);
+                if (atmosphere != null) found.put(atmosphere.identifier(), atmosphere);
+            } catch (IOException | RuntimeException error) {
+                McAddon.LOGGER.warn("Could not read {}: {}", file.getFileName(), error.toString());
+            }
+        }
+        return found;
+    }
+
+    /** Names what the file states that nothing draws on this version. */
+    private void report(JsonObject body) {
+        body.keySet().stream().filter(name -> !KNOWN.contains(name))
+            .forEach(name -> AddonEntities.unsupported("atmospherics " + name));
+        //? if <26 {
+        /*List.of("horizon_blend_stops", "rayleigh_strength", "sun_mie_strength", "moon_mie_strength",
+            "sun_glare_shape").stream().filter(body::has).forEach(name -> AddonEntities.unsupported(
+            "atmospherics " + name + ", a term of the scattering model Java draws no sky with"));
+        if (!wholeWorld()) {
+            AddonEntities.unsupported("atmospherics one biome names, which Java gives a dimension");
+        }
+        *///?}
     }
 
     /**
@@ -83,23 +137,142 @@ public record AtmosphereDefinition(String identifier, Keyframes zenithColour,
         String identifier = description == null ? null : Json.text(description, "identifier", null);
         if (identifier == null) return null;
 
-        body.keySet().stream().filter(name -> !KNOWN.contains(name))
-            .forEach(name -> AddonEntities.unsupported("atmospherics " + name));
-        SCATTERING.stream().filter(body::has).forEach(name -> AddonEntities.unsupported(
-            "atmospherics " + name + ", a term of the scattering model Java draws no sky with"));
-
+        JsonObject stops = body.has("horizon_blend_stops") && body.get("horizon_blend_stops").isJsonObject()
+            ? body.getAsJsonObject("horizon_blend_stops") : new JsonObject();
         return new AtmosphereDefinition(identifier, Keyframes.tryFrom(body.get("sky_zenith_color")),
-            Keyframes.tryFrom(body.get("sky_horizon_color")));
+            Keyframes.tryFrom(body.get("sky_horizon_color")), Keyframes.tryFrom(stops.get("min")),
+            Keyframes.tryFrom(stops.get("start")), Keyframes.tryFrom(stops.get("mie_start")),
+            Keyframes.tryFrom(stops.get("max")), Keyframes.tryFrom(body.get("rayleigh_strength")),
+            Keyframes.tryFrom(body.get("sun_mie_strength")), Keyframes.tryFrom(body.get("moon_mie_strength")),
+            Keyframes.tryFrom(body.get("sun_glare_shape")));
     }
 
     /**
      * Whether these settings paint the whole world's sky rather than one biome's.
      *
      * Bedrock hands a biome the collection its `minecraft:atmosphere_identifier` names and this one
-     * to every biome that names nothing, which is what makes this the only one with a world to
-     * reach: Java hangs a timeline off a `DimensionType` and a biome carries constants alone.
+     * to every biome that names nothing, which is what makes this the only one the conversion writes:
+     * Java hangs a timeline off a `DimensionType` and a biome carries constants alone.
      */
     public boolean wholeWorld() {
         return WHOLE_WORLD.equals(identifier);
+    }
+
+    /** Whether the file states a colour for the scattering to work from at all. */
+    public boolean coloured() {
+        return zenithColour != null || horizonColour != null;
+    }
+
+    /**
+     * The light Bedrock's sky scatters toward the eye from one direction, in Bedrock's own units.
+     *
+     * @param ticks the moment of Java's day the curves are read at
+     * @param view the direction looked in, of length one
+     */
+    public Scattered scatter(int ticks, float[] view, LightingDefinition.Orbital sun,
+        LightingDefinition.Orbital moon) {
+        float[] values = scalars(ticks);
+        float min = values[0];
+        float start = values[1];
+        float mieStart = values[2];
+        float max = values[3];
+        float[] zenith = linear(zenithColour != null ? zenithColour : horizonColour, ticks);
+        float[] horizon = linear(horizonColour != null ? horizonColour : zenithColour, ticks);
+
+        float rayleighHeight = cube(1 - smoothstep(min - max, start, view[1]));
+        float mieHeight = cube(1 - smoothstep(min - max, mieStart - max, view[1]));
+        float sunCosine = sun.towards(view);
+        float moonCosine = moon.towards(view);
+        float phase = sun.intensity() * 0.75f * (1 + sunCosine * sunCosine)
+            + moon.intensity() * 0.75f * (1 + moonCosine * moonCosine);
+        float rayleighScale = values[4] * INVERSE_FOUR_PI * phase;
+        float sunLobe = lobe(sunCosine, values[7]) * sun.intensity() * values[5];
+        float moonLobe = lobe(moonCosine, values[7]) * moon.intensity() * values[6];
+
+        float[] rayleigh = new float[3];
+        float[] mie = new float[3];
+        for (int channel = 0; channel < 3; channel++) {
+            rayleigh[channel] = (zenith[channel] + (horizon[channel] - zenith[channel]) * rayleighHeight)
+                * rayleighScale;
+            mie[channel] = horizon[channel] * mieHeight * INVERSE_FOUR_PI
+                * (sun.colour()[channel] * sunLobe + moon.colour()[channel] * moonLobe);
+        }
+        return new Scattered(rayleigh, mie);
+    }
+
+    /**
+     * What one unit of Bedrock's scattered light is worth on Java's screen, for these settings under
+     * this lighting.
+     *
+     * Bedrock exposes its frame by its average brightness. Java's frame has no such pass, so the
+     * exposure is fixed per collection: the brightest the collection's rayleigh term reaches under
+     * the brightest sun its lighting states, looked at straight up with the sun overhead, shows the
+     * zenith colour as the file writes it.
+     */
+    public float exposure(LightingDefinition lighting) {
+        float rayleigh = rayleighStrength == null ? DEFAULTS[4] : rayleighStrength.peak();
+        float scale = rayleigh * INVERSE_FOUR_PI * PEAK_PHASE * lighting.sunPeak();
+        return scale <= 0 ? 0 : 1 / scale;
+    }
+
+    /** Linear light, exposed and clipped to what a screen shows, as sRGB channels from 0 to 1. */
+    public static float[] displayed(float[] light, float exposure) {
+        float[] shown = new float[3];
+        for (int channel = 0; channel < 3; channel++) {
+            shown[channel] = encoded(Math.clamp(light[channel] * exposure, 0f, 1f));
+        }
+        return shown;
+    }
+
+    /** The eight numbers of the model at one moment, in the order of {@link #DEFAULTS}. */
+    private float[] scalars(int ticks) {
+        Keyframes[] curves = {blendMin, blendStart, mieStart, blendMax, rayleighStrength, sunMieStrength,
+            moonMieStrength, sunGlareShape};
+        float[] values = new float[curves.length];
+        for (int index = 0; index < curves.length; index++) {
+            values[index] = curves[index] == null ? DEFAULTS[index] : curves[index].at(ticks).getFirst();
+        }
+        return values;
+    }
+
+    /**
+     * The mie lobe toward one light: Henyey-Greenstein at an asymmetry of 0.9, over the cosine raised
+     * to the glare shape. A shape of nothing gives every direction facing the light the whole lobe.
+     */
+    private static float lobe(float cosine, float shape) {
+        float glare = Math.clamp((float) Math.pow(Math.max(cosine, 0), shape), 0f, 1f);
+        float spread = 1.81f - glare * 1.8f;
+        return glare * 0.0361f / (spread * (float) Math.sqrt(spread));
+    }
+
+    /** GLSL's smoothstep, which turns over when its edges are given the wrong way round. */
+    static float smoothstep(float from, float to, float value) {
+        if (from == to) return value < from ? 0 : 1;
+
+        float place = Math.clamp((value - from) / (to - from), 0f, 1f);
+        return place * place * (3 - 2 * place);
+    }
+
+    private static float cube(float value) {
+        return value * value * value;
+    }
+
+    private static float[] linear(Keyframes colour, int ticks) {
+        List<Float> channels = colour.at(ticks);
+        return new float[] {decoded(channels.get(0) / 255f), decoded(channels.get(1) / 255f),
+            decoded(channels.get(2) / 255f)};
+    }
+
+    static float luminance(float[] light) {
+        return 0.2126f * light[0] + 0.7152f * light[1] + 0.0722f * light[2];
+    }
+
+    /** An sRGB channel from 0 to 1 as linear light. */
+    public static float decoded(float channel) {
+        return channel <= 0.04045f ? channel / 12.92f : (float) Math.pow((channel + 0.055f) / 1.055f, 2.4);
+    }
+
+    private static float encoded(float linear) {
+        return linear <= 0.0031308f ? linear * 12.92f : 1.055f * (float) Math.pow(linear, 1 / 2.4) - 0.055f;
     }
 }

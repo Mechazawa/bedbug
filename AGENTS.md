@@ -4888,6 +4888,106 @@ through `tp:shirker`. Mojang publishes the fields and not how they meet the goal
   candidate. **`max_height`** below nothing leaves the height unbounded.
 - **`reevaluate_description`** ends a flight once what is fled stops answering the entry's filters.
 
+## Vibrant Visuals: sky scattering
+
+`client/render/SkyScattering` draws Java's sky from Bedrock's sky scattering while the player has
+`VibrantVisuals.SKY_SCATTERING` on. `EnvironmentAttributeProbeMixin` hands it `SKY_COLOR`,
+`FOG_COLOR` and `SUNRISE_SUNSET_COLOR` as the client's attribute probe (the camera's, the only one
+there is) gives them out, so the server's timelines stay as they are and the option off changes
+nothing. The arithmetic is `AtmosphereDefinition.scatter`, Bedrock's deferred shading sky term
+(`DoDeferredShading.Fragment.glsl` in veka0/mcbe-shader-codebase): the shader's `FogSkyBlend` is
+`horizon_blend_stops` in the order Mojang's doc module lists it (`min`, `start`, `mie_start`,
+`max`), `AtmosphericScattering` is rayleigh, sun mie, moon mie and glare shape, and `SunColor` and
+`MoonColor` are the lighting file's orbital colours with their illuminance in lux. `SkyScatteringTest`
+works three directions through by hand. Decided where nothing is published:
+
+- **The sun and the moon stand where Java draws them**, from `SUN_ANGLE` and `MOON_ANGLE`, with the
+  orbit tilted south by `orbital_offset_degrees`. A lighting file with no sun illuminance lights the
+  sky fully while the sun stands over a tenth above the horizon and fades to nothing a tenth below;
+  no moon illuminance is no moon light.
+- **The exposure is fixed per atmospherics collection.** Bedrock exposes its linear HDR frame by its
+  average brightness and tone maps it, and Java has no such pass. The exposure is the one at which
+  the collection's highest rayleigh strength, under the highest sun illuminance of the lighting it
+  is drawn with, shows the zenith colour as written straight up with the sun overhead. The result is
+  clipped to 0 to 1 and written as sRGB, with no tone mapper. The colour grading option grades the
+  frame afterwards as it grades anything else. File colours are read as sRGB and scattered in
+  linear light.
+- **Which directions:** `SKY_COLOR` is straight up. `FOG_COLOR` is the mean of the horizon to the
+  north and the south, the directions the sun's orbit is furthest from. `SUNRISE_SUNSET_COLOR` is
+  the horizon below the sun along Java's east-west line, at an alpha of the mie lobe's share of its
+  luminance, which is how much Java lays it over the fog toward the sun and how tall it paints the
+  band. With no mie term there is no band.
+- **Defaults** for a field a file leaves out (`AtmosphereDefinition.DEFAULTS`): stops 0, 0.5, 0.75
+  and 0.25, rayleigh 10, both mie strengths and the glare shape 0. A collection with neither colour
+  is not drawn; one with a single colour uses it for both.
+- **Per biome:** a biome takes the collections its client biome names (`atmosphere_identifier`,
+  `lighting_identifier`), else `minecraft:default_atmospherics` and `minecraft:default_lighting`. A
+  biome whose atmospherics no pack ships keeps Java's colours, and one whose lighting no pack ships
+  takes the whole-world lighting, else the fallback sun. The colours are blended over
+  `ColourGrading.weigh`'s lattice around the camera.
+- **Rain** fades the colours back to Java's own by the rain level, as Bedrock draws its classic sky
+  in weather. Lightning's sky flash rides on Java's colour, so it shows in that share.
+- **Only a dimension with Java's overworld skybox** is painted. Bedrock's underground fog colour,
+  its `AtmosphericScatteringToggles` and the Nether and End atmospherics are not drawn.
+- `pow(0, 0)` in the glare is taken as 1 (a glare shape of 0 is the sphere the wiki describes), and
+  GLSL's smoothstep with its edges the wrong way round is taken as the turned-over curve, which is
+  what the wiki describes for a `start` or `mie_start` under `min`.
+
+`SkyScatteringClientGameTest` reads the probe's colours back at noon in plains and in `tp:glade`, and
+the sky overhead off the frame in the morning with the option on and off (the disc is fogged toward
+the frame's fog colour by 16 blocks over the sky's fog end, as `sky.fsh` does).
+
+## Vibrant Visuals: volumetric fog
+
+`bedrock/fog/Volumetric` reads a fog file's `volumetric` block per medium: a `Density`, a
+`Coefficients` and a Henyey-Greenstein `g`, each keyed by the medium's name. `volume(medium)` puts
+the three together as a `Volume`, or answers null where Bedrock would draw nothing. The block travels
+with a pushed fog in `FogDefinition.encode`. A fog file with only a `volumetric` block is read.
+
+`client/render/VolumetricFogPass` draws the air, through `volumetric_fog.glsl`, from
+`GameRendererVolumetricFogMixin`, right after `LevelRenderer.render` (`renderLevel` on 26.1.2) in
+`GameRenderer.renderLevel`: the world's depth is still in the main target and the hand, which comes
+after a depth clear, is drawn over the fog. Fabulous graphics have composed their layers into the
+main target by then. The colour grade runs later, after `renderLevel`. The pass copies the colour
+aside, reads the depth buffer (`Platform.emptyDepth` is the value of a pixel nothing was drawn into,
+1 on 26.1.2 and 0 from 26.2, which draws the near plane at one; `Platform.depthZeroToOne` asks the
+device how depth maps to clip space), and rebuilds each pixel's view ray with the inverse of the
+level's projection, bobbing included, and of `CameraRenderState.viewRotationMatrix`.
+`VolumetricFogClientGameTest` reads the wall's pixel back through it, plain and under Fabulous.
+
+Decided where Mojang publishes nothing, read against Bedrock's `PopulateVolume`, `VolumeScattering`
+and `DeferredShading` shaders and Mojang's volumetric fog page:
+
+- **The air in force** is the pushed fog's, else the camera biome's, as the fog stack falls through
+  a layer that does not state a setting. It is drawn only while the camera's `FogType` is `NONE`.
+  Other media are reported (`fog volumetric <medium>`); water is its own part.
+- **Densities are per block.** A medium's extinction per block is `max_density` times the luminance
+  of `scattering` plus the luminance of `absorption`: Mojang's page says Vibrant Visuals absorbs on
+  one channel, the luminance, and Bedrock's volume stores one extinction per cell. The albedo is
+  `scattering` over that extinction, per channel, so a coloured scattering colours the light.
+- **The height ramp** is Bedrock's `HeightFogScaleBias`: full density at and past
+  `max_density_height`, nothing at and past `zero_density_height`, a straight line between. Equal
+  heights (Mojang's own files state 320 for both) are a step with the fog below. `uniform`, or no
+  heights, is the same density everywhere. Missing `max_density` is nothing.
+- **The integral is closed.** With no shadows the light scattered toward the eye is the same at
+  every point of a ray, so a pixel is `colour * T + albedo * (phase * directional + ambient) * (1 - T)`,
+  `T` being `exp(-extinction * the density summed along the ray)`, and the density sum along a
+  straight ray through the ramp is worked out exactly. This is what Bedrock's froxel march converges
+  to, without its depth slices. The sky is left alone, as Bedrock's deferred pass shades geometry only.
+- **The light is Java's.** The directional light is the sun, or the moon while the sun is below the
+  horizon, placed as `SkyRenderer` places it from `SUN_ANGLE` and `MOON_ANGLE`, at a radiance of pi
+  times Java's sky light colour and factor: a white surface facing it is then lit to the sky light's
+  own brightness. A dimension with no sky light has none. The ambient light is the colour Java fogs
+  the frame with, taken as a radiance arriving evenly from all around, which any phase function
+  scatters whole. A pack's `lighting/` sun is in lux for an exposure Java's frame does not have, so it
+  is not used. The phase is Henyey-Greenstein with Bedrock's `1/(4 pi)`, against the cosine between
+  the view ray and the way to the light; a medium stating no `g` scatters evenly.
+- **The arithmetic runs on Java's frame values**, the way Java mixes its own fog, with no linear light
+  or tone mapping around it.
+- **No light shafts.** Bedrock multiplies the directional term by a cascaded shadow volume. Java has
+  no shadow map of the sun, so every part of the fog is lit; the docs say so. Point lights do not
+  scatter in the fog either.
+
 ## Vibrant Visuals: PBR
 
 With `VibrantVisuals.PBR` on and no Iris shader pack in use (`IrisApi.isShaderPackInUse`, asked by
