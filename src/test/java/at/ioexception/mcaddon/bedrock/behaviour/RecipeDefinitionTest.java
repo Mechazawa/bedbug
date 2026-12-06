@@ -213,6 +213,24 @@ class RecipeDefinitionTest {
         assertTrue(reports("recipe item data value") > before);
     }
 
+    /** A result is a stack, so the variant a potion's value names goes on it as components. */
+    @Test
+    void putsAPotionValueOnTheResultAsComponentsAndReportsNothing() throws IOException {
+        int before = reports("recipe item data value");
+        RecipeDefinition brewed = read("""
+            {"minecraft:recipe_shapeless": {
+              "description": {"identifier": "probe:draught"},
+              "tags": ["crafting_table"],
+              "ingredients": [{"item": "minecraft:stick"}],
+              "result": {"item": "minecraft:potion", "data": 5}}}
+            """);
+
+        assertEquals("minecraft:potion", brewed.result());
+        assertEquals("minecraft:night_vision", brewed.resultComponents()
+            .getAsJsonObject("minecraft:potion_contents").get("potion").getAsString());
+        assertEquals(before, reports("recipe item data value"));
+    }
+
     private static int reports(String text) {
         return AddonEntities.report().stream().filter(line -> line.contains(text))
             .mapToInt(line -> Integer.parseInt(line.substring(line.lastIndexOf(" x") + 2))).sum();

@@ -5,11 +5,18 @@ import at.ioexception.mcaddon.platform.Platform;
 import at.ioexception.mcaddon.registry.AddonEntities;
 import at.ioexception.mcaddon.server.ServerHooks;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
+import com.google.gson.JsonElement;
+import com.google.gson.JsonParser;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.util.RandomSource;
+import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.item.alchemy.Potions;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
@@ -60,19 +67,98 @@ public final class NamesGameTests {
     /**
      * A trade names `minecraft:birch_log:2`, as the wandering trader's own table does, and Bedrock
      * ignores the number on a flat id. The item is birch logs and nothing is reported. A potion's
-     * number is a variant Java keeps in the stack, so that one is reported.
+     * number is a variant Java keeps in the stack: Mojang's wandering trader sells
+     * `minecraft:potion:8`, the eight minute invisibility potion, and the stack carries it. A number
+     * no Java potion answers to is reported.
      */
     @GameTest()
-    public void aTradeItemsDataValueOnAFlatIdIsIgnoredAndOnAPotionReported(GameTestHelper helper) {
+    public void aTradeItemsDataValueOnAPotionIsAnsweredAndOnAFlatIdIgnored(GameTestHelper helper) {
         int before = tradeItemReports();
+        Entity trader = Platform.mockPlayer(helper);
+        RandomSource random = helper.getLevel().getRandom();
+
         ItemStack logs = new TradeTable.TradeItem("minecraft:birch_log:2", 1, List.of(), null)
-            .build(helper.getLevel().getRandom(), null).stack();
+            .build(random, trader).stack();
         helper.assertTrue(logs.is(Items.BIRCH_LOG), "The flat id with a number is " + logs);
         helper.assertTrue(tradeItemReports() == before, "The ignored number was reported");
 
-        new TradeTable.TradeItem("minecraft:potion:8", 1, List.of(), null)
-            .build(helper.getLevel().getRandom(), null);
-        helper.assertTrue(tradeItemReports() > before, "The potion's number was not reported");
+        ItemStack invisibility = new TradeTable.TradeItem("minecraft:potion:8", 1, List.of(), null)
+            .build(random, trader).stack();
+        helper.assertTrue(invisibility.is(Items.POTION)
+            && invisibility.get(DataComponents.POTION_CONTENTS).is(Potions.LONG_INVISIBILITY),
+            "Potion 8 came out as " + invisibility);
+
+        ItemStack nightVision = new TradeTable.TradeItem("minecraft:potion:5", 1, List.of(), null)
+            .build(random, trader).stack();
+        helper.assertTrue(nightVision.get(DataComponents.POTION_CONTENTS).is(Potions.NIGHT_VISION),
+            "Potion 5 came out as " + nightVision);
+        helper.assertTrue(tradeItemReports() == before, "An answered potion was reported");
+
+        JsonElement rolled = JsonParser.parseString(
+            "{\"function\": \"random_aux_value\", \"values\": {\"min\": 5, \"max\": 5}}");
+        ItemStack picked = new TradeTable.TradeItem("minecraft:splash_potion", 1, List.of(rolled), null)
+            .build(random, trader).stack();
+        helper.assertTrue(picked.is(Items.SPLASH_POTION)
+            && picked.get(DataComponents.POTION_CONTENTS).is(Potions.NIGHT_VISION),
+            "A rolled value of 5 came out as " + picked);
+
+        new TradeTable.TradeItem("minecraft:potion:2", 1, List.of(), null).build(random, trader);
+        helper.assertTrue(tradeItemReports() > before, "The unanswered number was not reported");
+        helper.succeed();
+    }
+
+    /**
+     * A loot table's data values on the items whose variant Java keeps in the stack, and on a spawn
+     * egg, which Java made one item per mob. A potion naming no kind is the water bottle.
+     */
+    @GameTest()
+    public void aLootTableDropsTheVariantsItsDataValuesName(GameTestHelper helper) {
+        if (!packLoaded()) {
+            helper.succeed();
+            return;
+        }
+
+        List<ItemStack> rolled = Platform.rollLoot(helper.getLevel(), Platform.id("tp", "variants"),
+            Platform.mockPlayer(helper));
+        helper.assertTrue(rolled.stream().anyMatch(stack -> stack.is(Items.POTION)
+            && stack.get(DataComponents.POTION_CONTENTS).is(Potions.NIGHT_VISION)),
+            "No night vision potion in " + rolled);
+        helper.assertTrue(rolled.stream().anyMatch(stack -> stack.is(Items.SPLASH_POTION)
+            && stack.get(DataComponents.POTION_CONTENTS).is(Potions.WATER)),
+            "No water splash bottle in " + rolled);
+        helper.assertTrue(rolled.stream().anyMatch(stack -> stack.is(Items.LINGERING_POTION)
+            && stack.get(DataComponents.POTION_CONTENTS).customEffects().stream()
+                .anyMatch(effect -> effect.getEffect().is(MobEffects.WITHER)
+                    && effect.getDuration() == 800)),
+            "No potion of decay in " + rolled);
+        helper.assertTrue(rolled.stream().anyMatch(stack -> stack.is(Items.TIPPED_ARROW)
+            && stack.get(DataComponents.POTION_CONTENTS).is(Potions.NIGHT_VISION)),
+            "No night vision arrow in " + rolled);
+        helper.assertTrue(rolled.stream().anyMatch(stack -> stack.is(Items.GOAT_HORN)
+            && String.valueOf(stack.get(DataComponents.INSTRUMENT)).contains("sing_goat_horn")),
+            "No sing goat horn in " + rolled);
+        helper.assertTrue(rolled.stream().anyMatch(stack -> stack.is(Items.COW_SPAWN_EGG)),
+            "No cow spawn egg in " + rolled);
+        helper.assertTrue(rolled.stream().anyMatch(stack -> stack.is(Items.SUSPICIOUS_STEW)
+            && stack.get(DataComponents.SUSPICIOUS_STEW_EFFECTS).effects().stream()
+                .anyMatch(entry -> entry.effect().is(MobEffects.BLINDNESS))),
+            "No blindness stew in " + rolled);
+        helper.succeed();
+    }
+
+    /** A recipe whose result names a potion by data value crafts it with the potion inside. */
+    @GameTest()
+    public void aRecipeResultTakesThePotionItsDataValueNames(GameTestHelper helper) {
+        if (!packLoaded()) {
+            helper.succeed();
+            return;
+        }
+
+        ItemStack made = Platform.crafted(helper.getLevel(), List.of(new ItemStack(Items.STICK),
+            new ItemStack(Items.GLASS_BOTTLE)));
+        helper.assertTrue(made.is(Items.POTION)
+            && made.get(DataComponents.POTION_CONTENTS).is(Potions.NIGHT_VISION),
+            "A stick and a bottle crafted into " + made);
         helper.succeed();
     }
 

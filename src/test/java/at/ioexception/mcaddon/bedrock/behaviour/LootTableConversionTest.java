@@ -13,6 +13,7 @@ import org.junit.jupiter.api.io.TempDir;
 
 import java.io.IOException;
 import java.nio.file.Path;
+import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -178,10 +179,9 @@ class LootTableConversionTest {
     }
 
     /**
-     * The four goat horns a range covers are the ones Java ships a tag of.
+     * A range of goat horns is the list of instruments its values stand for.
      *
-     * Java keeps all eight under one id and picks between them by a tag of instruments, so the
-     * numbers Bedrock gives them are answerable where they line up with one.
+     * Java keeps all eight under one id and names the instrument inside the stack.
      */
     @Test
     void picksAGoatHornOutOfTheTagCoveringTheValuesTheRangeRuns() throws IOException {
@@ -191,7 +191,19 @@ class LootTableConversionTest {
             """);
 
         assertEquals("minecraft:set_instrument", functionType(function));
-        assertEquals("#minecraft:regular_goat_horns", function.get("options").getAsString());
+        assertEquals(List.of("minecraft:ponder_goat_horn", "minecraft:sing_goat_horn",
+            "minecraft:seek_goat_horn", "minecraft:feel_goat_horn"),
+            function.getAsJsonArray("options").asList().stream().map(JsonElement::getAsString).toList());
+    }
+
+    @Test
+    void namesTheOneGoatHornASingleValueStandsFor() throws IOException {
+        JsonObject function = firstFunction("""
+            {"pools": [{"rolls": 1, "entries": [{"type": "item", "name": "minecraft:goat_horn",
+              "functions": [{"function": "set_data", "data": 5}]}]}]}
+            """);
+
+        assertEquals("minecraft:call_goat_horn", function.get("options").getAsString());
     }
 
     /** A data value on an item with no variants means nothing in Bedrock, so nothing is reported. */
@@ -213,33 +225,67 @@ class LootTableConversionTest {
         assertEquals(before, reports("loot function"));
     }
 
-    /** A data value nothing answers on a potion keeps the item and reports itself. */
     @Test
-    void reportsADataValueOnAPotionBecauseJavaKeepsItInTheStack() throws IOException {
-        int before = reports("loot function");
-        firstEntry("""
+    void writesThePotionABedrockDataValueStandsFor() throws IOException {
+        JsonObject function = firstFunction("""
             {"pools": [{"rolls": 1, "entries": [{"type": "item", "name": "minecraft:potion",
               "functions": [{"function": "set_data", "data": 8}]}]}]}
             """);
 
+        assertEquals("minecraft:set_potion", functionType(function));
+        assertEquals("minecraft:long_invisibility", function.get("id").getAsString());
+    }
+
+    @Test
+    void writesTheWaterBottleForAPotionThatNamesNoKind() throws IOException {
+        JsonObject function = firstFunction("""
+            {"pools": [{"rolls": 1, "entries": [{"type": "item", "name": "minecraft:splash_potion"}]}]}
+            """);
+
+        assertEquals("minecraft:water", function.get("id").getAsString());
+    }
+
+    @Test
+    void picksARandomPotionOutOfARangeOfValues() throws IOException {
+        JsonObject function = firstFunction("""
+            {"pools": [{"rolls": 1, "entries": [{"type": "item", "name": "minecraft:potion",
+              "functions": [{"function": "random_aux_value", "values": {"min": 5, "max": 7}}]}]}]}
+            """);
+
+        assertEquals("minecraft:set_random_potion", functionType(function));
+        assertEquals(List.of("minecraft:night_vision", "minecraft:long_night_vision",
+            "minecraft:invisibility"),
+            function.getAsJsonArray("options").asList().stream().map(JsonElement::getAsString).toList());
+    }
+
+    @Test
+    void givesATippedArrowItsPotionFromTheValueLessOne() throws IOException {
+        JsonObject entry = firstEntry("""
+            {"pools": [{"rolls": 1, "entries": [{"type": "item", "name": "minecraft:arrow",
+              "functions": [{"function": "set_data", "data": 6}]}]}]}
+            """);
+
+        assertEquals("minecraft:tipped_arrow", entry.get("name").getAsString());
+        assertEquals("minecraft:night_vision",
+            functions(entry).get(0).getAsJsonObject().get("id").getAsString());
+    }
+
+    /** A potion value no Java potion answers to keeps the item and reports itself. */
+    @Test
+    void reportsAPotionValueJavaHasNoPotionFor() throws IOException {
+        int before = reports("loot function");
+        JsonObject entry = firstEntry("""
+            {"pools": [{"rolls": 1, "entries": [{"type": "item", "name": "minecraft:potion",
+              "functions": [{"function": "set_data", "data": 2}]}]}]}
+            """);
+
+        assertEquals("minecraft:potion", entry.get("name").getAsString());
         assertTrue(reports("loot function") > before);
     }
 
     private static int reports(String text) {
         return AddonEntities.report().stream().filter(line -> line.contains(text))
             .mapToInt(line -> Integer.parseInt(line.substring(line.lastIndexOf(" x") + 2))).sum();
-    }
-
-    /** A data value nothing answers leaves the item the pack named and reports itself. */
-    @Test
-    void keepsTheItemWhenTheDataValueBesideItNamesNothing() throws IOException {
-        JsonObject entry = firstEntry("""
-            {"pools": [{"rolls": 1, "entries": [{"type": "item", "name": "minecraft:potion",
-              "functions": [{"function": "set_data", "data": 1}]}]}]}
-            """);
-
-        assertEquals("minecraft:potion", entry.get("name").getAsString());
-        assertFalse(hasFunctions(entry));
     }
 
     @Test

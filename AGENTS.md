@@ -3082,10 +3082,42 @@ places and Java's own hidden title and action bar back, then a plain one of each
 id that is not in `FAMILIES` and not in `READS_DATA`. Mojang's own files write one on `piston`,
 `dispenser` and `mangrove_planks` in recipes and on `birch_log:2` in the wandering trader's table,
 and each means that item, so recipes, trades and loot entries keep the item and report nothing. The
-ids in `READS_DATA` (potions, tipped arrows, spawn eggs, maps, goat horns, suspicious stew) carry a
-variant Java keeps inside the stack or not at all, so a value there is still reported. Mojang
-publishes no list of which ids read their value; the list is decided here from the item texture
-arrays and the aux values the vanilla recipes and trades write.
+ids in `READS_DATA` carry a variant Java keeps inside the stack or not at all. Mojang publishes no
+list of which ids read their value; the list is decided here from the item texture arrays and the
+aux values the vanilla recipes and trades write.
+
+**A variant Java keeps in a component is `bedrock.behaviour.ItemVariant`.** The potion, splash
+potion, lingering potion, arrow, tipped arrow, suspicious stew and goat horn read their value as a
+component. Sources, saved in `scratchpad/potion-values/`: the Minecraft Wiki's Bedrock potion
+metadata table (`Potion`), the arrow table (`Arrow`), `Suspicious_Stew` and `Spawn_Egg` (the alias
+ids `spawn_egg / N`). Decided here:
+
+- A potion's data value is a Java potion id (`POTIONS`), so `minecraft:potion:5` is night vision
+  and `:8` is long invisibility, which is the eight minute potion Mojang's wandering trader sells.
+  The wiki's table is the numbering; 2 (long mundane) has no Java potion and stays reported. 36
+  (decay) is built as forty seconds of wither, the wiki's duration, in `custom_effects`, because
+  Java has no wither potion. The arrow and tipped arrow tables are the potion's plus one, so
+  `arrow` with a value of 1 to 47 is a tipped arrow of potion `value - 1`. 48 and 49 (freezing)
+  have no Java potion and stay reported.
+- Data value zero is the water bottle. Bedrock reads a potion with no value as zero, so a loot
+  entry naming a potion with no `set_potion` or data function gets the water bottle too, and so
+  does a `give`, a trade item and a recipe result. `clear` with no value is any value and names no
+  variant.
+- A stew's value is the numbering `set_stew_effect` ids already use (`STEW_EFFECTS`); the component
+  holds the duration in ticks. A goat horn's value 0 to 7 is Java's instruments in their listed
+  order (ponder, sing, seek, feel, admire, call, yearn, dream); the wiki lists no Bedrock number
+  for them, so the order is the sound index of Bedrock's translation keys.
+- A spawn egg is a `DataValues` family instead: Java has one item per mob, so the value is the
+  numeric entity id of the wiki's alias table. The generic egg (0), `agent`, `npc` and any egg the
+  running version lacks have no Java item and stay reported.
+- Where the result is a stack the variant is applied: a loot function (`set_potion`,
+  `set_random_potion` for a range of potions, `set_components` for decay, `set_instrument` with the
+  listed instruments), a trade item and `random_aux_value` in a trade, a recipe result
+  (`RecipeDefinition.resultComponents`) and a command's item argument (`give`, `replaceitem`,
+  `clear`). An ingredient and a brewing mix cannot match on components in Java's recipes, so a value
+  on those stays reported, as do a range of tipped arrows and the maps (`map` and `emptymap` values
+  are world ids and locator kinds with no component). `hasitem` with a potion's value is still
+  refused. A script's `ItemStack` has no data value to read.
 
 ## Bedrock item tags and vanilla textures
 

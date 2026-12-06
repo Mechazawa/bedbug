@@ -160,6 +160,9 @@ public record LootTableDefinition(String path, JsonObject java) {
         if (bedrock.has("quality")) entry.add("quality", bedrock.get("quality"));
 
         JsonArray functions = new JsonArray();
+        if (type.equals("item") && name != null && waterBottle(name, bedrock)) {
+            functions.add(ItemVariant.tryFrom(name, 0).lootFunction());
+        }
         for (JsonElement element : Json.list(bedrock, "functions")) {
             if (!element.isJsonObject()) continue;
             JsonObject function = function(element.getAsJsonObject(), name);
@@ -168,6 +171,24 @@ public record LootTableDefinition(String path, JsonObject java) {
         JavaLoot.functions(entry, functions);
         JavaLoot.conditions(entry, conditions(bedrock));
         return entry;
+    }
+
+    /**
+     * Whether an entry hands out a potion no function picks the kind of, which Bedrock reads as
+     * data value zero, the water bottle, where Java reads an empty potion contents.
+     */
+    private static boolean waterBottle(String item, JsonObject entry) {
+        String family = DataValues.vanilla(item);
+        if (family == null || !family.endsWith("potion")) return false;
+        if (!ItemVariant.keeps(item) || ItemVariant.tryFrom(item, 0) == null) return false;
+
+        for (JsonElement element : Json.list(entry, "functions")) {
+            if (!element.isJsonObject()) continue;
+
+            String function = bare(Json.text(element.getAsJsonObject(), "function", ""));
+            if (function.equals("set_potion") || DATA_FUNCTIONS.contains(function)) return false;
+        }
+        return true;
     }
 
     /**
@@ -378,6 +399,7 @@ public record LootTableDefinition(String path, JsonObject java) {
         String family = DataValues.vanilla(item);
         if ("suspicious_stew".equals(family)) return stew(span);
         if ("goat_horn".equals(family)) return instrument(span);
+        if (!fromColour && ItemVariant.keeps(item)) return potion(item, span);
 
         if (!fromColour && span.lowest() == span.highest()) {
             // A zero is what a Bedrock id means with no data value beside it at all, so an id Java
@@ -419,27 +441,57 @@ public record LootTableDefinition(String path, JsonObject java) {
     }
 
     /**
-     * The goat horn a data value names, as the tag Java's own function picks one out of.
+     * The goat horn a data value names, as the instruments Java's own function picks one out of.
      *
-     * Java keeps all eight horns under one id and names the instrument inside the stack, and a tag
-     * of instruments is the only thing that picks one, so the numbers Bedrock gives them are
-     * answerable where they line up with a tag: the four regular horns, the four screaming ones, or
-     * all eight together.
+     * Java keeps all eight horns under one id and names the instrument inside the stack. Bedrock
+     * numbers its eight calls in the order Java lists the instruments, so a range is a list of them.
      */
-    private static final Map<Span, String> GOAT_HORNS = Map.of(
-        new Span(0, 3), "#minecraft:regular_goat_horns",
-        new Span(4, 7), "#minecraft:screaming_goat_horns",
-        new Span(0, 7), "#minecraft:goat_horns");
-
     private static JsonObject instrument(Span span) {
-        String tag = GOAT_HORNS.get(span);
-        if (tag == null) {
+        JsonArray options = new JsonArray();
+        for (int call = Math.max(0, span.lowest());
+            call <= Math.min(span.highest(), ItemVariant.INSTRUMENTS.size() - 1); call++) {
+            options.add("minecraft:" + ItemVariant.INSTRUMENTS.get(call));
+        }
+        if (options.isEmpty() || span.highest() >= ItemVariant.INSTRUMENTS.size()) {
             AddonEntities.unsupported("loot function set_data goat_horn " + span);
-            return null;
+            if (options.isEmpty()) return null;
         }
 
         JsonObject function = JavaLoot.function("minecraft:set_instrument");
-        function.addProperty("options", tag);
+        function.add("options", options.size() == 1 ? options.get(0) : options);
+        return function;
+    }
+
+    /**
+     * The function that puts a potion or a tipped arrow's variant on the stack.
+     *
+     * A number stated outright is one variant. A range of potions is the list of them Java's random
+     * potion function picks from, and a range of arrows names a tipped arrow or a plain one by the
+     * value, which one function cannot do, so it is reported.
+     */
+    private static JsonObject potion(String item, Span span) {
+        if (span.lowest() == span.highest()) {
+            ItemVariant variant = ItemVariant.tryFrom(item, span.lowest());
+            if (variant == null && span.lowest() != 0) {
+                AddonEntities.unsupported("loot function set_data " + item + " " + span);
+            }
+            return variant == null ? null : variant.lootFunction();
+        }
+
+        JsonArray options = new JsonArray();
+        for (int data = span.lowest(); data <= span.highest(); data++) {
+            ItemVariant variant = ItemVariant.tryFrom(item, data);
+            if (variant != null && variant.potion() != null && !"arrow".equals(DataValues.vanilla(item))) {
+                options.add(variant.potion());
+            }
+        }
+        if (options.isEmpty() || options.size() <= span.highest() - span.lowest()) {
+            AddonEntities.unsupported("loot function set_data " + item + " " + span);
+            if (options.isEmpty()) return null;
+        }
+
+        JsonObject function = JavaLoot.function("minecraft:set_random_potion");
+        function.add("options", options);
         return function;
     }
 
@@ -565,21 +617,6 @@ public record LootTableDefinition(String path, JsonObject java) {
         return patterns;
     }
 
-    /**
-     * The effect each suspicious stew id stands for, and how long it lasts by default, in seconds.
-     *
-     * Bedrock numbers the stew effects rather than naming them, and the numbering is the one its own
-     * `suspicious_stew_from_*` recipes write as the item's data value. A pack stating no duration
-     * gets the one the stew made from that flower carries, floored at a second because the Java
-     * function counts in whole seconds.
-     */
-    private static final List<Map.Entry<String, Integer>> STEW_EFFECTS = List.of(
-        Map.entry("night_vision", 5), Map.entry("jump_boost", 5), Map.entry("weakness", 7),
-        Map.entry("blindness", 11), Map.entry("poison", 11), Map.entry("saturation", 1),
-        Map.entry("saturation", 1), Map.entry("fire_resistance", 3), Map.entry("regeneration", 7),
-        Map.entry("wither", 7), Map.entry("night_vision", 5), Map.entry("blindness", 11),
-        Map.entry("nausea", 7));
-
     private static JsonArray stewEffects(JsonObject bedrock) {
         JsonArray effects = new JsonArray();
         for (JsonElement element : Json.list(bedrock, "effects")) {
@@ -595,12 +632,12 @@ public record LootTableDefinition(String path, JsonObject java) {
 
     /** One stew effect, lasting as long as the pack said or as long as that stew lasts by default. */
     private static JsonObject stewEffect(int id, JsonElement duration) {
-        if (id < 0 || id >= STEW_EFFECTS.size()) {
+        if (id < 0 || id >= ItemVariant.STEW_EFFECTS.size()) {
             AddonEntities.unsupported("loot function set_stew_effect id " + id);
             return null;
         }
 
-        Map.Entry<String, Integer> known = STEW_EFFECTS.get(id);
+        Map.Entry<String, Integer> known = ItemVariant.STEW_EFFECTS.get(id);
         JsonObject effect = new JsonObject();
         effect.addProperty("type", "minecraft:" + known.getKey());
         effect.add("duration", duration == null

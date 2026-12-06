@@ -151,11 +151,22 @@ Packs name vanilla things by Bedrock's ids, and Bedbug maps them to Java's:
 
 Data values pick a member of a family by number: `minecraft:dye` 0 is an ink sac, `minecraft:wool`
 at a colour index is that wool, `minecraft:bed` and `minecraft:banner` 0 to 15 are the sixteen
-colours. Forty families are mapped. This works for `set_data`, `random_aux_value`,
+colours. Forty families are mapped, and a spawn egg's value is the numeric entity id Bedrock gave
+the mob (`spawn_egg` 11 is the cow egg). This works for `set_data`, `random_aux_value`,
 `set_data_from_color_index`, `random_block_state`, a recipe's `data`, a trade's
 `minecraft:wool:14`, `give @p wool 1 14`, and named states such as `minecraft:wool` with
 `["color"="red"]` or `minecraft:log` with `old_log_type` `spruce`. In a loot table, a sheep's own
 `minecraft:color` picks the fleece colour.
+
+Java keeps a potion's kind, an arrow's effect, a suspicious stew's effect and a goat horn's call
+inside the stack, so there the value becomes that component. `minecraft:potion` 5 is a night vision
+potion, and a potion with no value is the water bottle, as in Bedrock. `minecraft:arrow` 6 is a
+tipped arrow of night vision (the value less one is the potion). `minecraft:potion:8`, in Mojang's
+wandering trader table, is the long invisibility potion. A suspicious stew's value is its effect
+and a goat horn's 0 to 7 its call. This works in a loot table, a trade item (and `random_aux_value`
+there), a recipe result, `give` and `replaceitem`. The numbering is the Minecraft Wiki's tables of
+Bedrock data values. The potion of decay (36) is forty seconds of wither, since Java has no such
+potion.
 
 ## What does not work
 
@@ -163,9 +174,11 @@ colours. Forty families are mapped. This works for `set_data`, `random_aux_value
   hardened glass, building permission blocks, Bedrock's technical blocks and experiments, and items
   Java does not keep. Each costs the one entry, line or recipe that names it.
 - A data value on an item with no variants is ignored, as Bedrock ignores it: Mojang's own recipes
-  write one on `piston` and `mangrove_planks`. A value Bedrock reads and Java keeps inside the
-  stack (a potion's kind, a spawn egg's mob, a map's kind) keeps the id and is reported. A family
-  member this version has no item for empties that one loot entry.
+  write one on `piston` and `mangrove_planks`. A family member this version has no item for
+  empties that one loot entry.
+- A value Bedrock reads and Java has no place for is kept as the plain item and reported: a map's
+  kind, a long mundane potion (value 2), a freezing arrow (48 and 49), and a potion, arrow or stew
+  value on an ingredient, a brewing recipe or a `hasitem` test.
 - `minecraft:stacked_by_data` changes nothing. Java stacks by id already.
 - `recipe_material_reduction` (Education Edition material reducer).
 - Bedrock add-ons cannot add trim patterns or trim materials, so a smithing trim recipe whose

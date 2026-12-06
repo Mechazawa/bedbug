@@ -262,6 +262,24 @@ class FunctionsTest {
         assertEquals(expected.strip(), only(source.strip()));
     }
 
+    @Test
+    void writesAPotionsDataValueAsTheComponentJavaHoldsItIn() throws IOException {
+        assertEquals("give @p minecraft:potion[minecraft:potion_contents={\"potion\":\"minecraft:night_vision\"}] 1",
+            only("give @p potion 1 5"));
+        assertEquals("give @p minecraft:tipped_arrow[minecraft:potion_contents="
+            + "{\"potion\":\"minecraft:night_vision\"}] 3", only("give @p arrow 3 6"));
+        assertEquals("give @p minecraft:cow_spawn_egg 1", only("give @p spawn_egg 1 11"));
+        assertEquals("clear @p minecraft:potion", only("clear @p potion"));
+        assertEquals("item replace entity @s weapon.mainhand with minecraft:potion[minecraft:potion_contents="
+            + "{\"potion\":\"minecraft:water\"}]", only("replaceitem entity @s slot.weapon.mainhand 0 potion"));
+    }
+
+    @Test
+    void reportsAPotionValueJavaHasNoPotionFor() throws IOException {
+        assertEquals(List.of("give @p minecraft:potion 1"), translate("give @p potion 1 2"));
+        assertTrue(problems.contains("command give with an item data value"), problems.toString());
+    }
+
     @ParameterizedTest
     @CsvSource({
         "'give @p minecraft:allow', 'command give, which names an item Java does not have'",

@@ -163,6 +163,37 @@ public final class DataValues {
             "acacia_boat", "dark_oak_boat", "mangrove_boat")),
         Map.entry("chest_boat", List.of("oak_chest_boat", "spruce_chest_boat", "birch_chest_boat",
             "jungle_chest_boat", "acacia_chest_boat", "dark_oak_chest_boat", "mangrove_chest_boat")),
+        // A spawn egg's data value is the numeric id of the entity it spawns, which Bedrock kept from
+        // before its entities had names. A blank is a number no egg answers; the generic zero egg
+        // has no Java item, and an egg Java ships on a later version is left out by the caller.
+        Map.entry("spawn_egg", List.of(
+        "", "", "", "", "", "", "", "", "", "", "chicken_spawn_egg", "cow_spawn_egg",
+        "pig_spawn_egg", "sheep_spawn_egg", "wolf_spawn_egg", "villager_spawn_egg",
+        "mooshroom_spawn_egg", "squid_spawn_egg", "rabbit_spawn_egg", "bat_spawn_egg",
+        "iron_golem_spawn_egg", "snow_golem_spawn_egg", "ocelot_spawn_egg", "horse_spawn_egg",
+        "donkey_spawn_egg", "mule_spawn_egg", "skeleton_horse_spawn_egg", "zombie_horse_spawn_egg",
+        "polar_bear_spawn_egg", "llama_spawn_egg", "parrot_spawn_egg", "dolphin_spawn_egg",
+        "zombie_spawn_egg", "creeper_spawn_egg", "skeleton_spawn_egg", "spider_spawn_egg",
+        "zombified_piglin_spawn_egg", "slime_spawn_egg", "enderman_spawn_egg",
+        "silverfish_spawn_egg", "cave_spider_spawn_egg", "ghast_spawn_egg", "magma_cube_spawn_egg",
+        "blaze_spawn_egg", "zombie_villager_spawn_egg", "witch_spawn_egg", "stray_spawn_egg",
+        "husk_spawn_egg", "wither_skeleton_spawn_egg", "guardian_spawn_egg",
+        "elder_guardian_spawn_egg", "npc_spawn_egg", "wither_spawn_egg", "ender_dragon_spawn_egg",
+        "shulker_spawn_egg", "endermite_spawn_egg", "agent_spawn_egg", "vindicator_spawn_egg",
+        "phantom_spawn_egg", "ravager_spawn_egg", "", "", "", "", "", "", "", "", "", "", "", "",
+        "", "", "turtle_spawn_egg", "cat_spawn_egg", "", "", "", "", "", "", "", "", "", "", "",
+        "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "", "evoker_spawn_egg",
+        "vex_spawn_egg", "", "", "pufferfish_spawn_egg", "salmon_spawn_egg", "drowned_spawn_egg",
+        "tropical_fish_spawn_egg", "cod_spawn_egg", "panda_spawn_egg", "pillager_spawn_egg", "",
+        "", "", "wandering_trader_spawn_egg", "", "", "fox_spawn_egg", "bee_spawn_egg",
+        "piglin_spawn_egg", "hoglin_spawn_egg", "strider_spawn_egg", "zoglin_spawn_egg",
+        "piglin_brute_spawn_egg", "goat_spawn_egg", "glow_squid_spawn_egg", "axolotl_spawn_egg",
+        "warden_spawn_egg", "frog_spawn_egg", "tadpole_spawn_egg", "allay_spawn_egg", "", "", "",
+        "camel_spawn_egg", "sniffer_spawn_egg", "breeze_spawn_egg", "", "armadillo_spawn_egg", "",
+        "bogged_spawn_egg", "", "creaking_spawn_egg", "happy_ghast_spawn_egg",
+        "copper_golem_spawn_egg", "nautilus_spawn_egg", "zombie_nautilus_spawn_egg",
+        "parched_spawn_egg", "camel_husk_spawn_egg", "sulfur_cube_spawn_egg", "",
+        "frostbite_spawn_egg", "", "trader_llama_spawn_egg")),
         Map.entry("bucket", List.of("bucket", "milk_bucket", "cod_bucket", "salmon_bucket",
             "tropical_fish_bucket", "pufferfish_bucket", "", "", "water_bucket", "", "lava_bucket")));
 
@@ -301,12 +332,12 @@ public final class DataValues {
 
     /**
      * Ids whose data value Bedrock still reads and Java keeps inside the stack or nowhere: a
-     * potion's kind, an arrow's effect, a spawn egg's mob, a map's kind, a goat horn's call and a
+     * potion's kind, an arrow's effect, a map's kind, a goat horn's call and a
      * stew's effect.
      */
     private static final Set<String> READS_DATA = Set.of("potion", "splash_potion", "lingering_potion",
-        "tipped_arrow", "spawn_egg", "emptymap", "empty_map", "map", "filled_map", "goat_horn",
-        "suspicious_stew");
+        "tipped_arrow", "emptymap", "empty_map", "map", "filled_map", "goat_horn",
+        "suspicious_stew", "arrow");
 
     /**
      * Whether a data value beside this id means nothing. Bedrock ignores the number on an item
