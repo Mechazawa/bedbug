@@ -28,6 +28,7 @@ public final class BedrockFeatures {
     public static final String SEARCH = McAddon.MOD_ID + ":search";
     public static final String SCAN_SURFACE = McAddon.MOD_ID + ":scan_surface";
     public static final String FOSSIL = McAddon.MOD_ID + ":fossil";
+    public static final String TREE = McAddon.MOD_ID + ":tree";
 
     private BedrockFeatures() {
     }
@@ -47,6 +48,7 @@ public final class BedrockFeatures {
         Registry.register(BuiltInRegistries.FEATURE_TYPE, McAddon.id("search"), SearchFeature.CODEC);
         Registry.register(BuiltInRegistries.FEATURE_TYPE, McAddon.id("scan_surface"), ScanSurfaceFeature.CODEC);
         Registry.register(BuiltInRegistries.FEATURE_TYPE, McAddon.id("fossil"), FossilFeature.CODEC);
+        Registry.register(BuiltInRegistries.FEATURE_TYPE, McAddon.id("tree"), TreeFeature.CODEC);
         Registry.register(BuiltInRegistries.PLACEMENT_MODIFIER_TYPE, McAddon.id("scatter"), ScatterPlacement.CODEC);
         *///?} else {
         Registry.register(BuiltInRegistries.FEATURE, McAddon.id("scatter"),
@@ -71,6 +73,8 @@ public final class BedrockFeatures {
             new Placing<>(ScanSurfaceFeature.CODEC.codec()));
         Registry.register(BuiltInRegistries.FEATURE, McAddon.id("fossil"),
             new Placing<>(FossilFeature.CODEC.codec()));
+        Registry.register(BuiltInRegistries.FEATURE, McAddon.id("tree"),
+            new Placing<>(TreeFeature.CODEC.codec()));
         Registry.register(BuiltInRegistries.PLACEMENT_MODIFIER_TYPE, McAddon.id("scatter"), ScatterPlacement.TYPE);
         //?}
     }
