@@ -1163,26 +1163,13 @@ public final class Platform {
         *///?}
     }
 
-    /**
-     * States which trim a smithing trim recipe applies, where the running version asks for one.
-     *
-     * 26 moved the pattern off the template item and onto the recipe. A trim pattern lives in a
-     * registry a data pack writes into, and a world holding such a pack is one the game calls
-     * experimental, so the only patterns available are the ones the game already ships: the name is
-     * read back out of a template called `<pattern>_armor_trim_smithing_template`. False when the
-     * template is a tag or is named some other way, which leaves the recipe unwritten and reported.
-     */
-    public static boolean smithingTrimPattern(com.google.gson.JsonObject json, String template) {
+    /** Whether a smithing trim recipe names its pattern, which 26 moved off the template item. */
+    public static boolean trimRecipeNamesPattern() {
         //? if >=26 {
-        String suffix = "_armor_trim_smithing_template";
-        if (template.startsWith("#") || !template.endsWith(suffix)) {
-            at.ioexception.mcaddon.registry.AddonEntities.unsupported(
-                "recipe smithing trim pattern of " + template);
-            return false;
-        }
-        json.addProperty("pattern", template.substring(0, template.length() - suffix.length()));
-        //?}
         return true;
+        //?} else {
+        /*return false;
+        *///?}
     }
 
     /**
@@ -1284,6 +1271,13 @@ public final class Platform {
     public static boolean shipsTrim(String material, String pattern) {
         return TRIM_MATERIALS.contains(material) && TRIM_PATTERNS.contains(pattern)
             && !LATER_TRIMS.contains(material) && !LATER_TRIMS.contains(pattern);
+    }
+
+    /** The trim patterns the running version ships. */
+    public static Set<String> trimPatterns() {
+        Set<String> shipped = new java.util.TreeSet<>(TRIM_PATTERNS);
+        shipped.removeAll(LATER_TRIMS);
+        return shipped;
     }
 
     private static final Set<String> TRIM_PATTERNS = Set.of("bolt", "coast", "dune", "eye", "flow",

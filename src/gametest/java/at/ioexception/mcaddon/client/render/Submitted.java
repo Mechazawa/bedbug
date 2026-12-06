@@ -53,6 +53,7 @@ public final class Submitted {
     private final List<Geometry> geometry = new ArrayList<>();
     private final List<Item> items = new ArrayList<>();
     private final List<Model<?>> models = new ArrayList<>();
+    private final List<net.minecraft.client.renderer.texture.TextureAtlasSprite> sprites = new ArrayList<>();
     private int light;
 
     private static final Map<Integer, Submitted> WATCHED = new ConcurrentHashMap<>();
@@ -110,9 +111,11 @@ public final class Submitted {
 
     /**
      * Keeps a model the frame is about to draw for a watched entity, posed as it is handed to the
-     * buffer, measured from the model's own origin.
+     * buffer, measured from the model's own origin. A sprite is the atlas piece the model was drawn
+     * over, null where it was drawn over a whole texture.
      */
-    public static void drawn(Object state, Model<?> model, RenderType renderType, int light, int overlay, int colour) {
+    public static void drawn(Object state, Model<?> model, RenderType renderType, int light, int overlay, int colour,
+        net.minecraft.client.renderer.texture.TextureAtlasSprite sprite) {
         LivingEntity entity = RenderStates.of(state);
         Submitted submitted = entity == null ? null : WATCHED.get(entity.getId());
         if (submitted == null) return;
@@ -122,6 +125,12 @@ public final class Submitted {
         recording.close();
         submitted.geometry.add(new Geometry(renderType, recording.vertices));
         submitted.models.add(model);
+        if (sprite != null) submitted.sprites.add(sprite);
+    }
+
+    /** The atlas pieces a watched entity's models were drawn over, once per time. */
+    public List<net.minecraft.client.renderer.texture.TextureAtlasSprite> sprites() {
+        return sprites;
     }
 
     /** Every model a watched entity was drawn with, or one frame submitted, once per time. */

@@ -3034,6 +3034,36 @@ lower number wins and a missing one is 0. The converter writes the non-zero ones
 set, and `RecipePriorityMixin` stable-sorts `RecipeMap.getRecipesFor` (the one call every version's
 recipe lookup goes through) by them, so only recipes that already match are reordered.
 
+## Armour trims
+
+**A Bedrock add-on cannot add a trim pattern or a trim material.** Bedrock's armour render
+controllers draw `variable.trim_path`, which the engine fills from its own pattern and material
+lists, and the item schemas carry no trim field. Mojang's answer in the Bedrock wiki's
+blocks and items Q&A (`docs/meta/blocks-items-qna.md`, "Custom Armour Trims") is that expanding trims
+is not on the roadmap. MCPE-171938 shows a pack's own template item trimming nothing. So the
+converter writes no `trim_pattern` or `trim_material` entry, and a trim recipe whose template is the
+pack's own item is left out and reported.
+
+What a pack can do, and what each becomes:
+
+- `PackConverter.smithingTrims`: from 26 a Java trim recipe names its pattern. A template
+  `minecraft:<pattern>_armor_trim_smithing_template` gives that pattern, and the template tag
+  `minecraft:trim_templates` (Mojang's own `smithing_armor_trim` names it) gives one recipe per
+  pattern `Platform.trimPatterns()` ships, `<id>_<pattern>`. Java 26 has no `trim_templates` item tag.
+- `writeItemTags` writes a Bedrock tag under the Java name `BedrockItemTags.javaName` gives, so a
+  pack item tagged `minecraft:trimmable_armors` is in Java's `trimmable_armor` and takes the game's
+  own trim recipes. Every other renamed tag (`minecraft:is_meat`, `minecraft:boat`) follows.
+- `Textures.vanillaTrim`: a resource pack repainting a trim under `textures/trims/` is copied to
+  Java's path in `assets/minecraft/` beside the pack's own copy. `<p>.png` is
+  `trims/entity/humanoid/<p>`, `<p>_leggings.png` is `trims/entity/humanoid_leggings/<p>`, and
+  `color_palettes/` and `items/` keep their names. The images are the same sizes and the same
+  palette key in both editions, so the `armor_trims` atlas recolours the pack's pattern per material.
+
+`TrimGameTests` reads the tag and the expanded recipe back; `TrimClientGameTest` watches an armour
+stand in a coast and iron trim and reads the pack's texels off the sprite its helmet was drawn over
+(`Submitted.sprites`, kept from the frame's model submits; 26.3 hands no sprite there, so the list
+is empty on 26.3).
+
 ## Walking goals
 
 `tp:roamer` carries one group per walking field and `RoamGoalGameTests` reads each back. What Mojang

@@ -378,6 +378,17 @@ def hut_cell(x: int, y: int, z: int) -> int:
     return 3 if x != 1 and z != 1 else -1
 
 
+# Repaints Java's coast trim the way a Bedrock resource pack repaints Bedrock's: a 64x32 armour layer
+# in the lightest shade of the trim palette, which every trim material recolours. It covers four by
+# four texels of the helmet's front, where the game's own coast leaves the head clear, and nothing
+# of the band across the head the game's own draws.
+COAST_TRIM_PATH = "textures/trims/coast.png"
+
+
+def coast_trim(x: int, y: int) -> tuple[int, int, int, int]:
+    return (224, 224, 224, 255) if 8 <= x <= 11 and 11 <= y <= 14 else TRANSPARENT
+
+
 def pack_files(directory: Path) -> dict[str, bytes]:
     """Everything one pack ships, keyed by its path inside that pack."""
     if not directory.is_dir():
@@ -394,6 +405,7 @@ def addon_contents() -> dict[str, bytes]:
               for name, body in pack_files(SOURCE / source).items()}
     painted = {f"{PACK_DIRECTORIES[1][1]}/{name}": png(size, size, paint)
                for name, size, paint in TEXTURES}
+    painted[f"{PACK_DIRECTORIES[1][1]}/{COAST_TRIM_PATH}"] = png(64, 32, coast_trim)
     hut = {f"{PACK_DIRECTORIES[0][1]}/{HUT_PATH}": structure((3, 3, 3), HUT_PALETTE, hut_cell)}
     return packed | painted | hut
 

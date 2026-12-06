@@ -15,8 +15,13 @@ public abstract class ModelDrawMixin {
         target = "Lnet/minecraft/client/model/Model;renderToBuffer(Lcom/mojang/blaze3d/vertex/PoseStack;"
             + "Lcom/mojang/blaze3d/vertex/VertexConsumer;III)V"))
     private void mcaddon$keep(ModelFeatureRenderer.Submit<?> submit, CallbackInfo info) {
+        //? if >=26.3 {
+        /*net.minecraft.client.renderer.texture.TextureAtlasSprite sprite = null;
+        *///?} else {
+        net.minecraft.client.renderer.texture.TextureAtlasSprite sprite = submit.sprite();
+        //?}
         Submitted.drawn(submit.state(), submit.model(), submit.renderType(), submit.lightCoords(),
-            submit.overlayCoords(), submit.tintedColor());
+            submit.overlayCoords(), submit.tintedColor(), sprite);
     }
     //?} else {
     /*@Inject(method = "renderModel", at = @At(value = "INVOKE",
@@ -27,7 +32,7 @@ public abstract class ModelDrawMixin {
         com.mojang.blaze3d.vertex.VertexConsumer buffer, net.minecraft.client.renderer.OutlineBufferSource outlines,
         net.minecraft.client.renderer.MultiBufferSource.BufferSource crumbling, CallbackInfo info) {
         Submitted.drawn(submit.state(), submit.model(), renderType, submit.lightCoords(), submit.overlayCoords(),
-            submit.tintedColor());
+            submit.tintedColor(), submit.sprite());
     }
     *///?}
 }

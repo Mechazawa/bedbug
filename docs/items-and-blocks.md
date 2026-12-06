@@ -83,6 +83,12 @@ Shaped, shapeless, furnace, smithing transform, smithing trim and brewing.
   book. The `AlwaysUnlocked` context gives the recipe to every player on their first tick.
 - When several recipes match one crafting grid, the one with the lowest `priority` number crafts. A
   recipe that states none has 0, the same as the game's own recipes.
+- Smithing trim: the template picks the pattern, as in Bedrock. A recipe naming the template tag
+  `minecraft:trim_templates`, as Mojang's own does, works with every template.
+- A pack item tagged `minecraft:trimmable_armors` takes a trim at a smithing table, from the game's
+  own recipes too.
+- A resource pack that repaints a trim under `textures/trims/` (a pattern, its leggings layer, a
+  colour palette or an icon overlay) repaints that trim on armour.
 - Brewing: a mix (one potion to another over a reagent) and a container recipe (one bottle to
   another) work at an ordinary brewing stand. A pack's own bottle is a valid container. On 26.3,
   where brewing is a recipe type, a mix reaches the game's three bottles and the bottles its own
@@ -157,8 +163,8 @@ colours. Forty families are mapped. This works for `set_data`, `random_aux_value
 - An unlock that names a game event other than `AlwaysUnlocked` (standing in water, a full
   inventory) is reported.
 - `recipe_material_reduction` (Education Edition material reducer).
-- A smithing trim works only with a template named `<pattern>_armor_trim_smithing_template`, so only
-  Java's existing patterns apply. Other templates are reported.
+- Bedrock add-ons cannot add trim patterns or trim materials, so a smithing trim recipe whose
+  template is the pack's own item trims nothing in Bedrock. Bedbug leaves it out and reports it.
 - `enchant_book_for_trading` in a loot table: the book is enchanted and the four cost fields are
   reported.
 - `minecraft:support` stair shape, `minecraft:connection_rule` `only_fences`, and `snowlogging` are reported. The rest of each component works.
