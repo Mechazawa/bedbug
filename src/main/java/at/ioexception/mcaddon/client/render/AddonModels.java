@@ -9,6 +9,7 @@ import at.ioexception.mcaddon.bedrock.model.ControllerColour;
 import at.ioexception.mcaddon.bedrock.model.GeometryBaker;
 import at.ioexception.mcaddon.bedrock.model.MaskedMultitexture;
 import at.ioexception.mcaddon.bedrock.model.MaterialDefinition;
+import at.ioexception.mcaddon.bedrock.model.MultiColourTint;
 import at.ioexception.mcaddon.bedrock.model.PartVisibility;
 import at.ioexception.mcaddon.bedrock.model.RenderController;
 import at.ioexception.mcaddon.bedrock.model.TexelMask;
@@ -116,6 +117,7 @@ public final class AddonModels {
     private final Map<String, Optional<String>> alphaTested = new HashMap<>();
     private final Map<String, Optional<String>> tintWeights = new HashMap<>();
     private final Map<String, Optional<Identifier>> masked = new HashMap<>();
+    private final Map<String, Optional<ChannelLayers>> channels = new HashMap<>();
     private final Map<String, Optional<Identifier>> vanilla = new HashMap<>();
 
     public AddonModels(BedrockAssets assets, ConvertedPack converted) {
@@ -224,7 +226,9 @@ public final class AddonModels {
             Identifier composed = material != null && material.masksSecondTexture() && texturePaths.size() > 1
                 ? masked(texturePaths.get(0), texturePaths.get(1), tested) : null;
             String alphaTested = composed == null && tested ? alphaTested(texturePath) : null;
-            Identifier texture = composed != null ? composed
+            ChannelLayers split = material != null && material.tintsByChannel()
+                ? channelLayers(texturePath, material.blends()) : null;
+            Identifier texture = split != null ? split.red() : composed != null ? composed
                 : alphaTested == null ? textureId(texturePath) : identifierOf(alphaTested);
 
             PartVisibility owned = materials.size() < 2 ? PartVisibility.EVERYTHING
@@ -243,6 +247,11 @@ public final class AddonModels {
             if (weights != null) {
                 passes.add(new Pass(geometry, weights, pass.visibility(), owned, shift, material.blended(),
                     tinted, controller.ignoresLighting(), lightMultiplier, redWhenHurt));
+            }
+            if (split != null) {
+                passes.add(new Pass(geometry, split.green(), pass.visibility(), owned, shift, material,
+                    overlaid(OPAQUE_WHITE, controller, environment, material), controller.ignoresLighting(),
+                    lightMultiplier, redWhenHurt));
             }
             Pass glow = emissivePass(pass, definition, environment, controller);
             if (glow != null) passes.add(glow);
@@ -290,18 +299,22 @@ public final class AddonModels {
     private static final MolangExpression ON_FIRE = MolangParser.parse("query.is_on_fire");
 
     /**
-     * The controller's `color`, which Bedrock's entity shaders read only under a colour mask, or
-     * white for a pass drawn with any other material.
+     * The controller's `color`, which Bedrock's entity shaders read only under a colour mask and as
+     * the colour of a channel tint's red texels, or white for a pass drawn with any other material.
+     *
+     * A channel tint keeps each texel's own alpha, so the colour's alpha is left out there.
      */
     private static int controllerColour(RenderController controller, MolangEnvironment environment,
         MaterialDefinition material) {
-        boolean tinted = controller.colour() != null && material != null && material.readsControllerColour();
-        if (controller.colour() != null && material != null && material.readsControllerColourOtherwise()
-            && REPORTED.add(controller.name() + " " + material.name())) {
+        if (controller.colour() == null || material == null) return OPAQUE_WHITE;
+        if (material.readsControllerColourOtherwise() && REPORTED.add(controller.name() + " " + material.name())) {
             AddonEntities.unsupported("color of " + controller.name() + " under " + material.name()
-                + ", which tints one channel or a layered texture; drawn untinted");
+                + ", which tints a layered texture; drawn untinted");
         }
-        return tinted ? controller.colour().evaluate(environment, OPAQUE_WHITE) : OPAQUE_WHITE;
+        if (material.tintsByChannel()) return controller.colour().evaluate(environment, OPAQUE_WHITE) | 0xFF000000;
+
+        return material.readsControllerColour()
+            ? controller.colour().evaluate(environment, OPAQUE_WHITE) : OPAQUE_WHITE;
     }
 
     /**
@@ -495,6 +508,45 @@ public final class AddonModels {
     private String alphaTested(String path) {
         return alphaTested.computeIfAbsent(path, bedrock -> Optional.ofNullable(converted.alphaTested(bedrock)))
             .orElse(null);
+    }
+
+    /** The two halves of a texture a channel tint draws, each in a pass of its own. */
+    private record ChannelLayers(Identifier red, Identifier green) {
+    }
+
+    /**
+     * The halves of a texture a `MULTI_COLOR_TINT` pass draws, null where the texture was not
+     * converted. Each texture is split once and kept, because a pass is resolved every frame.
+     *
+     * The split is made from the texture as the pack painted it. The shader drops only a fully clear
+     * texel, so an alpha tested pass draws every other texel whole.
+     */
+    private ChannelLayers channelLayers(String path, boolean blends) {
+        return channels.computeIfAbsent(path + "\n" + blends,
+            key -> Optional.ofNullable(split(path, blends))).orElse(null);
+    }
+
+    private ChannelLayers split(String path, boolean blends) {
+        Path file = converted.paintedFile(path);
+        if (file == null) return null;
+
+        try {
+            MultiColourTint tint = new MultiColourTint(ImageIO.read(file.toFile()));
+            String base = "textures/channels/" + converted.texturePaths().get(path).replace(':', '/')
+                + (blends ? "_blended" : "");
+            Identifier red = Platform.id(converted.namespace(), base + "_red");
+            Identifier green = Platform.id(converted.namespace(), base + "_green");
+            register(red, blends ? tint.red() : opaque(tint.red()));
+            register(green, blends ? tint.green() : opaque(tint.green()));
+            return new ChannelLayers(red, green);
+        } catch (IOException | RuntimeException error) {
+            AddonEntities.unsupported("texture " + path + " split by channel, which could not be read");
+            return null;
+        }
+    }
+
+    private static BufferedImage opaque(BufferedImage image) {
+        return Optional.ofNullable(AlphaMask.tryFrom(image)).map(AlphaMask::opaque).orElse(image);
     }
 
     /**

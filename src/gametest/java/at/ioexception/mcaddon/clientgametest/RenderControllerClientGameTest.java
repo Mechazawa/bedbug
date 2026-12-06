@@ -76,6 +76,11 @@ public final class RenderControllerClientGameTest implements FabricClientGameTes
     private static final int TAILOR_BASE = 0xFF2846C8;
     private static final int TAILOR_OUTFIT = 0xFFC82828;
 
+    /** `tp:dyer`'s red and green as grey, and its controller's colour with the alpha left out. */
+    private static final int DYER_RED = 0xFFC8C8C8;
+    private static final int DYER_GREEN = 0xFF646464;
+    private static final int DYER_COLOUR = 0xFF80FF40;
+
     private static final int NO_OVERLAY = OverlayTexture.NO_OVERLAY;
     private static final int HURT_RED = OverlayTexture.pack(OverlayTexture.u(0f), OverlayTexture.v(true));
 
@@ -94,6 +99,7 @@ public final class RenderControllerClientGameTest implements FabricClientGameTes
             colourMask(context, world);
             maskedTextures(context, world);
             maskedMarkers(context, world);
+            channelTint(context, world);
             vanillaSignTexture(context, world);
             boneMaterials(context, world);
             hiddenParent(context, world);
@@ -418,6 +424,37 @@ public final class RenderControllerClientGameTest implements FabricClientGameTes
         List<String> masked = List.of(texel(TAILOR_OUTFIT), texel(TAILOR_BASE), texel(0));
         Assert.that(drawn.equals(List.of(masked, masked)), "tp:apprentice's two masked passes should draw the"
             + " outfit, the base and the dropped marker as " + masked + ", and drew " + drawn + ".");
+    }
+
+    /**
+     * A `MULTI_COLOR_TINT` material tints a texel with no green by its red and the controller's
+     * `color`, and any other texel by its green.
+     *
+     * `tp:dyer` draws `entity_alphatest_multicolor_tint` over four bands: red alone, green alone,
+     * both, and red at an alpha of three. The first pass has to bind the red texels as grey and be
+     * drawn in the controller's colour, its alpha left out; the second has to bind the green ones as
+     * grey and be drawn white. The shader drops only a fully clear texel, so the faint band is whole.
+     */
+    private static void channelTint(ClientGameTestContext context, TestSingleplayerContext world) {
+        world.getServer().runCommand("summon tp:dyer ~ ~ ~-6");
+        AddonEntity dyer = Entities.waitForClient(context, "tp:dyer");
+
+        List<List<String>> drawn = context.computeOnClient(client -> ScriptClock.of(dyer).passes().stream()
+            .map(pass -> IntStream.of(8, 24, 40, 56)
+                .mapToObj(x -> texel(PackTextures.colourAt(pass.texture(), x, 8))).toList())
+            .toList());
+        List<String> red = List.of(texel(DYER_RED), texel(0), texel(0), texel(DYER_RED));
+        List<String> green = List.of(texel(0), texel(DYER_GREEN), texel(DYER_GREEN), texel(0));
+        Assert.that(drawn.equals(List.of(red, green)), "tp:dyer's two passes should bind its red texels as "
+            + red + " and its green ones as " + green + ", and bound " + drawn + ".");
+
+        Submitted frame = Frames.waitFor(context, dyer, submitted -> submitted.geometry().size() == 2,
+            last -> "tp:dyer's two passes were never submitted; " + last.geometry().size() + " were.");
+        Assert.that(colours(frame.geometry().get(0), DYER_COLOUR), "tp:dyer's red texels take its controller's"
+            + " colour without its alpha, and were drawn in "
+            + Integer.toHexString(frame.geometry().get(0).vertices().get(0).colour()) + ".");
+        Assert.that(colours(frame.geometry().get(1), WHITE), "tp:dyer's green texels take no controller colour,"
+            + " and were drawn in " + Integer.toHexString(frame.geometry().get(1).vertices().get(0).colour()) + ".");
     }
 
     /**

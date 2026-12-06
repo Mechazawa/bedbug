@@ -2105,8 +2105,18 @@ overlay off a material removing it, as `entity_beam_additive`, `entity_dissolve_
 `item_in_hand_multicolor_tint` do. Every vanilla render controller stating a `color` names a material that reads
 it: `player_spectator`, `warden_bioluminescent_layer` and `horse_leather_armor`.
 `MaterialDefinition.readsControllerColour` names the game's own materials defining
-`USE_COLOR_MASK`, read off the game's `entity.material`; `MULTI_COLOR_TINT` (the red channel alone)
-and `COLOR_SECOND_TEXTURE` (a third texture layered over the first) are reported rather than drawn.
+`USE_COLOR_MASK`, read off the game's `entity.material`; `COLOR_SECOND_TEXTURE` (a third texture
+layered over the first) is reported rather than drawn.
+
+**A `MULTI_COLOR_TINT` pass is drawn as two.** The `CHANGE_COLOR__MULTI` branch of the same shaders,
+and Microsoft's material page, draw a texel as `mix(r * ChangeColor, g * MultiplicativeTintColor,
+ceil(g))` and keep its alpha; the alpha test drops only a fully clear texel. `bedrock.model.MultiColourTint`
+splits the texture as painted into its texels with no green, as grey at their red, and the rest, as
+grey at their green, and `AddonModels` draws the first in the controller's `color` with its alpha
+left out and the second white, each from an image registered at runtime. No render controller field
+sets `MultiplicativeTintColor` and Mojang publishes no value for an entity, so it is taken as white,
+which leaves the green texels as painted in grey. `tp:dyer` draws `entity_alphatest_multicolor_tint`
+over four bands, and `RenderControllerClientGameTest.channelTint` reads both images and both colours.
 `scratchpad/bedrock-legacy-materials/` and `scratchpad/mcbe-shader-codebase-veka0/` hold the copies
 this was read from.
 `MaterialDefinition.GAME_ALPHA_TESTED` names the game's materials written as `entity_alphatest` with

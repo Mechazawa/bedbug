@@ -272,6 +272,14 @@ def apprentice_outfit(x: int, y: int) -> tuple[int, int, int, int]:
     return TAILOR_OUTFIT if x < 16 else (255, 255, 255, 0)
 
 
+def dyer(x: int, y: int) -> tuple[int, int, int, int]:
+    """Four bands a channel tint reads apart: red alone, green alone, both, and red at an alpha of three.
+
+    A texel with no green is its red times the controller's colour, and any other is its green.
+    """
+    return ((200, 0, 0, 255), (0, 100, 0, 255), (200, 100, 0, 255), (200, 0, 0, 3))[x // 16]
+
+
 def prism_mer(x: int, y: int) -> tuple[int, int, int, int]:
     """Metalness, emissive and roughness: only the mark's patch of the sheet glows."""
     if 32 <= x < 40 and y < 8:
@@ -356,6 +364,7 @@ TEXTURES = (
     ("textures/entity/tailor_outfit.png", 64, tailor_outfit),
     ("textures/entity/apprentice_base.png", 64, apprentice_base),
     ("textures/entity/apprentice_outfit.png", 64, apprentice_outfit),
+    ("textures/entity/dyer.png", 64, dyer),
     ("textures/particle/particles.png", 128, particle_atlas),
 )
 
