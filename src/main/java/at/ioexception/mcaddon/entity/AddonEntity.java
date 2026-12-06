@@ -2834,10 +2834,28 @@ public class AddonEntity extends PathfinderMob
             return;
         }
 
-        net.minecraft.core.BlockPos under = blockPosition().below();
-        if (!level.getBlockState(under).canBeReplaced()) return;
+        net.minecraft.core.BlockPos spot = blockPosition().offset(trailOffset(live));
+        if (spot.equals(blockPosition()) && !trail.getCollisionShape(level, spot).isEmpty()) return;
+        if (!level.getBlockState(spot).canBeReplaced()) return;
 
-        level.setBlockAndUpdate(under, trail);
+        level.setBlockAndUpdate(spot, trail);
+    }
+
+    private net.minecraft.core.Vec3i trailOffset(com.google.gson.JsonObject live) {
+        com.google.gson.JsonElement stated = live.get("spawn_offset");
+        if (stated == null || !stated.isJsonArray() || stated.getAsJsonArray().size() < 3) {
+            return net.minecraft.core.Vec3i.ZERO;
+        }
+
+        com.google.gson.JsonArray axes = stated.getAsJsonArray();
+        double right = Math.clamp(axes.get(0).getAsDouble(), -16, 16);
+        int up = (int) Math.clamp(axes.get(1).getAsDouble(), -16, 16);
+        double forward = Math.clamp(axes.get(2).getAsDouble(), -16, 16);
+        double yaw = Math.toRadians(yBodyRot);
+        return new net.minecraft.core.Vec3i(
+            (int) Math.round(-Math.sin(yaw) * forward - Math.cos(yaw) * right),
+            up,
+            (int) Math.round(Math.cos(yaw) * forward - Math.sin(yaw) * right));
     }
 
     /**
