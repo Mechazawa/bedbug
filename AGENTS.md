@@ -1510,8 +1510,17 @@ These are the checks it runs, and what each one catches:
     at thirty degrees a second, `tp:snap` on the target at once, and `tp:camera_target`'s
     `targetEntity`.
   - `SplineCameraClientGameTest`: `play_spline tp:sweep` seen on its first leg and held at its end,
-    `tp:camera_spline`'s Catmull-Rom curve through four points, and a missing spline and a third
-    person camera refused.
+    rolled 40 degrees, `tp:camera_spline`'s Catmull-Rom curve through four points, and a missing
+    spline and a third person camera refused.
+
+  **A spline's roll turns the view the frame is drawn with.** Java's camera holds a pitch and a yaw,
+  so `CameraMixin.mcaddon$placeAt` turns the camera's quaternion and its up and left vectors about
+  the forward one after the game's own `setRotation`. The view matrix, the particles and the name
+  tags all read that quaternion. From 26 the view is placed before `Camera.update` builds the cull
+  frustum, so the frustum is built from the rolled view. Picking a block or an entity goes from the
+  player and does not move. Mojang publishes no sign for the roll. Here a positive roll tilts the top
+  of the view to its right, as an aircraft's does, and `Cameras.roll` reads it off the frame's view
+  matrix.
 **Fog media are drawn from the fog file on the client.** Java has no environment attribute for lava
 or powder snow fog, so `FogRendererMixin` (26 and later) asks `PlayerFog.paint` after `setupFog`.
 `paint` takes the pushed `/fog`, else the camera biome's fog (`AddonFogs.forBiome`, built from each

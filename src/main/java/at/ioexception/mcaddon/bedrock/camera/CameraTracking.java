@@ -64,9 +64,11 @@ public record CameraTracking(float rotationSpeed, boolean snapToTarget, float le
             float yaw = turnsFreely() ? wanted.yRot()
                 : initial.yRot() + Math.max(-leftLimit, Math.min(yawOff, rightLimit));
             goal = new CameraPlacement(current.position(),
-                HORIZON - Math.max(lowestLimit, Math.min(elevation, highestLimit)), yaw, current.detached());
+                HORIZON - Math.max(lowestLimit, Math.min(elevation, highestLimit)), yaw, current.detached(),
+                current.roll());
         } else {
-            goal = new CameraPlacement(current.position(), initial.xRot(), initial.yRot(), current.detached());
+            goal = new CameraPlacement(current.position(), initial.xRot(), initial.yRot(), current.detached(),
+                current.roll());
         }
 
         if (rotationSpeed <= 0f || (snapToTarget && first)) return goal;
@@ -74,7 +76,7 @@ public record CameraTracking(float rotationSpeed, boolean snapToTarget, float le
         return new CameraPlacement(current.position(),
             current.xRot() + Math.clamp(goal.xRot() - current.xRot(), -step, step),
             current.yRot() + Math.clamp(Mth.wrapDegrees(goal.yRot() - current.yRot()), -step, step),
-            current.detached());
+            current.detached(), current.roll());
     }
 
     private boolean turnsFreely() {

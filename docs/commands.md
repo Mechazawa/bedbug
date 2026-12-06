@@ -110,7 +110,8 @@ Notes:
   file uses Bedrock's field names (`name`, `spline_type`, `total_time`, `control_points`,
   `progress_key_frames`, `rotation_key_frames`), at the top level or in its one object. A
   Catmull-Rom spline passes through every point, the first and last too, and its time is spread
-  evenly over its points.
+  evenly over its points. The third number of a rotation key frame rolls the view. A positive roll
+  tilts the top of the view to the right.
 - `fade` covers the screen in black or a colour. The defaults are 1 s in, 0.5 s hold, 1 s out. A
   second fade during a fade is combined the way Bedrock combines them.
 - `fov_set` and `fov_clear` change the field of view over the given time and ease. Sprinting and
@@ -302,4 +303,3 @@ WebSocket server, such as Code Builder or a tool built on `mcpews` or `socket-be
   draws its own fog for water, and has no volumetric fog.
 - Camera presets: `player_effects` and `extend_player_rendering` are reported. Java always draws
   player effects and every loaded entity.
-- Java's camera has no roll, so a spline's roll is reported.
