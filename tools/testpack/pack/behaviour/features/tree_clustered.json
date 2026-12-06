@@ -1,0 +1,18 @@
+{
+  "format_version": "1.21.40",
+  "minecraft:tree_feature": {
+    "description": {
+      "identifier": "tp:tree_clustered"
+    },
+    "trunk": {
+      "trunk_height": 3,
+      "trunk_block": "minecraft:oak_log"
+    },
+    "base_block": ["minecraft:gold_block"],
+    "base_cluster": {
+      "num_clusters": 0,
+      "cluster_radius": 1,
+      "may_replace": ["minecraft:diamond_block"]
+    }
+  }
+}
