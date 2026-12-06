@@ -427,7 +427,16 @@ These are the checks it runs, and what each one catches:
 
   Only the 26.x targets ship that API, so the tests are a source set of their own (`gametest`, with
   its own `fabric.mod.json` listing them) that the two older targets never compile, and `check`
-  runs them for the checked-out version only. The two 26.x test APIs differ in a few spellings,
+  runs them for the checked-out version only.
+
+  **Test-only data lives in the `gametest` source set, never in `src/main`.** The mod's own data
+  pack is offered to every world it is installed in, so a structure, a template pool or a test
+  environment shipped there shows in `/place`, `/locate` and `/test` for every player. The test mod,
+  `mcaddon-gametest`, declares `"environment": "*"` so the server game tests load its
+  `src/gametest/resources/data/mcaddon/` as well; its entrypoints and mixins are all client ones,
+  so a server loads its data and nothing else. `ReleaseResourcesTest` fails on a main resource
+  under `data/` naming `gametest` or `test_environment`. The two older targets have no such source
+  set, so their game tests that place these structures have nothing to place. The two 26.x test APIs differ in a few spellings,
   which `Worlds` holds. A world built with the builder's consistent settings opens in survival on
   peaceful, so a test that needs the creative inventory, or a mob reacting to the player, sets the
   game mode and the difficulty itself: Java's target goals ignore a creative player and every player
@@ -1186,8 +1195,8 @@ These are the checks it runs, and what each one catches:
   blocks with each family the script reads, and `ScriptGameTests.aVillagersFamiliesNameItsJob`
   reads them back off a jobless villager, a nitwit, a farmer and a jobless zombie villager.
 
-  **A cured zombie villager keeps its job.** Bedrock's `villager_v2` takes the zombie's profession
-  group in `minecraft:entity_transformed`, and the Minecraft Wiki's zombie villager page says a
+  **A cured zombie villager keeps its job, in a world that asks for it.** Bedrock's `villager_v2`
+  takes the zombie's profession group in `minecraft:entity_transformed`, and the Minecraft Wiki's zombie villager page says a
   Bedrock cured villager keeps its job, while Java's `ResetProfession` takes the job of every
   villager with no job site, no experience and level 1 on its first tick. `MobEventsMixin` calls
   `CuredVillager.mcaddon$cured` on a villager a zombie villager became: an adult keeps its job until
@@ -1199,8 +1208,16 @@ These are the checks it runs, and what each one catches:
   The same event and the zombie villager's own copy the skin across, so the add-on state holds a
   villager's and a zombie villager's `skin_id`: `EntityPropertySync.seed` rolls it from the UUID the
   entity first arrives with and `EntityPropertySync.passSkin` gives the converted entity the old one.
+  The roll happens only while a pack of the active set names `skin_id` in a script, an entity file, a
+  render controller or an animation (`AddonSet.names`, followed on every activation through
+  `EntityPropertySync.follow`), because a face nobody reads would be stored per villager and sent to
+  every client. `aVillagerHasAFaceOnlyWhileAPackReadsIt` spawns one villager with an empty set
+  followed and one with the active set.
   `ScriptGameTests.aCuredZombieVillagerKeepsItsJob` cures a snowy farmer and a nitwit and reads both
-  back.
+  back. All of this is behind the world's Bedrock behaviour for vanilla setting (see "Bedrock
+  behaviour for vanilla" below): with it off `MobEventsMixin` never calls `mcaddon$cured`, so
+  nothing is kept and a cure is Java's own. `aCuredZombieVillagerKeepsItsJob` turns it on around the
+  cure and `aCureWithoutBedrockBehaviourForVanillaIsJavas` cures with it off.
 
   **A pack's `sounds.json` entry for a mob of the game's own decides what it sounds like.** Villager
   News keys `villager`, `villager_v2` and `wandering_trader` with every moment at a volume of
@@ -1262,7 +1279,7 @@ These are the checks it runs, and what each one catches:
   waits for. `place featurerule` puts the test pack's ore rule into stone the test lays far from
   every other test, and `place jigsaw` places the mod's own one piece pool,
   `mcaddon:gametest/fence`, into water with its jigsaw kept and its fence dry, and again with both
-  words the other way. That pool and its template ship in `src/main/resources/data/mcaddon/`, the
+  words the other way. That pool and its template ship in `src/gametest/resources/data/mcaddon/`, the
   template under both `structure/` and `structures/` because 1.20.1 reads the plural; the template
   is a 248 byte NBT file written by hand, a jigsaw named `mcaddon:start` beside an oak fence.
   `place structure` is tested against `mcaddon:gametest/post`, a jigsaw structure (start height 150)
@@ -1384,10 +1401,11 @@ These are the checks it runs, and what each one catches:
   alone, and nothing the client is told may reach the bystander. The paper doll is this mod's own
   layer, `client.render.PaperDoll`, drawn through `Platform.Painter.entity` with the inventory's
   own helper for a mob that follows the pointer, so the mixin counts it at `GuiGraphicsExtractor.entity`:
-  the test puts the player in a boat with `/ride`, hides and resets the doll, presses the doll's
-  button in the video settings off and on again and reads `options.txt` after each press, and reads
-  it gone once the player has left the boat for longer than the 15 ticks it stays. The option is
-  `PaperDoll.OPTION`: `VideoSettingsScreenMixin` adds it to the Preferences group (to the one list
+  the test puts the player in a boat with `/ride` and finds no doll while the option is as the game
+  started, presses the doll's button in the video settings on, hides and resets the doll, reads it
+  gone once the player has left the boat for longer than the 15 ticks it stays, and presses the
+  button off again, reading `options.txt` after each press. The option is `PaperDoll.OPTION`, off by
+  default because Java draws no doll and nothing in a pack asks for it. `/hud` only hides it. `VideoSettingsScreenMixin` adds it to the Preferences group (to the one list
   the screen has before 26), and `OptionsMixin` saves and loads it through the operation that
   processes Java's first option, because `Options.FieldAccess` is package private. `InputPermissionClientGameTest`
   holds the forward key and moves the mouse the way a player would, and reads back that the player
@@ -1621,8 +1639,8 @@ water, whose numbers differ from Java's, a second and a half after the camera we
 
   Three kinds of pack, measured on 26.2 with a client and the mod's own line read back:
 
-  - **The mod's own `src/main/resources/data/mcaddon/`** is safe. Fabric gives every mod pack a
-    `KnownPack`, so a `jukebox_song`, a `test_instance` and a `test_environment` shipped there all
+  - **A mod's own `data/`** (this mod's, or the test mod's `src/gametest/resources/data/mcaddon/`)
+    is safe. Fabric gives every mod pack a `KnownPack`, so a `jukebox_song`, a `test_instance` and a `test_environment` shipped there all
     leave the world stable.
   - **A converted add-on pack** is safe too, because `Platform.directoryPack` gives it a name of its
     own: `KnownPack("mcaddon", <the manifest header uuid>, <the pack version> + "+" + <the first
@@ -3246,10 +3264,18 @@ ids `spawn_egg / N`). Decided here:
   `set_random_potion` for a range of potions, `set_components` for decay, `set_instrument` with the
   listed instruments), a trade item and `random_aux_value` in a trade, a recipe result
   (`RecipeDefinition.resultComponents`) and a command's item argument (`give`, `replaceitem`,
-  `clear`). An ingredient and a brewing mix cannot match on components in Java's recipes, so a value
-  on those stays reported, as do a range of tipped arrows and the maps (`map` and `emptymap` values
-  are world ids and locator kinds with no component). `hasitem` with a potion's value is still
-  refused. A script's `ItemStack` has no data value to read.
+  `clear`). An ingredient is written as Fabric's `fabric:components` ingredient (the base item plus
+  the variant's components), so a value on a recipe ingredient matches only that potion, arrow, stew
+  or horn: `RecipeDefinition` keeps it as `<item>[<components json>]` in the ingredient string
+  (`itemId` and `ingredientComponents` split it) and `PackConverter.ingredient` writes it. Java's
+  own brewing recipes match components only on the input bottle and Bedrock's brewing parts carry
+  no data value, so nothing there needs one. Fabric's ingredient matches a component by equality, so
+  a stack with extra custom effects still matches a plain potion's value. `hasitem` with a potion,
+  arrow, stew or horn value matches the stacks whose components equal the variant's (`HasItem.variant`);
+  data 0 on a potion is the water bottle, and no data is any stack of the item. A range of tipped
+  arrows and the maps (`map` and `emptymap` values are world ids and locator kinds with no
+  component) and the long mundane potion (2, no such Java potion) stay reported, in a `hasitem` as a
+  refused argument. A script's `ItemStack` has no data value to read.
 
 ## Bedrock item tags and vanilla textures
 
@@ -3346,8 +3372,22 @@ which a dedicated server (the world `level-name` names), a single player world a
 created all call before their data packs load. It takes `WorldAddonList.open`: the world's own list,
 else `client.WorldAddons.takePending()` (the list Create World chose), else every add-on of a
 fallback on, which is the installed set for a world that has `level.dat` and the active set for one
-being created. The list is written back and `ActiveAddons.open` activates `list.resolve(installed)`
-when it differs from the active set, and keeps the list as `ActiveAddons.world()`.
+being created. The list is written back once it names an add-on, so a game with none installed
+writes no file into its worlds, and `ActiveAddons.open` activates `list.resolve(installed)`
+when it differs from the active set, and keeps the list as `ActiveAddons.world()`. Only a dedicated
+server (or a client path that skips `openWorld`) reaches the all-on fallback for a saved world,
+because nobody there can answer a question: a client asks first, as the next paragraph says.
+
+**A saved world never takes a new add-on by itself.** Bedrock adds no pack to an existing world
+unless the player does. `AddonSession.holdOpen` reads the world's list (an empty one where the file
+is missing) and asks `WorldAddonList.withNewcomers(installed)`: when an installed add-on is unnamed,
+it opens `AddonsScreen.forFirstOpen` over the list with those add-ons off and a note that the world
+has not used them, and returns true so the open waits. Done (or Escape) writes the list and runs
+the open again, which then finds every add-on named and goes on as below. Create World keeps its
+own choice, since a new world never goes through `openWorld`. `FirstOpenAddonsClientGameTest`
+deletes a world's list, opens it through `openWorld`, turns the test add-on on with the pointer and
+reads the world and the file back, then opens it again through the test API, which would wait
+forever on the screen if it asked twice.
 
 A client has to reload its resources before a saved world loads, so `WorldOpenFlowsMixin` cancels
 `WorldOpenFlows.openWorld` while the world's set is not the active one, or while `AddonSession`'s
@@ -3378,6 +3418,13 @@ in some cases; Java has none, so the block becomes air.
 `RemovedAddonsClientGameTest` places `tp:lamp`, an idler and `tp:dust` in the player's inventory,
 ender chest, a chest and on the ground, each beside something of the game's own, writes `tp` off,
 reopens and finds none of the first and all of the second.
+
+**Bedrock behaviour for vanilla.** `WorldAddonList.bedrockForVanilla`, written as
+`bedrock_for_vanilla` in the same file and off unless the list says so, lets the game's own mobs act
+as in Bedrock where no add-on asks for it. The server reads it from `ActiveAddons.world()`, so a
+dedicated server takes it from its world's file. Create World and Edit World switch it in the
+Add-Ons screen. **Any change this mod makes to vanilla gameplay that no add-on asked for goes behind
+this setting.** Today it holds the cured villager's job and biome.
 
 **Create World and Edit World switch the list.** `CreateWorldMoreTabMixin` puts an Add-Ons button
 under Data Packs, which opens `AddonsScreen.forNewWorld`: every installed add-on on, or the choice
@@ -3862,6 +3909,49 @@ the order Java's `MoveToBlockGoal` tries them, and carries on from where it stop
 
 `DigGoalGameTests` covers all three with `tp:digger`, on a floor at height 12 that no other block
 searching test reaches.
+
+## Copies of Mojang's own entries
+
+A pack that ships Mojang's `sounds.json`, attachables, fogs or player definition to change one entry
+must not change the game's own mobs, armour, fog or hunger with the rest. `bedrock.MojangCopy` holds
+a fingerprint of every version of each entry Mojang published in `bedrock-samples` (its history
+starts at 1.19.30, September 2022), and an entry whose fingerprint is Mojang's is left to Java and
+named under the answers of `/mcaddon entities`. A changed entry applies whole.
+
+- **The table** is `src/main/resources/mcaddon/mojang_copies.tsv`, a line per kind and id with the
+  fingerprints after it, written by `python3 tools/mojang/fingerprints.py`. Mojang's files are not
+  committed, only the hashes. The script clones `bedrock-samples` with no blobs into
+  `scratchpad/bedrock/bedrock-samples-history` and fetches only the files it reads (`--history`
+  points it at another clone). Run it again when Mojang publishes a version. 428 ids, 878
+  fingerprints as of 1.26.50.
+- **A fingerprint** is the first 16 hex digits of the SHA-256 of the value's canonical form: keys
+  sorted, numbers as the shortest plain decimal (`1.0` is `1`, `-0` is `0`), strings quoted with
+  only `\` and `"` escaped. `MojangCopy.canonical` and the script's `canonical` must agree;
+  `MojangCopyTest.aValueIsHashedAsTheGeneratorHashesIt` holds a value the script hashed, and
+  `everyEntryOfMojangsCurrentFilesIsInTheTable` hashes the checked-out Mojang files through the
+  mod's own reader when `scratchpad/bedrock/bedrock-samples` is there.
+- **What is judged, per kind:**
+  - `entity_sounds`: one mob's whole entry in `sounds.json` `entity_sounds.entities`, keyed as
+    written. Only `AddonSounds.readVoices` (the voices of the game's own mobs) leaves copies out;
+    a pack's own entity reads its entry as before. The `defaults` block is not part of it.
+  - `attachable`: a file's whole `minecraft:attachable` body, by identifier. A copy is not read, so
+    Java draws its own armour and held item for that item.
+  - `player`: each field of the six components `PlayerDefinition` reads, as `<component> <field>`.
+    Judged per field because Mojang's copy states every field and a pack usually changes one price;
+    a field equal to Mojang's stays Java's, even where Java's own value differs from Mojang's (the
+    exhaustion cap of 20 against Java's 40). Mojang publishes no rule for this; Bedrock reads the
+    copy as its own file, so a field that matches changes nothing there.
+  - `fog` and `biome_fog`: a vanilla biome (a client biome named without a namespace or under
+    `minecraft:`) keeps Java's fog when both its entry's `fog_identifier` and the fog file it names
+    are Mojang's for that biome. The fog file itself stays readable by `/fog`. A bare biome name in
+    `biomes_client.json` is the game's own biome, as `collectionsNamed` already read it.
+  - `lighting` and `atmospherics`: a file's whole settings body, by identifier. A copy is not read,
+    so it writes no overworld timeline and throws no End flash.
+- **Tests** mark an entry written here as Mojang's with `MojangCopy.<kind>.markForTest`, because no
+  test pack file may be Mojang's: `MojangCopyTest` (sounds, attachables, fog, lighting and
+  atmospherics), `PlayerDefinitionTest.aFieldCopiedFromMojangsPlayerIsLeftToJava` and
+  `MojangCopyGameTests`, which marks the test pack's `villager_v2` entry and reads the villager's
+  voice back.
 
 ## Releasing
 
@@ -4350,7 +4440,10 @@ sprinting does to it.
 **A server's identity is a key the client remembers.** `server.ServerIdentity` takes
 `keys/server_identity_key.pem` in the game directory as the session's P-384 key when the server
 starts, or generates one and keeps it in memory, and sends the public half to every joining client as
-the `server_identity` instruction. Bedrock's own server documentation says this much and no more: the
+the `server_identity` instruction, but only while the running key is the saved one (`saved`, set as
+the file is read or written by `serveridentity save` and cleared by `delete`). A generated key would
+have every returning player asked to trust the server again after each restart, and Bedrock's own
+documentation names that cost of a generated key. Bedrock's own server documentation says this much and no more: the
 key identifies the server to clients, a generated key makes players re-accept server trust, and the
 server validates the key at start. It does not say what a server does with a key that fails that
 check, so a bad file is logged at `ERROR` and a generated key used. It publishes no wording for the
@@ -4358,9 +4451,10 @@ client's question either, so `client.TrustedServers` asks in plain words of its 
 `mcaddon.server_trust.*` keys in `en_us.json`), keeps the trusted keys by the address the player
 typed in `mcaddon_trusted_servers.json` in the game directory, and asks once the world is up with no
 other screen open. The key is one per process, so a dedicated server and a client in one process
-(the client game tests) read the same `running()`. `ServerTrustClientGameTest` starts two servers on
+(the client game tests) read the same `running()`. `ServerTrustClientGameTest` starts three servers on
 one port with `Worlds.server(context, port)`, because every other server test takes a free port and
-so a new address, which a client trusts without asking.
+so a new address, which a client trusts without asking: one with no saved key that the client keeps
+nothing of, one with the saved key it keeps, and one whose new key is asked about only once saved.
 
 **A goal's waits are not counted in `tick()` calls.** The selector runs `canUse`, `canContinueToUse` and a running goal's `tick` only every second tick, unless the goal's `requiresUpdateEveryTick` is true. A wait a pack states in seconds is counted against `tickCount` or the game clock, or the goal asks for every tick when it also steers each one. `aGrazerEatsWhenItsTimeUntilEatIsUp` reads the first.
 
@@ -4414,6 +4508,7 @@ tools/checkall.sh            Every check, in the order that fails fastest
 tools/census/script.py       How much of the published script API this mod offers
 tools/scene/scene.py         Scenes run inside the game, with nobody at the keyboard
 tools/scene/zoom.py          One piece of a scene's picture, scaled up to look at
+tools/mojang/fingerprints.py The fingerprints of Mojang's own entries a pack may copy unchanged
 
 src/main/java/at/ioexception/mcaddon/
   pack/                      Discovery, manifests, dependency order

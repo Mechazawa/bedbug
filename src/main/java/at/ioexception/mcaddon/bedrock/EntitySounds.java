@@ -80,6 +80,19 @@ public record EntitySounds(Map<String, String> events, double volume, double[] p
      * vanilla file keys each by its bare name, so the caller matches both spellings.
      */
     public static Map<String, EntitySounds> readAll(BedrockPack pack) {
+        return read(pack, false);
+    }
+
+    /**
+     * Every entity the file describes less the entries copied unchanged from Mojang's own file,
+     * which is what the game's own mobs take: Bedrock gives a mob its own entry where a pack's copy
+     * says the same.
+     */
+    public static Map<String, EntitySounds> readChanged(BedrockPack pack) {
+        return read(pack, true);
+    }
+
+    private static Map<String, EntitySounds> read(BedrockPack pack, boolean changedOnly) {
         Map<String, EntitySounds> found = new LinkedHashMap<>();
         Path file = pack.file("sounds.json");
         if (!Files.isRegularFile(file)) return found;
@@ -92,6 +105,7 @@ public record EntitySounds(Map<String, String> events, double volume, double[] p
             EntitySounds defaults = read(section(entities, "defaults"), null);
             for (Map.Entry<String, JsonElement> entry : section(entities, "entities").entrySet()) {
                 if (!entry.getValue().isJsonObject()) continue;
+                if (changedOnly && MojangCopy.ENTITY_SOUNDS.leftToJava(entry.getKey(), entry.getValue())) continue;
                 found.put(entry.getKey(), read(entry.getValue().getAsJsonObject(), defaults));
             }
         } catch (IOException | RuntimeException error) {

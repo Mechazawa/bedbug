@@ -16,16 +16,21 @@ import java.util.List;
 import java.util.Optional;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Supplier;
 import java.util.stream.Collectors;
 
 /**
  * Which add-ons a world plays with, kept in `data/mcaddon-addons.json` inside the world.
  *
  * An installed add-on the list does not name is off, as in Bedrock, so an add-on installed after a
- * world was made stays out of it. A listed add-on that is no longer installed stays in the list, so
+ * world was made stays out of it. A client asks the player about such an add-on before the world
+ * opens. A listed add-on that is no longer installed stays in the list, so
  * installing it again restores its choice.
+ *
+ * `bedrockForVanilla` lets the game's own mobs act as they do in Bedrock where no add-on asks for
+ * it, such as a cured villager keeping its job. It is off unless the world's list turns it on.
  */
-public record WorldAddonList(List<Entry> addons) {
+public record WorldAddonList(List<Entry> addons, boolean bedrockForVanilla) {
     private static final int FORMAT = 1;
     private static final Gson GSON = new Gson();
 
@@ -33,6 +38,10 @@ public record WorldAddonList(List<Entry> addons) {
 
     public WorldAddonList {
         addons = List.copyOf(addons);
+    }
+
+    public WorldAddonList(List<Entry> addons) {
+        this(addons, false);
     }
 
     private static Path fileOf(Path world) {
@@ -45,13 +54,15 @@ public record WorldAddonList(List<Entry> addons) {
         if (!Files.isRegularFile(file)) return Optional.empty();
 
         try {
+            JsonObject root = Json.parseObject(file);
             List<Entry> entries = new ArrayList<>();
-            Json.list(Json.parseObject(file), "addons").forEach(element -> {
+            Json.list(root, "addons").forEach(element -> {
                 JsonObject entry = element.getAsJsonObject();
                 entries.add(new Entry(UUID.fromString(Json.text(entry, "uuid", "")),
                     Json.text(entry, "name", ""), Json.bool(entry, "on", false)));
             });
-            return Optional.of(new WorldAddonList(entries));
+            return Optional.of(new WorldAddonList(entries,
+                Json.bool(root, "bedrock_for_vanilla", false)));
         } catch (IOException | RuntimeException error) {
             McAddon.LOGGER.error("Could not read {}; treating the world as having no add-on list.", file, error);
             return Optional.empty();
@@ -59,19 +70,14 @@ public record WorldAddonList(List<Entry> addons) {
     }
 
     /**
-     * The list a world opens with, written back into it: its own, else the one chosen for it while
-     * it was being created, else every add-on of `fallback` on.
+     * The list a world opens with: its own, else `chosen`, the one picked for it while it was being
+     * created, else every add-on of `fallback` on. It is written back into the world once it names an
+     * add-on, so a game with none installed leaves its worlds as it found them.
      */
-    public static WorldAddonList open(Path world, AddonSet fallback) {
-        WorldAddonList list = read(world).orElseGet(() -> pending().orElseGet(() -> allOn(fallback)));
-        list.write(world);
+    public static WorldAddonList open(Path world, Supplier<Optional<WorldAddonList>> chosen, AddonSet fallback) {
+        WorldAddonList list = read(world).or(chosen).orElseGet(() -> allOn(fallback));
+        if (!list.addons.isEmpty()) list.write(world);
         return list;
-    }
-
-    private static Optional<WorldAddonList> pending() {
-        boolean client = net.fabricmc.loader.api.FabricLoader.getInstance().getEnvironmentType()
-            == net.fabricmc.api.EnvType.CLIENT;
-        return client ? at.ioexception.mcaddon.client.WorldAddons.takePending() : Optional.empty();
     }
 
     /** Every installed add-on on, for a world that has no list yet. */
@@ -93,6 +99,7 @@ public record WorldAddonList(List<Entry> addons) {
         JsonObject root = new JsonObject();
         root.addProperty("format", FORMAT);
         root.add("addons", entries);
+        root.addProperty("bedrock_for_vanilla", bedrockForVanilla);
 
         Path file = fileOf(world);
         try {
@@ -112,7 +119,11 @@ public record WorldAddonList(List<Entry> addons) {
         } else {
             changed.set(index, new Entry(uuid, changed.get(index).name(), on));
         }
-        return new WorldAddonList(changed);
+        return new WorldAddonList(changed, bedrockForVanilla);
+    }
+
+    public WorldAddonList withBedrockForVanilla(boolean on) {
+        return new WorldAddonList(addons, on);
     }
 
     /** Whether this list has the add-on carrying a pack of this uuid on. */
@@ -127,7 +138,16 @@ public record WorldAddonList(List<Entry> addons) {
             .map(one -> new Entry(one.pack().manifest().uuid(), one.displayName(), false))
             .filter(added -> addons.stream().noneMatch(entry -> entry.uuid().equals(added.uuid())))
             .forEach(named::add);
-        return new WorldAddonList(named);
+        return new WorldAddonList(named, bedrockForVanilla);
+    }
+
+    /**
+     * This list with each installed add-on it does not name yet added as off, or empty when it names
+     * all of them: what a player is asked about before a saved world opens.
+     */
+    public Optional<WorldAddonList> withNewcomers(AddonSet installed) {
+        WorldAddonList named = naming(installed);
+        return named.addons.size() > addons.size() ? Optional.of(named) : Optional.empty();
     }
 
     /** Whether this list names the add-on carrying a pack of this uuid and has it off. */

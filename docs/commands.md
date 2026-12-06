@@ -15,6 +15,7 @@ A Java data pack function can hold the same form:
 bedrock playanimation @e[type=minecraft:villager] animation.wave
 ```
 
+- `/mcaddon` needs permission level 2, as Java's other commands about the server do.
 - Bedbug adds only `/bedrock` and `/mcaddon` to Java's command tree. Java's own commands keep Java's
   arguments, and Java's `@e[...]` knows only Java's selector options.
 - Bedrock commands that Java does not have, and commands a pack's script registers, are available

@@ -8,6 +8,8 @@ import at.ioexception.mcaddon.server.PlayerInputs;
 import at.ioexception.mcaddon.server.ServerHooks;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Holder;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.MinecraftServer;
@@ -19,6 +21,9 @@ import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
+import net.minecraft.world.item.alchemy.Potion;
+import net.minecraft.world.item.alchemy.PotionContents;
+import net.minecraft.world.item.alchemy.Potions;
 
 import java.util.List;
 
@@ -352,6 +357,20 @@ public final class CommandGameTests {
         helper.succeed();
     }
 
+    /** `/mcaddon` reports a server's packs and gaps, which is an operator's business as `/bedrock` is. */
+    @GameTest()
+    public void mcaddonIsForOperators(GameTestHelper helper) {
+        net.minecraft.server.level.ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        try {
+            helper.assertFalse(readsAtTheRoot(helper, player.createCommandSourceStack(), "mcaddon packs"),
+                "a player who is no operator may run /mcaddon.");
+            helper.assertTrue(readsAtTheRoot(helper, "mcaddon packs"), "the server console may not run /mcaddon.");
+        } finally {
+            helper.getLevel().getServer().getPlayerList().remove(player);
+        }
+        helper.succeed();
+    }
+
     private static boolean readsAtTheRoot(GameTestHelper helper, String line) {
         return readsAtTheRoot(helper, helper.getLevel().getServer().createCommandSourceStack(), line);
     }
@@ -385,6 +404,36 @@ public final class CommandGameTests {
 
     private static EntityType<?> vanilla(String path) {
         return BuiltInRegistries.ENTITY_TYPE.getOptional(Platform.id("minecraft", path)).orElse(null);
+    }
+
+    /** `hasitem` with a potion data value selects the stands holding that potion and no other. */
+    @GameTest()
+    public void hasItemTellsPotionsApartByDataValue(GameTestHelper helper) {
+        LivingEntity night = (LivingEntity) place(helper, vanilla("armor_stand"), STAND);
+        night.setItemSlot(EquipmentSlot.MAINHAND, potion(Potions.NIGHT_VISION));
+        LivingEntity water = (LivingEntity) place(helper, vanilla("armor_stand"), STAND.offset(1, 0, 0));
+        water.setItemSlot(EquipmentSlot.MAINHAND, potion(Potions.WATER));
+        BlockPos at = helper.absolutePos(STAND);
+        for (String data : List.of("5", "0")) {
+            run(helper, "bedrock execute positioned " + at.getX() + " " + at.getY() + " " + at.getZ()
+                + " as @e[type=armor_stand,r=3,hasitem={item=potion,data=" + data + "}] run tag @s add tp_data_"
+                + data);
+        }
+
+        helper.succeedWhen(() -> {
+            helper.assertTrue(Platform.tagsOf(night).contains("tp_data_5")
+                && !Platform.tagsOf(night).contains("tp_data_0"),
+                "the night vision stand carries " + Platform.tagsOf(night));
+            helper.assertTrue(Platform.tagsOf(water).contains("tp_data_0")
+                && !Platform.tagsOf(water).contains("tp_data_5"),
+                "the water bottle stand carries " + Platform.tagsOf(water));
+        });
+    }
+
+    private static ItemStack potion(Holder<Potion> kind) {
+        ItemStack stack = new ItemStack(Items.POTION);
+        stack.set(DataComponents.POTION_CONTENTS, new PotionContents(kind));
+        return stack;
     }
 
     private static Entity place(GameTestHelper helper, EntityType<?> type, BlockPos relative) {

@@ -436,6 +436,7 @@ public final class ServerHooks {
         BedrockTree.register(dispatcher, context);
 
         dispatcher.register(Commands.literal("mcaddon")
+            .requires(source -> at.ioexception.mcaddon.platform.Platform.allowedAt(source, 2))
             .then(Commands.literal("packs").executes(command -> {
                 McAddon.packs().report().forEach(line ->
                     command.getSource().sendSuccess(() -> Component.literal(line), false));

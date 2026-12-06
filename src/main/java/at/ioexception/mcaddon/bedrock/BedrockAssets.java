@@ -61,9 +61,9 @@ public final class BedrockAssets {
             assets.readSection(root, "render_controllers",
                 RenderControllerParser::read, assets.renderControllers));
         assets.each(pack, "entity", root ->
-            assets.readDescribed(root, "minecraft:client_entity", assets.entities));
+            assets.readDescribed(root, "minecraft:client_entity", assets.entities, null));
         assets.each(pack, "attachables", root ->
-            assets.readDescribed(root, "minecraft:attachable", assets.attachables));
+            assets.readDescribed(root, "minecraft:attachable", assets.attachables, MojangCopy.ATTACHABLE));
 
         McAddon.LOGGER.info("{}: {} geometries, {} animations, {} animation controllers, "
                 + "{} render controllers, {} entities, {} attachables.",
@@ -282,14 +282,19 @@ public final class BedrockAssets {
         }
     }
 
-    private void readDescribed(JsonObject root, String section, Map<String, ClientEntityDefinition> into) {
+    /**
+     * Reads one described definition into `into`, unless `copy` finds it is one of Mojang's own
+     * copied unchanged, which Java is left to draw with its own model.
+     */
+    private void readDescribed(JsonObject root, String section, Map<String, ClientEntityDefinition> into,
+        MojangCopy copy) {
         JsonObject body = root.has(section) && root.get(section).isJsonObject()
             ? root.getAsJsonObject(section) : null;
         JsonObject description = body == null ? null : body.getAsJsonObject("description");
         if (description == null) return;
 
         String identifier = Json.text(description, "identifier", null);
-        if (identifier == null) return;
+        if (identifier == null || copy != null && copy.leftToJava(identifier, body)) return;
 
         ClientEntityDefinition definition = ClientEntityParser.read(identifier, description);
         if (supersedes(definition, into.get(identifier))) into.put(identifier, definition);

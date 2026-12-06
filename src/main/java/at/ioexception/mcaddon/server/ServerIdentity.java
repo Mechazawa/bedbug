@@ -44,7 +44,9 @@ import java.util.regex.Pattern;
  *
  * A server starts with the saved key, or with a key it makes and holds in memory alone, so without a
  * saved key it is a different server to its clients each time it starts. The public half goes to
- * every client running this mod as it joins, which keeps the key it trusts per server address.
+ * every client running this mod as it joins, which keeps the key it trusts per server address, but
+ * only while the key is the saved one: a key made for one session would have a returning player
+ * asked to trust the server again after every restart.
  */
 public final class ServerIdentity {
     public static final String KIND = "server_identity";
@@ -60,6 +62,8 @@ public final class ServerIdentity {
 
     private final PrivateKey privateKey;
     private final PublicKey publicKey;
+    /** Whether this key is the one at {@link #savedKey()}, which is what lets it identify the server. */
+    private boolean saved;
 
     private ServerIdentity(KeyPair keys) {
         this.privateKey = keys.getPrivate();
@@ -76,6 +80,7 @@ public final class ServerIdentity {
         if (Files.exists(saved)) {
             try {
                 running = read(saved);
+                running.saved = true;
                 return;
             } catch (IOException | GeneralSecurityException | IllegalArgumentException unusable) {
                 McAddon.LOGGER.error("The server identity key at {} is not an unencrypted P-384 private key ({}),"
@@ -125,7 +130,7 @@ public final class ServerIdentity {
     }
 
     public static void joined(ServerPlayer player) {
-        if (running != null) Channels.sendInstruction(player, KIND, running.publicText());
+        if (running != null && running.saved) Channels.sendInstruction(player, KIND, running.publicText());
     }
 
     public static void registerCommand(CommandDispatcher<CommandSourceStack> dispatcher) {
@@ -147,6 +152,7 @@ public final class ServerIdentity {
             if (saved.getFileSystem().supportedFileAttributeViews().contains("posix")) {
                 Files.setPosixFilePermissions(saved, PosixFilePermissions.fromString("rw-------"));
             }
+            running.saved = true;
         } catch (IOException unwritable) {
             command.getSource().sendFailure(Component.literal("Could not save the server identity key to "
                 + saved + ": " + unwritable.getMessage()));
@@ -164,13 +170,14 @@ public final class ServerIdentity {
                 command.getSource().sendFailure(Component.literal("There is no saved server identity key."));
                 return 0;
             }
+            running.saved = false;
         } catch (IOException undeletable) {
             command.getSource().sendFailure(Component.literal("Could not delete the saved server identity key: "
                 + undeletable.getMessage()));
             return 0;
         }
-        command.getSource().sendSuccess(() -> Component.literal("Deleted the saved server identity key. The server"
-            + " keeps its identity until it restarts with a newly generated key."), false);
+        command.getSource().sendSuccess(() -> Component.literal("Deleted the saved server identity key. Joining"
+            + " players are sent no identity until a key is saved again."), false);
         return 1;
     }
 

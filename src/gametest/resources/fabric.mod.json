@@ -3,7 +3,7 @@
   "id": "mcaddon-gametest",
   "version": "1.0.0",
   "name": "Bedrock Add-ons client game tests",
-  "environment": "client",
+  "environment": "*",
   "entrypoints": {
     "client": [
       "at.ioexception.mcaddon.clientgametest.HangWatchdog"

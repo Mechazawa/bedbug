@@ -1,6 +1,8 @@
 package at.ioexception.mcaddon.bedrock.behaviour;
 
+import at.ioexception.mcaddon.bedrock.MojangCopy;
 import at.ioexception.mcaddon.bedrock.behaviour.PlayerDefinition.Action;
+import at.ioexception.mcaddon.util.Json;
 import at.ioexception.mcaddon.pack.BedrockPack;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -33,7 +35,7 @@ class PlayerDefinitionTest {
           "minecraft:player.saturation": {"value": 3, "max": 8},
           "minecraft:player.exhaustion": {"value": 1, "max": 6},
           "minecraft:player.level": {"value": 2, "max": 30},
-          "minecraft:player.experience": {"value": 0.25, "max": 1},
+          "minecraft:player.experience": {"value": 0.25, "max": 0.75},
           "minecraft:exhaustion_values": {
             "attack": 0.25, "damage": 0.2, "heal": 3, "jump": 0.15, "lunge": 2,
             "mine": 0.02, "sprint": 0.3, "sprint_jump": 0.4, "swim": 0.05, "walk": 0.01
@@ -55,7 +57,7 @@ class PlayerDefinitionTest {
         assertEquals(2f, player.level().value());
         assertEquals(30f, player.level().max());
         assertEquals(0.25f, player.experience().value());
-        assertEquals(1f, player.experience().max());
+        assertEquals(0.75f, player.experience().max());
     }
 
     /** A field the pack leaves out stays Java's own, so nothing is invented to put in its place. */
@@ -178,6 +180,32 @@ class PlayerDefinitionTest {
             "{\"minecraft:exhaustion_values\": {\"mine\": 0.02}}");
 
         assertEquals(0.0f, player.walkPrice(10.0), 0.0001f);
+    }
+
+    /** A field marked as Mojang's own stays Java's; one beside it that differs is read. */
+    @Test
+    void aFieldCopiedFromMojangsPlayerIsLeftToJava() throws IOException {
+        try (MojangCopy.Mark saturation = MojangCopy.PLAYER.markForTest("minecraft:player.saturation value",
+                Json.parse("5"));
+             MojangCopy.Mark walk = MojangCopy.PLAYER.markForTest("minecraft:exhaustion_values walk",
+                 Json.parse("0.0"));
+             MojangCopy.Mark sprint = MojangCopy.PLAYER.markForTest("minecraft:exhaustion_values sprint",
+                 Json.parse("0.1"))) {
+            PlayerDefinition player = definition("minecraft:player", """
+                {
+                  "minecraft:player.saturation": {"value": 5.0, "max": 8},
+                  "minecraft:exhaustion_values": {"walk": 0, "sprint": 0.3}
+                }
+                """);
+
+            assertNotNull(player);
+            assertNull(player.saturation().value());
+            assertEquals(8f, player.saturation().max());
+            assertEquals(0f, player.walkPrice(10));
+            assertEquals(0.3f, player.priced(Action.SPRINT, 0.1f), 1e-6);
+            assertEquals(java.util.Set.of("minecraft:player.saturation", "minecraft:exhaustion_values"),
+                player.taken());
+        }
     }
 
     private PlayerDefinition definition(String identifier, String components) throws IOException {

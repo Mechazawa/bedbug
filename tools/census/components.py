@@ -92,8 +92,11 @@ def lenient(path):
     return lenient_text(text(path))
 
 
-def lenient_text(body):
-    """The same reader, for JSON that arrived as text rather than as a file of its own."""
+def lenient_text(body, **options):
+    """The same reader, for JSON that arrived as text rather than as a file of its own.
+
+    `options` go to `json.loads`, such as `parse_float` to keep a number as it was written.
+    """
     out = []
     index = 0
     while index < len(body):
@@ -119,7 +122,7 @@ def lenient_text(body):
             out.append(character)
             index += 1
 
-    return json.loads(re.sub(r",\s*([}\]])", r"\1", "".join(out)))
+    return json.loads(re.sub(r",\s*([}\]])", r"\1", "".join(out)), **options)
 
 
 def balanced(body, start):

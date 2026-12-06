@@ -66,6 +66,7 @@ public final class McAddon implements ModInitializer {
         packs = PackDiscovery.scan();
         packs.report().forEach(LOGGER::info);
 
+        ActiveAddons.onActivate(at.ioexception.mcaddon.server.EntityPropertySync::follow);
         ActiveAddons.install(AddonPacks.convert(packs));
         // After the items, because a brewing recipe naming a pack's own bottle has to find it.
         AddonBrewing.register();
