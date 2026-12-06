@@ -24,7 +24,7 @@ import java.util.Map;
  *
  * Java states the first two as game rules, which hold whether each happens: an event's rule is on
  * while both the event and `events_enabled` are. Java spawns the dragon the first time the End's
- * fight finds none, with no rule, so the fight asks `dragonSpawns` first. What each event was set to
+ * fight finds none, with no rule, so the fight asks whether that event is on first. What each event was set to
  * is kept beside the world; a world that never set one starts from the rules it has.
  */
 public final class MobEvents {
@@ -32,7 +32,7 @@ public final class MobEvents {
     private static final String ALL = "events_enabled";
     private static final String PATROLS = "minecraft:pillager_patrols_event";
     private static final String TRADER = "minecraft:wandering_trader_event";
-    private static final String DRAGON = "minecraft:ender_dragon_event";
+    public static final String DRAGON = "minecraft:ender_dragon_event";
 
     private static final Map<String, Boolean> SET = new LinkedHashMap<>();
 
@@ -53,9 +53,9 @@ public final class MobEvents {
         SET.putIfAbsent(DRAGON, true);
     }
 
-    /** Whether the End's fight may make a dragon where it finds none. */
-    public static boolean dragonSpawns() {
-        return SET.getOrDefault(ALL, true) && SET.getOrDefault(DRAGON, true);
+    /** An event `/mobevent` does not name is on while `events_enabled` is. */
+    public static boolean isOn(String event) {
+        return SET.getOrDefault(ALL, true) && SET.getOrDefault(event, true);
     }
 
     public static void registerCommand(CommandDispatcher<CommandSourceStack> dispatcher) {

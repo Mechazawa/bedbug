@@ -19,7 +19,7 @@ import at.ioexception.mcaddon.pack.BedrockPack;
 import at.ioexception.mcaddon.platform.Platform;
 import at.ioexception.mcaddon.registry.AddonBrewing;
 import at.ioexception.mcaddon.registry.AddonEntities;
-import at.ioexception.mcaddon.registry.RecipePriorities;
+import at.ioexception.mcaddon.registry.RecipeRules;
 import at.ioexception.mcaddon.util.Json;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
@@ -833,34 +833,34 @@ public final class PackConverter {
      * the one block it belongs to.
      */
     private static void writeRecipes(Path root, List<RecipeDefinition> recipes) throws IOException {
-        JsonObject priorities = new JsonObject();
+        JsonObject rules = new JsonObject();
         for (RecipeDefinition recipe : recipes) {
             switch (recipe.kind()) {
-                case SHAPED -> writeRecipe(root, recipe, "", shaped(recipe), priorities);
+                case SHAPED -> writeRecipe(root, recipe, "", shaped(recipe), rules);
                 case SHAPELESS -> writeRecipe(root, recipe, "",
                     recipe.tags().contains("stonecutter") ? stonecutting(recipe) : shapeless(recipe),
-                    priorities);
+                    rules);
                 case FURNACE -> {
                     for (Map.Entry<String, String> cooker : cookers(recipe).entrySet()) {
                         writeRecipe(root, recipe, cooker.getKey(), cooking(recipe, cooker.getValue()),
-                            priorities);
+                            rules);
                     }
                 }
                 case SMITHING_TRANSFORM -> writeRecipe(root, recipe, "", smithingTransform(recipe),
-                    priorities);
+                    rules);
                 case SMITHING_TRIM -> {
                     JsonObject json = smithingTrim(recipe);
-                    if (json != null) writeRecipe(root, recipe, "", json, priorities);
+                    if (json != null) writeRecipe(root, recipe, "", json, rules);
                 }
                 default -> { }
             }
             reportStations(recipe);
         }
-        if (!priorities.isEmpty()) write(root.resolve(RecipePriorities.FILE), priorities);
+        if (!rules.isEmpty()) write(root.resolve(RecipeRules.FILE), rules);
     }
 
     private static void writeRecipe(Path root, RecipeDefinition recipe, String suffix, JsonObject json,
-        JsonObject priorities) throws IOException {
+        JsonObject rules) throws IOException {
         if (recipe.group() != null) json.addProperty("group", recipe.group());
         if (recipe.alwaysUnlocked()) json.addProperty("show_notification", false);
 
@@ -868,9 +868,8 @@ public final class PackConverter {
         Path data = root.resolve("data").resolve(id.namespace());
         write(data.resolve(dataDirectory("recipe")).resolve(id.path() + suffix + ".json"), json);
 
-        if (recipe.priority() != 0) {
-            priorities.addProperty(id.namespace() + ":" + id.path() + suffix, recipe.priority());
-        }
+        RecipeRules.Rule rule = new RecipeRules.Rule(recipe.priority(), recipe.mirrors());
+        if (!rule.equals(RecipeRules.Rule.DEFAULT)) rules.add(id.namespace() + ":" + id.path() + suffix, rule.json());
 
         if (recipe.unlock().isEmpty() && !recipe.alwaysUnlocked()) return;
         write(data.resolve(dataDirectory("advancement")).resolve("recipes")

@@ -28,6 +28,8 @@
     "PlayerListLimitMixin",
     "DragonFightMixin",
     "RecipeRewardMixin",
+    "ShapedRecipeAccessor",
+    "ShapedRecipeMirrorMixin",
     "RespawnBlockMixin",
     "RespawnAnchorMixin",
     "BiomeSeedAccessor",

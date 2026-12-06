@@ -2574,6 +2574,28 @@ is the item repairing another in an item's `repair_amount`, which `item.Repairab
 up `tp:settled` over two wisps through `->` inside `for_each` and count them through
 `combine_entities`; `MolangTest` runs Mojang's struct examples against stub entities.
 
+## Spawn rule conditions
+
+`SpawnRuleDefinition.Condition` answers every condition Java's natural spawner asks at a spot, in
+`AddonEntity.checkSpawnRules`. `SpawnRuleGameTests` asks `tp:idler`'s rule, whose four conditions
+stand on four kinds of command block and whose biome filter matches no biome. Mojang publishes the
+fields with one line each and the Bedrock wiki adds nothing, so these are decided here:
+
+- `minecraft:permute_type` is drawn once for each entity the spawner places, so a herd can mix.
+  An entry with no `entity_type` keeps the entity. A drawn type is created, finalised as a natural
+  spawn and added at the spot, and the entity the spawner tried is refused. `name<event>` raises
+  that event in place of `minecraft:spawn_event`. `min_guaranteed` is reported: no vanilla rule
+  states it, and Java's spawner keeps no herd to count against.
+- `minecraft:mob_event_filter` holds while `MobEvents.isOn` its event. An event `/mobevent` does not
+  know is on while `events_enabled` is.
+- `minecraft:player_in_village_filter` follows the Minecraft Wiki's patrol page, which says
+  Bedrock's patrols spawn more than 48 blocks off while the player is in a village. The spot is
+  refused within `distance` of any player for whom `ServerLevel.isCloseToVillage` holds at one
+  section plus `village_border_tolerance` (default 10) in sections, rounded up. Java's village is
+  the sections around claimed beds, bells and job sites.
+- `minecraft:is_experimental` stays reported. It has no published fields, and Java has no Bedrock
+  experiment toggle to ask.
+
 ## Bedrock features
 
 A pack's `features/` become configured features and its `feature_rules/` placed features, in
@@ -3017,6 +3039,22 @@ redirects the neighbour's `isFaceSturdy(side)` call inside a pane's `getStateFor
 `updateShape`, the only place a pane knows the side. `tp:pillar` carries the rule and
 `aConnectionRuleNamesTheSidesNeighboursReach` reads fence, bars and wall back.
 
+`only_fences` is answered in the same two places, with the fence, wall or pane asking as
+`Connections.admits` the asker. Mojang's documentation says it admits every vanilla fence but the
+nether brick one, which is Java's `minecraft:wooden_fences` tag; a wall and a pane are refused.
+`tp:paling` carries it and `aConnectionRuleForFencesAdmitsOnlyWoodenFences` reads it back.
+
+## Stair support
+
+`minecraft:support` `stair` is `BlockComponents.Support.STAIR`, the support shape of a Java stair:
+a half block slab and a quarter raised on one side. Mojang documents only the name. Decided here:
+the quarter stands on the side `minecraft:cardinal_direction` names, as a Java stair placed by a
+player facing that way stands; `minecraft:vertical_half` `top` turns it upside down; a block with
+neither trait is raised to the north and stands on its slab. The shape answers Java's
+`getBlockSupportShape`, so it decides what rests on each face and leaves the collision box alone.
+`tp:step` carries it and `aStairSupportFollowsItsDirectionAndHalf` reads every face of its eight
+states back.
+
 ## Block tags
 
 A block's tags are its `minecraft:tags` list and every `tag:<name>` component, the form packs wrote
@@ -3025,14 +3063,23 @@ the component. Both become Java block tags in the converted data pack, a bare na
 `minecraft:`, so a descriptor's `q.any_tag`, the block tag queries and a filter ask Java's tag.
 `PackGameTests.aBlocksTagComponentsAreItsTags` reads `tp:pillar`'s two back.
 
-## Recipe unlock context and priority
+## Recipe unlock context, priority and symmetry
 
 `AlwaysUnlocked` adds a `minecraft:tick` criterion to the recipe's unlock advancement, which grants
 the recipe on a player's first tick. Mojang publishes nothing on `priority`: the rule used is that a
-lower number wins and a missing one is 0. The converter writes the non-zero ones to
-`mcaddon_recipe_priorities.json` in the converted root, `RecipePriorities` reads those of the active
-set, and `RecipePriorityMixin` stable-sorts `RecipeMap.getRecipesFor` (the one call every version's
-recipe lookup goes through) by them, so only recipes that already match are reordered.
+lower number wins and a missing one is 0. The converter writes each recipe stating a priority other
+than 0, or `assume_symmetry` false, to `mcaddon_recipe_rules.json` in the converted root, and
+`RecipeRules` reads those of the active set. `RecipePriorityMixin` stable-sorts
+`RecipeMap.getRecipesFor` (the one call every version's recipe lookup goes through) by priority, so
+only recipes that already match are reordered.
+
+`assume_symmetry` defaults to true, as Mojang's shaped recipe page says. Java's
+`ShapedRecipePattern.matches` tries a pattern's mirror image first unless the pattern is
+symmetrical, and holds no switch for it, so `RecipeRules.collect` finds the patterns of the recipes
+stating false as the server starts and after every data reload, and `ShapedRecipeMirrorMixin`
+refuses the mirrored try for those. The pattern is the place, because `RecipeManager.getRecipeFor`
+asks a player's last recipe directly and passes `getRecipesFor` by. `tp:zig` and `tp:zag` are the
+documentation's own pair, and `aRecipeNotAssumingSymmetryMatchesOnlyItsOwnHand` crafts both.
 
 ## Walking goals
 

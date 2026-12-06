@@ -3800,11 +3800,39 @@ public class AddonEntity extends PathfinderMob
         for (SpawnRuleDefinition.Condition condition : conditions) {
             if (!condition.allows(level(), blockPosition(), getType())) continue;
 
-            spawnRuleEvent = condition.spawnEvent();
+            SpawnRuleDefinition.Permutation permutation = condition.permute(getRandom());
+            EntityType<?> becomes = permutation == null || permutation.type() == null
+                ? getType() : AddonEntities.typeOf(permutation.type());
+            String event = permutation == null || permutation.event() == null
+                ? condition.spawnEvent() : permutation.event();
+            if (becomes != getType()) {
+                spawnInstead(becomes, event, condition.persistent());
+                return false;
+            }
+            spawnRuleEvent = event;
             if (condition.persistent()) setPersistenceRequired();
             return true;
         }
         return conditions.isEmpty();
+    }
+
+    /** A spawn rule's `minecraft:permute_type` drew another type, which takes this entity's place. */
+    private void spawnInstead(EntityType<?> type, String event, boolean persistent) {
+        if (type == null || !(level() instanceof net.minecraft.server.level.ServerLevel level)) return;
+
+        net.minecraft.world.entity.Entity spawned =
+            type.create(level, net.minecraft.world.entity.EntitySpawnReason.NATURAL);
+        if (spawned == null) return;
+
+        Platform.placeAt(spawned, getX(), getY(), getZ(), getYRot(), 0);
+        if (spawned instanceof net.minecraft.world.entity.Mob mob) {
+            mob.finalizeSpawn(level, level.getCurrentDifficultyAt(blockPosition()),
+                net.minecraft.world.entity.EntitySpawnReason.NATURAL, null);
+            if (persistent) mob.setPersistenceRequired();
+        }
+        if (level.addFreshEntity(spawned) && event != null) {
+            EntityEvents.trigger(spawned, event, null, ServerHooks.state());
+        }
     }
 
     /**

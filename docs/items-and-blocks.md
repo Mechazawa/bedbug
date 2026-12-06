@@ -61,8 +61,10 @@ condition is checked against the block in the world.
 ### Neighbours
 
 - A chest under the block opens when the block allows it.
-- A block that accepts no connections gets no fence, wall or pane connection.
-- A block with fence support carries what rests on it like a fence post.
+- A block that accepts no connections gets no fence, wall or pane connection. One that accepts only
+  fences joins wooden fences and nothing else.
+- A block with fence support carries what rests on it like a fence post. One with stair support
+  carries it like a stair, turned by its direction and half.
 - A block that obstructs rain stops it, and collects snow on top if it asks to.
 
 ## Records
@@ -83,6 +85,7 @@ Shaped, shapeless, furnace, smithing transform, smithing trim and brewing.
   book. The `AlwaysUnlocked` context gives the recipe to every player on their first tick.
 - When several recipes match one crafting grid, the one with the lowest `priority` number crafts. A
   recipe that states none has 0, the same as the game's own recipes.
+- A shaped recipe also matches its mirror image, unless it states `assume_symmetry` false.
 - Brewing: a mix (one potion to another over a reagent) and a container recipe (one bottle to
   another) work at an ordinary brewing stand. A pack's own bottle is a valid container. On 26.3,
   where brewing is a recipe type, a mix reaches the game's three bottles and the bottles its own
@@ -153,7 +156,6 @@ colours. Forty families are mapped. This works for `set_data`, `random_aux_value
 - A data value with no family keeps the id and is reported. A family member this version has no item
   for empties that one loot entry.
 - `minecraft:stacked_by_data` changes nothing. Java stacks by id already.
-- A recipe's `assume_symmetry` is reported. Java always mirrors shaped patterns.
 - An unlock that names a game event other than `AlwaysUnlocked` (standing in water, a full
   inventory) is reported.
 - `recipe_material_reduction` (Education Edition material reducer).
@@ -161,6 +163,7 @@ colours. Forty families are mapped. This works for `set_data`, `random_aux_value
   Java's existing patterns apply. Other templates are reported.
 - `enchant_book_for_trading` in a loot table: the book is enchanted and the four cost fields are
   reported.
-- `minecraft:support` stair shape, `minecraft:connection_rule` `only_fences`, and `snowlogging` are reported. The rest of each component works.
+- `snowlogging` in `minecraft:precipitation_interactions` is reported. Java holds one block in a
+  space, so snow cannot share it with the pack's block. The rest of the component works.
 - `item_display_transforms`: the `embedded` context, rotation and scale pivots and `fit_to_frame`
   are reported.

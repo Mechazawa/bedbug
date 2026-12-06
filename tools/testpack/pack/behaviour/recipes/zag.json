@@ -1,0 +1,24 @@
+{
+  "format_version": "1.20.0",
+  "minecraft:recipe_shaped": {
+    "description": {
+      "identifier": "tp:zag"
+    },
+    "tags": ["crafting_table"],
+    "assume_symmetry": false,
+    "pattern": [
+      "DS"
+    ],
+    "key": {
+      "S": {
+        "item": "minecraft:stick"
+      },
+      "D": {
+        "item": "tp:dust"
+      }
+    },
+    "result": {
+      "item": "tp:berry"
+    }
+  }
+}

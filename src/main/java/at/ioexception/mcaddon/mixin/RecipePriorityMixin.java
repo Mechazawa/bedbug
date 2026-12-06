@@ -1,6 +1,6 @@
 package at.ioexception.mcaddon.mixin;
 
-import at.ioexception.mcaddon.registry.RecipePriorities;
+import at.ioexception.mcaddon.registry.RecipeRules;
 import com.llamalad7.mixinextras.injector.ModifyReturnValue;
 import net.minecraft.world.item.crafting.Recipe;
 import net.minecraft.world.item.crafting.RecipeHolder;
@@ -14,6 +14,6 @@ import java.util.stream.Stream;
 public abstract class RecipePriorityMixin {
     @ModifyReturnValue(method = "getRecipesFor", at = @At("RETURN"))
     private <T extends Recipe<?>> Stream<RecipeHolder<T>> mcaddon$byPriority(Stream<RecipeHolder<T>> matches) {
-        return RecipePriorities.sorted(matches);
+        return RecipeRules.sorted(matches);
     }
 }

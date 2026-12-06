@@ -1,0 +1,36 @@
+{
+  "format_version": "1.11.0",
+  "minecraft:spawn_rules": {
+    "description": {
+      "identifier": "tp:idler",
+      "population_control": "monster"
+    },
+    "conditions": [
+      {
+        "minecraft:spawns_on_block_filter": "minecraft:command_block",
+        "minecraft:permute_type": [
+          { "weight": 0 },
+          { "weight": 1, "entity_type": "minecraft:pig" }
+        ],
+        "minecraft:biome_filter": { "all_of": [ { "test": "has_biome_tag", "value": "overworld" }, { "test": "has_biome_tag", "operator": "!=", "value": "overworld" } ] }
+      },
+      {
+        "minecraft:spawns_on_block_filter": "minecraft:chain_command_block",
+        "minecraft:permute_type": [
+          { "weight": 1, "entity_type": "tp:idler<tp:idler_make_sitting>" }
+        ],
+        "minecraft:biome_filter": { "all_of": [ { "test": "has_biome_tag", "value": "overworld" }, { "test": "has_biome_tag", "operator": "!=", "value": "overworld" } ] }
+      },
+      {
+        "minecraft:spawns_on_block_filter": "minecraft:repeating_command_block",
+        "minecraft:mob_event_filter": { "event": "minecraft:wandering_trader_event" },
+        "minecraft:biome_filter": { "all_of": [ { "test": "has_biome_tag", "value": "overworld" }, { "test": "has_biome_tag", "operator": "!=", "value": "overworld" } ] }
+      },
+      {
+        "minecraft:spawns_on_block_filter": "minecraft:structure_block",
+        "minecraft:player_in_village_filter": { "distance": 48, "village_border_tolerance": 10 },
+        "minecraft:biome_filter": { "all_of": [ { "test": "has_biome_tag", "value": "overworld" }, { "test": "has_biome_tag", "operator": "!=", "value": "overworld" } ] }
+      }
+    ]
+  }
+}

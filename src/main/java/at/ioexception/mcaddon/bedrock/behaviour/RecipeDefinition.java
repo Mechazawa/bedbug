@@ -28,7 +28,7 @@ import java.util.Set;
 public record RecipeDefinition(String identifier, Kind kind, List<String> pattern,
     Map<String, String> key, List<Ingredient> ingredients, String result, int resultCount,
     String group, List<String> tags, Smithing smithing, List<String> unlock, boolean alwaysUnlocked,
-    int priority, Brewing brewing) {
+    int priority, Brewing brewing, boolean mirrors) {
 
     public enum Kind {
         SHAPED, SHAPELESS, FURNACE, SMITHING_TRANSFORM, SMITHING_TRIM,
@@ -65,8 +65,8 @@ public record RecipeDefinition(String identifier, Kind kind, List<String> patter
      * Every field of a recipe body this reads, qualified by the kind carrying it.
      *
      * A field Java has no place for counts here once it is read, because reading it is what lets
-     * `/mcaddon entities` name it: `assume_symmetry`, an unlock stated as a context other than
-     * `AlwaysUnlocked` and every data value beside an item are each reported rather than converted.
+     * `/mcaddon entities` name it: an unlock stated as a context other than `AlwaysUnlocked` and
+     * every data value beside an item are each reported rather than converted.
      */
     private static final Set<String> HANDLES = Set.of(
         "shaped.description", "shaped.description.identifier", "shaped.pattern", "shaped.key",
@@ -96,9 +96,6 @@ public record RecipeDefinition(String identifier, Kind kind, List<String> patter
         "brewing_container.description", "brewing_container.description.identifier",
         "brewing_container.input", "brewing_container.reagent", "brewing_container.output",
         "brewing_container.tags");
-
-    /** The fields Java's own recipe has no place for, each reported once a pack writes one. */
-    private static final List<String> REPORTED = List.of("assume_symmetry");
 
     private static final String ALWAYS_UNLOCKED = "AlwaysUnlocked";
 
@@ -143,11 +140,6 @@ public record RecipeDefinition(String identifier, Kind kind, List<String> patter
             String identifier = description == null ? null : Json.text(description, "identifier", null);
             if (identifier == null) return null;
 
-            // Java mirrors a shaped pattern whatever the recipe says about its symmetry.
-            String name = section.substring("minecraft:recipe_".length());
-            REPORTED.stream().filter(body::has)
-                .forEach(field -> AddonEntities.unsupported("recipe field " + name + "." + field));
-
             return build(kind, identifier, body);
         }
         return null;
@@ -161,7 +153,7 @@ public record RecipeDefinition(String identifier, Kind kind, List<String> patter
         if (kind.brews()) {
             return new RecipeDefinition(identifier, kind, List.of(), Map.of(), List.of(), null, 1,
                 null, tags, null, List.of(), false, 0, new Brewing(Json.text(body, "input", null),
-                    Json.text(body, "reagent", null), Json.text(body, "output", null)));
+                    Json.text(body, "reagent", null), Json.text(body, "output", null)), true);
         }
 
         List<String> pattern = new ArrayList<>();
@@ -204,7 +196,8 @@ public record RecipeDefinition(String identifier, Kind kind, List<String> patter
 
         RecipeDefinition recipe = new RecipeDefinition(identifier, kind, pattern, key, ingredients, result,
             count(output), Json.text(body, "group", null), tags, smithing, unlock(body),
-            alwaysUnlocked(body), (int) Json.number(body, "priority", 0), null);
+            alwaysUnlocked(body), (int) Json.number(body, "priority", 0), null,
+            Json.bool(body, "assume_symmetry", true));
         return recipe.complete() ? recipe : null;
     }
 

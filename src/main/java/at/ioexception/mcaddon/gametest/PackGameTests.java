@@ -640,6 +640,31 @@ public final class PackGameTests {
     }
 
     /**
+     * `tp:zig` and `tp:zag` are mirror images stating `assume_symmetry` false, so each grid crafts
+     * its own recipe and neither matches the other's grid, as Mojang's documentation example has it.
+     */
+    @GameTest()
+    public void aRecipeNotAssumingSymmetryMatchesOnlyItsOwnHand(GameTestHelper helper) {
+        Item dust = BuiltInRegistries.ITEM.getOptional(Platform.id("tp", "dust")).orElse(null);
+        if (dust == null) {
+            helper.succeed();
+            return;
+        }
+
+        ServerLevel level = helper.getLevel();
+        for (boolean stickFirst : new boolean[] {true, false}) {
+            List<ItemStack> row = stickFirst ? List.of(new ItemStack(Items.STICK), new ItemStack(dust))
+                : List.of(new ItemStack(dust), new ItemStack(Items.STICK));
+            String expected = stickFirst ? "tp:zig" : "tp:zag";
+            String crafted = level.getServer().getRecipeManager()
+                .getRecipeFor(RecipeType.CRAFTING, CraftingInput.of(2, 1, row), level)
+                .map(holder -> Platform.idOf(holder.id()).toString()).orElse("nothing");
+            helper.assertTrue(crafted.equals(expected), "A grid for " + expected + " crafted " + crafted + ".");
+        }
+        helper.succeed();
+    }
+
+    /**
      * A recipe unlocked by the `AlwaysUnlocked` context is in every player's book from the start.
      *
      * The converted advancement waits on the tick trigger, so one tick of a player is all it takes,
@@ -721,6 +746,72 @@ public final class PackGameTests {
                 level.setBlockAndUpdate(middle.relative(side), Blocks.AIR.defaultBlockState());
             }
             level.setBlockAndUpdate(middle, Blocks.AIR.defaultBlockState());
+        }
+        helper.succeed();
+    }
+
+    /**
+     * `only_fences` lets a wooden fence reach `tp:paling` and keeps a nether brick fence, a pane
+     * and a wall away, as Mojang's documentation says.
+     */
+    @GameTest()
+    public void aConnectionRuleForFencesAdmitsOnlyWoodenFences(GameTestHelper helper) {
+        Block paling = BuiltInRegistries.BLOCK.getOptional(Platform.id("tp", "paling")).orElse(null);
+        if (paling == null) {
+            helper.succeed();
+            return;
+        }
+
+        ServerLevel level = helper.getLevel();
+        BlockPos middle = helper.absolutePos(STAND);
+        for (Block reaching : List.of(Blocks.OAK_FENCE, Blocks.NETHER_BRICK_FENCE, Blocks.IRON_BARS,
+            Blocks.COBBLESTONE_WALL)) {
+            level.setBlockAndUpdate(middle, Blocks.AIR.defaultBlockState());
+            level.setBlockAndUpdate(middle.north(), reaching.defaultBlockState());
+            level.setBlockAndUpdate(middle, paling.defaultBlockState());
+            BlockState neighbour = level.getBlockState(middle.north());
+            boolean reached = reaching == Blocks.COBBLESTONE_WALL
+                ? neighbour.getValue(WALL_SIDES.get(Direction.SOUTH)) != WallSide.NONE
+                : neighbour.getValue(ARMS.get(Direction.SOUTH));
+            helper.assertTrue(reached == (reaching == Blocks.OAK_FENCE), "A " + reaching.getName().getString()
+                + (reached ? " joined" : " stayed away from") + " tp:paling.");
+        }
+        helper.succeed();
+    }
+
+    /**
+     * `tp:step`'s stair support is full on the side `minecraft:cardinal_direction` names and on the
+     * face of its slab, and turned upside down in the `minecraft:vertical_half` `top` half.
+     */
+    @GameTest()
+    public void aStairSupportFollowsItsDirectionAndHalf(GameTestHelper helper) {
+        Block step = BuiltInRegistries.BLOCK.getOptional(Platform.id("tp", "step")).orElse(null);
+        if (step == null) {
+            helper.succeed();
+            return;
+        }
+
+        ServerLevel level = helper.getLevel();
+        BlockPos middle = helper.absolutePos(STAND);
+        IntegerProperty cardinal =
+            (IntegerProperty) step.getStateDefinition().getProperty("minecraft_cardinal_direction");
+        IntegerProperty half = (IntegerProperty) step.getStateDefinition().getProperty("minecraft_vertical_half");
+        // The traits list north, south, east and west, then bottom and top.
+        List<Direction> sides = List.of(Direction.NORTH, Direction.SOUTH, Direction.EAST, Direction.WEST);
+        for (int top = 0; top < 2; top++) {
+            for (Direction raised : sides) {
+                BlockState state = step.defaultBlockState()
+                    .setValue(cardinal, sides.indexOf(raised))
+                    .setValue(half, top);
+                level.setBlockAndUpdate(middle, state);
+                Direction slab = top == 1 ? Direction.UP : Direction.DOWN;
+                for (Direction face : Direction.values()) {
+                    boolean full = face == raised || face == slab;
+                    helper.assertTrue(state.isFaceSturdy(level, middle, face) == full, "tp:step raised to the "
+                        + raised.getName() + (top == 1 ? " upside down" : "") + " is "
+                        + (full ? "not " : "") + "sturdy on its " + face.getName() + " face.");
+                }
+            }
         }
         helper.succeed();
     }
