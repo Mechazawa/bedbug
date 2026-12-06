@@ -492,7 +492,7 @@ public final class RoamGoalGameTests {
                 arrivedAt[0] = homing.position().distanceTo(home);
             }
             helper.assertTrue(homebody.position().distanceTo(away) < STILL,
-                ROAMER + " starts for home once in a hundred thousand ticks and set off at once.");
+                ROAMER + " starts for home once in a billion ticks and set off at once.");
         });
         helper.runAfterDelay(WALK_TICKS - 10, () -> {
             helper.assertTrue(arrivedAt[0] >= 0, ROAMER + " walks home and never raised on_home.");

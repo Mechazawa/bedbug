@@ -179,7 +179,7 @@
         "minecraft:behavior.go_home": {
           "priority": 0,
           "speed_multiplier": 1,
-          "interval": 100000,
+          "interval": 1000000000,
           "goal_radius": 2
         }
       },

@@ -208,6 +208,13 @@ These are the checks it runs, and what each one catches:
     it was picked up into the empty hand ten ticks after it dropped, which reset the cooldown about
     five ticks before the swing, and `attackEntity` answered false about one run in a hundred. The
     swing now comes 45 ticks after the break.
+  - **A random draw can be right and the test still lose.** `go_home` asks `nextInt(reducedTickDelay(interval))`,
+    so an interval of 100000 is a draw of 1 in 50001 every second tick, about 1 failure in 600 runs of a
+    160 tick test that asserts the roamer stays put. The test pack's homebody states an interval of a
+    billion. `aSlimeTurnComesEverySecond...` spotted a turn by a facing change over 0.01 degrees, and a
+    turn within that of zero (1 in 1000 per turn, a few turns a run) read as a missed one, a gap of 40
+    ticks. It compares the facing exactly now. Check a test's detection threshold against the random
+    range it measures, not only the goal's timing.
   - **A mock player is a real player to every test beside it.** `makeMockServerPlayerInLevel` adds
     the player to the level, so a tempt, a look or a follow reaching past the structure sees the
     players of the tests beside it. A snowball held next door drew `aFloatTemptReachesAndStopsAsFarAsItsPackSays`'s
