@@ -56,7 +56,7 @@ function openHandbook(player) {
         .button("Put the book away", () => form.close(), { visible: secondPage })
         .closeButton();
 
-    form.show().then(reason => player.addTag("tp:handbook_" + reason));
+    form.show().then(reason => { if (player.isValid) player.addTag("tp:handbook_" + reason); });
 }
 
 const LEDGER_ENTRIES = 40;
@@ -128,7 +128,7 @@ function readTheBlock(player, message) {
 system.beforeEvents.startup.subscribe(event => {
     event.blockComponentRegistry.registerCustomComponent("tp:tapped", {
         onPlayerInteract(interaction) {
-            interaction.player?.addTag("tp:tapped");
+            if (interaction.player?.isValid) interaction.player.addTag("tp:tapped");
         },
     });
 });
@@ -184,7 +184,7 @@ const WARES = 800;
 function openCatalogue(player) {
     const catalogue = new ActionFormData().title("Catalogue");
     for (let ware = 1; ware <= WARES; ware++) catalogue.button("Ware " + ware + " of the catalogue");
-    catalogue.show(player).then(response => player.addTag("tp:catalogue_" + response.selection));
+    catalogue.show(player).then(response => { if (player.isValid) player.addTag("tp:catalogue_" + response.selection); });
 }
 
 // Six tiles in an action form. A title starting with "tp_tiles:" is one the resource pack's
@@ -195,7 +195,7 @@ function openTiles(player, message) {
         .title(message === "plain" ? "Plain tiles" : "tp_tiles:Tiles")
         .body("Pick a tile");
     for (let tile = 1; tile <= 6; tile++) tiles.button("Tile " + tile, "textures/items/berry");
-    tiles.show(player).then(response => player.addTag("tp:tiles_" + response.selection));
+    tiles.show(player).then(response => { if (player.isValid) player.addTag("tp:tiles_" + response.selection); });
 }
 
 // Forms whose controls carry hover text, written in each generation: a 1.x ModalFormData with a
@@ -642,12 +642,13 @@ world.afterEvents.entitySpawn.subscribe(({ entity, cause }) => {
 });
 
 world.afterEvents.entityLoad.subscribe(({ entity }) => {
+    if (!entity.isValid) return;
     if (entity.typeId === "minecraft:cow") entity.addTag("tp:cow_load_seen");
 });
 
 // Of each pair, only the listener asking for a villager may hear one being hurt.
 function tagWhenHurt(signal, tag, options) {
-    signal.subscribe(({ hurtEntity }) => system.run(() => hurtEntity.addTag(tag)), options);
+    signal.subscribe(({ hurtEntity }) => system.run(() => { if (hurtEntity.isValid) hurtEntity.addTag(tag); }), options);
 }
 tagWhenHurt(world.afterEvents.entityHurt, "tp:hurt_as_villager", { entityTypes: [VILLAGER] });
 tagWhenHurt(world.afterEvents.entityHurt, "tp:hurt_as_zombie", { entityTypes: ["minecraft:zombie"] });
@@ -669,10 +670,11 @@ system.afterEvents.scriptEventReceive.subscribe(({ id }) => {
 // Only an iron sword is heard being picked up, and nobody may pick up a diamond one.
 world.beforeEvents.entityItemPickup.subscribe(({ entity, item }) => {
     const typeId = item.getComponent("minecraft:item").itemStack.typeId;
-    system.run(() => entity.addTag("tp:taking_" + typeId.slice("minecraft:".length)));
+    system.run(() => { if (entity.isValid) entity.addTag("tp:taking_" + typeId.slice("minecraft:".length)); });
 }, { itemFilter: { includeTypes: ["iron_sword"] } });
-world.afterEvents.entityItemPickup.subscribe(({ entity, items }) =>
-    entity.addTag("tp:took_" + items.map(stack => stack.typeId.slice("minecraft:".length) + "_" + stack.amount).join("+")),
+world.afterEvents.entityItemPickup.subscribe(({ entity, items }) => {
+    if (entity.isValid) entity.addTag("tp:took_" + items.map(stack => stack.typeId.slice("minecraft:".length) + "_" + stack.amount).join("+"));
+},
 { itemFilter: { includeTypes: ["minecraft:iron_sword"] } });
 world.beforeEvents.entityItemPickup.subscribe(event => {
     event.cancel = true;
@@ -681,7 +683,7 @@ world.beforeEvents.entityItemPickup.subscribe(event => {
 // A villager that takes a job raises the `minecraft:become_*` event its profession names, and a pack
 // dressing its own model for that job reads the profession, the biome and the face off it then.
 world.afterEvents.dataDrivenEntityTrigger.subscribe(({ entity, eventId }) => {
-    if (!eventId.startsWith("minecraft:become_")) return;
+    if (!eventId.startsWith("minecraft:become_") || !entity.isValid) return;
     entity.addTag("tp:" + eventId.slice("minecraft:".length));
     for (const component of ["variant", "mark_variant", "skin_id"]) {
         entity.addTag("tp:" + component + "_" + (entity.getComponent("minecraft:" + component)?.value ?? "none"));
@@ -694,6 +696,7 @@ const HEARD_EVENTS = ["spawn_from_village", "from_wandering_trader", "entity_tra
     "on_sheared"];
 world.afterEvents.dataDrivenEntityTrigger.subscribe(event => {
     const { entity, eventId } = event;
+    if (!entity.isValid) return;
     const name = eventId.replace("minecraft:", "");
     if (HEARD_EVENTS.includes(name)) entity.addTag("tp:heard_" + name);
     for (const modifier of event.getModifiers()) {
@@ -703,6 +706,7 @@ world.afterEvents.dataDrivenEntityTrigger.subscribe(event => {
 // A young mob of the game's own raises the event its `minecraft:ageable` names as it grows up, which is
 // how a pack drawing its own model of a villager learns to draw the adult. The rabbit names `grow_up`.
 world.afterEvents.dataDrivenEntityTrigger.subscribe(({ entity, eventId }) => {
+    if (!entity.isValid) return;
     entity.addTag("tp:heard_" + eventId.replace("minecraft:", ""));
     if (entity.getComponent("minecraft:is_baby") === undefined) entity.addTag("tp:grown_when_heard");
 }, { eventTypes: ["minecraft:ageable_grow_up", "grow_up"] });
@@ -756,7 +760,7 @@ system.runInterval(() => {
 system.beforeEvents.startup.subscribe(event => {
     event.itemComponentRegistry.registerCustomComponent("tp:counting", {
         onUse(use, { params }) {
-            use.source.addTag("tp:counted_" + params.step);
+            if (use.source.isValid) use.source.addTag("tp:counted_" + params.step);
         },
     });
 });
@@ -766,11 +770,11 @@ world.beforeEvents.entityTamed.subscribe(event => {
 });
 
 world.afterEvents.entityTamed.subscribe(event => {
-    if (event.tamingEntity.typeId === "minecraft:player") event.entity.addTag("tp:tamed_by_a_player");
+    if (event.entity.isValid && event.tamingEntity.typeId === "minecraft:player") event.entity.addTag("tp:tamed_by_a_player");
 });
 
-world.afterEvents.entityStartSneaking.subscribe(event => event.entity.addTag("tp:crouched"));
-world.afterEvents.entityStopSneaking.subscribe(event => event.entity.addTag("tp:stood_up"));
+world.afterEvents.entityStartSneaking.subscribe(event => { if (event.entity.isValid) event.entity.addTag("tp:crouched"); });
+world.afterEvents.entityStopSneaking.subscribe(event => { if (event.entity.isValid) event.entity.addTag("tp:stood_up"); });
 
 // Two tests of this pack's own, which `/gametest runthis` and `runsetuntilfail` run. The first passes
 // wherever the hut is built. The second passes the first time it runs and fails every time after,
