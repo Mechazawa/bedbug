@@ -41,7 +41,7 @@ public final class Music {
 
     public static void registerCommand(CommandDispatcher<CommandSourceStack> dispatcher) {
         dispatcher.register(Commands.literal("music")
-            .requires(source -> Platform.allowedAt(source, 1))
+            .requires(Platform.requiring(1))
             .then(track("play"))
             .then(track("queue"))
             .then(Commands.literal("stop")

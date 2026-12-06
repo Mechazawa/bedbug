@@ -94,7 +94,7 @@ public final class PackCommand {
         }
 
         try {
-            int returned = Platform.runToEnd(read.parsed(), read.line());
+            int returned = Platform.runToEnd(read);
             if (heard.failure != null) report.declined(java, heard.failure);
             return returned;
         } catch (CommandSyntaxException declined) {
@@ -121,7 +121,7 @@ public final class PackCommand {
         }
 
         try {
-            Platform.runToEnd(read.parsed(), read.line());
+            Platform.runToEnd(read);
             return heard.failure != null ? new Said(true, true, heard.failure)
                 : new Said(true, false, heard.success == null ? "" : heard.success);
         } catch (CommandSyntaxException declined) {
@@ -163,10 +163,11 @@ public final class PackCommand {
         }
 
         if (tags != null) tags.tag(source.getServer());
-        return new Read(parsed, line, tags);
+        return new Read(parsed, source, line, tags);
     }
 
-    private record Read(ParseResults<CommandSourceStack> parsed, String line, SelectorTags tags)
+    private record Read(ParseResults<CommandSourceStack> parsed, CommandSourceStack source, String line,
+        SelectorTags tags)
         implements Platform.ReadLine {
         @Override
         public void finish() {

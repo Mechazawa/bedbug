@@ -635,7 +635,8 @@ public final class EntityQueries implements MolangEnvironment.Queries {
             case "actor_count" -> MolangValue.of(actorCount());
             case "total_emitter_count" -> MolangValue.of(drawn.emitterCount());
             case "total_particle_count" -> MolangValue.of(drawn.particleCount());
-            case "get_level_seed_based_fraction" -> MolangValue.of(seedFraction());
+            case "get_level_seed_based_fraction" ->
+                MolangValue.of(entity.level() == null ? 0 : LevelSeed.fraction(entity.level()));
             case "scoreboard" -> MolangValue.of(Platform.score(entity, text(arguments, 0)));
             case "all_tags" -> MolangValue.of(families(properties, arguments, true));
             case "any_tag" -> MolangValue.of(families(properties, arguments, false));
@@ -1103,20 +1104,6 @@ public final class EntityQueries implements MolangEnvironment.Queries {
 
     private PackManifest.Setting packSetting(String name) {
         return entity.level().isClientSide() ? PackSettings.onClient(name) : PackSettings.WORLD.of(name);
-    }
-
-    /**
-     * A number between nothing and one that is the same every time this world is opened.
-     *
-     * Nobody tells a client the seed the world was made from. What it does hold is the scrambled
-     * form of that seed the biomes are placed by, which is as fixed to one world as the seed is.
-     */
-    private double seedFraction() {
-        if (entity.level() == null) return 0;
-
-        long seed = ((at.ioexception.mcaddon.mixin.BiomeSeedAccessor) (Object)
-            entity.level().getBiomeManager()).mcaddon$biomeZoomSeed();
-        return (seed >>> 11) / (double) (1L << 53);
     }
 
     /**

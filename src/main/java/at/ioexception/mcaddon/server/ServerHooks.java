@@ -170,6 +170,7 @@ public final class ServerHooks {
             BedrockRules.joined(handler.player);
             WorldPackSettings.tell(handler.player);
             ServerIdentity.joined(handler.player);
+            at.ioexception.mcaddon.bedrock.entity.LevelSeed.joined(handler.player);
             playerJoined(handler.player);
         });
         // A connection is dropped on the thread reading it, and a script and the fog stacks belong

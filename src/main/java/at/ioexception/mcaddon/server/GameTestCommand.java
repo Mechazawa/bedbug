@@ -65,7 +65,7 @@ public final class GameTestCommand {
 
     public static void registerCommand(CommandDispatcher<CommandSourceStack> dispatcher) {
         dispatcher.register(Commands.literal("gametest")
-            .requires(source -> Platform.allowedAt(source, 1))
+            .requires(Platform.requiring(1))
             .then(Commands.literal("run")
                 .then(Commands.argument("testName", BasicString.basicString())
                     .suggests(GameTestCommand::testNames)

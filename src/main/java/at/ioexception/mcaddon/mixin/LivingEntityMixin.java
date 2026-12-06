@@ -58,6 +58,24 @@ public abstract class LivingEntityMixin {
         if (!self.level().isClientSide()) WorldEvents.healed(self, amount);
     }
 
+    //? if >=26.4 {
+    /*/^* Food, taming and the mobs that mend themselves heal through this, which never calls `heal`. ^/
+    @Inject(method = "healNaturally", at = @At("HEAD"), cancellable = true)
+    private void mcaddon$beforeNaturalHeal(float amount, CallbackInfo info) {
+        LivingEntity self = (LivingEntity) (Object) this;
+        if (self.level().isClientSide() || amount <= 0 || !self.canHealNaturally()) return;
+
+        if (WorldEvents.healRefused(self, amount)) info.cancel();
+    }
+
+    @Inject(method = "healNaturally", at = @At(value = "INVOKE",
+        target = "Lnet/minecraft/world/entity/LivingEntity;setHealth(F)V", shift = At.Shift.AFTER))
+    private void mcaddon$afterNaturalHeal(float amount, CallbackInfo info) {
+        LivingEntity self = (LivingEntity) (Object) this;
+        if (!self.level().isClientSide()) WorldEvents.healed(self, amount);
+    }
+    *///?}
+
     @Inject(method = "setHealth", at = @At("HEAD"))
     private void mcaddon$beforeHealth(float health, CallbackInfo info) {
         mcaddonHealthBefore = ((LivingEntity) (Object) this).getHealth();

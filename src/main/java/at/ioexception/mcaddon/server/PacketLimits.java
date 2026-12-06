@@ -70,7 +70,7 @@ public final class PacketLimits {
 
     public static void registerCommand(CommandDispatcher<CommandSourceStack> dispatcher) {
         dispatcher.register(Commands.literal("reloadpacketlimitconfig")
-            .requires(source -> Platform.allowedAt(source, 4))
+            .requires(Platform.requiring(4))
             .executes(PacketLimits::reload));
     }
 

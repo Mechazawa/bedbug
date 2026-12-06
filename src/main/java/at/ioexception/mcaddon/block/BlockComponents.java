@@ -18,7 +18,6 @@ import net.minecraft.world.level.BlockGetter;
 import net.minecraft.world.level.LevelReader;
 import net.minecraft.tags.BlockTags;
 import net.minecraft.world.level.block.Block;
-import net.minecraft.world.level.block.SoundType;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.block.state.properties.NoteBlockInstrument;
@@ -427,7 +426,7 @@ public record BlockComponents(VoxelShape collision, VoxelShape selection, int li
         BlockBehaviour.OffsetType offset = offsetType(components);
         if (offset != BlockBehaviour.OffsetType.NONE) properties = properties.offsetType(offset);
 
-        SoundType sound = BlockSounds.of(soundGroup(components, appearance));
+        var sound = BlockSounds.of(soundGroup(components, appearance));
         if (sound != null) properties = properties.sound(sound);
 
         NoteBlockInstrument instrument = instrument(components);

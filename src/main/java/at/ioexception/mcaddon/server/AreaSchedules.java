@@ -100,7 +100,7 @@ public final class AreaSchedules {
      */
     public static void registerCommand(CommandDispatcher<CommandSourceStack> dispatcher) {
         dispatcher.register(Commands.literal("schedule")
-            .requires(source -> Platform.allowedAt(source, 1))
+            .requires(Platform.requiring(1))
             .then(Commands.literal("on_area_loaded")
                 .then(Commands.literal("add")
                     .then(Commands.argument("from", BlockPosArgument.blockPos())

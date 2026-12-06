@@ -33,9 +33,9 @@ public final class FeatureRules {
         // Java's own `place` forms hang off this node too, so it asks for what Java's `place` asks for,
         // and Bedrock's own form asks for its higher level on top.
         dispatcher.register(Commands.literal("place")
-            .requires(source -> Platform.allowedAt(source, 1))
+            .requires(Platform.requiring(1))
             .then(Commands.literal("featurerule")
-                .requires(source -> Platform.allowedAt(source, 2))
+                .requires(Platform.requiring(2))
                 .then(Commands.argument("featurerule", IdentifierArgument.id())
                     .executes(command -> place(command, BlockPos.containing(command.getSource().getPosition())))
                     .then(Commands.argument("position", BlockPosArgument.blockPos())

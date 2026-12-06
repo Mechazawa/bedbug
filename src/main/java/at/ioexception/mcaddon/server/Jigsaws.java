@@ -9,7 +9,11 @@ import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.commands.arguments.IdentifierArgument;
+//? if >=26.4 {
+/*import net.minecraft.commands.arguments.ResourceArgument;
+*///?} else {
 import net.minecraft.commands.arguments.ResourceKeyArgument;
+//?}
 import net.minecraft.commands.arguments.coordinates.BlockPosArgument;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
@@ -30,9 +34,13 @@ public final class Jigsaws {
 
     public static void registerCommand(CommandDispatcher<CommandSourceStack> dispatcher) {
         dispatcher.register(Commands.literal("place")
-            .requires(source -> Platform.allowedAt(source, 1))
+            .requires(Platform.requiring(1))
             .then(Commands.literal("jigsaw")
+                //? if >=26.4 {
+                /*.then(Commands.argument("pool", ResourceArgument.resource(Registries.TEMPLATE_POOL))
+                *///?} else {
                 .then(Commands.argument("pool", ResourceKeyArgument.key(Registries.TEMPLATE_POOL))
+                //?}
                     .then(Commands.argument("target", IdentifierArgument.id())
                         .then(Commands.argument("max_depth", IntegerArgumentType.integer(1, 20))
                             .executes(command -> place(command, here(command), JigsawSettings.JAVA))
@@ -56,8 +64,13 @@ public final class Jigsaws {
 
     private static int place(CommandContext<CommandSourceStack> command, BlockPos at, JigsawSettings settings)
         throws CommandSyntaxException {
-        boolean placed = Platform.placeJigsaw(command.getSource().getLevel(),
-            ResourceKeyArgument.getStructureTemplatePool(command, "pool"), IdentifierArgument.getId(command, "target"),
+        //? if >=26.4 {
+        /*var pool = ResourceArgument.getStructureTemplatePool(command, "pool");
+        *///?} else {
+        var pool = ResourceKeyArgument.getStructureTemplatePool(command, "pool");
+        //?}
+        boolean placed = Platform.placeJigsaw(command.getSource().getLevel(), pool,
+            IdentifierArgument.getId(command, "target"),
             IntegerArgumentType.getInteger(command, "max_depth"), at, settings);
         if (!placed) {
             command.getSource().sendFailure(

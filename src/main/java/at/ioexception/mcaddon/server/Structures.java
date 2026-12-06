@@ -8,7 +8,11 @@ import com.mojang.brigadier.context.CommandContext;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
+//? if >=26.4 {
+/*import net.minecraft.commands.arguments.ResourceArgument;
+*///?} else {
 import net.minecraft.commands.arguments.ResourceKeyArgument;
+//?}
 import net.minecraft.commands.arguments.coordinates.BlockPosArgument;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.Registries;
@@ -30,19 +34,27 @@ public final class Structures {
 
     public static void registerCommand(CommandDispatcher<CommandSourceStack> dispatcher) {
         dispatcher.register(Commands.literal("place")
-            .requires(source -> Platform.allowedAt(source, 1))
+            .requires(Platform.requiring(1))
             .then(Commands.literal("structure")
+                //? if >=26.4 {
+                /*.then(Commands.argument("structure", ResourceArgument.resource(Registries.STRUCTURE))
+                *///?} else {
                 .then(Commands.argument("structure", ResourceKeyArgument.key(Registries.STRUCTURE))
+                //?}
                     .then(Commands.argument("pos", BlockPosArgument.blockPos())
                         .then(Commands.argument("ignoreStartHeight", BoolArgumentType.bool())
-                            .requires(source -> Platform.allowedAt(source, 2))
+                            .requires(Platform.requiring(2))
                             .executes(command -> place(command, JigsawSettings.BEDROCK))
                             .then(PlacementWords.keepJigsaws(Structures::place)))))));
     }
 
     private static int place(CommandContext<CommandSourceStack> command, JigsawSettings settings)
         throws CommandSyntaxException {
+        //? if >=26.4 {
+        /*var holder = ResourceArgument.getStructure(command, "structure");
+        *///?} else {
         var holder = ResourceKeyArgument.getStructure(command, "structure");
+        //?}
         BlockPos at = BlockPosArgument.getLoadedBlockPos(command, "pos");
         if (!(holder.value() instanceof JigsawStructure jigsaw)) {
             command.getSource().sendFailure(Component.literal(Platform.idOf(holder.key())

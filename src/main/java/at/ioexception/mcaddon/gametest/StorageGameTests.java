@@ -64,7 +64,11 @@ public final class StorageGameTests {
 
         ItemStack carried = new ItemStack(put, count);
         ItemStack held = new ItemStack(bag);
+        //? if >=26.4 {
+        /*Slot slot = new Slot(new SimpleContainer(held), 0, 0, 0, Slot.Section.CONTAINER);
+        *///?} else {
         Slot slot = new Slot(new SimpleContainer(held), 0, 0, 0);
+        //?}
         //? if >=1.21.2 {
         ClickAction putting = ClickAction.PRIMARY;
         //?} else {

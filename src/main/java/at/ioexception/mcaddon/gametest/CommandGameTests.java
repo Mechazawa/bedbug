@@ -358,9 +358,19 @@ public final class CommandGameTests {
 
     private static boolean readsAtTheRoot(GameTestHelper helper, net.minecraft.commands.CommandSourceStack source,
         String line) {
+        //? if >=26.4 {
+        /*try {
+            helper.getLevel().getServer().getCommands().parseBox()
+                .parse(line, net.minecraft.commands.ParseContext.of(source)).unpack();
+            return true;
+        } catch (com.mojang.brigadier.exceptions.CommandSyntaxException unread) {
+            return false;
+        }
+        *///?} else {
         com.mojang.brigadier.ParseResults<net.minecraft.commands.CommandSourceStack> parsed =
             helper.getLevel().getServer().getCommands().getDispatcher().parse(line, source);
         return parsed.getExceptions().isEmpty() && !parsed.getReader().canRead();
+        //?}
     }
 
     private static boolean reportedUnder(List<String> report, String heading, String prefix) {

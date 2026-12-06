@@ -94,13 +94,13 @@ public final class WebSockets {
 
     public static void registerCommand(CommandDispatcher<CommandSourceStack> dispatcher) {
         LiteralCommandNode<CommandSourceStack> wsserver = dispatcher.register(Commands.literal("wsserver")
-            .requires(source -> Platform.allowedAt(source, 2))
+            .requires(Platform.requiring(2))
             .then(Commands.argument("serverUri", StringArgumentType.greedyString())
                 .executes(command -> {
                     throw TYPED_ONLY.create();
                 })));
         dispatcher.register(Commands.literal("connect")
-            .requires(source -> Platform.allowedAt(source, 2))
+            .requires(Platform.requiring(2))
             .redirect(wsserver));
     }
 
