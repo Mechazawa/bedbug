@@ -131,7 +131,8 @@ class CameraPresetTest {
             CameraOrbit.DEFAULT, CameraTracking.DEFAULT), bare);
 
         CameraView moved = preset.view(
-            new CameraRequest(new Vec3(7, 8, 9), 30f, 40f, null, 1f, Easing.tryFrom("linear"), null, null, null, false));
+            new CameraRequest(new Vec3(7, 8, 9), 30f, 40f, null, 1f, Easing.tryFrom("linear"), null, null, null,
+                false));
         assertEquals(new Vec3(7, 8, 9), moved.position());
         assertEquals(30f, moved.xRot());
         assertEquals(40f, moved.yRot());
