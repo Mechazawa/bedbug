@@ -112,7 +112,7 @@ it is told. Run the censuses for current figures.
 - Worldgen on 1.20.1, and pack dimensions before 26.
 - Bedrock's own screens changed through `ui/` files. Forms, the HUD title and hiding HUD pieces work.
 - A simulated player in a game test cannot use build mode.
-- Education Edition content: chemistry, the material reducer, the camera item.
+- Education Edition content (chemistry, the material reducer, the camera item). It is out of scope.
 - Touch controls, the Bedrock Editor and marketplace commands.
 - Water, volumetric fog and scattering from Vibrant Visuals.
 - Normal, roughness and metalness maps need Iris or OptiFine with a labPBR shader pack.
