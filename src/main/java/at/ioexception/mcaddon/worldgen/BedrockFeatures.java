@@ -30,6 +30,7 @@ public final class BedrockFeatures {
     public static final String FOSSIL = McAddon.MOD_ID + ":fossil";
     public static final String TREE = McAddon.MOD_ID + ":tree";
     public static final String STRUCTURE_TEMPLATE = McAddon.MOD_ID + ":structure_template";
+    public static final String CAVE_CARVER = McAddon.MOD_ID + ":cave_carver";
 
     private BedrockFeatures() {
     }
@@ -52,6 +53,7 @@ public final class BedrockFeatures {
         Registry.register(BuiltInRegistries.FEATURE_TYPE, McAddon.id("tree"), TreeFeature.CODEC);
         Registry.register(BuiltInRegistries.FEATURE_TYPE, McAddon.id("structure_template"),
             StructureTemplateFeature.CODEC);
+        Registry.register(BuiltInRegistries.FEATURE_TYPE, McAddon.id("cave_carver"), CaveCarverFeature.CODEC);
         Registry.register(BuiltInRegistries.PLACEMENT_MODIFIER_TYPE, McAddon.id("scatter"), ScatterPlacement.CODEC);
         *///?} else {
         Registry.register(BuiltInRegistries.FEATURE, McAddon.id("scatter"),
@@ -80,6 +82,8 @@ public final class BedrockFeatures {
             new Placing<>(TreeFeature.CODEC.codec()));
         Registry.register(BuiltInRegistries.FEATURE, McAddon.id("structure_template"),
             new Placing<>(StructureTemplateFeature.CODEC.codec()));
+        Registry.register(BuiltInRegistries.FEATURE, McAddon.id("cave_carver"),
+            new Placing<>(CaveCarverFeature.CODEC.codec()));
         Registry.register(BuiltInRegistries.PLACEMENT_MODIFIER_TYPE, McAddon.id("scatter"), ScatterPlacement.TYPE);
         //?}
     }

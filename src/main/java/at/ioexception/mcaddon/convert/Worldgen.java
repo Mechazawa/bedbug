@@ -99,7 +99,12 @@ public final class Worldgen {
 
         Map<String, JsonObject> leaves = new LinkedHashMap<>();
         Map<String, JsonObject> composites = new LinkedHashMap<>();
+        Map<String, JsonObject> carvers = new LinkedHashMap<>();
         byIdentifier.forEach((id, feature) -> {
+            if (FeatureDefinition.CARVING.contains(feature.type())) {
+                carvers.put(id, typed(BedrockFeatures.CAVE_CARVER, carver(feature, id)));
+                return;
+            }
             JsonObject leaf = leaf(feature);
             if (leaf != null) {
                 leaves.put(id, leaf);
@@ -126,9 +131,21 @@ public final class Worldgen {
             }
         }
 
+        for (Map.Entry<String, JsonObject> carver : carvers.entrySet()) {
+            Names.Identifier at = Names.split(carver.getKey(), namespace);
+            write(fresh, path(root, at, Platform.featureDirectory()), carver.getValue());
+            write(fresh, path(root, at, "worldgen/placed_feature"), placed(carver.getKey(), new JsonArray()));
+        }
+
         for (FeatureRuleDefinition rule : rules) {
             String named = featureId(rule.placesFeature(), namespace);
-            if (!placeable.contains(named)) continue;
+            if (carvers.containsKey(named) && !rule.placementPass().equals("pregeneration_pass")) {
+                // Bedrock runs a carver in the pregeneration pass alone and does nothing with it in
+                // any other.
+                AddonEntities.unsupported("feature rule placing a carver in " + rule.placementPass());
+                continue;
+            }
+            if (!placeable.contains(named) && !carvers.containsKey(named)) continue;
 
             // The biome is asked once, at the surface over the chunk's corner, before the scatter
             // moves anywhere: a rule's heights are often below the surface, where Java may answer
@@ -356,6 +373,64 @@ public final class Worldgen {
             }
             default -> null;
         };
+    }
+
+    /**
+     * One of the three cave carvers, as a feature of this mod's own that carves the chunk it is placed
+     * in. The salt is the feature's own name, so two carvers a biome carries cut different caves.
+     */
+    private static JsonObject carver(FeatureDefinition feature, String id) {
+        JsonObject body = feature.body();
+        String kind = switch (feature.type()) {
+            case "minecraft:nether_cave_carver_feature" -> "nether";
+            case "minecraft:underwater_cave_carver_feature" -> "underwater";
+            default -> "cave";
+        };
+        BlockReference fill = block(body.has("fill_with") ? body.get("fill_with")
+            : new com.google.gson.JsonPrimitive(kind.equals("underwater") ? "minecraft:water" : "minecraft:air"));
+        if (fill == null) return null;
+
+        JsonObject config = new JsonObject();
+        config.addProperty("kind", kind);
+        config.add("fill", fill.json());
+        BlockReference replaceAir = block(body.get("replace_air_with"));
+        if (replaceAir != null) config.add("replace_air", replaceAir.json());
+        JsonElement width = body.get("width_modifier");
+        if (width != null && width.isJsonPrimitive()) config.addProperty("width", width.getAsString());
+        if (body.has("skip_carve_chance")) {
+            config.addProperty("skip_carve_chance", Math.max(1, (int) Json.number(body, "skip_carve_chance", 1)));
+        }
+        if (body.has("height_limit")) config.addProperty("height_limit", (int) Json.number(body, "height_limit", 0));
+        for (String field : new String[] {"y_scale", "horizontal_radius_multiplier", "vertical_radius_multiplier",
+            "floor_level"}) {
+            JsonObject range = floatRange(body.get(field));
+            if (range != null) config.add(field, range);
+        }
+        config.addProperty("salt", id.hashCode());
+        return config;
+    }
+
+    /** A Bedrock `float_range`: one number, a `[min, max]` pair or a `range_min` and `range_max` object. */
+    private static JsonObject floatRange(JsonElement declared) {
+        if (declared == null) return null;
+        float min;
+        float max;
+        if (declared.isJsonPrimitive()) {
+            min = declared.getAsFloat();
+            max = min;
+        } else if (declared.isJsonArray() && declared.getAsJsonArray().size() == 2) {
+            min = declared.getAsJsonArray().get(0).getAsFloat();
+            max = declared.getAsJsonArray().get(1).getAsFloat();
+        } else if (declared.isJsonObject()) {
+            min = (float) Json.number(declared.getAsJsonObject(), "range_min", 0);
+            max = (float) Json.number(declared.getAsJsonObject(), "range_max", min);
+        } else {
+            return null;
+        }
+        JsonObject range = new JsonObject();
+        range.addProperty("min", Math.min(min, max));
+        range.addProperty("max", Math.max(min, max));
+        return range;
     }
 
     private static JsonObject aggregate(FeatureDefinition feature, String namespace) {

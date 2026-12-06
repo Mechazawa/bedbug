@@ -512,6 +512,74 @@ public final class FeatureGameTests {
         helper.succeed();
     }
 
+    /**
+     * Each cave carver carves the chunk it is placed in, far from every other test: `tp:carve_gold`
+     * fills stone with gold under its height limit and leaves an obsidian layer whole,
+     * `tp:carve_flooded` floods the stone layers it crosses and glazes the air layers between them,
+     * and `tp:carve_magma` turns netherrack to magma and leaves sandstone alone.
+     */
+    @GameTest(maxTicks = 200)
+    public void aCaveCarverCarvesItsChunkWithWhatItFillsWith(GameTestHelper helper) {
+        if (noPack()) {
+            helper.succeed();
+            return;
+        }
+
+        BlockPos corner = new BlockPos((helper.absolutePos(BlockPos.ZERO).getX() >> 4 << 4) + 6144, -60,
+            helper.absolutePos(BlockPos.ZERO).getZ() >> 4 << 4);
+        layers(helper, corner, y -> y == -40 ? Blocks.OBSIDIAN : Blocks.STONE);
+        List<String> heard = carve(helper, "tp:carve_gold", corner);
+        Map<Block, Integer> carved = count(helper, corner, corner.offset(15, 36, 15));
+        Map<Block, Integer> above = count(helper, corner.atY(-23), corner.offset(15, 0, 15).atY(-21));
+        helper.assertTrue(carved.getOrDefault(Blocks.GOLD_BLOCK, 0) > 0, "the cave carved no gold: " + heard);
+        helper.assertTrue(count(helper, corner.atY(-40), corner.offset(15, 0, 15).atY(-40))
+            .getOrDefault(Blocks.OBSIDIAN, 0) == 256, "the cave carved obsidian.");
+        helper.assertFalse(above.containsKey(Blocks.GOLD_BLOCK), "the cave carved over its height limit.");
+
+        BlockPos flooded = corner.offset(32, 0, 0);
+        layers(helper, flooded, y -> y % 2 == 0 ? Blocks.STONE : Blocks.AIR);
+        heard = carve(helper, "tp:carve_flooded", flooded);
+        carved = count(helper, flooded, flooded.offset(15, 35, 15));
+        helper.assertTrue(carved.getOrDefault(Blocks.WATER, 0) > 0, "the underwater cave flooded no stone: " + heard);
+        helper.assertTrue(carved.getOrDefault(Blocks.GLASS, 0) > 0, "the underwater cave glazed no air: " + heard);
+
+        BlockPos magma = corner.offset(64, 0, 0);
+        layers(helper, magma, y -> y % 2 == 0 ? Blocks.NETHERRACK : Blocks.SANDSTONE);
+        heard = carve(helper, "tp:carve_magma", magma);
+        carved = count(helper, magma, magma.offset(15, 35, 15));
+        helper.assertTrue(carved.getOrDefault(Blocks.MAGMA_BLOCK, 0) > 0, "the nether cave left no magma: " + heard);
+        helper.assertTrue(carved.getOrDefault(Blocks.SANDSTONE, 0) == 18 * 256, "the nether cave carved sandstone.");
+        helper.succeed();
+    }
+
+    /** A carver is placed by a rule in the pregeneration pass, and a rule in any other pass is dropped. */
+    @GameTest()
+    public void aCarverRuleTakesOnlyThePregenerationPass(GameTestHelper helper) {
+        if (noPack()) {
+            helper.succeed();
+            return;
+        }
+
+        helper.assertTrue(Platform.placedFeature(helper.getLevel(), Platform.id("tp", "carve_rule")) != null,
+            "the pregeneration rule placing a carver was not written.");
+        helper.assertTrue(Platform.placedFeature(helper.getLevel(), Platform.id("tp", "carve_rule_late")) == null,
+            "the surface rule placing a carver was written.");
+        helper.succeed();
+    }
+
+    /** Fills the chunk from the corner up to 43 blocks over it, one block to a layer. */
+    private static void layers(GameTestHelper helper, BlockPos corner,
+        java.util.function.IntFunction<Block> layer) {
+        for (BlockPos at : BlockPos.betweenClosed(corner, corner.offset(15, 43, 15))) {
+            helper.getLevel().setBlock(at, layer.apply(at.getY()).defaultBlockState(), Block.UPDATE_CLIENTS);
+        }
+    }
+
+    private static List<String> carve(GameTestHelper helper, String carver, BlockPos at) {
+        return BedrockCommandGameTests.typed(helper,
+            "place featurerule " + carver + " " + at.getX() + " " + at.getY() + " " + at.getZ());
+    }
+
     private static boolean is(GameTestHelper helper, BlockPos at, Block block) {
         return helper.getLevel().getBlockState(at).is(block);
     }

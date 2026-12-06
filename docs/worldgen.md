@@ -13,7 +13,8 @@
 - A pack biome never generates in the end. Bedrock's replacements name only the overworld and the
   nether, and its end is one biome.
 - A converted biome starts with no carvers, features or spawns. The pack's `feature_rules/` and
-  `spawn_rules/` fill it. A biome with neither generates as bare terrain, with no caves.
+  `spawn_rules/` fill it, cave carvers included. A biome with neither generates as bare terrain,
+  with no caves.
 
 What the resource pack paints goes into the biome:
 
@@ -32,7 +33,7 @@ checked first. 35 of the 70 engine names have a different Java name and are mapp
 
 ## Features and feature rules
 
-21 of Bedrock's 29 feature types are converted.
+24 of Bedrock's 29 feature types are converted.
 
 - `ore_feature` becomes `minecraft:ore`.
 - `weighted_random_feature` becomes `minecraft:random_selector`.
@@ -70,6 +71,14 @@ checked first. 35 of the 70 engine names have a different Java name and are mapp
   A scatter can place another scatter.
 - `snap_to_surface_feature` and `surface_relative_threshold_feature` become placement modifiers on
   the feature they wrap.
+- `cave_carver_feature`, `underwater_cave_carver_feature` and `nether_cave_carver_feature` carve
+  tunnels and rooms through the chunk, started there and in every chunk within eight of it. They
+  read `fill_with`, `width_modifier`, `skip_carve_chance`, `height_limit`, `y_scale`,
+  `horizontal_radius_multiplier`, `vertical_radius_multiplier`, `floor_level` and, underwater,
+  `replace_air_with`. They carve only from a feature rule in `pregeneration_pass`, as in Bedrock.
+  An overworld cave carves stone, dirt, sand and sandstone and keeps clear of water. An underwater
+  cave also carves water and stays below height 63. A nether cave carves netherrack and water
+  and leaves sand alone.
 - A feature rule becomes a placed feature at its generation step. At world load it is added to each
   biome its filter accepts. Its heights are world heights, as in Bedrock. The filter is checked
   against the surface biome at the corner of each chunk.
@@ -113,10 +122,10 @@ overworld.
 
 ## What does not work
 
-- **Eight feature types.** The three cave carvers are reported, because a Java carver belongs to a
-  biome's carver list and has no width setting. `height_difference_filter_feature` places what it
-  wraps without its filter. `beards_and_shavers`, `rect_layout`, `multi_block_feature` and
-  `horizontal_tree_decoration_feature` are reported.
+- **Five feature types.** `height_difference_filter_feature` places what it wraps without its
+  filter. Four are reported. `multi_block_feature` places a block with the
+  `minecraft:multi_block` trait, which no block has here. `beards_and_shavers`, `rect_layout` and
+  `horizontal_tree_decoration_feature` have no published rule for where their blocks go.
 - **Parts of trees**: poplar trunks and canopies, `may_replace` and `may_grow_through`, base
   clusters, decorations, branch canopies, the acacia lean and the proportions Java fixes for each
   shape.

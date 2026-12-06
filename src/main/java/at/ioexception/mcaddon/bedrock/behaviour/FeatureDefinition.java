@@ -25,9 +25,8 @@ import java.util.Set;
  * beside it. A scatter, a search and a surface scan place what they wrap at positions no placed
  * feature reaches, so each is a feature type of this mod's own.
  *
- * Three more are carvers. Java keeps carvers in a registry of their own, outside the eleven
- * decoration steps a feature is placed in, so each is named against the pack. Four have nothing on
- * any of the three.
+ * Three more are carvers, each a feature of this mod's own that carves the chunk it is placed in.
+ * Four have nothing behind them.
  */
 public record FeatureDefinition(String identifier, String type, JsonObject body) {
 
@@ -47,12 +46,16 @@ public record FeatureDefinition(String identifier, String type, JsonObject body)
         "minecraft:snap_to_surface_feature", "minecraft:surface_relative_threshold_feature",
         "minecraft:height_difference_filter_feature", "minecraft:scan_surface");
 
-    /** The types that carve rather than build. */
+    /** The types that carve, which only a rule in the pregeneration pass places. */
     public static final Set<String> CARVING = Set.of(
         "minecraft:cave_carver_feature", "minecraft:nether_cave_carver_feature",
         "minecraft:underwater_cave_carver_feature");
 
-    /** The types with no Java configured feature, no placement and no carver behind them. */
+    /**
+     * The types nothing here builds. `minecraft:multi_block_feature` places a block with the
+     * `minecraft:multi_block` trait, which no block here has. The other three are named and
+     * described by Mojang without the rule that decides where their blocks go.
+     */
     public static final Set<String> UNANSWERED = Set.of(
         "minecraft:beards_and_shavers", "minecraft:rect_layout", "minecraft:multi_block_feature",
         "minecraft:horizontal_tree_decoration_feature");
@@ -118,6 +121,8 @@ public record FeatureDefinition(String identifier, String type, JsonObject body)
      * is named against the pack.
      */
     public static final Set<String> CONVERTED = Set.of(
+        "minecraft:cave_carver_feature", "minecraft:nether_cave_carver_feature",
+        "minecraft:underwater_cave_carver_feature",
         "minecraft:ore_feature", "minecraft:single_block_feature", "minecraft:tree_feature",
         "minecraft:structure_template_feature", "minecraft:aggregate_feature",
         "minecraft:sequence_feature", "minecraft:weighted_random_feature", "minecraft:scatter_feature",
@@ -131,11 +136,7 @@ public record FeatureDefinition(String identifier, String type, JsonObject body)
     public void report() {
         if (CONVERTED.contains(type)) return;
 
-        if (CARVING.contains(type)) {
-            // A Java carver belongs to a registry of its own rather than to any of the eleven
-            // decoration steps, and the biomes it runs in are fixed when the dimension is made.
-            AddonEntities.unsupported("feature " + type + ", which in Java is a carver");
-        } else if (CONFIGURED.contains(type) || PLACEMENT.contains(type)) {
+        if (CONFIGURED.contains(type) || PLACEMENT.contains(type)) {
             // Java has a feature of roughly this kind and states it out of other fields, so what a
             // converted entry held would be a guess at the pack's intent rather than what it wrote.
             AddonEntities.unsupported("feature " + type + ", which no Java feature takes the fields of");
