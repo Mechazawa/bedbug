@@ -22,7 +22,8 @@ public abstract class FenceConnectionMixin {
     @Inject(method = "connectsTo", at = @At("HEAD"), cancellable = true)
     private void mcaddon$sides(BlockState state, boolean sideSolid, Direction direction,
                                CallbackInfoReturnable<Boolean> connects) {
-        if (state.getBlock() instanceof AddonBlock block && !block.acceptsConnection((Block) (Object) this, direction.getOpposite())) {
+        if (state.getBlock() instanceof AddonBlock block
+            && !block.acceptsConnection((Block) (Object) this, direction.getOpposite())) {
             connects.setReturnValue(false);
         }
     }

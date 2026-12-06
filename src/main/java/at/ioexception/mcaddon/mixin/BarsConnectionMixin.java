@@ -26,7 +26,8 @@ public abstract class BarsConnectionMixin {
             + "Lnet/minecraft/world/level/BlockGetter;Lnet/minecraft/core/BlockPos;"
             + "Lnet/minecraft/core/Direction;)Z"))
     private boolean mcaddon$sides(BlockState neighbour, BlockGetter level, BlockPos position, Direction side) {
-        return (!(neighbour.getBlock() instanceof AddonBlock block) || block.acceptsConnection((Block) (Object) this, side))
+        return (!(neighbour.getBlock() instanceof AddonBlock block)
+                || block.acceptsConnection((Block) (Object) this, side))
             && neighbour.isFaceSturdy(level, position, side);
     }
 }

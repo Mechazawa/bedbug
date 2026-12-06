@@ -36,9 +36,10 @@ public final class SpawnRuleGameTests {
         }
 
         helper.assertFalse(allowed(idler), "the idler spawned though its rule permutes it into a pig.");
-        helper.assertTrue(!helper.getLevel().getEntitiesOfClass(Entity.class,
-            new AABB(helper.absolutePos(SPOT)).inflate(1),
-            entity -> entity.getType() == AddonEntities.typeOf("minecraft:pig")).isEmpty(), "no pig spawned in the idler's place.");
+        EntityType<?> pig = AddonEntities.typeOf("minecraft:pig");
+        helper.assertFalse(helper.getLevel().getEntitiesOfClass(Entity.class,
+            new AABB(helper.absolutePos(SPOT)).inflate(1), entity -> entity.getType() == pig).isEmpty(),
+            "no pig spawned in the idler's place.");
         helper.succeed();
     }
 
