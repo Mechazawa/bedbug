@@ -344,8 +344,8 @@ public final class PackConverter {
                             .resolve(trim + ".png");
                         Files.createDirectories(vanilla.getParent());
                         Files.copy(destination, vanilla, StandardCopyOption.REPLACE_EXISTING);
-                        //? if >=26.4 {
-                        /*// 26.4 colours a trim pattern through the palette its metadata names, and a
+                        //? if >=26.3 {
+                        /*// 26.3 colours a trim pattern through the palette its metadata names, and a
                         // texture's metadata comes from the pack holding the texture.
                         if (trim.startsWith("trims/entity/")) {
                             Files.writeString(vanilla.resolveSibling(vanilla.getFileName() + ".mcmeta"),

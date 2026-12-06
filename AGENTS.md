@@ -109,6 +109,13 @@ code and the 26.2 ones are commented, so an edit made then is written in that fo
   so a target 26.3 removed shows only as the game failing to start.
 - Java ships the cushions, the poplar wood, the shrubs, the shelf mushroom, the straw bed and the
   wool and concrete slabs and stairs, so none of them is Bedrock's own on 26.3.
+- Armour trims left the `armor_trims` atlas for `PalettedTextureManager`: a model submit carries a
+  `UvMapping` (a palette texture's slot) rather than a sprite, a trim pattern's `.mcmeta` names its
+  base palette, and the palettes moved to `textures/palettes/`.
+- Sodium's 26.3 build wraps the whole of `EntityRenderer.shouldRender` and refuses an entity whose
+  box lies in no section of its render graph, where its 26.2 build wrapped only the first frustum
+  test, so the leash test after it drew a led mob. `SodiumEntityCullingMixin` answers Sodium's
+  `isEntityVisible` for what `PlayerCamera.drawsAtAnyDistance` names.
 
 **What 26.4 moved**, each handled where it is used. 26.4 builds against a release candidate
 (`26.4-rc-1`) and is kept out of releases until Mojang's full release (see "Releasing"). It needs
@@ -140,6 +147,10 @@ against the 26.3 build (`deps.sodium_compile`).
 - **A client is no longer told the scrambled biome seed** (`CommonPlayerSpawnInfo.seed` is gone, and
   biomes are stored per block), so `query.get_level_seed_based_fraction` reads `LevelSeed`, which
   the server sends each player as they join.
+- **A client's level can answer `minecraft:plains` under a player just sent to another dimension**,
+  with the chunk already counted as loaded, for a few ticks before the dimension's biome arrives.
+  A client test that reads the camera's biome waits for the biome it expects
+  (`LightingClientGameTest` waits for `minecraft:the_end`).
 - **Natural healing is `healNaturally`**, which food, taming and the self-mending mobs call and which
   never calls `heal`, so `LivingEntityMixin` hooks both.
 - **Java steps a mob out of water onto a bank only while it jumps**, so `Buoyancy.holdOffTheBank`
@@ -3860,12 +3871,16 @@ What a pack can do, and what each becomes:
   Java's path in `assets/minecraft/` beside the pack's own copy. `<p>.png` is
   `trims/entity/humanoid/<p>`, `<p>_leggings.png` is `trims/entity/humanoid_leggings/<p>`, and
   `color_palettes/` and `items/` keep their names. The images are the same sizes and the same
-  palette key in both editions, so the `armor_trims` atlas recolours the pack's pattern per material.
+  palette key in both editions, so before 26.3 the `armor_trims` atlas recolours the pack's pattern
+  per material. From 26.3 there is no trim atlas: `PalettedTextureManager` colours a pattern through
+  the palette its `.mcmeta` names and draws it from a slot of a palette texture. The palettes live
+  under `textures/palettes/` (`trim_base`, `trim/<material>`), and a pattern copied there gets a
+  `.mcmeta` naming `trim_base`, because a texture's metadata comes from the pack holding it.
 
 `TrimGameTests` reads the tag and the expanded recipe back; `TrimClientGameTest` watches an armour
-stand in a coast and iron trim and reads the pack's texels off the sprite its helmet was drawn over
-(`Submitted.sprites`, kept from the frame's model submits; 26.3 hands no sprite there, so the list
-is empty on 26.3).
+stand in a coast and iron trim and reads what its helmet was drawn over (`Submitted.mappings`, kept
+from the frame's model submits): the coast and iron sprite before 26.3, and from 26.3 the paletted
+slot of the coast pattern in iron's palette, with the pack's pattern and its `.mcmeta` read back.
 
 ## Walking goals
 

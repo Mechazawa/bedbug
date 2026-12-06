@@ -104,6 +104,7 @@
     "CameraMixin",
     "ClientTickMixin",
     "EntityRenderDistanceMixin",
+    "SodiumEntityCullingMixin",
     "PlayerEffectsMixin",
     "EndFlashLightMixin",
     "EnvironmentAttributeProbeMixin",

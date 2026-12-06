@@ -130,7 +130,7 @@ public final class Submitted {
     /**
      * Keeps a model the frame is about to draw for a watched entity, posed as it is handed to the
      * buffer, measured from the model's own origin. A mapping is what the model's texture points
-     * were moved onto, an atlas piece or from 26.4 a slot of a palette's texture, and null where the
+     * were moved onto, an atlas piece or from 26.3 a slot of a palette's texture, and null where the
      * model was drawn over a whole texture.
      */
     public static void drawn(Object state, Model<?> model, RenderType renderType, int light, int overlay, int colour,
