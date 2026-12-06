@@ -171,6 +171,7 @@ public final class McAddonClient implements ClientModInitializer {
     private static void follow() {
         AddonClientAssets.load();
         at.ioexception.mcaddon.client.render.ColourGrading.load();
+        at.ioexception.mcaddon.client.render.EndFlash.load();
         AddonEntities.all().keySet().stream().filter(PREPARED::add)
             .forEach(type -> EntityRendererRegistry.register(cast(type), AddonEntityRenderer::new));
         at.ioexception.mcaddon.registry.AddonParticles.all().keySet().stream()

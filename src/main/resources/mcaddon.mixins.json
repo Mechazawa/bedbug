@@ -101,6 +101,7 @@
   "client": [
     "AimAssistPickMixin",
     "CameraMixin",
+    "EndFlashLightMixin",
     "FogRendererMixin",
     "GameRendererGradeMixin",
     "HudMixin",

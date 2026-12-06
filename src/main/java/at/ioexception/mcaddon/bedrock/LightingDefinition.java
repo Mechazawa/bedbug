@@ -26,12 +26,27 @@ import java.util.Set;
  * What is left over is named against the pack. `ambient.illuminance` is a strength in lux and
  * `AMBIENT_LIGHT_COLOR` is a colour with no luminance beside it. `emissive.desaturation` shapes the
  * light a Bedrock emissive pixel gives off, which this mod draws through a labPBR sidecar a shader
- * pack reads rather than through an attribute. `directional_lights.flash` colours the light a
- * lightning bolt throws, and Java draws that flash itself from no value a pack can state.
+ * pack reads rather than through an attribute. `directional_lights.flash` is the light the End's
+ * flashes throw, which the client reads on its own through {@link #flashes} and lays over Java's own
+ * flash.
  */
 public record LightingDefinition(String identifier, Keyframes ambientColour, Keyframes skyIntensity,
     Keyframes orbitalOffset, Keyframes sunIlluminance, Keyframes sunColour,
     Keyframes moonIlluminance, Keyframes moonColour) {
+
+    /** The light the End's flashes throw: a strength in lux and a colour, each channel from 0 to 255. */
+    public record Flash(float illuminance, float red, float green, float blue) {
+        static Flash tryFrom(JsonObject lights) {
+            JsonObject body = lights == null ? null : lights.getAsJsonObject("flash");
+            if (body == null) return null;
+
+            Keyframes illuminance = Keyframes.tryFrom(body.get("illuminance"));
+            List<Float> colour = Keyframes.tryFrom(body.get("color")) == null ? WHITE
+                : Keyframes.tryFrom(body.get("color")).at(0);
+            return new Flash(illuminance == null ? 0 : illuminance.at(0).getFirst(), colour.get(0),
+                colour.get(1), colour.get(2));
+        }
+    }
 
     /**
      * The fraction of full sky light Java's own night runs at.
@@ -61,11 +76,31 @@ public record LightingDefinition(String identifier, Keyframes ambientColour, Key
             try {
                 LightingDefinition lighting = tryFrom(Json.parseObject(file));
                 if (lighting == null) continue;
-                if (!lighting.wholeWorld()) {
+                if (!lighting.wholeWorld() && lighting.carriesMoreThanAFlash()) {
                     AddonEntities.unsupported(
                         "lighting one biome names, which Java gives a dimension");
                 }
                 found.put(lighting.identifier(), lighting);
+            } catch (IOException | RuntimeException error) {
+                McAddon.LOGGER.warn("Could not read {}: {}", file.getFileName(), error.toString());
+            }
+        }
+        return found;
+    }
+
+    /**
+     * The End flash of every collection the resource pack ships that states one, by identifier,
+     * read without reporting anything: the conversion already named what the files drop.
+     */
+    public static Map<String, Flash> flashes(BedrockPack pack) {
+        Map<String, Flash> found = new LinkedHashMap<>();
+        for (Path file : pack.list("lighting", ".json")) {
+            try {
+                JsonObject body = Json.parseObject(file).getAsJsonObject("minecraft:lighting_settings");
+                JsonObject description = body == null ? null : body.getAsJsonObject("description");
+                String identifier = description == null ? null : Json.text(description, "identifier", null);
+                Flash flash = body == null ? null : Flash.tryFrom(body.getAsJsonObject("directional_lights"));
+                if (identifier != null && flash != null) found.put(identifier, flash);
             } catch (IOException | RuntimeException error) {
                 McAddon.LOGGER.warn("Could not read {}: {}", file.getFileName(), error.toString());
             }
@@ -84,6 +119,7 @@ public record LightingDefinition(String identifier, Keyframes ambientColour, Key
 
         body.keySet().stream().filter(name -> !KNOWN.contains(name))
             .forEach(name -> AddonEntities.unsupported("lighting " + name));
+
         if (body.has("emissive")) {
             AddonEntities.unsupported("lighting emissive, which shapes the light an emissive pixel "
                 + "gives off and this mod draws through a labPBR sidecar instead");
@@ -108,6 +144,12 @@ public record LightingDefinition(String identifier, Keyframes ambientColour, Key
             sun == null ? null : Keyframes.tryFrom(sun.get("color")),
             moon == null ? null : Keyframes.tryFrom(moon.get("illuminance")),
             moon == null ? null : Keyframes.tryFrom(moon.get("color")));
+    }
+
+    /** Whether anything here but the End flash, which the client reads for any biome, was stated. */
+    private boolean carriesMoreThanAFlash() {
+        return ambientColour != null || skyIntensity != null || orbitalOffset != null
+            || sunIlluminance != null || sunColour != null || moonIlluminance != null || moonColour != null;
     }
 
     /**
@@ -194,16 +236,11 @@ public record LightingDefinition(String identifier, Keyframes ambientColour, Key
     /**
      * The block holding the sun and the moon, which a pack writes in either of two places.
      *
-     * A file written for 1.21.80 or newer puts them under `orbital` beside the lightning flash, and
+     * A file written for 1.21.80 or newer puts them under `orbital` beside the End flash, and
      * one written before that puts them straight under `directional_lights`.
      */
     private static JsonObject orbital(JsonObject lights) {
         if (lights == null) return null;
-
-        if (lights.has("flash")) {
-            AddonEntities.unsupported("lighting directional_lights flash, which colours the light a "
-                + "lightning bolt throws and Java draws from no value a pack states");
-        }
 
         JsonObject nested = lights.getAsJsonObject("orbital");
         return nested == null ? lights : nested;

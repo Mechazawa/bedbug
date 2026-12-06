@@ -2817,6 +2817,15 @@ public final class Platform {
         *///?}
     }
 
+    /** Whether a boss bar darkens the world with fog, which 26.2 asks the heads-up display. */
+    public static boolean bossWorldFog(net.minecraft.client.Minecraft client) {
+        //? if >=26.2 {
+        return client.gui.hud.getBossOverlay().shouldCreateWorldFog();
+        //?} else {
+        /*return client.gui.getBossOverlay().shouldCreateWorldFog();
+        *///?}
+    }
+
     /** What F1 does. 26.2 keeps it on the heads-up display as a toggle rather than as an option. */
     public static void hideHud(net.minecraft.client.Minecraft client, boolean hidden) {
         //? if >=26.2 {

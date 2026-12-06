@@ -111,6 +111,9 @@ overworld.
   makes it.
 - Only the collection that Bedrock gives every biome with no other applies. A collection that one
   biome names is reported.
+- The End flash's `flash` light comes from the collection the camera's biome names, which is
+  `minecraft:end_lighting` in the End. It raises Java's flash in proportion to its lux, Mojang's 3 lux
+  being Java's own flash, and tints the sky light with its colour.
 
 ## What does not work
 
@@ -133,9 +136,9 @@ overworld.
 - **Fog**: `volumetric`. The lava, lava resistance, powder snow and weather parts, the water
   part's `transition_fog`, and a distance as a fraction of the render distance, are drawn by the
   client in biomes the pack paints. A fog id no pack defines (Bedrock's `minecraft:fog_*`) keeps Java's fog.
-- **Sky**: the lightning `flash`, `emissive.desaturation`, and the scattering fields of
-  `atmospherics` (`rayleigh_strength`, the `mie` strengths, `sun_glare_shape`,
-  `horizon_blend_stops`). `water/` files are reported on every version.
+- **Sky**: `emissive.desaturation` and the scattering fields of `atmospherics` (`rayleigh_strength`, the `mie` strengths,
+  `sun_glare_shape`, `horizon_blend_stops`). Java draws its sky from two colours and has no
+  scattering model to give them to. `water/` files are reported on every version.
 - **Music**: the volume multiplier and the underwater track need 26.
 - **Before 26**: lighting and atmosphere files are reported.
 - **1.21.1**: dimensions are reported, since a fourth dimension makes a world experimental before 26.

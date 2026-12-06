@@ -2931,6 +2931,22 @@ places and Java's own hidden title and action bar back, then a plain one of each
 
 `client/render/VanillaTextures` maps a Bedrock vanilla texture path a pack names without shipping (the signs) to the game's own. Bedrock's sign texture is 64 by 32 in the layout Java's `textures/entity/signs/<wood>.png` had up to 26.1.2. From 26.2 Java ships only `textures/block/<wood>_sign.png`, 32 by 32, which the block models `template_sign_rot_*` and `template_wall_sign` sample at two texels per model unit. `VanillaTextures.SIGN_FACES` copies each face out of it into a 64 by 32 `DynamicTexture`, `mcaddon:textures/vanilla/sign/<wood>`, made once per `AddonModels`; checked against 26.1.2's entity textures, every texel matches except the post's two ends, which the block model draws only at the bottom. A hanging sign still maps to the block texture. `tp:placard` and `RenderControllerClientGameTest.vanillaSignTexture` assert the board front and the post.
 
+## The End flash
+
+`directional_lights.flash` in a `lighting/` file is the light of the End flash (Microsoft's lighting
+customisation page: "the flash section, which contains properties for the End light flash"). Java's
+flash raises the lightmap's sky light factor by its intensity, a third of it under a boss's world fog,
+in white (`LightmapRenderStateExtractor.extract`). `EndFlashLightMixin` hands that raise to
+`client/render/EndFlash.light`, which reads the flash of the lighting collection the camera's biome
+names: the client biome's `minecraft:lighting_identifier`, Java's five End biomes taking
+`minecraft:end_lighting` as Bedrock's one End biome does, anything else `minecraft:default_lighting`.
+Mojang publishes no rule linking lux to Java's light, so decided here: Java's raise stands for the
+3 lux Mojang's own `end_lighting` states, a flash raises the factor by Java's raise times its lux over
+3, and the sky light colour becomes the attribute's colour and the flash's weighed by how much of the
+factor each gives. A collection that states only a flash is not reported as one a biome names.
+`LightingClientGameTest` extracts a lightmap at the start of a tick during a flash and reads the test
+pack's 6 lux green flash back.
+
 ## Hidden from Java's pack screens
 
 `PackSelectionModelMixin` filters packs whose id starts with `mcaddon/` out of the streams `getSelected` and `getUnselected` return, so the Resource Packs and Data Packs screens list none of them. The model's own lists keep them, and they are required packs, so Done leaves them selected. `PackSelectionClientGameTest` asserts both screens.

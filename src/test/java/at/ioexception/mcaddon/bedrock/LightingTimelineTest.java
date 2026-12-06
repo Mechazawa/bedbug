@@ -259,9 +259,16 @@ class LightingTimelineTest {
 
         assertNamed("lighting emissive");
         assertNamed("lighting ambient illuminance");
-        assertNamed("lighting directional_lights flash");
         assertNamed("atmospherics rayleigh_strength");
         assertNamed("atmospherics sun_glare_shape");
+    }
+
+    /** The End flash is read for the client. */
+    @Test
+    void theFlashIsRead(@TempDir Path root) throws IOException {
+        assertEquals(new LightingDefinition.Flash(8f, 228f, 93f, 255f),
+            LightingDefinition.flashes(packHolding(root, Map.of("lighting/global.json", LIGHTING)))
+                .get(LightingDefinition.WHOLE_WORLD));
     }
 
     /**

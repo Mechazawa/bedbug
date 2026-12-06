@@ -1,13 +1,11 @@
 package at.ioexception.mcaddon.client.render;
 
+import at.ioexception.mcaddon.bedrock.ClientBiomeDefinition;
 import at.ioexception.mcaddon.bedrock.grading.ColourGrade;
 import at.ioexception.mcaddon.bedrock.grading.GradeUniforms;
 import at.ioexception.mcaddon.convert.ConvertedPack;
-import at.ioexception.mcaddon.convert.Names;
 import at.ioexception.mcaddon.platform.Platform;
 import at.ioexception.mcaddon.registry.ActiveAddons;
-import at.ioexception.mcaddon.util.Json;
-import com.google.gson.JsonObject;
 import net.minecraft.client.OptionInstance;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.Holder;
@@ -15,8 +13,6 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.phys.Vec3;
 
-import java.io.IOException;
-import java.nio.file.Path;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -91,9 +87,8 @@ public final class ColourGrading {
             grades.putAll(ColourGrade.readAll(converted.pack()));
             String packWide = ColourGrade.wholeWorld(converted.pack());
             if (packWide != null) wholeWorld = packWide;
-            for (Path file : converted.pack().list("biomes", ".json")) {
-                readNaming(file, converted.namespace(), named);
-            }
+            named.putAll(ClientBiomeDefinition.collectionsNamed(converted.pack(), converted.namespace(),
+                "color_grading_identifier"));
         }
 
         graded = !grades.isEmpty();
@@ -103,24 +98,6 @@ public final class ColourGrading {
         grades.forEach((identifier, grade) -> uniforms.put(identifier, grade.uniforms()));
         named.forEach((biome, grade) -> BY_BIOME.put(biome, uniforms.getOrDefault(grade, GradeUniforms.NONE)));
         unnamed = wholeWorld == null ? GradeUniforms.NONE : uniforms.getOrDefault(wholeWorld, GradeUniforms.NONE);
-    }
-
-    private static void readNaming(Path file, String namespace, Map<String, String> into) {
-        try {
-            JsonObject body = Json.parseObject(file).getAsJsonObject("minecraft:client_biome");
-            JsonObject description = body == null ? null : body.getAsJsonObject("description");
-            JsonObject components = body == null ? null : body.getAsJsonObject("components");
-            JsonObject naming = components == null ? null
-                : components.getAsJsonObject("minecraft:color_grading_identifier");
-            String biome = description == null ? null : Json.text(description, "identifier", null);
-            String grade = naming == null ? null : Json.text(naming, "color_grading_identifier", null);
-            if (biome == null || grade == null) return;
-
-            Names.Identifier id = Names.split(biome, biome.indexOf(':') > 0 ? namespace : "minecraft");
-            into.put(id.namespace() + ":" + id.path(), grade);
-        } catch (IOException | RuntimeException error) {
-            at.ioexception.mcaddon.McAddon.LOGGER.warn("Could not read {}: {}", file.getFileName(), error.toString());
-        }
     }
 
     /** The grade one biome takes on its own. */
