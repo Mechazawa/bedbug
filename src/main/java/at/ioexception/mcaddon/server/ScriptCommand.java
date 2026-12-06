@@ -37,14 +37,14 @@ public final class ScriptCommand {
             .requires(Platform.requiring(2))
             .then(Commands.literal("debugger")
                 .then(Commands.literal("listen")
-                    .then(Commands.argument("port", IntegerArgumentType.integer(0, 65535))
+                    .then(BedrockTree.argument("port", IntegerArgumentType.integer(0, 65535))
                         .executes(ScriptCommand::listen)))
                 .then(Commands.literal("connect")
                     .executes(command -> connect(command, "127.0.0.1", ScriptDebugger.DEFAULT_PORT))
-                    .then(Commands.argument("host", StringArgumentType.word())
+                    .then(BedrockTree.argument("host", StringArgumentType.word())
                         .executes(command -> connect(command, StringArgumentType.getString(command, "host"),
                             ScriptDebugger.DEFAULT_PORT))
-                        .then(Commands.argument("port", IntegerArgumentType.integer(0, 65535))
+                        .then(BedrockTree.argument("port", IntegerArgumentType.integer(0, 65535))
                             .executes(command -> connect(command, StringArgumentType.getString(command, "host"),
                                 IntegerArgumentType.getInteger(command, "port"))))))
                 .then(Commands.literal("close").executes(ScriptCommand::close)))

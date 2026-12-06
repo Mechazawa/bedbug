@@ -36,9 +36,9 @@ public final class FeatureRules {
             .requires(Platform.requiring(1))
             .then(Commands.literal("featurerule")
                 .requires(Platform.requiring(2))
-                .then(Commands.argument("featurerule", IdentifierArgument.id())
+                .then(BedrockTree.argument("featurerule", IdentifierArgument.id())
                     .executes(command -> place(command, BlockPos.containing(command.getSource().getPosition())))
-                    .then(Commands.argument("position", BlockPosArgument.blockPos())
+                    .then(BedrockTree.argument("position", BlockPosArgument.blockPos())
                         .executes(command ->
                             place(command, BlockPosArgument.getLoadedBlockPos(command, "position")))))));
     }

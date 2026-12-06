@@ -49,26 +49,26 @@ public final class Summons {
     public static void registerCommand(CommandDispatcher<CommandSourceStack> dispatcher) {
         dispatcher.register(Commands.literal("summon")
             .requires(Platform.requiring(1))
-            .then(Commands.argument("entityType", IdentifierArgument.id())
+            .then(BedrockTree.argument("entityType", IdentifierArgument.id())
                 .executes(Summons::summon)
-                .then(Commands.argument("spawnPos", Vec3Argument.vec3())
+                .then(BedrockTree.argument("spawnPos", Vec3Argument.vec3())
                     .executes(Summons::summon)
-                    .then(named(Commands.argument("rotation", RotationArgument.rotation())))
+                    .then(named(BedrockTree.argument("rotation", RotationArgument.rotation())))
                     .then(Commands.literal("facing")
-                        .then(named(Commands.argument("lookAtEntity", EntityArgument.entity())))
-                        .then(named(Commands.argument("lookAtPosition", Vec3Argument.vec3())))))
-                .then(Commands.argument("nameTag", BasicString.basicString())
+                        .then(named(BedrockTree.argument("lookAtEntity", EntityArgument.entity())))
+                        .then(named(BedrockTree.argument("lookAtPosition", Vec3Argument.vec3())))))
+                .then(BedrockTree.argument("nameTag", BasicString.basicString())
                     .executes(Summons::summon)
-                    .then(Commands.argument("spawnPos", Vec3Argument.vec3())
+                    .then(BedrockTree.argument("spawnPos", Vec3Argument.vec3())
                         .executes(Summons::summon)))));
     }
 
     /** What may follow a rotation or a point to face: the spawn event, then the name tag. */
     private static <T extends ArgumentBuilder<CommandSourceStack, T>> T named(T node) {
         return node.executes(Summons::summon)
-            .then(Commands.argument("spawnEvent", BasicString.basicString())
+            .then(BedrockTree.argument("spawnEvent", BasicString.basicString())
                 .executes(Summons::summon)
-                .then(Commands.argument("nameTag", BasicString.basicString())
+                .then(BedrockTree.argument("nameTag", BasicString.basicString())
                     .executes(Summons::summon)));
     }
 

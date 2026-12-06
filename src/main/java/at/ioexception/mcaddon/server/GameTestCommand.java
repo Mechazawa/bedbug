@@ -67,16 +67,16 @@ public final class GameTestCommand {
         dispatcher.register(Commands.literal("gametest")
             .requires(Platform.requiring(1))
             .then(Commands.literal("run")
-                .then(Commands.argument("testName", BasicString.basicString())
+                .then(BedrockTree.argument("testName", BasicString.basicString())
                     .suggests(GameTestCommand::testNames)
                     .executes(command -> runNamed(command, true, 1))
-                    .then(Commands.argument("rotationSteps", IntegerArgumentType.integer())
+                    .then(BedrockTree.argument("rotationSteps", IntegerArgumentType.integer())
                         .executes(command -> runNamed(command, true, 1)))
-                    .then(Commands.argument("stopOnFailure", BoolArgumentType.bool())
-                        .then(Commands.argument("repeatCount", IntegerArgumentType.integer(1))
+                    .then(BedrockTree.argument("stopOnFailure", BoolArgumentType.bool())
+                        .then(BedrockTree.argument("repeatCount", IntegerArgumentType.integer(1))
                             .executes(command -> runNamed(command, BoolArgumentType.getBool(command, "stopOnFailure"),
                                 IntegerArgumentType.getInteger(command, "repeatCount")))
-                            .then(Commands.argument("rotationSteps", IntegerArgumentType.integer())
+                            .then(BedrockTree.argument("rotationSteps", IntegerArgumentType.integer())
                                 .executes(command -> runNamed(command,
                                     BoolArgumentType.getBool(command, "stopOnFailure"),
                                     IntegerArgumentType.getInteger(command, "repeatCount"))))))))
@@ -89,13 +89,13 @@ public final class GameTestCommand {
             .then(Commands.literal("clearall").executes(command -> clearTests(command.getSource())))
             .then(Commands.literal("pos").executes(GameTestCommand::position))
             .then(Commands.literal("create")
-                .then(Commands.argument("testName", BasicString.basicString())
+                .then(BedrockTree.argument("testName", BasicString.basicString())
                     .executes(GameTestCommand::create)
-                    .then(Commands.argument("width", IntegerArgumentType.integer(1, WIDEST))
+                    .then(BedrockTree.argument("width", IntegerArgumentType.integer(1, WIDEST))
                         .executes(GameTestCommand::create)
-                        .then(Commands.argument("height", IntegerArgumentType.integer(1, WIDEST))
+                        .then(BedrockTree.argument("height", IntegerArgumentType.integer(1, WIDEST))
                             .executes(GameTestCommand::create)
-                            .then(Commands.argument("depth", IntegerArgumentType.integer(1, WIDEST))
+                            .then(BedrockTree.argument("depth", IntegerArgumentType.integer(1, WIDEST))
                                 .executes(GameTestCommand::create)))))));
     }
 
@@ -105,9 +105,9 @@ public final class GameTestCommand {
         Repeat repeat = untilFail ? Repeat.UNTIL_FAIL : Repeat.ONCE;
         return Commands.literal(word)
             .executes(command -> start(command, tagged("suite:default"), repeat))
-            .then(Commands.argument("tag", BasicString.basicString())
+            .then(BedrockTree.argument("tag", BasicString.basicString())
                 .executes(command -> start(command, tagged(BasicString.get(command, "tag")), repeat))
-                .then(Commands.argument("rotationSteps", IntegerArgumentType.integer())
+                .then(BedrockTree.argument("rotationSteps", IntegerArgumentType.integer())
                     .executes(command -> start(command, tagged(BasicString.get(command, "tag")), repeat))));
     }
 

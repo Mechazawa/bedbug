@@ -73,7 +73,7 @@ public final class CustomCommands {
         for (int at = all.size() - 1; at >= 0; at--) {
             JsonObject parameter = all.get(at);
             RequiredArgumentBuilder<CommandSourceStack, ?> argument =
-                Commands.argument(Json.text(parameter, "name", "arg" + at), type(parameter));
+                BedrockTree.argument(Json.text(parameter, "name", "arg" + at), type(parameter));
 
             int count = at + 1;
             if (count >= mandatory.size()) {

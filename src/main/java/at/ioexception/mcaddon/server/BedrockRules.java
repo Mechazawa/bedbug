@@ -95,7 +95,7 @@ public final class BedrockRules {
                     command.getSource().sendSuccess(() -> Component.literal(rule + " = " + on), false);
                     return on ? 1 : 0;
                 })
-                .then(Commands.argument("value", BoolArgumentType.bool())
+                .then(BedrockTree.argument("value", BoolArgumentType.bool())
                     .executes(command -> {
                         boolean on = BoolArgumentType.getBool(command, "value");
                         set(command.getSource().getServer(), rule, on);

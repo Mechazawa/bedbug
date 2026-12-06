@@ -79,7 +79,7 @@ public final class Cheats {
         dispatcher.register(Commands.literal("changesetting")
             .requires(Platform.requiring(4))
             .then(Commands.literal("allow-cheats")
-                .then(Commands.argument("value", BoolArgumentType.bool())
+                .then(BedrockTree.argument("value", BoolArgumentType.bool())
                     .executes(command -> {
                         allowed = BoolArgumentType.getBool(command, "value");
                         command.getSource().sendSuccess(

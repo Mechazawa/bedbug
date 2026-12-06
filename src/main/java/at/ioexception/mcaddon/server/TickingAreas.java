@@ -133,36 +133,36 @@ public final class TickingAreas {
         dispatcher.register(Commands.literal("tickingarea")
             .requires(Platform.requiring(1))
             .then(Commands.literal("add")
-                .then(named(Commands.argument("from", BlockPosArgument.blockPos())
-                    .then(named(Commands.argument("to", BlockPosArgument.blockPos())))))
+                .then(named(BedrockTree.argument("from", BlockPosArgument.blockPos())
+                    .then(named(BedrockTree.argument("to", BlockPosArgument.blockPos())))))
                 .then(Commands.literal("circle")
-                    .then(Commands.argument("center", BlockPosArgument.blockPos())
-                        .then(named(Commands.argument("radius", IntegerArgumentType.integer(0, WIDEST_CIRCLE)))))))
+                    .then(BedrockTree.argument("center", BlockPosArgument.blockPos())
+                        .then(named(BedrockTree.argument("radius", IntegerArgumentType.integer(0, WIDEST_CIRCLE)))))))
             .then(Commands.literal("remove")
-                .then(Commands.argument("position", BlockPosArgument.blockPos())
+                .then(BedrockTree.argument("position", BlockPosArgument.blockPos())
                     .executes(command -> remove(command, at(command))))
-                .then(Commands.argument("name", BasicString.basicString())
+                .then(BedrockTree.argument("name", BasicString.basicString())
                     .executes(command -> remove(command, called(command)))))
             .then(Commands.literal("remove_all").executes(command -> remove(command, area -> true)))
             .then(Commands.literal("list")
                 .executes(command -> list(command, false))
                 .then(Commands.literal("all-dimensions").executes(command -> list(command, true))))
             .then(Commands.literal("preload")
-                .then(preload(Commands.argument("position", BlockPosArgument.blockPos()), TickingAreas::at))
-                .then(preload(Commands.argument("name", BasicString.basicString()), TickingAreas::called))));
+                .then(preload(BedrockTree.argument("position", BlockPosArgument.blockPos()), TickingAreas::at))
+                .then(preload(BedrockTree.argument("name", BasicString.basicString()), TickingAreas::called))));
     }
 
     /** What may follow the shape of a new area: its name, then whether it preloads. */
     private static <T extends ArgumentBuilder<CommandSourceStack, T>> T named(T node) {
         return node.executes(TickingAreas::add)
-            .then(Commands.argument("name", BasicString.basicString())
+            .then(BedrockTree.argument("name", BasicString.basicString())
                 .executes(TickingAreas::add)
-                .then(Commands.argument("preload", BoolArgumentType.bool()).executes(TickingAreas::add)));
+                .then(BedrockTree.argument("preload", BoolArgumentType.bool()).executes(TickingAreas::add)));
     }
 
     private static <T extends ArgumentBuilder<CommandSourceStack, T>> T preload(T node, Picker picker) {
         return node.executes(command -> preload(command, picker.pick(command), null))
-            .then(Commands.argument("preload", BoolArgumentType.bool())
+            .then(BedrockTree.argument("preload", BoolArgumentType.bool())
                 .executes(command -> preload(command, picker.pick(command),
                     BoolArgumentType.getBool(command, "preload"))));
     }

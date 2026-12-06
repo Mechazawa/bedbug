@@ -66,7 +66,7 @@ public final class MobEvents {
         for (String event : List.of(ALL, PATROLS, TRADER, DRAGON)) {
             mobevent.then(Commands.literal(event)
                 .executes(command -> query(command.getSource(), event))
-                .then(Commands.argument("value", BoolArgumentType.bool())
+                .then(BedrockTree.argument("value", BoolArgumentType.bool())
                     .executes(command -> set(command.getSource(), event,
                         BoolArgumentType.getBool(command, "value")))));
         }

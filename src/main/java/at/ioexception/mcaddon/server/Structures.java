@@ -37,12 +37,12 @@ public final class Structures {
             .requires(Platform.requiring(1))
             .then(Commands.literal("structure")
                 //? if >=26.4 {
-                /*.then(Commands.argument("structure", ResourceArgument.resource(Registries.STRUCTURE))
+                /*.then(BedrockTree.argument("structure", ResourceArgument.resource(Registries.STRUCTURE))
                 *///?} else {
-                .then(Commands.argument("structure", ResourceKeyArgument.key(Registries.STRUCTURE))
+                .then(BedrockTree.argument("structure", ResourceKeyArgument.key(Registries.STRUCTURE))
                 //?}
-                    .then(Commands.argument("pos", BlockPosArgument.blockPos())
-                        .then(Commands.argument("ignoreStartHeight", BoolArgumentType.bool())
+                    .then(BedrockTree.argument("pos", BlockPosArgument.blockPos())
+                        .then(BedrockTree.argument("ignoreStartHeight", BoolArgumentType.bool())
                             .requires(Platform.requiring(2))
                             .executes(command -> place(command, JigsawSettings.BEDROCK))
                             .then(PlacementWords.keepJigsaws(Structures::place)))))));

@@ -53,18 +53,18 @@ public final class PlayerAimAssists {
     public static void registerCommand(CommandDispatcher<CommandSourceStack> dispatcher) {
         dispatcher.register(Commands.literal("aimassist")
             .requires(Platform.requiring(1))
-            .then(Commands.argument("players", EntityArgument.players())
+            .then(BedrockTree.argument("players", EntityArgument.players())
                 .then(Commands.literal("clear").executes(command -> {
                     Collection<ServerPlayer> players = EntityArgument.getPlayers(command, "players");
                     players.forEach(PlayerAimAssists::clear);
                     return players.size();
                 }))
                 .then(Commands.literal("set").executes(command -> run(command, TargetMode.ANGLE))
-                    .then(Commands.argument("x angle", FloatArgumentType.floatArg())
+                    .then(BedrockTree.argument("x angle", FloatArgumentType.floatArg())
                         .executes(command -> run(command, TargetMode.ANGLE))
-                        .then(Commands.argument("y angle", FloatArgumentType.floatArg())
+                        .then(BedrockTree.argument("y angle", FloatArgumentType.floatArg())
                             .executes(command -> run(command, TargetMode.ANGLE))
-                            .then(Commands.argument("max distance", FloatArgumentType.floatArg())
+                            .then(BedrockTree.argument("max distance", FloatArgumentType.floatArg())
                                 .executes(command -> run(command, TargetMode.ANGLE))
                                 .then(targetMode(TargetMode.ANGLE))
                                 .then(targetMode(TargetMode.DISTANCE))))))));
@@ -73,7 +73,7 @@ public final class PlayerAimAssists {
     /** A preset id holds a colon, which Brigadier's word stops at, and nothing follows it. */
     private static ArgumentBuilder<CommandSourceStack, ?> targetMode(TargetMode mode) {
         return Commands.literal(mode.commandName()).executes(command -> run(command, mode))
-            .then(Commands.argument("preset id", StringArgumentType.greedyString())
+            .then(BedrockTree.argument("preset id", StringArgumentType.greedyString())
                 .executes(command -> run(command, mode)));
     }
 

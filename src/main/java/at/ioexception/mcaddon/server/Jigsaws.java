@@ -37,14 +37,14 @@ public final class Jigsaws {
             .requires(Platform.requiring(1))
             .then(Commands.literal("jigsaw")
                 //? if >=26.4 {
-                /*.then(Commands.argument("pool", ResourceArgument.resource(Registries.TEMPLATE_POOL))
+                /*.then(BedrockTree.argument("pool", ResourceArgument.resource(Registries.TEMPLATE_POOL))
                 *///?} else {
-                .then(Commands.argument("pool", ResourceKeyArgument.key(Registries.TEMPLATE_POOL))
+                .then(BedrockTree.argument("pool", ResourceKeyArgument.key(Registries.TEMPLATE_POOL))
                 //?}
-                    .then(Commands.argument("target", IdentifierArgument.id())
-                        .then(Commands.argument("max_depth", IntegerArgumentType.integer(1, 20))
+                    .then(BedrockTree.argument("target", IdentifierArgument.id())
+                        .then(BedrockTree.argument("max_depth", IntegerArgumentType.integer(1, 20))
                             .executes(command -> place(command, here(command), JigsawSettings.JAVA))
-                            .then(Commands.argument("position", BlockPosArgument.blockPos())
+                            .then(BedrockTree.argument("position", BlockPosArgument.blockPos())
                                 .executes(command -> place(command, at(command), JigsawSettings.JAVA))
                                 .then(PlacementWords.keepJigsaws(Jigsaws::place))))))));
     }

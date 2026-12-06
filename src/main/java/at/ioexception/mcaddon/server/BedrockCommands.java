@@ -90,8 +90,8 @@ public final class BedrockCommands {
         // A script event id carries the namespace of the pack that declared it, and Brigadier reads
         // a colon only inside quotes, which is how the translated form of the command writes it.
         dispatcher.register(Commands.literal("scriptevent")
-            .then(Commands.argument("id", StringArgumentType.string())
-                .then(Commands.argument("message", StringArgumentType.greedyString())
+            .then(BedrockTree.argument("id", StringArgumentType.string())
+                .then(BedrockTree.argument("message", StringArgumentType.greedyString())
                     .executes(command -> ServerHooks.scriptEvent(command.getSource(),
                         StringArgumentType.getString(command, "id"),
                         StringArgumentType.getString(command, "message"))))
@@ -100,16 +100,16 @@ public final class BedrockCommands {
 
         dispatcher.register(Commands.literal("playanimation")
             .requires(Platform.requiring(1))
-            .then(Commands.argument("targets", EntityArgument.entities())
-                .then(Commands.argument("animation", StringArgumentType.string())
+            .then(BedrockTree.argument("targets", EntityArgument.entities())
+                .then(BedrockTree.argument("animation", StringArgumentType.string())
                     .executes(command -> playAnimation(command, 0))
-                    .then(Commands.argument("next_state", StringArgumentType.string())
+                    .then(BedrockTree.argument("next_state", StringArgumentType.string())
                         .executes(command -> playAnimation(command, 1))
-                        .then(Commands.argument("blend_out_time", FloatArgumentType.floatArg(0))
+                        .then(BedrockTree.argument("blend_out_time", FloatArgumentType.floatArg(0))
                             .executes(command -> playAnimation(command, 2))
-                            .then(Commands.argument("stop_expression", StringArgumentType.string())
+                            .then(BedrockTree.argument("stop_expression", StringArgumentType.string())
                                 .executes(command -> playAnimation(command, 3))
-                                .then(Commands.argument("controller", StringArgumentType.string())
+                                .then(BedrockTree.argument("controller", StringArgumentType.string())
                                     .executes(command -> playAnimation(command, 4)))))))));
 
         Music.registerCommand(dispatcher);
@@ -124,10 +124,10 @@ public final class BedrockCommands {
         // which is Java's rather than Bedrock's: a Java client sent to 19132 reaches nothing.
         dispatcher.register(Commands.literal("transfer")
             .requires(Platform.requiring(3))
-            .then(Commands.argument("targets", EntityArgument.players())
-                .then(Commands.argument("server", StringArgumentType.string())
+            .then(BedrockTree.argument("targets", EntityArgument.players())
+                .then(BedrockTree.argument("server", StringArgumentType.string())
                     .executes(command -> transfer(command, DEFAULT_JAVA_PORT))
-                    .then(Commands.argument("port", IntegerArgumentType.integer(1, 65535))
+                    .then(BedrockTree.argument("port", IntegerArgumentType.integer(1, 65535))
                         .executes(command ->
                             transfer(command, IntegerArgumentType.getInteger(command, "port")))))));
 
@@ -136,7 +136,7 @@ public final class BedrockCommands {
             .requires(Platform.requiring(1))
             .executes(command ->
                 clearSpawnPoint(List.of(command.getSource().getPlayerOrException())))
-            .then(Commands.argument("player", EntityArgument.players())
+            .then(BedrockTree.argument("player", EntityArgument.players())
                 .executes(command ->
                     clearSpawnPoint(EntityArgument.getPlayers(command, "player")))));
 
@@ -160,9 +160,9 @@ public final class BedrockCommands {
         // knows nothing of, so this answers for those and hands any other particle to Java's.
         dispatcher.register(Commands.literal("particle")
             .requires(Platform.requiring(1))
-            .then(Commands.argument("effect", StringArgumentType.string())
+            .then(BedrockTree.argument("effect", StringArgumentType.string())
                 .executes(command -> particle(command, null))
-                .then(Commands.argument("position", net.minecraft.commands.arguments.coordinates.Vec3Argument.vec3())
+                .then(BedrockTree.argument("position", net.minecraft.commands.arguments.coordinates.Vec3Argument.vec3())
                     .executes(command -> particle(command,
                         net.minecraft.commands.arguments.coordinates.Vec3Argument.getVec3(command,
                             "position"))))));
@@ -173,8 +173,8 @@ public final class BedrockCommands {
         dispatcher.register(Commands.literal("event")
             .requires(Platform.requiring(1))
             .then(Commands.literal("entity")
-                .then(Commands.argument("targets", EntityArgument.entities())
-                    .then(Commands.argument("event", StringArgumentType.greedyString())
+                .then(BedrockTree.argument("targets", EntityArgument.entities())
+                    .then(BedrockTree.argument("event", StringArgumentType.greedyString())
                         .executes(BedrockCommands::entityEvent)))));
 
         Summons.registerCommand(dispatcher);
@@ -200,17 +200,17 @@ public final class BedrockCommands {
     private static void registerFog(CommandDispatcher<CommandSourceStack> dispatcher) {
         dispatcher.register(Commands.literal("fog")
             .requires(Platform.requiring(1))
-            .then(Commands.argument("targets", EntityArgument.players())
+            .then(BedrockTree.argument("targets", EntityArgument.players())
                 .then(Commands.literal("push")
-                    .then(Commands.argument("fogId", IdentifierArgument.id())
+                    .then(BedrockTree.argument("fogId", IdentifierArgument.id())
                         .suggests(suggesting(() -> AddonFogs.all().keySet()))
-                        .then(Commands.argument("userId", StringArgumentType.string())
+                        .then(BedrockTree.argument("userId", StringArgumentType.string())
                             .executes(BedrockCommands::pushFog))))
                 .then(Commands.literal("pop")
-                    .then(Commands.argument("userId", StringArgumentType.string())
+                    .then(BedrockTree.argument("userId", StringArgumentType.string())
                         .executes(command -> takeFog(command, false))))
                 .then(Commands.literal("remove")
-                    .then(Commands.argument("userId", StringArgumentType.string())
+                    .then(BedrockTree.argument("userId", StringArgumentType.string())
                         .executes(command -> takeFog(command, true))))));
     }
 
@@ -223,7 +223,7 @@ public final class BedrockCommands {
     private static void registerHud(CommandDispatcher<CommandSourceStack> dispatcher) {
         dispatcher.register(Commands.literal("hud")
             .requires(Platform.requiring(1))
-            .then(Commands.argument("targets", EntityArgument.players())
+            .then(BedrockTree.argument("targets", EntityArgument.players())
                 .then(hudVisibility("hide", PlayerHuds::hide))
                 .then(hudVisibility("reset", PlayerHuds::reset))));
     }
@@ -236,8 +236,8 @@ public final class BedrockCommands {
      * many targets are in the state it names, or how many have the category on when it names none.
      */
     private static void registerInputPermission(CommandDispatcher<CommandSourceStack> dispatcher) {
-        RequiredArgumentBuilder<CommandSourceStack, ?> set = Commands.argument("targets", EntityArgument.players());
-        RequiredArgumentBuilder<CommandSourceStack, ?> query = Commands.argument("targets", EntityArgument.players());
+        RequiredArgumentBuilder<CommandSourceStack, ?> set = BedrockTree.argument("targets", EntityArgument.players());
+        var query = BedrockTree.argument("targets", EntityArgument.players());
         for (InputPermission permission : InputPermission.values()) {
             set.then(Commands.literal(permission.bedrockName())
                 .then(Commands.literal("enabled").executes(command -> setInput(command, permission, true)))
@@ -266,7 +266,7 @@ public final class BedrockCommands {
         }
         dispatcher.register(Commands.literal("controlscheme")
             .requires(Platform.requiring(1))
-            .then(Commands.argument("targets", EntityArgument.players())
+            .then(BedrockTree.argument("targets", EntityArgument.players())
                 .then(set)
                 .then(Commands.literal("clear").executes(command -> {
                     Collection<ServerPlayer> targets = EntityArgument.getPlayers(command, "targets");
@@ -345,7 +345,7 @@ public final class BedrockCommands {
     private static void registerCamera(CommandDispatcher<CommandSourceStack> dispatcher) {
         dispatcher.register(Commands.literal("camera")
             .requires(Platform.requiring(1))
-            .then(Commands.argument("targets", EntityArgument.players())
+            .then(BedrockTree.argument("targets", EntityArgument.players())
                 .then(Commands.literal("clear").executes(command -> toPlayers(command, player -> {
                     PlayerCameras.clear(player);
                     return null;
@@ -353,19 +353,19 @@ public final class BedrockCommands {
                 .then(Commands.literal("fade")
                     .executes(BedrockCommands::fade)
                     .then(Commands.literal("time")
-                        .then(Commands.argument("fadeInSeconds", FloatArgumentType.floatArg(0, LONGEST_FADE))
-                            .then(Commands.argument("holdSeconds", FloatArgumentType.floatArg(0, LONGEST_FADE))
-                                .then(Commands.argument("fadeOutSeconds",
+                        .then(BedrockTree.argument("fadeInSeconds", FloatArgumentType.floatArg(0, LONGEST_FADE))
+                            .then(BedrockTree.argument("holdSeconds", FloatArgumentType.floatArg(0, LONGEST_FADE))
+                                .then(BedrockTree.argument("fadeOutSeconds",
                                         FloatArgumentType.floatArg(0, LONGEST_FADE))
                                     .executes(BedrockCommands::fade)
                                     .then(fadeColour())))))
                     .then(fadeColour()))
                 .then(Commands.literal("fov_set")
-                    .then(fovEase(Commands.argument("fov_value", FloatArgumentType.floatArg(MIN_FOV, MAX_FOV)))))
+                    .then(fovEase(BedrockTree.argument("fov_value", FloatArgumentType.floatArg(MIN_FOV, MAX_FOV)))))
                 .then(fovEase(Commands.literal("fov_clear")))
                 .then(Commands.literal("set")
                     // A preset carries a namespace, which Brigadier's own word argument stops at.
-                    .then(Commands.argument("preset", IdentifierArgument.id())
+                    .then(BedrockTree.argument("preset", IdentifierArgument.id())
                         .suggests(suggesting(() -> AddonCameras.names()))
                         .executes(BedrockCommands::camera)
                         .then(cameraPosition())
@@ -375,8 +375,8 @@ public final class BedrockCommands {
                         .then(entityOffset())
                         .then(Commands.literal("default").executes(BedrockCommands::camera))
                         .then(Commands.literal("ease")
-                            .then(Commands.argument("seconds", FloatArgumentType.floatArg(0))
-                                .then(Commands.argument("easeType", StringArgumentType.word())
+                            .then(BedrockTree.argument("seconds", FloatArgumentType.floatArg(0))
+                                .then(BedrockTree.argument("easeType", StringArgumentType.word())
                                     .suggests(suggesting(() -> Easing.names()))
                                     .executes(BedrockCommands::camera)
                                     .then(cameraPosition())
@@ -387,7 +387,7 @@ public final class BedrockCommands {
                                     .then(Commands.literal("default")
                                         .executes(BedrockCommands::camera)))))))
                 .then(Commands.literal("attach_to_entity")
-                    .then(Commands.argument("entity", EntityArgument.entity())
+                    .then(BedrockTree.argument("entity", EntityArgument.entity())
                         .executes(command -> {
                             Entity entity = EntityArgument.getEntity(command, "entity");
                             return toPlayers(command, player -> PlayerCameras.attach(player, entity, null));
@@ -397,19 +397,19 @@ public final class BedrockCommands {
                     return null;
                 })))
                 .then(Commands.literal("target_entity")
-                    .then(Commands.argument("entity", EntityArgument.entity())
+                    .then(BedrockTree.argument("entity", EntityArgument.entity())
                         .executes(BedrockCommands::targetCamera)
                         .then(Commands.literal("target_center_offset")
-                            .then(Commands.argument("xTargetCenterOffset", FloatArgumentType.floatArg())
-                                .then(Commands.argument("yTargetCenterOffset", FloatArgumentType.floatArg())
-                                    .then(Commands.argument("zTargetCenterOffset", FloatArgumentType.floatArg())
+                            .then(BedrockTree.argument("xTargetCenterOffset", FloatArgumentType.floatArg())
+                                .then(BedrockTree.argument("yTargetCenterOffset", FloatArgumentType.floatArg())
+                                    .then(BedrockTree.argument("zTargetCenterOffset", FloatArgumentType.floatArg())
                                         .executes(BedrockCommands::targetCamera)))))))
                 .then(Commands.literal("remove_target").executes(command -> toPlayers(command, player -> {
                     PlayerCameras.removeTarget(player);
                     return null;
                 })))
                 .then(Commands.literal("play_spline")
-                    .then(Commands.argument("name", IdentifierArgument.id())
+                    .then(BedrockTree.argument("name", IdentifierArgument.id())
                         .suggests(suggesting(() -> AddonCameras.splineNames()))
                         .executes(BedrockCommands::playSpline)))));
     }
@@ -417,9 +417,9 @@ public final class BedrockCommands {
     /** A colour for the fade, in whole numbers of red, green and blue each up to 255. */
     private static LiteralArgumentBuilder<CommandSourceStack> fadeColour() {
         return Commands.literal("color")
-            .then(Commands.argument("red", IntegerArgumentType.integer(0, 255))
-                .then(Commands.argument("green", IntegerArgumentType.integer(0, 255))
-                    .then(Commands.argument("blue", IntegerArgumentType.integer(0, 255))
+            .then(BedrockTree.argument("red", IntegerArgumentType.integer(0, 255))
+                .then(BedrockTree.argument("green", IntegerArgumentType.integer(0, 255))
+                    .then(BedrockTree.argument("blue", IntegerArgumentType.integer(0, 255))
                         .executes(BedrockCommands::fade))));
     }
 
@@ -427,9 +427,9 @@ public final class BedrockCommands {
     private static <T extends com.mojang.brigadier.builder.ArgumentBuilder<CommandSourceStack, T>> T fovEase(
         T node) {
         return node.executes(BedrockCommands::fov)
-            .then(Commands.argument("fovEaseTime", FloatArgumentType.floatArg(0))
+            .then(BedrockTree.argument("fovEaseTime", FloatArgumentType.floatArg(0))
                 .executes(BedrockCommands::fov)
-                .then(Commands.argument("fovEaseType", StringArgumentType.word())
+                .then(BedrockTree.argument("fovEaseType", StringArgumentType.word())
                     .suggests(suggesting(() -> Easing.names()))
                     .executes(BedrockCommands::fov)));
     }
@@ -482,7 +482,7 @@ public final class BedrockCommands {
     /** `pos` may be followed by `rot` or by `facing`, which are the pairings Bedrock allows. */
     private static LiteralArgumentBuilder<CommandSourceStack> cameraPosition() {
         return Commands.literal("pos")
-            .then(Commands.argument("position", Vec3Argument.vec3())
+            .then(BedrockTree.argument("position", Vec3Argument.vec3())
                 .executes(BedrockCommands::camera)
                 .then(cameraRotation())
                 .then(cameraFacing()));
@@ -494,16 +494,16 @@ public final class BedrockCommands {
      */
     private static LiteralArgumentBuilder<CommandSourceStack> cameraFacing() {
         return Commands.literal("facing")
-            .then(Commands.argument("lookAtPosition", Vec3Argument.vec3())
+            .then(BedrockTree.argument("lookAtPosition", Vec3Argument.vec3())
                 .executes(BedrockCommands::camera))
-            .then(Commands.argument("lookAtEntity", EntityArgument.entity())
+            .then(BedrockTree.argument("lookAtEntity", EntityArgument.entity())
                 .executes(BedrockCommands::camera));
     }
 
     private static LiteralArgumentBuilder<CommandSourceStack> cameraRotation() {
         return Commands.literal("rot")
-            .then(Commands.argument("xRot", FloatArgumentType.floatArg(-90, 90))
-                .then(Commands.argument("yRot", FloatArgumentType.floatArg())
+            .then(BedrockTree.argument("xRot", FloatArgumentType.floatArg(-90, 90))
+                .then(BedrockTree.argument("yRot", FloatArgumentType.floatArg())
                     .executes(BedrockCommands::camera)
                     .then(viewOffset())
                     .then(entityOffset())));
@@ -511,17 +511,17 @@ public final class BedrockCommands {
 
     private static LiteralArgumentBuilder<CommandSourceStack> viewOffset() {
         return Commands.literal("view_offset")
-            .then(Commands.argument("xViewOffset", FloatArgumentType.floatArg(-OFFSET_REACH, OFFSET_REACH))
-                .then(Commands.argument("yViewOffset", FloatArgumentType.floatArg(-OFFSET_REACH, OFFSET_REACH))
+            .then(BedrockTree.argument("xViewOffset", FloatArgumentType.floatArg(-OFFSET_REACH, OFFSET_REACH))
+                .then(BedrockTree.argument("yViewOffset", FloatArgumentType.floatArg(-OFFSET_REACH, OFFSET_REACH))
                     .executes(BedrockCommands::camera)
                     .then(entityOffset())));
     }
 
     private static LiteralArgumentBuilder<CommandSourceStack> entityOffset() {
         return Commands.literal("entity_offset")
-            .then(Commands.argument("xEntityOffset", FloatArgumentType.floatArg(-OFFSET_REACH, OFFSET_REACH))
-                .then(Commands.argument("yEntityOffset", FloatArgumentType.floatArg(-OFFSET_REACH, OFFSET_REACH))
-                    .then(Commands.argument("zEntityOffset", FloatArgumentType.floatArg(-OFFSET_REACH, OFFSET_REACH))
+            .then(BedrockTree.argument("xEntityOffset", FloatArgumentType.floatArg(-OFFSET_REACH, OFFSET_REACH))
+                .then(BedrockTree.argument("yEntityOffset", FloatArgumentType.floatArg(-OFFSET_REACH, OFFSET_REACH))
+                    .then(BedrockTree.argument("zEntityOffset", FloatArgumentType.floatArg(-OFFSET_REACH, OFFSET_REACH))
                         .executes(BedrockCommands::camera))));
     }
 
@@ -529,17 +529,17 @@ public final class BedrockCommands {
         dispatcher.register(Commands.literal("camerashake")
             .requires(Platform.requiring(1))
             .then(Commands.literal("add")
-                .then(Commands.argument("targets", EntityArgument.players())
+                .then(BedrockTree.argument("targets", EntityArgument.players())
                     .executes(BedrockCommands::cameraShake)
-                    .then(Commands.argument("intensity", FloatArgumentType.floatArg(0, 4))
+                    .then(BedrockTree.argument("intensity", FloatArgumentType.floatArg(0, 4))
                         .executes(BedrockCommands::cameraShake)
-                        .then(Commands.argument("seconds", FloatArgumentType.floatArg(0))
+                        .then(BedrockTree.argument("seconds", FloatArgumentType.floatArg(0))
                             .executes(BedrockCommands::cameraShake)
-                            .then(Commands.argument("shakeType", StringArgumentType.word())
+                            .then(BedrockTree.argument("shakeType", StringArgumentType.word())
                                 .suggests(suggesting(() -> SHAKE_KINDS))
                                 .executes(BedrockCommands::cameraShake))))))
             .then(Commands.literal("stop")
-                .then(Commands.argument("targets", EntityArgument.players())
+                .then(BedrockTree.argument("targets", EntityArgument.players())
                     .executes(BedrockCommands::stopCameraShake))));
     }
 

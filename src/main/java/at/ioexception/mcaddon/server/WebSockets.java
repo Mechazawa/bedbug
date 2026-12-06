@@ -95,7 +95,7 @@ public final class WebSockets {
     public static void registerCommand(CommandDispatcher<CommandSourceStack> dispatcher) {
         LiteralCommandNode<CommandSourceStack> wsserver = dispatcher.register(Commands.literal("wsserver")
             .requires(Platform.requiring(2))
-            .then(Commands.argument("serverUri", StringArgumentType.greedyString())
+            .then(BedrockTree.argument("serverUri", StringArgumentType.greedyString())
                 .executes(command -> {
                     throw TYPED_ONLY.create();
                 })));

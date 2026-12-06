@@ -50,7 +50,7 @@ public final class ServerAdmin {
 
         dispatcher.register(Commands.literal("setmaxplayers")
             .requires(Platform.requiring(3))
-            .then(Commands.argument("maxPlayers", IntegerArgumentType.integer())
+            .then(BedrockTree.argument("maxPlayers", IntegerArgumentType.integer())
                 .executes(ServerAdmin::limitPlayers)));
 
         dispatcher.register(Commands.literal("packstack")
@@ -62,7 +62,7 @@ public final class ServerAdmin {
             .then(Commands.literal("list").executes(ServerAdmin::listOperators))
             .then(Commands.literal("reload").executes(ServerAdmin::reloadOperators))
             .then(Commands.literal("set")
-                .then(Commands.argument("player", EntityArgument.players())
+                .then(BedrockTree.argument("player", EntityArgument.players())
                     .then(Commands.literal("operator").executes(command -> setLevel(command, true, false)))
                     .then(Commands.literal("member").executes(command -> setLevel(command, false, false)))
                     .then(Commands.literal("visitor").executes(command -> setLevel(command, false, true))))));

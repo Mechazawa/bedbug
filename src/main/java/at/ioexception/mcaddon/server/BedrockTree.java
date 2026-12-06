@@ -4,7 +4,9 @@ import at.ioexception.mcaddon.platform.Platform;
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.ParseResults;
 import com.mojang.brigadier.arguments.StringArgumentType;
+import com.mojang.brigadier.arguments.ArgumentType;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
+import com.mojang.brigadier.builder.RequiredArgumentBuilder;
 import com.mojang.brigadier.suggestion.Suggestions;
 import com.mojang.brigadier.suggestion.SuggestionsBuilder;
 import com.mojang.brigadier.tree.CommandNode;
@@ -135,6 +137,16 @@ public final class BedrockTree {
             .forEach(ours::addChild);
     }
 
+    /**
+     * An argument of a Bedrock command.
+     *
+     * Java's own builder refuses, from 26.4, any argument it cannot send a client, and Bedrock's
+     * commands are never sent: a client only sees `/bedrock` and its one line of text.
+     */
+    public static <T> RequiredArgumentBuilder<CommandSourceStack, T> argument(String name, ArgumentType<T> type) {
+        return RequiredArgumentBuilder.argument(name, type);
+    }
+
     //? if >=26.4 {
     /*/^* Ties the tree registration just built to the command set it was built for. ^/
     public static void built(Commands commands) {
@@ -226,11 +238,61 @@ public final class BedrockTree {
         if (holdsJava) return bedrock;
         holdsJava = true;
 
+        List<CommandNode<CommandSourceStack>> held = new java.util.ArrayList<>();
         for (CommandNode<CommandSourceStack> command : java.getRoot().getChildren()) {
             if (command.getName().equals("bedrock") || bedrock.getRoot().getChild(command.getName()) != null) continue;
-            bedrock.getRoot().addChild(command);
+            held.add(aimedHere(command));
         }
+
+        Set<CommandNode<CommandSourceStack>> reached = reachable(bedrock.getRoot(), held);
+        held.stream().filter(command -> pointsWithin(command, reached, identitySet()))
+            .forEach(bedrock.getRoot()::addChild);
         return bedrock;
+    }
+
+    /**
+     * A Java alias of a command this tree holds a Bedrock version of, or of Java's whole tree, made to
+     * lead here instead: `tp` reaches this tree's `teleport` where it has one.
+     */
+    private CommandNode<CommandSourceStack> aimedHere(CommandNode<CommandSourceStack> command) {
+        CommandNode<CommandSourceStack> target = command.getRedirect();
+        if (target == null) return command;
+
+        CommandNode<CommandSourceStack> ours = target == java.getRoot() ? bedrock.getRoot()
+            : java.getRoot().getChild(target.getName()) == target ? bedrock.getRoot().getChild(target.getName())
+            : null;
+        if (ours == null || ours == target) return command;
+        return Commands.literal(command.getName()).requires(command.getRequirement())
+            .forward(ours, command.getRedirectModifier(), command.isFork()).build();
+    }
+
+    private static Set<CommandNode<CommandSourceStack>> reachable(CommandNode<CommandSourceStack> root,
+        List<CommandNode<CommandSourceStack>> held) {
+        Set<CommandNode<CommandSourceStack>> reached = identitySet();
+        java.util.ArrayDeque<CommandNode<CommandSourceStack>> open = new java.util.ArrayDeque<>(held);
+        open.add(root);
+        while (!open.isEmpty()) {
+            CommandNode<CommandSourceStack> node = open.pop();
+            if (reached.add(node)) open.addAll(node.getChildren());
+        }
+        return reached;
+    }
+
+    /** Nodes compare by what they hold, and one tree holds many alike. */
+    private static Set<CommandNode<CommandSourceStack>> identitySet() {
+        return Collections.newSetFromMap(new java.util.IdentityHashMap<>());
+    }
+
+    /**
+     * Whether every command the node leads on to is in the tree. A Java command leading back into a
+     * Java command this tree replaced would read on into Java's tree, and from 26.4 the game refuses
+     * to convert a tree with such a node in it, so such a command is left out.
+     */
+    private static boolean pointsWithin(CommandNode<CommandSourceStack> node,
+        Set<CommandNode<CommandSourceStack>> reached, Set<CommandNode<CommandSourceStack>> seen) {
+        if (!seen.add(node)) return true;
+        if (node.getRedirect() != null && !reached.contains(node.getRedirect())) return false;
+        return node.getChildren().stream().allMatch(child -> pointsWithin(child, reached, seen));
     }
 
     /**

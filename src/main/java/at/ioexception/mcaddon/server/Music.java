@@ -46,21 +46,21 @@ public final class Music {
             .then(track("queue"))
             .then(Commands.literal("stop")
                 .executes(command -> stop(command, 0f))
-                .then(Commands.argument("fadeSeconds", FloatArgumentType.floatArg(0, LONGEST_FADE))
+                .then(BedrockTree.argument("fadeSeconds", FloatArgumentType.floatArg(0, LONGEST_FADE))
                     .executes(command -> stop(command, FloatArgumentType.getFloat(command, "fadeSeconds")))))
             .then(Commands.literal("volume")
-                .then(Commands.argument("volume", FloatArgumentType.floatArg(0, 1))
+                .then(BedrockTree.argument("volume", FloatArgumentType.floatArg(0, 1))
                     .executes(Music::volume))));
     }
 
     /** `<action> <track> [volume] [fadeSeconds] [play_once|loop]`, every part optional from the end. */
     private static LiteralArgumentBuilder<CommandSourceStack> track(String action) {
         return Commands.literal(action)
-            .then(Commands.argument("trackName", BasicString.basicString())
+            .then(BedrockTree.argument("trackName", BasicString.basicString())
                 .executes(command -> start(command, action, false))
-                .then(Commands.argument("volume", FloatArgumentType.floatArg(0, 1))
+                .then(BedrockTree.argument("volume", FloatArgumentType.floatArg(0, 1))
                     .executes(command -> start(command, action, false))
-                    .then(Commands.argument("fadeSeconds", FloatArgumentType.floatArg(0, LONGEST_FADE))
+                    .then(BedrockTree.argument("fadeSeconds", FloatArgumentType.floatArg(0, LONGEST_FADE))
                         .executes(command -> start(command, action, false))
                         .then(Commands.literal("play_once").executes(command -> start(command, action, false)))
                         .then(Commands.literal("loop").executes(command -> start(command, action, true))))));
