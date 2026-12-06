@@ -1,8 +1,6 @@
 package at.ioexception.mcaddon.client.render;
 
 import at.ioexception.mcaddon.bedrock.entity.EntityAnimator;
-import at.ioexception.mcaddon.bedrock.model.MaterialDefinition;
-import at.ioexception.mcaddon.platform.Platform;
 import com.mojang.blaze3d.vertex.PoseStack;
 import org.joml.Vector3f;
 import net.minecraft.client.model.EntityModel;
@@ -13,7 +11,6 @@ import net.minecraft.world.entity.LivingEntity;
 
 import java.util.List;
 
-import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 
 //? if >=1.21.2 {
@@ -76,20 +73,6 @@ public class AttachableLayer<S extends LivingEntityRenderState, M extends Entity
             net.minecraft.util.Mth.rotLerp(partialTick, addon.yBodyRotO, addon.yBodyRot),
             animator == null ? new Vector3f(1, 1, 1) : animator.scale());
         return true;
-    }
-
-    /**
-     * The render type a pass draws with, taken from the material its pack named.
-     *
-     * Without a material the pack meant Bedrock's default for an entity, which is an alpha test with
-     * back faces kept.
-     */
-    private static RenderType renderTypeOf(AddonModels.Pass pass) {
-        MaterialDefinition material = pass.material();
-        return Platform.renderType(pass.texture(),
-            material != null && material.blends(),
-            material != null && material.culls(),
-            material != null && material.emissive());
     }
 
     /**
@@ -185,7 +168,7 @@ public class AttachableLayer<S extends LivingEntityRenderState, M extends Entity
         boolean pushed = intoModelSpace(poseStack, entity, 0);
         for (Attachables.Drawn each : worn) {
             AddonModels.Pass pass = each.pass();
-            collector.submitCustomGeometry(poseStack, renderTypeOf(pass),
+            collector.submitCustomGeometry(poseStack, pass.renderType(),
                 (pose, buffer) -> {
                     PoseStack local = new PoseStack();
                     local.last().set(pose);
@@ -207,7 +190,7 @@ public class AttachableLayer<S extends LivingEntityRenderState, M extends Entity
         boolean pushed = intoModelSpace(poseStack, entity, partialTick);
         for (Attachables.Drawn each : worn) {
             AddonModels.Pass pass = each.pass();
-            VertexConsumer buffer = buffers.getBuffer(renderTypeOf(pass));
+            VertexConsumer buffer = buffers.getBuffer(pass.renderType());
             BedrockModelRenderer.render(pass.geometry(), each.animator(), pass.visibility()::hides, pass::draws,
                 each.anchors(), pass.shift(), poseStack, buffer, pass.light(light), OverlayTexture.NO_OVERLAY,
                 pass.colour());

@@ -306,6 +306,11 @@ def charger_armour(x: int, y: int) -> tuple[int, int, int, int]:
     return CHARGER_ARMOUR + (128,) if 40 <= x < 48 else TRANSPARENT
 
 
+def wane_mask(x: int, y: int) -> tuple[int, int, int, int]:
+    """The mask the wane dissolves by: opaque, then either side of half, then clear."""
+    return (255, 255, 255, (255, 128, 127, 0)[x // 16])
+
+
 def prism_mer(x: int, y: int) -> tuple[int, int, int, int]:
     """Metalness, emissive and roughness: only the mark's patch of the sheet glows."""
     if 32 <= x < 40 and y < 8:
@@ -391,6 +396,7 @@ TEXTURES = (
     ("textures/entity/apprentice_base.png", 64, apprentice_base),
     ("textures/entity/apprentice_outfit.png", 64, apprentice_outfit),
     ("textures/entity/dyer.png", 64, dyer),
+    ("textures/entity/wane_mask.png", 64, wane_mask),
     ("textures/entity/charger_coat.png", 64, charger_coat),
     ("textures/entity/charger_marks.png", 64, charger_marks),
     ("textures/entity/charger_armour.png", 64, charger_armour),

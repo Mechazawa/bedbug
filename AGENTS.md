@@ -2128,6 +2128,29 @@ controller does not name is read as clear, and `ActorFPEpsilon` as nothing. This
 `horse_leather_armor`, whose third texture is the dyed armour. `tp:charger` draws it over a coat,
 markings and armour, and `RenderControllerClientGameTest.colouredThirdTexture` reads both images,
 both colours and the blending back.
+
+**A pass writing no colour masks the passes after it that test for equal depth.** Microsoft's
+material page lists `stencilRef`, `depthStencilFaceName` and the other stencil keys as deprecated and
+ignored, and no vanilla material in `scratchpad/bedrock-legacy-materials/` uses them. The pass that
+writes no colour is `DisableColorWrite`, which the game uses once: its ender dragon's
+`entity_dissolve_layer0` (`TINTED_ALPHA_TEST`) draws the `exploding` texture into the depth buffer
+alone, and `entity_dissolve_layer1` (`depthFunc` `Equal`) then draws the dragon only where that pass
+kept a texel. `TINTED_ALPHA_TEST` drops a texel whose alpha times `OverlayColor.a` is under half
+(`Actor` fragment shaders, `TintedAlphaTestEnabled`), and the dragon's prepass controller fades that
+alpha through `is_hurt_color`. Java has the same effect for its own dragon:
+`RenderTypes.entityCutoutDissolve(texture, mask)` drops a texel where the mask's alpha is over the
+vertex colour's. `AddonModels.masked` folds a mask pass into each later pass whose material
+`testsEqualDepth`, which then binds the mask texture with its alpha inverted and a vertex alpha of
+255 less the first step of 255 at or over the alpha the mask keeps (`MaterialDefinition.keptAlpha`),
+so the two tests keep the same texels. Decided here, as Mojang publishes nothing on them: the overlay
+alpha is that of the group `overlaid` lays last (`on_fire_color` while burning, else `is_hurt_color`
+while hurt or dying, else `overlay_color`) and nothing where none applies, so such a mask keeps no
+texel; a mask pass's own geometry and bone visibility are taken to be the drawn pass's; a mask with no
+later pass testing against it, which would only hide what is behind it, is left out; and a pass
+testing for equal depth with no mask before it is drawn as Java's usual depth test. A material
+named with a variant, `entity_dissolve_layer0.skinning`, is the game's material before the dot.
+`tp:wane` draws the dragon's pair, and `RenderControllerClientGameTest.depthMask` reads the folded
+pass, its inverted mask, its render type and its vertex alpha back.
 `scratchpad/bedrock-legacy-materials/` and `scratchpad/mcbe-shader-codebase-veka0/` hold the copies
 this was read from.
 `MaterialDefinition.GAME_ALPHA_TESTED` names the game's materials written as `entity_alphatest` with

@@ -26,6 +26,7 @@ import at.ioexception.mcaddon.platform.Platform;
 import at.ioexception.mcaddon.registry.AddonEntities;
 import com.mojang.blaze3d.platform.NativeImage;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.client.renderer.texture.DynamicTexture;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 import net.minecraft.resources.Identifier;
@@ -65,10 +66,20 @@ public final class AddonModels {
      * false for a pass whose controller states an `is_hurt_color`, which replaces the red Bedrock
      * otherwise flashes a hurt entity with and is folded into `colour` instead, and for a pass whose
      * material removes `USE_OVERLAY`.
+     *
+     * `mask` is set on a pass drawn only where a mask pass before it kept a texel, and on the mask
+     * pass itself, and is null otherwise.
      */
     public record Pass(BakedGeometry geometry, Identifier texture, PartVisibility visibility, PartVisibility owned,
         UvShift shift, MaterialDefinition material, int colour, boolean ignoresLighting, float lightMultiplier,
-        boolean redWhenHurt) {
+        boolean redWhenHurt, Mask mask) {
+        public Pass(BakedGeometry geometry, Identifier texture, PartVisibility visibility, PartVisibility owned,
+            UvShift shift, MaterialDefinition material, int colour, boolean ignoresLighting, float lightMultiplier,
+            boolean redWhenHurt) {
+            this(geometry, texture, visibility, owned, shift, material, colour, ignoresLighting, lightMultiplier,
+                redWhenHurt, null);
+        }
+
         /** Whether this pass draws the boxes of the bone of that name. */
         public boolean draws(String bone) {
             return !owned.hides(bone);
@@ -97,6 +108,42 @@ public final class AddonModels {
             return Math.min(FULL_BRIGHT & 0xFFFF, Math.round(channel * lightMultiplier));
         }
 
+        /**
+         * The render type the pass draws with, taken from the material its pack named.
+         *
+         * Without a material the pack meant Bedrock's default for an entity, which is an alpha test
+         * with back faces kept. A masked pass is drawn with Java's dissolve, which keeps a texel where
+         * the mask's alpha is no more than the vertex colour's.
+         */
+        public RenderType renderType() {
+            if (mask != null) return Platform.dissolvingRenderType(texture, mask.texture());
+
+            return Platform.renderType(texture, material != null && material.blends(),
+                material != null && material.culls(), material != null && material.emissive());
+        }
+
+        /**
+         * This pass drawn only where the mask keeps a texel, or null where the mask keeps none.
+         *
+         * Java keeps a texel where the inverted mask's alpha is no more than the vertex colour's, and
+         * both are whole steps of 255, so a texel kept from the first step at or over `kept` up is a
+         * vertex alpha of 255 less that step.
+         */
+        private Pass maskedBy(Mask over) {
+            if (over.kept() <= 0f) return this;
+            if (over.kept() > 1f) return null;
+
+            int alpha = 0xFF - (int) Math.ceil(over.kept() * 0xFF);
+            return new Pass(geometry, texture, visibility, owned, shift, material, colour & 0xFFFFFF | alpha << 24,
+                ignoresLighting, lightMultiplier, redWhenHurt, over);
+        }
+    }
+
+    /**
+     * What a pass writing only depth leaves for a later pass testing for equal depth: its texture
+     * with the alpha inverted, and the alpha a texel needs to be kept.
+     */
+    public record Mask(Identifier texture, float kept) {
     }
 
     /** Both light channels at their maximum, which is how Minecraft says "lit as if by the sun". */
@@ -120,6 +167,7 @@ public final class AddonModels {
     private final Map<String, Optional<Identifier>> masked = new HashMap<>();
     private final Map<String, Optional<ChannelLayers>> channels = new HashMap<>();
     private final Map<String, Optional<ThirdLayers>> layered = new HashMap<>();
+    private final Map<String, Optional<Identifier>> inverted = new HashMap<>();
     private final Map<String, Optional<Identifier>> vanilla = new HashMap<>();
 
     public AddonModels(BedrockAssets assets, ConvertedPack converted) {
@@ -148,7 +196,29 @@ public final class AddonModels {
 
             passes.addAll(resolvePasses(controller, definition, environment));
         }
-        return passes.isEmpty() ? fallback(definition) : passes;
+        return passes.isEmpty() ? fallback(definition) : masked(passes);
+    }
+
+    /**
+     * The passes as drawn, each mask pass folded into the passes after it that test for equal depth.
+     *
+     * Bedrock draws a mask pass into the depth buffer alone, and a later pass testing for equal depth
+     * then draws only where the mask kept a texel. Java draws that as one pass dissolved by the mask.
+     * A mask pass no later pass tests against shows nothing and is left out.
+     */
+    private static List<Pass> masked(List<Pass> passes) {
+        List<Pass> drawn = new ArrayList<>();
+        Mask mask = null;
+        for (Pass pass : passes) {
+            if (pass.material() != null && pass.material().invisible()) {
+                mask = pass.mask();
+            } else if (mask != null && pass.material() != null && pass.material().testsEqualDepth()) {
+                Optional.ofNullable(pass.maskedBy(mask)).ifPresent(drawn::add);
+            } else {
+                drawn.add(pass);
+            }
+        }
+        return drawn;
     }
 
     /**
@@ -222,7 +292,13 @@ public final class AddonModels {
             : boneMaterials.stream().map(BoneMaterial::material).distinct().toList();
         List<Pass> passes = new ArrayList<>();
         for (MaterialDefinition material : materials) {
-            if (material != null && material.invisible()) continue;
+            if (material != null && material.invisible()) {
+                Identifier inverted = inverted(texturePath);
+                passes.add(new Pass(geometry, inverted, new PartVisibility(visibility), PartVisibility.EVERYTHING,
+                    shift, material, OPAQUE_WHITE, false, 1f, false, inverted == null ? null
+                    : new Mask(inverted, material.keptAlpha(overlayAlpha(controller, environment)))));
+                continue;
+            }
 
             boolean tested = material != null && material.dropsFaintTexels();
             ThirdLayers third = material != null && material.tintsThirdTexture()
@@ -341,6 +417,17 @@ public final class AddonModels {
             laid = over(laid, controller.onFire(), environment);
         }
         return laid;
+    }
+
+    /**
+     * The alpha of the overlay Bedrock lays over a pass: the group laid last of those that apply, the
+     * way {@link #overlaid} lays them, or nothing where none does.
+     */
+    private static float overlayAlpha(RenderController controller, MolangEnvironment environment) {
+        ControllerColour group = controller.overlay();
+        if (controller.hurt() != null && HURT.evaluate(environment).truthy()) group = controller.hurt();
+        if (controller.onFire() != null && ON_FIRE.evaluate(environment).truthy()) group = controller.onFire();
+        return group == null ? 0f : (group.evaluate(environment, TRANSPARENT) >>> 24) / 255f;
     }
 
     private static int over(int colour, ControllerColour group, MolangEnvironment environment) {
@@ -513,6 +600,38 @@ public final class AddonModels {
     private String alphaTested(String path) {
         return alphaTested.computeIfAbsent(path, bedrock -> Optional.ofNullable(converted.alphaTested(bedrock)))
             .orElse(null);
+    }
+
+    /**
+     * A mask pass's texture as painted with its alpha inverted, which is how Java's dissolve reads a
+     * mask, or null where the texture was not converted. Each is made once and kept.
+     */
+    private Identifier inverted(String path) {
+        return inverted.computeIfAbsent(path, key -> Optional.ofNullable(invert(path))).orElse(null);
+    }
+
+    private Identifier invert(String path) {
+        Path file = converted.paintedFile(path);
+        if (file == null) return null;
+
+        try {
+            BufferedImage painted = ImageIO.read(file.toFile());
+            BufferedImage mask =
+                new BufferedImage(painted.getWidth(), painted.getHeight(), BufferedImage.TYPE_INT_ARGB);
+            for (int y = 0; y < painted.getHeight(); y++) {
+                for (int x = 0; x < painted.getWidth(); x++) {
+                    int texel = painted.getRGB(x, y);
+                    mask.setRGB(x, y, (0xFF - (texel >>> 24)) << 24 | texel & 0xFFFFFF);
+                }
+            }
+            Identifier texture = Platform.id(converted.namespace(),
+                "textures/masks/" + converted.texturePaths().get(path).replace(':', '/'));
+            register(texture, mask);
+            return texture;
+        } catch (IOException | RuntimeException error) {
+            AddonEntities.unsupported("texture " + path + " as a mask, which could not be read");
+            return null;
+        }
     }
 
     /** The two halves of a texture a channel tint draws, each in a pass of its own. */

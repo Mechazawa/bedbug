@@ -2070,6 +2070,19 @@ public final class Platform {
     }
 
     /**
+     * The render type of a pass drawn only where a mask keeps a texel: Java's ender dragon dissolve,
+     * an alpha test that also drops a texel where the mask's alpha is over the vertex colour's.
+     * Before 26 there is no such type, and the pass is drawn whole.
+     */
+    public static RenderType dissolvingRenderType(Identifier texture, Identifier mask) {
+        //? if >=26 {
+        return RenderTypes.entityCutoutDissolve(texture, mask);
+        //?} else {
+        /*return RenderTypes.entityCutout(texture);
+        *///?}
+    }
+
+    /**
      * A villager's profession by the name its registry holds it under, `none` for one without a job.
      * 1.21.5 made the profession and the type registry holders.
      */

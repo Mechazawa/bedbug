@@ -87,6 +87,9 @@ public final class RenderControllerClientGameTest implements FabricClientGameTes
     private static final int CHARGER_ARMOUR = 0xFF966432;
     private static final int CHARGER_DYE = 0xFFFF8080;
 
+    /** The vertex colour that keeps an inverted mask's texels up to 127. */
+    private static final int WANE_KEPT = 0x7FFFFFFF;
+
     private static final int NO_OVERLAY = OverlayTexture.NO_OVERLAY;
     private static final int HURT_RED = OverlayTexture.pack(OverlayTexture.u(0f), OverlayTexture.v(true));
 
@@ -107,6 +110,7 @@ public final class RenderControllerClientGameTest implements FabricClientGameTes
             maskedMarkers(context, world);
             channelTint(context, world);
             colouredThirdTexture(context, world);
+            depthMask(context, world);
             vanillaSignTexture(context, world);
             boneMaterials(context, world);
             hiddenParent(context, world);
@@ -501,6 +505,42 @@ public final class RenderControllerClientGameTest implements FabricClientGameTes
         Assert.that(colours(frame.geometry().get(1), CHARGER_DYE), "tp:charger's armour takes its controller's"
             + " colour without its alpha, and was drawn in "
             + Integer.toHexString(frame.geometry().get(1).vertices().get(0).colour()) + ".");
+    }
+
+    /**
+     * A pass writing only depth masks the later pass that tests for equal depth, which then draws
+     * only where the mask kept a texel.
+     *
+     * `tp:wane` draws the game's ender dragon dissolve: `entity_dissolve_layer0` over a mask whose
+     * bands are opaque, at 128, at 127 and clear, under a whole overlay, and then
+     * `entity_dissolve_layer1` over its skin. The mask keeps a texel whose alpha times the overlay's
+     * is at least half, so the skin is drawn over the first two bands alone. Java draws that as one
+     * pass dissolved by the mask with its alpha inverted, which keeps a texel where that alpha is no
+     * more than the vertex colour's: 127.
+     */
+    private static void depthMask(ClientGameTestContext context, TestSingleplayerContext world) {
+        world.getServer().runCommand("summon tp:wane ~-6 ~ ~");
+        AddonEntity wane = Entities.waitForClient(context, "tp:wane");
+
+        List<AddonModels.Pass> passes = context.computeOnClient(client -> ScriptClock.of(wane).passes());
+        Assert.that(passes.size() == 1 && passes.get(0).mask() != null, "tp:wane's mask pass should fold into"
+            + " the pass after it, and resolved " + passes.size() + " passes.");
+        AddonModels.Pass drawn = passes.get(0);
+        List<Integer> mask = context.computeOnClient(client -> IntStream.of(8, 24, 40, 56)
+            .mapToObj(x -> PackTextures.alphaAt(drawn.mask().texture(), x, 8)).toList());
+        Assert.that(mask.equals(List.of(0, 127, 128, 255)), "tp:wane's mask is bound with its alpha inverted,"
+            + " and holds " + mask + ".");
+        int skin = context.computeOnClient(client -> PackTextures.colourAt(drawn.texture(), 8, 8));
+        Assert.that(skin == TAILOR_BASE, "tp:wane's dissolved pass draws its skin, and bound " + drawn.texture()
+            + ".");
+
+        Submitted frame = Frames.waitFor(context, wane, submitted -> submitted.geometry().size() == 1,
+            last -> "tp:wane's one pass was never submitted alone; " + last.geometry().size() + " were.");
+        Submitted.Geometry dissolved = frame.geometry().get(0);
+        Assert.that(dissolved.renderType() == Platform.dissolvingRenderType(drawn.texture(), drawn.mask().texture()),
+            "tp:wane's pass is drawn with Java's dissolve, and was drawn with " + dissolved.renderType() + ".");
+        Assert.that(colours(dissolved, WANE_KEPT), "tp:wane's pass keeps the mask's texels from half up, and was"
+            + " drawn in " + Integer.toHexString(dissolved.vertices().get(0).colour()) + ".");
     }
 
     /**

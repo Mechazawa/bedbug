@@ -2,7 +2,6 @@ package at.ioexception.mcaddon.client.render;
 
 import at.ioexception.mcaddon.bedrock.entity.EntityAnimator;
 import at.ioexception.mcaddon.bedrock.model.BakedGeometry;
-import at.ioexception.mcaddon.bedrock.model.MaterialDefinition;
 import at.ioexception.mcaddon.entity.AddonEntity;
 import at.ioexception.mcaddon.platform.Platform;
 import com.mojang.blaze3d.vertex.PoseStack;
@@ -22,7 +21,6 @@ import java.util.ArrayList;
 import java.util.List;
 import java.util.stream.Collectors;
 
-import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.client.renderer.texture.OverlayTexture;
 
 //? if >=1.21.2 {
@@ -147,20 +145,6 @@ public class AddonEntityRenderer extends EntityRenderer<AddonEntity, AddonEntity
         return entity.hurtTime > 0 || entity.deathTime > 0;
     }
 
-    /**
-     * The render type a pass draws with, taken from the material its pack named.
-     *
-     * Without a material the pack meant Bedrock's default for an entity, which is an alpha test with
-     * back faces kept.
-     */
-    private static RenderType renderTypeOf(AddonModels.Pass pass) {
-        MaterialDefinition material = pass.material();
-        return Platform.renderType(pass.texture(),
-            material != null && material.blends(),
-            material != null && material.culls(),
-            material != null && material.emissive());
-    }
-
     //? if >=1.21.2 {
     /** What drawing needs, pulled off the entity while the entity is still safe to touch. */
     public static class State extends EntityRenderState {
@@ -218,7 +202,7 @@ public class AddonEntityRenderer extends EntityRenderer<AddonEntity, AddonEntity
         for (Attachables.Drawn each : state.drawing.passes()) {
             AddonModels.Pass pass = each.pass();
             EntityAnimator animator = each.animator();
-            collector.submitCustomGeometry(poseStack, renderTypeOf(pass),
+            collector.submitCustomGeometry(poseStack, pass.renderType(),
                 (pose, buffer) -> {
                     PoseStack local = new PoseStack();
                     local.last().set(pose);
@@ -260,7 +244,7 @@ public class AddonEntityRenderer extends EntityRenderer<AddonEntity, AddonEntity
             drawnScale(entity, animator));
         for (Attachables.Drawn each : drawing.passes()) {
             AddonModels.Pass pass = each.pass();
-            VertexConsumer buffer = buffers.getBuffer(renderTypeOf(pass));
+            VertexConsumer buffer = buffers.getBuffer(pass.renderType());
             BedrockModelRenderer.render(pass.geometry(), each.animator(), pass.visibility()::hides, pass::draws,
                 each.anchors(), pass.shift(), poseStack, buffer, pass.light(light), pass.overlay(hurt(entity)),
                 pass.colour());

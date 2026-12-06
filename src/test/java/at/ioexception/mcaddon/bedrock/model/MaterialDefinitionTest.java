@@ -73,10 +73,27 @@ class MaterialDefinitionTest {
     }
 
     @Test
-    void needsAStencilOnlyForTheStatesJavaCannotDraw() {
-        assertTrue(material("entity", "", "EnableStencilTest", "").needsStencil());
-        assertTrue(material("entity", "", "StencilWrite", "").needsStencil());
-        assertFalse(material("entity", "", "Blending", "").needsStencil());
+    void dissolvesLikeTheGamesDragonByItsOwnFieldsOrByTheGamesNames() throws IOException {
+        Map<String, MaterialDefinition> materials = readMaterials("""
+            {
+              "materials": {
+                "mask:entity": {"+defines": ["TINTED_ALPHA_TEST"], "+states": ["DisableColorWrite"]},
+                "drawn:entity": {"depthFunc": "Equal", "+defines": ["ALPHA_TEST"]},
+                "child:drawn": {}
+              }
+            }
+            """);
+
+        assertTrue(materials.get("mask").invisible());
+        assertEquals(0.8f, materials.get("mask").keptAlpha(0.625f), 1e-6);
+        assertTrue(materials.get("child").testsEqualDepth());
+        assertFalse(materials.get("mask").testsEqualDepth());
+
+        assertTrue(MaterialDefinition.ofGame("entity_dissolve_layer0.skinning").invisible());
+        assertEquals(0.25f, MaterialDefinition.ofGame("entity_dissolve_layer0").keptAlpha(2f), 1e-6);
+        assertTrue(MaterialDefinition.ofGame("entity_dissolve_layer1.skinning").testsEqualDepth());
+        assertEquals(0.5f, material("entity_alphatest", "", "DisableColorWrite", "").keptAlpha(1f), 1e-6);
+        assertEquals(0f, material("entity", "", "DisableColorWrite", "").keptAlpha(1f), 1e-6);
     }
 
     @ParameterizedTest

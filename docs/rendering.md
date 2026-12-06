@@ -65,6 +65,10 @@
   any other texel as grey at its green.
 - `COLOR_SECOND_TEXTURE` (a horse's dyed leather armour) lays the second texture over the first and
   the third over both, tinted by the controller's `color`.
+- A pass that writes no colour (`DisableColorWrite`, such as the ender dragon's
+  `entity_dissolve_layer0`) masks the later passes that test for equal depth (`depthFunc` `Equal`,
+  such as `entity_dissolve_layer1`): they are drawn only where the mask kept a texel. This is how a
+  dying ender dragon dissolves.
 - `materials` gives each bone the material of the last entry that matches it. `*` matches any
   letters, so a villager's hat can be masked and its body not.
 
@@ -164,7 +168,7 @@ From 26, a resource pack's colour grading is drawn over the world, before the HU
 
 ## What does not work
 
-- A material pass that only writes a stencil mask is left out.
+- A depth mask pass with no later pass testing for equal depth is left out.
 - On 1.20.1 the four direction modes and the three `emitter_transform_` modes face the camera.
 - `bone_orientation_matrix` returns a matrix, which is reported. Mojang does not say what its
   members are called.
