@@ -1,6 +1,6 @@
 package at.ioexception.mcaddon.bedrock.behaviour;
 
-import at.ioexception.mcaddon.registry.AddonEntities;
+import at.ioexception.mcaddon.pack.GapReport;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 
@@ -210,13 +210,13 @@ public sealed interface BiomeMatch {
 
         String test = body.get("test").getAsString();
         if (!test.equals("has_biome_tag")) {
-            AddonEntities.unsupported("spawn rule biome test " + test);
+            GapReport.current().unsupported("spawn rule biome test " + test);
             return new Always();
         }
 
         String tag = body.has("value") ? body.get("value").getAsString() : "";
         if (!known(tag)) {
-            AddonEntities.unsupported("spawn rule biome tag " + tag);
+            GapReport.current().unsupported("spawn rule biome tag " + tag);
             return new Always();
         }
         return new Tag(tag, negated(body));

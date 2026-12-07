@@ -1,7 +1,5 @@
 package at.ioexception.mcaddon.server;
 
-import at.ioexception.mcaddon.registry.AddonEntities;
-
 /**
  * Where what became of a command a pack ran is counted.
  *
@@ -30,27 +28,6 @@ public interface CommandReport {
 
         @Override
         public void declined(String command, String reason) {
-        }
-    };
-
-    /**
-     * The lines `/bedrock` is given, and the ones a pack's entity events, animations, dialogue scenes
-     * and blocks run.
-     */
-    CommandReport DATA = new CommandReport() {
-        @Override
-        public void untranslatable(String what) {
-            AddonEntities.unsupported(what);
-        }
-
-        @Override
-        public void unreadable(String command, String reason) {
-            AddonEntities.unsupported("command " + command.split(" ")[0] + " that did not parse: " + reason);
-        }
-
-        @Override
-        public void declined(String command, String reason) {
-            AddonEntities.declined(command, reason);
         }
     };
 }

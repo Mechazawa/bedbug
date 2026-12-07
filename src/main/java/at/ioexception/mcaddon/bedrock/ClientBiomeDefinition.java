@@ -3,7 +3,7 @@ package at.ioexception.mcaddon.bedrock;
 import at.ioexception.mcaddon.McAddon;
 import at.ioexception.mcaddon.convert.Names;
 import at.ioexception.mcaddon.pack.BedrockPack;
-import at.ioexception.mcaddon.registry.AddonEntities;
+import at.ioexception.mcaddon.pack.GapReport;
 import at.ioexception.mcaddon.util.Json;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -168,7 +168,7 @@ public record ClientBiomeDefinition(int water, int sky, int grass, int foliage, 
         if (identifier == null || components == null) return;
 
         components.keySet().stream().filter(name -> !READ.contains(name))
-            .forEach(name -> AddonEntities.unsupported("client biome " + name));
+            .forEach(name -> GapReport.current().unsupported("client biome " + name));
 
         JsonObject appearance = components.getAsJsonObject("minecraft:fog_appearance");
         into.put(identifier, new ClientBiomeDefinition(
@@ -197,7 +197,7 @@ public record ClientBiomeDefinition(int water, int sky, int grass, int foliage, 
 
                 JsonObject body = entry.getValue().getAsJsonObject();
                 body.keySet().stream().filter(name -> !LEGACY_READ.contains(name))
-                    .forEach(name -> AddonEntities.unsupported("biomes_client.json " + name));
+                    .forEach(name -> GapReport.current().unsupported("biomes_client.json " + name));
 
                 into.put(entry.getKey(), new ClientBiomeDefinition(
                     Json.colour(Json.text(body, "water_surface_color", null)), -1, -1, -1, -1,
@@ -238,7 +238,7 @@ public record ClientBiomeDefinition(int water, int sky, int grass, int foliage, 
         FogDefinition found = fogs.get(identifier);
         if (found != null) return found;
 
-        AddonEntities.unsupported("fog " + identifier + ", which no installed pack defines");
+        GapReport.current().unsupported("fog " + identifier + ", which no installed pack defines");
         return FogDefinition.NONE;
     }
 

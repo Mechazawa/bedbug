@@ -2,7 +2,7 @@ package at.ioexception.mcaddon.block;
 
 import at.ioexception.mcaddon.McAddon;
 import at.ioexception.mcaddon.pack.BedrockPack;
-import at.ioexception.mcaddon.registry.AddonEntities;
+import at.ioexception.mcaddon.pack.GapReport;
 import at.ioexception.mcaddon.util.Json;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -86,7 +86,7 @@ public record PackShapes(Map<String, VoxelShape> byIdentifier) {
         if ("minecraft:unit_cube".equals(identifier)) return Shapes.block();
 
         VoxelShape named = byIdentifier.get(identifier);
-        if (named == null) AddonEntities.unsupported("minecraft:geometry culling_shape " + identifier);
+        if (named == null) GapReport.current().unsupported("minecraft:geometry culling_shape " + identifier);
         return named;
     }
 }

@@ -2,7 +2,7 @@ package at.ioexception.mcaddon.convert;
 
 import at.ioexception.mcaddon.McAddon;
 import at.ioexception.mcaddon.pack.BedrockPack;
-import at.ioexception.mcaddon.registry.AddonEntities;
+import at.ioexception.mcaddon.pack.GapReport;
 import at.ioexception.mcaddon.util.Json;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
@@ -49,7 +49,7 @@ public record Flipbook(String texture, JsonObject animation) {
         }
 
         NO_JAVA_FORM.forEach((field, describes) -> {
-            if (entry.has(field)) AddonEntities.unsupported("flipbook " + field + ", " + describes);
+            if (entry.has(field)) GapReport.current().unsupported("flipbook " + field + ", " + describes);
         });
         return new Flipbook(texture, animation);
     }
@@ -81,7 +81,7 @@ public record Flipbook(String texture, JsonObject animation) {
      */
     public void write(Path texture) throws IOException {
         if (!isStrip(texture)) {
-            AddonEntities.unsupported("flipbook on a texture that is not a strip of square frames");
+            GapReport.current().unsupported("flipbook on a texture that is not a strip of square frames");
             return;
         }
 

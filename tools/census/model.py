@@ -12,7 +12,7 @@ out of each `has`, `get` and helper call in that method's body. Missing fields a
 number of published declarations that use them, so the cost of a gap is visible rather than implied.
 
 A dropped field a reader names in one of its `UNREAD` constants is reported through
-`AddonEntities.unsupportedFields` as a pack declares it, which is a decision rather than a field
+`GapReport.unsupportedFields` as a pack declares it, which is a decision rather than a field
 passed over without a word: such a field is listed apart, and `--strict` fails only on the rest.
 
     bash tools/census/fetch.sh

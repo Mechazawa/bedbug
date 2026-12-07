@@ -2,6 +2,7 @@ package at.ioexception.mcaddon.gametest;
 
 import at.ioexception.mcaddon.bedrock.behaviour.TradeTable;
 import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.registry.ActiveAddons;
 import at.ioexception.mcaddon.registry.AddonEntities;
 import at.ioexception.mcaddon.server.ServerHooks;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
@@ -190,7 +191,7 @@ public final class NamesGameTests {
     }
 
     private static int tradeItemReports() {
-        return AddonEntities.report().stream().filter(line -> line.contains("trade item"))
+        return ActiveAddons.gaps().gaps().stream().filter(line -> line.contains("trade item"))
             .mapToInt(line -> Integer.parseInt(line.substring(line.lastIndexOf(" x") + 2))).sum();
     }
 

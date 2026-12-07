@@ -8,6 +8,7 @@ import at.ioexception.mcaddon.bedrock.behaviour.PackBiomes;
 import at.ioexception.mcaddon.convert.ConvertedPack;
 import at.ioexception.mcaddon.convert.Names;
 import at.ioexception.mcaddon.pack.BedrockPack;
+import at.ioexception.mcaddon.pack.GapReport;
 import at.ioexception.mcaddon.platform.Platform;
 import net.fabricmc.fabric.api.biome.v1.BiomeModifications;
 import net.fabricmc.fabric.api.biome.v1.BiomeSelectionContext;
@@ -63,14 +64,18 @@ public final class AddonWorldgen {
                 List<FeatureRuleDefinition> attached = FeatureRuleDefinition.readAll(pack);
 
                 if (!Platform.convertsWorldgen()) {
-                    tooNew("biomes", declared.size());
-                    tooNew("features", features.size());
-                    tooNew("feature_rules", attached.size());
+                    pack.gaps().during(() -> {
+                        tooNew("biomes", declared.size());
+                        tooNew("features", features.size());
+                        tooNew("feature_rules", attached.size());
+                    });
                     continue;
                 }
 
-                declared.forEach(BiomeDefinition::report);
-                features.forEach(FeatureDefinition::report);
+                pack.gaps().during(() -> {
+                    declared.forEach(BiomeDefinition::report);
+                    features.forEach(FeatureDefinition::report);
+                });
                 declared.forEach(biome -> {
                     Names.Identifier id = Names.split(biome.identifier(), converted.namespace());
                     ResourceKey<Biome> key =
@@ -107,7 +112,7 @@ public final class AddonWorldgen {
      */
     private static void tooNew(String directory, int count) {
         for (int index = 0; index < count; index++) {
-            AddonEntities.unsupported("behaviour pack " + directory + " (needs 1.21 or newer)");
+            GapReport.current().unsupported("behaviour pack " + directory + " (needs 1.21 or newer)");
         }
     }
 

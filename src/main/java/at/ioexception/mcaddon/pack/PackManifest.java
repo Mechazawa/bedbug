@@ -1,6 +1,5 @@
 package at.ioexception.mcaddon.pack;
 
-import at.ioexception.mcaddon.registry.AddonEntities;
 import at.ioexception.mcaddon.util.Json;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -368,10 +367,10 @@ public record PackManifest(
 
     /** Names every field and capability this manifest states that nothing here acts on. */
     public void report() {
-        unread.forEach(field -> AddonEntities.unsupported("manifest " + field));
+        unread.forEach(field -> GapReport.current().unsupported("manifest " + field));
         capabilities.stream()
             .filter(capability -> !ANSWERED_CAPABILITIES.contains(capability))
-            .forEach(capability -> AddonEntities.unsupported("manifest capability " + capability));
+            .forEach(capability -> GapReport.current().unsupported("manifest capability " + capability));
     }
 
     /**

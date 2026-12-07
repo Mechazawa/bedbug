@@ -1,6 +1,6 @@
 package at.ioexception.mcaddon.bedrock;
 
-import at.ioexception.mcaddon.registry.AddonEntities;
+import at.ioexception.mcaddon.pack.GapReport;
 import at.ioexception.mcaddon.util.Json;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -40,7 +40,7 @@ public record BiomeSounds(String loop, String mood, String addition, float addit
     public static BiomeSounds read(JsonObject component, UnaryOperator<String> sound) {
         if (component == null) return NONE;
 
-        AddonEntities.unsupportedFields("client biome minecraft:ambient_sounds", component, DROPPED);
+        GapReport.current().unsupportedFields("client biome minecraft:ambient_sounds", component, DROPPED);
 
         JsonElement addition = component.get("addition");
         JsonObject body = addition != null && addition.isJsonObject()
@@ -55,7 +55,7 @@ public record BiomeSounds(String loop, String mood, String addition, float addit
         if (bedrock == null || bedrock.isBlank()) return null;
 
         String found = sound.apply(bedrock);
-        if (found == null) AddonEntities.unsupported("biome sound " + bedrock);
+        if (found == null) GapReport.current().unsupported("biome sound " + bedrock);
         return found;
     }
 }

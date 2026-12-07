@@ -6,7 +6,7 @@ import at.ioexception.mcaddon.bedrock.entity.EntityReference;
 import at.ioexception.mcaddon.bedrock.model.BakedGeometry;
 import at.ioexception.mcaddon.bedrock.molang.MolangExpression;
 import at.ioexception.mcaddon.bedrock.molang.MolangValue;
-import at.ioexception.mcaddon.registry.AddonEntities;
+import at.ioexception.mcaddon.pack.GapReport;
 import at.ioexception.mcaddon.registry.AddonItems;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
@@ -74,7 +74,7 @@ public final class Attachables {
                 if (anchor != null) {
                     found.put(own, anchor);
                 } else if (REPORTED.add(wanted)) {
-                    AddonEntities.unsupported("geometry binding " + wanted);
+                    GapReport.SHARED.unsupported("geometry binding " + wanted);
                 }
             });
             return new Drawn(pass, animator, slot, bindings, found);
@@ -225,7 +225,7 @@ public final class Attachables {
 
         if (wearer == null) {
             if (REPORTED.add(binding.definition().identifier())) {
-                AddonEntities.unsupported("client entity parent_setup");
+                binding.models().converted().pack().gaps().unsupported("client entity parent_setup");
             }
             return;
         }

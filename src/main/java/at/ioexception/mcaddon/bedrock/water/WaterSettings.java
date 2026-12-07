@@ -2,7 +2,6 @@ package at.ioexception.mcaddon.bedrock.water;
 
 import at.ioexception.mcaddon.McAddon;
 import at.ioexception.mcaddon.pack.BedrockPack;
-import at.ioexception.mcaddon.registry.AddonEntities;
 import at.ioexception.mcaddon.util.Json;
 import com.google.gson.JsonObject;
 
@@ -105,7 +104,7 @@ public record WaterSettings(String identifier, float cdom, float chlorophyll, fl
 
                 body.keySet().stream().filter(name -> !ABOUT_ITSELF.contains(name))
                     .filter(name -> !drawn(name))
-                    .forEach(name -> AddonEntities.unsupported("water " + name));
+                    .forEach(name -> pack.gaps().unsupported("water " + name));
             } catch (IOException | RuntimeException error) {
                 McAddon.LOGGER.warn("Could not read {}: {}", file.getFileName(), error.toString());
             }

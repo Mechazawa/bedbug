@@ -32,6 +32,7 @@ public final class BedrockPack {
     private final Path overlay;
     private Map<String, String> texts;
     private final Map<String, Object> parsed = new HashMap<>();
+    private final GapReport gaps = new GapReport();
 
     public BedrockPack(Path root, PackManifest manifest, String origin) {
         this(root, manifest, origin, null);
@@ -176,13 +177,18 @@ public final class BedrockPack {
 
     /**
      * What `parse` makes of this pack, parsed the first time `kind` is asked for and handed to every
-     * later caller. A reader names what a pack asks for and does not get as it parses, so sharing the
-     * one result is what counts each gap once however many places read the pack.
+     * later caller. A reader names what a pack asks for and does not get as it parses, into this
+     * pack's {@link #gaps()}, so sharing the one result is what counts each gap once however many
+     * places read the pack.
      */
     @SuppressWarnings("unchecked")
     public synchronized <T> T parsed(String kind, Supplier<T> parse) {
-        if (!parsed.containsKey(kind)) parsed.put(kind, parse.get());
+        if (!parsed.containsKey(kind)) parsed.put(kind, gaps.during(parse));
         return (T) parsed.get(kind);
+    }
+
+    public GapReport gaps() {
+        return gaps;
     }
 
     /** The manifest name, with `pack.name` and the like resolved against the pack's own texts. */

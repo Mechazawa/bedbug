@@ -5,7 +5,7 @@ import at.ioexception.mcaddon.bedrock.model.BedrockCube;
 import at.ioexception.mcaddon.bedrock.model.BedrockGeometry;
 import at.ioexception.mcaddon.bedrock.model.CubeUv;
 import at.ioexception.mcaddon.bedrock.model.FaceUv;
-import at.ioexception.mcaddon.registry.AddonEntities;
+import at.ioexception.mcaddon.pack.GapReport;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -50,7 +50,7 @@ final class BlockGeometry {
                 hidden |= !bone.cubes().isEmpty();
                 continue;
             }
-            if (!bone.textureMeshes().isEmpty()) AddonEntities.unsupported("block geometry texture_meshes");
+            if (!bone.textureMeshes().isEmpty()) GapReport.current().unsupported("block geometry texture_meshes");
             for (BedrockCube cube : bone.cubes()) {
                 elements.add(element(cube, geometry, textures));
             }
@@ -76,12 +76,12 @@ final class BlockGeometry {
         for (Map.Entry<String, JsonElement> context : transforms.entrySet()) {
             String java = javaContext(context.getKey());
             if (java == null || !context.getValue().isJsonObject()) {
-                AddonEntities.unsupported("geometry item_display_transforms " + context.getKey());
+                GapReport.current().unsupported("geometry item_display_transforms " + context.getKey());
                 continue;
             }
 
             JsonObject bedrock = context.getValue().getAsJsonObject();
-            AddonEntities.unsupportedFields("geometry item_display_transforms", bedrock,
+            GapReport.current().unsupportedFields("geometry item_display_transforms", bedrock,
                 UNREAD_DISPLAY);
             JsonObject transform = new JsonObject();
             for (String part : List.of("rotation", "translation", "scale")) {

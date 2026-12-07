@@ -1,6 +1,6 @@
 package at.ioexception.mcaddon.bedrock.behaviour;
 
-import at.ioexception.mcaddon.registry.AddonEntities;
+import at.ioexception.mcaddon.pack.BedrockPack;
 import net.minecraft.SharedConstants;
 import net.minecraft.server.Bootstrap;
 import org.junit.jupiter.api.BeforeAll;
@@ -115,13 +115,14 @@ class TradeTableTest {
 
     @Test
     void readsAnyFormatVersionAlikeAndReportsNone() throws IOException {
-        TradeTable table = read("""
+        BedrockPack pack = BehaviourPackFixture.holding(root, "trading/probe.json", """
             {"format_version": "1.21.30", "tiers": [{"total_exp_required": 0, "trades": [
               {"wants": [{"item": "minecraft:emerald"}], "gives": [{"item": "probe:token"}]}]}]}
             """);
+        TradeTable table = TradeTable.read(pack, "trading/probe.json");
 
         assertEquals(1, table.offers().size());
-        assertTrue(AddonEntities.report().stream().noneMatch(line -> line.contains("format_version")));
+        assertTrue(pack.gaps().gaps().stream().noneMatch(line -> line.contains("format_version")));
     }
 
     private TradeTable read(String table) throws IOException {

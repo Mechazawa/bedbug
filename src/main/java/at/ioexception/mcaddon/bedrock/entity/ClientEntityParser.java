@@ -4,8 +4,8 @@ import at.ioexception.mcaddon.bedrock.molang.MolangEnvironment;
 import at.ioexception.mcaddon.bedrock.molang.MolangExpression;
 import at.ioexception.mcaddon.bedrock.molang.MolangParser;
 import at.ioexception.mcaddon.convert.SpawnEggAppearance;
+import at.ioexception.mcaddon.pack.GapReport;
 import at.ioexception.mcaddon.pack.SemVer;
-import at.ioexception.mcaddon.registry.AddonEntities;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -100,7 +100,9 @@ public final class ClientEntityParser {
             if (!value.isJsonPrimitive() || !value.getAsJsonPrimitive().isString()) return MolangParser.parse(value);
 
             MolangExpression parsed = MolangParser.tryParse(value.getAsString());
-            if (parsed == null) AddonEntities.unsupported("client entity scripts " + field + " that does not parse");
+            if (parsed == null) {
+                GapReport.current().unsupported("client entity scripts " + field + " that does not parse");
+            }
             return parsed;
         }
         return null;
