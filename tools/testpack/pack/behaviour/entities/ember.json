@@ -393,6 +393,9 @@
       "tp:ember_scoopable": {
         "minecraft:bucketable": {}
       },
+      "tp:ember_unsteerable": {
+        "minecraft:out_of_control": {}
+      },
       "tp:ember_gilled": {
         "minecraft:breathable": {
           "total_supply": 2,
@@ -876,6 +879,11 @@
       "tp:ember_make_scoopable": {
         "add": {
           "component_groups": ["tp:ember_scoopable"]
+        }
+      },
+      "tp:ember_make_unsteerable": {
+        "add": {
+          "component_groups": ["tp:ember_unsteerable"]
         }
       },
       "tp:ember_load": {

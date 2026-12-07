@@ -450,6 +450,7 @@ public class AddonEntity extends PathfinderMob
         "minecraft:is_ignited", "minecraft:is_illager_captain", "minecraft:is_pregnant",
         "minecraft:is_shaking", "minecraft:is_stackable", "minecraft:is_stunned",
         "minecraft:is_tamed", "minecraft:is_sheared", "minecraft:is_dyeable",
+        "minecraft:out_of_control",
     };
 
     public boolean declares(String component) {
@@ -555,6 +556,18 @@ public class AddonEntity extends PathfinderMob
             .map(group -> group.getAsJsonObject(component))
             .findFirst()
             .orElseGet(() -> definition.components().get(component));
+    }
+
+    /** The names of every component the entity carries at this moment, the top level first. */
+    public java.util.Set<String> liveComponentNames() {
+        if (definition == null) return java.util.Set.of();
+
+        java.util.Set<String> names = new java.util.LinkedHashSet<>(definition.components().keySet());
+        activeGroups.stream()
+            .map(definition.componentGroups()::get)
+            .filter(java.util.Objects::nonNull)
+            .forEach(group -> names.addAll(group.keySet()));
+        return names;
     }
 
     /**
@@ -3879,7 +3892,6 @@ public class AddonEntity extends PathfinderMob
             setValue("walk_animation_speed",
                 number(definition, "minecraft:walk_animation_speed", "value", 1));
         }
-        if (declares("minecraft:out_of_control")) setValue("out_of_control", true);
     }
 
     /**
