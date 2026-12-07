@@ -186,22 +186,25 @@ public final class KeeperGoalGameTests {
      * when no more of its `active_time` ticks are left than the tolerance, and a worker stating
      * neither `can_work_in_rain` nor a tolerance stops at the first drop. The batch's own weather
      * environment keeps the rain away from every other test, and clears what an earlier batch left
-     * falling, which takes a few seconds to stop.
+     * falling, which takes a few seconds to stop. The two tests run one after the other, and each
+     * stops its rain outright as it ends.
      */
-    @GameTest(structure = "fabric-gametest-api-v1:empty", maxTicks = 400, skyAccess = true,
+    @GameTest(structure = "fabric-gametest-api-v1:empty", maxTicks = RAIN_TEST_TICKS, skyAccess = true,
         environment = CLEAR_SKY)
     public void aWorkerKeepsWorkingInRainOnlyWithinItsTolerance(GameTestHelper helper) {
         workingInRain(helper, "working", Blocks.LECTERN);
     }
 
-    @GameTest(structure = "fabric-gametest-api-v1:empty", maxTicks = 400, skyAccess = true,
-        environment = CLEAR_SKY)
+    @GameTest(structure = "fabric-gametest-api-v1:empty", maxTicks = RAIN_TEST_TICKS, skyAccess = true,
+        environment = CLEAR_SKY, setupTicks = RAIN_TEST_TICKS + 20)
     public void aCompostingWorkerKeepsWorkingInRainOnlyWithinItsTolerance(GameTestHelper helper) {
         workingInRain(helper, "composting", Blocks.COMPOSTER);
     }
 
     /** A test environment of clear weather, the mod's own so that its batch runs apart. */
     private static final String CLEAR_SKY = "mcaddon:gametest/clear_sky";
+
+    private static final int RAIN_TEST_TICKS = 400;
 
     /**
      * Into the tolerant worker's 200 tick shift, which with the second or so the rain takes to set
@@ -248,6 +251,13 @@ public final class KeeperGoalGameTests {
                 helper.assertTrue(working(keepers[0]),
                     KEEPER + " stopped in rain with fewer ticks of its shift left than its tolerance.");
                 helper.assertFalse(working(keepers[1]), KEEPER + " that may not work in rain kept working in it.");
+            })
+            .thenExecute(() -> {
+                // Rain still easing off as the batch ends reads as rain to the environment, which
+                // would then set it falling again for the batches after.
+                Platform.setWeather(helper.getLevel(), false, false, RAIN_TICKS);
+                helper.getLevel().setRainLevel(0f);
+                helper.getLevel().setThunderLevel(0f);
             })
             .thenSucceed();
     }
