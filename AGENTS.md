@@ -5297,3 +5297,31 @@ melee goals (`melee_attack`, `melee_box_attack`, `delayed_attack`, `stomp_attack
   bounds the start too. `sound_event` (default `charge`) is a moment of the entity's `sounds.json`
   entry, made as the charge starts. A walking entity's move control lets go of its aim every tick,
   so the aim is renewed each tick while the target is within `max_distance`.
+
+## Census reasons: targeting
+
+`tp:hunter` carries one group per field and `HunterGameTests` reads each back. Each group names its
+quarry by a tag of its own, so no entity of a neighbouring test is a candidate. A mock player made
+with `makeMockServerPlayerInLevel` reads as creative to `Mob.asValidTarget`, so a test needing a
+player as the target joins one through `KeeperGoalGameTests.Listener`. Decided where Mojang
+publishes nothing:
+
+- `target_sneak_visibility_multiplier` and `target_invisible_multiplier` shrink each entry's
+  `max_dist` for a sneaking or invisible candidate (`TargetSelection.Sight`), the invisible share
+  also scaled by the candidate's armour cover with a floor of a tenth, which is Java's
+  `getVisibilityPercent`. `HuntGoal` turns Java's own shrinking of its range off, so the two do not
+  multiply. Java keeps a floor of two blocks on its range; Bedrock states none, so none is kept.
+  `nearest_prioritized_attackable_target` publishes neither field and takes the same defaults,
+  0.8 and 0.7, which are Java's numbers.
+- `set_persistent` makes the entity persistent as it turns on a player (`Mob.setPersistenceRequired`),
+  which `minecraft:despawn` then respects.
+- `hurt_owner` on `nearest_prioritized_attackable_target` follows its 1.26.30 schema ("will also
+  attack mobs that hurt its owner"): the owner's last attacker (`getLastHurtByMob`, which Java
+  forgets after 100 ticks) is a candidate beside those the entries name, inside the goal's range.
+  `hurt_by_target` reads a field of the same name with its own meaning (`RetaliateGoal`).
+- `defend_trusted_target` `attack_interval` is the seconds after a defence starts before the next
+  may start. `must_see_forget_duration` on it and on `defend_village_target` counts only under
+  `must_see`, as the village schema and Java's `TargetGoal` both say, from the last tick the target
+  was in sight. A goal that ends clears the target, as Java's `TargetGoal.stop` does.
+- `defend_village_target` `persist_time` keeps the attack up that many seconds after the target
+  left `within_radius` or was forgotten.
