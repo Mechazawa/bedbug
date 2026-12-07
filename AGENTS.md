@@ -2680,7 +2680,9 @@ offers as the trader reaches it and keeps those already on the counter. An add-o
 state is `entity/Trader`, which the entity holds and hands Java's `Merchant` calls to. A trader's
 offers with their uses, trade experience and cure gossip (`Trader.saved`), beside the entity's spent
 `single_use` keys and inventory, are filed in `AddonState.trading` under its uuid by
-`AddonEntity.saveTrading` and read back by `restoreTrading` from `restoreGroups`. `minecraft:spawn_entity` `should_leash` leashes the spawned mob to the producer.
+`AddonEntity.saveTrading` and read back by `restoreTrading` from `restoreGroups`. An entity that
+does not trade files the same entry while it has spent keys or slots, which is the only place they
+are saved (`PackerGameTests.anInventoryAndSpentTriggersSurviveBeingReadBackWithoutATradeTable`). `minecraft:spawn_entity` `should_leash` leashes the spawned mob to the producer.
 A trade item's `filters` are asked of the trader, as subject `self`, when `TradeItem.offeredBy` builds
 the offer, which is when Bedrock's fisherman picks the boat of its biome and its cartographer drops a
 map the dimension has no use for. A choice entry states its own filters or takes its side's. A failed
