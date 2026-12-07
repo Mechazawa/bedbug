@@ -258,10 +258,16 @@ public final class RevenantGameTests {
         AABB wall = new AABB(helper.absolutePos(new BlockPos(5, 0, 1))).inflate(1);
 
         helper.succeedWhen(() -> {
-            helper.assertTrue(listener.particles().stream().anyMatch(packet ->
-                    packet.getParticle().getType() == ParticleTypes.LARGE_SMOKE
-                        && wall.contains(packet.getX(), packet.getY(), packet.getZ())),
-                QUARREL + " showing largesmoke where it hits showed none at the wall.");
+            //? if >=26.3 {
+            /*boolean shown = listener.particles().stream().anyMatch(packet ->
+                packet.particle().getType() == ParticleTypes.LARGE_SMOKE
+                    && wall.contains(packet.x(), packet.y(), packet.z()));
+            *///?} else {
+            boolean shown = listener.particles().stream().anyMatch(packet ->
+                packet.getParticle().getType() == ParticleTypes.LARGE_SMOKE
+                    && wall.contains(packet.getX(), packet.getY(), packet.getZ()));
+            //?}
+            helper.assertTrue(shown, QUARREL + " showing largesmoke where it hits showed none at the wall.");
             listener.leave();
         });
     }
