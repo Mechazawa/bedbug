@@ -119,6 +119,20 @@
           "max_distance": 3
         }
       },
+      "tp:striker_aiming": {
+        "minecraft:behavior.fire_at_target": {
+          "priority": 1,
+          "projectile_def": "minecraft:snowball",
+          "attack_range": {
+            "min": 0,
+            "max": 8
+          },
+          "pre_shoot_delay": 2,
+          "post_shoot_delay": 0.1,
+          "max_head_rotation_x": 5,
+          "max_head_rotation_y": 5
+        }
+      },
       "tp:striker_victor": {
         "minecraft:is_chested": {}
       }
@@ -238,6 +252,13 @@
         "add": {
           "component_groups": [
             "tp:striker_charging_close"
+          ]
+        }
+      },
+      "tp:striker_make_aiming": {
+        "add": {
+          "component_groups": [
+            "tp:striker_aiming"
           ]
         }
       },

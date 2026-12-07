@@ -255,6 +255,53 @@ public final class StrikerGameTests {
         });
     }
 
+    /**
+     * `minecraft:behavior.fire_at_target` turns its head at most `max_head_rotation_y` and
+     * `max_head_rotation_x` degrees a tick. The pig floats forty degrees to one side and above.
+     */
+    @GameTest(structure = "fabric-gametest-api-v1:empty", maxTicks = 60)
+    public void aShooterTurnsItsHeadAsFastAsItsGoalAllows(GameTestHelper helper) {
+        floor(helper);
+        AddonEntity striker = striker(helper, "tp:striker_make_aiming", new BlockPos(1, 1, 1));
+        if (striker == null) {
+            helper.succeed();
+            return;
+        }
+        Mob pig = still(helper, "pig", new BlockPos(1, 4, 1));
+        pig.setNoGravity(true);
+        double side = Math.toRadians(SIDEWAYS);
+        Platform.placeAt(pig, striker.getX() - Math.sin(side) * AWAY, pig.getY(), striker.getZ() + Math.cos(side) * AWAY,
+            0f, 0f);
+        striker.setTarget(pig);
+
+        long[] since = {-1};
+        float[] turned = new float[1];
+        float[] steepest = new float[1];
+        helper.onEachTick(() -> {
+            if (since[0] < 0 && striker.runningGoals().stream().anyMatch(goal -> goal.startsWith("FireAtTargetGoal"))) {
+                since[0] = helper.getTick();
+            }
+            if (since[0] < 0) return;
+            if (helper.getTick() - since[0] <= SHOOTER_TICKS) turned[0] = Math.abs(Mth.wrapDegrees(striker.getYHeadRot()));
+            steepest[0] = Math.max(steepest[0], Math.abs(striker.getXRot()));
+        });
+        helper.runAfterDelay(40, () -> {
+            helper.assertTrue(since[0] >= 0, STRIKER + " never took aim at the pig.");
+            helper.assertTrue(turned[0] > 0 && turned[0] <= STIFF_TURN * (SHOOTER_TICKS + 1),
+                STRIKER + " aiming at 5 degrees a tick turned " + turned[0] + " in " + SHOOTER_TICKS + " ticks.");
+            helper.assertTrue(steepest[0] > 0 && steepest[0] <= STIFF_TURN + 0.01f,
+                STRIKER + " aiming at 5 degrees a tick tilted its head " + steepest[0] + ".");
+            helper.succeed();
+        });
+    }
+
+    /** Inside the goal's 45 degrees either way, and more than a stiff head turns in `SHOOTER_TICKS`. */
+    private static final double SIDEWAYS = 40;
+
+    private static final double AWAY = 3;
+
+    private static final int SHOOTER_TICKS = 4;
+
     private static BlockPos pathedTo(Mob mob) {
         Path path = mob.getNavigation().getPath();
         return path == null ? null : path.getTarget();
