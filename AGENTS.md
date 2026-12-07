@@ -2681,9 +2681,9 @@ nothing, and Mojang documents no experience for them, so they take the same five
 offers as the trader reaches it and keeps those already on the counter. An add-on entity's trading
 state is `entity/Trader`, which the entity holds and hands Java's `Merchant` calls to. A trader's
 offers with their uses, trade experience and cure gossip (`Trader.saved`), beside the entity's spent
-`single_use` keys (`Sensors.writeTo`, under `spent`) and inventory, are filed in `AddonState.trading` under its uuid by
+`single_use` keys, timer deadline and drying count (`Sensors.writeTo`) and inventory, are filed in `AddonState.trading` under its uuid by
 `AddonEntity.saveTrading` and read back by `restoreTrading` from `restoreGroups`. An entity that
-does not trade files the same entry while it has spent keys or slots, which is the only place they
+does not trade files the same entry while it has spent keys, a timer or drying count or slots, which is the only place they
 are saved (`PackerGameTests.anInventoryAndSpentTriggersSurviveBeingReadBackWithoutATradeTable`). `minecraft:spawn_entity` `should_leash` leashes the spawned mob to the producer.
 A trade item's `filters` are asked of the trader, as subject `self`, when `TradeItem.offeredBy` builds
 the offer, which is when Bedrock's fisherman picks the boat of its biome and its cartographer drops a
@@ -4166,6 +4166,7 @@ a player is sent.
 
 - `minecraft:entity_spawned` runs once per entity: `AddonState.firstAnnouncement` records it, and `ServerHooks.announce` raises it from the load event.
 - The sensors are `entity/Sensors`, an object each add-on entity holds (`sensors()`): it runs them every `Sensors.INTERVAL_TICKS` and keeps their state (subsensor cooldowns, timer, scheduler and calm deadlines, the drying count and the spent `single_use` keys). A subsensor's cooldown starts when it fires, not when it looks and finds nothing.
+- What the sensors keep across a save was measured on Bedrock Dedicated Server 1.26.52 with a pack of 30 second sensors, saved 15 seconds in by a restart and by a chunk unloaded through `tickingarea`. A `minecraft:timer` deadline is level game time: it fired 16 seconds after a restart, and one that ran out while its chunk was unloaded fired as the chunk loaded. The `minecraft:drying_out_timer` count is kept and counts only while loaded. A fired timer that does not loop stays fired. An `entity_sensor` subsensor's cooldown and the `minecraft:angry` duration start over. So `Sensors.writeTo` files the timer deadline (`timer_due`, game time) and the drying count (`dry_ticks`); the cooldowns and the calm deadline count the entity's age and are not filed. The scheduler was not measured.
 - `weather_at_position` reads `Level.precipitationAt`, which needs sky above the entity. A game test places its entity above the test box, whose ceiling shelters everything inside it.
 - A sound definition's `min_distance` is the OpenAL reference distance of the source it plays on. Java's channel sets the linear distance model with a reference distance of 0 and the attenuation distance as the greatest, so `SoundEngineMixin` sets the reference after Java's setup: full volume within `min_distance`, a linear fade to the greatest distance, which is the Bedrock wiki's reading ("the distance from the sound source after which sound volume is attenuated", default 0). Mojang publishes nothing on a `min_distance` at or past the greatest distance; the wiki says such a sound stays at full volume as far as it carries, so the reference is held 1/16 block inside it, because the unclamped linear model turns the fade round past that point. `AddonSounds.readRanges` reads the values from the active packs' `sound_definitions.json` as a set activates. `SoundRangeClientGameTest` reads the source back.
 - A `sounds.json` moment states its own `volume` and `pitch` (`EntitySounds.momentVolume`, `momentPitch`). An empty `sound` silences the moment for add-on entities too.

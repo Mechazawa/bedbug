@@ -1312,6 +1312,41 @@ public final class BehaviourGameTests {
     }
 
     /**
+     * A timer's deadline is game time saved with the entity, so a wait that ran out while the entity
+     * was unloaded fires as soon as it is back.
+     *
+     * Measured on Bedrock Dedicated Server 1.26.52: a 30 second timer saved 15 seconds in fired 16
+     * seconds after a restart, and one unloaded 15 seconds in for 21 seconds fired as its chunk
+     * loaded again. A deadline counted in the entity's age starts the whole wait over instead.
+     */
+    @GameTest(structure = "fabric-gametest-api-v1:empty", maxTicks = 120)
+    public void aTimersDeadlineSurvivesTheEntityBeingUnloaded(GameTestHelper helper) {
+        AddonEntity ember = spawn(helper, ENTITY);
+        if (ember == null) {
+            helper.succeed();
+            return;
+        }
+
+        EntityEvents.trigger(ember, "tp:ember_alert_on", null, ServerHooks.state());
+        helper.runAfterDelay(PART_WAY, () -> {
+            helper.assertTrue(!Boolean.TRUE.equals(ember.value("tp:timed")),
+                ENTITY + " ran its timer before the wait the pack asked for was up.");
+            ember.saveTrading();
+            ember.discard();
+
+            // Long enough for the deadline to pass while the entity is away.
+            helper.runAfterDelay(SENSOR_TICKS, () -> {
+                AddonEntity back = readBack(helper, ember, STAND);
+                helper.runAfterDelay(PART_WAY, () -> {
+                    helper.assertTrue(Boolean.TRUE.equals(back.value("tp:timed")),
+                        ENTITY + " read back started its timer over rather than keeping its deadline.");
+                    helper.succeed();
+                });
+            });
+        });
+    }
+
+    /**
      * A group carrying `minecraft:collision_box` moves the width and the height apart from each other.
      *
      * A scale multiplies both axes together, so this is the only way a pack can say its entity
@@ -2988,6 +3023,17 @@ public final class BehaviourGameTests {
         // Still, so a test the server ticks keeps its subject inside the structure.
         ((AddonEntity) spawned).setNoAi(true);
         return (AddonEntity) spawned;
+    }
+
+    /** An entity of the same type and uuid as one that was saved and removed, added where it stood. */
+    static AddonEntity readBack(GameTestHelper helper, AddonEntity saved, BlockPos where) {
+        AddonEntity copy = (AddonEntity) Platform.createMob(saved.getType(), helper.getLevel());
+        copy.setUUID(saved.getUUID());
+        BlockPos at = helper.absolutePos(where);
+        Platform.placeAt(copy, at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0f, 0f);
+        copy.setNoAi(saved.isNoAi());
+        helper.getLevel().addFreshEntity(copy);
+        return copy;
     }
 
     /** Under the half the pack's own group scales the ember to, clear of rounding. */

@@ -80,10 +80,17 @@ public final class Sensors {
     private final Map<String, Integer> readyAt = new HashMap<>();
     /** The `single_use` triggers that have fired, which stay spent across sessions. */
     private final Set<String> spent = new HashSet<>();
-    private int timerDueTick = -1;
+    /**
+     * When `minecraft:timer` fires, in the level's game time. Bedrock keeps it across a save and lets
+     * it run on while the chunk is unloaded, so the deadline is saved rather than the entity's age.
+     */
+    private long timerDue = -1;
     private int schedulerDueTick = -1;
     private int calmAtTick = -1;
-    /** How long the entity has been out of water and rain, for `minecraft:drying_out_timer`. */
+    /**
+     * How long the entity has been out of water and rain, for `minecraft:drying_out_timer`. Bedrock
+     * keeps the count across a save and counts only while the entity is loaded.
+     */
     private int dryTicks;
 
     Sensors(AddonEntity owner) {
@@ -109,18 +116,22 @@ public final class Sensors {
         return spent.add(key);
     }
 
-    /** Files the spent `single_use` triggers into the entry the entity keeps between sessions. */
+    /** Files what the sensors keep between sessions into the entry the entity keeps under its uuid. */
     final void writeTo(JsonObject saved) {
-        if (spent.isEmpty()) return;
-
-        JsonArray used = new JsonArray();
-        spent.forEach(used::add);
-        saved.add("spent", used);
+        if (!spent.isEmpty()) {
+            JsonArray used = new JsonArray();
+            spent.forEach(used::add);
+            saved.add("spent", used);
+        }
+        if (timerDue >= 0) saved.addProperty("timer_due", timerDue);
+        if (dryTicks > 0) saved.addProperty("dry_ticks", dryTicks);
     }
 
     final void readFrom(JsonObject saved) {
         spent.clear();
         Json.list(saved, "spent").forEach(key -> spent.add(key.getAsString()));
+        timerDue = saved.has("timer_due") ? saved.get("timer_due").getAsLong() : -1;
+        dryTicks = saved.has("dry_ticks") ? saved.get("dry_ticks").getAsInt() : 0;
     }
 
     /**
@@ -369,21 +380,22 @@ public final class Sensors {
         // A group leaving takes the count with it, so the group arriving again starts a fresh wait
         // rather than firing at once on a deadline the entity passed while the timer was off.
         if (timer == null) {
-            timerDueTick = -1;
+            timerDue = -1;
             return;
         }
 
         String event = Goals.event(timer, "time_down_event");
         if (event == null) return;
 
-        if (timerDueTick < 0) {
-            timerDueTick = owner.tickCount + delay(timer);
+        long now = owner.level().getGameTime();
+        if (timerDue < 0) {
+            timerDue = now + delay(timer);
             return;
         }
-        if (owner.tickCount < timerDueTick) return;
+        if (now < timerDue) return;
 
         EntityEvents.trigger(owner, event, null, state);
-        timerDueTick = flag(timer, "looping", true) ? owner.tickCount + delay(timer) : Integer.MAX_VALUE;
+        timerDue = flag(timer, "looping", true) ? now + delay(timer) : Long.MAX_VALUE;
     }
 
     /**

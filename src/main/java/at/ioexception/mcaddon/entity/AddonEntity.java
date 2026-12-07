@@ -6363,8 +6363,8 @@ public class AddonEntity extends PathfinderMob
     }
 
     /**
-     * Files what an entity keeps between sessions under its uuid: what its trader keeps, the single
-     * use triggers already spent and the stock it carries. Nothing is filed while it has none of them.
+     * Files what an entity keeps between sessions under its uuid: what its trader keeps, what its
+     * sensors keep and the stock it carries. Nothing is filed while it has none of them.
      */
     public void saveTrading() {
         if (isClientSide() || ServerHooks.state() == null) return;
