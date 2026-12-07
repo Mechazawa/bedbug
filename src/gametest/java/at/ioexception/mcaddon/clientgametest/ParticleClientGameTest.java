@@ -5,7 +5,7 @@ import at.ioexception.mcaddon.client.render.AddonParticle;
 import at.ioexception.mcaddon.client.render.Animators;
 import at.ioexception.mcaddon.clientgametest.mixin.ParticleMotionAccessor;
 import at.ioexception.mcaddon.entity.AddonEntity;
-import at.ioexception.mcaddon.registry.AddonEntities;
+import at.ioexception.mcaddon.registry.ActiveAddons;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
@@ -125,10 +125,10 @@ public final class ParticleClientGameTest implements FabricClientGameTest {
         world.getServer().runCommand("bedrock playanimation @e[type=tp:wisp] animation.tp.wisp.stray");
         String line = "particle effect stray, which the client entity tp:wisp does not map";
         Worlds.waitForClient(context,
-            client -> AddonEntities.answers().stream().anyMatch(answer -> answer.contains(line)),
-            PATIENCE, () -> "The unmapped effect is not named among the answers: " + AddonEntities.answers());
-        Assert.that(AddonEntities.report().stream().noneMatch(gap -> gap.contains("particle stray")),
-            () -> "The unmapped effect is named among the gaps: " + AddonEntities.report());
+            client -> ActiveAddons.gaps().answers().stream().anyMatch(answer -> answer.contains(line)),
+            PATIENCE, () -> "The unmapped effect is not named among the answers: " + ActiveAddons.gaps().answers());
+        Assert.that(ActiveAddons.gaps().gaps().stream().noneMatch(gap -> gap.contains("particle stray")),
+            () -> "The unmapped effect is named among the gaps: " + ActiveAddons.gaps().gaps());
     }
 
     /** The same effect typed by an operator, in Bedrock's words, starts the whole emitter. */

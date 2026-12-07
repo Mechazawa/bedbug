@@ -21,7 +21,7 @@ the documentation says the particle system answers by itself.
 
 A name counts as read when the source spells it. That says a pack writing it reaches something
 rather than nothing; whether the answer is right is what the game tests and the offline renderer are
-for. A component this mod does not read is reported through `AddonEntities.unsupported` as the
+for. A component this mod does not read is reported through `GapReport.unsupported` as the
 effect is read, so a pack using one is told rather than left wondering.
 """
 

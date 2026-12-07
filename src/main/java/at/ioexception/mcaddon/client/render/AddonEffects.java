@@ -7,7 +7,6 @@ import at.ioexception.mcaddon.bedrock.molang.MolangExpression;
 import at.ioexception.mcaddon.convert.Names;
 import at.ioexception.mcaddon.entity.AddonEntity;
 import at.ioexception.mcaddon.platform.Platform;
-import at.ioexception.mcaddon.registry.AddonEntities;
 import at.ioexception.mcaddon.registry.AddonParticles;
 import com.mojang.blaze3d.vertex.PoseStack;
 import net.minecraft.core.particles.ParticleOptions;
@@ -91,10 +90,10 @@ public final class AddonEffects {
         if (options == null) {
             ClientEntityDefinition definition = animator.definition();
             if (definition.mapsEffectTo(particleId)) {
-                AddonEntities.unsupported("particle " + particleId);
+                models.converted().pack().gaps().unsupported("particle " + particleId);
             } else {
-                AddonEntities.undeclared("particle effect " + particleId + ", which the client entity "
-                    + definition.identifier() + " does not map");
+                models.converted().pack().gaps().undeclared("particle effect " + particleId
+                    + ", which the client entity " + definition.identifier() + " does not map");
             }
             return AddonEmitters.NOTHING;
         }

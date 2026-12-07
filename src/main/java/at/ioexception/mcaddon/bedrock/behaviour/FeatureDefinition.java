@@ -2,7 +2,7 @@ package at.ioexception.mcaddon.bedrock.behaviour;
 
 import at.ioexception.mcaddon.McAddon;
 import at.ioexception.mcaddon.pack.BedrockPack;
-import at.ioexception.mcaddon.registry.AddonEntities;
+import at.ioexception.mcaddon.pack.GapReport;
 import at.ioexception.mcaddon.util.Json;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -141,9 +141,9 @@ public record FeatureDefinition(String identifier, String type, JsonObject body)
         if (CONFIGURED.contains(type) || PLACEMENT.contains(type)) {
             // Java has a feature of roughly this kind and states it out of other fields, so what a
             // converted entry held would be a guess at the pack's intent rather than what it wrote.
-            AddonEntities.unsupported("feature " + type + ", which no Java feature takes the fields of");
+            GapReport.current().unsupported("feature " + type + ", which no Java feature takes the fields of");
         } else {
-            AddonEntities.unsupported("feature " + type);
+            GapReport.current().unsupported("feature " + type);
         }
     }
 }

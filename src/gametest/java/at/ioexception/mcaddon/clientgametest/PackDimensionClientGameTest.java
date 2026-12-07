@@ -1,7 +1,7 @@
 package at.ioexception.mcaddon.clientgametest;
 
 import at.ioexception.mcaddon.McAddon;
-import at.ioexception.mcaddon.registry.AddonEntities;
+import at.ioexception.mcaddon.registry.ActiveAddons;
 import com.mojang.serialization.Lifecycle;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
@@ -80,8 +80,8 @@ public final class PackDimensionClientGameTest implements FabricClientGameTest {
 
         Assert.that(server.computeOnServer(minecraft -> minecraft.getLevel(MIRE) == null),
             "tp:mire is a dimension Bedrock does not make and became a level anyway.");
-        Assert.that(AddonEntities.answers().stream().anyMatch(line -> line.contains("dimensions/mire.json")),
-            "tp:mire is not named among the files Bedrock does not load: " + AddonEntities.answers());
+        Assert.that(ActiveAddons.gaps().answers().stream().anyMatch(line -> line.contains("dimensions/mire.json")),
+            "tp:mire is not named among the files Bedrock does not load: " + ActiveAddons.gaps().answers());
     }
 
     /** The floor, the height, the generator and the biome at the arrival point, or what is missing. */

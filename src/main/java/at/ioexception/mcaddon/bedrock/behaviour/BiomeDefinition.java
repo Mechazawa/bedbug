@@ -2,7 +2,7 @@ package at.ioexception.mcaddon.bedrock.behaviour;
 
 import at.ioexception.mcaddon.McAddon;
 import at.ioexception.mcaddon.pack.BedrockPack;
-import at.ioexception.mcaddon.registry.AddonEntities;
+import at.ioexception.mcaddon.pack.GapReport;
 import at.ioexception.mcaddon.util.Json;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -192,22 +192,22 @@ public record BiomeDefinition(String identifier, List<String> tags,
     public void report() {
         components.keySet().stream().filter(name -> !READ.contains(name) && !IGNORED_BY_BEDROCK.contains(name)
                 && !SurfaceBuilder.names(name))
-            .forEach(name -> AddonEntities.unsupported("biome " + name));
+            .forEach(name -> GapReport.current().unsupported("biome " + name));
         SurfaceBuilder surface = surface();
         if (surface != null) surface.report();
         Json.list(components.get("minecraft:replace_biomes"), "replacements").stream()
             .filter(entry -> BiomeReplacement.read(entry) == null)
-            .forEach(entry -> AddonEntities.unsupported(
+            .forEach(entry -> GapReport.current().unsupported(
                 "biome minecraft:replace_biomes entry with no dimension, amount, scale or target Java has"));
 
         JsonObject village = components.get("minecraft:village_type");
         if (village != null && villageTag() == null) {
-            AddonEntities.unsupported("biome minecraft:village_type " + Json.text(village, "type", ""));
+            GapReport.current().unsupported("biome minecraft:village_type " + Json.text(village, "type", ""));
         }
 
         JsonObject climate = components.get("minecraft:climate");
         if (climate != null) {
-            AddonEntities.unsupportedFields("biome minecraft:climate", climate, CLIMATE_DROPPED);
+            GapReport.current().unsupportedFields("biome minecraft:climate", climate, CLIMATE_DROPPED);
         }
     }
 

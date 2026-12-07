@@ -2,8 +2,8 @@ package at.ioexception.mcaddon.bedrock.behaviour;
 
 import at.ioexception.mcaddon.McAddon;
 import at.ioexception.mcaddon.pack.BedrockPack;
+import at.ioexception.mcaddon.pack.GapReport;
 import at.ioexception.mcaddon.pack.SemVer;
-import at.ioexception.mcaddon.registry.AddonEntities;
 import at.ioexception.mcaddon.util.Json;
 import com.google.gson.JsonObject;
 
@@ -73,12 +73,13 @@ public record DimensionDefinition(String identifier, String declaredBiome, int m
         JsonObject band = components.getAsJsonObject("minecraft:dimension_height");
 
         if (!components.has("minecraft:generation")) {
-            AddonEntities.unloaded("dimensions/" + file + ": no minecraft:generation");
+            GapReport.current().unloaded("dimensions/" + file + ": no minecraft:generation");
             return null;
         }
         SemVer format = SemVer.tryFrom(root.get("format_version"));
         if (bounds == null && (format == null || format.compareTo(BAND_OPTIONAL) < 0)) {
-            AddonEntities.unloaded("dimensions/" + file + ": no minecraft:dimension_bounds before format 1.26.50");
+            GapReport.current()
+                .unloaded("dimensions/" + file + ": no minecraft:dimension_bounds before format 1.26.50");
             return null;
         }
 
@@ -143,7 +144,7 @@ public record DimensionDefinition(String identifier, String declaredBiome, int m
             ? declaredBiome : "minecraft:" + declaredBiome;
         if (qualified.startsWith("minecraft:")) return qualified;
 
-        AddonEntities.unsupported("dimension default_biome from the pack's own biomes");
+        GapReport.current().unsupported("dimension default_biome from the pack's own biomes");
         return "minecraft:the_void";
     }
 }

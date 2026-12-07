@@ -1,6 +1,7 @@
 package at.ioexception.mcaddon.bedrock.behaviour;
 
-import at.ioexception.mcaddon.registry.AddonEntities;
+import at.ioexception.mcaddon.pack.BedrockPack;
+import at.ioexception.mcaddon.pack.GapReport;
 import net.minecraft.SharedConstants;
 import net.minecraft.server.Bootstrap;
 import org.junit.jupiter.api.BeforeAll;
@@ -9,6 +10,8 @@ import org.junit.jupiter.api.io.TempDir;
 
 import java.io.IOException;
 import java.nio.file.Path;
+import java.util.ArrayList;
+import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -23,6 +26,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class RecipeDefinitionTest {
     @TempDir
     Path root;
+
+    private final List<BedrockPack> read = new ArrayList<>();
 
     @BeforeAll
     static void bootstrap() {
@@ -251,13 +256,16 @@ class RecipeDefinitionTest {
         assertEquals(before, reports("recipe item data value"));
     }
 
-    private static int reports(String text) {
-        return AddonEntities.report().stream().filter(line -> line.contains(text))
+    /** How often the packs this test read named a gap holding `text`. */
+    private int reports(String text) {
+        return GapReport.sum(read.stream().map(BedrockPack::gaps).toList()).gaps().stream()
+            .filter(line -> line.contains(text))
             .mapToInt(line -> Integer.parseInt(line.substring(line.lastIndexOf(" x") + 2))).sum();
     }
 
     private RecipeDefinition read(String recipe) throws IOException {
-        return RecipeDefinition
-            .readAll(BehaviourPackFixture.holding(root, "recipes/probe.json", recipe)).get(0);
+        BedrockPack pack = BehaviourPackFixture.holding(root, "recipes/probe.json", recipe);
+        read.add(pack);
+        return RecipeDefinition.readAll(pack).get(0);
     }
 }

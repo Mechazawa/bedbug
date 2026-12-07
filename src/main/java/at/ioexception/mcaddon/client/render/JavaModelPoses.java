@@ -3,7 +3,7 @@ package at.ioexception.mcaddon.client.render;
 import at.ioexception.mcaddon.bedrock.animation.BonePose;
 import at.ioexception.mcaddon.bedrock.animation.PlayedAnimation;
 import at.ioexception.mcaddon.bedrock.entity.ClientEntityDefinition;
-import at.ioexception.mcaddon.registry.AddonEntities;
+import at.ioexception.mcaddon.pack.GapReport;
 import net.minecraft.client.model.geom.ModelPart;
 import net.minecraft.world.entity.Entity;
 
@@ -83,7 +83,7 @@ public final class JavaModelPoses {
                 ModelPart part = parts.part(bone.getKey());
                 if (part == null) {
                     if (REPORTED.add(bone.getKey() + " " + typeOf(entity))) {
-                        AddonEntities.unknownBone(bone.getKey(), typeOf(entity));
+                        GapReport.SHARED.unknownBone(bone.getKey(), typeOf(entity));
                     }
                 } else if (!bone.getValue().isIdentity() || bone.getValue().rotationRelativeToEntity) {
                     parts.move(part, bone.getValue());
@@ -169,6 +169,6 @@ public final class JavaModelPoses {
     }
 
     private static void report(String what) {
-        if (REPORTED.add(what)) AddonEntities.unsupported(what);
+        if (REPORTED.add(what)) GapReport.SHARED.unsupported(what);
     }
 }

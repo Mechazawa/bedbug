@@ -14,7 +14,6 @@ import at.ioexception.mcaddon.pack.PackSet;
 import at.ioexception.mcaddon.pack.TextureList;
 import at.ioexception.mcaddon.platform.Platform;
 import at.ioexception.mcaddon.registry.ActiveAddons;
-import at.ioexception.mcaddon.registry.AddonEntities;
 import net.minecraft.server.packs.PackType;
 import net.minecraft.server.packs.repository.Pack;
 
@@ -50,7 +49,7 @@ public final class AddonPacks {
         for (BedrockPack pack : packs.packs()) {
             PackFiles.report(pack);
             TextureList.report(pack);
-            pack.manifest().report();
+            pack.gaps().during(pack.manifest()::report);
             if (pack.role() == PackRole.BEHAVIOUR) {
                 behavioursByOrigin.computeIfAbsent(pack.origin(), origin -> new ArrayList<>()).add(pack);
             }
@@ -84,7 +83,7 @@ public final class AddonPacks {
         AddonSet active = ActiveAddons.active();
         active.converted().forEach(pack -> pack.behaviours().forEach(behaviour ->
             Functions.untranslatable(behaviour, active.functions().issuedBy(pack.namespace()))
-                .forEach(AddonEntities::unsupported)));
+                .forEach(behaviour.gaps()::unsupported)));
     }
 
     /**

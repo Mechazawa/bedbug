@@ -1,7 +1,7 @@
 package at.ioexception.mcaddon.gametest;
 
+import at.ioexception.mcaddon.pack.GapReport;
 import at.ioexception.mcaddon.platform.Platform;
-import at.ioexception.mcaddon.registry.AddonEntities;
 import at.ioexception.mcaddon.registry.AddonParticles;
 import at.ioexception.mcaddon.script.ScriptBridge;
 import at.ioexception.mcaddon.script.ScriptHost;
@@ -44,7 +44,7 @@ public final class SurfaceGameTests {
         BlockPos at = helper.absolutePos(STAND);
         level.setBlockAndUpdate(at, net.minecraft.world.level.block.Blocks.CHEST.defaultBlockState());
 
-        Containers containers = new Containers(level.getServer(), new ScriptCoverage());
+        Containers containers = new Containers(level.getServer(), new ScriptCoverage(java.util.List.of()));
         String handle = containers.ofBlock(dimension(level), at.getX(), at.getY(), at.getZ());
         helper.assertTrue(handle != null, "A chest gave no container handle.");
         helper.assertTrue(containers.isValid(handle), "A chest's container reported itself invalid.");
@@ -77,7 +77,7 @@ public final class SurfaceGameTests {
         ServerLevel level = helper.getLevel();
         BlockPos at = helper.absolutePos(STAND);
 
-        Blocks blocks = new Blocks(level.getServer(), new ScriptCoverage());
+        Blocks blocks = new Blocks(level.getServer(), new ScriptCoverage(java.util.List.of()));
         JsonObject states = new JsonObject();
         states.addProperty("axis", "x");
         blocks.setPermutation(dimension(level), at.getX(), at.getY(), at.getZ(),
@@ -106,7 +106,7 @@ public final class SurfaceGameTests {
         BlockPos at = helper.absolutePos(STAND);
 
         // Bedrock's own fill answers with the positions it changed, three numbers to a block.
-        Worlds worlds = new Worlds(level.getServer(), new ScriptCoverage());
+        Worlds worlds = new Worlds(level.getServer(), new ScriptCoverage(java.util.List.of()));
         int[] filled = worlds.fillBlocks(dimension(level), at.getX(), at.getY(), at.getZ(),
             at.getX() + 1, at.getY(), at.getZ() + 1, "minecraft:stone", null);
         helper.assertTrue(filled != null && filled.length == 12,
@@ -140,8 +140,8 @@ public final class SurfaceGameTests {
     @GameTest()
     public void aRegistryLookupKnowsWhatExists(GameTestHelper helper) {
         MinecraftServer server = helper.getLevel().getServer();
-        Registries registries = new Registries(server, new ScriptCoverage());
-        Items items = new Items(server, new ScriptCoverage());
+        Registries registries = new Registries(server, new ScriptCoverage(java.util.List.of()));
+        Items items = new Items(server, new ScriptCoverage(java.util.List.of()));
 
         helper.assertTrue(registries.hasEffectType("minecraft:speed"),
             "The effect registry denied knowing speed.");
@@ -164,7 +164,7 @@ public final class SurfaceGameTests {
     @GameTest()
     public void anItemDescribesItself(GameTestHelper helper) {
         MinecraftServer server = helper.getLevel().getServer();
-        Items items = new Items(server, new ScriptCoverage());
+        Items items = new Items(server, new ScriptCoverage(java.util.List.of()));
 
         String described = items.describe("minecraft:iron_pickaxe");
         helper.assertTrue(described != null, "An iron pickaxe described itself as nothing.");
@@ -186,7 +186,7 @@ public final class SurfaceGameTests {
      */
     @GameTest()
     public void anItemReportsItsCompostingChance(GameTestHelper helper) {
-        Items items = new Items(helper.getLevel().getServer(), new ScriptCoverage());
+        Items items = new Items(helper.getLevel().getServer(), new ScriptCoverage(java.util.List.of()));
         equal(helper, compostingChance(items, "minecraft:wheat_seeds"), 30, "the composting chance of seeds");
         if (at.ioexception.mcaddon.registry.AddonItems.named("tp:berry") != null) {
             equal(helper, compostingChance(items, "tp:berry"), 40, "the composting chance of tp:berry");
@@ -261,21 +261,20 @@ public final class SurfaceGameTests {
     /**
      * What a pack asked for and did not get is counted rather than lost.
      *
-     * This is the register `/mcaddon entities` reads, and a name reaching it is the only reason that
+     * This is the report `/mcaddon entities` reads, and a name reaching it is the only reason that
      * command says anything true. Counting the same name twice must not report it twice.
      */
     @GameTest()
     public void anUnimplementedNameIsCountedOnce(GameTestHelper helper) {
         String name = "minecraft:game_test_component";
-        AddonEntities.unsupported(name);
-        AddonEntities.unsupported(name);
+        GapReport report = new GapReport();
+        report.unsupported(name);
+        report.unsupported(name);
 
-        long naming = AddonEntities.report().stream()
-            .filter(line -> line.contains(name)).count();
+        long naming = report.gaps().stream().filter(line -> line.contains(name)).count();
         equal(helper, (int) naming, 1, "lines naming one unimplemented component");
-        helper.assertTrue(AddonEntities.report().stream()
-            .anyMatch(line -> line.contains(name) && line.contains("x2")),
-            "The register lost the second time a component was asked for.");
+        helper.assertTrue(report.gaps().stream().anyMatch(line -> line.contains(name) && line.contains("x2")),
+            "The report lost the second time a component was asked for.");
         helper.succeed();
     }
 

@@ -1,9 +1,10 @@
 package at.ioexception.mcaddon.gametest;
 
 import at.ioexception.mcaddon.pack.BedrockPack;
+import at.ioexception.mcaddon.pack.GapReport;
 import at.ioexception.mcaddon.pack.PackSet;
-import at.ioexception.mcaddon.registry.ActiveAddons;
 import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.registry.ActiveAddons;
 import at.ioexception.mcaddon.registry.AddonEntities;
 import at.ioexception.mcaddon.registry.AddonRegistry;
 import at.ioexception.mcaddon.resource.AddonPacks;
@@ -140,10 +141,10 @@ public final class AddonGameTests {
         helper.assertTrue(BedrockLines.run(helper, event) == 0,
             "/event fired an event tp:ember does not declare.");
         String line = "event tp:never_declared, which tp:ember does not declare";
-        helper.assertTrue(AddonEntities.answers().stream().anyMatch(answer -> answer.contains(line)),
-            "The undeclared event is not named among the answers: " + AddonEntities.answers());
-        helper.assertTrue(AddonEntities.report().stream().noneMatch(gap -> gap.contains("tp:never_declared")),
-            "The undeclared event is named among the gaps: " + AddonEntities.report());
+        helper.assertTrue(ActiveAddons.gaps().answers().stream().anyMatch(answer -> answer.contains(line)),
+            "The undeclared event is not named among the answers: " + ActiveAddons.gaps().answers());
+        helper.assertTrue(ActiveAddons.gaps().gaps().stream().noneMatch(gap -> gap.contains("tp:never_declared")),
+            "The undeclared event is named among the gaps: " + ActiveAddons.gaps().gaps());
         helper.succeed();
     }
 
@@ -253,7 +254,7 @@ public final class AddonGameTests {
         java.nio.file.Path data = pack.root().resolve("data").resolve("tp");
         boolean written = java.nio.file.Files.isRegularFile(data.resolve("dimension").resolve("grove.json"))
             && java.nio.file.Files.isRegularFile(data.resolve("dimension_type").resolve("grove.json"));
-        java.util.List<String> report = AddonEntities.report();
+        java.util.List<String> report = ActiveAddons.gaps().gaps();
         if (Platform.convertsDimensions()) {
             helper.assertTrue(written, "tp:grove was not written as a dimension and its type.");
             helper.assertTrue(java.nio.file.Files.isRegularFile(data.resolve("dimension").resolve("chasm.json")),
@@ -265,8 +266,9 @@ public final class AddonGameTests {
             helper.assertTrue(report.stream().anyMatch(line -> line.contains("behaviour pack dimensions (needs ")),
                 "tp:grove is not named among what the packs asked for: " + report);
         }
-        helper.assertTrue(AddonEntities.answers().stream().anyMatch(line -> line.contains("dimensions/mire.json")),
-            "tp:mire is not named among the files Bedrock does not load: " + AddonEntities.answers());
+        helper.assertTrue(ActiveAddons.gaps().answers().stream()
+                .anyMatch(line -> line.contains("dimensions/mire.json")),
+            "tp:mire is not named among the files Bedrock does not load: " + ActiveAddons.gaps().answers());
         helper.succeed();
     }
 
@@ -280,7 +282,7 @@ public final class AddonGameTests {
             return;
         }
 
-        java.util.List<String> report = AddonEntities.report();
+        java.util.List<String> report = ActiveAddons.gaps().gaps();
         helper.assertTrue(report.stream().anyMatch(line -> line.contains("textures/items/vanished_wand is listed")),
             "The listed texture the pack lacks is not named: " + report);
         helper.assertTrue(report.stream().noneMatch(line -> line.contains("textures/items/wand is listed")),
@@ -301,7 +303,7 @@ public final class AddonGameTests {
             return;
         }
 
-        java.util.List<String> report = AddonEntities.report();
+        java.util.List<String> report = ActiveAddons.gaps().gaps();
         for (String directory : java.util.List.of("cameras", "camera")) {
             helper.assertTrue(report.stream()
                     .noneMatch(line -> line.startsWith("    behaviour pack " + directory + ",")),
@@ -348,28 +350,31 @@ public final class AddonGameTests {
         Map<BedrockPack, Path> copies = new LinkedHashMap<>();
         installed.forEach(pack -> copies.put(pack, copyOf(pack)));
         for (String load : List.of("converting", "cached")) {
-            Map<String, Integer> before = gaps();
             PackSet packs = new PackSet(copies.entrySet().stream()
                 .map(copy -> new BedrockPack(copy.getValue(), copy.getKey().manifest(), "parse-once copy"))
                 .toList(), List.of());
+            Map<String, Integer> before = gaps(packs);
             AddonRegistry.conflict(packs);
             AddonSet set = AddonPacks.convert(packs);
             AddonRegistry.ensureRegistered(set);
-            Map<String, Integer> loaded = gaps();
+            Map<String, Integer> loaded = gaps(packs);
             helper.assertTrue(rise(before, loaded).getOrDefault("block trait minecraft:connection", 0) == 1,
                 "A " + load + " load did not count tp:pillar's connection trait once: " + rise(before, loaded));
 
             AddonRegistry.ensureRegistered(set);
-            helper.assertTrue(rise(loaded, gaps()).isEmpty(),
-                "Registering the same add-ons again counted gaps again: " + rise(loaded, gaps()));
+            helper.assertTrue(rise(loaded, gaps(packs)).isEmpty(),
+                "Registering the same add-ons again counted gaps again: " + rise(loaded, gaps(packs)));
         }
+        // Registering the copies bound the test pack's entities to them, and every test after this
+        // one counts an entity's gaps against the pack it is bound to.
+        AddonRegistry.ensureRegistered(ActiveAddons.active());
         helper.succeed();
     }
 
-    /** Every gap the register holds, with how often it was counted. */
-    private static Map<String, Integer> gaps() {
+    /** Every gap these packs hold, with how often it was counted. */
+    private static Map<String, Integer> gaps(PackSet packs) {
         Map<String, Integer> counts = new HashMap<>();
-        AddonEntities.report().stream().skip(1).forEach(line -> {
+        GapReport.sum(packs.packs().stream().map(BedrockPack::gaps).toList()).gaps().stream().skip(1).forEach(line -> {
             int times = line.lastIndexOf(" x");
             counts.put(line.substring(4, times), Integer.parseInt(line.substring(times + 2)));
         });

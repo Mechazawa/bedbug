@@ -1,6 +1,5 @@
 package at.ioexception.mcaddon.pack;
 
-import at.ioexception.mcaddon.registry.AddonEntities;
 import at.ioexception.mcaddon.util.Json;
 
 import com.google.gson.JsonElement;
@@ -23,10 +22,10 @@ public final class TextureList {
                 .filter(JsonElement::isJsonPrimitive)
                 .map(JsonElement::getAsString)
                 .filter(texture -> !pack.has(texture + ".png") && !pack.has(texture + ".tga"))
-                .forEach(texture -> AddonEntities.unsupported(
+                .forEach(texture -> pack.gaps().unsupported(
                     "resource pack " + PATH + ", " + texture + " is listed and the pack ships no image for it"));
         } catch (IOException | IllegalStateException failure) {
-            AddonEntities.unsupported("resource pack " + PATH + ", the file is not a JSON array of paths");
+            pack.gaps().unsupported("resource pack " + PATH + ", the file is not a JSON array of paths");
         }
     }
 }

@@ -3,7 +3,7 @@ package at.ioexception.mcaddon.bedrock.camera;
 import at.ioexception.mcaddon.McAddon;
 import at.ioexception.mcaddon.bedrock.input.ControlScheme;
 import at.ioexception.mcaddon.pack.BedrockPack;
-import at.ioexception.mcaddon.registry.AddonEntities;
+import at.ioexception.mcaddon.pack.GapReport;
 import at.ioexception.mcaddon.util.Json;
 import com.google.gson.JsonObject;
 import net.minecraft.world.phys.Vec3;
@@ -72,10 +72,10 @@ public record CameraPreset(String identifier, String root, CameraView.Preset cam
                 }
 
                 body.keySet().stream().filter(field -> !READ.contains(field))
-                    .forEach(field -> AddonEntities.unsupported("camera preset " + field));
+                    .forEach(field -> GapReport.current().unsupported("camera preset " + field));
                 String scheme = Json.text(body, "control_scheme", null);
                 if (scheme != null && ControlScheme.tryFrom(scheme) == null) {
-                    AddonEntities.unsupported("camera preset control_scheme " + scheme);
+                    GapReport.current().unsupported("camera preset control_scheme " + scheme);
                 }
                 presets.put(identifier.toLowerCase(Locale.ROOT), body);
             } catch (IOException | RuntimeException error) {

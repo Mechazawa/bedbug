@@ -1,7 +1,7 @@
 package at.ioexception.mcaddon.convert;
 
 import at.ioexception.mcaddon.pack.BedrockPack;
-import at.ioexception.mcaddon.registry.AddonEntities;
+import at.ioexception.mcaddon.pack.GapReport;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 
@@ -98,7 +98,7 @@ public record GlyphPage(Path source, String name, int page, int width) {
      */
     public JsonObject provider(String namespace) {
         if (width < GRID || width % GRID != 0) {
-            AddonEntities.unsupported("resource pack font/" + name);
+            GapReport.current().unsupported("resource pack font/" + name);
             return null;
         }
 

@@ -2,7 +2,7 @@ package at.ioexception.mcaddon.bedrock.particle;
 
 import at.ioexception.mcaddon.bedrock.animation.Vector3Expression;
 import at.ioexception.mcaddon.bedrock.molang.MolangExpression;
-import at.ioexception.mcaddon.registry.AddonEntities;
+import at.ioexception.mcaddon.pack.GapReport;
 import at.ioexception.mcaddon.util.Json;
 import com.google.gson.JsonObject;
 
@@ -52,7 +52,7 @@ public record Billboard(Vector2Expression size, FacingCameraMode facing, Directi
 
         FacingCameraMode facing = FacingCameraMode.of(Json.text(billboard, "facing_camera_mode", null));
         if (unaimed().contains(facing)) {
-            AddonEntities.unsupported("particle facing_camera_mode "
+            GapReport.current().unsupported("particle facing_camera_mode "
                 + facing.name().toLowerCase(Locale.ROOT));
         }
 

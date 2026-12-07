@@ -1,5 +1,6 @@
 package at.ioexception.mcaddon.server;
 
+import at.ioexception.mcaddon.pack.GapReport;
 import at.ioexception.mcaddon.platform.Platform;
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.ParseResults;
@@ -119,7 +120,7 @@ public final class BedrockTree {
                     if (WebSockets.connectTyped(source, written, typed)) return null;
 
                     PackCommand line = PackCommand.tryFrom(null, written);
-                    return line == null ? null : line.read(source, CommandReport.DATA);
+                    return line == null ? null : line.read(source, GapReport.current());
                 }))));
     }
 

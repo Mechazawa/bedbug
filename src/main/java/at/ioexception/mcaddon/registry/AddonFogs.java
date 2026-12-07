@@ -36,13 +36,15 @@ public final class AddonFogs {
 
         Set<String> copied = new HashSet<>();
         for (ConvertedPack pack : packs) {
-            Set<String> packCopies = FogDefinition.copiedFromMojang(pack.pack());
-            FogDefinition.readAll(pack.pack()).forEach((fogId, fog) -> {
-                if (DEFINITIONS.putIfAbsent(fogId, fog) == null && packCopies.contains(fogId)) copied.add(fogId);
+            pack.pack().gaps().during(() -> {
+                Set<String> packCopies = FogDefinition.copiedFromMojang(pack.pack());
+                FogDefinition.readAll(pack.pack()).forEach((fogId, fog) -> {
+                    if (DEFINITIONS.putIfAbsent(fogId, fog) == null && packCopies.contains(fogId)) copied.add(fogId);
+                });
             });
         }
         for (ConvertedPack pack : packs) {
-            ClientBiomeDefinition.fogNames(pack.pack()).forEach((biome, fogId) -> {
+            pack.pack().gaps().during(() -> ClientBiomeDefinition.fogNames(pack.pack()).forEach((biome, fogId) -> {
                 FogDefinition fog = DEFINITIONS.get(fogId);
                 if (fog == null) return;
 
@@ -50,7 +52,7 @@ public final class AddonFogs {
                 if (id.namespace().equals("minecraft") && copied.contains(fogId)
                     && MojangCopy.BIOME_FOG.leftToJava(id.path(), fogId)) return;
                 BY_BIOME.putIfAbsent(id.namespace() + ":" + id.path(), fog);
-            });
+            }));
         }
         if (!DEFINITIONS.isEmpty()) {
             McAddon.LOGGER.info("Read {} fog settings from add-ons.", DEFINITIONS.size());
