@@ -220,6 +220,36 @@ public final class DiverGameTests {
         });
     }
 
+    /**
+     * `within_radius` of 4 is how far the leader may be: a tagged pig six blocks off is never
+     * followed, though the unstated reach of twelve would follow it. `follow_distance` of 1.5 is
+     * where the walk ends, nearer than the default three, for a pig three blocks off.
+     */
+    @GameTest(structure = EMPTY, maxTicks = FOLLOW_TICKS)
+    public void aFollowerKeepsToItsStatedReachAndDistance(GameTestHelper helper) {
+        BlockPos.betweenClosed(new BlockPos(0, HIGH - 1, 0), new BlockPos(POOL, HIGH - 1, POOL))
+            .forEach(at -> helper.setBlock(at, Blocks.STONE));
+        pig(helper, new BlockPos(7, HIGH, 2), true);
+        Mob leader = pig(helper, new BlockPos(4, HIGH, 7), true);
+        AddonEntity far = diver(helper, "following_bounded", new BlockPos(1, HIGH, 2));
+        AddonEntity near = diver(helper, "following_bounded", new BlockPos(1, HIGH, 7));
+        if (far == null) {
+            helper.succeed();
+            return;
+        }
+
+        helper.onEachTick(() -> helper.assertFalse(following(far),
+            DIVER + " followed a leader past its within_radius."));
+        helper.runAfterDelay(FOLLOW_TICKS - 10, () -> {
+            double gap = near.distanceTo(leader);
+            helper.assertTrue(gap < STOPPED_SHORT,
+                DIVER + " stops at its follow_distance and was " + gap + " from the leader.");
+            helper.succeed();
+        });
+    }
+
+    private static final double STOPPED_SHORT = 2.4;
+
     private static final int FOLLOW_TICKS = 140;
 
     private static final int LEADER_ARRIVES = 10;

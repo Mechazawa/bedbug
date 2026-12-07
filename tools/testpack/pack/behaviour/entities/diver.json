@@ -91,6 +91,19 @@
           }
         }
       },
+      "tp:diver_following_bounded": {
+        "minecraft:behavior.follow_target_leader": {
+          "priority": 0,
+          "speed_multiplier": 1,
+          "within_radius": 4,
+          "follow_distance": 1.5,
+          "leader_filters": {
+            "test": "has_tag",
+            "subject": "other",
+            "value": "tp_diver_leader"
+          }
+        }
+      },
       "tp:diver_following_once": {
         "minecraft:behavior.follow_target_leader": {
           "priority": 0,
@@ -285,6 +298,13 @@
         "add": {
           "component_groups": [
             "tp:diver_following"
+          ]
+        }
+      },
+      "tp:diver_make_following_bounded": {
+        "add": {
+          "component_groups": [
+            "tp:diver_following_bounded"
           ]
         }
       },
