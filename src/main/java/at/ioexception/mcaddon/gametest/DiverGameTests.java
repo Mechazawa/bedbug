@@ -6,11 +6,14 @@ import at.ioexception.mcaddon.server.EntityEvents;
 import at.ioexception.mcaddon.server.ServerHooks;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.particles.ColorParticleOption;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.chat.Component;
+import net.minecraft.world.entity.AreaEffectCloud;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.Pose;
+import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.level.block.Blocks;
 
 import java.util.ArrayList;
@@ -326,6 +329,68 @@ public final class DiverGameTests {
         });
         return took;
     }
+
+    /**
+     * On the ground a diver breathes its `ground_flame_count` of two times and no more, and each
+     * breath leaves a cloud of `smoke_radius` three, `smoke_time` four seconds and `smoke_color` green.
+     */
+    @GameTest(structure = EMPTY, maxTicks = FLAME_TICKS + 20)
+    public void aDiverBreathesItsGroundFlameCountAndLeavesItsSmoke(GameTestHelper helper) {
+        Mob pig = pig(helper, new BlockPos(5, 0, 4), false);
+        // An invulnerable pig is no target at all, so this one only lasts through the flames.
+        pig.getAttribute(Attributes.MAX_HEALTH).setBaseValue(TOUGH);
+        pig.setHealth(TOUGH);
+        AddonEntity diver = diver(helper, "flaming", new BlockPos(2, 0, 4));
+        if (diver == null) {
+            helper.succeed();
+            return;
+        }
+
+        int[] roars = {0};
+        boolean[] roaring = {false};
+        helper.onEachTick(() -> {
+            boolean roaringNow = diver.getPose() == Pose.ROARING;
+            if (roaringNow && !roaring[0]) roars[0]++;
+            roaring[0] = roaringNow;
+        });
+        // Once it stands on the floor, so every breath is one on the ground.
+        helper.runAfterDelay(SETTLED, () -> diver.setTarget(pig));
+        helper.runAfterDelay(SMOKE_CHECK, () -> {
+            List<AreaEffectCloud> clouds = helper.getLevel().getEntitiesOfClass(AreaEffectCloud.class,
+                diver.getBoundingBox().inflate(SMOKE_SEARCH), cloud -> cloud.getOwner() == diver);
+            helper.assertFalse(clouds.isEmpty(), DIVER + " left no smoke.");
+            clouds.forEach(cloud -> {
+                helper.assertTrue(cloud.getRadius() == SMOKE_RADIUS,
+                    DIVER + " leaves smoke three blocks wide and left " + cloud.getRadius() + ".");
+                helper.assertTrue(cloud.getDuration() == SMOKE_TICKS,
+                    DIVER + " leaves smoke for four seconds and left it for " + cloud.getDuration() + " ticks.");
+                helper.assertTrue(cloud.getParticle() instanceof ColorParticleOption tinted
+                        && tinted.getRed() == 0 && tinted.getGreen() == 1 && tinted.getBlue() == 0,
+                    DIVER + " leaves green smoke and left " + cloud.getParticle() + ".");
+            });
+        });
+        helper.runAfterDelay(FLAME_TICKS, () -> {
+            helper.assertTrue(roars[0] == GROUND_FLAMES,
+                DIVER + " breathes twice on the ground and breathed " + roars[0] + " times.");
+            helper.succeed();
+        });
+    }
+
+    private static final int FLAME_TICKS = 120;
+
+    private static final int SETTLED = 5;
+
+    private static final int SMOKE_CHECK = 40;
+
+    private static final double SMOKE_SEARCH = 6;
+
+    private static final float SMOKE_RADIUS = 3;
+
+    private static final int SMOKE_TICKS = 80;
+
+    private static final int GROUND_FLAMES = 2;
+
+    private static final float TOUGH = 1000;
 
     /** A pool {@link #POOL_DEPTH} deep, roofed in stone but for {@link #GAP}. */
     private static void roofedPool(GameTestHelper helper) {

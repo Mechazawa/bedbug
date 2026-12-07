@@ -5293,3 +5293,10 @@ publishes nothing:
   entity is never that type. Decided here: an entity of the `guardian_elder` family, which only
   Mojang's elder guardian carries, is an elder, so its beam deals the extra damage and ignores
   `min_distance`, which Mojang says does not apply to elders.
+- `minecraft:behavior.dragonflaming`: each breath leaves Java's dragon breath cloud, an
+  `AreaEffectCloud` of instant damage at a quarter duration that its owner is kept out of, on the
+  ground half `smoke_radius` ahead of the eyes, `smoke_radius` wide and lasting `smoke_time`.
+  Java's dragon breath particle takes no colour, so the cloud is drawn in the potion cloud's
+  particles tinted `smoke_color`. `ground_flame_count` counts breaths started on the ground and
+  starts again once the entity is off the ground; Mojang says only that the dragon takes off after
+  that many.
