@@ -14,8 +14,10 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.ai.goal.Goal;
+import net.minecraft.world.level.ClipContext;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockState;
+import net.minecraft.world.phys.Vec3;
 
 import java.util.ArrayList;
 import java.util.EnumSet;
@@ -48,6 +50,7 @@ public final class CarryBlockGoal extends Goal {
     private final String doneEvent;
     private final List<RandomBlock> randomBlocks;
     private final boolean obeysGriefing;
+    private final boolean sighted;
 
     private CarryBlockGoal(AddonEntity mob, JsonObject component, boolean taking, Set<Block> allowed,
         Filter conditions, String doneEvent, List<RandomBlock> randomBlocks) {
@@ -63,6 +66,7 @@ public final class CarryBlockGoal extends Goal {
         this.doneEvent = doneEvent;
         this.randomBlocks = randomBlocks;
         this.obeysGriefing = Goals.flag(component, "affected_by_griefing_rule", true);
+        this.sighted = Goals.flag(component, "requires_line_of_sight", true);
         setFlags(EnumSet.of(Goal.Flag.MOVE));
     }
 
@@ -127,12 +131,23 @@ public final class CarryBlockGoal extends Goal {
             BlockState state = level.getBlockState(at);
             if (state.isAir() || state.getDestroySpeed(level, at) < 0) continue;
             if (!allowed.isEmpty() && !allowed.contains(state.getBlock())) continue;
+            if (sighted && !inSight(level, at)) continue;
 
             level.removeBlock(at, false);
             mob.setValue(CARRIED, BuiltInRegistries.BLOCK.getKey(state.getBlock()).toString());
             raise(at);
             return;
         }
+    }
+
+    /**
+     * Java's enderman's test: a ray from the middle of the entity's column, at the block's own height,
+     * meets that block before any other.
+     */
+    private boolean inSight(ServerLevel level, BlockPos at) {
+        Vec3 from = new Vec3(mob.getBlockX() + 0.5, at.getY() + 0.5, mob.getBlockZ() + 0.5);
+        return level.clip(new ClipContext(from, Vec3.atCenterOf(at), ClipContext.Block.OUTLINE,
+            ClipContext.Fluid.NONE, mob)).getBlockPos().equals(at);
     }
 
     private void place(ServerLevel level) {

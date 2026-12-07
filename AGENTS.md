@@ -5287,3 +5287,19 @@ publishes the fields and one line each, so these are decided here:
   weighed over the two ticks between asks, and `filters` asked of the entity alone as the goal
   starts. An add-on entity offering is seen by `minecraft:behavior.take_flower`, and taking the
   flower ends the offer. Nothing is put in the entity's hand; a pack draws the flower itself.
+- `allow_simultaneous_interaction`: Mojang's description says true makes the entity wait, which
+  contradicts the name. The name is read, because it agrees with Java's copper golem, which queues
+  by default. So unless it is true, the porter waits beside a container, for as long as it takes,
+  while `getEntitiesWithContainerOpen` lists anybody else or another add-on entity stands taking or
+  leaving at it (`AddonEntity.usedContainer`).
+- `allowed_items` and `disallowed_items` decide which stacks a porter takes. A container holding
+  only refused stacks counts as visited.
+- `minecraft:behavior.take_block` `requires_line_of_sight` is Java's enderman test: a ray from the
+  middle of the entity's column, at the block's own height, meets that block first.
+  `enderman_take_block` asks for sight too, as Java's enderman does.
+- `minecraft:behavior.pickup_items` without `track_target` walks to where the item lay as the goal
+  started and gives up once the walk ends short of it; with it, the walk is planned again to the
+  item every ten goal ticks.
+- `minecraft:behavior.stomp_turtle_egg` `search_count` is read as on the walking goals: that many
+  random places of the box for every tick since the last look, at most two, and the whole box,
+  nearest first, at nothing. The look itself still waits on `interval`.

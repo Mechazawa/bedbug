@@ -2279,6 +2279,17 @@ public class AddonEntity extends PathfinderMob
             ? null : ServerHooks.state().property(getUUID(), name);
     }
 
+    /** The container `minecraft:behavior.transport_items` is taking from or leaving at, or null. */
+    private net.minecraft.core.BlockPos usedContainer;
+
+    public net.minecraft.core.BlockPos usedContainer() {
+        return usedContainer;
+    }
+
+    void useContainer(net.minecraft.core.BlockPos at) {
+        usedContainer = at;
+    }
+
     /** The game time the flower `minecraft:behavior.offer_flower` holds out is taken back at. */
     private long flowerHeldUntil = -1;
 

@@ -1084,7 +1084,8 @@
           "speed_multiplier": 1,
           "search_height": 1,
           "search_range": 8,
-          "interval": 1
+          "interval": 1,
+          "search_count": 0
         }
       },
       "tp:brute_grazing": {

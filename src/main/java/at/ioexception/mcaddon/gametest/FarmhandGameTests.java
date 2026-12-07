@@ -8,11 +8,18 @@ import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.world.Container;
 import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.item.ItemEntity;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.CropBlock;
 import net.minecraft.world.level.block.SweetBerryBushBlock;
+import net.minecraft.world.level.block.entity.HopperBlockEntity;
+import net.minecraft.world.level.pathfinder.Path;
+
+import java.util.function.LongConsumer;
 
 /**
  * The farming and carrying goals, read back through `tp:farmhand`, one group per field.
@@ -221,6 +228,183 @@ public final class FarmhandGameTests {
             FARMHAND + " never took the flower another " + FARMHAND + " held out."));
     }
 
+    /** `allowed_items` passes the stone in the first slot for the dirt in the second. */
+    @GameTest(structure = "fabric-gametest-api-v1:empty", maxTicks = 100)
+    public void aPorterTakesOnlyItsAllowedItems(GameTestHelper helper) {
+        stoneThenDirt(helper, new BlockPos(3, 0, 1));
+        AddonEntity farmhand = farmhand(helper, "picky_porting", STAND);
+        if (farmhand == null) {
+            helper.succeed();
+            return;
+        }
+
+        helper.succeedWhen(() -> helper.assertTrue(farmhand.getMainHandItem().is(Items.DIRT),
+            FARMHAND + " holds " + farmhand.getMainHandItem() + " and not the dirt its allowed items name."));
+    }
+
+    /** `disallowed_items` passes the stone in the first slot for the dirt in the second. */
+    @GameTest(structure = "fabric-gametest-api-v1:empty", maxTicks = 100)
+    public void aPorterLeavesItsDisallowedItems(GameTestHelper helper) {
+        stoneThenDirt(helper, new BlockPos(3, 0, 1));
+        AddonEntity farmhand = farmhand(helper, "fussy_porting", STAND);
+        if (farmhand == null) {
+            helper.succeed();
+            return;
+        }
+
+        helper.succeedWhen(() -> helper.assertTrue(farmhand.getMainHandItem().is(Items.DIRT),
+            FARMHAND + " holds " + farmhand.getMainHandItem() + " and not the dirt beside the stone it may not take."));
+    }
+
+    /** Two porters arriving at one barrel together take from it one after the other. */
+    @GameTest(structure = "fabric-gametest-api-v1:empty", maxTicks = 200)
+    public void portersTakeTurnsAtABarrel(GameTestHelper helper) {
+        takeAtOneBarrel(helper, "polite_porting", apart -> helper.assertTrue(apart >= INTERACTION_TICKS - 10,
+            "Two " + FARMHAND + "s took from one barrel " + apart + " ticks apart, inside one interaction time."));
+    }
+
+    /** With `allow_simultaneous_interaction` two porters take from one barrel together. */
+    @GameTest(structure = "fabric-gametest-api-v1:empty", maxTicks = 200)
+    public void portersAllowedTogetherTakeAtOnce(GameTestHelper helper) {
+        takeAtOneBarrel(helper, "hasty_porting", apart -> helper.assertTrue(apart < INTERACTION_TICKS / 2,
+            "Two " + FARMHAND + "s allowed together took from one barrel " + apart + " ticks apart."));
+    }
+
+    private static final int INTERACTION_TICKS = 40;
+
+    /**
+     * Two porters stand either side of a barrel holding two stones. Once both hold one, how many
+     * ticks apart they took them is handed to `apart`.
+     */
+    private static void takeAtOneBarrel(GameTestHelper helper, String group, LongConsumer apart) {
+        Container barrel = container(helper, new BlockPos(4, 0, 3));
+        barrel.setItem(0, new ItemStack(Items.STONE));
+        barrel.setItem(1, new ItemStack(Items.STONE));
+        AddonEntity west = farmhand(helper, group, new BlockPos(2, 0, 3));
+        AddonEntity east = farmhand(helper, group, new BlockPos(6, 0, 3));
+        if (west == null || east == null) {
+            helper.succeed();
+            return;
+        }
+
+        long[] taken = {-1, -1};
+        helper.onEachTick(() -> {
+            long now = helper.getLevel().getGameTime();
+            if (taken[0] < 0 && !west.getMainHandItem().isEmpty()) taken[0] = now;
+            if (taken[1] < 0 && !east.getMainHandItem().isEmpty()) taken[1] = now;
+        });
+        helper.succeedWhen(() -> {
+            helper.assertTrue(taken[0] >= 0 && taken[1] >= 0, "Both " + FARMHAND + "s have not taken a stone yet.");
+            apart.accept(Math.abs(taken[0] - taken[1]));
+        });
+    }
+
+    /** A gold block behind a stone is out of sight, so a take goal needing sight leaves it. */
+    @GameTest(structure = "fabric-gametest-api-v1:empty", maxTicks = 60)
+    public void aTakeGoalNeedingSightLeavesABlockBehindAnother(GameTestHelper helper) {
+        BlockPos gold = goldBehindStone(helper);
+        AddonEntity farmhand = farmhand(helper, "sighted_taking", new BlockPos(2, 0, 2));
+        if (farmhand == null) {
+            helper.succeed();
+            return;
+        }
+
+        helper.runAfterDelay(40, () -> {
+            helper.assertBlockPresent(Blocks.GOLD_BLOCK, gold);
+            helper.succeed();
+        });
+    }
+
+    /** With `requires_line_of_sight` false the same gold block is taken through the stone. */
+    @GameTest(structure = "fabric-gametest-api-v1:empty", maxTicks = 60)
+    public void aTakeGoalNotNeedingSightTakesABlockBehindAnother(GameTestHelper helper) {
+        BlockPos gold = goldBehindStone(helper);
+        AddonEntity farmhand = farmhand(helper, "blind_taking", new BlockPos(2, 0, 2));
+        if (farmhand == null) {
+            helper.succeed();
+            return;
+        }
+
+        helper.succeedWhen(() -> helper.assertBlockPresent(Blocks.AIR, gold));
+    }
+
+    private static BlockPos goldBehindStone(GameTestHelper helper) {
+        helper.setBlock(new BlockPos(3, 0, 2), Blocks.STONE);
+        BlockPos gold = new BlockPos(4, 0, 2);
+        helper.setBlock(gold, Blocks.GOLD_BLOCK);
+        return gold;
+    }
+
+    /**
+     * An item moved after a picker set off for it: one tracking its target walks to where it lies
+     * now, one that does not walks on to where it lay.
+     */
+    @GameTest(structure = "fabric-gametest-api-v1:empty", maxTicks = 60)
+    public void aPickerTracksAMovedItemOnlyWhenItsGroupSays(GameTestHelper helper) {
+        BlockPos lying = new BlockPos(6, 0, 3);
+        BlockPos moved = new BlockPos(6, 0, 0);
+        ItemEntity tracked = item(helper, lying);
+        AddonEntity chaser = farmhand(helper, "chasing", new BlockPos(0, 0, 3));
+        if (chaser == null) {
+            helper.succeed();
+            return;
+        }
+
+        helper.runAfterDelay(MOVED_AFTER, () -> place(helper, tracked, moved));
+        helper.runAfterDelay(CHECKED_AFTER, () -> {
+            helper.assertTrue(heading(chaser, helper.absolutePos(moved)),
+                FARMHAND + " tracking its target is not walking to where the item lies now.");
+            helper.succeed();
+        });
+    }
+
+    /** Without `track_target` the walk goes on to where the item lay when the picker set off. */
+    @GameTest(structure = "fabric-gametest-api-v1:empty", maxTicks = 60)
+    public void aPickerNotTrackingWalksToWhereTheItemLay(GameTestHelper helper) {
+        BlockPos lying = new BlockPos(6, 0, 3);
+        ItemEntity untracked = item(helper, lying);
+        AddonEntity gatherer = farmhand(helper, "gathering", new BlockPos(0, 0, 3));
+        if (gatherer == null) {
+            helper.succeed();
+            return;
+        }
+
+        helper.runAfterDelay(MOVED_AFTER, () -> place(helper, untracked, new BlockPos(6, 0, 0)));
+        helper.runAfterDelay(CHECKED_AFTER, () -> {
+            helper.assertTrue(heading(gatherer, helper.absolutePos(lying)),
+                FARMHAND + " not tracking its target turned towards where the item was moved to.");
+            helper.succeed();
+        });
+    }
+
+    /** Past the goal's start, and before the picker could reach the item. */
+    private static final int MOVED_AFTER = 4;
+
+    /** Past the walk being planned again, ten goal ticks after it set off, which is twenty game ticks. */
+    private static final int CHECKED_AFTER = 30;
+
+    private static boolean heading(AddonEntity picker, BlockPos to) {
+        Path path = picker.getNavigation().getPath();
+        return path != null && path.getTarget().equals(to);
+    }
+
+    /**
+     * A stomper whose `search_range` is one block searches the three by three round it by drawing
+     * places. Java's ring search of the same range looks only under the stomper, so the egg on the
+     * diagonal is found only by the draws.
+     */
+    @GameTest(structure = "fabric-gametest-api-v1:empty", maxTicks = 220)
+    public void aStomperWithASearchCountDrawsPlacesInItsBox(GameTestHelper helper) {
+        BlockPos egg = new BlockPos(2, 0, 2);
+        helper.setBlock(egg, Blocks.TURTLE_EGG);
+        if (farmhand(helper, "stomping", STAND) == null) {
+            helper.succeed();
+            return;
+        }
+
+        helper.succeedWhen(() -> helper.assertBlockPresent(Blocks.AIR, egg));
+    }
+
     private static AddonEntity farmhand(GameTestHelper helper, String group, BlockPos where) {
         AddonEntity mob = BehaviourGameTests.spawn(helper, FARMHAND, where);
         if (mob == null) return null;
@@ -256,5 +440,29 @@ public final class FarmhandGameTests {
         Platform.placeAt(villager, at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0f, 0f);
         villager.setNoAi(true);
         helper.getLevel().addFreshEntity(villager);
+    }
+
+    private static Container container(GameTestHelper helper, BlockPos where) {
+        helper.setBlock(where, Blocks.BARREL);
+        return HopperBlockEntity.getContainerAt(helper.getLevel(), helper.absolutePos(where));
+    }
+
+    private static void stoneThenDirt(GameTestHelper helper, BlockPos where) {
+        Container barrel = container(helper, where);
+        barrel.setItem(0, new ItemStack(Items.STONE));
+        barrel.setItem(1, new ItemStack(Items.DIRT));
+    }
+
+    private static ItemEntity item(GameTestHelper helper, BlockPos where) {
+        BlockPos at = helper.absolutePos(where);
+        ItemEntity item = new ItemEntity(helper.getLevel(), at.getX() + 0.5, at.getY(), at.getZ() + 0.5,
+            new ItemStack(Items.DIRT), 0, 0, 0);
+        helper.getLevel().addFreshEntity(item);
+        return item;
+    }
+
+    private static void place(GameTestHelper helper, ItemEntity item, BlockPos where) {
+        BlockPos at = helper.absolutePos(where);
+        item.setPos(at.getX() + 0.5, at.getY(), at.getZ() + 0.5);
     }
 }

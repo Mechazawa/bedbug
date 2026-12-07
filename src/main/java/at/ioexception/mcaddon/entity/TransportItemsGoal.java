@@ -1,5 +1,6 @@
 package at.ioexception.mcaddon.entity;
 
+import at.ioexception.mcaddon.bedrock.behaviour.Descriptor;
 import com.google.gson.JsonObject;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -36,6 +37,10 @@ import java.util.Set;
  * containers is reached, or nothing is left to look at, the goal rests for its idle cooldown and
  * forgets what it visited. At each container it stands for `interaction_time` before it takes or
  * leaves anything, as Java's copper golem does.
+ *
+ * Unless `allow_simultaneous_interaction` is true, it waits beside a container while anybody else
+ * has it open or another entity stands taking or leaving at it, as Java's copper golem queues at a
+ * chest somebody has open. `allowed_items` and `disallowed_items` decide which stacks it takes.
  */
 public final class TransportItemsGoal extends Goal {
     /** How close the entity has to stand to a container's block to open it. */
@@ -61,6 +66,9 @@ public final class TransportItemsGoal extends Goal {
     private final int initialCooldown;
     private final int idleCooldown;
     private final int interactionTime;
+    private final boolean simultaneous;
+    private final List<Descriptor> allowedItems;
+    private final List<Descriptor> disallowedItems;
     private final Set<BlockPos> visited = new HashSet<>();
     private long readyAt = Long.MIN_VALUE;
     private BlockPos target;
@@ -85,6 +93,9 @@ public final class TransportItemsGoal extends Goal {
         this.initialCooldown = Goals.ticks(component, "initial_cooldown", 0);
         this.idleCooldown = Goals.ticks(component, "idle_cooldown", 20);
         this.interactionTime = Goals.ticks(component, "interaction_time", 3);
+        this.simultaneous = Goals.flag(component, "allow_simultaneous_interaction", false);
+        this.allowedItems = Descriptor.listed(component, "allowed_items");
+        this.disallowedItems = Descriptor.listed(component, "disallowed_items");
         setFlags(EnumSet.of(Goal.Flag.MOVE, Goal.Flag.LOOK));
     }
 
@@ -120,6 +131,7 @@ public final class TransportItemsGoal extends Goal {
     @Override
     public void stop() {
         target = null;
+        mob.useContainer(null);
         mob.getNavigation().stop();
     }
 
@@ -143,7 +155,12 @@ public final class TransportItemsGoal extends Goal {
 
         mob.getNavigation().stop();
         long now = mob.level().getGameTime();
-        if (arrivedAt < 0) arrivedAt = now;
+        if (arrivedAt < 0) {
+            if (!simultaneous && inUse()) return;
+
+            arrivedAt = now;
+            mob.useContainer(target);
+        }
         if (now - arrivedAt < interactionTime) return;
 
         arriveAt(HopperBlockEntity.getContainerAt(mob.level(), target));
@@ -163,7 +180,7 @@ public final class TransportItemsGoal extends Goal {
     private boolean take(Container container) {
         for (int slot = 0; slot < container.getContainerSize(); slot++) {
             ItemStack held = container.getItem(slot);
-            if (held.isEmpty()) continue;
+            if (held.isEmpty() || !carries(held)) continue;
 
             ItemStack taken = container.removeItem(slot, Math.min(held.getCount(), maxStackSize));
             mob.setItemSlot(EquipmentSlot.MAINHAND, taken);
@@ -171,6 +188,24 @@ public final class TransportItemsGoal extends Goal {
             return true;
         }
         return false;
+    }
+
+    private boolean carries(ItemStack stack) {
+        return (allowedItems.isEmpty() || allowedItems.stream().anyMatch(item -> item.matches(stack)))
+            && disallowedItems.stream().noneMatch(item -> item.matches(stack));
+    }
+
+    /** Whether anybody else has the target open, or another entity stands taking or leaving at it. */
+    private boolean inUse() {
+        Container container = HopperBlockEntity.getContainerAt(mob.level(), target);
+        if (container != null && container.getEntitiesWithContainerOpen().stream()
+            .anyMatch(user -> user.getLivingEntity() != mob)) {
+            return true;
+        }
+        Set<BlockPos> halves = halves(target);
+        return !mob.level().getEntitiesOfClass(AddonEntity.class, new AABB(target).inflate(REACH + 1),
+            other -> other != mob && other.usedContainer() != null && halves.contains(other.usedContainer()))
+            .isEmpty();
     }
 
     /** Puts the carried stack in where the pack's strategy allows, filling matching stacks and empty slots in order. */
@@ -209,12 +244,17 @@ public final class TransportItemsGoal extends Goal {
     }
 
     private void visit(BlockPos container) {
-        visited.add(container);
+        visited.addAll(halves(container));
+        if (visited.size() >= maxVisited) rest(mob.level().getGameTime());
+    }
+
+    /** The container's block, and the other half of a double chest. */
+    private Set<BlockPos> halves(BlockPos container) {
         BlockState state = mob.level().getBlockState(container);
         if (state.getBlock() instanceof ChestBlock && state.getValue(ChestBlock.TYPE) != ChestType.SINGLE) {
-            visited.add(ChestBlock.getConnectedBlockPos(container, state));
+            return Set.of(container, ChestBlock.getConnectedBlockPos(container, state));
         }
-        if (visited.size() >= maxVisited) rest(mob.level().getGameTime());
+        return Set.of(container);
     }
 
     private void rest(long now) {
