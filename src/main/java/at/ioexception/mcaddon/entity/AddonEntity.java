@@ -19,7 +19,6 @@ import net.minecraft.world.entity.PathfinderMob;
 import net.minecraft.world.entity.ai.attributes.Attribute;
 import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
-import net.minecraft.world.entity.ai.goal.BreathAirGoal;
 import net.minecraft.world.entity.ai.goal.MoveTowardsRestrictionGoal;
 import net.minecraft.world.entity.ai.goal.MoveTowardsTargetGoal;
 import net.minecraft.world.entity.ai.goal.OpenDoorGoal;
@@ -3378,7 +3377,7 @@ public class AddonEntity extends PathfinderMob
             case "minecraft:behavior.move_to_water" -> goals.add(priority, MoveToMatchingBlockGoal.water(this, goal));
             case "minecraft:behavior.move_to_liquid" -> goals.add(priority, MoveToMatchingBlockGoal.liquid(this, goal));
             case "minecraft:behavior.swim_up_for_breath" ->
-                goals.add(priority, new BreathAirGoal(this));
+                goals.add(priority, new BreatheGoal(this, goal));
 
             case "minecraft:behavior.eat_block" ->
                 goals.add(priority, new GrazeGoal(this, goal));

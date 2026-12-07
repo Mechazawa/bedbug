@@ -5266,3 +5266,14 @@ glowing copy.
 ## Trail offset
 
 `minecraft:trail` `spawn_offset` is blocks right, up and forward of the entity's feet block, each capped at 16 and turned with the body yaw. Mojang documents the axes (X left/right as -/+, Z backward/forward as -/+, Y below/above) and nothing on the frame, so the turn with the body is decided here. The default is [0, 0, 0], the feet block itself, where a block with a collision shape is refused as Mojang says. `aTrailLeavesItsBlockAtTheOffsetTurnedWithTheBody` reads it back.
+
+## Census reasons: breathing, following and boss goals
+
+`tp:diver` carries one group per field and `DiverGameTests` reads each back. Decided where Mojang
+publishes nothing:
+
+- `minecraft:behavior.swim_up_for_breath` is `entity/BreatheGoal`, Java's `BreathAirGoal` with the
+  pack's numbers. It starts below Java's seven seconds of air, as Java's dolphin does. The spot is
+  the air block nearest the entity, within `search_radius` across (a circle) and from its own height
+  up to `search_height` above, with a block of `material_type` under it; `any` is any liquid, as
+  for `move_to_liquid`.
