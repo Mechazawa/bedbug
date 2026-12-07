@@ -3597,7 +3597,14 @@ Traps met building it:
   its pending tasks as a play connection ends (`Minecraft.disconnect` calls `dropAllTasks` before
   anything else), and Fabric raises the disconnect event before that, so a leave handed over with
   `execute` or `schedule` never ran. The leave is
-  a flag the client's own tick takes instead, and an enter takes any leave still owed first.
+  a flag the client's own tick takes instead, and an enter takes any leave still owed first. The
+  tick takes it only once the client holds no connection: a leave taken between the network
+  thread's event and `Minecraft.disconnect` starts a resource reload whose stages are dropped with
+  the other tasks, and that reload never finishes. The client's per-connection state
+  (`McAddonClient.forgetConnection`: the camera, the fog, the heads-up display, the input, the aim
+  assist, the music and the rest) is cleared from the same event and its task can be dropped the
+  same way, so every new connection clears it again as it joins. `ConnectionStateClientGameTest`
+  holds both.
 - **Every client game test joining a dedicated server is handed the served add-on.** The server and
   the client share one process, so the add-on is registered from the first such test on, and a test
   cannot ask whether it was registered before the join; it asks whether the server installed it.
@@ -4605,7 +4612,8 @@ runs is reported again each time it runs, so the count beside a name is the line
 
 **What a player sees and may do is the client's own.** `/hud` and `/inputpermission` keep their
 state per player on the server, in `server.PlayerHuds` and `server.PlayerInputs`, and send it to that
-player's client alone as a bitmask of `bedrock.hud.HudElement` or `bedrock.input.InputPermission`,
+player's client alone as an instruction (`Channels.sendInstruction`, under each class's `KIND`)
+holding a bitmask of `bedrock.hud.HudElement` or `bedrock.input.InputPermission`,
 whose constants carry the numbers a script names them by. The client acts on it: `HudMixin` leaves a
 hidden piece undrawn, `KeyboardInputMixin` lets go of a key whose input was taken away and
 `MouseHandlerMixin` keeps the player facing the same way. Mounting and dismounting are decided by the

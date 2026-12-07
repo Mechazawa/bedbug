@@ -133,36 +133,37 @@ public final class McAddonClient implements ClientModInitializer {
             JavaModelPoses.forget(entity.getId());
             EntityProperties.forget(entity.getId());
         });
-        // A connection to a server that drops is noticed on the network thread, which is where this
-        // event is raised, while the render thread is still drawing from the same state.
-        ClientPlayConnectionEvents.DISCONNECT.register((handler, client) -> client.execute(() -> {
-            Animators.clear();
-            JavaModelPoses.clear();
-            EntityProperties.clear();
-            PlayerCamera.clear();
-            PlayerFog.clear();
-            PlayerHud.clear();
-            PlayerInput.clear();
-            PlayerControl.clear();
-            PlayerAimAssist.clear();
-            PlayerMusic.clear();
-            TrustedServers.clear();
-            PlayerPackSettings.clear();
-            at.ioexception.mcaddon.client.render.PlayerFade.clear();
-            at.ioexception.mcaddon.client.render.PlayerFov.clear();
-            at.ioexception.mcaddon.client.render.PlayerRules.clear();
-            at.ioexception.mcaddon.client.render.PackHudText.clear();
-            at.ioexception.mcaddon.client.render.PlayerShapes.clear();
-            at.ioexception.mcaddon.client.render.AddonEmitters.clear();
-        }));
-        // Bedrock starts every connection with no camera set and on the locked control scheme, and a
-        // world closed from the client is not always seen as a dropped connection, so both are cleared
-        // again as the next one starts.
+        // A connection the server ends is noticed on the network thread, and the task handed to the
+        // render thread from there is dropped as the client takes the connection down, so a new
+        // connection starts by forgetting the last one as well.
+        ClientPlayConnectionEvents.DISCONNECT.register(
+            (handler, client) -> client.execute(McAddonClient::forgetConnection));
         ClientPlayConnectionEvents.JOIN.register((handler, sender, client) -> {
-            PlayerCamera.clear();
-            PlayerControl.clear();
+            forgetConnection();
             WebSocketLink.joined();
         });
+    }
+
+    /** Everything a connection told this client, which the next connection tells it again. */
+    private static void forgetConnection() {
+        Animators.clear();
+        JavaModelPoses.clear();
+        EntityProperties.clear();
+        PlayerCamera.clear();
+        PlayerFog.clear();
+        PlayerHud.clear();
+        PlayerInput.clear();
+        PlayerControl.clear();
+        PlayerAimAssist.clear();
+        PlayerMusic.clear();
+        TrustedServers.clear();
+        PlayerPackSettings.clear();
+        at.ioexception.mcaddon.client.render.PlayerFade.clear();
+        at.ioexception.mcaddon.client.render.PlayerFov.clear();
+        at.ioexception.mcaddon.client.render.PlayerRules.clear();
+        at.ioexception.mcaddon.client.render.PackHudText.clear();
+        at.ioexception.mcaddon.client.render.PlayerShapes.clear();
+        at.ioexception.mcaddon.client.render.AddonEmitters.clear();
     }
 
     /** What the drawing side registers once per object, so an object registered later is prepared too. */
