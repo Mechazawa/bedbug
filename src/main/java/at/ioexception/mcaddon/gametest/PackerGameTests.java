@@ -1,6 +1,7 @@
 package at.ioexception.mcaddon.gametest;
 
 import at.ioexception.mcaddon.entity.AddonEntity;
+import at.ioexception.mcaddon.platform.Platform;
 import at.ioexception.mcaddon.server.EntityEvents;
 import at.ioexception.mcaddon.server.ServerHooks;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
@@ -99,6 +100,29 @@ public final class PackerGameTests {
             .thenExecute(() -> helper.assertTrue(sealed.inventory().countItem(Items.APPLE) == 1,
                 "A hopper took the apple of a " + PACKER + " that is not siphoned."))
             .thenSucceed();
+    }
+
+    /** What an entity with no trade table carries, and the single use triggers it spent, are read back. */
+    @GameTest(structure = "fabric-gametest-api-v1:empty")
+    public void anInventoryAndSpentTriggersSurviveBeingReadBackWithoutATradeTable(GameTestHelper helper) {
+        AddonEntity packer = packer(helper, "tp:packer_chest", STAND);
+        if (packer == null) {
+            helper.succeed();
+            return;
+        }
+
+        packer.inventory().setItem(0, new ItemStack(Items.APPLE, 3));
+        packer.spend("tp:test_trigger");
+        packer.saveTrading();
+
+        AddonEntity copy = (AddonEntity) Platform.createMob(packer.getType(), helper.getLevel());
+        copy.setUUID(packer.getUUID());
+        copy.restoreGroups();
+
+        helper.assertTrue(copy.inventory() != null && copy.inventory().getItem(0).is(Items.APPLE)
+            && copy.inventory().getItem(0).getCount() == 3, PACKER + " read back lost its inventory.");
+        helper.assertFalse(copy.spend("tp:test_trigger"), PACKER + " read back forgot a spent single use trigger.");
+        helper.succeed();
     }
 
     private static AddonEntity packer(GameTestHelper helper, String event, BlockPos at) {

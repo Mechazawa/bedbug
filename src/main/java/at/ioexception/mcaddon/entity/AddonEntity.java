@@ -6589,14 +6589,15 @@ public class AddonEntity extends PathfinderMob
 
     /**
      * Files what an entity keeps between sessions under its uuid: what its trader keeps, the single
-     * use triggers already spent and the stock it carries. Nothing is filed while it has no offers.
+     * use triggers already spent and the stock it carries. Nothing is filed while it has none of them.
      */
     public void saveTrading() {
         if (isClientSide() || ServerHooks.state() == null) return;
 
         var ops = level().registryAccess().createSerializationContext(com.mojang.serialization.JsonOps.INSTANCE);
-        com.google.gson.JsonObject saved = trader.saved(ops);
-        if (saved == null) return;
+        com.google.gson.JsonObject traded = trader.saved(ops);
+        if (traded == null && spent.isEmpty() && carried == null) return;
+        com.google.gson.JsonObject saved = traded == null ? new com.google.gson.JsonObject() : traded;
 
         com.google.gson.JsonArray used = new com.google.gson.JsonArray();
         spent.forEach(used::add);
