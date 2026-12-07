@@ -57,7 +57,7 @@ public final class McAddonClient implements ClientModInitializer {
         Channels.receiveSeatTurn((mountId, riderId, turn) -> {
             net.minecraft.client.multiplayer.ClientLevel level = net.minecraft.client.Minecraft.getInstance().level;
             if (level != null && level.getEntity(mountId) instanceof at.ioexception.mcaddon.entity.AddonEntity mount) {
-                mount.acceptSeatTurn(riderId, turn);
+                mount.seats().accept(riderId, turn);
             }
         });
         Channels.receiveParticle((effect, x, y, z) ->

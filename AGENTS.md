@@ -986,6 +986,8 @@ These are the checks it runs, and what each one catches:
   and then a second on a bench facing west and reads where each sits and which way each faces;
   `SeatClientGameTest` rides it as the player and reads the player's facing off its own client,
   which the seat's turn reaches only through the `seat_turn` payload.
+  `entity/Seats`, which `AddonEntity.seats()` holds, picks each rider's seat, places it, works out
+  and sends the turns, and faces a rider by them; the entity's riding overrides hand over to it.
 
   `tp:steed` is a mount its rider steers, with one group holding `minecraft:can_power_jump` over a
   jump strength of 0.9 and another holding a `minecraft:dash_action` with a six second cooldown.
