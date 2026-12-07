@@ -5300,3 +5300,7 @@ publishes nothing:
   particles tinted `smoke_color`. `ground_flame_count` counts breaths started on the ground and
   starts again once the entity is off the ground; Mojang says only that the dragon takes off after
   that many.
+- `minecraft:behavior.player_ride_tamed` is also `entity/PlayerRideGoal`, running while a player
+  rides and holding the controls `control_flags` names, so a goal after it that needs one waits
+  until the player gets off. Mojang says only that the mob can be ridden once tamed; the plainest
+  reading of a goal's controls is that they are held while the goal applies, which is the ride.

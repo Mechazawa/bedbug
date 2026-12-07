@@ -10,6 +10,7 @@ import net.minecraft.core.particles.ColorParticleOption;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.chat.Component;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.AreaEffectCloud;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.Pose;
@@ -391,6 +392,51 @@ public final class DiverGameTests {
     private static final int GROUND_FLAMES = 2;
 
     private static final float TOUGH = 1000;
+
+    /**
+     * `minecraft:behavior.player_ride_tamed` holds the move control its `control_flags` name while
+     * the owner rides, so the stroll after it, which runs while nobody rides, waits.
+     */
+    @GameTest(structure = EMPTY, maxTicks = RIDE_TICKS * 2 + 20)
+    public void aRiddenDiverHoldsTheControlsItsRideNames(GameTestHelper helper) {
+        AddonEntity diver = diver(helper, "ridden", new BlockPos(4, 0, 4));
+        if (diver == null) {
+            helper.succeed();
+            return;
+        }
+
+        ServerPlayer owner = helper.makeMockServerPlayerInLevel();
+        diver.setOwner(owner);
+        // Java's strolls stop setting off once a mob has gone five seconds with no player near.
+        helper.onEachTick(() -> diver.setNoActionTime(0));
+        long[] mountedAt = {-1};
+        helper.startSequence()
+            .thenWaitUntil(() -> helper.assertTrue(strolling(diver), DIVER + " never strolled unridden."))
+            .thenExecute(() -> {
+                helper.assertTrue(owner.startRiding(diver), DIVER + " would not carry its owner.");
+                mountedAt[0] = helper.getTick();
+            })
+            .thenIdle(RIDE_TICKS)
+            .thenExecute(() -> {
+                helper.assertTrue(owner.getVehicle() == diver, DIVER + " lost its rider.");
+                helper.assertFalse(strolling(diver), DIVER + " strolls while its owner rides.");
+            })
+            .thenSucceed();
+        // The selector looks at its goals every second tick, so the stroll stops within a few.
+        helper.onEachTick(() -> {
+            if (mountedAt[0] >= 0 && helper.getTick() > mountedAt[0] + SELECTOR_SLACK) {
+                helper.assertFalse(strolling(diver), DIVER + " strolls while its owner rides.");
+            }
+        });
+    }
+
+    private static final int SELECTOR_SLACK = 4;
+
+    private static final int RIDE_TICKS = 40;
+
+    private static boolean strolling(AddonEntity diver) {
+        return diver.runningGoals().stream().anyMatch(goal -> goal.contains("Stroll"));
+    }
 
     /** A pool {@link #POOL_DEPTH} deep, roofed in stone but for {@link #GAP}. */
     private static void roofedPool(GameTestHelper helper) {
