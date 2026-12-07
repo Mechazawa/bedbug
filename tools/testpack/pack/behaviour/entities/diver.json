@@ -1,0 +1,357 @@
+{
+  "format_version": "1.21.0",
+  "minecraft:entity": {
+    "description": {
+      "identifier": "tp:diver",
+      "is_spawnable": false,
+      "is_summonable": true,
+      "is_experimental": false
+    },
+    "component_groups": {
+      "tp:diver_breathing": {
+        "minecraft:navigation.generic": {
+          "can_swim": true,
+          "can_walk": true
+        },
+        "minecraft:movement.amphibious": {},
+        "minecraft:behavior.swim_up_for_breath": {
+          "priority": 0
+        }
+      },
+      "tp:diver_breathing_lava": {
+        "minecraft:navigation.generic": {
+          "can_swim": true,
+          "can_walk": true
+        },
+        "minecraft:movement.amphibious": {},
+        "minecraft:behavior.swim_up_for_breath": {
+          "priority": 0,
+          "material_type": "lava"
+        }
+      },
+      "tp:diver_breathing_low": {
+        "minecraft:navigation.generic": {
+          "can_swim": true,
+          "can_walk": true
+        },
+        "minecraft:movement.amphibious": {},
+        "minecraft:behavior.swim_up_for_breath": {
+          "priority": 0,
+          "search_height": 2
+        }
+      },
+      "tp:diver_breathing_narrow": {
+        "minecraft:navigation.generic": {
+          "can_swim": true,
+          "can_walk": true
+        },
+        "minecraft:movement.amphibious": {},
+        "minecraft:behavior.swim_up_for_breath": {
+          "priority": 0,
+          "search_radius": 2
+        }
+      },
+      "tp:diver_breathing_brisk": {
+        "minecraft:navigation.generic": {
+          "can_swim": true,
+          "can_walk": true
+        },
+        "minecraft:movement.amphibious": {},
+        "minecraft:behavior.swim_up_for_breath": {
+          "priority": 0,
+          "speed_mod": 0.6
+        }
+      },
+      "tp:diver_breaching": {
+        "minecraft:behavior.random_breach": {
+          "priority": 0,
+          "interval": 1,
+          "xz_dist": 4,
+          "y_dist": 4
+        }
+      },
+      "tp:diver_breaching_level": {
+        "minecraft:behavior.random_breach": {
+          "priority": 0,
+          "interval": 1,
+          "xz_dist": 4,
+          "y_dist": 1
+        }
+      },
+      "tp:diver_following": {
+        "minecraft:behavior.follow_target_leader": {
+          "priority": 0,
+          "speed_multiplier": 1,
+          "always_look_for_leader": true,
+          "search_cooldown": 60,
+          "leader_filters": {
+            "test": "has_tag",
+            "subject": "other",
+            "value": "tp_diver_leader"
+          }
+        }
+      },
+      "tp:diver_following_once": {
+        "minecraft:behavior.follow_target_leader": {
+          "priority": 0,
+          "speed_multiplier": 1,
+          "always_look_for_leader": false,
+          "search_cooldown": 60,
+          "leader_filters": {
+            "test": "has_tag",
+            "subject": "other",
+            "value": "tp_diver_leader"
+          }
+        }
+      },
+      "tp:diver_digging_named": {
+        "minecraft:behavior.dig": {
+          "priority": 0,
+          "duration": 100,
+          "idle_time": 0
+        }
+      },
+      "tp:diver_digging_named_allowed": {
+        "minecraft:behavior.dig": {
+          "priority": 0,
+          "duration": 100,
+          "idle_time": 0,
+          "allow_dig_when_named": true
+        }
+      },
+      "tp:diver_digging_sunlit": {
+        "minecraft:behavior.dig": {
+          "priority": 0,
+          "duration": 100,
+          "idle_time": 60,
+          "digs_in_daylight": true
+        }
+      },
+      "tp:diver_digging_patient": {
+        "minecraft:behavior.dig": {
+          "priority": 0,
+          "duration": 100,
+          "idle_time": 60
+        }
+      },
+      "tp:diver_beaming": {
+        "minecraft:behavior.guardian_attack": {
+          "priority": 0,
+          "magic_damage": 1,
+          "hard_mode_extra_magic_damage": 0,
+          "elder_extra_magic_damage": 4,
+          "sound_delay_time": 0.25,
+          "min_distance": 3
+        }
+      },
+      "tp:diver_beaming_elder": {
+        "minecraft:type_family": {
+          "family": [
+            "tp_diver",
+            "guardian_elder",
+            "mob"
+          ]
+        },
+        "minecraft:behavior.guardian_attack": {
+          "priority": 0,
+          "magic_damage": 1,
+          "hard_mode_extra_magic_damage": 0,
+          "elder_extra_magic_damage": 4,
+          "sound_delay_time": 0.25,
+          "min_distance": 3
+        }
+      },
+      "tp:diver_flaming": {
+        "minecraft:behavior.dragonflaming": {
+          "priority": 0,
+          "roar_time": 0.1,
+          "flame_time": 0.5,
+          "cooldown_time": 0,
+          "ground_flame_count": 2,
+          "smoke_color": "#00FF00",
+          "smoke_radius": 3,
+          "smoke_time": 4
+        }
+      },
+      "tp:diver_ridden": {
+        "minecraft:rideable": {
+          "seat_count": 1,
+          "family_types": [
+            "player"
+          ],
+          "seats": {
+            "position": [
+              0,
+              1,
+              0
+            ]
+          }
+        },
+        "minecraft:behavior.player_ride_tamed": {
+          "priority": 0,
+          "control_flags": [
+            "move"
+          ]
+        },
+        "minecraft:behavior.random_stroll": {
+          "priority": 1,
+          "interval": 1,
+          "speed_multiplier": 1
+        }
+      }
+    },
+    "components": {
+      "minecraft:type_family": {
+        "family": [
+          "tp_diver",
+          "mob"
+        ]
+      },
+      "minecraft:collision_box": {
+        "width": 0.6,
+        "height": 0.6
+      },
+      "minecraft:health": {
+        "value": 20,
+        "max": 20
+      },
+      "minecraft:attack": {
+        "damage": 1
+      },
+      "minecraft:movement": {
+        "value": 0.25
+      },
+      "minecraft:breathable": {
+        "total_supply": 15,
+        "suffocate_time": 0,
+        "breathes_water": false,
+        "breathes_air": true
+      },
+      "minecraft:physics": {},
+      "minecraft:movement.basic": {},
+      "minecraft:navigation.walk": {},
+      "minecraft:jump.static": {}
+    },
+    "events": {
+      "tp:diver_make_breathing": {
+        "add": {
+          "component_groups": [
+            "tp:diver_breathing"
+          ]
+        }
+      },
+      "tp:diver_make_breathing_lava": {
+        "add": {
+          "component_groups": [
+            "tp:diver_breathing_lava"
+          ]
+        }
+      },
+      "tp:diver_make_breathing_low": {
+        "add": {
+          "component_groups": [
+            "tp:diver_breathing_low"
+          ]
+        }
+      },
+      "tp:diver_make_breathing_narrow": {
+        "add": {
+          "component_groups": [
+            "tp:diver_breathing_narrow"
+          ]
+        }
+      },
+      "tp:diver_make_breathing_brisk": {
+        "add": {
+          "component_groups": [
+            "tp:diver_breathing_brisk"
+          ]
+        }
+      },
+      "tp:diver_make_breaching": {
+        "add": {
+          "component_groups": [
+            "tp:diver_breaching"
+          ]
+        }
+      },
+      "tp:diver_make_breaching_level": {
+        "add": {
+          "component_groups": [
+            "tp:diver_breaching_level"
+          ]
+        }
+      },
+      "tp:diver_make_following": {
+        "add": {
+          "component_groups": [
+            "tp:diver_following"
+          ]
+        }
+      },
+      "tp:diver_make_following_once": {
+        "add": {
+          "component_groups": [
+            "tp:diver_following_once"
+          ]
+        }
+      },
+      "tp:diver_make_digging_named": {
+        "add": {
+          "component_groups": [
+            "tp:diver_digging_named"
+          ]
+        }
+      },
+      "tp:diver_make_digging_named_allowed": {
+        "add": {
+          "component_groups": [
+            "tp:diver_digging_named_allowed"
+          ]
+        }
+      },
+      "tp:diver_make_digging_sunlit": {
+        "add": {
+          "component_groups": [
+            "tp:diver_digging_sunlit"
+          ]
+        }
+      },
+      "tp:diver_make_digging_patient": {
+        "add": {
+          "component_groups": [
+            "tp:diver_digging_patient"
+          ]
+        }
+      },
+      "tp:diver_make_beaming": {
+        "add": {
+          "component_groups": [
+            "tp:diver_beaming"
+          ]
+        }
+      },
+      "tp:diver_make_beaming_elder": {
+        "add": {
+          "component_groups": [
+            "tp:diver_beaming_elder"
+          ]
+        }
+      },
+      "tp:diver_make_flaming": {
+        "add": {
+          "component_groups": [
+            "tp:diver_flaming"
+          ]
+        }
+      },
+      "tp:diver_make_ridden": {
+        "add": {
+          "component_groups": [
+            "tp:diver_ridden"
+          ]
+        }
+      }
+    }
+  }
+}

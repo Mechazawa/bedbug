@@ -5385,3 +5385,41 @@ The thunder test runs in the mod's own `mcaddon:gametest/thunder` environment, a
 and sets the rain and thunder levels itself, because a storm otherwise takes five seconds to build.
 The despawn test stands its entities 200 blocks over the test, out of reach of every other test's
 players, and its own player 150 blocks under them.
+
+## Census reasons: breathing, following and boss goals
+
+`tp:diver` carries one group per field and `DiverGameTests` reads each back. Decided where Mojang
+publishes nothing:
+
+- `minecraft:behavior.swim_up_for_breath` is `entity/BreatheGoal`, Java's `BreathAirGoal` with the
+  pack's numbers. It starts below Java's seven seconds of air, as Java's dolphin does. The spot is
+  the air block nearest the entity, within `search_radius` across (a circle) and from its own height
+  up to `search_height` above, with a block of `material_type` under it; `any` is any liquid, as
+  for `move_to_liquid`.
+- `minecraft:behavior.random_breach` `y_dist`: each column a breach picks is looked at from the
+  height of the surface over the entity outwards, one block up and one down in turn, up to `y_dist`
+  either way, for air over water.
+- `minecraft:behavior.follow_target_leader`: stated `leader_filters` decide who leads, with the
+  candidate as `other`, in place of the entity's own kind. Without `always_look_for_leader` the
+  entity searches until a search finds nobody or its leader stops being one (dead, out of reach or
+  refused by the filters), and never after; a goal of higher priority taking over loses nobody.
+  `search_cooldown` is counted in ticks on the game clock between searches, for every follow goal.
+- `minecraft:behavior.dig` `digs_in_daylight`: under the open sky by day (the clock, as the shelter
+  goals tell it) the dig starts at once, waiting out neither `idle_time` nor a disturbance. A named
+  entity does not dig unless `allow_dig_when_named` is true, which applies to the dig alone.
+- `minecraft:behavior.guardian_attack` `elder_extra_magic_damage`: Bedrock tells an elder by its own
+  type, as Java does (`Guardian.GuardianAttackGoal` asks `instanceof ElderGuardian`), and a pack's
+  entity is never that type. Decided here: an entity of the `guardian_elder` family, which only
+  Mojang's elder guardian carries, is an elder, so its beam deals the extra damage and ignores
+  `min_distance`, which Mojang says does not apply to elders.
+- `minecraft:behavior.dragonflaming`: each breath leaves Java's dragon breath cloud, an
+  `AreaEffectCloud` of instant damage at a quarter duration that its owner is kept out of, on the
+  ground half `smoke_radius` ahead of the eyes, `smoke_radius` wide and lasting `smoke_time`.
+  Java's dragon breath particle takes no colour, so the cloud is drawn in the potion cloud's
+  particles tinted `smoke_color`. `ground_flame_count` counts breaths started on the ground and
+  starts again once the entity is off the ground; Mojang says only that the dragon takes off after
+  that many.
+- `minecraft:behavior.player_ride_tamed` is also `entity/PlayerRideGoal`, running while a player
+  rides and holding the controls `control_flags` names, so a goal after it that needs one waits
+  until the player gets off. Mojang says only that the mob can be ridden once tamed; the plainest
+  reading of a goal's controls is that they are held while the goal applies, which is the ride.

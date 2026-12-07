@@ -20,7 +20,6 @@ import net.minecraft.world.entity.PathfinderMob;
 import net.minecraft.world.entity.ai.attributes.Attribute;
 import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
-import net.minecraft.world.entity.ai.goal.BreathAirGoal;
 import net.minecraft.world.entity.ai.goal.MoveTowardsRestrictionGoal;
 import net.minecraft.world.entity.ai.goal.MoveTowardsTargetGoal;
 import net.minecraft.world.entity.ai.goal.OpenDoorGoal;
@@ -1180,8 +1179,7 @@ public class AddonEntity extends PathfinderMob
      * Bedrock states the seats and the families that may use them, and Java asks the entity each
      * time somebody tries to get on, so both are read back out of the component rather than kept.
      * `minecraft:behavior.player_ride_tamed` is the pack saying a player may only ride once the
-     * entity belongs to somebody, which is the one thing that behaviour decides, so it is answered
-     * here rather than as a goal.
+     * entity belongs to somebody; its goal only holds the controls it names while a player rides.
      */
     @Override
     protected boolean canAddPassenger(net.minecraft.world.entity.Entity passenger) {
@@ -3421,7 +3419,7 @@ public class AddonEntity extends PathfinderMob
             case "minecraft:behavior.move_to_water" -> goals.add(priority, MoveToMatchingBlockGoal.water(this, goal));
             case "minecraft:behavior.move_to_liquid" -> goals.add(priority, MoveToMatchingBlockGoal.liquid(this, goal));
             case "minecraft:behavior.swim_up_for_breath" ->
-                goals.add(priority, new BreathAirGoal(this));
+                goals.add(priority, new BreatheGoal(this, goal));
 
             case "minecraft:behavior.eat_block" ->
                 goals.add(priority, new GrazeGoal(this, goal));
@@ -3706,6 +3704,7 @@ public class AddonEntity extends PathfinderMob
                 targets.add(priority,
                     WitherGoal.answeringTheWorstAttacker(this, goal));
 
+            case "minecraft:behavior.player_ride_tamed" -> goals.add(priority, new PlayerRideGoal(this, goal));
             case "minecraft:behavior.run_around_like_crazy" -> goals.add(priority,
                 new BuckRiderGoal(this, goal));
             case "minecraft:behavior.ocelot_sit_on_block" -> goals.add(priority,

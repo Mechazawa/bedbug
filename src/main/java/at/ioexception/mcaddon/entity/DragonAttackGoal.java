@@ -1,16 +1,23 @@
 package at.ioexception.mcaddon.entity;
 
 import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.util.Json;
 import com.google.gson.JsonObject;
+import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.effect.MobEffectInstance;
+import net.minecraft.world.effect.MobEffects;
+import net.minecraft.world.entity.AreaEffectCloud;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Pose;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.goal.Goal;
+import net.minecraft.world.item.alchemy.PotionContents;
 import net.minecraft.world.phys.Vec3;
 
 import java.util.EnumSet;
 import java.util.List;
+import java.util.Optional;
 
 /**
  * The three ways a Bedrock dragon attacks: it dives at you, it circles and shoots, or it breathes.
@@ -49,6 +56,11 @@ public final class DragonAttackGoal extends Goal {
     private final int roarTicks;
     private final int flameTicks;
     private final int cooldownTicks;
+    private final int groundFlames;
+    private final int smokeColour;
+    private final float smokeRadius;
+    private final int smokeTicks;
+    private int flamedOnGround;
     private int held;
     private int aimed;
     private int readyAt;
@@ -73,6 +85,10 @@ public final class DragonAttackGoal extends Goal {
         this.roarTicks = Goals.ticks(component, "roar_time", 2);
         this.flameTicks = Goals.ticks(component, "flame_time", 5);
         this.cooldownTicks = Goals.ticks(component, "cooldown_time", 10);
+        this.groundFlames = (int) Goals.number(component, "ground_flame_count", 4);
+        this.smokeColour = Json.colour(Json.text(component, "smoke_color", "#DC00EF"));
+        this.smokeRadius = (float) Goals.number(component, "smoke_radius", 5);
+        this.smokeTicks = Goals.ticks(component, "smoke_time", 10);
         setFlags(EnumSet.of(Goal.Flag.MOVE, Goal.Flag.LOOK));
     }
 
@@ -86,7 +102,13 @@ public final class DragonAttackGoal extends Goal {
         return new DragonAttackGoal(mob, component, Kind.STRAFE);
     }
 
-    /** `minecraft:behavior.dragonflaming`, which roars and then breathes over what is in front. */
+    /**
+     * `minecraft:behavior.dragonflaming`, which roars and then breathes over what is in front.
+     *
+     * Each breath leaves a cloud of `smoke_radius` that harms what stands in it for `smoke_time`,
+     * the dragon's breath Java's own dragon leaves. On the ground the entity breathes
+     * `ground_flame_count` times and then not again until it has left the ground.
+     */
     public static DragonAttackGoal flaming(AddonEntity mob, JsonObject component) {
         return new DragonAttackGoal(mob, component, Kind.FLAME);
     }
@@ -102,6 +124,8 @@ public final class DragonAttackGoal extends Goal {
 
         LivingEntity target = mob.getTarget();
         if (target == null || !target.isAlive()) return false;
+        if (kind == Kind.FLAME && !mob.onGround()) flamedOnGround = 0;
+        if (kind == Kind.FLAME && mob.onGround() && flamedOnGround >= groundFlames) return false;
 
         double away = mob.distanceTo(target);
         return kind == Kind.FLAME ? away <= FLAME_REACH : away >= zoneLow && away <= zoneHigh;
@@ -126,6 +150,7 @@ public final class DragonAttackGoal extends Goal {
         angle = mob.getRandom().nextDouble() * Math.PI * 2;
         clockwise = mob.getRandom().nextBoolean();
         mob.getNavigation().stop();
+        if (kind == Kind.FLAME && mob.onGround()) flamedOnGround++;
     }
 
     @Override
@@ -192,9 +217,12 @@ public final class DragonAttackGoal extends Goal {
         }
 
         mob.setPose(Pose.STANDING);
-        if (!(mob.level() instanceof ServerLevel level) || held % FLAME_INTERVAL != 0) return;
+        if (!(mob.level() instanceof ServerLevel level)) return;
 
         Vec3 facing = target.position().subtract(mob.position()).normalize();
+        if (held == roarTicks + 1) smoke(level, facing);
+        if (held % FLAME_INTERVAL != 0) return;
+
         List<LivingEntity> caught = level.getEntitiesOfClass(LivingEntity.class,
             mob.getBoundingBox().inflate(FLAME_REACH), other -> other != mob && inCone(other, facing));
         for (LivingEntity burning : caught) {
@@ -203,6 +231,31 @@ public final class DragonAttackGoal extends Goal {
                 (float) mob.getAttributeValue(Attributes.ATTACK_DAMAGE));
         }
     }
+
+    /**
+     * The cloud a breath leaves on the ground half its radius ahead, which Java's dragon fills with
+     * instant damage. Java's dragon breath particle takes no colour, so the cloud is drawn in the
+     * potion cloud's own, tinted `smoke_color`.
+     */
+    private void smoke(ServerLevel level, Vec3 facing) {
+        Vec3 ahead = mob.getEyePosition().add(facing.multiply(1, 0, 1).normalize().scale(smokeRadius / 2));
+        BlockPos.MutableBlockPos ground = BlockPos.containing(ahead).mutable();
+        while (ground.getY() > level.getMinY() && level.isEmptyBlock(ground.below())) ground.move(0, -1, 0);
+
+        AreaEffectCloud cloud = new AreaEffectCloud(level, ahead.x, ground.getY(), ahead.z);
+        cloud.setOwner(mob);
+        // Java's dragon takes no potion effects, so its own breath never harms it.
+        ((at.ioexception.mcaddon.mixin.AreaEffectCloudAccessor) cloud).mcaddon$victims().put(mob, Integer.MAX_VALUE);
+        cloud.setRadius(smokeRadius);
+        cloud.setDuration(smokeTicks);
+        cloud.setPotionDurationScale(DRAGON_BREATH_SCALE);
+        cloud.setPotionContents(new PotionContents(Optional.empty(), Optional.of(smokeColour),
+            List.of(new MobEffectInstance(MobEffects.INSTANT_DAMAGE)), Optional.empty()));
+        level.addFreshEntity(cloud);
+    }
+
+    /** Java's dragon breath shortens the effects it hands out to a quarter. */
+    private static final float DRAGON_BREATH_SCALE = 0.25f;
 
     /** Whether the target sits close enough to straight ahead for a shot to be taken. */
     private boolean inView(LivingEntity target) {

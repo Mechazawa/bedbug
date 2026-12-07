@@ -41,6 +41,7 @@ public final class DolphinGoal extends Goal {
     private final double stopDistance;
     private final int interval;
     private final int across;
+    private final int upOrDown;
     private final int cooldown;
     private int readyAt;
     private int untilSearch;
@@ -57,13 +58,15 @@ public final class DolphinGoal extends Goal {
         this.stopDistance = Goals.number(component, "stop_distance", 50);
         this.interval = Math.max(1, (int) Goals.number(component, "interval", 120));
         this.across = Math.max(1, (int) Goals.number(component, "xz_dist", 10));
+        this.upOrDown = Math.max(1, (int) Goals.number(component, "y_dist", 7));
         this.cooldown = Goals.ticks(component, "cooldown_time", 0);
         setFlags(EnumSet.of(Goal.Flag.MOVE));
     }
 
     /**
      * `minecraft:behavior.random_breach`, which leaps clear of the water on a one in `interval` chance,
-     * towards water up to `xz_dist` across, and then waits `cooldown_time` before it may again.
+     * towards water up to `xz_dist` across and `y_dist` above or below the surface it leaves, and then
+     * waits `cooldown_time` before it may again.
      */
     public static DolphinGoal breaching(AddonEntity mob, JsonObject component) {
         return new DolphinGoal(mob, component, Kind.BREACH);
@@ -139,8 +142,9 @@ public final class DolphinGoal extends Goal {
     }
 
     /**
-     * Somewhere up to `xz_dist` across where the surface of the water lies at the height it lies at
-     * over the entity, which is where the leap comes down.
+     * Somewhere up to `xz_dist` across where the surface of the water lies within `y_dist` of the
+     * height it lies at over the entity, which is where the leap comes down. Each column picked is
+     * looked at from that height outwards, up and down in turn.
      */
     private Vec3 landing() {
         BlockPos surface = mob.blockPosition();
@@ -149,9 +153,12 @@ public final class DolphinGoal extends Goal {
         }
 
         for (int attempt = 0; attempt < LANDING_ATTEMPTS; attempt++) {
-            BlockPos spot = surface.offset(mob.getRandom().nextInt(across * 2 + 1) - across, 0,
+            BlockPos column = surface.offset(mob.getRandom().nextInt(across * 2 + 1) - across, 0,
                 mob.getRandom().nextInt(across * 2 + 1) - across);
-            if (water(spot.below()) && mob.level().getBlockState(spot).isAir()) return Vec3.atBottomCenterOf(spot);
+            for (int step = 0; step <= upOrDown * 2; step++) {
+                BlockPos spot = column.above(step % 2 == 0 ? step / 2 : -(step + 1) / 2);
+                if (water(spot.below()) && mob.level().getBlockState(spot).isAir()) return Vec3.atBottomCenterOf(spot);
+            }
         }
         return null;
     }

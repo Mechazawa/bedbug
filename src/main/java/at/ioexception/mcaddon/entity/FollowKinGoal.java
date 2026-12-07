@@ -22,6 +22,9 @@ public final class FollowKinGoal extends Goal {
     /** Close enough that walking any nearer would only push the two apart again. */
     private static final double COMFORTABLE = 3;
 
+    /** Ticks between two searches for someone to follow. */
+    private static final int SEARCH_COOLDOWN = 20;
+
     private final AddonEntity mob;
     private final double speed;
     private final double range;
@@ -39,11 +42,21 @@ public final class FollowKinGoal extends Goal {
     private final boolean captain;
     /** How near the one followed the entity stops, which only a raider's `follow_distance` states. */
     private final double close;
+    /**
+     * Who may lead a `minecraft:behavior.follow_target_leader`, which its `leader_filters` decide
+     * where it states them, or null where the entity's own kind does.
+     */
+    private final Filter leaders;
+
+    /** Whether a search that found nobody, or a leader lost, is followed by another search. */
+    private final boolean searchesAgain;
+    private final int searchCooldown;
+    private long searchAt;
+    private boolean givenUp;
     private LivingEntity leader;
-    private int untilRecheck;
 
     private FollowKinGoal(AddonEntity mob, JsonObject component, double range, boolean grownOnly,
-        boolean caravan, boolean captain) {
+        boolean caravan, boolean captain, boolean leading) {
 
         this.mob = mob;
         this.speed = number(component, "speed_multiplier", 1);
@@ -53,22 +66,30 @@ public final class FollowKinGoal extends Goal {
         this.caravanSize = (int) number(component, "entity_count", 1);
         this.captain = captain;
         this.close = captain ? number(component, "follow_distance", COMFORTABLE) : COMFORTABLE;
+        this.leaders = leading && component.has("leader_filters") ? Goals.filter(component, "leader_filters") : null;
+        this.searchesAgain = !leading || Goals.flag(component, "always_look_for_leader", false);
+        this.searchCooldown = leading ? (int) number(component, "search_cooldown", SEARCH_COOLDOWN) : SEARCH_COOLDOWN;
         setFlags(EnumSet.of(Goal.Flag.MOVE));
     }
 
     /** `minecraft:behavior.follow_parent`, which only a young entity acts on and only follows adults. */
     public static FollowKinGoal parent(AddonEntity mob, JsonObject component) {
-        return new FollowKinGoal(mob, component, 16, true, false, false);
+        return new FollowKinGoal(mob, component, 16, true, false, false, false);
     }
 
-    /** `minecraft:behavior.follow_target_leader`, a shoal keeping up with the one in front. */
+    /**
+     * `minecraft:behavior.follow_target_leader`, a shoal keeping up with the one in front.
+     *
+     * Unless `always_look_for_leader` says so, the entity searches only until a search finds nobody
+     * or its leader is lost, and then not again. Searches are `search_cooldown` ticks apart.
+     */
     public static FollowKinGoal leader(AddonEntity mob, JsonObject component) {
-        return new FollowKinGoal(mob, component, 12, false, false, false);
+        return new FollowKinGoal(mob, component, 12, false, false, false, true);
     }
 
     /** `minecraft:behavior.follow_caravan`, the same walk with the line itself a state of the entity. */
     public static FollowKinGoal caravan(AddonEntity mob, JsonObject component) {
-        return new FollowKinGoal(mob, component, 12, false, true, false);
+        return new FollowKinGoal(mob, component, 12, false, true, false, false);
     }
 
     /**
@@ -79,7 +100,7 @@ public final class FollowKinGoal extends Goal {
      * its own: two raiders of one type and only one of them a captain is the whole point.
      */
     public static FollowKinGoal captain(AddonEntity mob, JsonObject component) {
-        return new FollowKinGoal(mob, component, 64, false, false, true);
+        return new FollowKinGoal(mob, component, 64, false, false, true, false);
     }
 
     @Override
@@ -87,17 +108,23 @@ public final class FollowKinGoal extends Goal {
         if (grownOnly && !mob.isBaby()) return false;
         // A leashed entity heads its caravan rather than joining one.
         if (caravan != null && Platform.leashHolder(mob) != null) return false;
-        if (untilRecheck-- > 0) return false;
+        long now = mob.level().getGameTime();
+        if (givenUp || now < searchAt) return false;
 
-        untilRecheck = 20;
         leader = nearest();
+        if (leader == null) lose(now);
         return leader != null;
+    }
+
+    private void lose(long now) {
+        searchAt = now + searchCooldown;
+        givenUp = !searchesAgain;
     }
 
     @Override
     public boolean canContinueToUse() {
         return leader != null && leader.isAlive() && mob.distanceTo(leader) <= range
-            && (caravan == null || inLine(leader));
+            && (caravan == null || inLine(leader)) && (leaders == null || worthFollowing(leader));
     }
 
     @Override
@@ -107,6 +134,8 @@ public final class FollowKinGoal extends Goal {
 
     @Override
     public void stop() {
+        // A goal of higher priority taking over loses nobody.
+        if (!canContinueToUse()) lose(mob.level().getGameTime());
         leader = null;
         mob.getNavigation().stop();
         if (caravan != null) mob.joinCaravan(null);
@@ -133,6 +162,7 @@ public final class FollowKinGoal extends Goal {
     }
 
     private boolean worthFollowing(LivingEntity other) {
+        if (leaders != null) return leaders.matches(new Filter.Context(mob, other, other, ServerHooks.state()));
         if (captain) {
             return other instanceof AddonEntity raider
                 && Boolean.TRUE.equals(raider.value("is_illager_captain"));
