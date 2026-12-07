@@ -5285,3 +5285,6 @@ publishes nothing:
   entity searches until a search finds nobody or its leader stops being one (dead, out of reach or
   refused by the filters), and never after; a goal of higher priority taking over loses nobody.
   `search_cooldown` is counted in ticks on the game clock between searches, for every follow goal.
+- `minecraft:behavior.dig` `digs_in_daylight`: under the open sky by day (the clock, as the shelter
+  goals tell it) the dig starts at once, waiting out neither `idle_time` nor a disturbance. A named
+  entity does not dig unless `allow_dig_when_named` is true, which applies to the dig alone.

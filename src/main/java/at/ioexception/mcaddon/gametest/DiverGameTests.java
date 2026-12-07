@@ -8,7 +8,9 @@ import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.Pose;
 import net.minecraft.world.level.block.Blocks;
 
 import java.util.ArrayList;
@@ -227,6 +229,51 @@ public final class DiverGameTests {
         helper.getLevel().addFreshEntity(pig);
         return pig;
     }
+
+    /** A named diver does not dig unless `allow_dig_when_named` says it may. */
+    @GameTest(structure = EMPTY, maxTicks = DIG_TICKS + 20)
+    public void aNamedDiverDigsOnlyWhenAllowed(GameTestHelper helper) {
+        AddonEntity refused = diver(helper, "digging_named", new BlockPos(2, 0, 2));
+        AddonEntity allowed = diver(helper, "digging_named_allowed", new BlockPos(2, 0, 6));
+        if (refused == null) {
+            helper.succeed();
+            return;
+        }
+
+        refused.setCustomName(Component.literal("Named"));
+        allowed.setCustomName(Component.literal("Named"));
+        helper.runAfterDelay(DIG_TICKS, () -> {
+            helper.assertTrue(allowed.getPose() == Pose.DIGGING, DIVER + " allowed to dig when named never dug.");
+            helper.assertTrue(refused.getPose() != Pose.DIGGING, DIVER + " dug while named.");
+            helper.succeed();
+        });
+    }
+
+    /**
+     * With `digs_in_daylight` a diver under the open sky by day digs at once, though its idle time
+     * of a minute has not gone by; one without it waits.
+     */
+    @GameTest(structure = EMPTY, maxTicks = DIG_TICKS + 20, environment = DAYTIME)
+    public void aDiverDigsAtOnceInDaylight(GameTestHelper helper) {
+        AddonEntity sunlit = diver(helper, "digging_sunlit", new BlockPos(2, 0, 2));
+        AddonEntity patient = diver(helper, "digging_patient", new BlockPos(2, 0, 6));
+        if (sunlit == null) {
+            helper.succeed();
+            return;
+        }
+
+        helper.runAfterDelay(DIG_TICKS, () -> {
+            helper.assertTrue(helper.getLevel().canSeeSky(sunlit.blockPosition()), DIVER + " stands under a roof.");
+            helper.assertTrue(sunlit.getPose() == Pose.DIGGING, DIVER + " never dug in daylight.");
+            helper.assertTrue(patient.getPose() != Pose.DIGGING, DIVER + " dug before its idle time was up.");
+            helper.succeed();
+        });
+    }
+
+    private static final int DIG_TICKS = 20;
+
+    /** A test environment of morning, the mod's own. */
+    private static final String DAYTIME = "mcaddon:gametest/daytime";
 
     /** A pool {@link #POOL_DEPTH} deep, roofed in stone but for {@link #GAP}. */
     private static void roofedPool(GameTestHelper helper) {
