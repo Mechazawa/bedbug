@@ -16,12 +16,8 @@ import java.util.EnumSet;
 import java.util.List;
 
 /**
- * Carries what the entity is holding to somebody else and puts it down in front of them.
- *
- * Bedrock's sharing and flower offering are this same walk and drop, differing only in who is walked
- * to: sharing goes to another of the entity's own kind, unless the pack's filter picks somebody, and
- * offering a flower goes to whoever is nearest. Java writes each of these into the mob that does it,
- * so neither is reachable from a data-driven entity.
+ * `minecraft:behavior.share_items`: carries what the entity is holding to another of its own kind,
+ * unless the pack's filter picks somebody, and puts it down in front of them.
  */
 public final class ShareItemsGoal extends Goal {
     /** How hard the handover is thrown, and how much of that goes upward. */
@@ -29,32 +25,19 @@ public final class ShareItemsGoal extends Goal {
     private static final double THROW_RISE = 1.2;
 
     private final AddonEntity mob;
-    private final boolean ownKindOnly;
     private final double searchRange;
     private final double reach;
     private final double speed;
     private final Filter wanted;
     private LivingEntity receiver;
 
-    private ShareItemsGoal(AddonEntity mob, JsonObject component, boolean ownKindOnly,
-        double defaultRange) {
+    public ShareItemsGoal(AddonEntity mob, JsonObject component) {
         this.mob = mob;
-        this.ownKindOnly = ownKindOnly;
-        this.searchRange = Goals.number(component, "max_dist", defaultRange);
+        this.searchRange = Goals.number(component, "max_dist", 3);
         this.reach = Goals.number(component, "goal_radius", 2);
         this.speed = Goals.number(component, "speed_multiplier", 1);
         this.wanted = component.has("entity_types") ? Filter.entityTypes(component.get("entity_types")) : null;
         setFlags(EnumSet.of(Goal.Flag.MOVE, Goal.Flag.LOOK));
-    }
-
-    /** `minecraft:behavior.share_items`, which hands a spare to another of the entity's own kind. */
-    public static ShareItemsGoal sharing(AddonEntity mob, JsonObject component) {
-        return new ShareItemsGoal(mob, component, true, 3);
-    }
-
-    /** `minecraft:behavior.offer_flower`, which is a golem holding one out to a villager. */
-    public static ShareItemsGoal offering(AddonEntity mob, JsonObject component) {
-        return new ShareItemsGoal(mob, component, false, 8);
     }
 
     @Override
@@ -117,6 +100,6 @@ public final class ShareItemsGoal extends Goal {
         if (wanted != null) {
             return wanted.matches(new Filter.Context(mob, other, other, ServerHooks.state()));
         }
-        return !ownKindOnly || other.getType() == mob.getType();
+        return other.getType() == mob.getType();
     }
 }

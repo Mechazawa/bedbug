@@ -1,0 +1,437 @@
+{
+  "format_version": "1.21.0",
+  "minecraft:entity": {
+    "description": {
+      "identifier": "tp:farmhand",
+      "is_spawnable": false,
+      "is_summonable": true,
+      "is_experimental": false
+    },
+    "component_groups": {
+      "tp:farmhand_hasty_harvesting": {
+        "minecraft:behavior.harvest_farm_block": {
+          "priority": 0,
+          "speed_multiplier": 1,
+          "search_range": 3,
+          "search_height": 1,
+          "goal_radius": 1.5,
+          "max_seconds_before_search": 0,
+          "search_cooldown_max_seconds": 0,
+          "seconds_until_new_task": 0
+        }
+      },
+      "tp:farmhand_slow_harvesting": {
+        "minecraft:behavior.harvest_farm_block": {
+          "priority": 0,
+          "speed_multiplier": 1,
+          "search_range": 3,
+          "search_height": 1,
+          "goal_radius": 1.5,
+          "max_seconds_before_search": 1000000,
+          "search_cooldown_max_seconds": 0,
+          "seconds_until_new_task": 0
+        }
+      },
+      "tp:farmhand_resting_harvesting": {
+        "minecraft:behavior.harvest_farm_block": {
+          "priority": 0,
+          "speed_multiplier": 1,
+          "search_range": 3,
+          "search_height": 1,
+          "goal_radius": 1.5,
+          "max_seconds_before_search": 0,
+          "search_cooldown_max_seconds": 0,
+          "seconds_until_new_task": 1000000
+        }
+      },
+      "tp:farmhand_patient_harvesting": {
+        "minecraft:behavior.harvest_farm_block": {
+          "priority": 0,
+          "speed_multiplier": 1,
+          "search_range": 3,
+          "search_height": 1,
+          "goal_radius": 1.5,
+          "max_seconds_before_search": 0,
+          "search_cooldown_max_seconds": 1000000,
+          "seconds_until_new_task": 0
+        }
+      },
+      "tp:farmhand_sparing_fertilizing": {
+        "minecraft:behavior.fertilize_farm_block": {
+          "priority": 0,
+          "speed_multiplier": 1,
+          "search_range": 3,
+          "search_height": 1,
+          "goal_radius": 1.5,
+          "max_fertilizer_usage": 2,
+          "search_cooldown_max_seconds": 1000000
+        }
+      },
+      "tp:farmhand_tireless_fertilizing": {
+        "minecraft:behavior.fertilize_farm_block": {
+          "priority": 0,
+          "speed_multiplier": 1,
+          "search_range": 3,
+          "search_height": 1,
+          "goal_radius": 1.5,
+          "max_fertilizer_usage": 1,
+          "search_cooldown_max_seconds": 0
+        }
+      },
+      "tp:farmhand_offering": {
+        "minecraft:behavior.offer_flower": {
+          "priority": 0,
+          "chance_to_start": 1,
+          "max_offer_flower_duration": 1,
+          "filters": {
+            "test": "has_tag",
+            "value": "tp_may_offer"
+          }
+        }
+      },
+      "tp:farmhand_slow_offering": {
+        "minecraft:behavior.offer_flower": {
+          "priority": 0,
+          "chance_to_start": 1,
+          "max_offer_flower_duration": 30,
+          "max_head_rotation_y": 2,
+          "max_rotation_x": 1
+        }
+      },
+      "tp:farmhand_shy_offering": {
+        "minecraft:behavior.offer_flower": {
+          "priority": 0,
+          "chance_to_start": 1,
+          "search_area": [
+            1,
+            1,
+            1
+          ]
+        }
+      },
+      "tp:farmhand_picky_porting": {
+        "minecraft:behavior.transport_items": {
+          "priority": 0,
+          "interaction_time": 0,
+          "source_container_types": [
+            {
+              "name": "minecraft:barrel"
+            }
+          ],
+          "destination_container_types": [
+            {
+              "name": "minecraft:chest"
+            }
+          ],
+          "search_strategy": "nearest",
+          "search_distance": [
+            6,
+            3
+          ],
+          "allowed_items": [
+            "minecraft:dirt"
+          ]
+        }
+      },
+      "tp:farmhand_fussy_porting": {
+        "minecraft:behavior.transport_items": {
+          "priority": 0,
+          "interaction_time": 0,
+          "source_container_types": [
+            {
+              "name": "minecraft:barrel"
+            }
+          ],
+          "destination_container_types": [
+            {
+              "name": "minecraft:chest"
+            }
+          ],
+          "search_strategy": "nearest",
+          "search_distance": [
+            6,
+            3
+          ],
+          "disallowed_items": [
+            "minecraft:stone"
+          ]
+        }
+      },
+      "tp:farmhand_polite_porting": {
+        "minecraft:behavior.transport_items": {
+          "priority": 0,
+          "interaction_time": 2,
+          "source_container_types": [
+            {
+              "name": "minecraft:barrel"
+            }
+          ],
+          "destination_container_types": [
+            {
+              "name": "minecraft:chest"
+            }
+          ],
+          "search_strategy": "nearest",
+          "search_distance": [
+            6,
+            3
+          ]
+        }
+      },
+      "tp:farmhand_hasty_porting": {
+        "minecraft:behavior.transport_items": {
+          "priority": 0,
+          "interaction_time": 2,
+          "source_container_types": [
+            {
+              "name": "minecraft:barrel"
+            }
+          ],
+          "destination_container_types": [
+            {
+              "name": "minecraft:chest"
+            }
+          ],
+          "search_strategy": "nearest",
+          "search_distance": [
+            6,
+            3
+          ],
+          "allow_simultaneous_interaction": true
+        }
+      },
+      "tp:farmhand_sighted_taking": {
+        "minecraft:behavior.take_block": {
+          "priority": 0,
+          "chance": 1,
+          "affected_by_griefing_rule": false,
+          "blocks": [
+            "minecraft:gold_block"
+          ],
+          "xz_range": {
+            "min": -2,
+            "max": 2
+          },
+          "y_range": {
+            "min": 0,
+            "max": 0
+          }
+        }
+      },
+      "tp:farmhand_blind_taking": {
+        "minecraft:behavior.take_block": {
+          "priority": 0,
+          "chance": 1,
+          "affected_by_griefing_rule": false,
+          "blocks": [
+            "minecraft:gold_block"
+          ],
+          "xz_range": {
+            "min": -2,
+            "max": 2
+          },
+          "y_range": {
+            "min": 0,
+            "max": 0
+          },
+          "requires_line_of_sight": false
+        }
+      },
+      "tp:farmhand_chasing": {
+        "minecraft:behavior.pickup_items": {
+          "priority": 0,
+          "can_pickup_any_item": true,
+          "max_dist": 7,
+          "search_height": 2,
+          "speed_multiplier": 0.5,
+          "track_target": true
+        }
+      },
+      "tp:farmhand_gathering": {
+        "minecraft:behavior.pickup_items": {
+          "priority": 0,
+          "can_pickup_any_item": true,
+          "max_dist": 7,
+          "search_height": 2,
+          "speed_multiplier": 0.5
+        }
+      },
+      "tp:farmhand_stomping": {
+        "minecraft:behavior.stomp_turtle_egg": {
+          "priority": 0,
+          "speed_multiplier": 1,
+          "search_range": 1,
+          "search_height": 1,
+          "search_count": 10,
+          "interval": 1
+        }
+      },
+      "tp:farmhand_flower_taking": {
+        "minecraft:behavior.take_flower": {
+          "priority": 0,
+          "min_wait_time": 0,
+          "max_wait_time": 0,
+          "speed_multiplier": 1
+        }
+      }
+    },
+    "components": {
+      "minecraft:type_family": {
+        "family": [
+          "tp_farmhand",
+          "mob"
+        ]
+      },
+      "minecraft:collision_box": {
+        "width": 0.6,
+        "height": 1.0
+      },
+      "minecraft:health": {
+        "value": 20,
+        "max": 20
+      },
+      "minecraft:movement": {
+        "value": 0.25
+      },
+      "minecraft:physics": {},
+      "minecraft:movement.basic": {},
+      "minecraft:navigation.walk": {},
+      "minecraft:jump.static": {}
+    },
+    "events": {
+      "tp:farmhand_hasty_harvesting_on": {
+        "add": {
+          "component_groups": [
+            "tp:farmhand_hasty_harvesting"
+          ]
+        }
+      },
+      "tp:farmhand_slow_harvesting_on": {
+        "add": {
+          "component_groups": [
+            "tp:farmhand_slow_harvesting"
+          ]
+        }
+      },
+      "tp:farmhand_resting_harvesting_on": {
+        "add": {
+          "component_groups": [
+            "tp:farmhand_resting_harvesting"
+          ]
+        }
+      },
+      "tp:farmhand_patient_harvesting_on": {
+        "add": {
+          "component_groups": [
+            "tp:farmhand_patient_harvesting"
+          ]
+        }
+      },
+      "tp:farmhand_sparing_fertilizing_on": {
+        "add": {
+          "component_groups": [
+            "tp:farmhand_sparing_fertilizing"
+          ]
+        }
+      },
+      "tp:farmhand_tireless_fertilizing_on": {
+        "add": {
+          "component_groups": [
+            "tp:farmhand_tireless_fertilizing"
+          ]
+        }
+      },
+      "tp:farmhand_offering_on": {
+        "add": {
+          "component_groups": [
+            "tp:farmhand_offering"
+          ]
+        }
+      },
+      "tp:farmhand_slow_offering_on": {
+        "add": {
+          "component_groups": [
+            "tp:farmhand_slow_offering"
+          ]
+        }
+      },
+      "tp:farmhand_shy_offering_on": {
+        "add": {
+          "component_groups": [
+            "tp:farmhand_shy_offering"
+          ]
+        }
+      },
+      "tp:farmhand_picky_porting_on": {
+        "add": {
+          "component_groups": [
+            "tp:farmhand_picky_porting"
+          ]
+        }
+      },
+      "tp:farmhand_fussy_porting_on": {
+        "add": {
+          "component_groups": [
+            "tp:farmhand_fussy_porting"
+          ]
+        }
+      },
+      "tp:farmhand_polite_porting_on": {
+        "add": {
+          "component_groups": [
+            "tp:farmhand_polite_porting"
+          ]
+        }
+      },
+      "tp:farmhand_hasty_porting_on": {
+        "add": {
+          "component_groups": [
+            "tp:farmhand_hasty_porting"
+          ]
+        }
+      },
+      "tp:farmhand_sighted_taking_on": {
+        "add": {
+          "component_groups": [
+            "tp:farmhand_sighted_taking"
+          ]
+        }
+      },
+      "tp:farmhand_blind_taking_on": {
+        "add": {
+          "component_groups": [
+            "tp:farmhand_blind_taking"
+          ]
+        }
+      },
+      "tp:farmhand_chasing_on": {
+        "add": {
+          "component_groups": [
+            "tp:farmhand_chasing"
+          ]
+        }
+      },
+      "tp:farmhand_gathering_on": {
+        "add": {
+          "component_groups": [
+            "tp:farmhand_gathering"
+          ]
+        }
+      },
+      "tp:farmhand_stomping_on": {
+        "add": {
+          "component_groups": [
+            "tp:farmhand_stomping"
+          ]
+        }
+      },
+      "tp:farmhand_flower_taking_on": {
+        "add": {
+          "component_groups": [
+            "tp:farmhand_flower_taking"
+          ]
+        }
+      }
+    }
+  }
+}

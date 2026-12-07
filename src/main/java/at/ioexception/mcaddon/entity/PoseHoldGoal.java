@@ -1,6 +1,7 @@
 package at.ioexception.mcaddon.entity;
 
 import at.ioexception.mcaddon.bedrock.behaviour.Filter;
+import at.ioexception.mcaddon.platform.Platform;
 import at.ioexception.mcaddon.server.ServerHooks;
 import com.google.gson.JsonObject;
 import net.minecraft.world.entity.LivingEntity;
@@ -20,6 +21,9 @@ import java.util.EnumSet;
  * game clock, because Java ticks a running goal only every second tick.
  */
 public final class PoseHoldGoal extends Goal {
+    private static final long DAY_TICKS = 24000L;
+    private static final long NIGHT_FROM = 12000L;
+
     private final AddonEntity mob;
     private final Pose pose;
     private final Goals.Span duration;
@@ -34,6 +38,8 @@ public final class PoseHoldGoal extends Goal {
     private final double suspicionVertical;
     private final boolean vibrationsDisturb;
     private final boolean suspicionDisturbs;
+    private final boolean holdsWhenNamed;
+    private final boolean startsInDaylight;
     private long endsAt;
     private long readyAt = -1;
     private LivingEntity answered;
@@ -60,6 +66,8 @@ public final class PoseHoldGoal extends Goal {
         this.suspicionVertical = suspicionVertical;
         this.vibrationsDisturb = Goals.flag(component, "vibration_is_disturbance", false);
         this.suspicionDisturbs = Goals.flag(component, "suspicion_is_disturbance", false);
+        this.holdsWhenNamed = pose == Pose.DIGGING && !Goals.flag(component, "allow_dig_when_named", false);
+        this.startsInDaylight = Goals.flag(component, "digs_in_daylight", false);
         setFlags(EnumSet.of(Goal.Flag.MOVE, Goal.Flag.LOOK));
     }
 
@@ -96,7 +104,9 @@ public final class PoseHoldGoal extends Goal {
      * `idle_time` is how long the entity has to have had nothing to do before it goes under, so it
      * waits that long before its first dig as well as between digs. With `vibration_is_disturbance`
      * or `suspicion_is_disturbance` set, a vibration heard or a place found suspicious within that
-     * time delays the dig as well.
+     * time delays the dig as well. With `digs_in_daylight` the entity digs as soon as it stands under
+     * the open sky by day, waiting for nothing. A named entity does not dig unless
+     * `allow_dig_when_named` says it may.
      */
     public static PoseHoldGoal digging(AddonEntity mob, JsonObject component) {
         return new PoseHoldGoal(mob, component, Pose.DIGGING, Goals.span(component, "duration", 0, 0),
@@ -107,9 +117,12 @@ public final class PoseHoldGoal extends Goal {
     public boolean canUse() {
         long now = mob.level().getGameTime();
         if (readyAt < 0) readyAt = waitsFirst ? now + wait.roll(mob.getRandom()) : 0;
-        if (now < readyAt) return false;
+        if (holdsWhenNamed && mob.hasCustomName()) return false;
+        boolean sunlit = startsInDaylight && Platform.dayTime(mob.level()) % DAY_TICKS < NIGHT_FROM
+            && mob.level().canSeeSky(mob.blockPosition());
+        if (!sunlit && now < readyAt) return false;
         if (needsTarget && (mob.getTarget() == null || mob.getTarget() == answered)) return false;
-        if (mob.getPose() != Pose.STANDING || disturbed()) return false;
+        if (mob.getPose() != Pose.STANDING || !sunlit && disturbed()) return false;
 
         return conditions.matches(new Filter.Context(mob, mob, mob.getTarget(), ServerHooks.state()));
     }

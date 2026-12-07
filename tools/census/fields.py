@@ -129,12 +129,6 @@ REASONS = {
                                     "15 seconds, and `GoalSelector.tick` starts it again in the same tick it "
                                     "stops it, so the time changes nothing the slime does.",
     },
-    "minecraft:behavior.player_ride_tamed": {
-        "priority": "Mojang's goal holds no controls by default, so its priority orders it against "
-                    "nothing, and Java moves a player-ridden mount in LivingEntity.travelRidden rather "
-                    "than through any goal, so what it would place has no effect here. The behaviour "
-                    "is answered as the rule on who may get on.",
-    },
 
     # The rest, one component at a time.
     "minecraft:rideable": {"interact_text": TOUCH_TEXT},
@@ -144,6 +138,15 @@ REASONS = {
         "priority": "The long death runs in LivingEntity.tickDeath, and LivingEntity.aiStep skips "
                     "serverAiStep, where the goals run, while isImmobile answers isDeadOrDying, so no "
                     "goal is left for a priority to order against.",
+        "control_flags": "The long death runs in LivingEntity.tickDeath, and LivingEntity.aiStep skips "
+                         "serverAiStep, where the goals run, while isImmobile answers isDeadOrDying, so "
+                         "no goal is left running for a held control to keep waiting.",
+    },
+    "minecraft:wither_target_highest_damage": {
+        "control_flags": "Answering the worst attacker is a target goal, and Java keeps those in "
+                         "Mob.targetSelector, a GoalSelector of its own whose locked flags the moving, "
+                         "looking and jumping goals in Mob.goalSelector never see, so a move, look or "
+                         "jump held there keeps no goal waiting.",
     },
     "minecraft:projectile": {
         "is_dangerous": "Mojang's schema says it affects AI reactions and client behaviour and names none, and "

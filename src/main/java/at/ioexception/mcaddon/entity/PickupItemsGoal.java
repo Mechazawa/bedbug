@@ -13,6 +13,9 @@ import java.util.EnumSet;
  * Bedrock writes picking up as a behaviour with a priority like any other, so an entity busy with a
  * goal above it leaves the item lying. Where a taken item goes is the entity's own business, since
  * that depends on what it already carries.
+ *
+ * With `track_target` the walk follows the item wherever it goes. Without it the walk goes to where
+ * the item lay as the goal started and ends there.
  */
 final class PickupItemsGoal extends Goal {
     /** How often the path to the item is planned again, which is how often Java's own pets do it. */
@@ -27,7 +30,9 @@ final class PickupItemsGoal extends Goal {
     private final int cooldownAfterHurt;
     private final String startEvent;
     private final String endEvent;
+    private final boolean tracking;
     private ItemEntity wanted;
+    private net.minecraft.world.phys.Vec3 lyingAt;
     private int untilRepath;
     private Boolean allowedByChance;
 
@@ -41,6 +46,7 @@ final class PickupItemsGoal extends Goal {
         this.cooldownAfterHurt = Goals.ticks(component, "cooldown_after_being_attacked", 0);
         this.startEvent = Goals.event(component, "on_pickup_item_start");
         this.endEvent = Goals.event(component, "on_pickup_item_end");
+        this.tracking = Goals.flag(component, "track_target", false);
         setFlags(EnumSet.of(Goal.Flag.MOVE));
     }
 
@@ -86,6 +92,7 @@ final class PickupItemsGoal extends Goal {
     @Override
     public void start() {
         untilRepath = 0;
+        lyingAt = wanted.position();
         if (startEvent != null) mob.raiseEvent(startEvent);
     }
 
@@ -107,7 +114,11 @@ final class PickupItemsGoal extends Goal {
         if (--untilRepath > 0) return;
 
         untilRepath = REPATH_TICKS;
-        mob.getNavigation().moveTo(wanted, speed);
+        if (tracking) {
+            mob.getNavigation().moveTo(wanted, speed);
+        } else {
+            mob.getNavigation().moveTo(lyingAt.x, lyingAt.y, lyingAt.z, speed);
+        }
     }
 
     /**

@@ -21,7 +21,7 @@ public final class VanillaEvents {
     private VanillaEvents() {
     }
 
-    /** Marks a mob that breeding made, so its arrival reads as a birth rather than a placement. */
+    /** Marks a mob that arrives born, so its arrival reads as a birth rather than a placement. */
     public static void bred(Entity young) {
         synchronized (BRED) {
             BRED.add(young);

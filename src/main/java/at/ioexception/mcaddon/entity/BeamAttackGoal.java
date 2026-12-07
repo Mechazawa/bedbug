@@ -29,6 +29,7 @@ public final class BeamAttackGoal extends Goal {
     private final int cooldownTicks;
     private final double damage;
     private final double extraOnHard;
+    private final double extraForElder;
     private final boolean addsAttackDamage;
     private final double minDistance;
     private final double reachHorizontal;
@@ -46,7 +47,7 @@ public final class BeamAttackGoal extends Goal {
     private int readyAt;
 
     private BeamAttackGoal(AddonEntity mob, JsonObject component, int windUpTicks, int durationTicks,
-        int cooldownTicks, double damage, double extraOnHard, boolean addsAttackDamage,
+        int cooldownTicks, double damage, double extraOnHard, double extraForElder, boolean addsAttackDamage,
         double minDistance, double reachHorizontal, double reachVertical, double knockbackFlat,
         double knockbackRise, double knockbackCap, SoundEvent windUpSound, SoundEvent hitSound,
         String windUpMoment, String hitMoment) {
@@ -56,6 +57,7 @@ public final class BeamAttackGoal extends Goal {
         this.cooldownTicks = cooldownTicks;
         this.damage = damage;
         this.extraOnHard = extraOnHard;
+        this.extraForElder = extraForElder;
         this.addsAttackDamage = addsAttackDamage;
         this.minDistance = minDistance;
         this.reachHorizontal = reachHorizontal;
@@ -78,12 +80,16 @@ public final class BeamAttackGoal extends Goal {
      * The wind-up is stated as the delay before the attack sound, which is also when the beam lands.
      * A target that comes closer than `min_distance` ends the attack, which is what stops a guardian
      * beaming something standing on top of it.
+     *
+     * An elder is an entity of the `guardian_elder` family, which only Mojang's elder guardian
+     * carries: its beam deals `elder_extra_magic_damage` more and `min_distance` does not hold for it.
      */
     public static BeamAttackGoal beam(AddonEntity mob, JsonObject component) {
         return new BeamAttackGoal(mob, component, Goals.ticks(component, "sound_delay_time", 4),
             Goals.ticks(component, "sound_delay_time", 4) + 1, 20,
             Goals.number(component, "magic_damage", 2),
-            Goals.number(component, "hard_mode_extra_magic_damage", 2), true,
+            Goals.number(component, "hard_mode_extra_magic_damage", 2),
+            Goals.number(component, "elder_extra_magic_damage", 2), true,
             Goals.number(component, "min_distance", 3), 16, 16, 0, 0, 0,
             SoundEvents.GUARDIAN_ATTACK, SoundEvents.GUARDIAN_HURT, null, null);
     }
@@ -98,7 +104,7 @@ public final class BeamAttackGoal extends Goal {
         return new BeamAttackGoal(mob, component,
             Goals.ticks(component, "duration_until_attack_sound", 1.7),
             Goals.ticks(component, "duration", 3), Goals.ticks(component, "attack_cooldown", 2),
-            Goals.number(component, "attack_damage", 10), 0, false, 0,
+            Goals.number(component, "attack_damage", 10), 0, 0, false, 0,
             Goals.number(component, "attack_range_horizontal", 15),
             Goals.number(component, "attack_range_vertical", 20),
             Goals.number(component, "knockback_horizontal_strength", 2.5),
@@ -161,7 +167,7 @@ public final class BeamAttackGoal extends Goal {
         if (!(mob.level() instanceof ServerLevel level)) return;
 
         double hurtBy = damage + (addsAttackDamage ? mob.getAttributeValue(Attributes.ATTACK_DAMAGE) : 0)
-            + (level.getDifficulty() == Difficulty.HARD ? extraOnHard : 0);
+            + (level.getDifficulty() == Difficulty.HARD ? extraOnHard : 0) + (elder() ? extraForElder : 0);
         Platform.hurt(target, level, mob.damageSources().indirectMagic(mob, mob), (float) hurtBy);
         if (knockbackFlat <= 0 && knockbackRise <= 0) return;
 
@@ -170,12 +176,16 @@ public final class BeamAttackGoal extends Goal {
             Math.min(knockbackCap, knockbackRise), away.z * knockbackFlat));
     }
 
+    private boolean elder() {
+        return mob.components().families().contains("guardian_elder");
+    }
+
     /** Whether the target is alive and inside the box this attack reaches, and not too close. */
     private boolean inRange(LivingEntity target) {
         if (target == null || !target.isAlive()) return false;
 
         double flat = Math.hypot(target.getX() - mob.getX(), target.getZ() - mob.getZ());
-        return flat <= reachHorizontal && flat >= minDistance
+        return flat <= reachHorizontal && (flat >= minDistance || elder())
             && Math.abs(target.getY() - mob.getY()) <= reachVertical;
     }
 }
