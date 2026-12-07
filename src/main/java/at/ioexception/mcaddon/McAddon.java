@@ -1,13 +1,12 @@
 package at.ioexception.mcaddon;
 
-import at.ioexception.mcaddon.registry.ActiveAddons;
 import at.ioexception.mcaddon.pack.PackDiscovery;
 import at.ioexception.mcaddon.pack.PackSet;
 import at.ioexception.mcaddon.platform.Platform;
 import at.ioexception.mcaddon.network.Channels;
+import at.ioexception.mcaddon.registry.ActiveAddons;
 import at.ioexception.mcaddon.registry.AddonBrewing;
 import at.ioexception.mcaddon.registry.AddonCreativeTab;
-import at.ioexception.mcaddon.registry.AddonEntities;
 import at.ioexception.mcaddon.registry.AddonSpawns;
 import at.ioexception.mcaddon.registry.AddonWorldgen;
 import at.ioexception.mcaddon.resource.AddonPacks;
@@ -79,7 +78,7 @@ public final class McAddon implements ModInitializer {
         AddonPacks.reportFunctionLines();
         // Logged after the spawn rules are read and the function lines translated, because what
         // either drops belongs in the same register as the components an entity declares.
-        AddonEntities.report().forEach(LOGGER::info);
+        at.ioexception.mcaddon.server.ServerHooks.entitiesReport().forEach(LOGGER::info);
         AddonCreativeTab.register();
         Channels.register();
         at.ioexception.mcaddon.network.SyncChannels.register();

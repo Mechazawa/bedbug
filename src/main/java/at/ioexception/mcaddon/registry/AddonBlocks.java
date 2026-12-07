@@ -11,6 +11,7 @@ import at.ioexception.mcaddon.block.Permutations;
 import at.ioexception.mcaddon.convert.BedrockBlockNames;
 import at.ioexception.mcaddon.convert.Names;
 import at.ioexception.mcaddon.pack.BedrockPack;
+import at.ioexception.mcaddon.pack.GapReport;
 import at.ioexception.mcaddon.pack.PackRole;
 import at.ioexception.mcaddon.pack.PackSet;
 import at.ioexception.mcaddon.platform.Platform;
@@ -141,7 +142,7 @@ public final class AddonBlocks {
      */
     public static List<Block> register(PackSet packs) {
         List<Block> declared = declared(packs).stream()
-            .map(AddonBlocks::register)
+            .map(one -> one.pack().gaps().during(() -> register(one)))
             .filter(java.util.Objects::nonNull)
             .toList();
         if (!declared.isEmpty()) McAddon.LOGGER.info("Registered {} blocks from add-ons.", declared.size());
@@ -159,19 +160,19 @@ public final class AddonBlocks {
         for (String component : definition.components().keySet()) {
             if (!IMPLEMENTED.contains(component) && !component.startsWith(BlockComponents.TAG_COMPONENT)
                 && !at.ioexception.mcaddon.bedrock.behaviour.CustomComponents.isCustom(component)) {
-                AddonEntities.unsupported(component);
+                GapReport.current().unsupported(component);
             }
         }
         if (definition.components().has("minecraft:crafting_table")) {
             // Java has one crafting grid and it makes every recipe, so the tags choosing which
             // recipes a Bedrock table may make have nothing to become.
-            AddonEntities.unsupported("minecraft:crafting_table crafting_tags");
+            GapReport.current().unsupported("minecraft:crafting_table crafting_tags");
         }
         for (String part : BlockComponents.unmappedTransformation(definition)) {
-            AddonEntities.unsupported("minecraft:transformation " + part);
+            GapReport.current().unsupported("minecraft:transformation " + part);
         }
         for (String component : Permutations.fixed(definition)) {
-            AddonEntities.unsupported(component + " in a permutation");
+            GapReport.current().unsupported(component + " in a permutation");
         }
 
         Map<String, Property<?>> states = AddonBlock.propertiesOf(definition);

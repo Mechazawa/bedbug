@@ -5,6 +5,7 @@ import at.ioexception.mcaddon.bedrock.behaviour.DamageCause;
 import at.ioexception.mcaddon.bedrock.behaviour.Filter;
 import at.ioexception.mcaddon.bedrock.behaviour.ServerEntityDefinition;
 import at.ioexception.mcaddon.entity.AddonEntity;
+import at.ioexception.mcaddon.pack.GapReport;
 import at.ioexception.mcaddon.platform.Platform;
 import at.ioexception.mcaddon.registry.AddonBlocks;
 import at.ioexception.mcaddon.registry.AddonEntities;
@@ -158,7 +159,7 @@ public final class Sensors {
         String identifier = Json.text(spawn, "spawn_entity", null);
         EntityType<?> type = identifier == null ? null : AddonEntities.typeOf(identifier);
         if (type == null) {
-            if (identifier != null) AddonEntities.unsupported("spawn_entity " + identifier);
+            if (identifier != null) GapReport.current().unsupported("spawn_entity " + identifier);
             return;
         }
 
@@ -179,7 +180,7 @@ public final class Sensors {
         String event, AddonState state) {
         Item item = AddonItems.named(name);
         if (item == null) {
-            AddonEntities.unsupported("spawn_entity item " + name);
+            GapReport.current().unsupported("spawn_entity item " + name);
             return;
         }
 

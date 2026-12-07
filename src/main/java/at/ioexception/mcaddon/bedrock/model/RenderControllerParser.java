@@ -3,7 +3,7 @@ package at.ioexception.mcaddon.bedrock.model;
 import at.ioexception.mcaddon.bedrock.molang.MolangExpression;
 import at.ioexception.mcaddon.bedrock.molang.MolangParser;
 import at.ioexception.mcaddon.bedrock.molang.MolangValue;
-import at.ioexception.mcaddon.registry.AddonEntities;
+import at.ioexception.mcaddon.pack.GapReport;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -55,7 +55,7 @@ public final class RenderControllerParser {
     }
 
     public static RenderController read(String name, JsonObject json) {
-        AddonEntities.unsupportedFields("render controller", json, UNREAD);
+        GapReport.current().unsupportedFields("render controller", json, UNREAD);
 
         List<MolangExpression> textures = new ArrayList<>();
         if (json.has("textures")) {

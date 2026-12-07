@@ -6,8 +6,8 @@ import at.ioexception.mcaddon.bedrock.molang.MolangParser;
 import at.ioexception.mcaddon.bedrock.molang.MolangValue;
 import at.ioexception.mcaddon.convert.BedrockBlockNames;
 import at.ioexception.mcaddon.convert.BedrockItemTags;
+import at.ioexception.mcaddon.pack.GapReport;
 import at.ioexception.mcaddon.registry.AddonBlocks;
-import at.ioexception.mcaddon.registry.AddonEntities;
 import at.ioexception.mcaddon.registry.AddonItems;
 import at.ioexception.mcaddon.util.Json;
 import com.google.gson.JsonElement;
@@ -84,7 +84,7 @@ public final class Descriptor {
     }
 
     private static Descriptor refused(JsonElement written) {
-        AddonEntities.unsupported("descriptor " + written);
+        GapReport.current().unsupported("descriptor " + written);
         return null;
     }
 
@@ -137,7 +137,7 @@ public final class Descriptor {
     }
 
     private BedrockBlockNames.Resolved resolved() {
-        if (resolved == null) resolved = BedrockBlockNames.state(name, states, AddonEntities::unsupported);
+        if (resolved == null) resolved = BedrockBlockNames.state(name, states, GapReport.current()::unsupported);
         return resolved;
     }
 

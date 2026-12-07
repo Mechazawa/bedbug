@@ -2,7 +2,7 @@ package at.ioexception.mcaddon.bedrock.behaviour;
 
 import at.ioexception.mcaddon.McAddon;
 import at.ioexception.mcaddon.pack.BedrockPack;
-import at.ioexception.mcaddon.registry.AddonEntities;
+import at.ioexception.mcaddon.pack.GapReport;
 import at.ioexception.mcaddon.util.Json;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -87,7 +87,7 @@ public record FeatureRuleDefinition(String identifier, String placesFeature, Str
         String step = PASSES.get(placementPass);
         if (step != null) return step;
 
-        AddonEntities.unsupported("feature rule placement_pass " + placementPass);
+        GapReport.current().unsupported("feature rule placement_pass " + placementPass);
         return "VEGETAL_DECORATION";
     }
 

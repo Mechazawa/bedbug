@@ -2,7 +2,7 @@ package at.ioexception.mcaddon.bedrock.behaviour;
 
 import at.ioexception.mcaddon.McAddon;
 import at.ioexception.mcaddon.pack.BedrockPack;
-import at.ioexception.mcaddon.registry.AddonEntities;
+import at.ioexception.mcaddon.pack.GapReport;
 import at.ioexception.mcaddon.util.Json;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -72,9 +72,9 @@ public record ItemCatalog(Map<String, String> categoryOf, List<String> order) {
         if (identifier == null || menu == null || !menu.isJsonObject()) return;
 
         JsonObject category = menu.getAsJsonObject();
-        if (category.has("group")) AddonEntities.unsupported("menu_category group");
+        if (category.has("group")) GapReport.current().unsupported("menu_category group");
         if (Json.bool(category, "is_hidden_in_commands", false)) {
-            AddonEntities.unsupported("menu_category is_hidden_in_commands");
+            GapReport.current().unsupported("menu_category is_hidden_in_commands");
         }
         String named = Json.text(category, "category", null);
         if (named != null && !named.equals("none")) categoryOf.putIfAbsent(identifier, named);
@@ -105,7 +105,7 @@ public record ItemCatalog(Map<String, String> categoryOf, List<String> order) {
     private static void readGroup(JsonObject group, String category, Map<String, String> categoryOf,
         List<String> order) {
         if (group.has("group_identifier")) {
-            AddonEntities.unsupported("item_catalog group_identifier, several items in one square");
+            GapReport.current().unsupported("item_catalog group_identifier, several items in one square");
         }
 
         for (JsonElement item : Json.list(group, "items")) {

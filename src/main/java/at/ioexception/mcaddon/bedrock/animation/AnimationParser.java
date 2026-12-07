@@ -2,7 +2,7 @@ package at.ioexception.mcaddon.bedrock.animation;
 
 import at.ioexception.mcaddon.bedrock.molang.MolangExpression;
 import at.ioexception.mcaddon.bedrock.molang.MolangParser;
-import at.ioexception.mcaddon.registry.AddonEntities;
+import at.ioexception.mcaddon.pack.GapReport;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -259,7 +259,7 @@ public final class AnimationParser {
      */
     private static MolangExpression component(JsonElement json) {
         if (json.isJsonObject() && !json.getAsJsonObject().has("expression")) {
-            AddonEntities.unsupported("animation rotation written per axis");
+            GapReport.current().unsupported("animation rotation written per axis");
             throw new IllegalArgumentException("a rotation element written per axis");
         }
         return MolangParser.parse(json);

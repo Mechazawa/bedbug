@@ -4,7 +4,7 @@ import at.ioexception.mcaddon.McAddon;
 import at.ioexception.mcaddon.bedrock.animation.Vector3Expression;
 import at.ioexception.mcaddon.bedrock.molang.MolangExpression;
 import at.ioexception.mcaddon.pack.BedrockPack;
-import at.ioexception.mcaddon.registry.AddonEntities;
+import at.ioexception.mcaddon.pack.GapReport;
 import at.ioexception.mcaddon.util.Json;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -249,7 +249,7 @@ public record ParticleDefinition(String identifier, String material, String text
             JsonObject components = ParticleJson.object(effect, "components");
             if (components == null) components = new JsonObject();
             components.keySet().stream().filter(name -> !READ.contains(name))
-                .forEach(name -> AddonEntities.unsupported("particle component " + name));
+                .forEach(name -> GapReport.current().unsupported("particle component " + name));
 
             return new ParticleDefinition(identifier,
                 Json.text(render, "material", null),

@@ -6,8 +6,8 @@ import at.ioexception.mcaddon.bedrock.behaviour.DataValues;
 import at.ioexception.mcaddon.bedrock.behaviour.DimensionDefinition;
 import at.ioexception.mcaddon.bedrock.behaviour.FeatureDefinition;
 import at.ioexception.mcaddon.bedrock.behaviour.FeatureRuleDefinition;
+import at.ioexception.mcaddon.pack.GapReport;
 import at.ioexception.mcaddon.platform.Platform;
-import at.ioexception.mcaddon.registry.AddonEntities;
 import at.ioexception.mcaddon.structure.McStructure;
 import at.ioexception.mcaddon.util.Json;
 import at.ioexception.mcaddon.worldgen.BedrockFeatures;
@@ -67,16 +67,16 @@ public final class Worldgen {
         // No biome is converted on 1.20.1, so the colours and the fog a resource pack paints one
         // with have nothing to land on either.
         if (!Platform.convertsWorldgen()) {
-            colours.keySet().forEach(painted -> AddonEntities
+            colours.keySet().forEach(painted -> GapReport.current()
                 .unsupported("resource pack biome colours (needs 1.21 or newer)"));
-            dimensions.forEach(dimension -> AddonEntities
+            dimensions.forEach(dimension -> GapReport.current()
                 .unsupported("behaviour pack dimensions (needs 1.21 or newer)"));
             return;
         }
 
         for (DimensionDefinition dimension : dimensions) {
             if (!Platform.convertsDimensions()) {
-                AddonEntities.unsupported("behaviour pack dimensions (needs 26 or newer)");
+                GapReport.current().unsupported("behaviour pack dimensions (needs 26 or newer)");
                 continue;
             }
 
@@ -152,7 +152,7 @@ public final class Worldgen {
             if (carvers.containsKey(named) && !rule.placementPass().equals("pregeneration_pass")) {
                 // Bedrock runs a carver in the pregeneration pass alone and does nothing with it in
                 // any other.
-                AddonEntities.unsupported("feature rule placing a carver in " + rule.placementPass());
+                GapReport.current().unsupported("feature rule placing a carver in " + rule.placementPass());
                 continue;
             }
             if (!placeable.contains(named) && !carvers.containsKey(named)) continue;
@@ -539,7 +539,7 @@ public final class Worldgen {
      */
     private static JsonObject sculkPatch(JsonObject body) {
         if (body.has("can_place_sculk_patch_on")) {
-            AddonEntities.unsupported("feature minecraft:sculk_patch_feature can_place_sculk_patch_on");
+            GapReport.current().unsupported("feature minecraft:sculk_patch_feature can_place_sculk_patch_on");
         }
         JsonObject config = new JsonObject();
         config.addProperty("charge_count", (int) Json.number(body, "cursor_count", 1));
@@ -942,7 +942,7 @@ public final class Worldgen {
         if (name == null) return null;
         String structure = McStructure.javaName(name);
         if (net.minecraft.resources.Identifier.tryParse(structure) == null) {
-            AddonEntities.unsupported("feature minecraft:structure_template_feature structure_name " + name);
+            GapReport.current().unsupported("feature minecraft:structure_template_feature structure_name " + name);
             return null;
         }
 
@@ -1086,7 +1086,7 @@ public final class Worldgen {
                 // Java drops a feature onto the highest block under it and has no modifier that
                 // raises one to the ceiling or picks a wall.
                 if (!surface.equals("floor")) {
-                    AddonEntities.unsupported(
+                    GapReport.current().unsupported(
                         "feature minecraft:snap_to_surface_feature surface " + surface);
                 }
                 JsonObject heightmap = new JsonObject();
@@ -1188,14 +1188,14 @@ public final class Worldgen {
         }
 
         if (DataValues.vanilla(name) == null) {
-            if (!states.isEmpty()) AddonEntities.unsupported("feature block states");
+            if (!states.isEmpty()) GapReport.current().unsupported("feature block states");
             return new BlockReference(BedrockBlockNames.packOwn(name), Map.of());
         }
 
         BedrockBlockNames.Resolved resolved = BedrockBlockNames.state(name, states,
-            detail -> AddonEntities.unsupported("feature " + detail));
+            detail -> GapReport.current().unsupported("feature " + detail));
         if (resolved == null) {
-            AddonEntities.unsupported("feature block " + name);
+            GapReport.current().unsupported("feature block " + name);
             return null;
         }
 

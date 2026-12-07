@@ -1,6 +1,6 @@
 package at.ioexception.mcaddon.bedrock;
 
-import at.ioexception.mcaddon.registry.AddonEntities;
+import at.ioexception.mcaddon.pack.GapReport;
 import at.ioexception.mcaddon.util.Json;
 import com.google.gson.JsonObject;
 
@@ -51,19 +51,19 @@ public record BiomeMusic(MusicDefinitions track, MusicDefinitions underwater, fl
         UnaryOperator<String> sound) {
         if (key == null) return null;
         if (key.isBlank()) {
-            AddonEntities.unsupported("client biome minecraft:biome_music asking for silence");
+            GapReport.current().unsupported("client biome minecraft:biome_music asking for silence");
             return null;
         }
 
         MusicDefinitions found = definitions.get(key);
         if (found == null) {
-            AddonEntities.unsupported("music_definitions " + key + ", which no installed pack defines");
+            GapReport.current().unsupported("music_definitions " + key + ", which no installed pack defines");
             return null;
         }
 
         String event = sound.apply(found.event());
         if (event == null) {
-            AddonEntities.unsupported("biome sound " + found.event());
+            GapReport.current().unsupported("biome sound " + found.event());
             return null;
         }
         return new MusicDefinitions(event, found.minDelay(), found.maxDelay());

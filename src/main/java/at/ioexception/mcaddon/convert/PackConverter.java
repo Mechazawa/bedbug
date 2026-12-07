@@ -16,9 +16,9 @@ import at.ioexception.mcaddon.bedrock.behaviour.JavaLoot;
 import at.ioexception.mcaddon.bedrock.behaviour.LootTableDefinition;
 import at.ioexception.mcaddon.bedrock.behaviour.RecipeDefinition;
 import at.ioexception.mcaddon.pack.BedrockPack;
+import at.ioexception.mcaddon.pack.GapReport;
 import at.ioexception.mcaddon.platform.Platform;
 import at.ioexception.mcaddon.registry.AddonBrewing;
-import at.ioexception.mcaddon.registry.AddonEntities;
 import at.ioexception.mcaddon.registry.RecipeRules;
 import at.ioexception.mcaddon.util.Json;
 import com.google.gson.JsonArray;
@@ -115,8 +115,15 @@ public final class PackConverter {
         }
     }
 
-    /** Converts one add-on under the namespace chosen for it, calling functions out of `functions`. */
+    /**
+     * Converts one add-on under the namespace chosen for it, calling functions out of `functions`.
+     * What the conversion cannot write is counted against the add-on's resource pack.
+     */
     public static ConvertedPack convert(Bundle bundle, String namespace, FunctionNames functions, Path cache) {
+        return bundle.resources().gaps().during(() -> converting(bundle, namespace, functions, cache));
+    }
+
+    private static ConvertedPack converting(Bundle bundle, String namespace, FunctionNames functions, Path cache) {
         BedrockPack pack = bundle.resources();
         List<ItemDefinition> items = new ArrayList<>();
         List<RecipeDefinition> recipes = new ArrayList<>();
@@ -356,7 +363,7 @@ public final class PackConverter {
                     written++;
                 } catch (IOException | RuntimeException error) {
                     paths.remove(withoutExtension(relative));
-                    AddonEntities.unsupported("texture " + source.getFileName());
+                    GapReport.current().unsupported("texture " + source.getFileName());
                 }
             }
 
@@ -1184,7 +1191,7 @@ public final class PackConverter {
             ? template.substring("minecraft:".length(), template.length() - TRIM_TEMPLATE_SUFFIX.length())
             : null;
         if (pattern == null || !Platform.trimPatterns().contains(pattern)) {
-            AddonEntities.unsupported("recipe smithing trim pattern of " + template);
+            GapReport.current().unsupported("recipe smithing trim pattern of " + template);
             return Map.of();
         }
         return Map.of("", smithingTrim(recipe, template, pattern));
@@ -1245,7 +1252,7 @@ public final class PackConverter {
         recipe.tags().stream()
             .filter(tag -> !PLAIN_STATIONS.contains(tag) && !COOKERS.containsKey(tag)
                 && !"stonecutter".equals(tag))
-            .forEach(tag -> AddonEntities.unsupported("recipe station " + tag));
+            .forEach(tag -> GapReport.current().unsupported("recipe station " + tag));
     }
 
     /**

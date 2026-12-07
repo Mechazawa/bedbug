@@ -1,7 +1,7 @@
 package at.ioexception.mcaddon.bedrock;
 
 import at.ioexception.mcaddon.McAddon;
-import at.ioexception.mcaddon.registry.AddonEntities;
+import at.ioexception.mcaddon.pack.GapReport;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonPrimitive;
@@ -71,7 +71,7 @@ public enum MojangCopy {
      */
     public boolean leftToJava(String id, JsonElement value) {
         if (!matches(id, value)) return false;
-        AddonEntities.mojangCopy(described + id);
+        GapReport.current().mojangCopy(described + id);
         return true;
     }
 

@@ -4,6 +4,7 @@ import at.ioexception.mcaddon.McAddon;
 import at.ioexception.mcaddon.bedrock.behaviour.DialogueScene;
 import at.ioexception.mcaddon.network.Channels;
 import at.ioexception.mcaddon.pack.BedrockPack;
+import at.ioexception.mcaddon.pack.GapReport;
 import at.ioexception.mcaddon.pack.PackRole;
 import at.ioexception.mcaddon.platform.Platform;
 import at.ioexception.mcaddon.state.AddonState;
@@ -51,6 +52,8 @@ public final class Dialogues {
 
     /** The namespace of the add-on each scene came from, by the scene's tag. */
     private static final Map<String, String> WRITTEN_BY = new HashMap<>();
+    /** Where what a scene's commands cannot do is counted, by the scene's tag. */
+    private static final Map<String, GapReport> GAPS = new HashMap<>();
 
     /** Who is reading which scene, by the form the screen answers with. */
     private static final Map<Integer, Reading> READING = new HashMap<>();
@@ -76,11 +79,13 @@ public final class Dialogues {
     public static void read(at.ioexception.mcaddon.resource.AddonSet set) {
         SCENES.clear();
         WRITTEN_BY.clear();
+        GAPS.clear();
         for (BedrockPack pack : set.packs().packs()) {
             if (pack.role() != PackRole.BEHAVIOUR) continue;
             String namespace = set.namespaceOf(pack);
             DialogueScene.readAll(pack).forEach(scene -> {
                 SCENES.put(scene.tag(), scene);
+                GAPS.put(scene.tag(), pack.gaps());
                 if (namespace != null) WRITTEN_BY.put(scene.tag(), namespace);
             });
         }
@@ -270,7 +275,7 @@ public final class Dialogues {
         for (String command : commands) {
             PackCommand line = PackCommand.tryFrom(namespace,
                 command.replace(INITIATOR, viewer.getName().getString()));
-            if (line != null) line.run(Platform.commandSourceOf(npc, level), CommandReport.DATA);
+            if (line != null) line.run(Platform.commandSourceOf(npc, level), GAPS.get(scene.tag()));
         }
     }
 }

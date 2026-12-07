@@ -84,6 +84,9 @@ public final class AddonCreativeTab {
             if (pack.role() != PackRole.BEHAVIOUR) continue;
 
             ItemCatalog one = ItemCatalog.readAll(pack);
+            one.categoryOf().values().stream()
+                .filter(category -> !TABS.containsKey(category))
+                .forEach(category -> pack.gaps().unsupported("item_catalog category " + category));
             one.categoryOf().forEach(categoryOf::putIfAbsent);
             one.order().stream().filter(identifier -> !order.contains(identifier)).forEach(order::add);
         }
@@ -115,10 +118,8 @@ public final class AddonCreativeTab {
             if (item == null) return;
 
             ResourceKey<CreativeModeTab> tab = TABS.get(category);
-            if (tab == null) {
-                AddonEntities.unsupported("item_catalog category " + category);
-                return;
-            }
+            if (tab == null) return;
+
             byTab.computeIfAbsent(tab, key -> new ArrayList<>()).add(item);
         });
 

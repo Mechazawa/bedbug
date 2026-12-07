@@ -4,7 +4,8 @@ import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
-import at.ioexception.mcaddon.registry.AddonEntities;
+import at.ioexception.mcaddon.pack.BedrockPack;
+import at.ioexception.mcaddon.pack.GapReport;
 import net.minecraft.SharedConstants;
 import net.minecraft.server.Bootstrap;
 import org.junit.jupiter.api.BeforeAll;
@@ -13,6 +14,7 @@ import org.junit.jupiter.api.io.TempDir;
 
 import java.io.IOException;
 import java.nio.file.Path;
+import java.util.ArrayList;
 import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
@@ -35,6 +37,8 @@ class LootTableConversionTest {
 
     @TempDir
     Path root;
+
+    private final List<BedrockPack> read = new ArrayList<>();
 
     @Test
     void readsAFunctionWrittenWithTheVanillaNamespaceAndOneWithout() throws IOException {
@@ -283,8 +287,10 @@ class LootTableConversionTest {
         assertTrue(reports("loot function") > before);
     }
 
-    private static int reports(String text) {
-        return AddonEntities.report().stream().filter(line -> line.contains(text))
+    /** How often the packs this test read named a gap holding `text`. */
+    private int reports(String text) {
+        return GapReport.sum(read.stream().map(BedrockPack::gaps).toList()).gaps().stream()
+            .filter(line -> line.contains(text))
             .mapToInt(line -> Integer.parseInt(line.substring(line.lastIndexOf(" x") + 2))).sum();
     }
 
@@ -443,8 +449,9 @@ class LootTableConversionTest {
     }
 
     private JsonObject firstPool(String table) throws IOException {
-        return LootTableDefinition
-            .readAll(BehaviourPackFixture.holding(root, "loot_tables/entities/probe.json", table))
+        BedrockPack pack = BehaviourPackFixture.holding(root, "loot_tables/entities/probe.json", table);
+        read.add(pack);
+        return pack.gaps().during(() -> LootTableDefinition.readAll(pack))
             .get(0).java().getAsJsonArray("pools").get(0).getAsJsonObject();
     }
 

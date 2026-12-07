@@ -11,6 +11,7 @@ import at.ioexception.mcaddon.convert.Names;
 import at.ioexception.mcaddon.entity.AddonEntity;
 import at.ioexception.mcaddon.entity.SiphonedEntity;
 import at.ioexception.mcaddon.pack.BedrockPack;
+import at.ioexception.mcaddon.pack.GapReport;
 import at.ioexception.mcaddon.pack.PackRole;
 import at.ioexception.mcaddon.pack.PackSet;
 import at.ioexception.mcaddon.resource.AddonSet;
@@ -28,9 +29,6 @@ import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Set;
 import java.util.Map;
-import java.util.TreeMap;
-import java.util.TreeSet;
-import java.util.concurrent.atomic.AtomicInteger;
 
 /**
  * An entity type per entity a behaviour pack declares.
@@ -42,15 +40,10 @@ import java.util.concurrent.atomic.AtomicInteger;
 public final class AddonEntities {
     private static final Map<EntityType<?>, ServerEntityDefinition> DEFINITIONS = new LinkedHashMap<>();
     private static final Map<String, EntityType<?>> BY_IDENTIFIER = new LinkedHashMap<>();
-    private static final Map<String, AtomicInteger> UNSUPPORTED = new TreeMap<>();
-    private static final Map<String, String> DECLINED = new TreeMap<>();
-    private static final Map<String, AtomicInteger> UNDECLARED = new TreeMap<>();
-    private static final Map<String, AtomicInteger> UNKNOWN_BONES = new TreeMap<>();
-    private static final Set<String> UNLOADED = java.util.concurrent.ConcurrentHashMap.newKeySet();
-    private static final Set<String> MOJANG_COPIES = java.util.concurrent.ConcurrentHashMap.newKeySet();
     /** Per type, every trade table any of its declarations names, kept under the path it was read from. */
     private static final Map<EntityType<?>, Map<String, TradeTable>> TRADES = new LinkedHashMap<>();
     private static final Map<EntityType<?>, String> NAMESPACES = new LinkedHashMap<>();
+    private static final Map<EntityType<?>, GapReport> REPORTS = new LinkedHashMap<>();
     private static final Map<EntityType<?>, EntitySounds> SOUNDS = new LinkedHashMap<>();
     private static final Map<EntityType<?>, net.minecraft.world.item.Item> BUCKETS = new LinkedHashMap<>();
 
@@ -156,97 +149,9 @@ public final class AddonEntities {
         return DEFINITIONS;
     }
 
-    /** Counted rather than logged one by one: a pack uses the same component on every entity it has. */
-    public static void unsupported(String component) {
-        UNSUPPORTED.computeIfAbsent(component, name -> new AtomicInteger()).incrementAndGet();
-    }
-
-    /**
-     * Names each of these fields the object carries, under a subsystem prefix.
-     *
-     * The drawing readers hold their dropped field names in a constant beside the reader rather than
-     * inside it, because `tools/census/model.py` reads a reader's own string literals to decide what
-     * it acts on and a field reported here is still dropped.
-     */
-    public static void unsupportedFields(String prefix, JsonObject body, List<String> fields) {
-        if (body == null) return;
-
-        fields.stream().filter(body::has).forEach(field -> unsupported(prefix + " " + field));
-    }
-
-    public static List<String> report() {
-        List<String> lines = new ArrayList<>();
-        UNSUPPORTED.forEach((component, uses) -> lines.add("    " + component + " x" + uses.get()));
-        if (!lines.isEmpty()) lines.add(0, "What the packs asked of their entities and this mod does not implement:");
-        return lines;
-    }
-
-    /**
-     * A command a pack's data ran that the game read and then declined, by its first word.
-     *
-     * This is the game answering, such as a selector that matched nothing, so it is listed apart
-     * from the gaps rather than among them.
-     */
-    public static void declined(String command, String reason) {
-        DECLINED.putIfAbsent(command.split(" ")[0], reason);
-    }
-
-    /**
-     * A name a pack uses that none of its files declares, such as an event its entity does not
-     * carry or an effect its client entity does not map.
-     *
-     * Bedrock does nothing with such a name past a content log error, so it is listed with the
-     * answers rather than among the gaps.
-     */
-    public static void undeclared(String name) {
-        UNDECLARED.computeIfAbsent(name, key -> new AtomicInteger()).incrementAndGet();
-    }
-
-    /**
-     * A bone a clip played on one of the game's own mobs names that no part of Java's model of the
-     * mob answers to, as `bone on mob`.
-     *
-     * Bedrock's geometry for its own mobs is not shipped with this mod, so whether Bedrock's model
-     * carries the bone is not known here, and the line claims neither a gap nor a loose end.
-     */
-    public static void unknownBone(String bone, String mob) {
-        UNKNOWN_BONES.computeIfAbsent(bone + " on " + mob, key -> new AtomicInteger()).incrementAndGet();
-    }
-
-    /** A file a pack ships that Bedrock reads and then leaves out without a word, named with the reason. */
-    public static void unloaded(String file) {
-        UNLOADED.add(file);
-    }
-
-    /** An entry a pack copied unchanged out of one of Mojang's own files, which the game answers itself. */
-    public static void mojangCopy(String entry) {
-        MOJANG_COPIES.add(entry);
-    }
-
-    public static List<String> answers() {
-        List<String> lines = new ArrayList<>();
-        section(lines, "Commands the packs' entities and blocks ran that the game declined:",
-            DECLINED.entrySet().stream().map(entry -> entry.getKey() + ": " + entry.getValue()).toList());
-        section(lines, "Names the packs use that none of their files declare, which Bedrock ignores too:",
-            counted(UNDECLARED));
-        section(lines, "Bones clips played on the game's own mobs name that Java's model of the mob has no part"
-            + " for. Bedrock's geometry of those mobs is not shipped here to check them against:",
-            counted(UNKNOWN_BONES));
-        section(lines, "Files the packs ship that Bedrock does not load either:",
-            new TreeSet<>(UNLOADED).stream().toList());
-        section(lines, "Entries the packs copy unchanged from Mojang's own files. Each matches Mojang's own,"
-            + " so it is left to Java:", new TreeSet<>(MOJANG_COPIES).stream().toList());
-        return lines;
-    }
-
-    private static List<String> counted(Map<String, AtomicInteger> names) {
-        return names.entrySet().stream().map(entry -> entry.getKey() + " x" + entry.getValue().get()).toList();
-    }
-
-    private static void section(List<String> lines, String heading, List<String> entries) {
-        if (entries.isEmpty()) return;
-        lines.add(heading);
-        entries.forEach(entry -> lines.add("    " + entry));
+    /** The report of the pack that declared a type, or the shared one for a type of the game's own. */
+    public static GapReport gapsOf(EntityType<?> type) {
+        return REPORTS.getOrDefault(type, GapReport.SHARED);
     }
 
     /**
@@ -279,11 +184,12 @@ public final class AddonEntities {
         Map<BedrockPack, at.ioexception.mcaddon.bedrock.BedrockAssets> clips = new java.util.HashMap<>();
         List<EntityType<?>> types = new ArrayList<>();
         for (Declared declared : declared(set.packs())) {
-            EntityType<AddonEntity> type = declared.register();
+            EntityType<AddonEntity> type = declared.pack().gaps().during(declared::register);
             if (type == null) continue;
 
             ServerEntityDefinition definition = declared.definition();
-            bind(type, definition, set.namespaceOf(declared.pack()), EntitySounds.of(sounds, definition.identifier()),
+            bind(type, definition, declared.pack().gaps(), set.namespaceOf(declared.pack()),
+                EntitySounds.of(sounds, definition.identifier()),
                 definition.script().isEmpty() ? null : clips.computeIfAbsent(declared.pack(),
                     at.ioexception.mcaddon.bedrock.BedrockAssets::readBehaviour),
                 readTrades(declared.pack(), definition));
@@ -359,13 +265,13 @@ public final class AddonEntities {
             EntityType<?> existing = BY_IDENTIFIER.get(definition.identifier());
             if (existing != null) return (EntityType<AddonEntity>) existing;
             if (BuiltInRegistries.ENTITY_TYPE.containsKey(id)) {
-                reportOverride(definition);
+                reportOverride(definition, pack.gaps());
                 return null;
             }
 
             EntityType<AddonEntity> type = Platform.buildEntityType(EntityType.Builder.<AddonEntity>of(
                 siphoned() ? SiphonedEntity::new : AddonEntity::new, population).sized(width(), height()), id);
-            count(definition);
+            count(definition, pack.gaps());
             Registry.register(BuiltInRegistries.ENTITY_TYPE, id, type);
             AddonRegistry.built(shape());
             return type;
@@ -376,12 +282,14 @@ public final class AddonEntities {
      * Binds a registered type to what a pack says about it, replacing what an earlier set said. A
      * null part is one this pack does not state, so the type is left without it.
      */
-    private static void bind(EntityType<AddonEntity> type, ServerEntityDefinition definition, String namespace,
+    private static void bind(EntityType<AddonEntity> type, ServerEntityDefinition definition, GapReport gaps,
+        String namespace,
         EntitySounds noises, at.ioexception.mcaddon.bedrock.BedrockAssets clips, Map<String, TradeTable> trades) {
         DEFINITIONS.put(type, definition);
         BY_IDENTIFIER.put(definition.identifier(), type);
         CLIPS.remove(type);
         NAMESPACES.remove(type);
+        REPORTS.put(type, gaps);
         SOUNDS.remove(type);
         TRADES.remove(type);
         if (clips != null) CLIPS.put(type, clips);
@@ -421,12 +329,12 @@ public final class AddonEntities {
      * consulted. The six components Bedrock reads on the player and nowhere else are the exception:
      * `PlayerDefinition` takes them here, because here is the only place they can arrive.
      */
-    private static void reportOverride(ServerEntityDefinition definition) {
+    private static void reportOverride(ServerEntityDefinition definition, GapReport gaps) {
         PlayerDefinition player = PlayerDefinition.tryFrom(definition);
         if (player != null) player.install();
         // A set activated again binds the player again and has nothing new to report.
         if (!OVERRIDES.add(definition.identifier())) return;
-        if (player != null) player.unread().forEach(AddonEntities::unsupported);
+        if (player != null) player.unread().forEach(gaps::unsupported);
         Set<String> taken = player == null ? Set.of() : player.taken();
 
         java.util.stream.Stream.concat(
@@ -434,7 +342,7 @@ public final class AddonEntities {
                 definition.componentGroups().values().stream()
                     .flatMap(group -> group.keySet().stream()))
             .filter(component -> !taken.contains(component))
-            .forEach(AddonEntities::unsupported);
+            .forEach(gaps::unsupported);
     }
 
     /** Whether this mod does anything about a component, wherever the component was met. */
@@ -459,26 +367,26 @@ public final class AddonEntities {
      * component group counts too: a pack switches those on at runtime and its contents are as real
      * as the ones declared at the top.
      */
-    private static void count(ServerEntityDefinition definition) {
-        definition.components().forEach(AddonEntities::count);
+    private static void count(ServerEntityDefinition definition, GapReport gaps) {
+        definition.components().forEach((component, body) -> count(component, body, gaps));
         for (JsonObject group : definition.componentGroups().values()) {
             for (Map.Entry<String, com.google.gson.JsonElement> component : group.entrySet()) {
                 if (component.getValue().isJsonObject()) {
-                    count(component.getKey(), component.getValue().getAsJsonObject());
+                    count(component.getKey(), component.getValue().getAsJsonObject(), gaps);
                 } else if (!IMPLEMENTED.contains(component.getKey())) {
-                    unsupported(component.getKey());
+                    gaps.unsupported(component.getKey());
                 }
             }
         }
     }
 
-    private static void count(String component, JsonObject body) {
+    private static void count(String component, JsonObject body, GapReport gaps) {
         if (!IMPLEMENTED.contains(component)) {
-            unsupported(component);
+            gaps.unsupported(component);
             return;
         }
         for (String field : UNREAD_FIELDS.getOrDefault(component, Set.of())) {
-            if (carries(body, field)) unsupported(component + " " + field);
+            if (carries(body, field)) gaps.unsupported(component + " " + field);
         }
     }
 

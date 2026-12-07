@@ -2,9 +2,9 @@ package at.ioexception.mcaddon.block;
 
 import at.ioexception.mcaddon.bedrock.ClientBlockDefinition;
 import at.ioexception.mcaddon.bedrock.behaviour.BlockDefinition;
+import at.ioexception.mcaddon.pack.GapReport;
 import at.ioexception.mcaddon.platform.Platform;
 import at.ioexception.mcaddon.registry.AddonBlocks;
-import at.ioexception.mcaddon.registry.AddonEntities;
 import at.ioexception.mcaddon.server.BlockEvents;
 import at.ioexception.mcaddon.util.Json;
 import com.google.gson.JsonArray;
@@ -267,7 +267,7 @@ public record BlockComponents(VoxelShape collision, VoxelShape selection, int li
         if (shape == null) return null;
 
         Support support = Support.of(shape);
-        if (support == null) AddonEntities.unsupported("minecraft:support " + shape);
+        if (support == null) GapReport.current().unsupported("minecraft:support " + shape);
         return support;
     }
 
@@ -296,7 +296,7 @@ public record BlockComponents(VoxelShape collision, VoxelShape selection, int li
 
             for (String field : List.of("on_liquid_touches", "stops_liquid_flowing_from_direction",
                 "use_liquid_clipping")) {
-                if (rule.has(field)) AddonEntities.unsupported("minecraft:liquid_detection " + field);
+                if (rule.has(field)) GapReport.current().unsupported("minecraft:liquid_detection " + field);
             }
             if (flag(rule, "can_contain_liquid", null)) return true;
         }
@@ -311,7 +311,7 @@ public record BlockComponents(VoxelShape collision, VoxelShape selection, int li
      */
     private static boolean breaksWithoutParticles(JsonObject components) {
         if (object(components, "minecraft:destruction_particles").has("tint_method")) {
-            AddonEntities.unsupported("minecraft:destruction_particles tint_method");
+            GapReport.current().unsupported("minecraft:destruction_particles tint_method");
         }
         return components.has("minecraft:destruction_particles")
             && number(components, "minecraft:destruction_particles", "particle_count", 100) == 0;
@@ -324,7 +324,7 @@ public record BlockComponents(VoxelShape collision, VoxelShape selection, int li
         List<Direction> connected = directions(producer.get("connected_faces"));
         String strong = text(components, "minecraft:redstone_producer", "strongly_powered_face");
         if (producer.has("transform_relative")) {
-            AddonEntities.unsupported("minecraft:redstone_producer transform_relative");
+            GapReport.current().unsupported("minecraft:redstone_producer transform_relative");
         }
         return new Redstone(
             (int) number(components, "minecraft:redstone_producer", "power", 0),
@@ -355,7 +355,7 @@ public record BlockComponents(VoxelShape collision, VoxelShape selection, int li
             } else if (element.isJsonObject() && element.getAsJsonObject().has("name")) {
                 names.add(qualified(Json.text(element.getAsJsonObject(), "name", "")));
             } else {
-                AddonEntities.unsupported("minecraft:placement_filter block tags");
+                GapReport.current().unsupported("minecraft:placement_filter block tags");
             }
         }
         return List.copyOf(names);
@@ -395,7 +395,7 @@ public record BlockComponents(VoxelShape collision, VoxelShape selection, int li
         boolean conductor = flag(components, "minecraft:redstone_conductivity", "redstone_conductor")
             || flag(components, "minecraft:redstone_consumer", "propagates_power");
         if (object(components, "minecraft:redstone_consumer").has("min_power")) {
-            AddonEntities.unsupported("minecraft:redstone_consumer min_power");
+            GapReport.current().unsupported("minecraft:redstone_consumer min_power");
         }
 
         BlockBehaviour.Properties properties = BlockBehaviour.Properties.of()
@@ -471,7 +471,7 @@ public record BlockComponents(VoxelShape collision, VoxelShape selection, int li
             default -> {
                 // Bedrock's `snowlogging` puts snow inside the block's own space, which Java keeps
                 // as a block of its own standing on top and has no second occupant for.
-                AddonEntities.unsupported("minecraft:precipitation_interactions " + behaviour);
+                GapReport.current().unsupported("minecraft:precipitation_interactions " + behaviour);
                 yield properties;
             }
         };

@@ -1,7 +1,7 @@
 package at.ioexception.mcaddon.bedrock.behaviour;
 
+import at.ioexception.mcaddon.pack.GapReport;
 import at.ioexception.mcaddon.platform.Platform;
-import at.ioexception.mcaddon.registry.AddonEntities;
 import com.google.gson.JsonElement;
 import net.minecraft.core.HolderLookup;
 import net.minecraft.core.registries.Registries;
@@ -112,7 +112,7 @@ public enum DamageCause {
         DamageCause named = Arrays.stream(values())
             .filter(cause -> cause.name().replace("_", "").equalsIgnoreCase(folded))
             .findFirst().orElse(null);
-        if (named == null) AddonEntities.unsupported("damage cause " + name);
+        if (named == null) GapReport.current().unsupported("damage cause " + name);
         return named;
     }
 
