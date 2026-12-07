@@ -70,16 +70,18 @@ public record FeatureDefinition(String identifier, String type, JsonObject body)
         "minecraft:scan_surface", "scan_surface_feature");
 
     public static List<FeatureDefinition> readAll(BedrockPack pack) {
-        List<FeatureDefinition> features = new ArrayList<>();
-        for (Path file : pack.list("features", ".json")) {
-            try {
-                FeatureDefinition feature = read(Json.parseObject(file));
-                if (feature != null) features.add(feature);
-            } catch (IOException | RuntimeException error) {
-                McAddon.LOGGER.warn("Could not read {}: {}", file.getFileName(), error.toString());
+        return pack.parsed(FeatureDefinition.class.getName(), () -> {
+            List<FeatureDefinition> features = new ArrayList<>();
+            for (Path file : pack.list("features", ".json")) {
+                try {
+                    FeatureDefinition feature = read(Json.parseObject(file));
+                    if (feature != null) features.add(feature);
+                } catch (IOException | RuntimeException error) {
+                    McAddon.LOGGER.warn("Could not read {}: {}", file.getFileName(), error.toString());
+                }
             }
-        }
-        return features;
+            return List.copyOf(features);
+        });
     }
 
     /**

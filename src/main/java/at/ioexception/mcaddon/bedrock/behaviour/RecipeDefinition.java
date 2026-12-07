@@ -163,16 +163,18 @@ public record RecipeDefinition(String identifier, Kind kind, List<String> patter
         Kind.BREWING_CONTAINER, "minecraft:recipe_brewing_container");
 
     public static List<RecipeDefinition> readAll(BedrockPack pack) {
-        List<RecipeDefinition> recipes = new ArrayList<>();
-        for (Path file : pack.list("recipes", ".json")) {
-            try {
-                RecipeDefinition recipe = read(Json.parseObject(file));
-                if (recipe != null) recipes.add(recipe);
-            } catch (IOException | RuntimeException error) {
-                McAddon.LOGGER.warn("Could not read {}: {}", file.getFileName(), error.toString());
+        return pack.parsed(RecipeDefinition.class.getName(), () -> {
+            List<RecipeDefinition> recipes = new ArrayList<>();
+            for (Path file : pack.list("recipes", ".json")) {
+                try {
+                    RecipeDefinition recipe = read(Json.parseObject(file));
+                    if (recipe != null) recipes.add(recipe);
+                } catch (IOException | RuntimeException error) {
+                    McAddon.LOGGER.warn("Could not read {}: {}", file.getFileName(), error.toString());
+                }
             }
-        }
-        return recipes;
+            return List.copyOf(recipes);
+        });
     }
 
     private static RecipeDefinition read(JsonObject root) {

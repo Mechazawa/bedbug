@@ -4489,6 +4489,21 @@ pack it came from, because two add-ons can name a geometry the same thing.
 is missing, a command that does not parse: each is counted and shown, never thrown and never
 silently dropped.
 
+**A pack is parsed once per load, so each gap is counted once.** Most readers report what a pack
+asks for and does not get as they parse. The converter, the registries, the conflict check, every
+activation and the client all read the same `BedrockPack`, so a reader that more than one of them
+calls parses through `BedrockPack.parsed(kind, parse)`, which keeps the first result for the life of
+that pack object and hands it to every later caller. Those readers are the item, recipe, block,
+biome, feature, feature rule, entity and spawn rule definitions, the item catalog, each trade table
+by its path, `blocks.json`, the particles, `sounds.json`'s entity entries, `BedrockAssets` (both
+halves) and the lighting and atmosphere collections. A memoised result is unmodifiable, because the
+callers share it. A pack read again from disk is a new `BedrockPack` and a new load, which counts its
+gaps again. `EntitySounds.readChanged` asks `MojangCopy` on each call, so a test marking an entry as
+Mojang's still sees the mark. A reader that only the conversion calls (loot tables, dimensions,
+textures) parses once anyway and keeps nothing. `AddonGameTests.aLoadCountsEachGapOnce` loads a copy
+of the test pack twice, converting and then cached, and registers it again, counting the
+`minecraft:connection` trait `tp:pillar` carries, which is reported.
+
 **A unit is named where a number crosses.** Bedrock counts in seconds, blocks a second and whole
 blocks; Java counts in ticks, blocks a tick and, inside a model, sixteenths. Both sides of every one
 of those is a plain decimal, so a conversion that is missing or applied once too often costs no error

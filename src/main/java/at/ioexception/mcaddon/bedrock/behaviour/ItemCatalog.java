@@ -30,26 +30,28 @@ import java.util.Map;
 public record ItemCatalog(Map<String, String> categoryOf, List<String> order) {
     /** Every catalog the pack ships, folded into one. */
     public static ItemCatalog readAll(BedrockPack pack) {
-        Map<String, String> categoryOf = new LinkedHashMap<>();
-        List<String> order = new ArrayList<>();
+        return pack.parsed(ItemCatalog.class.getName(), () -> {
+            Map<String, String> categoryOf = new LinkedHashMap<>();
+            List<String> order = new ArrayList<>();
 
-        for (Path file : pack.list("item_catalog", ".json")) {
-            try {
-                read(Json.parseObject(file), categoryOf, order);
-            } catch (IOException | RuntimeException error) {
-                McAddon.LOGGER.warn("Could not read {}: {}", file.getFileName(), error.toString());
-            }
-        }
-        for (String directory : List.of("items", "blocks")) {
-            for (Path file : pack.list(directory, ".json")) {
+            for (Path file : pack.list("item_catalog", ".json")) {
                 try {
-                    readMenuCategory(Json.parseObject(file), categoryOf);
+                    read(Json.parseObject(file), categoryOf, order);
                 } catch (IOException | RuntimeException error) {
                     McAddon.LOGGER.warn("Could not read {}: {}", file.getFileName(), error.toString());
                 }
             }
-        }
-        return new ItemCatalog(Map.copyOf(categoryOf), List.copyOf(order));
+            for (String directory : List.of("items", "blocks")) {
+                for (Path file : pack.list(directory, ".json")) {
+                    try {
+                        readMenuCategory(Json.parseObject(file), categoryOf);
+                    } catch (IOException | RuntimeException error) {
+                        McAddon.LOGGER.warn("Could not read {}: {}", file.getFileName(), error.toString());
+                    }
+                }
+            }
+            return new ItemCatalog(Map.copyOf(categoryOf), List.copyOf(order));
+        });
     }
 
     /**

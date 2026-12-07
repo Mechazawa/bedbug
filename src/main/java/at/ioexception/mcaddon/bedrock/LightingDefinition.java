@@ -9,6 +9,7 @@ import com.google.gson.JsonObject;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -85,43 +86,27 @@ public record LightingDefinition(String identifier, Keyframes ambientColour, Key
 
     /** Every lighting settings collection the resource pack ships, by identifier. */
     public static Map<String, LightingDefinition> readAll(BedrockPack pack) {
-        Map<String, LightingDefinition> found = new LinkedHashMap<>();
+        return pack.parsed(LightingDefinition.class.getName(), () -> {
+            Map<String, LightingDefinition> found = new LinkedHashMap<>();
 
-        for (Path file : pack.list("lighting", ".json")) {
-            try {
-                JsonObject root = Json.parseObject(file);
-                if (copiesMojang(root)) continue;
-                LightingDefinition lighting = tryFrom(root);
-                if (lighting == null) continue;
-                report(root.getAsJsonObject("minecraft:lighting_settings"));
-                if (!lighting.wholeWorld() && lighting.carriesMoreThanAFlash()) {
-                    AddonEntities.unsupported(
-                        "lighting one biome names, which Java gives a dimension");
+            for (Path file : pack.list("lighting", ".json")) {
+                try {
+                    JsonObject root = Json.parseObject(file);
+                    if (copiesMojang(root)) continue;
+                    LightingDefinition lighting = tryFrom(root);
+                    if (lighting == null) continue;
+                    report(root.getAsJsonObject("minecraft:lighting_settings"));
+                    if (!lighting.wholeWorld() && lighting.carriesMoreThanAFlash()) {
+                        AddonEntities.unsupported(
+                            "lighting one biome names, which Java gives a dimension");
+                    }
+                    found.put(lighting.identifier(), lighting);
+                } catch (IOException | RuntimeException error) {
+                    McAddon.LOGGER.warn("Could not read {}: {}", file.getFileName(), error.toString());
                 }
-                found.put(lighting.identifier(), lighting);
-            } catch (IOException | RuntimeException error) {
-                McAddon.LOGGER.warn("Could not read {}: {}", file.getFileName(), error.toString());
             }
-        }
-        return found;
-    }
-
-    /**
-     * Every collection the resource pack ships, read for the client without reporting anything: the
-     * conversion already named what the files drop.
-     */
-    public static Map<String, LightingDefinition> collections(BedrockPack pack) {
-        Map<String, LightingDefinition> found = new LinkedHashMap<>();
-        for (Path file : pack.list("lighting", ".json")) {
-            try {
-                JsonObject root = Json.parseObject(file);
-                LightingDefinition lighting = copiesMojang(root) ? null : tryFrom(root);
-                if (lighting != null) found.put(lighting.identifier(), lighting);
-            } catch (IOException | RuntimeException error) {
-                McAddon.LOGGER.warn("Could not read {}: {}", file.getFileName(), error.toString());
-            }
-        }
-        return found;
+            return Collections.unmodifiableMap(found);
+        });
     }
 
     /**

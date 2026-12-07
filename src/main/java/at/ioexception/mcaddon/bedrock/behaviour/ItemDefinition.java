@@ -25,16 +25,18 @@ public record ItemDefinition(String identifier, String iconKey, String displayNa
     int maxStackSize, Map<String, JsonObject> components) {
 
     public static List<ItemDefinition> readAll(BedrockPack pack) {
-        List<ItemDefinition> items = new ArrayList<>();
-        for (Path file : pack.list("items", ".json")) {
-            try {
-                ItemDefinition item = read(Json.parseObject(file));
-                if (item != null) items.add(item);
-            } catch (IOException | RuntimeException error) {
-                McAddon.LOGGER.warn("Could not read {}: {}", file.getFileName(), error.toString());
+        return pack.parsed(ItemDefinition.class.getName(), () -> {
+            List<ItemDefinition> items = new ArrayList<>();
+            for (Path file : pack.list("items", ".json")) {
+                try {
+                    ItemDefinition item = read(Json.parseObject(file));
+                    if (item != null) items.add(item);
+                } catch (IOException | RuntimeException error) {
+                    McAddon.LOGGER.warn("Could not read {}: {}", file.getFileName(), error.toString());
+                }
             }
-        }
-        return items;
+            return List.copyOf(items);
+        });
     }
 
     private static ItemDefinition read(JsonObject root) {

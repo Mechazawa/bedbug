@@ -60,16 +60,18 @@ public record BiomeDefinition(String identifier, List<String> tags,
 
 
     public static List<BiomeDefinition> readAll(BedrockPack pack) {
-        List<BiomeDefinition> biomes = new ArrayList<>();
-        for (Path file : pack.list("biomes", ".json")) {
-            try {
-                BiomeDefinition biome = read(Json.parseObject(file));
-                if (biome != null) biomes.add(biome);
-            } catch (IOException | RuntimeException error) {
-                McAddon.LOGGER.warn("Could not read {}: {}", file.getFileName(), error.toString());
+        return pack.parsed(BiomeDefinition.class.getName(), () -> {
+            List<BiomeDefinition> biomes = new ArrayList<>();
+            for (Path file : pack.list("biomes", ".json")) {
+                try {
+                    BiomeDefinition biome = read(Json.parseObject(file));
+                    if (biome != null) biomes.add(biome);
+                } catch (IOException | RuntimeException error) {
+                    McAddon.LOGGER.warn("Could not read {}: {}", file.getFileName(), error.toString());
+                }
             }
-        }
-        return biomes;
+            return List.copyOf(biomes);
+        });
     }
 
     private static BiomeDefinition read(JsonObject root) {

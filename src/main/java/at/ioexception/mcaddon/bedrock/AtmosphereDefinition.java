@@ -8,6 +8,7 @@ import com.google.gson.JsonObject;
 
 import java.io.IOException;
 import java.nio.file.Path;
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -68,39 +69,23 @@ public record AtmosphereDefinition(String identifier, Keyframes zenithColour,
 
     /** Every atmospheric settings collection the resource pack ships, by identifier. */
     public static Map<String, AtmosphereDefinition> readAll(BedrockPack pack) {
-        Map<String, AtmosphereDefinition> found = new LinkedHashMap<>();
+        return pack.parsed(AtmosphereDefinition.class.getName(), () -> {
+            Map<String, AtmosphereDefinition> found = new LinkedHashMap<>();
 
-        for (Path file : pack.list("atmospherics", ".json")) {
-            try {
-                JsonObject root = Json.parseObject(file);
-                if (copiesMojang(root)) continue;
-                AtmosphereDefinition atmosphere = tryFrom(root);
-                if (atmosphere == null) continue;
-                atmosphere.report(root.getAsJsonObject("minecraft:atmosphere_settings"));
-                found.put(atmosphere.identifier(), atmosphere);
-            } catch (IOException | RuntimeException error) {
-                McAddon.LOGGER.warn("Could not read {}: {}", file.getFileName(), error.toString());
+            for (Path file : pack.list("atmospherics", ".json")) {
+                try {
+                    JsonObject root = Json.parseObject(file);
+                    if (copiesMojang(root)) continue;
+                    AtmosphereDefinition atmosphere = tryFrom(root);
+                    if (atmosphere == null) continue;
+                    atmosphere.report(root.getAsJsonObject("minecraft:atmosphere_settings"));
+                    found.put(atmosphere.identifier(), atmosphere);
+                } catch (IOException | RuntimeException error) {
+                    McAddon.LOGGER.warn("Could not read {}: {}", file.getFileName(), error.toString());
+                }
             }
-        }
-        return found;
-    }
-
-    /**
-     * The same collections read for the client, which names nothing: the conversion already named
-     * what the files drop.
-     */
-    public static Map<String, AtmosphereDefinition> collections(BedrockPack pack) {
-        Map<String, AtmosphereDefinition> found = new LinkedHashMap<>();
-        for (Path file : pack.list("atmospherics", ".json")) {
-            try {
-                JsonObject root = Json.parseObject(file);
-                AtmosphereDefinition atmosphere = copiesMojang(root) ? null : tryFrom(root);
-                if (atmosphere != null) found.put(atmosphere.identifier(), atmosphere);
-            } catch (IOException | RuntimeException error) {
-                McAddon.LOGGER.warn("Could not read {}: {}", file.getFileName(), error.toString());
-            }
-        }
-        return found;
+            return Collections.unmodifiableMap(found);
+        });
     }
 
     /** Names what the file states that nothing draws on this version. */
