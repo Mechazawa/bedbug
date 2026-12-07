@@ -78,6 +78,9 @@ public final class MoveToMatchingBlockGoal extends MoveToBlockGoal {
     /** The search `minecraft:behavior.inspect_bookshelf` spreads over ticks by its `search_count`. */
     private Scan scan;
 
+    /** The waits and the uses of a visit that the two farming goals state. */
+    private Farming farming;
+
     private MoveToMatchingBlockGoal(PathfinderMob mob, JsonObject component,
         Predicate<BlockState> wanted, BiConsumer<ServerLevel, BlockPos> arrival) {
         this(mob, component, wanted, arrival, null, null);
@@ -114,6 +117,7 @@ public final class MoveToMatchingBlockGoal extends MoveToBlockGoal {
         super.stop();
         publish(false);
         if (raid != null) raid.left();
+        if (farming != null) farming.left(mob.level().getGameTime(), mob.getRandom());
         if (settled != null) mob.setPose(Pose.STANDING);
     }
 
@@ -151,7 +155,7 @@ public final class MoveToMatchingBlockGoal extends MoveToBlockGoal {
 
     @Override
     protected int nextStartTick(PathfinderMob mob) {
-        if (samples > 0 || raid != null) return 0;
+        if (samples > 0 || raid != null || farming != null) return 0;
 
         return visit == null ? super.nextStartTick(mob) : reducedTickDelay(Math.max(1, visit.interval()));
     }
@@ -203,13 +207,22 @@ public final class MoveToMatchingBlockGoal extends MoveToBlockGoal {
         if (onLandOnly && (mob.isInLiquid() || !mob.onGround())) return false;
         if (raid != null && !raid.ready(mob.level().getGameTime())) return false;
         if (scan != null) return scan.found();
+        if (farming != null) {
+            long now = mob.level().getGameTime();
+            if (!farming.ready(now, mob.getRandom())) return false;
+
+            boolean found = super.canUse();
+            if (!found) farming.foundNothing(now, mob.getRandom());
+            return found;
+        }
 
         return super.canUse() && (visit == null || mob.getRandom().nextDouble() < visit.chance());
     }
 
     @Override
     public boolean canContinueToUse() {
-        return super.canContinueToUse() && (visit == null || visit.onStayed() == null || stayed < visit.stay());
+        return super.canContinueToUse() && (visit == null || visit.onStayed() == null || stayed < visit.stay())
+            && (farming == null || !farming.spent());
     }
 
     /** A raid walks into the crop itself, where Java's walk stops on top of the block it found. */
@@ -394,15 +407,69 @@ public final class MoveToMatchingBlockGoal extends MoveToBlockGoal {
      * rather than a list of ages per crop.
      */
     public static MoveToMatchingBlockGoal harvest(PathfinderMob mob, JsonObject component) {
-        return new MoveToMatchingBlockGoal(mob, component, MoveToMatchingBlockGoal::ripe,
+        MoveToMatchingBlockGoal goal = new MoveToMatchingBlockGoal(mob, component, MoveToMatchingBlockGoal::ripe,
             (level, at) -> level.destroyBlock(at, true, mob));
+        goal.farming = new Farming(Goals.ticks(component, "max_seconds_before_search", 1),
+            Goals.ticks(component, "search_cooldown_max_seconds", 8),
+            Goals.ticks(component, "seconds_until_new_task", 0.5), 0);
+        return goal;
     }
 
     /** `minecraft:behavior.fertilize_farm_block`, which is bone meal by another name. */
     public static MoveToMatchingBlockGoal fertilize(PathfinderMob mob, JsonObject component) {
-        return new MoveToMatchingBlockGoal(mob, component,
+        MoveToMatchingBlockGoal goal = new MoveToMatchingBlockGoal(mob, component,
             state -> state.getBlock() instanceof BonemealableBlock && !ripe(state),
             (level, at) -> bonemeal(level, at, mob));
+        int cooldown = Goals.ticks(component, "search_cooldown_max_seconds", 8);
+        goal.farming = new Farming(0, cooldown, -1, (int) number(component, "max_fertilizer_usage", 1));
+        return goal;
+    }
+
+    /**
+     * When the two farming goals may search, and how often a visit may use its block.
+     *
+     * The first search comes up to `firstSearch` ticks after the goal is first asked. A search that
+     * finds nothing, and a visit that did no work, wait up to `searchCooldown` ticks before the next.
+     * A visit that worked waits `afterWork` ticks where that is stated and the search cooldown where it
+     * is not. Every wait up to a number is drawn evenly from nothing to that number.
+     */
+    private static final class Farming {
+        private final int firstSearch;
+        private final int searchCooldown;
+        private final int afterWork;
+        private final int mostUses;
+        private long readyAt = -1;
+        private int uses;
+
+        Farming(int firstSearch, int searchCooldown, int afterWork, int mostUses) {
+            this.firstSearch = firstSearch;
+            this.searchCooldown = searchCooldown;
+            this.afterWork = afterWork;
+            this.mostUses = mostUses;
+        }
+
+        boolean ready(long now, net.minecraft.util.RandomSource random) {
+            if (readyAt < 0) readyAt = now + Goals.between(random, 0, firstSearch);
+            return now >= readyAt;
+        }
+
+        void foundNothing(long now, net.minecraft.util.RandomSource random) {
+            readyAt = now + Goals.between(random, 0, searchCooldown);
+        }
+
+        void used() {
+            uses++;
+        }
+
+        /** Whether this visit has used its block as often as the goal allows. */
+        boolean spent() {
+            return mostUses > 0 && uses >= mostUses;
+        }
+
+        void left(long now, net.minecraft.util.RandomSource random) {
+            readyAt = now + (uses > 0 && afterWork >= 0 ? afterWork : Goals.between(random, 0, searchCooldown));
+            uses = 0;
+        }
     }
 
     /**
@@ -450,10 +517,12 @@ public final class MoveToMatchingBlockGoal extends MoveToBlockGoal {
         if (settled != null) mob.setPose(settled);
         if (visit != null && mob instanceof AddonEntity addon) arrive(addon);
         if (arrival == null || !(mob.level() instanceof ServerLevel level)) return;
-        if (raid != null && (!isValidTarget(level, blockPos) || !raid.bites(level.getGameTime()))) return;
+        if (!isValidTarget(level, blockPos) || raid != null && !raid.bites(level.getGameTime())) return;
+        if (farming != null && farming.spent()) return;
 
         arrival.accept(level, blockPos);
         if (raid != null) raid.bitten(level.getGameTime());
+        if (farming != null) farming.used();
     }
 
     private void arrive(AddonEntity addon) {

@@ -1,0 +1,150 @@
+{
+  "format_version": "1.21.0",
+  "minecraft:entity": {
+    "description": {
+      "identifier": "tp:farmhand",
+      "is_spawnable": false,
+      "is_summonable": true,
+      "is_experimental": false
+    },
+    "component_groups": {
+      "tp:farmhand_hasty_harvesting": {
+        "minecraft:behavior.harvest_farm_block": {
+          "priority": 0,
+          "speed_multiplier": 1,
+          "search_range": 3,
+          "search_height": 1,
+          "goal_radius": 1.5,
+          "max_seconds_before_search": 0,
+          "search_cooldown_max_seconds": 0,
+          "seconds_until_new_task": 0
+        }
+      },
+      "tp:farmhand_slow_harvesting": {
+        "minecraft:behavior.harvest_farm_block": {
+          "priority": 0,
+          "speed_multiplier": 1,
+          "search_range": 3,
+          "search_height": 1,
+          "goal_radius": 1.5,
+          "max_seconds_before_search": 1000000,
+          "search_cooldown_max_seconds": 0,
+          "seconds_until_new_task": 0
+        }
+      },
+      "tp:farmhand_resting_harvesting": {
+        "minecraft:behavior.harvest_farm_block": {
+          "priority": 0,
+          "speed_multiplier": 1,
+          "search_range": 3,
+          "search_height": 1,
+          "goal_radius": 1.5,
+          "max_seconds_before_search": 0,
+          "search_cooldown_max_seconds": 0,
+          "seconds_until_new_task": 1000000
+        }
+      },
+      "tp:farmhand_patient_harvesting": {
+        "minecraft:behavior.harvest_farm_block": {
+          "priority": 0,
+          "speed_multiplier": 1,
+          "search_range": 3,
+          "search_height": 1,
+          "goal_radius": 1.5,
+          "max_seconds_before_search": 0,
+          "search_cooldown_max_seconds": 1000000,
+          "seconds_until_new_task": 0
+        }
+      },
+      "tp:farmhand_sparing_fertilizing": {
+        "minecraft:behavior.fertilize_farm_block": {
+          "priority": 0,
+          "speed_multiplier": 1,
+          "search_range": 3,
+          "search_height": 1,
+          "goal_radius": 1.5,
+          "max_fertilizer_usage": 2,
+          "search_cooldown_max_seconds": 1000000
+        }
+      },
+      "tp:farmhand_tireless_fertilizing": {
+        "minecraft:behavior.fertilize_farm_block": {
+          "priority": 0,
+          "speed_multiplier": 1,
+          "search_range": 3,
+          "search_height": 1,
+          "goal_radius": 1.5,
+          "max_fertilizer_usage": 1,
+          "search_cooldown_max_seconds": 0
+        }
+      }
+    },
+    "components": {
+      "minecraft:type_family": {
+        "family": [
+          "tp_farmhand",
+          "mob"
+        ]
+      },
+      "minecraft:collision_box": {
+        "width": 0.6,
+        "height": 1.0
+      },
+      "minecraft:health": {
+        "value": 20,
+        "max": 20
+      },
+      "minecraft:movement": {
+        "value": 0.25
+      },
+      "minecraft:physics": {},
+      "minecraft:movement.basic": {},
+      "minecraft:navigation.walk": {},
+      "minecraft:jump.static": {}
+    },
+    "events": {
+      "tp:farmhand_hasty_harvesting_on": {
+        "add": {
+          "component_groups": [
+            "tp:farmhand_hasty_harvesting"
+          ]
+        }
+      },
+      "tp:farmhand_slow_harvesting_on": {
+        "add": {
+          "component_groups": [
+            "tp:farmhand_slow_harvesting"
+          ]
+        }
+      },
+      "tp:farmhand_resting_harvesting_on": {
+        "add": {
+          "component_groups": [
+            "tp:farmhand_resting_harvesting"
+          ]
+        }
+      },
+      "tp:farmhand_patient_harvesting_on": {
+        "add": {
+          "component_groups": [
+            "tp:farmhand_patient_harvesting"
+          ]
+        }
+      },
+      "tp:farmhand_sparing_fertilizing_on": {
+        "add": {
+          "component_groups": [
+            "tp:farmhand_sparing_fertilizing"
+          ]
+        }
+      },
+      "tp:farmhand_tireless_fertilizing_on": {
+        "add": {
+          "component_groups": [
+            "tp:farmhand_tireless_fertilizing"
+          ]
+        }
+      }
+    }
+  }
+}

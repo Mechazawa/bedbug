@@ -5266,3 +5266,19 @@ glowing copy.
 ## Trail offset
 
 `minecraft:trail` `spawn_offset` is blocks right, up and forward of the entity's feet block, each capped at 16 and turned with the body yaw. Mojang documents the axes (X left/right as -/+, Z backward/forward as -/+, Y below/above) and nothing on the frame, so the turn with the body is decided here. The default is [0, 0, 0], the feet block itself, where a block with a collision shape is refused as Mojang says. `aTrailLeavesItsBlockAtTheOffsetTurnedWithTheBody` reads it back.
+
+## Census reasons: farming and carrying goals
+
+`tp:farmhand` carries one group per field below and `FarmhandGameTests` reads each back. Mojang
+publishes the fields and one line each, so these are decided here:
+
+- `minecraft:behavior.harvest_farm_block` and `fertilize_farm_block` count their waits on the game
+  clock in place of Java's ten to twenty seconds between searches. Each wait "up to" a number is
+  drawn evenly from nothing to it. The harvester's first search waits up to
+  `max_seconds_before_search` from the first time the goal is asked. A search that finds nothing
+  waits up to `search_cooldown_max_seconds`. A visit that reaped waits `seconds_until_new_task`,
+  and one that reaped nothing waits as a failed search does. The fertilizer waits up to its search
+  cooldown after a failed search and after every visit, since Mojang says only "before searching
+  again".
+- `max_fertilizer_usage` counts the bone meal of one visit, one use a tick, and the visit ends once
+  it is spent.
