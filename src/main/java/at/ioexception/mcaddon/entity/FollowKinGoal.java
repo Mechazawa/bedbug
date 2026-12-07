@@ -40,7 +40,7 @@ public final class FollowKinGoal extends Goal {
 
     /** Whether the one worth following is the raid captain rather than the nearest of its kind. */
     private final boolean captain;
-    /** How near the one followed the entity stops, which only a raider's `follow_distance` states. */
+    /** How near the one followed the entity stops, which a raider's or a leader's `follow_distance` states. */
     private final double close;
     /**
      * Who may lead a `minecraft:behavior.follow_target_leader`, which its `leader_filters` decide
@@ -60,12 +60,12 @@ public final class FollowKinGoal extends Goal {
 
         this.mob = mob;
         this.speed = number(component, "speed_multiplier", 1);
-        this.range = captain ? number(component, "within_radius", range) : range;
+        this.range = captain || leading ? number(component, "within_radius", range) : range;
         this.grownOnly = grownOnly;
         this.caravan = caravan ? Filter.entityTypes(component.get("entity_types")) : null;
         this.caravanSize = (int) number(component, "entity_count", 1);
         this.captain = captain;
-        this.close = captain ? number(component, "follow_distance", COMFORTABLE) : COMFORTABLE;
+        this.close = captain || leading ? number(component, "follow_distance", COMFORTABLE) : COMFORTABLE;
         this.leaders = leading && component.has("leader_filters") ? Goals.filter(component, "leader_filters") : null;
         this.searchesAgain = !leading || Goals.flag(component, "always_look_for_leader", false);
         this.searchCooldown = leading ? (int) number(component, "search_cooldown", SEARCH_COOLDOWN) : SEARCH_COOLDOWN;
