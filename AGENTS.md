@@ -329,6 +329,16 @@ These are the checks it runs, and what each one catches:
     players of the tests beside it. A snowball held next door drew `aFloatTemptReachesAndStopsAsFarAsItsPackSays`'s
     drifter away and then calmed it down. Such a test stands high enough that its reach, height
     included, holds no other test's player.
+  - **A weather environment puts back the weather it read off the rain level.** Mojang's
+    `TestEnvironmentDefinition.Weather` records the weather as its batch starts through
+    `isThundering` and `isRaining`, which ask whether the levels are past 0.9 and 0.2, and sets
+    that weather again, for 100000 ticks, as the batch ends. The levels follow the weather by a
+    hundredth a tick. `KeeperGoalGameTests`' rain tests ended with rain falling, so a thunder batch
+    starting straight after read the fading rain as the weather before it and left rain falling
+    over every batch after it. `anEntityUnderTheSkyWalksInUnderARoofOnlyAtNightOrInRain` then saw
+    rain by day and its brute went in. The batches run in an order that changes every run, so this
+    failed about one run in eight. A test that sets rain stops it and sets both levels to nothing
+    as it ends, and a test that asks about the weather sets the levels it means beside the weather.
 
   The run directory is `versions/<minecraft>/build/run/gameTest/`. No pack content is committed, so
   the two tests that need one succeed when none is loaded; dropping a `.mcaddon` into that
@@ -3925,6 +3935,11 @@ publishes nothing on, decided here:
 about the day runs in the mod's own `mcaddon:gametest/daytime` environment, a `clock_time` of 1000,
 and a goal asks the clock. The environment puts those tests in a batch of their own: a test in the
 default batches that sets night, such as the sleep tests, otherwise turned the sky dark under them.
+So every test that changes the clock or the weather runs in an environment that gives it a batch of
+its own: `shelter` (the walk in under a roof), `sleep` (the three `NapperGameTests` that take turns
+through `setupTicks`), `sleep_query` (`aSleepingMobReportsItIsSleeping`), `clear_sky` (the two rain
+workers, also in turn) and `thunder`. `shelter`, `sleep` and `sleep_query` are a `clock_time` of 1000, which sets the
+clock back as the batch ends and leaves the weather alone.
 
 **The game test world has more than one biome.** On 26.3 the rain tests stood in a desert, where no
 rain falls, so a test whose answer depends on the biome runs `fillbiome` over its area first.

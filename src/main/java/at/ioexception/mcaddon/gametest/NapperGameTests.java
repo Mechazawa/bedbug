@@ -43,6 +43,8 @@ public final class NapperGameTests {
 
     private static final String DAY = "time set day";
 
+    private static final String SLEEP = "mcaddon:gametest/sleep";
+
     /** Past Java's check cadence, which looks at a goal that is not running on every second tick. */
     private static final int SLACK = 6;
 
@@ -57,9 +59,10 @@ public final class NapperGameTests {
      * `can_sleep_while_riding`, and `cooldown_time` keeps a second night from being slept at once.
      *
      * The clock is shared by every test running beside this one, so the phases of one night and
-     * day live in a single test that sets the time on every tick of its own window.
+     * day live in a single test that sets the time on every tick of its own window. The three run
+     * in an environment of their own, which keeps every other test out of their batch.
      */
-    @GameTest(structure = "fabric-gametest-api-v1:empty", maxTicks = 140)
+    @GameTest(structure = "fabric-gametest-api-v1:empty", maxTicks = 140, environment = SLEEP)
     public void aSleepingGoalFollowsTheNightAndItsFields(GameTestHelper helper) {
         AddonEntity first = napper(helper, "tp:napper_make_sitting", STAND);
         AddonEntity last = napper(helper, "tp:napper_make_sitting", STAND.east(3));
@@ -124,7 +127,8 @@ public final class NapperGameTests {
     private static final int SECOND_NIGHT_FROM = 80;
 
     /** The entity walks to its bed at `speed_multiplier`, so a faster one is asleep first. */
-    @GameTest(structure = "fabric-gametest-api-v1:empty", maxTicks = 400, setupTicks = SECOND_WINDOW)
+    @GameTest(structure = "fabric-gametest-api-v1:empty", maxTicks = 400, setupTicks = SECOND_WINDOW,
+        environment = SLEEP)
     public void aSleeperWalksToItsBedAtItsSpeed(GameTestHelper helper) {
         AddonEntity slow = napper(helper, "tp:napper_make_sleeping_slow", STAND);
         AddonEntity fast = napper(helper, "tp:napper_make_sleeping_fast", STAND.south(3));
@@ -156,7 +160,8 @@ public final class NapperGameTests {
     }
 
     /** After a failed attempt (here, no bed) the goal waits `timeout_cooldown` before it looks again. */
-    @GameTest(structure = "fabric-gametest-api-v1:empty", maxTicks = 200, setupTicks = FIRST_WINDOW)
+    @GameTest(structure = "fabric-gametest-api-v1:empty", maxTicks = 200, setupTicks = FIRST_WINDOW,
+        environment = SLEEP)
     public void aSleeperWaitsOutItsTimeoutCooldownAfterAFailedAttempt(GameTestHelper helper) {
         AddonEntity patient = napper(helper, "tp:napper_make_sleeping_patient", STAND);
         if (patient == null) {
