@@ -23,7 +23,8 @@ import java.util.EnumSet;
  * entity id, which is enough to build one and aim it. It leaves from `owner_anchor` on the shooter,
  * moved by `owner_offset`, toward `target_anchor` on the target moved by `target_offset`, each anchor
  * numbered as a projectile's own: the feet, the eyes or the middle of the box. The entity starts only
- * at a target inside its `ranged_fov`, measured across the ground from where its head faces.
+ * at a target inside its `ranged_fov`, measured across the ground from where its head faces, and
+ * turns its head at most `max_head_rotation_y` and `max_head_rotation_x` degrees a tick towards it.
  */
 public final class FireAtTargetGoal extends Goal {
     private final AddonEntity mob;
@@ -39,6 +40,8 @@ public final class FireAtTargetGoal extends Goal {
     private final int targetAnchor;
     private final Vec3 targetOffset;
     private final double halfFieldOfView;
+    private final float headTurn;
+    private final float pitchTurn;
     private int held;
     private int readyAt;
     private boolean fired;
@@ -57,6 +60,8 @@ public final class FireAtTargetGoal extends Goal {
         this.targetAnchor = (int) Goals.number(component, "target_anchor", 2);
         this.targetOffset = offset(component, "target_offset");
         this.halfFieldOfView = Goals.number(component, "ranged_fov", 90) / 2;
+        this.headTurn = (float) Goals.number(component, "max_head_rotation_y", 30);
+        this.pitchTurn = (float) Goals.number(component, "max_head_rotation_x", 30);
         setFlags(EnumSet.of(Goal.Flag.LOOK));
     }
 
@@ -91,7 +96,7 @@ public final class FireAtTargetGoal extends Goal {
         LivingEntity target = mob.getTarget();
         if (target == null) return;
 
-        mob.getLookControl().setLookAt(target, 30f, 30f);
+        mob.getLookControl().setLookAt(target, headTurn, pitchTurn);
         if (++held < preShoot || fired) return;
 
         fired = true;

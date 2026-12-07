@@ -24,6 +24,8 @@
       "at.ioexception.mcaddon.gametest.PhysicsGameTests",
       "at.ioexception.mcaddon.gametest.RoverGameTests",
       "at.ioexception.mcaddon.gametest.ShirkerGameTests",
+      "at.ioexception.mcaddon.gametest.StrikerGameTests",
+      "at.ioexception.mcaddon.gametest.HunterGameTests",
       "at.ioexception.mcaddon.gametest.SpawnRuleGameTests",
       "at.ioexception.mcaddon.gametest.DriftGoalGameTests",
       "at.ioexception.mcaddon.gametest.KeeperGoalGameTests",

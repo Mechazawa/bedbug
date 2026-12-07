@@ -27,7 +27,11 @@ public final class OwnerTargetGoal extends Goal {
     private final String startEvent;
     private final String aggroSound;
     private final Filter allowed;
+    private final int intervalTicks;
+    private final int forgetTicks;
     private LivingEntity found;
+    private int nextDefenceAt;
+    private int lastSeenAt;
 
     private OwnerTargetGoal(AddonEntity mob, JsonObject component, boolean avenging,
         boolean defending) {
@@ -44,6 +48,8 @@ public final class OwnerTargetGoal extends Goal {
         this.mustSee = defending && Goals.flag(component, "must_see", false);
         this.startEvent = defending ? Goals.event(component, "on_defend_start") : null;
         this.aggroSound = defending ? Goals.text(component, "aggro_sound") : null;
+        this.intervalTicks = defending ? Goals.ticks(component, "attack_interval", 0) : 0;
+        this.forgetTicks = defending ? Goals.ticks(component, "must_see_forget_duration", 3) : 0;
         this.allowed = Filter.entityTypes(component.get("entity_types"));
         setFlags(EnumSet.of(Goal.Flag.TARGET));
     }
@@ -70,6 +76,8 @@ public final class OwnerTargetGoal extends Goal {
 
     @Override
     public boolean canUse() {
+        if (mob.tickCount < nextDefenceAt) return false;
+
         // Defending reaches whoever `minecraft:trust` has added as well as the one owner, which is
         // what lets a pack's entity take the side of any of several players.
         LivingEntity owner = defending ? mob.guarded(withinRadius) : mob.getOwner();
@@ -86,6 +94,8 @@ public final class OwnerTargetGoal extends Goal {
 
     @Override
     public void start() {
+        nextDefenceAt = mob.tickCount + intervalTicks;
+        lastSeenAt = mob.tickCount;
         mob.setTarget(found);
         mob.makeNoise(aggroSound);
         if (startEvent != null) {
@@ -107,10 +117,21 @@ public final class OwnerTargetGoal extends Goal {
 
     private static final int AGGRO_ODDS = 60;
 
+    /** With `must_see`, a target out of sight for `must_see_forget_duration` is given up. */
     @Override
     public boolean canContinueToUse() {
         LivingEntity target = mob.getTarget();
-        return target != null && target.isAlive();
+        if (target == null || !target.isAlive()) return false;
+        if (!mustSee || mob.getSensing().hasLineOfSight(target)) {
+            lastSeenAt = mob.tickCount;
+            return true;
+        }
+        return mob.tickCount - lastSeenAt <= forgetTicks;
+    }
+
+    @Override
+    public void stop() {
+        mob.setTarget(null);
     }
 
     /**

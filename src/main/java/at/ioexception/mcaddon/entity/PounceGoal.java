@@ -5,6 +5,7 @@ import at.ioexception.mcaddon.server.ServerHooks;
 import com.google.gson.JsonObject;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.goal.Goal;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.Vec3;
 
 import java.util.EnumSet;
@@ -21,6 +22,7 @@ import java.util.EnumSet;
 public final class PounceGoal extends Goal {
     private final AddonEntity mob;
     private final double stalkSpeed;
+    private final boolean persistsOnPlayers;
     private final double stalkRange;
     private final double pounceRange;
     private final double strikeRange;
@@ -38,6 +40,7 @@ public final class PounceGoal extends Goal {
     public PounceGoal(AddonEntity mob, JsonObject goal) {
         this.mob = mob;
         this.stalkSpeed = Goals.number(goal, "stalk_speed", 1.2);
+        this.persistsOnPlayers = Goals.flag(goal, "set_persistent", false);
         this.stalkRange = Goals.number(goal, "max_stalk_dist", 10);
         this.pounceRange = Goals.number(goal, "pounce_max_dist", 5);
         this.strikeRange = Goals.number(goal, "strike_dist", 2);
@@ -66,6 +69,7 @@ public final class PounceGoal extends Goal {
     @Override
     public void start() {
         interested = 0;
+        if (persistsOnPlayers && target instanceof Player) mob.setPersistenceRequired();
     }
 
     @Override

@@ -37,6 +37,12 @@
           "item_thrown": "tp:keeper.thrown"
         }
       },
+      "tp:striker": {
+        "events": {
+          "roar": "tp:striker.roar",
+          "charge": "tp:striker.charge"
+        }
+      },
       "tp:rover": {
         "events": {
           "retreat": "tp:rover.retreat",

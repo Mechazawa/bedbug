@@ -5307,3 +5307,80 @@ glowing copy.
 ## Trail offset
 
 `minecraft:trail` `spawn_offset` is blocks right, up and forward of the entity's feet block, each capped at 16 and turned with the body yaw. Mojang documents the axes (X left/right as -/+, Z backward/forward as -/+, Y below/above) and nothing on the frame, so the turn with the body is decided here. The default is [0, 0, 0], the feet block itself, where a block with a collision shape is refused as Mojang says. `aTrailLeavesItsBlockAtTheOffsetTurnedWithTheBody` reads it back.
+
+## Census reasons: melee
+
+`tp:striker` carries one group per field below and `StrikerGameTests` reads each back. Mojang's
+melee goals (`melee_attack`, `melee_box_attack`, `delayed_attack`, `stomp_attack` and
+`use_kinetic_weapon`) share one base definition, which `entity/MeleeBase` reads for all five.
+
+- **The chase is Java's `MeleeAttackGoal` with the pack's numbers.** Bedrock's defaults are exactly
+  Java's: a new path every 4 to 10 ticks (`min_path_time` 0.2 and `max_path_time` 0.55 seconds,
+  the top left out as Java's `nextInt(7)` leaves it out), 5 ticks more past 16 blocks
+  (`inner_boundary_time_increase` past `path_inner_boundary`), 10 more past 32 (the outer pair,
+  asked first) and 15 more when no path was found (`path_fail_time_increase`). As in Java, a new
+  path is planned only once the target has moved a block, or at one chance in twenty.
+- `x_max_rotation` and `y_max_head_rotation` are the turns Java's `LookControl.setLookAt` takes: the
+  head's pitch and yaw per tick.
+- **`attack_types` is one entity type identifier**, read the way `AddonEntities.typeOf` reads one.
+  Mojang says only that it defines the entity types the entity attacks, and its documentation's
+  example names `minecraft:sheep`. A goal stating it neither starts nor goes on against anything
+  else; a name no type answers to attacks nothing.
+- `delayed_attack`'s `sound_event` (default `attack.strong`) is a moment of the entity's
+  `sounds.json` entry, made as each swing starts.
+- `use_kinetic_weapon` reads the same base: its charge plans paths on the same timings, its blow
+  needs the target inside `melee_fov`, and a hit passes on fire and raises `on_kill`. Its
+  `track_target` keeps its own default of true, which keeps the goal on while it backs off.
+- **`charge_attack` is Java's vex charge** (`VexChargeGoal`), which states Bedrock's defaults: a
+  start at a seventh a tick (`success_rate`, weighed over the two ticks between asks) beyond two
+  blocks (`min_distance`), aim at the target's eyes, and aiming again inside three
+  (`max_distance`). Mojang's schema says the charge cannot start beyond `max_distance`, so that
+  bounds the start too. `sound_event` (default `charge`) is a moment of the entity's `sounds.json`
+  entry, made as the charge starts. A walking entity's move control lets go of its aim every tick,
+  so the aim is renewed each tick while the target is within `max_distance`.
+- `set_persistent` on `leap_at_target`, `stalk_and_pounce_on_target`, `ranged_attack` and
+  `slime_attack` makes the entity persistent as the goal starts against a player, which is when
+  Mojang's "upon targeting a player" can be seen from inside the goal.
+- `ranged_attack` counts a target as seen only inside `ranged_fov`, measured across the ground from
+  where the head faces, as the other `_fov` fields are. Under `in_range_movement_mode`
+  `follow_target` an entity in range walks on until the target is inside the low end of its
+  range (`attack_radius_min` or `attack_range`), and stops there without backing off; Mojang's
+  "stopping just outside the minimum attack range" names no margin.
+- `slime_attack` turns its body at most `y_max_rotation` and its head's pitch at most
+  `x_max_rotation` degrees a tick, Java's slime's 10 being Bedrock's default. Its
+  `grow_tired_cooldown_time` has a reason in `fields.py`: Java's slime goal starts again in the
+  tick it grows tired.
+- `ram_attack` `baby_knockback_modifier` (default a third) multiplies the knockback a young rammer
+  deals, young being `minecraft:is_baby` or an age under `minecraft:ageable`.
+- `aquatic_charge_attack` `charge_speed_multiplier` is the 1.21.120 schema's spelling, replaced at
+  1.26.0 by an absolute `charge_speed`. It is read only where `charge_speed` is absent, as a multiple
+  of the entity's movement speed at the moment the goal is built: Mojang's nautilus, at a movement
+  of 0.15 and the old default of 10, lands near the 1.2 its later file states.
+
+## Census reasons: targeting
+
+`tp:hunter` carries one group per field and `HunterGameTests` reads each back. Each group names its
+quarry by a tag of its own, so no entity of a neighbouring test is a candidate. A mock player made
+with `makeMockServerPlayerInLevel` reads as creative to `Mob.asValidTarget`, so a test needing a
+player as the target joins one through `KeeperGoalGameTests.Listener`. Decided where Mojang
+publishes nothing:
+
+- `target_sneak_visibility_multiplier` and `target_invisible_multiplier` shrink each entry's
+  `max_dist` for a sneaking or invisible candidate (`TargetSelection.Sight`), the invisible share
+  also scaled by the candidate's armour cover with a floor of a tenth, which is Java's
+  `getVisibilityPercent`. `HuntGoal` turns Java's own shrinking of its range off, so the two do not
+  multiply. Java keeps a floor of two blocks on its range; Bedrock states none, so none is kept.
+  `nearest_prioritized_attackable_target` publishes neither field and takes the same defaults,
+  0.8 and 0.7, which are Java's numbers.
+- `set_persistent` makes the entity persistent as it turns on a player (`Mob.setPersistenceRequired`),
+  which `minecraft:despawn` then respects.
+- `hurt_owner` on `nearest_prioritized_attackable_target` follows its 1.26.30 schema ("will also
+  attack mobs that hurt its owner"): the owner's last attacker (`getLastHurtByMob`, which Java
+  forgets after 100 ticks) is a candidate beside those the entries name, inside the goal's range.
+  `hurt_by_target` reads a field of the same name with its own meaning (`RetaliateGoal`).
+- `defend_trusted_target` `attack_interval` is the seconds after a defence starts before the next
+  may start. `must_see_forget_duration` on it and on `defend_village_target` counts only under
+  `must_see`, as the village schema and Java's `TargetGoal` both say, from the last tick the target
+  was in sight. A goal that ends clears the target, as Java's `TargetGoal.stop` does.
+- `defend_village_target` `persist_time` keeps the attack up that many seconds after the target
+  left `within_radius` or was forgotten.
