@@ -1,5 +1,6 @@
 package at.ioexception.mcaddon.server;
 
+import at.ioexception.mcaddon.pack.GapReport;
 import at.ioexception.mcaddon.platform.Platform;
 import at.ioexception.mcaddon.state.AddonState;
 import com.google.gson.JsonArray;
@@ -91,7 +92,7 @@ public final class AreaSchedules {
         save();
         ready.forEach(waiting -> PackCommand.java("function " + waiting.function()).run(
             server.createCommandSourceStack().withLevel(TickingAreas.levelOf(server, waiting.dimension())),
-            CommandReport.DATA));
+            GapReport.SHARED));
     }
 
     /**

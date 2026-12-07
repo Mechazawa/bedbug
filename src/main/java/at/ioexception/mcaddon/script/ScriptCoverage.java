@@ -1,86 +1,169 @@
 package at.ioexception.mcaddon.script;
 
 import at.ioexception.mcaddon.McAddon;
+import at.ioexception.mcaddon.pack.BedrockPack;
 import at.ioexception.mcaddon.server.CommandReport;
+import org.graalvm.polyglot.Context;
+import org.graalvm.polyglot.PolyglotException;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.concurrent.atomic.AtomicInteger;
+import java.util.regex.Matcher;
+import java.util.regex.Pattern;
 
 /**
- * What a pack asked for that this mod does not do.
+ * What the packs' scripts asked for that this mod does not do, kept per pack.
  *
  * A loader that silently does nothing for half a pack is worse than one that says which half, so
  * every unimplemented script member, every sound a pack names that does not exist and every command
  * that would not parse is counted here and reported rather than thrown.
+ *
+ * Every pack's script shares one copy of each module, so the pack asking is read off the script
+ * stack: the innermost frame whose file sits under a pack's header uuid, the folder `ScriptHost`
+ * loads the pack's scripts into. A gap no such frame leads to is kept apart, under no pack.
  */
 public final class ScriptCoverage implements CommandReport {
-    private final Map<String, AtomicInteger> unsupported = new LinkedHashMap<>();
-    private final Map<String, AtomicInteger> untranslatable = new LinkedHashMap<>();
-    private final Map<String, AtomicInteger> missingSounds = new LinkedHashMap<>();
-    private final Map<String, String> failedCommands = new LinkedHashMap<>();
-    private final Map<String, String> refusedCommands = new LinkedHashMap<>();
+    private static final Pattern PACK_FOLDER = Pattern.compile(
+        "/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})/", Pattern.CASE_INSENSITIVE);
 
-    public void unsupported(String member) {
-        count(unsupported, member);
+    private final List<BedrockPack> packs;
+    private final Map<BedrockPack, Tally> byPack = new LinkedHashMap<>();
+    private final Tally shared = new Tally();
+
+    /** @param packs the packs whose scripts run */
+    public ScriptCoverage(List<BedrockPack> packs) {
+        this.packs = List.copyOf(packs);
     }
 
-    public void missingSound(String sound) {
-        count(missingSounds, sound);
+    public synchronized void unsupported(String member) {
+        caller().unsupported.merge(member, 1, Integer::sum);
     }
 
-    @Override
-    public void untranslatable(String what) {
-        count(untranslatable, what);
-    }
-
-    @Override
-    public void unreadable(String command, String reason) {
-        failedCommands.putIfAbsent(command.split(" ")[0], reason);
+    public synchronized void missingSound(String sound) {
+        caller().missingSounds.merge(sound, 1, Integer::sum);
     }
 
     @Override
-    public void declined(String command, String reason) {
-        refusedCommands.putIfAbsent(command.split(" ")[0], reason);
+    public synchronized void untranslatable(String what) {
+        caller().untranslatable.merge(what, 1, Integer::sum);
     }
 
-    public List<String> report() {
-        List<String> lines = new ArrayList<>();
-        if (!unsupported.isEmpty()) {
-            lines.add("Script members the packs used and this mod does not implement:");
-            unsupported.forEach((member, calls) -> lines.add("    " + member + " x" + calls.get()));
-        }
-        if (!missingSounds.isEmpty()) {
-            lines.add("Sounds the packs played that are not registered:");
-            missingSounds.forEach((sound, plays) -> lines.add("    " + sound + " x" + plays.get()));
-        }
-        if (!untranslatable.isEmpty()) {
-            lines.add("What the packs' commands asked for that this mod cannot translate:");
-            untranslatable.forEach((what, runs) -> lines.add("    " + what + " x" + runs.get()));
-        }
-        if (!failedCommands.isEmpty()) {
-            lines.add("Commands the packs ran that did not parse:");
-            failedCommands.forEach((command, reason) -> lines.add("    " + command + ": " + reason));
-        }
-        if (lines.isEmpty()) lines.add("Everything the packs asked for was implemented.");
+    @Override
+    public synchronized void unreadable(String command, String reason) {
+        caller().failedCommands.putIfAbsent(command.split(" ")[0], reason);
+    }
 
-        // Listed after the verdict rather than among the gaps: a command the game read and then
-        // declined is the game answering, and counting it would make a pack that asks about an
-        // empty chunk read as a pack this mod cannot serve.
-        if (!refusedCommands.isEmpty()) {
-            lines.add("Commands the packs ran that the game declined:");
-            refusedCommands.forEach((command, reason) -> lines.add("    " + command + ": " + reason));
+    @Override
+    public synchronized void declined(String command, String reason) {
+        caller().refusedCommands.putIfAbsent(command.split(" ")[0], reason);
+    }
+
+    /** Every pack's script together, then each pack's own, then what no pack can be held to. */
+    public synchronized List<String> report() {
+        Tally total = new Tally();
+        byPack.values().forEach(total::add);
+        total.add(shared);
+        List<String> lines = new ArrayList<>(total.lines());
+        byPack.forEach((pack, tally) -> {
+            lines.add(pack.displayName() + ":");
+            tally.lines().forEach(line -> lines.add("    " + line));
+        });
+        if (!shared.isEmpty()) {
+            lines.add("Not tied to one pack's script:");
+            shared.lines().forEach(line -> lines.add("    " + line));
         }
         return lines;
+    }
+
+    /** What this pack's script asked for and did not get, or nothing. */
+    public synchronized List<String> report(BedrockPack pack) {
+        Tally tally = byPack.get(pack);
+        return tally == null ? List.of() : tally.lines();
+    }
+
+    /** What no pack's script can be held to, which may have come from any of them. */
+    public synchronized List<String> unattributed() {
+        return shared.isEmpty() ? List.of() : shared.lines();
     }
 
     void logReport() {
         report().forEach(McAddon.LOGGER::info);
     }
 
-    private static void count(Map<String, AtomicInteger> into, String key) {
-        into.computeIfAbsent(key, name -> new AtomicInteger()).incrementAndGet();
+    private Tally caller() {
+        BedrockPack pack = packs.size() == 1 ? packs.get(0) : calling();
+        return pack == null ? shared : byPack.computeIfAbsent(pack, any -> new Tally());
+    }
+
+    /** The pack the innermost script frame belongs to, or null outside a script or past every pack's frame. */
+    private BedrockPack calling() {
+        String stack;
+        try {
+            stack = Context.getCurrent().eval("js", "new Error().stack").asString();
+        } catch (IllegalStateException | PolyglotException outside) {
+            return null;
+        }
+        Matcher found = PACK_FOLDER.matcher(stack);
+        if (!found.find()) return null;
+
+        String uuid = found.group(1);
+        return packs.stream()
+            .filter(pack -> pack.manifest().uuid().toString().equalsIgnoreCase(uuid))
+            .findFirst()
+            .orElse(null);
+    }
+
+    /** The gaps of one pack's script, or of none. */
+    private static final class Tally {
+        private final Map<String, Integer> unsupported = new LinkedHashMap<>();
+        private final Map<String, Integer> untranslatable = new LinkedHashMap<>();
+        private final Map<String, Integer> missingSounds = new LinkedHashMap<>();
+        private final Map<String, String> failedCommands = new LinkedHashMap<>();
+        private final Map<String, String> refusedCommands = new LinkedHashMap<>();
+
+        boolean isEmpty() {
+            return unsupported.isEmpty() && untranslatable.isEmpty() && missingSounds.isEmpty()
+                && failedCommands.isEmpty() && refusedCommands.isEmpty();
+        }
+
+        void add(Tally other) {
+            other.unsupported.forEach((name, uses) -> unsupported.merge(name, uses, Integer::sum));
+            other.untranslatable.forEach((name, uses) -> untranslatable.merge(name, uses, Integer::sum));
+            other.missingSounds.forEach((name, uses) -> missingSounds.merge(name, uses, Integer::sum));
+            other.failedCommands.forEach(failedCommands::putIfAbsent);
+            other.refusedCommands.forEach(refusedCommands::putIfAbsent);
+        }
+
+        List<String> lines() {
+            List<String> lines = new ArrayList<>();
+            if (!unsupported.isEmpty()) {
+                lines.add("Script members the packs used and this mod does not implement:");
+                unsupported.forEach((member, calls) -> lines.add("    " + member + " x" + calls));
+            }
+            if (!missingSounds.isEmpty()) {
+                lines.add("Sounds the packs played that are not registered:");
+                missingSounds.forEach((sound, plays) -> lines.add("    " + sound + " x" + plays));
+            }
+            if (!untranslatable.isEmpty()) {
+                lines.add("What the packs' commands asked for that this mod cannot translate:");
+                untranslatable.forEach((what, runs) -> lines.add("    " + what + " x" + runs));
+            }
+            if (!failedCommands.isEmpty()) {
+                lines.add("Commands the packs ran that did not parse:");
+                failedCommands.forEach((command, reason) -> lines.add("    " + command + ": " + reason));
+            }
+            if (lines.isEmpty()) lines.add("Everything the packs asked for was implemented.");
+
+            // Listed after the verdict rather than among the gaps: a command the game read and then
+            // declined is the game answering, and counting it would make a pack that asks about an
+            // empty chunk read as a pack this mod cannot serve.
+            if (!refusedCommands.isEmpty()) {
+                lines.add("Commands the packs ran that the game declined:");
+                refusedCommands.forEach((command, reason) -> lines.add("    " + command + ": " + reason));
+            }
+            return lines;
+        }
     }
 }

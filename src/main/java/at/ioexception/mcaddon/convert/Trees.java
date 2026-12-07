@@ -1,7 +1,7 @@
 package at.ioexception.mcaddon.convert;
 
+import at.ioexception.mcaddon.pack.GapReport;
 import at.ioexception.mcaddon.platform.Platform;
-import at.ioexception.mcaddon.registry.AddonEntities;
 import at.ioexception.mcaddon.util.Json;
 import at.ioexception.mcaddon.worldgen.BedrockFeatures;
 import com.google.gson.JsonArray;
@@ -102,7 +102,8 @@ final class Trees {
         if (body.has("cherry_trunk")) return cherry(body.getAsJsonObject("cherry_trunk"), canopyKey, canopy);
         if (body.has("mangrove_trunk")) return mangrove(body.getAsJsonObject("mangrove_trunk"));
         if (body.has("poplar_trunk") && Platform.growsPoplars()) return poplar(body.getAsJsonObject("poplar_trunk"));
-        AddonEntities.unsupported("feature " + TYPE + (body.has("poplar_trunk") ? " poplar_trunk" : " with no trunk"));
+        GapReport.current()
+            .unsupported("feature " + TYPE + (body.has("poplar_trunk") ? " poplar_trunk" : " with no trunk"));
         return null;
     }
 
@@ -123,14 +124,14 @@ final class Trees {
 
         if ("roofed_canopy".equals(canopyKey)) {
             if (width != 2) {
-                AddonEntities.unsupported("feature " + TYPE + " acacia_trunk trunk_width under a roofed_canopy");
+                GapReport.current().unsupported("feature " + TYPE + " acacia_trunk trunk_width under a roofed_canopy");
             }
             unread(trunk, "acacia_trunk", "branches");
             unread(lean, "acacia_trunk trunk_lean", "allow_diagonal_growth", "lean_height", "lean_steps",
                 "lean_length");
             return built(intervals("minecraft:dark_oak_trunk_placer", heights, false), trunk, true, 0);
         }
-        if (width != 1) AddonEntities.unsupported("feature " + TYPE + " acacia_trunk trunk_width");
+        if (width != 1) GapReport.current().unsupported("feature " + TYPE + " acacia_trunk trunk_width");
         if ("random_spread_canopy".equals(canopyKey)) {
             unread(trunk, "acacia_trunk", "branches");
             JsonObject placer = intervals("minecraft:bending_trunk_placer", heights, false);
@@ -172,7 +173,7 @@ final class Trees {
         if (declared == null || !declared.isJsonObject()) return;
         JsonObject branchCanopy = declared.getAsJsonObject();
         boolean same = canopyKey != null && branchCanopy.size() == 1 && canopy.equals(branchCanopy.get(canopyKey));
-        if (!same) AddonEntities.unsupported("feature " + TYPE + " " + path + " branches branch_canopy");
+        if (!same) GapReport.current().unsupported("feature " + TYPE + " " + path + " branches branch_canopy");
     }
 
     /**
@@ -213,7 +214,7 @@ final class Trees {
         differs(branches, "mega_trunk branches", "branch_length", 5);
         differs(branches, "mega_trunk branches", "branch_slope", 0.5);
         if (branches.has("branch_interval") && !Span.of(branches.get("branch_interval")).equals(new Span(2, 5))) {
-            AddonEntities.unsupported("feature " + TYPE + " mega_trunk branches branch_interval");
+            GapReport.current().unsupported("feature " + TYPE + " mega_trunk branches branch_interval");
         }
         if (branches.has("branch_altitude_factor")) {
             JsonObject altitude = branches.getAsJsonObject("branch_altitude_factor");
@@ -310,7 +311,7 @@ final class Trees {
         List<JsonElement> intervals = listed != null && listed.isJsonArray()
             ? listed.getAsJsonArray().asList() : List.of();
         if (intervals.size() > 2) {
-            AddonEntities.unsupported("feature " + TYPE + " trunk_height with more than two intervals");
+            GapReport.current().unsupported("feature " + TYPE + " trunk_height with more than two intervals");
             return null;
         }
         int[] spread = new int[2];
@@ -323,7 +324,7 @@ final class Trees {
     /** Java's three height fields, or null and a report where they pass what Java takes. */
     private static JsonObject heights(String type, int base, int randomA, int randomB) {
         if (base < 0 || base > 32 || randomA > 24 || randomB > 24) {
-            AddonEntities.unsupported("feature " + TYPE + " trunk taller than Java's 32 plus two spreads of 24");
+            GapReport.current().unsupported("feature " + TYPE + " trunk taller than Java's 32 plus two spreads of 24");
             return null;
         }
         JsonObject placer = new JsonObject();
@@ -347,7 +348,7 @@ final class Trees {
             case "canopy" -> blob(canopy);
             case "acacia_canopy" -> {
                 if (Json.bool(canopy, "simplify_canopy", false)) {
-                    AddonEntities.unsupported("feature " + TYPE + " acacia_canopy simplify_canopy");
+                    GapReport.current().unsupported("feature " + TYPE + " acacia_canopy simplify_canopy");
                 }
                 yield foliagePlacer("minecraft:acacia_foliage_placer",
                     (int) Json.number(canopy, "canopy_size", 1) - trunk.radiusOffset(), 0);
@@ -363,12 +364,12 @@ final class Trees {
             }
             case "mega_canopy" -> {
                 if (Json.bool(canopy, "simplify_canopy", false)) {
-                    AddonEntities.unsupported("feature " + TYPE + " mega_canopy simplify_canopy");
+                    GapReport.current().unsupported("feature " + TYPE + " mega_canopy simplify_canopy");
                 }
                 // Java's jungle foliage lays one layer more than its height.
                 Span height = Span.of(canopy.get("canopy_height"));
                 if (height.max() != height.min()) {
-                    AddonEntities.unsupported("feature " + TYPE + " mega_canopy canopy_height range");
+                    GapReport.current().unsupported("feature " + TYPE + " mega_canopy canopy_height range");
                 }
                 JsonObject placer = foliagePlacer("minecraft:jungle_foliage_placer",
                     (int) Json.number(canopy, "base_radius", 2), 0);
@@ -419,7 +420,7 @@ final class Trees {
 
     /** Java grows a poplar from 26.3 only. */
     private static JsonObject unconverted(String key) {
-        AddonEntities.unsupported("feature " + TYPE + " " + key);
+        GapReport.current().unsupported("feature " + TYPE + " " + key);
         return null;
     }
 
@@ -447,7 +448,7 @@ final class Trees {
         JsonObject placer = foliagePlacer("minecraft:poplar_foliage_placer", 0, 0);
         if (placer == null) return null;
         if (distribution.isEmpty()) {
-            AddonEntities.unsupported("feature " + TYPE + " poplar_canopy with no radius");
+            GapReport.current().unsupported("feature " + TYPE + " poplar_canopy with no radius");
             return null;
         }
         JsonObject radius = new JsonObject();
@@ -492,7 +493,7 @@ final class Trees {
         JsonObject body = declared.getAsJsonObject();
         String step = Json.text(body, "step_direction", "down");
         if (!List.of("down", "up", "out").contains(step)) {
-            AddonEntities.unsupported("feature " + TYPE + " " + key + " step_direction " + step);
+            GapReport.current().unsupported("feature " + TYPE + " " + key + " step_direction " + step);
             return null;
         }
 
@@ -501,7 +502,8 @@ final class Trees {
         if (sequence != null && sequence.isJsonArray()) {
             for (JsonElement entry : sequence.getAsJsonArray()) {
                 if (!entry.isJsonPrimitive()) {
-                    AddonEntities.unsupported("feature " + TYPE + " " + key + " decoration_blocks_sequence object");
+                    GapReport.current()
+                        .unsupported("feature " + TYPE + " " + key + " decoration_blocks_sequence object");
                     return null;
                 }
                 Worldgen.BlockReference block = Worldgen.block(entry);
@@ -537,7 +539,7 @@ final class Trees {
             ? (base.getAsJsonArray().isEmpty() ? null : base.getAsJsonArray().get(0)) : base;
         Worldgen.BlockReference block = Worldgen.block(first);
         if (block == null) {
-            AddonEntities.unsupported("feature " + TYPE + " base_cluster with no base_block");
+            GapReport.current().unsupported("feature " + TYPE + " base_cluster with no base_block");
             return null;
         }
 
@@ -567,11 +569,11 @@ final class Trees {
         int bottom = (int) Json.number(offset, "min", -3);
         JsonObject slope = canopy.has("canopy_slope") ? canopy.getAsJsonObject("canopy_slope") : new JsonObject();
         if ((int) Json.number(slope, "rise", 2) != 2 * (int) Json.number(slope, "run", 1)) {
-            AddonEntities.unsupported("feature " + TYPE + " canopy canopy_slope");
+            GapReport.current().unsupported("feature " + TYPE + " canopy canopy_slope");
         }
-        if (top < 0) AddonEntities.unsupported("feature " + TYPE + " canopy canopy_offset below the trunk's top");
+        if (top < 0) GapReport.current().unsupported("feature " + TYPE + " canopy canopy_offset below the trunk's top");
         if (!javaVariation(canopy.get("variation_chance"), bottom, top)) {
-            AddonEntities.unsupported("feature " + TYPE + " canopy variation_chance");
+            GapReport.current().unsupported("feature " + TYPE + " canopy variation_chance");
         }
 
         int start = Math.max(0, top);
@@ -619,7 +621,7 @@ final class Trees {
 
     private static JsonObject foliagePlacer(String type, int radius, int offset) {
         if (radius < 0 || radius > 16 || offset > 16) {
-            AddonEntities.unsupported("feature " + TYPE + " canopy wider than Java's 16");
+            GapReport.current().unsupported("feature " + TYPE + " canopy wider than Java's 16");
             return null;
         }
         JsonObject placer = new JsonObject();
@@ -646,7 +648,7 @@ final class Trees {
             entries.add(entry);
         });
         if (entries.isEmpty()) {
-            AddonEntities.unsupported("feature " + TYPE + " " + key + " with no leaf block");
+            GapReport.current().unsupported("feature " + TYPE + " " + key + " with no leaf block");
             return null;
         }
         JsonObject provider = new JsonObject();
@@ -748,7 +750,7 @@ final class Trees {
     private static JsonObject fallen(JsonObject trunk) {
         unread(trunk, "fallen_trunk", "log_decoration_feature", "height_modifier");
         if (trunk.has("stump_height") && !Span.of(trunk.get("stump_height")).equals(new Span(1, 1))) {
-            AddonEntities.unsupported("feature " + TYPE + " fallen_trunk stump_height");
+            GapReport.current().unsupported("feature " + TYPE + " fallen_trunk stump_height");
         }
         JsonObject log = provider(trunk.get("trunk_block"));
         if (log == null) return null;
@@ -792,7 +794,7 @@ final class Trees {
     private static void unread(JsonObject body, String path, String... fields) {
         for (String field : fields) {
             if (body.has(field)) {
-                AddonEntities.unsupported("feature " + TYPE + (path.isEmpty() ? " " : " " + path + " ") + field);
+                GapReport.current().unsupported("feature " + TYPE + (path.isEmpty() ? " " : " " + path + " ") + field);
             }
         }
     }
@@ -800,7 +802,7 @@ final class Trees {
     /** Names a field whose stated value differs from the one Java fixes. */
     private static void differs(JsonObject body, String path, String field, double java) {
         if (body.has(field) && Math.abs(Json.number(body, field, java) - java) > 1e-3) {
-            AddonEntities.unsupported("feature " + TYPE + " " + path + " " + field);
+            GapReport.current().unsupported("feature " + TYPE + " " + path + " " + field);
         }
     }
 

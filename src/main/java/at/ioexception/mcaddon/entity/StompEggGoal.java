@@ -17,6 +17,10 @@ import net.minecraft.world.level.block.Blocks;
  * the search is Java's own walk outwards from the mob, cut at `search_range`. It counts an egg as
  * reached within 1.14 blocks of the point above it, which a mob stopping at the edge of its waypoint
  * tolerance on top of the egg misses. `goal_radius` is added to that as wiggle room.
+ *
+ * A look tries `search_count` places picked at random in the search box for every tick since the
+ * last look, at most two, and takes the first egg. A count of nothing searches the whole box,
+ * nearest first.
  */
 public final class StompEggGoal extends RemoveBlockGoal {
     /** What Java's goal waits once it has found an egg, before it looks again. */
@@ -26,6 +30,8 @@ public final class StompEggGoal extends RemoveBlockGoal {
     private final double reach;
     private final int searchRange;
     private final int searchHeight;
+    private final int samples;
+    private int searchedAt;
 
     public StompEggGoal(PathfinderMob mob, JsonObject goal) {
         super(Blocks.TURTLE_EGG, mob, Goals.number(goal, "speed_multiplier", 1),
@@ -34,6 +40,7 @@ public final class StompEggGoal extends RemoveBlockGoal {
         this.interval = Math.max(1, (int) Goals.number(goal, "interval", 120));
         this.searchRange = (int) Goals.number(goal, "search_range", 0);
         this.searchHeight = (int) Goals.number(goal, "search_height", 1);
+        this.samples = Math.max(0, (int) Goals.number(goal, "search_count", 10));
     }
 
     @Override
@@ -55,13 +62,33 @@ public final class StompEggGoal extends RemoveBlockGoal {
             nextStartTick--;
             return false;
         }
-        if (nearestEgg()) {
+        if (samples > 0 ? sampledEgg() : nearestEgg()) {
             nextStartTick = reducedTickDelay(WAIT_AFTER_FOUND);
             return true;
         }
         nextStartTick = nextStartTick(mob);
         return false;
     }
+
+    private boolean sampledEgg() {
+        int ticks = Math.max(1, Math.min(mob.tickCount - searchedAt, MOST_TICKS_SAMPLED));
+        searchedAt = mob.tickCount;
+        BlockPos from = mob.blockPosition();
+        BlockPos.MutableBlockPos at = new BlockPos.MutableBlockPos();
+        for (int i = 0; i < samples * ticks; i++) {
+            at.setWithOffset(from, mob.getRandom().nextIntBetweenInclusive(-searchRange, searchRange),
+                mob.getRandom().nextIntBetweenInclusive(-searchHeight, searchHeight) - 1,
+                mob.getRandom().nextIntBetweenInclusive(-searchRange, searchRange));
+            if (Platform.withinHome(mob, at) && isValidTarget(mob.level(), at)) {
+                blockPos = at.immutable();
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /** The ticks a look catches up on at most, so a goal held off for long does not look all at once. */
+    private static final int MOST_TICKS_SAMPLED = 2;
 
     /** Rings outwards from the mob, nearest first, at each height in the order Java's goal tries them. */
     private boolean nearestEgg() {

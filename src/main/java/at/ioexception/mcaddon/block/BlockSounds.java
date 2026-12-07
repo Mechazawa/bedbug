@@ -1,7 +1,7 @@
 package at.ioexception.mcaddon.block;
 
+import at.ioexception.mcaddon.pack.GapReport;
 import at.ioexception.mcaddon.platform.Platform;
-import at.ioexception.mcaddon.registry.AddonEntities;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.world.level.block.Block;
 //? if >=26.4 {
@@ -76,7 +76,7 @@ public final class BlockSounds {
         Block block = blockNamed(NAMED_AFTER.getOrDefault(group, group));
         if (block == null) block = blockNamed(group + "_block");
         if (block == null) {
-            AddonEntities.unsupported("blocks.json sound group " + group);
+            GapReport.current().unsupported("blocks.json sound group " + group);
             return null;
         }
         //? if >=26.4 {

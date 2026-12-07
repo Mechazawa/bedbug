@@ -60,7 +60,7 @@ public final class PackSettingsScreen extends ColumnScreen {
     }
 
     private void section(PackRole role) {
-        List<PackManifest.Setting> settings = addon.packs().stream()
+        List<PackManifest.Setting> settings = addon.converted().packs().stream()
             .filter(pack -> pack.role() == role)
             .flatMap(pack -> pack.manifest().settings().stream())
             .toList();

@@ -2,7 +2,7 @@ package at.ioexception.mcaddon.bedrock.grading;
 
 import at.ioexception.mcaddon.McAddon;
 import at.ioexception.mcaddon.pack.BedrockPack;
-import at.ioexception.mcaddon.registry.AddonEntities;
+import at.ioexception.mcaddon.pack.GapReport;
 import at.ioexception.mcaddon.util.Json;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
@@ -134,10 +134,10 @@ public record ColourGrade(Band shadows, Band midtones, Band highlights, float sh
     /** Names what a pack wrote that the grading pass does not apply. */
     public void report() {
         //? if <26 {
-        /*AddonEntities.unsupported("color grading (needs 26 or newer)");
+        /*GapReport.current().unsupported("color grading (needs 26 or newer)");
         *///?}
         if (toneMapping != null && ToneMapper.tryFrom(toneMapping) == null) {
-            AddonEntities.unsupported("color grading tone_mapping " + toneMapping
+            GapReport.current().unsupported("color grading tone_mapping " + toneMapping
                 + ", whose curve reads values Mojang does not publish");
         }
     }

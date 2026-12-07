@@ -1,0 +1,27 @@
+{
+    "format_version": 2,
+    "header": {
+        "name": "Second Test Add-On",
+        "description": "A second add-on beside the test pack, asking for things of its own that this mod does not do.",
+        "uuid": "69ad336a-08f9-460e-96cb-04f5fc523976",
+        "version": [1, 0, 0],
+        "min_engine_version": [1, 20, 0]
+    },
+    "modules": [
+        {
+            "type": "data",
+            "uuid": "7eb5d9a2-e7d0-40a1-8fcc-a94daee8def9",
+            "version": [1, 0, 0]
+        },
+        {
+            "type": "script",
+            "language": "javascript",
+            "uuid": "16715947-2824-47f5-902d-84119d6ba8e6",
+            "version": [1, 0, 0],
+            "entry": "scripts/main.js"
+        }
+    ],
+    "dependencies": [
+        { "module_name": "@minecraft/server", "version": "2.0.0" }
+    ]
+}

@@ -1,9 +1,9 @@
 package at.ioexception.mcaddon.bedrock.behaviour;
 
 import at.ioexception.mcaddon.convert.BedrockItemTags;
+import at.ioexception.mcaddon.pack.GapReport;
 import at.ioexception.mcaddon.platform.Platform;
 import at.ioexception.mcaddon.registry.AddonBlocks;
-import at.ioexception.mcaddon.registry.AddonEntities;
 import at.ioexception.mcaddon.registry.AddonItems;
 import at.ioexception.mcaddon.state.AddonState;
 import com.google.gson.JsonElement;
@@ -144,7 +144,7 @@ public sealed interface Filter {
                 ? answerForBlock(entity.level().getBlockState(context.block()))
                 : evaluate(entity, context);
             if (outcome == null) {
-                AddonEntities.unsupported("filter " + name);
+                GapReport.current().unsupported("filter " + name);
                 return false;
             }
             return negated() != outcome;

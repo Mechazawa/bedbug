@@ -2185,7 +2185,7 @@ water, whose numbers differ from Java's, a second and a half after the camera we
 
 ### What the drawing readers do not read
 
-Every standing drop is reported through `AddonEntities.unsupported` at the reader that drops it, so
+Every standing drop is reported through `GapReport.unsupported` at the reader that drops it, so
 what the census calls missing is what `/mcaddon entities` names. The field names sit in a constant
 beside the reader rather than inside it, because the census reads a reader's own string literals to
 decide what it acts on and a reported field is still a dropped one.
@@ -2515,7 +2515,7 @@ Mojang's geometry is not committed, so that list is the one place this knowledge
 
   The mod's side is the string literals under `bedrock/particle/` and `client/render/`, plus the
   prefix `AddonEmitters.randomise` builds the four random variables from. A component this mod does
-  not read is reported through `AddonEntities.unsupported` as the effect is read, so the two halves
+  not read is reported through `GapReport.unsupported` as the effect is read, so the two halves
   agree: what the census calls missing is what a pack is told about in game.
 - **`tools/census/data.py`** is the same measurement for the three vocabularies a behaviour pack
   writes as files of their own: loot tables, recipes and trade tables. It shares `components.py`'s
@@ -2760,7 +2760,7 @@ generator with one layer of air. The same server makes no dimension of a file wi
 `minecraft:generation` (in both formats), nor of one written in a format before 1.26.50 without
 `minecraft:dimension_bounds` (a `minecraft:dimension_height` alone does not count there), and logs
 nothing either. Those files are left out and listed with the answers through
-`AddonEntities.unloaded`. The probe scripts are in `scratchpad/edu-camera/run_dims.py`; the server
+`GapReport.unloaded`. The probe scripts are in `scratchpad/edu-camera/run_dims.py`; the server
 binary is not committed.
 
 ## Molang structs
@@ -3243,7 +3243,7 @@ nothing, from the Bedrock wiki's feature page where it says anything:
   under a block that is not solid.
 - The structure is placed without waterlogging (the wiki's warning) and only inside the feature's
   chunk and the ring of chunks around it, as Java's fossil does. Cells outside that box are neither
-  checked nor placed. A name no pack ships is listed with `AddonEntities.undeclared` as `structure
+  checked nor placed. A name no pack ships is listed with `GapReport.undeclared` as `structure
   <id>`.
 
 `tools/testpack/build.py` writes `structures/tp/post.mcstructure`, a three by two floor with a
@@ -3668,9 +3668,9 @@ shrinks the gap over Save and Cancel to nothing to make room for its button, and
 draws through `Platform.paint`, and the gear and info pictures are this mod's own
 `textures/gui/*.png`, since Java ships no gear. The version-specific widget API is written for 26
 and later only. `AddonReportScreen`
-prints `PackSet.report(pack)` for each pack and `ServerHooks.entitiesReport()` and
-`scriptsReport()`, which are what `/mcaddon` prints; those two count every add-on together, because
-nothing records which add-on asked for a name.
+prints `PackSet.report(pack)` for each pack, then the add-on's own gaps (`ConvertedPack.gaps()` and
+`ScriptCoverage.report(pack)` for each of its packs), then under a heading of its own what no one
+add-on can be held to (`GapReport.SHARED` and `ScriptCoverage.unattributed()`). See "Gaps per add-on".
 
 `pack/PackSettings` holds the declared settings of the active set and three layers of values over
 them: `WORLD` on a server, `TOLD` (what the server sent) and `CHOSEN` (the player's resource pack
@@ -4459,6 +4459,47 @@ first standing place; 0, the default, checks every place in one tick and picks t
   `anItemNamedByATagRepairsAtTheAnvil` repairs a file with a plank through
   `q.any_tag('minecraft:planks')`.
 
+## Gaps per add-on
+
+Every gap is counted against the pack that asked for it. `pack/GapReport` holds the counts
+(`unsupported`, `declined`, `undeclared`, `unknownBone`, `unloaded`, `mojangCopy`) and each
+`BedrockPack` owns one (`gaps()`). `ConvertedPack.gaps()` adds up an add-on's packs, and
+`ActiveAddons.gaps()` adds up every loaded add-on and `GapReport.SHARED`. `/mcaddon entities` prints
+the sum first, in the old shape, then each add-on under its name, then `Not tied to one add-on:`.
+
+A reader that holds no pack writes into `GapReport.current()`, which is the report whose scope this
+thread is in, else `SHARED`. A scope is opened with `report.during(...)`, and these open one:
+
+- `BedrockPack.parsed`, so every memoised reader counts against its pack.
+- `PackConverter.convert`, against the add-on's resource pack, and each registration loop
+  (`AddonEntities`, `AddonItems`, `AddonBlocks`, `AddonBrewing`, `AddonWorldgen`, `AddonFogs`) per pack.
+- `AddonEntity.tick`, `hurtServer` and `mobInteract`, building a merchant's offers, and
+  `EntityEvents.trigger`, against the pack that declared the entity (`AddonEntities.gapsOf(type)`).
+- `BlockEvents.run`, against the report the block events were built under. `DurabilitySensor` keeps
+  its item's report the same way.
+
+A site that holds its pack writes to `pack.gaps()` directly (`PackFiles`, `TextureList`,
+`WaterSettings`, `PackStructures`, `AddonSounds`, `AddonModels`, `AddonEffects`), and an entity's
+commands, an animation's commands and a dialogue scene's commands are run with their pack's report as
+the `CommandReport`.
+
+These stay in `SHARED`, because nothing ties them to one add-on: a line typed after `/bedrock` and a
+`bedrock` line in a function file (`BedrockTree` reads it with no namespace), a function a ticking area
+schedule runs, a bone a clip played on one of the game's own mobs names (`JavaModelPoses`), an
+attachable's binding to a bone the wearer lacks (counted once by name), a structure a feature names and
+no pack ships, a query a client entity asks while it is drawn, and anything a test builds by hand.
+
+**Scripts are counted per pack too.** Every pack's script shares one copy of each module, so
+`ScriptCoverage` reads the calling pack off the script stack: it evaluates `new Error().stack` in the
+running context and takes the innermost frame under a pack's header uuid, the folder `ScriptHost`
+loads that pack's scripts into. With one scripted pack every script gap is that pack's. A gap no frame
+leads to is listed under `Not tied to one pack's script:`. `/mcaddon scripts` prints the sum, then
+each pack.
+
+`AddonGameTests.eachGapIsCountedAgainstTheAddOnThatAskedForIt` loads `tools/testpack/second/` (built by
+`build_second.py`, installed beside the test pack for the server game tests only) and reads the test
+pack's, the second add-on's and the second script's gaps back, each under its own add-on only.
+
 ## Conventions
 
 **No add-on content is committed.** No textures, sounds, models or text from any pack. Real packs
@@ -4541,7 +4582,7 @@ function's depth and `execute store` hold across it.
 
 **A function line is translated twice, once to report it.** `Functions.untranslatable` translates
 every line of every add-on's functions as the mod starts, writes nothing and hands what each line
-cannot do to `AddonEntities.unsupported`, which is the register `/mcaddon entities` prints. It runs
+cannot do to the behaviour pack's `GapReport`, which `/mcaddon entities` prints. It runs
 in `McAddon.onInitialize` after the entities, items and blocks are registered rather than inside the
 conversion, for two reasons: a conversion that is cached never runs again, and a line naming a pack's
 own item would read as naming one Java has not got before that item is in the registry. A line that
@@ -4625,9 +4666,9 @@ line rather than among the gaps, because counting them would make a pack asking 
 read as a pack this mod cannot serve. `/mcaddon scripts` still says everything was implemented.
 A name a pack uses and none of its files declares is an answer too: an event the entity does not
 declare (`EntityEvents.trigger`) and an effect name its client entity does not map (`AddonEffects`)
-do nothing in Bedrock past a content log error, so `AddonEntities.undeclared` lists them apart. A
+do nothing in Bedrock past a content log error, so `GapReport.undeclared` lists them apart. A
 bone a clip played on one of the game's own mobs names that Java's model has no part for goes to
-`AddonEntities.unknownBone`, worded as unchecked, because Bedrock's geometry of its own mobs is not
+`GapReport.unknownBone`, worded as unchecked, because Bedrock's geometry of its own mobs is not
 shipped and the bone may be Bedrock's (the villager's `held_item`) or the pack's own.
 
 **Comments state a present truth about the code.** No edit narration, no "now" or "previously", no
@@ -5266,6 +5307,84 @@ glowing copy.
 ## Trail offset
 
 `minecraft:trail` `spawn_offset` is blocks right, up and forward of the entity's feet block, each capped at 16 and turned with the body yaw. Mojang documents the axes (X left/right as -/+, Z backward/forward as -/+, Y below/above) and nothing on the frame, so the turn with the body is decided here. The default is [0, 0, 0], the feet block itself, where a block with a collision shape is refused as Mojang says. `aTrailLeavesItsBlockAtTheOffsetTurnedWithTheBody` reads it back.
+
+## Census reasons: farming and carrying goals
+
+`tp:farmhand` carries one group per field below and `FarmhandGameTests` reads each back. Mojang
+publishes the fields and one line each, so these are decided here:
+
+- `minecraft:behavior.harvest_farm_block` and `fertilize_farm_block` count their waits on the game
+  clock in place of Java's ten to twenty seconds between searches. Each wait "up to" a number is
+  drawn evenly from nothing to it. The harvester's first search waits up to
+  `max_seconds_before_search` from the first time the goal is asked. A search that finds nothing
+  waits up to `search_cooldown_max_seconds`. A visit that reaped waits `seconds_until_new_task`,
+  and one that reaped nothing waits as a failed search does. The fertilizer waits up to its search
+  cooldown after a failed search and after every visit, since Mojang says only "before searching
+  again".
+- `max_fertilizer_usage` counts the bone meal of one visit, one use a tick, and the visit ends once
+  it is spent.
+- `minecraft:behavior.offer_flower` is `entity/OfferFlowerGoal`, Java's iron golem goal: the
+  nearest Java villager inside `search_area` round the entity's box, `chance_to_start` a tick
+  weighed over the two ticks between asks, and `filters` asked of the entity alone as the goal
+  starts. An add-on entity offering is seen by `minecraft:behavior.take_flower`, and taking the
+  flower ends the offer. Nothing is put in the entity's hand; a pack draws the flower itself.
+- `allow_simultaneous_interaction`: Mojang's description says true makes the entity wait, which
+  contradicts the name. The name is read, because it agrees with Java's copper golem, which queues
+  by default. So unless it is true, the porter waits beside a container, for as long as it takes,
+  while `getEntitiesWithContainerOpen` lists anybody else or another add-on entity stands taking or
+  leaving at it (`AddonEntity.usedContainer`).
+- `allowed_items` and `disallowed_items` decide which stacks a porter takes. A container holding
+  only refused stacks counts as visited.
+- `minecraft:behavior.take_block` `requires_line_of_sight` is Java's enderman test: a ray from the
+  middle of the entity's column, at the block's own height, meets that block first.
+  `enderman_take_block` asks for sight too, as Java's enderman does.
+- `minecraft:behavior.pickup_items` without `track_target` walks to where the item lay as the goal
+  started and gives up once the walk ends short of it; with it, the walk is planned again to the
+  item every ten goal ticks.
+- `minecraft:behavior.stomp_turtle_egg` `search_count` is read as on the walking goals: that many
+  random places of the box for every tick since the last look, at most two, and the whole box,
+  nearest first, at nothing. The look itself still waits on `interval`.
+
+## Census reasons: death, despawn and projectiles
+
+`tp:revenant` carries one group per field of `minecraft:spawn_on_death`, `minecraft:on_hurt`,
+`minecraft:on_hurt_by_player`, `minecraft:tick_world` and `minecraft:instant_despawn`, and
+`tp:quarrel` one per new field of `minecraft:projectile`. `RevenantGameTests` reads each back.
+Mojang publishes the fields and one line each, so these are decided here:
+
+- `spawn_on_death` places all `spawn_amount` plus a draw from `additional_spawn_range`, both ends
+  included, where the entity fell, and only where its `filters` hold, with the killer as `other`.
+  `entity_to_spawn` `self` is the entity's own type. `born` makes each arrive as a bred mob does
+  (`minecraft:entity_born`, the script cause `Born`, through `VanillaEvents.bred`); `spawned` and
+  `summoned` both arrive with `minecraft:entity_spawned`. The name is copied only where the dead
+  entity has a custom name. No schema names the `id` this mod once read, so it is not read.
+- The filters of `on_hurt` and `on_hurt_by_player` are asked with the attacker as `other` and
+  `target`, and the damage the entity last took, so `has_damage` reads the cause.
+- `tick_world` with `never_despawn` false despawns through Java's own distance check
+  (`Mob.checkDespawn` asking `AddonEntity.removeWhenFarAway`) once the nearest player that is not a
+  spectator is further than `distance_to_players`, never under the schema's least 128. With no
+  player in the level, or on an entity Java keeps (one a name tag named), nothing despawns, as in
+  Java. An entity lets go of the chunk it holds as it is
+  removed, also in the tick Java's despawn removes it, which still ticks the entity once.
+- `remove_child_entities` takes every mob leashed to the entity (`Leashable.leashableLeashedTo`)
+  along with it. Riders are not children here.
+- `hit_nearest_passenger` passes a hit on a vehicle carrying anyone to the direct passenger whose
+  feet are nearest the point struck.
+- `hit_water` makes the surface of water a block hit the projectile stops on, as one stuck in the
+  ground does, whether or not `on_hit` states `stick_in_ground`.
+- `lightning` calls a bolt down on a living entity struck while the level is thundering and the
+  entity's block sees the sky, as Java's channeling trident does. The bolt is the shooter's when
+  the shooter is a player.
+- `particle` is a legacy particle name, matched to Java's by `BedrockParticles` with the words run
+  together (`largesmoke` is `large_smoke`), and shown eight times at the point hit, as Java's
+  snowball shows its own. The default, `iconcrack`, breaks the item a thrown item is drawn as, and
+  an add-on projectile is drawn as no item, so it shows nothing. A name with no Java particle is
+  reported.
+
+The thunder test runs in the mod's own `mcaddon:gametest/thunder` environment, a batch of its own,
+and sets the rain and thunder levels itself, because a storm otherwise takes five seconds to build.
+The despawn test stands its entities 200 blocks over the test, out of reach of every other test's
+players, and its own player 150 blocks under them.
 
 ## Census reasons: breathing, following and boss goals
 

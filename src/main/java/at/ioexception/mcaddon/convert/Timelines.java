@@ -3,8 +3,8 @@ package at.ioexception.mcaddon.convert;
 import at.ioexception.mcaddon.bedrock.AtmosphereDefinition;
 import at.ioexception.mcaddon.bedrock.Keyframes;
 import at.ioexception.mcaddon.bedrock.LightingDefinition;
+import at.ioexception.mcaddon.pack.GapReport;
 import at.ioexception.mcaddon.platform.Platform;
-import at.ioexception.mcaddon.registry.AddonEntities;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 
@@ -61,9 +61,9 @@ public final class Timelines {
         if (lightings.isEmpty() && atmospheres.isEmpty()) return;
         if (!Platform.convertsTimelines()) {
             lightings.keySet().forEach(name ->
-                AddonEntities.unsupported("resource pack lighting (needs 26 or newer)"));
+                GapReport.current().unsupported("resource pack lighting (needs 26 or newer)"));
             atmospheres.keySet().forEach(name ->
-                AddonEntities.unsupported("resource pack atmospherics (needs 26 or newer)"));
+                GapReport.current().unsupported("resource pack atmospherics (needs 26 or newer)"));
             return;
         }
         if (!fresh) return;

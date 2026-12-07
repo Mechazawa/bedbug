@@ -66,7 +66,7 @@ final class Blast extends ExplosionDamageCalculator {
         String named = Goals.text(explode, "sound_effect");
         String java = BedrockSoundNames.java(named == null ? "explode" : named);
         //? if <1.21 {
-        /*at.ioexception.mcaddon.registry.AddonEntities.unsupportedFields("minecraft:explode", explode,
+        /*at.ioexception.mcaddon.pack.GapReport.current().unsupportedFields("minecraft:explode", explode,
             OLDER_JAVA_LACKS);
         *///?}
         this.sound = BuiltInRegistries.SOUND_EVENT.wrapAsHolder(BuiltInRegistries.SOUND_EVENT.getOptional(

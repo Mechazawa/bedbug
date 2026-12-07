@@ -6,6 +6,7 @@ import at.ioexception.mcaddon.bedrock.behaviour.ServerEntityDefinition;
 import at.ioexception.mcaddon.bedrock.behaviour.SpawnRuleDefinition;
 import at.ioexception.mcaddon.bedrock.behaviour.TargetSelection;
 import at.ioexception.mcaddon.bedrock.behaviour.TradeTable;
+import at.ioexception.mcaddon.pack.GapReport;
 import at.ioexception.mcaddon.platform.Platform;
 import at.ioexception.mcaddon.registry.AddonBlocks;
 import at.ioexception.mcaddon.registry.AddonEntities;
@@ -1435,7 +1436,11 @@ public class AddonEntity extends PathfinderMob
      * of again as it walks out.
      */
     private void tickTheWorldAround() {
-        if (!components().has("minecraft:tick_world")) return;
+        // Java still ticks an entity in the tick its despawn removed it.
+        if (isRemoved() || !components().has("minecraft:tick_world")) {
+            letGoOfTheWorld();
+            return;
+        }
         if (!(level() instanceof net.minecraft.server.level.ServerLevel level)) return;
 
         net.minecraft.world.level.ChunkPos standing = chunkPosition();
@@ -1447,6 +1452,13 @@ public class AddonEntity extends PathfinderMob
     }
 
     private net.minecraft.world.level.ChunkPos held;
+
+    private void letGoOfTheWorld() {
+        if (held == null || !(level() instanceof net.minecraft.server.level.ServerLevel level)) return;
+
+        Platform.HELD.release(level, held);
+        held = null;
+    }
 
     /** Where a rider sits, which is its own seat where the pack describes one for it. */
     //? if >=1.21 {
@@ -2071,14 +2083,22 @@ public class AddonEntity extends PathfinderMob
     }
 
     /**
-     * Java's distance rule never removes the entity, because Bedrock removes one only through
-     * `minecraft:despawn`, which {@link #despawn} answers. Java's default rule discards a mob the
-     * moment the nearest player is more than 128 blocks away.
+     * Java's distance rule removes the entity only where `minecraft:tick_world` turns
+     * `never_despawn` off, past its `distance_to_players`. Otherwise Bedrock removes one only
+     * through `minecraft:despawn`, which {@link #despawn} answers.
      */
     @Override
     public boolean removeWhenFarAway(double distanceSquared) {
-        return false;
+        com.google.gson.JsonObject ticking = components().live("minecraft:tick_world");
+        if (ticking == null || ServerEntityDefinition.flag(ticking, "never_despawn", true)) return false;
+
+        double reach = Math.max(LEAST_DESPAWN_DISTANCE,
+            ServerEntityDefinition.number(ticking, "distance_to_players", LEAST_DESPAWN_DISTANCE));
+        return distanceSquared > reach * reach;
     }
+
+    /** The least `distance_to_players` Mojang's schema allows, and its default. */
+    private static final double LEAST_DESPAWN_DISTANCE = 128;
 
     /**
      * Going away again because the pack said this entity may.
@@ -2275,6 +2295,29 @@ public class AddonEntity extends PathfinderMob
     public Object value(String name) {
         return isClientSide() || ServerHooks.state() == null
             ? null : ServerHooks.state().property(getUUID(), name);
+    }
+
+    /** The container `minecraft:behavior.transport_items` is taking from or leaving at, or null. */
+    private net.minecraft.core.BlockPos usedContainer;
+
+    public net.minecraft.core.BlockPos usedContainer() {
+        return usedContainer;
+    }
+
+    void useContainer(net.minecraft.core.BlockPos at) {
+        usedContainer = at;
+    }
+
+    /** The game time the flower `minecraft:behavior.offer_flower` holds out is taken back at. */
+    private long flowerHeldUntil = -1;
+
+    public boolean offersFlower() {
+        return level().getGameTime() < flowerHeldUntil;
+    }
+
+    /** Holds a flower out for that many ticks, or takes it back at nothing. */
+    public void holdOutFlower(int ticks) {
+        flowerHeldUntil = ticks <= 0 ? -1 : level().getGameTime() + ticks;
     }
 
     /** Whom this entity walks behind in a caravan, or null outside one. */
@@ -2741,7 +2784,7 @@ public class AddonEntity extends PathfinderMob
 
         String named = at.ioexception.mcaddon.util.Json.text(live, "block_type", null);
         net.minecraft.world.level.block.state.BlockState trail = named == null ? null
-            : AddonBlocks.stateOf(named, java.util.Map.of(), AddonEntities::unsupported);
+            : AddonBlocks.stateOf(named, java.util.Map.of(), GapReport.current()::unsupported);
         if (trail == null) return;
 
         if (!Filter.parse(live.get("spawn_filter"))
@@ -3614,13 +3657,13 @@ public class AddonEntity extends PathfinderMob
             case "minecraft:behavior.work_composter" -> goals.add(priority,
                 WorkGoal.composting(this, goal));
             case "minecraft:behavior.share_items" -> goals.add(priority,
-                ShareItemsGoal.sharing(this, goal));
+                new ShareItemsGoal(this, goal));
             case "minecraft:behavior.transport_items" -> goals.add(priority,
                 new TransportItemsGoal(this, goal));
             case "minecraft:behavior.drop_item_for" -> goals.add(priority,
                 new DropItemForGoal(this, goal));
             case "minecraft:behavior.offer_flower" -> goals.add(priority,
-                ShareItemsGoal.offering(this, goal));
+                new OfferFlowerGoal(this, goal));
             case "minecraft:behavior.inspect_bookshelf" -> goals.add(priority,
                 MoveToMatchingBlockGoal.bookshelf(this, goal));
             // Bedrock's villager courtship is its own pair of behaviours; what they come to is
@@ -3704,7 +3747,7 @@ public class AddonEntity extends PathfinderMob
             // A behaviour this switch does not name may still be one the entity carries out on
             // its own clock rather than through a goal, so the register decides, not the switch.
             default -> {
-                if (!AddonEntities.implemented(behaviour)) AddonEntities.unsupported(behaviour);
+                if (!AddonEntities.implemented(behaviour)) AddonEntities.gapsOf(getType()).unsupported(behaviour);
             }
         }
         return priority;
@@ -3855,6 +3898,10 @@ public class AddonEntity extends PathfinderMob
      */
     @Override
     public void tick() {
+        AddonEntities.gapsOf(getType()).during(this::ticking);
+    }
+
+    private void ticking() {
         super.tick();
         mountJump.tick();
         if (definition == null || !(level() instanceof net.minecraft.server.level.ServerLevel)) return;
@@ -5393,6 +5440,7 @@ public class AddonEntity extends PathfinderMob
     @Override
     public void remove(net.minecraft.world.entity.Entity.RemovalReason reason) {
         super.remove(reason);
+        letGoOfTheWorld();
         if (bossBar != null) bossBar.removeAllPlayers();
         if (reason.shouldDestroy()) Dwelling.release(this);
     }
@@ -5453,8 +5501,10 @@ public class AddonEntity extends PathfinderMob
         if (components().flag("minecraft:angry", "broadcast_anger_on_being_attacked", false)) {
             broadcastAnger(getLastHurtByMob());
         }
-        raise("minecraft:on_hurt", getLastHurtByMob());
-        if (getLastHurtByMob() instanceof Player) raise("minecraft:on_hurt_by_player", getLastHurtByMob());
+        Filter.Context context = new Filter.Context(this, getLastHurtByMob(), getLastHurtByMob(),
+            ServerHooks.state(), getLastDamageSource(), lost);
+        raise("minecraft:on_hurt", context);
+        if (getLastHurtByMob() instanceof Player) raise("minecraft:on_hurt_by_player", context);
     }
 
     /** How many attackers are kept a running total for, past which the smallest is dropped. */
@@ -5523,10 +5573,13 @@ public class AddonEntity extends PathfinderMob
         makeNoise(anger.soundFor(this));
     }
 
-    /** Runs the event a component names, against whoever brought it about. */
-    private void raise(String component, net.minecraft.world.entity.Entity other) {
-        String event = components().text(component, "event");
-        if (event != null) EntityEvents.trigger(this, event, other, ServerHooks.state());
+    /** Runs the event a component names, against whoever brought it about, where its filters hold. */
+    private void raise(String component, Filter.Context context) {
+        com.google.gson.JsonObject trigger = components().live(component);
+        String event = trigger == null ? null : at.ioexception.mcaddon.util.Json.text(trigger, "event", null);
+        if (event == null || !Filter.parse(trigger.get("filters")).matches(context)) return;
+
+        EntityEvents.trigger(this, event, context.other(), ServerHooks.state());
     }
 
     /**
@@ -5597,20 +5650,46 @@ public class AddonEntity extends PathfinderMob
         if (carried != null && !components().flag("minecraft:inventory", "private", false)) {
             net.minecraft.world.Containers.dropContents(level, blockPosition(), carried);
         }
-        spawnOnDeath(level);
+        spawnOnDeath(level, source);
         explode(level);
     }
 
-    /** `minecraft:spawn_on_death` leaves another entity where this one fell. */
-    private void spawnOnDeath(net.minecraft.server.level.ServerLevel level) {
-        String named = components().text("minecraft:spawn_on_death", "id");
-        net.minecraft.world.entity.EntityType<?> type = named == null
-            ? null : AddonEntities.typeOf(named);
-        net.minecraft.world.entity.Entity born = type == null ? null : Platform.createMob(type, level);
-        if (born == null) return;
+    /**
+     * `minecraft:spawn_on_death` leaves other entities where this one fell, `self` being its own kind.
+     *
+     * `born` makes each arrive the way a bred one does; `spawned` and `summoned` both arrive spawned.
+     */
+    private void spawnOnDeath(net.minecraft.server.level.ServerLevel level,
+        net.minecraft.world.damagesource.DamageSource source) {
+        com.google.gson.JsonObject spawning = components().live("minecraft:spawn_on_death");
+        if (spawning == null || !Filter.parse(spawning.get("filters")).matches(
+            new Filter.Context(this, source.getEntity(), source.getEntity(), ServerHooks.state()))) {
+            return;
+        }
 
-        Platform.placeAt(born, getX(), getY(), getZ(), getYRot(), 0f);
-        level.addFreshEntity(born);
+        String named = at.ioexception.mcaddon.util.Json.text(spawning, "entity_to_spawn", "self");
+        net.minecraft.world.entity.EntityType<?> type = "self".equals(named)
+            ? getType() : AddonEntities.typeOf(named);
+        if (type == null) {
+            AddonEntities.gapsOf(getType()).undeclared("minecraft:spawn_on_death entity " + named);
+            return;
+        }
+
+        int low = (int) Goals.low(spawning, "additional_spawn_range", 0);
+        int high = (int) Goals.high(spawning, "additional_spawn_range", low);
+        int extra = low + getRandom().nextInt(Math.max(1, high - low + 1));
+        int amount = (int) ServerEntityDefinition.number(spawning, "spawn_amount", 1) + extra;
+        boolean born = "born".equals(at.ioexception.mcaddon.util.Json.text(spawning, "spawn_method", "spawned"));
+        boolean inheritsName = ServerEntityDefinition.flag(spawning, "inherit_parent_name", true) && hasCustomName();
+        for (int i = 0; i < amount; i++) {
+            net.minecraft.world.entity.Entity child = Platform.createMob(type, level);
+            if (child == null) return;
+
+            Platform.placeAt(child, getX(), getY(), getZ(), getYRot(), 0f);
+            if (inheritsName) child.setCustomName(getCustomName());
+            if (born) at.ioexception.mcaddon.server.VanillaEvents.bred(child);
+            level.addFreshEntity(child);
+        }
     }
 
     /**
@@ -6159,8 +6238,9 @@ public class AddonEntity extends PathfinderMob
     @Override
     public boolean hurtServer(net.minecraft.server.level.ServerLevel level,
         net.minecraft.world.damagesource.DamageSource source, float amount) {
-        if (dodged(source) || flight != null && flight.struck(source)) return false;
-        return super.hurtServer(level, source, coldScaled(source, amount));
+        return AddonEntities.gapsOf(getType()).during(() -> !dodged(source)
+            && (flight == null || !flight.struck(source))
+            && super.hurtServer(level, source, coldScaled(source, amount)));
     }
     //?} else {
     /*@Override
@@ -6397,7 +6477,7 @@ public class AddonEntity extends PathfinderMob
             Filter filter = Filter.parse(onInteract == null ? null : onInteract.get("filters"));
             if (!filter.matches(new Filter.Context(this, player, null, ServerHooks.state()))) continue;
 
-            AddonEntities.unsupportedFields("minecraft:interact", interaction, INTERACT_UNREAD);
+            GapReport.current().unsupportedFields("minecraft:interact", interaction, INTERACT_UNREAD);
             ItemStack held = player.getItemInHand(hand);
             double cooldown = Goals.number(interaction, "cooldown", 0);
             if (cooldown > 0) interactReadyAt = tickCount + (long) (cooldown * 20);
@@ -6467,6 +6547,10 @@ public class AddonEntity extends PathfinderMob
      */
     @Override
     public InteractionResult mobInteract(Player player, InteractionHand hand) {
+        return AddonEntities.gapsOf(getType()).during(() -> interacting(player, hand));
+    }
+
+    private InteractionResult interacting(Player player, InteractionHand hand) {
         // `minecraft:not_pickable_from_inside` is an entity a rider cannot reach from the seat.
         if (components().has("minecraft:not_pickable_from_inside")
             && player.getVehicle() == this) {
@@ -6660,7 +6744,10 @@ public class AddonEntity extends PathfinderMob
             offeredTiers = reached;
             offers = new MerchantOffers();
             shown = new java.util.ArrayList<>();
-            if (trades != null) trades.offers().stream().filter(offer -> offer.tier() < reached).forEach(this::add);
+            if (trades != null) {
+                AddonEntities.gapsOf(getType()).during(() ->
+                    trades.offers().stream().filter(offer -> offer.tier() < reached).forEach(this::add));
+            }
         }
         saveTrading();
         return offers;

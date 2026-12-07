@@ -2,7 +2,7 @@ package at.ioexception.mcaddon.bedrock;
 
 import at.ioexception.mcaddon.McAddon;
 import at.ioexception.mcaddon.pack.BedrockPack;
-import at.ioexception.mcaddon.registry.AddonEntities;
+import at.ioexception.mcaddon.pack.GapReport;
 import at.ioexception.mcaddon.util.Json;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -103,9 +103,9 @@ public record EntitySounds(Map<String, String> events, double volume, double[] p
      */
     public static Map<String, EntitySounds> readChanged(BedrockPack pack) {
         Map<String, EntitySounds> changed = new LinkedHashMap<>(readAll(pack));
-        entities(body(pack)).forEach((name, entry) -> {
+        pack.gaps().during(() -> entities(body(pack)).forEach((name, entry) -> {
             if (MojangCopy.ENTITY_SOUNDS.leftToJava(name, entry)) changed.remove(name);
-        });
+        }));
         return changed;
     }
 
@@ -150,7 +150,7 @@ public record EntitySounds(Map<String, String> events, double volume, double[] p
      */
     private static void reportOtherSections(JsonObject body) {
         for (String section : Set.of("individual_named_sounds", "interactive_sounds")) {
-            if (body.has(section)) AddonEntities.unsupported("sounds.json " + section);
+            if (body.has(section)) GapReport.current().unsupported("sounds.json " + section);
         }
     }
 
@@ -174,7 +174,7 @@ public record EntitySounds(Map<String, String> events, double volume, double[] p
             }
             String named = named(entry.getValue());
             if (named == null || named.isBlank()) continue;
-            if (!ANSWERED.contains(entry.getKey())) AddonEntities.unsupported("entity sound " + entry.getKey());
+            if (!ANSWERED.contains(entry.getKey())) GapReport.current().unsupported("entity sound " + entry.getKey());
             events.put(entry.getKey(), named);
             if (entry.getValue().isJsonObject()) {
                 JsonObject moment = entry.getValue().getAsJsonObject();

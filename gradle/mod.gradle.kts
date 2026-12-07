@@ -157,11 +157,12 @@ project.tasks.register<JavaExec>("idCensus") {
  * of the conversion untested in a running world. The pack is this repository's own, built from
  * `tools/testpack`, so nothing anybody else authored is copied anywhere.
  */
-fun installTestPackInto(name: String, runDirectory: String) = project.tasks.register(name) {
+fun installTestPackInto(name: String, runDirectory: String, withSecond: Boolean) = project.tasks.register(name) {
     group = "verification"
     description = "Build the synthetic add-on into $runDirectory."
 
     val generator = rootProject.layout.projectDirectory.file("tools/testpack/build.py").asFile
+    val secondGenerator = rootProject.layout.projectDirectory.file("tools/testpack/build_second.py").asFile
     val addons = project.layout.buildDirectory.dir("$runDirectory/addons")
     inputs.dir(rootProject.layout.projectDirectory.dir("tools/testpack"))
     outputs.dir(addons)
@@ -174,20 +175,27 @@ fun installTestPackInto(name: String, runDirectory: String) = project.tasks.regi
     doLast {
         val target = addons.get().asFile
         target.mkdirs()
-        target.listFiles { file -> file.name != "test-addon.mcaddon" }?.forEach { it.delete() }
+        target.listFiles { file -> file.name != "test-addon.mcaddon" && file.name != "second-addon.mcaddon" }
+            ?.forEach { it.delete() }
         extra?.listFiles { file -> file.name.endsWith(".mcaddon") }?.forEach { it.copyTo(File(target, it.name)) }
 
-        val archive = File(target, "test-addon.mcaddon")
-        val process = ProcessBuilder("python3", generator.absolutePath, "--out", archive.absolutePath)
-            .redirectErrorStream(true)
-            .start()
-        val output = process.inputStream.bufferedReader().readText()
-        if (process.waitFor() != 0) throw GradleException("The test pack would not build: $output")
+        // The server game tests load a second add-on beside the test pack, which is how a gap is
+        // checked against the add-on that asked for it.
+        val builders = mapOf("test-addon.mcaddon" to generator) +
+            (if (withSecond) mapOf("second-addon.mcaddon" to secondGenerator) else mapOf())
+        builders.forEach { (file, builder) ->
+            val archive = File(target, file)
+            val process = ProcessBuilder("python3", builder.absolutePath, "--out", archive.absolutePath)
+                .redirectErrorStream(true)
+                .start()
+            val output = process.inputStream.bufferedReader().readText()
+            if (process.waitFor() != 0) throw GradleException("The test pack would not build: $output")
+        }
     }
 }
 
-val installTestPack = installTestPackInto("installTestPack", "run/gameTest")
-val installClientTestPack = installTestPackInto("installClientTestPack", "run/clientGameTest")
+val installTestPack = installTestPackInto("installTestPack", "run/gameTest", true)
+val installClientTestPack = installTestPackInto("installClientTestPack", "run/clientGameTest", false)
 
 // Each run places its tests somewhere new, so a world kept between runs only ever grows.
 project.tasks.named("runGameTest") {
