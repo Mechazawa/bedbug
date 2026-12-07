@@ -5307,3 +5307,40 @@ glowing copy.
 ## Trail offset
 
 `minecraft:trail` `spawn_offset` is blocks right, up and forward of the entity's feet block, each capped at 16 and turned with the body yaw. Mojang documents the axes (X left/right as -/+, Z backward/forward as -/+, Y below/above) and nothing on the frame, so the turn with the body is decided here. The default is [0, 0, 0], the feet block itself, where a block with a collision shape is refused as Mojang says. `aTrailLeavesItsBlockAtTheOffsetTurnedWithTheBody` reads it back.
+
+## Census reasons: farming and carrying goals
+
+`tp:farmhand` carries one group per field below and `FarmhandGameTests` reads each back. Mojang
+publishes the fields and one line each, so these are decided here:
+
+- `minecraft:behavior.harvest_farm_block` and `fertilize_farm_block` count their waits on the game
+  clock in place of Java's ten to twenty seconds between searches. Each wait "up to" a number is
+  drawn evenly from nothing to it. The harvester's first search waits up to
+  `max_seconds_before_search` from the first time the goal is asked. A search that finds nothing
+  waits up to `search_cooldown_max_seconds`. A visit that reaped waits `seconds_until_new_task`,
+  and one that reaped nothing waits as a failed search does. The fertilizer waits up to its search
+  cooldown after a failed search and after every visit, since Mojang says only "before searching
+  again".
+- `max_fertilizer_usage` counts the bone meal of one visit, one use a tick, and the visit ends once
+  it is spent.
+- `minecraft:behavior.offer_flower` is `entity/OfferFlowerGoal`, Java's iron golem goal: the
+  nearest Java villager inside `search_area` round the entity's box, `chance_to_start` a tick
+  weighed over the two ticks between asks, and `filters` asked of the entity alone as the goal
+  starts. An add-on entity offering is seen by `minecraft:behavior.take_flower`, and taking the
+  flower ends the offer. Nothing is put in the entity's hand; a pack draws the flower itself.
+- `allow_simultaneous_interaction`: Mojang's description says true makes the entity wait, which
+  contradicts the name. The name is read, because it agrees with Java's copper golem, which queues
+  by default. So unless it is true, the porter waits beside a container, for as long as it takes,
+  while `getEntitiesWithContainerOpen` lists anybody else or another add-on entity stands taking or
+  leaving at it (`AddonEntity.usedContainer`).
+- `allowed_items` and `disallowed_items` decide which stacks a porter takes. A container holding
+  only refused stacks counts as visited.
+- `minecraft:behavior.take_block` `requires_line_of_sight` is Java's enderman test: a ray from the
+  middle of the entity's column, at the block's own height, meets that block first.
+  `enderman_take_block` asks for sight too, as Java's enderman does.
+- `minecraft:behavior.pickup_items` without `track_target` walks to where the item lay as the goal
+  started and gives up once the walk ends short of it; with it, the walk is planned again to the
+  item every ten goal ticks.
+- `minecraft:behavior.stomp_turtle_egg` `search_count` is read as on the walking goals: that many
+  random places of the box for every tick since the last look, at most two, and the whole box,
+  nearest first, at nothing. The look itself still waits on `interval`.
