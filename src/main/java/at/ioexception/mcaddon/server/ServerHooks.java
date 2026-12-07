@@ -98,7 +98,7 @@ public final class ServerHooks {
         });
         EntityTrackingEvents.START_TRACKING.register((entity, player) -> {
             if (state != null) EntityPropertySync.sendTo(player, entity, state);
-            if (entity instanceof at.ioexception.mcaddon.entity.AddonEntity mount) mount.sendSeatTurns(player);
+            if (entity instanceof at.ioexception.mcaddon.entity.AddonEntity mount) mount.seats().sendTo(player);
         });
         ServerEntityEvents.ENTITY_UNLOAD.register((entity, level) -> {
             if (entity instanceof at.ioexception.mcaddon.entity.AddonEntity trader) trader.saveTrading();
