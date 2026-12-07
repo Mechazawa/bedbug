@@ -335,6 +335,8 @@ public final class DiverGameTests {
     /**
      * On the ground a diver breathes its `ground_flame_count` of two times and no more, and each
      * breath leaves a cloud of `smoke_radius` three, `smoke_time` four seconds and `smoke_color` green.
+     * Its group states no `flame_time`, so both breaths of the default half second are over well
+     * inside two seconds.
      */
     @GameTest(structure = EMPTY, maxTicks = FLAME_TICKS + 20)
     public void aDiverBreathesItsGroundFlameCountAndLeavesItsSmoke(GameTestHelper helper) {
@@ -358,6 +360,8 @@ public final class DiverGameTests {
         // Once it stands on the floor, so every breath is one on the ground.
         helper.runAfterDelay(SETTLED, () -> diver.setTarget(pig));
         helper.runAfterDelay(SMOKE_CHECK, () -> {
+            helper.assertTrue(roars[0] == GROUND_FLAMES,
+                DIVER + " breathes twice in two seconds and breathed " + roars[0] + " times.");
             List<AreaEffectCloud> clouds = helper.getLevel().getEntitiesOfClass(AreaEffectCloud.class,
                 diver.getBoundingBox().inflate(SMOKE_SEARCH), cloud -> cloud.getOwner() == diver);
             helper.assertFalse(clouds.isEmpty(), DIVER + " left no smoke.");

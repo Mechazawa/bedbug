@@ -83,7 +83,7 @@ public final class DragonAttackGoal extends Goal {
         this.switchChance = Goals.number(component, "switch_direction_probability", 0.5);
         this.aimTicks = Goals.ticks(component, "target_in_range_and_in_view_time", 0.25);
         this.roarTicks = Goals.ticks(component, "roar_time", 2);
-        this.flameTicks = Goals.ticks(component, "flame_time", 5);
+        this.flameTicks = Goals.ticks(component, "flame_time", 0.5);
         this.cooldownTicks = Goals.ticks(component, "cooldown_time", 10);
         this.groundFlames = (int) Goals.number(component, "ground_flame_count", 4);
         this.smokeColour = Json.colour(Json.text(component, "smoke_color", "#DC00EF"));

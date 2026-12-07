@@ -165,7 +165,6 @@
         "minecraft:behavior.dragonflaming": {
           "priority": 0,
           "roar_time": 0.1,
-          "flame_time": 0.5,
           "cooldown_time": 0,
           "ground_flame_count": 2,
           "smoke_color": "#00FF00",
