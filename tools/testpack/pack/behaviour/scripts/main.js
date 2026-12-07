@@ -521,6 +521,7 @@ system.afterEvents.scriptEventReceive.subscribe(event => {
         case "tp:sound_check": checkTheChime(player); break;
         case "tp:sound_broadcast": broadcastTheHit(player); break;
         case "tp:sound_stop": stopTheChimes(player); break;
+        case "tp:group_components": readGroupComponents(player); break;
         default: break;
     }
 });
@@ -904,6 +905,18 @@ system.beforeEvents.startup.subscribe(event => {
 
 // `/scriptevent tp:errors` makes the surface throw each error that carries data, and tags the
 // player with what each error says: its reason, the page it names, the entity it names.
+// A saddler carries its inventory and an ember its breathing only in a component group, which a
+// script reads the same as a component at the top level.
+function readGroupComponents(player) {
+    for (const entity of player.dimension.getEntities({ location: player.location, maxDistance: 4 })) {
+        if (entity.typeId === "tp:saddler") {
+            player.addTag(`tp_group_container_${entity.getComponent("minecraft:inventory")?.containerType}`);
+        } else if (entity.typeId === "tp:ember") {
+            player.addTag(`tp_group_breath_${entity.getComponent("minecraft:breathable")?.totalSupply}`);
+        }
+    }
+}
+
 function readTheErrors(player) {
     const tags = [...refusedAtStartup];
     const refused = (name, attempt, describe) => {

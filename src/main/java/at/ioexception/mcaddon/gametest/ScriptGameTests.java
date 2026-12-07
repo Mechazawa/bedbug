@@ -1,8 +1,10 @@
 package at.ioexception.mcaddon.gametest;
 
+import at.ioexception.mcaddon.entity.AddonEntity;
 import at.ioexception.mcaddon.platform.Platform;
 import at.ioexception.mcaddon.registry.ActiveAddons;
 import at.ioexception.mcaddon.resource.AddonSet;
+import at.ioexception.mcaddon.server.EntityEvents;
 import at.ioexception.mcaddon.server.EntityPropertySync;
 import at.ioexception.mcaddon.server.ServerHooks;
 import at.ioexception.mcaddon.state.WorldAddonList;
@@ -345,6 +347,27 @@ public final class ScriptGameTests {
     @GameTest(structure = "mcaddon:platform")
     public void aPlayersInputModeIsTheKeyboardAndMouse(GameTestHelper helper) {
         probe(helper, "tp:input_mode", "", player -> expectTag(helper, player, "tp_input_KeyboardAndMouse"));
+    }
+
+    /**
+     * A script reads a component an entity carries in a group that is on: the saddler's saddlebag
+     * is a horse inventory and the gilled ember holds two seconds of air.
+     */
+    @GameTest()
+    public void aScriptReadsAComponentAGroupBrought(GameTestHelper helper) {
+        AddonEntity saddler = BehaviourGameTests.spawn(helper, "tp:saddler", STAND.east());
+        AddonEntity ember = BehaviourGameTests.spawn(helper, "tp:ember", STAND.west());
+        if (saddler == null || ember == null) {
+            helper.succeed();
+            return;
+        }
+
+        EntityEvents.trigger(saddler, "tp:saddler_saddlebag", null, ServerHooks.state());
+        EntityEvents.trigger(ember, "tp:ember_grow_gills", null, ServerHooks.state());
+        probe(helper, "tp:group_components", "", player -> {
+            expectTag(helper, player, "tp_group_container_horse");
+            expectTag(helper, player, "tp_group_breath_2");
+        });
     }
 
     /** Each error Bedrock throws with data on it carries that data: a reason, a page, an entity. */

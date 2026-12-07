@@ -558,6 +558,18 @@ public class AddonEntity extends PathfinderMob
             .orElseGet(() -> definition.components().get(component));
     }
 
+    /** The names of every component the entity carries at this moment, the top level first. */
+    public java.util.Set<String> liveComponentNames() {
+        if (definition == null) return java.util.Set.of();
+
+        java.util.Set<String> names = new java.util.LinkedHashSet<>(definition.components().keySet());
+        activeGroups.stream()
+            .map(definition.componentGroups()::get)
+            .filter(java.util.Objects::nonNull)
+            .forEach(group -> names.addAll(group.keySet()));
+        return names;
+    }
+
     /**
      * Builds the growing-up count again over what the entity carries now.
      *

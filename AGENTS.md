@@ -4151,6 +4151,7 @@ a player is sent.
 
 ## Script and entity details worth knowing
 
+- A script reads an add-on entity's components from the live set, the top level and the groups that are on, as Bedrock does: `EntityMembers.packComponent` answers `AddonEntity.liveComponent` and `packComponents` answers `liveComponentNames`, so `EntityInventoryComponent.containerType` and every `DeclaredComponent` field follow a group. `Containers.ofEntity` hands a script the entity's own slots (`AddonEntity.inventory`), siphoned or not. `ScriptGameTests.aScriptReadsAComponentAGroupBrought` holds it.
 - `minecraft:out_of_control` is one of the markers, so every path that changes the live set (an event, a chunk load, a bucket) publishes it through `publishMarkers`. `BehaviourGameTests.anEntityLetOutOfABucketIsStillOutOfControl` holds it.
 
 - `minecraft:entity_spawned` runs once per entity: `AddonState.firstAnnouncement` records it, and `ServerHooks.announce` raises it from the load event.

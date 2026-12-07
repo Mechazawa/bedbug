@@ -1,5 +1,6 @@
 package at.ioexception.mcaddon.script.surface;
 
+import at.ioexception.mcaddon.entity.AddonEntity;
 import at.ioexception.mcaddon.registry.AddonItems;
 import at.ioexception.mcaddon.script.ScriptCoverage;
 import com.google.gson.JsonArray;
@@ -214,8 +215,11 @@ public final class Containers extends Surface {
         if (found instanceof ServerPlayer player) {
             return new Held(player.getInventory(), PLAYER_SLOTS, player);
         }
-        return found instanceof Container container
-            ? new Held(container, container.getContainerSize(), null) : null;
+        // A siphoned entity's own container answers a hopper; a script reaches its slots whatever
+        // a hopper may do.
+        Container container = found instanceof AddonEntity addon ? addon.inventory()
+            : found instanceof Container own ? own : null;
+        return container == null ? null : new Held(container, container.getContainerSize(), null);
     }
 
     private Held ofBlockHandle(String place) {

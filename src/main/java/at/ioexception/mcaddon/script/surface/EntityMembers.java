@@ -2,6 +2,7 @@ package at.ioexception.mcaddon.script.surface;
 
 import at.ioexception.mcaddon.bedrock.behaviour.ServerEntityDefinition;
 import at.ioexception.mcaddon.bedrock.entity.EntityReference;
+import at.ioexception.mcaddon.entity.AddonEntity;
 import at.ioexception.mcaddon.platform.Platform;
 import at.ioexception.mcaddon.registry.AddonBlocks;
 import at.ioexception.mcaddon.registry.AddonEntities;
@@ -404,26 +405,33 @@ public final class EntityMembers extends Surface {
     }
 
     /**
-     * One component of the pack's own definition for this entity, as the pack wrote it.
+     * One component this entity carries at this moment, as the pack wrote it.
      *
      * A script asks about its own pack's data as often as it asks about the world: what kind of
      * container an entity carries, how far it follows, what it breeds with. All of that is in the
-     * behaviour pack rather than in anything Java holds, so it is answered from there.
+     * behaviour pack rather than in anything Java holds, so it is answered from there, over the top
+     * level and the component groups that are on, as Bedrock reads it.
      */
     @HostAccess.Export
     public String packComponent(String id, String component) {
         Entity found = entity(id);
-        if (found == null) return null;
-
-        ServerEntityDefinition definition = AddonEntities.definitionOf(found.getType());
-        JsonObject body = definition == null ? null : definition.components().get(component);
+        JsonObject body;
+        if (found instanceof AddonEntity addon) {
+            body = addon.liveComponent(component);
+        } else {
+            ServerEntityDefinition definition = found == null ? null
+                : AddonEntities.definitionOf(found.getType());
+            body = definition == null ? null : definition.components().get(component);
+        }
         return body == null ? null : body.toString();
     }
 
-    /** Every component the pack declared for this entity, in the order the pack wrote them. */
+    /** Every component this entity carries at this moment, the top level first. */
     @HostAccess.Export
     public String[] packComponents(String id) {
         Entity found = entity(id);
+        if (found instanceof AddonEntity addon) return addon.liveComponentNames().toArray(String[]::new);
+
         ServerEntityDefinition definition = found == null ? null
             : AddonEntities.definitionOf(found.getType());
         return definition == null ? new String[0]
