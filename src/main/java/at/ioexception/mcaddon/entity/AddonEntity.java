@@ -1086,7 +1086,7 @@ public class AddonEntity extends PathfinderMob
      * costs `default_block_cost`.
      */
     private void priceBlocks(WalkingNavigation walking) {
-        com.google.gson.JsonObject path = definition == null ? null : components().live("minecraft:preferred_path");
+        com.google.gson.JsonObject path = components().live("minecraft:preferred_path");
         if (path == null) {
             walking.price(null, 0);
             return;
@@ -1184,7 +1184,7 @@ public class AddonEntity extends PathfinderMob
      */
     @Override
     protected boolean canAddPassenger(net.minecraft.world.entity.Entity passenger) {
-        if (definition == null || !components().has("minecraft:rideable")) return false;
+        if (!components().has("minecraft:rideable")) return false;
         if (passenger instanceof Player && ownerUuid() == null
             && components().has("minecraft:behavior.player_ride_tamed")) {
             return false;
@@ -1258,7 +1258,7 @@ public class AddonEntity extends PathfinderMob
     @Override
     public net.minecraft.world.phys.Vec3 getDismountLocationForPassenger(
         net.minecraft.world.entity.LivingEntity passenger) {
-        if (definition != null && "on_top_center".equals(components().text("minecraft:rideable", "dismount_mode"))) {
+        if ("on_top_center".equals(components().text("minecraft:rideable", "dismount_mode"))) {
             return new net.minecraft.world.phys.Vec3(getX(), getBoundingBox().maxY, getZ());
         }
         return super.getDismountLocationForPassenger(passenger);
@@ -1290,7 +1290,7 @@ public class AddonEntity extends PathfinderMob
      */
     @Override
     public int getMaxFallDistance() {
-        com.google.gson.JsonObject path = definition == null ? null : components().live("minecraft:preferred_path");
+        com.google.gson.JsonObject path = components().live("minecraft:preferred_path");
         return path == null ? super.getMaxFallDistance() : (int) Goals.number(path, "max_fall_blocks", 3);
     }
 
@@ -1664,7 +1664,7 @@ public class AddonEntity extends PathfinderMob
      * worth it, with the projectile as `other`. Java's enderman does the same for every projectile.
      */
     private boolean dodged(net.minecraft.world.damagesource.DamageSource source) {
-        com.google.gson.JsonObject teleport = definition == null ? null : components().live("minecraft:teleport");
+        com.google.gson.JsonObject teleport = components().live("minecraft:teleport");
         if (teleport == null || !Goals.flag(teleport, "teleports_on_projectile_hit", false)) return false;
         if (!source.is(net.minecraft.tags.DamageTypeTags.IS_PROJECTILE)) return false;
         if (!Goals.filter(teleport, "projectile_filter").matches(new Filter.Context(this,
@@ -2515,7 +2515,7 @@ public class AddonEntity extends PathfinderMob
     *///?}
 
     private boolean bound() {
-        return definition != null && components().has("minecraft:dimension_bound");
+        return components().has("minecraft:dimension_bound");
     }
 
     /**
@@ -2633,8 +2633,7 @@ public class AddonEntity extends PathfinderMob
     @Override
     public boolean canHaveALeashAttachedTo(net.minecraft.world.entity.Entity holder) {
         boolean stealing = holder instanceof Player && isLeashed() && getLeashHolder() != holder;
-        if (stealing && definition != null
-            && !components().flag("minecraft:leashable", "can_be_stolen", true)) {
+        if (stealing && !components().flag("minecraft:leashable", "can_be_stolen", true)) {
             return false;
         }
         return super.canHaveALeashAttachedTo(holder);
@@ -5541,7 +5540,7 @@ public class AddonEntity extends PathfinderMob
      */
     @Override
     protected void tickDeath() {
-        if (definition == null || !components().has("minecraft:behavior.dragondeath")) {
+        if (!components().has("minecraft:behavior.dragondeath")) {
             super.tickDeath();
             return;
         }
@@ -5958,7 +5957,7 @@ public class AddonEntity extends PathfinderMob
      * pack names no sound for falls back to the plain one.
      */
     private String ambientMoment() {
-        if (definition == null || !components().has("minecraft:uses_legacy_ambient_sounds")) {
+        if (!components().has("minecraft:uses_legacy_ambient_sounds")) {
             return "ambient";
         }
         if (isEyeInFluid(net.minecraft.tags.FluidTags.WATER)) return "ambient.in.water";
@@ -6060,7 +6059,7 @@ public class AddonEntity extends PathfinderMob
     public boolean canAttack(net.minecraft.world.entity.LivingEntity target) {
         // `filters` on `minecraft:angry` names who the entity leaves alone while angry, which is
         // how a piglin in a rage still spares the other piglins.
-        com.google.gson.JsonObject angry = definition == null ? null : components().live("minecraft:angry");
+        com.google.gson.JsonObject angry = components().live("minecraft:angry");
         if (angry != null && angry.has("filters") && !Goals.filter(angry, "filters")
             .matches(new Filter.Context(this, target, target, ServerHooks.state()))) {
             return false;
@@ -6135,7 +6134,7 @@ public class AddonEntity extends PathfinderMob
      */
     @Override
     public boolean fireImmune() {
-        return definition != null && components().has("minecraft:fire_immune") || super.fireImmune();
+        return components().has("minecraft:fire_immune") || super.fireImmune();
     }
 
     /**
@@ -6146,7 +6145,7 @@ public class AddonEntity extends PathfinderMob
      */
     @Override
     public boolean canFreeze() {
-        return !(definition != null && components().has("minecraft:freezing_immune")) && super.canFreeze();
+        return !components().has("minecraft:freezing_immune") && super.canFreeze();
     }
 
     /**
@@ -6173,7 +6172,7 @@ public class AddonEntity extends PathfinderMob
     *///?}
 
     private float coldScaled(net.minecraft.world.damagesource.DamageSource source, float amount) {
-        boolean vulnerable = definition != null && components().has("minecraft:freezing_vulnerable")
+        boolean vulnerable = components().has("minecraft:freezing_vulnerable")
             && source.is(net.minecraft.tags.DamageTypeTags.IS_FREEZING);
         return vulnerable ? amount * FREEZE_VULNERABILITY : amount;
     }
@@ -6183,7 +6182,7 @@ public class AddonEntity extends PathfinderMob
 
     /** Whether powder snow bears the entity's weight, which `minecraft:can_stand_on_powder_snow` says. */
     public boolean standsOnPowderSnow() {
-        return definition != null && components().has("minecraft:can_stand_on_powder_snow");
+        return components().has("minecraft:can_stand_on_powder_snow");
     }
 
     /**
@@ -6369,7 +6368,7 @@ public class AddonEntity extends PathfinderMob
     /** `is_pushable_by_piston` is the half of `minecraft:pushable` a moving piston asks about. */
     @Override
     public net.minecraft.world.level.material.PushReaction getPistonPushReaction() {
-        if (definition != null && components().has("minecraft:pushable")
+        if (components().has("minecraft:pushable")
             && components().number("minecraft:pushable", "is_pushable_by_piston", 1) == 0) {
             return Platform.IGNORED;
         }
@@ -6470,7 +6469,7 @@ public class AddonEntity extends PathfinderMob
     @Override
     public InteractionResult mobInteract(Player player, InteractionHand hand) {
         // `minecraft:not_pickable_from_inside` is an entity a rider cannot reach from the seat.
-        if (definition != null && components().has("minecraft:not_pickable_from_inside")
+        if (components().has("minecraft:not_pickable_from_inside")
             && player.getVehicle() == this) {
             return InteractionResult.PASS;
         }
@@ -6483,7 +6482,7 @@ public class AddonEntity extends PathfinderMob
             && ServerEntityDefinition.flag(rideable, "crouching_skip_interact", true)) {
             return super.mobInteract(player, hand);
         }
-        if (definition != null && components().has("minecraft:bucketable")) {
+        if (components().has("minecraft:bucketable")) {
             java.util.Optional<InteractionResult> scooped = Platform.scoop(player, hand, this);
             if (scooped.isPresent()) return scooped.get();
         }
