@@ -5338,6 +5338,18 @@ melee goals (`melee_attack`, `melee_box_attack`, `delayed_attack`, `stomp_attack
   bounds the start too. `sound_event` (default `charge`) is a moment of the entity's `sounds.json`
   entry, made as the charge starts. A walking entity's move control lets go of its aim every tick,
   so the aim is renewed each tick while the target is within `max_distance`.
+- `set_persistent` on `leap_at_target`, `stalk_and_pounce_on_target`, `ranged_attack` and
+  `slime_attack` makes the entity persistent as the goal starts against a player, which is when
+  Mojang's "upon targeting a player" can be seen from inside the goal.
+- `ranged_attack` counts a target as seen only inside `ranged_fov`, measured across the ground from
+  where the head faces, as the other `_fov` fields are. Under `in_range_movement_mode`
+  `follow_target` an entity in range walks on until the target is inside the low end of its
+  range (`attack_radius_min` or `attack_range`), and stops there without backing off; Mojang's
+  "stopping just outside the minimum attack range" names no margin.
+- `slime_attack` turns its body at most `y_max_rotation` and its head's pitch at most
+  `x_max_rotation` degrees a tick, Java's slime's 10 being Bedrock's default. Its
+  `grow_tired_cooldown_time` has a reason in `fields.py`: Java's slime goal starts again in the
+  tick it grows tired.
 
 ## Census reasons: targeting
 

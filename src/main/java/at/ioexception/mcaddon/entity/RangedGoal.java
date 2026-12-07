@@ -1,10 +1,12 @@
 package at.ioexception.mcaddon.entity;
 
 import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.util.Json;
 import com.google.gson.JsonObject;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.goal.Goal;
+import net.minecraft.world.entity.player.Player;
 
 import java.util.EnumSet;
 
@@ -17,6 +19,10 @@ import java.util.EnumSet;
  * from `charge_charged_trigger` plus `charge_shoot_trigger` seconds, and at twice
  * `charge_shoot_trigger` it fires `burst_shots` shots `burst_interval` apart and starts again from
  * nothing. That is the blaze's eight second cycle and the ghast's four.
+ *
+ * The target counts as seen only inside `ranged_fov`, measured across the ground from where the
+ * head faces. Once in range and seen the entity stands still, or under `in_range_movement_mode`
+ * `follow_target` walks on until the target is inside `attack_radius_min`.
  */
 public final class RangedGoal extends Goal {
     private final AddonEntity mob;
@@ -29,6 +35,9 @@ public final class RangedGoal extends Goal {
     private final boolean swing;
     private final float turn;
     private final float headTurn;
+    private final boolean persistsOnPlayers;
+    private final double halfFieldOfView;
+    private final boolean followsTarget;
 
     /** Ticks of charge at which the entity counts as charged, and at which it fires; zero for none. */
     private final int chargedAt;
@@ -59,6 +68,9 @@ public final class RangedGoal extends Goal {
         this.swing = Goals.flag(goal, "swing", false);
         this.turn = (float) Goals.number(goal, "x_max_rotation", 30);
         this.headTurn = (float) Goals.number(goal, "y_max_head_rotation", 30);
+        this.persistsOnPlayers = Goals.flag(goal, "set_persistent", false);
+        this.halfFieldOfView = Goals.number(goal, "ranged_fov", 90) / 2;
+        this.followsTarget = "follow_target".equals(Json.text(goal, "in_range_movement_mode", "hold_position"));
 
         int shootTrigger = Goals.ticks(goal, "charge_shoot_trigger", 0);
         this.firesAt = 2 * shootTrigger;
@@ -83,6 +95,11 @@ public final class RangedGoal extends Goal {
     }
 
     @Override
+    public void start() {
+        if (persistsOnPlayers && target instanceof Player) mob.setPersistenceRequired();
+    }
+
+    @Override
     public void stop() {
         target = null;
         seen = 0;
@@ -100,9 +117,9 @@ public final class RangedGoal extends Goal {
     @Override
     public void tick() {
         double distance = mob.distanceTo(target);
-        boolean sees = mob.getSensing().hasLineOfSight(target);
+        boolean sees = mob.getSensing().hasLineOfSight(target) && Goals.sees(mob, target, halfFieldOfView);
         seen = sees ? seen + 1 : 0;
-        if (distance <= reach && seen >= sightNeeded) {
+        if (distance <= reach && seen >= sightNeeded && (!followsTarget || distance <= closest)) {
             mob.getNavigation().stop();
         } else {
             mob.getNavigation().moveTo(target, speed);

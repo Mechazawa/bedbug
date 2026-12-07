@@ -8,8 +8,11 @@ import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.ai.attributes.Attributes;
+import net.minecraft.world.level.GameType;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.pathfinder.Path;
 import net.minecraft.world.phys.AABB;
@@ -243,7 +246,8 @@ public final class StrikerGameTests {
             close.setTarget(near);
         });
         helper.runAfterDelay(60, () -> {
-            helper.assertTrue(far.getHealth() < far.getMaxHealth(), STRIKER + " charging within 4 never hit a pig 3.5 off.");
+            helper.assertTrue(far.getHealth() < far.getMaxHealth(),
+                STRIKER + " charging within 4 never hit a pig 3.5 off.");
             AABB chargingRow = AABB.encapsulatingFullBlocks(helper.absolutePos(BlockPos.ZERO),
                 helper.absolutePos(new BlockPos(7, 2, 2)));
             helper.assertFalse(listener.heard("tp:striker.charge", chargingRow).isEmpty(),
@@ -270,8 +274,8 @@ public final class StrikerGameTests {
         Mob pig = still(helper, "pig", new BlockPos(1, 4, 1));
         pig.setNoGravity(true);
         double side = Math.toRadians(SIDEWAYS);
-        Platform.placeAt(pig, striker.getX() - Math.sin(side) * AWAY, pig.getY(), striker.getZ() + Math.cos(side) * AWAY,
-            0f, 0f);
+        Platform.placeAt(pig, striker.getX() - Math.sin(side) * AWAY, pig.getY(),
+            striker.getZ() + Math.cos(side) * AWAY, 0f, 0f);
         striker.setTarget(pig);
 
         long[] since = {-1};
@@ -282,7 +286,9 @@ public final class StrikerGameTests {
                 since[0] = helper.getTick();
             }
             if (since[0] < 0) return;
-            if (helper.getTick() - since[0] <= SHOOTER_TICKS) turned[0] = Math.abs(Mth.wrapDegrees(striker.getYHeadRot()));
+            if (helper.getTick() - since[0] <= SHOOTER_TICKS) {
+                turned[0] = Math.abs(Mth.wrapDegrees(striker.getYHeadRot()));
+            }
             steepest[0] = Math.max(steepest[0], Math.abs(striker.getXRot()));
         });
         helper.runAfterDelay(40, () -> {
@@ -301,6 +307,129 @@ public final class StrikerGameTests {
     private static final double AWAY = 3;
 
     private static final int SHOOTER_TICKS = 4;
+
+    /**
+     * `set_persistent` on the leap, the pounce, the ranged attack and the slime attack keeps the
+     * entity from despawning once that goal goes after a player.
+     */
+    @GameTest(structure = "fabric-gametest-api-v1:empty", maxTicks = 100)
+    public void anAttackerGoingAfterAPlayerBecomesPersistent(GameTestHelper helper) {
+        floor(helper);
+        AddonEntity leaping = striker(helper, "tp:striker_make_leaping", new BlockPos(1, 1, 4));
+        if (leaping == null) {
+            helper.succeed();
+            return;
+        }
+        List<AddonEntity> strikers = List.of(leaping,
+            striker(helper, "tp:striker_make_pouncing", new BlockPos(7, 1, 4)),
+            striker(helper, "tp:striker_make_ranging", new BlockPos(4, 1, 1)),
+            striker(helper, "tp:striker_make_slime_keeping", new BlockPos(4, 1, 7)));
+        KeeperGoalGameTests.Listener listener = KeeperGoalGameTests.Listener.join(helper, new BlockPos(4, 1, 4));
+        ServerPlayer player = listener.player();
+        player.setGameMode(GameType.SURVIVAL);
+        strikers.forEach(striker -> helper.assertFalse(striker.isPersistenceRequired(),
+            STRIKER + " was persistent before it went after anybody."));
+        helper.runAfterDelay(LANDED, () -> strikers.forEach(striker -> striker.setTarget(player)));
+        helper.succeedWhen(() -> {
+            strikers.forEach(striker -> helper.assertTrue(striker.isPersistenceRequired(),
+                STRIKER + " with " + striker.components().groups() + " went after a player and is not persistent."));
+            listener.leave();
+        });
+    }
+
+    /**
+     * `minecraft:behavior.slime_attack` turns at most `y_max_rotation` and tilts at most
+     * `x_max_rotation` degrees a tick towards a pig behind and above it.
+     */
+    @GameTest(structure = "fabric-gametest-api-v1:empty", maxTicks = 60)
+    public void aSlimeAttackTurnsAsFastAsItAllows(GameTestHelper helper) {
+        floor(helper);
+        AddonEntity striker = striker(helper, "tp:striker_make_slime_stiff", new BlockPos(3, 1, 4));
+        if (striker == null) {
+            helper.succeed();
+            return;
+        }
+        Mob pig = still(helper, "pig", new BlockPos(3, 3, 2));
+        pig.setNoGravity(true);
+        striker.setTarget(pig);
+        long[] since = {-1};
+        float[] turned = new float[1];
+        float[] steepest = new float[1];
+        helper.onEachTick(() -> {
+            if (since[0] < 0 && striker.runningGoals().stream().anyMatch(goal -> goal.startsWith("SlimeGoal"))) {
+                since[0] = helper.getTick();
+            }
+            if (since[0] < 0 || helper.getTick() - since[0] > TURNING_TICKS) return;
+            turned[0] = Math.abs(Mth.wrapDegrees(striker.getYRot()));
+            steepest[0] = Math.max(steepest[0], Math.abs(striker.getXRot()));
+        });
+        helper.runAfterDelay(40, () -> {
+            helper.assertTrue(turned[0] > 0 && turned[0] <= STIFF_TURN * (TURNING_TICKS + 1),
+                STRIKER + " hopping at 5 degrees a tick turned " + turned[0] + " in " + TURNING_TICKS + " ticks.");
+            helper.assertTrue(steepest[0] > 0 && steepest[0] <= STIFF_TURN + 0.01f,
+                STRIKER + " hopping at 5 degrees a tick tilted its head " + steepest[0] + ".");
+            helper.succeed();
+        });
+    }
+
+    /**
+     * `ranged_fov` keeps a shooter whose head turns half a degree a tick from shooting a pig behind
+     * it, where a shooter that sees all round shoots.
+     */
+    @GameTest(structure = "fabric-gametest-api-v1:empty", maxTicks = 80)
+    public void aShooterShootsOnlyInsideItsFieldOfView(GameTestHelper helper) {
+        floor(helper);
+        AddonEntity narrow = striker(helper, "tp:striker_make_ranged_narrow", new BlockPos(1, 1, 3));
+        if (narrow == null) {
+            helper.succeed();
+            return;
+        }
+        AddonEntity wide = striker(helper, "tp:striker_make_ranged_wide", new BlockPos(6, 1, 3));
+        Mob behindNarrow = still(helper, "pig", new BlockPos(1, 1, 1));
+        Mob behindWide = still(helper, "pig", new BlockPos(6, 1, 1));
+        narrow.setTarget(behindNarrow);
+        wide.setTarget(behindWide);
+        helper.runAfterDelay(60, () -> {
+            helper.assertTrue(behindWide.getHealth() < behindWide.getMaxHealth() || !behindWide.isAlive(),
+                STRIKER + " seeing all round never shot the pig behind it.");
+            helper.assertTrue(behindNarrow.getHealth() == behindNarrow.getMaxHealth(),
+                STRIKER + " seeing ten degrees ahead shot a pig behind it.");
+            helper.succeed();
+        });
+    }
+
+    /**
+     * Under `in_range_movement_mode` `follow_target` a shooter in range walks on towards the target,
+     * where under `hold_position` it stands.
+     */
+    @GameTest(structure = "fabric-gametest-api-v1:empty", maxTicks = 80)
+    public void aFollowingShooterWalksOnInRange(GameTestHelper helper) {
+        floor(helper);
+        AddonEntity following = striker(helper, "tp:striker_make_ranged_following", new BlockPos(0, 1, 1));
+        if (following == null) {
+            helper.succeed();
+            return;
+        }
+        AddonEntity holding = striker(helper, "tp:striker_make_ranged_holding", new BlockPos(0, 1, 5));
+        Mob ahead = still(helper, "cow", new BlockPos(6, 1, 1));
+        Mob aheadHeld = still(helper, "cow", new BlockPos(6, 1, 5));
+        for (AddonEntity striker : List.of(following, holding)) {
+            striker.getAttribute(Attributes.MOVEMENT_SPEED).setBaseValue(WALKING);
+        }
+        helper.runAfterDelay(LANDED, () -> {
+            following.setTarget(ahead);
+            holding.setTarget(aheadHeld);
+        });
+        helper.runAfterDelay(60, () -> {
+            helper.assertTrue(following.distanceTo(ahead) < 4.5,
+                STRIKER + " following its target stopped " + following.distanceTo(ahead) + " away.");
+            helper.assertTrue(holding.distanceTo(aheadHeld) > 5.5,
+                STRIKER + " holding its position walked to " + holding.distanceTo(aheadHeld) + " away.");
+            helper.succeed();
+        });
+    }
+
+    private static final double WALKING = 0.3;
 
     private static BlockPos pathedTo(Mob mob) {
         Path path = mob.getNavigation().getPath();

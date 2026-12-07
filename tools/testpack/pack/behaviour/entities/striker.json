@@ -133,6 +133,86 @@
           "max_head_rotation_y": 5
         }
       },
+      "tp:striker_leaping": {
+        "minecraft:behavior.leap_at_target": {
+          "priority": 1,
+          "set_persistent": true
+        }
+      },
+      "tp:striker_pouncing": {
+        "minecraft:behavior.stalk_and_pounce_on_target": {
+          "priority": 1,
+          "set_persistent": true
+        }
+      },
+      "tp:striker_ranging": {
+        "minecraft:behavior.ranged_attack": {
+          "priority": 1,
+          "set_persistent": true
+        },
+        "minecraft:shooter": {
+          "def": "minecraft:snowball"
+        }
+      },
+      "tp:striker_slime_keeping": {
+        "minecraft:behavior.slime_attack": {
+          "priority": 1,
+          "set_persistent": true
+        }
+      },
+      "tp:striker_slime_stiff": {
+        "minecraft:behavior.slime_attack": {
+          "priority": 1,
+          "x_max_rotation": 5,
+          "y_max_rotation": 5
+        }
+      },
+      "tp:striker_ranged_narrow": {
+        "minecraft:behavior.ranged_attack": {
+          "priority": 1,
+          "ranged_fov": 10,
+          "y_max_head_rotation": 0.5,
+          "attack_interval": 0.5
+        },
+        "minecraft:shooter": {
+          "def": "minecraft:arrow"
+        }
+      },
+      "tp:striker_ranged_wide": {
+        "minecraft:behavior.ranged_attack": {
+          "priority": 1,
+          "ranged_fov": 360,
+          "y_max_head_rotation": 0.5,
+          "attack_interval": 0.5
+        },
+        "minecraft:shooter": {
+          "def": "minecraft:arrow"
+        }
+      },
+      "tp:striker_ranged_following": {
+        "minecraft:behavior.ranged_attack": {
+          "priority": 1,
+          "attack_radius": 10,
+          "attack_radius_min": 2,
+          "target_in_sight_time": 0,
+          "in_range_movement_mode": "follow_target"
+        },
+        "minecraft:shooter": {
+          "def": "minecraft:snowball"
+        }
+      },
+      "tp:striker_ranged_holding": {
+        "minecraft:behavior.ranged_attack": {
+          "priority": 1,
+          "attack_radius": 10,
+          "attack_radius_min": 2,
+          "target_in_sight_time": 0,
+          "in_range_movement_mode": "hold_position"
+        },
+        "minecraft:shooter": {
+          "def": "minecraft:snowball"
+        }
+      },
       "tp:striker_victor": {
         "minecraft:is_chested": {}
       }
@@ -259,6 +339,69 @@
         "add": {
           "component_groups": [
             "tp:striker_aiming"
+          ]
+        }
+      },
+      "tp:striker_make_leaping": {
+        "add": {
+          "component_groups": [
+            "tp:striker_leaping"
+          ]
+        }
+      },
+      "tp:striker_make_pouncing": {
+        "add": {
+          "component_groups": [
+            "tp:striker_pouncing"
+          ]
+        }
+      },
+      "tp:striker_make_ranging": {
+        "add": {
+          "component_groups": [
+            "tp:striker_ranging"
+          ]
+        }
+      },
+      "tp:striker_make_slime_keeping": {
+        "add": {
+          "component_groups": [
+            "tp:striker_slime_keeping"
+          ]
+        }
+      },
+      "tp:striker_make_slime_stiff": {
+        "add": {
+          "component_groups": [
+            "tp:striker_slime_stiff"
+          ]
+        }
+      },
+      "tp:striker_make_ranged_narrow": {
+        "add": {
+          "component_groups": [
+            "tp:striker_ranged_narrow"
+          ]
+        }
+      },
+      "tp:striker_make_ranged_wide": {
+        "add": {
+          "component_groups": [
+            "tp:striker_ranged_wide"
+          ]
+        }
+      },
+      "tp:striker_make_ranged_following": {
+        "add": {
+          "component_groups": [
+            "tp:striker_ranged_following"
+          ]
+        }
+      },
+      "tp:striker_make_ranged_holding": {
+        "add": {
+          "component_groups": [
+            "tp:striker_ranged_holding"
           ]
         }
       },
