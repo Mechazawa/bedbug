@@ -127,7 +127,7 @@ public record EntityEvent(String name, List<Action> actions) {
         // skipped. `filters` is the condition every response above is already read against.
         for (String key : body.keySet()) {
             if (!READ.contains(key)) {
-                at.ioexception.mcaddon.registry.AddonEntities.unsupported("event response " + key);
+                at.ioexception.mcaddon.pack.GapReport.current().unsupported("event response " + key);
             }
         }
 

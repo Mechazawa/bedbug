@@ -2,7 +2,7 @@ package at.ioexception.mcaddon.bedrock;
 
 import at.ioexception.mcaddon.McAddon;
 import at.ioexception.mcaddon.pack.BedrockPack;
-import at.ioexception.mcaddon.registry.AddonEntities;
+import at.ioexception.mcaddon.pack.GapReport;
 import at.ioexception.mcaddon.util.Json;
 import com.google.gson.JsonObject;
 
@@ -91,13 +91,13 @@ public record AtmosphereDefinition(String identifier, Keyframes zenithColour,
     /** Names what the file states that nothing draws on this version. */
     private void report(JsonObject body) {
         body.keySet().stream().filter(name -> !KNOWN.contains(name))
-            .forEach(name -> AddonEntities.unsupported("atmospherics " + name));
+            .forEach(name -> GapReport.current().unsupported("atmospherics " + name));
         //? if <26 {
         /*List.of("horizon_blend_stops", "rayleigh_strength", "sun_mie_strength", "moon_mie_strength",
-            "sun_glare_shape").stream().filter(body::has).forEach(name -> AddonEntities.unsupported(
+            "sun_glare_shape").stream().filter(body::has).forEach(name -> GapReport.current().unsupported(
             "atmospherics " + name + ", a term of the scattering model Java draws no sky with"));
         if (!wholeWorld()) {
-            AddonEntities.unsupported("atmospherics one biome names, which Java gives a dimension");
+            GapReport.current().unsupported("atmospherics one biome names, which Java gives a dimension");
         }
         *///?}
     }

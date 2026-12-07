@@ -2,6 +2,7 @@ package at.ioexception.mcaddon.gametest;
 
 import at.ioexception.mcaddon.bedrock.input.InputPermission;
 import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.registry.ActiveAddons;
 import at.ioexception.mcaddon.registry.AddonEntities;
 import at.ioexception.mcaddon.server.EntityEvents;
 import at.ioexception.mcaddon.server.PlayerInputs;
@@ -123,9 +124,9 @@ public final class CommandGameTests {
         helper.succeedWhen(() -> {
             helper.assertTrue(Platform.tagsOf(ember).contains("tp_event_command_translated"),
                 ENTITY + "'s event ran a selector with a Bedrock radius and it did not reach the ember.");
-            helper.assertTrue(AddonEntities.report().stream()
+            helper.assertTrue(ActiveAddons.gaps().gaps().stream()
                     .anyMatch(line -> line.startsWith("    command sendshowstoreoffer x")),
-                "the event's sendshowstoreoffer command is not reported: " + AddonEntities.report());
+                "the event's sendshowstoreoffer command is not reported: " + ActiveAddons.gaps().gaps());
         });
     }
 
@@ -172,9 +173,9 @@ public final class CommandGameTests {
         List<String> tags = List.copyOf(Platform.tagsOf(stand));
         helper.assertTrue(tags.contains("tp_before_the_gap") && tags.contains("tp_after_the_gap"),
             "the lines either side of the one that cannot run did not both run: " + tags);
-        helper.assertTrue(AddonEntities.report().stream()
+        helper.assertTrue(ActiveAddons.gaps().gaps().stream()
                 .anyMatch(line -> line.startsWith("    command project x")),
-            "the line that cannot run is not reported: " + AddonEntities.report());
+            "the line that cannot run is not reported: " + ActiveAddons.gaps().gaps());
         helper.succeed();
     }
 
@@ -191,9 +192,9 @@ public final class CommandGameTests {
 
         helper.assertTrue(helper.getLevel().getServer().getFunctions().get(Platform.id("tp", "tp/unrun")).isPresent(),
             "tp:tp/unrun did not load.");
-        helper.assertTrue(AddonEntities.report().stream()
+        helper.assertTrue(ActiveAddons.gaps().gaps().stream()
                 .anyMatch(line -> line.startsWith("    command hud touch_controls, which Java has no form of x")),
-            "the line of tp:tp/unrun that cannot run is not reported: " + AddonEntities.report());
+            "the line of tp:tp/unrun that cannot run is not reported: " + ActiveAddons.gaps().gaps());
         helper.succeed();
     }
 

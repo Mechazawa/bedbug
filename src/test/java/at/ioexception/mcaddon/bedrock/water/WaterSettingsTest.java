@@ -2,7 +2,6 @@ package at.ioexception.mcaddon.bedrock.water;
 
 import at.ioexception.mcaddon.pack.BedrockPack;
 import at.ioexception.mcaddon.pack.PackManifest;
-import at.ioexception.mcaddon.registry.AddonEntities;
 import at.ioexception.mcaddon.util.Json;
 import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
@@ -38,16 +37,16 @@ class WaterSettingsTest {
         BedrockPack pack = packHolding(root, Map.of("water/water.json", WATER));
         WaterSettings.report(pack);
 
-        assertNamed("water caustics", true);
-        assertNamed("water waves", true);
-        assertNamed("water particle_concentrations", false);
-        assertNamed("water biome_water_color_contribution", false);
+        assertNamed(pack, "water caustics", true);
+        assertNamed(pack, "water waves", true);
+        assertNamed(pack, "water particle_concentrations", false);
+        assertNamed(pack, "water biome_water_color_contribution", false);
         assertEquals("tp:lake", WaterSettings.wholeWorld(pack));
         assertEquals(new WaterSettings("tp:lake", 6, 1.4f, 0, 0.6f), WaterSettings.readAll(pack).get("tp:lake"));
     }
 
-    private static void assertNamed(String opening, boolean named) {
-        boolean found = AddonEntities.report().stream().anyMatch(line -> line.trim().startsWith(opening));
+    private static void assertNamed(BedrockPack pack, String opening, boolean named) {
+        boolean found = pack.gaps().gaps().stream().anyMatch(line -> line.trim().startsWith(opening));
         if (named) {
             assertTrue(found, opening + " was dropped without being named.");
         } else {

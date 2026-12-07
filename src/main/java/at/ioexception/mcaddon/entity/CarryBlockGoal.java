@@ -1,9 +1,9 @@
 package at.ioexception.mcaddon.entity;
 
 import at.ioexception.mcaddon.bedrock.behaviour.Filter;
+import at.ioexception.mcaddon.pack.GapReport;
 import at.ioexception.mcaddon.platform.Platform;
 import at.ioexception.mcaddon.registry.AddonBlocks;
-import at.ioexception.mcaddon.registry.AddonEntities;
 import at.ioexception.mcaddon.server.EntityEvents;
 import at.ioexception.mcaddon.server.ServerHooks;
 import at.ioexception.mcaddon.util.Json;
@@ -220,7 +220,7 @@ public final class CarryBlockGoal extends Goal {
             if (stated != null) {
                 stated.entrySet().forEach(state -> states.put(state.getKey(), state.getValue().getAsString()));
             }
-            BlockState state = AddonBlocks.stateOf(name, states, AddonEntities::unsupported);
+            BlockState state = AddonBlocks.stateOf(name, states, GapReport.current()::unsupported);
             int weight = (int) Goals.number(entry, "weight", 1);
             return state == null || weight <= 0 ? null : new RandomBlock(state, Goals.filter(entry, "filter"), weight);
         }

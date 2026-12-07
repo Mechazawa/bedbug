@@ -2,7 +2,7 @@ package at.ioexception.mcaddon.bedrock;
 
 import at.ioexception.mcaddon.McAddon;
 import at.ioexception.mcaddon.pack.BedrockPack;
-import at.ioexception.mcaddon.registry.AddonEntities;
+import at.ioexception.mcaddon.pack.GapReport;
 import at.ioexception.mcaddon.util.Json;
 import com.google.gson.JsonObject;
 
@@ -87,7 +87,7 @@ public record FogDefinition(Location air, Location water) {
 
         reportVolumetric(body.getAsJsonObject("volumetric"));
         distance.keySet().stream().filter(name -> !READ.contains(name) && !CLIENT_DRAWN.contains(name))
-            .forEach(name -> AddonEntities.unsupported("fog distance " + name));
+            .forEach(name -> GapReport.current().unsupported("fog distance " + name));
 
         into.put(identifier,
             new FogDefinition(location(distance, "air"), location(distance, "water")));
@@ -100,13 +100,13 @@ public record FogDefinition(Location air, Location water) {
         java.util.stream.Stream.of("density", "media_coefficients", "henyey_greenstein_g")
             .map(volumetric::getAsJsonObject).filter(java.util.Objects::nonNull)
             .flatMap(part -> part.keySet().stream()).distinct().filter(medium -> !VOLUMETRIC_DRAWN.contains(medium))
-            .forEach(medium -> AddonEntities.unsupported("fog volumetric " + medium));
+            .forEach(medium -> GapReport.current().unsupported("fog volumetric " + medium));
         JsonObject phase = volumetric.getAsJsonObject("henyey_greenstein_g");
         if (phase != null && phase.has("water")) {
-            AddonEntities.unsupported("fog volumetric henyey_greenstein_g water");
+            GapReport.current().unsupported("fog volumetric henyey_greenstein_g water");
         }
         //?} else {
-        /*AddonEntities.unsupported("fog volumetric");
+        /*GapReport.current().unsupported("fog volumetric");
         *///?}
     }
 

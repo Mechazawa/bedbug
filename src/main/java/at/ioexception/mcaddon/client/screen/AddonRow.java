@@ -145,7 +145,7 @@ public final class AddonRow extends AbstractWidget {
         if (!addon.authors().isEmpty()) {
             lines.add(Component.translatable("mcaddon.addons.by", String.join(", ", addon.authors())).getString());
         }
-        addon.packs().forEach(pack -> {
+        addon.converted().packs().forEach(pack -> {
             lines.add(packLine(pack, addon.active()));
             pack.manifest().modules().forEach(module -> lines.addAll(moduleLines(module, width - PAD)));
         });

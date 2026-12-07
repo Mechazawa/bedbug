@@ -260,8 +260,8 @@ class LightingTimelineTest {
         LightingDefinition.readAll(pack);
         AtmosphereDefinition.readAll(pack);
 
-        assertNamed("lighting ambient illuminance");
-        assertTrue(at.ioexception.mcaddon.registry.AddonEntities.report().stream()
+        assertNamed(pack, "lighting ambient illuminance");
+        assertTrue(pack.gaps().gaps().stream()
                 .noneMatch(line -> line.trim().startsWith("atmospherics")),
             "a scattering term the client draws was named against the pack.");
     }
@@ -308,15 +308,16 @@ class LightingTimelineTest {
      */
     @Test
     void aPerBiomeCollectionIsNamedAgainstThePack(@TempDir Path root) throws IOException {
-        Map<String, LightingDefinition> found = LightingDefinition.readAll(packHolding(root,
-            Map.of("lighting/global.json", LIGHTING, "lighting/glade.json", FLAT_LIGHTING)));
+        BedrockPack pack = packHolding(root,
+            Map.of("lighting/global.json", LIGHTING, "lighting/glade.json", FLAT_LIGHTING));
+        Map<String, LightingDefinition> found = LightingDefinition.readAll(pack);
 
         assertEquals(2, found.size());
-        assertNamed("lighting one biome names");
+        assertNamed(pack, "lighting one biome names");
     }
 
-    private static void assertNamed(String opening) {
-        assertTrue(at.ioexception.mcaddon.registry.AddonEntities.report().stream()
+    private static void assertNamed(BedrockPack pack, String opening) {
+        assertTrue(pack.gaps().gaps().stream()
                 .anyMatch(line -> line.trim().startsWith(opening)),
             opening + " was dropped without being named.");
     }

@@ -1457,7 +1457,7 @@ public final class Platform {
         java.util.Optional<net.minecraft.world.item.enchantment.Enchantment> found =
             id == null ? java.util.Optional.empty() : registry.getOptional(id);
         if (found.isEmpty()) {
-            at.ioexception.mcaddon.registry.AddonEntities.unsupported("loot enchantment " + named);
+            at.ioexception.mcaddon.pack.GapReport.current().unsupported("loot enchantment " + named);
             return stack;
         }
 
@@ -4059,7 +4059,7 @@ public final class Platform {
         if (!biome.has("attributes")) biome.add("attributes", new com.google.gson.JsonObject());
         biome.getAsJsonObject("attributes").addProperty("minecraft:gameplay/increased_fire_burnout", humid);
         //?} else {
-        /*at.ioexception.mcaddon.registry.AddonEntities.unsupported("biome minecraft:humidity (needs 26 or newer)");
+        /*at.ioexception.mcaddon.pack.GapReport.current().unsupported("biome minecraft:humidity (needs 26 or newer)");
         *///?}
     }
 
@@ -4130,12 +4130,12 @@ public final class Platform {
         effects.addProperty("water_fog_color",
             fog.water().colour() >= 0 ? fog.water().colour() : 329011);
         if (painted.dryFoliage() >= 0) {
-            at.ioexception.mcaddon.registry.AddonEntities
+            at.ioexception.mcaddon.pack.GapReport.current()
                 .unsupported("client biome minecraft:dry_foliage_color");
         }
         if (fog.air().start() >= 0 || fog.air().end() >= 0
             || fog.water().start() >= 0 || fog.water().end() >= 0) {
-            at.ioexception.mcaddon.registry.AddonEntities
+            at.ioexception.mcaddon.pack.GapReport.current()
                 .unsupported("fog distance (needs 26 or newer)");
         }
 
@@ -4147,11 +4147,11 @@ public final class Platform {
         if (sounds.addition() != null) effects.add("additions_sound", additionsSound(sounds));
         if (music.track() != null) effects.add("music", music(music.track()));
         if (music.underwater() != null) {
-            at.ioexception.mcaddon.registry.AddonEntities.unsupported(
+            at.ioexception.mcaddon.pack.GapReport.current().unsupported(
                 "client biome minecraft:biome_music underwater_music (needs 26 or newer)");
         }
         if (music.volume() >= 0) {
-            at.ioexception.mcaddon.registry.AddonEntities.unsupported(
+            at.ioexception.mcaddon.pack.GapReport.current().unsupported(
                 "client biome minecraft:biome_music volume_multiplier (needs 26 or newer)");
         }
         *///?}

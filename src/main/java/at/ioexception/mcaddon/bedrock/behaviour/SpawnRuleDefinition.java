@@ -2,8 +2,8 @@ package at.ioexception.mcaddon.bedrock.behaviour;
 
 import at.ioexception.mcaddon.McAddon;
 import at.ioexception.mcaddon.pack.BedrockPack;
+import at.ioexception.mcaddon.pack.GapReport;
 import at.ioexception.mcaddon.registry.AddonBlocks;
-import at.ioexception.mcaddon.registry.AddonEntities;
 import at.ioexception.mcaddon.server.MobEvents;
 import at.ioexception.mcaddon.util.Json;
 import com.google.gson.JsonElement;
@@ -368,20 +368,20 @@ public record SpawnRuleDefinition(String identifier, String category, List<Condi
 
         private static void count(JsonObject source) {
             for (String component : source.keySet()) {
-                if (!READ.contains(component)) AddonEntities.unsupported("spawn rule " + component);
+                if (!READ.contains(component)) GapReport.current().unsupported("spawn rule " + component);
             }
 
             JsonObject herd = firstObject(source, "minecraft:herd");
             if (herd != null && (herd.has("event") || herd.has("initial_event"))) {
-                AddonEntities.unsupported("spawn rule minecraft:herd events");
+                GapReport.current().unsupported("spawn rule minecraft:herd events");
             }
             if (Json.list(source, "minecraft:permute_type").stream()
                 .anyMatch(entry -> entry.isJsonObject() && entry.getAsJsonObject().has("min_guaranteed"))) {
-                AddonEntities.unsupported("spawn rule minecraft:permute_type min_guaranteed");
+                GapReport.current().unsupported("spawn rule minecraft:permute_type min_guaranteed");
             }
             JsonObject weight = source.getAsJsonObject("minecraft:weight");
             if (weight != null && weight.has("rarity")) {
-                AddonEntities.unsupported("spawn rule minecraft:weight rarity");
+                GapReport.current().unsupported("spawn rule minecraft:weight rarity");
             }
         }
     }
@@ -412,7 +412,7 @@ public record SpawnRuleDefinition(String identifier, String category, List<Condi
             if (name == null) continue;
 
             if (part.isJsonObject() && part.getAsJsonObject().has("states")) {
-                AddonEntities.unsupported("spawn rule block states");
+                GapReport.current().unsupported("spawn rule block states");
             }
             Block block = block(name);
             if (block != null) found.add(block);
@@ -423,7 +423,7 @@ public record SpawnRuleDefinition(String identifier, String category, List<Condi
     /** A block a rule names, under Java's own id or the one Bedrock spells it with. */
     private static Block block(String name) {
         Block named = AddonBlocks.named(name);
-        if (named == null) AddonEntities.unsupported("spawn rule block " + name);
+        if (named == null) GapReport.current().unsupported("spawn rule block " + name);
         return named;
     }
 

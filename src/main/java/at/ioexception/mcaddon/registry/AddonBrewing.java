@@ -4,8 +4,8 @@ import at.ioexception.mcaddon.McAddon;
 import at.ioexception.mcaddon.bedrock.behaviour.RecipeDefinition;
 import at.ioexception.mcaddon.convert.Names;
 import at.ioexception.mcaddon.pack.BedrockPack;
+import at.ioexception.mcaddon.pack.GapReport;
 import at.ioexception.mcaddon.pack.PackRole;
-import at.ioexception.mcaddon.pack.PackSet;
 import at.ioexception.mcaddon.platform.Platform;
 import com.google.gson.JsonObject;
 import net.minecraft.core.registries.BuiltInRegistries;
@@ -13,7 +13,6 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.Items;
 
-import java.util.ArrayList;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Locale;
@@ -51,17 +50,21 @@ public final class AddonBrewing {
     }
 
     public static void register() {
-        int installed = brewingOf(ActiveAddons.installed().packs()).size();
+        int installed = ActiveAddons.installed().packs().withRole(PackRole.BEHAVIOUR).stream()
+            .mapToInt(pack -> brewingOf(pack).size())
+            .sum();
         if (installed > 0) McAddon.LOGGER.info("Registered {} brewing recipes from add-ons.", installed);
         //? if >=1.21 && <26.3 {
         // The game builds its brewing once per server and once per client, so the recipes are
         // added as it does, from the add-ons active at that moment: a client builds its own as it
         // joins a server.
         net.fabricmc.fabric.api.registry.FabricPotionBrewingBuilder.BUILD.register(builder ->
-            brewingOf(ActiveAddons.active().packs()).forEach(recipe -> add(recipe, builder)));
+            ActiveAddons.active().packs().withRole(PackRole.BEHAVIOUR).forEach(pack -> pack.gaps().during(() ->
+                brewingOf(pack).forEach(recipe -> add(recipe, builder)))));
         //?} elif <1.21 {
         /*// The list is static and built once, so only the installed add-ons ever reach it.
-        brewingOf(ActiveAddons.installed().packs()).forEach(AddonBrewing::add);
+        ActiveAddons.installed().packs().withRole(PackRole.BEHAVIOUR).forEach(pack -> pack.gaps().during(() ->
+            brewingOf(pack).forEach(AddonBrewing::add)));
         *///?}
     }
 
@@ -151,19 +154,14 @@ public final class AddonBrewing {
 
     private static String javaItem(String named, Function<String, String> items) {
         String found = named == null ? null : items.apply(named);
-        if (found == null) AddonEntities.unsupported("brewing ingredient " + named);
+        if (found == null) GapReport.current().unsupported("brewing ingredient " + named);
         return found;
     }
 
-    private static List<RecipeDefinition> brewingOf(PackSet packs) {
-        List<RecipeDefinition> brewing = new ArrayList<>();
-        for (BedrockPack pack : packs.packs()) {
-            if (pack.role() != PackRole.BEHAVIOUR) continue;
-            RecipeDefinition.readAll(pack).stream()
-                .filter(recipe -> recipe.kind().brews() && recipe.brewing() != null)
-                .forEach(brewing::add);
-        }
-        return brewing;
+    private static List<RecipeDefinition> brewingOf(BedrockPack pack) {
+        return RecipeDefinition.readAll(pack).stream()
+            .filter(recipe -> recipe.kind().brews() && recipe.brewing() != null)
+            .toList();
     }
 
     /** The potion an id names, with Bedrock's one-word night vision spelled Java's way. */
@@ -187,14 +185,14 @@ public final class AddonBrewing {
     private static Identifier knownPotion(String named) {
         Identifier id = potionId(named);
         boolean known = id != null && BuiltInRegistries.POTION.containsKey(id);
-        if (!known) AddonEntities.unsupported("brewing potion " + named);
+        if (!known) GapReport.current().unsupported("brewing potion " + named);
         return known ? id : null;
     }
 
     //? if <26.3 {
     private static Item item(String named) {
         Item found = named == null ? null : AddonItems.named(named);
-        if (found == null) AddonEntities.unsupported("brewing ingredient " + named);
+        if (found == null) GapReport.current().unsupported("brewing ingredient " + named);
         return found;
     }
 
@@ -249,7 +247,7 @@ public final class AddonBrewing {
             Item into = item(parts.output());
             if (!(from instanceof net.minecraft.world.item.PotionItem bottle)
                 || !(into instanceof net.minecraft.world.item.PotionItem result)) {
-                AddonEntities.unsupported("brewing container " + parts.output());
+                GapReport.current().unsupported("brewing container " + parts.output());
                 return;
             }
             net.fabricmc.fabric.api.registry.FabricBrewingRecipeRegistry

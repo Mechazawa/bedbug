@@ -99,7 +99,7 @@ public final class ScriptHost {
             files.put(module.getKey(), source);
         }
 
-        ScriptCoverage coverage = new ScriptCoverage();
+        ScriptCoverage coverage = new ScriptCoverage(scripted);
         ScriptConfig config = new ScriptConfig(
             net.fabricmc.loader.api.FabricLoader.getInstance().getGameDir().resolve("config"),
             scripted.stream().map(BedrockPack::manifest).toList());

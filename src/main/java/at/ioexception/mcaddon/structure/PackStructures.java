@@ -1,11 +1,10 @@
 package at.ioexception.mcaddon.structure;
 
 import at.ioexception.mcaddon.McAddon;
-import at.ioexception.mcaddon.registry.ActiveAddons;
 import at.ioexception.mcaddon.pack.BedrockPack;
 import at.ioexception.mcaddon.pack.PackRole;
 import at.ioexception.mcaddon.platform.Platform;
-import at.ioexception.mcaddon.registry.AddonEntities;
+import at.ioexception.mcaddon.registry.ActiveAddons;
 import net.fabricmc.fabric.api.event.lifecycle.v1.ServerLifecycleEvents;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
@@ -44,18 +43,18 @@ public final class PackStructures {
             for (Path file : pack.list(DIRECTORY, EXTENSION)) {
                 Identifier id = Identifier.tryParse(nameOf(pack, file));
                 if (id == null) {
-                    AddonEntities.unsupported("structure file name " + pack.relative(file));
+                    pack.gaps().unsupported("structure file name " + pack.relative(file));
                     continue;
                 }
                 if (templates.get(id).isPresent()) continue;
 
                 McStructure structure = read(pack, file);
                 if (structure == null) {
-                    AddonEntities.unsupported("structure file that does not read as one");
+                    pack.gaps().unsupported("structure file that does not read as one");
                     continue;
                 }
                 Platform.storeTemplate(templates, id,
-                    Platform.templateOf(structure.javaTemplate(AddonEntities::unsupported)));
+                    Platform.templateOf(structure.javaTemplate(pack.gaps()::unsupported)));
             }
         }
     }

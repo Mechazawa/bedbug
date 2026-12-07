@@ -2,7 +2,7 @@ package at.ioexception.mcaddon.clientgametest;
 
 import at.ioexception.mcaddon.client.render.PosedParts;
 import at.ioexception.mcaddon.client.render.Submitted;
-import at.ioexception.mcaddon.registry.AddonEntities;
+import at.ioexception.mcaddon.registry.ActiveAddons;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
@@ -187,12 +187,12 @@ public final class JavaModelPoseClientGameTest implements FabricClientGameTest {
             "the left leg's pitch, which the clip leaves alone");
         Assert.near(ducked.get("hat").y(), own.get("hat").y() - HAT_LIFT, TOLERANCE,
             "the hat's height with helmet lifted by two pixels, Java's Y running downwards");
-        Assert.that(AddonEntities.answers().stream()
+        Assert.that(ActiveAddons.gaps().answers().stream()
                 .anyMatch(line -> line.contains("held_item on minecraft:villager_v2")),
             () -> "held_item has no part in Java's villager and is not named among the answers: "
-                + AddonEntities.answers());
-        Assert.that(AddonEntities.report().stream().noneMatch(line -> line.contains("held_item")),
-            () -> "held_item is named among the gaps: " + AddonEntities.report());
+                + ActiveAddons.gaps().answers());
+        Assert.that(ActiveAddons.gaps().gaps().stream().noneMatch(line -> line.contains("held_item")),
+            () -> "held_item is named among the gaps: " + ActiveAddons.gaps().gaps());
 
         Map<String, PosedParts.Part> after = waitForPose(context, villager,
             parts -> parts.get("head").xScale() == 1f,

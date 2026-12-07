@@ -107,7 +107,7 @@ public final class StructureGameTests {
 
         ServerLevel level = helper.getLevel();
         BlockPos at = helper.absolutePos(CHEST);
-        Containers containers = new Containers(level.getServer(), new ScriptCoverage());
+        Containers containers = new Containers(level.getServer(), new ScriptCoverage(java.util.List.of()));
 
         String handle = containers.ofBlock(Platform.idOf(level.dimension()).toString(),
             at.getX(), at.getY(), at.getZ());

@@ -1,5 +1,8 @@
 package at.ioexception.mcaddon.registry;
 
+import at.ioexception.mcaddon.convert.ConvertedPack;
+import at.ioexception.mcaddon.pack.BedrockPack;
+import at.ioexception.mcaddon.pack.GapReport;
 import at.ioexception.mcaddon.resource.AddonSet;
 import at.ioexception.mcaddon.server.Dialogues;
 import at.ioexception.mcaddon.state.WorldAddonList;
@@ -7,7 +10,9 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
 
 import java.util.ArrayList;
+import java.util.LinkedHashMap;
 import java.util.List;
+import java.util.Map;
 import java.util.Set;
 import java.util.function.Consumer;
 import java.util.stream.Collectors;
@@ -44,6 +49,25 @@ public final class ActiveAddons {
 
     public static AddonSet active() {
         return active;
+    }
+
+    /**
+     * Every add-on in the game: the installed ones, then the ones a server handed over for this
+     * visit, each once.
+     */
+    public static List<ConvertedPack> loaded() {
+        Map<java.nio.file.Path, ConvertedPack> every = new LinkedHashMap<>();
+        java.util.stream.Stream.concat(installed.converted().stream(), active.converted().stream())
+            .forEach(converted -> every.putIfAbsent(converted.root(), converted));
+        return List.copyOf(every.values());
+    }
+
+    /** What every add-on in the game asked for and did not get, together with what no add-on can be held to. */
+    public static GapReport gaps() {
+        return GapReport.sum(java.util.stream.Stream.concat(
+                loaded().stream().flatMap(addon -> addon.packs().stream()).map(BedrockPack::gaps),
+                java.util.stream.Stream.of(GapReport.SHARED))
+            .toList());
     }
 
     /** The add-on list of the world a server in this process opened last. */

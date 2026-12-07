@@ -1,6 +1,5 @@
 package at.ioexception.mcaddon.gametest;
 
-import at.ioexception.mcaddon.registry.ActiveAddons;
 import at.ioexception.mcaddon.McAddon;
 import at.ioexception.mcaddon.bedrock.behaviour.Descriptor;
 import at.ioexception.mcaddon.bedrock.fog.FogDefinition;
@@ -9,6 +8,7 @@ import at.ioexception.mcaddon.entity.AddonEntity;
 import at.ioexception.mcaddon.pack.BedrockPack;
 import at.ioexception.mcaddon.pack.PackSettings;
 import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.registry.ActiveAddons;
 import at.ioexception.mcaddon.registry.AddonEntities;
 import at.ioexception.mcaddon.registry.AddonFogs;
 import at.ioexception.mcaddon.registry.AddonItems;
@@ -731,8 +731,8 @@ public final class PackGameTests {
         helper.assertFalse(player.getRecipeBook().contains(hidden), "A context of None unlocked tp:dust_hidden.");
         helper.assertTrue(helper.getLevel().getServer().getRecipeManager().byKey(hidden).isPresent(),
             "tp:dust_hidden was not converted.");
-        helper.assertTrue(AddonEntities.report().stream().noneMatch(gap -> gap.contains("recipe unlock context")),
-            "An unlock context was reported: " + AddonEntities.report());
+        helper.assertTrue(ActiveAddons.gaps().gaps().stream().noneMatch(gap -> gap.contains("recipe unlock context")),
+            "An unlock context was reported: " + ActiveAddons.gaps().gaps());
         helper.succeed();
     }
 
@@ -1061,7 +1061,7 @@ public final class PackGameTests {
         McAddon.packs().packs().forEach(pack ->
             helper.assertTrue(pack.displayName() != null, "A loaded pack has no name."));
 
-        AddonEntities.report().stream().skip(1).forEach(line ->
+        ActiveAddons.gaps().gaps().stream().skip(1).forEach(line ->
             helper.assertTrue(line.contains("minecraft:") || line.contains("tp:") || line.contains(" x"),
                 "A reported gap does not name what was missing: " + line));
         helper.succeed();

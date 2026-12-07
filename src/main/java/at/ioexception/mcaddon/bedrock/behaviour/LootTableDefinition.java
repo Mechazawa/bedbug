@@ -4,8 +4,8 @@ import at.ioexception.mcaddon.McAddon;
 import at.ioexception.mcaddon.convert.BedrockEntityNames;
 import at.ioexception.mcaddon.convert.BedrockItemNames;
 import at.ioexception.mcaddon.pack.BedrockPack;
+import at.ioexception.mcaddon.pack.GapReport;
 import at.ioexception.mcaddon.platform.Platform;
-import at.ioexception.mcaddon.registry.AddonEntities;
 import at.ioexception.mcaddon.util.Json;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
@@ -68,7 +68,7 @@ public record LootTableDefinition(String path, JsonObject java) {
     static String mapDestination(String destination) {
         String tag = MAP_DESTINATIONS.get(destination);
         if (tag == null || (!ALWAYS_MAPPED.contains(destination) && !Platform.everyExplorerMapTag())) {
-            AddonEntities.unsupported("exploration map destination " + destination);
+            GapReport.current().unsupported("exploration map destination " + destination);
             return null;
         }
         return tag;
@@ -128,7 +128,7 @@ public record LootTableDefinition(String path, JsonObject java) {
         JavaLoot.conditions(pool, conditions(bedrock));
 
         // A tier picks entries by an item's own rarity, which a Java pool has no field for.
-        if (bedrock.has("tiers")) AddonEntities.unsupported("loot pool tiers");
+        if (bedrock.has("tiers")) GapReport.current().unsupported("loot pool tiers");
         return pool;
     }
 
@@ -151,7 +151,7 @@ public record LootTableDefinition(String path, JsonObject java) {
             }
             case "empty" -> entry.addProperty("type", "minecraft:empty");
             default -> {
-                AddonEntities.unsupported("loot entry " + type);
+                GapReport.current().unsupported("loot entry " + type);
                 entry.addProperty("type", "minecraft:empty");
             }
         }
@@ -243,7 +243,7 @@ public record LootTableDefinition(String path, JsonObject java) {
             }
             case "set_ominous_bottle_amplifier" -> {
                 if (!Platform.hasOminousBottle()) {
-                    AddonEntities.unsupported("loot function " + name);
+                    GapReport.current().unsupported("loot function " + name);
                     return null;
                 }
                 function = JavaLoot.function("minecraft:set_ominous_bottle_amplifier");
@@ -273,7 +273,7 @@ public record LootTableDefinition(String path, JsonObject java) {
                 String material = bare(Json.text(bedrock, "material", ""));
                 String pattern = bare(Json.text(bedrock, "pattern", ""));
                 if (!Platform.shipsTrim(material, pattern)) {
-                    AddonEntities.unsupported("loot function set_armor_trim "
+                    GapReport.current().unsupported("loot function set_armor_trim "
                         + material + " " + pattern);
                     return null;
                 }
@@ -300,7 +300,7 @@ public record LootTableDefinition(String path, JsonObject java) {
                 return dataValue(bedrock, item);
             }
             default -> {
-                AddonEntities.unsupported("loot function " + name);
+                GapReport.current().unsupported("loot function " + name);
                 return null;
             }
         }
@@ -375,7 +375,7 @@ public record LootTableDefinition(String path, JsonObject java) {
      */
     private static String shipped(String item, int data) {
         String java = BedrockItemNames.java(item, data);
-        if (java == null) AddonEntities.unsupported("loot item " + item + (data == 0 ? "" : " " + data));
+        if (java == null) GapReport.current().unsupported("loot item " + item + (data == 0 ? "" : " " + data));
         return java;
     }
 
@@ -405,14 +405,14 @@ public record LootTableDefinition(String path, JsonObject java) {
             // A zero is what a Bedrock id means with no data value beside it at all, so an id Java
             // never split keeps the item the entry named and says nothing about the zero.
             if (span.lowest() != 0 && DataValues.item(item, span.lowest()) == null) {
-                AddonEntities.unsupported("loot function " + name + " " + item + " " + span);
+                GapReport.current().unsupported("loot function " + name + " " + item + " " + span);
             }
             return null;
         }
 
         JsonArray choices = choices(item, span);
         if (choices.isEmpty()) {
-            AddonEntities.unsupported("loot function " + name + " " + item + " " + span);
+            GapReport.current().unsupported("loot function " + name + " " + item + " " + span);
             return null;
         }
 
@@ -453,7 +453,7 @@ public record LootTableDefinition(String path, JsonObject java) {
             options.add("minecraft:" + ItemVariant.INSTRUMENTS.get(call));
         }
         if (options.isEmpty() || span.highest() >= ItemVariant.INSTRUMENTS.size()) {
-            AddonEntities.unsupported("loot function set_data goat_horn " + span);
+            GapReport.current().unsupported("loot function set_data goat_horn " + span);
             if (options.isEmpty()) return null;
         }
 
@@ -473,7 +473,7 @@ public record LootTableDefinition(String path, JsonObject java) {
         if (span.lowest() == span.highest()) {
             ItemVariant variant = ItemVariant.tryFrom(item, span.lowest());
             if (variant == null && span.lowest() != 0) {
-                AddonEntities.unsupported("loot function set_data " + item + " " + span);
+                GapReport.current().unsupported("loot function set_data " + item + " " + span);
             }
             return variant == null ? null : variant.lootFunction();
         }
@@ -486,7 +486,7 @@ public record LootTableDefinition(String path, JsonObject java) {
             }
         }
         if (options.isEmpty() || options.size() <= span.highest() - span.lowest()) {
-            AddonEntities.unsupported("loot function set_data " + item + " " + span);
+            GapReport.current().unsupported("loot function set_data " + item + " " + span);
             if (options.isEmpty()) return null;
         }
 
@@ -572,7 +572,7 @@ public record LootTableDefinition(String path, JsonObject java) {
                 return BedrockCondition.json(bedrock);
             }
             default -> {
-                AddonEntities.unsupported("loot condition " + name);
+                GapReport.current().unsupported("loot condition " + name);
                 return null;
             }
         }
@@ -633,7 +633,7 @@ public record LootTableDefinition(String path, JsonObject java) {
     /** One stew effect, lasting as long as the pack said or as long as that stew lasts by default. */
     private static JsonObject stewEffect(int id, JsonElement duration) {
         if (id < 0 || id >= ItemVariant.STEW_EFFECTS.size()) {
-            AddonEntities.unsupported("loot function set_stew_effect id " + id);
+            GapReport.current().unsupported("loot function set_stew_effect id " + id);
             return null;
         }
 

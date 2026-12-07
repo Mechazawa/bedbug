@@ -1,7 +1,7 @@
 package at.ioexception.mcaddon.bedrock.behaviour;
 
+import at.ioexception.mcaddon.pack.GapReport;
 import at.ioexception.mcaddon.registry.AddonBlocks;
-import at.ioexception.mcaddon.registry.AddonEntities;
 import at.ioexception.mcaddon.util.Json;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -113,14 +113,14 @@ public record SurfaceBuilder(String type, JsonObject body) {
     /** Names what of this builder no Java rule carries. */
     public void report() {
         UNREAD.getOrDefault(type, List.of())
-            .forEach(part -> AddonEntities.unsupported("biome surface builder " + type + " " + part));
+            .forEach(part -> GapReport.current().unsupported("biome surface builder " + type + " " + part));
         if (type.equals("mesa") && Json.bool(body, "bryce_pillars", false)) {
-            AddonEntities.unsupported("biome surface builder mesa bryce_pillars");
+            GapReport.current().unsupported("biome surface builder mesa bryce_pillars");
         }
         JsonElement sea = body.get("sea_material");
         String fluid = sea == null ? null : material(sea);
         if (fluid != null && !fluid.equals("minecraft:water") && !fluid.equals("minecraft:lava")) {
-            AddonEntities.unsupported("biome surface builder sea_material " + fluid);
+            GapReport.current().unsupported("biome surface builder sea_material " + fluid);
         }
     }
 
@@ -334,8 +334,8 @@ public record SurfaceBuilder(String type, JsonObject body) {
             states.entrySet().forEach(entry -> stated.put(entry.getKey(), entry.getValue().getAsString()));
         }
         BlockState found = AddonBlocks.stateOf(name, stated,
-            detail -> AddonEntities.unsupported("biome surface " + detail));
-        if (found == null) AddonEntities.unsupported("biome surface block " + name);
+            detail -> GapReport.current().unsupported("biome surface " + detail));
+        if (found == null) GapReport.current().unsupported("biome surface block " + name);
         return found;
     }
 }
