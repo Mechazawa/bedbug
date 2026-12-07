@@ -69,7 +69,8 @@ final class BreatheGoal extends Goal {
 
     private void swimUp() {
         BlockPos from = mob.blockPosition();
-        BlockPos air = BlockPos.betweenClosedStream(from.offset(-radius, 0, -radius), from.offset(radius, height, radius))
+        BlockPos air = BlockPos.betweenClosedStream(from.offset(-radius, 0, -radius),
+                from.offset(radius, height, radius))
             .filter(at -> Math.hypot(at.getX() - from.getX(), at.getZ() - from.getZ()) <= radius)
             .filter(at -> mob.level().getBlockState(at).isAir() && under.test(mob.level().getFluidState(at.below())))
             .map(BlockPos::immutable)

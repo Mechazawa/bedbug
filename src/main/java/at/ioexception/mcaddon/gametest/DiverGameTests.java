@@ -91,7 +91,8 @@ public final class DiverGameTests {
             helper.assertTrue(target.equals(expected),
                 DIVER + " should swim for " + expected + " and swims for " + target + ".");
             helper.assertTrue(Math.abs(diver.getMoveControl().getSpeedModifier() - speed) < 0.01,
-                DIVER + " should swim up at " + speed + " and swims at " + diver.getMoveControl().getSpeedModifier() + ".");
+                DIVER + " should swim up at " + speed + " and swims at "
+                    + diver.getMoveControl().getSpeedModifier() + ".");
         });
     }
 
