@@ -194,7 +194,10 @@ public final class AddonState {
         dirty |= value == null ? previous != null : !value.equals(previous);
     }
 
-    /** What a trader keeps between sessions: its offers, uses, experience, spent triggers and stock. */
+    /**
+     * What an add-on entity keeps between sessions: its trader's part (offers, uses, experience and
+     * cure gossip) and the entity's own spent single use triggers and stock.
+     */
     public JsonObject trading(UUID entity) {
         JsonObject saved = trading.get(entity);
         return saved == null ? null : saved.deepCopy();

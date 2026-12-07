@@ -3,11 +3,14 @@ package at.ioexception.mcaddon.entity;
 import at.ioexception.mcaddon.bedrock.behaviour.TradeTable;
 import at.ioexception.mcaddon.platform.Platform;
 import at.ioexception.mcaddon.registry.AddonEntities;
+import at.ioexception.mcaddon.util.Json;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.RegistryOps;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.item.trading.MerchantOffer;
@@ -53,12 +56,12 @@ public final class Trader {
         return AddonEntities.tradeTable(owner.getType(), table);
     }
 
-    public Player customer() {
+    final Player customer() {
         return customer;
     }
 
     /** Takes the player trading, or with null lets the last one go and drops the prices made for them. */
-    public void serve(Player player) {
+    final void serve(Player player) {
         customer = player;
         if (player == null && offers != null) offers.forEach(MerchantOffer::resetSpecialPriceDiff);
     }
@@ -70,12 +73,12 @@ public final class Trader {
      * The title is the `display_name` of the table the entity trades by, a key of the pack's own
      * text, or the entity's own name where that table states none.
      */
-    public void openTo(Player player) {
+    final void openTo(Player player) {
         customer = player;
         int reputation = cured.reputation(player.getUUID());
         if (reputation != 0) {
             offers().forEach(offer -> offer.addToSpecialPriceDiff(
-                -net.minecraft.util.Mth.floor(reputation * offer.getPriceMultiplier())));
+                -Mth.floor(reputation * offer.getPriceMultiplier())));
         }
 
         String named = owner.components().text("minecraft:trade_table", "table") != null
@@ -92,7 +95,7 @@ public final class Trader {
      * A tier states the experience its trader needs before it trades at all, so the shop grows as
      * the trader earns it.
      */
-    public MerchantOffers offers() {
+    final MerchantOffers offers() {
         TradeTable trades = table();
         int reached = trades == null ? 0 : trades.reached(experience);
         if (kept && trades != null) {
@@ -131,7 +134,7 @@ public final class Trader {
             offeredTiers = 0;
         }
         for (int tier = offeredTiers + 1; tier <= reached; tier++) {
-            offers.addAll(trades.borrowed().offers((net.minecraft.server.level.ServerLevel) owner.level(), tier));
+            offers.addAll(trades.borrowed().offers((ServerLevel) owner.level(), tier));
         }
         offered = trades;
         offeredTiers = reached;
@@ -147,7 +150,7 @@ public final class Trader {
         shown.add(offer);
     }
 
-    public void override(MerchantOffers replacement) {
+    final void override(MerchantOffers replacement) {
         offers = replacement;
         overridden = true;
     }
@@ -158,7 +161,7 @@ public final class Trader {
      * `reward_exp` decides only whether the player gets orbs, which is what the offer's own value
      * holds, so the amount the trader earns is read back off the Bedrock trade instead.
      */
-    public void traded(MerchantOffer offer) {
+    final void traded(MerchantOffer offer) {
         offer.increaseUses();
         int index = offers == null ? -1 : offers.indexOf(offer);
         experience += index >= 0 && index < shown.size() ? shown.get(index).experience() : offer.getXp();
@@ -166,7 +169,7 @@ public final class Trader {
         owner.saveTrading();
     }
 
-    public int experience() {
+    final int experience() {
         return experience;
     }
 
@@ -174,7 +177,7 @@ public final class Trader {
      * Publishes how many tiers the table was written in, which survives Java's single list of offers
      * only as the number a pack's own controllers read back, and the tier reached.
      */
-    public void publishTiers() {
+    final void publishTiers() {
         TradeTable trades = table();
         if (trades != null) owner.setValue("max_trade_tier", (double) trades.tiers());
         publishTier(trades);
@@ -189,7 +192,7 @@ public final class Trader {
     }
 
     /** Decays the cure gossip, a day of game time at a time. */
-    public void age() {
+    final void age() {
         if (cured.age(owner.level().getGameTime())) owner.saveTrading();
     }
 
@@ -199,7 +202,7 @@ public final class Trader {
      * Bedrock counts the restock in days and Java counts the world's own time, so a day is the
      * twenty-four thousand ticks the game already measures one by.
      */
-    public void resupply() {
+    final void resupply() {
         if (offers == null || !owner.components().has("minecraft:trade_resupply")) return;
 
         long day = owner.level().getGameTime() / 24000L;
@@ -262,7 +265,7 @@ public final class Trader {
      * What the trader keeps between sessions: the offers with their uses, the experience, which
      * trades of the table are on the counter and the cure gossip. Null while it has no offers.
      */
-    public JsonObject saved(RegistryOps<JsonElement> ops) {
+    final JsonObject saved(RegistryOps<JsonElement> ops) {
         if (offers == null) return null;
 
         JsonObject saved = new JsonObject();
@@ -278,8 +281,8 @@ public final class Trader {
         return saved;
     }
 
-    public void readFrom(JsonObject saved, RegistryOps<JsonElement> ops) {
-        experience = (int) at.ioexception.mcaddon.util.Json.number(saved, "experience", 0);
+    final void readFrom(JsonObject saved, RegistryOps<JsonElement> ops) {
+        experience = (int) Json.number(saved, "experience", 0);
         kept = saved.has("kept") && saved.get("kept").getAsBoolean();
         cured.readFrom(saved);
 
@@ -291,7 +294,7 @@ public final class Trader {
                 offeredTiers = trades == null ? 0 : trades.reached(experience);
                 shown = new ArrayList<>();
                 if (trades == null) return;
-                at.ioexception.mcaddon.util.Json.list(saved, "shown").forEach(index -> {
+                Json.list(saved, "shown").forEach(index -> {
                     int at = index.getAsInt();
                     if (at >= 0 && at < trades.offers().size()) shown.add(trades.offers().get(at));
                 });
