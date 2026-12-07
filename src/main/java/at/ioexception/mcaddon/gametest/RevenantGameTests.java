@@ -2,26 +2,34 @@ package at.ioexception.mcaddon.gametest;
 
 import at.ioexception.mcaddon.entity.AddonEntity;
 import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.registry.AddonEntities;
 import at.ioexception.mcaddon.server.EntityEvents;
 import at.ioexception.mcaddon.server.ServerHooks;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.particles.ParticleTypes;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.LightningBolt;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.level.ChunkPos;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.phys.AABB;
+import net.minecraft.world.phys.Vec3;
 
 import java.util.List;
 
 /**
  * What a pack asks of an entity's death, its despawning and its being hurt, which `tp:revenant`
- * carries one group each of.
+ * carries one group each of, and the fields of `minecraft:projectile` `tp:quarrel` carries.
  */
 public final class RevenantGameTests {
     private static final String REVENANT = "tp:revenant";
+    private static final String QUARREL = "tp:quarrel";
 
     /** Far enough between two damage ticks that the hurt cooldown is over. */
     private static final int PAST_COOLDOWN = 13;
@@ -156,6 +164,145 @@ public final class RevenantGameTests {
             helper.assertFalse(left.isRemoved(), REVENANT + " not removing its children took its leashed pig.");
             helper.succeed();
         });
+    }
+
+    /** Under `hit_nearest_passenger` a shot at a boat lands on the pig in it. */
+    @GameTest(structure = "fabric-gametest-api-v1:empty", maxTicks = 40)
+    public void aShotAtAVehicleLandsOnItsPassengerWhenAsked(GameTestHelper helper) {
+        Mob passenger = boated(helper, new BlockPos(4, 0, 1));
+        Mob plain = boated(helper, new BlockPos(4, 0, 5));
+        AddonEntity through = shot(helper, "tp:quarrel_make_passenger", new BlockPos(1, 0, 1), EAST);
+        AddonEntity onto = shot(helper, null, new BlockPos(1, 0, 5), EAST);
+        if (through == null || onto == null) {
+            helper.succeed();
+            return;
+        }
+
+        helper.succeedWhen(() -> {
+            helper.assertTrue(through.isRemoved() && onto.isRemoved(), QUARREL + " has not hit yet.");
+            helper.assertTrue(passenger.getHealth() < passenger.getMaxHealth(),
+                QUARREL + " hitting the nearest passenger left the pig in the boat unhurt.");
+            helper.assertTrue(plain.getHealth() == plain.getMaxHealth(),
+                QUARREL + " hitting the boat hurt the pig in it.");
+        });
+    }
+
+    /** Under `hit_water` a shot stops on the surface of water; without it, it flies on through. */
+    @GameTest(structure = "fabric-gametest-api-v1:empty", maxTicks = 40)
+    public void aShotStopsOnWaterWhenItsProjectileHitsWater(GameTestHelper helper) {
+        pool(helper, new BlockPos(1, 0, 1));
+        pool(helper, new BlockPos(5, 0, 1));
+        AddonEntity wet = shot(helper, "tp:quarrel_make_wet", new BlockPos(1, 4, 1), DOWN);
+        AddonEntity dry = shot(helper, "tp:quarrel_make_dry", new BlockPos(5, 4, 1), DOWN);
+        if (wet == null || dry == null) {
+            helper.succeed();
+            return;
+        }
+        double surface = helper.absolutePos(new BlockPos(1, 1, 1)).getY() + 0.5;
+
+        helper.runAfterDelay(15, () -> {
+            helper.assertTrue(wet.isAlive() && wet.getY() > surface && wet.getDeltaMovement().lengthSqr() == 0,
+                QUARREL + " hitting water is at " + wet.getY() + " moving " + wet.getDeltaMovement());
+            helper.assertTrue(dry.isRemoved() || dry.getY() < surface,
+                QUARREL + " passing through water stopped at " + dry.getY());
+            dry.discard();
+            helper.succeed();
+        });
+    }
+
+    /** Under `lightning` a hit in a thunderstorm calls a bolt down on what it struck. */
+    @GameTest(structure = "fabric-gametest-api-v1:empty", maxTicks = 60, skyAccess = true, environment = THUNDER)
+    public void aShotCallsLightningInAThunderstormWhenAsked(GameTestHelper helper) {
+        Mob charged = still(helper, "cow", new BlockPos(4, 0, 1));
+        Mob plain = still(helper, "cow", new BlockPos(4, 0, 6));
+        AddonEntity bolt = shot(helper, "tp:quarrel_make_charged", new BlockPos(1, 0, 1), EAST);
+        AddonEntity dud = shot(helper, null, new BlockPos(1, 0, 6), EAST);
+        if (bolt == null || dud == null) {
+            helper.succeed();
+            return;
+        }
+        // The environment starts the storm, which otherwise takes five seconds to build.
+        helper.getLevel().setRainLevel(1f);
+        helper.getLevel().setThunderLevel(1f);
+        boolean[] struck = new boolean[2];
+        helper.onEachTick(() -> {
+            struck[0] |= boltBeside(helper, charged);
+            struck[1] |= boltBeside(helper, plain);
+        });
+
+        helper.runAfterDelay(30, () -> {
+            helper.assertTrue(helper.getLevel().isThundering(), "The test environment is not a thunderstorm.");
+            helper.assertTrue(struck[0], QUARREL + " channelling lightning called no bolt on the cow it hit.");
+            helper.assertFalse(struck[1], QUARREL + " not channelling lightning called a bolt.");
+            helper.succeed();
+        });
+    }
+
+    /** `particle` is shown where the shot hits, by its legacy name. */
+    @GameTest(structure = "fabric-gametest-api-v1:empty", maxTicks = 40)
+    public void aShotShowsItsParticleWhereItHits(GameTestHelper helper) {
+        helper.setBlock(new BlockPos(5, 0, 1), Blocks.STONE);
+        KeeperGoalGameTests.Listener listener = KeeperGoalGameTests.Listener.join(helper, new BlockPos(3, 1, 3));
+        AddonEntity smoky = shot(helper, "tp:quarrel_make_smoky", new BlockPos(1, 0, 1), EAST);
+        if (smoky == null) {
+            listener.leave();
+            helper.succeed();
+            return;
+        }
+        AABB wall = new AABB(helper.absolutePos(new BlockPos(5, 0, 1))).inflate(1);
+
+        helper.succeedWhen(() -> {
+            helper.assertTrue(listener.particles().stream().anyMatch(packet ->
+                    packet.getParticle().getType() == ParticleTypes.LARGE_SMOKE
+                        && wall.contains(packet.getX(), packet.getY(), packet.getZ())),
+                QUARREL + " showing largesmoke where it hits showed none at the wall.");
+            listener.leave();
+        });
+    }
+
+    private static final String THUNDER = "mcaddon:gametest/thunder";
+    private static final Vec3 EAST = new Vec3(1, 0, 0);
+    private static final Vec3 DOWN = new Vec3(0, -1, 0);
+
+    private static boolean boltBeside(GameTestHelper helper, Entity cow) {
+        return !helper.getLevel().getEntitiesOfClass(LightningBolt.class, cow.getBoundingBox().inflate(1.5)).isEmpty();
+    }
+
+    /** A water column two deep in a stone well, open at the top. */
+    private static void pool(GameTestHelper helper, BlockPos at) {
+        for (int y = 0; y < 2; y++) {
+            for (net.minecraft.core.Direction side : net.minecraft.core.Direction.Plane.HORIZONTAL) {
+                helper.setBlock(at.above(y).relative(side), Blocks.STONE);
+            }
+            helper.setBlock(at.above(y), Blocks.WATER);
+        }
+    }
+
+    /** A still pig sitting in a boat. */
+    private static Mob boated(GameTestHelper helper, BlockPos where) {
+        Entity boat = Platform.createMob(BuiltInRegistries.ENTITY_TYPE
+            .getOptional(Platform.id("minecraft", "oak_boat")).orElseThrow(), helper.getLevel());
+        BlockPos at = helper.absolutePos(where);
+        Platform.placeAt(boat, at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0f, 0f);
+        helper.getLevel().addFreshEntity(boat);
+        Mob pig = still(helper, "pig", where);
+        Platform.mount(pig, boat);
+        return pig;
+    }
+
+    /** A quarrel fired from the middle of a block, a little above its floor, with a group switched on. */
+    private static AddonEntity shot(GameTestHelper helper, String event, BlockPos where, Vec3 aim) {
+        net.minecraft.world.entity.EntityType<?> type = AddonEntities.typeOf(QUARREL);
+        if (type == null) return null;
+
+        Entity shot = Platform.createMob(type, helper.getLevel());
+        BlockPos at = helper.absolutePos(where);
+        Platform.placeAt(shot, at.getX() + 0.5, at.getY() + 0.1, at.getZ() + 0.5, 0f, 0f);
+        helper.getLevel().addFreshEntity(shot);
+        AddonEntity quarrel = (AddonEntity) shot;
+        if (event != null) EntityEvents.trigger(quarrel, event, null, ServerHooks.state());
+        quarrel.launchAsProjectile(null, aim);
+        return quarrel;
     }
 
     /** A revenant held still in the air, far over the test. */

@@ -131,7 +131,7 @@ public final class Projectiles {
         if (stuck || !(mob.level() instanceof ServerLevel level)) return;
 
         flownFor++;
-        HitResult hit = sweep(level, ProjectileUtil.getHitResultOnMoveVector(mob, this::mayHit));
+        HitResult hit = sweep(level, water(level, ProjectileUtil.getHitResultOnMoveVector(mob, this::mayHit)));
         if (hit.getType() != HitResult.Type.MISS) strike(level, hit);
         if (stuck || mob.isRemoved()) return;
 
@@ -153,6 +153,25 @@ public final class Projectiles {
             : ServerEntityDefinition.number(body(), "inertia", DEFAULT_INERTIA);
         mob.setDeltaMovement(movement.scale(inertia)
             .subtract(0, ServerEntityDefinition.number(body(), "gravity", DEFAULT_GRAVITY), 0));
+    }
+
+    /**
+     * Under `hit_water` the surface of water is a block the projectile meets where the ray met
+     * nothing nearer, and it stops there as one stuck in the ground does.
+     */
+    private HitResult water(ServerLevel level, HitResult ray) {
+        if (!ServerEntityDefinition.flag(body(), "hit_water", false)) return ray;
+
+        Vec3 from = mob.position();
+        BlockHitResult surface = level.clip(new net.minecraft.world.level.ClipContext(from,
+            from.add(mob.getDeltaMovement()), net.minecraft.world.level.ClipContext.Block.COLLIDER,
+            net.minecraft.world.level.ClipContext.Fluid.WATER, mob));
+        if (surface.getType() == HitResult.Type.MISS || !inWater(surface)) return ray;
+        if (ray.getType() != HitResult.Type.MISS
+            && ray.getLocation().distanceToSqr(from) <= surface.getLocation().distanceToSqr(from)) {
+            return ray;
+        }
+        return surface;
     }
 
     /**
@@ -235,14 +254,17 @@ public final class Projectiles {
     /** How many sparks a blow on a projectile throws off, which is what Java throws off a crit. */
     private static final int HURT_SPARKS = 8;
 
-    private void strike(ServerLevel level, HitResult hit) {
+    private void strike(ServerLevel level, HitResult blow) {
+        HitResult hit = passengerStruck(blow);
         if (hit instanceof EntityHitResult on && on.getEntity() instanceof LivingEntity target) {
             struck.add(target);
             hitEntity(target);
+            channel(level, target);
         } else if (hit instanceof BlockHitResult on) {
             hitBlock(on);
         }
         scatterParticles(level, hit, hit instanceof EntityHitResult);
+        puff(level, hit.getLocation());
         splash(level, hit);
         CloudOnHit cloud = CloudOnHit.tryFrom(onHit());
         if (cloud != null) {
@@ -253,6 +275,64 @@ public final class Projectiles {
         fireEvent(hit);
         if (onHit().has("remove_on_hit")) mob.discard();
     }
+
+    /**
+     * Under `hit_nearest_passenger` a blow on a vehicle carrying anyone lands on the rider nearest
+     * the point struck instead.
+     */
+    private HitResult passengerStruck(HitResult hit) {
+        if (!(hit instanceof EntityHitResult on) || !on.getEntity().isVehicle()
+            || !ServerEntityDefinition.flag(body(), "hit_nearest_passenger", false)) {
+            return hit;
+        }
+
+        Vec3 at = hit.getLocation();
+        return on.getEntity().getPassengers().stream()
+            .min(java.util.Comparator.comparingDouble(rider -> rider.distanceToSqr(at)))
+            .<HitResult>map(rider -> new EntityHitResult(rider, at))
+            .orElse(hit);
+    }
+
+    /**
+     * Under `lightning` a hit in a thunderstorm calls a bolt down on what was struck, where it stands
+     * under the open sky, as Java's channeling trident does.
+     */
+    private void channel(ServerLevel level, LivingEntity target) {
+        if (!ServerEntityDefinition.flag(body(), "lightning", false) || !level.isThundering()
+            || !level.canSeeSky(target.blockPosition())) {
+            return;
+        }
+
+        net.minecraft.world.entity.EntityType<?> type = at.ioexception.mcaddon.registry.AddonEntities
+            .typeOf("minecraft:lightning_bolt");
+        Entity bolt = type == null ? null : Platform.createMob(type, level);
+        if (!(bolt instanceof net.minecraft.world.entity.LightningBolt lightning)) return;
+
+        Platform.placeAt(lightning, target.getX(), target.getY(), target.getZ(), 0f, 0f);
+        if (shooter instanceof net.minecraft.server.level.ServerPlayer player) lightning.setCause(player);
+        level.addFreshEntity(lightning);
+    }
+
+    /**
+     * `particle` names a legacy particle shown where the projectile hit. Its default, `iconcrack`,
+     * breaks the item a thrown item is drawn as, and an add-on projectile is drawn as no item, so it
+     * shows nothing.
+     */
+    private void puff(ServerLevel level, Vec3 where) {
+        String named = Json.text(body(), "particle", "iconcrack");
+        if (named.equals("iconcrack") || named.equals("none")) return;
+
+        net.minecraft.core.particles.ParticleOptions particle =
+            at.ioexception.mcaddon.client.render.BedrockParticles.vanilla(named);
+        if (particle == null) {
+            at.ioexception.mcaddon.registry.AddonEntities.unsupported("minecraft:projectile particle " + named);
+            return;
+        }
+        level.sendParticles(particle, where.x, where.y, where.z, PUFF_PARTICLES, 0, 0, 0, 0);
+    }
+
+    /** What Java's snowball throws off where it lands. */
+    private static final int PUFF_PARTICLES = 8;
 
     /**
      * Hurts what the projectile hit, then sends it on, back or down.
@@ -382,12 +462,17 @@ public final class Projectiles {
 
     private void hitBlock(BlockHitResult where) {
         play(Json.text(body(), "hit_ground_sound", Json.text(body(), "hit_sound", null)));
-        if (!onHit().has("stick_in_ground")) return;
+        boolean water = ServerEntityDefinition.flag(body(), "hit_water", false) && inWater(where);
+        if (!water && !onHit().has("stick_in_ground")) return;
 
         stuck = true;
         mob.setDeltaMovement(Vec3.ZERO);
         mob.setNoGravity(true);
         mob.setPos(where.getLocation());
+    }
+
+    private boolean inWater(BlockHitResult where) {
+        return mob.level().getFluidState(where.getBlockPos()).is(net.minecraft.tags.FluidTags.WATER);
     }
 
     private void scatterParticles(ServerLevel level, HitResult hit, boolean onEntity) {
