@@ -5649,7 +5649,7 @@ public class AddonEntity extends PathfinderMob
         net.minecraft.world.entity.EntityType<?> type = "self".equals(named)
             ? getType() : AddonEntities.typeOf(named);
         if (type == null) {
-            AddonEntities.undeclared("minecraft:spawn_on_death entity " + named);
+            AddonEntities.gapsOf(getType()).undeclared("minecraft:spawn_on_death entity " + named);
             return;
         }
 

@@ -325,7 +325,7 @@ public final class Projectiles {
         net.minecraft.core.particles.ParticleOptions particle =
             at.ioexception.mcaddon.client.render.BedrockParticles.vanilla(named);
         if (particle == null) {
-            at.ioexception.mcaddon.registry.AddonEntities.unsupported("minecraft:projectile particle " + named);
+            at.ioexception.mcaddon.pack.GapReport.current().unsupported("minecraft:projectile particle " + named);
             return;
         }
         level.sendParticles(particle, where.x, where.y, where.z, PUFF_PARTICLES, 0, 0, 0, 0);
