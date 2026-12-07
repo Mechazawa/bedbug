@@ -124,6 +124,11 @@ REASONS = {
                                   "follows nothing: no vanilla entity states it and nothing says what "
                                   "a river is to a flight.",
     },
+    "minecraft:behavior.slime_attack": {
+        "grow_tired_cooldown_time": "Java's `CubeMobAttackGoal` grows tired after 300 ticks, Bedrock's default of "
+                                    "15 seconds, and `GoalSelector.tick` starts it again in the same tick it "
+                                    "stops it, so the time changes nothing the slime does.",
+    },
 
     # The rest, one component at a time.
     "minecraft:rideable": {"interact_text": TOUCH_TEXT},

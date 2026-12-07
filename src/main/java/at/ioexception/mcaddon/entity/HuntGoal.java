@@ -4,6 +4,7 @@ import at.ioexception.mcaddon.bedrock.behaviour.TargetSelection;
 import com.google.gson.JsonObject;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.goal.target.NearestAttackableTargetGoal;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.AABB;
 
 /**
@@ -19,33 +20,54 @@ final class HuntGoal extends NearestAttackableTargetGoal<LivingEntity> {
     private final double searchHeight;
     private final double acceptance;
     private final boolean reselects;
+    private final boolean persistsOnPlayers;
     private final int persistTicks;
     private int rescanIn;
     private int keepUntil;
 
     HuntGoal(AddonEntity hunter, JsonObject goal, TargetSelection selection) {
-        this(hunter, goal, selection, !Goals.flag(goal, "attack_owner", false));
+        this(hunter, goal, selection.seenWith(new TargetSelection.Sight(
+                Goals.number(goal, "target_sneak_visibility_multiplier", SNEAKING_SHARE),
+                Goals.number(goal, "target_invisible_multiplier", INVISIBLE_SHARE))),
+            !Goals.flag(goal, "attack_owner", false), Goals.flag(goal, "hurt_owner", false));
     }
 
-    private HuntGoal(AddonEntity hunter, JsonObject goal, TargetSelection selection, boolean sparesOwner) {
+    private HuntGoal(AddonEntity hunter, JsonObject goal, TargetSelection selection, boolean sparesOwner,
+        boolean avengesOwner) {
         //? if >=26 {
         super(hunter, LivingEntity.class, interval(goal), Goals.flag(goal, "must_see", false),
             Goals.flag(goal, "must_reach", false),
-            (target, level) -> selection.accepts(hunter, target) && !(sparesOwner && hunter.sides(target)));
+            (target, level) -> wants(hunter, selection, sparesOwner, avengesOwner, target));
         //?} else {
         /*super(hunter, LivingEntity.class, interval(goal), Goals.flag(goal, "must_see", false),
             Goals.flag(goal, "must_reach", false),
-            target -> selection.accepts(hunter, target) && !(sparesOwner && hunter.sides(target)));
+            target -> wants(hunter, selection, sparesOwner, avengesOwner, target));
         *///?}
         this.hunter = hunter;
         this.selection = selection;
         this.searchHeight = Goals.number(goal, "target_search_height", -1);
         this.acceptance = Goals.number(goal, "target_acquisition_probability", 1);
         this.reselects = Goals.flag(goal, "reselect_targets", false);
+        this.persistsOnPlayers = Goals.flag(goal, "set_persistent", false);
         this.persistTicks = Goals.ticks(goal, "persist_time", 0);
         setUnseenMemoryTicks(Goals.ticks(goal, "must_see_forget_duration", 3));
-        // The range was fixed while the reach above was still unread.
-        targetConditions.range(getFollowDistance());
+        // The range was fixed while the reach above was still unread. The entries' reach already
+        // shrinks for a hiding target, so Java's own shrinking of the range is left out.
+        targetConditions.ignoreInvisibilityTesting().range(getFollowDistance());
+    }
+
+    private static final double SNEAKING_SHARE = 0.8;
+    private static final double INVISIBLE_SHARE = 0.7;
+
+    /**
+     * Whether a candidate is one to hunt: one the entries name, or with `hurt_owner` whoever last
+     * hurt the owner, never the owner's side unless `attack_owner` allows it.
+     */
+    private static boolean wants(AddonEntity hunter, TargetSelection selection, boolean sparesOwner,
+        boolean avengesOwner, LivingEntity target) {
+        LivingEntity owner = avengesOwner ? hunter.getOwner() : null;
+        boolean named = selection.accepts(hunter, target) || owner != null && owner.getLastHurtByMob() == target;
+        return named && !(sparesOwner && hunter.sides(target));
     }
 
     /**
@@ -82,6 +104,13 @@ final class HuntGoal extends NearestAttackableTargetGoal<LivingEntity> {
         return false;
     }
 
+    /** `set_persistent` keeps the hunter from despawning once it has turned on a player. */
+    @Override
+    public void start() {
+        super.start();
+        if (persistsOnPlayers && target instanceof Player) hunter.setPersistenceRequired();
+    }
+
     /** `persist_time` keeps the attack up for that many seconds after the target stopped being valid. */
     @Override
     public boolean canContinueToUse() {
@@ -103,6 +132,6 @@ final class HuntGoal extends NearestAttackableTargetGoal<LivingEntity> {
 
         rescanIn = Math.max(1, randomInterval);
         findTarget();
-        if (target != null && target != hunter.getTarget()) hunter.setTarget(target);
+        if (target != null && target != hunter.getTarget()) start();
     }
 }

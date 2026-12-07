@@ -1,0 +1,486 @@
+{
+  "format_version": "1.21.0",
+  "minecraft:entity": {
+    "description": {
+      "identifier": "tp:striker",
+      "is_spawnable": false,
+      "is_summonable": true,
+      "is_experimental": false
+    },
+    "component_groups": {
+      "tp:striker_quick": {
+        "minecraft:behavior.melee_attack": {
+          "priority": 1,
+          "min_path_time": 0.05,
+          "max_path_time": 0.1
+        }
+      },
+      "tp:striker_slow": {
+        "minecraft:behavior.melee_attack": {
+          "priority": 1,
+          "min_path_time": 5,
+          "max_path_time": 5.05
+        }
+      },
+      "tp:striker_inner": {
+        "minecraft:behavior.melee_attack": {
+          "priority": 1,
+          "min_path_time": 0.05,
+          "max_path_time": 0.1,
+          "path_inner_boundary": 1,
+          "path_outer_boundary": 100,
+          "inner_boundary_time_increase": 10
+        }
+      },
+      "tp:striker_outer": {
+        "minecraft:behavior.melee_attack": {
+          "priority": 1,
+          "min_path_time": 0.05,
+          "max_path_time": 0.1,
+          "path_inner_boundary": 50,
+          "path_outer_boundary": 1,
+          "outer_boundary_time_increase": 10
+        }
+      },
+      "tp:striker_retrying": {
+        "minecraft:behavior.melee_attack": {
+          "priority": 1,
+          "min_path_time": 0.05,
+          "max_path_time": 0.1,
+          "track_target": true
+        }
+      },
+      "tp:striker_failing": {
+        "minecraft:behavior.melee_attack": {
+          "priority": 1,
+          "min_path_time": 0.05,
+          "max_path_time": 0.1,
+          "track_target": true,
+          "path_fail_time_increase": 10
+        }
+      },
+      "tp:striker_stiff": {
+        "minecraft:behavior.melee_attack": {
+          "priority": 1,
+          "x_max_rotation": 5,
+          "y_max_head_rotation": 5,
+          "track_target": true
+        }
+      },
+      "tp:striker_supple": {
+        "minecraft:behavior.melee_attack": {
+          "priority": 1,
+          "x_max_rotation": 80,
+          "y_max_head_rotation": 60,
+          "track_target": true
+        }
+      },
+      "tp:striker_choosy": {
+        "minecraft:behavior.melee_attack": {
+          "priority": 1,
+          "attack_types": "minecraft:pig",
+          "cooldown_time": 0.25
+        }
+      },
+      "tp:striker_swinging": {
+        "minecraft:behavior.delayed_attack": {
+          "priority": 1,
+          "attack_duration": 0.5,
+          "sound_event": "roar"
+        }
+      },
+      "tp:striker_lancing": {
+        "minecraft:behavior.use_kinetic_weapon": {
+          "priority": 1,
+          "approach_distance": 6,
+          "attack_types": "minecraft:pig",
+          "cooldown_time": 0.25,
+          "on_kill": {
+            "event": "tp:striker_killed",
+            "target": "self"
+          }
+        }
+      },
+      "tp:striker_charging": {
+        "minecraft:behavior.charge_attack": {
+          "priority": 1,
+          "success_rate": 1,
+          "min_distance": 2,
+          "sound_event": "charge",
+          "speed_multiplier": 5,
+          "max_distance": 4
+        }
+      },
+      "tp:striker_charging_close": {
+        "minecraft:behavior.charge_attack": {
+          "priority": 1,
+          "success_rate": 1,
+          "min_distance": 2,
+          "sound_event": "charge",
+          "speed_multiplier": 5,
+          "max_distance": 3
+        }
+      },
+      "tp:striker_aiming": {
+        "minecraft:behavior.fire_at_target": {
+          "priority": 1,
+          "projectile_def": "minecraft:snowball",
+          "attack_range": {
+            "min": 0,
+            "max": 8
+          },
+          "pre_shoot_delay": 2,
+          "post_shoot_delay": 0.1,
+          "max_head_rotation_x": 5,
+          "max_head_rotation_y": 5
+        }
+      },
+      "tp:striker_leaping": {
+        "minecraft:behavior.leap_at_target": {
+          "priority": 1,
+          "set_persistent": true
+        }
+      },
+      "tp:striker_pouncing": {
+        "minecraft:behavior.stalk_and_pounce_on_target": {
+          "priority": 1,
+          "set_persistent": true
+        }
+      },
+      "tp:striker_ranging": {
+        "minecraft:behavior.ranged_attack": {
+          "priority": 1,
+          "set_persistent": true
+        },
+        "minecraft:shooter": {
+          "def": "minecraft:snowball"
+        }
+      },
+      "tp:striker_slime_keeping": {
+        "minecraft:behavior.slime_attack": {
+          "priority": 1,
+          "set_persistent": true
+        }
+      },
+      "tp:striker_slime_stiff": {
+        "minecraft:behavior.slime_attack": {
+          "priority": 1,
+          "x_max_rotation": 5,
+          "y_max_rotation": 5
+        }
+      },
+      "tp:striker_ranged_narrow": {
+        "minecraft:behavior.ranged_attack": {
+          "priority": 1,
+          "ranged_fov": 10,
+          "y_max_head_rotation": 0.5,
+          "attack_interval": 0.5
+        },
+        "minecraft:shooter": {
+          "def": "minecraft:arrow"
+        }
+      },
+      "tp:striker_ranged_wide": {
+        "minecraft:behavior.ranged_attack": {
+          "priority": 1,
+          "ranged_fov": 360,
+          "y_max_head_rotation": 0.5,
+          "attack_interval": 0.5
+        },
+        "minecraft:shooter": {
+          "def": "minecraft:arrow"
+        }
+      },
+      "tp:striker_ranged_following": {
+        "minecraft:behavior.ranged_attack": {
+          "priority": 1,
+          "attack_radius": 10,
+          "attack_radius_min": 2,
+          "target_in_sight_time": 0,
+          "in_range_movement_mode": "follow_target"
+        },
+        "minecraft:shooter": {
+          "def": "minecraft:snowball"
+        }
+      },
+      "tp:striker_ranged_holding": {
+        "minecraft:behavior.ranged_attack": {
+          "priority": 1,
+          "attack_radius": 10,
+          "attack_radius_min": 2,
+          "target_in_sight_time": 0,
+          "in_range_movement_mode": "hold_position"
+        },
+        "minecraft:shooter": {
+          "def": "minecraft:snowball"
+        }
+      },
+      "tp:striker_surging": {
+        "minecraft:behavior.aquatic_charge_attack": {
+          "priority": 1,
+          "charge_speed_multiplier": 2,
+          "max_charge_distance": 8,
+          "attack_reach": 0
+        }
+      },
+      "tp:striker_surging_plain": {
+        "minecraft:behavior.aquatic_charge_attack": {
+          "priority": 1,
+          "max_charge_distance": 8,
+          "attack_reach": 0
+        }
+      },
+      "tp:striker_butting_soft": {
+        "minecraft:is_baby": {},
+        "minecraft:behavior.ram_attack": {
+          "priority": 1,
+          "knockback_force": 20,
+          "min_ram_distance": 3,
+          "ram_distance": 7,
+          "run_speed": 1,
+          "ram_speed": 4,
+          "baby_knockback_modifier": 0
+        }
+      },
+      "tp:striker_butting_full": {
+        "minecraft:is_baby": {},
+        "minecraft:behavior.ram_attack": {
+          "priority": 1,
+          "knockback_force": 20,
+          "min_ram_distance": 3,
+          "ram_distance": 7,
+          "run_speed": 1,
+          "ram_speed": 4,
+          "baby_knockback_modifier": 1
+        }
+      },
+      "tp:striker_victor": {
+        "minecraft:is_chested": {}
+      }
+    },
+    "components": {
+      "minecraft:type_family": {
+        "family": [
+          "tp_striker",
+          "mob"
+        ]
+      },
+      "minecraft:collision_box": {
+        "width": 0.6,
+        "height": 1.0
+      },
+      "minecraft:health": {
+        "value": 20,
+        "max": 20
+      },
+      "minecraft:attack": {
+        "damage": 1
+      },
+      "minecraft:movement": {
+        "value": 0.1
+      },
+      "minecraft:physics": {},
+      "minecraft:movement.basic": {},
+      "minecraft:navigation.walk": {},
+      "minecraft:jump.static": {}
+    },
+    "events": {
+      "tp:striker_make_quick": {
+        "add": {
+          "component_groups": [
+            "tp:striker_quick"
+          ]
+        }
+      },
+      "tp:striker_make_slow": {
+        "add": {
+          "component_groups": [
+            "tp:striker_slow"
+          ]
+        }
+      },
+      "tp:striker_make_inner": {
+        "add": {
+          "component_groups": [
+            "tp:striker_inner"
+          ]
+        }
+      },
+      "tp:striker_make_outer": {
+        "add": {
+          "component_groups": [
+            "tp:striker_outer"
+          ]
+        }
+      },
+      "tp:striker_make_retrying": {
+        "add": {
+          "component_groups": [
+            "tp:striker_retrying"
+          ]
+        }
+      },
+      "tp:striker_make_failing": {
+        "add": {
+          "component_groups": [
+            "tp:striker_failing"
+          ]
+        }
+      },
+      "tp:striker_make_stiff": {
+        "add": {
+          "component_groups": [
+            "tp:striker_stiff"
+          ]
+        }
+      },
+      "tp:striker_make_supple": {
+        "add": {
+          "component_groups": [
+            "tp:striker_supple"
+          ]
+        }
+      },
+      "tp:striker_make_choosy": {
+        "add": {
+          "component_groups": [
+            "tp:striker_choosy"
+          ]
+        }
+      },
+      "tp:striker_make_swinging": {
+        "add": {
+          "component_groups": [
+            "tp:striker_swinging"
+          ]
+        }
+      },
+      "tp:striker_make_lancing": {
+        "add": {
+          "component_groups": [
+            "tp:striker_lancing"
+          ]
+        }
+      },
+      "tp:striker_make_charging": {
+        "add": {
+          "component_groups": [
+            "tp:striker_charging"
+          ]
+        }
+      },
+      "tp:striker_make_charging_close": {
+        "add": {
+          "component_groups": [
+            "tp:striker_charging_close"
+          ]
+        }
+      },
+      "tp:striker_make_aiming": {
+        "add": {
+          "component_groups": [
+            "tp:striker_aiming"
+          ]
+        }
+      },
+      "tp:striker_make_leaping": {
+        "add": {
+          "component_groups": [
+            "tp:striker_leaping"
+          ]
+        }
+      },
+      "tp:striker_make_pouncing": {
+        "add": {
+          "component_groups": [
+            "tp:striker_pouncing"
+          ]
+        }
+      },
+      "tp:striker_make_ranging": {
+        "add": {
+          "component_groups": [
+            "tp:striker_ranging"
+          ]
+        }
+      },
+      "tp:striker_make_slime_keeping": {
+        "add": {
+          "component_groups": [
+            "tp:striker_slime_keeping"
+          ]
+        }
+      },
+      "tp:striker_make_slime_stiff": {
+        "add": {
+          "component_groups": [
+            "tp:striker_slime_stiff"
+          ]
+        }
+      },
+      "tp:striker_make_ranged_narrow": {
+        "add": {
+          "component_groups": [
+            "tp:striker_ranged_narrow"
+          ]
+        }
+      },
+      "tp:striker_make_ranged_wide": {
+        "add": {
+          "component_groups": [
+            "tp:striker_ranged_wide"
+          ]
+        }
+      },
+      "tp:striker_make_ranged_following": {
+        "add": {
+          "component_groups": [
+            "tp:striker_ranged_following"
+          ]
+        }
+      },
+      "tp:striker_make_ranged_holding": {
+        "add": {
+          "component_groups": [
+            "tp:striker_ranged_holding"
+          ]
+        }
+      },
+      "tp:striker_make_surging": {
+        "add": {
+          "component_groups": [
+            "tp:striker_surging"
+          ]
+        }
+      },
+      "tp:striker_make_surging_plain": {
+        "add": {
+          "component_groups": [
+            "tp:striker_surging_plain"
+          ]
+        }
+      },
+      "tp:striker_make_butting_soft": {
+        "add": {
+          "component_groups": [
+            "tp:striker_butting_soft"
+          ]
+        }
+      },
+      "tp:striker_make_butting_full": {
+        "add": {
+          "component_groups": [
+            "tp:striker_butting_full"
+          ]
+        }
+      },
+      "tp:striker_killed": {
+        "add": {
+          "component_groups": [
+            "tp:striker_victor"
+          ]
+        }
+      }
+    }
+  }
+}

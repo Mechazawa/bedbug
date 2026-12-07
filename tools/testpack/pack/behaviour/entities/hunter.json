@@ -1,0 +1,214 @@
+{
+  "format_version": "1.21.0",
+  "minecraft:entity": {
+    "description": {
+      "identifier": "tp:hunter",
+      "is_spawnable": false,
+      "is_summonable": true,
+      "is_experimental": false
+    },
+    "component_groups": {
+      "tp:hunter_sneaky": {
+        "minecraft:behavior.nearest_attackable_target": {
+          "priority": 1,
+          "scan_interval": 1,
+          "entity_types": [
+            {
+              "filters": {
+                "all_of": [
+                  {
+                    "test": "is_family",
+                    "subject": "other",
+                    "value": "pig"
+                  },
+                  {
+                    "test": "has_tag",
+                    "subject": "other",
+                    "value": "tp_hunted_sneaky"
+                  }
+                ]
+              },
+              "max_dist": 8
+            }
+          ],
+          "target_sneak_visibility_multiplier": 0.25
+        }
+      },
+      "tp:hunter_peering": {
+        "minecraft:behavior.nearest_attackable_target": {
+          "priority": 1,
+          "scan_interval": 1,
+          "entity_types": [
+            {
+              "filters": {
+                "all_of": [
+                  {
+                    "test": "is_family",
+                    "subject": "other",
+                    "value": "pig"
+                  },
+                  {
+                    "test": "has_tag",
+                    "subject": "other",
+                    "value": "tp_hunted_peering"
+                  }
+                ]
+              },
+              "max_dist": 8
+            }
+          ],
+          "target_invisible_multiplier": 10
+        }
+      },
+      "tp:hunter_keeping": {
+        "minecraft:behavior.nearest_attackable_target": {
+          "priority": 1,
+          "scan_interval": 1,
+          "entity_types": [
+            {
+              "filters": {
+                "test": "has_tag",
+                "subject": "other",
+                "value": "tp_hunted_keeping"
+              },
+              "max_dist": 4
+            }
+          ],
+          "set_persistent": true
+        }
+      },
+      "tp:hunter_loyal": {
+        "minecraft:behavior.nearest_prioritized_attackable_target": {
+          "priority": 1,
+          "scan_interval": 1,
+          "entity_types": [
+            {
+              "filters": {
+                "all_of": [
+                  {
+                    "test": "has_tag",
+                    "subject": "other",
+                    "value": "tp_hunted_nobody"
+                  }
+                ]
+              },
+              "max_dist": 8
+            }
+          ],
+          "hurt_owner": true
+        }
+      },
+      "tp:hunter_guarding": {
+        "minecraft:behavior.defend_trusted_target": {
+          "priority": 1,
+          "attack_interval": 3
+        }
+      },
+      "tp:hunter_trusting": {
+        "minecraft:behavior.defend_trusted_target": {
+          "priority": 1,
+          "must_see": true,
+          "must_see_forget_duration": 0.5
+        }
+      },
+      "tp:hunter_watching": {
+        "minecraft:behavior.defend_village_target": {
+          "priority": 1,
+          "attack_chance": 1,
+          "within_radius": 8,
+          "must_see": true,
+          "must_see_forget_duration": 0.5
+        }
+      },
+      "tp:hunter_stubborn": {
+        "minecraft:behavior.defend_village_target": {
+          "priority": 1,
+          "attack_chance": 1,
+          "within_radius": 4,
+          "persist_time": 2
+        }
+      }
+    },
+    "components": {
+      "minecraft:type_family": {
+        "family": [
+          "tp_hunter",
+          "mob"
+        ]
+      },
+      "minecraft:collision_box": {
+        "width": 0.6,
+        "height": 1.0
+      },
+      "minecraft:health": {
+        "value": 20,
+        "max": 20
+      },
+      "minecraft:movement": {
+        "value": 0.25
+      },
+      "minecraft:physics": {},
+      "minecraft:movement.basic": {},
+      "minecraft:navigation.walk": {},
+      "minecraft:jump.static": {}
+    },
+    "events": {
+      "tp:hunter_make_sneaky": {
+        "add": {
+          "component_groups": [
+            "tp:hunter_sneaky"
+          ]
+        }
+      },
+      "tp:hunter_make_peering": {
+        "add": {
+          "component_groups": [
+            "tp:hunter_peering"
+          ]
+        }
+      },
+      "tp:hunter_make_keeping": {
+        "add": {
+          "component_groups": [
+            "tp:hunter_keeping"
+          ]
+        }
+      },
+      "tp:hunter_make_loyal": {
+        "add": {
+          "component_groups": [
+            "tp:hunter_loyal"
+          ]
+        }
+      },
+      "tp:hunter_make_guarding": {
+        "add": {
+          "component_groups": [
+            "tp:hunter_guarding"
+          ]
+        }
+      },
+      "tp:hunter_make_trusting": {
+        "add": {
+          "component_groups": [
+            "tp:hunter_trusting"
+          ]
+        }
+      },
+      "tp:hunter_make_watching": {
+        "add": {
+          "component_groups": [
+            "tp:hunter_watching"
+          ]
+        }
+      },
+      "tp:hunter_make_stubborn": {
+        "add": {
+          "component_groups": [
+            "tp:hunter_stubborn"
+          ]
+        }
+      }
+    }
+  }
+}

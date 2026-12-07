@@ -3,9 +3,11 @@ package at.ioexception.mcaddon.entity;
 import at.ioexception.mcaddon.platform.Platform;
 import com.google.gson.JsonObject;
 import net.minecraft.server.level.ServerLevel;
+import net.minecraft.util.Mth;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.goal.Goal;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.phys.Vec3;
 
 import java.util.EnumSet;
@@ -31,6 +33,9 @@ public final class SlimeGoal extends Goal {
     private final int turnSpread;
     private final float turnRange;
     private final double jumpChance;
+    private final float headTurn;
+    private final float pitchTurn;
+    private final boolean persistsOnPlayers;
     private int untilTurn;
     private int untilHit;
 
@@ -45,6 +50,9 @@ public final class SlimeGoal extends Goal {
         this.turnRange = (float) Goals.number(component, "turn_range", 360);
         // Bedrock states the chance out of a hundred; a slime in a liquid hops most ticks.
         this.jumpChance = Goals.number(component, "jump_chance_percentage", 80) / 100d;
+        this.headTurn = (float) Goals.number(component, "y_max_rotation", 10);
+        this.pitchTurn = (float) Goals.number(component, "x_max_rotation", 10);
+        this.persistsOnPlayers = Goals.flag(component, "set_persistent", false);
         // Only the kinds that decide where the entity faces take the look flag, so turning and
         // attacking do not silently stop every other goal from looking at anything.
         setFlags(switch (kind) {
@@ -73,7 +81,10 @@ public final class SlimeGoal extends Goal {
         return new SlimeGoal(mob, Kind.FLOAT, component);
     }
 
-    /** `minecraft:behavior.slime_attack`, which hops at whatever the entity is after. */
+    /**
+     * `minecraft:behavior.slime_attack`, which hops at whatever the entity is after, turning at most
+     * `y_max_rotation` and tilting at most `x_max_rotation` degrees a tick towards it.
+     */
     public static SlimeGoal attacking(AddonEntity mob, JsonObject component) {
         return new SlimeGoal(mob, Kind.ATTACK, component);
     }
@@ -96,6 +107,9 @@ public final class SlimeGoal extends Goal {
     public void start() {
         untilTurn = 0;
         mob.getNavigation().stop();
+        if (kind == Kind.ATTACK && persistsOnPlayers && mob.getTarget() instanceof Player) {
+            mob.setPersistenceRequired();
+        }
     }
 
     /** The selector ticks a running goal every second tick unless it asks for each one. */
@@ -138,9 +152,9 @@ public final class SlimeGoal extends Goal {
         if (!alive(target)) return;
 
         double towards = Math.atan2(target.getZ() - mob.getZ(), target.getX() - mob.getX());
-        mob.setYRot((float) Math.toDegrees(towards) - 90f);
+        mob.setYRot(Mth.approachDegrees(mob.getYRot(), (float) Math.toDegrees(towards) - 90f, headTurn));
         mob.yBodyRot = mob.getYRot();
-        mob.yHeadRot = mob.getYRot();
+        mob.getLookControl().setLookAt(target, headTurn, pitchTurn);
 
         Goals.hop(mob, speed);
         if (--untilHit <= 0 && mob.distanceTo(target) <= mob.getBbWidth() + target.getBbWidth()) {

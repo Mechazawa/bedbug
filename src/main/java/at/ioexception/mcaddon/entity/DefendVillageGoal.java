@@ -31,8 +31,12 @@ public final class DefendVillageGoal extends Goal {
     private final boolean mustReach;
     private final boolean attacksOwner;
     private final Filter allowed;
+    private final int forgetTicks;
+    private final int persistTicks;
     private int untilSearch;
     private LivingEntity found;
+    private int lastSeenAt;
+    private int keepUntil;
 
     public DefendVillageGoal(AddonEntity mob, JsonObject component) {
         this.mob = mob;
@@ -43,6 +47,8 @@ public final class DefendVillageGoal extends Goal {
         this.mustReach = Goals.flag(component, "must_reach", false);
         this.attacksOwner = Goals.flag(component, "attack_owner", false);
         this.allowed = Filter.entityTypes(component.get("entity_types"));
+        this.forgetTicks = Goals.ticks(component, "must_see_forget_duration", 3);
+        this.persistTicks = Goals.ticks(component, "persist_time", 0);
         setFlags(EnumSet.of(Goal.Flag.TARGET));
     }
 
@@ -58,15 +64,32 @@ public final class DefendVillageGoal extends Goal {
         return found != null;
     }
 
+    /**
+     * The target stays valid while it is inside `within_radius` and, with `must_see`, not out of
+     * sight for longer than `must_see_forget_duration`. `persist_time` keeps the attack up that many
+     * seconds after it stopped being valid.
+     */
     @Override
     public boolean canContinueToUse() {
         LivingEntity target = mob.getTarget();
-        return target != null && target.isAlive() && mob.distanceTo(target) <= withinRadius;
+        if (target == null || !target.isAlive()) return false;
+
+        if (!mustSee || mob.getSensing().hasLineOfSight(target)) lastSeenAt = mob.tickCount;
+        boolean valid = mob.distanceTo(target) <= withinRadius && mob.tickCount - lastSeenAt <= forgetTicks;
+        if (valid) keepUntil = mob.tickCount + persistTicks;
+        return mob.tickCount <= keepUntil;
     }
 
     @Override
     public void start() {
+        lastSeenAt = mob.tickCount;
+        keepUntil = mob.tickCount + persistTicks;
         mob.setTarget(found);
+    }
+
+    @Override
+    public void stop() {
+        mob.setTarget(null);
     }
 
     private LivingEntity nearestAggressor() {

@@ -3473,18 +3473,14 @@ public class AddonEntity extends PathfinderMob
                     new OpenDoorGoal(this, Goals.flag(goal, "close_door_after", true)));
 
             case "minecraft:behavior.melee_box_attack" ->
-                goals.add(priority, new MeleeGoal(this, goal, MeleeGoal.Kind.BOX));
+                goals.add(priority, new MeleeGoal(this, goal, MeleeGoal.Kind.BOX, new MeleeBase(goal, false)));
             case "minecraft:behavior.melee_attack" ->
-                goals.add(priority, new MeleeGoal(this, goal, MeleeGoal.Kind.PLAIN));
+                goals.add(priority, new MeleeGoal(this, goal, MeleeGoal.Kind.PLAIN, new MeleeBase(goal, false)));
             case "minecraft:behavior.delayed_attack" ->
-                goals.add(priority, new MeleeGoal(this, goal, MeleeGoal.Kind.DELAYED));
+                goals.add(priority, new MeleeGoal(this, goal, MeleeGoal.Kind.DELAYED, new MeleeBase(goal, false)));
             case "minecraft:behavior.stomp_attack" ->
-                goals.add(priority, new MeleeGoal(this, goal, MeleeGoal.Kind.STOMP));
-            // A charge is a melee attack run at, which Java expresses as the speed the goal
-            // closes the distance with.
-            case "minecraft:behavior.charge_attack" ->
-                goals.add(priority,
-                    new net.minecraft.world.entity.ai.goal.MeleeAttackGoal(this, 1.4, false));
+                goals.add(priority, new MeleeGoal(this, goal, MeleeGoal.Kind.STOMP, new MeleeBase(goal, false)));
+            case "minecraft:behavior.charge_attack" -> goals.add(priority, new VexChargeGoal(this, goal));
             case "minecraft:behavior.nearest_attackable_target",
                  "minecraft:behavior.nearest_prioritized_attackable_target" ->
                 targets.add(priority, new HuntGoal(this, goal, TargetSelection.from(goal, Player.class,
@@ -3714,7 +3710,7 @@ public class AddonEntity extends PathfinderMob
             case "minecraft:behavior.defend_village_target" -> targets.add(priority,
                 new DefendVillageGoal(this, goal));
             case "minecraft:behavior.use_kinetic_weapon" -> goals.add(priority,
-                new KineticWeaponGoal(this, goal));
+                new KineticWeaponGoal(this, goal, new MeleeBase(goal, true)));
 
             case "minecraft:behavior.stay_near_noteblock" -> goals.add(priority,
                 NoteblockGoal.stayingNear(this, goal));
