@@ -2225,10 +2225,11 @@ public final class GoalGameTests {
     /**
      * `minecraft:behavior.move_indoors` walks an entity under the open sky in under a roof, but only
      * at night or in rain. Java's goal that stood in for it walks only towards a home, which the
-     * brute has none of. One test runs the three conditions in turn because the clock and the
-     * weather are shared by every test running at the same time.
+     * brute has none of. The clock and the weather are shared by every test running at the same
+     * time, so one test runs the three conditions in turn, in an environment that gives it a batch
+     * of its own.
      */
-    @GameTest(structure = "fabric-gametest-api-v1:empty", maxTicks = INDOOR_TICKS)
+    @GameTest(structure = "fabric-gametest-api-v1:empty", maxTicks = INDOOR_TICKS, environment = SHELTER)
     public void anEntityUnderTheSkyWalksInUnderARoofOnlyAtNightOrInRain(GameTestHelper helper) {
         roof(helper, new BlockPos(3, 3, 0), new BlockPos(7, 3, 7));
         BlockPos from = new BlockPos(1, 1, 4);
@@ -2272,10 +2273,18 @@ public final class GoalGameTests {
     private static final long DAY = 1000;
     private static final long NIGHT = 18000;
 
+    private static final String SHELTER = "mcaddon:gametest/shelter";
+
+    /**
+     * The rain level is set as well, because it otherwise takes five seconds to follow the weather,
+     * and rain an earlier batch left falling would still count as rain.
+     */
     private static void setSky(GameTestHelper helper, long time, boolean raining) {
         net.minecraft.server.MinecraftServer server = helper.getLevel().getServer();
         server.getCommands().performPrefixedCommand(server.createCommandSourceStack(), "time set " + time);
         Platform.setWeather(helper.getLevel(), raining, false, INDOOR_TICKS);
+        helper.getLevel().setRainLevel(raining ? 1f : 0f);
+        helper.getLevel().setThunderLevel(0f);
     }
 
     /** Once the light under the roof has settled, a brute put down with the group on gets to the sky or out of it. */

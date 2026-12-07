@@ -746,8 +746,11 @@ public final class BehaviourGameTests {
         helper.succeed();
     }
 
-    /** A mob with `minecraft:behavior.sleep` lies down at night, which `q.is_sleeping` reports. */
-    @GameTest(structure = "fabric-gametest-api-v1:empty", maxTicks = 80)
+    /**
+     * A mob with `minecraft:behavior.sleep` lies down at night, which `q.is_sleeping` reports. The
+     * night is the whole world's, so the test runs in an environment that gives it a batch of its own.
+     */
+    @GameTest(structure = "fabric-gametest-api-v1:empty", maxTicks = 80, environment = "mcaddon:gametest/sleep_query")
     public void aSleepingMobReportsItIsSleeping(GameTestHelper helper) {
         AddonEntity idler = spawn(helper, "tp:idler");
         if (idler == null) {
