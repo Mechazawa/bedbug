@@ -1,0 +1,162 @@
+{
+  "format_version": "1.21.0",
+  "minecraft:entity": {
+    "description": {
+      "identifier": "tp:revenant",
+      "is_spawnable": false,
+      "is_summonable": true,
+      "is_experimental": false,
+      "properties": {
+        "tp:arrival": {
+          "type": "enum",
+          "values": [
+            "placed",
+            "born",
+            "spawned"
+          ],
+          "default": "placed"
+        },
+        "tp:hurt_seen": {
+          "type": "bool",
+          "default": false
+        },
+        "tp:player_seen": {
+          "type": "bool",
+          "default": false
+        }
+      }
+    },
+    "component_groups": {
+      "tp:revenant_fruitful": {
+        "minecraft:spawn_on_death": {
+          "entity_to_spawn": "tp:revenant",
+          "spawn_amount": 2,
+          "additional_spawn_range": {
+            "min": 1,
+            "max": 1
+          },
+          "spawn_method": "born"
+        }
+      },
+      "tp:revenant_barren": {
+        "minecraft:spawn_on_death": {
+          "inherit_parent_name": false,
+          "spawn_method": "summoned"
+        }
+      },
+      "tp:revenant_choosy": {
+        "minecraft:spawn_on_death": {
+          "filters": {
+            "test": "has_tag",
+            "value": "tp_never"
+          }
+        }
+      },
+      "tp:revenant_wary": {
+        "minecraft:on_hurt": {
+          "event": "tp:revenant_hurt",
+          "filters": {
+            "test": "has_damage",
+            "value": "fall"
+          }
+        },
+        "minecraft:on_hurt_by_player": {
+          "event": "tp:revenant_player_hurt",
+          "filters": {
+            "test": "has_tag",
+            "subject": "other",
+            "value": "tp_marked"
+          }
+        }
+      },
+      "tp:revenant_keeping": {
+        "minecraft:tick_world": {}
+      },
+      "tp:revenant_wandering": {
+        "minecraft:tick_world": {
+          "never_despawn": false
+        }
+      },
+      "tp:revenant_watched": {
+        "minecraft:tick_world": {
+          "never_despawn": false,
+          "distance_to_players": 200
+        }
+      },
+      "tp:revenant_gone": {
+        "minecraft:instant_despawn": {}
+      },
+      "tp:revenant_gone_with_children": {
+        "minecraft:instant_despawn": {
+          "remove_child_entities": true
+        }
+      }
+    },
+    "components": {
+      "minecraft:type_family": {
+        "family": ["tp_revenant", "mob"]
+      },
+      "minecraft:collision_box": {
+        "width": 0.6,
+        "height": 1.8
+      },
+      "minecraft:health": {
+        "value": 20,
+        "max": 20
+      },
+      "minecraft:physics": {},
+      "minecraft:movement": {
+        "value": 0.25
+      }
+    },
+    "events": {
+      "minecraft:entity_born": {
+        "set_property": {
+          "tp:arrival": "born"
+        }
+      },
+      "minecraft:entity_spawned": {
+        "set_property": {
+          "tp:arrival": "spawned"
+        }
+      },
+      "tp:revenant_hurt": {
+        "set_property": {
+          "tp:hurt_seen": true
+        }
+      },
+      "tp:revenant_player_hurt": {
+        "set_property": {
+          "tp:player_seen": true
+        }
+      },
+      "tp:revenant_make_fruitful": {
+        "add": {"component_groups": ["tp:revenant_fruitful"]}
+      },
+      "tp:revenant_make_barren": {
+        "add": {"component_groups": ["tp:revenant_barren"]}
+      },
+      "tp:revenant_make_choosy": {
+        "add": {"component_groups": ["tp:revenant_choosy"]}
+      },
+      "tp:revenant_make_wary": {
+        "add": {"component_groups": ["tp:revenant_wary"]}
+      },
+      "tp:revenant_make_keeping": {
+        "add": {"component_groups": ["tp:revenant_keeping"]}
+      },
+      "tp:revenant_make_wandering": {
+        "add": {"component_groups": ["tp:revenant_wandering"]}
+      },
+      "tp:revenant_make_watched": {
+        "add": {"component_groups": ["tp:revenant_watched"]}
+      },
+      "tp:revenant_make_gone": {
+        "add": {"component_groups": ["tp:revenant_gone"]}
+      },
+      "tp:revenant_make_gone_with_children": {
+        "add": {"component_groups": ["tp:revenant_gone_with_children"]}
+      }
+    }
+  }
+}

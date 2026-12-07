@@ -92,7 +92,21 @@ public final class BedrockParticles {
         SimpleParticleType found = lookUp(RENAMED.get(bare));
         if (found == null) found = lookUp(bare);
         if (found == null) found = lookUp(bedrock);
+        if (found == null) found = legacy(bedrock);
         return Optional.ofNullable(found);
+    }
+
+    /**
+     * The legacy particle names, which a projectile's `particle` still uses, run the words together:
+     * `largesmoke` is Java's `large_smoke`.
+     */
+    private static SimpleParticleType legacy(String bedrock) {
+        return BuiltInRegistries.PARTICLE_TYPE.keySet().stream()
+            .filter(id -> id.getNamespace().equals("minecraft") && id.getPath().replace("_", "").equals(bedrock))
+            .map(id -> lookUp(id.getPath()))
+            .filter(java.util.Objects::nonNull)
+            .findFirst()
+            .orElse(null);
     }
 
     private static SimpleParticleType lookUp(String java) {

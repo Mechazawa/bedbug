@@ -1,0 +1,150 @@
+{
+  "format_version": "1.21.0",
+  "minecraft:entity": {
+    "description": {
+      "identifier": "tp:quarrel",
+      "is_spawnable": false,
+      "is_summonable": true,
+      "is_experimental": false
+    },
+    "component_groups": {
+      "tp:quarrel_passenger": {
+        "minecraft:projectile": {
+          "power": 0.5,
+          "gravity": 0,
+          "inertia": 1,
+          "liquid_inertia": 1,
+          "on_hit": {
+            "impact_damage": {
+              "damage": 3
+            },
+            "remove_on_hit": {}
+          },
+          "hit_nearest_passenger": true
+        }
+      },
+      "tp:quarrel_wet": {
+        "minecraft:projectile": {
+          "power": 0.5,
+          "gravity": 0,
+          "inertia": 1,
+          "liquid_inertia": 1,
+          "on_hit": {
+            "impact_damage": {
+              "damage": 3
+            }
+          },
+          "hit_water": true
+        }
+      },
+      "tp:quarrel_dry": {
+        "minecraft:projectile": {
+          "power": 0.5,
+          "gravity": 0,
+          "inertia": 1,
+          "liquid_inertia": 1,
+          "on_hit": {
+            "impact_damage": {
+              "damage": 3
+            }
+          }
+        }
+      },
+      "tp:quarrel_charged": {
+        "minecraft:projectile": {
+          "power": 0.5,
+          "gravity": 0,
+          "inertia": 1,
+          "liquid_inertia": 1,
+          "on_hit": {
+            "impact_damage": {
+              "damage": 3
+            },
+            "remove_on_hit": {}
+          },
+          "lightning": true
+        }
+      },
+      "tp:quarrel_smoky": {
+        "minecraft:projectile": {
+          "power": 0.5,
+          "gravity": 0,
+          "inertia": 1,
+          "liquid_inertia": 1,
+          "on_hit": {
+            "impact_damage": {
+              "damage": 3
+            },
+            "remove_on_hit": {}
+          },
+          "particle": "largesmoke"
+        }
+      }
+    },
+    "components": {
+      "minecraft:type_family": {
+        "family": [
+          "tp_quarrel"
+        ]
+      },
+      "minecraft:collision_box": {
+        "width": 0.25,
+        "height": 0.25
+      },
+      "minecraft:health": {
+        "value": 1,
+        "max": 1
+      },
+      "minecraft:physics": {},
+      "minecraft:projectile": {
+        "power": 0.5,
+        "gravity": 0,
+        "inertia": 1,
+        "liquid_inertia": 1,
+        "on_hit": {
+          "impact_damage": {
+            "damage": 3
+          },
+          "remove_on_hit": {}
+        }
+      }
+    },
+    "events": {
+      "tp:quarrel_make_passenger": {
+        "add": {
+          "component_groups": [
+            "tp:quarrel_passenger"
+          ]
+        }
+      },
+      "tp:quarrel_make_wet": {
+        "add": {
+          "component_groups": [
+            "tp:quarrel_wet"
+          ]
+        }
+      },
+      "tp:quarrel_make_dry": {
+        "add": {
+          "component_groups": [
+            "tp:quarrel_dry"
+          ]
+        }
+      },
+      "tp:quarrel_make_charged": {
+        "add": {
+          "component_groups": [
+            "tp:quarrel_charged"
+          ]
+        }
+      },
+      "tp:quarrel_make_smoky": {
+        "add": {
+          "component_groups": [
+            "tp:quarrel_smoky"
+          ]
+        }
+      }
+    }
+  }
+}

@@ -167,7 +167,13 @@ public final class EntityEvents {
                     ServerEntityDefinition.number(values, "value", 0));
                 EntityPropertySync.broadcast(entity, state);
             }
-            case "minecraft:instant_despawn" -> entity.discard();
+            case "minecraft:instant_despawn" -> {
+                if (ServerEntityDefinition.flag(values, "remove_child_entities", false)) {
+                    net.minecraft.world.entity.Leashable.leashableLeashedTo(entity)
+                        .forEach(child -> ((Entity) child).discard());
+                }
+                entity.discard();
+            }
             case "minecraft:transformation" -> {
                 if (!(entity instanceof AddonEntity addon) || !addon.startTransforming(values, other)) {
                     transform(entity, values, other, state);

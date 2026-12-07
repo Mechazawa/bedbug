@@ -5344,3 +5344,44 @@ publishes the fields and one line each, so these are decided here:
 - `minecraft:behavior.stomp_turtle_egg` `search_count` is read as on the walking goals: that many
   random places of the box for every tick since the last look, at most two, and the whole box,
   nearest first, at nothing. The look itself still waits on `interval`.
+
+## Census reasons: death, despawn and projectiles
+
+`tp:revenant` carries one group per field of `minecraft:spawn_on_death`, `minecraft:on_hurt`,
+`minecraft:on_hurt_by_player`, `minecraft:tick_world` and `minecraft:instant_despawn`, and
+`tp:quarrel` one per new field of `minecraft:projectile`. `RevenantGameTests` reads each back.
+Mojang publishes the fields and one line each, so these are decided here:
+
+- `spawn_on_death` places all `spawn_amount` plus a draw from `additional_spawn_range`, both ends
+  included, where the entity fell, and only where its `filters` hold, with the killer as `other`.
+  `entity_to_spawn` `self` is the entity's own type. `born` makes each arrive as a bred mob does
+  (`minecraft:entity_born`, the script cause `Born`, through `VanillaEvents.bred`); `spawned` and
+  `summoned` both arrive with `minecraft:entity_spawned`. The name is copied only where the dead
+  entity has a custom name. No schema names the `id` this mod once read, so it is not read.
+- The filters of `on_hurt` and `on_hurt_by_player` are asked with the attacker as `other` and
+  `target`, and the damage the entity last took, so `has_damage` reads the cause.
+- `tick_world` with `never_despawn` false despawns through Java's own distance check
+  (`Mob.checkDespawn` asking `AddonEntity.removeWhenFarAway`) once the nearest player that is not a
+  spectator is further than `distance_to_players`, never under the schema's least 128. With no
+  player in the level, or on an entity Java keeps (one a name tag named), nothing despawns, as in
+  Java. An entity lets go of the chunk it holds as it is
+  removed, also in the tick Java's despawn removes it, which still ticks the entity once.
+- `remove_child_entities` takes every mob leashed to the entity (`Leashable.leashableLeashedTo`)
+  along with it. Riders are not children here.
+- `hit_nearest_passenger` passes a hit on a vehicle carrying anyone to the direct passenger whose
+  feet are nearest the point struck.
+- `hit_water` makes the surface of water a block hit the projectile stops on, as one stuck in the
+  ground does, whether or not `on_hit` states `stick_in_ground`.
+- `lightning` calls a bolt down on a living entity struck while the level is thundering and the
+  entity's block sees the sky, as Java's channeling trident does. The bolt is the shooter's when
+  the shooter is a player.
+- `particle` is a legacy particle name, matched to Java's by `BedrockParticles` with the words run
+  together (`largesmoke` is `large_smoke`), and shown eight times at the point hit, as Java's
+  snowball shows its own. The default, `iconcrack`, breaks the item a thrown item is drawn as, and
+  an add-on projectile is drawn as no item, so it shows nothing. A name with no Java particle is
+  reported.
+
+The thunder test runs in the mod's own `mcaddon:gametest/thunder` environment, a batch of its own,
+and sets the rain and thunder levels itself, because a storm otherwise takes five seconds to build.
+The despawn test stands its entities 200 blocks over the test, out of reach of every other test's
+players, and its own player 150 blocks under them.
