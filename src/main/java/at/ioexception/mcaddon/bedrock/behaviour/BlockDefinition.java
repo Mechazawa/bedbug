@@ -60,16 +60,18 @@ public record BlockDefinition(String identifier, Map<String, String> faceTexture
     }
 
     public static List<BlockDefinition> readAll(BedrockPack pack) {
-        List<BlockDefinition> blocks = new ArrayList<>();
-        for (Path file : pack.list("blocks", ".json")) {
-            try {
-                BlockDefinition block = read(Json.parseObject(file));
-                if (block != null) blocks.add(block);
-            } catch (IOException | RuntimeException error) {
-                McAddon.LOGGER.warn("Could not read {}: {}", file.getFileName(), error.toString());
+        return pack.parsed(BlockDefinition.class.getName(), () -> {
+            List<BlockDefinition> blocks = new ArrayList<>();
+            for (Path file : pack.list("blocks", ".json")) {
+                try {
+                    BlockDefinition block = read(Json.parseObject(file));
+                    if (block != null) blocks.add(block);
+                } catch (IOException | RuntimeException error) {
+                    McAddon.LOGGER.warn("Could not read {}: {}", file.getFileName(), error.toString());
+                }
             }
-        }
-        return blocks;
+            return List.copyOf(blocks);
+        });
     }
 
     private static BlockDefinition read(JsonObject root) {

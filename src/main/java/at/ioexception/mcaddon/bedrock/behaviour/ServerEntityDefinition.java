@@ -188,16 +188,18 @@ public record ServerEntityDefinition(
     }
 
     public static List<ServerEntityDefinition> readAll(BedrockPack pack) {
-        List<ServerEntityDefinition> definitions = new ArrayList<>();
-        for (Path file : pack.list("entities", ".json")) {
-            try {
-                ServerEntityDefinition definition = read(Json.parseObject(file));
-                if (definition != null) definitions.add(definition);
-            } catch (IOException | RuntimeException error) {
-                McAddon.LOGGER.warn("Could not read {}: {}", file.getFileName(), error.toString());
+        return pack.parsed(ServerEntityDefinition.class.getName(), () -> {
+            List<ServerEntityDefinition> definitions = new ArrayList<>();
+            for (Path file : pack.list("entities", ".json")) {
+                try {
+                    ServerEntityDefinition definition = read(Json.parseObject(file));
+                    if (definition != null) definitions.add(definition);
+                } catch (IOException | RuntimeException error) {
+                    McAddon.LOGGER.warn("Could not read {}: {}", file.getFileName(), error.toString());
+                }
             }
-        }
-        return definitions;
+            return List.copyOf(definitions);
+        });
     }
 
     private static ServerEntityDefinition read(JsonObject root) {

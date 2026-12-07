@@ -1,8 +1,13 @@
 package at.ioexception.mcaddon.gametest;
 
+import at.ioexception.mcaddon.pack.BedrockPack;
+import at.ioexception.mcaddon.pack.PackSet;
 import at.ioexception.mcaddon.registry.ActiveAddons;
 import at.ioexception.mcaddon.platform.Platform;
 import at.ioexception.mcaddon.registry.AddonEntities;
+import at.ioexception.mcaddon.registry.AddonRegistry;
+import at.ioexception.mcaddon.resource.AddonPacks;
+import at.ioexception.mcaddon.resource.AddonSet;
 import at.ioexception.mcaddon.script.ScriptHost;
 import at.ioexception.mcaddon.server.EntityEvents;
 import at.ioexception.mcaddon.server.ServerHooks;
@@ -16,8 +21,17 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.HashMap;
+import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.TreeMap;
+import java.util.stream.Stream;
 
 /**
  * What holds on a running server, with or without an add-on installed.
@@ -310,6 +324,86 @@ public final class AddonGameTests {
         helper.assertTrue(result.result().isPresent(),
             "A converted " + what + " did not decode: "
                 + result.error().map(Object::toString).orElse(""));
+    }
+
+    /**
+     * Loading an add-on reads each of its files once, so a gap one of them carries is counted once,
+     * whether the load converts the add-on or finds the conversion cached, and registering the same
+     * add-ons again counts nothing.
+     *
+     * Each load is the one a client's visit makes: the packs are checked against what is
+     * registered, converted and registered. Both loads read one copy of the test pack, so the second
+     * finds the conversion the first one wrote. `tp:pillar` carries a `minecraft:connection` trait.
+     */
+    @GameTest()
+    public void aLoadCountsEachGapOnce(GameTestHelper helper) {
+        List<BedrockPack> installed = ActiveAddons.installed().packs().packs().stream()
+            .filter(pack -> "tp".equals(ActiveAddons.installed().namespaceOf(pack)))
+            .toList();
+        if (installed.isEmpty()) {
+            helper.succeed();
+            return;
+        }
+
+        Map<BedrockPack, Path> copies = new LinkedHashMap<>();
+        installed.forEach(pack -> copies.put(pack, copyOf(pack)));
+        for (String load : List.of("converting", "cached")) {
+            Map<String, Integer> before = gaps();
+            PackSet packs = new PackSet(copies.entrySet().stream()
+                .map(copy -> new BedrockPack(copy.getValue(), copy.getKey().manifest(), "parse-once copy"))
+                .toList(), List.of());
+            AddonRegistry.conflict(packs);
+            AddonSet set = AddonPacks.convert(packs);
+            AddonRegistry.ensureRegistered(set);
+            Map<String, Integer> loaded = gaps();
+            helper.assertTrue(rise(before, loaded).getOrDefault("block trait minecraft:connection", 0) == 1,
+                "A " + load + " load did not count tp:pillar's connection trait once: " + rise(before, loaded));
+
+            AddonRegistry.ensureRegistered(set);
+            helper.assertTrue(rise(loaded, gaps()).isEmpty(),
+                "Registering the same add-ons again counted gaps again: " + rise(loaded, gaps()));
+        }
+        helper.succeed();
+    }
+
+    /** Every gap the register holds, with how often it was counted. */
+    private static Map<String, Integer> gaps() {
+        Map<String, Integer> counts = new HashMap<>();
+        AddonEntities.report().stream().skip(1).forEach(line -> {
+            int times = line.lastIndexOf(" x");
+            counts.put(line.substring(4, times), Integer.parseInt(line.substring(times + 2)));
+        });
+        return counts;
+    }
+
+    /** How much each gap counted in `after` rose over `before`, leaving out the ones that did not. */
+    private static Map<String, Integer> rise(Map<String, Integer> before, Map<String, Integer> after) {
+        Map<String, Integer> risen = new TreeMap<>();
+        after.forEach((gap, count) -> {
+            if (count > before.getOrDefault(gap, 0)) risen.put(gap, count - before.getOrDefault(gap, 0));
+        });
+        return risen;
+    }
+
+    /** A copy of the pack's directory in a directory of its own. */
+    private static Path copyOf(BedrockPack pack) {
+        try {
+            Path original = pack.file("manifest.json").getParent();
+            Path copy = Files.createTempDirectory("mcaddon-parse-once");
+            try (Stream<Path> walk = Files.walk(original)) {
+                for (Path source : walk.toList()) {
+                    Path target = copy.resolve(original.relativize(source).toString());
+                    if (Files.isDirectory(source)) {
+                        Files.createDirectories(target);
+                    } else {
+                        Files.copy(source, target);
+                    }
+                }
+            }
+            return copy;
+        } catch (IOException error) {
+            throw new UncheckedIOException(error);
+        }
     }
 
     private static EntityType<?> vanilla(String path) {

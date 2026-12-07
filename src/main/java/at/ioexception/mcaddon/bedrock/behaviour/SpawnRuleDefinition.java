@@ -62,16 +62,18 @@ public record SpawnRuleDefinition(String identifier, String category, List<Condi
     private static final Map<String, Long> DELAYS = new ConcurrentHashMap<>();
 
     public static List<SpawnRuleDefinition> readAll(BedrockPack pack) {
-        List<SpawnRuleDefinition> rules = new ArrayList<>();
-        for (Path file : pack.list("spawn_rules", ".json")) {
-            try {
-                SpawnRuleDefinition rule = read(Json.parseObject(file));
-                if (rule != null) rules.add(rule);
-            } catch (IOException | RuntimeException error) {
-                McAddon.LOGGER.warn("Could not read {}: {}", file.getFileName(), error.toString());
+        return pack.parsed(SpawnRuleDefinition.class.getName(), () -> {
+            List<SpawnRuleDefinition> rules = new ArrayList<>();
+            for (Path file : pack.list("spawn_rules", ".json")) {
+                try {
+                    SpawnRuleDefinition rule = read(Json.parseObject(file));
+                    if (rule != null) rules.add(rule);
+                } catch (IOException | RuntimeException error) {
+                    McAddon.LOGGER.warn("Could not read {}: {}", file.getFileName(), error.toString());
+                }
             }
-        }
-        return rules;
+            return List.copyOf(rules);
+        });
     }
 
     /**

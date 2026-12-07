@@ -9,10 +9,12 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
 import java.util.TreeMap;
+import java.util.function.Supplier;
 import java.util.stream.Stream;
 
 /**
@@ -29,6 +31,7 @@ public final class BedrockPack {
     private final String archive;
     private final Path overlay;
     private Map<String, String> texts;
+    private final Map<String, Object> parsed = new HashMap<>();
 
     public BedrockPack(Path root, PackManifest manifest, String origin) {
         this(root, manifest, origin, null);
@@ -169,6 +172,17 @@ public final class BedrockPack {
         } catch (IOException unreadable) {
             return file.toString().hashCode();
         }
+    }
+
+    /**
+     * What `parse` makes of this pack, parsed the first time `kind` is asked for and handed to every
+     * later caller. A reader names what a pack asks for and does not get as it parses, so sharing the
+     * one result is what counts each gap once however many places read the pack.
+     */
+    @SuppressWarnings("unchecked")
+    public synchronized <T> T parsed(String kind, Supplier<T> parse) {
+        if (!parsed.containsKey(kind)) parsed.put(kind, parse.get());
+        return (T) parsed.get(kind);
     }
 
     /** The manifest name, with `pack.name` and the like resolved against the pack's own texts. */

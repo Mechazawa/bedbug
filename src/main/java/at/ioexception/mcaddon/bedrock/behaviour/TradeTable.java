@@ -309,20 +309,22 @@ public record TradeTable(List<Offer> offers, List<Integer> tierExperience, Borro
     }
 
     public static TradeTable read(BedrockPack pack, String path) {
-        Path file = pack.file(path);
-        if (!Files.isRegularFile(file)) {
-            TradeTable borrowed = VANILLA.get(path);
-            if (borrowed != null) return borrowed;
-            McAddon.LOGGER.warn("{} names a trade table it does not ship: {}", pack.displayName(), path);
-            return new TradeTable(List.of(), List.of());
-        }
+        return pack.parsed(TradeTable.class.getName() + " " + path, () -> {
+            Path file = pack.file(path);
+            if (!Files.isRegularFile(file)) {
+                TradeTable borrowed = VANILLA.get(path);
+                if (borrowed != null) return borrowed;
+                McAddon.LOGGER.warn("{} names a trade table it does not ship: {}", pack.displayName(), path);
+                return new TradeTable(List.of(), List.of());
+            }
 
-        try {
-            return readTiers(Json.parseObject(file));
-        } catch (IOException | RuntimeException error) {
-            McAddon.LOGGER.warn("Could not read {}: {}", path, error.toString());
-            return new TradeTable(List.of(), List.of());
-        }
+            try {
+                return readTiers(Json.parseObject(file));
+            } catch (IOException | RuntimeException error) {
+                McAddon.LOGGER.warn("Could not read {}: {}", path, error.toString());
+                return new TradeTable(List.of(), List.of());
+            }
+        });
     }
 
     public int tiers() {

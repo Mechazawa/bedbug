@@ -5,6 +5,11 @@
       "identifier": "tp:pillar",
       "menu_category": {
         "category": "construction"
+      },
+      "traits": {
+        "minecraft:connection": {
+          "enabled_states": ["minecraft:cardinal_connections"]
+        }
       }
     },
     "components": {
