@@ -5,7 +5,6 @@ import at.ioexception.mcaddon.bedrock.behaviour.Filter;
 import at.ioexception.mcaddon.bedrock.behaviour.ServerEntityDefinition;
 import at.ioexception.mcaddon.bedrock.behaviour.SpawnRuleDefinition;
 import at.ioexception.mcaddon.bedrock.behaviour.TargetSelection;
-import at.ioexception.mcaddon.bedrock.behaviour.TradeTable;
 import at.ioexception.mcaddon.pack.GapReport;
 import at.ioexception.mcaddon.platform.Platform;
 import at.ioexception.mcaddon.registry.AddonBlocks;
@@ -73,19 +72,9 @@ public class AddonEntity extends PathfinderMob
     private int dryTicks;
     private int schedulerDueTick = -1;
     private String spawnRuleEvent;
-    private Player tradingPlayer;
-    private MerchantOffers offers;
-    private java.util.List<TradeTable.Offer> shown = new java.util.ArrayList<>();
     /** Which of Bedrock's ways of getting about the move control standing on the entity was built for. */
     private String mover = "";
-    private int offeredTiers = -1;
-    /** The table the offers on the screen were built out of, so a group naming another rebuilds them. */
-    private TradeTable offered;
-    private boolean offersOverridden;
-    /** Offers `persist_trades` carried here, kept until the entity next trades by a table of its own. */
-    private boolean offersKept;
-    private final CureGossip cured = new CureGossip();
-    private int tradeExperience;
+    private final Trader trader = new Trader(this);
     private Identifier lootTable;
     private Age age;
     private Anger anger;
@@ -906,44 +895,11 @@ public class AddonEntity extends PathfinderMob
             setValue("can_dash", true);
         }
 
-        // Java's merchant screen has one list of offers, so how many tiers the table was written in
-        // survives only as the number a pack's own controllers read back.
-        TradeTable trades = trades();
-        if (trades != null) setValue("max_trade_tier", (double) trades.tiers());
-        publishTradeTier(trades);
+        trader.publishTiers();
     }
 
-    /**
-     * The tier the trader has reached, which `query.trade_tier` reads back. Bedrock counts tiers from
-     * nought, so a trader still offering only its first tier answers 0.
-     */
-    private void publishTradeTier(TradeTable trades) {
-        if (trades != null) setValue("trade_tier", (double) (trades.reached(tradeExperience) - 1));
-    }
-
-    /**
-     * The trade table the entity offers at this moment, or null while it names none.
-     *
-     * Bedrock states the table inside the group that gives a trader its stock, so which file is
-     * offered moves with the group that arrived. Every table either component names was read while
-     * the pack was in hand, so what is left here is picking between them.
-     */
-    public TradeTable trades() {
-        String table = components().text("minecraft:trade_table", "table");
-        if (table == null) table = components().text("minecraft:economy_trade_table", "table");
-
-        return AddonEntities.tradeTable(getType(), table);
-    }
-
-    /**
-     * The title of the trading screen: the `display_name` of the table the entity trades by, a key
-     * of the pack's own text, or the entity's own name where that table states none.
-     */
-    private net.minecraft.network.chat.Component tradeTitle() {
-        String named = components().text("minecraft:trade_table", "table") != null
-            ? components().text("minecraft:trade_table", "display_name")
-            : components().text("minecraft:economy_trade_table", "display_name");
-        return named == null ? getDisplayName() : net.minecraft.network.chat.Component.translatable(named);
+    public Trader trader() {
+        return trader;
     }
 
     /**
@@ -1579,24 +1535,6 @@ public class AddonEntity extends PathfinderMob
         return at.ioexception.mcaddon.bedrock.behaviour.Descriptor.listed(body, field).stream()
             .anyMatch(descriptor -> descriptor.matches(stack));
     }
-
-    /**
-     * Restocks the trades a pack said should come back.
-     *
-     * Bedrock counts the restock in days and Java counts the world's own time, so a day is the
-     * twenty-four thousand ticks the game already measures one by.
-     */
-    private void resupply() {
-        if (offers == null || !components().has("minecraft:trade_resupply")) return;
-
-        long day = level().getGameTime() / 24000L;
-        if (day == lastResupplyDay) return;
-
-        lastResupplyDay = day;
-        offers.forEach(MerchantOffer::resetUses);
-    }
-
-    private long lastResupplyDay = -1;
 
     /**
      * Moves the entity somewhere else nearby, the way Bedrock's teleport component does.
@@ -2377,70 +2315,6 @@ public class AddonEntity extends PathfinderMob
         owner = id;
         ownerRead = true;
         ServerHooks.state().setProperty(getUUID(), "owner", id.toString());
-    }
-
-    /** Takes over the trading experience of the entity it was before, and the tiers that opens. */
-    public void keepTradeLevelOf(AddonEntity before) {
-        tradeExperience = before.tradeExperience;
-    }
-
-    /**
-     * What a trader takes of the one it was before a transformation, and of whoever caused it.
-     *
-     * Offers the old one's table marked `persist_trades`, or carried here already, stay whole and wait
-     * for a table to trade by. A `convert_trades_economy` table hands an `economy_trade_table` its
-     * fresh offers with the result components of the old trade for the same items. A player who
-     * caused the transformation cured this trader.
-     */
-    public void inheritTrades(AddonEntity before, net.minecraft.world.entity.Entity cause) {
-        boolean persists = before.offersKept
-            || before.components().flag("minecraft:trade_table", "persist_trades", false)
-            || before.components().flag("minecraft:economy_trade_table", "persist_trades", false);
-        boolean converts = before.components().flag("minecraft:trade_table", "convert_trades_economy", false)
-            && components().live("minecraft:economy_trade_table") != null;
-        MerchantOffers old = (persists || converts) && before.trades() != null ? before.getOffers() : before.offers;
-
-        if (persists && old != null) {
-            offers = old;
-            shown = before.shown;
-            TradeTable table = trades();
-            offersKept = table == null;
-            offered = table;
-            offeredTiers = table == null ? -1 : table.reached(tradeExperience);
-        } else if (converts && old != null) {
-            getOffers().forEach(fresh -> old.stream()
-                .filter(was -> sameTrade(was, fresh))
-                .findFirst()
-                .ifPresent(was -> fresh.getResult().applyComponents(was.getResult().getComponentsPatch())));
-        }
-        if (cause instanceof Player player) curedBy(player);
-        if (trades() != null) getOffers();
-        saveTrading();
-    }
-
-    private static boolean sameTrade(net.minecraft.world.item.trading.MerchantOffer one,
-        net.minecraft.world.item.trading.MerchantOffer other) {
-        return one.getBaseCostA().getItem() == other.getBaseCostA().getItem()
-            && one.getCostB().getItem() == other.getCostB().getItem()
-            && one.getResult().getItem() == other.getResult().getItem();
-    }
-
-    /** The player cured this trader, which `cured_discount` turns into gossip a later trade prices by. */
-    private void curedBy(Player player) {
-        com.google.gson.JsonObject economy = components().live("minecraft:economy_trade_table");
-        if (economy != null) cured.cure(player.getUUID(), economy, level().getGameTime());
-    }
-
-    /**
-     * Prices the offers for the player about to trade, as Java's villager does for its reputation:
-     * each offer moves by the reputation times its price multiplier.
-     */
-    private void priceFor(Player player) {
-        int reputation = cured.reputation(player.getUUID());
-        if (reputation == 0) return;
-
-        getOffers().forEach(offer -> offer.addToSpecialPriceDiff(
-            -net.minecraft.util.Mth.floor(reputation * offer.getPriceMultiplier())));
     }
 
     /** Leaves what the entity carries in its inventory on the ground where it stands. */
@@ -3902,7 +3776,7 @@ public class AddonEntity extends PathfinderMob
         mountJump.tick();
         if (definition == null || !(level() instanceof net.minecraft.server.level.ServerLevel)) return;
 
-        if (cured.age(level().getGameTime())) saveTrading();
+        trader.age();
         stepOutOfWalls();
         pushOutOfBlocks();
         turnRiders();
@@ -3917,7 +3791,7 @@ public class AddonEntity extends PathfinderMob
         if ((tickCount + getId()) % Sensors.INTERVAL_TICKS == 0) {
             Sensors.tick(this, ServerHooks.state());
             rememberSomethingNearby();
-            resupply();
+            trader.resupply();
             leashChanged(isLeashed());
             noticeRaidWon();
             rise();
@@ -6575,19 +6449,17 @@ public class AddonEntity extends PathfinderMob
         if (!isClientSide() && givenTo(player, hand)) return InteractionResult.SUCCESS;
         if (!isClientSide() && satDown(player)) return InteractionResult.SUCCESS;
         if (!isClientSide() && interact(player, hand)) return InteractionResult.SUCCESS;
-        if (!isClientSide() && trades() == null && mountedBy(player)) return InteractionResult.SUCCESS;
+        if (!isClientSide() && trader.table() == null && mountedBy(player)) return InteractionResult.SUCCESS;
 
-        if (trades() == null) return super.mobInteract(player, hand);
+        if (trader.table() == null) return super.mobInteract(player, hand);
         // A trader answers the click on the client as well, as Java's villager does, so the client
         // does not go on to offer the other hand and ask a second time. A trader already trading is
         // left alone, which is what keeps any second request from reopening the screen under the
         // first and ending the trade it opened.
         if (isClientSide()) return InteractionResult.SUCCESS;
-        if (getTradingPlayer() != null) return super.mobInteract(player, hand);
+        if (trader.customer() != null) return super.mobInteract(player, hand);
 
-        setTradingPlayer(player);
-        priceFor(player);
-        openTradingScreen(player, tradeTitle(), 1);
+        trader.openTo(player);
         return InteractionResult.SUCCESS;
     }
 
@@ -6702,86 +6574,29 @@ public class AddonEntity extends PathfinderMob
 
     @Override
     public void setTradingPlayer(Player player) {
-        tradingPlayer = player;
-        if (player == null && offers != null) {
-            offers.forEach(net.minecraft.world.item.trading.MerchantOffer::resetSpecialPriceDiff);
-        }
+        trader.serve(player);
     }
 
     @Override
     public Player getTradingPlayer() {
-        return tradingPlayer;
+        return trader.customer();
     }
 
-    /**
-     * Built once per tier the trader has reached, because a Bedrock group picks a random few of the
-     * trades it lists and rebuilding would hand the player a different shop each time they opened it.
-     *
-     * A tier states the experience its trader needs before it trades at all, so the shop grows as
-     * the trader earns it.
-     */
     @Override
     public MerchantOffers getOffers() {
-        TradeTable trades = trades();
-        int reached = trades == null ? 0 : trades.reached(tradeExperience);
-        if (offersKept && trades != null) {
-            offersKept = false;
-            offered = trades;
-            offeredTiers = reached;
-        }
-        if (offers != null && (offersOverridden || reached == offeredTiers && trades == offered)) {
-            return offers;
-        }
-
-        if (trades != null && trades.borrowed() != null) {
-            lendTiers(trades, reached);
-        } else {
-            offered = trades;
-            offeredTiers = reached;
-            offers = new MerchantOffers();
-            shown = new java.util.ArrayList<>();
-            if (trades != null) {
-                AddonEntities.gapsOf(getType()).during(() ->
-                    trades.offers().stream().filter(offer -> offer.tier() < reached).forEach(this::add));
-            }
-        }
-        saveTrading();
-        return offers;
+        return trader.offers();
     }
 
     /**
-     * Adds what Java's own mob offers at each tier reached since the offers were last built, so a
-     * tier already on the counter keeps the trades and the uses it had.
-     */
-    private void lendTiers(TradeTable trades, int reached) {
-        if (offers == null || trades != offered) {
-            offers = new MerchantOffers();
-            shown = new java.util.ArrayList<>();
-            offeredTiers = 0;
-        }
-        for (int tier = offeredTiers + 1; tier <= reached; tier++) {
-            offers.addAll(trades.borrowed().offers((net.minecraft.server.level.ServerLevel) level(), tier));
-        }
-        offered = trades;
-        offeredTiers = reached;
-    }
-
-    /**
-     * Files what a trader keeps between sessions under its uuid: the offers with their uses, the
-     * experience, the single use triggers already spent and the stock it carries.
+     * Files what an entity keeps between sessions under its uuid: what its trader keeps, the single
+     * use triggers already spent and the stock it carries. Nothing is filed while it has no offers.
      */
     public void saveTrading() {
-        if (isClientSide() || offers == null || ServerHooks.state() == null) return;
+        if (isClientSide() || ServerHooks.state() == null) return;
 
         var ops = level().registryAccess().createSerializationContext(com.mojang.serialization.JsonOps.INSTANCE);
-        com.google.gson.JsonObject saved = new com.google.gson.JsonObject();
-        MerchantOffers.CODEC.encodeStart(ops, offers).result().ifPresent(json -> saved.add("offers", json));
-        saved.addProperty("experience", tradeExperience);
-
-        TradeTable trades = trades();
-        com.google.gson.JsonArray indices = new com.google.gson.JsonArray();
-        if (trades != null) shown.forEach(offer -> indices.add(trades.offers().indexOf(offer)));
-        saved.add("shown", indices);
+        com.google.gson.JsonObject saved = trader.saved(ops);
+        if (saved == null) return;
 
         com.google.gson.JsonArray used = new com.google.gson.JsonArray();
         spent.forEach(used::add);
@@ -6797,8 +6612,6 @@ public class AddonEntity extends PathfinderMob
             stock.add(entry);
         }
         saved.add("inventory", stock);
-        saved.addProperty("kept", offersKept);
-        cured.writeTo(saved);
         ServerHooks.state().setTrading(getUUID(), saved);
     }
 
@@ -6807,26 +6620,9 @@ public class AddonEntity extends PathfinderMob
         if (saved == null) return;
 
         var ops = level().registryAccess().createSerializationContext(com.mojang.serialization.JsonOps.INSTANCE);
-        tradeExperience = (int) at.ioexception.mcaddon.util.Json.number(saved, "experience", 0);
-        offersKept = saved.has("kept") && saved.get("kept").getAsBoolean();
-        cured.readFrom(saved);
         spent.clear();
         at.ioexception.mcaddon.util.Json.list(saved, "spent").forEach(key -> spent.add(key.getAsString()));
-
-        if (saved.has("offers")) {
-            MerchantOffers.CODEC.parse(ops, saved.get("offers")).result().ifPresent(restored -> {
-                offers = restored;
-                TradeTable trades = trades();
-                offered = trades;
-                offeredTiers = trades == null ? 0 : trades.reached(tradeExperience);
-                shown = new java.util.ArrayList<>();
-                if (trades == null) return;
-                at.ioexception.mcaddon.util.Json.list(saved, "shown").forEach(index -> {
-                    int at = index.getAsInt();
-                    if (at >= 0 && at < trades.offers().size()) shown.add(trades.offers().get(at));
-                });
-            });
-        }
+        trader.readFrom(saved, ops);
 
         for (com.google.gson.JsonElement element : at.ioexception.mcaddon.util.Json.list(saved, "inventory")) {
             com.google.gson.JsonObject entry = element.getAsJsonObject();
@@ -6834,39 +6630,16 @@ public class AddonEntity extends PathfinderMob
             if (carried == null || slot >= carried.getContainerSize() || !entry.has("stack")) continue;
             ItemStack.CODEC.parse(ops, entry.get("stack")).result().ifPresent(stack -> carried.setItem(slot, stack));
         }
-        publishTradeTier(trades());
-    }
-
-    private void add(TradeTable.Offer offer) {
-        TradeTable.Stacks stacks = offer.build(level().getRandom(), this);
-        if (stacks == null) return;
-
-        offers.add(Platform.offer(stacks.cost(), stacks.secondCost(), stacks.result(),
-            offer.maxUses(), offer.rewardExperience() ? offer.experience() : 0,
-            offer.priceMultiplier()));
-        shown.add(offer);
     }
 
     @Override
     public void overrideOffers(MerchantOffers replacement) {
-        offers = replacement;
-        offersOverridden = true;
+        trader.override(replacement);
     }
 
-    /**
-     * A trade's `trader_exp` counts towards the next tier whether or not the player was rewarded.
-     *
-     * `reward_exp` decides only whether the player gets orbs, which is what the offer's own value
-     * holds, so the amount the trader earns is read back off the Bedrock trade instead.
-     */
     @Override
     public void notifyTrade(MerchantOffer offer) {
-        offer.increaseUses();
-        int index = offers == null ? -1 : offers.indexOf(offer);
-        tradeExperience += index >= 0 && index < shown.size()
-            ? shown.get(index).experience() : offer.getXp();
-        publishTradeTier(trades());
-        saveTrading();
+        trader.traded(offer);
     }
 
     @Override
@@ -6875,7 +6648,7 @@ public class AddonEntity extends PathfinderMob
 
     @Override
     public int getVillagerXp() {
-        return tradeExperience;
+        return trader.experience();
     }
 
     /**
@@ -6905,6 +6678,6 @@ public class AddonEntity extends PathfinderMob
     }
 
     public boolean stillValid(Player player) {
-        return tradingPlayer == player && isAlive() && distanceToSqr(player) < 64;
+        return trader.customer() == player && isAlive() && distanceToSqr(player) < 64;
     }
 }

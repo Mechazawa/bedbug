@@ -155,7 +155,7 @@ public final class TradeGoal extends Goal {
 
     /** What the trader sells for the item, in the order its table lists the trades. */
     private java.util.List<ItemStack> forSale(net.minecraft.world.item.Item wanted) {
-        TradeTable trades = mob.trades();
+        TradeTable trades = mob.trader().table();
         if (trades == null) return java.util.List.of();
 
         return trades.offers().stream()

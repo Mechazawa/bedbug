@@ -319,7 +319,7 @@ public final class EntityEvents {
         }
         // After the groups, which decide what the new entity trades by.
         if (entity instanceof AddonEntity was && replacement instanceof AddonEntity trader) {
-            trader.inheritTrades(was, cause);
+            trader.trader().inherit(was.trader(), cause);
         }
         if (entity instanceof AddonEntity addon) {
             addon.makeNoise(at.ioexception.mcaddon.util.Json.text(values, "transformation_sound", null));
@@ -341,7 +341,7 @@ public final class EntityEvents {
         if (before instanceof AddonEntity was && after instanceof AddonEntity becomes) {
             // `keep_level` is a trader's progress, `keep_owner` whose it is, and `drop_inventory`
             // what it was carrying left on the ground rather than lost with it.
-            if (ServerEntityDefinition.flag(values, "keep_level", false)) becomes.keepTradeLevelOf(was);
+            if (ServerEntityDefinition.flag(values, "keep_level", false)) becomes.trader().keepLevelOf(was.trader());
             if (ServerEntityDefinition.flag(values, "keep_owner", false)) becomes.keepOwnerOf(was);
         }
         if (before instanceof AddonEntity was && ServerEntityDefinition.flag(values, "drop_inventory", false)) {
