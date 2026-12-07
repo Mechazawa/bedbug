@@ -112,7 +112,7 @@ public final class PackerGameTests {
         }
 
         packer.inventory().setItem(0, new ItemStack(Items.APPLE, 3));
-        packer.spend("tp:test_trigger");
+        packer.sensors().spend("tp:test_trigger");
         packer.saveTrading();
 
         AddonEntity copy = (AddonEntity) Platform.createMob(packer.getType(), helper.getLevel());
@@ -121,7 +121,8 @@ public final class PackerGameTests {
 
         helper.assertTrue(copy.inventory() != null && copy.inventory().getItem(0).is(Items.APPLE)
             && copy.inventory().getItem(0).getCount() == 3, PACKER + " read back lost its inventory.");
-        helper.assertFalse(copy.spend("tp:test_trigger"), PACKER + " read back forgot a spent single use trigger.");
+        helper.assertFalse(copy.sensors().spend("tp:test_trigger"),
+            PACKER + " read back forgot a spent single use trigger.");
         helper.succeed();
     }
 

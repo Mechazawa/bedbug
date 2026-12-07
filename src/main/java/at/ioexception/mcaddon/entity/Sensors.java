@@ -1,17 +1,19 @@
-package at.ioexception.mcaddon.server;
+package at.ioexception.mcaddon.entity;
 
 import at.ioexception.mcaddon.bedrock.behaviour.BedrockUnits;
 import at.ioexception.mcaddon.bedrock.behaviour.DamageCause;
 import at.ioexception.mcaddon.bedrock.behaviour.Filter;
 import at.ioexception.mcaddon.bedrock.behaviour.ServerEntityDefinition;
-import at.ioexception.mcaddon.entity.AddonEntity;
 import at.ioexception.mcaddon.pack.GapReport;
 import at.ioexception.mcaddon.platform.Platform;
 import at.ioexception.mcaddon.registry.AddonBlocks;
 import at.ioexception.mcaddon.registry.AddonEntities;
 import at.ioexception.mcaddon.registry.AddonItems;
+import at.ioexception.mcaddon.server.EntityEvents;
+import at.ioexception.mcaddon.server.ServerHooks;
 import at.ioexception.mcaddon.state.AddonState;
 import at.ioexception.mcaddon.util.Json;
+import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import net.minecraft.core.BlockPos;
@@ -30,12 +32,20 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.AABB;
 
+import java.util.HashMap;
+import java.util.HashSet;
 import java.util.List;
+import java.util.Map;
 import java.util.Optional;
+import java.util.Set;
 import java.util.concurrent.ThreadLocalRandom;
 
+import static at.ioexception.mcaddon.bedrock.behaviour.ServerEntityDefinition.flag;
+import static at.ioexception.mcaddon.bedrock.behaviour.ServerEntityDefinition.number;
+
 /**
- * The components that watch for something and fire an event when it happens.
+ * The components that watch for something and fire an event when it happens, and what each keeps
+ * between two looks.
  *
  * Bedrock has no Java equivalent for these: they are evaluators rather than goals. A pack leans on
  * them heavily, so without them an entity has its models and none of its reactions.
@@ -62,20 +72,55 @@ public final class Sensors {
     /** Whether any loaded pack watches blocks at all, so a break costs nothing when none does. */
     private static Boolean watchingBlocks;
 
-    private Sensors() {
+    private final AddonEntity owner;
+    /**
+     * When each subsensor's cooldown runs out, in ticks of the entity's own age. Bedrock counts the
+     * cooldown per subsensor rather than per entity.
+     */
+    private final Map<String, Integer> readyAt = new HashMap<>();
+    /** The `single_use` triggers that have fired, which stay spent across sessions. */
+    private final Set<String> spent = new HashSet<>();
+    private int timerDueTick = -1;
+    private int schedulerDueTick = -1;
+    private int calmAtTick = -1;
+    /** How long the entity has been out of water and rain, for `minecraft:drying_out_timer`. */
+    private int dryTicks;
+
+    Sensors(AddonEntity owner) {
+        this.owner = owner;
     }
 
-    public static void tick(AddonEntity entity, AddonState state) {
-        if (entity.definition() == null || state == null) return;
+    final void tick() {
+        AddonState state = ServerHooks.state();
+        if (owner.definition() == null || state == null) return;
 
-        environment(entity, state);
-        nearby(entity, state);
-        timer(entity, state);
-        scheduler(entity, state);
-        hurtOnCondition(entity, state);
-        dryingOut(entity, state);
-        spawnEntity(entity, state);
-        calmDown(entity, state);
+        environment(state);
+        nearby(state);
+        timer(state);
+        scheduler(state);
+        hurtOnCondition(state);
+        dryingOut(state);
+        spawnEntity(state);
+        calmDown(state);
+    }
+
+    /** True the first time a `single_use` trigger asks, and false for every ask after it. */
+    public boolean spend(String key) {
+        return spent.add(key);
+    }
+
+    /** Files the spent `single_use` triggers into the entry the entity keeps between sessions. */
+    final void writeTo(JsonObject saved) {
+        if (spent.isEmpty()) return;
+
+        JsonArray used = new JsonArray();
+        spent.forEach(used::add);
+        saved.add("spent", used);
+    }
+
+    final void readFrom(JsonObject saved) {
+        spent.clear();
+        Json.list(saved, "spent").forEach(key -> spent.add(key.getAsString()));
     }
 
     /**
@@ -85,24 +130,24 @@ public final class Sensors {
      * nothing provokes again: without it a bee stung once stays angry for as long as it lives.
      * `duration_delta` spreads the calm over a crowd so a swarm does not settle on the same tick.
      */
-    private static void calmDown(AddonEntity entity, AddonState state) {
-        JsonObject angry = entity.components().live("minecraft:angry");
+    private void calmDown(AddonState state) {
+        JsonObject angry = owner.components().live("minecraft:angry");
         if (angry == null) {
-            entity.setCalmAtTick(-1);
+            calmAtTick = -1;
             return;
         }
 
-        if (entity.calmAtTick() < 0) {
+        if (calmAtTick < 0) {
             double seconds = number(angry, "duration", 25);
             double spread = number(angry, "duration_delta", 0);
-            entity.setCalmAtTick(entity.tickCount + at.ioexception.mcaddon.bedrock.behaviour.BedrockUnits.ticks(seconds
-                + (spread > 0 ? ThreadLocalRandom.current().nextDouble(-spread, spread) : 0)));
+            calmAtTick = owner.tickCount + BedrockUnits.ticks(seconds
+                + (spread > 0 ? ThreadLocalRandom.current().nextDouble(-spread, spread) : 0));
             return;
         }
-        if (entity.tickCount < entity.calmAtTick()) return;
+        if (owner.tickCount < calmAtTick) return;
 
-        entity.setCalmAtTick(-1);
-        raise(entity, eventName(angry, "calm_event"), null, state);
+        calmAtTick = -1;
+        raise(Goals.event(angry, "calm_event"), null, state);
     }
 
     /**
@@ -111,9 +156,9 @@ public final class Sensors {
      * The wait is in seconds and randomised between its two bounds, which is what keeps a group of
      * the same entity from all producing something on the same tick.
      */
-    private static void spawnEntity(AddonEntity entity, AddonState state) {
-        JsonObject component = entity.components().live("minecraft:spawn_entity");
-        if (component == null || !(entity.level() instanceof ServerLevel level)) return;
+    private void spawnEntity(AddonState state) {
+        JsonObject component = owner.components().live("minecraft:spawn_entity");
+        if (component == null || !(owner.level() instanceof ServerLevel level)) return;
 
         int index = 0;
         for (JsonElement element : Json.list(component, "entities")) {
@@ -121,14 +166,13 @@ public final class Sensors {
             if (!element.isJsonObject()) continue;
             JsonObject spawn = element.getAsJsonObject();
 
-            if (!Filter.parse(spawn.get("filters")).matches(
-                new Filter.Context(entity, entity, null, state))) {
+            if (!Filter.parse(spawn.get("filters")).matches(new Filter.Context(owner, owner, null, state))) {
                 continue;
             }
             if (!due(spawn)) continue;
-            if (flag(spawn, "single_use", false) && !entity.spend(key)) continue;
+            if (flag(spawn, "single_use", false) && !spend(key)) continue;
 
-            produce(entity, level, spawn, state);
+            produce(level, spawn, state);
         }
     }
 
@@ -145,14 +189,14 @@ public final class Sensors {
         return ThreadLocalRandom.current().nextDouble() <= 1 / expected;
     }
 
-    public static void produce(AddonEntity entity, ServerLevel level, JsonObject spawn, AddonState state) {
+    public void produce(ServerLevel level, JsonObject spawn, AddonState state) {
         String sound = Json.text(spawn, "spawn_sound", null);
-        if (sound != null) play(level, entity, sound);
+        if (sound != null) play(level, sound);
 
         int count = Math.max(1, (int) number(spawn, "num_to_spawn", 1));
         String item = Json.text(spawn, "spawn_item", null);
         if (item != null) {
-            drop(entity, level, item, count, Json.text(spawn, "spawn_item_event", null), state);
+            drop(level, item, count, Json.text(spawn, "spawn_item_event", null), state);
             return;
         }
 
@@ -168,34 +212,33 @@ public final class Sensors {
             Entity spawned = Platform.createMob(type, level);
             if (spawned == null) return;
 
-            Platform.placeAt(spawned, entity.getX(), entity.getY(), entity.getZ(), entity.getYRot(), 0);
+            Platform.placeAt(spawned, owner.getX(), owner.getY(), owner.getZ(), owner.getYRot(), 0);
             level.addFreshEntity(spawned);
-            if (flag(spawn, "should_leash", false)) Platform.leashTo(spawned, entity);
-            if (event != null) EntityEvents.trigger(spawned, event, entity, state);
+            if (flag(spawn, "should_leash", false)) Platform.leashTo(spawned, owner);
+            if (event != null) EntityEvents.trigger(spawned, event, owner, state);
         }
     }
 
     /** `spawn_item` is the other half of the same component: an egg, a scute, a shed feather. */
-    private static void drop(AddonEntity entity, ServerLevel level, String name, int count,
-        String event, AddonState state) {
+    private void drop(ServerLevel level, String name, int count, String event, AddonState state) {
         Item item = AddonItems.named(name);
         if (item == null) {
             GapReport.current().unsupported("spawn_entity item " + name);
             return;
         }
 
-        ItemEntity dropped = new ItemEntity(level, entity.getX(), entity.getY() + 0.5, entity.getZ(),
+        ItemEntity dropped = new ItemEntity(level, owner.getX(), owner.getY() + 0.5, owner.getZ(),
             new ItemStack(item, count));
         level.addFreshEntity(dropped);
-        if (event != null) EntityEvents.trigger(entity, event, dropped, state);
+        if (event != null) EntityEvents.trigger(owner, event, dropped, state);
     }
 
-    private static void play(ServerLevel level, Entity at, String sound) {
+    private void play(ServerLevel level, String sound) {
         Identifier id = Identifier.tryParse(sound.contains(":") ? sound : "minecraft:" + sound);
         if (id == null) return;
 
         BuiltInRegistries.SOUND_EVENT.getOptional(id).ifPresent(event ->
-            level.playSound(null, at.getX(), at.getY(), at.getZ(), event, SoundSource.NEUTRAL, 1, 1));
+            level.playSound(null, owner.getX(), owner.getY(), owner.getZ(), event, SoundSource.NEUTRAL, 1, 1));
     }
 
     /**
@@ -203,29 +246,60 @@ public final class Sensors {
      *
      * The count goes back to nothing the moment the entity is wet again, and which event that
      * raises depends on whether the drying had finished: one event for interrupting it, another for
-     * recovering from having dried out. The count is the entity's own, so a splash water bottle
-     * can take time off it too.
+     * recovering from having dried out. A splash water bottle can take time off the count too.
      */
-    private static void dryingOut(AddonEntity entity, AddonState state) {
-        JsonObject component = entity.components().live("minecraft:drying_out_timer");
+    private void dryingOut(AddonState state) {
+        JsonObject component = owner.components().live("minecraft:drying_out_timer");
         if (component == null) return;
 
         int total = BedrockUnits.ticks(number(component, "total_time", 0));
-        if (entity.isInWaterOrRain()) {
-            if (entity.dryTicks() <= 0) return;
+        if (owner.isInWaterOrRain()) {
+            if (dryTicks <= 0) return;
 
-            String event = entity.dryTicks() >= total
-                ? eventName(component, "recover_after_dried_out_event")
-                : eventName(component, "stopped_drying_out_event");
-            entity.setDryTicks(0);
-            raise(entity, event, null, state);
+            String event = dryTicks >= total
+                ? Goals.event(component, "recover_after_dried_out_event")
+                : Goals.event(component, "stopped_drying_out_event");
+            dryTicks = 0;
+            raise(event, null, state);
             return;
         }
 
-        int dry = entity.dryTicks() + INTERVAL_TICKS;
-        entity.setDryTicks(dry);
-        if (dry >= total && dry - INTERVAL_TICKS < total) {
-            raise(entity, eventName(component, "dried_out_event"), null, state);
+        dryTicks += INTERVAL_TICKS;
+        if (dryTicks >= total && dryTicks - INTERVAL_TICKS < total) {
+            raise(Goals.event(component, "dried_out_event"), null, state);
+        }
+    }
+
+    /** Hurts the entity once it has been out of the liquid it belongs in for the whole of `total_time`. */
+    final void dryOut() {
+        if (!owner.components().has("minecraft:drying_out_timer") || owner.isInWaterOrRain()) return;
+        if (!(owner.level() instanceof ServerLevel level)) return;
+
+        int allowed = Goals.ticks(owner.components().live("minecraft:drying_out_timer"), "total_time", 0);
+        if (dryTicks < allowed) return;
+
+        Platform.hurt(owner, level, owner.damageSources().dryOut(), 1);
+    }
+
+    /** Java's own reach for a splash that lands: four blocks across and two up, then four in a sphere. */
+    public static void refillAround(Entity bottle) {
+        bottle.level().getEntitiesOfClass(AddonEntity.class, bottle.getBoundingBox().inflate(4, 2, 4)).stream()
+            .filter(drying -> drying.distanceToSqr(bottle) < 16)
+            .forEach(drying -> drying.sensors().refill());
+    }
+
+    /**
+     * Takes `water_bottle_refill_time` off the drying count, as a splash water bottle that lands on
+     * the entity does, and raises `recover_after_dried_out_event` when that ends a finished drying.
+     */
+    private void refill() {
+        JsonObject timer = owner.components().live("minecraft:drying_out_timer");
+        if (timer == null) return;
+
+        boolean wasDry = dryTicks >= Goals.ticks(timer, "total_time", 0);
+        dryTicks = Math.max(0, dryTicks - Goals.ticks(timer, "water_bottle_refill_time", 0));
+        if (wasDry && dryTicks < Goals.ticks(timer, "total_time", 0)) {
+            raise(Goals.event(timer, "recover_after_dried_out_event"), null, ServerHooks.state());
         }
     }
 
@@ -236,24 +310,23 @@ public final class Sensors {
      * The delay fields hold it back between runs, so a pack's villager schedule is not re-decided
      * every time the sensors come round.
      */
-    private static void scheduler(AddonEntity entity, AddonState state) {
-        JsonObject scheduler = entity.components().live("minecraft:scheduler");
-        if (scheduler == null || entity.tickCount < entity.schedulerDueTick()) return;
+    private void scheduler(AddonState state) {
+        JsonObject scheduler = owner.components().live("minecraft:scheduler");
+        if (scheduler == null || owner.tickCount < schedulerDueTick) return;
 
         int low = BedrockUnits.ticks(number(scheduler, "min_delay_secs", 0));
         int high = BedrockUnits.ticks(number(scheduler, "max_delay_secs", 0));
-        entity.setSchedulerDueTick(entity.tickCount + low
-            + (high > low ? ThreadLocalRandom.current().nextInt(high - low) : 0));
+        schedulerDueTick = owner.tickCount + low
+            + (high > low ? ThreadLocalRandom.current().nextInt(high - low) : 0);
 
         for (JsonElement element : Json.list(scheduler, "scheduled_events")) {
             if (!element.isJsonObject()) continue;
             JsonObject scheduled = element.getAsJsonObject();
-            String event = eventName(scheduled, "event");
+            String event = Goals.event(scheduled, "event");
             if (event == null) continue;
 
-            if (Filter.parse(scheduled.get("filters")).matches(
-                new Filter.Context(entity, entity, null, state))) {
-                raise(entity, event, null, state);
+            if (Filter.parse(scheduled.get("filters")).matches(new Filter.Context(owner, owner, null, state))) {
+                raise(event, null, state);
                 return;
             }
         }
@@ -267,20 +340,19 @@ public final class Sensors {
      * paces it is the half second a hurt entity is invulnerable for, which is also the interval this
      * runs on.
      */
-    private static void hurtOnCondition(AddonEntity entity, AddonState state) {
-        JsonObject component = entity.components().live("minecraft:hurt_on_condition");
-        if (component == null || !(entity.level() instanceof ServerLevel level)) return;
+    private void hurtOnCondition(AddonState state) {
+        JsonObject component = owner.components().live("minecraft:hurt_on_condition");
+        if (component == null || !(owner.level() instanceof ServerLevel level)) return;
 
         for (JsonElement element : Json.list(component, "damage_conditions")) {
             if (!element.isJsonObject()) continue;
             JsonObject condition = element.getAsJsonObject();
-            if (!Filter.parse(condition.get("filters")).matches(
-                new Filter.Context(entity, entity, null, state))) {
+            if (!Filter.parse(condition.get("filters")).matches(new Filter.Context(owner, owner, null, state))) {
                 continue;
             }
 
             DamageCause cause = DamageCause.named(Json.text(condition, "cause", "none"));
-            Platform.hurt(entity, level,
+            Platform.hurt(owner, level,
                 (cause == null ? DamageCause.NONE : cause).source(level.registryAccess(), null),
                 (float) number(condition, "damage_per_tick", 1));
         }
@@ -292,27 +364,26 @@ public final class Sensors {
      * The delay is a number, a range to pick from, or a weighted list of choices, which is how a
      * pack staggers a crowd of the same entity rather than having all of them act on the same tick.
      */
-    private static void timer(AddonEntity entity, AddonState state) {
-        JsonObject timer = entity.components().live("minecraft:timer");
+    private void timer(AddonState state) {
+        JsonObject timer = owner.components().live("minecraft:timer");
         // A group leaving takes the count with it, so the group arriving again starts a fresh wait
         // rather than firing at once on a deadline the entity passed while the timer was off.
         if (timer == null) {
-            entity.setTimerDueTick(-1);
+            timerDueTick = -1;
             return;
         }
 
-        String event = eventName(timer, "time_down_event");
+        String event = Goals.event(timer, "time_down_event");
         if (event == null) return;
 
-        if (entity.timerDueTick() < 0) {
-            entity.setTimerDueTick(entity.tickCount + delay(timer));
+        if (timerDueTick < 0) {
+            timerDueTick = owner.tickCount + delay(timer);
             return;
         }
-        if (entity.tickCount < entity.timerDueTick()) return;
+        if (owner.tickCount < timerDueTick) return;
 
-        EntityEvents.trigger(entity, event, null, state);
-        boolean looping = flag(timer, "looping", true);
-        entity.setTimerDueTick(looping ? entity.tickCount + delay(timer) : Integer.MAX_VALUE);
+        EntityEvents.trigger(owner, event, null, state);
+        timerDueTick = flag(timer, "looping", true) ? owner.tickCount + delay(timer) : Integer.MAX_VALUE;
     }
 
     /**
@@ -327,7 +398,7 @@ public final class Sensors {
 
         JsonElement time = timer.get("time");
         if (time == null) return 20;
-        if (time.isJsonPrimitive()) return BedrockUnits.ticks(ServerEntityDefinition.number(timer, "time", 1));
+        if (time.isJsonPrimitive()) return BedrockUnits.ticks(number(timer, "time", 1));
         if (!time.isJsonArray() || time.getAsJsonArray().size() < 2) return 20;
 
         double low = ServerEntityDefinition.number(time.getAsJsonArray().get(0), 1);
@@ -353,8 +424,8 @@ public final class Sensors {
     }
 
     /** `minecraft:environment_sensor` fires an event whenever its own filters hold. */
-    private static void environment(AddonEntity entity, AddonState state) {
-        JsonObject sensor = entity.components().live("minecraft:environment_sensor");
+    private void environment(AddonState state) {
+        JsonObject sensor = owner.components().live("minecraft:environment_sensor");
         if (sensor == null) return;
 
         for (JsonElement element : Json.list(sensor, "triggers")) {
@@ -363,9 +434,8 @@ public final class Sensors {
             String event = Json.text(trigger, "event", null);
             if (event == null) continue;
 
-            if (Filter.parse(trigger.get("filters")).matches(
-                new Filter.Context(entity, entity, null, state))) {
-                EntityEvents.trigger(entity, event, null, state);
+            if (Filter.parse(trigger.get("filters")).matches(new Filter.Context(owner, owner, null, state))) {
+                EntityEvents.trigger(owner, event, null, state);
             }
         }
     }
@@ -377,28 +447,28 @@ public final class Sensors {
      * so an entity with nothing to hunt raises neither. `must_see` is what separates a creeper that
      * stops swelling because the player walked away from one that lost sight of them.
      */
-    private static void target(AddonEntity entity, AddonState state) {
-        JsonObject sensor = entity.components().live("minecraft:target_nearby_sensor");
-        if (sensor == null || entity.getTarget() == null) return;
+    private void target(AddonState state) {
+        JsonObject sensor = owner.components().live("minecraft:target_nearby_sensor");
+        if (sensor == null || owner.getTarget() == null) return;
 
-        LivingEntity target = entity.getTarget();
-        double distance = entity.distanceTo(target);
+        LivingEntity target = owner.getTarget();
+        double distance = owner.distanceTo(target);
         double inside = number(sensor, "inside_range", 1);
         double outside = number(sensor, "outside_range", 5);
-        boolean seen = !flag(sensor, "must_see", false) || entity.hasLineOfSight(target);
+        boolean seen = !flag(sensor, "must_see", false) || owner.hasLineOfSight(target);
 
-        String lost = eventName(sensor, "on_vision_lost_inside_range");
+        String lost = Goals.event(sensor, "on_vision_lost_inside_range");
         if (distance <= inside && !seen && lost != null) {
-            EntityEvents.trigger(entity, lost, target, state);
+            EntityEvents.trigger(owner, lost, target, state);
             return;
         }
 
-        String near = eventName(sensor, "on_inside_range");
-        String far = eventName(sensor, "on_outside_range");
+        String near = Goals.event(sensor, "on_inside_range");
+        String far = Goals.event(sensor, "on_outside_range");
         if (near != null && distance <= inside && seen) {
-            EntityEvents.trigger(entity, near, target, state);
+            EntityEvents.trigger(owner, near, target, state);
         } else if (far != null && distance >= outside) {
-            EntityEvents.trigger(entity, far, target, state);
+            EntityEvents.trigger(owner, far, target, state);
         }
     }
 
@@ -407,14 +477,14 @@ public final class Sensors {
      *
      * The big entities in a real pack carry dozens of these, so the box query is one per subsensor
      * rather than one per candidate, and a subsensor naming a cooldown is skipped outright while it
-     * is still running.
+     * is still running. Only a subsensor that fired starts its cooldown.
      */
-    private static void nearby(AddonEntity entity, AddonState state) {
+    private void nearby(AddonState state) {
         // `target_nearby_sensor` is the same question asked about whatever the entity is hunting,
         // and Bedrock writes it as a component of its own rather than as one more subsensor.
-        target(entity, state);
+        target(state);
 
-        JsonObject sensor = entity.components().live("minecraft:entity_sensor");
+        JsonObject sensor = owner.components().live("minecraft:entity_sensor");
         if (sensor == null) return;
 
         boolean playersOnly = flag(sensor, "find_players_only", false);
@@ -428,11 +498,14 @@ public final class Sensors {
 
             String event = Json.text(subsensor, "event", null);
             if (event == null) continue;
-            if (!entity.sensorReady(key)) continue;
+            Integer due = readyAt.get(key);
+            if (due != null && owner.tickCount < due) continue;
 
-            found(entity, subsensor, playersOnly, relative, state).ifPresent(other -> {
-                if (subsensor.has("cooldown")) entity.startSensorCooldown(key, number(subsensor, "cooldown", 0));
-                EntityEvents.trigger(entity, event, other, state);
+            found(subsensor, playersOnly, relative, state).ifPresent(other -> {
+                if (subsensor.has("cooldown")) {
+                    readyAt.put(key, owner.tickCount + Math.max(1, (int) (number(subsensor, "cooldown", 0) * 20)));
+                }
+                EntityEvents.trigger(owner, event, other, state);
             });
         }
     }
@@ -444,36 +517,35 @@ public final class Sensors {
      * something, so the count has to be bounded from above as well as below, and the answer may be
      * present with nothing in it.
      */
-    private static Optional<Entity> found(AddonEntity entity, JsonObject subsensor,
-        boolean playersOnly, boolean relative, AddonState state) {
+    private Optional<Entity> found(JsonObject subsensor, boolean playersOnly, boolean relative, AddonState state) {
         double horizontal = reach(subsensor.get("range"), 0, 10);
         double vertical = reach(subsensor.get("range"), 1, horizontal);
         if (relative) {
-            horizontal += entity.getBbWidth() / 2;
-            vertical += entity.getBbHeight() / 2;
+            horizontal += owner.getBbWidth() / 2;
+            vertical += owner.getBbHeight() / 2;
         }
 
-        AABB box = entity.getBoundingBox().inflate(horizontal, vertical, horizontal)
+        AABB box = owner.getBoundingBox().inflate(horizontal, vertical, horizontal)
             .move(0, number(subsensor, "y_offset", 0), 0);
         Filter filter = Filter.parse(subsensor.get("event_filters"));
 
         List<? extends Entity> candidates = playersOnly
-            ? entity.level().getEntitiesOfClass(Player.class, box)
-            : entity.level().getEntities(entity, box);
+            ? owner.level().getEntitiesOfClass(Player.class, box)
+            : owner.level().getEntities(owner, box);
 
         int required = (int) number(subsensor, "minimum_count", 1);
         int allowed = (int) number(subsensor, "maximum_count", Integer.MAX_VALUE);
         int found = 0;
         Entity first = null;
         for (Entity candidate : candidates) {
-            if (!filter.matches(new Filter.Context(entity, candidate, candidate, state))) continue;
+            if (!filter.matches(new Filter.Context(owner, candidate, candidate, state))) continue;
 
             found++;
             if (first == null) first = candidate;
             if (found > allowed) return Optional.empty();
         }
         return found >= required
-            ? Optional.of(first == null ? entity : first) : Optional.empty();
+            ? Optional.of(first == null ? owner : first) : Optional.empty();
     }
 
     /** `range` is a number or a pair of horizontal and vertical reach. */
@@ -499,26 +571,19 @@ public final class Sensors {
         if (state == null) return;
 
         String name = AddonBlocks.identifierOf(broken);
-        AABB box = new AABB(pos).inflate(BLOCK_SENSOR_REACH);
-        for (AddonEntity entity : level.getEntitiesOfClass(AddonEntity.class, box)) {
-            JsonObject sensor = entity.components().live("minecraft:block_sensor");
-            if (sensor == null) continue;
-
-            double radius = number(sensor, "sensor_radius", 16);
-            if (entity.distanceToSqr(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5)
-                > radius * radius) {
-                continue;
-            }
-            if (!Filter.parse(sensor.get("sources")).matches(
-                new Filter.Context(entity, breaker, null, state))) {
-                continue;
-            }
-            broke(entity, sensor, name, breaker, state);
-        }
+        level.getEntitiesOfClass(AddonEntity.class, new AABB(pos).inflate(BLOCK_SENSOR_REACH))
+            .forEach(entity -> entity.sensors().heard(pos, name, breaker, state));
     }
 
-    private static void broke(AddonEntity entity, JsonObject sensor, String block, Player breaker,
-        AddonState state) {
+    /** Raises the `on_break` events whose `block_list` names a block broken within `sensor_radius`. */
+    private void heard(BlockPos pos, String block, Player breaker, AddonState state) {
+        JsonObject sensor = owner.components().live("minecraft:block_sensor");
+        if (sensor == null) return;
+
+        double radius = number(sensor, "sensor_radius", 16);
+        if (owner.distanceToSqr(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5) > radius * radius) return;
+        if (!Filter.parse(sensor.get("sources")).matches(new Filter.Context(owner, breaker, null, state))) return;
+
         for (JsonElement element : Json.list(sensor, "on_break")) {
             if (!element.isJsonObject()) continue;
             JsonObject rule = element.getAsJsonObject();
@@ -528,31 +593,11 @@ public final class Sensors {
                 .anyMatch(listed -> block.equals(AddonBlocks.identifierOf(listed.getAsString())));
             if (!named) continue;
 
-            raise(entity, Json.text(rule, "on_block_broken", null), breaker, state);
+            raise(Json.text(rule, "on_block_broken", null), breaker, state);
         }
     }
 
-    private static void raise(AddonEntity entity, String event, Entity other, AddonState state) {
-        if (event != null) EntityEvents.trigger(entity, event, other, state);
-    }
-
-    /** A pack writes an event either as a bare name or as the object carrying one. */
-    private static String eventName(JsonObject parent, String key) {
-        JsonElement value = parent.get(key);
-        if (value == null) return null;
-        if (value.isJsonPrimitive()) return value.getAsString();
-        return value.isJsonObject() ? Json.text(value.getAsJsonObject(), "event", null) : null;
-    }
-
-    /**
-     * A pack writes `true` where a number belongs and a number where a flag does, and Gson answers
-     * either with a thrown exception rather than a value, which would cost the whole sensor pass.
-     */
-    private static boolean flag(JsonObject json, String key, boolean fallback) {
-        return ServerEntityDefinition.flag(json, key, fallback);
-    }
-
-    private static double number(JsonObject json, String key, double fallback) {
-        return ServerEntityDefinition.number(json, key, fallback);
+    private void raise(String event, Entity other, AddonState state) {
+        if (event != null) EntityEvents.trigger(owner, event, other, state);
     }
 }
