@@ -67,7 +67,7 @@ public final class StrikerGameTests {
      * A chase that found no path waits `path_fail_time_increase` longer. Both strikers float out of
      * reach of the ground, where no path is planned, until they are let down and the pig is moved away.
      */
-    @GameTest(structure = "fabric-gametest-api-v1:empty", maxTicks = 90)
+    @GameTest(structure = "fabric-gametest-api-v1:empty", maxTicks = 100)
     public void aChaseThatFoundNoPathWaitsItsFailTime(GameTestHelper helper) {
         floor(helper);
         AddonEntity retrying = striker(helper, "tp:striker_make_retrying", new BlockPos(1, 3, 1));
@@ -83,16 +83,23 @@ public final class StrikerGameTests {
 
         helper.runAfterDelay(25, () -> {
             for (Mob mob : List.of(retrying, failing, pig)) mob.setNoGravity(false);
-            BlockPos away = helper.absolutePos(new BlockPos(2, 1, 6));
-            Platform.placeAt(pig, away.getX() + 0.5, away.getY(), away.getZ() + 0.5, 0f, 0f);
-            helper.runAfterDelay(40, () -> {
-                helper.assertTrue(away.equals(pathedTo(retrying)),
-                    STRIKER + " waiting the default fail time never planned to the pig once it landed.");
-                helper.assertFalse(away.equals(pathedTo(failing)),
-                    STRIKER + " waiting ten seconds after a failed plan planned to the pig within two.");
-                helper.succeed();
-            });
+            moveTo(helper, pig, new BlockPos(2, 1, 4));
         });
+        // Moved again once both have landed, since a chase plans only for a target that has moved.
+        BlockPos away = helper.absolutePos(new BlockPos(2, 1, 6));
+        helper.runAfterDelay(35, () -> moveTo(helper, pig, new BlockPos(2, 1, 6)));
+        helper.runAfterDelay(75, () -> {
+            helper.assertTrue(away.equals(pathedTo(retrying)),
+                STRIKER + " waiting the default fail time never planned to the pig once it landed.");
+            helper.assertFalse(away.equals(pathedTo(failing)),
+                STRIKER + " waiting ten seconds after a failed plan planned to the pig within four.");
+            helper.succeed();
+        });
+    }
+
+    private static void moveTo(GameTestHelper helper, Mob mob, BlockPos to) {
+        BlockPos at = helper.absolutePos(to);
+        Platform.placeAt(mob, at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0f, 0f);
     }
 
     /**
