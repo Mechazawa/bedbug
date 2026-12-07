@@ -2681,7 +2681,7 @@ nothing, and Mojang documents no experience for them, so they take the same five
 offers as the trader reaches it and keeps those already on the counter. An add-on entity's trading
 state is `entity/Trader`, which the entity holds and hands Java's `Merchant` calls to. A trader's
 offers with their uses, trade experience and cure gossip (`Trader.saved`), beside the entity's spent
-`single_use` keys and inventory, are filed in `AddonState.trading` under its uuid by
+`single_use` keys (`Sensors.writeTo`, under `spent`) and inventory, are filed in `AddonState.trading` under its uuid by
 `AddonEntity.saveTrading` and read back by `restoreTrading` from `restoreGroups`. An entity that
 does not trade files the same entry while it has spent keys or slots, which is the only place they
 are saved (`PackerGameTests.anInventoryAndSpentTriggersSurviveBeingReadBackWithoutATradeTable`). `minecraft:spawn_entity` `should_leash` leashes the spawned mob to the producer.
@@ -4158,7 +4158,7 @@ a player is sent.
 - `minecraft:out_of_control` is one of the markers, so every path that changes the live set (an event, a chunk load, a bucket) publishes it through `publishMarkers`. `BehaviourGameTests.anEntityLetOutOfABucketIsStillOutOfControl` holds it.
 
 - `minecraft:entity_spawned` runs once per entity: `AddonState.firstAnnouncement` records it, and `ServerHooks.announce` raises it from the load event.
-- A sensor cooldown starts when the sensor fires (`AddonEntity.startSensorCooldown`), not when it looks and finds nothing.
+- The sensors are `entity/Sensors`, an object each add-on entity holds (`sensors()`): it runs them every `Sensors.INTERVAL_TICKS` and keeps their state (subsensor cooldowns, timer, scheduler and calm deadlines, the drying count and the spent `single_use` keys). A subsensor's cooldown starts when it fires, not when it looks and finds nothing.
 - `weather_at_position` reads `Level.precipitationAt`, which needs sky above the entity. A game test places its entity above the test box, whose ceiling shelters everything inside it.
 - A sound definition's `min_distance` is the OpenAL reference distance of the source it plays on. Java's channel sets the linear distance model with a reference distance of 0 and the attenuation distance as the greatest, so `SoundEngineMixin` sets the reference after Java's setup: full volume within `min_distance`, a linear fade to the greatest distance, which is the Bedrock wiki's reading ("the distance from the sound source after which sound volume is attenuated", default 0). Mojang publishes nothing on a `min_distance` at or past the greatest distance; the wiki says such a sound stays at full volume as far as it carries, so the reference is held 1/16 block inside it, because the unclamped linear model turns the fade round past that point. `AddonSounds.readRanges` reads the values from the active packs' `sound_definitions.json` as a set activates. `SoundRangeClientGameTest` reads the source back.
 - A `sounds.json` moment states its own `volume` and `pitch` (`EntitySounds.momentVolume`, `momentPitch`). An empty `sound` silences the moment for add-on entities too.
@@ -4749,10 +4749,11 @@ src/main/java/at/ioexception/mcaddon/
   script/                    GraalJS host, the bridge, pack-declared commands, coverage
   structure/                 Bedrock `.mcstructure` reading, whose NBT is little endian
   worldgen/                  The feature types and the placement modifier Java has none of
-  entity/                    The one mob class every add-on entity uses
+  entity/                    The one mob class every add-on entity uses, and what it holds:
+                             its trader, its seats and its sensors
   block/                     The block class that carries a pack's own states
   server/                    Server lifecycle, `/bedrock` and the tree it reads a line against,
-                             sensors, entity events, property sync, and the NPC dialogue an
+                             entity events, property sync, and the NPC dialogue an
                              add-on's own screen is opened from
   gametest/                  The Mojang game tests, listed in the test mod's fabric-gametest entrypoint
   client/render/             Renderer, attachable layer, pass resolution, what only a client answers
