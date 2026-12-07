@@ -10,18 +10,36 @@
     "component_groups": {
       "tp:dart_piercing": {
         "minecraft:projectile": {
+          "power": 0.5,
+          "gravity": 0,
+          "inertia": 1,
+          "on_hit": {
+            "impact_damage": {
+              "damage": 1
+            }
+          },
           "multiple_targets": true
         }
       },
       "tp:dart_bouncing": {
         "minecraft:projectile": {
+          "power": 0.5,
+          "gravity": 0,
+          "inertia": 1,
+          "on_hit": {
+            "impact_damage": {
+              "damage": 1
+            }
+          },
           "should_bounce": "if_invulnerable"
         }
       }
     },
     "components": {
       "minecraft:type_family": {
-        "family": ["tp_dart"]
+        "family": [
+          "tp_dart"
+        ]
       },
       "minecraft:collision_box": {
         "width": 0.25,
@@ -42,12 +60,16 @@
     "events": {
       "tp:make_piercing": {
         "add": {
-          "component_groups": ["tp:dart_piercing"]
+          "component_groups": [
+            "tp:dart_piercing"
+          ]
         }
       },
       "tp:make_bouncing": {
         "add": {
-          "component_groups": ["tp:dart_bouncing"]
+          "component_groups": [
+            "tp:dart_bouncing"
+          ]
         }
       }
     }

@@ -1413,11 +1413,8 @@ public class AddonEntity extends PathfinderMob
 
     /** How fast a driven mount goes, which Bedrock scales off the entity's own movement speed. */
     @Override
-    protected float getRiddenSpeed(Player rider) {
-        if (definition == null
-            || !components().has("minecraft:behavior.controlled_by_player")) {
-            return super.getRiddenSpeed(rider);
-        }
+    public float getRiddenSpeed(Player rider) {
+        if (!components().has("minecraft:behavior.controlled_by_player")) return super.getRiddenSpeed(rider);
         return (float) (getAttributeValue(Attributes.MOVEMENT_SPEED) * components().number(
             "minecraft:behavior.controlled_by_player", "mount_speed_multiplier", 1));
     }
@@ -5120,7 +5117,7 @@ public class AddonEntity extends PathfinderMob
             com.google.gson.JsonObject food = element.getAsJsonObject();
             if (!names(at.ioexception.mcaddon.util.Json.text(food, "item", null), id)) continue;
 
-            heal(food.has("heal_amount") ? food.get("heal_amount").getAsFloat() : 1);
+            heal((float) ServerEntityDefinition.number(food, "heal_amount", 1));
             if (!player.getAbilities().instabuild) held.shrink(1);
             return true;
         }
@@ -5776,10 +5773,12 @@ public class AddonEntity extends PathfinderMob
             com.google.gson.JsonObject box = element.getAsJsonObject();
             java.util.List<com.google.gson.JsonElement> pivot = at.ioexception.mcaddon.util.Json.list(box, "pivot");
             double[] centre = {0, 1, 0};
-            for (int i = 0; i < Math.min(3, pivot.size()); i++) centre[i] = pivot.get(i).getAsDouble();
+            for (int i = 0; i < Math.min(3, pivot.size()); i++) {
+                centre[i] = ServerEntityDefinition.number(pivot.get(i), centre[i]);
+            }
 
-            double half = at.ioexception.mcaddon.util.Json.number(box, "width", 1) / 2;
-            double height = at.ioexception.mcaddon.util.Json.number(box, "height", 1);
+            double half = ServerEntityDefinition.number(box, "width", 1) / 2;
+            double height = ServerEntityDefinition.number(box, "height", 1);
             reach = Math.max(reach, Math.max(
                 Math.max(Math.abs(centre[0]), Math.abs(centre[2])) + half - getBbWidth() / 2,
                 Math.max(centre[1] + height / 2 - getBbHeight(), -(centre[1] - height / 2))));
