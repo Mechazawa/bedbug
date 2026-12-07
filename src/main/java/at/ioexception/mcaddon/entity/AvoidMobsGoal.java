@@ -118,7 +118,7 @@ public final class AvoidMobsGoal extends AvoidEntityGoal<LivingEntity> {
 
     private static Double strengthOf(LivingEntity candidate) {
         if (candidate instanceof AddonEntity addon) {
-            JsonObject strength = addon.liveComponent("minecraft:strength");
+            JsonObject strength = addon.components().live("minecraft:strength");
             return strength == null ? null : Goals.number(strength, "value", 1);
         }
         return candidate instanceof net.minecraft.world.entity.animal.equine.Llama llama

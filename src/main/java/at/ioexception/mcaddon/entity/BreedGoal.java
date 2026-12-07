@@ -91,7 +91,7 @@ public final class BreedGoal extends Goal {
         }
         level.addFreshEntity(child);
         // After the child's own spawn event, whose groups would otherwise overwrite what it inherits.
-        Offspring offspring = Offspring.tryFrom(mob.liveComponent("minecraft:offspring"));
+        Offspring offspring = Offspring.tryFrom(mob.components().live("minecraft:offspring"));
         if (offspring != null && child instanceof AddonEntity young) {
             offspring.passOn(young, mob, mate, mob.getRandom());
         }

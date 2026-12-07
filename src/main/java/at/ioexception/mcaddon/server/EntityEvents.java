@@ -101,7 +101,7 @@ public final class EntityEvents {
     private static void apply(Entity entity, ServerEntityDefinition definition, EntityEvent.Action action,
         Entity other, AddonState state, int depth) {
         switch (action) {
-            case EntityEvent.ChangeGroups groups -> changeGroups(entity, definition, groups, other, state);
+            case EntityEvent.ChangeGroups groups -> changeGroups(entity, groups, other, state);
             case EntityEvent.SetProperties properties -> setProperties(entity, properties, state);
             case EntityEvent.RunCommands commands -> runCommands(entity, commands);
             case EntityEvent.TriggerEvent trigger -> trigger(entity, trigger.event(), other, state);
@@ -135,14 +135,9 @@ public final class EntityEvents {
         return option.actions().stream().anyMatch(action -> action.condition().matches(context));
     }
 
-    /**
-     * Swaps component groups in and out, then applies what the new set changes.
-     *
-     * Only the components with a Java meaning are applied; the rest are counted. The active set is
-     * still tracked in full, because a pack's filters and its own later events read it.
-     */
-    private static void changeGroups(Entity entity, ServerEntityDefinition definition,
-        EntityEvent.ChangeGroups change, Entity other, AddonState state) {
+    /** Records the change for a script's `getModifiers()` and hands it to the entity. */
+    private static void changeGroups(Entity entity, EntityEvent.ChangeGroups change, Entity other,
+        AddonState state) {
         if (!(entity instanceof AddonEntity addon)) return;
 
         if (MODIFIERS.get() != null) {
@@ -151,30 +146,15 @@ public final class EntityEvents {
             modifier.put("removedComponentGroups", change.remove());
             MODIFIERS.get().add(modifier);
         }
-        addon.activeGroups().removeAll(change.remove());
-        addon.activeGroups().addAll(change.add());
-        // `q.had_component_group` is how a pack's render controller branches on a group, so the
-        // drawing side is told which are on.
-        change.remove().forEach(group -> addon.setValue(AddonEntity.GROUP + group, false));
-        change.add().forEach(group -> addon.setValue(AddonEntity.GROUP + group, true));
-
-        for (String group : change.add()) {
-            JsonObject components = definition.componentGroups().get(group);
-            if (components == null) continue;
-            for (Map.Entry<String, JsonElement> component : components.entrySet()) {
-                applyComponent(entity, component.getKey(), component.getValue(), other, state);
-            }
-        }
-        // A marker is a fact about the whole entity rather than about the group that brought it, and
-        // a group leaving takes its markers with it, so they are worked out again over the new set.
-        // The age count is built first, because whether the entity is young is one of the flags and
-        // because the size the entity is drawn at is read through it.
-        addon.refreshAge();
-        addon.refreshComponents();
-        addon.publishMarkers();
+        addon.changeGroups(change.add(), change.remove(), other, state);
     }
 
-    private static void applyComponent(Entity entity, String name, JsonElement body, Entity other,
+    /**
+     * What a component does as a group brings it in.
+     *
+     * Only the components with a Java meaning at that moment are applied; the rest are counted.
+     */
+    public static void applyComponent(Entity entity, String name, JsonElement body, Entity other,
         AddonState state) {
         JsonObject values = body.isJsonObject() ? body.getAsJsonObject() : new JsonObject();
         switch (name) {
@@ -199,6 +179,12 @@ public final class EntityEvents {
                 }
             }
             case "minecraft:hide" -> hide(entity);
+            case "minecraft:absorption" -> {
+                if (entity instanceof AddonEntity addon) addon.absorb(values);
+            }
+            case "minecraft:default_look_angle" -> {
+                if (entity instanceof AddonEntity addon) addon.lookTheDefaultWay(values);
+            }
             case "minecraft:spell_effects" -> cast(entity, values);
             case "minecraft:trust" -> {
                 if (entity instanceof AddonEntity addon && other != null) addon.trust(other.getUUID());
@@ -317,9 +303,8 @@ public final class EntityEvents {
             .filter(JsonElement::isJsonPrimitive)
             .map(JsonElement::getAsString)
             .toList();
-        ServerEntityDefinition becomes = AddonEntities.definitionOf(type);
-        if (!groups.isEmpty() && becomes != null) {
-            changeGroups(replacement, becomes,
+        if (!groups.isEmpty()) {
+            changeGroups(replacement,
                 new EntityEvent.ChangeGroups(Filter.parse(null), groups, java.util.List.of()), null, state);
         }
         // After the groups, which decide what the new entity trades by.

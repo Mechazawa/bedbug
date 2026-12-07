@@ -60,7 +60,7 @@ public class AddonEntity extends PathfinderMob
         /*net.minecraft.world.entity.animal.Bucketable {
         *///?}
     private final ServerEntityDefinition definition;
-    private final java.util.Set<String> activeGroups = new java.util.LinkedHashSet<>();
+    private EntityComponents components;
     private final java.util.Map<String, Integer> sensorReady = new java.util.HashMap<>();
     private final java.util.Set<String> spent = new java.util.HashSet<>();
     private int timerDueTick = -1;
@@ -89,7 +89,6 @@ public class AddonEntity extends PathfinderMob
     private Identifier lootTable;
     private Age age;
     private Anger anger;
-    private Genetics genetics;
     private Rails rails;
     private final LookedAt lookedAt = new LookedAt(this);
     private Memories memories;
@@ -103,8 +102,6 @@ public class AddonEntity extends PathfinderMob
         this.definition = AddonEntities.definitionOf(type);
         if (definition != null) {
             age = Age.tryFrom(this);
-            anger = Anger.tryFrom(definition);
-            genetics = Genetics.tryFrom(definition);
             rails = Rails.tryFrom(this);
             memories = Memories.tryFrom(this);
             flight = Projectiles.tryFrom(this);
@@ -163,17 +160,39 @@ public class AddonEntity extends PathfinderMob
     }
 
     /**
-     * The component groups a pack's events have switched on.
+     * What the entity carries now: its definition's top level and its live component groups.
      *
-     * Tracked whole even where the components inside have no Java meaning, because a pack's own
-     * filters and later events read the set back.
+     * Made on first use, because Java's mob constructor builds the navigator and the move control
+     * before this class's own fields are set, and those already ask. No group is on then, so the
+     * type's top level answers.
      */
-    public java.util.Set<String> activeGroups() {
-        return activeGroups;
+    public EntityComponents components() {
+        if (components == null) components = new EntityComponents(AddonEntities.definitionOf(getType()));
+        return components;
     }
 
     /** The prefix the live set of component groups is written under, one property per group. */
     public static final String GROUP = "group.";
+
+    /**
+     * Swaps component groups out and in, applies what the added groups bring as they arrive, and
+     * works out again what depends on the whole live set.
+     *
+     * The set is tracked whole even where the components inside have no Java meaning, because a
+     * pack's own filters and later events read it back.
+     */
+    public void changeGroups(java.util.List<String> added, java.util.List<String> removed,
+        net.minecraft.world.entity.Entity other, at.ioexception.mcaddon.state.AddonState state) {
+        java.util.List<java.util.Map.Entry<String, com.google.gson.JsonElement>> arrived =
+            components().change(added, removed);
+        // `q.had_component_group` is how a pack's render controller branches on a group, so the
+        // drawing side is told which are on.
+        removed.forEach(group -> setValue(GROUP + group, false));
+        added.forEach(group -> setValue(GROUP + group, true));
+        arrived.forEach(component ->
+            EntityEvents.applyComponent(this, component.getKey(), component.getValue(), other, state));
+        settleGroups();
+    }
 
     /**
      * Reads the live component groups back off the entity's own stored state.
@@ -182,40 +201,44 @@ public class AddonEntity extends PathfinderMob
      * it has to survive the chunk being written out and read back: a creeper struck by lightning is
      * charged until something uncharges it. Each group is already stored as a property of its own,
      * because the drawing side branches on `q.had_component_group`, and this is the other end of
-     * that: the set the server decides with is built again from what was stored.
+     * that.
      */
     public void restoreGroups() {
         if (isClientSide() || definition == null || ServerHooks.state() == null) return;
 
-        for (String group : definition.componentGroups().keySet()) {
-            if (Boolean.TRUE.equals(value(GROUP + group))) activeGroups.add(group);
-        }
-        refreshAge();
+        components().replace(group -> Boolean.TRUE.equals(value(GROUP + group)));
         // The attributes were saved with the entity, inherited and rolled values included.
         refreshStatedAttributes(false);
-        refreshComponents();
-        publishMarkers();
+        settleGroups();
         restoreTrading();
     }
 
     /**
      * Takes the live component groups from the properties a server sent this client.
      *
-     * The server decides which groups are on and stores each as a property; a client copy of the
-     * entity holds no state of its own, so this is what lets its size, its box and every read of a
-     * group on the drawing side agree with the server.
+     * A client copy of the entity holds no state of its own, so this is what lets its size, its box
+     * and every read of a group on the drawing side agree with the server. Everything else a group
+     * changes is the server's to work out.
      */
     public void mirrorGroups(java.util.Map<String, Object> properties) {
         if (!isClientSide() || definition == null) return;
 
-        java.util.Set<String> on = definition.componentGroups().keySet().stream()
-            .filter(group -> Boolean.TRUE.equals(properties.get(GROUP + group)))
-            .collect(java.util.stream.Collectors.toCollection(java.util.LinkedHashSet::new));
-        if (on.equals(activeGroups)) return;
+        if (components().replace(group -> Boolean.TRUE.equals(properties.get(GROUP + group)))) {
+            refreshDimensions();
+        }
+    }
 
-        activeGroups.clear();
-        activeGroups.addAll(on);
-        refreshDimensions();
+    /**
+     * What depends on the whole live set rather than on the group that changed.
+     *
+     * A marker is a fact about the whole entity, and a group leaving takes its markers with it. The
+     * age count is built first, because whether the entity is young is one of the flags and the size
+     * it is drawn at is read through it.
+     */
+    private void settleGroups() {
+        refreshAge();
+        refreshComponents();
+        publishMarkers();
     }
 
     /** When `minecraft:timer` next fires, in ticks of this entity's own age. Negative until set. */
@@ -288,17 +311,16 @@ public class AddonEntity extends PathfinderMob
      * {@link #refreshStatedAttributes}.
      */
     public static AttributeSupplier.Builder attributes(ServerEntityDefinition definition) {
+        EntityComponents type = new EntityComponents(definition);
         AttributeSupplier.Builder built = PathfinderMob.createMobAttributes()
             .add(Attributes.MAX_HEALTH, definition.maxHealth())
             .add(Attributes.MOVEMENT_SPEED, definition.movementSpeed())
-            .add(Attributes.FOLLOW_RANGE, number(definition, "minecraft:follow_range", "value", 16))
-            .add(Attributes.KNOCKBACK_RESISTANCE,
-                number(definition, "minecraft:knockback_resistance", "value", 0))
-            .add(Attributes.ATTACK_DAMAGE, attackDamage(definition))
-            .add(Attributes.FLYING_SPEED, number(definition, "minecraft:flying_speed", "value", 0.4))
-            .add(Attributes.LUCK, number(definition, "minecraft:luck", "value", 0))
-            .add(Attributes.JUMP_STRENGTH,
-                number(definition, "minecraft:horse.jump_strength", "value", 0.42));
+            .add(Attributes.FOLLOW_RANGE, type.number("minecraft:follow_range", "value", 16))
+            .add(Attributes.KNOCKBACK_RESISTANCE, type.number("minecraft:knockback_resistance", "value", 0))
+            .add(Attributes.ATTACK_DAMAGE, attackDamage(type))
+            .add(Attributes.FLYING_SPEED, type.number("minecraft:flying_speed", "value", 0.4))
+            .add(Attributes.LUCK, type.number("minecraft:luck", "value", 0))
+            .add(Attributes.JUMP_STRENGTH, type.number("minecraft:horse.jump_strength", "value", 0.42));
 
         // 26 moved how far food tempts a mob out of the goal and onto the mob itself, and a goal
         // reading an attribute the type never declared fails the tick it runs in.
@@ -308,7 +330,7 @@ public class AddonEntity extends PathfinderMob
         // From 1.21 how high a mob steps is an attribute; before that it is a field on the entity.
         //? if >=1.21 {
         built = built.add(Attributes.STEP_HEIGHT,
-            number(definition, "minecraft:variable_max_auto_step", "base_value", 0.6));
+            type.number("minecraft:variable_max_auto_step", "base_value", 0.6));
         //?}
         return built;
     }
@@ -324,7 +346,7 @@ public class AddonEntity extends PathfinderMob
         double value = super.getAttributeValue(attribute);
         String component = CEILINGS.get(attribute);
         return component == null ? value
-            : Math.min(value, liveNumber(component, "max", Double.POSITIVE_INFINITY));
+            : Math.min(value, components().number(component, "max", Double.POSITIVE_INFINITY));
     }
 
     /**
@@ -333,10 +355,9 @@ public class AddonEntity extends PathfinderMob
      * `minecraft:attack` writes the damage as a number or as a low and high pair, and a Java
      * attribute holds one number, so a range becomes its midpoint.
      */
-    private static double attackDamage(ServerEntityDefinition definition) {
-        com.google.gson.JsonObject attack = definition.components().get("minecraft:attack");
-        return attack == null
-            ? number(definition, "minecraft:attack_damage", "value", 1) : attackDamage(attack);
+    private static double attackDamage(EntityComponents carried) {
+        com.google.gson.JsonObject attack = carried.live("minecraft:attack");
+        return attack == null ? carried.number("minecraft:attack_damage", "value", 1) : attackDamage(attack);
     }
 
     /** The one number `minecraft:attack` names, whichever of the two shapes a pack wrote it in. */
@@ -347,17 +368,6 @@ public class AddonEntity extends PathfinderMob
                 + damage.getAsJsonArray().get(1).getAsDouble()) / 2;
         }
         return damage != null && damage.isJsonPrimitive() ? damage.getAsDouble() : 1;
-    }
-
-    /**
-     * The number a component holds under one field.
-     *
-     * Bedrock writes a field that varies per entity as a range rather than a number, and Java fixes
-     * one value on the type, so the middle of the range is what every entity of that type gets.
-     */
-    private static double number(ServerEntityDefinition definition, String component, String field,
-        double fallback) {
-        return number(definition.components().get(component), field, fallback);
     }
 
     /**
@@ -379,42 +389,36 @@ public class AddonEntity extends PathfinderMob
      * the entity that Java holds on the entity rather than on its type.
      */
     private void applyComponents() {
-        if (definition.components().containsKey("minecraft:is_hidden_when_invisible")) {
-            setInvisible(isInvisible());
-        }
+        if (components().has("minecraft:is_hidden_when_invisible")) setInvisible(isInvisible());
 
-        if (definition.components().containsKey("minecraft:persistent")) {
-            setPersistenceRequired();
-        }
         // Bedrock states a starting health below the ceiling for an entity that arrives already hurt.
         setHealth(definition.startingHealth());
-        if (declares("minecraft:absorption")) {
-            setAbsorptionAmount((float) number(definition, "minecraft:absorption", "value", 0));
-        }
-
-        if (declares("minecraft:is_hidden_when_invisible")) setInvisible(isInvisible());
+        absorb(components().live("minecraft:absorption"));
 
         refreshComponents();
         publishMarkers();
         setAirSupply(getMaxAirSupply());
 
-        String table = liveText("minecraft:loot", "table");
+        String table = components().text("minecraft:loot", "table");
         if (table != null) lootTable = AddonEntities.lootTable(getType(), table);
 
         wearWhatThePackRolled();
-        publishWhatItIs();
-        if (declares("minecraft:boss")) {
-            bossBar = Platform.bossBar(getDisplayName());
-            bossBar.setDarkenScreen(number(definition, "minecraft:boss", "should_darken_sky", 0) != 0);
-        }
-
-        if (declares("minecraft:default_look_angle")) {
-            float angle = (float) number(definition, "minecraft:default_look_angle", "value", 0);
-            setYHeadRot(angle);
-            setYBodyRot(angle);
-        }
-
+        lookTheDefaultWay(components().live("minecraft:default_look_angle"));
         wearTheSkinOfAnNpc();
+    }
+
+    /** The absorption `minecraft:absorption` grants, as the entity arrives or a group brings it. */
+    public void absorb(com.google.gson.JsonObject absorption) {
+        if (absorption != null) setAbsorptionAmount((float) number(absorption, "value", 0));
+    }
+
+    /** The way `minecraft:default_look_angle` faces, as the entity arrives or a group brings it. */
+    public void lookTheDefaultWay(com.google.gson.JsonObject angle) {
+        if (angle == null) return;
+
+        float facing = (float) number(angle, "value", 0);
+        setYHeadRot(facing);
+        setYBodyRot(facing);
     }
 
     /**
@@ -425,9 +429,8 @@ public class AddonEntity extends PathfinderMob
      * puts the portrait in its dialogue screen, which Java draws no such screen for.
      */
     private void wearTheSkinOfAnNpc() {
-        if (!declares("minecraft:npc")) return;
-
-        com.google.gson.JsonObject data = componentBody("minecraft:npc").getAsJsonObject("npc_data");
+        com.google.gson.JsonObject npc = components().live("minecraft:npc");
+        com.google.gson.JsonObject data = npc == null ? null : npc.getAsJsonObject("npc_data");
         java.util.List<com.google.gson.JsonElement> skins = data == null
             ? java.util.List.of() : at.ioexception.mcaddon.util.Json.list(data, "skin_list");
         if (skins.isEmpty()) return;
@@ -453,10 +456,6 @@ public class AddonEntity extends PathfinderMob
         "minecraft:out_of_control",
     };
 
-    public boolean declares(String component) {
-        return definition.components().containsKey(component);
-    }
-
     /**
      * Publishes each marker the pack mentions as the flag its own Molang reads back.
      *
@@ -469,105 +468,14 @@ public class AddonEntity extends PathfinderMob
      */
     public void publishMarkers() {
         for (String marker : MARKERS) {
-            boolean mentioned = definition.components().containsKey(marker)
-                || definition.componentGroups().values().stream().anyMatch(group -> group.has(marker));
-            if (mentioned) setValue(marker.substring("minecraft:".length()), declaresNow(marker));
+            if (components().mentions(marker)) {
+                setValue(marker.substring("minecraft:".length()), components().has(marker));
+            }
         }
         // Being young is the same kind of fact and the client cannot work it out for itself: the
         // component groups live on the server, and Java syncs no age for an entity that is not one
         // of its own ageing mobs.
         setValue("is_baby", isBaby());
-    }
-
-    /**
-     * Whether a component is on the entity at this moment, in its own list or in a live group.
-     *
-     * A pack that switches a component on partway through writes it into a component group rather
-     * than at the top, which is how Bedrock says a boat has been taken out of its rider's hands.
-     */
-    public boolean declaresNow(String component) {
-        if (declares(component)) return true;
-
-        return activeGroups.stream()
-            .map(definition.componentGroups()::get)
-            .anyMatch(group -> group != null && group.has(component));
-    }
-
-    /**
-     * Whether the entity carries a component at this moment, answered before the definition as well.
-     *
-     * Java builds the navigator and the move control inside the mob constructor, which runs before
-     * the definition field is assigned, so what the type was registered with is the only answer
-     * available there. Everywhere else the live set decides, which is how a group that puts an
-     * entity in the air takes the navigator with it.
-     */
-    private boolean carriesNow(String component) {
-        if (definition != null) return declaresNow(component);
-
-        ServerEntityDefinition declared = AddonEntities.definitionOf(getType());
-        return declared != null && declared.components().containsKey(component);
-    }
-
-    /**
-     * A string a component the entity carries at this moment holds, or null where it carries none.
-     *
-     * Each of these names an event the entity raises or something it reaches for, which is what a
-     * pack switches on and off with a component group: `minecraft:on_target_acquired` and
-     * `minecraft:shooter` are each written into a group about as often as at the top, and
-     * `minecraft:addrider` and `minecraft:tamemount` are never written anywhere else.
-     */
-    private String liveText(String component, String field) {
-        com.google.gson.JsonObject body = liveComponent(component);
-        return body == null ? null : at.ioexception.mcaddon.util.Json.text(body, field, null);
-    }
-
-    /**
-     * A number a component the entity carries at this moment holds, or the fallback where it carries
-     * none.
-     *
-     * A component group is where Bedrock states a number the entity takes on partway through: the
-     * blast of a primed creeper, the reach of a mount's dash and the gap between a mob's idle sounds
-     * all arrive with the group that describes that state and go again with it.
-     */
-    private double liveNumber(String component, String field, double fallback) {
-        return number(liveComponent(component), field, fallback);
-    }
-
-    /**
-     * The body of a component the entity carries at this moment, or null where it carries none.
-     *
-     * A group the entity has not been given answers nothing here, which is the difference from
-     * {@link #componentBody}: this is for a component whose presence is itself the state, where
-     * reading one out of a group that is off says the entity is something it is not.
-     *
-     * A live group outranks the top level, which is how a pack says the entity has changed rather
-     * than gained something: a camel sitting has a shorter `minecraft:collision_box` than the one on
-     * the entity and a mooshroom's `minecraft:variant` is redeclared per colour. Thirty-four
-     * components are written both ways in Mojang's own behaviour pack, and reading the top level
-     * first would make every one of those group declarations say nothing.
-     */
-    public com.google.gson.JsonObject liveComponent(String component) {
-        if (definition == null) return null;
-
-        return activeGroups.stream()
-            .map(definition.componentGroups()::get)
-            .filter(group -> group != null && group.has(component)
-                && group.get(component).isJsonObject())
-            .map(group -> group.getAsJsonObject(component))
-            .findFirst()
-            .orElseGet(() -> definition.components().get(component));
-    }
-
-    /** The names of every component the entity carries at this moment, the top level first. */
-    public java.util.Set<String> liveComponentNames() {
-        if (definition == null) return java.util.Set.of();
-
-        java.util.Set<String> names = new java.util.LinkedHashSet<>(definition.components().keySet());
-        activeGroups.stream()
-            .map(definition.componentGroups()::get)
-            .filter(java.util.Objects::nonNull)
-            .forEach(group -> names.addAll(group.keySet()));
-        return names;
     }
 
     /**
@@ -580,7 +488,7 @@ public class AddonEntity extends PathfinderMob
      * already spent part of its wait.
      */
     public void refreshAge() {
-        if (liveComponent("minecraft:ageable") == null) {
+        if (components().live("minecraft:ageable") == null) {
             age = null;
         } else if (age == null) {
             age = Age.tryFrom(this);
@@ -601,21 +509,18 @@ public class AddonEntity extends PathfinderMob
         refreshDimensions();
         refreshNavigation();
 
-        com.google.gson.JsonObject attack = liveComponent("minecraft:attack");
         net.minecraft.world.entity.ai.attributes.AttributeInstance damage =
             getAttribute(Attributes.ATTACK_DAMAGE);
-        if (damage != null) {
-            damage.setBaseValue(attack == null ? attackDamage(definition) : attackDamage(attack));
-        }
+        if (damage != null) damage.setBaseValue(attackDamage(components()));
 
         refreshStatedAttributes(true);
 
         // Java has no way back: a mob told to stay cannot be told to despawn again.
-        if (liveComponent("minecraft:persistent") != null) setPersistenceRequired();
+        if (components().live("minecraft:persistent") != null) setPersistenceRequired();
 
         // `minecraft:preferred_path` is the entity keeping to the ground it was given, so water
         // costs it what Java charges a villager for it, whatever its navigation allowed.
-        if (declaresNow("minecraft:preferred_path")) Platform.priceWater(this, true);
+        if (components().has("minecraft:preferred_path")) Platform.priceWater(this, true);
 
         // `minecraft:variable_max_auto_step` arrives with the group that lets an entity climb what
         // it otherwise could not.
@@ -628,6 +533,7 @@ public class AddonEntity extends PathfinderMob
         refreshHome();
         refreshContainer();
         releaseLeadsAGroupTook();
+        refreshAngerLevel();
         publishAnger();
         publishLiveFlags();
     }
@@ -640,11 +546,11 @@ public class AddonEntity extends PathfinderMob
      * changed, so an entity read back from storage lets go of nothing.
      */
     private void releaseLeadsAGroupTook() {
-        com.google.gson.JsonObject leashable = liveComponent("minecraft:leashable");
+        com.google.gson.JsonObject leashable = components().live("minecraft:leashable");
         if (leashable == null && releases(heldLeashable) && isLeashed()) Platform.unleash(this);
         heldLeashable = leashable;
 
-        com.google.gson.JsonObject leashableTo = liveComponent("minecraft:leashable_to");
+        com.google.gson.JsonObject leashableTo = components().live("minecraft:leashable_to");
         if (leashableTo == null && releases(heldLeashableTo)) {
             level().getEntities(this, getBoundingBox().inflate(LEASH_REACH),
                 other -> Platform.leashHolder(other) == this).forEach(Platform::unleash);
@@ -686,7 +592,7 @@ public class AddonEntity extends PathfinderMob
     private void refreshStatedAttributes(boolean apply) {
         AttributeSupplier type = null;
         for (StatedAttribute stated : STATED_ATTRIBUTES) {
-            com.google.gson.JsonObject live = liveComponent(stated.component());
+            com.google.gson.JsonObject live = components().live(stated.component());
             if (heldStated.containsKey(stated.component()) && heldStated.get(stated.component()) == live) continue;
             heldStated.put(stated.component(), live);
 
@@ -698,7 +604,7 @@ public class AddonEntity extends PathfinderMob
             instance.setBaseValue(stated.attribute() == Attributes.MAX_HEALTH ? Math.max(1, ceiling) : ceiling);
 
             if (stated.attribute() != Attributes.MAX_HEALTH) continue;
-            boolean broughtByGroup = live != null && live != definition.components().get(stated.component());
+            boolean broughtByGroup = live != null && live != components().topLevel(stated.component());
             setHealth(broughtByGroup ? (float) Math.min(number(live, "value", ceiling), getMaxHealth())
                 : Math.min(getHealth(), getMaxHealth()));
         }
@@ -712,7 +618,7 @@ public class AddonEntity extends PathfinderMob
      * already spent stays spent, up to the new supply.
      */
     private void refreshBreath() {
-        breath = Breath.tryFrom(liveComponent("minecraft:breathable"));
+        breath = Breath.tryFrom(components().live("minecraft:breathable"));
         if (getAirSupply() > getMaxAirSupply()) setAirSupply(getMaxAirSupply());
     }
 
@@ -723,7 +629,7 @@ public class AddonEntity extends PathfinderMob
      * keeps other entities from pushing it.
      */
     private void refreshPhysics() {
-        com.google.gson.JsonObject physics = liveComponent("minecraft:physics");
+        com.google.gson.JsonObject physics = components().live("minecraft:physics");
         weightless = !Goals.flag(physics, "has_gravity", true);
         pushedOutOfBlocks = Goals.flag(physics, "push_towards_closest_space", false);
         if (flight == null) noPhysics = !Goals.flag(physics, "has_collision", true);
@@ -755,7 +661,7 @@ public class AddonEntity extends PathfinderMob
      * taken. A negative length goes off at once. A fuse already burning keeps the time it has left.
      */
     private void refreshFuse() {
-        com.google.gson.JsonObject explode = liveComponent("minecraft:explode");
+        com.google.gson.JsonObject explode = components().live("minecraft:explode");
         if (explode == null || !Goals.flag(explode, "fuse_lit", false)) {
             fuseEndsAt = -1;
             return;
@@ -846,19 +752,19 @@ public class AddonEntity extends PathfinderMob
         // The entity is built before it is put anywhere, and a centre taken then is the world's origin.
         if (!placed) return;
 
-        if (declaresNow("minecraft:home") && homePosition() == null) {
+        if (components().has("minecraft:home") && homePosition() == null) {
             net.minecraft.core.BlockPos at = blockPosition();
             setValue(HOME, new at.ioexception.mcaddon.state.PropertyVector(at.getX(), at.getY(), at.getZ()));
         }
 
-        String component = declaresNow("minecraft:home") ? "minecraft:home"
-            : declaresNow("minecraft:dweller") ? "minecraft:dweller" : null;
+        String component = components().has("minecraft:home") ? "minecraft:home"
+            : components().has("minecraft:dweller") ? "minecraft:dweller" : null;
         // `restriction_type` is `none` unless the pack says otherwise, which keeps a home without
         // holding the entity to it: Mojang writes an empty `minecraft:home` on entities whose events
         // only need somewhere to remember.
         if (component != null && component.equals("minecraft:home")
             && ("none".equals(at.ioexception.mcaddon.util.Json.text(
-                liveComponent("minecraft:home"), "restriction_type", "none")) || !homeBlockStands())) {
+                components().live("minecraft:home"), "restriction_type", "none")) || !homeBlockStands())) {
             component = null;
         }
         if (component == null) {
@@ -868,7 +774,7 @@ public class AddonEntity extends PathfinderMob
         if (Platform.hasHome(this)) return;
 
         net.minecraft.core.BlockPos centre = component.equals("minecraft:home") ? homePosition() : blockPosition();
-        Platform.setHome(this, centre, Math.max(1, (int) liveNumber(component, "restriction_radius", 16)));
+        Platform.setHome(this, centre, Math.max(1, (int) components().number(component, "restriction_radius", 16)));
     }
 
     /**
@@ -877,7 +783,7 @@ public class AddonEntity extends PathfinderMob
      */
     private boolean homeBlockStands() {
         java.util.Set<net.minecraft.world.level.block.Block> homes =
-            Goals.blocks(liveComponent("minecraft:home"), "home_block_list");
+            Goals.blocks(components().live("minecraft:home"), "home_block_list");
         return homes.isEmpty() || homes.contains(level().getBlockState(homePosition()).getBlock());
     }
 
@@ -891,7 +797,7 @@ public class AddonEntity extends PathfinderMob
     @Override
     protected net.minecraft.world.phys.AABB makeBoundingBox(net.minecraft.world.phys.Vec3 at) {
         com.google.gson.JsonObject sleep = definition == null || getPose() != net.minecraft.world.entity.Pose.SLEEPING
-            ? null : liveComponent("minecraft:behavior.sleep");
+            ? null : components().live("minecraft:behavior.sleep");
         if (sleep == null) return super.makeBoundingBox(at);
 
         double half = Goals.number(sleep, "sleep_collider_width", 1) / 2;
@@ -925,15 +831,15 @@ public class AddonEntity extends PathfinderMob
      */
     private void refreshContainer() {
         int slots = 0;
-        int strength = (int) Math.min(liveNumber("minecraft:strength", "value", 1),
-            liveNumber("minecraft:strength", "max", 5));
-        int perStrength = (int) liveNumber("minecraft:inventory", "additional_slots_per_strength", 0);
-        if (declaresNow("minecraft:inventory")) {
-            slots = Math.max(1, (int) liveNumber("minecraft:inventory", "inventory_size", 5));
-            if (perStrength > 0 && declaresNow("minecraft:strength")) {
+        int strength = (int) Math.min(components().number("minecraft:strength", "value", 1),
+            components().number("minecraft:strength", "max", 5));
+        int perStrength = (int) components().number("minecraft:inventory", "additional_slots_per_strength", 0);
+        if (components().has("minecraft:inventory")) {
+            slots = Math.max(1, (int) components().number("minecraft:inventory", "inventory_size", 5));
+            if (perStrength > 0 && components().has("minecraft:strength")) {
                 slots = Math.max(1, Math.min(slots, perStrength * strength));
             }
-        } else if (declaresNow("minecraft:strength")) {
+        } else if (components().has("minecraft:strength")) {
             slots = Math.max(1, strength * 3);
         }
         if (slots == 0 || (carried != null && carried.getContainerSize() == slots)) return;
@@ -955,27 +861,48 @@ public class AddonEntity extends PathfinderMob
      * power jump with the group that saddles it, and the fuse a primed entity carries is what its
      * controllers count down over its head.
      */
+    private java.util.Set<String> publishedFamilies = java.util.Set.of();
+
     private void publishLiveFlags() {
-        setValue("can_power_jump", declaresNow("minecraft:can_power_jump"));
+        setValue("can_power_jump", components().has("minecraft:can_power_jump"));
+
+        // A pack's render controllers ask which families the entity is in, and a group changes that
+        // as readily as anything else: a villager's job brings families of its own.
+        java.util.Set<String> families = components().families();
+        publishedFamilies.stream().filter(family -> !families.contains(family))
+            .forEach(family -> setValue("family." + family, false));
+        families.forEach(family -> setValue("family." + family, true));
+        publishedFamilies = families;
+
+        // `minecraft:area_attack` is the whole of hurting whatever stands against the entity, so
+        // carrying it is what makes the entity able to damage the mobs around it.
+        if (components().mentions("minecraft:area_attack")) {
+            setValue("can_damage_nearby_mobs", components().has("minecraft:area_attack"));
+        }
+        // `minecraft:walk_animation_speed` scales how fast a pack's own walk animation runs, which
+        // its controllers read back off the entity's speed, so the number goes with the speed.
+        if (components().mentions("minecraft:walk_animation_speed")) {
+            setValue("walk_animation_speed", components().number("minecraft:walk_animation_speed", "value", 1));
+        }
 
         // How a mob gets about is something it takes on, so the four ways of saying it move with
         // the group that granted them and a controller asking is answered about the entity now.
-        setValue("can_climb", declaresNow("minecraft:can_climb"));
-        setValue("can_fly", declaresNow("minecraft:navigation.fly")
-            || declaresNow("minecraft:movement.fly"));
-        setValue("can_swim", declaresNow("minecraft:navigation.swim")
-            || declaresNow("minecraft:movement.amphibious"));
-        setValue("can_walk", declaresNow("minecraft:navigation.walk")
-            || declaresNow("minecraft:navigation.generic"));
+        setValue("can_climb", components().has("minecraft:can_climb"));
+        setValue("can_fly", components().has("minecraft:navigation.fly")
+            || components().has("minecraft:movement.fly"));
+        setValue("can_swim", components().has("minecraft:navigation.swim")
+            || components().has("minecraft:movement.amphibious"));
+        setValue("can_walk", components().has("minecraft:navigation.walk")
+            || components().has("minecraft:navigation.generic"));
         for (String dye : new String[] {"minecraft:color", "minecraft:color2"}) {
-            if (declaresNow(dye)) {
-                setValue(dye.substring("minecraft:".length()), liveNumber(dye, "value", 0));
+            if (components().has(dye)) {
+                setValue(dye.substring("minecraft:".length()), components().number(dye, "value", 0));
             }
         }
-        if (declaresNow("minecraft:explode")) {
-            setValue("fuse_time", liveNumber("minecraft:explode", "fuse_length", 1.5));
+        if (components().has("minecraft:explode")) {
+            setValue("fuse_time", components().number("minecraft:explode", "fuse_length", 1.5));
         }
-        if (declaresNow("minecraft:dash_action") && value("can_dash") == null) {
+        if (components().has("minecraft:dash_action") && value("can_dash") == null) {
             setValue("can_dash", true);
         }
 
@@ -1002,8 +929,8 @@ public class AddonEntity extends PathfinderMob
      * the pack was in hand, so what is left here is picking between them.
      */
     public TradeTable trades() {
-        String table = liveText("minecraft:trade_table", "table");
-        if (table == null) table = liveText("minecraft:economy_trade_table", "table");
+        String table = components().text("minecraft:trade_table", "table");
+        if (table == null) table = components().text("minecraft:economy_trade_table", "table");
 
         return AddonEntities.tradeTable(getType(), table);
     }
@@ -1013,9 +940,9 @@ public class AddonEntity extends PathfinderMob
      * of the pack's own text, or the entity's own name where that table states none.
      */
     private net.minecraft.network.chat.Component tradeTitle() {
-        String named = liveText("minecraft:trade_table", "table") != null
-            ? liveText("minecraft:trade_table", "display_name")
-            : liveText("minecraft:economy_trade_table", "display_name");
+        String named = components().text("minecraft:trade_table", "table") != null
+            ? components().text("minecraft:trade_table", "display_name")
+            : components().text("minecraft:economy_trade_table", "display_name");
         return named == null ? getDisplayName() : net.minecraft.network.chat.Component.translatable(named);
     }
 
@@ -1029,7 +956,7 @@ public class AddonEntity extends PathfinderMob
      * scale already in the type is what keeps a top level `minecraft:scale` from counting twice.
      */
     private float declaredScale() {
-        com.google.gson.JsonObject live = liveComponent("minecraft:scale");
+        com.google.gson.JsonObject live = components().live("minecraft:scale");
         float baked = definition == null ? 1f : definition.scale();
         if (live == null || baked <= 0) return 1f;
 
@@ -1045,13 +972,24 @@ public class AddonEntity extends PathfinderMob
      * live set the same way a marker is, and goes false again when the group leaves. An entity
      * counting `minecraft:anger_level` publishes the same flag off its own count instead.
      */
+    /**
+     * Counts annoyance by the live `minecraft:anger_level`. A group bringing another body starts the
+     * count afresh, and one taking it away ends it.
+     */
+    private void refreshAngerLevel() {
+        com.google.gson.JsonObject level = components().live("minecraft:anger_level");
+        if (level == angerLevel) return;
+
+        angerLevel = level;
+        anger = Anger.tryFrom(level);
+    }
+
+    private com.google.gson.JsonObject angerLevel;
+
     private void publishAnger() {
         if (anger != null || definition == null) return;
 
-        boolean mentioned = definition.components().containsKey("minecraft:angry")
-            || definition.componentGroups().values().stream()
-                .anyMatch(group -> group.has("minecraft:angry"));
-        if (mentioned) setValue("is_angry", declaresNow("minecraft:angry"));
+        if (components().mentions("minecraft:angry")) setValue("is_angry", components().has("minecraft:angry"));
     }
 
     /**
@@ -1065,13 +1003,13 @@ public class AddonEntity extends PathfinderMob
      * nothing, which is why the live set is what answers.
      */
     private int experienceReward(boolean killedByPlayer) {
-        com.google.gson.JsonObject reward = liveComponent("minecraft:experience_reward");
+        com.google.gson.JsonObject reward = components().live("minecraft:experience_reward");
         return experience(reward == null ? null : reward.get("on_death"), killedByPlayer);
     }
 
     /** What breeding pays out, read from the groups that are on as well as from the top level. */
     public int experienceWhenBred() {
-        com.google.gson.JsonObject reward = liveComponent("minecraft:experience_reward");
+        com.google.gson.JsonObject reward = components().live("minecraft:experience_reward");
         return experience(reward == null ? null : reward.get("on_bred"), true);
     }
 
@@ -1093,23 +1031,6 @@ public class AddonEntity extends PathfinderMob
     }
 
     /**
-     * The body of a component wherever the pack declared it, or an empty one when it carries none.
-     *
-     * A behaviour is as real inside a component group as it is at the top, and a caller reading a
-     * list or a string out of one should not have to know which of the two it came from.
-     */
-    public com.google.gson.JsonObject componentBody(String component) {
-        com.google.gson.JsonObject declared = definition.components().get(component);
-        if (declared != null) return declared;
-
-        return definition.componentGroups().values().stream()
-            .filter(group -> group.has(component) && group.get(component).isJsonObject())
-            .map(group -> group.getAsJsonObject(component))
-            .findFirst()
-            .orElseGet(com.google.gson.JsonObject::new);
-    }
-
-    /**
      * The navigator the pack's `minecraft:navigation.*` component names.
      *
      * An entity whose pack asked to fly and got a ground navigator walks under whatever it was
@@ -1119,17 +1040,17 @@ public class AddonEntity extends PathfinderMob
      */
     @Override
     protected PathNavigation createNavigation(Level level) {
-        if (carriesNow("minecraft:navigation.fly") || carriesNow("minecraft:navigation.hover")) {
+        if (components().has("minecraft:navigation.fly") || components().has("minecraft:navigation.hover")) {
             return new Pathing.AirNavigation(this, level);
         }
-        if (carriesNow("minecraft:navigation.float") || carriesNow("minecraft:can_fly")) {
+        if (components().has("minecraft:navigation.float") || components().has("minecraft:can_fly")) {
             return new FlyingPathNavigation(this, level);
         }
-        if (carriesNow("minecraft:navigation.swim")) {
+        if (components().has("minecraft:navigation.swim")) {
             return new WaterBoundPathNavigation(this, level);
         }
-        if (carriesNow("minecraft:navigation.climb") || carriesNow("minecraft:can_climb")
-            || carriesNow("minecraft:block_climber")) {
+        if (components().has("minecraft:navigation.climb") || components().has("minecraft:can_climb")
+            || components().has("minecraft:block_climber")) {
             return new WallClimberNavigation(this, level);
         }
         PathNavigation swimming = pathing().navigatorFor(this, level);
@@ -1148,8 +1069,8 @@ public class AddonEntity extends PathfinderMob
         if (asked.getClass() != navigation.getClass()) navigation = asked;
 
         pathing = pathing();
-        pathing.applyTo(this, navigation, carriesNow("minecraft:annotation.open_door")
-            || carriesNow("minecraft:annotation.break_door"));
+        pathing.applyTo(this, navigation, components().has("minecraft:annotation.open_door")
+            || components().has("minecraft:annotation.break_door"));
         if (navigation instanceof WalkingNavigation walking) priceBlocks(walking);
         applyMoveControl();
     }
@@ -1165,7 +1086,7 @@ public class AddonEntity extends PathfinderMob
      * costs `default_block_cost`.
      */
     private void priceBlocks(WalkingNavigation walking) {
-        com.google.gson.JsonObject path = definition == null ? null : liveComponent("minecraft:preferred_path");
+        com.google.gson.JsonObject path = components().live("minecraft:preferred_path");
         if (path == null) {
             walking.price(null, 0);
             return;
@@ -1195,36 +1116,25 @@ public class AddonEntity extends PathfinderMob
             "minecraft:navigation.float", "minecraft:navigation.climb", "minecraft:navigation.fly",
             "minecraft:navigation.hover", "minecraft:navigation.swim", "minecraft:navigation.generic",
             "minecraft:navigation.walk")) {
-            if (!carriesNow(component)) continue;
+            if (!components().has(component)) continue;
 
-            boolean fromGroup = definition != null && !declares(component);
+            boolean fromGroup = components().topLevel(component) == null;
             if (grouped && !fromGroup) continue;
-            walking = bodyNow(component);
+            walking = components().live(component);
             grouped = fromGroup;
         }
         return Pathing.of(walking);
     }
 
-    /**
-     * The body of a component the entity carries now, answered before the definition as well, for
-     * the same reason {@link #carriesNow} is.
-     */
-    private com.google.gson.JsonObject bodyNow(String component) {
-        if (definition != null) return liveComponent(component);
-
-        ServerEntityDefinition declared = AddonEntities.definitionOf(getType());
-        return declared == null ? null : declared.components().get(component);
-    }
-
     /** Which way of getting about the entity's `minecraft:movement.*` names at this moment. */
     private String moverKind() {
-        if (carriesNow("minecraft:movement.hover")) return "hover";
-        if (carriesNow("minecraft:movement.glide")) return "glide";
-        if (carriesNow("minecraft:movement.fly")) return "fly";
-        if (carriesNow("minecraft:movement.sway")) return "sway";
+        if (components().has("minecraft:movement.hover")) return "hover";
+        if (components().has("minecraft:movement.glide")) return "glide";
+        if (components().has("minecraft:movement.fly")) return "fly";
+        if (components().has("minecraft:movement.sway")) return "sway";
         // Swimming that banks into its turns, which is what Bedrock's dolphin is.
-        if (carriesNow("minecraft:movement.dolphin")) return "swim";
-        if (carriesNow("minecraft:movement.jump") || carriesNow("minecraft:movement.skip")) return "hop";
+        if (components().has("minecraft:movement.dolphin")) return "swim";
+        if (components().has("minecraft:movement.jump") || components().has("minecraft:movement.skip")) return "hop";
 
         return "walk";
     }
@@ -1254,10 +1164,10 @@ public class AddonEntity extends PathfinderMob
         moveControl = switch (asked) {
             case "hover" -> new net.minecraft.world.entity.ai.control.FlyingMoveControl(this, 20, true);
             case "fly" -> new net.minecraft.world.entity.ai.control.FlyingMoveControl(this, 20, false);
-            case "glide" -> new GlideMoveControl(this, liveComponent("minecraft:movement.glide"));
+            case "glide" -> new GlideMoveControl(this, components().live("minecraft:movement.glide"));
             case "swim" -> new net.minecraft.world.entity.ai.control.SmoothSwimmingMoveControl(
                 this, 85, 10, 0.02f, 0.1f, true);
-            case "sway" -> new SwayMoveControl(this, liveComponent("minecraft:movement.sway"));
+            case "sway" -> new SwayMoveControl(this, components().live("minecraft:movement.sway"));
             case "hop" -> new HopMoveControl(this);
             default -> new net.minecraft.world.entity.ai.control.MoveControl(this);
         };
@@ -1274,15 +1184,15 @@ public class AddonEntity extends PathfinderMob
      */
     @Override
     protected boolean canAddPassenger(net.minecraft.world.entity.Entity passenger) {
-        if (definition == null || !declaresNow("minecraft:rideable")) return false;
+        if (!components().has("minecraft:rideable")) return false;
         if (passenger instanceof Player && ownerUuid() == null
-            && declaresNow("minecraft:behavior.player_ride_tamed")) {
+            && components().has("minecraft:behavior.player_ride_tamed")) {
             return false;
         }
-        if (getPassengers().size() >= (int) liveNumber("minecraft:rideable", "seat_count", 1)) {
+        if (getPassengers().size() >= (int) components().number("minecraft:rideable", "seat_count", 1)) {
             return false;
         }
-        double widest = liveNumber("minecraft:rideable", "passenger_max_width", 0);
+        double widest = components().number("minecraft:rideable", "passenger_max_width", 0);
         if (widest > 0 && passenger.getBbWidth() > widest) return false;
         return ridableBy(passenger);
     }
@@ -1294,11 +1204,11 @@ public class AddonEntity extends PathfinderMob
      * pack says nothing.
      */
     private void refreshStep() {
-        double base = liveNumber("minecraft:variable_max_auto_step", "base_value", 0.6);
+        double base = components().number("minecraft:variable_max_auto_step", "base_value", 0.6);
         float step = (float) (onServerThread() && getBlockJumpFactor() < 1
-            ? liveNumber("minecraft:variable_max_auto_step", "jump_prevented_value", base)
+            ? components().number("minecraft:variable_max_auto_step", "jump_prevented_value", base)
             : getControllingPassenger() instanceof Player
-            ? liveNumber("minecraft:variable_max_auto_step", "controlled_value", base) : base);
+            ? components().number("minecraft:variable_max_auto_step", "controlled_value", base) : base);
         if (Platform.stepHeight(this) != step) Platform.setStepHeight(this, step);
     }
 
@@ -1314,7 +1224,7 @@ public class AddonEntity extends PathfinderMob
     /** Bedrock's `minecraft:water_movement` keeps `drag_factor` of the speed each tick, as Java does. */
     @Override
     protected float getWaterSlowDown() {
-        return (float) liveNumber("minecraft:water_movement", "drag_factor", super.getWaterSlowDown());
+        return (float) components().number("minecraft:water_movement", "drag_factor", super.getWaterSlowDown());
     }
 
     /** `on_rider_enter_event` runs on this entity, with the rider as the other, as somebody gets on. */
@@ -1325,7 +1235,7 @@ public class AddonEntity extends PathfinderMob
 
         refreshStep();
 
-        String event = Goals.event(liveComponent("minecraft:rideable"), "on_rider_enter_event");
+        String event = Goals.event(components().live("minecraft:rideable"), "on_rider_enter_event");
         if (event != null) EntityEvents.trigger(this, event, passenger, ServerHooks.state());
     }
 
@@ -1337,7 +1247,7 @@ public class AddonEntity extends PathfinderMob
 
         refreshStep();
 
-        String event = Goals.event(liveComponent("minecraft:rideable"), "on_rider_exit_event");
+        String event = Goals.event(components().live("minecraft:rideable"), "on_rider_exit_event");
         if (event != null) EntityEvents.trigger(this, event, passenger, ServerHooks.state());
     }
 
@@ -1348,7 +1258,7 @@ public class AddonEntity extends PathfinderMob
     @Override
     public net.minecraft.world.phys.Vec3 getDismountLocationForPassenger(
         net.minecraft.world.entity.LivingEntity passenger) {
-        if (definition != null && "on_top_center".equals(liveText("minecraft:rideable", "dismount_mode"))) {
+        if ("on_top_center".equals(components().text("minecraft:rideable", "dismount_mode"))) {
             return new net.minecraft.world.phys.Vec3(getX(), getBoundingBox().maxY, getZ());
         }
         return super.getDismountLocationForPassenger(passenger);
@@ -1359,8 +1269,8 @@ public class AddonEntity extends PathfinderMob
      * for. Java's boat pulls in the same way: a living thing narrower than the boat, never a player.
      */
     private void pullIn() {
-        if (!declaresNow("minecraft:rideable")
-            || !Goals.flag(liveComponent("minecraft:rideable"), "pull_in_entities", false)) {
+        if (!components().has("minecraft:rideable")
+            || !components().flag("minecraft:rideable", "pull_in_entities", false)) {
             return;
         }
         level().getEntities(this, getBoundingBox().inflate(PULL_REACH, 0, PULL_REACH),
@@ -1380,14 +1290,13 @@ public class AddonEntity extends PathfinderMob
      */
     @Override
     public int getMaxFallDistance() {
-        com.google.gson.JsonObject path = definition == null ? null : liveComponent("minecraft:preferred_path");
+        com.google.gson.JsonObject path = components().live("minecraft:preferred_path");
         return path == null ? super.getMaxFallDistance() : (int) Goals.number(path, "max_fall_blocks", 3);
     }
 
     /** A pack listing `family_types` is naming who may ride; listing none allows anyone. */
     private boolean ridableBy(net.minecraft.world.entity.Entity passenger) {
-        java.util.List<com.google.gson.JsonElement> families = at.ioexception.mcaddon.util.Json.list(
-            liveComponent("minecraft:rideable"), "family_types");
+        java.util.List<com.google.gson.JsonElement> families = components().list("minecraft:rideable", "family_types");
         if (families.isEmpty()) return true;
 
         java.util.Set<String> carried = at.ioexception.mcaddon.bedrock.behaviour.Families.of(passenger);
@@ -1410,7 +1319,7 @@ public class AddonEntity extends PathfinderMob
         if (definition == null || !steerable()) return super.getControllingPassenger();
         // `minecraft:out_of_control` is the mount taken out of its rider's hands, which Bedrock
         // switches on while a boat is over a bubble column and nobody aboard can steer it.
-        if (declaresNow("minecraft:out_of_control")) return null;
+        if (components().has("minecraft:out_of_control")) return null;
 
         return getPassengers().stream()
             .filter(Player.class::isInstance)
@@ -1422,10 +1331,10 @@ public class AddonEntity extends PathfinderMob
     }
 
     private boolean steerable() {
-        return declaresNow("minecraft:input_ground_controlled")
-            || declaresNow("minecraft:free_camera_controlled")
-            || declaresNow("minecraft:item_controllable")
-            || declaresNow("minecraft:behavior.controlled_by_player");
+        return components().has("minecraft:input_ground_controlled")
+            || components().has("minecraft:free_camera_controlled")
+            || components().has("minecraft:item_controllable")
+            || components().has("minecraft:behavior.controlled_by_player");
     }
 
     /**
@@ -1435,7 +1344,7 @@ public class AddonEntity extends PathfinderMob
      * every rider does.
      */
     private boolean holdsTheReins(Player rider) {
-        com.google.gson.JsonObject reins = liveComponent("minecraft:item_controllable");
+        com.google.gson.JsonObject reins = components().live("minecraft:item_controllable");
         if (reins == null) return true;
 
         String held = AddonItems.identifierOf(rider.getMainHandItem().getItem());
@@ -1459,14 +1368,14 @@ public class AddonEntity extends PathfinderMob
         if (definition == null || !steerable()) return super.getRiddenInput(rider, asked);
 
         double sideways = asked.x
-            * liveNumber("minecraft:free_camera_controlled", "strafe_speed_modifier", 0.4) * 2.5;
+            * components().number("minecraft:free_camera_controlled", "strafe_speed_modifier", 0.4) * 2.5;
         double forward = asked.z < 0
-            ? asked.z * liveNumber("minecraft:free_camera_controlled",
+            ? asked.z * components().number("minecraft:free_camera_controlled",
                 "backwards_movement_modifier", 0.5) * 2
             : asked.z;
-        double vertical = declaresNow("minecraft:vertical_movement_action")
+        double vertical = components().has("minecraft:vertical_movement_action")
             && ((at.ioexception.mcaddon.mixin.JumpingAccessor) rider).mcaddon$jumping()
-            ? liveNumber("minecraft:vertical_movement_action", "vertical_velocity", 0.5) : 0;
+            ? components().number("minecraft:vertical_movement_action", "vertical_velocity", 0.5) : 0;
         return new net.minecraft.world.phys.Vec3(sideways, vertical, forward);
     }
 
@@ -1504,18 +1413,15 @@ public class AddonEntity extends PathfinderMob
 
     /** How fast a driven mount goes, which Bedrock scales off the entity's own movement speed. */
     @Override
-    protected float getRiddenSpeed(Player rider) {
-        if (definition == null
-            || !declaresNow("minecraft:behavior.controlled_by_player")) {
-            return super.getRiddenSpeed(rider);
-        }
-        return (float) (getAttributeValue(Attributes.MOVEMENT_SPEED) * number(definition,
+    public float getRiddenSpeed(Player rider) {
+        if (!components().has("minecraft:behavior.controlled_by_player")) return super.getRiddenSpeed(rider);
+        return (float) (getAttributeValue(Attributes.MOVEMENT_SPEED) * components().number(
             "minecraft:behavior.controlled_by_player", "mount_speed_multiplier", 1));
     }
 
     /** `minecraft:underwater_mount_breathing` keeps a rider's air up for as long as they stay on. */
     private void breatheForRider() {
-        if (!declaresNow("minecraft:underwater_mount_breathing")) return;
+        if (!components().has("minecraft:underwater_mount_breathing")) return;
 
         getPassengers().stream()
             .filter(net.minecraft.world.entity.LivingEntity.class::isInstance)
@@ -1531,7 +1437,7 @@ public class AddonEntity extends PathfinderMob
      * of again as it walks out.
      */
     private void tickTheWorldAround() {
-        if (!declares("minecraft:tick_world")) return;
+        if (!components().has("minecraft:tick_world")) return;
         if (!(level() instanceof net.minecraft.server.level.ServerLevel level)) return;
 
         net.minecraft.world.level.ChunkPos standing = chunkPosition();
@@ -1584,7 +1490,7 @@ public class AddonEntity extends PathfinderMob
     public boolean pickUp(net.minecraft.world.entity.item.ItemEntity dropped) {
         // `singular_pickup` is the pack asking for one of the stack rather than all of it.
         ItemStack taken = dropped.getItem().copy();
-        if (ServerEntityDefinition.flag(liveComponent("minecraft:shareables"), "singular_pickup", false)) {
+        if (components().flag("minecraft:shareables", "singular_pickup", false)) {
             taken.setCount(1);
         }
         taken.setCount(Math.min(taken.getCount(), roomFor(taken)));
@@ -1625,7 +1531,7 @@ public class AddonEntity extends PathfinderMob
      * gate, so an entity declaring it takes whatever it finds.
      */
     public boolean shareable(net.minecraft.world.item.ItemStack stack) {
-        com.google.gson.JsonObject body = liveComponent("minecraft:shareables");
+        com.google.gson.JsonObject body = components().live("minecraft:shareables");
         if (body == null || roomFor(stack) <= 0) return false;
         if (ServerEntityDefinition.flag(body, "all_items", false)) return true;
         return named(body, "items", stack);
@@ -1637,7 +1543,7 @@ public class AddonEntity extends PathfinderMob
      * Bedrock writes for none, leaves no limit.
      */
     private int roomFor(net.minecraft.world.item.ItemStack stack) {
-        com.google.gson.JsonObject body = liveComponent("minecraft:shareables");
+        com.google.gson.JsonObject body = components().live("minecraft:shareables");
         String id = AddonItems.identifierOf(stack.getItem());
         int cap = at.ioexception.mcaddon.util.Json.list(body, "items").stream()
             .filter(com.google.gson.JsonElement::isJsonObject)
@@ -1671,7 +1577,7 @@ public class AddonEntity extends PathfinderMob
      * twenty-four thousand ticks the game already measures one by.
      */
     private void resupply() {
-        if (offers == null || !declaresNow("minecraft:trade_resupply")) return;
+        if (offers == null || !components().has("minecraft:trade_resupply")) return;
 
         long day = level().getGameTime() / 24000L;
         if (day == lastResupplyDay) return;
@@ -1697,7 +1603,7 @@ public class AddonEntity extends PathfinderMob
      * whoever looked at it. Java writes the same jump into its enderman, sixteen blocks at a time.
      */
     private void teleportAbout() {
-        com.google.gson.JsonObject body = liveComponent("minecraft:teleport");
+        com.google.gson.JsonObject body = components().live("minecraft:teleport");
         if (body == null || level().isClientSide() || tickCount < teleportReadyAt) return;
 
         teleportReadyAt = tickCount + Goals.between(random,
@@ -1758,7 +1664,7 @@ public class AddonEntity extends PathfinderMob
      * worth it, with the projectile as `other`. Java's enderman does the same for every projectile.
      */
     private boolean dodged(net.minecraft.world.damagesource.DamageSource source) {
-        com.google.gson.JsonObject teleport = definition == null ? null : liveComponent("minecraft:teleport");
+        com.google.gson.JsonObject teleport = components().live("minecraft:teleport");
         if (teleport == null || !Goals.flag(teleport, "teleports_on_projectile_hit", false)) return false;
         if (!source.is(net.minecraft.tags.DamageTypeTags.IS_PROJECTILE)) return false;
         if (!Goals.filter(teleport, "projectile_filter").matches(new Filter.Context(this,
@@ -1801,7 +1707,7 @@ public class AddonEntity extends PathfinderMob
         if (index < 0) return null;
 
         java.util.List<com.google.gson.JsonObject> inUse = at.ioexception.mcaddon.util.Json
-            .list(liveComponent("minecraft:rideable"), "seats").stream()
+            .list(components().live("minecraft:rideable"), "seats").stream()
             .filter(com.google.gson.JsonElement::isJsonObject)
             .map(com.google.gson.JsonElement::getAsJsonObject)
             .filter(seat -> at.ioexception.mcaddon.util.Json.number(seat, "min_rider_count", 0) <= riders.size()
@@ -1938,7 +1844,7 @@ public class AddonEntity extends PathfinderMob
      * spawns a young one beside the entity rather than a full grown one somewhere else.
      */
     private boolean bredBySpawnEgg(Player player, InteractionHand hand) {
-        if (!declares("minecraft:spawn_egg_interaction")) return false;
+        if (!components().has("minecraft:spawn_egg_interaction")) return false;
         if (!(level() instanceof net.minecraft.server.level.ServerLevel level)) return false;
 
         net.minecraft.world.item.ItemStack held = player.getItemInHand(hand);
@@ -1966,7 +1872,7 @@ public class AddonEntity extends PathfinderMob
      * describes is carried out here.
      */
     private boolean fed(Player player, InteractionHand hand) {
-        com.google.gson.JsonObject breedable = liveComponent("minecraft:breedable");
+        com.google.gson.JsonObject breedable = components().live("minecraft:breedable");
         if (breedable == null || !breedsWith(breedable, player.getItemInHand(hand))) return false;
         if (!willingToBreed(breedable, player)) return false;
 
@@ -1987,20 +1893,19 @@ public class AddonEntity extends PathfinderMob
      * wait before another bribe can be paid, and the bribe itself lasts the minute Bedrock gives it.
      */
     private boolean bribed(Player player, InteractionHand hand) {
-        if (!declares("minecraft:bribeable") || bribeReadyAt > tickCount) return false;
+        if (!components().has("minecraft:bribeable") || bribeReadyAt > tickCount) return false;
 
         ItemStack held = player.getItemInHand(hand);
         if (held.isEmpty()) return false;
 
         String id = AddonItems.identifierOf(held.getItem());
-        boolean wanted = at.ioexception.mcaddon.util.Json.list(
-                componentBody("minecraft:bribeable"), "bribe_items").stream()
+        boolean wanted = components().list("minecraft:bribeable", "bribe_items").stream()
             .anyMatch(item -> item.isJsonPrimitive() && names(item.getAsString(), id));
         if (!wanted) return false;
 
         if (!player.getAbilities().instabuild) held.shrink(1);
         bribedUntilTick = tickCount + BRIBE_TICKS;
-        bribeReadyAt = tickCount + (int) (number(definition, "minecraft:bribeable",
+        bribeReadyAt = tickCount + (int) (components().number("minecraft:bribeable",
             "bribe_cooldown", 2) * Goals.TICKS_PER_SECOND);
         setOwner(player);
         return true;
@@ -2092,7 +1997,7 @@ public class AddonEntity extends PathfinderMob
      * The entity then rests for `breed_cooldown` seconds before food works on it again.
      */
     public boolean conceive(AddonEntity mate) {
-        com.google.gson.JsonObject breedable = liveComponent("minecraft:breedable");
+        com.google.gson.JsonObject breedable = components().live("minecraft:breedable");
         com.google.gson.JsonElement entry = breedingEntry(mate);
         restAfterBreeding();
 
@@ -2107,12 +2012,12 @@ public class AddonEntity extends PathfinderMob
     /** Leaves the mood and waits out `breed_cooldown`, whose seconds Bedrock defaults to sixty. */
     public void restAfterBreeding() {
         inLoveUntil = 0;
-        breedReadyAt = tickCount + Goals.ticks(liveComponent("minecraft:breedable"), "breed_cooldown", 60);
+        breedReadyAt = tickCount + Goals.ticks(components().live("minecraft:breedable"), "breed_cooldown", 60);
     }
 
     /** The `breeds_with` entry naming the other entity's kind, or null where none does. */
     private com.google.gson.JsonElement breedingEntry(AddonEntity other) {
-        com.google.gson.JsonObject breedable = liveComponent("minecraft:breedable");
+        com.google.gson.JsonObject breedable = components().live("minecraft:breedable");
         com.google.gson.JsonElement listed = breedable == null ? null : breedable.get("breeds_with");
         if (listed == null) return null;
 
@@ -2134,7 +2039,7 @@ public class AddonEntity extends PathfinderMob
 
     /** A pack's controller reads being in the mood back as `q.is_in_love`. */
     private void publishBeingInLove() {
-        if (!declares("minecraft:breedable")) return;
+        if (!components().has("minecraft:breedable")) return;
 
         boolean inLove = inTheMood();
         if (inLove != Boolean.TRUE.equals(value("is_in_love"))) setValue("is_in_love", inLove);
@@ -2148,12 +2053,12 @@ public class AddonEntity extends PathfinderMob
      * All three are the same statement, so whichever the pack wrote is taken.
      */
     public net.minecraft.world.entity.EntityType<?> offspringType() {
-        com.google.gson.JsonObject component = liveComponent("minecraft:offspring");
+        com.google.gson.JsonObject component = components().live("minecraft:offspring");
         String named = component == null ? null
             : at.ioexception.mcaddon.util.Json.text(component, "identifier", null);
 
         if (named == null) named = firstNamed(component, "offspring_pairs", "baby");
-        if (named == null) named = firstNamed(liveComponent("minecraft:breedable"), "breeds_with", "baby_type");
+        if (named == null) named = firstNamed(components().live("minecraft:breedable"), "breeds_with", "baby_type");
         return named == null ? getType() : AddonEntities.typeOf(named.split("<")[0]);
     }
 
@@ -2189,7 +2094,7 @@ public class AddonEntity extends PathfinderMob
             return;
         }
 
-        com.google.gson.JsonObject body = liveComponent("minecraft:despawn");
+        com.google.gson.JsonObject body = components().live("minecraft:despawn");
         if (body == null) return;
 
         Despawn rules = Despawn.from(body);
@@ -2239,11 +2144,11 @@ public class AddonEntity extends PathfinderMob
      * the pack allows.
      */
     private void rise() {
-        if (!declares("minecraft:balloonable") || getLeashHolder() == null) return;
+        if (!components().has("minecraft:balloonable") || getLeashHolder() == null) return;
 
-        double force = number(definition, "minecraft:balloonable", "force", 0.05);
-        double mass = Math.max(0.01, number(definition, "minecraft:balloonable", "mass", 1));
-        double liftUntil = number(definition, "minecraft:balloonable", "max_distance", 10);
+        double force = components().number("minecraft:balloonable", "force", 0.05);
+        double mass = Math.max(0.01, components().number("minecraft:balloonable", "mass", 1));
+        double liftUntil = components().number("minecraft:balloonable", "max_distance", 10);
 
         if (distanceTo(getLeashHolder()) > liftUntil) {
             Platform.dropLeash(this);
@@ -2261,7 +2166,7 @@ public class AddonEntity extends PathfinderMob
      * leaves when it runs out.
      */
     private void manageAsTrader() {
-        if (!declaresNow("minecraft:managed_wandering_trader") || isPersistenceRequired()) return;
+        if (!components().has("minecraft:managed_wandering_trader") || isPersistenceRequired()) return;
 
         // Bedrock's own manager gives a trader two game days before it wanders off.
         if (tickCount > 48000) discard();
@@ -2328,7 +2233,7 @@ public class AddonEntity extends PathfinderMob
      * are inside a group. An entity counting `minecraft:anger_level` answers off its count instead.
      */
     public boolean isAngry() {
-        return anger == null ? declaresNow("minecraft:angry") : anger.angry();
+        return anger == null ? components().has("minecraft:angry") : anger.angry();
     }
 
     /** When `minecraft:angry` runs out, in ticks of this entity's own age. Negative until set. */
@@ -2448,10 +2353,10 @@ public class AddonEntity extends PathfinderMob
      */
     public void inheritTrades(AddonEntity before, net.minecraft.world.entity.Entity cause) {
         boolean persists = before.offersKept
-            || Goals.flag(before.liveComponent("minecraft:trade_table"), "persist_trades", false)
-            || Goals.flag(before.liveComponent("minecraft:economy_trade_table"), "persist_trades", false);
-        boolean converts = Goals.flag(before.liveComponent("minecraft:trade_table"), "convert_trades_economy", false)
-            && liveComponent("minecraft:economy_trade_table") != null;
+            || before.components().flag("minecraft:trade_table", "persist_trades", false)
+            || before.components().flag("minecraft:economy_trade_table", "persist_trades", false);
+        boolean converts = before.components().flag("minecraft:trade_table", "convert_trades_economy", false)
+            && components().live("minecraft:economy_trade_table") != null;
         MerchantOffers old = (persists || converts) && before.trades() != null ? before.getOffers() : before.offers;
 
         if (persists && old != null) {
@@ -2481,7 +2386,7 @@ public class AddonEntity extends PathfinderMob
 
     /** The player cured this trader, which `cured_discount` turns into gossip a later trade prices by. */
     private void curedBy(Player player) {
-        com.google.gson.JsonObject economy = liveComponent("minecraft:economy_trade_table");
+        com.google.gson.JsonObject economy = components().live("minecraft:economy_trade_table");
         if (economy != null) cured.cure(player.getUUID(), economy, level().getGameTime());
     }
 
@@ -2529,7 +2434,7 @@ public class AddonEntity extends PathfinderMob
 
     private void keepTransforming() {
         if (transforming == null) return;
-        if (liveComponent("minecraft:transformation") == null) {
+        if (components().live("minecraft:transformation") == null) {
             transforming = null;
             return;
         }
@@ -2610,7 +2515,7 @@ public class AddonEntity extends PathfinderMob
     *///?}
 
     private boolean bound() {
-        return definition != null && declaresNow("minecraft:dimension_bound");
+        return components().has("minecraft:dimension_bound");
     }
 
     /**
@@ -2620,7 +2525,7 @@ public class AddonEntity extends PathfinderMob
      * list is honoured by refusing anything outside it.
      */
     public boolean canBeLeashedTo(net.minecraft.world.entity.Entity holder) {
-        com.google.gson.JsonObject component = liveComponent("minecraft:leashable_to");
+        com.google.gson.JsonObject component = components().live("minecraft:leashable_to");
         com.google.gson.JsonArray kinds = component == null
             ? null : component.getAsJsonArray("leash_entity_type_filters");
         if (kinds == null) return true;
@@ -2642,7 +2547,7 @@ public class AddonEntity extends PathfinderMob
         if (leashed == wasLeashed) return;
         wasLeashed = leashed;
 
-        com.google.gson.JsonObject body = liveComponent("minecraft:leashable");
+        com.google.gson.JsonObject body = components().live("minecraft:leashable");
         String event = leashed
             ? ServerEntityDefinition.event(body, "on_leash")
             : ServerEntityDefinition.event(body, "on_unleash");
@@ -2657,7 +2562,7 @@ public class AddonEntity extends PathfinderMob
     @Override
     //?}
     public boolean canBeLeashed() {
-        return definition == null || declaresNow("minecraft:leashable");
+        return definition == null || components().has("minecraft:leashable");
     }
 
     //? if <1.21 {
@@ -2677,7 +2582,7 @@ public class AddonEntity extends PathfinderMob
     private com.google.gson.JsonObject leashPreset() {
         net.minecraft.world.entity.Entity holder = Platform.leashHolder(this);
         for (com.google.gson.JsonElement entry
-            : at.ioexception.mcaddon.util.Json.list(liveComponent("minecraft:leashable"), "presets")) {
+            : components().list("minecraft:leashable", "presets")) {
             if (!entry.isJsonObject()) continue;
 
             com.google.gson.JsonObject preset = entry.getAsJsonObject();
@@ -2728,8 +2633,7 @@ public class AddonEntity extends PathfinderMob
     @Override
     public boolean canHaveALeashAttachedTo(net.minecraft.world.entity.Entity holder) {
         boolean stealing = holder instanceof Player && isLeashed() && getLeashHolder() != holder;
-        if (stealing && definition != null
-            && !Goals.flag(liveComponent("minecraft:leashable"), "can_be_stolen", true)) {
+        if (stealing && !components().flag("minecraft:leashable", "can_be_stolen", true)) {
             return false;
         }
         return super.canHaveALeashAttachedTo(holder);
@@ -2743,12 +2647,12 @@ public class AddonEntity extends PathfinderMob
      * entity's own box is what decides which blocks those are, so nothing is searched for.
      */
     private void breakBlocks() {
-        if (!declares("minecraft:break_blocks")) return;
+        if (!components().has("minecraft:break_blocks")) return;
         if (!(level() instanceof net.minecraft.server.level.ServerLevel level)) return;
 
         java.util.Set<String> wanted = new java.util.LinkedHashSet<>();
         for (com.google.gson.JsonElement named
-            : at.ioexception.mcaddon.util.Json.list(componentBody("minecraft:break_blocks"), "breakable_blocks")) {
+            : components().list("minecraft:break_blocks", "breakable_blocks")) {
             if (named.isJsonPrimitive()) wanted.add(AddonBlocks.identifierOf(named.getAsString()));
         }
         if (wanted.isEmpty()) return;
@@ -2770,7 +2674,7 @@ public class AddonEntity extends PathfinderMob
      * the effect shows the faint particles of a beacon's.
      */
     private void giveEffect() {
-        com.google.gson.JsonObject live = liveComponent("minecraft:mob_effect");
+        com.google.gson.JsonObject live = components().live("minecraft:mob_effect");
         if (live == null || tickCount < effectReadyAt) return;
         if (!(level() instanceof net.minecraft.server.level.ServerLevel)) return;
 
@@ -2804,7 +2708,7 @@ public class AddonEntity extends PathfinderMob
      * entity is invulnerable for, which is also the sensor interval.
      */
     private void attackAround() {
-        com.google.gson.JsonObject attack = liveComponent("minecraft:area_attack");
+        com.google.gson.JsonObject attack = components().live("minecraft:area_attack");
         if (attack == null || tickCount < areaAttackReadyAt) return;
         if (!(level() instanceof net.minecraft.server.level.ServerLevel level)) return;
 
@@ -2833,7 +2737,7 @@ public class AddonEntity extends PathfinderMob
      * makes something freeze the water it swims over or scorch the ground it walks on.
      */
     private void leaveTrail() {
-        com.google.gson.JsonObject live = liveComponent("minecraft:trail");
+        com.google.gson.JsonObject live = components().live("minecraft:trail");
         if (live == null) return;
         if (!(level() instanceof net.minecraft.server.level.ServerLevel level)) return;
 
@@ -2880,15 +2784,15 @@ public class AddonEntity extends PathfinderMob
      * than a table of crops.
      */
     private void growCrops() {
-        if (!declaresNow("minecraft:grows_crop")) return;
+        if (!components().has("minecraft:grows_crop")) return;
         if (!(level() instanceof net.minecraft.server.level.ServerLevel level)) return;
 
         if (cropCharges < 0) {
-            cropCharges = (int) liveNumber("minecraft:grows_crop", "charges", 10);
+            cropCharges = (int) components().number("minecraft:grows_crop", "charges", 10);
         }
         if (cropCharges == 0) return;
 
-        double chance = liveNumber("minecraft:grows_crop", "chance", 0);
+        double chance = components().number("minecraft:grows_crop", "chance", 0);
         if (random.nextDouble()
             > at.ioexception.mcaddon.bedrock.behaviour.BedrockUnits.chanceOverTicks(
                 chance, Sensors.INTERVAL_TICKS)) {
@@ -2914,7 +2818,7 @@ public class AddonEntity extends PathfinderMob
      * Being hit resets the wait, which is what keeps it from healing through one.
      */
     private void regenerate() {
-        if (!declares("minecraft:combat_regeneration") || getHealth() >= getMaxHealth()) return;
+        if (!components().has("minecraft:combat_regeneration") || getHealth() >= getMaxHealth()) return;
         if (tickCount - lastHurtTick < 100) return;
 
         heal(1);
@@ -2927,7 +2831,7 @@ public class AddonEntity extends PathfinderMob
     private void rideLiquid() {
         if (buoyancy != null && buoyancy.floats(this)) {
             buoyancy.ride(this);
-        } else if (declaresNow("minecraft:floats_in_liquid") && (isInWater() || isInLava())) {
+        } else if (components().has("minecraft:floats_in_liquid") && (isInWater() || isInLava())) {
             setDeltaMovement(getDeltaMovement().add(0, Buoyancy.LIFT, 0));
         } else {
             return;
@@ -2942,7 +2846,7 @@ public class AddonEntity extends PathfinderMob
      */
     private void refreshBuoyancy() {
         Buoyancy before = buoyancy;
-        buoyancy = Buoyancy.tryFrom(liveComponent("minecraft:buoyant"));
+        buoyancy = Buoyancy.tryFrom(components().live("minecraft:buoyant"));
         if (before != null && buoyancy == null) before.dragDown(this);
     }
 
@@ -2959,7 +2863,7 @@ public class AddonEntity extends PathfinderMob
 
     /** Whether a live component's `cooldown_after_being_attacked` has run out since the entity was last hurt. */
     public boolean calmSinceHurt(String component) {
-        com.google.gson.JsonObject live = liveComponent(component);
+        com.google.gson.JsonObject live = components().live(component);
         return tickCount - lastHurtTick >= Goals.ticks(live, "cooldown_after_being_attacked", 10);
     }
 
@@ -2971,10 +2875,10 @@ public class AddonEntity extends PathfinderMob
      * `minecraft:drying_out_timer`'s `total_time`, which `Sensors` counts and raises the events of.
      */
     private void dryOut() {
-        if (!declaresNow("minecraft:drying_out_timer") || isInWaterOrRain()) return;
+        if (!components().has("minecraft:drying_out_timer") || isInWaterOrRain()) return;
         if (!(level() instanceof net.minecraft.server.level.ServerLevel level)) return;
 
-        int allowed = Goals.ticks(liveComponent("minecraft:drying_out_timer"), "total_time", 0);
+        int allowed = Goals.ticks(components().live("minecraft:drying_out_timer"), "total_time", 0);
         if (dryTicks < allowed) return;
 
         Platform.hurt(this, level, damageSources().dryOut(), 1);
@@ -2992,7 +2896,7 @@ public class AddonEntity extends PathfinderMob
      * the entity does, and raises `recover_after_dried_out_event` when that ends a finished drying.
      */
     public void refillFromBottle() {
-        com.google.gson.JsonObject timer = liveComponent("minecraft:drying_out_timer");
+        com.google.gson.JsonObject timer = components().live("minecraft:drying_out_timer");
         if (timer == null) return;
 
         boolean wasDry = dryTicks >= Goals.ticks(timer, "total_time", 0);
@@ -3027,7 +2931,7 @@ public class AddonEntity extends PathfinderMob
         if (hit && target instanceof net.minecraft.world.entity.LivingEntity struck) afflict(struck);
         blockedBy(target);
         if (hit && target instanceof net.minecraft.world.entity.LivingEntity struck
-            && Goals.flag(liveComponent("minecraft:angry"), "broadcast_anger_on_attack", false)) {
+            && components().flag("minecraft:angry", "broadcast_anger_on_attack", false)) {
             broadcastAnger(struck);
         }
         return hit;
@@ -3038,7 +2942,7 @@ public class AddonEntity extends PathfinderMob
      * or for good when the pack writes `infinite`, at `effect_amplifier`.
      */
     private void afflict(net.minecraft.world.entity.LivingEntity struck) {
-        com.google.gson.JsonObject attack = liveComponent("minecraft:attack");
+        com.google.gson.JsonObject attack = components().live("minecraft:attack");
         net.minecraft.resources.Identifier effect = EntityEvents.effect(Goals.text(attack, "effect_name"));
         if (effect == null) return;
 
@@ -3059,7 +2963,7 @@ public class AddonEntity extends PathfinderMob
      * `self` and the one told as `other`. One already after something keeps what it is after.
      */
     private void broadcastAnger(net.minecraft.world.entity.LivingEntity quarry) {
-        com.google.gson.JsonObject angry = liveComponent("minecraft:angry");
+        com.google.gson.JsonObject angry = components().live("minecraft:angry");
         if (angry == null || quarry == null || !quarry.isAlive()) return;
 
         double range = Goals.number(angry, "broadcast_range", Goals.number(angry, "broadcastRange", 20));
@@ -3080,7 +2984,7 @@ public class AddonEntity extends PathfinderMob
 
     /** Whether `minecraft:angry` is live and says its anger spreads, in either spelling of the flag. */
     private boolean spreadsAnger() {
-        com.google.gson.JsonObject angry = liveComponent("minecraft:angry");
+        com.google.gson.JsonObject angry = components().live("minecraft:angry");
         return Goals.flag(angry, "broadcast_anger", Goals.flag(angry, "broadcastAnger", false));
     }
 
@@ -3089,7 +2993,7 @@ public class AddonEntity extends PathfinderMob
      * each wait `sound_interval` spans.
      */
     private void beAngry() {
-        com.google.gson.JsonObject angry = liveComponent("minecraft:angry");
+        com.google.gson.JsonObject angry = components().live("minecraft:angry");
         if (angry == null) return;
         if (spreadsAnger()) broadcastAnger(getTarget());
 
@@ -3115,12 +3019,12 @@ public class AddonEntity extends PathfinderMob
      * leaves what follows to whoever swung.
      */
     private void blockedBy(net.minecraft.world.entity.Entity target) {
-        if (definition == null || !declares("minecraft:ravager_blocked")) return;
+        if (!components().has("minecraft:ravager_blocked")) return;
         if (!(target instanceof net.minecraft.world.entity.LivingEntity living) || !living.isBlocking()) {
             return;
         }
 
-        com.google.gson.JsonObject body = componentBody("minecraft:ravager_blocked");
+        com.google.gson.JsonObject body = components().live("minecraft:ravager_blocked");
         double thrown = Goals.number(body, "knockback_strength", 3);
         net.minecraft.world.phys.Vec3 away = position().subtract(target.position()).normalize();
         setDeltaMovement(getDeltaMovement().add(away.x * thrown * BLOCKED_KNOCKBACK, 0,
@@ -3147,10 +3051,9 @@ public class AddonEntity extends PathfinderMob
 
     /** The first knockback preset whose conditions the target meets, applied where Java's would be. */
     private void knockBack(net.minecraft.world.entity.Entity target) {
-        if (definition == null || !declares("minecraft:apply_knockback_rules")) return;
+        if (!components().has("minecraft:apply_knockback_rules")) return;
 
-        for (com.google.gson.JsonElement element : at.ioexception.mcaddon.util.Json.list(
-            componentBody("minecraft:apply_knockback_rules"), "presets")) {
+        for (com.google.gson.JsonElement element : components().list("minecraft:apply_knockback_rules", "presets")) {
             if (!element.isJsonObject()) continue;
 
             com.google.gson.JsonObject preset = element.getAsJsonObject();
@@ -3187,7 +3090,7 @@ public class AddonEntity extends PathfinderMob
 
         // The first of `projectiles` whose filters hold stands in for the shooter's own `def` and
         // `aux_val`, and may drop the target once it is thrown, as a witch's healing potion does.
-        com.google.gson.JsonObject shooter = liveComponent("minecraft:shooter");
+        com.google.gson.JsonObject shooter = components().live("minecraft:shooter");
         // A magic shot waits out a drink, as Java's witch throws nothing while it drinks.
         if (Goals.flag(shooter, "magic", false) && isUsingItem()) return;
         Filter.Context context = new Filter.Context(this, target, target, ServerHooks.state());
@@ -3352,11 +3255,15 @@ public class AddonEntity extends PathfinderMob
         }
 
         // Bedrock spells answering the worst attacker both as a behaviour and as a plain component,
-        // and the two ask for the same fight.
-        if (declares("minecraft:wither_target_highest_damage")) {
-            targetSelector.addGoal(priority + 1, WitherGoal.answeringTheWorstAttacker(this,
-                componentBody("minecraft:wither_target_highest_damage")));
-        }
+        // and the two ask for the same fight. Like a goal, the component runs while its group is on.
+        int after = priority + 1;
+        sites.forEach((group, site) -> {
+            if (!site.has("minecraft:wither_target_highest_damage")) return;
+
+            net.minecraft.world.entity.ai.goal.Goal worst = WitherGoal.answeringTheWorstAttacker(this,
+                beside(group, "minecraft:wither_target_highest_damage"));
+            targetSelector.addGoal(after, group == null ? worst : new GroupGoal(this, group, worst));
+        });
     }
 
     /** What a pack's goals are added to, so a goal a group brings can be wrapped on the way in. */
@@ -3870,31 +3777,6 @@ public class AddonEntity extends PathfinderMob
     }
 
     /**
-     * Sends the drawing side the facts about this entity that never change while it lives.
-     *
-     * A pack's render controllers ask what the entity is as freely as they ask what it is doing:
-     * which families it belongs to, whether it can climb or swim, how long its fuse burns. All of
-     * that is in the behaviour pack, which the client may not have, so it is sent rather than read.
-     */
-    private void publishWhatItIs() {
-        for (com.google.gson.JsonElement family : at.ioexception.mcaddon.util.Json.list(
-            componentBody("minecraft:type_family"), "family")) {
-            if (family.isJsonPrimitive()) setValue("family." + family.getAsString(), true);
-        }
-
-        // `minecraft:area_attack` is the whole of hurting whatever stands against the entity, so
-        // declaring it is what makes the entity able to damage the mobs around it.
-        if (declares("minecraft:area_attack")) setValue("can_damage_nearby_mobs", true);
-
-        // `minecraft:walk_animation_speed` scales how fast a pack's own walk animation runs, which
-        // its controllers read back off the entity's speed, so the number goes with the speed.
-        if (declares("minecraft:walk_animation_speed")) {
-            setValue("walk_animation_speed",
-                number(definition, "minecraft:walk_animation_speed", "value", 1));
-        }
-    }
-
-    /**
      * Puts on whatever `minecraft:equipment` rolls, and sets how likely each piece is to drop.
      *
      * The component names a loot table rather than the items, so what the entity wears is decided
@@ -3902,7 +3784,7 @@ public class AddonEntity extends PathfinderMob
      * table handing out a helmet and a sword dresses the entity in both.
      */
     private void wearWhatThePackRolled() {
-        String table = liveText("minecraft:equipment", "table");
+        String table = components().text("minecraft:equipment", "table");
         if (table == null || !(level() instanceof net.minecraft.server.level.ServerLevel level)) return;
 
         Identifier named = AddonEntities.lootTable(getType(), table);
@@ -3912,8 +3794,7 @@ public class AddonEntity extends PathfinderMob
             if (rolled.isEmpty()) continue;
             setItemSlot(getEquipmentSlotForItem(rolled), rolled);
         }
-        for (com.google.gson.JsonElement element : at.ioexception.mcaddon.util.Json.list(
-            componentBody("minecraft:equipment"), "slot_drop_chance")) {
+        for (com.google.gson.JsonElement element : components().list("minecraft:equipment", "slot_drop_chance")) {
             if (!element.isJsonObject()) continue;
 
             com.google.gson.JsonObject entry = element.getAsJsonObject();
@@ -3961,7 +3842,7 @@ public class AddonEntity extends PathfinderMob
             "minecraft:movement.amphibious", "minecraft:movement.sway", "minecraft:movement.jump",
             "minecraft:movement.skip", "minecraft:movement.dolphin", "minecraft:movement.fly",
             "minecraft:movement.glide", "minecraft:movement.hover")) {
-            com.google.gson.JsonObject live = liveComponent(component);
+            com.google.gson.JsonObject live = components().live(component);
             if (live != null) return (float) Goals.number(live, "max_turn", DEFAULT_MAX_TURN);
         }
         return -1;
@@ -4102,10 +3983,10 @@ public class AddonEntity extends PathfinderMob
 
     /** `minecraft:group_size` is how many of its own kind a pack's entity can see around it. */
     private void countKin() {
-        if (!declares("minecraft:group_size")) return;
+        if (!components().has("minecraft:group_size")) return;
 
-        double radius = number(definition, "minecraft:group_size", "radius", 16);
-        Filter counted = Filter.parse(componentBody("minecraft:group_size").get("filters"));
+        double radius = components().number("minecraft:group_size", "radius", 16);
+        Filter counted = Filter.parse(components().live("minecraft:group_size").get("filters"));
         long kin = level().getEntitiesOfClass(net.minecraft.world.entity.LivingEntity.class,
                 getBoundingBox().inflate(radius)).stream()
             .filter(nearby -> nearby != this)
@@ -4122,14 +4003,14 @@ public class AddonEntity extends PathfinderMob
      * entity watches its neighbours instead, and only the tick a calm crowd turns angry counts.
      */
     private void noticeKinAnger() {
-        if (!declares("minecraft:on_friendly_anger")) return;
+        if (!components().has("minecraft:on_friendly_anger")) return;
 
         boolean angry = level().getEntitiesOfClass(AddonEntity.class, getBoundingBox().inflate(16))
             .stream()
             .anyMatch(kin -> kin != this && kin.getType() == getType() && kin.getTarget() != null);
         boolean rising = angry && !sawKinAngry;
         sawKinAngry = angry;
-        if (rising) fire(liveText("minecraft:on_friendly_anger", "event"));
+        if (rising) fire(components().text("minecraft:on_friendly_anger", "event"));
     }
 
     private boolean sawKinAngry;
@@ -4143,7 +4024,7 @@ public class AddonEntity extends PathfinderMob
      * projectile this entity fired itself is left alone, or a reflector would return its own shots.
      */
     private void reflectProjectiles() {
-        com.google.gson.JsonObject reflect = liveComponent("minecraft:reflect_projectiles");
+        com.google.gson.JsonObject reflect = components().live("minecraft:reflect_projectiles");
         if (reflect == null) return;
 
         java.util.Set<String> wanted = new java.util.LinkedHashSet<>();
@@ -4184,7 +4065,7 @@ public class AddonEntity extends PathfinderMob
      * pull, out of whatever is directly overhead, into the inventory the pack gave the entity.
      */
     private void drawFromHopper() {
-        if (!declaresNow("minecraft:item_hopper") || carried == null) return;
+        if (!components().has("minecraft:item_hopper") || carried == null) return;
         if (!(level().getBlockEntity(blockPosition().above())
             instanceof net.minecraft.world.Container above)) {
             return;
@@ -4226,6 +4107,7 @@ public class AddonEntity extends PathfinderMob
      * roll both ends fresh, and the roll happens once however the entity came to be.
      */
     void inherit(AddonEntity first, AddonEntity second) {
+        Genetics genetics = Genetics.tryFrom(components().live("minecraft:genetics"));
         if (genetics == null || rolledGenes) return;
 
         rolledGenes = true;
@@ -4242,7 +4124,7 @@ public class AddonEntity extends PathfinderMob
      * back, so an entity whose pack gave it no way to lie down keeps the company for good.
      */
     private void loseSleep() {
-        if (!declares("minecraft:insomnia")) return;
+        if (!components().has("minecraft:insomnia")) return;
         if (!(level() instanceof net.minecraft.server.level.ServerLevel level)) return;
 
         long now = Platform.dayTime(level);
@@ -4252,7 +4134,7 @@ public class AddonEntity extends PathfinderMob
         }
 
         long night = now % 24000L;
-        double allowed = number(definition, "minecraft:insomnia", "days_until_insomnia", 3);
+        double allowed = components().number("minecraft:insomnia", "days_until_insomnia", 3);
         if (night < 13000L || night >= 23000L) return;
         if (now / 24000L - lastRestedDay < allowed || random.nextInt(PHANTOM_CHANCE) != 0) return;
 
@@ -4292,7 +4174,7 @@ public class AddonEntity extends PathfinderMob
      * alone, or a crowd would spend its time riding itself.
      */
     private void climbAboard() {
-        if (!declares("minecraft:wants_jockey") || isPassenger()) return;
+        if (!components().has("minecraft:wants_jockey") || isPassenger()) return;
 
         for (net.minecraft.world.entity.Mob mount : level().getEntitiesOfClass(
             net.minecraft.world.entity.Mob.class, getBoundingBox().inflate(JOCKEY_RANGE))) {
@@ -4313,7 +4195,7 @@ public class AddonEntity extends PathfinderMob
      * what a player sees of `minecraft:can_join_raid`.
      */
     private void joinTheRaid() {
-        if (!declares("minecraft:can_join_raid") || getTarget() != null) return;
+        if (!components().has("minecraft:can_join_raid") || getTarget() != null) return;
         if (!(level() instanceof net.minecraft.server.level.ServerLevel level)) return;
 
         net.minecraft.core.BlockPos centre = Platform.raidCentre(level, blockPosition());
@@ -4333,14 +4215,14 @@ public class AddonEntity extends PathfinderMob
      * it. The component is a pack saying this entity brings a raid with it.
      */
     private void callARaid() {
-        if (!declares("minecraft:raid_trigger")) return;
+        if (!components().has("minecraft:raid_trigger")) return;
         if (!(level() instanceof net.minecraft.server.level.ServerLevel level)) return;
 
         Player nearest = level.getNearestPlayer(this, RAID_TRIGGER_RANGE);
         if (nearest == null || Platform.hasEffect(nearest, BAD_OMEN)) return;
 
         Platform.addEffect(nearest, BAD_OMEN, BAD_OMEN_TICKS, 0, false, true);
-        fire(Goals.event(componentBody("minecraft:raid_trigger"), "triggered_event"));
+        fire(Goals.event(components().live("minecraft:raid_trigger"), "triggered_event"));
     }
 
     /** How far the entity reaches for somebody to hand the omen to. */
@@ -4361,8 +4243,8 @@ public class AddonEntity extends PathfinderMob
      * `minecraft:vibration_listener` publishes how long ago it was for the pack to draw.
      */
     private void listenForVibrations() {
-        boolean listens = declaresNow("minecraft:vibration_listener");
-        boolean remembers = declaresNow("minecraft:suspect_tracking");
+        boolean listens = components().has("minecraft:vibration_listener");
+        boolean remembers = components().has("minecraft:suspect_tracking");
         if (!listens && !remembers) return;
 
         net.minecraft.world.entity.LivingEntity heard = level().getEntitiesOfClass(
@@ -4397,7 +4279,7 @@ public class AddonEntity extends PathfinderMob
      * range, which is the distance every other component on a Bedrock entity measures sight by.
      */
     private void rememberSomethingNearby() {
-        if (memories == null || !declares("minecraft:memory_sensor.in_range_of_entity")) return;
+        if (memories == null || !components().has("minecraft:memory_sensor.in_range_of_entity")) return;
 
         double range = getAttributeValue(Attributes.FOLLOW_RANGE);
         level().getEntitiesOfClass(net.minecraft.world.entity.LivingEntity.class,
@@ -4425,7 +4307,7 @@ public class AddonEntity extends PathfinderMob
         net.minecraft.world.phys.AABB earshot = net.minecraft.world.phys.AABB.ofSize(where,
             GAME_EVENT_EARSHOT, GAME_EVENT_EARSHOT, GAME_EVENT_EARSHOT);
         for (AddonEntity heard : level.getEntitiesOfClass(AddonEntity.class, earshot)) {
-            if (heard.memories != null && heard.declares("minecraft:memory_sensor.game_event")) {
+            if (heard.memories != null && heard.components().has("minecraft:memory_sensor.game_event")) {
                 heard.memories.remember(net.minecraft.core.BlockPos.containing(where),
                     heard.tickCount);
             }
@@ -4546,7 +4428,7 @@ public class AddonEntity extends PathfinderMob
      * published as `query.heartbeat_interval` each time it is worked out.
      */
     private void beat() {
-        com.google.gson.JsonObject heartbeat = liveComponent("minecraft:heartbeat");
+        com.google.gson.JsonObject heartbeat = components().live("minecraft:heartbeat");
         if (heartbeat == null || tickCount < nextBeat) return;
 
         com.google.gson.JsonElement written = heartbeat.get("interval");
@@ -4566,9 +4448,9 @@ public class AddonEntity extends PathfinderMob
 
     /** `minecraft:ground_offset` is how far above the ground the entity is meant to sit. */
     private void hover() {
-        if (!declares("minecraft:ground_offset") || !onGround()) return;
+        if (!components().has("minecraft:ground_offset") || !onGround()) return;
 
-        double offset = number(definition, "minecraft:ground_offset", "value", 0);
+        double offset = components().number("minecraft:ground_offset", "value", 0);
         if (offset <= 0) return;
 
         setPos(getX(), getY() + offset, getZ());
@@ -4581,13 +4463,12 @@ public class AddonEntity extends PathfinderMob
      * is remembered between ticks is which of them the entity was in last.
      */
     private void noticeTheBlockItIsIn() {
-        if (!declares("minecraft:inside_block_notifier")) return;
+        if (!components().has("minecraft:inside_block_notifier")) return;
 
         String inside = AddonBlocks.identifierOf(level().getBlockState(blockPosition()));
         if (inside.equals(lastBlockInside)) return;
 
-        for (com.google.gson.JsonElement element : at.ioexception.mcaddon.util.Json.list(
-            componentBody("minecraft:inside_block_notifier"), "block_list")) {
+        for (com.google.gson.JsonElement element : components().list("minecraft:inside_block_notifier", "block_list")) {
             if (!element.isJsonObject()) continue;
 
             com.google.gson.JsonObject entry = element.getAsJsonObject();
@@ -4615,7 +4496,7 @@ public class AddonEntity extends PathfinderMob
             return;
         }
 
-        com.google.gson.JsonObject hunt = killer.liveComponent("minecraft:celebrate_hunt");
+        com.google.gson.JsonObject hunt = killer.components().live("minecraft:celebrate_hunt");
         if (!Goals.flag(hunt, "broadcast", true)) return;
 
         double radius = Goals.number(hunt, "radius", 16);
@@ -4626,7 +4507,7 @@ public class AddonEntity extends PathfinderMob
 
     /** Starts celebrating a kill its `celebration_targets` count, and answers whether it did. */
     private boolean celebrateTheHunt(net.minecraft.world.entity.LivingEntity quarry) {
-        com.google.gson.JsonObject hunt = liveComponent("minecraft:celebrate_hunt");
+        com.google.gson.JsonObject hunt = components().live("minecraft:celebrate_hunt");
         if (hunt == null || quarry == this) return false;
 
         Filter celebrated = Filter.parse(hunt.get("celebration_targets"));
@@ -4648,7 +4529,7 @@ public class AddonEntity extends PathfinderMob
         }
         if (tickCount % Goals.TICKS_PER_SECOND != 0) return;
 
-        playSound(sound(liveText("minecraft:celebrate_hunt", "celebrate_sound"),
+        playSound(sound(components().text("minecraft:celebrate_hunt", "celebrate_sound"),
             SoundEvents.VILLAGER_CELEBRATE), getSoundVolume(), getVoicePitch());
     }
 
@@ -4675,13 +4556,12 @@ public class AddonEntity extends PathfinderMob
 
     /** Fires whatever this entity's sensor names for the block that was broken, if it is in range. */
     private void noticeBrokenBlock(net.minecraft.core.BlockPos broken, String name) {
-        if (definition == null || !declares("minecraft:block_sensor")) return;
+        if (!components().has("minecraft:block_sensor")) return;
 
-        double radius = number(definition, "minecraft:block_sensor", "sensor_radius", 16);
+        double radius = components().number("minecraft:block_sensor", "sensor_radius", 16);
         if (blockPosition().distSqr(broken) > radius * radius) return;
 
-        for (com.google.gson.JsonElement element : at.ioexception.mcaddon.util.Json.list(
-            componentBody("minecraft:block_sensor"), "on_break")) {
+        for (com.google.gson.JsonElement element : components().list("minecraft:block_sensor", "on_break")) {
             if (!element.isJsonObject()) continue;
 
             com.google.gson.JsonObject entry = element.getAsJsonObject();
@@ -4723,10 +4603,9 @@ public class AddonEntity extends PathfinderMob
      * so the slots the pack listed are compared against what was in them last tick instead.
      */
     private void noticeEquipmentChanging() {
-        if (!declares("minecraft:on_equipment_changed")) return;
+        if (!components().has("minecraft:on_equipment_changed")) return;
 
-        for (com.google.gson.JsonElement element : at.ioexception.mcaddon.util.Json.list(
-            componentBody("minecraft:on_equipment_changed"), "slots")) {
+        for (com.google.gson.JsonElement element : components().list("minecraft:on_equipment_changed", "slots")) {
             if (!element.isJsonObject()) continue;
 
             com.google.gson.JsonObject slot = element.getAsJsonObject();
@@ -4775,7 +4654,7 @@ public class AddonEntity extends PathfinderMob
         boolean alight = getRemainingFireTicks() > 0;
         boolean caught = alight && !wasAlight;
         wasAlight = alight;
-        if (caught) fire(liveText("minecraft:on_ignite", "event"));
+        if (caught) fire(components().text("minecraft:on_ignite", "event"));
     }
 
     private boolean wasAlight;
@@ -4792,7 +4671,7 @@ public class AddonEntity extends PathfinderMob
         if (grounded == wasOnGround) return;
 
         wasOnGround = grounded;
-        fire(liveText(grounded ? "minecraft:on_start_landing" : "minecraft:on_start_takeoff", "event"));
+        fire(components().text(grounded ? "minecraft:on_start_landing" : "minecraft:on_start_takeoff", "event"));
     }
 
     /**
@@ -4802,17 +4681,17 @@ public class AddonEntity extends PathfinderMob
      * attribute is moved as the entity enters and leaves, and put back on land.
      */
     private void swimAtItsOwnSpeed() {
-        if (!declaresNow("minecraft:lava_movement") && !declaresNow("minecraft:underwater_movement")
-            && !declaresNow("minecraft:water_movement")) {
+        if (!components().has("minecraft:lava_movement") && !components().has("minecraft:underwater_movement")
+            && !components().has("minecraft:water_movement")) {
             return;
         }
 
         String component = null;
-        if (isInLava() && declaresNow("minecraft:lava_movement")) {
+        if (isInLava() && components().has("minecraft:lava_movement")) {
             component = "minecraft:lava_movement";
-        } else if (isInWater() && declaresNow("minecraft:underwater_movement")) {
+        } else if (isInWater() && components().has("minecraft:underwater_movement")) {
             component = "minecraft:underwater_movement";
-        } else if (isInWater() && declaresNow("minecraft:water_movement")) {
+        } else if (isInWater() && components().has("minecraft:water_movement")) {
             component = "minecraft:water_movement";
         }
 
@@ -4820,8 +4699,8 @@ public class AddonEntity extends PathfinderMob
             getAttribute(Attributes.MOVEMENT_SPEED);
         if (speed == null) return;
 
-        double onLand = liveNumber("minecraft:movement", "value", definition.movementSpeed());
-        double wanted = component == null ? onLand : liveNumber(component, "value", onLand);
+        double onLand = components().number("minecraft:movement", "value", definition.movementSpeed());
+        double wanted = component == null ? onLand : components().number(component, "value", onLand);
         if (speed.getBaseValue() != wanted) speed.setBaseValue(wanted);
     }
 
@@ -4833,11 +4712,11 @@ public class AddonEntity extends PathfinderMob
      * a mob going sideways is applied upwards too.
      */
     private void dragThroughAir() {
-        boolean uniform = declaresNow("minecraft:uses_uniform_air_drag");
-        if (!declaresNow("minecraft:air_drag_modifier") && !uniform) return;
+        boolean uniform = components().has("minecraft:uses_uniform_air_drag");
+        if (!components().has("minecraft:air_drag_modifier") && !uniform) return;
         if (onGround()) return;
 
-        double kept = liveNumber("minecraft:air_drag_modifier", "value", 1);
+        double kept = components().number("minecraft:air_drag_modifier", "value", 1);
         setDeltaMovement(getDeltaMovement().multiply(kept, uniform ? kept * AIR_DRAG : 1, kept));
     }
 
@@ -4852,9 +4731,9 @@ public class AddonEntity extends PathfinderMob
      * sooner than the ground alone would stop it, and below one it slides further.
      */
     private void rubAlongTheGround() {
-        if (!declaresNow("minecraft:friction_modifier") || !onGround()) return;
+        if (!components().has("minecraft:friction_modifier") || !onGround()) return;
 
-        double modifier = liveNumber("minecraft:friction_modifier", "value", 1);
+        double modifier = components().number("minecraft:friction_modifier", "value", 1);
         if (modifier == 1 || modifier < 0) return;
 
         double kept = Math.max(0, Math.min(1, 1 - (modifier - 1) * FRICTION_PER_STEP));
@@ -4872,7 +4751,7 @@ public class AddonEntity extends PathfinderMob
      * put back by correcting each step by the difference between the two.
      */
     private void slideTheOldWay() {
-        if (!declares("minecraft:uses_legacy_friction") || !onGround()) return;
+        if (!components().has("minecraft:uses_legacy_friction") || !onGround()) return;
 
         float ground = level().getBlockState(blockPosition().below()).getBlock().getFriction();
         if (ground <= 0 || ground == LEGACY_FRICTION) return;
@@ -4892,15 +4771,15 @@ public class AddonEntity extends PathfinderMob
      * pulls against it and the ceiling is where the entity stops climbing.
      */
     private void floatUpwards() {
-        if (!declares("minecraft:balloon")) return;
+        if (!components().has("minecraft:balloon")) return;
 
-        double ceiling = number(definition, "minecraft:balloon", "max_height", 0);
+        double ceiling = components().number("minecraft:balloon", "max_height", 0);
         if (ceiling > 0 && getY() >= ceiling) {
             setDeltaMovement(getDeltaMovement().x, 0, getDeltaMovement().z);
             return;
         }
 
-        double mass = Math.max(0.01, number(definition, "minecraft:balloon", "mass", 1));
+        double mass = Math.max(0.01, components().number("minecraft:balloon", "mass", 1));
         setDeltaMovement(getDeltaMovement().add(0, BALLOON_LIFT / mass, 0));
         fallDistance = 0;
     }
@@ -4917,13 +4796,13 @@ public class AddonEntity extends PathfinderMob
     @Override
     protected float getJumpPower() {
         if (definition == null) return super.getJumpPower();
-        if (declaresNow("minecraft:can_power_jump")) {
+        if (components().has("minecraft:can_power_jump")) {
             return (float) getAttributeValue(Attributes.JUMP_STRENGTH) * getBlockJumpFactor() + getJumpBoostPower();
         }
 
         // `jump_power` is the jump's starting speed in blocks a tick, the 0.42 Java jumps every mob
         // at unless the pack says otherwise.
-        com.google.gson.JsonObject jump = liveComponent("minecraft:jump.static");
+        com.google.gson.JsonObject jump = components().live("minecraft:jump.static");
         if (jump == null || !jump.has("jump_power")) return super.getJumpPower();
         return (float) Goals.number(jump, "jump_power", JAVA_JUMP) * getBlockJumpFactor() + getJumpBoostPower();
     }
@@ -4939,14 +4818,14 @@ public class AddonEntity extends PathfinderMob
      * own controllers read back, so the share is published as it changes.
      */
     private void peek() {
-        if (!declares("minecraft:peek")) return;
+        if (!components().has("minecraft:peek")) return;
 
         boolean open = getTarget() != null;
         if (open == peeking) return;
 
         peeking = open;
         setValue("peek_amount", open ? 1d : 0d);
-        com.google.gson.JsonObject body = componentBody("minecraft:peek");
+        com.google.gson.JsonObject body = components().live("minecraft:peek");
         String opening = Goals.event(body, "on_target_open");
         fire(open ? (opening == null ? Goals.event(body, "on_open") : opening)
             : Goals.event(body, "on_close"));
@@ -4956,7 +4835,7 @@ public class AddonEntity extends PathfinderMob
 
     /** A pack's controllers read a paid bribe back as `q.is_bribed`, for as long as it lasts. */
     private void wearOffBribe() {
-        if (!declares("minecraft:bribeable")) return;
+        if (!components().has("minecraft:bribeable")) return;
 
         boolean bribed = bribedUntilTick > tickCount;
         if (bribed != Boolean.TRUE.equals(value("is_bribed"))) setValue("is_bribed", bribed);
@@ -4969,9 +4848,9 @@ public class AddonEntity extends PathfinderMob
      * the ground, so an entity whose pack asked for it raises its own while it is climbing.
      */
     private void beatTheAir() {
-        if (!declaresNow("minecraft:game_event_movement_tracking") || onGround()) return;
+        if (!components().has("minecraft:game_event_movement_tracking") || onGround()) return;
         if (tickCount % FLAP_INTERVAL != 0 || getDeltaMovement().y <= 0) return;
-        if (!Goals.flag(liveComponent("minecraft:game_event_movement_tracking"), "emit_flap", false)) {
+        if (!components().flag("minecraft:game_event_movement_tracking", "emit_flap", false)) {
             return;
         }
 
@@ -4990,8 +4869,8 @@ public class AddonEntity extends PathfinderMob
      * number is read against that and a hop is scaled by what it asked for.
      */
     final void hop(double speed) {
-        com.google.gson.JsonObject dynamic = declares("minecraft:jump.dynamic")
-            ? componentBody("minecraft:jump.dynamic") : null;
+        com.google.gson.JsonObject dynamic = components().has("minecraft:jump.dynamic")
+            ? components().live("minecraft:jump.dynamic") : null;
         if (dynamic == null) {
             Goals.hop(this, speed);
             return;
@@ -5008,7 +4887,7 @@ public class AddonEntity extends PathfinderMob
 
     /** `minecraft:rotation_axis_aligned` keeps the entity square to the world rather than turning freely. */
     private void faceTheGrid() {
-        if (!declaresNow("minecraft:rotation_axis_aligned")) return;
+        if (!components().has("minecraft:rotation_axis_aligned")) return;
 
         float square = Math.round(getYRot() / 90f) * 90f;
         setYRot(square);
@@ -5021,7 +4900,7 @@ public class AddonEntity extends PathfinderMob
      * entity rolled `loner_chance` the first time it flocked and keeps to itself.
      */
     private void flock() {
-        Flocking flocking = Flocking.tryFrom(liveComponent("minecraft:flocking"));
+        Flocking flocking = Flocking.tryFrom(components().live("minecraft:flocking"));
         if (flocking == null) return;
 
         if (loner == null) loner = flocking.rollsLoner(random);
@@ -5039,7 +4918,7 @@ public class AddonEntity extends PathfinderMob
      * a carrot on a stick does in Java as well.
      */
     private void beBoosted() {
-        if (!declares("minecraft:boostable")) return;
+        if (!components().has("minecraft:boostable")) return;
 
         boolean boosted = boostedUntilTick > tickCount;
         if (boosted != boosting) {
@@ -5047,18 +4926,17 @@ public class AddonEntity extends PathfinderMob
             // The speed itself rather than the movement it produced: scaling a velocity that the
             // next tick builds on again makes a mount that never stops getting faster.
             Platform.scaleSpeed(this, boosted
-                ? number(definition, "minecraft:boostable", "speed_multiplier", 1.35) : 1);
+                ? components().number("minecraft:boostable", "speed_multiplier", 1.35) : 1);
         }
         if (boosted) return;
         if (!(getControllingPassenger() instanceof Player rider)) return;
 
-        for (com.google.gson.JsonElement element : at.ioexception.mcaddon.util.Json.list(
-            componentBody("minecraft:boostable"), "boost_items")) {
+        for (com.google.gson.JsonElement element : components().list("minecraft:boostable", "boost_items")) {
             if (!element.isJsonObject()) continue;
             if (!spendBoost(rider, element.getAsJsonObject())) continue;
 
             boostedUntilTick = tickCount
-                + (int) (number(definition, "minecraft:boostable", "duration", 3)
+                + (int) (components().number("minecraft:boostable", "duration", 3)
                     * Goals.TICKS_PER_SECOND);
             return;
         }
@@ -5100,7 +4978,7 @@ public class AddonEntity extends PathfinderMob
     @Override
     public void gameEvent(net.minecraft.core.Holder<net.minecraft.world.level.gameevent.GameEvent> event,
         net.minecraft.world.entity.Entity cause) {
-        if (definition != null && declares("minecraft:vibration_damper")) return;
+        if (components().has("minecraft:vibration_damper")) return;
         if (definition != null && !raisesMovement(Platform.movementEvent(event))) return;
 
         super.gameEvent(event, cause);
@@ -5109,7 +4987,7 @@ public class AddonEntity extends PathfinderMob
     /*@Override
     public void gameEvent(net.minecraft.world.level.gameevent.GameEvent event,
         net.minecraft.world.entity.Entity cause) {
-        if (definition != null && declares("minecraft:vibration_damper")) return;
+        if (components().has("minecraft:vibration_damper")) return;
         if (definition != null && !raisesMovement(Platform.movementEvent(event))) return;
 
         super.gameEvent(event, cause);
@@ -5125,7 +5003,7 @@ public class AddonEntity extends PathfinderMob
      */
     private boolean raisesMovement(String switched) {
         com.google.gson.JsonObject tracking = switched == null
-            ? null : liveComponent("minecraft:game_event_movement_tracking");
+            ? null : components().live("minecraft:game_event_movement_tracking");
         if (tracking == null) return true;
 
         return switch (switched) {
@@ -5143,17 +5021,17 @@ public class AddonEntity extends PathfinderMob
      */
     @Override
     protected float nextStep() {
-        if (definition == null || !declares("minecraft:movement_sound_distance_offset")) {
+        if (!components().has("minecraft:movement_sound_distance_offset")) {
             return super.nextStep();
         }
 
-        return moveDist + (float) number(definition,
+        return moveDist + (float) components().number(
             "minecraft:movement_sound_distance_offset", "value", 1);
     }
 
     /** `minecraft:rotation_locked_to_vehicle` keeps a rider facing wherever it is being carried. */
     private void faceTheVehicle() {
-        if (!declares("minecraft:rotation_locked_to_vehicle") || getVehicle() == null) return;
+        if (!components().has("minecraft:rotation_locked_to_vehicle") || getVehicle() == null) return;
 
         float yaw = getVehicle().getYRot();
         setYRot(yaw);
@@ -5171,7 +5049,7 @@ public class AddonEntity extends PathfinderMob
      * not spawned at all.
      */
     private void addRider() {
-        com.google.gson.JsonObject component = liveComponent("minecraft:addrider");
+        com.google.gson.JsonObject component = components().live("minecraft:addrider");
         if (component == null || carriesRider) return;
         if (!(level() instanceof net.minecraft.server.level.ServerLevel level)) return;
 
@@ -5221,24 +5099,24 @@ public class AddonEntity extends PathfinderMob
      * which matters when the entry also carries effects.
      */
     private boolean healed(Player player, InteractionHand hand) {
-        if (!declares("minecraft:healable")) return false;
+        if (!components().has("minecraft:healable")) return false;
 
         ItemStack held = player.getItemInHand(hand);
-        boolean forced = number(definition, "minecraft:healable", "force_use", 0) != 0;
+        boolean forced = components().number("minecraft:healable", "force_use", 0) != 0;
         if (held.isEmpty() || (!forced && getHealth() >= getMaxHealth())) return false;
-        if (!Filter.parse(componentBody("minecraft:healable").get("filters"))
+        if (!Filter.parse(components().live("minecraft:healable").get("filters"))
             .matches(new Filter.Context(this, player, null, ServerHooks.state()))) {
             return false;
         }
 
         String id = AddonItems.identifierOf(held.getItem());
         for (com.google.gson.JsonElement element
-            : at.ioexception.mcaddon.util.Json.list(componentBody("minecraft:healable"), "items")) {
+            : components().list("minecraft:healable", "items")) {
             if (!element.isJsonObject()) continue;
             com.google.gson.JsonObject food = element.getAsJsonObject();
             if (!names(at.ioexception.mcaddon.util.Json.text(food, "item", null), id)) continue;
 
-            heal(food.has("heal_amount") ? food.get("heal_amount").getAsFloat() : 1);
+            heal((float) ServerEntityDefinition.number(food, "heal_amount", 1));
             if (!player.getAbilities().instabuild) held.shrink(1);
             return true;
         }
@@ -5258,7 +5136,7 @@ public class AddonEntity extends PathfinderMob
         if (held.isEmpty()) return false;
 
         String id = AddonItems.identifierOf(held.getItem());
-        com.google.gson.JsonObject tameable = liveComponent("minecraft:tameable");
+        com.google.gson.JsonObject tameable = components().live("minecraft:tameable");
         if (foodOf(tameable, "tame_items", id)) {
             if (!player.getAbilities().instabuild) held.shrink(1);
             if (random.nextDouble() < Goals.number(tameable, "probability", 1)) {
@@ -5267,7 +5145,7 @@ public class AddonEntity extends PathfinderMob
             return true;
         }
 
-        com.google.gson.JsonObject trusting = liveComponent("minecraft:trusting");
+        com.google.gson.JsonObject trusting = components().live("minecraft:trusting");
         if (foodOf(trusting, "trust_items", id)) {
             if (!player.getAbilities().instabuild) held.shrink(1);
             if (random.nextDouble() < Goals.number(trusting, "probability", 1)) {
@@ -5288,7 +5166,7 @@ public class AddonEntity extends PathfinderMob
      * one of `auto_reject_items` makes the entity mad, which a pack hears as its `mad` sound.
      */
     private boolean tempered(Player player, ItemStack held, String id) {
-        com.google.gson.JsonObject mount = liveComponent("minecraft:tamemount");
+        com.google.gson.JsonObject mount = components().live("minecraft:tamemount");
         if (mount == null || ownerUuid() != null) return false;
 
         if (foodOf(mount, "auto_reject_items", id)) {
@@ -5314,7 +5192,7 @@ public class AddonEntity extends PathfinderMob
      * `attempt_temper_mod`. Java's horse makes the same roll with the same numbers.
      */
     public boolean brokenInBy(Player rider) {
-        com.google.gson.JsonObject mount = liveComponent("minecraft:tamemount");
+        com.google.gson.JsonObject mount = components().live("minecraft:tamemount");
         if (mount == null || ownerUuid() != null) return false;
 
         int ceiling = (int) Goals.number(mount, "max_temper", 100);
@@ -5334,7 +5212,7 @@ public class AddonEntity extends PathfinderMob
         Object kept = ServerHooks.state().property(getUUID(), "temper");
         if (kept instanceof Number number) return number.intValue();
 
-        com.google.gson.JsonObject mount = liveComponent("minecraft:tamemount");
+        com.google.gson.JsonObject mount = components().live("minecraft:tamemount");
         int low = (int) Goals.number(mount, "min_temper", 0);
         int starting = Goals.between(random, low, Math.max(low, (int) Goals.number(mount, "max_temper", 100)));
         setTemper(starting);
@@ -5364,7 +5242,7 @@ public class AddonEntity extends PathfinderMob
 
     /** The event named under one of a component's own `*_event` objects, or null when it names none. */
     private String namedEvent(String component, String key) {
-        com.google.gson.JsonObject body = liveComponent(component);
+        com.google.gson.JsonObject body = components().live(component);
         com.google.gson.JsonObject wrapper = body == null ? null : body.getAsJsonObject(key);
         return wrapper == null ? null : at.ioexception.mcaddon.util.Json.text(wrapper, "event", null);
     }
@@ -5376,14 +5254,14 @@ public class AddonEntity extends PathfinderMob
      * piece of armour on something Java would not otherwise let a player dress.
      */
     private boolean equippedBy(Player player, InteractionHand hand) {
-        if (!declares("minecraft:equippable")) return false;
+        if (!components().has("minecraft:equippable")) return false;
 
         ItemStack held = player.getItemInHand(hand);
         if (held.isEmpty()) return false;
 
         String id = AddonItems.identifierOf(held.getItem());
         java.util.List<com.google.gson.JsonElement> slots =
-            at.ioexception.mcaddon.util.Json.list(componentBody("minecraft:equippable"), "slots");
+            components().list("minecraft:equippable", "slots");
         for (int index = 0; index < slots.size(); index++) {
             if (!slots.get(index).isJsonObject()) continue;
             com.google.gson.JsonObject slot = slots.get(index).getAsJsonObject();
@@ -5405,12 +5283,12 @@ public class AddonEntity extends PathfinderMob
      * means; without one the game puts it on the chest, the same as Bedrock's own older worlds.
      */
     private net.minecraft.world.entity.EquipmentSlot slotFor(ItemStack held, int index) {
-        if (index != 1 || !declares("minecraft:entity_armor_equipment_slot_mapping")) {
+        if (index != 1 || !components().has("minecraft:entity_armor_equipment_slot_mapping")) {
             return getEquipmentSlotForItem(held);
         }
 
         net.minecraft.world.entity.EquipmentSlot mapped =
-            equipmentSlot(liveText("minecraft:entity_armor_equipment_slot_mapping", "slot"));
+            equipmentSlot(components().text("minecraft:entity_armor_equipment_slot_mapping", "slot"));
         return mapped == null ? net.minecraft.world.entity.EquipmentSlot.CHEST : mapped;
     }
 
@@ -5421,14 +5299,14 @@ public class AddonEntity extends PathfinderMob
      * its event decides what that was worth.
      */
     private boolean givenTo(Player player, InteractionHand hand) {
-        if (!declares("minecraft:giveable")) return false;
+        if (!components().has("minecraft:giveable")) return false;
 
         ItemStack held = player.getItemInHand(hand);
         if (held.isEmpty()) return false;
 
         String id = AddonItems.identifierOf(held.getItem());
         for (com.google.gson.JsonElement element
-            : at.ioexception.mcaddon.util.Json.list(componentBody("minecraft:giveable"), "triggers")) {
+            : components().list("minecraft:giveable", "triggers")) {
             if (!element.isJsonObject()) continue;
             com.google.gson.JsonObject trigger = element.getAsJsonObject();
 
@@ -5446,7 +5324,7 @@ public class AddonEntity extends PathfinderMob
 
     /** `minecraft:sittable` is an entity a player sits down and stands up again by clicking it. */
     private boolean satDown(Player player) {
-        if (!declaresNow("minecraft:sittable")
+        if (!components().has("minecraft:sittable")
             || !player.getItemInHand(InteractionHand.MAIN_HAND).isEmpty()) {
             return false;
         }
@@ -5488,21 +5366,21 @@ public class AddonEntity extends PathfinderMob
      * the two ends of what Java otherwise eases between.
      */
     private void holdBody() {
-        if (declaresNow("minecraft:body_rotation_blocked")) {
+        if (components().has("minecraft:body_rotation_blocked")) {
             setYBodyRot(yBodyRotO);
-        } else if (declaresNow("minecraft:body_rotation_always_follows_head")) {
+        } else if (components().has("minecraft:body_rotation_always_follows_head")) {
             setYBodyRot(getYHeadRot());
         }
     }
 
     /** Throws the entity back up off the ground by as much as `minecraft:bounciness` asks. */
     private void bounce() {
-        if (!declaresNow("minecraft:bounciness") || !onGround()) return;
+        if (!components().has("minecraft:bounciness") || !onGround()) return;
 
         double fell = -getDeltaMovement().y;
         if (fell <= 0.1) return;
 
-        double kept = liveNumber("minecraft:bounciness", "bounciness_value", 0.9);
+        double kept = components().number("minecraft:bounciness", "bounciness_value", 0.9);
         setDeltaMovement(getDeltaMovement().x, fell * kept, getDeltaMovement().z);
         fallDistance = 0;
     }
@@ -5524,7 +5402,7 @@ public class AddonEntity extends PathfinderMob
     private int dwellAt;
 
     private void dwell() {
-        Dwelling dwelling = Dwelling.tryFrom(liveComponent("minecraft:dweller"));
+        Dwelling dwelling = Dwelling.tryFrom(components().live("minecraft:dweller"));
         if (dwelling == null || tickCount < dwellAt) return;
 
         dwellAt = tickCount + dwelling.interval(getRandom());
@@ -5533,9 +5411,15 @@ public class AddonEntity extends PathfinderMob
 
     /** Shows a pack's boss its bar, to everybody inside the range the component named. */
     private void showBossBar() {
-        if (bossBar == null || !(level() instanceof net.minecraft.server.level.ServerLevel level)) return;
+        if (!(level() instanceof net.minecraft.server.level.ServerLevel level)) return;
+        if (!components().has("minecraft:boss")) {
+            if (bossBar != null) bossBar.removeAllPlayers();
+            return;
+        }
 
-        double range = number(definition, "minecraft:boss", "hud_range", 55);
+        if (bossBar == null) bossBar = Platform.bossBar(getDisplayName());
+        bossBar.setDarkenScreen(components().flag("minecraft:boss", "should_darken_sky", false));
+        double range = components().number("minecraft:boss", "hud_range", 55);
 
         java.util.List<net.minecraft.server.level.ServerPlayer> watching =
             level.getEntitiesOfClass(net.minecraft.server.level.ServerPlayer.class,
@@ -5567,7 +5451,7 @@ public class AddonEntity extends PathfinderMob
         lastHurtTick = tickCount;
         recordDisturbance(getLastHurtByMob(), lost);
         annoy(getLastHurtByMob());
-        if (Goals.flag(liveComponent("minecraft:angry"), "broadcast_anger_on_being_attacked", false)) {
+        if (components().flag("minecraft:angry", "broadcast_anger_on_being_attacked", false)) {
             broadcastAnger(getLastHurtByMob());
         }
         raise("minecraft:on_hurt", getLastHurtByMob());
@@ -5642,7 +5526,7 @@ public class AddonEntity extends PathfinderMob
 
     /** Runs the event a component names, against whoever brought it about. */
     private void raise(String component, net.minecraft.world.entity.Entity other) {
-        String event = liveText(component, "event");
+        String event = components().text(component, "event");
         if (event != null) EntityEvents.trigger(this, event, other, ServerHooks.state());
     }
 
@@ -5656,7 +5540,7 @@ public class AddonEntity extends PathfinderMob
      */
     @Override
     protected void tickDeath() {
-        if (definition == null || !declaresNow("minecraft:behavior.dragondeath")) {
+        if (!components().has("minecraft:behavior.dragondeath")) {
             super.tickDeath();
             return;
         }
@@ -5700,18 +5584,18 @@ public class AddonEntity extends PathfinderMob
             return;
         }
 
-        String event = liveText("minecraft:on_death", "event");
+        String event = components().text("minecraft:on_death", "event");
         if (event != null) EntityEvents.trigger(this, event, source.getEntity(), ServerHooks.state());
         // `broadcast_anger_when_dying` is yes unless the pack says otherwise, for a mob that spreads
         // its anger at all.
-        if (spreadsAnger() && Goals.flag(liveComponent("minecraft:angry"), "broadcast_anger_when_dying", true)
+        if (spreadsAnger() && components().flag("minecraft:angry", "broadcast_anger_when_dying", true)
             && source.getEntity() instanceof net.minecraft.world.entity.LivingEntity killer) {
             broadcastAnger(killer);
         }
 
         // What a mob was hauling belongs on the ground once it is dead, the same as a chest's does,
         // unless `private` says the inventory goes with it.
-        if (carried != null && !Goals.flag(liveComponent("minecraft:inventory"), "private", false)) {
+        if (carried != null && !components().flag("minecraft:inventory", "private", false)) {
             net.minecraft.world.Containers.dropContents(level, blockPosition(), carried);
         }
         spawnOnDeath(level);
@@ -5720,7 +5604,7 @@ public class AddonEntity extends PathfinderMob
 
     /** `minecraft:spawn_on_death` leaves another entity where this one fell. */
     private void spawnOnDeath(net.minecraft.server.level.ServerLevel level) {
-        String named = liveText("minecraft:spawn_on_death", "id");
+        String named = components().text("minecraft:spawn_on_death", "id");
         net.minecraft.world.entity.EntityType<?> type = named == null
             ? null : AddonEntities.typeOf(named);
         net.minecraft.world.entity.Entity born = type == null ? null : Platform.createMob(type, level);
@@ -5745,7 +5629,7 @@ public class AddonEntity extends PathfinderMob
     }
 
     private void explode(net.minecraft.server.level.ServerLevel level) {
-        com.google.gson.JsonObject explode = liveComponent("minecraft:explode");
+        com.google.gson.JsonObject explode = components().live("minecraft:explode");
         if (explode != null) new Blast(this, explode, level).goOff(level);
     }
 
@@ -5767,8 +5651,8 @@ public class AddonEntity extends PathfinderMob
         if (target == null && had != null) startAttackCooldown();
 
         String event = target != null
-            ? liveText("minecraft:on_target_acquired", "event")
-            : liveText("minecraft:on_target_escape", "event");
+            ? components().text("minecraft:on_target_acquired", "event")
+            : components().text("minecraft:on_target_escape", "event");
         if (event != null) {
             EntityEvents.trigger(this, event, target == null ? had : target, ServerHooks.state());
         }
@@ -5836,7 +5720,7 @@ public class AddonEntity extends PathfinderMob
     /** `minecraft:behavior.jump_to_block` shrinks the box by its `scale_factor` while the entity leaps. */
     private float jumpingScale() {
         return definition == null ? 1f
-            : (float) number(liveComponent("minecraft:behavior.jump_to_block"), "scale_factor", 0.7);
+            : (float) components().number("minecraft:behavior.jump_to_block", "scale_factor", 0.7);
     }
     //?} else {
     /*@Override
@@ -5857,7 +5741,7 @@ public class AddonEntity extends PathfinderMob
      */
     private net.minecraft.world.entity.EntityDimensions declaredBox() {
         com.google.gson.JsonObject box = definition == null
-            ? null : liveComponent("minecraft:collision_box");
+            ? null : components().live("minecraft:collision_box");
         if (box == null) return null;
 
         return net.minecraft.world.entity.EntityDimensions.scalable(
@@ -5878,21 +5762,22 @@ public class AddonEntity extends PathfinderMob
      */
     @Override
     public float getPickRadius() {
-        if (definition == null || !declares("minecraft:custom_hit_test")) return super.getPickRadius();
+        if (!components().has("minecraft:custom_hit_test")) return super.getPickRadius();
 
         double reach = 0;
         for (com.google.gson.JsonElement element
-            : at.ioexception.mcaddon.util.Json.list(componentBody("minecraft:custom_hit_test"),
-                "hitboxes")) {
+            : components().list("minecraft:custom_hit_test", "hitboxes")) {
             if (!element.isJsonObject()) continue;
 
             com.google.gson.JsonObject box = element.getAsJsonObject();
             java.util.List<com.google.gson.JsonElement> pivot = at.ioexception.mcaddon.util.Json.list(box, "pivot");
             double[] centre = {0, 1, 0};
-            for (int i = 0; i < Math.min(3, pivot.size()); i++) centre[i] = pivot.get(i).getAsDouble();
+            for (int i = 0; i < Math.min(3, pivot.size()); i++) {
+                centre[i] = ServerEntityDefinition.number(pivot.get(i), centre[i]);
+            }
 
-            double half = at.ioexception.mcaddon.util.Json.number(box, "width", 1) / 2;
-            double height = at.ioexception.mcaddon.util.Json.number(box, "height", 1);
+            double half = ServerEntityDefinition.number(box, "width", 1) / 2;
+            double height = ServerEntityDefinition.number(box, "height", 1);
             reach = Math.max(reach, Math.max(
                 Math.max(Math.abs(centre[0]), Math.abs(centre[2])) + half - getBbWidth() / 2,
                 Math.max(centre[1] + height / 2 - getBbHeight(), -(centre[1] - height / 2))));
@@ -5907,7 +5792,7 @@ public class AddonEntity extends PathfinderMob
      * pack's zombie behaves like the game's beside it.
      */
     private void burnInDaylight() {
-        if (!declaresNow("minecraft:burns_in_daylight") || isInWaterOrRain()) return;
+        if (!components().has("minecraft:burns_in_daylight") || isInWaterOrRain()) return;
         if (Platform.dayTime(level()) % 24000L >= 12000L) return;
         if (!level().canSeeSkyFromBelowWater(blockPosition())) return;
         if (!getItemBySlot(protectionSlot()).isEmpty()) return;
@@ -5921,7 +5806,7 @@ public class AddonEntity extends PathfinderMob
 
     /** The slot whose item keeps the sun off, which is the head unless `protection_slot` names another. */
     public net.minecraft.world.entity.EquipmentSlot protectionSlot() {
-        com.google.gson.JsonObject burning = liveComponent("minecraft:burns_in_daylight");
+        com.google.gson.JsonObject burning = components().live("minecraft:burns_in_daylight");
         net.minecraft.world.entity.EquipmentSlot named = burning != null && burning.has("protection_slot")
             ? equipmentSlot(Goals.text(burning, "protection_slot")) : null;
         return named == null ? net.minecraft.world.entity.EquipmentSlot.HEAD : named;
@@ -5934,25 +5819,25 @@ public class AddonEntity extends PathfinderMob
      * ones, and this runs on the sensor interval, so a gap shorter than that interval becomes it.
      */
     private void hurtOverTime() {
-        if (!declaresNow("minecraft:damage_over_time")
+        if (!components().has("minecraft:damage_over_time")
             || !(level() instanceof net.minecraft.server.level.ServerLevel level)) {
             return;
         }
 
-        double seconds = liveNumber("minecraft:damage_over_time", "time_between_hurt", 0);
+        double seconds = components().number("minecraft:damage_over_time", "time_between_hurt", 0);
         int interval = Math.max(Sensors.INTERVAL_TICKS,
             (int) Math.round(seconds * Goals.TICKS_PER_SECOND));
         if (tickCount % interval >= Sensors.INTERVAL_TICKS) return;
 
         Platform.hurt(this, level, damageSources().magic(),
-            (float) liveNumber("minecraft:damage_over_time", "damage_per_hurt", 1));
+            (float) components().number("minecraft:damage_over_time", "damage_per_hurt", 1));
     }
 
     /** Bedrock states the gap between idle sounds in seconds; Java counts it in ticks. */
     @Override
     public int getAmbientSoundInterval() {
         com.google.gson.JsonObject interval = definition == null
-            ? null : liveComponent("minecraft:ambient_sound_interval");
+            ? null : components().live("minecraft:ambient_sound_interval");
         if (interval == null) return super.getAmbientSoundInterval();
 
         // `value` is the shortest gap in seconds and `range` the most Bedrock adds to it at random,
@@ -5964,8 +5849,8 @@ public class AddonEntity extends PathfinderMob
 
     @Override
     protected float getSoundVolume() {
-        if (definition != null && declares("minecraft:sound_volume")) {
-            return (float) number(definition, "minecraft:sound_volume", "value", 1);
+        if (components().has("minecraft:sound_volume")) {
+            return (float) components().number("minecraft:sound_volume", "value", 1);
         }
         at.ioexception.mcaddon.bedrock.EntitySounds noises = AddonEntities.soundsOf(getType());
         String moment = momentBeingVoiced();
@@ -6011,9 +5896,9 @@ public class AddonEntity extends PathfinderMob
      * is how Mojang's own entities write a group that keeps an entity quiet.
      */
     private String chosenAmbientMoment() {
-        if (definition == null || declaresNow("minecraft:uses_legacy_ambient_sounds")) return null;
+        if (definition == null || components().has("minecraft:uses_legacy_ambient_sounds")) return null;
 
-        com.google.gson.JsonObject interval = liveComponent("minecraft:ambient_sound_interval");
+        com.google.gson.JsonObject interval = components().live("minecraft:ambient_sound_interval");
         if (interval == null) return null;
         for (com.google.gson.JsonElement entry : at.ioexception.mcaddon.util.Json.list(interval, "event_names")) {
             if (!entry.isJsonObject()) continue;
@@ -6072,7 +5957,7 @@ public class AddonEntity extends PathfinderMob
      * pack names no sound for falls back to the plain one.
      */
     private String ambientMoment() {
-        if (definition == null || !declaresNow("minecraft:uses_legacy_ambient_sounds")) {
+        if (!components().has("minecraft:uses_legacy_ambient_sounds")) {
             return "ambient";
         }
         if (isEyeInFluid(net.minecraft.tags.FluidTags.WATER)) return "ambient.in.water";
@@ -6133,14 +6018,14 @@ public class AddonEntity extends PathfinderMob
 
     @Override
     public boolean isAttackable() {
-        return (definition == null || !declares("minecraft:cannot_be_attacked")) && super.isAttackable();
+        return (!components().has("minecraft:cannot_be_attacked")) && super.isAttackable();
     }
 
     /** The tick of this entity's own age at which `minecraft:attack_cooldown` lets it hunt again. */
     private int huntingAllowedAt;
 
     private boolean coolingDown() {
-        if (definition == null || !declares("minecraft:attack_cooldown")) return false;
+        if (!components().has("minecraft:attack_cooldown")) return false;
         if (tickCount < huntingAllowedAt) return true;
         if (huntingAllowedAt <= 0) return false;
 
@@ -6156,9 +6041,9 @@ public class AddonEntity extends PathfinderMob
      * mob that gives up rather than turning straight to whoever is next.
      */
     private void startAttackCooldown() {
-        if (!declares("minecraft:attack_cooldown")) return;
+        if (!components().has("minecraft:attack_cooldown")) return;
 
-        com.google.gson.JsonObject component = componentBody("minecraft:attack_cooldown");
+        com.google.gson.JsonObject component = components().live("minecraft:attack_cooldown");
         huntingAllowedAt = tickCount + Goals.between(random,
             Goals.ticksLow(component, "attack_cooldown_time", 0),
             Goals.ticksHigh(component, "attack_cooldown_time", 1));
@@ -6174,13 +6059,13 @@ public class AddonEntity extends PathfinderMob
     public boolean canAttack(net.minecraft.world.entity.LivingEntity target) {
         // `filters` on `minecraft:angry` names who the entity leaves alone while angry, which is
         // how a piglin in a rage still spares the other piglins.
-        com.google.gson.JsonObject angry = definition == null ? null : liveComponent("minecraft:angry");
+        com.google.gson.JsonObject angry = components().live("minecraft:angry");
         if (angry != null && angry.has("filters") && !Goals.filter(angry, "filters")
             .matches(new Filter.Context(this, target, target, ServerHooks.state()))) {
             return false;
         }
-        if (definition != null && declares("minecraft:ignore_cannot_be_attacked")
-            && Filter.parse(componentBody("minecraft:ignore_cannot_be_attacked").get("filters"))
+        if (components().has("minecraft:ignore_cannot_be_attacked")
+            && Filter.parse(components().live("minecraft:ignore_cannot_be_attacked").get("filters"))
                 .matches(new Filter.Context(this, target, target, ServerHooks.state()))) {
             return true;
         }
@@ -6190,7 +6075,7 @@ public class AddonEntity extends PathfinderMob
     /** `minecraft:transient` marks an entity the world is not meant to hold on to. */
     @Override
     public boolean shouldBeSaved() {
-        return (definition == null || !declares("minecraft:transient")) && super.shouldBeSaved();
+        return (!components().has("minecraft:transient")) && super.shouldBeSaved();
     }
 
     /**
@@ -6214,12 +6099,12 @@ public class AddonEntity extends PathfinderMob
 
     /^* From 26.4 the game's own question is final, so the two ways an effect lands ask this first. ^/
     private boolean immuneTo(net.minecraft.world.effect.MobEffectInstance effect) {
-        com.google.gson.JsonObject component = liveComponent("minecraft:mob_effect_immunity");
+        com.google.gson.JsonObject component = components().live("minecraft:mob_effect_immunity");
         if (component == null) return false;
     *///?} else {
     @Override
     public boolean canBeAffected(net.minecraft.world.effect.MobEffectInstance effect) {
-        com.google.gson.JsonObject component = liveComponent("minecraft:mob_effect_immunity");
+        com.google.gson.JsonObject component = components().live("minecraft:mob_effect_immunity");
         if (component == null) return super.canBeAffected(effect);
     //?}
 
@@ -6249,7 +6134,7 @@ public class AddonEntity extends PathfinderMob
      */
     @Override
     public boolean fireImmune() {
-        return definition != null && declaresNow("minecraft:fire_immune") || super.fireImmune();
+        return components().has("minecraft:fire_immune") || super.fireImmune();
     }
 
     /**
@@ -6260,7 +6145,7 @@ public class AddonEntity extends PathfinderMob
      */
     @Override
     public boolean canFreeze() {
-        return !(definition != null && declaresNow("minecraft:freezing_immune")) && super.canFreeze();
+        return !components().has("minecraft:freezing_immune") && super.canFreeze();
     }
 
     /**
@@ -6287,7 +6172,7 @@ public class AddonEntity extends PathfinderMob
     *///?}
 
     private float coldScaled(net.minecraft.world.damagesource.DamageSource source, float amount) {
-        boolean vulnerable = definition != null && declaresNow("minecraft:freezing_vulnerable")
+        boolean vulnerable = components().has("minecraft:freezing_vulnerable")
             && source.is(net.minecraft.tags.DamageTypeTags.IS_FREEZING);
         return vulnerable ? amount * FREEZE_VULNERABILITY : amount;
     }
@@ -6297,7 +6182,7 @@ public class AddonEntity extends PathfinderMob
 
     /** Whether powder snow bears the entity's weight, which `minecraft:can_stand_on_powder_snow` says. */
     public boolean standsOnPowderSnow() {
-        return definition != null && declaresNow("minecraft:can_stand_on_powder_snow");
+        return components().has("minecraft:can_stand_on_powder_snow");
     }
 
     /**
@@ -6315,7 +6200,7 @@ public class AddonEntity extends PathfinderMob
 
     private boolean slowedNeverBy(net.minecraft.world.level.block.state.BlockState state) {
         com.google.gson.JsonObject immunity =
-            liveComponent("minecraft:block_movement_slowdown_immunity");
+            components().live("minecraft:block_movement_slowdown_immunity");
         if (immunity == null) return false;
 
         String id = BuiltInRegistries.BLOCK.getKey(state.getBlock()).toString();
@@ -6343,12 +6228,12 @@ public class AddonEntity extends PathfinderMob
     @Override
     public boolean isPushable() {
         if (definition == null) return super.isPushable();
-        if (declaresNow("minecraft:is_collidable")
-            && liveNumber("minecraft:is_collidable", "value", 1) == 0) {
+        if (components().has("minecraft:is_collidable")
+            && components().number("minecraft:is_collidable", "value", 1) == 0) {
             return false;
         }
-        return !declaresNow("minecraft:pushable")
-            || liveNumber("minecraft:pushable", "is_pushable", 1) != 0;
+        return !components().has("minecraft:pushable")
+            || components().number("minecraft:pushable", "is_pushable", 1) != 0;
     }
 
     /**
@@ -6428,7 +6313,7 @@ public class AddonEntity extends PathfinderMob
      * `other`, or null where the component states none and Java's own push applies.
      */
     private com.google.gson.JsonObject pushPreset(net.minecraft.world.entity.Entity other) {
-        com.google.gson.JsonObject component = liveComponent("minecraft:pushable_by_entity");
+        com.google.gson.JsonObject component = components().live("minecraft:pushable_by_entity");
         java.util.List<com.google.gson.JsonElement> presets =
             at.ioexception.mcaddon.util.Json.list(component, "presets");
         if (presets.isEmpty()) return null;
@@ -6449,7 +6334,7 @@ public class AddonEntity extends PathfinderMob
     public boolean takesNameTags() {
         if (definition == null) return true;
 
-        com.google.gson.JsonObject nameable = liveComponent("minecraft:nameable");
+        com.google.gson.JsonObject nameable = components().live("minecraft:nameable");
         return nameable != null && Goals.flag(nameable, "allow_name_tag_renaming", true);
     }
 
@@ -6464,7 +6349,7 @@ public class AddonEntity extends PathfinderMob
     public void setCustomName(net.minecraft.network.chat.Component name) {
         super.setCustomName(name);
         com.google.gson.JsonObject nameable = definition == null || isClientSide()
-            ? null : liveComponent("minecraft:nameable");
+            ? null : components().live("minecraft:nameable");
         if (nameable == null || name == null) return;
 
         if (Goals.flag(nameable, "always_show", false)) setCustomNameVisible(true);
@@ -6483,8 +6368,8 @@ public class AddonEntity extends PathfinderMob
     /** `is_pushable_by_piston` is the half of `minecraft:pushable` a moving piston asks about. */
     @Override
     public net.minecraft.world.level.material.PushReaction getPistonPushReaction() {
-        if (definition != null && declaresNow("minecraft:pushable")
-            && liveNumber("minecraft:pushable", "is_pushable_by_piston", 1) == 0) {
+        if (components().has("minecraft:pushable")
+            && components().number("minecraft:pushable", "is_pushable_by_piston", 1) == 0) {
             return Platform.IGNORED;
         }
         return super.getPistonPushReaction();
@@ -6498,7 +6383,7 @@ public class AddonEntity extends PathfinderMob
 
     /** True when one of the pack's interactions applied, which is what consumes the click. */
     private boolean interact(Player player, InteractionHand hand) {
-        com.google.gson.JsonObject component = liveComponent("minecraft:interact");
+        com.google.gson.JsonObject component = components().live("minecraft:interact");
         if (component == null || tickCount < interactReadyAt
             || !(level() instanceof net.minecraft.server.level.ServerLevel level)) {
             return false;
@@ -6572,7 +6457,7 @@ public class AddonEntity extends PathfinderMob
      */
     @Override
     public boolean isBaby() {
-        return declaresNow("minecraft:is_baby") || (age != null && age.baby());
+        return components().has("minecraft:is_baby") || (age != null && age.baby());
     }
 
     /**
@@ -6584,7 +6469,7 @@ public class AddonEntity extends PathfinderMob
     @Override
     public InteractionResult mobInteract(Player player, InteractionHand hand) {
         // `minecraft:not_pickable_from_inside` is an entity a rider cannot reach from the seat.
-        if (definition != null && declaresNow("minecraft:not_pickable_from_inside")
+        if (components().has("minecraft:not_pickable_from_inside")
             && player.getVehicle() == this) {
             return InteractionResult.PASS;
         }
@@ -6592,12 +6477,12 @@ public class AddonEntity extends PathfinderMob
         // `crouching_skip_interact` is a rideable entity asking to be mounted rather than used when
         // the player is crouching, which is the opposite of what Java does for its own mounts.
         com.google.gson.JsonObject rideable = definition == null
-            ? null : liveComponent("minecraft:rideable");
+            ? null : components().live("minecraft:rideable");
         if (rideable != null && player.isCrouching()
             && ServerEntityDefinition.flag(rideable, "crouching_skip_interact", true)) {
             return super.mobInteract(player, hand);
         }
-        if (definition != null && declaresNow("minecraft:bucketable")) {
+        if (components().has("minecraft:bucketable")) {
             java.util.Optional<InteractionResult> scooped = Platform.scoop(player, hand, this);
             if (scooped.isPresent()) return scooped.get();
         }
@@ -6634,7 +6519,7 @@ public class AddonEntity extends PathfinderMob
      * not open them a second time.
      */
     private boolean openedBy(Player player) {
-        String type = Goals.text(liveComponent("minecraft:inventory"), "container_type");
+        String type = components().text("minecraft:inventory", "container_type");
         if (carried == null || type == null) return false;
         boolean opens = switch (type) {
             case "horse" -> player.isCrouching();
@@ -6652,7 +6537,7 @@ public class AddonEntity extends PathfinderMob
      * horse's in Bedrock. Both sides answer it, the client from the groups the server sent it.
      */
     public boolean opensToRider() {
-        return "horse".equals(Goals.text(liveComponent("minecraft:inventory"), "container_type"));
+        return "horse".equals(components().text("minecraft:inventory", "container_type"));
     }
 
     /** Opens the entity's slots to a player riding it, where {@link #opensToRider} says they open. */
@@ -6675,7 +6560,7 @@ public class AddonEntity extends PathfinderMob
      * by `family_types`, a full set of seats or `minecraft:behavior.player_ride_tamed`, is not offered.
      */
     private boolean mountedBy(Player player) {
-        return declaresNow("minecraft:rideable") && !player.isPassenger() && canAddPassenger(player)
+        return components().has("minecraft:rideable") && !player.isPassenger() && canAddPassenger(player)
             && player.startRiding(this);
     }
 
@@ -6702,7 +6587,7 @@ public class AddonEntity extends PathfinderMob
     @Override
     public void saveToBucketTag(ItemStack bucket) {
         Platform.saveBucketDefaults(this, bucket);
-        Platform.putBucketText(bucket, BUCKET_GROUPS, String.join(",", activeGroups));
+        Platform.putBucketText(bucket, BUCKET_GROUPS, String.join(",", components().groups()));
     }
 
     @Override
@@ -6731,15 +6616,9 @@ public class AddonEntity extends PathfinderMob
     private void takeGroups(java.util.Set<String> groups) {
         if (definition == null) return;
 
-        activeGroups.clear();
-        for (String group : definition.componentGroups().keySet()) {
-            boolean on = groups.contains(group);
-            setValue(GROUP + group, on);
-            if (on) activeGroups.add(group);
-        }
-        refreshAge();
-        refreshComponents();
-        publishMarkers();
+        components().replace(groups::contains);
+        components().declaredGroups().forEach(group -> setValue(GROUP + group, groups.contains(group)));
+        settleGroups();
     }
 
     @Override

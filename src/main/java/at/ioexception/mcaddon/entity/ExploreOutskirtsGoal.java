@@ -74,7 +74,7 @@ public final class ExploreOutskirtsGoal extends Goal {
         if (mob.tickCount < lookAt || !(mob.level() instanceof ServerLevel level)) return false;
         lookAt = mob.tickCount + LOOK_EVERY;
 
-        int reach = (int) Goals.number(mob.liveComponent("minecraft:dweller"), "restriction_radius", 16);
+        int reach = (int) mob.components().number("minecraft:dweller", "restriction_radius", 16);
         AABB village = level.getPoiManager()
             .getInRange(type -> type.is(PoiTypeTags.VILLAGE), mob.blockPosition(), reach,
                 PoiManager.Occupancy.ANY)

@@ -1,8 +1,8 @@
 package at.ioexception.mcaddon.entity;
 
+import at.ioexception.mcaddon.bedrock.behaviour.ServerEntityDefinition;
 import at.ioexception.mcaddon.server.EntityEvents;
 import at.ioexception.mcaddon.server.ServerHooks;
-import at.ioexception.mcaddon.util.Json;
 import com.google.gson.JsonObject;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.Entity;
@@ -24,39 +24,33 @@ public final class Rails {
     private static final double DEFAULT_MAX_SPEED = 0.4;
 
     private final AddonEntity mob;
-    private final double maxSpeed;
-    private final boolean ridesRails;
-    private final JsonObject sensor;
 
     /** What the rail under the entity said last tick, or null while it stood on none. */
     private Boolean powered;
 
-    private Rails(AddonEntity mob, double maxSpeed, boolean ridesRails, JsonObject sensor) {
+    private Rails(AddonEntity mob) {
         this.mob = mob;
-        this.maxSpeed = maxSpeed;
-        this.ridesRails = ridesRails;
-        this.sensor = sensor;
     }
 
-    /** Null for an entity whose pack declared neither of the two components. */
+    /** Null for an entity whose pack names neither of the two components anywhere. */
     public static Rails tryFrom(AddonEntity mob) {
-        boolean ridesRails = mob.declares("minecraft:rail_movement");
-        boolean senses = mob.declares("minecraft:rail_sensor");
-        if (!ridesRails && !senses) return null;
-
-        return new Rails(mob,
-            Json.number(mob.componentBody("minecraft:rail_movement"), "max_speed", DEFAULT_MAX_SPEED),
-            ridesRails,
-            senses ? mob.componentBody("minecraft:rail_sensor") : null);
+        return mob.components().mentions("minecraft:rail_movement")
+            || mob.components().mentions("minecraft:rail_sensor") ? new Rails(mob) : null;
     }
 
+    /** Acts on the two components the entity carries now, so a group switching either one counts. */
     public void tick() {
+        JsonObject movement = mob.components().live("minecraft:rail_movement");
+        JsonObject sensor = mob.components().live("minecraft:rail_sensor");
+        if (sensor == null) powered = null;
+        if (movement == null && sensor == null) return;
+
         BlockPos under = mob.blockPosition();
         BlockState rail = railAt(under);
         if (rail == null) rail = railAt(under.below());
 
-        if (ridesRails) ride(rail);
-        if (sensor != null) sense(rail);
+        if (movement != null) ride(rail, ServerEntityDefinition.number(movement, "max_speed", DEFAULT_MAX_SPEED));
+        if (sensor != null) sense(rail, sensor);
     }
 
     private BlockState railAt(BlockPos position) {
@@ -71,7 +65,7 @@ public final class Rails {
      * two the entity is already heading nearest to. Off a rail the entity keeps its fall and loses
      * the rest, because the component says it may move nowhere else.
      */
-    private void ride(BlockState rail) {
+    private void ride(BlockState rail, double maxSpeed) {
         Vec3 movement = mob.getDeltaMovement();
         if (rail == null) {
             mob.setDeltaMovement(0, movement.y, 0);
@@ -110,8 +104,8 @@ public final class Rails {
      * of its own, an ordinary one, counts as deactivated, and so does no rail at all when
      * `check_block_types` is set.
      */
-    private void sense(BlockState rail) {
-        if (rail == null && !Json.bool(sensor, "check_block_types", false)) {
+    private void sense(BlockState rail, JsonObject sensor) {
+        if (rail == null && !ServerEntityDefinition.flag(sensor, "check_block_types", false)) {
             powered = null;
             return;
         }
@@ -124,8 +118,8 @@ public final class Rails {
         String event = live ? Goals.event(sensor, "on_activate") : Goals.event(sensor, "on_deactivate");
         if (event != null) EntityEvents.trigger(mob, event, null, ServerHooks.state());
 
-        boolean ejects = live ? Json.bool(sensor, "eject_on_activate", true)
-            : Json.bool(sensor, "eject_on_deactivate", false);
+        boolean ejects = live ? ServerEntityDefinition.flag(sensor, "eject_on_activate", true)
+            : ServerEntityDefinition.flag(sensor, "eject_on_deactivate", false);
         if (ejects) mob.getPassengers().forEach(Entity::stopRiding);
     }
 }

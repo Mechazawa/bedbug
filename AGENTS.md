@@ -2600,14 +2600,14 @@ Mojang's geometry is not committed, so that list is the one place this knowledge
   `versions/*/run/addons/`, one copy of each, which is where a real pack's habits show: a worktree
   no game has run in has none of those directories, counts nothing and still passes, and `--addons`
   points the count at a checkout that has them.
-- **`tools/census/declaration.py`** measures the one thing a count of names cannot: *where* a pack
-  declares a component, against where the mod reads it from. Every other census here is satisfied by
-  the name being present on both sides, so a component read off the top level of a definition while
-  every published pack writes it inside a component group counts as answered and answers nothing.
+- **`tools/census/declaration.py`** lists every read of an entity component that ignores which
+  component groups are on, and fails on one that has no reason. Every other census is satisfied by a
+  component's name being read somewhere, so a component read off the top level of a definition while
+  Mojang writes it inside a group counts as answered and answers nothing.
 
   ```bash
-  python3 tools/census/declaration.py            # the table, then what no read can see a group of
-  python3 tools/census/declaration.py --strict   # exits non-zero while one stands
+  python3 tools/census/declaration.py            # every narrow read, then what has no reason
+  python3 tools/census/declaration.py --strict   # non-zero while one has no reason, or a reason no read
   ```
 
   Bedrock puts a component in a group whenever it is something the entity becomes rather than
@@ -2615,37 +2615,14 @@ Mojang's geometry is not committed, so that list is the one place this knowledge
   young. Of the thirty-five vanilla entities that age, one writes `minecraft:ageable` at the top
   level, so a reader asking the definition answers for almost no published pack.
 
-  The published side is how often each component appears at the top level of a vanilla entity and how
-  often only inside one of its groups. The mod's side is the call each name is read through:
-  `declaresNow` and `liveComponent` see the live set, `componentBody` sees every group whether it is
-  on or not, a `case` in `EntityEvents.applyComponent` sees only the moment a group arrives, and
-  `declares` and `components().get` see the top level alone. A goal is left out, because
-  `collectBehaviours` takes the union of both sides before the entity exists, and so is a marker,
-  because the markers are published together off one list.
-
-  **The `read` column ranks the work rather than deciding it.** `elsewhere` means only that no
-  recognised call names that literal.
-
-  **Three indirections are worked out rather than listed.** A name walked over in a `new String[]`
-  or a `List.of` is read through the loop's own variable, so the line carrying the name carries no
-  call and the line carrying the call carries no name; the loop body decides for every name in the
-  list. A constant `List.of` of records naming components, walked by a loop that hands one of the
-  record's accessors to a recognised call, reads every name in it the same way:
-  `AddonEntity.STATED_ATTRIBUTES` is how `minecraft:knockback_resistance` is read live.
-  And a helper taking the name as a parameter and handing it to one of the recognised calls reads it
-  exactly as widely, so `raise("minecraft:on_hurt", ...)` is a live read that looks like a bare
-  string. Each such helper is found by its own parameter reaching a recognised call inside its body,
-  which is why a helper written in the source counts the moment it is written. Only the `IMPLEMENTED`
-  list itself is cut out of `AddonEntities.java`; the rest of that file reads components like any
-  other.
-
-  **A value the entity type was built from is still on the list.** The type being frozen bounds
-  where a group's value may be applied rather than whether it can move at all: Java holds a size,
-  an attribute and a navigator on the entity as well as on its type, so `minecraft:scale` reaches
-  the entity through the same scale `minecraft:scale_by_age` moves, and `minecraft:attack` through
-  the attribute instance rather than the supplier. What is left off is a name with no read at all,
-  taken from the same set `components.py` prints as implemented with no reader of its own: those
-  are the components Java does for every mob anyway, so where a pack declared one decides nothing.
+  A narrow read is a call of `EntityComponents.topLevel`, a `new EntityComponents(...)` (an entity
+  with no group on), or `.components()`, `.componentGroups()` or `.families()` on an entity
+  definition in a file naming `ServerEntityDefinition` or `AddonEntity`. Each is keyed by its file
+  and the member it sits in, which the census finds by the member's modifier, against `ALLOWED` at
+  the top of the script, where every entry states why that read has to ignore the groups. A read
+  elsewhere of the same component counts for nothing. `registry/`, `convert/` and the definition
+  records under `bedrock/` are left out, since they run before any entity exists. An entry whose
+  read is gone fails `--strict` too, so the list cannot outlive the code.
 - **`tools/census/ids.py`** counts the nouns rather than the vocabulary: which of the item and block
   ids Bedrock's own material writes resolve to a Java one. A pack names vanilla things by Bedrock's
   ids, a few hundred of which are not Java's, and one that resolves to nothing costs a whole loot
@@ -2703,6 +2680,12 @@ filters are not asked again later. `ember_trades.json` carries one of each, and
 mason's; `BehaviourGameTests` covers them.
 
 ## Projectile and hit box details
+
+- Whether an entity is a projectile is decided as it is made, from its top level then, because Java's
+  mob physics and goals step aside for it from the start. Every field is read from the live
+  `minecraft:projectile` as it is needed, so a group restating the component, as Mojang's arrow
+  does, changes the shot. `Families.of` answers an add-on entity's live `minecraft:type_family`, which
+  a `filter` on `impact_damage` and every `is_family` test read.
 
 - `spawn_aoe_cloud` (`entity/CloudOnHit`) spawns Java's `AreaEffectCloud`. Mojang's schema gives `duration` in seconds and `reapplication_delay` in ticks, a `potion` of -1 meaning the projectile's own `potion_effect`, and defaults of 0 for radius and `reapplication_delay`. Its `radius_on_use` default is documented as -1 meaning "unchanged", which contradicts vanilla's -0.5 as a shrink, so the value is the radius change per application and an absent one is 0. The cloud starts at once (wait time 0) and shrinks to nothing over its duration as Java's lingering cloud does. `AreaEffectCloudAccessor` sets the reapplication delay and, for `affect_owner` false, parks the owner in the cloud's `victims` map with a tick that never comes.
 - `potion_effect` with `splash_range` (default 4) splashes the potion at the impact with Java's splash share: 1 less distance over range, whole for the entity hit directly.
@@ -4151,7 +4134,7 @@ a player is sent.
 
 ## Script and entity details worth knowing
 
-- A script reads an add-on entity's components from the live set, the top level and the groups that are on, as Bedrock does: `EntityMembers.packComponent` answers `AddonEntity.liveComponent` and `packComponents` answers `liveComponentNames`, so `EntityInventoryComponent.containerType` and every `DeclaredComponent` field follow a group. `Containers.ofEntity` hands a script the entity's own slots (`AddonEntity.inventory`), siphoned or not. `ScriptGameTests.aScriptReadsAComponentAGroupBrought` holds it.
+- A script reads an add-on entity's components from the live set, the top level and the groups that are on, as Bedrock does: `EntityMembers.packComponent` answers `EntityComponents.live` and `packComponents` answers `EntityComponents.names`, so `EntityInventoryComponent.containerType` and every `DeclaredComponent` field follow a group. `Containers.ofEntity` hands a script the entity's own slots (`AddonEntity.inventory`), siphoned or not. `ScriptGameTests.aScriptReadsAComponentAGroupBrought` holds it.
 - `minecraft:out_of_control` is one of the markers, so every path that changes the live set (an event, a chunk load, a bucket) publishes it through `publishMarkers`. `BehaviourGameTests.anEntityLetOutOfABucketIsStillOutOfControl` holds it.
 
 - `minecraft:entity_spawned` runs once per entity: `AddonState.firstAnnouncement` records it, and `ServerHooks.announce` raises it from the load event.
@@ -4485,6 +4468,20 @@ here from nothing, which is why it may be committed. Keep that line.
 **Bedrock names survive.** A pack's own namespace becomes the Java namespace, sanitised to what a
 resource location accepts, so `vn:reporter` stays `vn:reporter`. Nothing is renamed into a mod
 namespace, and nothing is flattened to a basename: two packs may use the same file name.
+
+**An entity's components are read from its live set.** The live set is the definition's top level
+plus the component groups that are on, and `AddonEntity.components()` answers from it: `live`,
+`has`, `text`, `number`, `flag`, `list`, `names` and `families`. A group restating a component
+replaces the top level's body whole, as Mojang's arrow restates every `minecraft:projectile` field
+per way it is fired. `topLevel` is the exception, and `tools/census/declaration.py` fails on any use
+of it, or of the definition's own maps, that its allow list does not give a reason for. Only
+`AddonEntity` changes the set: `changeGroups` (an event; it applies what the added groups bring
+through `EntityEvents.applyComponent`, then works out what depends on the whole set),
+`restoreGroups` (a load, from the stored `group.*` properties, keeping the saved attributes and
+trades), the bucket's `takeGroups`, and `mirrorGroups` on a client, which only resizes. A component
+that does something once, as `minecraft:absorption` and `minecraft:default_look_angle` do, acts as
+the entity arrives and again in `applyComponent` as a group brings it. `LiveGroupGameTests` holds
+the reads that once saw the top level alone.
 
 **Nothing global holds one pack's data.** Every geometry, animation and controller map belongs to the
 pack it came from, because two add-ons can name a geometry the same thing.

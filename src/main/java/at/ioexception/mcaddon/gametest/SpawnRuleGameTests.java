@@ -55,7 +55,7 @@ public final class SpawnRuleGameTests {
         helper.assertTrue(allowed(idler), "the idler's own permutation refused it.");
         helper.getLevel().addFreshEntity(idler);
         helper.runAfterDelay(2, () -> {
-            helper.assertTrue(((AddonEntity) idler).activeGroups().contains("tp:idler_sitting"),
+            helper.assertTrue(((AddonEntity) idler).components().groups().contains("tp:idler_sitting"),
                 "the permutation's event did not run on the idler.");
             helper.succeed();
         });

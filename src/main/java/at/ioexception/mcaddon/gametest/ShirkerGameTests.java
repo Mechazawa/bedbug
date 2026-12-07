@@ -85,7 +85,7 @@ public final class ShirkerGameTests {
             return;
         }
         still(helper, "pig", MIDDLE.east(2));
-        helper.succeedWhen(() -> helper.assertTrue(shirker.declaresNow("minecraft:is_chested"),
+        helper.succeedWhen(() -> helper.assertTrue(shirker.components().has("minecraft:is_chested"),
             SHIRKER + " with an entry max_flee of 3 under a goal max_flee of 30 never escaped."));
     }
 

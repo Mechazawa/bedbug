@@ -111,7 +111,7 @@ public final class RoverGameTests {
             return;
         }
         pig(helper, MIDDLE.east(2));
-        helper.succeedWhen(() -> helper.assertTrue(rover.declaresNow("minecraft:is_chested"),
+        helper.succeedWhen(() -> helper.assertTrue(rover.components().has("minecraft:is_chested"),
             ROVER + " never raised on_escape_event."));
     }
 

@@ -88,7 +88,8 @@ public final class BarterGoal extends Goal {
     public void start() {
         if (!admires) return;
 
-        mob.setAdmireUntilTick(mob.tickCount + Goals.ticks(mob.liveComponent("minecraft:admire_item"), "duration", 10));
+        mob.setAdmireUntilTick(mob.tickCount
+            + Goals.ticks(mob.components().live("minecraft:admire_item"), "duration", 10));
         untilSound = 0;
         ServerHooks.state().setProperty(mob.getUUID(), "is_admiring", true);
         mob.getNavigation().stop();
@@ -133,7 +134,7 @@ public final class BarterGoal extends Goal {
         if (!(mob.level() instanceof ServerLevel level)) return;
 
         mob.setItemSlot(EquipmentSlot.MAINHAND, ItemStack.EMPTY);
-        String table = Goals.text(mob.liveComponent("minecraft:barter"), "barter_table");
+        String table = mob.components().text("minecraft:barter", "barter_table");
         Identifier named = table == null ? null : AddonEntities.lootTable(mob.getType(), table);
         if (named == null) return;
 

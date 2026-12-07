@@ -54,11 +54,11 @@ public final class Age {
      * both of these inside the component group that makes the entity young rather than at the top.
      */
     public static Age tryFrom(AddonEntity entity) {
-        JsonObject ageable = entity.liveComponent("minecraft:ageable");
+        JsonObject ageable = entity.components().live("minecraft:ageable");
         if (ageable == null) return null;
 
         JsonObject growUp = ageable.getAsJsonObject("grow_up");
-        JsonObject scaling = entity.liveComponent("minecraft:scale_by_age");
+        JsonObject scaling = entity.components().live("minecraft:scale_by_age");
         // Both scales default to one, which is what Bedrock documents. A pack that wants its baby
         // drawn small says so with `minecraft:scale` in the group that makes it young, which is
         // what all forty-two of the vanilla entities that age at a different size do.

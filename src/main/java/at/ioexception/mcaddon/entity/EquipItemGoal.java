@@ -40,7 +40,7 @@ public final class EquipItemGoal extends Goal {
 
     @Override
     public boolean canUse() {
-        JsonObject equip = mob.liveComponent("minecraft:equip_item");
+        JsonObject equip = mob.components().live("minecraft:equip_item");
         excluded = Descriptor.listed(equip, "excluded_items");
         wearsArmour = Goals.flag(equip, "can_wear_armor", true);
         equipHeld();

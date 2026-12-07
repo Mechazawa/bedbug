@@ -5,7 +5,21 @@
       "identifier": "tp:trailer",
       "is_spawnable": false,
       "is_summonable": true,
-      "is_experimental": false
+      "is_experimental": false,
+      "properties": {
+        "tp:heard_kin": {
+          "type": "bool",
+          "default": false
+        },
+        "tp:heard_block": {
+          "type": "bool",
+          "default": false
+        },
+        "tp:railed": {
+          "type": "bool",
+          "default": false
+        }
+      }
     },
     "components": {
       "minecraft:type_family": {
@@ -45,18 +59,147 @@
       "tp:trailing_aside": {
         "minecraft:trail": {
           "block_type": "minecraft:cobblestone",
-          "spawn_offset": [2, -1, 1]
+          "spawn_offset": [
+            2,
+            -1,
+            1
+          ]
         }
       },
       "tp:trailing": {
         "minecraft:trail": {
           "block_type": "minecraft:cobblestone",
-          "spawn_offset": [0, -1, 0],
+          "spawn_offset": [
+            0,
+            -1,
+            0
+          ],
           "spawn_filter": {
             "test": "is_family",
             "subject": "self",
             "value": "tp_trailer"
           }
+        }
+      },
+      "tp:trailer_handled": {
+        "minecraft:bribeable": {
+          "bribe_items": [
+            "emerald"
+          ]
+        },
+        "minecraft:healable": {
+          "items": [
+            {
+              "item": "apple",
+              "heal_amount": 4
+            }
+          ]
+        },
+        "minecraft:equippable": {
+          "slots": [
+            {
+              "slot": 0,
+              "item": "saddle"
+            }
+          ]
+        },
+        "minecraft:breedable": {
+          "require_tame": false,
+          "breed_items": [
+            "wheat"
+          ]
+        }
+      },
+      "tp:trailer_flagged": {
+        "minecraft:area_attack": {
+          "damage_range": 0.2,
+          "damage_per_tick": 1,
+          "entity_filter": {
+            "test": "is_family",
+            "subject": "other",
+            "value": "tp_nobody"
+          }
+        },
+        "minecraft:group_size": {
+          "radius": 4
+        },
+        "minecraft:custom_hit_test": {
+          "hitboxes": [
+            {
+              "width": 4,
+              "height": 1,
+              "pivot": [
+                0,
+                0.5,
+                0
+              ]
+            }
+          ]
+        },
+        "minecraft:attack_cooldown": {
+          "attack_cooldown_time": [
+            30,
+            30
+          ]
+        },
+        "minecraft:type_family": {
+          "family": [
+            "tp_trailer",
+            "mob",
+            "tp_flagged"
+          ]
+        }
+      },
+      "tp:trailer_sensing": {
+        "minecraft:on_friendly_anger": {
+          "event": "tp:trailer_kin_angry",
+          "target": "self"
+        },
+        "minecraft:block_sensor": {
+          "sensor_radius": 8,
+          "on_break": [
+            {
+              "block_list": [
+                "minecraft:gold_block"
+              ],
+              "on_block_broken": "tp:trailer_block_broken"
+            }
+          ]
+        },
+        "minecraft:rail_sensor": {
+          "on_activate": {
+            "event": "tp:trailer_railed",
+            "target": "self"
+          }
+        }
+      },
+      "tp:trailer_ridden": {
+        "minecraft:rideable": {
+          "seat_count": 1,
+          "seats": [
+            {
+              "position": [
+                0,
+                0.9,
+                0
+              ]
+            }
+          ]
+        },
+        "minecraft:behavior.controlled_by_player": {
+          "priority": 0,
+          "mount_speed_multiplier": 3
+        },
+        "minecraft:boostable": {
+          "duration": 3,
+          "speed_multiplier": 2,
+          "boost_items": [
+            {
+              "item": "carrot_on_a_stick",
+              "damage": 1,
+              "replace_item": "fishing_rod"
+            }
+          ]
         }
       }
     },
@@ -80,6 +223,56 @@
           "component_groups": [
             "tp:trailing"
           ]
+        }
+      },
+      "tp:trailer_handle": {
+        "add": {
+          "component_groups": [
+            "tp:trailer_handled"
+          ]
+        }
+      },
+      "tp:trailer_flag": {
+        "add": {
+          "component_groups": [
+            "tp:trailer_flagged"
+          ]
+        }
+      },
+      "tp:trailer_sense": {
+        "add": {
+          "component_groups": [
+            "tp:trailer_sensing"
+          ]
+        }
+      },
+      "tp:trailer_ride": {
+        "add": {
+          "component_groups": [
+            "tp:trailer_ridden"
+          ]
+        }
+      },
+      "tp:trailer_unflag": {
+        "remove": {
+          "component_groups": [
+            "tp:trailer_flagged"
+          ]
+        }
+      },
+      "tp:trailer_kin_angry": {
+        "set_property": {
+          "tp:heard_kin": true
+        }
+      },
+      "tp:trailer_block_broken": {
+        "set_property": {
+          "tp:heard_block": true
+        }
+      },
+      "tp:trailer_railed": {
+        "set_property": {
+          "tp:railed": true
         }
       }
     }
