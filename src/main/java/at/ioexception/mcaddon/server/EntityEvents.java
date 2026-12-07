@@ -157,11 +157,6 @@ public final class EntityEvents {
         // drawing side is told which are on.
         change.remove().forEach(group -> addon.setValue(AddonEntity.GROUP + group, false));
         change.add().forEach(group -> addon.setValue(AddonEntity.GROUP + group, true));
-        // Whether the entity is still its rider's to steer is decided by the set of groups rather
-        // than by any one of them, so it is answered once the whole swap is done.
-        if (AddonEntities.anyoneDeclares("minecraft:out_of_control")) {
-            addon.setValue("out_of_control", addon.declaresNow("minecraft:out_of_control"));
-        }
 
         for (String group : change.add()) {
             JsonObject components = definition.componentGroups().get(group);

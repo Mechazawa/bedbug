@@ -248,7 +248,8 @@ These are the checks it runs, and what each one catches:
   from the environment: `JAVA_TOOL_OPTIONS='-Dfabric-api.gametest.filter=mcaddon-gametest:bedrock_command_game_tests_*'`
   in front of `./gradlew :26.2:runGameTest`. A test's id is `mcaddon-gametest:` (the test mod lists the classes, so
   Fabric names them under its id) and its class and method names in snake case, joined by an
-  underscore. `check` depends
+  underscore. A one letter word joins the next one: `aScriptReadsAComponent` is
+  `a_script_reads_acomponent`. The filter takes one pattern, not a list. `check` depends
   on it, so a failing one fails `./gradlew build`, and it is gated to the checked-out version like
   everything else. What it covers is the half a unit test cannot reach: that `/bedrock playanimation`
   and `/bedrock event entity` still parse and run, that Java's own tree reads none of Bedrock's
@@ -4149,6 +4150,8 @@ read the test pack's three definitions back. `KeeperGoalGameTests.Listener` reco
 a player is sent.
 
 ## Script and entity details worth knowing
+
+- `minecraft:out_of_control` is one of the markers, so every path that changes the live set (an event, a chunk load, a bucket) publishes it through `publishMarkers`. `BehaviourGameTests.anEntityLetOutOfABucketIsStillOutOfControl` holds it.
 
 - `minecraft:entity_spawned` runs once per entity: `AddonState.firstAnnouncement` records it, and `ServerHooks.announce` raises it from the load event.
 - A sensor cooldown starts when the sensor fires (`AddonEntity.startSensorCooldown`), not when it looks and finds nothing.

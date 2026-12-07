@@ -1727,22 +1727,7 @@ public final class BehaviourGameTests {
             plain.mobInteract(player, InteractionHand.MAIN_HAND);
             helper.assertFalse(plain.isRemoved(), "A plain " + ENTITY + " was scooped into a bucket.");
 
-            player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.WATER_BUCKET));
-            scoopable.mobInteract(player, InteractionHand.MAIN_HAND);
-            helper.assertTrue(scoopable.isRemoved(),
-                ENTITY + " carries minecraft:bucketable and was not scooped up.");
-            Item bucketItem = AddonEntities.bucketOf(scoopable.getType());
-            ItemStack bucket = carried(player, bucketItem);
-            helper.assertTrue(!bucket.isEmpty(), "The player holds no bucket of " + ENTITY + ".");
-
-            BlockPos at = helper.absolutePos(STAND.east(4));
-            ((net.minecraft.world.item.MobBucketItem) bucketItem).checkExtraContent(player, level,
-                bucket, at);
-            AddonEntity released = level.getEntitiesOfClass(AddonEntity.class,
-                new net.minecraft.world.phys.AABB(at.getX() - 1, at.getY() - 1, at.getZ() - 1,
-                    at.getX() + 2, at.getY() + 2, at.getZ() + 2)).stream()
-                .findFirst().orElse(null);
-            helper.assertTrue(released != null, "Emptying the bucket let no " + ENTITY + " out.");
+            AddonEntity released = scoopAndRelease(helper, scoopable, player);
             helper.assertTrue(released.activeGroups().contains("tp:ember_scoopable"),
                 ENTITY + " was let out of the bucket in " + released.activeGroups()
                     + " rather than the groups it was scooped up in.");
@@ -1750,6 +1735,56 @@ public final class BehaviourGameTests {
             level.getServer().getPlayerList().remove(player);
         }
         helper.succeed();
+    }
+
+    /**
+     * An ember let out of a bucket in a group carrying `minecraft:out_of_control` answers
+     * `q.out_of_control` true, as the one scooped up did.
+     */
+    @GameTest()
+    public void anEntityLetOutOfABucketIsStillOutOfControl(GameTestHelper helper) {
+        AddonEntity scoopable = spawn(helper, ENTITY);
+        if (scoopable == null) {
+            helper.succeed();
+            return;
+        }
+
+        EntityEvents.trigger(scoopable, "tp:ember_make_scoopable", null, ServerHooks.state());
+        EntityEvents.trigger(scoopable, "tp:ember_make_unsteerable", null, ServerHooks.state());
+        helper.assertTrue(Boolean.TRUE.equals(scoopable.value("out_of_control")),
+            ENTITY + " in its unsteerable group does not publish out_of_control.");
+        net.minecraft.server.level.ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        try {
+            AddonEntity released = scoopAndRelease(helper, scoopable, player);
+            helper.assertTrue(Boolean.TRUE.equals(released.value("out_of_control")),
+                ENTITY + " let out of a bucket in " + released.activeGroups()
+                    + " publishes out_of_control as " + released.value("out_of_control") + ".");
+        } finally {
+            helper.getLevel().getServer().getPlayerList().remove(player);
+        }
+        helper.succeed();
+    }
+
+    /** Has the player scoop the entity into a bucket and empty it four blocks east of the stand. */
+    private static AddonEntity scoopAndRelease(GameTestHelper helper, AddonEntity scoopable,
+        net.minecraft.server.level.ServerPlayer player) {
+        player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.WATER_BUCKET));
+        scoopable.mobInteract(player, InteractionHand.MAIN_HAND);
+        helper.assertTrue(scoopable.isRemoved(),
+            ENTITY + " carries minecraft:bucketable and was not scooped up.");
+        Item bucketItem = AddonEntities.bucketOf(scoopable.getType());
+        ItemStack bucket = carried(player, bucketItem);
+        helper.assertTrue(!bucket.isEmpty(), "The player holds no bucket of " + ENTITY + ".");
+
+        ServerLevel level = helper.getLevel();
+        BlockPos at = helper.absolutePos(STAND.east(4));
+        ((net.minecraft.world.item.MobBucketItem) bucketItem).checkExtraContent(player, level, bucket, at);
+        AddonEntity released = level.getEntitiesOfClass(AddonEntity.class,
+            new net.minecraft.world.phys.AABB(at.getX() - 1, at.getY() - 1, at.getZ() - 1,
+                at.getX() + 2, at.getY() + 2, at.getZ() + 2)).stream()
+            .findFirst().orElse(null);
+        helper.assertTrue(released != null, "Emptying the bucket let no " + ENTITY + " out.");
+        return released;
     }
 
     /** The stack of this item in the player's hand or inventory, or an empty one. */
