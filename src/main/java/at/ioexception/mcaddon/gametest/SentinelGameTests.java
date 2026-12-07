@@ -336,6 +336,36 @@ public final class SentinelGameTests {
             .thenSucceed();
     }
 
+    /**
+     * The drying count is saved with the entity: one read back after drying out and set in water
+     * recovers, where a count started over would have nothing to recover from.
+     *
+     * Measured on Bedrock Dedicated Server 1.26.52: a 30 second drying timer saved 15 seconds in ran
+     * out 16 seconds after a restart.
+     */
+    @GameTest(structure = "fabric-gametest-api-v1:empty", maxTicks = 300)
+    public void aDriedOutEntityReadBackRecoversInWater(GameTestHelper helper) {
+        AddonEntity dry = sentinel(helper, "drying", STAND);
+        if (dry == null) {
+            helper.succeed();
+            return;
+        }
+
+        helper.startSequence()
+            .thenWaitUntil(() -> helper.assertTrue(Boolean.TRUE.equals(dry.value("tp:dried")),
+                SENTINEL + " has been out of water for its whole time and did not dry out."))
+            .thenExecute(() -> {
+                dry.saveTrading();
+                dry.discard();
+                helper.setBlock(STAND, Blocks.WATER);
+                AddonEntity back = BehaviourGameTests.readBack(helper, dry, STAND);
+                helper.startSequence()
+                    .thenWaitUntil(() -> helper.assertTrue(Boolean.TRUE.equals(back.value("tp:recovered")),
+                        SENTINEL + " read back in water did not recover: its drying count started over."))
+                    .thenSucceed();
+            });
+    }
+
     private static void splash(GameTestHelper helper, AddonEntity target) {
         //? if >=26 {
         net.minecraft.world.item.ItemStack bottle = net.minecraft.world.item.alchemy.PotionContents
