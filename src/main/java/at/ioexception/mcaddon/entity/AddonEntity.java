@@ -12,7 +12,6 @@ import at.ioexception.mcaddon.registry.AddonEntities;
 import at.ioexception.mcaddon.registry.AddonItems;
 import at.ioexception.mcaddon.registry.AddonSpawns;
 import at.ioexception.mcaddon.server.EntityEvents;
-import at.ioexception.mcaddon.server.Sensors;
 import at.ioexception.mcaddon.server.ServerHooks;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.PathfinderMob;
@@ -60,22 +59,17 @@ public class AddonEntity extends PathfinderMob
         *///?}
     private final ServerEntityDefinition definition;
     private EntityComponents components;
-    private final java.util.Map<String, Integer> sensorReady = new java.util.HashMap<>();
-    private final java.util.Set<String> spent = new java.util.HashSet<>();
-    private int timerDueTick = -1;
-    private int calmAtTick = -1;
     private int admireUntilTick = -1;
     private String lastBlockInside;
     private int celebrateUntilTick = -1;
     private int boostedUntilTick = -1;
     private boolean boosting;
-    private int dryTicks;
-    private int schedulerDueTick = -1;
     private String spawnRuleEvent;
     /** Which of Bedrock's ways of getting about the move control standing on the entity was built for. */
     private String mover = "";
     private final Trader trader = new Trader(this);
     private final Seats seats = new Seats(this);
+    private final Sensors sensors = new Sensors(this);
     private Identifier lootTable;
     private Age age;
     private Anger anger;
@@ -229,54 +223,6 @@ public class AddonEntity extends PathfinderMob
         refreshAge();
         refreshComponents();
         publishMarkers();
-    }
-
-    /** When `minecraft:timer` next fires, in ticks of this entity's own age. Negative until set. */
-    public int timerDueTick() {
-        return timerDueTick;
-    }
-
-    public void setTimerDueTick(int tick) {
-        timerDueTick = tick;
-    }
-
-    /** When `minecraft:scheduler` may run again, which is how its delay fields are kept. */
-    public int schedulerDueTick() {
-        return schedulerDueTick;
-    }
-
-    public void setSchedulerDueTick(int tick) {
-        schedulerDueTick = tick;
-    }
-
-    /** How long this entity has been out of water, for `minecraft:drying_out_timer`. */
-    public int dryTicks() {
-        return dryTicks;
-    }
-
-    public void setDryTicks(int ticks) {
-        dryTicks = ticks;
-    }
-
-    /** True the first time a `single_use` sensor asks, and false for every ask after it. */
-    public boolean spend(String key) {
-        return spent.add(key);
-    }
-
-    /**
-     * Whether a sensor's cooldown has run out.
-     *
-     * Bedrock counts the cooldown per subsensor rather than per entity, so the key names which one
-     * is asking.
-     */
-    public boolean sensorReady(String key) {
-        Integer due = sensorReady.get(key);
-        return due == null || tickCount >= due;
-    }
-
-    /** Starts a sensor's cooldown, which only a sensor that fired takes. */
-    public void startSensorCooldown(String key, double seconds) {
-        sensorReady.put(key, tickCount + Math.max(1, (int) (seconds * 20)));
     }
 
     /**
@@ -901,6 +847,10 @@ public class AddonEntity extends PathfinderMob
 
     public Trader trader() {
         return trader;
+    }
+
+    public Sensors sensors() {
+        return sensors;
     }
 
     public Seats seats() {
@@ -2062,15 +2012,6 @@ public class AddonEntity extends PathfinderMob
         return anger == null ? components().has("minecraft:angry") : anger.angry();
     }
 
-    /** When `minecraft:angry` runs out, in ticks of this entity's own age. Negative until set. */
-    public int calmAtTick() {
-        return calmAtTick;
-    }
-
-    public void setCalmAtTick(int tick) {
-        calmAtTick = tick;
-    }
-
     /**
      * Sets one of the values a pack reads back off the entity, and tells the clients drawing it.
      *
@@ -2654,42 +2595,6 @@ public class AddonEntity extends PathfinderMob
 
     /** Health as it stood last tick, which is how being hurt is noticed without a damage hook. */
     private float healthLastTick = -1;
-
-    /**
-     * Hurts the entity once it has been out of the liquid it belongs in for the whole of
-     * `minecraft:drying_out_timer`'s `total_time`, which `Sensors` counts and raises the events of.
-     */
-    private void dryOut() {
-        if (!components().has("minecraft:drying_out_timer") || isInWaterOrRain()) return;
-        if (!(level() instanceof net.minecraft.server.level.ServerLevel level)) return;
-
-        int allowed = Goals.ticks(components().live("minecraft:drying_out_timer"), "total_time", 0);
-        if (dryTicks < allowed) return;
-
-        Platform.hurt(this, level, damageSources().dryOut(), 1);
-    }
-
-    /** Java's own reach for a splash that lands: four blocks across and two up, then four in a sphere. */
-    public static void refillAround(net.minecraft.world.entity.Entity bottle) {
-        bottle.level().getEntitiesOfClass(AddonEntity.class, bottle.getBoundingBox().inflate(4, 2, 4)).stream()
-            .filter(drying -> drying.distanceToSqr(bottle) < 16)
-            .forEach(AddonEntity::refillFromBottle);
-    }
-
-    /**
-     * Takes `water_bottle_refill_time` off the drying count, as a splash water bottle that lands on
-     * the entity does, and raises `recover_after_dried_out_event` when that ends a finished drying.
-     */
-    public void refillFromBottle() {
-        com.google.gson.JsonObject timer = components().live("minecraft:drying_out_timer");
-        if (timer == null) return;
-
-        boolean wasDry = dryTicks >= Goals.ticks(timer, "total_time", 0);
-        dryTicks = Math.max(0, dryTicks - Goals.ticks(timer, "water_bottle_refill_time", 0));
-        if (wasDry && dryTicks < Goals.ticks(timer, "total_time", 0)) {
-            fire(Goals.event(timer, "recover_after_dried_out_event"));
-        }
-    }
 
     /** Runs one of a component's named events, and does nothing when the pack named none. */
     private void fire(String event) {
@@ -3659,7 +3564,7 @@ public class AddonEntity extends PathfinderMob
         }
         teleportAbout();
         if ((tickCount + getId()) % Sensors.INTERVAL_TICKS == 0) {
-            Sensors.tick(this, ServerHooks.state());
+            sensors.tick();
             rememberSomethingNearby();
             trader.resupply();
             leashChanged(isLeashed());
@@ -3678,7 +3583,7 @@ public class AddonEntity extends PathfinderMob
             leaveTrail();
             growCrops();
             regenerate();
-            dryOut();
+            sensors.dryOut();
             showBossBar();
             addRider();
             pullIn();
@@ -6465,25 +6370,22 @@ public class AddonEntity extends PathfinderMob
         if (isClientSide() || ServerHooks.state() == null) return;
 
         var ops = level().registryAccess().createSerializationContext(com.mojang.serialization.JsonOps.INSTANCE);
-        com.google.gson.JsonObject traded = trader.saved(ops);
-        if (traded == null && spent.isEmpty() && carried == null) return;
-        com.google.gson.JsonObject saved = traded == null ? new com.google.gson.JsonObject() : traded;
-
-        com.google.gson.JsonArray used = new com.google.gson.JsonArray();
-        spent.forEach(used::add);
-        saved.add("spent", used);
-
-        com.google.gson.JsonArray stock = new com.google.gson.JsonArray();
-        for (int slot = 0; carried != null && slot < carried.getContainerSize(); slot++) {
-            ItemStack stack = carried.getItem(slot);
-            if (stack.isEmpty()) continue;
-            com.google.gson.JsonObject entry = new com.google.gson.JsonObject();
-            entry.addProperty("slot", slot);
-            ItemStack.CODEC.encodeStart(ops, stack).result().ifPresent(json -> entry.add("stack", json));
-            stock.add(entry);
+        com.google.gson.JsonObject saved = java.util.Objects.requireNonNullElseGet(trader.saved(ops),
+            com.google.gson.JsonObject::new);
+        sensors.writeTo(saved);
+        if (carried != null) {
+            com.google.gson.JsonArray stock = new com.google.gson.JsonArray();
+            for (int slot = 0; slot < carried.getContainerSize(); slot++) {
+                ItemStack stack = carried.getItem(slot);
+                if (stack.isEmpty()) continue;
+                com.google.gson.JsonObject entry = new com.google.gson.JsonObject();
+                entry.addProperty("slot", slot);
+                ItemStack.CODEC.encodeStart(ops, stack).result().ifPresent(json -> entry.add("stack", json));
+                stock.add(entry);
+            }
+            saved.add("inventory", stock);
         }
-        saved.add("inventory", stock);
-        ServerHooks.state().setTrading(getUUID(), saved);
+        if (!saved.isEmpty()) ServerHooks.state().setTrading(getUUID(), saved);
     }
 
     private void restoreTrading() {
@@ -6491,8 +6393,7 @@ public class AddonEntity extends PathfinderMob
         if (saved == null) return;
 
         var ops = level().registryAccess().createSerializationContext(com.mojang.serialization.JsonOps.INSTANCE);
-        spent.clear();
-        at.ioexception.mcaddon.util.Json.list(saved, "spent").forEach(key -> spent.add(key.getAsString()));
+        sensors.readFrom(saved);
         trader.readFrom(saved, ops);
 
         for (com.google.gson.JsonElement element : at.ioexception.mcaddon.util.Json.list(saved, "inventory")) {

@@ -2886,7 +2886,7 @@ public final class BehaviourGameTests {
         net.minecraft.world.item.trading.MerchantOffer first = ember.getOffers().get(0);
         ember.notifyTrade(first);
         ember.notifyTrade(first);
-        ember.spend("tp:test_trigger");
+        ember.sensors().spend("tp:test_trigger");
         ember.inventory().setItem(0, new ItemStack(net.minecraft.world.item.Items.GOLD_INGOT, 3));
         ember.saveTrading();
 
@@ -2898,7 +2898,8 @@ public final class BehaviourGameTests {
             && copy.getOffers().get(0).getUses() == 2, "A trader read back lost its offers or their uses.");
         helper.assertTrue(copy.getVillagerXp() == ember.getVillagerXp() && ember.getVillagerXp() > 0,
             "A trader read back lost its trade experience.");
-        helper.assertTrue(!copy.spend("tp:test_trigger"), "A trader read back forgot a spent single use trigger.");
+        helper.assertTrue(!copy.sensors().spend("tp:test_trigger"),
+            "A trader read back forgot a spent single use trigger.");
         helper.assertTrue(copy.inventory().getItem(0).getCount() == 3, "A trader read back lost its inventory.");
         helper.succeed();
     }
@@ -2917,7 +2918,7 @@ public final class BehaviourGameTests {
         spawn.addProperty("should_leash", true);
         long before = helper.getLevel().getEntitiesOfClass(AddonEntity.class,
             trader.getBoundingBox().inflate(4)).size();
-        at.ioexception.mcaddon.server.Sensors.produce(trader, helper.getLevel(), spawn, ServerHooks.state());
+        trader.sensors().produce(helper.getLevel(), spawn, ServerHooks.state());
 
         var held = helper.getLevel().getEntitiesOfClass(AddonEntity.class, trader.getBoundingBox().inflate(4));
         helper.assertTrue(held.size() == before + 1
