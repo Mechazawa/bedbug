@@ -79,10 +79,10 @@ public final class SkyScattering {
         LIGHTING_NAMED.clear();
         cached = null;
         for (ConvertedPack converted : ActiveAddons.active().converted()) {
-            AtmosphereDefinition.collections(converted.pack()).forEach((identifier, atmosphere) -> {
+            AtmosphereDefinition.readAll(converted.pack()).forEach((identifier, atmosphere) -> {
                 if (atmosphere.coloured()) ATMOSPHERES.put(identifier, atmosphere);
             });
-            LIGHTINGS.putAll(LightingDefinition.collections(converted.pack()));
+            LIGHTINGS.putAll(LightingDefinition.readAll(converted.pack()));
             ATMOSPHERE_NAMED.putAll(ClientBiomeDefinition.collectionsNamed(converted.pack(),
                 converted.namespace(), "atmosphere_identifier"));
             LIGHTING_NAMED.putAll(ClientBiomeDefinition.collectionsNamed(converted.pack(),

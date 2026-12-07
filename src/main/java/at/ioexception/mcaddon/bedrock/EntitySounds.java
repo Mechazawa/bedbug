@@ -10,6 +10,7 @@ import com.google.gson.JsonObject;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Set;
@@ -80,7 +81,19 @@ public record EntitySounds(Map<String, String> events, double volume, double[] p
      * vanilla file keys each by its bare name, so the caller matches both spellings.
      */
     public static Map<String, EntitySounds> readAll(BedrockPack pack) {
-        return read(pack, false);
+        return pack.parsed(EntitySounds.class.getName(), () -> {
+            Map<String, EntitySounds> found = new LinkedHashMap<>();
+            JsonObject body = body(pack);
+            reportOtherSections(body);
+
+            try {
+                EntitySounds defaults = read(section(section(body, "entity_sounds"), "defaults"), null);
+                entities(body).forEach((name, entry) -> found.put(name, read(entry.getAsJsonObject(), defaults)));
+            } catch (RuntimeException error) {
+                McAddon.LOGGER.warn("Could not read sounds.json: {}", error.toString());
+            }
+            return Collections.unmodifiableMap(found);
+        });
     }
 
     /**
@@ -89,29 +102,33 @@ public record EntitySounds(Map<String, String> events, double volume, double[] p
      * says the same.
      */
     public static Map<String, EntitySounds> readChanged(BedrockPack pack) {
-        return read(pack, true);
+        Map<String, EntitySounds> changed = new LinkedHashMap<>(readAll(pack));
+        entities(body(pack)).forEach((name, entry) -> {
+            if (MojangCopy.ENTITY_SOUNDS.leftToJava(name, entry)) changed.remove(name);
+        });
+        return changed;
     }
 
-    private static Map<String, EntitySounds> read(BedrockPack pack, boolean changedOnly) {
-        Map<String, EntitySounds> found = new LinkedHashMap<>();
+    /** The pack's `sounds.json`, or an empty object where it ships none or it cannot be read. */
+    private static JsonObject body(BedrockPack pack) {
         Path file = pack.file("sounds.json");
-        if (!Files.isRegularFile(file)) return found;
+        if (!Files.isRegularFile(file)) return new JsonObject();
 
         try {
-            JsonObject body = Json.parseObject(file);
-            reportOtherSections(body);
-
-            JsonObject entities = section(body, "entity_sounds");
-            EntitySounds defaults = read(section(entities, "defaults"), null);
-            for (Map.Entry<String, JsonElement> entry : section(entities, "entities").entrySet()) {
-                if (!entry.getValue().isJsonObject()) continue;
-                if (changedOnly && MojangCopy.ENTITY_SOUNDS.leftToJava(entry.getKey(), entry.getValue())) continue;
-                found.put(entry.getKey(), read(entry.getValue().getAsJsonObject(), defaults));
-            }
+            return Json.parseObject(file);
         } catch (IOException | RuntimeException error) {
             McAddon.LOGGER.warn("Could not read sounds.json: {}", error.toString());
+            return new JsonObject();
         }
-        return found;
+    }
+
+    /** Each entity entry of the file that is an object, by the name it is keyed under. */
+    private static Map<String, JsonElement> entities(JsonObject body) {
+        Map<String, JsonElement> entries = new LinkedHashMap<>();
+        section(section(body, "entity_sounds"), "entities").entrySet().stream()
+            .filter(entry -> entry.getValue().isJsonObject())
+            .forEach(entry -> entries.put(entry.getKey(), entry.getValue()));
+        return entries;
     }
 
     /** The entry for one entity, under either spelling of its name. */

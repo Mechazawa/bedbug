@@ -12,6 +12,7 @@ import com.google.gson.JsonObject;
 import java.io.IOException;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
@@ -265,11 +266,13 @@ public record ParticleDefinition(String identifier, String material, String text
 
     /** Every effect a pack ships, by the identifier a `.mcfunction`, an event or a script names. */
     public static Map<String, ParticleDefinition> readAll(BedrockPack pack) {
-        Map<String, ParticleDefinition> effects = new LinkedHashMap<>();
-        for (Path file : pack.list("particles", ".json")) {
-            ParticleDefinition effect = tryFrom(file);
-            if (effect != null) effects.put(effect.identifier(), effect);
-        }
-        return effects;
+        return pack.parsed(ParticleDefinition.class.getName(), () -> {
+            Map<String, ParticleDefinition> effects = new LinkedHashMap<>();
+            for (Path file : pack.list("particles", ".json")) {
+                ParticleDefinition effect = tryFrom(file);
+                if (effect != null) effects.put(effect.identifier(), effect);
+            }
+            return Collections.unmodifiableMap(effects);
+        });
     }
 }

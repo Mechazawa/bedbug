@@ -10,6 +10,7 @@ import com.google.gson.JsonObject;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Collections;
 import java.util.LinkedHashMap;
 import java.util.Map;
 
@@ -41,19 +42,21 @@ public record ClientBlockDefinition(Map<String, String> faceTextures, String sou
      * the namespace filled in by the caller.
      */
     public static Map<String, ClientBlockDefinition> readAll(BedrockPack pack) {
-        Map<String, ClientBlockDefinition> found = new LinkedHashMap<>();
-        Path file = pack.file("blocks.json");
-        if (!Files.isRegularFile(file)) return found;
+        return pack.parsed(ClientBlockDefinition.class.getName(), () -> {
+            Map<String, ClientBlockDefinition> found = new LinkedHashMap<>();
+            Path file = pack.file("blocks.json");
+            if (!Files.isRegularFile(file)) return Map.of();
 
-        try {
-            for (Map.Entry<String, JsonElement> entry : Json.parseObject(file).entrySet()) {
-                if (!entry.getValue().isJsonObject() || "format_version".equals(entry.getKey())) continue;
-                found.put(entry.getKey(), read(entry.getValue().getAsJsonObject()));
+            try {
+                for (Map.Entry<String, JsonElement> entry : Json.parseObject(file).entrySet()) {
+                    if (!entry.getValue().isJsonObject() || "format_version".equals(entry.getKey())) continue;
+                    found.put(entry.getKey(), read(entry.getValue().getAsJsonObject()));
+                }
+            } catch (IOException | RuntimeException error) {
+                McAddon.LOGGER.warn("Could not read blocks.json: {}", error.toString());
             }
-        } catch (IOException | RuntimeException error) {
-            McAddon.LOGGER.warn("Could not read blocks.json: {}", error.toString());
-        }
-        return found;
+            return Collections.unmodifiableMap(found);
+        });
     }
 
     /**

@@ -50,27 +50,29 @@ public final class BedrockAssets {
     }
 
     public static BedrockAssets read(BedrockPack pack) {
-        BedrockAssets assets = new BedrockAssets(pack.manifest().minEngineVersion());
+        return pack.parsed(BedrockAssets.class.getName(), () -> {
+            BedrockAssets assets = new BedrockAssets(pack.manifest().minEngineVersion());
 
-        assets.materials.putAll(MaterialDefinition.readAll(pack));
-        Map<String, JsonObject> legacy = new LinkedHashMap<>();
-        assets.each(pack, "models", root -> assets.readGeometries(root, legacy));
-        assets.readLegacyGeometries(legacy);
-        assets.readClips(pack);
-        assets.each(pack, "render_controllers", root ->
-            assets.readSection(root, "render_controllers",
-                RenderControllerParser::read, assets.renderControllers));
-        assets.each(pack, "entity", root ->
-            assets.readDescribed(root, "minecraft:client_entity", assets.entities, null));
-        assets.each(pack, "attachables", root ->
-            assets.readDescribed(root, "minecraft:attachable", assets.attachables, MojangCopy.ATTACHABLE));
+            assets.materials.putAll(MaterialDefinition.readAll(pack));
+            Map<String, JsonObject> legacy = new LinkedHashMap<>();
+            assets.each(pack, "models", root -> assets.readGeometries(root, legacy));
+            assets.readLegacyGeometries(legacy);
+            assets.readClips(pack);
+            assets.each(pack, "render_controllers", root ->
+                assets.readSection(root, "render_controllers",
+                    RenderControllerParser::read, assets.renderControllers));
+            assets.each(pack, "entity", root ->
+                assets.readDescribed(root, "minecraft:client_entity", assets.entities, null));
+            assets.each(pack, "attachables", root ->
+                assets.readDescribed(root, "minecraft:attachable", assets.attachables, MojangCopy.ATTACHABLE));
 
-        McAddon.LOGGER.info("{}: {} geometries, {} animations, {} animation controllers, "
-                + "{} render controllers, {} entities, {} attachables.",
-            pack.displayName(), assets.geometries.size(), assets.animations.size(),
-            assets.animationControllers.size(), assets.renderControllers.size(),
-            assets.entities.size(), assets.attachables.size());
-        return assets;
+            McAddon.LOGGER.info("{}: {} geometries, {} animations, {} animation controllers, "
+                    + "{} render controllers, {} entities, {} attachables.",
+                pack.displayName(), assets.geometries.size(), assets.animations.size(),
+                assets.animationControllers.size(), assets.renderControllers.size(),
+                assets.entities.size(), assets.attachables.size());
+            return assets;
+        });
     }
 
     /**
@@ -80,9 +82,11 @@ public final class BedrockAssets {
      * the same two directories a resource pack writes its own into, so the same readers open them.
      */
     public static BedrockAssets readBehaviour(BedrockPack pack) {
-        BedrockAssets assets = new BedrockAssets(pack.manifest().minEngineVersion());
-        assets.readClips(pack);
-        return assets;
+        return pack.parsed(BedrockAssets.class.getName() + " behaviour", () -> {
+            BedrockAssets assets = new BedrockAssets(pack.manifest().minEngineVersion());
+            assets.readClips(pack);
+            return assets;
+        });
     }
 
     private void readClips(BedrockPack pack) {

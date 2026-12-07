@@ -46,16 +46,18 @@ public record FeatureRuleDefinition(String identifier, String placesFeature, Str
         Map.entry("final_pass", "TOP_LAYER_MODIFICATION"));
 
     public static List<FeatureRuleDefinition> readAll(BedrockPack pack) {
-        List<FeatureRuleDefinition> rules = new ArrayList<>();
-        for (Path file : pack.list("feature_rules", ".json")) {
-            try {
-                FeatureRuleDefinition rule = read(Json.parseObject(file));
-                if (rule != null) rules.add(rule);
-            } catch (IOException | RuntimeException error) {
-                McAddon.LOGGER.warn("Could not read {}: {}", file.getFileName(), error.toString());
+        return pack.parsed(FeatureRuleDefinition.class.getName(), () -> {
+            List<FeatureRuleDefinition> rules = new ArrayList<>();
+            for (Path file : pack.list("feature_rules", ".json")) {
+                try {
+                    FeatureRuleDefinition rule = read(Json.parseObject(file));
+                    if (rule != null) rules.add(rule);
+                } catch (IOException | RuntimeException error) {
+                    McAddon.LOGGER.warn("Could not read {}: {}", file.getFileName(), error.toString());
+                }
             }
-        }
-        return rules;
+            return List.copyOf(rules);
+        });
     }
 
     private static FeatureRuleDefinition read(JsonObject root) {
