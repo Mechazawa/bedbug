@@ -10,7 +10,6 @@ import at.ioexception.mcaddon.bedrock.hud.HudElement;
 import at.ioexception.mcaddon.bedrock.input.ControlScheme;
 import at.ioexception.mcaddon.bedrock.input.InputPermission;
 import at.ioexception.mcaddon.client.render.BedrockParticles;
-import at.ioexception.mcaddon.network.Channels;
 import at.ioexception.mcaddon.platform.Platform;
 import at.ioexception.mcaddon.registry.AddonEntities;
 import at.ioexception.mcaddon.registry.AddonParticles;
@@ -415,9 +414,8 @@ public final class Players extends Surface {
         ServerPlayer player = player(id);
         if (player == null) return;
 
-        Channels.sendCameraShake(player,
-            new at.ioexception.mcaddon.bedrock.camera.CameraShake((float) intensity, (float) seconds,
-                rotational).encode());
+        PlayerCameras.shake(player,
+            new at.ioexception.mcaddon.bedrock.camera.CameraShake((float) intensity, (float) seconds, rotational));
     }
 
     // Fog

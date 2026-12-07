@@ -26,6 +26,7 @@ import java.util.UUID;
  */
 final class Bystander {
     static final String NAME = "Bystander";
+    private static final String INSTRUCTION = "mcaddon:instruction";
 
     private final ServerPlayer player;
     private final EmbeddedChannel channel;
@@ -50,13 +51,19 @@ final class Bystander {
         return player;
     }
 
-    /** Every one of this mod's messages the server has sent this player on one channel, oldest first. */
-    List<CustomPacketPayload> sent(String channelId) {
+    /**
+     * Every one of this mod's messages the server has sent this player under one name, oldest first:
+     * an instruction's kind, or the channel of any other message.
+     */
+    List<CustomPacketPayload> sent(String name) {
         Object packet;
         while ((packet = channel.readOutbound()) != null) {
             if (packet instanceof ClientboundCustomPayloadPacket custom) received.add(custom.payload());
         }
-        return received.stream().filter(payload -> payload.type().id().toString().equals(channelId)).toList();
+        return received.stream().filter(payload -> {
+            String channelId = payload.type().id().toString();
+            return name.equals(channelId.equals(INSTRUCTION) ? field(payload, "kind") : channelId);
+        }).toList();
     }
 
     /** One field of a message, read the way the client's own decoder hands it to the receiver. */

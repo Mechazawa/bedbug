@@ -27,7 +27,6 @@ import java.util.List;
  * takes the rest, each of which the client has to follow.
  */
 public final class ShapesClientGameTest implements FabricClientGameTest {
-    private static final String INSTRUCTION = "mcaddon:instruction";
     private static final String MINE = "tp shape mine";
     private static final String THEIRS = "tp shape theirs";
     private static final String BRIEF = "tp shape brief";
@@ -87,8 +86,7 @@ public final class ShapesClientGameTest implements FabricClientGameTest {
     }
 
     private static void sentToBystander(TestDedicatedServerContext server, Bystander bystander) {
-        List<String> bodies = server.computeOnServer(minecraft -> bystander.sent(INSTRUCTION).stream()
-            .filter(payload -> ShownText.KIND.equals(Bystander.field(payload, "kind")))
+        List<String> bodies = server.computeOnServer(minecraft -> bystander.sent(ShownText.KIND).stream()
             .map(payload -> (String) Bystander.field(payload, "body")).toList());
         Assert.that(!bodies.isEmpty() && bodies.getLast().contains(THEIRS),
             () -> "Expected the bystander to be sent its own shape and found " + bodies + ".");

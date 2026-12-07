@@ -28,6 +28,8 @@ public final class PlayerFogs {
     /** The tag a layer pushed without one carries, which is Bedrock's own spelling of it. */
     public static final String UNTAGGED = "untagged";
 
+    public static final String KIND = "fog";
+
     private static final Map<UUID, List<Layer>> STACKS = new HashMap<>();
 
     private record Layer(String userId, String fogId) {
@@ -120,9 +122,9 @@ public final class PlayerFogs {
         for (int i = stack.size() - 1; i >= 0; i--) {
             FogDefinition fog = AddonFogs.definitionOf(stack.get(i).fogId());
             if (fog == null) continue;
-            Channels.sendFog(player, fog.encode());
+            Channels.sendInstruction(player, KIND, fog.encode());
             return;
         }
-        Channels.sendFog(player, "");
+        Channels.sendInstruction(player, KIND, "");
     }
 }

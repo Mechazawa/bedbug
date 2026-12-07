@@ -18,6 +18,10 @@ import at.ioexception.mcaddon.network.Channels;
 import at.ioexception.mcaddon.platform.Platform;
 import at.ioexception.mcaddon.registry.ActiveAddons;
 import at.ioexception.mcaddon.registry.AddonEntities;
+import at.ioexception.mcaddon.server.PlayerCameras;
+import at.ioexception.mcaddon.server.PlayerFogs;
+import at.ioexception.mcaddon.server.PlayerHuds;
+import at.ioexception.mcaddon.server.PlayerInputs;
 import net.fabricmc.api.ClientModInitializer;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientEntityEvents;
 import net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents;
@@ -48,11 +52,6 @@ public final class McAddonClient implements ClientModInitializer {
             mirrorGroups(net.minecraft.client.Minecraft.getInstance().level == null
                 ? null : net.minecraft.client.Minecraft.getInstance().level.getEntity(entityId));
         });
-        Channels.receiveCameraView(encoded -> PlayerCamera.accept(CameraInstruction.decode(encoded)));
-        Channels.receiveCameraShake(encoded -> PlayerCamera.shake(CameraShake.decode(encoded)));
-        Channels.receiveFog(encoded -> PlayerFog.accept(FogDefinition.decode(encoded)));
-        Channels.receiveHud(PlayerHud::accept);
-        Channels.receiveInputPermissions(PlayerInput::accept);
         Channels.receiveAnimation(Animators::play);
         Channels.receiveSeatTurn((mountId, riderId, turn) -> {
             net.minecraft.client.multiplayer.ClientLevel level = net.minecraft.client.Minecraft.getInstance().level;
@@ -66,6 +65,11 @@ public final class McAddonClient implements ClientModInitializer {
         Channels.receiveForm(AddonFormScreen::receive);
         Channels.receiveInstructions((kind, body) -> {
             switch (kind) {
+                case PlayerCameras.KIND -> PlayerCamera.accept(CameraInstruction.decode(body));
+                case PlayerCameras.SHAKE -> PlayerCamera.shake(CameraShake.decode(body));
+                case PlayerFogs.KIND -> PlayerFog.accept(FogDefinition.decode(body));
+                case PlayerHuds.KIND -> PlayerHud.accept(Integer.parseInt(body));
+                case PlayerInputs.KIND -> PlayerInput.accept(Integer.parseInt(body));
                 case at.ioexception.mcaddon.server.Music.KIND -> PlayerMusic.accept(body);
                 case CameraView.FADE -> at.ioexception.mcaddon.client.render.PlayerFade.accept(body);
                 case CameraView.FOV -> at.ioexception.mcaddon.client.render.PlayerFov.accept(body,

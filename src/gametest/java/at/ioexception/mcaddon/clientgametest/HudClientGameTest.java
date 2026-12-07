@@ -4,6 +4,7 @@ import at.ioexception.mcaddon.bedrock.hud.HudElement;
 import at.ioexception.mcaddon.client.render.PaperDoll;
 import at.ioexception.mcaddon.client.render.PlayerHud;
 import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.server.PlayerHuds;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestDedicatedServerContext;
@@ -35,7 +36,6 @@ import java.util.Map;
  * client draws is refused the way a function line naming it is.
  */
 public final class HudClientGameTest implements FabricClientGameTest {
-    private static final String HUD = "mcaddon:hud";
     private static final int PATIENCE = 200;
 
     /** How many ticks a piece is watched for being drawn, or for not being drawn. */
@@ -71,7 +71,7 @@ public final class HudClientGameTest implements FabricClientGameTest {
             paperDoll(context, server, player);
             fromTheScript(context, server, player);
 
-            int sent = server.computeOnServer(minecraft -> bystander.sent(HUD).size());
+            int sent = server.computeOnServer(minecraft -> bystander.sent(PlayerHuds.KIND).size());
             Assert.that(sent == 1, "Expected nothing the client's display was told to reach " + Bystander.NAME
                 + " beside its own one message, and found " + sent + ".");
         }
@@ -81,9 +81,10 @@ public final class HudClientGameTest implements FabricClientGameTest {
     private static void theBystandersAlone(ClientGameTestContext context, TestServerContext server,
         Bystander bystander) {
         server.runCommand("bedrock hud " + Bystander.NAME + " hide");
-        Worlds.waitForServer(context, server, minecraft -> !bystander.sent(HUD).isEmpty(), PATIENCE,
+        Worlds.waitForServer(context, server, minecraft -> !bystander.sent(PlayerHuds.KIND).isEmpty(), PATIENCE,
             "Expected /hud hide for " + Bystander.NAME + " to send it a message, and none was sent.");
-        int hidden = (int) Bystander.field(server.computeOnServer(minecraft -> bystander.sent(HUD).get(0)), "hidden");
+        int hidden = Integer.parseInt((String) Bystander.field(
+            server.computeOnServer(minecraft -> bystander.sent(PlayerHuds.KIND).get(0)), "body"));
         Assert.that(HudElement.fromBits(hidden).containsAll(Arrays.asList(HudElement.values())),
             "Expected /hud hide with no element to hide every piece of " + Bystander.NAME + "'s display and it"
                 + " hid " + HudElement.fromBits(hidden) + ".");

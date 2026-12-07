@@ -9,6 +9,8 @@ import at.ioexception.mcaddon.client.screen.AddonFormScreen;
 import at.ioexception.mcaddon.network.Channels;
 import at.ioexception.mcaddon.entity.AddonEntity;
 import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.server.PlayerCameras;
+import at.ioexception.mcaddon.server.PlayerFogs;
 import at.ioexception.mcaddon.server.ServerHooks;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
@@ -38,9 +40,6 @@ import java.util.function.Predicate;
  */
 public final class ServerPlayerClientGameTest implements FabricClientGameTest {
     private static final String FORM = "mcaddon:form";
-    private static final String CAMERA = "mcaddon:camera_view";
-    private static final String SHAKE = "mcaddon:camera_shake";
-    private static final String FOG = "mcaddon:fog";
     private static final String PROPERTIES = "mcaddon:entity_properties";
     private static final String SECOND_PAGE = "The second page tells of sprites.";
 
@@ -124,7 +123,7 @@ public final class ServerPlayerClientGameTest implements FabricClientGameTest {
         CameraType own = context.computeOnClient(client -> client.options.getCameraType());
 
         server.runCommand("bedrock camera " + Bystander.NAME + " set minecraft:third_person_front");
-        waitForSent(context, server, bystander, CAMERA, 1);
+        waitForSent(context, server, bystander, PlayerCameras.KIND, 1);
         quiet(context, client -> client.options.getCameraType() == own,
             "/camera set for " + Bystander.NAME + " changed the client's camera");
 
@@ -134,10 +133,10 @@ public final class ServerPlayerClientGameTest implements FabricClientGameTest {
         Worlds.waitForClient(context, client -> Platform.cameraPosition().distanceTo(above) < TOLERANCE, PATIENCE,
             () -> "Expected /camera set with pos " + above + " to put the client's camera there and found it at "
                 + Platform.cameraPosition() + ".");
-        stillSent(server, bystander, CAMERA, "the camera set for " + player);
+        stillSent(server, bystander, PlayerCameras.KIND, "the camera set for " + player);
 
         server.runCommand("bedrock camerashake add " + Bystander.NAME + " 4 10");
-        waitForSent(context, server, bystander, SHAKE, 1);
+        waitForSent(context, server, bystander, PlayerCameras.SHAKE, 1);
         quiet(context, client -> Platform.cameraPosition().distanceTo(above) < TOLERANCE,
             "a camera shake for " + Bystander.NAME + " moved the client's camera off " + above);
 
@@ -149,7 +148,7 @@ public final class ServerPlayerClientGameTest implements FabricClientGameTest {
         Worlds.waitForClient(context, client -> Platform.cameraPosition().distanceTo(above) < TOLERANCE, PATIENCE,
             () -> "Expected /camerashake stop to put the client's camera back at " + above + " and found it at "
                 + Platform.cameraPosition() + ".");
-        stillSent(server, bystander, SHAKE, "the shakes for " + player);
+        stillSent(server, bystander, PlayerCameras.SHAKE, "the shakes for " + player);
 
         server.runCommand("bedrock camera " + player + " clear");
         Worlds.waitForClient(context, client -> client.options.getCameraType() == own, PATIENCE,
@@ -160,7 +159,7 @@ public final class ServerPlayerClientGameTest implements FabricClientGameTest {
     private static void fog(ClientGameTestContext context, TestServerContext server, String player,
         Bystander bystander) {
         server.runCommand("bedrock fog " + Bystander.NAME + " push tp:dusk theirs");
-        waitForSent(context, server, bystander, FOG, 1);
+        waitForSent(context, server, bystander, PlayerFogs.KIND, 1);
         quiet(context, client -> PlayerFog.active() == null, "a fog pushed for " + Bystander.NAME
             + " reached the client");
 
@@ -171,7 +170,7 @@ public final class ServerPlayerClientGameTest implements FabricClientGameTest {
         server.runCommand("bedrock fog " + player + " pop mine");
         Worlds.waitForClient(context, client -> PlayerFog.active() == null, PATIENCE,
             () -> "Expected /fog pop to leave the client with no fog and found " + fogShown() + ".");
-        stillSent(server, bystander, FOG, "the fog pushed and popped for " + player);
+        stillSent(server, bystander, PlayerFogs.KIND, "the fog pushed and popped for " + player);
     }
 
     /**
@@ -254,16 +253,16 @@ public final class ServerPlayerClientGameTest implements FabricClientGameTest {
     }
 
     private static void waitForSent(ClientGameTestContext context, TestServerContext server, Bystander bystander,
-        String channel, int count) {
-        Worlds.waitForServer(context, server, minecraft -> bystander.sent(channel).size() >= count, PATIENCE,
-            minecraft -> "Expected " + count + " " + channel + " message sent to " + Bystander.NAME + " and found "
-                + bystander.sent(channel).size() + ".");
+        String name, int count) {
+        Worlds.waitForServer(context, server, minecraft -> bystander.sent(name).size() >= count, PATIENCE,
+            minecraft -> "Expected " + count + " " + name + " message sent to " + Bystander.NAME + " and found "
+                + bystander.sent(name).size() + ".");
     }
 
     /** The bystander holds the one message of this kind it was sent itself, and nothing meant for the client. */
-    private static void stillSent(TestServerContext server, Bystander bystander, String channel, String what) {
-        int sent = server.computeOnServer(minecraft -> bystander.sent(channel).size());
-        Assert.that(sent == 1, "Expected " + what + " to send " + Bystander.NAME + " no " + channel
+    private static void stillSent(TestServerContext server, Bystander bystander, String name, String what) {
+        int sent = server.computeOnServer(minecraft -> bystander.sent(name).size());
+        Assert.that(sent == 1, "Expected " + what + " to send " + Bystander.NAME + " no " + name
             + " message beside its own one and found " + sent + ".");
     }
 

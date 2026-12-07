@@ -33,11 +33,6 @@ public final class Channels {
     private static final Identifier FORM_RESPONSE = McAddon.id("form_response");
     private static final Identifier ANIMATION = McAddon.id("play_animation");
     private static final Identifier PARTICLE = McAddon.id("start_particle");
-    private static final Identifier CAMERA = McAddon.id("camera_view");
-    private static final Identifier SHAKE = McAddon.id("camera_shake");
-    private static final Identifier FOG = McAddon.id("fog");
-    private static final Identifier HUD = McAddon.id("hud");
-    private static final Identifier INPUT = McAddon.id("input_permissions");
     private static final Identifier SEAT_TURN = McAddon.id("seat_turn");
     private static final Identifier INSTRUCTION = McAddon.id("instruction");
     private static final Identifier REQUEST = McAddon.id("request");
@@ -58,8 +53,9 @@ public final class Channels {
 
     //? if >=1.21 {
     /**
-     * One instruction a client acts on alone, named by its kind and written out as text: the music
-     * playing, the screen's fade, the field of view and the world settings a client draws.
+     * One instruction a client acts on alone, named by its kind and written out as text: the camera,
+     * the fog, the heads-up display, the input a player may give, the music playing and the world
+     * settings a client draws.
      */
     private record Instruction(String kind, String body) implements CustomPacketPayload {
         private static final CustomPacketPayload.Type<Instruction> TYPE = new CustomPacketPayload.Type<>(INSTRUCTION);
@@ -196,61 +192,6 @@ public final class Channels {
     //?}
 
     //? if >=1.21 {
-    /** What `/camera`, `/camerashake` and `/fog` set for one player, each in its own message. */
-    private record View(String view) implements CustomPacketPayload {
-        private static final CustomPacketPayload.Type<View> TYPE = new CustomPacketPayload.Type<>(CAMERA);
-
-        private static final StreamCodec<FriendlyByteBuf, View> CODEC = StreamCodec.composite(
-            ByteBufCodecs.STRING_UTF8, View::view,
-            View::new);
-
-        @Override
-        public CustomPacketPayload.Type<? extends CustomPacketPayload> type() {
-            return TYPE;
-        }
-    }
-
-    private record Shake(String shake) implements CustomPacketPayload {
-        private static final CustomPacketPayload.Type<Shake> TYPE = new CustomPacketPayload.Type<>(SHAKE);
-
-        private static final StreamCodec<FriendlyByteBuf, Shake> CODEC = StreamCodec.composite(
-            ByteBufCodecs.STRING_UTF8, Shake::shake,
-            Shake::new);
-
-        @Override
-        public CustomPacketPayload.Type<? extends CustomPacketPayload> type() {
-            return TYPE;
-        }
-    }
-
-    /** The pieces of one player's heads-up display that are hidden, one bit per `HudElement`. */
-    private record Hud(int hidden) implements CustomPacketPayload {
-        private static final CustomPacketPayload.Type<Hud> TYPE = new CustomPacketPayload.Type<>(HUD);
-
-        private static final StreamCodec<FriendlyByteBuf, Hud> CODEC = StreamCodec.composite(
-            ByteBufCodecs.VAR_INT, Hud::hidden,
-            Hud::new);
-
-        @Override
-        public CustomPacketPayload.Type<? extends CustomPacketPayload> type() {
-            return TYPE;
-        }
-    }
-
-    /** The kinds of input one player has had taken away, one bit per `InputPermission`. */
-    private record Input(int disabled) implements CustomPacketPayload {
-        private static final CustomPacketPayload.Type<Input> TYPE = new CustomPacketPayload.Type<>(INPUT);
-
-        private static final StreamCodec<FriendlyByteBuf, Input> CODEC = StreamCodec.composite(
-            ByteBufCodecs.VAR_INT, Input::disabled,
-            Input::new);
-
-        @Override
-        public CustomPacketPayload.Type<? extends CustomPacketPayload> type() {
-            return TYPE;
-        }
-    }
-
     /** How far a mount's seat turns one rider, a number that is not one once no seat does. */
     private record SeatTurn(int mountId, int riderId, float turn) implements CustomPacketPayload {
         private static final CustomPacketPayload.Type<SeatTurn> TYPE = new CustomPacketPayload.Type<>(SEAT_TURN);
@@ -260,19 +201,6 @@ public final class Channels {
             ByteBufCodecs.VAR_INT, SeatTurn::riderId,
             ByteBufCodecs.FLOAT, SeatTurn::turn,
             SeatTurn::new);
-
-        @Override
-        public CustomPacketPayload.Type<? extends CustomPacketPayload> type() {
-            return TYPE;
-        }
-    }
-
-    private record Fog(String fog) implements CustomPacketPayload {
-        private static final CustomPacketPayload.Type<Fog> TYPE = new CustomPacketPayload.Type<>(FOG);
-
-        private static final StreamCodec<FriendlyByteBuf, Fog> CODEC = StreamCodec.composite(
-            ByteBufCodecs.STRING_UTF8, Fog::fog,
-            Fog::new);
 
         @Override
         public CustomPacketPayload.Type<? extends CustomPacketPayload> type() {
@@ -313,107 +241,6 @@ public final class Channels {
                 int riderId = buffer.readVarInt();
                 float turn = buffer.readFloat();
                 client.execute(() -> handler.turn(mountId, riderId, turn));
-            });
-        *///?}
-    }
-
-    public static void sendHud(ServerPlayer player, int hidden) {
-        //? if >=1.21 {
-        ServerPlayNetworking.send(player, new Hud(hidden));
-        //?} else {
-        /*FriendlyByteBuf buffer = new FriendlyByteBuf(io.netty.buffer.Unpooled.buffer());
-        buffer.writeVarInt(hidden);
-        ServerPlayNetworking.send(player, HUD, buffer);
-        *///?}
-    }
-
-    public static void receiveHud(java.util.function.IntConsumer handler) {
-        //? if >=1.21 {
-        net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking.registerGlobalReceiver(
-            Hud.TYPE,
-            (payload, context) -> context.client().execute(() -> handler.accept(payload.hidden())));
-        //?} else {
-        /*net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking.registerGlobalReceiver(
-            HUD,
-            (client, network, buffer, sender) -> {
-                int hidden = buffer.readVarInt();
-                client.execute(() -> handler.accept(hidden));
-            });
-        *///?}
-    }
-
-    public static void sendInputPermissions(ServerPlayer player, int disabled) {
-        //? if >=1.21 {
-        ServerPlayNetworking.send(player, new Input(disabled));
-        //?} else {
-        /*FriendlyByteBuf buffer = new FriendlyByteBuf(io.netty.buffer.Unpooled.buffer());
-        buffer.writeVarInt(disabled);
-        ServerPlayNetworking.send(player, INPUT, buffer);
-        *///?}
-    }
-
-    public static void receiveInputPermissions(java.util.function.IntConsumer handler) {
-        //? if >=1.21 {
-        net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking.registerGlobalReceiver(
-            Input.TYPE,
-            (payload, context) -> context.client().execute(() -> handler.accept(payload.disabled())));
-        //?} else {
-        /*net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking.registerGlobalReceiver(
-            INPUT,
-            (client, network, buffer, sender) -> {
-                int disabled = buffer.readVarInt();
-                client.execute(() -> handler.accept(disabled));
-            });
-        *///?}
-    }
-
-    /** The fog now on top of a player's stack, or an empty description when nothing is left on it. */
-    public static void sendFog(ServerPlayer player, String fog) {
-        //? if >=1.21 {
-        ServerPlayNetworking.send(player, new Fog(fog));
-        //?} else {
-        /*FriendlyByteBuf buffer = new FriendlyByteBuf(io.netty.buffer.Unpooled.buffer());
-        buffer.writeUtf(fog);
-        ServerPlayNetworking.send(player, FOG, buffer);
-        *///?}
-    }
-
-    public static void receiveFog(java.util.function.Consumer<String> handler) {
-        //? if >=1.21 {
-        net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking.registerGlobalReceiver(
-            Fog.TYPE,
-            (payload, context) -> context.client().execute(() -> handler.accept(payload.fog())));
-        //?} else {
-        /*net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking.registerGlobalReceiver(
-            FOG,
-            (client, network, buffer, sender) -> {
-                String fog = buffer.readUtf();
-                client.execute(() -> handler.accept(fog));
-            });
-        *///?}
-    }
-
-    public static void sendCameraView(ServerPlayer player, String view) {
-        //? if >=1.21 {
-        ServerPlayNetworking.send(player, new View(view));
-        //?} else {
-        /*FriendlyByteBuf buffer = new FriendlyByteBuf(io.netty.buffer.Unpooled.buffer());
-        buffer.writeUtf(view);
-        ServerPlayNetworking.send(player, CAMERA, buffer);
-        *///?}
-    }
-
-    public static void receiveCameraView(java.util.function.Consumer<String> handler) {
-        //? if >=1.21 {
-        net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking.registerGlobalReceiver(
-            View.TYPE,
-            (payload, context) -> context.client().execute(() -> handler.accept(payload.view())));
-        //?} else {
-        /*net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking.registerGlobalReceiver(
-            CAMERA,
-            (client, network, buffer, sender) -> {
-                String view = buffer.readUtf();
-                client.execute(() -> handler.accept(view));
             });
         *///?}
     }
@@ -484,31 +311,6 @@ public final class Channels {
                 String kind = buffer.readUtf();
                 String body = buffer.readUtf();
                 server.execute(() -> handler.request(player, kind, body));
-            });
-        *///?}
-    }
-
-    public static void sendCameraShake(ServerPlayer player, String shake) {
-        //? if >=1.21 {
-        ServerPlayNetworking.send(player, new Shake(shake));
-        //?} else {
-        /*FriendlyByteBuf buffer = new FriendlyByteBuf(io.netty.buffer.Unpooled.buffer());
-        buffer.writeUtf(shake);
-        ServerPlayNetworking.send(player, SHAKE, buffer);
-        *///?}
-    }
-
-    public static void receiveCameraShake(java.util.function.Consumer<String> handler) {
-        //? if >=1.21 {
-        net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking.registerGlobalReceiver(
-            Shake.TYPE,
-            (payload, context) -> context.client().execute(() -> handler.accept(payload.shake())));
-        //?} else {
-        /*net.fabricmc.fabric.api.client.networking.v1.ClientPlayNetworking.registerGlobalReceiver(
-            SHAKE,
-            (client, network, buffer, sender) -> {
-                String shake = buffer.readUtf();
-                client.execute(() -> handler.accept(shake));
             });
         *///?}
     }
@@ -599,11 +401,6 @@ public final class Channels {
         PayloadTypeRegistry.clientboundPlay().register(Particle.TYPE, Particle.CODEC);
         PayloadTypeRegistry.clientboundPlay().register(Properties.TYPE, Properties.CODEC);
         PayloadTypeRegistry.clientboundPlay().register(Form.TYPE, Form.CODEC);
-        PayloadTypeRegistry.clientboundPlay().register(View.TYPE, View.CODEC);
-        PayloadTypeRegistry.clientboundPlay().register(Shake.TYPE, Shake.CODEC);
-        PayloadTypeRegistry.clientboundPlay().register(Fog.TYPE, Fog.CODEC);
-        PayloadTypeRegistry.clientboundPlay().register(Hud.TYPE, Hud.CODEC);
-        PayloadTypeRegistry.clientboundPlay().register(Input.TYPE, Input.CODEC);
         PayloadTypeRegistry.clientboundPlay().register(SeatTurn.TYPE, SeatTurn.CODEC);
         PayloadTypeRegistry.clientboundPlay().register(Instruction.TYPE, Instruction.CODEC);
         PayloadTypeRegistry.serverboundPlay().register(FormResponse.TYPE, FormResponse.CODEC);

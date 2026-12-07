@@ -19,6 +19,8 @@ import java.util.UUID;
  * pieces drawn.
  */
 public final class PlayerHuds {
+    public static final String KIND = "hud";
+
     private static final Map<UUID, Set<HudElement>> HIDDEN = new HashMap<>();
 
     private PlayerHuds() {
@@ -48,6 +50,6 @@ public final class PlayerHuds {
     }
 
     private static void send(ServerPlayer player) {
-        Channels.sendHud(player, HudElement.bits(hidden(player)));
+        Channels.sendInstruction(player, KIND, Integer.toString(HudElement.bits(hidden(player))));
     }
 }
