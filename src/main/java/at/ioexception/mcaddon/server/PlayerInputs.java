@@ -20,6 +20,8 @@ import java.util.UUID;
  * them here. The set is held for as long as the player is connected.
  */
 public final class PlayerInputs {
+    public static final String KIND = "input_permissions";
+
     private static final Map<UUID, Set<InputPermission>> DISABLED = new HashMap<>();
 
     private PlayerInputs() {
@@ -35,7 +37,7 @@ public final class PlayerInputs {
         boolean changed = enabled ? disabled.remove(permission) : disabled.add(permission);
         if (!changed) return false;
 
-        Channels.sendInputPermissions(player, InputPermission.bits(disabled));
+        Channels.sendInstruction(player, KIND, Integer.toString(InputPermission.bits(disabled)));
         ScriptHost scripts = ServerHooks.scripts();
         if (scripts != null) {
             Map<String, Object> fields = new LinkedHashMap<>();

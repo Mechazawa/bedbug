@@ -167,16 +167,18 @@ public final class AddonSession {
         *///?}
         net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents.DISCONNECT
             .register((handler, client) -> ended());
-        net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents.END_CLIENT_TICK
-            .register(client -> leaveIfEnded());
+        net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents.END_CLIENT_TICK.register(client -> {
+            if (client.getConnection() == null) leaveIfEnded();
+        });
     }
 
     /**
      * The connection a transfer belonged to has ended, in whatever phase it was.
      *
-     * This is raised on the network thread when a remote connection drops, and a task queued for the
-     * client thread from there can be dropped with the rest of the connection's tasks as the client
-     * disconnects, so the leave is noted here and taken by the client's own tick.
+     * This is raised on the network thread when a remote connection drops, and the client drops every
+     * task queued for its thread as it takes the connection down, the stages of a resource reload
+     * included. So the leave is noted here and taken by the client's own tick once the client holds
+     * no connection any more.
      */
     private static void ended() {
         Visit visit = current;

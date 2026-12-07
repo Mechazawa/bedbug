@@ -747,8 +747,7 @@ public final class BedrockCommands {
     private static int shake(CommandContext<CommandSourceStack> command, CameraShake shake)
         throws com.mojang.brigadier.exceptions.CommandSyntaxException {
         Collection<ServerPlayer> targets = EntityArgument.getPlayers(command, "targets");
-        String encoded = shake.encode();
-        targets.forEach(player -> Channels.sendCameraShake(player, encoded));
+        targets.forEach(player -> PlayerCameras.shake(player, shake));
         return targets.size();
     }
 

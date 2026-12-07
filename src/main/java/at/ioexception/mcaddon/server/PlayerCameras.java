@@ -5,6 +5,7 @@ import at.ioexception.mcaddon.bedrock.camera.CameraAttachment;
 import at.ioexception.mcaddon.bedrock.camera.CameraInstruction;
 import at.ioexception.mcaddon.bedrock.camera.CameraPreset;
 import at.ioexception.mcaddon.bedrock.camera.CameraRequest;
+import at.ioexception.mcaddon.bedrock.camera.CameraShake;
 import at.ioexception.mcaddon.bedrock.camera.CameraSpline;
 import at.ioexception.mcaddon.bedrock.camera.CameraTarget;
 import at.ioexception.mcaddon.bedrock.camera.CameraView;
@@ -33,6 +34,9 @@ import java.util.UUID;
  * Each order answers why it was refused, in words a player reads, or null once it is on its way.
  */
 public final class PlayerCameras {
+    public static final String KIND = "camera_view";
+    public static final String SHAKE = "camera_shake";
+
     private static final Map<UUID, CameraPreset> SET = new HashMap<>();
     private static final Map<UUID, Map<String, CameraRequest>> KEPT = new HashMap<>();
 
@@ -56,18 +60,14 @@ public final class PlayerCameras {
         }
 
         SET.put(player.getUUID(), preset);
-        send(player, preset.view(stated));
-        PlayerControlSchemes.refresh(player);
-        PlayerAimAssists.send(player);
+        show(player, preset.view(stated));
         return null;
     }
 
     /** Ends every camera order the player is under: the preset, its ease, a target, a spline and an attachment. */
     public static void clear(ServerPlayer player) {
         SET.remove(player.getUUID());
-        send(player, CameraView.CLEARED);
-        PlayerControlSchemes.refresh(player);
-        PlayerAimAssists.send(player);
+        show(player, CameraView.CLEARED);
     }
 
     /** The preset the player's camera is set to, or null while they are on their own view. */
@@ -111,6 +111,10 @@ public final class PlayerCameras {
         return null;
     }
 
+    public static void shake(ServerPlayer player, CameraShake shake) {
+        Channels.sendInstruction(player, SHAKE, shake.encode());
+    }
+
     public static void forget(ServerPlayer player) {
         SET.remove(player.getUUID());
         KEPT.remove(player.getUUID());
@@ -126,7 +130,14 @@ public final class PlayerCameras {
             + ".");
     }
 
+    /** The control scheme and the aim assist in force both follow the preset, so both are sent again. */
+    private static void show(ServerPlayer player, CameraView view) {
+        send(player, view);
+        PlayerControlSchemes.refresh(player);
+        PlayerAimAssists.send(player);
+    }
+
     private static void send(ServerPlayer player, CameraInstruction instruction) {
-        Channels.sendCameraView(player, instruction.encode());
+        Channels.sendInstruction(player, KIND, instruction.encode());
     }
 }
