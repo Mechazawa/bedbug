@@ -4106,7 +4106,7 @@ public class AddonEntity extends PathfinderMob
      * how a pack makes one goat in fifty a screaming one without a second entity type. Null parents
      * roll both ends fresh, and the roll happens once however the entity came to be.
      */
-    void inherit(AddonEntity first, AddonEntity second) {
+    final void inherit(AddonEntity first, AddonEntity second) {
         Genetics genetics = Genetics.tryFrom(components().live("minecraft:genetics"));
         if (genetics == null || rolledGenes) return;
 

@@ -75,7 +75,7 @@ final class Pathing {
      * `minecraft:navigation.generic` is how Bedrock describes a fish, a turtle and an axolotl alike,
      * and only the allowances inside it tell them apart.
      */
-    PathNavigation navigatorFor(Mob mob, Level level) {
+    final PathNavigation navigatorFor(Mob mob, Level level) {
         if (!swims) return null;
         if (!walks) return breaches ? new BreachingNavigation(mob, level) : new WaterBoundPathNavigation(mob, level);
         return new AmphibiousPathNavigation(mob, level);
