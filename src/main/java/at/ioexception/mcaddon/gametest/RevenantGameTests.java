@@ -44,7 +44,8 @@ public final class RevenantGameTests {
         }
         ServerLevel level = helper.getLevel();
         ServerPlayer player = helper.makeMockServerPlayerInLevel();
-        helper.runAfterDelay(2, () -> Platform.hurt(revenant, level, revenant.damageSources().playerAttack(player), 1f));
+        helper.runAfterDelay(2,
+            () -> Platform.hurt(revenant, level, revenant.damageSources().playerAttack(player), 1f));
         helper.runAfterDelay(2 + PAST_COOLDOWN, () -> {
             assertSeen(helper, revenant, false, false);
             Platform.hurt(revenant, level, revenant.damageSources().magic(), 1f);
@@ -231,7 +232,12 @@ public final class RevenantGameTests {
         });
 
         helper.runAfterDelay(30, () -> {
-            helper.assertTrue(helper.getLevel().isThundering(), "The test environment is not a thunderstorm.");
+            boolean thundering = helper.getLevel().isThundering();
+            // The environment clears the weather as the batch ends, and the levels would take five
+            // seconds more to fall, a storm over the next batch.
+            helper.getLevel().setRainLevel(0f);
+            helper.getLevel().setThunderLevel(0f);
+            helper.assertTrue(thundering, "The test environment is not a thunderstorm.");
             helper.assertTrue(struck[0], QUARREL + " channelling lightning called no bolt on the cow it hit.");
             helper.assertFalse(struck[1], QUARREL + " not channelling lightning called a bolt.");
             helper.succeed();
@@ -320,7 +326,8 @@ public final class RevenantGameTests {
 
     private static void assertArrival(GameTestHelper helper, AddonEntity revenant, String expected) {
         Object arrival = ServerHooks.state().property(revenant.getUUID(), "tp:arrival");
-        helper.assertTrue(expected.equals(arrival), REVENANT + " arrived " + arrival + " where " + expected + " was due.");
+        helper.assertTrue(expected.equals(arrival),
+            REVENANT + " arrived " + arrival + " where " + expected + " was due.");
     }
 
     private static void assertSeen(GameTestHelper helper, AddonEntity revenant, boolean hurt, boolean byPlayer) {
