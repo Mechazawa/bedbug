@@ -1,5 +1,6 @@
 package at.ioexception.mcaddon.gametest;
 
+import at.ioexception.mcaddon.convert.ConvertedPack;
 import at.ioexception.mcaddon.pack.BedrockPack;
 import at.ioexception.mcaddon.pack.GapReport;
 import at.ioexception.mcaddon.pack.PackSet;
@@ -146,6 +147,59 @@ public final class AddonGameTests {
         helper.assertTrue(ActiveAddons.gaps().gaps().stream().noneMatch(gap -> gap.contains("tp:never_declared")),
             "The undeclared event is named among the gaps: " + ActiveAddons.gaps().gaps());
         helper.succeed();
+    }
+
+    /**
+     * Each gap is counted against the add-on that asked for it. The test pack's `tp:pillar` carries a
+     * `minecraft:connection` trait, and the second add-on's `tq:hermit` declares
+     * `tq:second_pack_component` and its script calls `MolangVariableMap.setVector3`; an event raised
+     * on a hermit that it does not declare is the second add-on's loose end. Each add-on's own report
+     * names its own and none of the other's.
+     */
+    @GameTest()
+    public void eachGapIsCountedAgainstTheAddOnThatAskedForIt(GameTestHelper helper) {
+        ConvertedPack test = addon(pack -> "tp".equals(pack.namespace()));
+        ConvertedPack second = addon(pack -> pack.packs().stream()
+            .anyMatch(one -> one.manifest().uuid().toString().equals("69ad336a-08f9-460e-96cb-04f5fc523976")));
+        EntityType<?> hermit = AddonEntities.typeOf("tq:hermit");
+        if (test == null || second == null || hermit == null) {
+            helper.succeed();
+            return;
+        }
+        Entity placed = place(helper, hermit);
+        helper.assertTrue(placed != null, "tq:hermit could not be created.");
+        BedrockLines.run(helper, "event entity " + placed.getStringUUID() + " tq:never_declared");
+
+        List<String> testGaps = test.gaps().lines();
+        List<String> secondGaps = second.gaps().lines();
+        helper.assertTrue(names(testGaps, "block trait minecraft:connection"),
+            "The test pack's connection trait is not counted against it: " + testGaps);
+        helper.assertTrue(names(secondGaps, "tq:second_pack_component"),
+            "The second add-on's component is not counted against it: " + secondGaps);
+        helper.assertTrue(names(secondGaps, "event tq:never_declared"),
+            "The event raised on the hermit is not counted against the second add-on: " + secondGaps);
+        helper.assertTrue(!names(testGaps, "tq:second_pack_component") && !names(testGaps, "tq:never_declared"),
+            "The second add-on's gaps are counted against the test pack: " + testGaps);
+        helper.assertTrue(!names(secondGaps, "block trait minecraft:connection"),
+            "The test pack's gap is counted against the second add-on: " + secondGaps);
+
+        ScriptHost scripts = ServerHooks.scripts();
+        helper.assertTrue(scripts != null, "No pack script is running.");
+        String member = "MolangVariableMap.setVector3";
+        helper.assertTrue(second.packs().stream().anyMatch(pack -> names(scripts.coverage().report(pack), member)),
+            "The second add-on's script call is not counted against it: " + scripts.coverage().report());
+        helper.assertTrue(test.packs().stream().noneMatch(pack -> names(scripts.coverage().report(pack), member))
+                && !names(scripts.coverage().unattributed(), member),
+            "The second add-on's script call is counted elsewhere: " + scripts.coverage().report());
+        helper.succeed();
+    }
+
+    private static ConvertedPack addon(java.util.function.Predicate<ConvertedPack> which) {
+        return ActiveAddons.active().converted().stream().filter(which).findFirst().orElse(null);
+    }
+
+    private static boolean names(List<String> lines, String text) {
+        return lines.stream().anyMatch(line -> line.contains(text));
     }
 
     /**
