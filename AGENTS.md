@@ -5288,3 +5288,8 @@ publishes nothing:
 - `minecraft:behavior.dig` `digs_in_daylight`: under the open sky by day (the clock, as the shelter
   goals tell it) the dig starts at once, waiting out neither `idle_time` nor a disturbance. A named
   entity does not dig unless `allow_dig_when_named` is true, which applies to the dig alone.
+- `minecraft:behavior.guardian_attack` `elder_extra_magic_damage`: Bedrock tells an elder by its own
+  type, as Java does (`Guardian.GuardianAttackGoal` asks `instanceof ElderGuardian`), and a pack's
+  entity is never that type. Decided here: an entity of the `guardian_elder` family, which only
+  Mojang's elder guardian carries, is an elder, so its beam deals the extra damage and ignores
+  `min_distance`, which Mojang says does not apply to elders.

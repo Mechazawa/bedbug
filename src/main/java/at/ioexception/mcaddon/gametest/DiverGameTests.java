@@ -275,6 +275,58 @@ public final class DiverGameTests {
     /** A test environment of morning, the mod's own. */
     private static final String DAYTIME = "mcaddon:gametest/daytime";
 
+    /**
+     * A diver of the `guardian_elder` family beams `elder_extra_magic_damage`, four, harder than one
+     * without it, at the same difficulty.
+     */
+    @GameTest(structure = EMPTY, maxTicks = BEAM_TICKS)
+    public void anElderBeamsHarderByItsElderExtraDamage(GameTestHelper helper) {
+        float[] plain = beamed(helper, "beaming", 1, 5);
+        float[] elder = beamed(helper, "beaming_elder", 6, 5);
+        helper.succeedWhen(() -> {
+            helper.assertTrue(plain[0] > 0 && elder[0] > 0, DIVER + " has not beamed both pigs yet.");
+            helper.assertTrue(Math.abs(elder[0] - plain[0] - ELDER_EXTRA) < 0.01,
+                DIVER + " as an elder beams " + ELDER_EXTRA + " harder and took " + elder[0] + " against "
+                    + plain[0] + ".");
+        });
+    }
+
+    /** `min_distance` does not hold for an elder, which beams a pig two blocks off. */
+    @GameTest(structure = EMPTY, maxTicks = BEAM_TICKS)
+    public void anElderBeamsInsideItsMinDistance(GameTestHelper helper) {
+        float[] plain = beamed(helper, "beaming", 1, 2);
+        float[] elder = beamed(helper, "beaming_elder", 6, 2);
+        helper.runAfterDelay(BEAM_TICKS - 10, () -> {
+            helper.assertTrue(elder[0] > 0, DIVER + " as an elder never beamed the pig inside min_distance.");
+            helper.assertTrue(plain[0] == 0, DIVER + " beamed a pig inside its min_distance.");
+            helper.succeed();
+        });
+    }
+
+    private static final int BEAM_TICKS = 60;
+
+    private static final float ELDER_EXTRA = 4;
+
+    /**
+     * What the first beam of a diver in the group took off a pig `away` blocks east of it, on the
+     * row `row`, or nothing while it has not beamed.
+     */
+    private static float[] beamed(GameTestHelper helper, String group, int row, int away) {
+        float[] took = {0};
+        Mob pig = pig(helper, new BlockPos(1 + away, 0, row), false);
+        AddonEntity diver = diver(helper, group, new BlockPos(1, 0, row));
+        if (diver == null) {
+            helper.succeed();
+            return took;
+        }
+
+        diver.setTarget(pig);
+        helper.onEachTick(() -> {
+            if (took[0] == 0) took[0] = pig.getMaxHealth() - pig.getHealth();
+        });
+        return took;
+    }
+
     /** A pool {@link #POOL_DEPTH} deep, roofed in stone but for {@link #GAP}. */
     private static void roofedPool(GameTestHelper helper) {
         BlockPos.betweenClosed(new BlockPos(-1, -1, -1), new BlockPos(POOL + 1, POOL_DEPTH, POOL + 1))
