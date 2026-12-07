@@ -2185,7 +2185,7 @@ water, whose numbers differ from Java's, a second and a half after the camera we
 
 ### What the drawing readers do not read
 
-Every standing drop is reported through `AddonEntities.unsupported` at the reader that drops it, so
+Every standing drop is reported through `GapReport.unsupported` at the reader that drops it, so
 what the census calls missing is what `/mcaddon entities` names. The field names sit in a constant
 beside the reader rather than inside it, because the census reads a reader's own string literals to
 decide what it acts on and a reported field is still a dropped one.
@@ -2515,7 +2515,7 @@ Mojang's geometry is not committed, so that list is the one place this knowledge
 
   The mod's side is the string literals under `bedrock/particle/` and `client/render/`, plus the
   prefix `AddonEmitters.randomise` builds the four random variables from. A component this mod does
-  not read is reported through `AddonEntities.unsupported` as the effect is read, so the two halves
+  not read is reported through `GapReport.unsupported` as the effect is read, so the two halves
   agree: what the census calls missing is what a pack is told about in game.
 - **`tools/census/data.py`** is the same measurement for the three vocabularies a behaviour pack
   writes as files of their own: loot tables, recipes and trade tables. It shares `components.py`'s
@@ -2760,7 +2760,7 @@ generator with one layer of air. The same server makes no dimension of a file wi
 `minecraft:generation` (in both formats), nor of one written in a format before 1.26.50 without
 `minecraft:dimension_bounds` (a `minecraft:dimension_height` alone does not count there), and logs
 nothing either. Those files are left out and listed with the answers through
-`AddonEntities.unloaded`. The probe scripts are in `scratchpad/edu-camera/run_dims.py`; the server
+`GapReport.unloaded`. The probe scripts are in `scratchpad/edu-camera/run_dims.py`; the server
 binary is not committed.
 
 ## Molang structs
@@ -3243,7 +3243,7 @@ nothing, from the Bedrock wiki's feature page where it says anything:
   under a block that is not solid.
 - The structure is placed without waterlogging (the wiki's warning) and only inside the feature's
   chunk and the ring of chunks around it, as Java's fossil does. Cells outside that box are neither
-  checked nor placed. A name no pack ships is listed with `AddonEntities.undeclared` as `structure
+  checked nor placed. A name no pack ships is listed with `GapReport.undeclared` as `structure
   <id>`.
 
 `tools/testpack/build.py` writes `structures/tp/post.mcstructure`, a three by two floor with a
@@ -3668,9 +3668,9 @@ shrinks the gap over Save and Cancel to nothing to make room for its button, and
 draws through `Platform.paint`, and the gear and info pictures are this mod's own
 `textures/gui/*.png`, since Java ships no gear. The version-specific widget API is written for 26
 and later only. `AddonReportScreen`
-prints `PackSet.report(pack)` for each pack and `ServerHooks.entitiesReport()` and
-`scriptsReport()`, which are what `/mcaddon` prints; those two count every add-on together, because
-nothing records which add-on asked for a name.
+prints `PackSet.report(pack)` for each pack, then the add-on's own gaps (`ConvertedPack.gaps()` and
+`ScriptCoverage.report(pack)` for each of its packs), then under a heading of its own what no one
+add-on can be held to (`GapReport.SHARED` and `ScriptCoverage.unattributed()`). See "Gaps per add-on".
 
 `pack/PackSettings` holds the declared settings of the active set and three layers of values over
 them: `WORLD` on a server, `TOLD` (what the server sent) and `CHOSEN` (the player's resource pack
@@ -4459,6 +4459,47 @@ first standing place; 0, the default, checks every place in one tick and picks t
   `anItemNamedByATagRepairsAtTheAnvil` repairs a file with a plank through
   `q.any_tag('minecraft:planks')`.
 
+## Gaps per add-on
+
+Every gap is counted against the pack that asked for it. `pack/GapReport` holds the counts
+(`unsupported`, `declined`, `undeclared`, `unknownBone`, `unloaded`, `mojangCopy`) and each
+`BedrockPack` owns one (`gaps()`). `ConvertedPack.gaps()` adds up an add-on's packs, and
+`ActiveAddons.gaps()` adds up every loaded add-on and `GapReport.SHARED`. `/mcaddon entities` prints
+the sum first, in the old shape, then each add-on under its name, then `Not tied to one add-on:`.
+
+A reader that holds no pack writes into `GapReport.current()`, which is the report whose scope this
+thread is in, else `SHARED`. A scope is opened with `report.during(...)`, and these open one:
+
+- `BedrockPack.parsed`, so every memoised reader counts against its pack.
+- `PackConverter.convert`, against the add-on's resource pack, and each registration loop
+  (`AddonEntities`, `AddonItems`, `AddonBlocks`, `AddonBrewing`, `AddonWorldgen`, `AddonFogs`) per pack.
+- `AddonEntity.tick`, `hurtServer` and `mobInteract`, building a merchant's offers, and
+  `EntityEvents.trigger`, against the pack that declared the entity (`AddonEntities.gapsOf(type)`).
+- `BlockEvents.run`, against the report the block events were built under. `DurabilitySensor` keeps
+  its item's report the same way.
+
+A site that holds its pack writes to `pack.gaps()` directly (`PackFiles`, `TextureList`,
+`WaterSettings`, `PackStructures`, `AddonSounds`, `AddonModels`, `AddonEffects`), and an entity's
+commands, an animation's commands and a dialogue scene's commands are run with their pack's report as
+the `CommandReport`.
+
+These stay in `SHARED`, because nothing ties them to one add-on: a line typed after `/bedrock` and a
+`bedrock` line in a function file (`BedrockTree` reads it with no namespace), a function a ticking area
+schedule runs, a bone a clip played on one of the game's own mobs names (`JavaModelPoses`), an
+attachable's binding to a bone the wearer lacks (counted once by name), a structure a feature names and
+no pack ships, a query a client entity asks while it is drawn, and anything a test builds by hand.
+
+**Scripts are counted per pack too.** Every pack's script shares one copy of each module, so
+`ScriptCoverage` reads the calling pack off the script stack: it evaluates `new Error().stack` in the
+running context and takes the innermost frame under a pack's header uuid, the folder `ScriptHost`
+loads that pack's scripts into. With one scripted pack every script gap is that pack's. A gap no frame
+leads to is listed under `Not tied to one pack's script:`. `/mcaddon scripts` prints the sum, then
+each pack.
+
+`AddonGameTests.eachGapIsCountedAgainstTheAddOnThatAskedForIt` loads `tools/testpack/second/` (built by
+`build_second.py`, installed beside the test pack for the server game tests only) and reads the test
+pack's, the second add-on's and the second script's gaps back, each under its own add-on only.
+
 ## Conventions
 
 **No add-on content is committed.** No textures, sounds, models or text from any pack. Real packs
@@ -4541,7 +4582,7 @@ function's depth and `execute store` hold across it.
 
 **A function line is translated twice, once to report it.** `Functions.untranslatable` translates
 every line of every add-on's functions as the mod starts, writes nothing and hands what each line
-cannot do to `AddonEntities.unsupported`, which is the register `/mcaddon entities` prints. It runs
+cannot do to the behaviour pack's `GapReport`, which `/mcaddon entities` prints. It runs
 in `McAddon.onInitialize` after the entities, items and blocks are registered rather than inside the
 conversion, for two reasons: a conversion that is cached never runs again, and a line naming a pack's
 own item would read as naming one Java has not got before that item is in the registry. A line that
@@ -4625,9 +4666,9 @@ line rather than among the gaps, because counting them would make a pack asking 
 read as a pack this mod cannot serve. `/mcaddon scripts` still says everything was implemented.
 A name a pack uses and none of its files declares is an answer too: an event the entity does not
 declare (`EntityEvents.trigger`) and an effect name its client entity does not map (`AddonEffects`)
-do nothing in Bedrock past a content log error, so `AddonEntities.undeclared` lists them apart. A
+do nothing in Bedrock past a content log error, so `GapReport.undeclared` lists them apart. A
 bone a clip played on one of the game's own mobs names that Java's model has no part for goes to
-`AddonEntities.unknownBone`, worded as unchecked, because Bedrock's geometry of its own mobs is not
+`GapReport.unknownBone`, worded as unchecked, because Bedrock's geometry of its own mobs is not
 shipped and the bone may be Bedrock's (the villager's `held_item`) or the pack's own.
 
 **Comments state a present truth about the code.** No edit narration, no "now" or "previously", no

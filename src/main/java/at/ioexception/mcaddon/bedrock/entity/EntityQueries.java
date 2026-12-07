@@ -10,6 +10,7 @@ import at.ioexception.mcaddon.bedrock.model.BedrockBone;
 import at.ioexception.mcaddon.bedrock.model.BoneOrientation;
 import at.ioexception.mcaddon.bedrock.molang.MolangEnvironment;
 import at.ioexception.mcaddon.bedrock.molang.MolangValue;
+import at.ioexception.mcaddon.pack.GapReport;
 import at.ioexception.mcaddon.pack.PackManifest;
 import at.ioexception.mcaddon.pack.PackSettings;
 import at.ioexception.mcaddon.registry.AddonEntities;
@@ -688,7 +689,7 @@ public final class EntityQueries implements MolangEnvironment.Queries {
      * which is the difference between a reported gap and a model that silently sits still.
      */
     private static MolangValue unanswered(String name) {
-        if (UNANSWERED.add(name)) AddonEntities.unsupported("query q." + name);
+        if (UNANSWERED.add(name)) GapReport.current().unsupported("query q." + name);
         return MolangValue.ZERO;
     }
 

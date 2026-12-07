@@ -2,8 +2,8 @@ package at.ioexception.mcaddon.bedrock.behaviour;
 
 import at.ioexception.mcaddon.McAddon;
 import at.ioexception.mcaddon.entity.AddonEntity;
+import at.ioexception.mcaddon.pack.GapReport;
 import at.ioexception.mcaddon.platform.Platform;
-import at.ioexception.mcaddon.registry.AddonEntities;
 import at.ioexception.mcaddon.server.ServerHooks;
 import at.ioexception.mcaddon.state.AddonState;
 import at.ioexception.mcaddon.util.Json;
@@ -174,7 +174,7 @@ public final class BedrockCondition implements LootItemCondition {
                 default -> null;
             };
             if (actual == null) {
-                AddonEntities.unsupported("loot condition entity_properties " + name);
+                GapReport.current().unsupported("loot condition entity_properties " + name);
                 return false;
             }
             if (actual != wanted) return false;
@@ -215,7 +215,7 @@ public final class BedrockCondition implements LootItemCondition {
     private boolean biomeHasTag(LootContext context) {
         String tag = Json.text(bedrock, "tag", "");
         if (!BiomeMatch.known(tag)) {
-            AddonEntities.unsupported("loot condition biome_has_tag " + tag);
+            GapReport.current().unsupported("loot condition biome_has_tag " + tag);
             return false;
         }
         return new BiomeMatch.Tag(tag, false).allows(Platform.lootBiome(context), () -> true);

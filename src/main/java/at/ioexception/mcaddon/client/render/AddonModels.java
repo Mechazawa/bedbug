@@ -24,7 +24,6 @@ import at.ioexception.mcaddon.convert.AlphaTested;
 import at.ioexception.mcaddon.convert.ConvertedPack;
 import at.ioexception.mcaddon.convert.TextureSet;
 import at.ioexception.mcaddon.platform.Platform;
-import at.ioexception.mcaddon.registry.AddonEntities;
 import com.mojang.blaze3d.platform.NativeImage;
 import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.client.renderer.texture.OverlayTexture;
@@ -374,7 +373,7 @@ public final class AddonModels {
         if (!material.blends()) return identifierOf(weights);
 
         if (REPORTED.add(controller.name() + " " + material.name() + " weights")) {
-            AddonEntities.unsupported("color of " + controller.name() + " under " + material.name()
+            converted.pack().gaps().unsupported("color of " + controller.name() + " under " + material.name()
                 + ", a blended colour mask over partly clear texels; tinted whole");
         }
         return null;
@@ -575,7 +574,7 @@ public final class AddonModels {
         TexelMask mask = path == null ? null : masks.computeIfAbsent(path, bedrock -> Optional
             .ofNullable(converted.textureFile(bedrock)).map(TexelMask::tryRead)).orElse(null);
         if (mask == null) {
-            AddonEntities.unsupported("texture mesh " + name + " on " + definition.identifier()
+            converted.pack().gaps().unsupported("texture mesh " + name + " on " + definition.identifier()
                 + ", which has no such texture");
         }
         return mask;
@@ -600,7 +599,7 @@ public final class AddonModels {
                 bedrock -> Optional.ofNullable(VanillaTextures.of(bedrock)));
             if (game.isPresent()) return game.get();
             if (REPORTED.add(path)) {
-                AddonEntities.unsupported("texture " + path + ", drawn as the placeholder");
+                converted.pack().gaps().unsupported("texture " + path + ", drawn as the placeholder");
             }
             return Platform.id("minecraft", "textures/misc/white.png");
         }
@@ -659,7 +658,7 @@ public final class AddonModels {
             register(texture, mask);
             return texture;
         } catch (IOException | RuntimeException error) {
-            AddonEntities.unsupported("texture " + path + " as a mask, which could not be read");
+            converted.pack().gaps().unsupported("texture " + path + " as a mask, which could not be read");
             return null;
         }
     }
@@ -694,7 +693,7 @@ public final class AddonModels {
             register(green, blends ? tint.green() : opaque(tint.green()));
             return new ChannelLayers(red, green);
         } catch (IOException | RuntimeException error) {
-            AddonEntities.unsupported("texture " + path + " split by channel, which could not be read");
+            converted.pack().gaps().unsupported("texture " + path + " split by channel, which could not be read");
             return null;
         }
     }
@@ -738,7 +737,7 @@ public final class AddonModels {
             register(weights, textures.tintWeights());
             return new ThirdLayers(composed, weights);
         } catch (IOException | RuntimeException error) {
-            AddonEntities.unsupported("textures " + paths + " layered, which could not be read");
+            converted.pack().gaps().unsupported("textures " + paths + " layered, which could not be read");
             return null;
         }
     }
@@ -777,7 +776,8 @@ public final class AddonModels {
             register(texture, shown);
             return texture;
         } catch (IOException | RuntimeException error) {
-            AddonEntities.unsupported("texture " + second + " masked over " + first + ", which could not be read");
+            converted.pack().gaps()
+                .unsupported("texture " + second + " masked over " + first + ", which could not be read");
             return null;
         }
     }

@@ -4,7 +4,7 @@ import at.ioexception.mcaddon.convert.BedrockItemTags;
 import at.ioexception.mcaddon.McAddon;
 import at.ioexception.mcaddon.convert.BedrockItemNames;
 import at.ioexception.mcaddon.pack.BedrockPack;
-import at.ioexception.mcaddon.registry.AddonEntities;
+import at.ioexception.mcaddon.pack.GapReport;
 import at.ioexception.mcaddon.util.Json;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -183,7 +183,7 @@ public record RecipeDefinition(String identifier, Kind kind, List<String> patter
         // material, which is what `minecraft:recipe_material_reduction` describes.
         for (String declared : root.keySet()) {
             if (declared.startsWith("minecraft:recipe_") && !CONVERTED.contains(declared)) {
-                AddonEntities.unsupported(declared);
+                GapReport.current().unsupported(declared);
             }
         }
 
@@ -237,7 +237,7 @@ public record RecipeDefinition(String identifier, Kind kind, List<String> patter
         JsonElement output = body.has("result") ? body.get("result") : body.get("output");
         if (output != null && output.isJsonArray() && output.getAsJsonArray().size() > 1) {
             // A Java recipe hands back one stack, so the rest of a Bedrock result list is dropped.
-            AddonEntities.unsupported("recipe result list");
+            GapReport.current().unsupported("recipe result list");
         }
 
         boolean smiths = kind == Kind.SMITHING_TRANSFORM || kind == Kind.SMITHING_TRIM;
@@ -305,7 +305,7 @@ public record RecipeDefinition(String identifier, Kind kind, List<String> patter
 
             UnlockContext context = UnlockContext.tryFrom(name);
             if (context == null) {
-                AddonEntities.unsupported("recipe unlock context " + name);
+                GapReport.current().unsupported("recipe unlock context " + name);
             } else {
                 contexts.add(context);
             }
@@ -383,7 +383,7 @@ public record RecipeDefinition(String identifier, Kind kind, List<String> patter
         String tag = Json.text(body, "tag", null);
         if (tag != null) {
             String java = BedrockItemTags.javaName(tag);
-            if (java == null) AddonEntities.unsupported("recipe item tag " + tag);
+            if (java == null) GapReport.current().unsupported("recipe item tag " + tag);
             return java == null ? MISSING : "#" + java;
         }
 
@@ -411,7 +411,7 @@ public record RecipeDefinition(String identifier, Kind kind, List<String> patter
         boolean answered = variant != null;
         if (data != 0 && !answered && !DataValues.ignoresData(bedrock)
             && (any || !DataValues.split(bedrock))) {
-            AddonEntities.unsupported("recipe item data value");
+            GapReport.current().unsupported("recipe item data value");
         }
 
         String java = BedrockItemNames.java(bedrock, any && !DataValues.split(bedrock) ? 0 : data);
@@ -419,7 +419,7 @@ public record RecipeDefinition(String identifier, Kind kind, List<String> patter
             return variant != null && use == Use.INGREDIENT ? java + "[" + variant.components() + "]" : java;
         }
 
-        AddonEntities.unsupported("recipe item " + bedrock + (data == 0 ? "" : " " + data));
+        GapReport.current().unsupported("recipe item " + bedrock + (data == 0 ? "" : " " + data));
         return MISSING;
     }
 

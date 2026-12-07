@@ -3,7 +3,6 @@ package at.ioexception.mcaddon.bedrock;
 import at.ioexception.mcaddon.convert.ConvertedPack;
 import at.ioexception.mcaddon.pack.BedrockPack;
 import at.ioexception.mcaddon.pack.PackManifest;
-import at.ioexception.mcaddon.registry.AddonEntities;
 import at.ioexception.mcaddon.registry.AddonFogs;
 import at.ioexception.mcaddon.util.Json;
 import com.google.gson.JsonElement;
@@ -83,7 +82,7 @@ class MojangCopyTest {
 
         assertEquals(List.of("pig"), List.copyOf(EntitySounds.readChanged(pack).keySet()));
         assertEquals(2, EntitySounds.readAll(pack).size());
-        assertReported("sounds.json entry for cow");
+        assertReported(pack, "sounds.json entry for cow");
     }
 
     @Test
@@ -101,7 +100,7 @@ class MojangCopyTest {
             Json.parse(helmet.formatted("iron_helmet")).getAsJsonObject().get("minecraft:attachable"));
 
         assertEquals(List.of("minecraft:iron_helmet"), List.copyOf(BedrockAssets.read(pack).attachables().keySet()));
-        assertReported("attachable minecraft:diamond_helmet");
+        assertReported(pack, "attachable minecraft:diamond_helmet");
     }
 
     @Test
@@ -129,7 +128,7 @@ class MojangCopyTest {
         assertNull(AddonFogs.forBiome("minecraft:plains"));
         assertNotNull(AddonFogs.forBiome("minecraft:desert"));
         assertNotNull(AddonFogs.definitionOf("minecraft:fog_plains"), "a /fog naming the copy still finds it");
-        assertReported("fog of biome plains");
+        assertReported(pack, "fog of biome plains");
     }
 
     @Test
@@ -156,8 +155,8 @@ class MojangCopyTest {
         assertEquals(List.of("minecraft:default_lighting"), List.copyOf(LightingDefinition.flashes(pack).keySet()));
         assertEquals(List.of("minecraft:default_lighting"), List.copyOf(LightingDefinition.readAll(pack).keySet()));
         assertTrue(AtmosphereDefinition.readAll(pack).isEmpty());
-        assertReported("lighting minecraft:end_lighting");
-        assertReported("atmospherics minecraft:default_atmospherics");
+        assertReported(pack, "lighting minecraft:end_lighting");
+        assertReported(pack, "atmospherics minecraft:default_atmospherics");
     }
 
     /**
@@ -210,9 +209,9 @@ class MojangCopyTest {
         return Json.parseObject(root.resolve(file)).get("minecraft:fog_settings");
     }
 
-    private static void assertReported(String entry) {
-        assertTrue(AddonEntities.answers().stream().anyMatch(line -> line.trim().equals(entry)),
-            entry + " is not among " + AddonEntities.answers());
+    private static void assertReported(BedrockPack pack, String entry) {
+        assertTrue(pack.gaps().answers().stream().anyMatch(line -> line.trim().equals(entry)),
+            entry + " is not among " + pack.gaps().answers());
     }
 
     private static Path samples() {

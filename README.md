@@ -53,7 +53,7 @@ administration.
   and **Bedrock behaviour for vanilla** (off by default), which lets vanilla mobs act as in Bedrock.
   - **Settings** opens the add-on's own settings. See [Pack settings](docs/packs.md#pack-settings).
   - **What does not work** shows what `/mcaddon packs`, `/mcaddon entities` and `/mcaddon scripts`
-    report for it.
+    report for that add-on, and then what Bedbug cannot tie to one add-on.
 - Bedbug's own options are under **Options > Video Settings**. With Sodium, they are on the
   **Bedrock Add-ons** page of Sodium's video settings. From 26.1 they are also on the Mod Menu
   screen.
@@ -66,8 +66,9 @@ administration.
     roughness, metalness and emissive maps without a shader pack.
 - `/mcaddon packs` lists what loaded, with authors, licence and URL. `/mcaddon` needs operator
   permission (level 2).
-- `/mcaddon entities` and `/mcaddon scripts` list what a pack asked for that Bedbug does not do. On
-  a server, run `/mcaddon scripts` there to get the server's script report.
+- `/mcaddon entities` and `/mcaddon scripts` list what a pack asked for that Bedbug does not do:
+  first for all add-ons together, then for each add-on. On a server, run `/mcaddon scripts` there to
+  get the server's script report.
 
 Bedrock commands run through `/bedrock`, for example `/bedrock camera @s set minecraft:free`. See
 [Commands](docs/commands.md).

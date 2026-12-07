@@ -2,7 +2,7 @@ package at.ioexception.mcaddon.bedrock;
 
 import at.ioexception.mcaddon.McAddon;
 import at.ioexception.mcaddon.pack.BedrockPack;
-import at.ioexception.mcaddon.registry.AddonEntities;
+import at.ioexception.mcaddon.pack.GapReport;
 import at.ioexception.mcaddon.util.Json;
 import com.google.gson.JsonObject;
 
@@ -97,7 +97,7 @@ public record LightingDefinition(String identifier, Keyframes ambientColour, Key
                     if (lighting == null) continue;
                     report(root.getAsJsonObject("minecraft:lighting_settings"));
                     if (!lighting.wholeWorld() && lighting.carriesMoreThanAFlash()) {
-                        AddonEntities.unsupported(
+                        GapReport.current().unsupported(
                             "lighting one biome names, which Java gives a dimension");
                     }
                     found.put(lighting.identifier(), lighting);
@@ -120,7 +120,7 @@ public record LightingDefinition(String identifier, Keyframes ambientColour, Key
                 JsonObject body = Json.parseObject(file).getAsJsonObject("minecraft:lighting_settings");
                 JsonObject description = body == null ? null : body.getAsJsonObject("description");
                 String identifier = description == null ? null : Json.text(description, "identifier", null);
-                if (identifier == null || MojangCopy.LIGHTING.leftToJava(identifier, body)) continue;
+                if (identifier == null || MojangCopy.LIGHTING.matches(identifier, body)) continue;
                 Flash flash = Flash.tryFrom(body.getAsJsonObject("directional_lights"));
                 if (flash != null) found.put(identifier, flash);
             } catch (IOException | RuntimeException error) {
@@ -144,11 +144,11 @@ public record LightingDefinition(String identifier, Keyframes ambientColour, Key
     /** Names what the file states that nothing draws. */
     private static void report(JsonObject body) {
         body.keySet().stream().filter(name -> !KNOWN.contains(name))
-            .forEach(name -> AddonEntities.unsupported("lighting " + name));
+            .forEach(name -> GapReport.current().unsupported("lighting " + name));
 
         JsonObject ambient = body.getAsJsonObject("ambient");
         if (ambient != null && ambient.has("illuminance")) {
-            AddonEntities.unsupported("lighting ambient illuminance, which is a strength in lux "
+            GapReport.current().unsupported("lighting ambient illuminance, which is a strength in lux "
                 + "beside a colour Java states on its own");
         }
     }

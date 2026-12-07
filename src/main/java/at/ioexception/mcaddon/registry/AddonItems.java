@@ -13,6 +13,7 @@ import at.ioexception.mcaddon.item.Repairable;
 import at.ioexception.mcaddon.item.AddonShooterItem;
 import at.ioexception.mcaddon.item.AddonThrowableItem;
 import at.ioexception.mcaddon.pack.BedrockPack;
+import at.ioexception.mcaddon.pack.GapReport;
 import at.ioexception.mcaddon.pack.PackRole;
 import at.ioexception.mcaddon.pack.PackSet;
 import at.ioexception.mcaddon.resource.AddonSet;
@@ -249,9 +250,12 @@ public final class AddonItems {
     public static List<Item> register(AddonSet set, java.util.Collection<EntityType<?>> types) {
         List<Item> declared = new ArrayList<>();
         for (Declared one : declared(set.packs())) {
-            Item item = register(set, one);
+            Item item = one.pack().gaps().during(() -> {
+                Item built = register(set, one);
+                if (built != null) bind(one.definition(), built);
+                return built;
+            });
             if (item == null) continue;
-            bind(one.definition(), item);
             declared.add(item);
         }
         declared.addAll(registerSpawnEggs(set, types));
@@ -274,14 +278,14 @@ public final class AddonItems {
         for (String component : definition.components().keySet()) {
             if (!IMPLEMENTED.contains(component)
                 && !at.ioexception.mcaddon.bedrock.behaviour.CustomComponents.isCustom(component)) {
-                AddonEntities.unsupported(component
+                GapReport.current().unsupported(component
                     + (BEDROCK_ONLY.contains(component) ? ", which Java has nothing for" : ""));
             }
         }
         if (!definition.absorbedCauses().isEmpty() && definition.durability() <= 0) {
             // `minecraft:damage_absorption` counts the absorbed hit against the item's own
             // durability, so an item the pack gave none of has nothing to spend.
-            AddonEntities.unsupported("minecraft:damage_absorption without durability");
+            GapReport.current().unsupported("minecraft:damage_absorption without durability");
         }
 
         Item item = build(set, definition, properties(definition, id), id);
@@ -515,7 +519,7 @@ public final class AddonItems {
         // there and the game throws rather than shrugging when it looks one up.
         if (definition.components().containsKey("minecraft:record")) {
             if (recordSound(definition, id) == null) {
-                AddonEntities.unsupported("minecraft:record");
+                GapReport.current().unsupported("minecraft:record");
             } else {
                 properties = Platform.jukeboxPlayable(properties, id);
             }
@@ -828,7 +832,7 @@ public final class AddonItems {
     private static Item.Properties kinetic(ItemDefinition definition, Item.Properties properties) {
         if (!definition.components().containsKey("minecraft:kinetic_weapon")) return properties;
         if (definition.number("minecraft:kinetic_weapon", "damage_modifier", 0f) != 0f) {
-            AddonEntities.unsupported("minecraft:kinetic_weapon damage_modifier");
+            GapReport.current().unsupported("minecraft:kinetic_weapon damage_modifier");
         }
 
         //? if >=26 {
@@ -973,7 +977,7 @@ public final class AddonItems {
         if (name == null) return null;
 
         Block block = AddonBlocks.named(name);
-        if (block == null) AddonEntities.unsupported(component);
+        if (block == null) GapReport.current().unsupported(component);
         return block;
     }
 
@@ -989,7 +993,7 @@ public final class AddonItems {
         if (name == null) return null;
 
         EntityType<?> type = AddonEntities.typeOf(name);
-        if (type == null) AddonEntities.unsupported("minecraft:entity_placer");
+        if (type == null) GapReport.current().unsupported("minecraft:entity_placer");
         return type;
     }
 
@@ -1004,7 +1008,7 @@ public final class AddonItems {
 
         List<String> ammunition = definition.ammunition();
         if (ammunition.isEmpty()) {
-            AddonEntities.unsupported("minecraft:shooter");
+            GapReport.current().unsupported("minecraft:shooter");
             return null;
         }
 
@@ -1030,8 +1034,8 @@ public final class AddonItems {
                 definition.number("minecraft:throwable", "launch_power_scale", 1f));
         }
 
-        if (throwable) AddonEntities.unsupported("minecraft:throwable");
-        if (entity != null) AddonEntities.unsupported("minecraft:projectile");
+        if (throwable) GapReport.current().unsupported("minecraft:throwable");
+        if (entity != null) GapReport.current().unsupported("minecraft:projectile");
         return null;
     }
 

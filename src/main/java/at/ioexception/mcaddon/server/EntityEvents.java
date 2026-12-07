@@ -6,6 +6,7 @@ import at.ioexception.mcaddon.bedrock.behaviour.Filter;
 import at.ioexception.mcaddon.bedrock.behaviour.ServerEntityDefinition;
 import at.ioexception.mcaddon.bedrock.entity.EntityReference;
 import at.ioexception.mcaddon.entity.AddonEntity;
+import at.ioexception.mcaddon.pack.GapReport;
 import at.ioexception.mcaddon.platform.Platform;
 import at.ioexception.mcaddon.registry.AddonEntities;
 import at.ioexception.mcaddon.state.AddonState;
@@ -50,7 +51,8 @@ public final class EntityEvents {
             // too. An event a pack asked for by name is the pack's loose end; the ones this mod raises
             // on every entity are not, or every entity would name the ones it had no reason to declare.
             if (!RAISED_ON_EVERY_ENTITY.contains(name)) {
-                AddonEntities.undeclared("event " + name + ", which " + definition.identifier() + " does not declare");
+                AddonEntities.gapsOf(entity.getType())
+                    .undeclared("event " + name + ", which " + definition.identifier() + " does not declare");
             }
             return false;
         }
@@ -58,7 +60,9 @@ public final class EntityEvents {
         java.util.List<Map<String, Object>> changes = new java.util.ArrayList<>();
         MODIFIERS.set(changes);
         try {
-            run(entity, definition, event, other, state, 0);
+            AddonEntities.gapsOf(entity.getType()).during(() -> {
+                run(entity, definition, event, other, state, 0);
+            });
         } finally {
             MODIFIERS.set(outer);
         }
@@ -212,7 +216,7 @@ public final class EntityEvents {
             // one the entity honours from the moment it was built, so the register is asked rather
             // than told: reporting it here would name a gap that is not there.
             default -> {
-                if (!AddonEntities.implemented(name)) AddonEntities.unsupported(name);
+                if (!AddonEntities.implemented(name)) GapReport.current().unsupported(name);
             }
         }
     }
@@ -291,7 +295,7 @@ public final class EntityEvents {
 
         net.minecraft.world.entity.EntityType<?> type = AddonEntities.typeOf(into.split("<")[0]);
         if (type == null) {
-            AddonEntities.unsupported("transformation into " + into);
+            GapReport.current().unsupported("transformation into " + into);
             return;
         }
 
@@ -388,7 +392,7 @@ public final class EntityEvents {
         String namespace = AddonEntities.namespaceOf(entity.getType());
         for (String command : commands.commands()) {
             PackCommand line = PackCommand.tryFrom(namespace, command);
-            if (line != null) line.run(Platform.commandSourceOf(entity, level), CommandReport.DATA);
+            if (line != null) line.run(Platform.commandSourceOf(entity, level), AddonEntities.gapsOf(entity.getType()));
         }
     }
 

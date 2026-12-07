@@ -1,8 +1,8 @@
 package at.ioexception.mcaddon.worldgen;
 
 import at.ioexception.mcaddon.mixin.StructureTemplateAccessor;
+import at.ioexception.mcaddon.pack.GapReport;
 import at.ioexception.mcaddon.platform.Platform;
-import at.ioexception.mcaddon.registry.AddonEntities;
 import com.mojang.serialization.Codec;
 import com.mojang.serialization.MapCodec;
 import com.mojang.serialization.codecs.RecordCodecBuilder;
@@ -67,7 +67,7 @@ public record StructureTemplateFeature(Identifier structure, int adjustmentRadiu
     public boolean place(WorldGenLevel level, ChunkGenerator generator, RandomSource random, BlockPos origin) {
         Optional<StructureTemplate> found = Platform.structureTemplates(level.getLevel().getServer()).get(structure);
         if (found.isEmpty()) {
-            AddonEntities.undeclared("structure " + structure);
+            GapReport.current().undeclared("structure " + structure);
             return false;
         }
         StructureTemplate template = found.get();

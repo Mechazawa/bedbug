@@ -1,10 +1,11 @@
 package at.ioexception.mcaddon.server;
 
 import at.ioexception.mcaddon.McAddon;
-import at.ioexception.mcaddon.registry.ActiveAddons;
+import at.ioexception.mcaddon.pack.GapReport;
 import at.ioexception.mcaddon.bedrock.behaviour.DamageCause;
 import at.ioexception.mcaddon.bedrock.behaviour.PlayerDefinition;
 import at.ioexception.mcaddon.bedrock.behaviour.SwingSounds;
+import at.ioexception.mcaddon.registry.ActiveAddons;
 import at.ioexception.mcaddon.registry.AddonEntities;
 import at.ioexception.mcaddon.registry.AddonItems;
 import at.ioexception.mcaddon.network.Channels;
@@ -455,12 +456,25 @@ public final class ServerHooks {
             })));
     }
 
-    /** What `/mcaddon entities` prints: the gaps in what the packs' data asked for, then what was declined. */
+    /**
+     * What `/mcaddon entities` prints: the gaps in what the packs' data asked for and what was
+     * declined, for every add-on together, then for each add-on, then what no one add-on can be held to.
+     */
     public static List<String> entitiesReport() {
-        List<String> report = new java.util.ArrayList<>(AddonEntities.report());
+        GapReport total = ActiveAddons.gaps();
+        List<String> report = new java.util.ArrayList<>(total.gaps());
         if (report.isEmpty()) report.add("Every entity component the packs used is implemented.");
-        report.addAll(AddonEntities.answers());
+        report.addAll(total.answers());
+        ActiveAddons.loaded().forEach(addon -> indented(report, addon.displayName() + ":", addon.gaps()));
+        indented(report, "Not tied to one add-on:", GapReport.SHARED);
         return report;
+    }
+
+    private static void indented(List<String> report, String heading, GapReport gaps) {
+        List<String> lines = gaps.lines();
+        if (lines.isEmpty()) return;
+        report.add(heading);
+        lines.forEach(line -> report.add("    " + line));
     }
 
     /** What `/mcaddon scripts` prints, for the scripts running in this process. */

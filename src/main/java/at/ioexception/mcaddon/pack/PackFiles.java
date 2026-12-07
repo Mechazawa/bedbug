@@ -1,7 +1,6 @@
 package at.ioexception.mcaddon.pack;
 
 import at.ioexception.mcaddon.bedrock.ui.UiDefinitions;
-import at.ioexception.mcaddon.registry.AddonEntities;
 
 import java.nio.file.Files;
 import java.util.List;
@@ -70,8 +69,8 @@ public final class PackFiles {
         String label = behaviour ? "behaviour pack " : "resource pack ";
 
         unread.entrySet().stream().filter(entry -> Files.exists(pack.file(entry.getKey())))
-            .forEach(entry -> AddonEntities.unsupported(
+            .forEach(entry -> pack.gaps().unsupported(
                 label + entry.getKey() + ", " + entry.getValue()));
-        if (!behaviour) UiDefinitions.read(List.of(pack)).report(AddonEntities::unsupported);
+        if (!behaviour) UiDefinitions.read(List.of(pack)).report(pack.gaps()::unsupported);
     }
 }

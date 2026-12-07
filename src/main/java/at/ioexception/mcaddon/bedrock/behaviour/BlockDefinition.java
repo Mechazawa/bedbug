@@ -4,7 +4,7 @@ import at.ioexception.mcaddon.McAddon;
 import at.ioexception.mcaddon.bedrock.molang.MolangEnvironment;
 import at.ioexception.mcaddon.bedrock.molang.MolangParser;
 import at.ioexception.mcaddon.pack.BedrockPack;
-import at.ioexception.mcaddon.registry.AddonEntities;
+import at.ioexception.mcaddon.pack.GapReport;
 import at.ioexception.mcaddon.util.Json;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -139,18 +139,18 @@ public record BlockDefinition(String identifier, Map<String, String> faceTexture
         Map<String, List<JsonElement>> added = new LinkedHashMap<>();
         for (String trait : traits.keySet()) {
             if (!trait.equals("minecraft:placement_direction") && !trait.equals("minecraft:placement_position")) {
-                AddonEntities.unsupported("block trait " + trait);
+                GapReport.current().unsupported("block trait " + trait);
                 continue;
             }
             for (JsonElement enabled : Json.list(object(traits, trait), "enabled_states")) {
                 String name = enabled.isJsonPrimitive() ? enabled.getAsString() : "";
                 Map<String, List<String>> states = TRAIT_STATES.get(name);
                 if (states == null) {
-                    AddonEntities.unsupported(trait + " " + name);
+                    GapReport.current().unsupported(trait + " " + name);
                     continue;
                 }
                 if (name.equals("minecraft:corner_and_cardinal_direction")) {
-                    AddonEntities.unsupported(trait + " minecraft:corner");
+                    GapReport.current().unsupported(trait + " minecraft:corner");
                 }
                 states.forEach((state, values) -> added.put(state,
                     values.stream().map(value -> (JsonElement) new JsonPrimitive(value)).toList()));

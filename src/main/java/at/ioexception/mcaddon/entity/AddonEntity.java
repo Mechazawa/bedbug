@@ -6,6 +6,7 @@ import at.ioexception.mcaddon.bedrock.behaviour.ServerEntityDefinition;
 import at.ioexception.mcaddon.bedrock.behaviour.SpawnRuleDefinition;
 import at.ioexception.mcaddon.bedrock.behaviour.TargetSelection;
 import at.ioexception.mcaddon.bedrock.behaviour.TradeTable;
+import at.ioexception.mcaddon.pack.GapReport;
 import at.ioexception.mcaddon.platform.Platform;
 import at.ioexception.mcaddon.registry.AddonBlocks;
 import at.ioexception.mcaddon.registry.AddonEntities;
@@ -2762,7 +2763,7 @@ public class AddonEntity extends PathfinderMob
 
         String named = at.ioexception.mcaddon.util.Json.text(live, "block_type", null);
         net.minecraft.world.level.block.state.BlockState trail = named == null ? null
-            : AddonBlocks.stateOf(named, java.util.Map.of(), AddonEntities::unsupported);
+            : AddonBlocks.stateOf(named, java.util.Map.of(), GapReport.current()::unsupported);
         if (trail == null) return;
 
         if (!Filter.parse(live.get("spawn_filter"))
@@ -3724,7 +3725,7 @@ public class AddonEntity extends PathfinderMob
             // A behaviour this switch does not name may still be one the entity carries out on
             // its own clock rather than through a goal, so the register decides, not the switch.
             default -> {
-                if (!AddonEntities.implemented(behaviour)) AddonEntities.unsupported(behaviour);
+                if (!AddonEntities.implemented(behaviour)) AddonEntities.gapsOf(getType()).unsupported(behaviour);
             }
         }
         return priority;
@@ -3875,6 +3876,10 @@ public class AddonEntity extends PathfinderMob
      */
     @Override
     public void tick() {
+        AddonEntities.gapsOf(getType()).during(this::ticking);
+    }
+
+    private void ticking() {
         super.tick();
         mountJump.tick();
         if (definition == null || !(level() instanceof net.minecraft.server.level.ServerLevel)) return;
@@ -6211,8 +6216,9 @@ public class AddonEntity extends PathfinderMob
     @Override
     public boolean hurtServer(net.minecraft.server.level.ServerLevel level,
         net.minecraft.world.damagesource.DamageSource source, float amount) {
-        if (dodged(source) || flight != null && flight.struck(source)) return false;
-        return super.hurtServer(level, source, coldScaled(source, amount));
+        return AddonEntities.gapsOf(getType()).during(() -> !dodged(source)
+            && (flight == null || !flight.struck(source))
+            && super.hurtServer(level, source, coldScaled(source, amount)));
     }
     //?} else {
     /*@Override
@@ -6449,7 +6455,7 @@ public class AddonEntity extends PathfinderMob
             Filter filter = Filter.parse(onInteract == null ? null : onInteract.get("filters"));
             if (!filter.matches(new Filter.Context(this, player, null, ServerHooks.state()))) continue;
 
-            AddonEntities.unsupportedFields("minecraft:interact", interaction, INTERACT_UNREAD);
+            GapReport.current().unsupportedFields("minecraft:interact", interaction, INTERACT_UNREAD);
             ItemStack held = player.getItemInHand(hand);
             double cooldown = Goals.number(interaction, "cooldown", 0);
             if (cooldown > 0) interactReadyAt = tickCount + (long) (cooldown * 20);
@@ -6519,6 +6525,10 @@ public class AddonEntity extends PathfinderMob
      */
     @Override
     public InteractionResult mobInteract(Player player, InteractionHand hand) {
+        return AddonEntities.gapsOf(getType()).during(() -> interacting(player, hand));
+    }
+
+    private InteractionResult interacting(Player player, InteractionHand hand) {
         // `minecraft:not_pickable_from_inside` is an entity a rider cannot reach from the seat.
         if (components().has("minecraft:not_pickable_from_inside")
             && player.getVehicle() == this) {
@@ -6712,7 +6722,10 @@ public class AddonEntity extends PathfinderMob
             offeredTiers = reached;
             offers = new MerchantOffers();
             shown = new java.util.ArrayList<>();
-            if (trades != null) trades.offers().stream().filter(offer -> offer.tier() < reached).forEach(this::add);
+            if (trades != null) {
+                AddonEntities.gapsOf(getType()).during(() ->
+                    trades.offers().stream().filter(offer -> offer.tier() < reached).forEach(this::add));
+            }
         }
         saveTrading();
         return offers;

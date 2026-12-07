@@ -2,7 +2,7 @@ package at.ioexception.mcaddon.bedrock;
 
 import at.ioexception.mcaddon.McAddon;
 import at.ioexception.mcaddon.pack.BedrockPack;
-import at.ioexception.mcaddon.registry.AddonEntities;
+import at.ioexception.mcaddon.pack.GapReport;
 import at.ioexception.mcaddon.util.Json;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -75,7 +75,7 @@ public record ClientBlockDefinition(Map<String, String> faceTextures, String sou
 
     private static ClientBlockDefinition read(JsonObject body) {
         NOT_READ.forEach((field, describes) -> {
-            if (body.has(field)) AddonEntities.unsupported("blocks.json " + field + ", " + describes);
+            if (body.has(field)) GapReport.current().unsupported("blocks.json " + field + ", " + describes);
         });
 
         Map<String, String> faces = new LinkedHashMap<>();

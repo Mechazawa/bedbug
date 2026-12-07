@@ -1,8 +1,8 @@
 package at.ioexception.mcaddon.bedrock.behaviour;
 
 import at.ioexception.mcaddon.McAddon;
+import at.ioexception.mcaddon.pack.GapReport;
 import at.ioexception.mcaddon.platform.Platform;
-import at.ioexception.mcaddon.registry.AddonEntities;
 import at.ioexception.mcaddon.registry.AddonItems;
 import at.ioexception.mcaddon.util.Json;
 import com.google.gson.JsonElement;
@@ -149,7 +149,7 @@ public final class BedrockFunction implements LootItemFunction {
         JsonElement named = index >= 0 && index < choices.size() ? choices.get(index) : null;
         Item item = named != null && named.isJsonPrimitive() ? AddonItems.named(named.getAsString()) : null;
         if (item == null) {
-            AddonEntities.unsupported("loot function " + name + " value " + index);
+            GapReport.current().unsupported("loot function " + name + " value " + index);
             return stack;
         }
         return new ItemStack(item, stack.getCount());
@@ -181,7 +181,7 @@ public final class BedrockFunction implements LootItemFunction {
         for (String priced : List.of("base_cost", "base_random_cost", "per_level_cost",
             "per_level_random_cost")) {
             if (bedrock.has(priced)) {
-                AddonEntities.unsupported("loot function enchant_book_for_trading " + priced);
+                GapReport.current().unsupported("loot function enchant_book_for_trading " + priced);
             }
         }
 

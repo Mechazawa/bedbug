@@ -1,6 +1,7 @@
 package at.ioexception.mcaddon.convert;
 
 import at.ioexception.mcaddon.pack.BedrockPack;
+import at.ioexception.mcaddon.pack.GapReport;
 
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -26,6 +27,18 @@ public record ConvertedPack(BedrockPack pack, List<BedrockPack> behaviours, Path
 
     public String displayName() {
         return pack.displayName();
+    }
+
+    /** The resource pack first, then each behaviour pack, every pack once. */
+    public List<BedrockPack> packs() {
+        return java.util.stream.Stream.concat(java.util.stream.Stream.of(pack), behaviours.stream())
+            .distinct()
+            .toList();
+    }
+
+    /** What every pack of this add-on asked for and did not get. */
+    public GapReport gaps() {
+        return GapReport.sum(packs().stream().map(BedrockPack::gaps).toList());
     }
 
     /**

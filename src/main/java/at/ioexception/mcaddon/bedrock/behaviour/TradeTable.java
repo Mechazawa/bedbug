@@ -2,8 +2,8 @@ package at.ioexception.mcaddon.bedrock.behaviour;
 
 import at.ioexception.mcaddon.McAddon;
 import at.ioexception.mcaddon.pack.BedrockPack;
+import at.ioexception.mcaddon.pack.GapReport;
 import at.ioexception.mcaddon.platform.Platform;
-import at.ioexception.mcaddon.registry.AddonEntities;
 import at.ioexception.mcaddon.registry.AddonItems;
 import at.ioexception.mcaddon.server.ServerHooks;
 import at.ioexception.mcaddon.util.Json;
@@ -198,14 +198,14 @@ public record TradeTable(List<Offer> offers, List<Integer> tierExperience, Borro
 
             Item item = AddonItems.named(id + (data == 0 ? "" : ":" + data));
             if (item == null) {
-                AddonEntities.unsupported("trade item " + id + (data == 0 ? "" : " " + data));
+                GapReport.current().unsupported("trade item " + id + (data == 0 ? "" : " " + data));
                 return ItemStack.EMPTY;
             }
 
             ItemVariant variant = ItemVariant.tryFrom(id, data);
             if (variant != null) return variant.stack(item, count, registries);
             if (data != 0 && !DataValues.split(id) && !DataValues.ignoresData(id)) {
-                AddonEntities.unsupported("trade item " + id + " " + data);
+                GapReport.current().unsupported("trade item " + id + " " + data);
             }
             return new ItemStack(item, count);
         }
@@ -263,7 +263,7 @@ public record TradeTable(List<Offer> offers, List<Integer> tierExperience, Borro
             }
             case "enchant_book_for_trading" -> book(function, built, random, registries);
             default -> {
-                AddonEntities.unsupported("trade function " + name);
+                GapReport.current().unsupported("trade function " + name);
                 yield built;
             }
         };
@@ -280,7 +280,7 @@ public record TradeTable(List<Offer> offers, List<Integer> tierExperience, Borro
         Item found = variant != null || DataValues.item(item, data) != null
             ? AddonItems.named(item + ":" + data) : null;
         if (found == null) {
-            AddonEntities.unsupported("trade function random_aux_value " + item + " " + data);
+            GapReport.current().unsupported("trade function random_aux_value " + item + " " + data);
             return stack;
         }
         return variant == null ? new ItemStack(found, stack.getCount())
@@ -450,7 +450,7 @@ public record TradeTable(List<Offer> offers, List<Integer> tierExperience, Borro
     /** The first item of a side, and a report when a choice list there loses its alternatives. */
     private static TradeItem only(JsonElement side) {
         List<TradeItem> found = alternatives(side);
-        if (found.size() > 1) AddonEntities.unsupported("trade choice beyond the first cost");
+        if (found.size() > 1) GapReport.current().unsupported("trade choice beyond the first cost");
         return found.isEmpty() ? null : found.get(0);
     }
 

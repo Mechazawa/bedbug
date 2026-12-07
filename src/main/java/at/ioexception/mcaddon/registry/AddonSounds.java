@@ -7,6 +7,7 @@ import at.ioexception.mcaddon.bedrock.MusicDefinitions;
 import at.ioexception.mcaddon.convert.BedrockSoundNames;
 import at.ioexception.mcaddon.convert.ConvertedPack;
 import at.ioexception.mcaddon.convert.Names;
+import at.ioexception.mcaddon.pack.GapReport;
 import at.ioexception.mcaddon.util.Json;
 import com.google.gson.JsonObject;
 import net.minecraft.core.Registry;
@@ -220,13 +221,13 @@ public final class AddonSounds {
         for (ConvertedPack pack : packs) {
             EventSounds.readAll(pack.pack()).forEach((event, entry) -> {
                 if (!named.contains(event)) {
-                    AddonEntities.unsupported("sounds.json individual_event_sounds " + event);
+                    pack.pack().gaps().unsupported("sounds.json individual_event_sounds " + event);
                     return;
                 }
                 SoundEvent sound = registered(
                     BedrockSoundNames.java(entry.sound(), pack.namespace(), pack.soundEvents()));
                 if (sound == null) {
-                    AddonEntities.unsupported("individual_event_sounds naming " + entry.sound());
+                    pack.pack().gaps().unsupported("individual_event_sounds naming " + entry.sound());
                     return;
                 }
                 EVENTS.put(event, new EventSound(sound, entry.volume(),
@@ -234,7 +235,7 @@ public final class AddonSounds {
             });
         }
         named.stream().filter(event -> eventSound(event) == null)
-            .forEach(event -> AddonEntities.unsupported("swing sound " + event));
+            .forEach(event -> GapReport.current().unsupported("swing sound " + event));
     }
 
     /** Replaces the music chosen per biome with what these packs choose. */
@@ -255,7 +256,7 @@ public final class AddonSounds {
             SoundEvent event = registered(BedrockSoundNames.java(music.event(), pack.namespace(),
                 pack.soundEvents()));
             if (event == null) {
-                AddonEntities.unsupported("music_definitions naming " + music.event());
+                pack.pack().gaps().unsupported("music_definitions naming " + music.event());
                 return;
             }
             MUSIC.put(biome, new Music(Holder.direct(event),

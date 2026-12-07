@@ -4,7 +4,6 @@ import at.ioexception.mcaddon.bedrock.molang.MolangEnvironment;
 import at.ioexception.mcaddon.bedrock.molang.MolangExpression;
 import at.ioexception.mcaddon.bedrock.molang.MolangParser;
 import at.ioexception.mcaddon.registry.AddonEntities;
-import at.ioexception.mcaddon.server.CommandReport;
 import at.ioexception.mcaddon.server.EntityEvents;
 import at.ioexception.mcaddon.server.PackCommand;
 import at.ioexception.mcaddon.server.ServerHooks;
@@ -75,7 +74,7 @@ public sealed interface AnimationAction {
                 .withEntity(entity)
                 .withPosition(entity.position())
                 .withRotation(entity.getRotationVector());
-            command.run(source, CommandReport.DATA);
+            command.run(source, AddonEntities.gapsOf(entity.getType()));
         }
     }
 }

@@ -7,9 +7,9 @@ import at.ioexception.mcaddon.bedrock.molang.MolangEnvironment;
 import at.ioexception.mcaddon.bedrock.molang.MolangExpression;
 import at.ioexception.mcaddon.bedrock.molang.MolangParser;
 import at.ioexception.mcaddon.bedrock.molang.MolangValue;
+import at.ioexception.mcaddon.pack.GapReport;
 import at.ioexception.mcaddon.platform.Platform;
 import at.ioexception.mcaddon.registry.AddonBlocks;
-import at.ioexception.mcaddon.registry.AddonEntities;
 import at.ioexception.mcaddon.util.Json;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -43,7 +43,7 @@ import java.util.UUID;
  * swaps component groups in and out, and a block carries none while the game runs, so a block event
  * works with what is left: what it does to the world around it, to whoever set it off, and to
  * itself. A response Bedrock allows and this cannot carry out is counted by
- * {@link AddonEntities#unsupported}.
+ * {@link GapReport#unsupported}.
  */
 public final class BlockEvents {
     /** The components that name an event directly. */
@@ -68,9 +68,13 @@ public final class BlockEvents {
     /** The namespace the block's own identifier carries, which is where its loot tables were filed. */
     private final String namespace;
 
+    /** The report of the pack that declared the block, which counts what its events cannot do. */
+    private final GapReport gaps;
+
     private BlockEvents(Map<String, Trigger> triggers, Map<String, List<Response>> events,
         Map<String, Property<?>> properties, Map<String, List<JsonElement>> values, Clock clock,
-        String namespace) {
+        String namespace, GapReport gaps) {
+        this.gaps = gaps;
         this.triggers = triggers;
         this.events = events;
         this.properties = properties;
@@ -92,7 +96,7 @@ public final class BlockEvents {
             JsonObject body = object(components.get(component));
             Trigger trigger = body == null ? null : trigger(component, body.get("on_tick"), components);
             if (trigger != null) triggers.put(component, trigger);
-            if (body != null && trigger == null) AddonEntities.unsupported(component + " with no on_tick");
+            if (body != null && trigger == null) GapReport.current().unsupported(component + " with no on_tick");
         }
         if (triggers.isEmpty()) return null;
 
@@ -106,7 +110,7 @@ public final class BlockEvents {
         String namespace = at.ioexception.mcaddon.convert.Names.sanitise(
             colon > 0 ? definition.identifier().substring(0, colon) : "minecraft");
         return new BlockEvents(triggers, events, properties, definition.states(), clock(components),
-            namespace);
+            namespace, GapReport.current());
     }
 
     /** Runs what the named component asks for, when the Molang it carries holds. */
@@ -176,6 +180,10 @@ public final class BlockEvents {
         BlockState state = level.getBlockState(position);
         if (!trigger.condition().evaluate(environment(state)).truthy()) return;
 
+        gaps.during(() -> respond(trigger, level, position, actor));
+    }
+
+    private void respond(Trigger trigger, ServerLevel level, BlockPos position, Entity actor) {
         for (Response response : events.getOrDefault(trigger.event(), List.of())) {
             switch (response) {
                 case RunCommands commands -> runCommands(commands, level, position, actor);
@@ -202,7 +210,7 @@ public final class BlockEvents {
 
         for (String command : response.commands()) {
             PackCommand line = PackCommand.tryFrom(namespace, command);
-            if (line != null) line.run(source, CommandReport.DATA);
+            if (line != null) line.run(source, gaps);
         }
     }
 
@@ -213,7 +221,7 @@ public final class BlockEvents {
             .ifPresentOrElse(
                 event -> level.playSound(null, position, event,
                     net.minecraft.sounds.SoundSource.BLOCKS, 1f, 1f),
-                () -> AddonEntities.unsupported("block event play_sound " + response.sound()));
+                () -> GapReport.current().unsupported("block event play_sound " + response.sound()));
     }
 
     /**
@@ -230,7 +238,7 @@ public final class BlockEvents {
 
                 Vec3 at = Vec3.atCenterOf(position);
                 level.sendParticles(options, at.x, at.y, at.z, response.count(), 0.25, 0.25, 0.25, 0);
-            }, () -> AddonEntities.unsupported("block event play_effect " + response.effect()));
+            }, () -> GapReport.current().unsupported("block event play_effect " + response.effect()));
     }
 
     /** `damage` hurts whoever set the event off, which is the only target a block can reach. */
@@ -271,7 +279,7 @@ public final class BlockEvents {
         net.minecraft.world.item.Item into =
             at.ioexception.mcaddon.registry.AddonItems.named(response.becomes());
         if (into == null) {
-            AddonEntities.unsupported("block event transform_item " + response.becomes());
+            GapReport.current().unsupported("block event transform_item " + response.becomes());
             return;
         }
         player.setItemInHand(net.minecraft.world.InteractionHand.MAIN_HAND,
@@ -326,9 +334,9 @@ public final class BlockEvents {
 
     /** `set_block` and `set_block_at_pos` both replace a block with one the pack named. */
     private static void setBlock(SetBlock response, ServerLevel level, BlockPos position) {
-        BlockState placed = AddonBlocks.stateOf(response.block(), response.states(), AddonEntities::unsupported);
+        BlockState placed = AddonBlocks.stateOf(response.block(), response.states(), GapReport.current()::unsupported);
         if (placed == null) {
-            AddonEntities.unsupported("block event set_block " + response.block());
+            GapReport.current().unsupported("block event set_block " + response.block());
             return;
         }
         level.setBlockAndUpdate(position.offset(response.offset()), placed);
@@ -395,7 +403,7 @@ public final class BlockEvents {
         if (event == null) return null;
 
         String target = Json.text(values, "target", "self");
-        if (!target.equals("self")) AddonEntities.unsupported(component + " target " + target);
+        if (!target.equals("self")) GapReport.current().unsupported(component + " target " + target);
 
         return new Trigger(event, MolangParser.parse(Json.text(values, "condition", "1")),
             Math.max(number(values, "min_fall_distance"),
@@ -425,7 +433,7 @@ public final class BlockEvents {
         for (Map.Entry<String, JsonElement> entry : body.entrySet()) {
             Response response = response(entry.getKey(), object(entry.getValue()));
             if (response == null) {
-                AddonEntities.unsupported("block event response " + entry.getKey());
+                GapReport.current().unsupported("block event response " + entry.getKey());
             } else {
                 responses.add(response);
             }
