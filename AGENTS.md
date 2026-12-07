@@ -339,6 +339,16 @@ These are the checks it runs, and what each one catches:
     rain by day and its brute went in. The batches run in an order that changes every run, so this
     failed about one run in eight. A test that sets rain stops it and sets both levels to nothing
     as it ends, and a test that asks about the weather sets the levels it means beside the weather.
+  - **A client frame may lack the blocks a test placed** (a client game test). Sodium builds a
+    section away from the camera over later frames, within a time budget per frame. Its answer to
+    Fabric's `waitForChunksRender` (`isBuildQueueEmpty`) counts only the builds waiting in its
+    queue: a section marked for a build and not yet handed out, or one being built, is not counted.
+    `VolumetricFogClientGameTest` read its wall 29.5 blocks off and found the sky behind it in two
+    of four runs of 26.3's first shard, and in none of 15 runs of the class alone. The test source
+    set's `CompleteFrames` is the FREX flawless frames entrypoint (`frex_flawless_frames`) that
+    Sodium reads as the client starts. With it Sodium builds every pending section before each
+    frame, so a frame after `Worlds.waitForChunks` holds every block the client was sent, and four
+    more runs of that shard passed.
 
   The run directory is `versions/<minecraft>/build/run/gameTest/`. No pack content is committed, so
   the two tests that need one succeed when none is loaded; dropping a `.mcaddon` into that
