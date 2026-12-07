@@ -38,6 +38,7 @@ public final class ChargeAttackGoal extends Goal {
     private final double reach;
     private final double knockbackForce;
     private final double knockbackHeight;
+    private final double babyKnockback;
     private final double overshoot;
     private final boolean aims;
     private final int chargeTicks;
@@ -50,7 +51,7 @@ public final class ChargeAttackGoal extends Goal {
     private ChargeAttackGoal(AddonEntity mob, JsonObject component, int[] cooldown, double runSpeed,
         double chargeSpeed,
         double minDistance, double maxDistance, double reach, double knockbackForce,
-        double knockbackHeight, double overshoot, boolean aims) {
+        double knockbackHeight, double babyKnockback, double overshoot, boolean aims) {
         this.mob = mob;
         this.cooldownLow = cooldown[0];
         this.cooldownHigh = cooldown[1];
@@ -63,6 +64,7 @@ public final class ChargeAttackGoal extends Goal {
         this.reach = reach;
         this.knockbackForce = knockbackForce;
         this.knockbackHeight = knockbackHeight;
+        this.babyKnockback = babyKnockback;
         this.overshoot = overshoot;
         this.aims = aims;
         this.chargeTicks = (int) Math.min(100, Math.max(20, maxDistance / Math.max(0.01, chargeSpeed)));
@@ -74,7 +76,13 @@ public final class ChargeAttackGoal extends Goal {
         setFlags(EnumSet.of(Goal.Flag.MOVE, Goal.Flag.LOOK));
     }
 
-    /** `minecraft:behavior.ram_attack`, which is a goat's shoulder at running speed. */
+    /** Mojang's share of a ram's knockback a young rammer deals, a third. */
+    private static final double BABY_KNOCKBACK = 1 / 3d;
+
+    /**
+     * `minecraft:behavior.ram_attack`, which is a goat's shoulder at running speed, knocking back by
+     * `baby_knockback_modifier` of its force while young.
+     */
     public static ChargeAttackGoal ramming(AddonEntity mob, JsonObject component) {
         return new ChargeAttackGoal(mob, component, new int[] {Goals.ticksLow(component, "cooldown_range", 10),
                 Goals.ticksHigh(component, "cooldown_range", 20)},
@@ -83,7 +91,8 @@ public final class ChargeAttackGoal extends Goal {
             Goals.number(component, "ram_distance", 7),
             Goals.number(component, "attack_reach", 0.2),
             Goals.number(component, "knockback_force", 5) * 0.1,
-            Goals.number(component, "knockback_height", 0.1), 0, false);
+            Goals.number(component, "knockback_height", 0.1),
+            Goals.number(component, "baby_knockback_modifier", BABY_KNOCKBACK), 0, false);
     }
 
     /** `minecraft:behavior.swoop_attack`, which is the same run made from above. */
@@ -91,18 +100,26 @@ public final class ChargeAttackGoal extends Goal {
         return new ChargeAttackGoal(mob, component, new int[] {Goals.ticksLow(component, "delay_range", 10),
                 Goals.ticksHigh(component, "delay_range", 20)},
             0, Goals.number(component, "speed_multiplier", 1) * 0.08, 0, 32,
-            Goals.number(component, "damage_reach", 0.2), 0.3, 0.2, 1, true);
+            Goals.number(component, "damage_reach", 0.2), 0.3, 0.2, 1, 1, true);
     }
 
-    /** `minecraft:behavior.aquatic_charge_attack`, which aims past the target and swims through it. */
+    /**
+     * `minecraft:behavior.aquatic_charge_attack`, which aims past the target and swims through it.
+     * Packs written for its first schema state `charge_speed_multiplier`, a multiple of the
+     * entity's movement speed, where later ones state an absolute `charge_speed`.
+     */
     public static ChargeAttackGoal chargingUnderwater(AddonEntity mob, JsonObject component) {
         return new ChargeAttackGoal(mob, component,
             new int[] {Goals.ticksLow(component, "charge_cooldown_time", 2),
                 Goals.ticksHigh(component, "charge_cooldown_time", 6)},
-            0, Goals.number(component, "charge_speed", 0.06), 0,
+            0, component.has("charge_speed") || !component.has("charge_speed_multiplier")
+                ? Goals.number(component, "charge_speed", 0.06)
+                : Goals.number(component, "charge_speed_multiplier", 10)
+                    * mob.getAttributeValue(Attributes.MOVEMENT_SPEED),
+            0,
             Goals.number(component, "max_charge_distance", 16),
             Goals.number(component, "attack_reach", 0.05),
-            Goals.number(component, "knockback_force", 2) * 0.1, 0.1,
+            Goals.number(component, "knockback_force", 2) * 0.1, 0.1, 1,
             Goals.number(component, "charge_overshoot_distance", 1.5), true);
     }
 
@@ -189,7 +206,7 @@ public final class ChargeAttackGoal extends Goal {
             (float) mob.getAttributeValue(Attributes.ATTACK_DAMAGE));
         mob.makeNoise(impactSound);
         Vec3 away = target.position().subtract(mob.position()).normalize();
-        target.setDeltaMovement(target.getDeltaMovement().add(
-            away.x * knockbackForce, knockbackHeight, away.z * knockbackForce));
+        double force = mob.isBaby() ? knockbackForce * babyKnockback : knockbackForce;
+        target.setDeltaMovement(target.getDeltaMovement().add(away.x * force, knockbackHeight, away.z * force));
     }
 }

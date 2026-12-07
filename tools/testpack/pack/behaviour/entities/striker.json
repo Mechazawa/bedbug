@@ -213,6 +213,45 @@
           "def": "minecraft:snowball"
         }
       },
+      "tp:striker_surging": {
+        "minecraft:behavior.aquatic_charge_attack": {
+          "priority": 1,
+          "charge_speed_multiplier": 2,
+          "max_charge_distance": 8,
+          "attack_reach": 0
+        }
+      },
+      "tp:striker_surging_plain": {
+        "minecraft:behavior.aquatic_charge_attack": {
+          "priority": 1,
+          "max_charge_distance": 8,
+          "attack_reach": 0
+        }
+      },
+      "tp:striker_butting_soft": {
+        "minecraft:is_baby": {},
+        "minecraft:behavior.ram_attack": {
+          "priority": 1,
+          "knockback_force": 20,
+          "min_ram_distance": 3,
+          "ram_distance": 7,
+          "run_speed": 1,
+          "ram_speed": 4,
+          "baby_knockback_modifier": 0
+        }
+      },
+      "tp:striker_butting_full": {
+        "minecraft:is_baby": {},
+        "minecraft:behavior.ram_attack": {
+          "priority": 1,
+          "knockback_force": 20,
+          "min_ram_distance": 3,
+          "ram_distance": 7,
+          "run_speed": 1,
+          "ram_speed": 4,
+          "baby_knockback_modifier": 1
+        }
+      },
       "tp:striker_victor": {
         "minecraft:is_chested": {}
       }
@@ -402,6 +441,34 @@
         "add": {
           "component_groups": [
             "tp:striker_ranged_holding"
+          ]
+        }
+      },
+      "tp:striker_make_surging": {
+        "add": {
+          "component_groups": [
+            "tp:striker_surging"
+          ]
+        }
+      },
+      "tp:striker_make_surging_plain": {
+        "add": {
+          "component_groups": [
+            "tp:striker_surging_plain"
+          ]
+        }
+      },
+      "tp:striker_make_butting_soft": {
+        "add": {
+          "component_groups": [
+            "tp:striker_butting_soft"
+          ]
+        }
+      },
+      "tp:striker_make_butting_full": {
+        "add": {
+          "component_groups": [
+            "tp:striker_butting_full"
           ]
         }
       },

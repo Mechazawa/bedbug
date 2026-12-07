@@ -5350,6 +5350,12 @@ melee goals (`melee_attack`, `melee_box_attack`, `delayed_attack`, `stomp_attack
   `x_max_rotation` degrees a tick, Java's slime's 10 being Bedrock's default. Its
   `grow_tired_cooldown_time` has a reason in `fields.py`: Java's slime goal starts again in the
   tick it grows tired.
+- `ram_attack` `baby_knockback_modifier` (default a third) multiplies the knockback a young rammer
+  deals, young being `minecraft:is_baby` or an age under `minecraft:ageable`.
+- `aquatic_charge_attack` `charge_speed_multiplier` is the 1.21.120 schema's spelling, replaced at
+  1.26.0 by an absolute `charge_speed`. It is read only where `charge_speed` is absent, as a multiple
+  of the entity's movement speed at the moment the goal is built: Mojang's nautilus, at a movement
+  of 0.15 and the old default of 10, lands near the 1.2 its later file states.
 
 ## Census reasons: targeting
 

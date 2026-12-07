@@ -431,6 +431,74 @@ public final class StrikerGameTests {
 
     private static final double WALKING = 0.3;
 
+    /**
+     * An `aquatic_charge_attack` stating the first schema's `charge_speed_multiplier` charges at that
+     * multiple of its movement speed, where one stating neither field charges at the absolute default.
+     */
+    @GameTest(structure = "fabric-gametest-api-v1:empty", maxTicks = 60)
+    public void anAquaticChargeRunsAtItsSpeedMultiplier(GameTestHelper helper) {
+        floor(helper);
+        AddonEntity surging = striker(helper, "tp:striker_make_surging", new BlockPos(0, 1, 1));
+        if (surging == null) {
+            helper.succeed();
+            return;
+        }
+        AddonEntity plain = striker(helper, "tp:striker_make_surging_plain", new BlockPos(0, 1, 5));
+        List<AddonEntity> strikers = List.of(surging, plain);
+        List<Mob> pigs = List.of(still(helper, "pig", new BlockPos(7, 1, 1)),
+            still(helper, "pig", new BlockPos(7, 1, 5)));
+        helper.runAfterDelay(LANDED, () -> {
+            surging.setTarget(pigs.get(0));
+            plain.setTarget(pigs.get(1));
+        });
+        double[] fastest = new double[2];
+        helper.onEachTick(() -> {
+            for (int i = 0; i < 2; i++) {
+                AddonEntity striker = strikers.get(i);
+                double moved = Math.hypot(striker.getX() - striker.xo, striker.getZ() - striker.zo);
+                fastest[i] = Math.max(fastest[i], moved);
+            }
+        });
+        helper.runAfterDelay(40, () -> {
+            helper.assertTrue(fastest[0] > 0.15,
+                STRIKER + " charging at twice its movement of 0.1 moved at most " + fastest[0] + " a tick.");
+            helper.assertTrue(fastest[1] > 0 && fastest[1] < 0.1,
+                STRIKER + " charging at the default 0.06 moved " + fastest[1] + " a tick.");
+            helper.succeed();
+        });
+    }
+
+    /** A young rammer knocks back by `baby_knockback_modifier` of its force. */
+    @GameTest(structure = "fabric-gametest-api-v1:empty", maxTicks = 100)
+    public void aYoungRammerKnocksBackByItsModifier(GameTestHelper helper) {
+        floor(helper);
+        AddonEntity soft = striker(helper, "tp:striker_make_butting_soft", new BlockPos(0, 1, 1));
+        if (soft == null) {
+            helper.succeed();
+            return;
+        }
+        AddonEntity full = striker(helper, "tp:striker_make_butting_full", new BlockPos(0, 1, 6));
+        Mob softPig = still(helper, "pig", new BlockPos(5, 1, 1));
+        Mob fullPig = still(helper, "pig", new BlockPos(5, 1, 6));
+        helper.runAfterDelay(LANDED, () -> {
+            soft.setTarget(softPig);
+            full.setTarget(fullPig);
+        });
+        double[] flung = new double[2];
+        helper.onEachTick(() -> {
+            flung[0] = Math.max(flung[0], softPig.getDeltaMovement().horizontalDistance());
+            flung[1] = Math.max(flung[1], fullPig.getDeltaMovement().horizontalDistance());
+        });
+        helper.succeedWhen(() -> {
+            helper.assertTrue(flung[1] > FLUNG, STRIKER + " ramming at its whole force flung the pig at " + flung[1]);
+            helper.assertTrue(flung[0] > 0 && flung[0] < FLUNG,
+                STRIKER + " ramming at none of its force flung the pig at " + flung[0]);
+        });
+    }
+
+    /** Over Java's own knockback of a hit and under the two blocks a tick of a whole ram. */
+    private static final double FLUNG = 1;
+
     private static BlockPos pathedTo(Mob mob) {
         Path path = mob.getNavigation().getPath();
         return path == null ? null : path.getTarget();
