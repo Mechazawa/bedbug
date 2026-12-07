@@ -1,11 +1,14 @@
 package at.ioexception.mcaddon.gametest;
 
 import at.ioexception.mcaddon.entity.AddonEntity;
+import at.ioexception.mcaddon.platform.Platform;
 import at.ioexception.mcaddon.server.EntityEvents;
 import at.ioexception.mcaddon.server.ServerHooks;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.world.entity.Mob;
 import net.minecraft.world.level.block.Blocks;
 
 import java.util.ArrayList;
@@ -149,6 +152,80 @@ public final class DiverGameTests {
             rising[0] = risingNow;
         });
         return leaps;
+    }
+
+    /**
+     * `leader_filters` names who leads: the pig carrying the tag, past an untagged one nearer by,
+     * though neither is the diver's own kind.
+     */
+    @GameTest(structure = EMPTY, maxTicks = FOLLOW_TICKS)
+    public void aFollowerTakesTheLeaderItsFiltersName(GameTestHelper helper) {
+        pig(helper, new BlockPos(4, 0, 1), false);
+        Mob leader = pig(helper, new BlockPos(7, 0, 4), true);
+        AddonEntity diver = diver(helper, "following", new BlockPos(1, 0, 4));
+        if (diver == null) {
+            helper.succeed();
+            return;
+        }
+
+        helper.succeedWhen(() -> helper.assertTrue(diver.distanceTo(leader) < CAUGHT_UP,
+            DIVER + " follows the tagged pig and is " + diver.distanceTo(leader) + " from it."));
+    }
+
+    /**
+     * A leader turns up after both divers' first search found nobody. The one that always looks
+     * searches again after its `search_cooldown` of three seconds; the other never searches again.
+     * The floor stands high, so neither reaches the tagged pig of the test beside it.
+     */
+    @GameTest(structure = EMPTY, maxTicks = FOLLOW_TICKS)
+    public void aFollowerSearchesAgainOnlyWhenToldToAndAfterItsCooldown(GameTestHelper helper) {
+        BlockPos.betweenClosed(new BlockPos(0, HIGH - 1, 0), new BlockPos(POOL, HIGH - 1, POOL))
+            .forEach(at -> helper.setBlock(at, Blocks.STONE));
+        AddonEntity seeking = diver(helper, "following", new BlockPos(1, HIGH, 2));
+        AddonEntity giving = diver(helper, "following_once", new BlockPos(1, HIGH, 6));
+        if (seeking == null) {
+            helper.succeed();
+            return;
+        }
+
+        long[] followedAt = {-1};
+        helper.onEachTick(() -> {
+            if (followedAt[0] < 0 && following(seeking)) followedAt[0] = helper.getTick();
+            helper.assertFalse(following(giving), DIVER + " searched again without always_look_for_leader.");
+        });
+        helper.runAfterDelay(LEADER_ARRIVES, () -> pig(helper, new BlockPos(5, HIGH, 4), true));
+        helper.runAfterDelay(FOLLOW_TICKS - 10, () -> {
+            helper.assertTrue(followedAt[0] >= SEARCH_COOLDOWN,
+                DIVER + " searches again after sixty ticks and followed at tick " + followedAt[0] + ".");
+            helper.succeed();
+        });
+    }
+
+    private static final int FOLLOW_TICKS = 140;
+
+    private static final int LEADER_ARRIVES = 10;
+
+    private static final int SEARCH_COOLDOWN = 60;
+
+    private static final double CAUGHT_UP = 3.5;
+
+    /** High enough that the follow tests' twelve block searches never reach each other. */
+    private static final int HIGH = 30;
+
+    private static boolean following(AddonEntity diver) {
+        return diver.runningGoals().stream().anyMatch(goal -> goal.contains("FollowKinGoal"));
+    }
+
+    /** A pig standing still, carrying the tag the divers' `leader_filters` ask for where asked. */
+    private static Mob pig(GameTestHelper helper, BlockPos where, boolean leads) {
+        Mob pig = (Mob) Platform.createMob(BuiltInRegistries.ENTITY_TYPE
+            .getOptional(Platform.id("minecraft", "pig")).orElseThrow(), helper.getLevel());
+        BlockPos at = helper.absolutePos(where);
+        Platform.placeAt(pig, at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0f, 0f);
+        pig.setNoAi(true);
+        if (leads) pig.addTag("tp_diver_leader");
+        helper.getLevel().addFreshEntity(pig);
+        return pig;
     }
 
     /** A pool {@link #POOL_DEPTH} deep, roofed in stone but for {@link #GAP}. */

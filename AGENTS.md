@@ -5280,3 +5280,8 @@ publishes nothing:
 - `minecraft:behavior.random_breach` `y_dist`: each column a breach picks is looked at from the
   height of the surface over the entity outwards, one block up and one down in turn, up to `y_dist`
   either way, for air over water.
+- `minecraft:behavior.follow_target_leader`: stated `leader_filters` decide who leads, with the
+  candidate as `other`, in place of the entity's own kind. Without `always_look_for_leader` the
+  entity searches until a search finds nobody or its leader stops being one (dead, out of reach or
+  refused by the filters), and never after; a goal of higher priority taking over loses nobody.
+  `search_cooldown` is counted in ticks on the game clock between searches, for every follow goal.
