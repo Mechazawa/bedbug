@@ -97,7 +97,8 @@ public final class StrikerGameTests {
 
     /**
      * The head turns at most `y_max_head_rotation` and `x_max_rotation` degrees a tick towards the
-     * target. Both strikers float beside a pig a little above and behind them, so no walk turns them.
+     * target. Both strikers float beside a pig a little above and behind them, so no walk turns them,
+     * and track it, since a chase with no path ends at once unless it tracks.
      */
     @GameTest(structure = "fabric-gametest-api-v1:empty", maxTicks = 70)
     public void theHeadTurnsAsFastAsTheMeleeGoalAllows(GameTestHelper helper) {

@@ -63,14 +63,16 @@
         "minecraft:behavior.melee_attack": {
           "priority": 1,
           "x_max_rotation": 5,
-          "y_max_head_rotation": 5
+          "y_max_head_rotation": 5,
+          "track_target": true
         }
       },
       "tp:striker_supple": {
         "minecraft:behavior.melee_attack": {
           "priority": 1,
           "x_max_rotation": 80,
-          "y_max_head_rotation": 60
+          "y_max_head_rotation": 60,
+          "track_target": true
         }
       },
       "tp:striker_choosy": {
