@@ -3,6 +3,7 @@ package at.ioexception.mcaddon.entity;
 import at.ioexception.mcaddon.bedrock.behaviour.BedrockUnits;
 import at.ioexception.mcaddon.bedrock.behaviour.Descriptor;
 import at.ioexception.mcaddon.bedrock.behaviour.Filter;
+import at.ioexception.mcaddon.bedrock.behaviour.ServerEntityDefinition;
 import at.ioexception.mcaddon.util.Json;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
@@ -114,11 +115,11 @@ final class Goals {
     private static double end(JsonObject component, String key, double fallback, int index, String named) {
         JsonElement value = component == null ? null : component.get(key);
         if (value == null) return fallback;
-        if (value.isJsonPrimitive()) return value.getAsDouble();
+        if (value.isJsonPrimitive()) return ServerEntityDefinition.number(value, fallback);
 
         if (value.isJsonArray()) {
             JsonArray pair = value.getAsJsonArray();
-            return pair.size() > index ? pair.get(index).getAsDouble() : fallback;
+            return pair.size() > index ? ServerEntityDefinition.number(pair.get(index), fallback) : fallback;
         }
         if (!value.isJsonObject()) return fallback;
 

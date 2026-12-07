@@ -40,7 +40,7 @@ public final class RestrictOpenDoorGoal extends Goal {
 
     private void setDoors(boolean allowed) {
         if (mob.getNavigation() instanceof GroundPathNavigation ground) {
-            ground.setCanOpenDoors(allowed && mob.declares("minecraft:annotation.open_door"));
+            ground.setCanOpenDoors(allowed && mob.components().has("minecraft:annotation.open_door"));
         }
     }
 }

@@ -1,6 +1,5 @@
 package at.ioexception.mcaddon.entity;
 
-import at.ioexception.mcaddon.bedrock.behaviour.ServerEntityDefinition;
 import at.ioexception.mcaddon.util.Json;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -35,8 +34,7 @@ public final class Genetics {
     }
 
     /** Null for an entity whose pack described no genes. */
-    public static Genetics tryFrom(ServerEntityDefinition definition) {
-        JsonObject component = definition.components().get("minecraft:genetics");
+    public static Genetics tryFrom(JsonObject component) {
         if (component == null) return null;
 
         double mutation = Goals.number(component, "mutation_rate", 0.03);

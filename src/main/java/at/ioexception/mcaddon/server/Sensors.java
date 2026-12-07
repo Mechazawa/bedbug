@@ -85,7 +85,7 @@ public final class Sensors {
      * `duration_delta` spreads the calm over a crowd so a swarm does not settle on the same tick.
      */
     private static void calmDown(AddonEntity entity, AddonState state) {
-        JsonObject angry = entity.liveComponent("minecraft:angry");
+        JsonObject angry = entity.components().live("minecraft:angry");
         if (angry == null) {
             entity.setCalmAtTick(-1);
             return;
@@ -111,7 +111,7 @@ public final class Sensors {
      * the same entity from all producing something on the same tick.
      */
     private static void spawnEntity(AddonEntity entity, AddonState state) {
-        JsonObject component = entity.liveComponent("minecraft:spawn_entity");
+        JsonObject component = entity.components().live("minecraft:spawn_entity");
         if (component == null || !(entity.level() instanceof ServerLevel level)) return;
 
         int index = 0;
@@ -206,7 +206,7 @@ public final class Sensors {
      * can take time off it too.
      */
     private static void dryingOut(AddonEntity entity, AddonState state) {
-        JsonObject component = entity.liveComponent("minecraft:drying_out_timer");
+        JsonObject component = entity.components().live("minecraft:drying_out_timer");
         if (component == null) return;
 
         int total = BedrockUnits.ticks(number(component, "total_time", 0));
@@ -236,7 +236,7 @@ public final class Sensors {
      * every time the sensors come round.
      */
     private static void scheduler(AddonEntity entity, AddonState state) {
-        JsonObject scheduler = entity.liveComponent("minecraft:scheduler");
+        JsonObject scheduler = entity.components().live("minecraft:scheduler");
         if (scheduler == null || entity.tickCount < entity.schedulerDueTick()) return;
 
         int low = BedrockUnits.ticks(number(scheduler, "min_delay_secs", 0));
@@ -267,7 +267,7 @@ public final class Sensors {
      * runs on.
      */
     private static void hurtOnCondition(AddonEntity entity, AddonState state) {
-        JsonObject component = entity.liveComponent("minecraft:hurt_on_condition");
+        JsonObject component = entity.components().live("minecraft:hurt_on_condition");
         if (component == null || !(entity.level() instanceof ServerLevel level)) return;
 
         for (JsonElement element : Json.list(component, "damage_conditions")) {
@@ -292,7 +292,7 @@ public final class Sensors {
      * pack staggers a crowd of the same entity rather than having all of them act on the same tick.
      */
     private static void timer(AddonEntity entity, AddonState state) {
-        JsonObject timer = entity.liveComponent("minecraft:timer");
+        JsonObject timer = entity.components().live("minecraft:timer");
         // A group leaving takes the count with it, so the group arriving again starts a fresh wait
         // rather than firing at once on a deadline the entity passed while the timer was off.
         if (timer == null) {
@@ -329,8 +329,8 @@ public final class Sensors {
         if (time.isJsonPrimitive()) return BedrockUnits.ticks(ServerEntityDefinition.number(timer, "time", 1));
         if (!time.isJsonArray() || time.getAsJsonArray().size() < 2) return 20;
 
-        double low = time.getAsJsonArray().get(0).getAsDouble();
-        double high = time.getAsJsonArray().get(1).getAsDouble();
+        double low = ServerEntityDefinition.number(time.getAsJsonArray().get(0), 1);
+        double high = ServerEntityDefinition.number(time.getAsJsonArray().get(1), low);
         if (!flag(timer, "randomInterval", true)) return BedrockUnits.ticks(low);
         return BedrockUnits.ticks(low + ThreadLocalRandom.current().nextDouble() * (high - low));
     }
@@ -353,7 +353,7 @@ public final class Sensors {
 
     /** `minecraft:environment_sensor` fires an event whenever its own filters hold. */
     private static void environment(AddonEntity entity, AddonState state) {
-        JsonObject sensor = entity.liveComponent("minecraft:environment_sensor");
+        JsonObject sensor = entity.components().live("minecraft:environment_sensor");
         if (sensor == null) return;
 
         for (JsonElement element : Json.list(sensor, "triggers")) {
@@ -377,7 +377,7 @@ public final class Sensors {
      * stops swelling because the player walked away from one that lost sight of them.
      */
     private static void target(AddonEntity entity, AddonState state) {
-        JsonObject sensor = entity.liveComponent("minecraft:target_nearby_sensor");
+        JsonObject sensor = entity.components().live("minecraft:target_nearby_sensor");
         if (sensor == null || entity.getTarget() == null) return;
 
         LivingEntity target = entity.getTarget();
@@ -413,7 +413,7 @@ public final class Sensors {
         // and Bedrock writes it as a component of its own rather than as one more subsensor.
         target(entity, state);
 
-        JsonObject sensor = entity.liveComponent("minecraft:entity_sensor");
+        JsonObject sensor = entity.components().live("minecraft:entity_sensor");
         if (sensor == null) return;
 
         boolean playersOnly = flag(sensor, "find_players_only", false);
@@ -478,9 +478,9 @@ public final class Sensors {
     /** `range` is a number or a pair of horizontal and vertical reach. */
     private static double reach(JsonElement range, int part, double fallback) {
         if (range == null) return fallback;
-        if (range.isJsonPrimitive()) return range.getAsDouble();
-        if (!range.isJsonArray() || range.getAsJsonArray().size() <= part) return fallback;
-        return range.getAsJsonArray().get(part).getAsDouble();
+        if (!range.isJsonArray()) return ServerEntityDefinition.number(range, fallback);
+        if (range.getAsJsonArray().size() <= part) return fallback;
+        return ServerEntityDefinition.number(range.getAsJsonArray().get(part), fallback);
     }
 
     /**
@@ -500,7 +500,7 @@ public final class Sensors {
         String name = AddonBlocks.identifierOf(broken);
         AABB box = new AABB(pos).inflate(BLOCK_SENSOR_REACH);
         for (AddonEntity entity : level.getEntitiesOfClass(AddonEntity.class, box)) {
-            JsonObject sensor = entity.liveComponent("minecraft:block_sensor");
+            JsonObject sensor = entity.components().live("minecraft:block_sensor");
             if (sensor == null) continue;
 
             double radius = number(sensor, "sensor_radius", 16);

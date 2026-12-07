@@ -69,8 +69,7 @@ public class AddonEntityRenderer extends EntityRenderer<AddonEntity, AddonEntity
      * shape is the point of it.
      */
     private static boolean visible(AddonEntity entity) {
-        return !entity.isInvisible() || (entity.definition() != null
-            && entity.declares("minecraft:renders_when_invisible"));
+        return !entity.isInvisible() || entity.components().has("minecraft:renders_when_invisible");
     }
 
     /** Everything drawn on one entity this frame: its model with what it wears, and what it holds. */

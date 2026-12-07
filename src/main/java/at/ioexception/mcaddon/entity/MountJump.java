@@ -31,7 +31,7 @@ final class MountJump {
 
     /** Whether the rider's jump key belongs to the mount, which is what puts the jump bar up. */
     boolean canJump() {
-        return mount.declaresNow("minecraft:dash_action") || mount.declaresNow("minecraft:can_power_jump");
+        return mount.components().has("minecraft:dash_action") || mount.components().has("minecraft:can_power_jump");
     }
 
     /** Ticks until the mount may dash again, during which the rider's client charges nothing. */
@@ -46,18 +46,18 @@ final class MountJump {
      * A dash is the same however long the key was held, because Bedrock states its momentum outright.
      */
     void press(int charge) {
-        if (mount.declaresNow("minecraft:dash_action")) {
+        if (mount.components().has("minecraft:dash_action")) {
             if (cooldown > 0 || !canDashHere()) return;
             pendingDash = true;
             startCooldown();
-        } else if (mount.declaresNow("minecraft:can_power_jump")) {
+        } else if (mount.components().has("minecraft:can_power_jump")) {
             pendingJump = scale(Math.max(0, charge));
         }
     }
 
     /** The server's half of a press, where the cooldown that decides `query.can_dash` is kept. */
     void heard() {
-        if (!mount.declaresNow("minecraft:dash_action") || cooldown > 0) return;
+        if (!mount.components().has("minecraft:dash_action") || cooldown > 0) return;
 
         startCooldown();
         mount.setValue("can_dash", false);
@@ -91,14 +91,14 @@ final class MountJump {
     }
 
     private void startCooldown() {
-        wait = Goals.ticks(mount.liveComponent("minecraft:dash_action"), "cooldown_time", 1);
+        wait = Goals.ticks(mount.components().live("minecraft:dash_action"), "cooldown_time", 1);
         cooldown = wait;
     }
 
     /** A dash leaves the ground or, where `can_dash_underwater` allows it, the water. */
     private boolean canDashHere() {
         return mount.isInWater()
-            ? Goals.flag(mount.liveComponent("minecraft:dash_action"), "can_dash_underwater", false)
+            ? mount.components().flag("minecraft:dash_action", "can_dash_underwater", false)
             : mount.onGround();
     }
 
@@ -112,7 +112,7 @@ final class MountJump {
      * included.
      */
     private Vec3 dash(Player rider) {
-        JsonObject dash = mount.liveComponent("minecraft:dash_action");
+        JsonObject dash = mount.components().live("minecraft:dash_action");
         Vec3 heading = "passenger".equals(Goals.text(dash, "direction"))
             ? rider.getLookAngle()
             : Vec3.directionFromRotation(0, mount.getYRot());

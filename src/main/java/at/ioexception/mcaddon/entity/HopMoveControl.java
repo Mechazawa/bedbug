@@ -45,7 +45,7 @@ public final class HopMoveControl extends MoveControl {
         }
         if (airborne) {
             airborne = false;
-            com.google.gson.JsonObject jump = hopper.liveComponent("minecraft:movement.jump");
+            com.google.gson.JsonObject jump = hopper.components().live("minecraft:movement.jump");
             int shortest = Goals.ticksLow(jump, "jump_delay", 0);
             restUntil = mob.tickCount + Goals.between(mob.getRandom(), shortest,
                 Math.max(shortest, Goals.ticksHigh(jump, "jump_delay", 0)));

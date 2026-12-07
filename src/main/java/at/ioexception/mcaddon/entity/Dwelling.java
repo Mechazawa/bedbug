@@ -56,7 +56,7 @@ public final class Dwelling {
         /** The role an add-on entity's live `minecraft:dweller` gives it, or null. */
         public static Role of(Entity entity) {
             Dwelling dwelling = entity instanceof AddonEntity mob
-                ? tryFrom(mob.liveComponent("minecraft:dweller")) : null;
+                ? tryFrom(mob.components().live("minecraft:dweller")) : null;
             return dwelling == null ? null : dwelling.role;
         }
     }

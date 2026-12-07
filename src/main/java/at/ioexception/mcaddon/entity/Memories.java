@@ -30,9 +30,9 @@ public final class Memories {
         "minecraft:memory_behavior.follow_target", "minecraft:memory_behavior.flee_threat",
         "minecraft:memory_behavior.move_to_position");
 
-    /** Null for an entity whose pack declared no memory component at all. */
+    /** Null for an entity whose pack names no memory component anywhere. */
     public static Memories tryFrom(AddonEntity mob) {
-        return COMPONENTS.stream().anyMatch(mob::declares) ? new Memories() : null;
+        return COMPONENTS.stream().anyMatch(mob.components()::mentions) ? new Memories() : null;
     }
 
     public void remember(LivingEntity seen, int tick) {

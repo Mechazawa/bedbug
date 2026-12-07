@@ -86,7 +86,7 @@ public final class PetRestGoal extends Goal {
         if (!sleptBeside) return;
 
         sleptBeside = false;
-        String event = Goals.event(mob.componentBody("minecraft:on_wake_with_owner"), "event");
+        String event = Goals.event(mob.components().live("minecraft:on_wake_with_owner"), "event");
         if (event != null) EntityEvents.trigger(mob, event, mob.getOwner(), ServerHooks.state());
     }
 }

@@ -39,7 +39,7 @@ final class LookedAt {
     }
 
     public void tick() {
-        JsonObject body = mob.liveComponent("minecraft:looked_at");
+        JsonObject body = mob.components().live("minecraft:looked_at");
         if (body == null || !(mob.level() instanceof ServerLevel level)) return;
 
         long now = level.getGameTime();

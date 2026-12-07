@@ -1,5 +1,6 @@
 package at.ioexception.mcaddon.entity;
 
+import at.ioexception.mcaddon.bedrock.behaviour.ServerEntityDefinition;
 import at.ioexception.mcaddon.platform.Platform;
 import at.ioexception.mcaddon.server.EntityEvents;
 import at.ioexception.mcaddon.server.ServerHooks;
@@ -19,7 +20,6 @@ import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.HitResult;
 import net.minecraft.world.phys.Vec3;
 
-import java.util.LinkedHashSet;
 import java.util.Set;
 
 /**
@@ -42,10 +42,6 @@ public final class Projectiles {
     private static final double HOMING_PULL = 0.2;
 
     private final AddonEntity mob;
-    private final JsonObject body;
-    private final JsonObject onHit;
-    private final Set<String> ignored = new LinkedHashSet<>();
-    private final CloudOnHit cloud;
 
     /** What the projectile has already hit, which it passes through from then on. */
     private final Set<Entity> struck = new java.util.HashSet<>();
@@ -55,31 +51,40 @@ public final class Projectiles {
     private int flownFor;
     private boolean stuck;
 
-    private Projectiles(AddonEntity mob, JsonObject body) {
+    private Projectiles(AddonEntity mob) {
         this.mob = mob;
-        this.body = body;
-        JsonElement hits = body.get("on_hit");
-        this.onHit = hits != null && hits.isJsonObject() ? hits.getAsJsonObject() : new JsonObject();
-        this.cloud = CloudOnHit.tryFrom(onHit);
-        for (JsonElement element : Json.list(body, "ignored_entities")) {
-            if (element.isJsonPrimitive()) ignored.add(element.getAsString());
-        }
     }
 
-    /** Null for an entity whose pack never said it was a projectile. */
+    /**
+     * Null for an entity that is no projectile as it is made, which is its top level then.
+     *
+     * Being a projectile is what the entity is built as, since Java's mob physics and goals step
+     * aside for it from the start. Every field is read from the live component as it is needed, so a
+     * group restating the component, as Mojang's arrow does for each way it is fired, counts.
+     */
     public static Projectiles tryFrom(AddonEntity mob) {
-        return mob.declares("minecraft:projectile")
-            ? new Projectiles(mob, mob.componentBody("minecraft:projectile")) : null;
+        return mob.components().has("minecraft:projectile") ? new Projectiles(mob) : null;
+    }
+
+    /** The live `minecraft:projectile`, or an empty one while a group has taken it away. */
+    private JsonObject body() {
+        return java.util.Objects.requireNonNullElseGet(mob.components().live("minecraft:projectile"),
+            JsonObject::new);
+    }
+
+    private JsonObject onHit() {
+        JsonElement hits = body().get("on_hit");
+        return hits != null && hits.isJsonObject() ? hits.getAsJsonObject() : new JsonObject();
     }
 
     /** Where on the shooter the projectile starts, which Bedrock names by number. */
     public Vec3 muzzle(LivingEntity from) {
-        double height = switch ((int) Json.number(body, "anchor", 0)) {
+        double height = switch ((int) ServerEntityDefinition.number(body(), "anchor", 0)) {
             case 1 -> from.getEyeHeight();
             case 2 -> from.getBbHeight() / 2;
             default -> 0;
         };
-        java.util.List<JsonElement> offset = Json.list(body, "offset");
+        java.util.List<JsonElement> offset = Json.list(body(), "offset");
         Vec3 shift = offset.size() < 3 ? Vec3.ZERO
             : new Vec3(offset.get(0).getAsDouble(), offset.get(1).getAsDouble(),
                 offset.get(2).getAsDouble());
@@ -92,7 +97,7 @@ public final class Projectiles {
 
     /** Whether the shot is aimed at what the shooter is hunting rather than straight ahead. */
     public boolean aimsAtTarget() {
-        return Json.bool(body, "shoot_target", true);
+        return ServerEntityDefinition.flag(body(), "shoot_target", true);
     }
 
     /**
@@ -103,17 +108,17 @@ public final class Projectiles {
      */
     public void launch(LivingEntity from, Vec3 aim, float difficulty) {
         shooter = from;
-        double spread = Math.max(0, Json.number(body, "uncertainty_base", 0)
-            - difficulty * Json.number(body, "uncertainty_multiplier", 0));
-        double tilt = Math.toRadians(Json.number(body, "angle_offset", 0));
+        double spread = Math.max(0, ServerEntityDefinition.number(body(), "uncertainty_base", 0)
+            - difficulty * ServerEntityDefinition.number(body(), "uncertainty_multiplier", 0));
+        double tilt = Math.toRadians(ServerEntityDefinition.number(body(), "angle_offset", 0));
         Vec3 pointed = aim.normalize().add(0, Math.sin(tilt), 0).normalize()
-            .scale(Json.number(body, "power", DEFAULT_POWER));
+            .scale(ServerEntityDefinition.number(body(), "power", DEFAULT_POWER));
         net.minecraft.util.RandomSource random = mob.getRandom();
         mob.setDeltaMovement(pointed.add(
             random.triangle(0, spread * 0.0075), random.triangle(0, spread * 0.0075),
             random.triangle(0, spread * 0.0075)));
         mob.setNoGravity(true);
-        play(Json.text(body, "shoot_sound", null));
+        play(Json.text(body(), "shoot_sound", null));
     }
 
     /**
@@ -131,23 +136,23 @@ public final class Projectiles {
         if (stuck || mob.isRemoved()) return;
 
         Vec3 movement = mob.getDeltaMovement();
-        if (Json.bool(body, "homing", false) && mob.getTarget() != null) {
+        if (ServerEntityDefinition.flag(body(), "homing", false) && mob.getTarget() != null) {
             movement = movement.add(mob.getTarget().getEyePosition().subtract(mob.position())
                 .normalize().scale(HOMING_PULL * movement.length()));
         }
         // `isolated_physics` keeps the arc off the path every other entity moves along. Turned
         // off, the projectile is moved the way Java moves any entity: stopped by what it collides
         // with and slowed by the blocks that hold back whatever is inside them, such as a cobweb.
-        if (Json.bool(body, "isolated_physics", true)) {
+        if (ServerEntityDefinition.flag(body(), "isolated_physics", true)) {
             mob.setPos(mob.position().add(movement));
         } else {
             mob.move(net.minecraft.world.entity.MoverType.SELF, movement);
         }
         double inertia = mob.isInWater()
-            ? Json.number(body, "liquid_inertia", DEFAULT_LIQUID_INERTIA)
-            : Json.number(body, "inertia", DEFAULT_INERTIA);
+            ? ServerEntityDefinition.number(body(), "liquid_inertia", DEFAULT_LIQUID_INERTIA)
+            : ServerEntityDefinition.number(body(), "inertia", DEFAULT_INERTIA);
         mob.setDeltaMovement(movement.scale(inertia)
-            .subtract(0, Json.number(body, "gravity", DEFAULT_GRAVITY), 0));
+            .subtract(0, ServerEntityDefinition.number(body(), "gravity", DEFAULT_GRAVITY), 0));
     }
 
     /**
@@ -178,12 +183,15 @@ public final class Projectiles {
     private boolean mayHit(Entity other) {
         if (other == mob || !other.isPickable() || struck.contains(other)) return false;
         if (other == shooter
-            && flownFor <= Json.number(body, "owner_launch_immunity_ticks",
+            && flownFor <= ServerEntityDefinition.number(body(), "owner_launch_immunity_ticks",
                 DEFAULT_OWNER_IMMUNITY_TICKS)) {
             return false;
         }
         Identifier named = BuiltInRegistries.ENTITY_TYPE.getKey(other.getType());
-        return !ignored.contains(named.toString()) && !ignored.contains(named.getPath());
+        return Json.list(body(), "ignored_entities").stream()
+            .filter(JsonElement::isJsonPrimitive)
+            .map(JsonElement::getAsString)
+            .noneMatch(ignored -> ignored.equals(named.toString()) || ignored.equals(named.getPath()));
     }
 
     /**
@@ -197,25 +205,27 @@ public final class Projectiles {
      * with a critical hit's sparks.
      */
     public boolean struck(net.minecraft.world.damagesource.DamageSource source) {
-        JsonObject live = mob.liveComponent("minecraft:projectile");
+        JsonObject live = mob.components().live("minecraft:projectile");
         if (live == null || !(mob.level() instanceof ServerLevel level)) return false;
 
-        if (Json.bool(live, "crit_particle_on_hurt", false)) {
+        if (ServerEntityDefinition.flag(live, "crit_particle_on_hurt", false)) {
             level.sendParticles(net.minecraft.core.particles.ParticleTypes.CRIT, mob.getX(), mob.getY(0.5),
                 mob.getZ(), HURT_SPARKS, 0.1, 0.1, 0.1, 0);
         }
-        if (Json.bool(live, "destroy_on_hurt", false)) {
+        if (ServerEntityDefinition.flag(live, "destroy_on_hurt", false)) {
             mob.discard();
             return true;
         }
-        if (Json.bool(live, "stop_on_hurt", false)) {
+        if (ServerEntityDefinition.flag(live, "stop_on_hurt", false)) {
             mob.setDeltaMovement(Vec3.ZERO);
             return true;
         }
 
         Entity attacker = source.getEntity();
-        if (attacker == null || !Json.bool(live, "reflect_on_hurt", false)) return false;
-        if (flownFor < Json.number(live, "reflect_immunity", 0) * Goals.TICKS_PER_SECOND) return false;
+        if (attacker == null || !ServerEntityDefinition.flag(live, "reflect_on_hurt", false)) return false;
+        if (flownFor < ServerEntityDefinition.number(live, "reflect_immunity", 0) * Goals.TICKS_PER_SECOND) {
+            return false;
+        }
 
         mob.setDeltaMovement(attacker.getLookAngle().scale(mob.getDeltaMovement().length()));
         if (attacker instanceof LivingEntity living) shooter = living;
@@ -234,12 +244,14 @@ public final class Projectiles {
         }
         scatterParticles(level, hit, hit instanceof EntityHitResult);
         splash(level, hit);
+        CloudOnHit cloud = CloudOnHit.tryFrom(onHit());
         if (cloud != null) {
-            cloud.spawn(level, hit.getLocation(), shooter, (int) Json.number(body, "potion_effect", -1));
+            cloud.spawn(level, hit.getLocation(), shooter,
+                (int) ServerEntityDefinition.number(body(), "potion_effect", -1));
         }
         grantExperience(level, hit.getLocation());
         fireEvent(hit);
-        if (onHit.has("remove_on_hit")) mob.discard();
+        if (onHit().has("remove_on_hit")) mob.discard();
     }
 
     /**
@@ -251,25 +263,25 @@ public final class Projectiles {
      * on to the next.
      */
     private void hitEntity(LivingEntity struck) {
-        play(Json.text(body, "hit_sound", null));
+        play(Json.text(body(), "hit_sound", null));
         applyEffect(struck);
-        JsonObject damage = onHit.getAsJsonObject("impact_damage");
+        JsonObject damage = onHit().getAsJsonObject("impact_damage");
         boolean hurt = damage != null && damaged(damage, struck);
         if (damage == null || hurt) {
-            burn(struck, Json.bool(body, "catch_fire", false) || onHit.has("catch_fire")
-                || hurt && Json.bool(damage, "catch_fire", false));
+            burn(struck, ServerEntityDefinition.flag(body(), "catch_fire", false) || onHit().has("catch_fire")
+                || hurt && ServerEntityDefinition.flag(damage, "catch_fire", false));
         }
-        if (hurt && Json.bool(damage, "destroy_on_hit", false)) {
+        if (hurt && ServerEntityDefinition.flag(damage, "destroy_on_hit", false)) {
             mob.discard();
             return;
         }
 
-        JsonObject live = java.util.Objects.requireNonNullElse(mob.liveComponent("minecraft:projectile"), body);
+        JsonObject live = body();
         String bounce = Json.text(live, "should_bounce", "no");
         if ("if_no_damage_dealt".equals(bounce) && !hurt
             || "if_invulnerable".equals(bounce) && struck.isInvulnerable()) {
             mob.setDeltaMovement(mob.getDeltaMovement().scale(BOUNCE));
-        } else if (!Json.bool(live, "multiple_targets", false)) {
+        } else if (!ServerEntityDefinition.flag(live, "multiple_targets", false)) {
             mob.setDeltaMovement(mob.getDeltaMovement().multiply(DROP));
         }
     }
@@ -282,19 +294,19 @@ public final class Projectiles {
     /** Rolls the damage range the pack wrote and deals it, with the knockback it asked for. */
     private boolean damaged(JsonObject damage, LivingEntity struck) {
         String family = Json.text(damage, "filter", null);
-        at.ioexception.mcaddon.bedrock.behaviour.ServerEntityDefinition of =
-            at.ioexception.mcaddon.registry.AddonEntities.definitionOf(struck.getType());
-        if (family != null && (of == null || !of.families().contains(family))) return false;
+        if (family != null && !at.ioexception.mcaddon.bedrock.behaviour.Families.of(struck).contains(family)) {
+            return false;
+        }
 
         double low = Goals.low(damage, "damage", 0);
         double high = Goals.high(damage, "damage", low);
         float dealt = (float) (low + mob.getRandom().nextDouble() * Math.max(0, high - low)
-            + Json.number(damage, "power_multiplier", 0) * mob.getDeltaMovement().length());
+            + ServerEntityDefinition.number(damage, "power_multiplier", 0) * mob.getDeltaMovement().length());
         if (!Platform.hurt(struck, (ServerLevel) mob.level(),
             mob.level().damageSources().mobProjectile(mob, shooter), dealt)) {
             return false;
         }
-        if (Json.bool(damage, "knockback", false)) {
+        if (ServerEntityDefinition.flag(damage, "knockback", false)) {
             Vec3 away = mob.getDeltaMovement().normalize();
             struck.push(away.x, 0.1, away.z);
         }
@@ -304,20 +316,21 @@ public final class Projectiles {
     private void burn(LivingEntity struck, boolean alight) {
         if (!alight) return;
 
-        struck.setRemainingFireTicks((int) (Json.number(body, "on_fire_time", DEFAULT_ON_FIRE_SECONDS)
+        struck.setRemainingFireTicks((int) (ServerEntityDefinition.number(body(), "on_fire_time",
+            DEFAULT_ON_FIRE_SECONDS)
             * Goals.TICKS_PER_SECOND));
     }
 
     /** `mob_effect` writes one of the game's effects into whoever was hit. */
     private void applyEffect(LivingEntity struck) {
-        JsonObject effect = onHit.getAsJsonObject("mob_effect");
+        JsonObject effect = onHit().getAsJsonObject("mob_effect");
         String named = effect == null ? null : Json.text(effect, "effect", null);
         Identifier id = named == null ? null : Identifier.tryParse(
             named.contains(":") ? named : "minecraft:" + named);
         if (id == null) return;
 
-        Platform.addEffect(struck, id, (int) Json.number(effect, "durationnormal", 0),
-            (int) Json.number(effect, "amplifier", 0), false, true);
+        Platform.addEffect(struck, id, (int) ServerEntityDefinition.number(effect, "durationnormal", 0),
+            (int) ServerEntityDefinition.number(effect, "amplifier", 0), false, true);
     }
 
     /**
@@ -330,10 +343,10 @@ public final class Projectiles {
      */
     private void splash(ServerLevel level, HitResult hit) {
         net.minecraft.world.item.alchemy.Potion potion = at.ioexception.mcaddon.bedrock.behaviour
-            .BedrockPotions.numbered((int) Json.number(body, "potion_effect", -1)).orElse(null);
+            .BedrockPotions.numbered((int) ServerEntityDefinition.number(body(), "potion_effect", -1)).orElse(null);
         if (potion == null) return;
 
-        double range = Json.number(body, "splash_range", DEFAULT_SPLASH_RANGE);
+        double range = ServerEntityDefinition.number(body(), "splash_range", DEFAULT_SPLASH_RANGE);
         Vec3 at = hit.getLocation();
         Entity direct = hit instanceof EntityHitResult on ? on.getEntity() : null;
         for (LivingEntity target : level.getEntitiesOfClass(LivingEntity.class,
@@ -368,8 +381,8 @@ public final class Projectiles {
     private static final double DEFAULT_SPLASH_RANGE = 4;
 
     private void hitBlock(BlockHitResult where) {
-        play(Json.text(body, "hit_ground_sound", Json.text(body, "hit_sound", null)));
-        if (!onHit.has("stick_in_ground")) return;
+        play(Json.text(body(), "hit_ground_sound", Json.text(body(), "hit_sound", null)));
+        if (!onHit().has("stick_in_ground")) return;
 
         stuck = true;
         mob.setDeltaMovement(Vec3.ZERO);
@@ -378,40 +391,40 @@ public final class Projectiles {
     }
 
     private void scatterParticles(ServerLevel level, HitResult hit, boolean onEntity) {
-        JsonObject particles = onHit.getAsJsonObject("particle_on_hit");
+        JsonObject particles = onHit().getAsJsonObject("particle_on_hit");
         if (particles == null) return;
-        if (!Json.bool(particles, onEntity ? "on_entity_hit" : "on_other_hit", false)) return;
+        if (!ServerEntityDefinition.flag(particles, onEntity ? "on_entity_hit" : "on_other_hit", false)) return;
 
         Vec3 at = hit.getLocation();
         level.sendParticles(net.minecraft.core.particles.ParticleTypes.CRIT, at.x, at.y, at.z,
-            (int) Json.number(particles, "num_particles", 1), 0.1, 0.1, 0.1, 0);
+            (int) ServerEntityDefinition.number(particles, "num_particles", 1), 0.1, 0.1, 0.1, 0);
     }
 
     private void grantExperience(ServerLevel level, Vec3 at) {
-        JsonObject experience = onHit.getAsJsonObject("grant_xp");
+        JsonObject experience = onHit().getAsJsonObject("grant_xp");
         if (experience == null) return;
 
-        int low = (int) Json.number(experience, "minXP", 0);
-        int high = (int) Json.number(experience, "maxXP", low);
+        int low = (int) ServerEntityDefinition.number(experience, "minXP", 0);
+        int high = (int) ServerEntityDefinition.number(experience, "maxXP", low);
         int amount = low + mob.getRandom().nextInt(Math.max(1, high - low + 1));
         if (amount > 0) ExperienceOrb.award(level, at, amount);
     }
 
     /** `definition_event` fires one of the pack's own events on whoever it named. */
     private void fireEvent(HitResult hit) {
-        JsonObject definition = onHit.getAsJsonObject("definition_event");
+        JsonObject definition = onHit().getAsJsonObject("definition_event");
         JsonObject trigger = definition == null ? null : definition.getAsJsonObject("event_trigger");
         String event = trigger == null ? null : Json.text(trigger, "event", null);
         if (event == null) return;
 
         Entity struck = hit instanceof EntityHitResult on ? on.getEntity() : null;
-        if (Json.bool(definition, "affect_projectile", false)) {
+        if (ServerEntityDefinition.flag(definition, "affect_projectile", false)) {
             EntityEvents.trigger(mob, event, struck, ServerHooks.state());
         }
-        if (Json.bool(definition, "affect_target", false) && struck != null) {
+        if (ServerEntityDefinition.flag(definition, "affect_target", false) && struck != null) {
             EntityEvents.trigger(struck, event, mob, ServerHooks.state());
         }
-        if (Json.bool(definition, "affect_shooter", false) && shooter != null) {
+        if (ServerEntityDefinition.flag(definition, "affect_shooter", false) && shooter != null) {
             EntityEvents.trigger(shooter, event, mob, ServerHooks.state());
         }
     }

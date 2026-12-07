@@ -155,8 +155,8 @@ READS = [
     re.compile(r"\.get\(\s*\"([^\"]+)\"\s*\)"),
     re.compile(r"\.getAsJson(?:Object|Array|Primitive)\(\s*\"([^\"]+)\"\s*\)"),
     # A helper handed the object and then the field, with the component's own name between the two
-    # when the caller is a switch over component names.
-    re.compile(r"\b\w+\(\s*[A-Za-z_][\w.]*\s*(?:,\s*[A-Za-z_][\w.]*\s*)?,\s*\"([^\"]+)\""),
+    # when the caller is a switch over component names. The object may be a getter's answer.
+    re.compile(r"\b\w+\(\s*[A-Za-z_][\w.]*(?:\(\))?\s*(?:,\s*[A-Za-z_][\w.]*\s*)?,\s*\"([^\"]+)\""),
 ]
 
 # A helper handed the component's own name and then the field inside it, which pins the pair exactly.

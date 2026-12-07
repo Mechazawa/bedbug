@@ -154,6 +154,8 @@ public final class Families {
     }
 
     public static Set<String> of(Entity entity) {
+        if (entity instanceof at.ioexception.mcaddon.entity.AddonEntity addon) return addon.components().families();
+
         ServerEntityDefinition own = AddonEntities.definitionOf(entity.getType());
         if (own != null) return own.families();
 

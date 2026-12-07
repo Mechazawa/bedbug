@@ -155,7 +155,8 @@ public record ServerEntityDefinition(
         return number(value, fallback);
     }
 
-    private static double number(JsonElement value, double fallback) {
+    /** One number written as a number, a boolean or a numeric string; anything else is the fallback. */
+    public static double number(JsonElement value, double fallback) {
         if (!value.isJsonPrimitive()) return fallback;
         if (value.getAsJsonPrimitive().isNumber()) return value.getAsDouble();
         if (value.getAsJsonPrimitive().isBoolean()) return value.getAsBoolean() ? 1 : 0;

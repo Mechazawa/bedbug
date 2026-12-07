@@ -597,11 +597,11 @@ public final class BehaviourGameTests {
         AddonEntity ember = (AddonEntity) spawned;
 
         EntityEvents.trigger(ember, "tp:ember_saddle", null, ServerHooks.state());
-        // What a chunk load leaves behind: the stored properties, and a set built from nothing.
-        ember.activeGroups().clear();
-
-        ember.restoreGroups();
-        helper.assertTrue(ember.declaresNow("minecraft:is_saddled"),
+        // What a chunk load leaves behind: the stored properties, and an entity with no group on.
+        AddonEntity loaded = (AddonEntity) Platform.createMob(type, level);
+        loaded.setUUID(ember.getUUID());
+        loaded.restoreGroups();
+        helper.assertTrue(loaded.components().has("minecraft:is_saddled"),
             ENTITY + " lost the component group it was given when its live set was built again.");
         helper.succeed();
     }
@@ -1728,8 +1728,8 @@ public final class BehaviourGameTests {
             helper.assertFalse(plain.isRemoved(), "A plain " + ENTITY + " was scooped into a bucket.");
 
             AddonEntity released = scoopAndRelease(helper, scoopable, player);
-            helper.assertTrue(released.activeGroups().contains("tp:ember_scoopable"),
-                ENTITY + " was let out of the bucket in " + released.activeGroups()
+            helper.assertTrue(released.components().groups().contains("tp:ember_scoopable"),
+                ENTITY + " was let out of the bucket in " + released.components().groups()
                     + " rather than the groups it was scooped up in.");
         } finally {
             level.getServer().getPlayerList().remove(player);
@@ -1757,7 +1757,7 @@ public final class BehaviourGameTests {
         try {
             AddonEntity released = scoopAndRelease(helper, scoopable, player);
             helper.assertTrue(Boolean.TRUE.equals(released.value("out_of_control")),
-                ENTITY + " let out of a bucket in " + released.activeGroups()
+                ENTITY + " let out of a bucket in " + released.components().groups()
                     + " publishes out_of_control as " + released.value("out_of_control") + ".");
         } finally {
             helper.getLevel().getServer().getPlayerList().remove(player);

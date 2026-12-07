@@ -23,7 +23,7 @@ final class GroupGoal extends Goal {
     }
 
     private boolean live() {
-        return entity.activeGroups().contains(group);
+        return entity.components().groups().contains(group);
     }
 
     @Override

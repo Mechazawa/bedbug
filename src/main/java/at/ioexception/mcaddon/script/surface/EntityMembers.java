@@ -417,7 +417,7 @@ public final class EntityMembers extends Surface {
         Entity found = entity(id);
         JsonObject body;
         if (found instanceof AddonEntity addon) {
-            body = addon.liveComponent(component);
+            body = addon.components().live(component);
         } else {
             ServerEntityDefinition definition = found == null ? null
                 : AddonEntities.definitionOf(found.getType());
@@ -430,7 +430,7 @@ public final class EntityMembers extends Surface {
     @HostAccess.Export
     public String[] packComponents(String id) {
         Entity found = entity(id);
-        if (found instanceof AddonEntity addon) return addon.liveComponentNames().toArray(String[]::new);
+        if (found instanceof AddonEntity addon) return addon.components().names().toArray(String[]::new);
 
         ServerEntityDefinition definition = found == null ? null
             : AddonEntities.definitionOf(found.getType());

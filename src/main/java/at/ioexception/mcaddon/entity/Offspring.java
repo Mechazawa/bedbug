@@ -125,7 +125,7 @@ public final class Offspring {
         AttributeInstance fromSecond = instance(second, name);
         if (own == null || fromFirst == null || fromSecond == null) return;
 
-        JsonObject range = Goals.object(first.liveComponent(name), "value");
+        JsonObject range = Goals.object(first.components().live(name), "value");
         double low = Goals.number(range, "range_min", 0);
         double high = Goals.number(range, "range_max", 0);
 

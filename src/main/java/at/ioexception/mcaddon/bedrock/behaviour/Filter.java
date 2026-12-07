@@ -669,7 +669,7 @@ public sealed interface Filter {
          */
         private boolean component(Entity entity) {
             return entity instanceof at.ioexception.mcaddon.entity.AddonEntity addon
-                && addon.declaresNow(text());
+                && addon.components().has(text());
         }
     }
 

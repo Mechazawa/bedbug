@@ -1,7 +1,6 @@
 package at.ioexception.mcaddon.entity;
 
 import at.ioexception.mcaddon.bedrock.behaviour.Filter;
-import at.ioexception.mcaddon.bedrock.behaviour.ServerEntityDefinition;
 import at.ioexception.mcaddon.util.Json;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -77,8 +76,7 @@ public final class Anger {
     }
 
     /** Null for an entity whose pack never said it keeps track of being annoyed. */
-    public static Anger tryFrom(ServerEntityDefinition definition) {
-        JsonObject component = definition.components().get("minecraft:anger_level");
+    public static Anger tryFrom(JsonObject component) {
         return component == null ? null : new Anger(component);
     }
 
