@@ -1,8 +1,6 @@
 package at.ioexception.mcaddon.entity;
 
 import at.ioexception.mcaddon.platform.Platform;
-import at.ioexception.mcaddon.server.EntityEvents;
-import at.ioexception.mcaddon.server.ServerHooks;
 import com.google.gson.JsonObject;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
@@ -19,7 +17,9 @@ import java.util.EnumSet;
  * `minecraft:behavior.use_kinetic_weapon` is a lance: the damage comes from the closing speed, so the
  * entity charges, connects, then retreats to the distance the pack named and waits out the cooldown
  * before the next pass. Java has nothing of the kind, so all of it is here. A mount carries the
- * entity while it charges, and the charge moves the mount when the pack asked for that.
+ * entity while it charges, and the charge moves the mount when the pack asked for that. The chase,
+ * the targets it may hit and what follows a hit are the ones every Bedrock melee goal shares,
+ * which `MeleeBase` holds.
  */
 public final class KineticWeaponGoal extends Goal {
     private final AddonEntity mob;
@@ -31,18 +31,15 @@ public final class KineticWeaponGoal extends Goal {
     private final double cooldownHigh;
     private final double cooldownSpeed;
     private final int cooldownTicks;
-    private final double speed;
+    private final MeleeBase base;
     private final double reachMultiplier;
     private final double minSpeed;
-    private final boolean tracksTarget;
-    private final boolean attacksOnce;
     private final boolean movesTheMount;
-    private final String onAttack;
     private double backingOffTo;
     private int readyAt;
     private boolean spent;
 
-    public KineticWeaponGoal(AddonEntity mob, JsonObject component) {
+    public KineticWeaponGoal(AddonEntity mob, JsonObject component, MeleeBase base) {
         this.mob = mob;
         this.approachDistance = Goals.number(component, "approach_distance", 8);
         this.repositionLow = Goals.low(component, "reposition_distance", 8);
@@ -52,13 +49,10 @@ public final class KineticWeaponGoal extends Goal {
         this.cooldownHigh = Goals.high(component, "cooldown_distance", 8);
         this.cooldownSpeed = Goals.number(component, "cooldown_speed_multiplier", 1);
         this.cooldownTicks = Goals.ticks(component, "cooldown_time", 1);
-        this.speed = Goals.number(component, "speed_multiplier", 1);
+        this.base = base;
         this.reachMultiplier = Goals.number(component, "weapon_reach_multiplier", 1);
         this.minSpeed = Goals.number(component, "weapon_min_speed_multiplier", 0);
-        this.tracksTarget = Goals.flag(component, "track_target", true);
-        this.attacksOnce = Goals.flag(component, "attack_once", false);
         this.movesTheMount = Goals.flag(component, "hijack_mount_navigation", false);
-        this.onAttack = Goals.event(component, "on_attack");
         setFlags(EnumSet.of(Goal.Flag.MOVE, Goal.Flag.LOOK));
     }
 
@@ -67,18 +61,27 @@ public final class KineticWeaponGoal extends Goal {
         if (spent || mob.tickCount < readyAt) return false;
 
         LivingEntity target = mob.getTarget();
-        return target != null && target.isAlive() && mob.distanceTo(target) <= approachDistance;
+        return target != null && target.isAlive() && mob.distanceTo(target) <= approachDistance
+            && base.starts(rider(), target);
     }
 
     @Override
     public boolean canContinueToUse() {
         LivingEntity target = mob.getTarget();
-        return target != null && target.isAlive() && (tracksTarget || backingOffTo > 0);
+        return target != null && target.isAlive() && base.attacks(target) && !base.stopsAtRandom(mob)
+            && (base.tracksTarget() || backingOffTo > 0);
     }
 
     @Override
     public void start() {
         backingOffTo = 0;
+        base.restart();
+    }
+
+    /** The selector ticks a running goal every second tick unless it asks for each one. */
+    @Override
+    public boolean requiresUpdateEveryTick() {
+        return true;
     }
 
     @Override
@@ -92,8 +95,8 @@ public final class KineticWeaponGoal extends Goal {
         LivingEntity target = mob.getTarget();
         if (target == null) return;
 
-        mob.getLookControl().setLookAt(target, 30f, 30f);
         if (backingOffTo > 0) {
+            base.look(mob, target);
             retreat(target);
             return;
         }
@@ -103,12 +106,12 @@ public final class KineticWeaponGoal extends Goal {
 
     /** Closes on the target and hits it once the weapon reaches, if the charge is fast enough. */
     private void charge(LivingEntity target) {
-        rider().getNavigation().moveTo(target, speed);
+        base.chase(mob, rider(), target);
         double reaching = mob.getBbWidth() + target.getBbWidth() + reachMultiplier;
-        if (mob.distanceTo(target) > reaching || carryingSpeed() < minSpeed) return;
+        if (mob.distanceTo(target) > reaching || carryingSpeed() < minSpeed || !base.faces(mob, target)) return;
 
         hit(target);
-        spent = attacksOnce;
+        spent = base.once();
         backingOffTo = repositionLow + mob.getRandom().nextDouble()
             * Math.max(0, repositionHigh - repositionLow);
     }
@@ -140,7 +143,7 @@ public final class KineticWeaponGoal extends Goal {
 
         Platform.hurt(target, level, mob.damageSources().mobAttack(mob),
             (float) (mob.getAttributeValue(Attributes.ATTACK_DAMAGE) * carryingSpeed()));
-        if (onAttack != null) EntityEvents.trigger(mob, onAttack, target, ServerHooks.state());
+        base.landed(mob, target);
     }
 
     /** How fast the entity is actually travelling, as a multiple of one block a tick. */

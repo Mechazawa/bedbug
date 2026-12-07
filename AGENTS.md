@@ -5266,3 +5266,27 @@ glowing copy.
 ## Trail offset
 
 `minecraft:trail` `spawn_offset` is blocks right, up and forward of the entity's feet block, each capped at 16 and turned with the body yaw. Mojang documents the axes (X left/right as -/+, Z backward/forward as -/+, Y below/above) and nothing on the frame, so the turn with the body is decided here. The default is [0, 0, 0], the feet block itself, where a block with a collision shape is refused as Mojang says. `aTrailLeavesItsBlockAtTheOffsetTurnedWithTheBody` reads it back.
+
+## Census reasons: melee
+
+`tp:striker` carries one group per field below and `StrikerGameTests` reads each back. Mojang's
+melee goals (`melee_attack`, `melee_box_attack`, `delayed_attack`, `stomp_attack` and
+`use_kinetic_weapon`) share one base definition, which `entity/MeleeBase` reads for all five.
+
+- **The chase is Java's `MeleeAttackGoal` with the pack's numbers.** Bedrock's defaults are exactly
+  Java's: a new path every 4 to 10 ticks (`min_path_time` 0.2 and `max_path_time` 0.55 seconds,
+  the top left out as Java's `nextInt(7)` leaves it out), 5 ticks more past 16 blocks
+  (`inner_boundary_time_increase` past `path_inner_boundary`), 10 more past 32 (the outer pair,
+  asked first) and 15 more when no path was found (`path_fail_time_increase`). As in Java, a new
+  path is planned only once the target has moved a block, or at one chance in twenty.
+- `x_max_rotation` and `y_max_head_rotation` are the turns Java's `LookControl.setLookAt` takes: the
+  head's pitch and yaw per tick.
+- **`attack_types` is one entity type identifier**, read the way `AddonEntities.typeOf` reads one.
+  Mojang says only that it defines the entity types the entity attacks, and its documentation's
+  example names `minecraft:sheep`. A goal stating it neither starts nor goes on against anything
+  else; a name no type answers to attacks nothing.
+- `delayed_attack`'s `sound_event` (default `attack.strong`) is a moment of the entity's
+  `sounds.json` entry, made as each swing starts.
+- `use_kinetic_weapon` reads the same base: its charge plans paths on the same timings, its blow
+  needs the target inside `melee_fov`, and a hit passes on fire and raises `on_kill`. Its
+  `track_target` keeps its own default of true, which keeps the goal on while it backs off.

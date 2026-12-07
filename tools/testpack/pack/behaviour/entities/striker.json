@@ -1,0 +1,219 @@
+{
+  "format_version": "1.21.0",
+  "minecraft:entity": {
+    "description": {
+      "identifier": "tp:striker",
+      "is_spawnable": false,
+      "is_summonable": true,
+      "is_experimental": false
+    },
+    "component_groups": {
+      "tp:striker_quick": {
+        "minecraft:behavior.melee_attack": {
+          "priority": 1,
+          "min_path_time": 0.05,
+          "max_path_time": 0.1
+        }
+      },
+      "tp:striker_slow": {
+        "minecraft:behavior.melee_attack": {
+          "priority": 1,
+          "min_path_time": 5,
+          "max_path_time": 5.05
+        }
+      },
+      "tp:striker_inner": {
+        "minecraft:behavior.melee_attack": {
+          "priority": 1,
+          "min_path_time": 0.05,
+          "max_path_time": 0.1,
+          "path_inner_boundary": 1,
+          "path_outer_boundary": 100,
+          "inner_boundary_time_increase": 10
+        }
+      },
+      "tp:striker_outer": {
+        "minecraft:behavior.melee_attack": {
+          "priority": 1,
+          "min_path_time": 0.05,
+          "max_path_time": 0.1,
+          "path_inner_boundary": 50,
+          "path_outer_boundary": 1,
+          "outer_boundary_time_increase": 10
+        }
+      },
+      "tp:striker_retrying": {
+        "minecraft:behavior.melee_attack": {
+          "priority": 1,
+          "min_path_time": 0.05,
+          "max_path_time": 0.1,
+          "track_target": true
+        }
+      },
+      "tp:striker_failing": {
+        "minecraft:behavior.melee_attack": {
+          "priority": 1,
+          "min_path_time": 0.05,
+          "max_path_time": 0.1,
+          "track_target": true,
+          "path_fail_time_increase": 10
+        }
+      },
+      "tp:striker_stiff": {
+        "minecraft:behavior.melee_attack": {
+          "priority": 1,
+          "x_max_rotation": 5,
+          "y_max_head_rotation": 5
+        }
+      },
+      "tp:striker_supple": {
+        "minecraft:behavior.melee_attack": {
+          "priority": 1,
+          "x_max_rotation": 80,
+          "y_max_head_rotation": 60
+        }
+      },
+      "tp:striker_choosy": {
+        "minecraft:behavior.melee_attack": {
+          "priority": 1,
+          "attack_types": "minecraft:pig",
+          "cooldown_time": 0.25
+        }
+      },
+      "tp:striker_swinging": {
+        "minecraft:behavior.delayed_attack": {
+          "priority": 1,
+          "attack_duration": 0.5,
+          "sound_event": "roar"
+        }
+      },
+      "tp:striker_lancing": {
+        "minecraft:behavior.use_kinetic_weapon": {
+          "priority": 1,
+          "approach_distance": 6,
+          "attack_types": "minecraft:pig",
+          "cooldown_time": 0.25,
+          "on_kill": {
+            "event": "tp:striker_killed",
+            "target": "self"
+          }
+        }
+      },
+      "tp:striker_victor": {
+        "minecraft:is_chested": {}
+      }
+    },
+    "components": {
+      "minecraft:type_family": {
+        "family": [
+          "tp_striker",
+          "mob"
+        ]
+      },
+      "minecraft:collision_box": {
+        "width": 0.6,
+        "height": 1.0
+      },
+      "minecraft:health": {
+        "value": 20,
+        "max": 20
+      },
+      "minecraft:attack": {
+        "damage": 1
+      },
+      "minecraft:movement": {
+        "value": 0.1
+      },
+      "minecraft:physics": {},
+      "minecraft:movement.basic": {},
+      "minecraft:navigation.walk": {},
+      "minecraft:jump.static": {}
+    },
+    "events": {
+      "tp:striker_make_quick": {
+        "add": {
+          "component_groups": [
+            "tp:striker_quick"
+          ]
+        }
+      },
+      "tp:striker_make_slow": {
+        "add": {
+          "component_groups": [
+            "tp:striker_slow"
+          ]
+        }
+      },
+      "tp:striker_make_inner": {
+        "add": {
+          "component_groups": [
+            "tp:striker_inner"
+          ]
+        }
+      },
+      "tp:striker_make_outer": {
+        "add": {
+          "component_groups": [
+            "tp:striker_outer"
+          ]
+        }
+      },
+      "tp:striker_make_retrying": {
+        "add": {
+          "component_groups": [
+            "tp:striker_retrying"
+          ]
+        }
+      },
+      "tp:striker_make_failing": {
+        "add": {
+          "component_groups": [
+            "tp:striker_failing"
+          ]
+        }
+      },
+      "tp:striker_make_stiff": {
+        "add": {
+          "component_groups": [
+            "tp:striker_stiff"
+          ]
+        }
+      },
+      "tp:striker_make_supple": {
+        "add": {
+          "component_groups": [
+            "tp:striker_supple"
+          ]
+        }
+      },
+      "tp:striker_make_choosy": {
+        "add": {
+          "component_groups": [
+            "tp:striker_choosy"
+          ]
+        }
+      },
+      "tp:striker_make_swinging": {
+        "add": {
+          "component_groups": [
+            "tp:striker_swinging"
+          ]
+        }
+      },
+      "tp:striker_make_lancing": {
+        "add": {
+          "component_groups": [
+            "tp:striker_lancing"
+          ]
+        }
+      },
+      "tp:striker_killed": {
+        "add": {
+          "component_groups": [
+            "tp:striker_victor"
+          ]
+        }
+      }
+    }
+  }
+}

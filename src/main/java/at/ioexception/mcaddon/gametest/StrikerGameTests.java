@@ -1,0 +1,250 @@
+package at.ioexception.mcaddon.gametest;
+
+import at.ioexception.mcaddon.entity.AddonEntity;
+import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.server.EntityEvents;
+import at.ioexception.mcaddon.server.ServerHooks;
+import net.fabricmc.fabric.api.gametest.v1.GameTest;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.util.Mth;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.level.pathfinder.Path;
+
+import java.util.List;
+
+/**
+ * The fields the Bedrock melee goals share, which `tp:striker` carries one group each of, read back
+ * off the world.
+ */
+public final class StrikerGameTests {
+    private static final String STRIKER = "tp:striker";
+
+    /**
+     * A chase plans a new path no sooner than its path times allow, and later past either boundary.
+     * Each striker plans once as it sets off; the pig is then moved, and only the striker whose wait
+     * is a tick or two has planned towards where it went.
+     */
+    @GameTest(structure = "fabric-gametest-api-v1:empty", maxTicks = 80)
+    public void aChasePlansItsPathAsOftenAsItsPathTimesSay(GameTestHelper helper) {
+        floor(helper);
+        AddonEntity quick = striker(helper, "tp:striker_make_quick", new BlockPos(0, 1, 0));
+        if (quick == null) {
+            helper.succeed();
+            return;
+        }
+        List<AddonEntity> waiting = List.of(
+            striker(helper, "tp:striker_make_slow", new BlockPos(0, 1, 2)),
+            striker(helper, "tp:striker_make_inner", new BlockPos(0, 1, 4)),
+            striker(helper, "tp:striker_make_outer", new BlockPos(0, 1, 6)));
+        Mob pig = still(helper, "pig", new BlockPos(7, 1, 0));
+        quick.setTarget(pig);
+        waiting.forEach(striker -> striker.setTarget(pig));
+        BlockPos first = pig.blockPosition();
+
+        helper.runAfterDelay(30, () -> {
+            waiting.forEach(striker -> helper.assertTrue(first.equals(pathedTo(striker)),
+                STRIKER + " never planned its first path to the pig."));
+            BlockPos moved = helper.absolutePos(new BlockPos(7, 1, 7));
+            Platform.placeAt(pig, moved.getX() + 0.5, moved.getY(), moved.getZ() + 0.5, 0f, 0f);
+            helper.runAfterDelay(15, () -> {
+                helper.assertTrue(moved.equals(pathedTo(quick)),
+                    STRIKER + " planning every tick or two has not planned to where the pig went.");
+                waiting.forEach(striker -> helper.assertTrue(first.equals(pathedTo(striker)),
+                    STRIKER + " waiting five seconds or more planned to where the pig went."));
+                helper.succeed();
+            });
+        });
+    }
+
+    /**
+     * A chase that found no path waits `path_fail_time_increase` longer. Both strikers float out of
+     * reach of the ground, where no path is planned, until they are let down and the pig is moved away.
+     */
+    @GameTest(structure = "fabric-gametest-api-v1:empty", maxTicks = 90)
+    public void aChaseThatFoundNoPathWaitsItsFailTime(GameTestHelper helper) {
+        floor(helper);
+        AddonEntity retrying = striker(helper, "tp:striker_make_retrying", new BlockPos(1, 3, 1));
+        if (retrying == null) {
+            helper.succeed();
+            return;
+        }
+        AddonEntity failing = striker(helper, "tp:striker_make_failing", new BlockPos(3, 3, 1));
+        Mob pig = still(helper, "pig", new BlockPos(2, 3, 1));
+        for (Mob mob : List.of(retrying, failing, pig)) mob.setNoGravity(true);
+        retrying.setTarget(pig);
+        failing.setTarget(pig);
+
+        helper.runAfterDelay(25, () -> {
+            for (Mob mob : List.of(retrying, failing, pig)) mob.setNoGravity(false);
+            BlockPos away = helper.absolutePos(new BlockPos(2, 1, 6));
+            Platform.placeAt(pig, away.getX() + 0.5, away.getY(), away.getZ() + 0.5, 0f, 0f);
+            helper.runAfterDelay(40, () -> {
+                helper.assertTrue(away.equals(pathedTo(retrying)),
+                    STRIKER + " waiting the default fail time never planned to the pig once it landed.");
+                helper.assertFalse(away.equals(pathedTo(failing)),
+                    STRIKER + " waiting ten seconds after a failed plan planned to the pig within two.");
+                helper.succeed();
+            });
+        });
+    }
+
+    /**
+     * The head turns at most `y_max_head_rotation` and `x_max_rotation` degrees a tick towards the
+     * target. Both strikers float beside a pig a little above and behind them, so no walk turns them.
+     */
+    @GameTest(structure = "fabric-gametest-api-v1:empty", maxTicks = 70)
+    public void theHeadTurnsAsFastAsTheMeleeGoalAllows(GameTestHelper helper) {
+        AddonEntity stiff = striker(helper, "tp:striker_make_stiff", new BlockPos(1, 2, 3));
+        if (stiff == null) {
+            helper.succeed();
+            return;
+        }
+        AddonEntity supple = striker(helper, "tp:striker_make_supple", new BlockPos(5, 2, 3));
+        Mob stiffPig = still(helper, "pig", new BlockPos(1, 2, 2));
+        Mob supplePig = still(helper, "pig", new BlockPos(5, 2, 2));
+        for (Mob mob : List.of(stiff, supple, stiffPig, supplePig)) mob.setNoGravity(true);
+        // Raised so its box still overlaps the striker's, which puts it in reach with its eyes above.
+        for (Mob pig : List.of(stiffPig, supplePig)) {
+            Platform.placeAt(pig, pig.getX(), pig.getY() + RAISED, pig.getZ(), 0f, 0f);
+        }
+        stiff.setTarget(stiffPig);
+        supple.setTarget(supplePig);
+
+        List<AddonEntity> strikers = List.of(stiff, supple);
+        long[] since = {-1, -1};
+        float[] turned = new float[2];
+        float[] steepest = new float[2];
+        helper.onEachTick(() -> {
+            for (int i = 0; i < 2; i++) {
+                AddonEntity striker = strikers.get(i);
+                if (since[i] < 0 && striker.runningGoals().stream().anyMatch(goal -> goal.startsWith("MeleeGoal"))) {
+                    since[i] = helper.getTick();
+                }
+                if (since[i] < 0 || helper.getTick() - since[i] > TURNING_TICKS) continue;
+                turned[i] = Math.abs(Mth.wrapDegrees(striker.getYHeadRot()));
+                steepest[i] = Math.max(steepest[i], Math.abs(striker.getXRot()));
+            }
+        });
+        helper.runAfterDelay(50, () -> {
+            helper.assertTrue(turned[0] > 0 && turned[0] <= STIFF_TURN * (TURNING_TICKS + 1),
+                STRIKER + " turning its head 5 degrees a tick turned it " + turned[0] + " in " + TURNING_TICKS + ".");
+            helper.assertTrue(steepest[0] > 0 && steepest[0] <= STIFF_TURN + 0.01f,
+                STRIKER + " tilting its head 5 degrees tilted it " + steepest[0] + ".");
+            helper.assertTrue(turned[1] > STIFF_TURN * (TURNING_TICKS + 1),
+                STRIKER + " turning its head 60 degrees a tick turned it " + turned[1] + " in " + TURNING_TICKS + ".");
+            helper.assertTrue(steepest[1] > STIFF_TURN * 2,
+                STRIKER + " tilting its head 80 degrees tilted it at most " + steepest[1] + ".");
+            helper.succeed();
+        });
+    }
+
+    private static final float STIFF_TURN = 5;
+
+    /** Ticks of looking after which the stiff head is under the 75 degrees it may lead the body by. */
+    private static final int TURNING_TICKS = 8;
+
+    private static final double RAISED = 0.9;
+
+    /** Ticks for a striker spawned on the floor to land, since a plan made in the air finds no path. */
+    private static final int LANDED = 5;
+
+    /** `attack_types` keeps a melee goal off a cow while a pig in the same reach is hit. */
+    @GameTest(structure = "fabric-gametest-api-v1:empty", maxTicks = 80)
+    public void aMeleeGoalAttacksOnlyTheTypeItNames(GameTestHelper helper) {
+        floor(helper);
+        AddonEntity atCow = striker(helper, "tp:striker_make_choosy", new BlockPos(1, 1, 1));
+        if (atCow == null) {
+            helper.succeed();
+            return;
+        }
+        AddonEntity atPig = striker(helper, "tp:striker_make_choosy", new BlockPos(1, 1, 5));
+        Mob cow = still(helper, "cow", new BlockPos(2, 1, 1));
+        Mob pig = still(helper, "pig", new BlockPos(2, 1, 5));
+        atCow.setTarget(cow);
+        atPig.setTarget(pig);
+        helper.runAfterDelay(50, () -> {
+            helper.assertTrue(pig.getHealth() < pig.getMaxHealth(), STRIKER + " naming pigs never hit the pig.");
+            helper.assertTrue(cow.getHealth() == cow.getMaxHealth(), STRIKER + " naming pigs hit a cow.");
+            helper.succeed();
+        });
+    }
+
+    /** `minecraft:behavior.delayed_attack` makes its `sound_event` as it swings. */
+    @GameTest(structure = "fabric-gametest-api-v1:empty", maxTicks = 80)
+    public void aDelayedAttackMakesItsSoundAsItSwings(GameTestHelper helper) {
+        floor(helper);
+        KeeperGoalGameTests.Listener listener = KeeperGoalGameTests.Listener.join(helper, new BlockPos(5, 1, 5));
+        AddonEntity striker = striker(helper, "tp:striker_make_swinging", new BlockPos(1, 1, 1));
+        if (striker == null) {
+            listener.leave();
+            helper.succeed();
+            return;
+        }
+        Mob pig = still(helper, "pig", new BlockPos(2, 1, 1));
+        striker.setTarget(pig);
+        helper.succeedWhen(() -> {
+            helper.assertFalse(listener.heard("tp:striker.roar", striker).isEmpty(),
+                STRIKER + " swung without the roar its sound_event names.");
+            listener.leave();
+        });
+    }
+
+    /**
+     * `minecraft:behavior.use_kinetic_weapon` keeps to its `attack_types` and raises `on_kill` when
+     * its blow kills.
+     */
+    @GameTest(structure = "fabric-gametest-api-v1:empty", maxTicks = 100)
+    public void aKineticWeaponKeepsToItsTypeAndRaisesItsKill(GameTestHelper helper) {
+        floor(helper);
+        AddonEntity atCow = striker(helper, "tp:striker_make_lancing", new BlockPos(0, 1, 1));
+        if (atCow == null) {
+            helper.succeed();
+            return;
+        }
+        AddonEntity atPig = striker(helper, "tp:striker_make_lancing", new BlockPos(0, 1, 5));
+        Mob cow = still(helper, "cow", new BlockPos(3, 1, 1));
+        Mob pig = still(helper, "pig", new BlockPos(3, 1, 5));
+        pig.setHealth(0.01f);
+        helper.runAfterDelay(LANDED, () -> {
+            atCow.setTarget(cow);
+            atPig.setTarget(pig);
+        });
+        helper.succeedWhen(() -> {
+            helper.assertTrue(atPig.components().has("minecraft:is_chested"),
+                STRIKER + " lancing pigs never raised its on_kill event.");
+            helper.assertTrue(cow.getHealth() == cow.getMaxHealth(), STRIKER + " lancing pigs hit a cow.");
+        });
+    }
+
+    private static BlockPos pathedTo(Mob mob) {
+        Path path = mob.getNavigation().getPath();
+        return path == null ? null : path.getTarget();
+    }
+
+    private static Mob still(GameTestHelper helper, String kind, BlockPos where) {
+        Mob mob = (Mob) Platform.createMob(BuiltInRegistries.ENTITY_TYPE
+            .getOptional(Platform.id("minecraft", kind)).orElseThrow(), helper.getLevel());
+        BlockPos at = helper.absolutePos(where);
+        Platform.placeAt(mob, at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0f, 0f);
+        mob.setNoAi(true);
+        helper.getLevel().addFreshEntity(mob);
+        return mob;
+    }
+
+    /** Stone over the structure, so the strikers walk on a floor their paths may end on. */
+    private static void floor(GameTestHelper helper) {
+        BlockPos.betweenClosed(BlockPos.ZERO, new BlockPos(7, 0, 7)).forEach(at -> helper.setBlock(at, Blocks.STONE));
+    }
+
+    private static AddonEntity striker(GameTestHelper helper, String event, BlockPos where) {
+        AddonEntity striker = BehaviourGameTests.spawn(helper, STRIKER, where);
+        if (striker == null) return null;
+
+        EntityEvents.trigger(striker, event, null, ServerHooks.state());
+        striker.setNoAi(false);
+        return striker;
+    }
+}
