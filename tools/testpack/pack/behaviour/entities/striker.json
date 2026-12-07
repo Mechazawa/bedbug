@@ -99,6 +99,26 @@
           }
         }
       },
+      "tp:striker_charging": {
+        "minecraft:behavior.charge_attack": {
+          "priority": 1,
+          "success_rate": 1,
+          "min_distance": 2,
+          "sound_event": "charge",
+          "speed_multiplier": 5,
+          "max_distance": 4
+        }
+      },
+      "tp:striker_charging_close": {
+        "minecraft:behavior.charge_attack": {
+          "priority": 1,
+          "success_rate": 1,
+          "min_distance": 2,
+          "sound_event": "charge",
+          "speed_multiplier": 5,
+          "max_distance": 3
+        }
+      },
       "tp:striker_victor": {
         "minecraft:is_chested": {}
       }
@@ -204,6 +224,20 @@
         "add": {
           "component_groups": [
             "tp:striker_lancing"
+          ]
+        }
+      },
+      "tp:striker_make_charging": {
+        "add": {
+          "component_groups": [
+            "tp:striker_charging"
+          ]
+        }
+      },
+      "tp:striker_make_charging_close": {
+        "add": {
+          "component_groups": [
+            "tp:striker_charging_close"
           ]
         }
       },

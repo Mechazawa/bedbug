@@ -12,6 +12,7 @@ import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.pathfinder.Path;
+import net.minecraft.world.phys.AABB;
 
 import java.util.List;
 
@@ -216,6 +217,41 @@ public final class StrikerGameTests {
             helper.assertTrue(atPig.components().has("minecraft:is_chested"),
                 STRIKER + " lancing pigs never raised its on_kill event.");
             helper.assertTrue(cow.getHealth() == cow.getMaxHealth(), STRIKER + " lancing pigs hit a cow.");
+        });
+    }
+
+    /**
+     * `minecraft:behavior.charge_attack` starts only inside its `max_distance`, makes its
+     * `sound_event` as it sets off and hits on contact. Both pigs stand three and a half blocks off.
+     */
+    @GameTest(structure = "fabric-gametest-api-v1:empty", maxTicks = 80)
+    public void aChargeStartsInsideItsDistanceAndHitsOnContact(GameTestHelper helper) {
+        floor(helper);
+        KeeperGoalGameTests.Listener listener = KeeperGoalGameTests.Listener.join(helper, new BlockPos(7, 1, 3));
+        AddonEntity charging = striker(helper, "tp:striker_make_charging", new BlockPos(0, 1, 1));
+        if (charging == null) {
+            listener.leave();
+            helper.succeed();
+            return;
+        }
+        AddonEntity close = striker(helper, "tp:striker_make_charging_close", new BlockPos(0, 1, 5));
+        Mob far = still(helper, "pig", new BlockPos(3, 1, 1));
+        Mob near = still(helper, "pig", new BlockPos(3, 1, 5));
+        for (Mob pig : List.of(far, near)) Platform.placeAt(pig, pig.getX() + 0.5, pig.getY(), pig.getZ(), 0f, 0f);
+        helper.runAfterDelay(LANDED, () -> {
+            charging.setTarget(far);
+            close.setTarget(near);
+        });
+        helper.runAfterDelay(60, () -> {
+            helper.assertTrue(far.getHealth() < far.getMaxHealth(), STRIKER + " charging within 4 never hit a pig 3.5 off.");
+            AABB chargingRow = AABB.encapsulatingFullBlocks(helper.absolutePos(BlockPos.ZERO),
+                helper.absolutePos(new BlockPos(7, 2, 2)));
+            helper.assertFalse(listener.heard("tp:striker.charge", chargingRow).isEmpty(),
+                STRIKER + " charged without the sound its sound_event names.");
+            helper.assertTrue(near.getHealth() == near.getMaxHealth(),
+                STRIKER + " charging only within 3 hit a pig 3.5 off.");
+            listener.leave();
+            helper.succeed();
         });
     }
 

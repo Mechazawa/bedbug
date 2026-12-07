@@ -3439,11 +3439,7 @@ public class AddonEntity extends PathfinderMob
                 goals.add(priority, new MeleeGoal(this, goal, MeleeGoal.Kind.DELAYED, new MeleeBase(goal, false)));
             case "minecraft:behavior.stomp_attack" ->
                 goals.add(priority, new MeleeGoal(this, goal, MeleeGoal.Kind.STOMP, new MeleeBase(goal, false)));
-            // A charge is a melee attack run at, which Java expresses as the speed the goal
-            // closes the distance with.
-            case "minecraft:behavior.charge_attack" ->
-                goals.add(priority,
-                    new net.minecraft.world.entity.ai.goal.MeleeAttackGoal(this, 1.4, false));
+            case "minecraft:behavior.charge_attack" -> goals.add(priority, new VexChargeGoal(this, goal));
             case "minecraft:behavior.nearest_attackable_target",
                  "minecraft:behavior.nearest_prioritized_attackable_target" ->
                 targets.add(priority, new HuntGoal(this, goal, TargetSelection.from(goal, Player.class,

@@ -5290,3 +5290,10 @@ melee goals (`melee_attack`, `melee_box_attack`, `delayed_attack`, `stomp_attack
 - `use_kinetic_weapon` reads the same base: its charge plans paths on the same timings, its blow
   needs the target inside `melee_fov`, and a hit passes on fire and raises `on_kill`. Its
   `track_target` keeps its own default of true, which keeps the goal on while it backs off.
+- **`charge_attack` is Java's vex charge** (`VexChargeGoal`), which states Bedrock's defaults: a
+  start at a seventh a tick (`success_rate`, weighed over the two ticks between asks) beyond two
+  blocks (`min_distance`), aim at the target's eyes, and aiming again inside three
+  (`max_distance`). Mojang's schema says the charge cannot start beyond `max_distance`, so that
+  bounds the start too. `sound_event` (default `charge`) is a moment of the entity's `sounds.json`
+  entry, made as the charge starts. A walking entity's move control lets go of its aim every tick,
+  so the aim is renewed each tick while the target is within `max_distance`.
