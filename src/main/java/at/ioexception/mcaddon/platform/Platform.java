@@ -2817,7 +2817,8 @@ public final class Platform {
     }
 
     /**
-     * An iron golem inside the area that is holding a flower out, or null when none is.
+     * An iron golem, or an add-on entity running `minecraft:behavior.offer_flower`, inside the area
+     * that is holding a flower out, or null when none is.
      *
      * A golem offering one is what `minecraft:behavior.take_flower` waits for. The class moved into
      * its own package in 26, and the offer itself is a countdown the golem exposes either way.
@@ -2828,6 +2829,8 @@ public final class Platform {
     }
 
     public static boolean offersFlower(net.minecraft.world.entity.Entity golem) {
+        if (golem instanceof at.ioexception.mcaddon.entity.AddonEntity addon) return addon.offersFlower();
+
         //? if >=26 {
         return golem instanceof net.minecraft.world.entity.animal.golem.IronGolem holding
             && holding.getOfferFlowerTick() > 0;
@@ -2837,8 +2840,15 @@ public final class Platform {
         *///?}
     }
 
-    /** Holds a flower out from a golem, or takes it back off the golem, which ends the offer. */
+    /**
+     * Holds a flower out from a golem, or takes it back off the golem, which ends the offer. An
+     * add-on entity's offer is started by its own goal, so only taking it back reaches one.
+     */
     public static void offerFlower(net.minecraft.world.entity.Entity golem, boolean offering) {
+        if (golem instanceof at.ioexception.mcaddon.entity.AddonEntity addon) {
+            if (!offering) addon.holdOutFlower(0);
+            return;
+        }
         //? if >=26 {
         if (golem instanceof net.minecraft.world.entity.animal.golem.IronGolem holding) {
             holding.offerFlower(offering);

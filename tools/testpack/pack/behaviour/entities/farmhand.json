@@ -77,6 +77,45 @@
           "max_fertilizer_usage": 1,
           "search_cooldown_max_seconds": 0
         }
+      },
+      "tp:farmhand_offering": {
+        "minecraft:behavior.offer_flower": {
+          "priority": 0,
+          "chance_to_start": 1,
+          "max_offer_flower_duration": 1,
+          "filters": {
+            "test": "has_tag",
+            "value": "tp_may_offer"
+          }
+        }
+      },
+      "tp:farmhand_slow_offering": {
+        "minecraft:behavior.offer_flower": {
+          "priority": 0,
+          "chance_to_start": 1,
+          "max_offer_flower_duration": 30,
+          "max_head_rotation_y": 2,
+          "max_rotation_x": 1
+        }
+      },
+      "tp:farmhand_shy_offering": {
+        "minecraft:behavior.offer_flower": {
+          "priority": 0,
+          "chance_to_start": 1,
+          "search_area": [
+            1,
+            1,
+            1
+          ]
+        }
+      },
+      "tp:farmhand_flower_taking": {
+        "minecraft:behavior.take_flower": {
+          "priority": 0,
+          "min_wait_time": 0,
+          "max_wait_time": 0,
+          "speed_multiplier": 1
+        }
       }
     },
     "components": {
@@ -142,6 +181,34 @@
         "add": {
           "component_groups": [
             "tp:farmhand_tireless_fertilizing"
+          ]
+        }
+      },
+      "tp:farmhand_offering_on": {
+        "add": {
+          "component_groups": [
+            "tp:farmhand_offering"
+          ]
+        }
+      },
+      "tp:farmhand_slow_offering_on": {
+        "add": {
+          "component_groups": [
+            "tp:farmhand_slow_offering"
+          ]
+        }
+      },
+      "tp:farmhand_shy_offering_on": {
+        "add": {
+          "component_groups": [
+            "tp:farmhand_shy_offering"
+          ]
+        }
+      },
+      "tp:farmhand_flower_taking_on": {
+        "add": {
+          "component_groups": [
+            "tp:farmhand_flower_taking"
           ]
         }
       }

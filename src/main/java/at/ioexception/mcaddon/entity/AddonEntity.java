@@ -2279,6 +2279,18 @@ public class AddonEntity extends PathfinderMob
             ? null : ServerHooks.state().property(getUUID(), name);
     }
 
+    /** The game time the flower `minecraft:behavior.offer_flower` holds out is taken back at. */
+    private long flowerHeldUntil = -1;
+
+    public boolean offersFlower() {
+        return level().getGameTime() < flowerHeldUntil;
+    }
+
+    /** Holds a flower out for that many ticks, or takes it back at nothing. */
+    public void holdOutFlower(int ticks) {
+        flowerHeldUntil = ticks <= 0 ? -1 : level().getGameTime() + ticks;
+    }
+
     /** Whom this entity walks behind in a caravan, or null outside one. */
     private net.minecraft.world.entity.Entity caravanHead;
 
@@ -3616,13 +3628,13 @@ public class AddonEntity extends PathfinderMob
             case "minecraft:behavior.work_composter" -> goals.add(priority,
                 WorkGoal.composting(this, goal));
             case "minecraft:behavior.share_items" -> goals.add(priority,
-                ShareItemsGoal.sharing(this, goal));
+                new ShareItemsGoal(this, goal));
             case "minecraft:behavior.transport_items" -> goals.add(priority,
                 new TransportItemsGoal(this, goal));
             case "minecraft:behavior.drop_item_for" -> goals.add(priority,
                 new DropItemForGoal(this, goal));
             case "minecraft:behavior.offer_flower" -> goals.add(priority,
-                ShareItemsGoal.offering(this, goal));
+                new OfferFlowerGoal(this, goal));
             case "minecraft:behavior.inspect_bookshelf" -> goals.add(priority,
                 MoveToMatchingBlockGoal.bookshelf(this, goal));
             // Bedrock's villager courtship is its own pair of behaviours; what they come to is

@@ -1,11 +1,15 @@
 package at.ioexception.mcaddon.gametest;
 
 import at.ioexception.mcaddon.entity.AddonEntity;
+import at.ioexception.mcaddon.platform.Platform;
 import at.ioexception.mcaddon.server.EntityEvents;
 import at.ioexception.mcaddon.server.ServerHooks;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.item.Items;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.level.block.CropBlock;
 import net.minecraft.world.level.block.SweetBerryBushBlock;
@@ -122,6 +126,101 @@ public final class FarmhandGameTests {
             FARMHAND + " fertilized the bush to age " + age(helper, bush) + " only."));
     }
 
+    /**
+     * An offerer whose chance is certain holds its flower out to the villager beside it for its one
+     * second. Its filter asks for a tag the test takes away once the offer is made, so it offers once.
+     */
+    @GameTest(structure = "fabric-gametest-api-v1:empty", maxTicks = 100)
+    public void anOffererHoldsItsFlowerOutForItsDuration(GameTestHelper helper) {
+        villager(helper, new BlockPos(3, 0, 1));
+        AddonEntity farmhand = farmhand(helper, "offering", STAND);
+        if (farmhand == null) {
+            helper.succeed();
+            return;
+        }
+        farmhand.addTag("tp_may_offer");
+
+        long[] offered = {-1, -1};
+        helper.onEachTick(() -> {
+            long now = helper.getLevel().getGameTime();
+            if (offered[0] < 0 && farmhand.offersFlower()) {
+                offered[0] = now;
+                farmhand.removeTag("tp_may_offer");
+            } else if (offered[0] >= 0 && offered[1] < 0 && !farmhand.offersFlower()) {
+                offered[1] = now;
+            }
+        });
+        helper.succeedWhen(() -> {
+            helper.assertTrue(offered[0] >= 0, FARMHAND + " never held its flower out.");
+            helper.assertTrue(offered[1] >= 0, FARMHAND + " is still holding its flower out.");
+            long held = offered[1] - offered[0];
+            helper.assertTrue(Math.abs(held - OFFER_TICKS) <= 1,
+                FARMHAND + " held its flower out for " + held + " ticks, not its one second.");
+        });
+    }
+
+    private static final int OFFER_TICKS = 20;
+
+    /** An offerer turns towards a villager up on a pillar two degrees across and one up a tick at most. */
+    @GameTest(structure = "fabric-gametest-api-v1:empty", maxTicks = 100)
+    public void anOffererTurnsNoFasterThanItsRotationsAllow(GameTestHelper helper) {
+        helper.setBlock(new BlockPos(4, 0, 4), Blocks.STONE);
+        helper.setBlock(new BlockPos(4, 1, 4), Blocks.STONE);
+        villager(helper, new BlockPos(4, 2, 4));
+        AddonEntity farmhand = farmhand(helper, "slow_offering", STAND);
+        if (farmhand == null) {
+            helper.succeed();
+            return;
+        }
+
+        int[] offering = {0};
+        helper.onEachTick(() -> {
+            if (farmhand.offersFlower()) offering[0]++;
+        });
+        helper.succeedWhen(() -> {
+            helper.assertTrue(offering[0] >= TURN_TICKS, FARMHAND + " has not offered for long enough yet.");
+            float yaw = Math.abs(farmhand.getYHeadRot());
+            float pitch = Math.abs(farmhand.getXRot());
+            helper.assertTrue(yaw > 0 && yaw <= 2 * (offering[0] + 1),
+                FARMHAND + " turned its head " + yaw + " degrees in " + offering[0] + " ticks.");
+            helper.assertTrue(pitch > 0 && pitch <= offering[0] + 1,
+                FARMHAND + " looked up " + pitch + " degrees in " + offering[0] + " ticks.");
+        });
+    }
+
+    private static final int TURN_TICKS = 10;
+
+    /** A search area of one block round the offerer does not reach a villager three blocks off. */
+    @GameTest(structure = "fabric-gametest-api-v1:empty", maxTicks = 60)
+    public void anOffererLooksOnlyInsideItsSearchArea(GameTestHelper helper) {
+        villager(helper, new BlockPos(4, 0, 1));
+        AddonEntity farmhand = farmhand(helper, "shy_offering", STAND);
+        if (farmhand == null) {
+            helper.succeed();
+            return;
+        }
+
+        helper.onEachTick(() -> helper.assertFalse(farmhand.offersFlower(),
+            FARMHAND + " offered its flower to a villager outside its search area."));
+        helper.runAfterDelay(40, helper::succeed);
+    }
+
+    /** A pack's flower taker takes the flower a pack's offerer holds out, which ends the offer. */
+    @GameTest(structure = "fabric-gametest-api-v1:empty", maxTicks = 160)
+    public void aFlowerTakerTakesAnOfferersFlower(GameTestHelper helper) {
+        villager(helper, new BlockPos(3, 0, 1));
+        AddonEntity offerer = farmhand(helper, "offering", STAND);
+        AddonEntity taker = farmhand(helper, "flower_taking", new BlockPos(1, 0, 5));
+        if (offerer == null || taker == null) {
+            helper.succeed();
+            return;
+        }
+        offerer.addTag("tp_may_offer");
+
+        helper.succeedWhen(() -> helper.assertTrue(taker.getMainHandItem().is(Items.POPPY),
+            FARMHAND + " never took the flower another " + FARMHAND + " held out."));
+    }
+
     private static AddonEntity farmhand(GameTestHelper helper, String group, BlockPos where) {
         AddonEntity mob = BehaviourGameTests.spawn(helper, FARMHAND, where);
         if (mob == null) return null;
@@ -147,5 +246,15 @@ public final class FarmhandGameTests {
 
     private static int age(GameTestHelper helper, BlockPos bush) {
         return helper.getBlockState(bush).getValue(SweetBerryBushBlock.AGE);
+    }
+
+    private static void villager(GameTestHelper helper, BlockPos where) {
+        Mob villager = (Mob) Platform.createMob(
+            BuiltInRegistries.ENTITY_TYPE.getOptional(Platform.id("minecraft", "villager")).orElseThrow(),
+            helper.getLevel());
+        BlockPos at = helper.absolutePos(where);
+        Platform.placeAt(villager, at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0f, 0f);
+        villager.setNoAi(true);
+        helper.getLevel().addFreshEntity(villager);
     }
 }

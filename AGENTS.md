@@ -5282,3 +5282,8 @@ publishes the fields and one line each, so these are decided here:
   again".
 - `max_fertilizer_usage` counts the bone meal of one visit, one use a tick, and the visit ends once
   it is spent.
+- `minecraft:behavior.offer_flower` is `entity/OfferFlowerGoal`, Java's iron golem goal: the
+  nearest Java villager inside `search_area` round the entity's box, `chance_to_start` a tick
+  weighed over the two ticks between asks, and `filters` asked of the entity alone as the goal
+  starts. An add-on entity offering is seen by `minecraft:behavior.take_flower`, and taking the
+  flower ends the offer. Nothing is put in the entity's hand; a pack draws the flower itself.
