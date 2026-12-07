@@ -2675,11 +2675,14 @@ villager of that profession (`TradeTable.PROFESSIONS`: `stone_mason` is Java's `
 `weaponsmith`). `TradeTable.Borrowed.offers` makes a Java mob at one level and copies what it offers,
 so no Mojang data is committed. Such a table has Java's five levels as its tiers, at 0, 10, 70, 150
 and 250 experience, which is what Bedrock's economy tables state. The older tables count their tiers 0 to 4 or state
-nothing, and Mojang documents no experience for them, so they take the same five. `AddonEntity.lendTiers` adds a level's
-offers as the trader reaches it and keeps those already on the counter. A trader's
-offers with their uses, trade experience, spent `single_use` keys and inventory are filed in
-`AddonState.trading` under its uuid by `AddonEntity.saveTrading` and read back by `restoreTrading`
-from `restoreGroups`. `minecraft:spawn_entity` `should_leash` leashes the spawned mob to the producer.
+nothing, and Mojang documents no experience for them, so they take the same five. `Trader.lendTiers` adds a level's
+offers as the trader reaches it and keeps those already on the counter. An add-on entity's trading
+state is `entity/Trader`, which the entity holds and hands Java's `Merchant` calls to. A trader's
+offers with their uses, trade experience and cure gossip (`Trader.saved`), beside the entity's spent
+`single_use` keys and inventory, are filed in `AddonState.trading` under its uuid by
+`AddonEntity.saveTrading` and read back by `restoreTrading` from `restoreGroups`. An entity that
+does not trade files the same entry while it has spent keys or slots, which is the only place they
+are saved (`PackerGameTests.anInventoryAndSpentTriggersSurviveBeingReadBackWithoutATradeTable`). `minecraft:spawn_entity` `should_leash` leashes the spawned mob to the producer.
 A trade item's `filters` are asked of the trader, as subject `self`, when `TradeItem.offeredBy` builds
 the offer, which is when Bedrock's fisherman picks the boat of its biome and its cartographer drops a
 map the dimension has no use for. A choice entry states its own filters or takes its side's. A failed

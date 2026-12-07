@@ -125,7 +125,8 @@ public final class HagglerGameTests {
 
         trader.notifyTrade(trader.getOffers().get(0));
         AddonEntity husk = transformed(helper, trader, "tp:haggler_turn", null);
-        helper.assertTrue(husk != null && husk.trades() == null, HAGGLER + " did not turn into a husk with no table.");
+        helper.assertTrue(husk != null && husk.trader().table() == null,
+            HAGGLER + " did not turn into a husk with no table.");
         AddonEntity back = transformed(helper, husk, "tp:haggler_return", null);
         int uses = back.getOffers().get(0).getUses();
         back.discard();
