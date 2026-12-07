@@ -8,6 +8,9 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.world.level.block.Blocks;
 
+import java.util.ArrayList;
+import java.util.List;
+
 /**
  * Going up for air, breaching, following a leader, digging in, and the guardian's and the dragon's
  * attacks, read back off `tp:diver`, a plain mob with one group per field a test here asks about.
@@ -81,6 +84,71 @@ public final class DiverGameTests {
             helper.assertTrue(Math.abs(diver.getMoveControl().getSpeedModifier() - speed) < 0.01,
                 DIVER + " should swim up at " + speed + " and swims at " + diver.getMoveControl().getSpeedModifier() + ".");
         });
+    }
+
+    /**
+     * The well's own surface is three blocks above the basin round it, so a `y_dist` of four finds
+     * the basin to come down in and the leap carries the diver across.
+     */
+    @GameTest(structure = EMPTY, maxTicks = BREACH_TICKS + 20)
+    public void aBreachComesDownWithinItsYDist(GameTestHelper helper) {
+        List<Double> leaps = breaches(helper, "breaching");
+        helper.succeedWhen(() -> helper.assertTrue(leaps.stream().anyMatch(across -> across > CARRIED),
+            DIVER + " never leapt across into the basin, in " + leaps.size() + " leaps."));
+    }
+
+    /** A `y_dist` of one finds only the well's own surface, so every leap goes straight up. */
+    @GameTest(structure = EMPTY, maxTicks = BREACH_TICKS + 20)
+    public void aBreachLooksNoFurtherUpOrDownThanItsYDist(GameTestHelper helper) {
+        List<Double> leaps = breaches(helper, "breaching_level");
+        helper.runAfterDelay(BREACH_TICKS, () -> {
+            helper.assertFalse(leaps.isEmpty(), DIVER + " never leapt.");
+            leaps.forEach(across -> helper.assertTrue(across < STRAIGHT_UP,
+                DIVER + " leaps only within its y_dist and leapt across at " + across + "."));
+            helper.succeed();
+        });
+    }
+
+    private static final int BREACH_TICKS = 100;
+
+    /** Fast enough across that the leap heads for a column at least two blocks off. */
+    private static final double CARRIED = 0.1;
+
+    private static final double STRAIGHT_UP = 0.05;
+
+    /** Rising faster than water lets anything rise on its own is a leap. */
+    private static final double LEAPING = 0.3;
+
+    /**
+     * How fast across a diver set off on each leap, from a well of one block of water whose surface
+     * stands three blocks over a basin round it.
+     */
+    private static List<Double> breaches(GameTestHelper helper, String group) {
+        BlockPos.betweenClosed(new BlockPos(-1, -3, -1), new BlockPos(POOL + 1, -2, POOL + 1))
+            .forEach(at -> helper.setBlock(at, Blocks.STONE));
+        BlockPos.betweenClosed(new BlockPos(0, -2, 0), new BlockPos(POOL, -2, POOL))
+            .forEach(at -> helper.setBlock(at, Blocks.WATER));
+        BlockPos.betweenClosed(new BlockPos(-1, -1, -1), new BlockPos(POOL + 1, 0, POOL + 1))
+            .forEach(at -> helper.setBlock(at, Blocks.AIR));
+        BlockPos well = new BlockPos(4, 1, 4);
+        BlockPos.betweenClosed(well.offset(-1, -3, -1), well.offset(1, 0, 1))
+            .forEach(at -> helper.setBlock(at, Blocks.STONE));
+        helper.setBlock(well, Blocks.WATER);
+
+        List<Double> leaps = new ArrayList<>();
+        AddonEntity diver = diver(helper, group, well);
+        if (diver == null) {
+            helper.succeed();
+            return leaps;
+        }
+
+        boolean[] rising = {false};
+        helper.onEachTick(() -> {
+            boolean risingNow = diver.getDeltaMovement().y > LEAPING;
+            if (risingNow && !rising[0]) leaps.add(diver.getDeltaMovement().horizontalDistance());
+            rising[0] = risingNow;
+        });
+        return leaps;
     }
 
     /** A pool {@link #POOL_DEPTH} deep, roofed in stone but for {@link #GAP}. */

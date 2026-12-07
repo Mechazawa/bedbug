@@ -5277,3 +5277,6 @@ publishes nothing:
   the air block nearest the entity, within `search_radius` across (a circle) and from its own height
   up to `search_height` above, with a block of `material_type` under it; `any` is any liquid, as
   for `move_to_liquid`.
+- `minecraft:behavior.random_breach` `y_dist`: each column a breach picks is looked at from the
+  height of the surface over the entity outwards, one block up and one down in turn, up to `y_dist`
+  either way, for air over water.
