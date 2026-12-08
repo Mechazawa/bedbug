@@ -42,7 +42,8 @@ public final class PointLightsClientGameTest implements FabricClientGameTest {
             context.runOnClient(client -> Platform.hideHud(client, true));
 
             int floor = Stage.FLOOR + 1;
-            world.getServer().runCommand("fill -6 " + floor + " -6 6 " + (floor + 6) + " 6 minecraft:white_concrete hollow");
+            world.getServer().runCommand("fill -6 " + floor + " -6 6 " + (floor + 6) + " 6"
+                + " minecraft:white_concrete hollow");
             world.getServer().runCommand("setblock 0 " + (floor + 1) + " 0 minecraft:torch");
             world.getServer().runCommand("tp @a 0.5 " + (floor + 1) + " 4.5");
             context.waitFor(client -> client.player.getZ() == 4.5);
@@ -60,13 +61,14 @@ public final class PointLightsClientGameTest implements FabricClientGameTest {
             int pointWall = shaders.pixelAt(wall);
             context.runOnClient(client -> VibrantVisuals.POINT_LIGHTS.option.set(false));
             double farShare = VibrantShaders.luminance(pointFar) / VibrantShaders.luminance(javaFar);
-            Assert.that(farShare <= DARK_BETWEEN, () -> "with Point Lights on the floor four blocks from the torch keeps "
-                + farShare + " of the brightness Java gives it (" + Integer.toHexString(pointFar & 0xFFFFFF) + " against "
-                + Integer.toHexString(javaFar & 0xFFFFFF) + ").");
+            Assert.that(farShare <= DARK_BETWEEN, () -> "with Point Lights on the floor four blocks from the torch"
+                + " keeps " + farShare + " of the brightness Java gives it (" + Integer.toHexString(pointFar & 0xFFFFFF)
+                + " against " + Integer.toHexString(javaFar & 0xFFFFFF) + ").");
             double javaRatio = VibrantShaders.luminance(javaNear) / VibrantShaders.luminance(javaFar);
             double pointRatio = VibrantShaders.luminance(pointNear) / VibrantShaders.luminance(pointFar);
             Assert.that(pointRatio >= javaRatio * SHARPER, () -> "with Point Lights on the floor beside the torch is "
-                + pointRatio + " times as bright as the floor four blocks off, against " + javaRatio + " in Java's colours.");
+                + pointRatio + " times as bright as the floor four blocks off, against " + javaRatio
+                + " in Java's colours.");
 
             hazeScatters(context, world, shaders, wall, javaWall, pointWall);
 
