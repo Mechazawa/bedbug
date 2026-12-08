@@ -237,6 +237,11 @@ are active, so nothing in it needs to be set by hand.
   glow, and fog in a cave takes no light from the sky.
 - **PBR** also lights blocks by their texture sets: normal maps, heightmaps, metalness, roughness
   and emissive maps.
+- **Point Lights** light the world from every block that sheds light, such as torches, lanterns and
+  copper bulbs, the way Bedrock's point lights do: bright and shiny near the light and dark between
+  lights. Torches, lanterns, candles and the other blocks Bedrock lists take Bedrock's colours. With
+  **Volumetric Fog** on too, the fog glows around each light. Lights reach 64 blocks across and 32 up
+  or down from you, and go through walls, as in Bedrock's default settings.
 - **Reflections** set what a surface reflects when Sun Shadows or PBR lights it. **Off** reflects
   the light around it. **Screen space** reflects the sky and what is on screen, the way Bedrock
   does under Vibrant Visuals: smooth, shiny surfaces and water show the blocks in front of them.

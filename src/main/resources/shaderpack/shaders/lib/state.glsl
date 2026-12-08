@@ -9,6 +9,7 @@ const int PART_VOLUMETRIC_FOG = 2;
 const int PART_WATER = 3;
 const int PART_PBR = 4;
 const int PART_SUN_SHADOWS = 5;
+const int PART_POINT_LIGHTS = 6;
 
 float state(int slot) {
     uvec4 bytes = uvec4(round(texelFetch(vibrantState, ivec2(slot, 0), 0) * 255.0));

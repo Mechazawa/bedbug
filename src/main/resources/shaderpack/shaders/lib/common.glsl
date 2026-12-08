@@ -19,3 +19,8 @@ vec3 fromOctahedral(vec2 encoded) {
     if (normal.z < 0.0) normal.xy = (1.0 - abs(normal.yx)) * sign(normal.xy);
     return normalize(normal);
 }
+
+float henyeyGreenstein(float g, float cosine) {
+    float denominator = 1.0 + g * g - 2.0 * g * cosine;
+    return (1.0 - g * g) / (4.0 * 3.14159265 * denominator * sqrt(denominator));
+}

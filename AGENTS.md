@@ -5626,7 +5626,8 @@ Decided where Mojang publishes nothing, read against `DeferredShading`, `Populat
   pixel keeps Java's colour.
 - **The sun reaches no pixel whose sky light is nothing**, as Bedrock's
   `DirectionalLightSkyLightHeuristicToggles` decides in `DeferredShading`, whatever the shadow map
-  says. Under Sun Shadows the sun's light is the light map at full sky light wherever the shadow map
+  says, the level read as the floor of sixteen times its coordinate so a level of nothing is never
+  rounded up. Under Sun Shadows the sun's light is the light map at full sky light wherever the shadow map
   lets it through, as Bedrock's sun has one illuminance. With PBR alone it is the light map at the
   texel's sky light, the only measure of how open a place is without a shadow map.
 - **The ambient light keeps Java's shade of the face** (`javaShade`, in linear light): a pixel no sun
@@ -5663,6 +5664,38 @@ Decided where Mojang publishes nothing, read against `DeferredShading`, `Populat
   Java's clouds are not in the shadow map. The directional radiance and the ambient
   light come from the state image (slots 10 and 38), so both passes light the air alike. The sky is
   left alone, as in the Java pass.
+- **Point Lights** (`VibrantVisuals.POINT_LIGHTS`, slot 0 bit 6) light a pixel from every block
+  shedding light within the ray traced reflections' grid of 128 by 64 by 128 blocks, as Bedrock's
+  clustered point lights do (`DoDeferredShading`, `ClusterLights.Compute`). `shadow.vsh` finds them:
+  Iris hands a terrain vertex its block's light emission in `at_midBlock.w`, the first vertex of a
+  block each frame marks it in `lightSeen`, and its light is filed under every cell of 8 by 8 by 8
+  blocks its sphere reaches in `lightCells` (`lib/light_cells.glsl`), at most 24 a cell
+  (`lights_per_cluster`), the first 24 the pass meets where Bedrock keeps the 24 nearest. `deferred`
+  adds each light of the pixel's cell by `surface.glsl`'s `surface_direct`, the sun's BRDF, and
+  `composite` adds each light of a step's cell to the volumetric air by the air's phase, as
+  Bedrock's `Populate` does under `PointLightVolumetricsEnabled`. Point light shadows are not drawn,
+  as Bedrock's Windows presets ship `point_light_shadows` off, so a light reaches through a wall.
+  Decided where Mojang publishes nothing:
+  - A light of emission L sheds `90.190359 L` lumens (GDC 2026, "Modernizing the Rendering of
+    Minecraft": a torch's 14 units are 1262.665 lumens) spread over the sphere from the block's
+    middle, by the inverse square with Bedrock's window `(1 - (d/r)^4)^2` and its floor of 0.1 on
+    `d^2`, its radius `r` L blocks, Java's reach of the light. The radius per light is a CPU value
+    Bedrock's shaders do not show. Its lux count against the 100 lux of Bedrock's vanilla noon sun,
+    which `SURFACE_DIRECT` of Java's full sky light stands for (`surface_point_light`,
+    `SurfaceLight.pointLight`).
+  - Every block shedding light is a point light, since Java has no list of static lights. Bedrock's
+    own point light blocks (torches, candles, lanterns, the end rod, sea pickles, soul and copper
+    lights) take Bedrock's colours from Mojang's lighting customisation page, by `block.properties`
+    ids 10101 to 10106; any other takes Java's full block light colour less the light Java's map
+    holds where none reaches, at a brightest channel of one.
+  - The block light keeps only Bedrock's ambient weight, 0.05 against the sky's 0.25 (0.04 of the
+    light map), and the light Java's map holds where neither light reaches is taken out of both,
+    over the 0.02 lux ambient floor of Bedrock's vanilla lighting file, so a room is dark between
+    its lights as Bedrock draws it before its exposure lifts the frame. An invisible light block
+    draws nothing in the shadow pass and lights nothing.
+  `PointLightsClientGameTest` reads a closed room with a torch: the floor four blocks off at no
+  more than 0.6 of Java's brightness, the floor beside the torch at least twice as bright against
+  it as Java draws, and the haze round the torch scattering its light.
 - **PBR** reads Iris's `normals` and `specular` samplers, which Iris fills from Bedbug's `_n` and `_s`
   sidecars for the block atlas and for an entity texture. `_s` is decoded back into Bedrock's terms
   (`roughness = (1 - smoothness)^2`, a reflectance of 230 or more a metal, 10 or less none, any
