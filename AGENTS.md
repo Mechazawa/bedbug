@@ -5321,6 +5321,19 @@ degrees over the northern horizon at noon and two degrees up toward and away fro
 and asks each pixel to be the scattering in that direction: Java's disc drew the low noon sky in the
 fog colour, (121, 154, 202) where the scattering paints (82, 125, 182).
 
+Measured with Mojang's own atmospherics and lighting (the 02 and 03 scenes of the capture rig, frame
+region means before and after): over a desert at 11700, looking west, the sky above the sun went
+from slate (87, 112, 126) to (95, 138, 162) and the horizon under it from a thin pink band
+(184, 137, 129) to a glow (248, 161, 146) reaching about a third of the way up the frame, as in
+Bedrock's desert sunset. The low noon sky of a cherry grove stayed grey-blue, (127, 154, 188) to
+(123, 148, 180): Mojang's noon horizon colour is grey (183, 189, 198) and the rayleigh phase halves
+the light across the sun, so the scattering itself paints it so. What still separates these from
+Bedrock's screenshots, (150, 169, 224) low at noon and an orange glow (183, 120, 83) under a teal sky
+(94, 127, 128) at sunset, is the post chain the sky option leaves to the colour grading option:
+Bedrock's exposure over the brightest fifth of the frame, its grade and its `generic` tone mapper.
+Mojang's desert grade, 4400 K under `color_temperature`, turns the scattering's salmon glow and blue
+zenith into that orange and teal (see the colour grading notes).
+
 ## Vibrant Visuals: volumetric fog
 
 `bedrock/fog/Volumetric` reads a fog file's `volumetric` block per medium: a `Density`, a
