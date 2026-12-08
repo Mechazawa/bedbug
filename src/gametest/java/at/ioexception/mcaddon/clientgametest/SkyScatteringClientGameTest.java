@@ -26,10 +26,11 @@ import java.util.concurrent.atomic.AtomicInteger;
  * untilted noon through by hand. The tilt leaves the sun's cosine with straight up at cos 12 and with
  * the horizon to the north and south at plus and minus sin 12, so the rayleigh phase is
  * `(1 + cos^2 12) / 2`, 0.97839, of its peak overhead and `(1 + sin^2 12) / 2`, 0.52161, across.
- * Exposed by the log average of the sky straight up and at the four horizons, that is sRGB
- * (104, 164, 241) overhead and (128, 154, 193) at the southern horizon the camera starts facing, which
- * is the fog colour. `tp:glade` names `tp:glade_atmospherics` and
- * `tp:glade_lighting`, whose orbit is not tilted, so its noon sky overhead is (115, 169, 231).
+ * Exposed by six times the middle grey over the log average of the sky straight up and at the four
+ * horizons and shown through `generic`, that is sRGB (96, 151, 223) overhead and (137, 164, 206) at
+ * the southern horizon the camera starts facing, which is the fog colour. `tp:glade` names
+ * `tp:glade_atmospherics` and `tp:glade_lighting`, whose orbit is not tilted, so its noon sky overhead
+ * is (111, 162, 222).
  *
  * Bedrock's own noon sky stands at a luminance of 0.33 on its screen, and its sky over a sun low in
  * the west keeps about 0.2 at the top of the frame and an orange glow below the sun. At 11000 the
@@ -67,9 +68,9 @@ public final class SkyScatteringClientGameTest implements FabricClientGameTest {
 
             int javaFog = attribute(context, EnvironmentAttributes.FOG_COLOR);
             context.runOnClient(client -> VibrantVisuals.SKY_SCATTERING.option.set(true));
-            waitFor(context, EnvironmentAttributes.FOG_COLOR, 0x809ac1, "the southern horizon at noon");
-            waitFor(context, EnvironmentAttributes.SKY_COLOR, 0x68a4f1, "the zenith at noon");
-            Assert.that(!near(javaFog, 0x809ac1), () -> "Java's own fog colour "
+            waitFor(context, EnvironmentAttributes.FOG_COLOR, 0x89a4ce, "the southern horizon at noon");
+            waitFor(context, EnvironmentAttributes.SKY_COLOR, 0x6097df, "the zenith at noon");
+            Assert.that(!near(javaFog, 0x89a4ce), () -> "Java's own fog colour "
                 + Integer.toHexString(javaFog) + " is already the scattered horizon.");
             int noon = attribute(context, EnvironmentAttributes.SKY_COLOR);
             Assert.that(luminance(noon) >= 0.27f && luminance(noon) <= 0.42f
@@ -132,7 +133,7 @@ public final class SkyScatteringClientGameTest implements FabricClientGameTest {
             context.runOnClient(client -> VibrantVisuals.SKY_SCATTERING.option.set(true));
             world.getServer().runCommand("time set noon");
             world.getServer().runCommand("fillbiome -12 108 -12 12 136 12 tp:glade");
-            waitFor(context, EnvironmentAttributes.SKY_COLOR, 0x73a9e7, "the zenith of tp:glade at noon");
+            waitFor(context, EnvironmentAttributes.SKY_COLOR, 0x6fa2de, "the zenith of tp:glade at noon");
 
             context.runOnClient(client -> {
                 VibrantVisuals.SKY_SCATTERING.option.set(false);

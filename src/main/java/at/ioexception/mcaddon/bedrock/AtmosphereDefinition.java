@@ -1,6 +1,9 @@
 package at.ioexception.mcaddon.bedrock;
 
 import at.ioexception.mcaddon.McAddon;
+import at.ioexception.mcaddon.bedrock.grading.AutoExposure;
+import at.ioexception.mcaddon.bedrock.grading.EngineValues;
+import at.ioexception.mcaddon.bedrock.grading.ToneMapper;
 import at.ioexception.mcaddon.pack.BedrockPack;
 import at.ioexception.mcaddon.pack.GapReport;
 import at.ioexception.mcaddon.util.Json;
@@ -58,8 +61,12 @@ public record AtmosphereDefinition(String identifier, Keyframes zenithColour,
      */
     private static final float[][] AVERAGED = {{0, 1, 0}, {0, 0, 1}, {0, 0, -1}, {1, 0, 0}, {-1, 0, 0}};
 
-    /** The linear luminance the sky's average is shown at, where Bedrock's own noon sky stands. */
-    private static final float SHOWN_AVERAGE = 0.32f;
+    /**
+     * The compensation the sky is exposed with. The lighting file's lux have no published tie to
+     * the luminance Bedrock's clamps are in; six shows the noon sky Mojang's own files paint where
+     * Bedrock's screenshot of a noon sky stands on screen.
+     */
+    private static final float COMPENSATION = 6;
 
     /** The least average the exposure is taken from, so a sky lit by almost nothing stays dark. */
     private static final float LEAST_AVERAGE = 1;
@@ -206,18 +213,21 @@ public record AtmosphereDefinition(String identifier, Keyframes zenithColour,
         }
 
         /**
-         * What one unit of this sky's light is worth on Java's screen.
+         * What one unit of this sky's light is exposed by before `generic` shows it.
          *
-         * Bedrock exposes its frame by the frame's average luminance, averaged in log space, which
-         * Java's frame has no pass for. The sky's own log average across {@link #AVERAGED} stands for
-         * it, shown at {@link #SHOWN_AVERAGE} and taken as no less than {@link #LEAST_AVERAGE}.
+         * Bedrock exposes its frame by the middle grey over the frame's clamped average luminance. Its
+         * frame at dusk is darkened with the sky, where Java's terrain keeps its own light, so the sky
+         * is exposed by its own average instead: the log average across {@link #AVERAGED}, held to
+         * Bedrock's top clamp and to no less than {@link #LEAST_AVERAGE}.
          */
         public float exposure() {
             double logs = 0;
             for (float[] view : AVERAGED) {
                 logs += Math.log(Math.max(luminance(scatter(view).total()), Float.MIN_NORMAL));
             }
-            return SHOWN_AVERAGE / Math.max((float) Math.exp(logs / AVERAGED.length), LEAST_AVERAGE);
+            float average = Math.clamp((float) Math.exp(logs / AVERAGED.length), LEAST_AVERAGE,
+                AutoExposure.MAX_AVERAGE);
+            return EngineValues.MIDDLE_GREY * COMPENSATION / average;
         }
 
         /** The uniform block `sky_scattering.glsl` declares, with the exposure and the share drawn. */
@@ -230,6 +240,9 @@ public record AtmosphereDefinition(String identifier, Keyframes zenithColour,
             row(buffer, sun.colour(), 0);
             row(buffer, moon.direction(), moon.intensity());
             row(buffer, moon.colour(), 0);
+            buffer.putFloat(EngineValues.GENERIC_CONTRAST).putFloat(EngineValues.GENERIC_SCALE)
+                .putFloat(EngineValues.GENERIC_OFFSET).putFloat(EngineValues.GENERIC_CROSSTALK);
+            buffer.putFloat(EngineValues.GENERIC_CROSS_SATURATION).putFloat(0).putFloat(0).putFloat(0);
             return buffer;
         }
 
@@ -287,17 +300,14 @@ public record AtmosphereDefinition(String identifier, Keyframes zenithColour,
     }
 
     /**
-     * Linear light, exposed and written as sRGB channels from 0 to 1. A colour brighter than the
-     * screen shows is scaled down whole, so it keeps its hue.
+     * Linear light as Java's frame shows it, sRGB channels from 0 to 1: exposed and mapped by
+     * `generic`, as Bedrock's frame is, so a glow far brighter than the sky keeps its hue and fades
+     * into it over a wide band.
      */
     public static float[] displayed(float[] light, float exposure) {
-        float brightest = Math.max(light[0], Math.max(light[1], light[2])) * exposure;
-        float scale = brightest > 1 ? exposure / brightest : exposure;
-        float[] shown = new float[3];
-        for (int channel = 0; channel < 3; channel++) {
-            shown[channel] = encoded(Math.max(light[channel] * scale, 0f));
-        }
-        return shown;
+        float[] mapped = ToneMapper.GENERIC.map(new float[] {Math.max(light[0], 0) * exposure,
+            Math.max(light[1], 0) * exposure, Math.max(light[2], 0) * exposure}, 1);
+        return new float[] {encoded(mapped[0]), encoded(mapped[1]), encoded(mapped[2])};
     }
 
     /** The eight numbers of the model at one moment, in the order of {@link #DEFAULTS}. */
