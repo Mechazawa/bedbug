@@ -2,7 +2,6 @@ package at.ioexception.mcaddon.client.render;
 
 import at.ioexception.mcaddon.McAddon;
 import at.ioexception.mcaddon.bedrock.fog.Volumetric;
-import at.ioexception.mcaddon.bedrock.pbr.SurfaceLight;
 import at.ioexception.mcaddon.platform.Platform;
 import com.mojang.blaze3d.pipeline.RenderTarget;
 //? if >=26.3 {
@@ -146,15 +145,17 @@ public final class VolumetricFogPass {
 
     /**
      * The light the air takes from all around, as Bedrock's `PopulateVolume` adds it with no sky light
-     * samples of its own: the ambient share of the sky light at the camera, by the camera's sky light
-     * level, times 1/(4 pi). Bedrock's block light share is a fifth of its sky light share
-     * (`block_light_indirect_contribution_multiplier` 0.05 against 0.25) and is left out.
+     * samples of its own: the sky's light summed over the whole sphere, by the camera's sky light level,
+     * times 1/(4 pi), which is the sky's mean radiance. Java's sky colour overhead and its fog colour at
+     * the horizon stand for the sky, so dense air in daylight takes the sky's own colour. Bedrock's block
+     * light share is a fifth of its sky light share (`block_light_indirect_contribution_multiplier` 0.05
+     * against 0.25) and is left out.
      */
     public static Vector3f ambient(ClientLevel level, Camera camera, float partialTicks) {
         if (!level.dimensionType().hasSkyLight()) return new Vector3f();
         float skyLevel = level.getBrightness(LightLayer.SKY, camera.blockPosition()) / 15f;
-        return Platform.skyLight(camera, partialTicks)
-            .mul(SurfaceLight.AMBIENT * skyLevel / (4 * (float) Math.PI));
+        return Platform.skyColour(camera, partialTicks).add(Platform.fogColour(camera, partialTicks))
+            .mul(skyLevel / 2);
     }
 
     /** The way to a body of the sky at this angle, in degrees, as `SkyRenderer` turns it into place. */

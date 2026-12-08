@@ -5430,13 +5430,15 @@ and `DeferredShading` shaders and Mojang's volumetric fog page:
   horizon, placed as `SkyRenderer` places it from `SUN_ANGLE` and `MOON_ANGLE`, at a radiance of pi
   times Java's sky light colour and factor: a white surface facing it is then lit to the sky light's
   own brightness. A dimension with no sky light has none. The ambient light is Bedrock's
-  (`PopulateVolume`): the sky light's ambient share, here `SurfaceLight.AMBIENT` times Java's sky
-  light colour and factor, by the sky light level at the camera over 15, times `1/(4 pi)`
-  (`VolumetricFogPass.ambient`). Bedrock reads the level per froxel and falls back to the camera's
-  without sky samples; the camera's is what Java has. Bedrock's block light share is a fifth of its
-  sky light share (`block_light_indirect_contribution_multiplier` 0.05 against 0.25 in its
-  renderer's `deferred_renderer.json`) and is left out. So air in a cave takes no light from outside,
-  and in the open the air's own sunlight outweighs the ambient light, which is what lets a shadow
+  (`PopulateVolume`): the sky's light summed over the whole sphere, by the sky light level at the
+  camera over 15, times `1/(4 pi)`, which is the sky's mean radiance. Java's sky colour overhead and
+  its fog colour at the horizon, averaged, stand for that radiance (`VolumetricFogPass.ambient`), so
+  dense air in daylight takes the colour of the sky behind it, as Mojang's pale garden picture shows.
+  Bedrock reads the level per froxel and falls back to the camera's without sky samples; the camera's
+  is what Java has. Bedrock's block light share is a fifth of its sky light share
+  (`block_light_indirect_contribution_multiplier` 0.05 against 0.25 in its renderer's
+  `deferred_renderer.json`) and is left out. So air in a cave takes no light from outside, and toward
+  the sun the forward lobe of the phase outweighs the ambient light, which is what lets a shadow
   show in it. A pack's `lighting/` sun is in lux for an exposure Java's frame does not have, so it
   is not used. The phase is Henyey-Greenstein with Bedrock's `1/(4 pi)`, against the cosine between
   the view ray and the way to the light; a medium stating no `g` scatters evenly.

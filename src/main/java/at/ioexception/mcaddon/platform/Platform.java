@@ -3414,6 +3414,18 @@ public final class Platform {
         //?}
     }
 
+    /** Java's fog colour at the camera, the horizon it faces, sRGB. */
+    public static org.joml.Vector3f fogColour(net.minecraft.client.Camera camera, float partialTicks) {
+        net.minecraft.world.attribute.EnvironmentAttributeProbe probe = camera.attributeProbe();
+        //? if >=26.3 {
+        /*return new org.joml.Vector3f(probe.getValue(
+            net.minecraft.world.attribute.EnvironmentAttributes.FOG_COLOR, partialTicks));
+        *///?} else {
+        return net.minecraft.util.ARGB.vector3fFromRGB24(probe.getValue(
+            net.minecraft.world.attribute.EnvironmentAttributes.FOG_COLOR, partialTicks));
+        //?}
+    }
+
     /** The resource pack format this version reads, taken from the game rather than a table. */
     public static int resourcePackFormat() {
         //? if >=26 {

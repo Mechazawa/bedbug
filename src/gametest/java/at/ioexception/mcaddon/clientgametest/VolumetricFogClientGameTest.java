@@ -22,7 +22,8 @@ import java.util.concurrent.atomic.AtomicInteger;
  * to be the same pixel with it off, dimmed by that much air and lit by what it scatters, which is
  * what the pass and `Volumetric.Volume.shade` both have to get right. The same holds with Fabulous
  * graphics, which draw the translucent layers into targets of their own and compose them into the
- * main one before the pass runs.
+ * main one before the pass runs. In the open at noon the air takes about the sky's own brightness from
+ * all around, so dense air in daylight is pale.
  */
 public final class VolumetricFogClientGameTest implements FabricClientGameTest {
     private static final int PATIENCE = 100;
@@ -74,6 +75,10 @@ public final class VolumetricFogClientGameTest implements FabricClientGameTest {
         context.runOnClient(client -> VibrantVisuals.VOLUMETRIC_FOG.option.set(false));
 
         Assert.near(frame.eyeHeight(), Stage.FLOOR + 1 + 1.62, 1e-3, "the eye height the pass reads");
+        Vector3f horizon = context.computeOnClient(client -> Platform.fogColour(Platform.mainCamera(client), 1));
+        float sky = luminance(horizon);
+        Assert.that(luminance(new Vector3f(frame.ambient())) >= sky / 2, () -> "under the noon sky the air takes "
+            + frame.ambient() + " from all around, under half the brightness of the horizon " + horizon + ".");
         Vector3f wanted = frame.shade(new Vector3f((off >> 16 & 0xFF) / 255f, (off >> 8 & 0xFF) / 255f,
             (off & 0xFF) / 255f), new Vector3f(0, 0, 1), distance);
         int[] found = {on >> 16 & 0xFF, on >> 8 & 0xFF, on & 0xFF};
@@ -86,6 +91,10 @@ public final class VolumetricFogClientGameTest implements FabricClientGameTest {
                 + found[channelIndex] + " where the air makes " + target + " of the clear " + Integer.toHexString(
                 off & 0xFFFFFF) + ", and the frame is " + Integer.toHexString(on & 0xFFFFFF) + ".");
         }
+    }
+
+    private static float luminance(Vector3f colour) {
+        return 0.2126f * colour.x + 0.7152f * colour.y + 0.0722f * colour.z;
     }
 
     /**
