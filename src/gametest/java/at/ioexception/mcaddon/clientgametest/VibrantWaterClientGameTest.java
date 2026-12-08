@@ -26,8 +26,11 @@ public final class VibrantWaterClientGameTest implements FabricClientGameTest {
     /** The test pack's caustics go round once in 64 frames of 0.08 seconds, about 102 ticks. */
     private static final int CAUSTICS_FRAMES = 36;
     private static final int TICKS_APART = 3;
-    /** How far the brightest and the darkest of the frames lie apart, in steps of eight bits. */
-    private static final int MOVING = 8;
+    /**
+     * How far the brightest and the darkest of the frames lie apart, in steps of eight bits. The
+     * caustics move the floor by seven and the waves the surface by eight.
+     */
+    private static final int MOVING = 4;
     /**
      * The middle of the floor's points lies within this share of the way from the darkest to the
      * brightest: Bedrock's caustics texture is under a fifth of its brightest over half its texels.

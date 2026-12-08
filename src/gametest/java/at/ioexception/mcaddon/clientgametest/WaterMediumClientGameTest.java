@@ -8,6 +8,7 @@ import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.minecraft.client.Screenshot;
+import net.minecraft.world.phys.Vec3;
 
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
@@ -29,6 +30,9 @@ public final class WaterMediumClientGameTest implements FabricClientGameTest {
     private static final int CHANNEL_TOLERANCE = 3;
     /** From the eye at the middle of its block to the wall's face. */
     private static final float DISTANCE = 3.5f;
+    /** Just over the floor of a pool fifteen blocks deep, so the floor is near enough to show through. */
+    private static final Vec3 DEEP_EYE = new Vec3(24.5, 141.6, -2.9);
+    private static final Vec3 DEEP_FLOOR = new Vec3(24.5, 141, 0.5);
 
     @Override
     public void runTest(ClientGameTestContext context) {
@@ -55,7 +59,7 @@ public final class WaterMediumClientGameTest implements FabricClientGameTest {
             context.waitTicks(20);
             int wet = centre(context, world);
             WaterFrame frame = context.computeOnClient(client -> WaterMedia.current());
-            int expected = seen(frame, dry);
+            int expected = seen(frame, dry, DISTANCE);
             Assert.that(within(wet, expected), () -> "the wall seen through the water is "
                 + Integer.toHexString(wet & 0xFFFFFF) + " where the dry wall " + Integer.toHexString(dry & 0xFFFFFF)
                 + " seen through " + DISTANCE + " blocks of it is " + Integer.toHexString(expected & 0xFFFFFF) + ".");
@@ -66,13 +70,60 @@ public final class WaterMediumClientGameTest implements FabricClientGameTest {
             int off = centre(context, world);
             Assert.that(!within(off, expected), () -> "with the option off the wall is "
                 + Integer.toHexString(off & 0xFFFFFF) + ", which the pack's water alone would make it.");
-            context.runOnClient(client -> Platform.hideHud(client, false));
+
+            deepFloor(context, world);
+            context.runOnClient(client -> {
+                VibrantVisuals.WATER.option.set(false);
+                Platform.hideHud(client, false);
+            });
         }
     }
 
-    private static int seen(WaterFrame frame, int colour) {
+    /**
+     * A sand floor fifteen blocks down in a pool open to the sky, seen from under water, is the dry
+     * floor in full daylight seen through the water, with no darkening of Java's own: Java takes a
+     * level of sky light off per block of water, and Bedrock lights the floor by the sun. The water's
+     * scattered light is that of the daylight above the pool too.
+     */
+    private static void deepFloor(ClientGameTestContext context, TestSingleplayerContext world) {
+        world.getServer().runCommand("fillbiome 16 136 -8 32 160 8 minecraft:plains");
+        world.getServer().runCommand("fill 20 139 -4 28 155 4 minecraft:stone");
+        world.getServer().runCommand("fill 21 140 -3 27 140 3 minecraft:sand");
+        world.getServer().runCommand("fill 21 141 -3 27 155 3 minecraft:air");
+        world.getServer().runCommand("tp @a 24.5 " + (DEEP_EYE.y - 1.62) + " " + DEEP_EYE.z);
+        context.waitFor(client -> client.player.getEyePosition().distanceTo(DEEP_EYE) < 1e-3);
+        context.runOnClient(client -> VibrantVisuals.WATER.option.set(true));
+        int dry = settled(context, world);
+
+        world.getServer().runCommand("fill 21 141 -3 27 155 3 minecraft:water");
+        Worlds.waitForClient(context, client -> WaterMedia.current() != null, PATIENCE,
+            () -> "the camera is under water in plains, whose water the test pack states, and no water"
+                + " medium is drawn.");
+        int wet = settled(context, world);
+        float distance = (float) DEEP_EYE.distanceTo(DEEP_FLOOR);
+        int expected = seen(context.computeOnClient(client -> WaterMedia.current()), dry, distance);
+        Assert.that(within(wet, expected), () -> "the floor fifteen blocks down is "
+            + Integer.toHexString(wet & 0xFFFFFF) + " where the floor in daylight "
+            + Integer.toHexString(dry & 0xFFFFFF) + " seen through " + distance + " blocks of water is "
+            + Integer.toHexString(expected & 0xFFFFFF) + ".");
+    }
+
+    /** The middle pixel, looking at the deep floor, once two frames half a second apart agree. */
+    private static int settled(ClientGameTestContext context, TestSingleplayerContext world) {
+        Stage.lookAt(context, DEEP_FLOOR);
+        int last = centre(context, world);
+        for (int attempt = 0; attempt < PATIENCE; attempt++) {
+            context.waitTicks(10);
+            int now = centre(context, world);
+            if (now == last) return now;
+            last = now;
+        }
+        throw new AssertionError("the deep floor's pixel never settled.");
+    }
+
+    private static int seen(WaterFrame frame, int colour, float distance) {
         float[] seen = frame.seen(new float[] {(colour >> 16 & 0xFF) / 255f, (colour >> 8 & 0xFF) / 255f,
-            (colour & 0xFF) / 255f}, DISTANCE);
+            (colour & 0xFF) / 255f}, distance);
         return Math.round(seen[0] * 255) << 16 | Math.round(seen[1] * 255) << 8 | Math.round(seen[2] * 255);
     }
 
