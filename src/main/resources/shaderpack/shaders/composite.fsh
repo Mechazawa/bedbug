@@ -47,6 +47,7 @@ uniform vec3 shadowLightPosition;
 #include "/lib/surface.glsl"
 #include "/lib/common.glsl"
 #include "/lib/sky_reflection.glsl"
+#include "/lib/water_biomes.glsl"
 #include "/lib/water.glsl"
 #include "/lib/reflections.glsl"
 #include "/lib/voxels.glsl"
@@ -57,7 +58,12 @@ in vec2 texcoord;
 layout(location = 0) out vec4 colour;
 
 const float PI = 3.14159265;
-const int AIR_STEPS = 32;
+// Bedrock's volume: 96 slices of view depth from 0.025 to 250 blocks spaced by exp(4t), the ultra
+// settings of its renderer's volumetric_fog_configuration. A pixel past the centre of the last slice
+// sees the air to there, as Volumetric.Volume.REACH.
+const int AIR_SLICES = 96;
+const float AIR_NEAR = 0.025;
+const float AIR_FAR = 250.0;
 
 float linearFog(float distance, float start, float end) {
     return clamp((distance - start) / max(end - start, 1e-4), 0.0, 1.0);
@@ -72,6 +78,10 @@ float airShare(vec4 density, float height) {
 float henyeyGreenstein(float g, float cosine) {
     float denominator = 1.0 + g * g - 2.0 * g * cosine;
     return (1.0 - g * g) / (4.0 * PI * denominator * sqrt(denominator));
+}
+
+float sliceDepth(float t) {
+    return AIR_NEAR + (AIR_FAR - AIR_NEAR) * (exp(4.0 * t) - 1.0) / (exp(4.0) - 1.0);
 }
 
 // A four by four ordered offset, so the steps of neighbouring pixels interleave.
@@ -133,7 +143,10 @@ void main() {
     float distance = depth < 1.0 ? length(player) : reach;
     vec3 towardLight = normalize(mat3(gbufferModelViewInverse) * shadowLightPosition);
     bool underwater = isEyeInWater == 1;
-    bool waterDrawn = partOn(PART_WATER) && waterStated();
+    // The water the camera is in, and a water surface gbuffers_water drew where its place has water.
+    bool cameraWater = partOn(PART_WATER) && waterStated();
+    vec4 water = texture(colortex5, texcoord);
+    bool surface = partOn(PART_WATER) && water.a > 0.5;
     bool reflecting = reflections() != REFLECTIONS_OFF;
     const float NO_LIGHT = 0.5 / 16.0;
 
@@ -151,9 +164,7 @@ void main() {
         colour.rgb = surface_encoded(surface_linear(colour.rgb) + specular);
     }
 
-    if (waterDrawn) {
-        vec4 water = texture(colortex5, texcoord);
-        bool surface = water.a > 0.5;
+    if (cameraWater || surface) {
         vec3 behindPlayer = playerPositionOf(viewPositionAt(texcoord, behindDepth));
 
         // Caustics multiply the directional light of a lit surface seen through a water surface from
@@ -175,7 +186,9 @@ void main() {
                 seen = seen * through + waterScattered() * (1.0 - through);
             } else {
                 float behind = behindDepth < 1.0 ? length(behindPlayer) : reach;
-                seen = throughWater(seen, behind - distance);
+                WaterHere here;
+                waterAt(cameraPosition + player, here);
+                seen = throughWater(seen, behind - distance, here);
                 float sunlit = partOn(PART_SUN_SHADOWS) ? airVisibility(player) : 1.0;
                 float skyLight = clamp((water.z * 16.0 - 0.5) / 15.0, 0.0, 1.0);
                 vec3 ambient;
@@ -189,15 +202,15 @@ void main() {
                     + directionalLight() * waterSunSpecular(normal, -direction, towardLight) * sunlit + ambient;
             }
         }
-        if (underwater) seen = throughWater(seen, distance);
+        if (underwater && cameraWater) seen = throughWater(seen, distance);
         colour.rgb = linearToSrgb(seen);
     }
 
-    if (depth >= 1.0 && !(waterDrawn && underwater)) return;
+    if (depth >= 1.0 && !(cameraWater && underwater)) return;
 
     float renderStart = far - clamp(far / 10.0, 4.0, 64.0);
     float renderFog = linearFog(max(length(player.xz), abs(player.y)), renderStart, far);
-    float fog = waterDrawn && underwater ? renderFog : max(linearFog(distance, fogStart, fogEnd), renderFog);
+    float fog = cameraWater && underwater ? renderFog : max(linearFog(distance, fogStart, fogEnd), renderFog);
     if (depth < 1.0) colour.rgb = mix(colour.rgb, fogColor, fog);
 
     vec4 density = airDensity();
@@ -208,17 +221,23 @@ void main() {
     vec3 albedo = airAlbedo();
     vec3 ambient = airAmbient();
     float extinction = airExtinction() * density.x;
-    float stepLength = distance / float(AIR_STEPS);
+    float viewDepth = -viewPositionAt(texcoord, depth).z;
+    float alongRay = distance / max(viewDepth, 1e-4);
+    float end = min(viewDepth, sliceDepth((float(AIR_SLICES) - 0.5) / float(AIR_SLICES)));
     float offset = stepOffset(gl_FragCoord.xy);
 
     float transmittance = 1.0;
     vec3 scattered = vec3(0.0);
-    for (int i = 0; i < AIR_STEPS; i++) {
-        vec3 point = direction * ((float(i) + offset) * stepLength);
+    float from = 0.0;
+    for (int k = 0; k < AIR_SLICES && from < end; k++) {
+        float to = min(sliceDepth((float(k) + 0.5) / float(AIR_SLICES)), end);
+        float stepLength = (to - from) * alongRay;
+        vec3 point = direction * (mix(from, to, offset) * alongRay);
         float stepTransmittance = exp(-extinction * airShare(density, cameraPosition.y + point.y) * stepLength);
         float seen = shafts ? airVisibility(point) : 1.0;
         scattered += transmittance * albedo * (directional * seen + ambient) * (1.0 - stepTransmittance);
         transmittance *= stepTransmittance;
+        from = to;
     }
     colour.rgb = colour.rgb * transmittance + scattered;
 }

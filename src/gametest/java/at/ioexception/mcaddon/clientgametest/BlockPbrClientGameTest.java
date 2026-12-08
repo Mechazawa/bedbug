@@ -1,11 +1,13 @@
 package at.ioexception.mcaddon.clientgametest;
 
+import at.ioexception.mcaddon.bedrock.pbr.SurfaceLight;
 import at.ioexception.mcaddon.client.render.VibrantVisuals;
 import at.ioexception.mcaddon.platform.Platform;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.minecraft.world.phys.Vec3;
+import org.joml.Vector3f;
 
 
 /**
@@ -46,6 +48,7 @@ public final class BlockPbrClientGameTest implements FabricClientGameTest {
             context.runOnClient(client -> VibrantVisuals.PBR.option.set(true));
             double tiltOn = VibrantShaders.luminance(shaders.pixelAt(tilt));
             int plainOn = shaders.pixelAt(plain);
+            glow(context, world, shaders);
             niche(context, world, shaders);
             world.getServer().runCommand("gamerule advance_time true");
 
@@ -59,6 +62,41 @@ public final class BlockPbrClientGameTest implements FabricClientGameTest {
                     + Integer.toHexString(plainOff & 0xFFFFFF) + " in Java's colours.");
             }
         }
+    }
+
+    /**
+     * `tp:glow` is an orange block that glows at full strength and `tp:dull` is the same orange with no
+     * emission, so what the first shows over the second is the glow alone. That is the albedo mixed
+     * toward its luminance by the whole-world lighting's desaturation of 0.15, as {@link SurfaceLight}
+     * works it out, which has a different green over red than the albedo itself.
+     */
+    private static void glow(ClientGameTestContext context, TestSingleplayerContext world, VibrantShaders shaders) {
+        world.getServer().runCommand("setblock 4 " + (Stage.FLOOR + 1) + " 2 tp:glow");
+        world.getServer().runCommand("setblock 6 " + (Stage.FLOOR + 1) + " 2 tp:dull");
+        Worlds.waitForChunks(world);
+        context.runOnClient(client -> VibrantVisuals.PBR.option.set(true));
+        Vector3f lit = linear(shaders.pixelAt(new Vec3(4.5, Stage.FLOOR + 2, 2.5)));
+        Vector3f unlit = linear(shaders.pixelAt(new Vec3(6.5, Stage.FLOOR + 2, 2.5)));
+        context.runOnClient(client -> VibrantVisuals.PBR.option.set(false));
+
+        Vector3f albedo = new Vector3f(SurfaceLight.linear(160 / 255f), SurfaceLight.linear(80 / 255f),
+            SurfaceLight.linear(20 / 255f));
+        float emissive = 254 / 255f;
+        Vector3f wanted = SurfaceLight.emission(albedo, emissive, 0.15f);
+        Vector3f plain = SurfaceLight.emission(albedo, emissive, 0);
+        Vector3f seen = lit.sub(unlit);
+        Assert.that(wanted.y / wanted.x / (plain.y / plain.x) > 1.2, () -> "a desaturation of 0.15 barely moves the"
+            + " green over red of tp:glow, which tells nothing apart.");
+        Assert.near(seen.y / seen.x / (wanted.y / wanted.x), 1, 0.1, "the green over the red that tp:glow shows"
+            + " over tp:dull under Bedbug Vibrant with PBR on, over the " + wanted.y / wanted.x + " SurfaceLight"
+            + " works out with the emissive desaturation (" + plain.y / plain.x + " with none; seen " + seen + ")");
+        Assert.near(seen.x / wanted.x, 1, 0.1, "the red that tp:glow shows over tp:dull under Bedbug Vibrant"
+            + " with PBR on (seen " + seen + ", wanted " + wanted + ")");
+    }
+
+    private static Vector3f linear(int pixel) {
+        return new Vector3f(SurfaceLight.linear((pixel >> 16 & 0xFF) / 255f),
+            SurfaceLight.linear((pixel >> 8 & 0xFF) / 255f), SurfaceLight.linear((pixel & 0xFF) / 255f));
     }
 
     private static void niche(ClientGameTestContext context, TestSingleplayerContext world, VibrantShaders shaders) {

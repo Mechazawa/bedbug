@@ -35,7 +35,8 @@ import java.util.Map;
  * is the per channel extinction no fog volume can carry, and the fog's medium decides the light the
  * water scatters, which is what a volume is. Either alone decides both.
  *
- * The water is the camera biome's, unblended. The light it scatters is white, as bright as Java's
+ * The water around a place is blended across the biomes beside it (`WaterOptics.around`), as
+ * Bedrock blends water by where it lies. The light it scatters is white, as bright as Java's
  * light at the camera: the brighter of the block light and the sky light times the sky's own
  * brightness, each over fifteen, the sky light taken above the camera's run of water
  * (`UnderwaterLight.sky`).
@@ -60,6 +61,18 @@ public final class WaterMedia {
     }
 
     /**
+     * What a frame seen from the air shows the water under a surface lit by: the light at the camera,
+     * and the reach.
+     */
+    public record Above(float light, float reach) {
+        /** The water at a place across the world as `WaterBiomes` last held it, or null for none. */
+        public WaterFrame at(double x, double z) {
+            WaterOptics optics = WaterBiomes.at(x, z);
+            return optics == null ? null : optics.lit(light, reach);
+        }
+    }
+
+    /**
      * The caustics every water draws and the image of their texture, or null where the pack names
      * none. Bedrock reads caustics for the whole world, not per biome, so they are those of the water
      * every unnamed biome takes, else of `minecraft:default_water`.
@@ -73,7 +86,7 @@ public final class WaterMedia {
     private static Body vanilla;
     private static Caustics caustics = new Caustics(WaterSettings.Caustics.DEFAULT, null);
     private static WaterFrame current;
-    private static WaterFrame fromAbove;
+    private static Above fromAbove;
 
     private WaterMedia() {
     }
@@ -129,17 +142,17 @@ public final class WaterMedia {
         return current;
     }
 
-    /** The water under the surfaces the last frame saw from the air, or null for none. */
-    public static WaterFrame fromAbove() {
+    /** How the last frame seen from the air lit the water under its surfaces, or null for none. */
+    public static Above fromAbove() {
         return fromAbove;
     }
 
     /**
-     * Works out the water of the camera's biome, which is what the camera sees through while it is
-     * under water and what it sees under a water surface while it is in air: null unless the option
-     * is on, no shader pack draws the world, the camera is in water or air and a pack states the
-     * water of its biome. The water under a surface is the camera biome's and lit by the light at
-     * the camera, as the water the camera is in is.
+     * Works out the water around the camera (`around`), which is what the camera sees through while
+     * it is under water: null unless the option is on, no shader pack draws the world, the camera is
+     * in water and a pack states the water of a biome around it. With the camera in air it keeps how
+     * the water under a surface is lit, by the light at the camera; each surface takes the water of
+     * its own place (`WaterBiomes`).
      *
      * @param reach the farthest distance the frame shows, in blocks
      * @return the water the camera is in, or null
@@ -155,34 +168,53 @@ public final class WaterMedia {
         //?}
         if (medium != FogType.WATER && medium != FogType.NONE) return null;
 
-        Seen seen = around(level, camera, partialTick, reach);
-        if (seen == null) return null;
         if (medium == FogType.NONE) {
-            fromAbove = seen.frame();
+            fromAbove = new Above(light(level, camera, partialTick), reach);
             return null;
         }
-        current = seen.frame();
+        Seen seen = around(level, camera, partialTick, reach);
+        current = seen == null ? null : seen.frame();
         return current;
     }
 
     /**
-     * The water of the camera's biome, lit by the light at the camera, whether or not the camera is
-     * in it; null where no pack states any.
+     * The water around the camera, lit by the light at the camera, whether or not the camera is in
+     * it; null where no pack states any. The water is blended across the cells around the camera
+     * (`WaterOptics.around`), each cell's biome taken at the camera's height. The waves are the
+     * camera biome's.
      */
     public static Seen around(ClientLevel level, Camera camera, float partialTick, float reach) {
         BlockPos at = camera.blockPosition();
-        Holder<Biome> biome = level.getBiome(at);
-        Volumetric.Volume volume = PlayerFog.volumetric(level, at, "water");
+        int quartY = at.getY() >> 2;
+        WaterOptics optics = WaterOptics.around(camera.position().x, camera.position().z,
+            (quartX, quartZ) -> optics(ColourGrading.biomeOf(level, quartX, quartY, quartZ)));
+        if (optics == null) return null;
+
+        Body own = of(level.getBiome(at));
+        return new Seen(optics.lit(light(level, camera, partialTick), reach),
+            own == null ? WaterSettings.Waves.DEFAULT : own.waves());
+    }
+
+    /** The brightness of the light water scatters, from nothing to full: the light at the camera. */
+    public static float light(ClientLevel level, Camera camera, float partialTick) {
+        BlockPos at = camera.blockPosition();
+        float sky = UnderwaterLight.sky(level, at)
+            * camera.attributeProbe().getValue(EnvironmentAttributes.SKY_LIGHT_FACTOR, partialTick);
+        return Math.max(level.getBrightness(LightLayer.BLOCK, at), sky) / 15f;
+    }
+
+    /**
+     * The water one biome holds as the passes read it: its own, or a fog's water medium (pushed, else
+     * the biome fog's), with its albedo dyed by the biome's water colour. Null where neither is stated.
+     */
+    static WaterOptics optics(Holder<Biome> biome) {
+        Volumetric.Volume volume = PlayerFog.volumetric(biome, "water");
         Body body = of(biome);
         if (body == null && volume == null) return null;
         body = body == null ? new Body(WaterOptics.of(volume), 0, WaterSettings.Waves.DEFAULT) : body.with(volume);
-
-        float sky = UnderwaterLight.sky(level, at)
-            * camera.attributeProbe().getValue(EnvironmentAttributes.SKY_LIGHT_FACTOR, partialTick);
-        float light = Math.max(level.getBrightness(LightLayer.BLOCK, at), sky) / 15f;
         int colour = biome.value().getWaterColor();
-        float[] dye = {linear(colour >> 16), linear(colour >> 8), linear(colour)};
-        return new Seen(body.optics().lit(light, dye, body.contribution(), reach), body.waves());
+        return body.optics().dyed(new float[] {linear(colour >> 16), linear(colour >> 8), linear(colour)},
+            body.contribution());
     }
 
     private static float linear(int channel) {

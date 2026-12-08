@@ -75,7 +75,7 @@ public final class VolumetricFogClientGameTest implements FabricClientGameTest {
 
         Assert.near(frame.eyeHeight(), Stage.FLOOR + 1 + 1.62, 1e-3, "the eye height the pass reads");
         Vector3f wanted = frame.shade(new Vector3f((off >> 16 & 0xFF) / 255f, (off >> 8 & 0xFF) / 255f,
-            (off & 0xFF) / 255f), new Vector3f(0, 0, 1), distance);
+            (off & 0xFF) / 255f), new Vector3f(0, 0, 1), distance, distance);
         int[] found = {on >> 16 & 0xFF, on >> 8 & 0xFF, on & 0xFF};
         float[] expected = {wanted.x, wanted.y, wanted.z};
         for (int channel = 0; channel < 3; channel++) {

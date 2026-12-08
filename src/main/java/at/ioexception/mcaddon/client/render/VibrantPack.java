@@ -11,6 +11,7 @@ import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
+import net.minecraft.core.BlockPos;
 import net.minecraft.resources.Identifier;
 import org.joml.Vector3f;
 
@@ -42,7 +43,7 @@ public final class VibrantPack {
     public static final int SLOTS = 64;
 
     private static final boolean IRIS = FabricLoader.getInstance().isModLoaded("iris");
-    private static final List<String> SHARED = List.of("surface.glsl", "sky_reflection.glsl");
+    private static final List<String> SHARED = List.of("surface.glsl", "sky_reflection.glsl", "water_biomes.glsl");
 
     private static Path causticsShown;
     private static int causticsFrames;
@@ -94,7 +95,9 @@ public final class VibrantPack {
      * The slots as `state.glsl` reads them: the options, the volumetric air the camera is in (its
      * density ramp, albedo, phase and extinction, nothing where there is none), the directional light
      * at π times Java's sky light and the air's ambient light, as `VolumetricFogPass` lights it, the
-     * water of the camera's biome as `WaterPass` draws it, with its waves, and the caustics.
+     * water around the camera as `WaterPass` draws it, with its waves, the caustics, and the light
+     * water scatters and the width of `WaterBiomes`' map, by which the pack takes the water of the
+     * place a surface lies.
      */
     private static FloatBuffer state(Minecraft client) {
         FloatBuffer slots = FloatBuffer.allocate(SLOTS);
@@ -111,7 +114,7 @@ public final class VibrantPack {
         //?} else {
         /*Camera camera = client.gameRenderer.getMainCamera();
         *///?}
-        Volumetric.Volume air = PlayerFog.volumetric(client.level, camera.blockPosition(), "air");
+        Volumetric.Volume air = PlayerFog.volumetric(client.level.getBiome(camera.blockPosition()), "air");
         if (air != null) {
             Volumetric.Density density = air.density();
             Vector3f albedo = air.coefficients().albedo();
@@ -125,6 +128,7 @@ public final class VibrantPack {
         }
         Vector3f ambient = VolumetricFogPass.ambient(client.level, camera, 1);
         slots.put(38, new float[] {ambient.x, ambient.y, ambient.z});
+        slots.put(43, SkyScattering.emissiveDesaturation());
 
         float reach = PlayerFog.renderDistanceBlocks();
         WaterMedia.Seen water = WaterMedia.around(client.level, camera, 1, reach);
@@ -135,6 +139,12 @@ public final class VibrantPack {
                 frame.scattered()[0], frame.scattered()[1], frame.scattered()[2], frame.volumeExtinction(), reach,
                 waves.enabled() ? 1 : 0, waves.depth(), waves.frequency(), waves.frequencyScaling(), waves.mix(),
                 waves.octaves(), waves.pull(), waves.shape(), waves.speed(), waves.speedScaling()});
+        }
+        if (VibrantVisuals.WATER.on() && shaderPackInUse()) {
+            BlockPos block = camera.blockPosition();
+            WaterBiomes.around(client.level, block.getX() >> 4, block.getZ() >> 4,
+                client.options.getEffectiveRenderDistance());
+            slots.put(41, new float[] {WaterMedia.light(client.level, camera, 1), WaterBiomes.cellsAcross()});
         }
         WaterMedia.Caustics caustics = WaterMedia.caustics();
         showCaustics(caustics.image());

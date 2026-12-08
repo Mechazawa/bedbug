@@ -53,20 +53,74 @@ public record WaterOptics(float[] extinction, float[] albedo, float volumeExtinc
         return new WaterOptics(extinction, volume.albedo, volume.volumeExtinction);
     }
 
+    /** This water with its albedo coloured by a biome's water colour `dye`, linear, `contribution` of the way. */
+    public WaterOptics dyed(float[] dye, float contribution) {
+        float[] coloured = new float[3];
+        for (int channel = 0; channel < 3; channel++) {
+            coloured[channel] = albedo[channel] * (1 + (dye[channel] - 1) * contribution);
+        }
+        return new WaterOptics(extinction, coloured, volumeExtinction);
+    }
+
     /**
      * The numbers one frame is drawn with.
      *
      * @param light the brightness of the light the water scatters, from nothing to full
-     * @param dye the biome's water colour in linear light
-     * @param contribution how much of `dye` colours the scattered light, from nothing to all
      * @param reach the farthest distance travelled in water, which is what the sky is
      */
-    public WaterFrame lit(float light, float[] dye, float contribution, float reach) {
+    public WaterFrame lit(float light, float reach) {
         float[] scattered = new float[3];
         for (int channel = 0; channel < 3; channel++) {
-            scattered[channel] = light * albedo[channel] * (1 + (dye[channel] - 1) * contribution);
+            scattered[channel] = light * albedo[channel];
         }
         return new WaterFrame(extinction.clone(), scattered, volumeExtinction, reach);
+    }
+
+    /** The water of one cell four blocks a side, by its quarter chunk position across, or null for none. */
+    @FunctionalInterface
+    public interface Cells {
+        WaterOptics at(int quartX, int quartZ);
+    }
+
+    /**
+     * The water at a place across the world, blended over the four cells around it, or null where none
+     * of them holds any.
+     *
+     * Bedrock's water shaders read the water of the four texels of a biome map around the place and
+     * mix every number linearly by how far the place lies between them, across only. Here a texel is
+     * a cell, standing at its middle. A cell holding no water is left out and the rest share its
+     * weight, since Bedrock has no biome without water.
+     */
+    public static WaterOptics around(double x, double z, Cells cells) {
+        double acrossX = x / 4 - 0.5;
+        double acrossZ = z / 4 - 0.5;
+        int baseX = (int) Math.floor(acrossX);
+        int baseZ = (int) Math.floor(acrossZ);
+        float pastX = (float) (acrossX - baseX);
+        float pastZ = (float) (acrossZ - baseZ);
+        float[] extinction = new float[3];
+        float[] albedo = new float[3];
+        float volume = 0;
+        float total = 0;
+        for (int corner = 0; corner < 4; corner++) {
+            int stepX = corner & 1;
+            int stepZ = corner >> 1;
+            float weight = (stepX == 1 ? pastX : 1 - pastX) * (stepZ == 1 ? pastZ : 1 - pastZ);
+            WaterOptics cell = weight <= 0 ? null : cells.at(baseX + stepX, baseZ + stepZ);
+            if (cell == null) continue;
+            for (int channel = 0; channel < 3; channel++) {
+                extinction[channel] += cell.extinction[channel] * weight;
+                albedo[channel] += cell.albedo[channel] * weight;
+            }
+            volume += cell.volumeExtinction * weight;
+            total += weight;
+        }
+        if (total <= 0) return null;
+        for (int channel = 0; channel < 3; channel++) {
+            extinction[channel] /= total;
+            albedo[channel] /= total;
+        }
+        return new WaterOptics(extinction, albedo, volume / total);
     }
 
     static float luminance(float[] colour) {

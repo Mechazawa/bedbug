@@ -22,7 +22,9 @@ import java.util.concurrent.atomic.AtomicInteger;
  * concrete. A layer of light blocks before the wall lights it the same in air and in water, and the
  * room shuts the sky out. The wall's pixel is read with the room dry, and again with the room full
  * of water: the second has to be the first seen through that water over three and a half blocks,
- * by the frame's own numbers. With the option off the pixel is Java's own fogged wall.
+ * by the frame's own numbers. With half the room turned into `tp:glade`, whose water is another,
+ * the water is the blend of the two by where the camera stands. With the option off the pixel is
+ * Java's own fogged wall.
  */
 public final class WaterMediumClientGameTest implements FabricClientGameTest {
     private static final int PATIENCE = 100;
@@ -63,6 +65,7 @@ public final class WaterMediumClientGameTest implements FabricClientGameTest {
             Assert.that(within(wet, expected), () -> "the wall seen through the water is "
                 + Integer.toHexString(wet & 0xFFFFFF) + " where the dry wall " + Integer.toHexString(dry & 0xFFFFFF)
                 + " seen through " + DISTANCE + " blocks of it is " + Integer.toHexString(expected & 0xFFFFFF) + ".");
+            border(context, world, frame, dry);
 
             context.runOnClient(client -> VibrantVisuals.WATER.option.set(false));
             Worlds.waitForClient(context, client -> WaterMedia.current() == null, PATIENCE,
@@ -77,6 +80,57 @@ public final class WaterMediumClientGameTest implements FabricClientGameTest {
                 Platform.hideHud(client, false);
             });
         }
+    }
+
+    /**
+     * The camera stands at x 0.5, between the cell west of x 0, whose middle is x -2, and the cell
+     * east of it, whose middle is x 2. With plains to the west and `tp:glade`, whose water is the test
+     * pack's `tp:murk`, to the east, the water the camera is in is three eighths of the plains' and
+     * five eighths of the glade's in every number, and the wall is seen through that.
+     */
+    private static void border(ClientGameTestContext context, TestSingleplayerContext world, WaterFrame plains,
+        int dry) {
+        world.getServer().runCommand("fillbiome -12 108 -12 12 136 12 tp:glade");
+        Worlds.waitForClient(context, client -> WaterMedia.current() != null
+            && WaterMedia.current().volumeExtinction() != plains.volumeExtinction(), PATIENCE,
+            () -> "the camera is under water in tp:glade and the water is still the plains'.");
+        context.waitTicks(10);
+        WaterFrame glade = context.computeOnClient(client -> WaterMedia.current());
+
+        world.getServer().runCommand("fillbiome -12 108 -12 -1 136 12 minecraft:plains");
+        Worlds.waitForClient(context, client -> WaterMedia.current() != null
+            && WaterMedia.current().volumeExtinction() != glade.volumeExtinction(), PATIENCE,
+            () -> "the plains west of the camera never reached the water it is in.");
+        context.waitTicks(10);
+        WaterFrame blended = context.computeOnClient(client -> WaterMedia.current());
+        WaterFrame expected = new WaterFrame(mix(plains.extinction(), glade.extinction()),
+            mix(plains.scattered(), glade.scattered()),
+            mix(new float[] {plains.volumeExtinction()}, new float[] {glade.volumeExtinction()})[0], plains.reach());
+        for (int channel = 0; channel < 3; channel++) {
+            Assert.near(blended.extinction()[channel], expected.extinction()[channel], 1e-3f,
+                "the extinction at the border in channel " + channel);
+            Assert.near(blended.scattered()[channel], expected.scattered()[channel], 1e-3f,
+                "the scattered light at the border in channel " + channel);
+        }
+        Assert.near(blended.volumeExtinction(), expected.volumeExtinction(), 1e-3f,
+            "the volume's extinction at the border");
+
+        int wet = centre(context, world);
+        int wanted = seen(expected, dry, DISTANCE);
+        Assert.that(within(wet, wanted), () -> "the wall seen through the water at the border is "
+            + Integer.toHexString(wet & 0xFFFFFF) + " where the blend of the two waters makes it "
+            + Integer.toHexString(wanted & 0xFFFFFF) + ".");
+        Assert.that(!within(seen(plains, dry, DISTANCE), wanted) && !within(seen(glade, dry, DISTANCE), wanted),
+            () -> "the two waters are too alike for the test to tell their blend from either.");
+        world.getServer().runCommand("fillbiome -12 108 -12 12 136 12 minecraft:plains");
+    }
+
+    private static float[] mix(float[] west, float[] east) {
+        float[] mixed = new float[west.length];
+        for (int index = 0; index < west.length; index++) {
+            mixed[index] = west[index] * 3 / 8f + east[index] * 5 / 8f;
+        }
+        return mixed;
     }
 
     /**

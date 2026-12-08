@@ -22,21 +22,46 @@ class SurfaceLightTest {
     @Test
     void litHeadOnARoughDielectricTakesTheSunAndTheAmbientLight() {
         assertGrey(0.50999865f, SurfaceLight.shade(new Vector3f(0.5f), OUT, OUT, OUT, 0, 0, 1,
-            FULL_SKY, NO_BLOCK_LIGHT));
+            FULL_SKY, NO_BLOCK_LIGHT, 0));
     }
 
     /** Lit edge on, the sun adds nothing, and 0.4 x 0.5 + 0.04 x 0.4 is left. */
     @Test
     void litEdgeOnASurfaceTakesOnlyTheAmbientLight() {
         assertGrey(0.216f, SurfaceLight.shade(new Vector3f(0.5f), OUT, OUT, new Vector3f(1, 0, 0), 0, 0, 1,
-            FULL_SKY, NO_BLOCK_LIGHT));
+            FULL_SKY, NO_BLOCK_LIGHT, 0));
     }
 
     /** A glowing texel adds its whole albedo times the emissive channel. */
     @Test
     void anEmissiveTexelAddsItsAlbedo() {
         assertGrey(0.50999865f + 0.5f, SurfaceLight.shade(new Vector3f(0.5f), OUT, OUT, OUT, 0, 1, 1,
-            FULL_SKY, NO_BLOCK_LIGHT));
+            FULL_SKY, NO_BLOCK_LIGHT, 0));
+    }
+
+    /**
+     * The glow mixes the albedo toward its Rec. 709 luminance by the desaturation before it is
+     * weighed by the emissive channel. For (0.8, 0.2, 0) the luminance is 0.17008 + 0.14304 =
+     * 0.31312, so at 0.5 the glow is (0.55656, 0.25656, 0.15656), and at an emissive of 0.5 half of that.
+     */
+    @Test
+    void anEmissiveTexelsGlowIsDesaturatedTowardItsLuminance() {
+        Vector3f glow = SurfaceLight.emission(new Vector3f(0.8f, 0.2f, 0), 0.5f, 0.5f);
+        assertEquals(0.27828f, glow.x, DELTA);
+        assertEquals(0.12828f, glow.y, DELTA);
+        assertEquals(0.07828f, glow.z, DELTA);
+        Vector3f unchanged = SurfaceLight.emission(new Vector3f(0.8f, 0.2f, 0), 0.5f, 0);
+        assertEquals(0.4f, unchanged.x, DELTA);
+        assertEquals(0, unchanged.z, DELTA);
+    }
+
+    @Test
+    void theDesaturationReachesTheShadedLight() {
+        Vector3f albedo = new Vector3f(0.8f, 0.2f, 0);
+        Vector3f plain = SurfaceLight.shade(albedo, OUT, OUT, OUT, 0, 1, 1, FULL_SKY, NO_BLOCK_LIGHT, 0);
+        Vector3f grey = SurfaceLight.shade(albedo, OUT, OUT, OUT, 0, 1, 1, FULL_SKY, NO_BLOCK_LIGHT, 0.5f);
+        assertEquals(plain.x - 0.8f + 0.55656f, grey.x, DELTA);
+        assertEquals(plain.z - 0f + 0.15656f, grey.z, DELTA);
     }
 
     /**
@@ -46,7 +71,7 @@ class SurfaceLightTest {
     @Test
     void aMetalReflectsInItsOwnColour() {
         Vector3f lit = SurfaceLight.shade(new Vector3f(1, 0.5f, 0), OUT, OUT, OUT, 1, 0, 1,
-            FULL_SKY, NO_BLOCK_LIGHT);
+            FULL_SKY, NO_BLOCK_LIGHT, 0);
         assertEquals(0.54996625f, lit.x, DELTA);
         assertEquals(0.27498313f, lit.y, DELTA);
         assertEquals(0, lit.z, DELTA);
@@ -59,7 +84,7 @@ class SurfaceLightTest {
     @Test
     void blockLightBrighterThanTheSkysShareIsTheAmbientLight() {
         assertGrey(0.41699933f, SurfaceLight.shade(new Vector3f(0.5f), OUT, OUT, OUT, 0, 0, 1,
-            new Vector3f(0.5f), new Vector3f(0.5f)));
+            new Vector3f(0.5f), new Vector3f(0.5f), 0));
     }
 
     @Test

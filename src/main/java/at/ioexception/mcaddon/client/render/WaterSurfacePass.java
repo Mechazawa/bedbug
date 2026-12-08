@@ -2,7 +2,6 @@ package at.ioexception.mcaddon.client.render;
 
 import at.ioexception.mcaddon.McAddon;
 import at.ioexception.mcaddon.bedrock.pbr.SurfaceLight;
-import at.ioexception.mcaddon.bedrock.water.WaterFrame;
 import com.mojang.blaze3d.pipeline.RenderTarget;
 //? if >=26.3 {
 /*import com.mojang.renderpearl.api.buffers.GpuBuffer;
@@ -51,8 +50,9 @@ import java.nio.ByteBuffer;
  * nearest translucent surface is known apart from the main depth, and before Java lays the
  * translucent layer over the main target. Up to 26.2 that depth is the translucent target's own;
  * on 26.3 it is the nearest bound order independent transparency keeps. A pixel whose translucent
- * surface is the top of a run of water (`WaterTops`) is seen through that water over the distance
- * from the surface to what the main target shows behind it, and fogged as Java fogs the surface.
+ * surface is the top of a run of water (`WaterTops`) is seen through the water of its own place
+ * (`WaterBiomes`) over the distance from the surface to what the main target shows behind it, and
+ * fogged as Java fogs the surface.
  *
  * Where the translucent layer is a target of its own, up to 26.2, the pass also draws the surface
  * as Bedrock's: what lies under it comes through by Bedrock's transmittance, and the surface reflects
@@ -62,7 +62,7 @@ import java.nio.ByteBuffer;
 public final class WaterSurfacePass {
     private static final String LABEL = "mcaddon water surface";
     /** Two matrices and the rows of four after them, in the std140 layout `water_surface.glsl` declares. */
-    private static final int BYTES = 2 * 16 * Float.BYTES + WaterFrame.BYTES + 7 * 4 * Float.BYTES;
+    private static final int BYTES = 2 * 16 * Float.BYTES + 9 * 4 * Float.BYTES;
 
     private static final Matrix4f PROJECTION = new Matrix4f();
     private static RenderPipeline pipeline;
@@ -80,14 +80,14 @@ public final class WaterSurfacePass {
         //? if >=26.3 {
         /*pipeline = Platform.screenPipeline(McAddon.id("pipeline/water_surface"),
             McAddon.id("post/water_surface_spirv"), "WaterSurface", "InSampler", "DepthSampler",
-            "SurfaceDepthSampler", "TopsSampler");
+            "SurfaceDepthSampler", "TopsSampler", "BiomesSampler", "WaterSampler");
         *///?} else {
         pipeline = net.minecraft.client.renderer.RenderPipelines.register(Platform.screenPipeline(
             McAddon.id("pipeline/water_surface"), McAddon.id("post/water_surface"), "WaterSurface", "InSampler",
-            "DepthSampler", "SurfaceDepthSampler", "TopsSampler"));
+            "DepthSampler", "SurfaceDepthSampler", "TopsSampler", "BiomesSampler", "WaterSampler"));
         clearing = net.minecraft.client.renderer.RenderPipelines.register(Platform.screenPipeline(
             McAddon.id("pipeline/water_surface_clear"), McAddon.id("post/water_surface_clear"), "WaterSurface",
-            "InSampler", "DepthSampler", "SurfaceDepthSampler", "TopsSampler"));
+            "InSampler", "DepthSampler", "SurfaceDepthSampler", "TopsSampler", "BiomesSampler", "WaterSampler"));
         //?}
     }
 
@@ -111,13 +111,14 @@ public final class WaterSurfacePass {
      */
     public static void draw(RenderTarget main, GpuTextureView surface, int channel, CameraRenderState camera,
         @Nullable GpuTextureView translucent) {
-        WaterFrame frame = WaterMedia.fromAbove();
+        WaterMedia.Above water = WaterMedia.fromAbove();
         Minecraft client = Minecraft.getInstance();
-        if (frame == null || client.level == null || fog == null) return;
+        if (water == null || client.level == null || fog == null) return;
 
         int radius = client.options.getEffectiveRenderDistance();
         int width = (2 * radius + 1) * 16;
         BlockPos block = BlockPos.containing(camera.pos);
+        if (!WaterBiomes.around(client.level, block.getX() >> 4, block.getZ() >> 4, radius)) return;
         GpuTextureView tops = WaterTops.around(client.level, block.getX() >> 4, block.getZ() >> 4, radius);
 
         Camera view = Platform.mainCamera(client);
@@ -150,7 +151,8 @@ public final class WaterSurfacePass {
             ByteBuffer buffer = stack.malloc(BYTES);
             new Matrix4f(PROJECTION).invert().get(buffer);
             buffer.position(16 * Float.BYTES);
-            frame.write(buffer, Platform.depthZeroToOne());
+            buffer.putFloat(water.light()).putFloat(water.reach()).putFloat(WaterBiomes.cellsAcross()).putFloat(0);
+            buffer.putFloat(Platform.depthZeroToOne() ? 1 : 0).putFloat(0).putFloat(0).putFloat(0);
             new Matrix4f(camera.viewRotationMatrix).invert().get(buffer.position(), buffer);
             buffer.position(buffer.position() + 16 * Float.BYTES);
             buffer.putFloat((float) (camera.pos.x - block.getX())).putFloat((float) camera.pos.y)
@@ -187,13 +189,21 @@ public final class WaterSurfacePass {
             pass.setUniform("DepthSampler", main.getDepthTextureView(), nearest);
             pass.setUniform("SurfaceDepthSampler", surface, nearest);
             pass.setUniform("TopsSampler", tops, nearest);
+            pass.setUniform("BiomesSampler", made(WaterBiomes.MAP), nearest);
+            pass.setUniform("WaterSampler", made(WaterBiomes.TABLE), nearest);
             *///?} else {
             pass.bindTexture("InSampler", copyView, nearest);
             pass.bindTexture("DepthSampler", main.getDepthTextureView(), nearest);
             pass.bindTexture("SurfaceDepthSampler", surface, nearest);
             pass.bindTexture("TopsSampler", tops, nearest);
+            pass.bindTexture("BiomesSampler", made(WaterBiomes.MAP), nearest);
+            pass.bindTexture("WaterSampler", made(WaterBiomes.TABLE), nearest);
             //?}
             Platform.drawScreenTriangle(pass);
         }
+    }
+
+    private static GpuTextureView made(net.minecraft.resources.Identifier id) {
+        return Minecraft.getInstance().getTextureManager().getTexture(id).getTextureView();
     }
 }

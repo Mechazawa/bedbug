@@ -113,11 +113,27 @@ class VolumetricTest {
     @Test
     void aSurfaceIsDimmedByThePathAndLitByWhatItScatters() throws IOException {
         Volumetric.Volume air = read(AIR).volumetric().volume("air");
-        Vector3f seen = air.shade(new Vector3f(0.4f), 122.62f, 0, 29.5f, 0, new Vector3f((float) Math.PI),
+        Vector3f seen = air.shade(new Vector3f(0.4f), 122.62f, 0, 29.5f, 29.5f, 0, new Vector3f((float) Math.PI),
             new Vector3f(0.5f, 0.6f, 0.8f));
         assertEquals(0.590691f, seen.x, TOLERANCE);
         assertEquals(0.420279f, seen.y, TOLERANCE);
         assertEquals(0.335072f, seen.z, TOLERANCE);
+    }
+
+    /**
+     * At height 190 the air is a tenth as dense, so its extinction is 0.0033530 a block. A wall 400
+     * blocks off along the view axis sees the air only to the centre of Bedrock's last depth slice,
+     * 0.025 + 249.975 (e^(4 * 95.5 / 96) - 1) / (e^4 - 1) = 244.7499 blocks, which keeps
+     * e^-0.820647 = 0.440147 of it: red is 0.4 * 0.440147 + 1.192962 * 0.559853 = 0.843942. A ray 500
+     * blocks long to a wall 400 deep is cut in the same proportion, to 305.9374 blocks.
+     */
+    @Test
+    void theAirEndsAtTheLastDepthSliceOfBedrocksVolume() throws IOException {
+        Volumetric.Volume air = read(AIR).volumetric().volume("air");
+        Vector3f straight = air.shade(new Vector3f(0.4f), 190, 0, 400, 400, 0, new Vector3f(), new Vector3f(1));
+        assertEquals(0.843942f, straight.x, TOLERANCE);
+        Vector3f slanted = air.shade(new Vector3f(0.4f), 190, 0, 500, 400, 0, new Vector3f(), new Vector3f(1));
+        assertEquals(0.908680f, slanted.x, TOLERANCE);
     }
 
     private FogDefinition read(String json) throws IOException {

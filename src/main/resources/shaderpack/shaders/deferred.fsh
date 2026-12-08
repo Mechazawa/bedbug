@@ -74,7 +74,7 @@ void main() {
     // The ambient light keeps Java's shade of the face, so a pixel no sun reaches keeps Java's colour.
     vec3 ambientLight = max(sky * SURFACE_AMBIENT, block);
     float shade = pow(javaShade(mat3(gbufferModelViewInverse) * face), 2.2);
-    vec3 lit = direct + linearAlbedo * (1.0 - mer.r) * ambientLight * shade + linearAlbedo * mer.g;
+    vec3 lit = direct + linearAlbedo * (1.0 - mer.r) * ambientLight * shade + surface_emission(linearAlbedo, mer.g, emissiveDesaturation());
     // Bedrock reflects the sky by skyReflectionWeight, and a metal at least its block light. The
     // composite pass does that from the sky probe and the screen while reflections are on.
     if (reflections() == REFLECTIONS_OFF) {
