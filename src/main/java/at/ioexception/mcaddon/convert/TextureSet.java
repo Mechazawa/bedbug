@@ -210,7 +210,9 @@ public record TextureSet(String colour, String normal, String heightmap, String 
      *
      * labPBR reads green above 229 as a metal and below it as a dielectric's reflectance, and reads
      * an alpha of 255 as "not emissive" rather than as the brightest possible, so neither channel is
-     * a straight copy of what Bedrock stores.
+     * a straight copy of what Bedrock stores. Only a whole metal is written as one: Bedrock lights a
+     * texel of metalness 0.52 half as a metal, and Bedbug Vibrant reads any other green back as that
+     * share.
      */
     private static BufferedImage specular(BufferedImage base, BufferedImage map) {
         BufferedImage result = new BufferedImage(base.getWidth(), base.getHeight(),
@@ -226,7 +228,7 @@ public record TextureSet(String colour, String normal, String heightmap, String 
                 int subsurface = scatters ? packed >>> 24 : 0;
 
                 int smoothness = (int) Math.round(255 * (1 - Math.sqrt(roughness / 255.0)));
-                int reflectance = metalness >= 128 ? 255 : Math.max(10, metalness * 229 / 255);
+                int reflectance = metalness == 255 ? 255 : Math.max(10, metalness * 229 / 255);
                 int scattering = subsurface == 0 ? 0 : 65 + subsurface * 190 / 255;
                 int emission = emissive == 0 ? 255 : Math.min(254, emissive);
                 result.setRGB(x, y,

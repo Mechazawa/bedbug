@@ -5590,8 +5590,10 @@ Decided where Mojang publishes nothing, read against `DeferredShading`, `Populat
 - **PBR** reads Iris's `normals` and `specular` samplers, which Iris fills from Bedbug's `_n` and `_s`
   sidecars for the block atlas and for an entity texture. `_s` is decoded back into Bedrock's terms
   (`roughness = (1 - smoothness)^2`, a reflectance of 230 or more a metal, 10 or less none, any
-  other `reflectance / 229`, an emission of 255 none), so a metalness under a half comes back
-  quantised and one at or over a half as a whole metal, which is what the labPBR form keeps. A
+  other `reflectance / 229`, an emission of 255 none), so a metalness comes back quantised to 229
+  steps and only a metalness of 255 as a whole metal. Mojang's copper writes 0.52 in a quarter of
+  its texels, which Bedrock lights half as a metal; read as a whole metal they took no diffuse light
+  and showed as dark specks. A
   texture with no sidecar gets Iris's defaults, which decode to a flat rough dielectric, the same
   surface Sun Shadows lights. A heightmap in the block atlas reads the next sprite's height at a
   sprite's border. PBR on alone lights by the maps with no shadow.
@@ -5642,11 +5644,15 @@ line references. `block.properties` gives water the id 10001, `gbuffers_water` w
 `DeferredIndirectSpecular`, `ScreenSpaceReflections` and `SpecularConvolution`; Bedrock does draw
 screen space reflections under Vibrant Visuals (`SSRRayMarch`, `SSRRayMarchHZB`, `SSRFillGaps` and
 `SSRGetReflectedColor` in veka0/mcbe-shader-codebase), over image based lighting from a probe of the
-sky. `scratchpad/vibrant-iris/spec-reflections.md` of the main checkout holds the reading. With a
-choice other than Off, `deferred` leaves the reflection out of a lit pixel and `composite` adds `mix(probe, screen, confidence) (F0 A + B)` (`lib/reflections.glsl`),
-for a lit pixel and for the water surface (F0 0.02, the water's roughness). Off reflects in
-`deferred` the sky's ambient light by the same weight in place of the probe, and a metal at least its
-block light, and water reflects Java's sky colour by Schlick's term. A surface no sky reaches
+sky. `scratchpad/vibrant-iris/spec-reflections.md` of the main checkout holds the reading.
+`deferred` leaves the reflection out of a lit pixel and `composite` adds `mix(probe, screen,
+confidence) (F0 A + B)` (`lib/reflections.glsl`), for a lit pixel and, with a choice other than Off,
+for the water surface (F0 0.02, the water's roughness). Off leaves out the screen and the voxel
+trace only, since Bedrock's image based lighting runs with its screen space reflections off, so a
+metal reflects the same probe under every choice. Off has water reflect Java's sky colour by
+Schlick's term. A metal under a roof, at sky light 12 or less with no block light, reflects nothing
+and is near black, as in Bedrock, whose only other light there is its lighting file's ambient
+floor of 0.02 lux against a sun of 100. A surface no sky reaches
 reflects no sky: a smooth stone in a closed room near a lamp once turned white at a grazing angle.
 The numbers are Bedrock's ultra settings in its renderer's `reflection_configuration.pc.ultra.json`
 and `deferred_renderer.json` where they state one; the rest is decided here:
