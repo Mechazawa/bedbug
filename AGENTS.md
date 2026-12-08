@@ -5159,11 +5159,50 @@ Decided where Mojang publishes nothing:
   biome's water colour in linear light: a dye in the water, as Mojang's page describes it.
 - **Java's water fog** is moved out to the render distance while the pass draws, so the extinction
   alone dims the view, and Java's fog still hides the edge of the world.
-- **Only the camera under water.** Seen from above, Java has already blended its water surface over
+- **Water seen from above needs Fabulous graphics.** Without them Java blends its water surface over
   the floor in the same colour target, so the floor cannot be dimmed alone, and 26.3 and 26.4 draw
-  the opaque and translucent layers in one open render pass (with improved transparency off), where
-  no pass of this mod can run between them. With improved transparency on, the water surface writes
-  no depth, so the view up through it counts as water to the render distance.
+  the opaque and translucent layers in one open render pass. With improved transparency on, the water
+  surface writes no main depth, so from under water the view up through it counts as water to the
+  render distance.
+
+`client/render/WaterSurfacePass` draws the water under a surface seen from the air, with the option
+and Fabulous graphics on, while the camera's `FogType` is `NONE` (`WaterMedia.fromAbove`, the camera
+biome's water lit by the light at the camera, as under water). It runs where the opaque layer is in
+the main target and the nearest translucent depth is known apart from it, before Java lays the
+translucent layer over the main target: up to 26.2 a frame pass of its own after `addMainPass`
+reading the translucent target's depth (`LevelRendererWaterMixin`), on 26.3 inside `executeOit`
+before the composite, reading the depth bounds target's third channel (the nearest bound's device
+depth). 26.4 runs the whole order independent transparency, composite included, as subpasses of one
+render pass with the depth bounds kept only inside it, so nothing is drawn there and the test asserts
+Java's floor. The projection is the one `GameRendererWaterMixin` sees before `LevelRenderer.render`,
+bobbing included. Sodium draws translucent terrain into the same target on 26.2
+(`TerrainRenderPass.getTarget`), and the client test passes with it installed. Iris turns
+improved transparency off on every reload while its shaders are enabled, a pack chosen or not
+(`MixinDisableFabulousGraphics`), so a client test turns Fabulous graphics on through
+`Worlds.fabulous`, which disables Iris's shaders first.
+
+`WaterSurfaceClientGameTest` reads a pool's floor dry and flooded, orange and black, which gives the
+share of the floor Java's surface lets through and the surface's own colour, and asserts the floor
+with the option on against `WaterFrame.seen` under the same surface. It freezes the tick while it
+reads the water, because the water texture's animation moves the surface's colour.
+
+Decided where Mojang publishes nothing, or where Java has no counterpart:
+
+- **Which translucent pixels are water** (`WaterTops`). The translucent target holds glass, ice,
+  slime and honey as well, and nothing in it says which block drew a pixel. A pixel counts as water
+  when its nearest translucent surface, a hundredth of a block past it along the ray, lies in the
+  top block of one of the two highest runs of water in its column. `WaterTops` keeps those two
+  heights per column in a texture as many chunks across as the render distance spans, addressed by
+  world position modulo that width, read again when a chunk loads (`ClientChunkEvents.CHUNK_LOAD`),
+  when a block in it changes (`ClientLevelWaterMixin`) and when it comes into reach. A lake under a
+  third run of water, glass laid over water, and a waterfall's lower blocks are not water from
+  above. Under a run of water the medium reaches whatever the main target shows, so a ray that
+  leaves the water through its side still counts water to the floor.
+- **The distance** is from the surface to the point the main depth shows, at most the render
+  distance. The scattered light and the extinction are those of `WaterFrame`, as under water.
+- **What is dimmed** is the main target only. Dropped items, particles and weather are in targets of
+  their own up to 26.2 and in the translucent layer on 26.3, so they are not dimmed under the surface,
+  and a particle or a rain drop nearer than the water hides the surface in its pixel.
 - Waves stay reported (image based surface normals Java's water shader has no input for), and so do
   caustics (projected onto the surfaces the sun reaches, which needs a sun shadow map Java has not
   got, and the default texture is Mojang's).
