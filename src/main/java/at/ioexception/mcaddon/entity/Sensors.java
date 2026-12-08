@@ -92,6 +92,9 @@ public final class Sensors {
      * keeps the count across a save and counts only while the entity is loaded.
      */
     private int dryTicks;
+    /** The `minecraft:damage_sensor` body `damageTriggers` was read from, compared by identity. */
+    private JsonObject damageSensor;
+    private List<DamageTrigger> damageTriggers = List.of();
 
     Sensors(AddonEntity owner) {
         this.owner = owner;
@@ -132,6 +135,65 @@ public final class Sensors {
         Json.list(saved, "spent").forEach(key -> spent.add(key.getAsString()));
         timerDue = saved.has("timer_due") ? saved.get("timer_due").getAsLong() : -1;
         dryTicks = saved.has("dry_ticks") ? saved.get("dry_ticks").getAsInt() : 0;
+    }
+
+    /**
+     * `minecraft:damage_sensor` is how a pack reacts to its entity being hurt, and false when a
+     * matching trigger says the blow does not land.
+     *
+     * A trigger's filters run with the damage's source as the other party, so a pack can tell a fall
+     * from a player's sword without the damage itself carrying that meaning. A pack makes its entity
+     * immune to one kind of harm this way without making it immune to everything.
+     */
+    public boolean letsDamageLand(net.minecraft.world.damagesource.DamageSource source, float amount) {
+        AddonState state = ServerHooks.state();
+        if (owner.definition() == null || state == null) return true;
+
+        JsonObject sensor = owner.components().live("minecraft:damage_sensor");
+        if (sensor == null) return true;
+        if (sensor != damageSensor) {
+            damageSensor = sensor;
+            damageTriggers = damageTriggers(sensor);
+        }
+
+        Filter.Context context = new Filter.Context(owner,
+            source.getEntity() == null ? owner : source.getEntity(), null, state, source, amount);
+        boolean lands = true;
+        for (DamageTrigger trigger : damageTriggers) {
+            if (!trigger.cause().matches(source) || !trigger.filter().matches(context)) continue;
+
+            lands &= trigger.dealsDamage();
+            if (trigger.event() != null) EntityEvents.trigger(owner, trigger.event(), source.getEntity(), state);
+        }
+        return lands;
+    }
+
+    /** One trigger of a damage sensor, read once for each body the component comes with. */
+    private record DamageTrigger(DamageCause cause, Filter filter, String event, boolean dealsDamage) {
+    }
+
+    /** A trigger naming a cause that is not Bedrock's is left out, as it would never match. */
+    private static List<DamageTrigger> damageTriggers(JsonObject sensor) {
+        return Json.list(sensor, "triggers").stream()
+            .filter(JsonElement::isJsonObject)
+            .map(JsonElement::getAsJsonObject)
+            .map(trigger -> {
+                DamageCause cause = DamageCause.named(Json.text(trigger, "cause", "all"));
+                JsonObject onDamage = trigger.getAsJsonObject("on_damage");
+                return cause == null ? null : new DamageTrigger(cause,
+                    Filter.parse(onDamage == null ? null : onDamage.get("filters")),
+                    onDamage == null ? null : Json.text(onDamage, "event", null),
+                    !trigger.has("deals_damage") || dealsDamage(trigger.get("deals_damage")));
+            })
+            .filter(java.util.Objects::nonNull)
+            .toList();
+    }
+
+    /** Bedrock writes this as a boolean, or as one of `yes`, `no` and `no_but_side_effects`. */
+    private static boolean dealsDamage(JsonElement value) {
+        if (!value.isJsonPrimitive()) return true;
+        if (value.getAsJsonPrimitive().isBoolean()) return value.getAsBoolean();
+        return !value.getAsString().startsWith("no");
     }
 
     /**
