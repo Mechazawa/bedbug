@@ -5207,7 +5207,9 @@ Decided where Mojang publishes nothing, or where Java has no counterpart:
   when its nearest translucent surface, a hundredth of a block past it along the ray, lies in the
   top block of one of the two highest runs of water in its column. `WaterTops` keeps those two
   heights per column in a texture as many chunks across as the render distance spans, addressed by
-  world position modulo that width, read again when a chunk loads (`ClientChunkEvents.CHUNK_LOAD`),
+  world position modulo that width (the shader wraps with the float `mod`, because GLSL leaves `%`
+  of a negative integer undefined and NVIDIA read the wrong texel for a column that wraps below
+  zero), read again when a chunk loads (`ClientChunkEvents.CHUNK_LOAD`),
   when a block in it changes (`ClientLevelWaterMixin`) and when it comes into reach. A lake under a
   third run of water, glass laid over water, and a waterfall's lower blocks are not water from
   above. Under a run of water the medium reaches whatever the main target shows, so a ray that
