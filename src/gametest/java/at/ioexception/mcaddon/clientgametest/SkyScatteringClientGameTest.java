@@ -1,6 +1,7 @@
 package at.ioexception.mcaddon.clientgametest;
 
 import at.ioexception.mcaddon.bedrock.AtmosphereDefinition;
+import at.ioexception.mcaddon.client.render.SkyScattering;
 import at.ioexception.mcaddon.client.render.VibrantVisuals;
 import at.ioexception.mcaddon.platform.Platform;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
@@ -26,7 +27,8 @@ import java.util.concurrent.atomic.AtomicInteger;
  * the horizon to the north and south at plus and minus sin 12, so the rayleigh phase is
  * `(1 + cos^2 12) / 2`, 0.97839, of its peak overhead and `(1 + sin^2 12) / 2`, 0.52161, across.
  * Exposed by the log average of the sky straight up and at the four horizons, that is sRGB
- * (104, 164, 241) overhead and (128, 154, 193) across. `tp:glade` names `tp:glade_atmospherics` and
+ * (104, 164, 241) overhead and (128, 154, 193) at the southern horizon the camera starts facing, which
+ * is the fog colour. `tp:glade` names `tp:glade_atmospherics` and
  * `tp:glade_lighting`, whose orbit is not tilted, so its noon sky overhead is (115, 169, 231).
  *
  * Bedrock's own noon sky stands at a luminance of 0.33 on its screen, and its sky over a sun low in
@@ -35,6 +37,13 @@ import java.util.concurrent.atomic.AtomicInteger;
  *
  * Early in the morning the sky straight up is read off the frame, with the option on and off, and
  * has to be the sky colour the camera reads in each case.
+ *
+ * The frame draws the scattering in every direction it looks. At noon the sky twelve degrees over
+ * the northern horizon has to be the scattering's own colour there, a clear blue: Bedrock keeps its
+ * low sky over the hills at (150, 169, 224), a blue at least 60 over the red, where Java's sky disc
+ * fogs everything that low to its one fog colour. Over the low sun at 11000 the sky two degrees up,
+ * fifteen degrees round from the sun, has to be the scattering's mie glow there, and warmer than the
+ * same height on the far side. The test pack's mie lobe ends about eight degrees up.
  */
 public final class SkyScatteringClientGameTest implements FabricClientGameTest {
     private static final int PATIENCE = 100;
@@ -58,7 +67,7 @@ public final class SkyScatteringClientGameTest implements FabricClientGameTest {
 
             int javaFog = attribute(context, EnvironmentAttributes.FOG_COLOR);
             context.runOnClient(client -> VibrantVisuals.SKY_SCATTERING.option.set(true));
-            waitFor(context, EnvironmentAttributes.FOG_COLOR, 0x809ac1, "the horizon across the noon sun");
+            waitFor(context, EnvironmentAttributes.FOG_COLOR, 0x809ac1, "the southern horizon at noon");
             waitFor(context, EnvironmentAttributes.SKY_COLOR, 0x68a4f1, "the zenith at noon");
             Assert.that(!near(javaFog, 0x809ac1), () -> "Java's own fog colour "
                 + Integer.toHexString(javaFog) + " is already the scattered horizon.");
@@ -67,8 +76,31 @@ public final class SkyScatteringClientGameTest implements FabricClientGameTest {
                 && (noon & 0xFF) > (noon >> 8 & 0xFF) && (noon >> 8 & 0xFF) > (noon >> 16 & 0xFF),
                 () -> "the noon zenith " + Integer.toHexString(noon) + " is not a blue as bright as Bedrock's.");
 
+            Vec3 eye = context.computeOnClient(client -> client.player.getEyePosition());
+            float[] north = direction(180, 12);
+            Stage.lookAt(context, eye.add(new Vec3(north[0], north[1], north[2]).scale(50)));
+            context.waitTicks(3);
+            int lowSky = centre(context);
+            int lowScattered = context.computeOnClient(client -> scattered(client, north));
+            Assert.that(near(lowSky, lowScattered), () -> "the noon sky twelve degrees over the north is drawn "
+                + Integer.toHexString(lowSky & 0xFFFFFF) + " where the scattering paints "
+                + Integer.toHexString(lowScattered) + ".");
+            Assert.that((lowSky & 0xFF) - (lowSky >> 16 & 0xFF) >= 60, () -> "the noon sky twelve degrees over the "
+                + "north is " + Integer.toHexString(lowSky & 0xFFFFFF) + ", greyer than Bedrock's low sky.");
+
             world.getServer().runCommand("time set 11000");
             context.waitTicks(3);
+            float[] sunward = direction(105, 2);
+            float[] away = direction(-75, 2);
+            int glowPixel = look(context, eye, sunward);
+            int glowScattered = context.computeOnClient(client -> scattered(client, sunward));
+            int awayPixel = look(context, eye, away);
+            Assert.that(near(glowPixel, glowScattered), () -> "the sky two degrees up toward the low sun is drawn "
+                + Integer.toHexString(glowPixel & 0xFFFFFF) + " where the scattering paints "
+                + Integer.toHexString(glowScattered) + ".");
+            Assert.that(warmth(glowPixel) - warmth(awayPixel) >= 5, () -> "the sky two degrees up toward the low "
+                + "sun is " + Integer.toHexString(glowPixel & 0xFFFFFF) + " and away from it "
+                + Integer.toHexString(awayPixel & 0xFFFFFF) + ": the sun has no glow around it.");
             int lowZenith = attribute(context, EnvironmentAttributes.SKY_COLOR);
             int glow = attribute(context, EnvironmentAttributes.SUNRISE_SUNSET_COLOR);
             Assert.that(luminance(lowZenith) >= 0.07f, () -> "the sky over a low sun is "
@@ -82,7 +114,6 @@ public final class SkyScatteringClientGameTest implements FabricClientGameTest {
                 .add(new Vec3(0.001, 50, 0)));
             context.waitTicks(3);
             int scatteredSky = attribute(context, EnvironmentAttributes.SKY_COLOR);
-            int scatteredOverhead = context.computeOnClient(client -> overhead(client, scatteredSky));
             int scatteredPixel = centre(context);
             context.runOnClient(client -> VibrantVisuals.SKY_SCATTERING.option.set(false));
             context.waitTicks(3);
@@ -91,9 +122,9 @@ public final class SkyScatteringClientGameTest implements FabricClientGameTest {
             int javaPixel = centre(context);
             Assert.that(!near(javaSky, scatteredSky), () -> "the morning sky is "
                 + Integer.toHexString(scatteredSky) + " with the option on and off.");
-            Assert.that(near(scatteredPixel, scatteredOverhead), () -> "the sky overhead is drawn "
+            Assert.that(near(scatteredPixel, scatteredSky), () -> "the sky overhead is drawn "
                 + Integer.toHexString(scatteredPixel) + " where the scattering paints "
-                + Integer.toHexString(scatteredSky) + ", fogged to " + Integer.toHexString(scatteredOverhead) + ".");
+                + Integer.toHexString(scatteredSky) + ".");
             Assert.that(near(javaPixel, javaOverhead), () -> "with the option off the sky overhead is drawn "
                 + Integer.toHexString(javaPixel) + " where Java's sky colour is " + Integer.toHexString(javaSky)
                 + ", fogged to " + Integer.toHexString(javaOverhead) + ".");
@@ -150,6 +181,37 @@ public final class SkyScatteringClientGameTest implements FabricClientGameTest {
             drawn |= Math.round((own + (fogged[channel] - own) * share) * 255) << (16 - channel * 8);
         }
         return drawn;
+    }
+
+    /**
+     * The way to look in, of length one.
+     *
+     * @param bearing degrees from the south toward the west, as Java turns a camera's yaw
+     * @param elevation degrees over the horizon
+     */
+    private static float[] direction(float bearing, float elevation) {
+        double yaw = Math.toRadians(bearing);
+        double pitch = Math.toRadians(elevation);
+        return new float[] {(float) (-Math.sin(yaw) * Math.cos(pitch)), (float) Math.sin(pitch),
+            (float) (Math.cos(yaw) * Math.cos(pitch))};
+    }
+
+    private static int look(ClientGameTestContext context, Vec3 eye, float[] direction) {
+        Stage.lookAt(context, eye.add(new Vec3(direction[0], direction[1], direction[2]).scale(50)));
+        context.waitTicks(3);
+        return centre(context);
+    }
+
+    /** The colour the scattering paints in one direction around the camera, as sRGB. */
+    private static int scattered(Minecraft client, float[] direction) {
+        SkyScattering.Around around = SkyScattering.around(client.level, Worlds.camera(client), 0);
+        float[] shown = AtmosphereDefinition.displayed(around.sky().scatter(direction).total(), around.exposure());
+        return Math.round(shown[0] * 255) << 16 | Math.round(shown[1] * 255) << 8 | Math.round(shown[2] * 255);
+    }
+
+    /** How much redder than blue an sRGB colour is. */
+    private static int warmth(int colour) {
+        return (colour >> 16 & 0xFF) - (colour & 0xFF);
     }
 
     /** The linear luminance of an sRGB colour. */

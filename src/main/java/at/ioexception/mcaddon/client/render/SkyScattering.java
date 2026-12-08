@@ -6,6 +6,8 @@ import at.ioexception.mcaddon.bedrock.LightingDefinition;
 import at.ioexception.mcaddon.convert.ConvertedPack;
 import at.ioexception.mcaddon.platform.Platform;
 import at.ioexception.mcaddon.registry.ActiveAddons;
+import net.minecraft.client.Camera;
+import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.Holder;
 import net.minecraft.world.attribute.EnvironmentAttribute;
@@ -15,32 +17,35 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.dimension.DimensionType;
 import net.minecraft.world.phys.Vec3;
+import org.joml.Vector3fc;
 
 import java.util.HashMap;
 import java.util.IdentityHashMap;
 import java.util.Map;
 
 /**
- * Java's sky and fog colours worked out from Bedrock's sky scattering, while the player has the
- * Vibrant Visuals sky scattering option on.
+ * Bedrock's sky scattering on Java's sky, while the player has the Vibrant Visuals sky scattering
+ * option on.
  *
  * A biome takes the atmospherics and the lighting collections its client biome names, and those the
- * pack gives the whole world where it names none. `SKY_COLOR` is the light scattered straight down
- * from overhead. `FOG_COLOR` is the horizon to the north and the south, half each, which is the
- * horizon the sun's own orbit is furthest from. `SUNRISE_SUNSET_COLOR` is the horizon below the sun,
- * at an alpha of the share the mie lobe gives of its brightness: Java lays that colour over the fog
- * as the player turns toward the sun and paints its band around the sun by that alpha, so the glow
- * Bedrock draws around the sun is what reaches both.
+ * pack gives the whole world where it names none, and the settings of the biomes around the camera are
+ * blended by {@link ColourGrading#weigh}'s weights, as Bedrock blends them. {@link SkyPass} draws the
+ * blended sky in every direction the frame looks, over the sky disc Java has drawn.
  *
- * The colours are blended around the camera the way {@link ColourGrading} blends its grades, a biome
- * no collection paints keeping Java's own share. Bedrock draws its classic sky in rain, so the
- * result fades back to Java's own colours as the rain sets in. Only a dimension with Java's
- * overworld sky is painted.
+ * Java's sky colours follow the same sky. `SKY_COLOR` is the light scattered straight down from
+ * overhead. `FOG_COLOR` is the horizon the camera faces, which is the colour Bedrock fogs the middle of
+ * the frame with. `SUNRISE_SUNSET_COLOR` is the horizon below the sun at an alpha of the share the mie
+ * lobe gives of its brightness, which Java paints as its band around the sun; while the sky pass draws
+ * that glow itself, the band's alpha is nothing.
+ *
+ * A biome no collection paints keeps Java's own share. Bedrock draws its classic sky in rain, so
+ * everything fades back to Java's own sky as the rain sets in. Only a dimension with Java's overworld
+ * sky is painted.
  */
 public final class SkyScattering {
-    /** The horizon Java's fog colour stands for, the two sides the sun never crosses. */
-    private static final float[][] ACROSS = {{0, 0, 1}, {0, 0, -1}};
     private static final float[] OVERHEAD = {0, 1, 0};
+    /** The horizon faced when the camera looks straight up or down. */
+    private static final float[] SOUTH = {0, 0, 1};
 
     private static final Map<String, AtmosphereDefinition> ATMOSPHERES = new HashMap<>();
     private static final Map<String, LightingDefinition> LIGHTINGS = new HashMap<>();
@@ -54,17 +59,38 @@ public final class SkyScattering {
     private static Moment cached;
 
     /**
-     * What one place's sky looks like, as sRGB channels from 0 to 1.
+     * The sky around the camera at one moment.
      *
-     * @param sunward the horizon below the sun, its fourth channel the mie lobe's share
+     * @param sky the settings blended over the biomes a collection paints, or nothing where none does
      * @param painted how much of the blend around the camera a collection paints, from 0 to 1
      */
-    public record Seen(float[] zenith, float[] horizon, float[] sunward, float painted) {
+    public record Around(AtmosphereDefinition.Sky sky, float exposure, float painted) {
+        /**
+         * The three colours Java's sky is drawn with, as sRGB channels from 0 to 1.
+         *
+         * @param facing the horizontal direction the camera faces, of length one
+         */
+        public Seen seen(float[] facing, float sunAngle) {
+            float[] zenith = AtmosphereDefinition.displayed(sky.scatter(OVERHEAD).total(), exposure);
+            float[] horizon = AtmosphereDefinition.displayed(sky.scatter(facing).total(), exposure);
+            float[] below = {Math.sin(sunAngle) > 0 ? -1 : 1, 0, 0};
+            AtmosphereDefinition.Scattered toward = sky.scatter(below);
+            float[] shown = AtmosphereDefinition.displayed(toward.total(), exposure);
+            return new Seen(zenith, horizon, new float[] {shown[0], shown[1], shown[2], toward.mieShare()});
+        }
     }
 
-    private record Moment(Level level, Vec3 position, int tick, float sunAngle, float moonAngle, Seen seen) {
+    /**
+     * Java's three sky colours, as sRGB channels from 0 to 1.
+     *
+     * @param sunward the horizon below the sun, its fourth channel the mie lobe's share
+     */
+    public record Seen(float[] zenith, float[] horizon, float[] sunward) {
+    }
+
+    private record Moment(Level level, Vec3 position, int tick, float sunAngle, float moonAngle, Around around) {
         boolean holds(Level otherLevel, Vec3 otherPosition, int otherTick, float otherSun, float otherMoon) {
-            return level == otherLevel && position == otherPosition && tick == otherTick
+            return level == otherLevel && position.equals(otherPosition) && tick == otherTick
                 && sunAngle == otherSun && moonAngle == otherMoon;
         }
     }
@@ -91,6 +117,23 @@ public final class SkyScattering {
     }
 
     /**
+     * The sky the frame draws around this camera, or nothing where the option is off, no pack paints
+     * it, or the dimension has no overworld sky.
+     */
+    public static Around around(Level level, Camera camera, float partialTicks) {
+        if (!VibrantVisuals.SKY_SCATTERING.on() || ATMOSPHERES.isEmpty()) return null;
+        if (!(level instanceof ClientLevel client)
+            || client.dimensionType().skybox() != DimensionType.Skybox.OVERWORLD) {
+            return null;
+        }
+        EnvironmentAttributeProbe probe = camera.attributeProbe();
+        Around around = at(client, camera.position(), (int) Math.floorMod(Platform.dayTime(level), 24000L),
+            probe.getValue(EnvironmentAttributes.SUN_ANGLE, partialTicks),
+            probe.getValue(EnvironmentAttributes.MOON_ANGLE, partialTicks));
+        return around.painted() > 0 ? around : null;
+    }
+
+    /**
      * The value Java's attribute probe hands out, with the sky worked out from the scattering where
      * the option is on and a pack paints it.
      */
@@ -106,14 +149,17 @@ public final class SkyScattering {
             return java;
         }
 
-        Seen seen = at(client, position, (int) Math.floorMod(Platform.dayTime(level), 24000L),
-            probe.getValue(EnvironmentAttributes.SUN_ANGLE, partialTicks),
+        float sunAngle = probe.getValue(EnvironmentAttributes.SUN_ANGLE, partialTicks);
+        Around around = at(client, position, (int) Math.floorMod(Platform.dayTime(level), 24000L), sunAngle,
             probe.getValue(EnvironmentAttributes.MOON_ANGLE, partialTicks));
-        if (seen.painted() <= 0) return java;
+        if (around.painted() <= 0) return java;
 
+        Seen seen = around.seen(facing(Platform.mainCamera(Minecraft.getInstance()).forwardVector()),
+            (float) Math.toRadians(sunAngle));
         float[] ours = sky ? seen.zenith() : fog ? seen.horizon() : seen.sunward();
+        if (band && !VibrantPack.shaderPackInUse()) ours = new float[] {ours[0], ours[1], ours[2], 0};
         float[] theirs = channels(java);
-        float keep = 1 - seen.painted() + seen.painted() * client.getRainLevel(partialTicks);
+        float keep = 1 - around.painted() + around.painted() * client.getRainLevel(partialTicks);
         float[] mixed = new float[4];
         for (int channel = 0; channel < 4; channel++) {
             float own = channel < ours.length ? ours[channel] : 1;
@@ -122,55 +168,47 @@ public final class SkyScattering {
         return (V) value(mixed, band);
     }
 
+    /** The horizontal part of a direction, of length one. */
+    static float[] facing(Vector3fc forward) {
+        float length = (float) Math.sqrt(forward.x() * forward.x() + forward.z() * forward.z());
+        return length < 1e-4f ? SOUTH : new float[] {forward.x() / length, 0, forward.z() / length};
+    }
+
     /**
-     * The sky around the camera at one moment, blended over the biomes around it.
+     * The sky around the camera at one moment, its settings blended over the biomes around it.
      *
      * @param sunAngle Java's `SUN_ANGLE`, in degrees
      * @param moonAngle Java's `MOON_ANGLE`, in degrees
      */
-    public static Seen at(ClientLevel level, Vec3 position, int tick, float sunAngle, float moonAngle) {
+    public static Around at(ClientLevel level, Vec3 position, int tick, float sunAngle, float moonAngle) {
         Moment last = cached;
-        if (last != null && last.holds(level, position, tick, sunAngle, moonAngle)) return last.seen();
+        if (last != null && last.holds(level, position, tick, sunAngle, moonAngle)) return last.around();
 
         Map<Holder<Biome>, Float> weights = new IdentityHashMap<>();
         ColourGrading.weigh(level, position, (biome, weight) -> weights.merge(biome, weight, Float::sum));
         float total = (float) weights.values().stream().mapToDouble(Float::doubleValue).sum();
 
-        float[] zenith = new float[3];
-        float[] horizon = new float[3];
-        float[] sunward = new float[4];
+        AtmosphereDefinition.Sky.Blend blend = new AtmosphereDefinition.Sky.Blend();
         float painted = 0;
         for (Map.Entry<Holder<Biome>, Float> entry : weights.entrySet()) {
-            Seen one = of(entry.getKey(), tick, sunAngle, moonAngle);
+            AtmosphereDefinition.Sky one = of(entry.getKey(), tick, sunAngle, moonAngle);
             if (one == null) continue;
-
-            float weight = entry.getValue() / total;
-            painted += weight;
-            for (int channel = 0; channel < 4; channel++) {
-                if (channel < 3) {
-                    zenith[channel] += one.zenith()[channel] * weight;
-                    horizon[channel] += one.horizon()[channel] * weight;
-                }
-                sunward[channel] += one.sunward()[channel] * weight;
-            }
+            blend.add(one, entry.getValue());
+            painted += entry.getValue() / total;
         }
-        if (painted > 0) {
-            for (int channel = 0; channel < 4; channel++) {
-                if (channel < 3) {
-                    zenith[channel] /= painted;
-                    horizon[channel] /= painted;
-                }
-                sunward[channel] /= painted;
-            }
-        }
-
-        Seen seen = new Seen(zenith, horizon, sunward, painted);
-        cached = new Moment(level, position, tick, sunAngle, moonAngle, seen);
-        return seen;
+        AtmosphereDefinition.Sky sky = blend.result();
+        Around around = new Around(sky, sky == null ? 0 : sky.exposure(), painted);
+        cached = new Moment(level, position, tick, sunAngle, moonAngle, around);
+        return around;
     }
 
-    /** One biome's sky on its own, or nothing where no collection the packs ship paints it. */
-    public static Seen of(Holder<Biome> biome, int tick, float sunAngle, float moonAngle) {
+    /**
+     * One biome's sky settings on their own, or nothing where no collection the packs ship paints it.
+     *
+     * @param sunAngle Java's `SUN_ANGLE`, in degrees
+     * @param moonAngle Java's `MOON_ANGLE`, in degrees
+     */
+    public static AtmosphereDefinition.Sky of(Holder<Biome> biome, int tick, float sunAngle, float moonAngle) {
         String name = biome.getRegisteredName();
         AtmosphereDefinition atmosphere = ATMOSPHERES.get(
             ATMOSPHERE_NAMED.getOrDefault(name, AtmosphereDefinition.WHOLE_WORLD));
@@ -179,35 +217,8 @@ public final class SkyScattering {
         LightingDefinition lighting = LIGHTINGS.getOrDefault(
             LIGHTING_NAMED.getOrDefault(name, LightingDefinition.WHOLE_WORLD),
             LIGHTINGS.getOrDefault(LightingDefinition.WHOLE_WORLD, UNLIT));
-        return seen(atmosphere, lighting, tick, (float) Math.toRadians(sunAngle), (float) Math.toRadians(moonAngle));
-    }
-
-    /**
-     * The three colours one collection paints at one moment.
-     *
-     * @param sunAngle Java's `SUN_ANGLE`, in radians
-     * @param moonAngle Java's `MOON_ANGLE`, in radians
-     */
-    public static Seen seen(AtmosphereDefinition atmosphere, LightingDefinition lighting, int tick,
-        float sunAngle, float moonAngle) {
-        LightingDefinition.Orbital sun = lighting.sun(tick, sunAngle);
-        LightingDefinition.Orbital moon = lighting.moon(tick, moonAngle);
-        float exposure = atmosphere.exposure(tick, sun, moon);
-
-        float[] zenith = AtmosphereDefinition.displayed(atmosphere.scatter(tick, OVERHEAD, sun, moon).total(),
-            exposure);
-        float[] across = new float[3];
-        for (float[] side : ACROSS) {
-            float[] light = atmosphere.scatter(tick, side, sun, moon).total();
-            for (int channel = 0; channel < 3; channel++) across[channel] += light[channel] / ACROSS.length;
-        }
-        float[] horizon = AtmosphereDefinition.displayed(across, exposure);
-
-        float[] below = {Math.sin(sunAngle) > 0 ? -1 : 1, 0, 0};
-        AtmosphereDefinition.Scattered toward = atmosphere.scatter(tick, below, sun, moon);
-        float[] shown = AtmosphereDefinition.displayed(toward.total(), exposure);
-        float[] sunward = {shown[0], shown[1], shown[2], toward.mieShare()};
-        return new Seen(zenith, horizon, sunward, 1);
+        return atmosphere.at(tick, lighting.sun(tick, (float) Math.toRadians(sunAngle)),
+            lighting.moon(tick, (float) Math.toRadians(moonAngle)));
     }
 
     /** A colour attribute's value as sRGB channels from 0 to 1, alpha last. */
