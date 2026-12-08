@@ -57,7 +57,6 @@ public final class VibrantPackClientGameTest implements FabricClientGameTest {
                     {ambient.x, ambient.y, ambient.z, SkyScattering.emissiveDesaturation()}};
             });
             for (int slot = 0; slot < 4; slot++) {
-                int index = slot;
                 Assert.near(slots[0][slot], slots[1][slot], 0.01f * Math.max(1, Math.abs(slots[1][slot])),
                     "state slot " + (slot < 3 ? 38 + slot : 43) + " of the state image");
             }
