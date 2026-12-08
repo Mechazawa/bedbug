@@ -1,5 +1,6 @@
 package at.ioexception.mcaddon.clientgametest;
 
+import at.ioexception.mcaddon.bedrock.AtmosphereDefinition;
 import at.ioexception.mcaddon.client.render.VibrantVisuals;
 import at.ioexception.mcaddon.platform.Platform;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
@@ -23,9 +24,14 @@ import java.util.concurrent.atomic.AtomicInteger;
  * 80 lux whose orbit `lighting/global.json` tilts 12 degrees south. `SkyScatteringTest` works the
  * untilted noon through by hand. The tilt leaves the sun's cosine with straight up at cos 12 and with
  * the horizon to the north and south at plus and minus sin 12, so the rayleigh phase is
- * `(1 + cos^2 12) / 2`, 0.97839, of its peak overhead and `(1 + sin^2 12) / 2`, 0.52161, across: sRGB
- * (83, 133, 196) overhead and (101, 122, 153) across. `tp:glade` names `tp:glade_atmospherics` and
- * `tp:glade_lighting`, whose orbit is not tilted, so its noon sky overhead is its zenith, `#6696cd`.
+ * `(1 + cos^2 12) / 2`, 0.97839, of its peak overhead and `(1 + sin^2 12) / 2`, 0.52161, across.
+ * Exposed by the log average of the sky straight up and at the four horizons, that is sRGB
+ * (104, 164, 241) overhead and (128, 154, 193) across. `tp:glade` names `tp:glade_atmospherics` and
+ * `tp:glade_lighting`, whose orbit is not tilted, so its noon sky overhead is (115, 169, 231).
+ *
+ * Bedrock's own noon sky stands at a luminance of 0.33 on its screen, and its sky over a sun low in
+ * the west keeps about 0.2 at the top of the frame and an orange glow below the sun. At 11000 the
+ * test pack's sun is down to 13 of its 80 lux, and the sky has to stay that bright and that orange.
  *
  * Early in the morning the sky straight up is read off the frame, with the option on and off, and
  * has to be the sky colour the camera reads in each case.
@@ -52,10 +58,24 @@ public final class SkyScatteringClientGameTest implements FabricClientGameTest {
 
             int javaFog = attribute(context, EnvironmentAttributes.FOG_COLOR);
             context.runOnClient(client -> VibrantVisuals.SKY_SCATTERING.option.set(true));
-            waitFor(context, EnvironmentAttributes.FOG_COLOR, 0x657a99, "the horizon across the noon sun");
-            waitFor(context, EnvironmentAttributes.SKY_COLOR, 0x5385c4, "the zenith at noon");
-            Assert.that(!near(javaFog, 0x657a99), () -> "Java's own fog colour "
+            waitFor(context, EnvironmentAttributes.FOG_COLOR, 0x809ac1, "the horizon across the noon sun");
+            waitFor(context, EnvironmentAttributes.SKY_COLOR, 0x68a4f1, "the zenith at noon");
+            Assert.that(!near(javaFog, 0x809ac1), () -> "Java's own fog colour "
                 + Integer.toHexString(javaFog) + " is already the scattered horizon.");
+            int noon = attribute(context, EnvironmentAttributes.SKY_COLOR);
+            Assert.that(luminance(noon) >= 0.27f && luminance(noon) <= 0.42f
+                && (noon & 0xFF) > (noon >> 8 & 0xFF) && (noon >> 8 & 0xFF) > (noon >> 16 & 0xFF),
+                () -> "the noon zenith " + Integer.toHexString(noon) + " is not a blue as bright as Bedrock's.");
+
+            world.getServer().runCommand("time set 11000");
+            context.waitTicks(3);
+            int lowZenith = attribute(context, EnvironmentAttributes.SKY_COLOR);
+            int glow = attribute(context, EnvironmentAttributes.SUNRISE_SUNSET_COLOR);
+            Assert.that(luminance(lowZenith) >= 0.07f, () -> "the sky over a low sun is "
+                + Integer.toHexString(lowZenith) + ", nearly black.");
+            Assert.that(luminance(glow) >= 0.45f && (glow >> 16 & 0xFF) > (glow >> 8 & 0xFF)
+                && (glow >> 8 & 0xFF) > (glow & 0xFF), () -> "the horizon below a low sun is "
+                + Integer.toHexString(glow & 0xFFFFFF) + ", not a bright orange.");
 
             world.getServer().runCommand("time set 1000");
             Stage.lookAt(context, context.computeOnClient(client -> client.player.getEyePosition())
@@ -81,7 +101,7 @@ public final class SkyScatteringClientGameTest implements FabricClientGameTest {
             context.runOnClient(client -> VibrantVisuals.SKY_SCATTERING.option.set(true));
             world.getServer().runCommand("time set noon");
             world.getServer().runCommand("fillbiome -12 108 -12 12 136 12 tp:glade");
-            waitFor(context, EnvironmentAttributes.SKY_COLOR, 0x6696cd, "the zenith of tp:glade at noon");
+            waitFor(context, EnvironmentAttributes.SKY_COLOR, 0x73a9e7, "the zenith of tp:glade at noon");
 
             context.runOnClient(client -> {
                 VibrantVisuals.SKY_SCATTERING.option.set(false);
@@ -103,11 +123,14 @@ public final class SkyScatteringClientGameTest implements FabricClientGameTest {
         return context.computeOnClient(client -> read(client, attribute));
     }
 
-    /** A colour attribute as the camera reads it, which 26.3 keeps as a vector of three channels. */
+    /** A colour attribute as the camera reads it, which 26.3 keeps as a vector of three or four channels. */
     private static int read(Minecraft client, EnvironmentAttribute<?> attribute) {
         Object value = Worlds.camera(client).attributeProbe().getValue(attribute, 0);
         //? if >=26.3 {
-        /*return net.minecraft.util.ARGB.colorFromVector3f((org.joml.Vector3fc) value);
+        /*if (value instanceof org.joml.Vector4fc colour) {
+            return net.minecraft.util.ARGB.colorFromFloat(colour.w(), colour.x(), colour.y(), colour.z());
+        }
+        return net.minecraft.util.ARGB.colorFromVector3f((org.joml.Vector3fc) value);
         *///?} else {
         return (Integer) value;
         //?}
@@ -127,6 +150,16 @@ public final class SkyScatteringClientGameTest implements FabricClientGameTest {
             drawn |= Math.round((own + (fogged[channel] - own) * share) * 255) << (16 - channel * 8);
         }
         return drawn;
+    }
+
+    /** The linear luminance of an sRGB colour. */
+    private static float luminance(int colour) {
+        return 0.2126f * linear(colour >> 16 & 0xFF) + 0.7152f * linear(colour >> 8 & 0xFF)
+            + 0.0722f * linear(colour & 0xFF);
+    }
+
+    private static float linear(int channel) {
+        return AtmosphereDefinition.decoded(channel / 255f);
     }
 
     private static boolean near(int found, int wanted) {
