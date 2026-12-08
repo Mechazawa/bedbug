@@ -204,6 +204,10 @@ public final class WaterSurfacePass {
     }
 
     private static GpuTextureView made(net.minecraft.resources.Identifier id) {
+        //? if >=26.4 {
+        /*return Minecraft.getInstance().getTextureManager().getTexture(id).textureView();
+        *///?} else {
         return Minecraft.getInstance().getTextureManager().getTexture(id).getTextureView();
+        //?}
     }
 }

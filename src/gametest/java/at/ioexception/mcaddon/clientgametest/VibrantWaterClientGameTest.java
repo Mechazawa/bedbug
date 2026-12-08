@@ -33,10 +33,17 @@ public final class VibrantWaterClientGameTest implements FabricClientGameTest {
      */
     private static final int MOVING = 4;
     /**
-     * The middle of the floor's points lies within this share of the way from the darkest to the
+     * The middle of the floor's points lies within this share of the way from the darkest tenth to the
      * brightest: Bedrock's caustics texture is under a fifth of its brightest over half its texels.
+     * The darkest tenth stands for the dim floor, as one frame can read a single point a little darker.
      */
     private static final double THIN_LINES = 0.25;
+    /**
+     * The floor is read at this many points along each side, a third of a block apart. About one point
+     * in seven then lies on a line of the caustics. Seven points a side met no line in some runs and read
+     * the floor as even.
+     */
+    private static final int ACROSS = 14;
     /** Well past the waves' own change, in steps of eight bits. */
     private static final int OTHER_WATER = 20;
 
@@ -73,9 +80,9 @@ public final class VibrantWaterClientGameTest implements FabricClientGameTest {
             // A point of the floor that a line of the caustics crosses for part of their round.
             Vec3 bottom = new Vec3(2, floor - 3, -5.5);
             int playing = spread(context, CAUSTICS_FRAMES, () -> shaders.pixelAt(bottom));
-            int[] across = IntStream.range(0, 49).map(point -> (int) Math.round(VibrantShaders.luminance(
-                shaders.pixelAt(new Vec3(-2.3 + point % 7 * 0.77, floor - 3, -8.3 + point / 7 * 0.77))))).sorted()
-                .toArray();
+            int[] across = IntStream.range(0, ACROSS * ACROSS).map(point -> (int) Math.round(VibrantShaders.luminance(
+                shaders.pixelAt(new Vec3(-2.3 + point % ACROSS * 0.33, floor - 3, -8.3 + point / ACROSS * 0.33)))))
+                .sorted().toArray();
 
             context.runOnClient(client -> {
                 VibrantVisuals.SUN_SHADOWS.option.set(false);
@@ -91,11 +98,12 @@ public final class VibrantWaterClientGameTest implements FabricClientGameTest {
                 + " over time, though the water's waves move.");
             Assert.that(playing >= MOVING, () -> "with Water on the floor under water changes by only " + playing
                 + " over time, though the water's caustics play on it.");
-            int darkest = across[0];
+            int darkest = across[across.length / 10];
             int middle = across[across.length / 2];
             int brightest = across[across.length - 1];
             Assert.that(middle - darkest <= (brightest - darkest) * THIN_LINES, () -> "across the floor under water"
-                + " the caustics run from " + darkest + " through " + middle + " to " + brightest + ".");
+                + " the caustics run from a darkest tenth of " + darkest + " through " + middle + " to " + brightest
+                + ".");
         }
     }
 
