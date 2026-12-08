@@ -5537,7 +5537,7 @@ Decided where Mojang publishes nothing, and where Java has no counterpart:
   `emissive_brightness_multiplier` of 1 in Bedrock's `deferred_renderer.json`. `SkyScattering.emissiveDesaturation`
   answers the value. The entity pipeline carries it as the fourth component of the first column of
   the render type's texture matrix, beside the light direction, and Bedbug Vibrant reads it from
-  state slot 39 (`emissiveDesaturation()` in `state.glsl`). `surface_emission` and
+  state slot 43 (`emissiveDesaturation()` in `state.glsl`). `surface_emission` and
   `SurfaceLight.emission` are the same arithmetic as `TextureSet.desaturated`. A pack naming
   none states 0. `SurfaceShadingClientGameTest` reads `tp:glint`'s pixel against `SurfaceLight.shade`, and
   `BlockPbrClientGameTest` reads what the emitting `tp:glow` shows over the same block with no emission,

@@ -1,13 +1,16 @@
 package at.ioexception.mcaddon.clientgametest;
 
 import at.ioexception.mcaddon.client.render.MadeImages;
+import at.ioexception.mcaddon.client.render.SkyScattering;
 import at.ioexception.mcaddon.client.render.VibrantPack;
 import at.ioexception.mcaddon.client.render.VibrantVisuals;
+import at.ioexception.mcaddon.client.render.VolumetricFogPass;
 import at.ioexception.mcaddon.platform.Platform;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.minecraft.client.Screenshot;
+import org.joml.Vector3f;
 
 import java.nio.file.Files;
 import java.util.concurrent.atomic.AtomicBoolean;
@@ -42,6 +45,22 @@ public final class VibrantPackClientGameTest implements FabricClientGameTest {
             context.runOnClient(client -> VibrantVisuals.WATER.option.set(false));
             Assert.that(flags == 1 << VibrantVisuals.WATER.ordinal(),
                 () -> "the state image's options are " + Integer.toBinaryString(flags) + " with only Water on.");
+
+            // Slots 38 to 40 hold the air's ambient light and slot 43 the emissive desaturation, which the
+            // test pack states as 0.15, so one slot written over the other shows in either.
+            float[][] slots = context.computeOnClient(client -> {
+                int[] state = MadeImages.pixels(VibrantPack.STATE).getPixelsABGR();
+                Vector3f ambient = VolumetricFogPass.ambient(client.level, Platform.mainCamera(client), 1);
+                return new float[][] {
+                    {Float.intBitsToFloat(state[38]), Float.intBitsToFloat(state[39]), Float.intBitsToFloat(state[40]),
+                        Float.intBitsToFloat(state[43])},
+                    {ambient.x, ambient.y, ambient.z, SkyScattering.emissiveDesaturation()}};
+            });
+            for (int slot = 0; slot < 4; slot++) {
+                int index = slot;
+                Assert.near(slots[0][slot], slots[1][slot], 0.01f * Math.max(1, Math.abs(slots[1][slot])),
+                    "state slot " + (slot < 3 ? 38 + slot : 43) + " of the state image");
+            }
 
             int pixel = centre(context);
             Assert.that((pixel & 0xFFFFFF) != 0, "the frame drawn through " + VibrantPack.NAME + " is black.");

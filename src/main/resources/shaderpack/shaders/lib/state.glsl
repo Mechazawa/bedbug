@@ -112,5 +112,5 @@ Caustics caustics() {
 
 // `emissive.desaturation` of the whole-world lighting: how far a glowing pixel's light is mixed toward grey.
 float emissiveDesaturation() {
-    return state(39);
+    return state(43);
 }
