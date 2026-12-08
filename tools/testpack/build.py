@@ -337,6 +337,11 @@ def mirror(x: int, y: int) -> tuple[int, int, int, int]:
     return (220, 220, 220, 255)
 
 
+# `tp:gloss` is a smooth grey stone that is no metal, which reflects light only at a grazing angle.
+def gloss(x: int, y: int) -> tuple[int, int, int, int]:
+    return (120, 120, 120, 255)
+
+
 # `tp:burnish` is grey all over. Its normal map leaves the top half of each side of the sprite's body
 # flat and tilts the bottom half 45 degrees up, toward the top of the image, written with green
 # pointing down the image as Bedrock reads a normal map.
@@ -422,6 +427,7 @@ TEXTURES = (
     ("textures/blocks/tilt.png", 16, tilt),
     ("textures/blocks/tilt_normal.png", 16, tilt_normal),
     ("textures/blocks/mirror.png", 16, mirror),
+    ("textures/blocks/gloss.png", 16, gloss),
     ("textures/entity/sprite.png", 64, sprite_skin(SPRITE_BODY)),
     ("subpacks/plain/textures/entity/sprite.png", 64, sprite_skin(PLAIN_SPRITE_BODY)),
     ("subpacks/bright/textures/entity/sprite.png", 64, sprite_skin(BRIGHT_SPRITE_BODY)),

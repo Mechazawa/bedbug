@@ -15,6 +15,9 @@
     },
     "mirror": {
       "textures": "textures/blocks/mirror"
+    },
+    "gloss": {
+      "textures": "textures/blocks/gloss"
     }
   }
 }

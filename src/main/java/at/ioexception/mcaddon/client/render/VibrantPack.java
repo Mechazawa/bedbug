@@ -89,8 +89,8 @@ public final class VibrantPack {
     /**
      * The slots as `state.glsl` reads them: the options, the volumetric air the camera is in (its
      * density ramp, albedo, phase and extinction, nothing where there is none), the directional light
-     * at π times Java's sky light, as `VolumetricFogPass` lights it, the water of the camera's biome
-     * as `WaterPass` draws it, with its waves, and the caustics.
+     * at π times Java's sky light and the air's ambient light, as `VolumetricFogPass` lights it, the
+     * water of the camera's biome as `WaterPass` draws it, with its waves, and the caustics.
      */
     private static FloatBuffer state(Minecraft client) {
         FloatBuffer slots = FloatBuffer.allocate(SLOTS);
@@ -119,6 +119,8 @@ public final class VibrantPack {
             Vector3f directional = Platform.skyLight(camera, 1).mul((float) Math.PI);
             slots.put(10, new float[] {directional.x, directional.y, directional.z});
         }
+        Vector3f ambient = VolumetricFogPass.ambient(client.level, camera, 1);
+        slots.put(38, new float[] {ambient.x, ambient.y, ambient.z});
 
         float reach = PlayerFog.renderDistanceBlocks();
         WaterMedia.Seen water = WaterMedia.around(client.level, camera, 1, reach);

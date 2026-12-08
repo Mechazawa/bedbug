@@ -232,8 +232,9 @@ are active, so nothing in it needs to be set by hand.
 
 - With every Vibrant Visuals option off, it draws the world in Java's own colours.
 - **Sun Shadows** lights the world the way Bedrock does under Vibrant Visuals, with the shadows of
-  the sun and the moon. With **Volumetric Fog** on too, the fog has light shafts: the air in shadow
-  does not glow.
+  the sun and the moon. Places the sky does not reach, such as caves and closed rooms, keep Java's
+  own light. With **Volumetric Fog** on too, the fog has light shafts: the air in shadow does not
+  glow, and fog in a cave takes no light from the sky.
 - **PBR** also lights blocks by their texture sets: normal maps, heightmaps, metalness, roughness
   and emissive maps.
 - **Reflections** set what a surface reflects when Sun Shadows or PBR lights it. **Off** reflects

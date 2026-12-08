@@ -46,6 +46,11 @@ vec3 directionalLight() {
     return stateVec3(10);
 }
 
+// The light the air takes from all around, VolumetricFogPass.ambient.
+vec3 airAmbient() {
+    return stateVec3(38);
+}
+
 // The water of the camera's biome, as WaterFrame holds it; slot 13 is 1 where a pack states any.
 bool waterStated() {
     return state(13) > 0.5;

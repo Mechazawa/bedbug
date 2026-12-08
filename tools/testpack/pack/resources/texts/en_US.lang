@@ -19,6 +19,7 @@ tile.tp:totem.name=Test Totem
 tile.tp:pillar.name=Test Pillar
 tile.tp:tilt.name=Test Tilt
 tile.tp:mirror.name=Test Mirror
+tile.tp:gloss.name=Test Gloss
 tile.tp:paling.name=Test Paling
 tile.tp:step.name=Test Step
 tile.tp:crown.name=Test Crown

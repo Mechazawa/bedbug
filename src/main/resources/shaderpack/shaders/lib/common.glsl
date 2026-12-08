@@ -19,3 +19,11 @@ vec3 fromOctahedral(vec2 encoded) {
     if (normal.z < 0.0) normal.xy = (1.0 - abs(normal.yx)) * sign(normal.xy);
     return normalize(normal);
 }
+
+// How much of the sky a surface reflects by its sky light from 0 to 1, as Bedrock weighs its sky
+// probe: whole at sky light 15, nothing at 12 and below, the cube of the way between, times its
+// indirect light multiplier of 0.5.
+float skyReflectionWeight(float skyLevel) {
+    float fade = clamp((skyLevel * 15.0 - 12.0) / 3.0, 0.0, 1.0);
+    return fade * fade * fade * 0.5;
+}
