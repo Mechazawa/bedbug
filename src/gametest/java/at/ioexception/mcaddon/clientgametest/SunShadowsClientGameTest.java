@@ -34,7 +34,7 @@ public final class SunShadowsClientGameTest implements FabricClientGameTest {
     private static final int PATIENCE = 100;
     private static final int WALL = 30;
     /**
-     * Shaded ground keeps Bedrock's ambient share of 0.4 in linear light, about 0.66 once encoded, of
+     * Shaded ground keeps Bedrock's ambient share of 0.2 in linear light, about 0.48 once encoded, of
      * the brightness sunlit ground has, where Java's colours keep nearly all of it.
      */
     private static final double SHADED = 0.8;

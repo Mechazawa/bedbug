@@ -14,16 +14,22 @@ import org.joml.Vector3f;
  * distribution both carry `1/pi`, and the diffuse term here carries none, so the specular term is
  * multiplied by pi to keep the two in Bedrock's proportion.
  *
- * The ambient term is the brighter of Java's block light and {@link #AMBIENT} times its sky light,
- * which with the direct term adds up to what Java's own entity lighting gives a face turned to the
- * light: 0.4 and 0.6. A metal takes it as reflection rather than as diffuse light, weighed by
+ * The ambient term is the brighter of Java's block light and {@link #AMBIENT} times its sky light.
+ * Bedrock weighs its sky's ambient light by 0.25 against a sun of one
+ * (`sky_light_indirect_contribution_multiplier` in its `deferred_renderer.json`), so a face turned to
+ * the light takes 0.8 of Java's sky light from the sun and 0.2 from the sky, and adds up to what Java
+ * draws. A metal takes the ambient term as reflection instead of as diffuse light, weighed by
  * Schlick's Fresnel term with the roughness folded in, since Java has no sky to reflect.
  */
 public final class SurfaceLight {
-    /** Java's entity lighting gives a face turned away from every light this share of the light. */
-    public static final float AMBIENT = 0.4f;
-    /** And this share more for a face turned to the light. */
-    public static final float DIRECT = 0.6f;
+    /** The share of Java's sky light a face turned away from the sun takes. */
+    public static final float AMBIENT = 0.2f;
+    /** And the share more a face turned to the sun takes. */
+    public static final float DIRECT = 0.8f;
+    /** The illuminance of Bedrock's vanilla sun at noon, which {@link #DIRECT} stands for. */
+    private static final float SUN_LUX = 100;
+    /** The luminous flux of one unit of block light emission, Mojang's calibration of a torch. */
+    private static final double LUMENS_PER_EMISSION = 90.190359;
 
     private static final float DIELECTRIC = 0.04f;
     private static final float MIN_ROUGHNESS = 0.05f;
@@ -88,6 +94,23 @@ public final class SurfaceLight {
         Vector3f ambient = new Vector3f(diffuseColour).mul(ambientLight).add(reflected);
 
         return direct.add(ambient).add(emission(albedo, emissive, desaturation));
+    }
+
+    /**
+     * The light a block shedding `emission` gives a point `distance` blocks from its middle, as a
+     * share of Java's light map, as `surface_point_light` works it out: Bedrock's point light, its
+     * flux spread evenly over the sphere and falling by the inverse square, with the window
+     * `(1 - (d / r)^4)^2` that takes it to nothing at a radius of `emission` blocks, in lux over
+     * the {@link #SUN_LUX} that {@link #DIRECT} stands for.
+     */
+    public static float pointLight(float emission, float distance) {
+        float distanceSquared = distance * distance;
+        float radiusSquared = emission * emission;
+        if (distanceSquared >= radiusSquared) return 0;
+        float reach = distanceSquared / (radiusSquared + EPSILON);
+        float window = Math.clamp(1 - reach * reach, 0, 1);
+        double candela = LUMENS_PER_EMISSION * emission / (4 * Math.PI);
+        return (float) (candela * window * window / Math.max(distanceSquared, 0.1)) * DIRECT / SUN_LUX;
     }
 
     /**

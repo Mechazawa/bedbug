@@ -5527,11 +5527,16 @@ Decided where Mojang publishes nothing, and where Java has no counterpart:
 - **The light is Java's.** It comes from Java's sun angle at the camera (the `SUN_ANGLE` attribute)
   the way Java draws the sun, `(-sin a, cos a, 0)`, and from the moon, opposite it, once the sun is
   below the horizon. Its brightness is the light map at the texel's sky light and no block light.
-  Of that, 0.6 is the sun and 0.4 the ambient light, Java's own entity lighting constants, so a face
-  turned to the light at noon is as bright as Java draws it. Bedrock's ambient is its sky ambient
-  times 0.25, its block ambient times 0.05 and its sky probe times 0.5 (`deferred_renderer.json`),
-  over a sun in lux; Java's light map holds none of those, so Java's proportion stays. The ambient light is the brighter of
-  that 0.4 and the light map at the texel's block light and no sky light. Bedrock's diffuse term
+  Of that, 0.8 is the sun and 0.2 the ambient light, so a face turned to the light at noon is as
+  bright as Java draws it. Bedrock weighs its sky ambient by 0.25 against its sun
+  (`sky_light_indirect_contribution_multiplier` in `deferred_renderer.json`) and publishes the sky
+  ambient's own brightness nowhere, so it is read as the sun's: 1 to 0.25, scaled to add up to one.
+  Measured on the Minecraft Wiki's picture of Bedrock's sun shadows in a taiga (vv-research
+  `11-iris-sun-shadows-bedrock-sunlight.png`), sunlit podzol over shaded dirt, each over Java's
+  texture, is 3.5 in linear light under a low sun: 0.8 and 0.2 give 3 at a sun 30 degrees up, where
+  Java's own entity constants of 0.6 and 0.4 gave 1.75 and drew a mob under a low sun flat and bright.
+  The ambient light is the brighter of that 0.2 and the light map at the texel's block light and no
+  sky light, the block light standing in for the point lights this pipeline does not draw. Bedrock's diffuse term
   carries `1/pi` and so does its GGX distribution; Java's light here lights a white face to the
   light map's brightness with no `1/pi`, so the specular term is multiplied by pi to keep Bedrock's
   proportion between the two. No shadows: the sun lights a texel by its sky light alone.
@@ -5625,7 +5630,7 @@ Decided where Mojang publishes nothing, read against `DeferredShading`, `Populat
   lets it through, as Bedrock's sun has one illuminance. With PBR alone it is the light map at the
   texel's sky light, the only measure of how open a place is without a shadow map.
 - **The ambient light keeps Java's shade of the face** (`javaShade`, in linear light): a pixel no sun
-  reaches is the albedo times the brighter of 0.4 of the sky light and the block light, times that
+  reaches is the albedo times the brighter of 0.2 of the sky light and the block light, times that
   shade. Bedrock's ambient term carries no shade of the face, but Bedrock's sky ambient falls with
   the fifth power of the sky light where Java's light map falls much less, and without the shade
   every wall and ceiling of a closed room or a cave came out far brighter than Java draws it. With
@@ -5761,8 +5766,8 @@ custom image of 128 by 64 by 128 blocks centred on the camera's block (`lib/voxe
 colour of its texture (`mc_midTexCoord` at mip 4) times its tint and, in alpha, a half plus half its
 sky light, only while Ray traced is chosen. `composite` walks the grid from the surface along the
 reflected ray a block face at a time, at most 96 faces, and lights the first block it enters as
-`surface.glsl` lights a rough dielectric: its sky light's colour times 0.6 of the light on the face it
-entered, shadowed by the shadow map, plus 0.4. A miss is the sky probe, and roughness fades the trace
+`surface.glsl` lights a rough dielectric: its sky light's colour times 0.8 of the light on the face it
+entered, shadowed by the shadow map, plus 0.2. A miss is the sky probe, and roughness fades the trace
 as it fades screen space reflections. Every block is a whole cube, entities are not in the grid, and
 the shadow pass draws only what its frustum holds. The image needs Iris's `CUSTOM_IMAGES` feature,
 which `shaders.properties` asks for as optional; without it Ray traced is the sky probe alone.
