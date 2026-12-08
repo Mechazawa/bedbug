@@ -72,6 +72,16 @@ float waterReach() {
     return state(21);
 }
 
+// The brightness of the light water scatters, the camera's, from 0 to 1.
+float waterLight() {
+    return state(41);
+}
+
+// The width of WaterBiomes' map, in cells four blocks a side.
+float waterCellsAcross() {
+    return state(42);
+}
+
 const int REFLECTIONS_OFF = 0;
 const int REFLECTIONS_SCREEN_SPACE = 1;
 const int REFLECTIONS_RAY_TRACED = 2;

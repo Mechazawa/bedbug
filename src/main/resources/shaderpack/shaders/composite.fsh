@@ -47,6 +47,7 @@ uniform vec3 shadowLightPosition;
 #include "/lib/surface.glsl"
 #include "/lib/common.glsl"
 #include "/lib/sky_reflection.glsl"
+#include "/lib/water_biomes.glsl"
 #include "/lib/water.glsl"
 #include "/lib/reflections.glsl"
 #include "/lib/voxels.glsl"
@@ -133,7 +134,10 @@ void main() {
     float distance = depth < 1.0 ? length(player) : reach;
     vec3 towardLight = normalize(mat3(gbufferModelViewInverse) * shadowLightPosition);
     bool underwater = isEyeInWater == 1;
-    bool waterDrawn = partOn(PART_WATER) && waterStated();
+    // The water the camera is in, and a water surface gbuffers_water drew where its place has water.
+    bool cameraWater = partOn(PART_WATER) && waterStated();
+    vec4 water = texture(colortex5, texcoord);
+    bool surface = partOn(PART_WATER) && water.a > 0.5;
     bool reflecting = reflections() != REFLECTIONS_OFF;
     const float NO_LIGHT = 0.5 / 16.0;
 
@@ -151,9 +155,7 @@ void main() {
         colour.rgb = surface_encoded(surface_linear(colour.rgb) + specular);
     }
 
-    if (waterDrawn) {
-        vec4 water = texture(colortex5, texcoord);
-        bool surface = water.a > 0.5;
+    if (cameraWater || surface) {
         vec3 behindPlayer = playerPositionOf(viewPositionAt(texcoord, behindDepth));
 
         // Caustics multiply the directional light of a lit surface seen through a water surface from
@@ -175,7 +177,9 @@ void main() {
                 seen = seen * through + waterScattered() * (1.0 - through);
             } else {
                 float behind = behindDepth < 1.0 ? length(behindPlayer) : reach;
-                seen = throughWater(seen, behind - distance);
+                WaterHere here;
+                waterAt(cameraPosition + player, here);
+                seen = throughWater(seen, behind - distance, here);
                 float sunlit = partOn(PART_SUN_SHADOWS) ? airVisibility(player) : 1.0;
                 float skyLight = clamp((water.z * 16.0 - 0.5) / 15.0, 0.0, 1.0);
                 vec3 ambient;
@@ -189,15 +193,15 @@ void main() {
                     + directionalLight() * waterSunSpecular(normal, -direction, towardLight) * sunlit + ambient;
             }
         }
-        if (underwater) seen = throughWater(seen, distance);
+        if (underwater && cameraWater) seen = throughWater(seen, distance);
         colour.rgb = linearToSrgb(seen);
     }
 
-    if (depth >= 1.0 && !(waterDrawn && underwater)) return;
+    if (depth >= 1.0 && !(cameraWater && underwater)) return;
 
     float renderStart = far - clamp(far / 10.0, 4.0, 64.0);
     float renderFog = linearFog(max(length(player.xz), abs(player.y)), renderStart, far);
-    float fog = waterDrawn && underwater ? renderFog : max(linearFog(distance, fogStart, fogEnd), renderFog);
+    float fog = cameraWater && underwater ? renderFog : max(linearFog(distance, fogStart, fogEnd), renderFog);
     if (depth < 1.0) colour.rgb = mix(colour.rgb, fogColor, fog);
 
     vec4 density = airDensity();

@@ -19,7 +19,8 @@ import java.util.stream.IntStream;
  * lit the way Bedrock lights it, the caustics play over the floor. Bedbug Vibrant draws no Java
  * water fog there, whose clearing as the eyes get used to the water would move the picture too. The
  * caustics are thin lines over a dim floor, as Bedrock's are, so across the floor most points lie
- * near the darkest.
+ * near the darkest. The pool seen from plains looks other once its own place is `tp:glade`, whose
+ * water is another.
  */
 public final class VibrantWaterClientGameTest implements FabricClientGameTest {
     private static final int FRAMES = 8;
@@ -36,6 +37,8 @@ public final class VibrantWaterClientGameTest implements FabricClientGameTest {
      * brightest: Bedrock's caustics texture is under a fifth of its brightest over half its texels.
      */
     private static final double THIN_LINES = 0.25;
+    /** Well past the waves' own change, in steps of eight bits. */
+    private static final int OTHER_WATER = 20;
 
     @Override
     public void runTest(ClientGameTestContext context) {
@@ -56,6 +59,13 @@ public final class VibrantWaterClientGameTest implements FabricClientGameTest {
 
             Vec3 surface = new Vec3(0.5, floor + 0.9, 7.5);
             int waved = spread(context, FRAMES, () -> shaders.pixelAt(surface));
+            int plains = shaders.pixelAt(surface);
+            // Every cell around the pool turns glade, whose water is the test pack's tp:murk, and every
+            // cell around the camera stays plains.
+            world.getServer().runCommand("fillbiome -12 100 4 12 136 12 tp:glade");
+            context.waitTicks(10);
+            int glade = shaders.pixelAt(surface);
+            world.getServer().runCommand("fillbiome -12 100 4 12 136 12 minecraft:plains");
 
             world.getServer().runCommand("tp @a 0.5 " + (floor - 2) + " -5.5");
             context.waitFor(client -> client.player.getZ() == -5.5);
@@ -74,6 +84,9 @@ public final class VibrantWaterClientGameTest implements FabricClientGameTest {
             });
             world.getServer().runCommand("gamerule advance_time true");
 
+            Assert.that(Math.abs(VibrantShaders.luminance(glade) - VibrantShaders.luminance(plains)) > OTHER_WATER,
+                () -> "the pool seen from plains is " + Integer.toHexString(plains & 0xFFFFFF) + " in plains and "
+                    + Integer.toHexString(glade & 0xFFFFFF) + " in tp:glade, whose water is another.");
             Assert.that(waved >= MOVING, () -> "with Water on the surface of a pool changes by only " + waved
                 + " over time, though the water's waves move.");
             Assert.that(playing >= MOVING, () -> "with Water on the floor under water changes by only " + playing
