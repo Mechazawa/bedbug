@@ -5712,7 +5712,9 @@ water (`waterAt`, through `WaterBiomes`'s map and table, the pack's custom textu
   matched to it: a faint floor of 0.02 and soft lines along the true edges of five by five drifting
   cells, peaking at 0.47, so a mean of about 0.07 as in Bedrock's texture, going round once in 64
   frames. A point of the floor under water is therefore mostly dimmed and lit up only where a line
-  crosses it.
+  crosses it. A line covers about one point in twenty-five at any moment, on 26.2 and 26.3 alike, so
+  `VibrantWaterClientGameTest` reads the floor at 196 points: at 49 it met no line about one run in
+  eight and read the floor as even, which looked like caustics missing on one version.
 
 **Reflections** (`client/render/Reflections`, slot 37) are Bedrock's indirect specular, read off
 `DeferredIndirectSpecular`, `ScreenSpaceReflections` and `SpecularConvolution`; Bedrock does draw
