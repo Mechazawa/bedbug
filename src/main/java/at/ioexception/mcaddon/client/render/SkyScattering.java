@@ -116,6 +116,11 @@ public final class SkyScattering {
         }
     }
 
+    /** `emissive.desaturation` of the whole-world lighting, 0 where no pack states one. */
+    public static float emissiveDesaturation() {
+        return LIGHTINGS.getOrDefault(LightingDefinition.WHOLE_WORLD, UNLIT).emissiveDesaturation();
+    }
+
     /**
      * The sky the frame draws around this camera, or nothing where the option is off, no pack paints
      * it, or the dimension has no overworld sky.

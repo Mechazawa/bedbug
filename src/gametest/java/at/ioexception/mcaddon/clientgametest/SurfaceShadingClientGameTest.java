@@ -86,6 +86,8 @@ public final class SurfaceShadingClientGameTest implements FabricClientGameTest 
             Assert.that(on[0] < off[0], "the flat half of tp:burnish takes only the ambient light with physically"
                 + " based shading on, and it is " + on[0] + " where Java's lighting gives " + off[0] + ".");
 
+            glint(context, world, eye, light, sunAngle);
+
             context.runOnClient(client -> VibrantVisuals.PBR.option.set(false));
             Frames.waitFor(context, burnish,
                 frame -> frame.geometry().get(0).renderType() == Platform.renderType(texture, false, false, false),
@@ -94,9 +96,55 @@ public final class SurfaceShadingClientGameTest implements FabricClientGameTest 
         }
     }
 
+    /**
+     * `tp:glint` is a dark orange that glows at full strength. Its emission is the albedo mixed toward
+     * its luminance by the whole-world lighting's desaturation of 0.15, so the green over the red of
+     * the pixel the surface pass draws is the one {@link SurfaceLight} works out with that
+     * desaturation, and not the one it works out with none.
+     */
+    private static void glint(ClientGameTestContext context, TestSingleplayerContext world, double eye,
+        Vector3f light, float sunAngle) {
+        world.getServer().runCommand("kill @e[type=tp:burnish]");
+        world.getServer().runCommand(String.format(java.util.Locale.ROOT,
+            "summon tp:glint 0.5 %.4f 2.5 {NoAI:1b}", eye - 0.25));
+        AddonEntity glint = Entities.waitForClient(context, "tp:glint");
+        Frames.waitFor(context, glint,
+            frame -> !frame.geometry().isEmpty()
+                && frame.geometry().get(0).renderType().toString().startsWith("RenderType[mcaddon_surface:"),
+            "with physically based shading on tp:glint is not drawn through the surface pipeline.");
+        world.getServer().runCommand("time set noon");
+        context.waitTicks(3);
+        AtomicReference<Integer> read = new AtomicReference<>();
+        context.runOnClient(client -> Screenshot.takeScreenshot(Platform.mainRenderTarget(client), image -> {
+            try (image) {
+                read.set(image.getPixel(image.getWidth() / 2, image.getHeight() / 2));
+            }
+        }));
+        context.waitFor(client -> read.get() != null);
+        int pixel = read.get();
+        Vector3f seen = new Vector3f(SurfaceLight.linear((pixel >> 16 & 0xFF) / 255f),
+            SurfaceLight.linear((pixel >> 8 & 0xFF) / 255f), SurfaceLight.linear((pixel & 0xFF) / 255f));
+
+        Vector3f albedo = new Vector3f(SurfaceLight.linear(120 / 255f), SurfaceLight.linear(60 / 255f),
+            SurfaceLight.linear(20 / 255f));
+        Vector3f view = new Vector3f(0, 0, -1);
+        Vector3f desaturated = SurfaceLight.shade(albedo, view, view, light, 0, 1, 1, new Vector3f(1),
+            new Vector3f(0), 0.15f);
+        Vector3f plain = SurfaceLight.shade(albedo, view, view, light, 0, 1, 1, new Vector3f(1),
+            new Vector3f(0), 0);
+        double wantedRatio = desaturated.y / desaturated.x;
+        double plainRatio = plain.y / plain.x;
+        Assert.that(wantedRatio / plainRatio > 1.05, "a desaturation of 0.15 moves the green over red of tp:glint"
+            + " from " + plainRatio + " to " + wantedRatio + ", which tells nothing apart.");
+        Assert.near(seen.y / seen.x / wantedRatio, 1, 0.03, "the green over the red of tp:glint with physically"
+            + " based shading on at a sun angle of " + sunAngle + ", over the " + wantedRatio + " SurfaceLight"
+            + " works out with the emissive desaturation (" + plainRatio + " with none; pixel "
+            + Integer.toHexString(pixel & 0xFFFFFF) + ")");
+    }
+
     private static Vector3f shade(Vector3f normal, Vector3f light, Vector3f view) {
         Vector3f albedo = new Vector3f(SurfaceLight.linear(GREY));
-        return SurfaceLight.shade(albedo, normal, view, light, 0, 0, 1, new Vector3f(1), new Vector3f(0));
+        return SurfaceLight.shade(albedo, normal, view, light, 0, 0, 1, new Vector3f(1), new Vector3f(0), 0);
     }
 
     private static double luminance(Vector3f linear) {

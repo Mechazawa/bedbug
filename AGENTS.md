@@ -3444,7 +3444,9 @@ texture set the pack converts (`TextureSet.emissiveLayer`): each glowing texel m
 its own luminance in linear light, the term Bedrock's forward PBR shaders apply to an emissive pixel
 (`EmissiveMultiplierAndDesaturationAndCloudPCFAndContribution.y`). A collection one biome names keeps
 being reported, desaturation included. `LightingClientGameTest` reads `tp:lamp`'s lit texture and its
-glowing copy back.
+glowing copy back. The two shaded paths, the entity PBR pipeline and Bedbug Vibrant, apply the same
+mix to their emission in the shader (see "Vibrant Visuals: PBR"), as Bedrock's `DoDeferredShading`
+does with `emissive_brightness_multiplier` at the 1 that `deferred_renderer.json` states.
 
 ## Hidden from Java's pack screens
 
@@ -5481,8 +5483,18 @@ Decided where Mojang publishes nothing, and where Java has no counterpart:
   proportion between the two. No shadows: the sun lights a texel by its sky light alone.
 - **A metal reflects the ambient light** by Schlick's Fresnel term with the roughness folded in,
   since there is no sky probe to reflect.
-- **Emission** adds the albedo times the emissive channel, Bedrock's term with an emissive
-  multiplier of one and no desaturation.
+- **Emission** adds the albedo mixed toward its Rec. 709 luminance by `emissive.desaturation` of the
+  whole-world lighting, times the emissive channel, in linear light: the emissive term of Bedrock's
+  `DoDeferredShading` (veka0/mcbe-shader-codebase), whose multiplier is the
+  `emissive_brightness_multiplier` of 1 in Bedrock's `deferred_renderer.json`. `SkyScattering.emissiveDesaturation`
+  answers the value. The entity pipeline carries it as the fourth component of the first column of
+  the render type's texture matrix, beside the light direction, and Bedbug Vibrant reads it from
+  state slot 39 (`emissiveDesaturation()` in `state.glsl`). `surface_emission` and
+  `SurfaceLight.emission` are the same arithmetic as `TextureSet.desaturated`. A pack naming
+  none states 0. `SurfaceShadingClientGameTest` reads `tp:glint`'s pixel against `SurfaceLight.shade`, and
+  `BlockPbrClientGameTest` reads what the emitting `tp:glow` shows over the same block with no emission,
+  `tp:dull`, under the shader pack, because the pack's reflections and ambient terms are not modelled
+  there and cancel in the difference.
 - **A normal map's green channel points down the image**, toward increasing v, as Bedrock's heightmap
   path implies: its bitangent is `cross(normal, tangent)` with the image's rows running down, and the
   slope it works out from a heightmap points downhill in that frame. Mojang's texture set page does

@@ -52,9 +52,11 @@ public final class SurfaceLight {
      * @param light  toward the light, unit length
      * @param sky    Java's light map at the texel's sky light and no block light, linear
      * @param block  Java's light map at the texel's block light and no sky light, linear
+     * @param desaturation the whole-world lighting's `emissive.desaturation`
      */
     public static Vector3f shade(Vector3f albedo, Vector3f normal, Vector3f view, Vector3f light,
-        float metalness, float emissive, float roughness, Vector3f sky, Vector3f block) {
+        float metalness, float emissive, float roughness, Vector3f sky, Vector3f block,
+        float desaturation) {
         Vector3f reflectance = new Vector3f(DIELECTRIC).lerp(albedo, metalness);
         Vector3f diffuseColour = new Vector3f(albedo).mul(1 - metalness);
 
@@ -85,7 +87,17 @@ public final class SurfaceLight {
             new Vector3f(1 - rough).max(reflectance), facingView).mul(ambientLight);
         Vector3f ambient = new Vector3f(diffuseColour).mul(ambientLight).add(reflected);
 
-        return direct.add(ambient).add(new Vector3f(albedo).mul(emissive));
+        return direct.add(ambient).add(emission(albedo, emissive, desaturation));
+    }
+
+    /**
+     * The light a glowing texel gives off: its albedo mixed toward its Rec. 709 luminance by
+     * `desaturation`, times the emissive channel. This is `DoDeferredShading`'s emissive term with
+     * the `emissive_brightness_multiplier` of 1 that `deferred_renderer.json` states.
+     */
+    public static Vector3f emission(Vector3f albedo, float emissive, float desaturation) {
+        Vector3f grey = new Vector3f(0.2126f * albedo.x + 0.7152f * albedo.y + 0.0722f * albedo.z);
+        return new Vector3f(albedo).lerp(grey, desaturation).mul(emissive);
     }
 
     /** Schlick's approximation, from `at` straight on toward `grazing` at a grazing angle. */

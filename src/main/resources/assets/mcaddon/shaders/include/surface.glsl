@@ -51,13 +51,21 @@ vec3 surface_direct(vec3 albedo, vec3 normal, vec3 view, vec3 light, vec3 mer, v
     return (diffuse + specular) * sun;
 }
 
+// The light a glowing texel gives off: its albedo mixed toward its Rec. 709 luminance by the
+// desaturation of the whole-world lighting, times the emissive channel, in linear light. This is
+// `DoDeferredShading`'s emissive term with an `emissive_brightness_multiplier` of 1.
+vec3 surface_emission(vec3 albedo, float emissive, float desaturation) {
+    float grey = dot(albedo, vec3(0.2126, 0.7152, 0.0722));
+    return mix(albedo, vec3(grey), desaturation) * emissive;
+}
+
 vec3 surface_light(vec3 albedo, vec3 normal, vec3 view, vec3 light, vec3 mer, vec3 sky, vec3 block,
-    float sunlit) {
+    float sunlit, float desaturation) {
     vec3 direct = surface_direct(albedo, normal, view, light, mer, sky * SURFACE_DIRECT * sunlit);
     vec3 ambientLight = max(sky * SURFACE_AMBIENT, block);
     vec3 reflected = surface_ambient_reflection(albedo, normal, view, mer, ambientLight);
     vec3 ambient = albedo * (1.0 - mer.r) * ambientLight + reflected;
-    return direct + ambient + albedo * mer.g;
+    return direct + ambient + surface_emission(albedo, mer.g, desaturation);
 }
 
 float surface_height(sampler2D normals, ivec2 texel) {

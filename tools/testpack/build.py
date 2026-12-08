@@ -359,6 +359,25 @@ def burnish_normal(x: int, y: int) -> tuple[int, int, int, int]:
     return BURNISH_TILTED if y < 16 and y % 8 >= 4 else BURNISH_FLAT
 
 
+# `tp:glint` is a saturated dark orange that glows at full strength, so the desaturation of the
+# whole-world lighting shows in the colour of its emission.
+GLINT_ORANGE = (120, 60, 20, 255)
+# `tp:glow` is a brighter orange as a block, and `tp:dull` is the same block with no emission.
+GLOW_ORANGE = (160, 80, 20, 255)
+
+
+def glow(x: int, y: int) -> tuple[int, int, int, int]:
+    return GLOW_ORANGE
+
+
+def glint(x: int, y: int) -> tuple[int, int, int, int]:
+    return GLINT_ORANGE
+
+
+def glint_normal(x: int, y: int) -> tuple[int, int, int, int]:
+    return BURNISH_FLAT
+
+
 # The texels the vane's texture draws: an L standing in column 1 from row 1 to row 5 and running along
 # row 5 to column 3, on an otherwise clear eight by eight field. The vane's texture mesh is built
 # from exactly these, so `TextureMeshClientGameTest` names the same seven.
@@ -438,6 +457,12 @@ TEXTURES = (
     ("textures/entity/vane.png", 8, vane),
     ("textures/entity/burnish.png", 64, burnish),
     ("textures/entity/burnish_normal.png", 64, burnish_normal),
+    ("textures/blocks/glow.png", 16, glow),
+    ("textures/blocks/dull.png", 16, glow),
+    ("textures/blocks/dull_normal.png", 16, glint_normal),
+    ("textures/blocks/glow_normal.png", 16, glint_normal),
+    ("textures/entity/glint.png", 64, glint),
+    ("textures/entity/glint_normal.png", 64, glint_normal),
     ("textures/entity/tailor_base.png", 64, tailor_base),
     ("textures/entity/tailor_outfit.png", 64, tailor_outfit),
     ("textures/entity/apprentice_base.png", 64, apprentice_base),
