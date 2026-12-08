@@ -54,25 +54,42 @@ vec2 causticsHash(vec2 cell) {
     return fract(sin(vec2(dot(cell, vec2(127.1, 311.7)), dot(cell, vec2(269.5, 183.3)))) * 43758.5453);
 }
 
+vec2 causticsPoint(vec2 cell, float cells, float cycle) {
+    return cell + 0.5 + 0.4 * sin(2.0 * WATER_PI * (causticsHash(mod(cell, cells)) + cycle));
+}
+
 // The pattern this mod draws where a pack names no caustics texture, since Bedrock's own is not
-// shipped: the edges of four by four drifting cells, bright where two cells meet, repeating every
-// unit and going round once in `cycle`.
+// shipped: soft lines along the edges of five by five drifting cells over a faint floor, repeating
+// every unit and going round once in `cycle`. The cell count, the floor and the mean of 0.07 are
+// those of Bedrock's own texture, 64 frames of 32 by 32.
 float ownCaustics(vec2 at, float cycle) {
-    const float CELLS = 4.0;
+    const float CELLS = 5.0;
     vec2 position = at * CELLS;
     vec2 cell = floor(position);
+    vec2 owner = vec2(0.0);
     float nearest = 8.0;
-    float second = 8.0;
     for (int y = -1; y <= 1; y++) {
         for (int x = -1; x <= 1; x++) {
-            vec2 around = cell + vec2(x, y);
-            vec2 drift = 0.5 + 0.4 * sin(2.0 * WATER_PI * (causticsHash(mod(around, CELLS)) + cycle));
-            float distance = length(position - around - drift);
-            second = min(second, max(nearest, distance));
-            nearest = min(nearest, distance);
+            vec2 point = causticsPoint(cell + vec2(x, y), CELLS, cycle);
+            float distance = length(position - point);
+            if (distance < nearest) {
+                nearest = distance;
+                owner = point;
+            }
         }
     }
-    return clamp(1.0 - (second - nearest) * 2.0, 0.0, 1.0);
+    float edge = 8.0;
+    for (int y = -2; y <= 2; y++) {
+        for (int x = -2; x <= 2; x++) {
+            vec2 point = causticsPoint(cell + vec2(x, y), CELLS, cycle);
+            vec2 across = point - owner;
+            if (dot(across, across) > 1e-8) {
+                edge = min(edge, abs(dot(position - (point + owner) * 0.5, normalize(across))));
+            }
+        }
+    }
+    float width = edge / 0.035;
+    return 0.02 + 0.45 * exp(-width * width);
 }
 
 uniform sampler2D causticsTexture;

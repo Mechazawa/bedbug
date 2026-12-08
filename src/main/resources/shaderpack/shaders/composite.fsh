@@ -16,7 +16,8 @@
 //   fog, so only the edge of the render distance is fogged.
 // - The volumetric air the camera is in, as Bedrock's volume scattering integrates it: a march along
 //   each pixel's ray through the density ramp, lit by the directional light where the shadow map
-//   sees it (with Sun Shadows on, which casts light shafts) and by the fog colour from all around.
+//   sees it (with Sun Shadows on, which casts light shafts) and by the sky's ambient light at the
+//   camera from all around.
 //   VolumetricFogPass draws the same air in closed form when nothing casts a shadow.
 
 uniform sampler2D colortex0;
@@ -80,14 +81,14 @@ float stepOffset(vec2 pixel) {
     return (order[cell.y * 4 + cell.x] + 0.5) / 16.0;
 }
 
-// Bedrock's indirect specular of a surface: the sky probe by the cube of its sky light, at least the
+// Bedrock's indirect specular of a surface: the sky probe by skyReflectionWeight, at least the
 // block light a metal throws back, with what the screen shows laid over it by the march's
 // confidence, all by the split sum. Linear light.
 vec3 indirectSpecular(vec3 view, vec3 normal, vec3 reflectance, float roughness, float skyLevel,
     vec3 metalFloor) {
     vec3 toEye = -normalize(view);
     vec3 reflected = mat3(gbufferModelViewInverse) * reflect(-toEye, normal);
-    vec3 environment = prefilteredSky(reflected, roughness) * skyLevel * skyLevel * skyLevel;
+    vec3 environment = prefilteredSky(reflected, roughness) * skyReflectionWeight(skyLevel);
     const vec3 LUMA = vec3(0.2126, 0.7152, 0.0722);
     if (dot(environment, LUMA) < dot(metalFloor, LUMA)) environment = metalFloor;
     if (reflections() == REFLECTIONS_SCREEN_SPACE) {
@@ -204,6 +205,7 @@ void main() {
     bool shafts = partOn(PART_SUN_SHADOWS);
     vec3 directional = directionalLight() * henyeyGreenstein(airPhaseG(), dot(direction, towardLight));
     vec3 albedo = airAlbedo();
+    vec3 ambient = airAmbient();
     float extinction = airExtinction() * density.x;
     float stepLength = distance / float(AIR_STEPS);
     float offset = stepOffset(gl_FragCoord.xy);
@@ -214,7 +216,7 @@ void main() {
         vec3 point = direction * ((float(i) + offset) * stepLength);
         float stepTransmittance = exp(-extinction * airShare(density, cameraPosition.y + point.y) * stepLength);
         float seen = shafts ? airVisibility(point) : 1.0;
-        scattered += transmittance * albedo * (directional * seen + fogColor) * (1.0 - stepTransmittance);
+        scattered += transmittance * albedo * (directional * seen + ambient) * (1.0 - stepTransmittance);
         transmittance *= stepTransmittance;
     }
     colour.rgb = colour.rgb * transmittance + scattered;

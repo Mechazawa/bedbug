@@ -5374,9 +5374,15 @@ and `DeferredShading` shaders and Mojang's volumetric fog page:
 - **The light is Java's.** The directional light is the sun, or the moon while the sun is below the
   horizon, placed as `SkyRenderer` places it from `SUN_ANGLE` and `MOON_ANGLE`, at a radiance of pi
   times Java's sky light colour and factor: a white surface facing it is then lit to the sky light's
-  own brightness. A dimension with no sky light has none. The ambient light is the colour Java fogs
-  the frame with, taken as a radiance arriving evenly from all around, which any phase function
-  scatters whole. A pack's `lighting/` sun is in lux for an exposure Java's frame does not have, so it
+  own brightness. A dimension with no sky light has none. The ambient light is Bedrock's
+  (`PopulateVolume`): the sky light's ambient share, here `SurfaceLight.AMBIENT` times Java's sky
+  light colour and factor, by the sky light level at the camera over 15, times `1/(4 pi)`
+  (`VolumetricFogPass.ambient`). Bedrock reads the level per froxel and falls back to the camera's
+  without sky samples; the camera's is what Java has. Bedrock's block light share is a fifth of its
+  sky light share (`block_light_indirect_contribution_multiplier` 0.05 against 0.25 in its
+  renderer's `deferred_renderer.json`) and is left out. So air in a cave takes no light from outside,
+  and in the open the air's own sunlight outweighs the ambient light, which is what lets a shadow
+  show in it. A pack's `lighting/` sun is in lux for an exposure Java's frame does not have, so it
   is not used. The phase is Henyey-Greenstein with Bedrock's `1/(4 pi)`, against the cosine between
   the view ray and the way to the light; a medium stating no `g` scatters evenly.
 - **The arithmetic runs on Java's frame values**, the way Java mixes its own fog, with no linear light
@@ -5414,9 +5420,10 @@ Decided where Mojang publishes nothing, and where Java has no counterpart:
   below the horizon. Its brightness is the light map at the texel's sky light and no block light.
   Of that, 0.6 is the sun and 0.4 the ambient light, Java's own entity lighting constants, so a face
   turned to the light at noon is as bright as Java draws it. The ambient light is the brighter of
-  that 0.4 and the light map at the texel's block light and no sky light. Bedrock divides its diffuse
-  term by pi and its specular term by nothing, so the specular term is multiplied by pi here to keep
-  their proportion. No shadows: the sun lights a texel by its sky light alone.
+  that 0.4 and the light map at the texel's block light and no sky light. Bedrock's diffuse term
+  carries `1/pi` and so does its GGX distribution; Java's light here lights a white face to the
+  light map's brightness with no `1/pi`, so the specular term is multiplied by pi to keep Bedrock's
+  proportion between the two. No shadows: the sun lights a texel by its sky light alone.
 - **A metal reflects the ambient light** by Schlick's Fresnel term with the roughness folded in,
   since there is no sky probe to reflect.
 - **Emission** adds the albedo times the emissive channel, Bedrock's term with an emissive
@@ -5478,8 +5485,8 @@ unshaded. `gbuffers_textured_lit` (the fallback of terrain, entities, the hand a
 `LIT`: it writes the albedo with a lit flag in `colortex1`, the face normal (octahedral) and the
 light coordinates in `colortex2`, the normal its texture set maps and the metalness and roughness in
 `colortex3`, and the emissive share in `colortex4`. `deferred` relights a flagged pixel with
-`surface.glsl`'s `surface_light`, the arithmetic of the entity PBR pipeline, which the install copies
-into `shaders/lib/` so there is one source; its `sunlit` argument is 1 for the entity pipeline.
+`surface.glsl`'s `surface_direct`, the direct term of the entity PBR pipeline, which the install
+copies into `shaders/lib/` so there is one source, and an ambient term of its own (below).
 `composite` lays Java's fog over everything (Iris leaves fog to the pack: the environmental distances
 spherical, the render distance cylindrical, as `fog.glsl`), then the volumetric air. The sky is Java's
 colour fogged toward the horizon by distance (`gbuffers_skybasic`).
@@ -5487,24 +5494,42 @@ colour fogged toward the horizon by distance (`gbuffers_skybasic`).
 Decided where Mojang publishes nothing, read against `DeferredShading`, `PopulateVolume` and
 `VolumeScattering` in veka0/mcbe-shader-codebase:
 
-- **Sun Shadows** turns Bedrock's lighting on for lit pixels: `surface_light` with the geometry
-  normal and a rough dielectric (metalness 0, roughness 1), its direct share scaled by the shadow.
-  A face turned from the light is wholly in shadow. With it off and PBR off a pixel keeps Java's
-  colour.
-- **The shadow** is Iris's one map, 2048 texels over 128 blocks, distorted toward the camera. It is
-  read as Bedrock reads a cascade: the point moved off its face along the normal by
-  `0.05 + 0.1 (1 - N.L)` blocks (Bedrock's normal offset strength and depth bias are engine values
-  no shader states), then a bilinear compare over three by three texels. Water casts none
+- **Sun Shadows** turns Bedrock's lighting on for lit pixels: `surface.glsl`'s `surface_direct` with
+  the geometry normal and a rough dielectric (metalness 0, roughness 1), scaled by the shadow, plus
+  the ambient light. A face turned from the light is wholly in shadow. With it off and PBR off a
+  pixel keeps Java's colour.
+- **The sun reaches no pixel whose sky light is nothing**, as Bedrock's
+  `DirectionalLightSkyLightHeuristicToggles` decides in `DeferredShading`, whatever the shadow map
+  says. Under Sun Shadows the sun's light is the light map at full sky light wherever the shadow map
+  lets it through, as Bedrock's sun has one illuminance. With PBR alone it is the light map at the
+  texel's sky light, the only measure of how open a place is without a shadow map.
+- **The ambient light keeps Java's shade of the face** (`javaShade`, in linear light): a pixel no sun
+  reaches is the albedo times the brighter of 0.4 of the sky light and the block light, times that
+  shade. Bedrock's ambient term carries no shade of the face, but Bedrock's sky ambient falls with
+  the fifth power of the sky light where Java's light map falls much less, and without the shade
+  every wall and ceiling of a closed room or a cave came out far brighter than Java draws it. With
+  the shade a room no sky light reaches is drawn exactly as Java draws it, and shaded ground under
+  a canopy and the underside of leaves keep their contrast.
+- **The shadow** is Iris's one map, 2048 texels over 128 blocks, distorted toward the camera, where
+  Bedrock's ultra setting draws four cascades of 2048 over 21, 43, 64 and 128 blocks
+  (`shadow_configuration.pc.ultra.json` in Bedrock's renderer). It is read as Bedrock reads its
+  first cascade: the point moved off its surface along the normal its maps give it by
+  `0.065 (1 - N.L)` blocks (`normal_offset_strength`), then nine by nine bilinear compares a texel
+  apart laid out as Bedrock lays them (`cascade_pcf_width` 16, which its shader caps at 9), fading
+  to lit over the last eight blocks of the map's reach. Bedrock's depth bias is a depth in the units
+  of a cascade box whose size no file gives, so the point moves 0.03 blocks toward the light in its
+  place. Clouds cast no shadow, since Java's clouds are not in Iris's shadow pass. Water casts none
   (`shadow_water` draws nothing). The light is Iris's `shadowLightPosition`, which follows Java's
   `SUN_ANGLE`, so at a clock of 6000 it stands 12 degrees off the zenith; `sunPathRotation` is a
   constant of the pack and stays 0, so a lighting file's `orbital_offset_degrees` is not followed.
 - **The volumetric air** is marched in 32 steps along each pixel's ray to its surface, the steps of
-  neighbouring pixels offset by a four by four order. Each step applies `exp(-extinction ds)` and adds
-  `albedo (directional phase visibility + fog colour) (1 - exp(-extinction ds))`, the terms
+  neighbouring pixels offset by a four by four order, where Bedrock fills 96 exponential slices of 8
+  by 8 pixel cells. Each step applies `exp(-extinction ds)` and adds
+  `albedo (directional phase visibility + ambient) (1 - exp(-extinction ds))`, the terms
   `VolumetricFogPass` closes in one integral. The visibility is one shadow compare with Sun Shadows
-  on and 1 with it off, so light shafts need both options. The directional radiance comes from the
-  state image (π times Java's sky light), the ambient from Iris's `fogColor`. The sky is left alone,
-  as in the Java pass.
+  on and 1 with it off, so light shafts need both options. The directional radiance and the ambient
+  light come from the state image (slots 10 and 38), so both passes light the air alike. The sky is
+  left alone, as in the Java pass.
 - **PBR** reads Iris's `normals` and `specular` samplers, which Iris fills from Bedbug's `_n` and `_s`
   sidecars for the block atlas and for an entity texture. `_s` is decoded back into Bedrock's terms
   (`roughness = (1 - smoothness)^2`, a reflectance of 230 or more a metal, 10 or less none, any
@@ -5547,19 +5572,25 @@ line references. `block.properties` gives water the id 10001, `gbuffers_water` w
   everywhere but past one. Bedrock reads caustics for the whole world, so they are those of the water
   every unnamed biome takes, else of `minecraft:default_water` (`WaterMedia.caustics`). A pack's
   `texture` is a strip of square frames, `VibrantPack.CAUSTICS`, shown `frame_length` seconds each.
-  With none, Bedrock draws a texture of its own that is not shipped here, so `ownCaustics` in
-  `water.glsl` draws the edges of four by four drifting cells, going round once in 64 frames.
+  With none, Bedrock draws a texture of its own, 64 looping frames of 32 by 32 holding about five by
+  five cells, which may not be shipped here, so `ownCaustics` in `water.glsl` draws a stand-in
+  matched to it: a faint floor of 0.02 and soft lines along the true edges of five by five drifting
+  cells, peaking at 0.47, so a mean of about 0.07 as in Bedrock's texture, going round once in 64
+  frames. A point of the floor under water is therefore mostly dimmed and lit up only where a line
+  crosses it.
 
 **Reflections** (`client/render/Reflections`, slot 37) are Bedrock's indirect specular, read off
 `DeferredIndirectSpecular`, `ScreenSpaceReflections` and `SpecularConvolution`; Bedrock does draw
 screen space reflections under Vibrant Visuals (`SSRRayMarch`, `SSRRayMarchHZB`, `SSRFillGaps` and
 `SSRGetReflectedColor` in veka0/mcbe-shader-codebase), over image based lighting from a probe of the
 sky. `scratchpad/vibrant-iris/spec-reflections.md` of the main checkout holds the reading. With a
-choice other than Off, `deferred` takes `surface.glsl`'s `surface_ambient_reflection` back out of a
-lit pixel and `composite` adds `mix(probe, screen, confidence) (F0 A + B)` (`lib/reflections.glsl`),
-for a lit pixel and for the water surface (F0 0.02, the water's roughness). Off keeps that ambient
-term, and water reflects Java's sky colour by Schlick's term. Decided where Mojang publishes
-nothing (every number of the march, the fades and the probe is an engine value):
+choice other than Off, `deferred` leaves the reflection out of a lit pixel and `composite` adds `mix(probe, screen, confidence) (F0 A + B)` (`lib/reflections.glsl`),
+for a lit pixel and for the water surface (F0 0.02, the water's roughness). Off reflects in
+`deferred` the sky's ambient light by the same weight in place of the probe, and a metal at least its
+block light, and water reflects Java's sky colour by Schlick's term. A surface no sky reaches
+reflects no sky: a smooth stone in a closed room near a lamp once turned white at a grazing angle.
+The numbers are Bedrock's ultra settings in its renderer's `reflection_configuration.pc.ultra.json`
+and `deferred_renderer.json` where they state one; the rest is decided here:
 
 - **The probe** is Java's sky as `gbuffers_skybasic` paints it: the sky colour, fogged toward the fog
   colour by the distance to the sky plane 16 blocks up over the render distance, the fog colour
@@ -5567,14 +5598,18 @@ nothing (every number of the march, the fades and the probe is an engine value):
   not. Bedrock stores levels prefiltered by GGX; the sky here is a smooth function, so
   `prefilteredSky` takes the same integral per pixel, 16 Hammersley samples at the roughness
   Bedrock looks a level up by, `1 - (1 - r)^2`. The split sum's `A` and `B` are Bedrock's BRDF table
-  worked out per pixel the same way. The probe is weighted by the cube of the sky light over 15,
-  and a metal reflects at least its block light (Java's light map less what it holds where no light
+  worked out per pixel the same way. The probe is weighted as Bedrock's `DoIndirectSpecularShading`
+  weighs it (`skyReflectionWeight` in `common.glsl`): the cube of `(sky light - 12) / 3`, whole at 15
+  and gone at 12 (`start_ibl_fade_light_level` and `end_ibl_fade_light_level`), times
+  `ibl_indirect_contribution_multiplier` 0.5, and a metal reflects at least its block light (Java's light map less what it holds where no light
   reaches).
-- **The march** is Bedrock's linear one on `depthtex1`: 2 pixels a step, at most 96 steps, a hit
-  where the scene is in front of the ray and the last step no further behind than 2 % of the scene's
-  depth, 5 halvings, the origin 0.01 blocks off the face. The confidence is the least of the edge
-  fade (exponent 8, times the aspect ratio across), the fade over the last quarter of the steps, the
-  hit's back face, and roughness, which fades screen space reflections out from 0.3 to 0.6. The hit
+- **The march** is Bedrock's linear one on `depthtex1`: 1 pixel a step, at most 800 steps, a hit
+  where the scene is in front of the ray and the last step no further behind than 2.5 % of the
+  scene's depth (`thickness` 0.025), 40 halvings, the origin 0.01 blocks off the face (no file states
+  it). The confidence is the least of the edge fade (exponent 8, times the aspect ratio across, no
+  file states it), the fade over the last quarter of the steps (`fading_distance` 0.75), the hit's
+  back face, and roughness, which fades screen space reflections out from 0.3 to 0.4
+  (`roughness_fade_start` and `roughness_cutoff`, which Mojang's reflections page also states). The hit
   reads this frame's lit colour where Bedrock reads the last frame's, and no gap filling or temporal
   accumulation runs, which are Bedrock's quality settings.
 
@@ -5597,10 +5632,17 @@ Shadows, PBR and Water on: about 475 frames a second with Reflections off, 299 u
 asserts `Iris.getStoredError()` is empty, and puts Iris's own choice back on close.
 `VibrantPackClientGameTest` asserts the pack is written only with Iris, loads, and carries the
 options in its state image. `SunShadowsClientGameTest` reads ground under a platform against sunlit
-ground, with the shadow placed along the sun's angle, and a black wall through `tp:haze` with and
-without a ceiling over the air. `BlockPbrClientGameTest` reads `tp:tilt`, a cube whose normal map
-turns every texel 70 degrees, against white concrete. `VibrantWaterClientGameTest` reads a pool's
-surface moving with its waves and a pool's floor moving with the caustics, with the clock stopped.
+ground, with the shadow placed along the sun's angle, at no more than 0.8 of its brightness (the
+ratio of shaded to sunlit ground in the Minecraft Wiki's picture of Bedrock's sun shadows in a
+forest, at a lower sun), and the platform's underside no brighter than Java draws it; a black wall
+through `tp:haze` with and without a ceiling over the air; and a closed room of white concrete lit by
+a light block, whose floor, wall and ceiling keep Java's colours and whose haze scatters no light
+from outside. `BlockPbrClientGameTest` reads `tp:tilt`, a cube whose normal map turns every texel 70
+degrees, against white concrete, and the side of a niche in a wall of `tp:gloss`, a smooth stone that
+is no metal, in a closed room, no brighter than the wall around it. `VibrantWaterClientGameTest` reads
+a pool's surface moving with its waves, a pool's floor moving with the caustics, with the clock
+stopped, and 49 points of that floor, the middle of which lies within a quarter of the way from the
+darkest to the brightest, as thin lines over a dim floor give.
 `ReflectionsClientGameTest` reads a floor of `tp:mirror`, a smooth metal, reflecting a red wall on
 screen and, looked at steeply, the sky probe, then a red ceiling out of view, which only Ray traced
 reflects.

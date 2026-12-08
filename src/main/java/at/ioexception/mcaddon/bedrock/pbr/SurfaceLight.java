@@ -10,9 +10,9 @@ import org.joml.Vector3f;
  * distribution, Smith-Schlick with `k = a / 2` for the shadowing, Schlick for the Fresnel term, a
  * roughness of at least 0.05, and a reflectance of 0.04 for anything that is not metal. Java has no
  * light in lux, so the sun's light is Java's sky light at the texel times {@link #DIRECT}, and the
- * diffuse term is that times the albedo and the cosine. Bedrock divides its diffuse term by pi and
- * its specular term by nothing, so the specular term here is multiplied by pi to keep the two in
- * Bedrock's proportion.
+ * diffuse term is that times the albedo and the cosine. Bedrock's diffuse term and its GGX
+ * distribution both carry `1/pi`, and the diffuse term here carries none, so the specular term is
+ * multiplied by pi to keep the two in Bedrock's proportion.
  *
  * The ambient term is the brighter of Java's block light and {@link #AMBIENT} times its sky light,
  * which with the direct term adds up to what Java's own entity lighting gives a face turned to the

@@ -23,10 +23,9 @@ vec3 surface_ambient_reflection(vec3 albedo, vec3 normal, vec3 view, vec3 mer, v
     return surface_schlick(reflectance, max(vec3(1.0 - rough), reflectance), facingView) * ambientLight;
 }
 
-vec3 surface_light(vec3 albedo, vec3 normal, vec3 view, vec3 light, vec3 mer, vec3 sky, vec3 block,
-    float sunlit) {
+// The light the sun or the moon reflects off the texel, `sun` being its light where it reaches it.
+vec3 surface_direct(vec3 albedo, vec3 normal, vec3 view, vec3 light, vec3 mer, vec3 sun) {
     float metalness = mer.r;
-    float emissive = mer.g;
     vec3 reflectance = mix(vec3(SURFACE_DIELECTRIC), albedo, metalness);
     vec3 diffuseColour = albedo * (1.0 - metalness);
 
@@ -46,17 +45,19 @@ vec3 surface_light(vec3 albedo, vec3 normal, vec3 view, vec3 light, vec3 mer, ve
         * facingLight / (facingLight * (1.0 - k) + k + SURFACE_EPSILON);
     vec3 fresnel = surface_schlick(reflectance, vec3(1.0), viewHalf);
 
-    vec3 sun = sky * SURFACE_DIRECT * sunlit;
     vec3 diffuse = (vec3(1.0) - fresnel) * diffuseColour * facingLight;
     vec3 specular = fresnel * (SURFACE_PI * distribution * shadowing
         / (4.0 * facingLight * facingView + SURFACE_EPSILON) * facingLight);
-    vec3 direct = (diffuse + specular) * sun;
+    return (diffuse + specular) * sun;
+}
 
+vec3 surface_light(vec3 albedo, vec3 normal, vec3 view, vec3 light, vec3 mer, vec3 sky, vec3 block,
+    float sunlit) {
+    vec3 direct = surface_direct(albedo, normal, view, light, mer, sky * SURFACE_DIRECT * sunlit);
     vec3 ambientLight = max(sky * SURFACE_AMBIENT, block);
     vec3 reflected = surface_ambient_reflection(albedo, normal, view, mer, ambientLight);
-    vec3 ambient = diffuseColour * ambientLight + reflected;
-
-    return direct + ambient + albedo * emissive;
+    vec3 ambient = albedo * (1.0 - mer.r) * ambientLight + reflected;
+    return direct + ambient + albedo * mer.g;
 }
 
 float surface_height(sampler2D normals, ivec2 texel) {

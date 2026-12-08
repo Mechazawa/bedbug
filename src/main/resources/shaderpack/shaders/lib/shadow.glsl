@@ -17,20 +17,28 @@ vec3 shadowPoint(vec3 playerPosition) {
     return shadowDistort(clip.xyz / clip.w) * 0.5 + 0.5;
 }
 
-// How much of the directional light reaches a point, from a bilinear compare over three by three
-// texels, the filter Bedrock's deferred shading runs over its cascades. The point is moved off its
-// surface along the normal by more the further the surface turns from the light, as Bedrock's normal
-// offset does, so a surface does not shadow itself.
-float sunVisibility(vec3 playerPosition, vec3 worldNormal, float facingLight) {
-    vec3 point = shadowPoint(playerPosition + worldNormal * (0.05 + 0.1 * (1.0 - facingLight)));
+// How much of the directional light reaches a point, as Bedrock's deferred shading reads its first
+// cascade: the point moved off its surface along the normal by 0.065 (1 - N.L) blocks, then nine by
+// nine bilinear compares a texel apart, laid out as Bedrock lays them. The shadow fades out over the
+// last eight blocks of its reach. Bedrock's depth bias is in depth units of a cascade box no file
+// gives the size of, so the point is moved a fixed SHADOW_DEPTH_BIAS toward the light in its place.
+const float SHADOW_NORMAL_OFFSET = 0.065;
+const float SHADOW_DEPTH_BIAS = 0.03;
+const int SHADOW_TAPS = 9;
+
+float sunVisibility(vec3 playerPosition, vec3 worldNormal, vec3 towardLight, float facingLight, float viewDepth) {
+    vec3 point = shadowPoint(playerPosition + worldNormal * SHADOW_NORMAL_OFFSET * (1.0 - facingLight)
+        + towardLight * SHADOW_DEPTH_BIAS);
     if (any(lessThan(point, vec3(0.0))) || any(greaterThan(point, vec3(1.0)))) return 1.0;
     float lit = 0.0;
-    for (int y = -1; y <= 1; y++) {
-        for (int x = -1; x <= 1; x++) {
-            lit += texture(shadowtex0, point + vec3(vec2(x, y) / float(shadowMapResolution), 0.0));
+    for (int y = 0; y < SHADOW_TAPS; y++) {
+        for (int x = 0; x < SHADOW_TAPS; x++) {
+            vec2 offset = vec2(x, y) - float(SHADOW_TAPS / 2) + 0.5;
+            lit += texture(shadowtex0, point + vec3(offset / float(shadowMapResolution), 0.0));
         }
     }
-    return lit / 9.0;
+    float fadeStart = shadowDistance - min(0.1 * shadowDistance, 8.0);
+    return mix(lit / float(SHADOW_TAPS * SHADOW_TAPS), 1.0, smoothstep(fadeStart, shadowDistance, viewDepth));
 }
 
 // The same for a point in the air, which has no surface to leave: one compare.

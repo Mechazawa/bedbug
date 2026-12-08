@@ -3,8 +3,9 @@
 // with screen space reflections laid over it where they find something. Needs screen.glsl and
 // common.glsl, and the including pass's `fogColor` and `far`.
 //
-// Bedrock's numbers for the march, the fades and the probe are engine values no shader states, so
-// the constants here are this pack's own.
+// The march's steps, refinements, thickness, distance fade and roughness fade are Bedrock's ultra
+// settings in its renderer's reflection configuration. The edge fade, the ray's origin offset and the
+// probe's sample count are this pack's own, as no file states them.
 
 uniform vec3 skyColor;
 uniform float near;
@@ -12,14 +13,14 @@ uniform mat4 gbufferProjection;
 
 const float REFLECT_PI = 3.14159265;
 const int ENVIRONMENT_SAMPLES = 16;
-const int SSR_STEPS = 96;
-const float SSR_STEP_PIXELS = 2.0;
-const int SSR_REFINEMENTS = 5;
-const float SSR_THICKNESS = 0.02;
+const int SSR_STEPS = 800;
+const float SSR_STEP_PIXELS = 1.0;
+const int SSR_REFINEMENTS = 40;
+const float SSR_THICKNESS = 0.025;
 const float SSR_ORIGIN_OFFSET = 0.01;
 const float SSR_EDGE_EXPONENT = 8.0;
 const float SSR_DISTANCE_FADE_START = 0.75;
-const float SSR_ROUGHNESS_CUTOFF = 0.6;
+const float SSR_ROUGHNESS_CUTOFF = 0.4;
 const float SSR_ROUGHNESS_FADE_START = 0.3;
 
 vec3 reflectToLinear(vec3 encoded) {
