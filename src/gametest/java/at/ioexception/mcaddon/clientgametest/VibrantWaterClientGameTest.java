@@ -102,7 +102,8 @@ public final class VibrantWaterClientGameTest implements FabricClientGameTest {
             int middle = across[across.length / 2];
             int brightest = across[across.length - 1];
             Assert.that(middle - darkest <= (brightest - darkest) * THIN_LINES, () -> "across the floor under water"
-                + " the caustics run from a darkest tenth of " + darkest + " through " + middle + " to " + brightest + ".");
+                + " the caustics run from a darkest tenth of " + darkest + " through " + middle + " to " + brightest
+                + ".");
         }
     }
 
