@@ -5220,6 +5220,13 @@ Decided where Mojang publishes nothing:
   `DirectionalLightSkyLightHeuristicToggles` keeps the sun out of a cell of no sky light.
   `WaterLightClientGameTest` reads a flooded room through a hole in its roof and the same view turned
   under the roof.
+- **Mojang's `minecraft:default_water` is pure water** (no particles, no biome colour), and every
+  Bedrock biome names it, so its colour is the pure water coefficients alone: extinction 0.341, 0.058
+  and 0.014 per block and an albedo of 0.003, 0.033 and 0.33, a deep blue. Mojang's picture of its
+  particle settings (the default quarter) shows open water blue at a linear green over blue of 0.21.
+  The wiki's aquifer picture is teal (green over blue about 1.5), which no light through this water gives,
+  since pure water dims blue least; its biome's colour grading and the exposure are the likely
+  cause, so the coefficients stay as the physics gives them.
 - **A fog's water medium** (`WaterOptics.of(Volumetric.Volume)`, the volume `PlayerFog.volumetric`
   gives for `water`: the pushed fog's, else the fog of the biome whose water it is). Its coefficients times
   `max_density` dim every channel, the absorption reduced to its luminance as Mojang's volumetric
