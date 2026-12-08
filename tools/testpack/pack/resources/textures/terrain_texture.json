@@ -10,6 +10,12 @@
     "lamp_on": {
       "textures": "textures/blocks/lamp_on"
     },
+    "dull": {
+      "textures": "textures/blocks/dull"
+    },
+    "glow": {
+      "textures": "textures/blocks/glow"
+    },
     "tilt": {
       "textures": "textures/blocks/tilt"
     },

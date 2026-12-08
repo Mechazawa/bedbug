@@ -128,6 +128,7 @@ public final class VibrantPack {
         }
         Vector3f ambient = VolumetricFogPass.ambient(client.level, camera, 1);
         slots.put(38, new float[] {ambient.x, ambient.y, ambient.z});
+        slots.put(39, SkyScattering.emissiveDesaturation());
 
         float reach = PlayerFog.renderDistanceBlocks();
         WaterMedia.Seen water = WaterMedia.around(client.level, camera, 1, reach);

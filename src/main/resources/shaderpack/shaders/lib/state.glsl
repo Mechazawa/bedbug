@@ -109,3 +109,8 @@ struct Caustics {
 Caustics caustics() {
     return Caustics(state(32) > 0.5, state(33), state(34), state(35), state(36));
 }
+
+// `emissive.desaturation` of the whole-world lighting: how far a glowing pixel's light is mixed toward grey.
+float emissiveDesaturation() {
+    return state(39);
+}
