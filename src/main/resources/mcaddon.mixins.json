@@ -111,6 +111,8 @@
     "FogRendererMixin",
     "GameRendererGradeMixin",
     "GameRendererWaterMixin",
+    "LevelRendererWaterMixin",
+    "ClientLevelWaterMixin",
     "GameRendererVolumetricFogMixin",
     "HudMixin",
     "HudTextMixin",

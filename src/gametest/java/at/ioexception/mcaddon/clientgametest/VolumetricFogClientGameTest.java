@@ -44,11 +44,11 @@ public final class VolumetricFogClientGameTest implements FabricClientGameTest {
             Worlds.waitForChunks(world);
 
             seenThroughTheAir(context, world, "the default graphics");
-            context.runOnClient(client -> client.options.improvedTransparency().set(true));
+            Worlds.fabulous(context, true);
             context.waitTicks(10);
             Worlds.waitForChunks(world);
             seenThroughTheAir(context, world, "Fabulous graphics");
-            context.runOnClient(client -> client.options.improvedTransparency().set(false));
+            Worlds.fabulous(context, false);
 
             world.getServer().runCommand("bedrock fog @a pop haze");
             context.runOnClient(client -> Platform.hideHud(client, false));

@@ -72,6 +72,7 @@ public final class WaterMedia {
     private static Body vanilla;
     private static Caustics caustics = new Caustics(WaterSettings.Caustics.DEFAULT, null);
     private static WaterFrame current;
+    private static WaterFrame fromAbove;
 
     private WaterMedia() {
     }
@@ -127,24 +128,39 @@ public final class WaterMedia {
         return current;
     }
 
+    /** The water under the surfaces the last frame saw from the air, or null for none. */
+    public static WaterFrame fromAbove() {
+        return fromAbove;
+    }
+
     /**
-     * Works out the water a frame from this camera is seen through: null unless the option is on, no
-     * shader pack draws the world, the camera is under water and a pack states the water of the
-     * biome it is in.
+     * Works out the water of the camera's biome, which is what the camera sees through while it is
+     * under water and what it sees under a water surface while it is in air: null unless the option
+     * is on, no shader pack draws the world, the camera is in water or air and a pack states the
+     * water of its biome. The water under a surface is the camera biome's and lit by the light at
+     * the camera, as the water the camera is in is.
      *
      * @param reach the farthest distance the frame shows, in blocks
+     * @return the water the camera is in, or null
      */
     public static WaterFrame at(ClientLevel level, Camera camera, float partialTick, float reach) {
         current = null;
+        fromAbove = null;
         if (!VibrantVisuals.WATER.on() || VibrantPack.shaderPackInUse()) return null;
         //? if >=26.4 {
-        /*if (camera.getFogType() != FogType.WATER) return null;
+        /*FogType medium = camera.getFogType();
         *///?} else {
-        if (camera.getFluidInCamera() != FogType.WATER) return null;
+        FogType medium = camera.getFluidInCamera();
         //?}
+        if (medium != FogType.WATER && medium != FogType.NONE) return null;
 
         Seen seen = around(level, camera, partialTick, reach);
-        current = seen == null ? null : seen.frame();
+        if (seen == null) return null;
+        if (medium == FogType.NONE) {
+            fromAbove = seen.frame();
+            return null;
+        }
+        current = seen.frame();
         return current;
     }
 

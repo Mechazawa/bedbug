@@ -185,7 +185,10 @@ From 26, a resource pack's colour grading is drawn over the world, before the HU
 
 ## Water
 
-From 26, the water a resource pack describes is drawn while the camera is under water.
+From 26, the water a resource pack describes is drawn while the camera is under water. With
+**Fabulous** graphics on 26.1.2 to 26.3, it is also drawn under a water surface you see from the air:
+the floor of a pool or a lake is dimmed and tinted by the water between the surface and the floor,
+and Java's water surface is then laid over it as usual.
 
 - A biome uses the water its client biome names with `minecraft:water_identifier`. A vanilla biome
   uses `minecraft:default_water`. Other biomes use `water/water.json`.
@@ -245,8 +248,8 @@ are active, so nothing in it needs to be set by hand.
   is seen through it, its surface, which reflects the sun, the moon and the sky, and its `waves`. Its
   `caustics` play on what lies under water when Sun Shadows or PBR is on too. A pack that names no
   caustics `texture` gets a pattern of Bedbug's own, because Bedrock's own texture is not available.
-- While any Iris shader pack is in use, Bedbug's own volumetric fog, water and entity PBR are not
-  drawn, because the shader pack draws the world. Colour grading and sky scattering still apply.
+- While any Iris shader pack is in use, Bedbug's own volumetric fog, water (from inside and from
+  above) and entity PBR are not drawn, because the shader pack draws the world. Colour grading and sky scattering still apply.
 
 ## What does not work
 
@@ -264,10 +267,15 @@ are active, so nothing in it needs to be set by hand.
   controls. Inside drawn layouts, `scroll_view`, toggles, sliders, text
   boxes, `anims`, `font_size` and a modal form's `custom_form` layout are reported.
 - `textures/texture_list.json` adds nothing. Paths it lists that the pack does not ship are reported.
-- Without the Bedbug Vibrant shader pack, water seen from above stays as Java draws it: Java blends
-  the water surface into the same pixel as the floor under it, so the floor cannot be dimmed alone.
-  Water `waves` and `caustics` need the shader pack too. The fog's water `henyey_greenstein_g` is
-  reported. The water is the camera biome's and does not
+- Without the Bedbug Vibrant shader pack, water seen from above stays as Java draws it without
+  Fabulous graphics, and on 26.4. Without Fabulous graphics Java blends the water surface into the
+  same pixel as the floor under it, so the floor cannot be dimmed alone. 26.4 does that blend in a
+  step no other drawing can run inside. Iris turns Fabulous graphics off while its shaders are
+  enabled; with the Bedbug Vibrant shader pack, the pack draws the water instead. Under a surface,
+  only water whose surface is one of the two highest in its column is drawn, the surface has to be
+  the nearest translucent thing in that pixel, and dropped items, particles and weather under the
+  surface are not dimmed. Water `waves` and `caustics` need the shader pack. The fog's water
+  `henyey_greenstein_g` is reported. The water is the camera biome's and does not
   blend at biome edges. With improved transparency on 26.3 and later, the water surface seen from
   below is not in the depth buffer, so the view through it counts as water up to the render
   distance.

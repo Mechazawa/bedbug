@@ -62,12 +62,12 @@ administration.
   - **Vibrant Visuals** (each off by default, 26 and later): **Colour Grading** draws a resource
     pack's colour grading, **Sky Scattering** paints the overworld sky from its `atmospherics/` and
     `lighting/` files, **Volumetric Fog** draws a fog's `volumetric` air, **Water** tints and dims the
-    view under water from its `water/` files, **PBR** lights add-on entities by their normal,
-    roughness, metalness and emissive maps without a shader pack. With
-    [Iris](https://modrinth.com/mod/iris), Bedbug installs the **Bedbug Vibrant** shader pack, which
-    also draws **Sun Shadows** with light shafts, water seen from above with its waves and caustics,
-    PBR on blocks, and **Reflections** (Off, Screen space, Ray traced). See
-    [Rendering](docs/rendering.md).
+    view under water from its `water/` files (with Fabulous graphics, also the floor under a water
+    surface), and **PBR** lights add-on entities by their normal, roughness, metalness and emissive
+    maps without a shader pack. With [Iris](https://modrinth.com/mod/iris), Bedbug installs the
+    **Bedbug Vibrant** shader pack, which also draws **Sun Shadows** with light shafts, water seen
+    from above with its waves and caustics, PBR on blocks, and **Reflections** (Off, Screen space,
+    Ray traced). See [Rendering](docs/rendering.md).
 - `/mcaddon packs` lists what loaded, with authors, licence and URL. `/mcaddon` needs operator
   permission (level 2).
 - `/mcaddon entities` and `/mcaddon scripts` list what a pack asked for that Bedbug does not do:
@@ -122,10 +122,10 @@ it is told. Run the censuses for current figures.
 - A simulated player in a game test cannot use build mode.
 - Education Edition content (chemistry, the material reducer, the camera item). It is out of scope.
 - Touch controls, the Bedrock Editor and marketplace commands.
-- Vibrant Visuals sun shadows, light shafts, water seen from above, waves, caustics and PBR on blocks
-  need Iris with the Bedbug Vibrant shader pack, which Bedbug installs. Sky scattering, volumetric fog,
-  water seen from inside and entity PBR work without it. Each is behind an option that is off by
-  default.
+- Vibrant Visuals sun shadows, light shafts, waves, caustics and PBR on blocks need Iris with the
+  Bedbug Vibrant shader pack, which Bedbug installs. Without it, water seen from above needs Fabulous
+  graphics. Sky scattering, volumetric fog, water and entity PBR work without it. Each is behind an
+  option that is off by default.
 
 Each detail page lists its own limits.
 

@@ -324,6 +324,10 @@ These are the checks it runs, and what each one catches:
     turn within that of zero (1 in 1000 per turn, a few turns a run) read as a missed one, a gap of 40
     ticks. It compares the facing exactly now. Check a test's detection threshold against the random
     range it measures, not only the goal's timing.
+  - **A random tick grows a crop under a test.** `aFertilizerUsesItsBlockNoMoreThanItsMostUses` counts
+    bone meal by a sweet berry bush's age, and random ticks grew the bush a stage in 8 of 400 copies.
+    It runs in `mcaddon:gametest/no_random_ticks`, a test environment setting `random_tick_speed` to
+    nothing, which puts it in a batch of its own. A test counting a crop's growth runs there.
   - **A mock player is a real player to every test beside it.** `makeMockServerPlayerInLevel` adds
     the player to the level, so a tempt, a look or a follow reaching past the structure sees the
     players of the tests beside it. A snowball held next door drew `aFloatTemptReachesAndStopsAsFarAsItsPackSays`'s
@@ -339,6 +343,16 @@ These are the checks it runs, and what each one catches:
     rain by day and its brute went in. The batches run in an order that changes every run, so this
     failed about one run in eight. A test that sets rain stops it and sets both levels to nothing
     as it ends, and a test that asks about the weather sets the levels it means beside the weather.
+  - **A client frame may lack the blocks a test placed** (a client game test). Sodium builds a
+    section away from the camera over later frames, within a time budget per frame. Its answer to
+    Fabric's `waitForChunksRender` (`isBuildQueueEmpty`) counts only the builds waiting in its
+    queue: a section marked for a build and not yet handed out, or one being built, is not counted.
+    `VolumetricFogClientGameTest` read its wall 29.5 blocks off and found the sky behind it in two
+    of four runs of 26.3's first shard, and in none of 15 runs of the class alone. The test source
+    set's `CompleteFrames` is the FREX flawless frames entrypoint (`frex_flawless_frames`) that
+    Sodium reads as the client starts. With it Sodium builds every pending section before each
+    frame, so a frame after `Worlds.waitForChunks` holds every block the client was sent, and four
+    more runs of that shard passed.
 
   The run directory is `versions/<minecraft>/build/run/gameTest/`. No pack content is committed, so
   the two tests that need one succeed when none is loaded; dropping a `.mcaddon` into that
@@ -5159,13 +5173,53 @@ Decided where Mojang publishes nothing:
   biome's water colour in linear light: a dye in the water, as Mojang's page describes it.
 - **Java's water fog** is moved out to the render distance while the pass draws, so the extinction
   alone dims the view, and Java's fog still hides the edge of the world.
-- **Only the camera under water.** Seen from above, Java has already blended its water surface over
+- **Water seen from above needs Fabulous graphics.** Without them Java blends its water surface over
   the floor in the same colour target, so the floor cannot be dimmed alone, and 26.3 and 26.4 draw
-  the opaque and translucent layers in one open render pass (with improved transparency off), where
-  no pass of this mod can run between them. With improved transparency on, the water surface writes
-  no depth, so the view up through it counts as water to the render distance.
-- Waves and caustics are drawn only by the Bedbug Vibrant shader pack (see its section), so this
-  pass reads neither.
+  the opaque and translucent layers in one open render pass. With improved transparency on, the water
+  surface writes no main depth, so from under water the view up through it counts as water to the
+  render distance.
+
+`client/render/WaterSurfacePass` draws the water under a surface seen from the air, with the option
+and Fabulous graphics on, while the camera's `FogType` is `NONE` (`WaterMedia.fromAbove`, the camera
+biome's water lit by the light at the camera, as under water). It runs where the opaque layer is in
+the main target and the nearest translucent depth is known apart from it, before Java lays the
+translucent layer over the main target: up to 26.2 a frame pass of its own after `addMainPass`
+reading the translucent target's depth (`LevelRendererWaterMixin`), on 26.3 inside `executeOit`
+before the composite, reading the depth bounds target's third channel (the nearest bound's device
+depth). 26.4 runs the whole order independent transparency, composite included, as subpasses of one
+render pass with the depth bounds kept only inside it, so nothing is drawn there and the test asserts
+Java's floor. The projection is the one `GameRendererWaterMixin` sees before `LevelRenderer.render`,
+bobbing included. Sodium draws translucent terrain into the same target on 26.2
+(`TerrainRenderPass.getTarget`), and the client test passes with it installed. Iris turns
+improved transparency off on every reload while its shaders are enabled, a pack chosen or not
+(`MixinDisableFabulousGraphics`), so a client test turns Fabulous graphics on through
+`Worlds.fabulous`, which disables Iris's shaders first.
+
+`WaterSurfaceClientGameTest` reads a pool's floor dry and flooded, orange and black, which gives the
+share of the floor Java's surface lets through and the surface's own colour, and asserts the floor
+with the option on against `WaterFrame.seen` under the same surface. It freezes the tick while it
+reads the water, because the water texture's animation moves the surface's colour.
+
+Decided where Mojang publishes nothing, or where Java has no counterpart:
+
+- **Which translucent pixels are water** (`WaterTops`). The translucent target holds glass, ice,
+  slime and honey as well, and nothing in it says which block drew a pixel. A pixel counts as water
+  when its nearest translucent surface, a hundredth of a block past it along the ray, lies in the
+  top block of one of the two highest runs of water in its column. `WaterTops` keeps those two
+  heights per column in a texture as many chunks across as the render distance spans, addressed by
+  world position modulo that width, read again when a chunk loads (`ClientChunkEvents.CHUNK_LOAD`),
+  when a block in it changes (`ClientLevelWaterMixin`) and when it comes into reach. A lake under a
+  third run of water, glass laid over water, and a waterfall's lower blocks are not water from
+  above. Under a run of water the medium reaches whatever the main target shows, so a ray that
+  leaves the water through its side still counts water to the floor.
+- **The distance** is from the surface to the point the main depth shows, at most the render
+  distance. The scattered light and the extinction are those of `WaterFrame`, as under water.
+- **What is dimmed** is the main target only. Dropped items, particles and weather are in targets of
+  their own up to 26.2 and in the translucent layer on 26.3, so they are not dimmed under the surface,
+  and a particle or a rain drop nearer than the water hides the surface in its pixel.
+- Waves and caustics are drawn only by the Bedbug Vibrant shader pack (see its section), so these
+  passes read neither. While any Iris shader pack draws, `WaterMedia.at` answers no water at all,
+  so neither `WaterPass` nor `WaterSurfacePass` draws.
 
 ## Vibrant Visuals: sky scattering
 
@@ -5346,8 +5400,9 @@ uploaded again is read on the next frame. `shaders/lib/state.glsl` decodes a slo
 and `uintBitsToFloat`. Slot 0 holds one bit per `VibrantVisuals` constant, in declaration order.
 
 **One renderer at a time.** While any Iris shader pack draws the world
-(`VibrantPack.shaderPackInUse`), `VolumetricFogPass`, `WaterMedia.at` and `SurfaceShading` draw
-nothing: a shader pack has its own fog, water and lighting, and Iris's depth and targets are not the
+(`VibrantPack.shaderPackInUse`), `VolumetricFogPass`, `SurfaceShading` and both water passes draw
+nothing (`WaterMedia.at` leaves `current` and `fromAbove` null, which `WaterPass` and
+`WaterSurfacePass` read): a shader pack has its own fog, water and lighting, and Iris's depth and targets are not the
 ones those passes read. The colour grade and the sky scattering still apply, as they work on the
 final frame and on Java's sky colours.
 

@@ -4,6 +4,7 @@ import at.ioexception.mcaddon.bedrock.water.WaterFrame;
 import at.ioexception.mcaddon.client.render.PlayerFog;
 import at.ioexception.mcaddon.client.render.WaterMedia;
 import at.ioexception.mcaddon.client.render.WaterPass;
+import at.ioexception.mcaddon.client.render.WaterSurfacePass;
 import at.ioexception.mcaddon.platform.Platform;
 import com.llamalad7.mixinextras.sugar.Local;
 import net.minecraft.client.Minecraft;
@@ -42,6 +43,17 @@ public abstract class GameRendererWaterMixin {
         fog.environmentalStart = reach;
         fog.environmentalEnd = reach;
         return fog;
+    }
+
+    //? if >=26.2 {
+    @Inject(method = "renderLevel", at = @At(value = "INVOKE",
+        target = "Lnet/minecraft/client/renderer/LevelRenderer;render"))
+    //?} else {
+    /*@Inject(method = "renderLevel", at = @At(value = "INVOKE",
+        target = "Lnet/minecraft/client/renderer/LevelRenderer;renderLevel"))
+    *///?}
+    private void mcaddon$keepProjection(CallbackInfo info, @Local Matrix4f projection) {
+        WaterSurfacePass.projectWith(projection);
     }
 
     //? if >=26.2 {

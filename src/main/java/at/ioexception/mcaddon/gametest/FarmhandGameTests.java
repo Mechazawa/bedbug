@@ -28,6 +28,7 @@ import java.util.function.LongConsumer;
  * out of reach. A wait stated as a million seconds is one the test never sees end.
  */
 public final class FarmhandGameTests {
+    private static final String NO_RANDOM_TICKS = "mcaddon:gametest/no_random_ticks";
     private static final String FARMHAND = "tp:farmhand";
     private static final BlockPos STAND = new BlockPos(1, 0, 1);
 
@@ -102,8 +103,12 @@ public final class FarmhandGameTests {
             .thenSucceed();
     }
 
-    /** A fertilizer uses its bone meal twice a visit, and its long search cooldown keeps it from a second. */
-    @GameTest(structure = "fabric-gametest-api-v1:empty", maxTicks = 200)
+    /**
+     * A fertilizer uses its bone meal twice a visit, and its long search cooldown keeps it from a second.
+     * A random tick grows a sweet berry bush a stage at about one run in forty over the test's length,
+     * so the test runs where random ticks do not.
+     */
+    @GameTest(structure = "fabric-gametest-api-v1:empty", maxTicks = 200, environment = NO_RANDOM_TICKS)
     public void aFertilizerUsesItsBlockNoMoreThanItsMostUses(GameTestHelper helper) {
         BlockPos bush = new BlockPos(3, 0, 1);
         berryBush(helper, bush);

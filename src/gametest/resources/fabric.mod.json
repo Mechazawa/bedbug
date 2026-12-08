@@ -8,6 +8,9 @@
     "client": [
       "at.ioexception.mcaddon.clientgametest.HangWatchdog"
     ],
+    "frex_flawless_frames": [
+      "at.ioexception.mcaddon.clientgametest.CompleteFrames"
+    ],
     "fabric-gametest": [
       "at.ioexception.mcaddon.gametest.AddonGameTests",
       "at.ioexception.mcaddon.gametest.SurfaceGameTests",
@@ -131,6 +134,7 @@
       "at.ioexception.mcaddon.clientgametest.ColourGradingClientGameTest",
       "at.ioexception.mcaddon.clientgametest.SurfaceShadingClientGameTest",
       "at.ioexception.mcaddon.clientgametest.WaterMediumClientGameTest",
+      "at.ioexception.mcaddon.clientgametest.WaterSurfaceClientGameTest",
       "at.ioexception.mcaddon.clientgametest.SkyScatteringClientGameTest",
       "at.ioexception.mcaddon.clientgametest.VolumetricFogClientGameTest",
       "at.ioexception.mcaddon.clientgametest.VibrantPackClientGameTest",
