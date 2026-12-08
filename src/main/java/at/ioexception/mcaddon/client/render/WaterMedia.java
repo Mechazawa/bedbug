@@ -175,7 +175,8 @@ public final class WaterMedia {
     public static Seen around(ClientLevel level, Camera camera, float partialTick, float reach) {
         BlockPos at = camera.blockPosition();
         int quartY = at.getY() >> 2;
-        WaterOptics optics = optics(level.getBiome(at));
+        WaterOptics optics = WaterOptics.around(camera.position().x, camera.position().z,
+            (quartX, quartZ) -> optics(ColourGrading.biomeOf(level, quartX, quartY, quartZ)));
         if (optics == null) return null;
 
         float sky = UnderwaterLight.sky(level, at)
