@@ -67,6 +67,14 @@ float waterReach() {
     return state(21);
 }
 
+const int REFLECTIONS_OFF = 0;
+const int REFLECTIONS_SCREEN_SPACE = 1;
+const int REFLECTIONS_RAY_TRACED = 2;
+
+int reflections() {
+    return int(state(37) + 0.5);
+}
+
 struct Waves {
     bool enabled;
     float depth, frequency, frequencyScaling, mixFactor, octaves, pull, shape, speed, speedScaling;

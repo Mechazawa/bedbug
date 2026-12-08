@@ -99,6 +99,7 @@ public final class VibrantPack {
             if (part.on()) flags |= 1 << part.ordinal();
         }
         slots.put(0, flags);
+        slots.put(37, Reflections.OPTION.get().ordinal());
         if (client.level == null) return slots;
 
         //? if >=26.2 {

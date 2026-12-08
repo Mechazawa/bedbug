@@ -2,6 +2,7 @@ package at.ioexception.mcaddon.client.screen;
 
 //? if >=26 {
 import at.ioexception.mcaddon.client.render.PaperDoll;
+import at.ioexception.mcaddon.client.render.Reflections;
 import at.ioexception.mcaddon.client.render.VibrantVisuals;
 import at.ioexception.mcaddon.platform.Platform;
 import net.minecraft.client.Minecraft;
@@ -23,6 +24,7 @@ public final class AddonOptionsScreen extends OptionsSubScreen {
     protected void addOptions() {
         list.addBig(PaperDoll.OPTION);
         for (VibrantVisuals part : VibrantVisuals.values()) list.addBig(part.option);
+        list.addBig(Reflections.OPTION);
         list.addSmall(java.util.List.of(Button.builder(Component.translatable("mcaddon.addons.open"),
             button -> Platform.setScreen(new AddonsScreen(this))).build()));
     }
