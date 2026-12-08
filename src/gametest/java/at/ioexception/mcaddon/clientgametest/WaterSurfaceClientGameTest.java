@@ -32,6 +32,7 @@ public final class WaterSurfaceClientGameTest implements FabricClientGameTest {
     /** From a still source's surface, eight ninths up its block, down to the floor's top face. */
     private static final float DEPTH = 3 + 8 / 9f;
     private static final String FLOOR = "-2 113 -2 2 113 2 ";
+    private static final int PATIENCE = 30;
 
     @Override
     public void runTest(ClientGameTestContext context) {
@@ -64,16 +65,16 @@ public final class WaterSurfaceClientGameTest implements FabricClientGameTest {
             Worlds.waitForClient(context, client -> WaterMedia.fromAbove() != null, 100,
                 () -> "the camera stands in air over plains, whose water the test pack states, and no water"
                     + " is seen under the surface.");
-            context.waitTicks(4);
-            int seen = centre(context);
+            int seen = settled(context);
             WaterFrame frame = context.computeOnClient(client -> WaterMedia.fromAbove());
 
             //? if >=26.4 {
             /*// 26.4 lays the translucent layer over the rest inside the render pass that draws it, so the
             // floor stays Java's there.
             Assert.that(within(seen, wetOrange), () -> "the floor under the water surface is "
-                + Integer.toHexString(seen & 0xFFFFFF) + " where Java shows it as " + Integer.toHexString(wetOrange & 0xFFFFFF)
-                + ", and 26.4 has no place to draw the water under a surface.");
+                + Integer.toHexString(seen & 0xFFFFFF) + " where Java shows it as "
+                + Integer.toHexString(wetOrange & 0xFFFFFF) + ", and 26.4 has no place to draw the water under a"
+                + " surface.");
             *///?} else {
             // The surface lets through the same share of whatever lies under it in every channel.
             float through = (float) ((wetOrange >> 16 & 0xFF) - (wetBlack >> 16 & 0xFF))
@@ -89,8 +90,9 @@ public final class WaterSurfaceClientGameTest implements FabricClientGameTest {
             }
             int wanted = expected;
             Assert.that(within(seen, wanted), () -> "the floor under the water surface is "
-                + Integer.toHexString(seen & 0xFFFFFF) + " where the dry floor " + Integer.toHexString(dryOrange & 0xFFFFFF)
-                + " seen through " + DEPTH + " blocks of water under Java's surface, which shows the floor as "
+                + Integer.toHexString(seen & 0xFFFFFF) + " where the dry floor "
+                + Integer.toHexString(dryOrange & 0xFFFFFF) + " seen through " + DEPTH
+                + " blocks of water under Java's surface, which shows the floor as "
                 + Integer.toHexString(wetOrange & 0xFFFFFF) + ", is " + Integer.toHexString(wanted & 0xFFFFFF) + ".");
             Assert.that(!within(wetOrange, wanted), () -> "the pack's water changes the floor by less than the test"
                 + " can see.");
@@ -108,8 +110,25 @@ public final class WaterSurfaceClientGameTest implements FabricClientGameTest {
     /** Lays the floor in `block` and reads the floor's pixel once the client has drawn it. */
     private static int floor(ClientGameTestContext context, TestSingleplayerContext world, String block) {
         world.getServer().runCommand("fill " + FLOOR + "minecraft:" + block);
-        context.waitTicks(20);
-        return centre(context);
+        context.waitFor(client -> client.level.getBlockState(new net.minecraft.core.BlockPos(0, 113, 0)).getBlock()
+            == net.minecraft.core.registries.BuiltInRegistries.BLOCK.getValue(
+                net.minecraft.resources.Identifier.withDefaultNamespace(block)));
+        return settled(context);
+    }
+
+    /**
+     * The middle pixel once two frames half a second apart agree, because a changed block, and every
+     * block after a switch of the graphics, is drawn again only once its section is rebuilt.
+     */
+    private static int settled(ClientGameTestContext context) {
+        int last = centre(context);
+        for (int attempt = 0; attempt < PATIENCE; attempt++) {
+            context.waitTicks(10);
+            int now = centre(context);
+            if (now == last) return now;
+            last = now;
+        }
+        throw new AssertionError("the floor's pixel never settled.");
     }
 
     private static float[] channels(int colour) {
