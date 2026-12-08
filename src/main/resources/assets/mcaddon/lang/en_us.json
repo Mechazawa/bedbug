@@ -13,6 +13,8 @@
   "options.mcaddon.water.tooltip": "Lets add-ons colour what you see through water by how the water absorbs and scatters light, the way Bedrock Edition does under Vibrant Visuals. Off by default, as in Bedrock's default graphics.",
   "options.mcaddon.pbr": "Vibrant Visuals PBR Shading",
   "options.mcaddon.pbr.tooltip": "Lets add-ons light their models with normal, metalness and roughness maps, the way Bedrock Edition does under Vibrant Visuals. Off by default, as in Bedrock's default graphics. Has no effect while an Iris shader pack is on.",
+  "options.mcaddon.sunShadows": "Vibrant Visuals Sun Shadows",
+  "options.mcaddon.sunShadows.tooltip": "Lights the world the way Bedrock Edition does under Vibrant Visuals, with the shadows the sun and the moon cast, and lets volumetric fog cast light shafts. Needs Iris with the Bedbug Vibrant shader pack. Off by default, as in Bedrock's default graphics.",
   "options.mcaddon.paperDoll": "Paper Doll",
   "options.mcaddon.paperDoll.tooltip": "Draws your player small in the top left corner while you sneak, swim, fly, glide or ride, the way Bedrock Edition does.",
   "mcaddon.server_trust.title": "Server identity changed",

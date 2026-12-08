@@ -5270,8 +5270,7 @@ and `DeferredShading` shaders and Mojang's volumetric fog page:
 
 ## Vibrant Visuals: PBR
 
-With `VibrantVisuals.PBR` on and no Iris shader pack in use (`IrisApi.isShaderPackInUse`, asked by
-reflection, since Iris is no dependency of the jar), a pass of an add-on entity or attachable whose
+With `VibrantVisuals.PBR` on and no Iris shader pack in use (`VibrantPack.shaderPackInUse`), a pass of an add-on entity or attachable whose
 texture has a texture set is drawn through `client/render/SurfaceShading`: a pipeline of this mod's
 own, `assets/mcaddon/shaders/core/surface` (`surface_spirv` from 26.3) over `include/surface.glsl`,
 binding `NormalSampler` and `MerSampler` beside the colour. `AddonModels.Pass.surface` names the two
@@ -5358,10 +5357,47 @@ nothing: a shader pack has its own fog, water and lighting, and Iris's depth and
 ones those passes read. The colour grade and the sky scattering still apply, as they work on the
 final frame and on Java's sky colours.
 
+**The programs.** Every world program writes the colour Java draws to `colortex0`, so a pixel the
+later passes leave alone looks as in Java. `oldLighting = false` takes Java's face shade out of the
+vertex colour, and `lib/gbuffer_fragment.glsl` puts it back on that colour (1 up, 0.5 down, 0.8 north
+and south, 0.6 east and west, mixed by the normal's squared parts), so the albedo it also writes is
+unshaded. `gbuffers_textured_lit` (the fallback of terrain, entities, the hand and particles) is
+`LIT`: it writes the albedo with a lit flag in `colortex1`, the face normal (octahedral) and the
+light coordinates in `colortex2`. `deferred` relights a flagged pixel with
+`surface.glsl`'s `surface_light`, the arithmetic of the entity PBR pipeline, which the install copies
+into `shaders/lib/` so there is one source; its `sunlit` argument is 1 for the entity pipeline.
+`composite` lays Java's fog over everything (Iris leaves fog to the pack: the environmental distances
+spherical, the render distance cylindrical, as `fog.glsl`), then the volumetric air. The sky is Java's
+colour fogged toward the horizon by distance (`gbuffers_skybasic`).
+
+Decided where Mojang publishes nothing, read against `DeferredShading`, `PopulateVolume` and
+`VolumeScattering` in veka0/mcbe-shader-codebase:
+
+- **Sun Shadows** turns Bedrock's lighting on for lit pixels: `surface_light` with the geometry
+  normal and a rough dielectric (metalness 0, roughness 1), its direct share scaled by the shadow.
+  A face turned from the light is wholly in shadow. With it off and PBR off a pixel keeps Java's
+  colour.
+- **The shadow** is Iris's one map, 2048 texels over 128 blocks, distorted toward the camera. It is
+  read as Bedrock reads a cascade: the point moved off its face along the normal by
+  `0.05 + 0.1 (1 - N.L)` blocks (Bedrock's normal offset strength and depth bias are engine values
+  no shader states), then a bilinear compare over three by three texels. Water casts none
+  (`shadow_water` draws nothing). The light is Iris's `shadowLightPosition`, which follows Java's
+  `SUN_ANGLE`, so at a clock of 6000 it stands 12 degrees off the zenith; `sunPathRotation` is a
+  constant of the pack and stays 0, so a lighting file's `orbital_offset_degrees` is not followed.
+- **The volumetric air** is marched in 32 steps along each pixel's ray to its surface, the steps of
+  neighbouring pixels offset by a four by four order. Each step applies `exp(-extinction ds)` and adds
+  `albedo (directional phase visibility + fog colour) (1 - exp(-extinction ds))`, the terms
+  `VolumetricFogPass` closes in one integral. The visibility is one shadow compare with Sun Shadows
+  on and 1 with it off, so light shafts need both options. The directional radiance comes from the
+  state image (π times Java's sky light), the ambient from Iris's `fogColor`. The sky is left alone,
+  as in the Java pass.
+
 `VibrantShaders` in the client game tests chooses the pack through Iris's config and `Iris.reload`,
 asserts `Iris.getStoredError()` is empty, and puts Iris's own choice back on close.
 `VibrantPackClientGameTest` asserts the pack is written only with Iris, loads, and carries the
-options in its state image.
+options in its state image. `SunShadowsClientGameTest` reads ground under a platform against sunlit
+ground, with the shadow placed along the sun's angle, and a black wall through `tp:haze` with and
+without a ceiling over the air. Each class returns at once without Iris.
 
 ## Trail offset
 

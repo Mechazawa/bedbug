@@ -33,7 +33,7 @@ void main() {
     // SurfaceShading hands the direction of the light over in the first column of the texture matrix.
     vec3 light = normalize(TextureMat[0].xyz);
     vec3 lit = surface_light(surface_linear(color.rgb), normal, normalize(-surfacePosition), light,
-        texture(MerSampler, texCoord0).rgb, surface_linear(skyLight), surface_linear(blockLight));
+        texture(MerSampler, texCoord0).rgb, surface_linear(skyLight), surface_linear(blockLight), 1.0);
     color.rgb = surface_encoded(lit);
 
     fragColor = apply_fog(color, sphericalVertexDistance, cylindricalVertexDistance, FogEnvironmentalStart, FogEnvironmentalEnd, FogRenderDistanceStart, FogRenderDistanceEnd, FogColor);

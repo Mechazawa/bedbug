@@ -1,5 +1,7 @@
 // Bedrock's physically based lighting of one texel. SurfaceLight.shade is the same arithmetic and
-// documents it; surface_normal reads a texture set's normal map or heightmap.
+// documents it; surface_normal reads a texture set's normal map or heightmap. `sunlit` is how much
+// of the directional light reaches the texel past the shadows, 1 where nothing casts any. The Bedbug
+// Vibrant shader pack carries a copy of this file.
 
 const float SURFACE_AMBIENT = 0.4;
 const float SURFACE_DIRECT = 0.6;
@@ -12,7 +14,8 @@ vec3 surface_schlick(vec3 at, vec3 grazing, float cosine) {
     return at + (grazing - at) * pow(1.0 - cosine, 5.0);
 }
 
-vec3 surface_light(vec3 albedo, vec3 normal, vec3 view, vec3 light, vec3 mer, vec3 sky, vec3 block) {
+vec3 surface_light(vec3 albedo, vec3 normal, vec3 view, vec3 light, vec3 mer, vec3 sky, vec3 block,
+    float sunlit) {
     float metalness = mer.r;
     float emissive = mer.g;
     vec3 reflectance = mix(vec3(SURFACE_DIELECTRIC), albedo, metalness);
@@ -34,7 +37,7 @@ vec3 surface_light(vec3 albedo, vec3 normal, vec3 view, vec3 light, vec3 mer, ve
         * facingLight / (facingLight * (1.0 - k) + k + SURFACE_EPSILON);
     vec3 fresnel = surface_schlick(reflectance, vec3(1.0), viewHalf);
 
-    vec3 sun = sky * SURFACE_DIRECT;
+    vec3 sun = sky * SURFACE_DIRECT * sunlit;
     vec3 diffuse = (vec3(1.0) - fresnel) * diffuseColour * facingLight;
     vec3 specular = fresnel * (SURFACE_PI * distribution * shadowing
         / (4.0 * facingLight * facingView + SURFACE_EPSILON) * facingLight);

@@ -219,6 +219,22 @@ and the colour grade.
 - It is off by default, as Bedrock draws it only under Vibrant Visuals. Turn on **Vibrant Visuals
   Volumetric Fog**.
 
+## Bedbug Vibrant shader pack (Iris)
+
+Some parts of Vibrant Visuals need a shadow map of the sun or a new terrain shader, which Java's
+renderer does not have. With [Iris](https://modrinth.com/mod/iris) installed, Bedbug puts a shader
+pack named **Bedbug Vibrant** in Iris's `shaderpacks` folder each time the game starts. Choose it in
+Iris's shader pack screen (**Options > Video Settings > Shader Packs**). It reads the add-ons that
+are active, so nothing in it needs to be set by hand.
+
+- With every Vibrant Visuals option off, it draws the world in Java's own colours.
+- **Sun Shadows** lights the world the way Bedrock does under Vibrant Visuals, with the shadows of
+  the sun and the moon. With **Volumetric Fog** on too, the fog has light shafts: the air in shadow
+  does not glow.
+- **Volumetric Fog** is drawn by the pack while it is in use.
+- While any Iris shader pack is in use, Bedbug's own volumetric fog, water and entity PBR are not
+  drawn, because the shader pack draws the world. Colour grading and sky scattering still apply.
+
 ## What does not work
 
 - A depth mask pass with no later pass testing for equal depth is left out.
@@ -241,7 +257,8 @@ and the colour grade.
   blend at biome edges. With improved transparency on 26.3 and later, the water surface seen from
   below is not in the depth buffer, so the view through it counts as water up to the render
   distance.
-- Volumetric fog has no light shafts and casts no shadows: Java has no shadow map of the sun, so
-  every part of the fog is lit. A volumetric medium other than `air` and `water` is reported.
+- Without the Bedbug Vibrant shader pack, volumetric fog has no light shafts and casts no shadows:
+  Java has no shadow map of the sun, so every part of the fog is lit. A volumetric medium other than
+  `air` and `water` is reported.
 - A colour grading's `generic` tonemapping operator is reported. Before 26, lighting, atmosphere and
   colour grading files are reported.

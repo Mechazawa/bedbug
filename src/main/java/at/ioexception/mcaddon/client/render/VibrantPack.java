@@ -1,14 +1,20 @@
 package at.ioexception.mcaddon.client.render;
 
 import at.ioexception.mcaddon.McAddon;
+import at.ioexception.mcaddon.bedrock.fog.Volumetric;
 import at.ioexception.mcaddon.client.integration.IrisIntegration;
+import at.ioexception.mcaddon.platform.Platform;
 import com.mojang.blaze3d.platform.NativeImage;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.loader.api.FabricLoader;
+import net.minecraft.client.Camera;
+import net.minecraft.client.Minecraft;
 import net.minecraft.resources.Identifier;
+import org.joml.Vector3f;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
+import java.nio.FloatBuffer;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Comparator;
@@ -38,7 +44,7 @@ public final class VibrantPack {
     public static void register() {
         if (!IRIS) return;
         install(FabricLoader.getInstance().getGameDir().resolve("shaderpacks").resolve(NAME));
-        ClientTickEvents.END_CLIENT_TICK.register(client -> write(state()));
+        ClientTickEvents.END_CLIENT_TICK.register(client -> write(state(client)));
     }
 
     /** Whether an Iris shader pack draws the world, which then takes the place of this mod's passes. */
@@ -46,9 +52,13 @@ public final class VibrantPack {
         return IRIS && IrisIntegration.shaderPackInUse();
     }
 
+    /**
+     * Writes the pack, with a copy of `surface.glsl`, which the entity PBR pipeline draws with too, as
+     * its `shaders/lib/surface.glsl`.
+     */
     private static void install(Path root) {
-        Path source = FabricLoader.getInstance().getModContainer(McAddon.MOD_ID).orElseThrow()
-            .findPath("shaderpack").orElseThrow();
+        var mod = FabricLoader.getInstance().getModContainer(McAddon.MOD_ID).orElseThrow();
+        Path source = mod.findPath("shaderpack").orElseThrow();
         try {
             if (Files.exists(root.resolve("shaders"))) {
                 try (Stream<Path> old = Files.walk(root.resolve("shaders"))) {
@@ -62,28 +72,54 @@ public final class VibrantPack {
                     Files.copy(path, target);
                 }
             }
+            Files.copy(mod.findPath("assets/mcaddon/shaders/include/surface.glsl").orElseThrow(),
+                root.resolve("shaders/lib/surface.glsl"));
         } catch (IOException failed) {
             throw new UncheckedIOException("Could not write the " + NAME + " shader pack to " + root, failed);
         }
     }
 
-    private static float[] state() {
-        float[] slots = new float[SLOTS];
+    /**
+     * The slots as `state.glsl` reads them: the options, the volumetric air the camera is in (its
+     * density ramp, albedo, phase and extinction, nothing where there is none) and the directional
+     * light at π times Java's sky light, as `VolumetricFogPass` lights it.
+     */
+    private static FloatBuffer state(Minecraft client) {
+        FloatBuffer slots = FloatBuffer.allocate(SLOTS);
         int flags = 0;
         for (VibrantVisuals part : VibrantVisuals.values()) {
             if (part.on()) flags |= 1 << part.ordinal();
         }
-        slots[0] = flags;
+        slots.put(0, flags);
+        if (client.level == null) return slots;
+
+        //? if >=26.2 {
+        Camera camera = client.gameRenderer.mainCamera();
+        //?} else {
+        /*Camera camera = client.gameRenderer.getMainCamera();
+        *///?}
+        Volumetric.Volume air = PlayerFog.volumetric(client.level, camera.blockPosition(), "air");
+        if (air != null) {
+            Volumetric.Density density = air.density();
+            Vector3f albedo = air.coefficients().albedo();
+            slots.put(1, new float[] {density.maxDensity(), density.zeroDensityHeight(), density.maxDensityHeight(),
+                density.uniform() ? 1 : 0, albedo.x, albedo.y, albedo.z, air.henyeyGreensteinG(),
+                air.coefficients().extinction()});
+        }
+        if (client.level.dimensionType().hasSkyLight()) {
+            Vector3f directional = Platform.skyLight(camera, 1).mul((float) Math.PI);
+            slots.put(10, new float[] {directional.x, directional.y, directional.z});
+        }
         return slots;
     }
 
-    private static void write(float[] slots) {
+    private static void write(FloatBuffer slots) {
         NativeImage image = MadeImages.pixels(STATE);
         if (image == null) {
             image = new NativeImage(NativeImage.Format.RGBA, SLOTS, 1, false);
             MadeImages.register(STATE, image);
         }
-        for (int i = 0; i < SLOTS; i++) image.setPixelABGR(i, 0, Float.floatToRawIntBits(slots[i]));
+        for (int i = 0; i < SLOTS; i++) image.setPixelABGR(i, 0, Float.floatToRawIntBits(slots.get(i)));
         MadeImages.upload(STATE);
     }
 }
