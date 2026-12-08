@@ -8,5 +8,6 @@ out vec4 fragColor;
 
 #moj_import <mcaddon:water_optics.glsl>
 #moj_import <mcaddon:water_biomes.glsl>
+#moj_import <mcaddon:water_light.glsl>
 #moj_import <mcaddon:sky_reflection.glsl>
 #moj_import <mcaddon:water_surface.glsl>

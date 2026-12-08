@@ -1,7 +1,7 @@
 // What lies under a water surface the camera sees from the air, before the translucent layer is laid
 // over it, and the surface itself where the pass draws it. The shader including this declares
 // texCoord and fragColor first, in the form its version of the game compiles, and includes
-// water_optics.glsl, water_biomes.glsl and sky_reflection.glsl. With CLEAR_SURFACE defined it clears the translucent
+// water_optics.glsl, water_biomes.glsl, water_light.glsl and sky_reflection.glsl. With CLEAR_SURFACE defined it clears the translucent
 // layer's pixels the pass drew the surface of.
 
 uniform sampler2D InSampler;
@@ -10,10 +10,12 @@ uniform sampler2D SurfaceDepthSampler;
 uniform sampler2D TopsSampler;
 uniform sampler2D BiomesSampler;
 uniform sampler2D WaterSampler;
+uniform sampler2D LightSampler;
+uniform sampler2D LightmapSampler;
 
 layout(std140) uniform WaterSurface {
     mat4 InverseProjection;
-    // The brightness of the light the water scatters, the reach, and the biome map's width in cells.
+    // The water's asymmetry, the reach, and the biome map's width in cells.
     vec4 Water;
     vec4 Depth;
     mat4 InverseView;
@@ -31,6 +33,10 @@ layout(std140) uniform WaterSurface {
     vec4 FogColor;
     // Java's environmental fog start and end and its render distance fog start and end.
     vec4 FogDistances;
+    // The radiance of the sun or the moon the water scatters, and the camera's place modulo
+    // WaterLight's side.
+    vec4 Scattered;
+    vec4 LightPlace;
 };
 
 // The point a depth shows, from the eye, in the view's own frame; w is 0 for a pixel nothing drew.
@@ -106,8 +112,11 @@ void main() {
     vec4 frame = texture(InSampler, texCoord);
     fragColor = frame;
     if (!waterSurfaceAt(texCoord, offset, distance, water)) return;
-    vec3 seen = throughWater(frame.rgb, distance, water.extinction,
-        vec4(Water.x * water.albedo, water.volumeExtinction));
+    vec3 place = LightPlace.xyz + offset;
+    vec3 seen = decode(frame.rgb) * exp(-water.extinction * distance)
+        + waterInScatter(LightSampler, LightmapSampler, place, offset, normalize(offset), distance, water.albedo,
+            water.volumeExtinction, Water.x, Light.xyz, Scattered.rgb, waterJitter(gl_FragCoord.xy),
+            waterLightLevels(LightSampler, place, vec2(1.0, 0.0)));
     if (Sun.w > 0.5) {
         vec3 toEye = -normalize(offset);
         seen = seen * waterTransmittance(max(toEye.y, 0.0), false)

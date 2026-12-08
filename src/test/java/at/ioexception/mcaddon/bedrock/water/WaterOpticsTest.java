@@ -14,6 +14,9 @@ import static org.junit.jupiter.api.Assertions.assertNull;
  * worked out by hand from the published measurements `WaterSettings` names.
  */
 class WaterOpticsTest {
+    private static final WaterFrame.Light NO_SUN = new WaterFrame.Light(0, new float[] {0, 1, 0},
+        new float[] {0, 0, 0});
+
     private static final float CLOSE = 1e-4f;
 
     @Test
@@ -86,13 +89,13 @@ class WaterOpticsTest {
         WaterOptics optics = new WaterOptics(new float[] {0.5f, 0.25f, 0.125f}, new float[] {0.5f, 0.5f, 0.5f},
             0.25f);
         // A dye of pure red at half its contribution: (1 + (1 - 1) / 2, 1 - 1 / 2, 1 - 1 / 2) times
-        // the albedo, at a light of 0.8.
-        WaterFrame frame = optics.dyed(new float[] {1, 0, 0}, 0.5f).lit(0.8f, 64);
-        assertArrayEquals(new float[] {0.4f, 0.2f, 0.2f}, frame.scattered(), CLOSE);
+        // the albedo, lit by a source of 0.8 all along the way.
+        WaterFrame frame = optics.dyed(new float[] {1, 0, 0}, 0.5f).lit(NO_SUN, 64);
+        assertArrayEquals(new float[] {0.5f, 0.25f, 0.25f}, frame.albedo(), CLOSE);
 
         // sRGB 0.5 is 0.214041 linear. Over 2 blocks: red 0.214041 * exp(-1) + 0.4 * (1 - exp(-0.5))
         // = 0.078741 + 0.157388 = 0.236129, which is sRGB 0.523182.
-        float[] seen = frame.seen(new float[] {0.5f, 0.5f, 0.5f}, 2);
+        float[] seen = frame.seen(new float[] {0.5f, 0.5f, 0.5f}, 2, new float[] {0.8f, 0.8f, 0.8f});
         assertEquals(0.523182f, seen[0], CLOSE);
         // Green: 0.214041 * exp(-0.5) + 0.2 * 0.393469 = 0.208516, sRGB 0.493985.
         assertEquals(0.493985f, seen[1], CLOSE);
@@ -140,10 +143,29 @@ class WaterOpticsTest {
     }
 
     @Test
-    void theDistanceStopsAtTheReach() {
-        WaterFrame frame = new WaterFrame(new float[] {1, 1, 1}, new float[] {0, 0, 0}, 1, 3);
+    void theSunIsScatteredByTheWatersPhaseWhereItReachesAndTheAmbientLightEverywhere() {
+        float[] up = {0, 1, 0};
+        float[] down = {0, -1, 0};
+        float[] ambient = {0.01f, 0.02f, 0.03f};
+        WaterFrame.Light even = new WaterFrame.Light(0, up, new float[] {1, 1, 1});
+        // An even phase is 1 / (4 pi) = 0.079577 whichever way the eye looks.
+        assertArrayEquals(new float[] {0.089577f, 0.099577f, 0.109577f}, even.source(down, 1, ambient), CLOSE);
+        assertArrayEquals(ambient, even.source(down, 0, ambient), CLOSE);
 
-        assertArrayEquals(frame.seen(new float[] {1, 1, 1}, 3), frame.seen(new float[] {1, 1, 1}, 300), 0);
+        // Henyey-Greenstein at g 0.5: (1 - 0.25) / (4 pi (1.25 - cos)^1.5), toward the sun 0.477465,
+        // away from it 0.017684.
+        WaterFrame.Light forward = new WaterFrame.Light(0.5f, up, new float[] {1, 1, 1});
+        assertEquals(0.477465f, forward.source(up, 1, new float[3])[0], CLOSE);
+        assertEquals(0.017684f, forward.source(down, 1, new float[3])[0], CLOSE);
+    }
+
+    @Test
+    void theDistanceStopsAtTheReach() {
+        WaterFrame frame = new WaterFrame(new float[] {1, 1, 1}, new float[] {0.5f, 0.5f, 0.5f}, 1, 3, NO_SUN);
+        float[] source = {1, 1, 1};
+
+        assertArrayEquals(frame.seen(new float[] {1, 1, 1}, 3, source), frame.seen(new float[] {1, 1, 1}, 300, source),
+            0);
     }
 
     private static WaterSettings settings(float cdom, float chlorophyll, float sediment) {

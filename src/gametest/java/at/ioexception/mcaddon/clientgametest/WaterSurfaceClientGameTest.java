@@ -15,28 +15,28 @@ import net.minecraft.world.phys.Vec3;
 
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
-import java.util.function.Function;
+import java.util.function.BiFunction;
 
 /**
  * The floor of a pool seen from the air under Fabulous graphics is seen through the water the pack
  * describes, under Bedrock's water surface up to 26.2 and under Java's own on 26.3, and a pool past
  * Java's fog is the fog's colour. Each view takes the water of the place it meets the surface.
  *
- * The test pack's `water/water.json` is the water of plains. A spectator floats in a closed
- * stone room over a pool four blocks deep whose lowest layer is light blocks, so the floor is lit
- * the same dry and flooded and no sky reaches it. The pool spans the corner of four chunks and is
- * flooded once they have loaded, and the floor is read straight down and at a slant into the chunk
- * west and north of the camera's. Java lays its water surface
- * over the floor as `floor (1 - a) + water`, a sum of the floor and the surface's own colour, and the
- * pass changes only the floor under it. So the floor is read dry and under water, orange and black,
- * with the option off, which gives `1 - a` and the surface's colour, and orange again with the option
- * on. Up to 26.2 the last has to be the dry orange floor seen through the water from the surface
- * down, of which the surface lets `0.98 - 0.98 (1 - N.V)^5` through. No sky reaches the room, so the
- * surface reflects nothing. On 26.3 it has to be that floor under Java's surface. The tick is frozen
- * while the water is read, so the surface's animated texture stands still. The pool is read again
- * with `tp:glade`, whose water is the test pack's `tp:murk`, west of x 0: the slanted view meets the
- * surface mostly over glade, the camera stands mostly over plains, and the floor there has to be seen
- * through the water of the surface's place.
+ * The test pack's `water/water.json` is the water of plains. A spectator floats in a closed stone room over a pool four
+ * blocks deep whose lowest layer is light blocks, so the floor is lit the same dry and flooded and no sky reaches it.
+ * The pool spans the corner of four chunks and is flooded once they have loaded, and the floor is read straight down
+ * and at a slant into the chunk west and north of the camera's. Java lays its water surface over the floor as `floor (1
+ * - a) + water`, a sum of the floor and the surface's own colour, and the pass changes only the floor under it. So the
+ * floor is read dry and under water, orange and black, with the option off, which gives `1 - a` and the surface's
+ * colour, and orange again with the option on. Up to 26.2 the last has to be the dry orange floor seen through the
+ * water from the surface down, of which the surface lets `0.98 - 0.98 (1 - N.V)^5` through. No sky reaches the room, so
+ * the surface reflects nothing and the sun reaches none of the water. The water is lit by Java's light map at the block
+ * light of each place, which falls from 15 at the light blocks to 11 over the surface, so the floor has to lie between
+ * the floor seen through water lit at those two. On 26.3 it has to be that floor under Java's surface. The tick is
+ * frozen while the water is read, so the surface's animated texture stands still. The pool is read again with
+ * `tp:glade`, whose water is the test pack's `tp:murk`, west of x 0: the slanted view meets the surface mostly over
+ * glade, the camera stands mostly over plains, and the floor there has to be seen through the water of the surface's
+ * place.
  *
  * The far pool lies under the open sky more than the render distance below the camera, so Java's
  * fog hides it whole, and it has to look the same with the option on as with it off.
@@ -139,8 +139,10 @@ public final class WaterSurfaceClientGameTest implements FabricClientGameTest {
             float transmitted = bedrockThrough(context, VIEWS[view]);
             //?}
             double travelled = path;
-            Function<WaterFrame, Integer> floorThrough = seenThrough -> {
-                float[] under = seenThrough.seen(dry, (float) travelled);
+            float[] dimmest = context.computeOnClient(client -> JavaLightmap.ambient(client, 0, 11));
+            float[] brightest = context.computeOnClient(client -> JavaLightmap.ambient(client, 0, 15));
+            BiFunction<WaterFrame, float[], Integer> floorThrough = (seenThrough, ambient) -> {
+                float[] under = seenThrough.seen(dry, (float) travelled, ambient);
                 int expected = 0;
                 for (int channel = 0; channel < 3; channel++) {
                     //? if >=26.3 {
@@ -152,19 +154,21 @@ public final class WaterSurfaceClientGameTest implements FabricClientGameTest {
                 }
                 return expected;
             };
-            int wanted = floorThrough.apply(frame);
+            int dim = floorThrough.apply(frame, dimmest);
+            int wanted = floorThrough.apply(frame, brightest);
             int javaPixel = wetOrange[view];
             int dryPixel = dryOrange[view];
-            Assert.that(within(seen, wanted), () -> "the floor under the water surface " + where + " is "
+            Assert.that(between(seen, dim, wanted), () -> "the floor under the water surface " + where + " is "
                 + Integer.toHexString(seen & 0xFFFFFF) + " where the dry floor "
                 + Integer.toHexString(dryPixel & 0xFFFFFF) + " seen through " + path
                 + " blocks of water and its surface, where Java shows the floor as "
-                + Integer.toHexString(javaPixel & 0xFFFFFF) + ", is " + Integer.toHexString(wanted & 0xFFFFFF) + ".");
+                + Integer.toHexString(javaPixel & 0xFFFFFF) + ", lies between " + Integer.toHexString(dim & 0xFFFFFF)
+                + " and " + Integer.toHexString(wanted & 0xFFFFFF) + ".");
             Assert.that(!within(javaPixel, wanted), () -> "the pack's water changes the floor " + where
                 + " by less than the test can see.");
             if (border && view == 1) {
                 Vec3 eye = context.computeOnClient(client -> client.player.getEyePosition());
-                int camera = floorThrough.apply(context.computeOnClient(client -> water.at(eye.x, eye.z)));
+                int camera = floorThrough.apply(context.computeOnClient(client -> water.at(eye.x, eye.z)), brightest);
                 Assert.that(!within(camera, wanted), () -> "the water at the surface " + where
                     + " is too like the water around the camera for the test to tell them apart.");
             }
@@ -262,6 +266,17 @@ public final class WaterSurfaceClientGameTest implements FabricClientGameTest {
 
     private static float[] channels(int colour) {
         return new float[] {(colour >> 16 & 0xFF) / 255f, (colour >> 8 & 0xFF) / 255f, (colour & 0xFF) / 255f};
+    }
+
+    /** Whether every channel lies between the two colours', give or take the tolerance. */
+    private static boolean between(int found, int one, int other) {
+        for (int shift = 0; shift <= 16; shift += 8) {
+            int channel = found >> shift & 0xFF;
+            int low = Math.min(one >> shift & 0xFF, other >> shift & 0xFF);
+            int high = Math.max(one >> shift & 0xFF, other >> shift & 0xFF);
+            if (channel < low - CHANNEL_TOLERANCE || channel > high + CHANNEL_TOLERANCE) return false;
+        }
+        return true;
     }
 
     private static boolean within(int found, int expected) {

@@ -114,6 +114,7 @@ public final class McAddonClient implements ClientModInitializer {
                 at.ioexception.mcaddon.block.BorderColumns.forget(chunk);
                 at.ioexception.mcaddon.client.render.WaterTops.loaded(chunk);
                 at.ioexception.mcaddon.client.render.WaterBiomes.loaded(chunk);
+                at.ioexception.mcaddon.client.render.WaterLight.loaded(chunk);
             });
 
         // Before the client's own tick, whose pick the target is laid over.

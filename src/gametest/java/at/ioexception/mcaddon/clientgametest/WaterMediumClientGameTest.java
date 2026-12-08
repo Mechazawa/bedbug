@@ -18,11 +18,12 @@ import java.util.concurrent.atomic.AtomicInteger;
  *
  * The test pack's `water/water.json` is the water of every biome, `minecraft:default_water`, holding
  * chlorophyll, dissolved organic matter and sediment. The player, a spectator so Java draws no
- * underwater overlay, stands in a closed stone room three and a half blocks from a wall of orange
- * concrete. A layer of light blocks before the wall lights it the same in air and in water, and the
- * room shuts the sky out. The wall's pixel is read with the room dry, and again with the room full
- * of water: the second has to be the first seen through that water over three and a half blocks,
- * by the frame's own numbers. With half the room turned into `tp:glade`, whose water is another,
+ * underwater overlay, stands in a stone room open to the sky at noon, three and a half blocks from a
+ * wall of orange concrete. The wall's pixel is read with the room dry, and again with the room full
+ * of water: the second has to be the first seen through that water over three and a half blocks, by
+ * the frame's own numbers. Every block of the water is open to the sky straight above, so all of it
+ * takes the sun and Java's light map at a sky light of 15, and Bedrock's lighting of what lies under
+ * water by the sun lights the wall as in air. With half the room turned into `tp:glade`, whose water is another,
  * the water is the blend of the two by where the camera stands. With the option off the pixel is
  * Java's own fogged wall.
  */
@@ -43,9 +44,8 @@ public final class WaterMediumClientGameTest implements FabricClientGameTest {
             Stage.build(context, world, "spectator");
             world.getServer().runCommand("fillbiome -12 108 -12 12 136 12 minecraft:plains");
             world.getServer().runCommand("fill -3 119 -2 3 125 5 minecraft:stone");
-            world.getServer().runCommand("fill -2 120 -1 2 124 3 minecraft:air");
+            world.getServer().runCommand("fill -2 120 -1 2 125 3 minecraft:air");
             world.getServer().runCommand("fill -2 120 4 2 124 4 minecraft:orange_concrete");
-            world.getServer().runCommand("fill -2 120 3 2 124 3 minecraft:light[level=15]");
             context.runOnClient(client -> Platform.hideHud(client, true));
             context.runOnClient(client -> VibrantVisuals.WATER.option.set(true));
             context.waitTicks(20);
@@ -53,15 +53,14 @@ public final class WaterMediumClientGameTest implements FabricClientGameTest {
                 () -> "the camera stands in air and the frame is seen through water.");
             int dry = centre(context, world);
 
-            world.getServer().runCommand("fill -2 120 -1 2 124 2 minecraft:water");
-            world.getServer().runCommand("fill -2 120 3 2 124 3 minecraft:light[level=15,waterlogged=true]");
+            world.getServer().runCommand("fill -2 120 -1 2 124 3 minecraft:water");
             Worlds.waitForClient(context, client -> WaterMedia.current() != null, PATIENCE,
                 () -> "the camera is under water in plains, whose water the test pack states, and no water"
                     + " medium is drawn.");
             context.waitTicks(20);
             int wet = centre(context, world);
             WaterFrame frame = context.computeOnClient(client -> WaterMedia.current());
-            int expected = seen(frame, dry, DISTANCE);
+            int expected = seen(context, frame, dry, DISTANCE);
             Assert.that(within(wet, expected), () -> "the wall seen through the water is "
                 + Integer.toHexString(wet & 0xFFFFFF) + " where the dry wall " + Integer.toHexString(dry & 0xFFFFFF)
                 + " seen through " + DISTANCE + " blocks of it is " + Integer.toHexString(expected & 0xFFFFFF) + ".");
@@ -104,23 +103,25 @@ public final class WaterMediumClientGameTest implements FabricClientGameTest {
         context.waitTicks(10);
         WaterFrame blended = context.computeOnClient(client -> WaterMedia.current());
         WaterFrame expected = new WaterFrame(mix(plains.extinction(), glade.extinction()),
-            mix(plains.scattered(), glade.scattered()),
-            mix(new float[] {plains.volumeExtinction()}, new float[] {glade.volumeExtinction()})[0], plains.reach());
+            mix(plains.albedo(), glade.albedo()),
+            mix(new float[] {plains.volumeExtinction()}, new float[] {glade.volumeExtinction()})[0], plains.reach(),
+            blended.light());
         for (int channel = 0; channel < 3; channel++) {
             Assert.near(blended.extinction()[channel], expected.extinction()[channel], 1e-3f,
                 "the extinction at the border in channel " + channel);
-            Assert.near(blended.scattered()[channel], expected.scattered()[channel], 1e-3f,
-                "the scattered light at the border in channel " + channel);
+            Assert.near(blended.albedo()[channel], expected.albedo()[channel], 1e-3f,
+                "the albedo at the border in channel " + channel);
         }
         Assert.near(blended.volumeExtinction(), expected.volumeExtinction(), 1e-3f,
             "the volume's extinction at the border");
 
         int wet = centre(context, world);
-        int wanted = seen(expected, dry, DISTANCE);
+        int wanted = seen(context, expected, dry, DISTANCE);
         Assert.that(within(wet, wanted), () -> "the wall seen through the water at the border is "
             + Integer.toHexString(wet & 0xFFFFFF) + " where the blend of the two waters makes it "
             + Integer.toHexString(wanted & 0xFFFFFF) + ".");
-        Assert.that(!within(seen(plains, dry, DISTANCE), wanted) && !within(seen(glade, dry, DISTANCE), wanted),
+        Assert.that(!within(seen(context, plains, dry, DISTANCE), wanted)
+            && !within(seen(context, glade, dry, DISTANCE), wanted),
             () -> "the two waters are too alike for the test to tell their blend from either.");
         world.getServer().runCommand("fillbiome -12 108 -12 12 136 12 minecraft:plains");
     }
@@ -136,8 +137,8 @@ public final class WaterMediumClientGameTest implements FabricClientGameTest {
     /**
      * A sand floor fifteen blocks down in a pool open to the sky, seen from under water, is the dry
      * floor in full daylight seen through the water, with no darkening of Java's own: Java takes a
-     * level of sky light off per block of water, and Bedrock lights the floor by the sun. The water's
-     * scattered light is that of the daylight above the pool too.
+     * level of sky light off per block of water, and Bedrock lights the floor by the sun. The water
+     * takes the sun and the daylight above the pool all the way down.
      */
     private static void deepFloor(ClientGameTestContext context, TestSingleplayerContext world) {
         world.getServer().runCommand("fillbiome 16 136 -8 32 160 8 minecraft:plains");
@@ -155,7 +156,7 @@ public final class WaterMediumClientGameTest implements FabricClientGameTest {
                 + " medium is drawn.");
         int wet = settled(context, world);
         float distance = (float) DEEP_EYE.distanceTo(DEEP_FLOOR);
-        int expected = seen(context.computeOnClient(client -> WaterMedia.current()), dry, distance);
+        int expected = seen(context, context.computeOnClient(client -> WaterMedia.current()), dry, distance);
         Assert.that(within(wet, expected), () -> "the floor fifteen blocks down is "
             + Integer.toHexString(wet & 0xFFFFFF) + " where the floor in daylight "
             + Integer.toHexString(dry & 0xFFFFFF) + " seen through " + distance + " blocks of water is "
@@ -175,9 +176,19 @@ public final class WaterMediumClientGameTest implements FabricClientGameTest {
         throw new AssertionError("the deep floor's pixel never settled.");
     }
 
-    private static int seen(WaterFrame frame, int colour, float distance) {
+    /**
+     * A pixel of the colour `colour` seen `distance` blocks through the frame's water, looking the way
+     * the camera looks, where every block of the water is open to the sky: the sun reaches all of it
+     * and the light map's light at a sky light of 15 lights it.
+     */
+    private static int seen(ClientGameTestContext context, WaterFrame frame, int colour, float distance) {
+        float[] source = context.computeOnClient(client -> {
+            Vec3 look = client.player.getLookAngle();
+            return frame.light().source(new float[] {(float) look.x, (float) look.y, (float) look.z}, 1,
+                JavaLightmap.ambient(client, 15, 0));
+        });
         float[] seen = frame.seen(new float[] {(colour >> 16 & 0xFF) / 255f, (colour >> 8 & 0xFF) / 255f,
-            (colour & 0xFF) / 255f}, distance);
+            (colour & 0xFF) / 255f}, distance, source);
         return Math.round(seen[0] * 255) << 16 | Math.round(seen[1] * 255) << 8 | Math.round(seen[2] * 255);
     }
 
