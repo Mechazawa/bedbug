@@ -143,7 +143,7 @@ public final class ColourGrading {
      * The biome of one cell four blocks a side. 26.4 keeps a biome per block rather than per cell, so
      * the block in the middle of the cell answers for it there.
      */
-    private static net.minecraft.core.Holder<net.minecraft.world.level.biome.Biome> biomeOf(ClientLevel level,
+    static Holder<Biome> biomeOf(ClientLevel level,
         int quartX, int quartY, int quartZ) {
         //? if >=26.4 {
         /*return level.getBiome(quartX * 4 + 2, quartY * 4 + 2, quartZ * 4 + 2);

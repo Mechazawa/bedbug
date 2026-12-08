@@ -24,7 +24,7 @@
         "atmosphere_identifier": "tp:glade_atmospherics"
       },
       "minecraft:water_identifier": {
-        "water_identifier": "minecraft:default_water"
+        "water_identifier": "tp:murk"
       },
       "minecraft:color_grading_identifier": {
         "color_grading_identifier": "tp:glade_grade"

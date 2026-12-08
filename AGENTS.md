@@ -5181,7 +5181,7 @@ Decided where Mojang publishes nothing:
   no shadow map, so no sun direction or shadow is used here and the fog's water
   `henyey_greenstein_g` is reported.
 - **A fog's water medium** (`WaterOptics.of(Volumetric.Volume)`, the volume `PlayerFog.volumetric`
-  gives for `water`: the pushed fog's, else the camera biome's fog's). Its coefficients times
+  gives for `water`: the pushed fog's, else the fog of the biome whose water it is). Its coefficients times
   `max_density` dim every channel, the absorption reduced to its luminance as Mojang's volumetric
   fog page says; its albedo and one channel extinction are `Volumetric.Coefficients`'. A medium with
   no density is not drawn, as for air. Where a water file and a fog water medium both apply, the
@@ -5189,11 +5189,19 @@ Decided where Mojang publishes nothing:
   Either alone decides both.
 - **Which water a biome holds** (`WaterMedia`): `minecraft:water_identifier`, else
   `minecraft:default_water` for Java's own biomes (every Bedrock biome names it), else
-  `water/water.json`. Nothing is drawn when no pack states any. The camera biome's water is used,
-  unblended. Bedrock blends the water per place on screen, so a lake in another biome takes its own
-  (`PopulateVolume` reads a biome blend map, and Microsoft's biome customisation page says water
-  blends by location; `FINDINGS.md` in `scratchpad/vv-research/` of the main checkout); the passes here take one set of
-  coefficients per frame.
+  `water/water.json`. Nothing is drawn when no pack states any.
+- **The water is blended by where it lies** (`WaterOptics.around`). Microsoft Learn's biome
+  customization page says water blends by the location of what is drawn, while lighting and grading
+  blend by the camera, and Mojang's 1.21.120 notes say water ignores vertical biome blending.
+  Bedrock's `PopulateVolume` and `WaterExtinction` shaders read a biome index from a map of cells
+  for each of the four cells around a place and mix the four biomes' water numbers linearly by how
+  far the place lies between them, across only (`engine-lighting/volumetrics/volumetrics.md` in
+  `scratchpad/vv-research/` of the main checkout). Every number is mixed: the extinction, the
+  albedo (dyed by the biome's water colour first) and the volume's extinction. Decided here, since
+  the size of Bedrock's cells is not published: a cell is Java's four block biome cell, standing at
+  its middle, and a cell whose biome holds no water is left out with the others sharing its weight,
+  since Bedrock has no biome without water. The water the camera is in takes the cells around the
+  camera, each at the camera's height. The waves stay the camera biome's.
 - **What lies under water is lit by the sky above its run of water** (`UnderwaterLight`), while the
   option is on. Java takes a level of sky light off for every block of water light passes down
   through, so a floor fifteen blocks down has none left before the passes dim it again by the
@@ -5594,7 +5602,7 @@ Decided where Mojang publishes nothing, read against `DeferredShading`, `Populat
   surface Sun Shadows lights. A heightmap in the block atlas reads the next sprite's height at a
   sprite's border. PBR on alone lights by the maps with no shadow.
 
-**Water** (with Water on and a pack stating the camera biome's water, from `WaterMedia.around`,
+**Water** (with Water on and a pack stating the water around the camera, from `WaterMedia.around`,
 which `WaterMedia.at` gates for the Java pass) is read off `WaterPrepass`, `DeferredWater` and the
 caustics passes; `scratchpad/vibrant-iris/spec-water.md` of the main checkout holds the reading with
 line references. `block.properties` gives water the id 10001, `gbuffers_water` writes nothing to
