@@ -75,9 +75,13 @@ public final class VolumetricFogPass {
     public record Frame(Volumetric.Volume volume, float eyeHeight, Vector3fc towardLight, Vector3fc directional,
         Vector3fc ambient) {
 
-        /** A surface `distance` blocks off along the unit world direction `ray`, seen through the air. */
-        public Vector3f shade(Vector3fc surface, Vector3fc ray, float distance) {
-            return volume.shade(surface, eyeHeight, ray.y(), distance, ray.dot(towardLight), directional, ambient);
+        /**
+         * A surface `distance` blocks off along the unit world direction `ray`, `viewDepth` blocks along
+         * the view axis, seen through the air.
+         */
+        public Vector3f shade(Vector3fc surface, Vector3fc ray, float distance, float viewDepth) {
+            return volume.shade(surface, eyeHeight, ray.y(), distance, viewDepth, ray.dot(towardLight), directional,
+                ambient);
         }
 
         ByteBuffer write(ByteBuffer buffer, Matrix4fc inverseProjection, Matrix4fc inverseViewRotation) {
@@ -131,7 +135,7 @@ public final class VolumetricFogPass {
         if (!VibrantVisuals.VOLUMETRIC_FOG.on() || VibrantPack.shaderPackInUse()
             || state.fogType != FogType.NONE) return null;
 
-        Volumetric.Volume volume = PlayerFog.volumetric(level, BlockPos.containing(state.pos), "air");
+        Volumetric.Volume volume = PlayerFog.volumetric(level.getBiome(BlockPos.containing(state.pos)), "air");
         if (volume == null) return null;
 
         Vector3f toward = celestial(camera.attributeProbe().getValue(EnvironmentAttributes.SUN_ANGLE, partialTicks));

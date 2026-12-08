@@ -13,6 +13,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.resources.Identifier;
 import org.joml.Matrix4f;
+import org.joml.Vector3f;
 import org.joml.Vector4f;
 
 import java.util.Map;
@@ -45,9 +46,13 @@ public final class SurfaceShading {
         return VibrantVisuals.PBR.on() && !VibrantPack.shaderPackInUse();
     }
 
-    /** The direction the light comes from now, in the frame an entity's vertices are drawn in. */
+    /**
+     * The direction the light comes from now, in the frame an entity's vertices are drawn in, with
+     * the whole-world lighting's emissive desaturation as the fourth component.
+     */
     public static Matrix4f lightMatrix() {
-        return new Matrix4f().setColumn(0, new Vector4f(SurfaceLight.lightDirection(sunAngle()), 0));
+        Vector3f direction = SurfaceLight.lightDirection(sunAngle());
+        return new Matrix4f().setColumn(0, new Vector4f(direction, SkyScattering.emissiveDesaturation()));
     }
 
     /** Java's sun angle in degrees at the camera, which Java turns the sun by as it draws the sky. */

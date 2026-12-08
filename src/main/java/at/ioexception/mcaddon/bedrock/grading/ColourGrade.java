@@ -38,8 +38,9 @@ public record ColourGrade(Band shadows, Band midtones, Band highlights, float sh
     static final float DEFAULT_EDGE = 1f;
 
     /**
-     * The contrast pivot as a factor of the average luminance. Bedrock's shader reads it from a
-     * constant no file states; contrast about the average itself is what leaves the average grey.
+     * The contrast pivot as a factor of the average luminance. Bedrock's shader reads it from the
+     * uniform `ColorGrading_Misc.x`, whose value no file states; contrast about the average itself is
+     * what leaves the average grey.
      */
     static final float CONTRAST_PIVOT = 1f;
 

@@ -1,5 +1,5 @@
 // Bedrock's water, read off WaterPrepass, DeferredWater and the caustics passes of its Vibrant
-// Visuals shaders. Needs state.glsl.
+// Visuals shaders. Needs state.glsl and water_biomes.glsl.
 
 const float WATER_PI = 3.14159265;
 
@@ -101,10 +101,27 @@ float causticsMultiplier(vec3 worldPosition, vec3 normal, float seconds, Caustic
     return pow(pattern * 2.0 * clamp(normal.y, 0.0, 1.0), settings.power) * (settings.power + 1.0);
 }
 
-// The colour of what lies `distance` blocks beyond, through the water: dimmed per channel and lit
-// by the light the water scatters, as WaterFrame.seen works it out. Linear light in and out.
+// The colour of what lies `distance` blocks beyond, through the water around the camera: dimmed per
+// channel and lit by the light the water scatters, as WaterFrame.seen works it out. Linear light in
+// and out.
 vec3 throughWater(vec3 behind, float distance) {
     float travelled = min(distance, waterReach());
     return behind * exp(-waterExtinction() * travelled)
         + waterScattered() * (1.0 - exp(-waterVolumeExtinction() * travelled));
+}
+
+uniform sampler2D waterBiomes;
+uniform sampler2D waterTable;
+
+// The water at a place in the world, blended across the biomes around it; false where none holds any.
+bool waterAt(vec3 worldPosition, out WaterHere water) {
+    float cells = waterCellsAcross();
+    return cells > 0.0 && waterAround(waterBiomes, waterTable, mod(worldPosition.xz, cells * 4.0), cells, water);
+}
+
+// The same through the water of one place.
+vec3 throughWater(vec3 behind, float distance, WaterHere water) {
+    float travelled = min(distance, waterReach());
+    return behind * exp(-water.extinction * travelled)
+        + waterLight() * water.albedo * (1.0 - exp(-water.volumeExtinction * travelled));
 }

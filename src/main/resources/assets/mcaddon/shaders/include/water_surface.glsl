@@ -1,18 +1,20 @@
 // What lies under a water surface the camera sees from the air, before the translucent layer is laid
 // over it, and the surface itself where the pass draws it. The shader including this declares
 // texCoord and fragColor first, in the form its version of the game compiles, and includes
-// water_optics.glsl and sky_reflection.glsl. With CLEAR_SURFACE defined it clears the translucent
+// water_optics.glsl, water_biomes.glsl and sky_reflection.glsl. With CLEAR_SURFACE defined it clears the translucent
 // layer's pixels the pass drew the surface of.
 
 uniform sampler2D InSampler;
 uniform sampler2D DepthSampler;
 uniform sampler2D SurfaceDepthSampler;
 uniform sampler2D TopsSampler;
+uniform sampler2D BiomesSampler;
+uniform sampler2D WaterSampler;
 
 layout(std140) uniform WaterSurface {
     mat4 InverseProjection;
-    vec4 Extinction;
-    vec4 Scattered;
+    // The brightness of the light the water scatters, the reach, and the biome map's width in cells.
+    vec4 Water;
     vec4 Depth;
     mat4 InverseView;
     // The camera's place within its block on x and z, its height, and the width of the tops texture.
@@ -52,11 +54,13 @@ bool inWaterTop(vec3 offset) {
         || (second > 0.0 && height >= second - 1.0 && height <= second);
 }
 
-// Whether the pixel shows the top of a run of water in front of what the main target holds; if so,
-// the surface's place from the eye in world axes and how far the ray runs through the water.
-bool waterSurfaceAt(vec2 coordinate, out vec3 offset, out float distance) {
+// Whether the pixel shows the top of a run of water in front of what the main target holds, in a
+// place whose water a pack states; if so, the surface's place from the eye in world axes, how far the
+// ray runs through the water and that water.
+bool waterSurfaceAt(vec2 coordinate, out vec3 offset, out float distance, out WaterHere water) {
+    water = WaterHere(vec3(0.0), vec3(0.0), 0.0);
     offset = vec3(0.0);
-    distance = Extinction.w;
+    distance = Water.y;
     vec4 surface = viewAt(coordinate, texture(SurfaceDepthSampler, coordinate)[int(Origin.w)]);
     if (abs(surface.w) < 1e-6) return false;
     vec3 top = surface.xyz / surface.w;
@@ -64,10 +68,11 @@ bool waterSurfaceAt(vec2 coordinate, out vec3 offset, out float distance) {
     if (abs(under.w) >= 1e-6) {
         vec3 floorPoint = under.xyz / under.w;
         if (length(top) >= length(floorPoint) - 1e-3) return false;
-        distance = min(length(floorPoint - top), Extinction.w);
+        distance = min(length(floorPoint - top), Water.y);
     }
     offset = (InverseView * vec4(top, 0.0)).xyz;
-    return inWaterTop(offset);
+    return inWaterTop(offset)
+        && waterAround(BiomesSampler, WaterSampler, Origin.xy + Camera.xz + offset.xz, Water.z, water);
 }
 
 float linearFog(float distance, float start, float end) {
@@ -84,7 +89,7 @@ float javaFog(vec3 offset) {
 // The sky a flat water surface reflects toward `toEye`, by the sky light at the camera.
 vec3 waterSkyReflection(vec3 toEye) {
     const vec3 UP = vec3(0.0, 1.0, 0.0);
-    vec3 environment = prefilteredSky(reflect(-toEye, UP), WATER_ROUGHNESS, Sky.rgb, FogColor.rgb, Extinction.w)
+    vec3 environment = prefilteredSky(reflect(-toEye, UP), WATER_ROUGHNESS, Sky.rgb, FogColor.rgb, Water.y)
         * skyReflectionWeight(Light.w);
     vec2 scale = splitSum(max(toEye.y, 0.0), WATER_ROUGHNESS);
     return environment * (0.02 * scale.x + scale.y);
@@ -93,14 +98,16 @@ vec3 waterSkyReflection(vec3 toEye) {
 void main() {
     vec3 offset;
     float distance;
+    WaterHere water;
 #ifdef CLEAR_SURFACE
-    if (!waterSurfaceAt(texCoord, offset, distance)) discard;
+    if (!waterSurfaceAt(texCoord, offset, distance, water)) discard;
     fragColor = vec4(0.0);
 #else
     vec4 frame = texture(InSampler, texCoord);
     fragColor = frame;
-    if (!waterSurfaceAt(texCoord, offset, distance)) return;
-    vec3 seen = throughWater(frame.rgb, distance, Extinction.rgb, Scattered);
+    if (!waterSurfaceAt(texCoord, offset, distance, water)) return;
+    vec3 seen = throughWater(frame.rgb, distance, water.extinction,
+        vec4(Water.x * water.albedo, water.volumeExtinction));
     if (Sun.w > 0.5) {
         vec3 toEye = -normalize(offset);
         seen = seen * waterTransmittance(max(toEye.y, 0.0), false)

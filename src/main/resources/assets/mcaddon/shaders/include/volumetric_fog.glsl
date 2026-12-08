@@ -21,6 +21,8 @@ layout(std140) uniform VolumetricFog {
 };
 
 const float PI = 3.14159265;
+// Volumetric.Volume.REACH
+const float REACH = 0.025 + (250.0 - 0.025) * (exp(4.0 * 95.5 / 96.0) - 1.0) / (exp(4.0) - 1.0);
 
 float share(float height) {
     if (Density.w > 0.5) return 1.0;
@@ -72,8 +74,9 @@ void main() {
     float distance = length(position);
     vec3 direction = (InverseViewRotation * vec4(position / distance, 0.0)).xyz;
     float eye = DepthAndEye.z;
+    float reach = -position.z > REACH ? distance * REACH / -position.z : distance;
 
-    float transmittance = exp(-Extinction.x * along(eye, eye + direction.y * distance, distance));
+    float transmittance = exp(-Extinction.x * along(eye, eye + direction.y * reach, reach));
     vec3 scattered = (Directional.rgb * phase(dot(direction, TowardLight.xyz)) + Ambient.rgb)
         * AlbedoAndPhase.rgb * (1.0 - transmittance);
     fragColor = vec4(colour.rgb * transmittance + scattered, colour.a);

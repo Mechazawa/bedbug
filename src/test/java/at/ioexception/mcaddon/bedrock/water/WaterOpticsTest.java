@@ -7,6 +7,7 @@ import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertNull;
 
 /**
  * The water a pack describes, as the coefficients the water pass draws with, against numbers
@@ -86,7 +87,7 @@ class WaterOpticsTest {
             0.25f);
         // A dye of pure red at half its contribution: (1 + (1 - 1) / 2, 1 - 1 / 2, 1 - 1 / 2) times
         // the albedo, at a light of 0.8.
-        WaterFrame frame = optics.lit(0.8f, new float[] {1, 0, 0}, 0.5f, 64);
+        WaterFrame frame = optics.dyed(new float[] {1, 0, 0}, 0.5f).lit(0.8f, 64);
         assertArrayEquals(new float[] {0.4f, 0.2f, 0.2f}, frame.scattered(), CLOSE);
 
         // sRGB 0.5 is 0.214041 linear. Over 2 blocks: red 0.214041 * exp(-1) + 0.4 * (1 - exp(-0.5))
@@ -95,6 +96,47 @@ class WaterOpticsTest {
         assertEquals(0.523182f, seen[0], CLOSE);
         // Green: 0.214041 * exp(-0.5) + 0.2 * 0.393469 = 0.208516, sRGB 0.493985.
         assertEquals(0.493985f, seen[1], CLOSE);
+    }
+
+    @Test
+    void aPlaceTakesTheWaterOfTheFourCellsAroundItByHowFarItLiesBetweenThem() {
+        WaterOptics west = new WaterOptics(new float[] {1, 1, 1}, new float[] {0, 0, 0}, 1);
+        WaterOptics east = new WaterOptics(new float[] {3, 5, 7}, new float[] {1, 0.5f, 0.25f}, 2);
+        WaterOptics.Cells cells = (quartX, quartZ) -> quartX < 0 ? west : east;
+
+        // x 0 lies on the border between cell -1, whose middle is x -2, and cell 0, whose middle is x 2.
+        WaterOptics border = WaterOptics.around(0, 0.5, cells);
+        assertArrayEquals(new float[] {2, 3, 4}, border.extinction(), CLOSE);
+        assertArrayEquals(new float[] {0.5f, 0.25f, 0.125f}, border.albedo(), CLOSE);
+        assertEquals(1.5f, border.volumeExtinction(), CLOSE);
+
+        // x 1 is a quarter of the way from the middle of cell 0 back to that of cell -1.
+        assertEquals(2.5f, WaterOptics.around(1, 7, cells).extinction()[0], CLOSE);
+        // The middle of a cell is that cell's water alone, and nothing is asked of the cells beside it.
+        assertArrayEquals(east.extinction(), WaterOptics.around(2, 2, (quartX, quartZ) -> {
+            if (quartX != 0 || quartZ != 0) throw new AssertionError("asked for cell " + quartX + " " + quartZ);
+            return east;
+        }).extinction(), 0);
+    }
+
+    @Test
+    void aCellHoldingNoWaterLeavesItsWeightToTheOthers() {
+        WaterOptics east = new WaterOptics(new float[] {3, 5, 7}, new float[] {1, 0.5f, 0.25f}, 2);
+
+        assertArrayEquals(east.extinction(), WaterOptics.around(0, 1, (quartX, quartZ) -> quartX < 0 ? null : east)
+            .extinction(), CLOSE);
+        assertNull(WaterOptics.around(0, 1, (quartX, quartZ) -> null));
+    }
+
+    @Test
+    void theCellsAreFoundAcrossNegativeCoordinates() {
+        WaterOptics.Cells byCell = (quartX, quartZ) -> new WaterOptics(new float[] {quartX, quartZ, 0},
+            new float[] {0, 0, 0}, 0);
+
+        // x -5 lies a quarter of the way from the middle of cell -2 (x -6) to that of cell -1 (x -2).
+        WaterOptics blended = WaterOptics.around(-5, -6, byCell);
+        assertEquals(-1.75f, blended.extinction()[0], CLOSE);
+        assertEquals(-2f, blended.extinction()[1], CLOSE);
     }
 
     @Test

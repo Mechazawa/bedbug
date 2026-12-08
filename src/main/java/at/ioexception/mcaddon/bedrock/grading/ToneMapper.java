@@ -9,9 +9,10 @@ import java.util.function.DoubleUnaryOperator;
  *
  * Bedrock maps a frame of scene light into range. Java's frame is in range already, so its linear
  * light is taken as the scene light with an exposure of one, the fixed exposure of an average
- * luminance of 0.18 and a compensation of one, and with a white point of one, the brightest a Java
- * frame holds. `generic` is left out: its curve reads four uniforms no file states and Mojang does
- * not publish.
+ * luminance of 0.18 and a compensation of one (Bedrock's renderer file `tone_mapping.json` states a
+ * constant compensation of 0), and with a white point of one, its `min_white_point` and the
+ * brightest a Java frame holds. `generic` is left out: its curve reads five numbers the engine sets
+ * and no file states.
  */
 public enum ToneMapper {
     REINHARD("reinhard"),

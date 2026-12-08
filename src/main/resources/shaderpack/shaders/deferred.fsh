@@ -73,6 +73,7 @@ void main() {
     // The ambient light keeps Java's shade of the face, so a pixel no sun reaches keeps Java's colour.
     vec3 ambientLight = max(sky * SURFACE_AMBIENT, block);
     float shade = pow(javaShade(mat3(gbufferModelViewInverse) * face), 2.2);
-    vec3 lit = direct + linearAlbedo * (1.0 - mer.r) * ambientLight * shade + linearAlbedo * mer.g;
+    vec3 lit = direct + linearAlbedo * (1.0 - mer.r) * ambientLight * shade
+        + surface_emission(linearAlbedo, mer.g, emissiveDesaturation());
     colour = vec4(surface_encoded(lit), colour.a);
 }

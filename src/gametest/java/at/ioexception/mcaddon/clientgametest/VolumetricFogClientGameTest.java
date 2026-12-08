@@ -80,7 +80,7 @@ public final class VolumetricFogClientGameTest implements FabricClientGameTest {
         Assert.that(luminance(new Vector3f(frame.ambient())) >= sky / 2, () -> "under the noon sky the air takes "
             + frame.ambient() + " from all around, under half the brightness of the horizon " + horizon + ".");
         Vector3f wanted = frame.shade(new Vector3f((off >> 16 & 0xFF) / 255f, (off >> 8 & 0xFF) / 255f,
-            (off & 0xFF) / 255f), new Vector3f(0, 0, 1), distance);
+            (off & 0xFF) / 255f), new Vector3f(0, 0, 1), distance, distance);
         int[] found = {on >> 16 & 0xFF, on >> 8 & 0xFF, on & 0xFF};
         float[] expected = {wanted.x, wanted.y, wanted.z};
         for (int channel = 0; channel < 3; channel++) {
