@@ -1,8 +1,10 @@
-// Bedrock's ColorPostProcessing grade and tone mappers, over a frame Java has finished.
-// GradeUniforms.grade and ToneMapper are the same arithmetic and document the block. The shader including this
-// declares texCoord and fragColor first, in the form its version of the game compiles.
+// Bedrock's ColorPostProcessing grade, exposure and tone mappers, over a frame Java has finished.
+// GradeUniforms.grade, AutoExposure and ToneMapper are the same arithmetic and document the block. The shader
+// including this declares texCoord and fragColor and includes post_chain.glsl first.
 
 uniform sampler2D InSampler;
+// The adapted average exposure.glsl wrote, encoded as post_chain.glsl says.
+uniform sampler2D AverageSampler;
 
 layout(std140) uniform ColourGrade {
     vec4 Contrast[3];
@@ -12,7 +14,12 @@ layout(std140) uniform ColourGrade {
     vec4 Gamma[3];
     vec4 Temperature[3];
     vec4 Misc;
+    // x: the tone mapper (-1 for none), y: the least white point, z: the scene light of Java's white,
+    // w: the exposure compensation
     vec4 ToneMapping;
+    vec4 Curve;
+    // x: the curve's cross saturation, y: the reference exposure, z and w: the clamps on the average
+    vec4 Exposure;
 };
 
 const vec3 LUMA = vec3(0.2126, 0.7152, 0.0722);
@@ -31,10 +38,6 @@ vec3 band(vec4 shadows, vec4 midtones, vec4 highlights, float luminance, float a
     return midtones.xyz;
 }
 
-vec3 decode(vec3 value) {
-    return mix(pow((value + 0.055) / 1.055, vec3(2.4)), value / 12.92, lessThanEqual(value, vec3(0.04045)));
-}
-
 vec3 encode(vec3 value) {
     return mix(pow(abs(value), vec3(1.0 / 2.4)) * 1.055 - 0.055, value * 12.92, lessThanEqual(value, vec3(0.0031308)));
 }
@@ -48,6 +51,7 @@ vec3 hable(vec3 value) {
 }
 
 vec3 toneMap(vec3 colour, int mapper, float whiteSquared) {
+    if (mapper == 5) return genericCurve(colour, Curve, Exposure.x);
     if (mapper == 0) return colour / (1.0 + colour);
     if (mapper == 1) return colour * (1.0 + colour / whiteSquared) / (1.0 + colour);
     if (mapper == 2) {
@@ -65,8 +69,13 @@ vec3 toneMap(vec3 colour, int mapper, float whiteSquared) {
 
 void main() {
     vec4 frame = texture(InSampler, texCoord);
+    int mapper = int(ToneMapping.x);
     vec3 linear = decode(frame.rgb);
     float average = Misc.w;
+    if (mapper >= 0) {
+        linear = genericUncurve(linear, Curve, Exposure.x) / Exposure.y;
+        average = clamp(decodeAverage(texelFetch(AverageSampler, ivec2(0), 0)), Exposure.z, Exposure.w);
+    }
     float luminance = dot(linear, LUMA);
 
     vec3 colour = mat3(Temperature[0].xyz, Temperature[1].xyz, Temperature[2].xyz) * linear;
@@ -80,8 +89,11 @@ void main() {
 
     colour = max(colour * band(Gain[0], Gain[1], Gain[2], luminance, average), 0.0);
     colour = max(colour + average * band(Offset[0], Offset[1], Offset[2], luminance, average), 0.0);
-    int mapper = int(ToneMapping.x);
-    if (mapper >= 0) colour = toneMap(colour, mapper, ToneMapping.y);
+    if (mapper >= 0) {
+        float exposure = 0.18 / average * ToneMapping.w;
+        float white = exposure * max(ToneMapping.z, ToneMapping.y);
+        colour = toneMap(colour * exposure, mapper, white * white);
+    }
 
     vec3 gamma = band(Gamma[0], Gamma[1], Gamma[2], dot(colour, LUMA), 0.18);
     fragColor = vec4(clamp(pow(encode(colour), 2.2 / gamma), 0.0, 1.0), frame.a);

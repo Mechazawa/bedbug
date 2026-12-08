@@ -7,22 +7,18 @@ import java.util.function.DoubleUnaryOperator;
  * The tone mapping operators of Bedrock's `ColorPostProcessing` fragment shader, numbered as its
  * switch over `TonemapParams0.x` numbers them.
  *
- * Bedrock maps a frame of scene light into range. Java's frame is in range already, so its linear
- * light is taken as the scene light with an exposure of one, the fixed exposure of an average
- * luminance of 0.18 and a compensation of one (Bedrock's renderer file `tone_mapping.json` states a
- * constant compensation of 0), and with a white point of one, its `min_white_point` and the
- * brightest a Java frame holds. `generic` is left out: its curve reads five numbers the engine sets
- * and no file states.
+ * Each maps an exposed pixel of scene light into range; {@link AutoExposure} says what the scene
+ * light of Java's frame is. `generic` is Lottes's 2016 curve over the brightest channel, with the
+ * other channels kept in ratio to it and run toward white near the top, over the numbers in
+ * {@link EngineValues}.
  */
 public enum ToneMapper {
     REINHARD("reinhard"),
     REINHARD_LUMA("reinhard_luma"),
     REINHARD_LUMINANCE("reinhard_luminance"),
     HABLE("hable"),
-    ACES("aces");
-
-    /** The exposure times the white point, squared, which every operator but `reinhard` reads. */
-    static final float WHITE_SQUARED = 1f;
+    ACES("aces"),
+    GENERIC("generic");
 
     private static final float[] LUMA = {0.2126f, 0.7152f, 0.0722f};
 
@@ -32,27 +28,69 @@ public enum ToneMapper {
         this.bedrockName = bedrockName;
     }
 
-    /** Null for a name with no operator here, which includes `generic`. */
+    /** Null for a name Bedrock has no operator by. */
     public static ToneMapper tryFrom(String name) {
         return Arrays.stream(values()).filter(mapper -> mapper.bedrockName.equals(name)).findFirst()
             .orElse(null);
     }
 
-    /** The scene light of one pixel, linear, mapped into range. */
-    public float[] map(float[] colour) {
+    /**
+     * The exposed scene light of one pixel, linear, mapped into range.
+     *
+     * @param whiteSquared the exposure times the white point, squared, which `reinhard` and
+     *     `generic` do not read
+     */
+    public float[] map(float[] colour, float whiteSquared) {
         return switch (this) {
             case REINHARD -> each(colour, value -> value / (1 + value));
-            case REINHARD_LUMA -> each(colour, value -> value * (1 + value / WHITE_SQUARED) / (1 + value));
+            case REINHARD_LUMA -> each(colour, value -> value * (1 + value / whiteSquared) / (1 + value));
             case REINHARD_LUMINANCE -> {
                 float luminance = luminance(colour);
                 float scale = luminance <= 0 ? 0
-                    : luminance * (1 + luminance / WHITE_SQUARED) / (1 + luminance) / luminance;
+                    : luminance * (1 + luminance / whiteSquared) / (1 + luminance) / luminance;
                 yield each(colour, value -> value * scale);
             }
-            case HABLE -> each(colour, value -> hable(value * 2) / hable(WHITE_SQUARED));
+            case HABLE -> each(colour, value -> hable(value * 2) / hable(whiteSquared));
             case ACES -> aces(colour);
+            case GENERIC -> generic(colour);
         };
     }
+
+    private static float[] generic(float[] colour) {
+        float peak = Math.max(colour[0], Math.max(colour[1], colour[2]));
+        if (peak <= 0) return new float[3];
+
+        double curved = Math.pow(peak, EngineValues.GENERIC_CONTRAST);
+        double mapped = curved / (EngineValues.GENERIC_SCALE * curved + EngineValues.GENERIC_OFFSET);
+        double white = Math.pow(mapped, EngineValues.GENERIC_CROSSTALK);
+        return each(colour, value -> Math.pow(Math.pow(value / peak, 1 / EngineValues.GENERIC_CROSS_SATURATION)
+            * (1 - white) + white, EngineValues.GENERIC_CROSS_SATURATION) * mapped);
+    }
+
+    /**
+     * The exposed scene light `generic` maps to this colour, linear. A channel at or past the
+     * brightest the curve reaches is taken just under it.
+     */
+    public static float[] unmapGeneric(float[] shown) {
+        float peak = Math.max(shown[0], Math.max(shown[1], shown[2]));
+        if (peak <= 0) return new float[3];
+
+        double top = Math.min(peak, GENERIC_TOP);
+        double white = Math.pow(top, EngineValues.GENERIC_CROSSTALK);
+        double curved = EngineValues.GENERIC_OFFSET * top / (1 - EngineValues.GENERIC_SCALE * top);
+        double exposed = Math.pow(curved, 1 / EngineValues.GENERIC_CONTRAST);
+        return each(shown, value -> {
+            double mixed = Math.pow(value / peak, 1 / EngineValues.GENERIC_CROSS_SATURATION);
+            double ratio = Math.clamp((mixed - white) / Math.max(1 - white, 1e-6), 0, 1);
+            return Math.pow(ratio, EngineValues.GENERIC_CROSS_SATURATION) * exposed;
+        });
+    }
+
+    /**
+     * The brightest output {@link #unmapGeneric} inverts: one step of an eight bit channel under the
+     * curve's own top, past which the curve is too flat to invert.
+     */
+    static final float GENERIC_TOP = Math.min(1f, 1f / EngineValues.GENERIC_SCALE) - 1f / 512;
 
     private static double hable(double value) {
         return (value * (value * 0.15f + 0.05f) + 0.004f) / (value * (value * 0.15f + 0.5f) + 0.06f)
