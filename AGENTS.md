@@ -2907,6 +2907,29 @@ is the item repairing another in an item's `repair_amount`, which `item.Repairab
 up `tp:settled` over two wisps through `->` inside `for_each` and count them through
 `combine_entities`; `MolangTest` runs Mojang's struct examples against stub entities.
 
+## Facts a filter and a query share
+
+A filter test and the Molang query of the same name ask one fact, so neither reader works it out
+itself. `bedrock.entity.EntityFacts` holds an entity and its properties (the server's on a server,
+the copy it sent on a client) and answers `is_moving`, `is_sitting`, `is_sleeping`, `is_baby`,
+`has_target` and every property read as a flag. A biome tag is `BiomeMatch.Tag.carriedBy`, which the
+worldgen scatter's `has_biome_tag` asks too, and the moon is `Platform.moonPhase`, Java's
+`MOON_PHASE` environment attribute from 26. The shared names that are one Java call on both sides
+(`is_riding`, `is_sneaking`, `is_sprinting`, `is_leashed`) call it directly, and `has_property`
+asks the property map. `EntityFactGameTests` reads each both ways. Mojang publishes one line per
+name, so these are decided here:
+
+- `is_moving` is a step of more than a thousandth of a block, in any direction, between the last
+  two times the level had the entity remember where it stood (`Travelled.mcaddon$lastStep`). Inside
+  a tick that is the tick before, and a teleported entity moves as a walking one does.
+- `is_sitting` is the sitting pose, a tamed animal's sitting flag, or a fox's or a panda's.
+  `is_sleeping` is lying in a bed or the sleeping pose a nap or a pet's rest puts the entity in.
+- `has_target` is the mob's target on a server. Java sends a client none, so `AddonEntity` publishes
+  `has_target` as it changes and as its groups settle, and a client reads that.
+- The world tags `overworld`, `nether` and `the_end` ask Java's `is_overworld`, `is_nether` and
+  `is_end` biome tags; a name Java spells a biome tag with asks that tag; the rest are read as a
+  biome filter reads them.
+
 ## Spawn rule conditions
 
 `SpawnRuleDefinition.Condition` answers every condition Java's natural spawner asks at a spot, in

@@ -1,5 +1,6 @@
 package at.ioexception.mcaddon.bedrock.behaviour;
 
+import at.ioexception.mcaddon.bedrock.entity.EntityFacts;
 import at.ioexception.mcaddon.convert.BedrockItemTags;
 import at.ioexception.mcaddon.pack.GapReport;
 import at.ioexception.mcaddon.platform.Platform;
@@ -161,21 +162,23 @@ public sealed interface Filter {
 
         /** Null when the test is not implemented, which is different from a test that came out false. */
         private Boolean evaluate(Entity entity, Context context) {
+            EntityFacts facts = new EntityFacts(entity,
+                context.state() == null ? Map.of() : context.state().properties(entity.getUUID()));
             return switch (name) {
                 case "is_family" -> family(entity, text());
                 case "has_tag" -> Platform.tagsOf(entity).contains(text());
-                case "has_target" -> flag(entity instanceof Mob mob && mob.getTarget() != null);
-                case "is_baby" -> flag(entity instanceof LivingEntity living && living.isBaby());
+                case "has_target" -> flag(facts.hasTarget());
+                case "is_baby" -> flag(facts.isBaby());
                 // Java reads one key for both the sneak input and the pose it puts an entity in.
                 case "is_sneaking", "is_sneak_held" -> flag(entity.isShiftKeyDown());
-                case "is_sleeping" -> flag(entity instanceof LivingEntity living && living.isSleeping());
+                case "is_sleeping" -> flag(facts.isSleeping());
                 // The three conditions the panic goal itself runs away from. The attacker a mob
                 // remembers is cleared for it after a hundred ticks, so this stops on its own.
                 case "is_panicking" -> flag(entity.isOnFire() || entity.isFullyFrozen()
                     || (entity instanceof LivingEntity hurt && hurt.getLastHurtByMob() != null));
                 case "is_riding" -> flag(entity.isPassenger());
                 case "is_leashed" -> flag(entity instanceof Mob mob && mob.isLeashed());
-                case "is_moving" -> flag(entity.getDeltaMovement().horizontalDistanceSqr() > 1.0E-4);
+                case "is_moving" -> flag(facts.isMoving());
                 case "on_ground" -> flag(entity.onGround());
                 case "in_water" -> flag(entity.isInWater());
                 case "in_lava" -> flag(entity.isInLava());
@@ -234,8 +237,7 @@ public sealed interface Filter {
                 case "is_raider" -> flag(entity instanceof Raider);
                 // Fleeing and walking in line are both states Java writes nowhere, so the goal doing
                 // them keeps the answer where a filter can read it back.
-                case "is_avoiding_mobs" -> flag(kept(entity, context, "is_avoiding_mobs"));
-                case "in_caravan" -> flag(kept(entity, context, "in_caravan"));
+                case "is_avoiding_mobs", "in_caravan" -> flag(facts.flag(name));
                 // Java counts the same unattended time in ticks and despawns a mob on it.
                 case "inactivity_timer" -> entity instanceof LivingEntity idle
                     ? reached(idle.getNoActionTime() / 20d) : null;
@@ -247,8 +249,7 @@ public sealed interface Filter {
                     && player.containerMenu != player.inventoryMenu);
                 // An add-on entity is a plain Java mob, so only a mob Java itself tames answers here.
                 case "is_tamed" -> entity instanceof TamableAnimal animal ? flag(animal.isTame()) : null;
-                case "is_sitting" ->
-                    entity instanceof TamableAnimal animal ? flag(animal.isInSittingPose()) : null;
+                case "is_sitting" -> flag(facts.isSitting());
 
                 case "rider_count" -> compare(entity.getPassengers().size());
                 case "is_riding_self" -> flag(entity.getVehicle() != null
@@ -271,8 +272,9 @@ public sealed interface Filter {
                 case "home_distance" -> homeDistance(entity);
 
                 case "clock_time" -> compare(clockTime(entity.level()));
-                case "moon_phase" -> compare(moonPhase(entity.level()));
-                case "moon_intensity" -> compare(MOON_BRIGHTNESS[(int) moonPhase(entity.level())]);
+                case "moon_phase" -> compare(Platform.moonPhase(entity.level(), entity.blockPosition()));
+                case "moon_intensity" ->
+                    compare(MOON_BRIGHTNESS[Platform.moonPhase(entity.level(), entity.blockPosition())]);
                 case "is_brightness" -> compare(brightness(entity));
                 case "is_altitude" -> altitude(entity);
                 case "y_rotation" -> compare(Mth.wrapDegrees(entity.getYRot()));
@@ -282,7 +284,7 @@ public sealed interface Filter {
                 case "is_game_rule" -> gameRule(entity);
 
                 case "is_biome" -> isBiome(entity, text());
-                case "has_biome_tag" -> hasBiomeTag(biomeAt(entity), text());
+                case "has_biome_tag" -> new BiomeMatch.Tag(text(), false).carriedBy(biomeAt(entity));
                 case "is_snow_covered" ->
                     flag(biomeAt(entity).value().shouldSnow(entity.level(), entity.blockPosition()));
                 case "is_temperature_value" -> compare(biomeAt(entity).value().getBaseTemperature());
@@ -360,12 +362,6 @@ public sealed interface Filter {
 
         private String text() {
             return value != null && value.isJsonPrimitive() ? value.getAsString() : "";
-        }
-
-        /** A flag a goal keeps on the entity for a behaviour Java runs without recording it. */
-        private static boolean kept(Entity entity, Context context, String key) {
-            return context.state() != null
-                && Boolean.TRUE.equals(context.state().property(entity.getUUID(), key));
         }
 
         private Boolean creakingHeart(Entity entity) {
@@ -560,10 +556,6 @@ public sealed interface Filter {
         /** Bedrock counts the hours from noon, Java counts them from dawn. */
         private static double clockTime(Level level) {
             return Math.floorMod(Platform.dayTime(level) - 6000L, 24000L) / 24000d;
-        }
-
-        private static long moonPhase(Level level) {
-            return Platform.dayTime(level) / 24000L % 8L;
         }
 
         private static double brightness(Entity entity) {

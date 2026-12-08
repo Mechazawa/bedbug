@@ -1,8 +1,14 @@
 package at.ioexception.mcaddon.bedrock.behaviour;
 
 import at.ioexception.mcaddon.pack.GapReport;
+import at.ioexception.mcaddon.platform.Platform;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
+import net.minecraft.core.Holder;
+import net.minecraft.core.registries.Registries;
+import net.minecraft.resources.Identifier;
+import net.minecraft.tags.TagKey;
+import net.minecraft.world.level.biome.Biome;
 
 import java.util.ArrayList;
 import java.util.Collection;
@@ -165,6 +171,27 @@ public sealed interface BiomeMatch {
      * A tag only a pack's own biomes carry is carried by none of Java's.
      */
     record Tag(String name, boolean negated) implements BiomeMatch {
+        /** The tags Java files every biome of a world under, which stand for Bedrock's world tags. */
+        private static final Map<String, String> WORLD_TAGS = Map.of(
+            "overworld", "is_overworld", "nether", "is_nether", "the_end", "is_end");
+
+        /**
+         * Whether a biome where something stands carries the tag. A world tag asks which world the
+         * biome belongs to, a name Java spells a biome tag with asks that tag, and the rest read as a
+         * filter reads them.
+         */
+        public boolean carriedBy(Holder<Biome> biome) {
+            Identifier javaTag = Identifier.tryParse(name);
+            if (javaTag != null && biome.is(TagKey.create(Registries.BIOME, javaTag))) return !negated;
+
+            String id = biome.unwrapKey().map(key -> Platform.idOf(key).toString()).orElse("");
+            if (id.isEmpty()) return negated;
+
+            String world = WORLD_TAGS.get(name);
+            if (world == null || PackBiomes.tagsOf(id) != null) return allows(id, () -> true);
+            return negated != biome.is(TagKey.create(Registries.BIOME, Platform.id("minecraft", world)));
+        }
+
         @Override
         public boolean matches(String biome) {
             if (WORLDS.contains(name)) return !negated;

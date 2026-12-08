@@ -412,6 +412,9 @@ public class AddonEntity extends PathfinderMob
         // component groups live on the server, and Java syncs no age for an entity that is not one
         // of its own ageing mobs.
         setValue("is_baby", isBaby());
+        // Java sends a client no target either. A target is not saved, so the stored flag of an
+        // entity read back from storage is put right here.
+        setValue("has_target", getTarget() != null);
     }
 
     /**
@@ -5371,6 +5374,7 @@ public class AddonEntity extends PathfinderMob
         if (definition == null || !(level() instanceof net.minecraft.server.level.ServerLevel)) return;
         if (had == target) return;
 
+        if ((had == null) != (target == null)) setValue("has_target", target != null);
         if (target == null && had != null) startAttackCooldown();
 
         String event = target != null
