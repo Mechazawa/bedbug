@@ -5645,7 +5645,11 @@ Decided where Mojang publishes nothing, read against `DeferredShading`, `Populat
   apart laid out as Bedrock lays them (`cascade_pcf_width` 16, which its shader caps at 9), fading
   to lit over the last eight blocks of the map's reach. Bedrock's depth bias is a depth in the units
   of a cascade box whose size no file gives, so the point moves 0.03 blocks toward the light in its
-  place. Clouds cast no shadow, since Java's clouds are not in Iris's shadow pass, where Bedrock's
+  place. Before any of that the point is moved to the middle of the sixteenth of a block it lies in,
+  within the plane of its face, as Bedrock's `DoDeferredShading` does while `QuantizationParameters.y`
+  is set (`texelCentre` in `shadow.glsl`), so a shadow's edge steps across a face a texel at a time,
+  as Bedrock draws it; the point lights are read at the same point. Bedrock's face normal there is
+  rounded from screen derivatives; the face normal of `colortex2` is used here. Clouds cast no shadow, since Java's clouds are not in Iris's shadow pass, where Bedrock's
   take 0.4 of the light (`cloud_shadow_contribution`). Water casts none
   (`shadow_water` draws nothing). The light is Iris's `shadowLightPosition`, which follows Java's
   `SUN_ANGLE`, so at a clock of 6000 it stands 12 degrees off the zenith; `sunPathRotation` is a

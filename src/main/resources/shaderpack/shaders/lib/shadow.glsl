@@ -17,6 +17,17 @@ vec3 shadowPoint(vec3 playerPosition) {
     return shadowDistort(clip.xyz / clip.w) * 0.5 + 0.5;
 }
 
+// Bedrock's pixel aligned shading (QuantizationParameters in DoDeferredShading): the point a surface
+// is lit at moves to the middle of the sixteenth of a block it lies in, within the plane of its face,
+// so each texel of a block's face takes one shadow and one light. `camera` is the camera's position,
+// whose own part of the grid keeps the arithmetic small.
+const float SHADING_TEXEL = 1.0 / 16.0;
+
+vec3 texelCentre(vec3 playerPosition, vec3 worldFace, vec3 camera) {
+    vec3 toCentre = vec3(SHADING_TEXEL * 0.5) - mod(mod(camera, SHADING_TEXEL) + playerPosition, SHADING_TEXEL);
+    return playerPosition + toCentre - worldFace * dot(toCentre, worldFace);
+}
+
 // How much of the directional light reaches a point, as Bedrock's deferred shading reads its first
 // cascade: the point moved off its surface along the normal by 0.065 (1 - N.L) blocks, then nine by
 // nine bilinear compares a texel apart, laid out as Bedrock lays them. The shadow fades out over the

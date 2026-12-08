@@ -3,7 +3,7 @@
 // Lights what the opaque programs drew the way Bedrock's deferred shading does while the player has
 // Sun Shadows, PBR or Point Lights on: with the sun's or the moon's shadow under Sun Shadows, by the
 // surface a texture set states under PBR, and by every block shedding light near it under Point
-// Lights. Anything else keeps Java's colour. The directional light's
+// Lights, each at the middle of its texel. Anything else keeps Java's colour. The directional light's
 // share of a lit pixel goes to colortex6 in linear light, for the caustics the composite pass lays under water.
 
 #include "/lib/state.glsl"
@@ -62,7 +62,7 @@ void main() {
     // (L + 0.5) / 16, so the floor of sixteen times it is the level whatever the target's rounding.
     float sunlit = floor(surface.w * 16.0) > 0.0 ? 1.0 : 0.0;
     mat3 toWorld = mat3(gbufferModelViewInverse);
-    vec3 player = playerPositionOf(viewPosition);
+    vec3 player = texelCentre(playerPositionOf(viewPosition), toWorld * face, cameraPosition);
     if (shadows && sunlit > 0.0) {
         sunlit = facingLight > 0.0 ? sunVisibility(player, toWorld * normal, toWorld * light,
             max(dot(normal, light), 0.0), -viewPosition.z) : 0.0;

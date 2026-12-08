@@ -19,7 +19,9 @@ import java.util.List;
  * Sun Shadows on the ground there keeps only the ambient share of Bedrock's lighting, so its
  * brightness against sunlit ground falls far below what Java's own colours give it, where only the
  * sky light under the platform is a little lower. The platform's underside, which no sun reaches,
- * keeps Java's shade of a face turned down and is no brighter than Java draws it.
+ * keeps Java's shade of a face turned down and is no brighter than Java draws it. Across the edge of
+ * the shadow the ground steps a sixteenth of a block at a time, as Bedrock lights each texel of a
+ * face at its middle: two points of one texel are as bright as each other.
  *
  * Then the player pushes `tp:haze` and looks south through it at a wall of black concrete, whose
  * pixel is nothing but the light the air scatters. A ceiling between them and the wall puts the air
@@ -45,6 +47,10 @@ public final class SunShadowsClientGameTest implements FabricClientGameTest {
     private static final double BEDROCK_SHADED = 0.8;
     /** Two steps of an eight bit channel, for rounding and the ordered steps of the march. */
     private static final int CHANNEL_TOLERANCE = 2;
+    /** Two points of one texel of the ground differ by no more than rounding. */
+    private static final double SAME_TEXEL = 1;
+    /** The shadow's edge steps by at least this much luminance from one texel to the next. */
+    private static final double EDGE_STEP = 3;
     /** Less than half of the sunlight tp:haze scatters toward the wall in red, about 22 steps. */
     private static final int SHAFT_LOSS = 8;
 
@@ -101,7 +107,35 @@ public final class SunShadowsClientGameTest implements FabricClientGameTest {
         Assert.that(shadowUnderside <= javaUnderside + CHANNEL_TOLERANCE, () -> "with Sun Shadows on the"
             + " platform's underside is " + shadowUnderside + " bright against " + javaUnderside
             + " in Java's colours.");
+        edgeStepsByTexel(context, world, shaders, shaded.x);
         world.getServer().runCommand("fill -1 " + top + " -1 1 " + top + " 1 minecraft:air");
+    }
+
+    /**
+     * Reads the ground across the platform's southern shadow edge, which runs along x at z = 2, at two
+     * points in each sixteenth of a block from z = 1.5 to 2.5, from a block and a half away, where a
+     * pixel covers a few hundredths of a texel.
+     */
+    private static void edgeStepsByTexel(ClientGameTestContext context, TestSingleplayerContext world,
+        VibrantShaders shaders, double x) {
+        double ground = Stage.FLOOR + 1;
+        world.getServer().runCommand(String.format(java.util.Locale.ROOT, "tp @a %.4f %d 2", x + 1.5, Stage.FLOOR + 1));
+        context.waitFor(client -> Math.abs(client.player.getX() - x - 1.5) < 1e-3);
+        double previous = -1;
+        double largestStep = 0;
+        for (int texel = 0; texel < 16; texel++) {
+            double start = 1.5 + texel / 16.0;
+            double first = VibrantShaders.luminance(shaders.pixelAt(new Vec3(x, ground, start + 0.25 / 16)));
+            double second = VibrantShaders.luminance(shaders.pixelAt(new Vec3(x, ground, start + 0.75 / 16)));
+            double at = start;
+            Assert.that(Math.abs(first - second) <= SAME_TEXEL, () -> "with Sun Shadows on two points of the texel"
+                + " of the ground at z = " + at + " are " + first + " and " + second + " bright.");
+            if (previous >= 0) largestStep = Math.max(largestStep, Math.abs(first - previous));
+            previous = first;
+        }
+        double step = largestStep;
+        Assert.that(step >= EDGE_STEP, () -> "the ground from z = 1.5 to 2.5 changes by at most " + step
+            + " from one texel to the next, so the shadow's edge is not there.");
     }
 
     private static void airInShadow(ClientGameTestContext context, TestSingleplayerContext world,
