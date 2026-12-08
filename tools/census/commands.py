@@ -167,7 +167,7 @@ def mod_commands():
     return {
         "shared": literal_set(FUNCTIONS, "SHARED_WITH_JAVA = Set.of"),
         "renamed": literal_keys(FUNCTIONS, "RENAMED = Map.of"),
-        "registered": literal_set(FUNCTIONS, "REGISTERED_HERE = Set.of"),
+        "registered": literal_set(FUNCTIONS, "REGISTERED_WHOLE_LINE = Set.of"),
         "rewritten": case_labels(FUNCTIONS, "String rewrite("),
     }
 
