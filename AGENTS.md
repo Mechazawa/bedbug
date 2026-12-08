@@ -2396,24 +2396,26 @@ fixed 0.18, and `bedrock.grading.GradeUniforms.grade` is the same arithmetic
 in Java, which `ColourGradeTest` checks against numbers worked out by hand. What the published
 material contradicts or leaves out:
 
-- **Which way `color_temperature` turns.** The shader holds both cone ratios, D65 over the
-  temperature's white (a higher temperature warmer) and the reverse, and picks one by a number no
-  published file maps to a type name. Microsoft Learn's colour grading page and the doc module say
-  `color_temperature` warms as the number rises; Mojang's 1.21.90 changelog says "Lower temperature
-  values will cause the scene to appear more red" under `color_temperature` and more blue under
-  `white_balance`, and the vanilla pack grades its hot biomes at 4000 K and its ice spikes at 11000 K
-  under `color_temperature`. Decided here: a higher `color_temperature` cools, a higher
-  `white_balance` warms, and a file naming no type is `white_balance` (Learn's default). Bedrock's
-  own pictures agree when the scattering is worked through Mojang's files: the desert sunset
+- **Which way `color_temperature` turns.** A higher `color_temperature` cools and a higher
+  `white_balance` warms. The shader holds both cone ratios: type 0 is D65 over the temperature's
+  white (a higher temperature warmer) and any other type the reverse (`ColorPostProcess.Fragment.glsl`
+  lines 177 to 199). Mojang's doc module lists `white_balance` first, Mojang's 1.21.90 changelog says
+  "Lower temperature values will cause the scene to appear more red" under `color_temperature` and
+  more blue under `white_balance`, its 1.21.120 changelog fixed "the white balance mode to become
+  inverted", and the vanilla pack grades its hot biomes at 4000 K and its ice spikes at 11000 K under
+  `color_temperature`. Only the prose of Microsoft Learn's colour grading page says otherwise. A file
+  naming no type is `white_balance` (Learn's default). Bedrock's own pictures agree when the scattering is worked through Mojang's files: the desert sunset
   (`Desert_sunset_VV.png` on the Minecraft Wiki) is the scattering's salmon glow and blue zenith
   turned orange and teal by a 4400 K grade read that way, and would be violet and deep blue read the
   other way; the ice spikes picture's sky is blue, which Mojang's pale ice spikes sky (209, 229, 255)
   only becomes under the cooling reading, its warm clouds and glow being the low sun.
   `ColourGradeTest.aColourTemperatureAboveDaylightCoolsTheFrame` holds both types.
-- No default is published for `shadowsMax` or `highlightsMin`, so both are the average itself; both
-  are factors of the average luminance, as Learn says.
-- The contrast pivot is a uniform (`ColorGrading_Misc.x`) times the average luminance, whose value
-  no file states; it is taken as one, so the pivot is the average. `client/render/ColourGrading` decides which collection a biome takes,
+- `shadowsMax` and `highlightsMin` are factors of the average luminance (`ColorPostProcess` lines
+  265 and 266, and Learn). The engine's default for either is still unpublished, so a missing one is
+  1, the average itself.
+- The contrast pivot is the uniform `ColorGrading_Misc.x` times the average luminance
+  (`ColorPostProcess` line 462). Its value is still in no file; it is taken as one, so the pivot is
+  the average. `client/render/ColourGrading` decides which collection a biome takes,
 with `VANILLA` carrying Bedrock's own client biomes' naming onto Java's biome ids, and blends the
 grade around the camera with Java's fog colour weights. `ColourGradingClientGameTest` reads a
 wall's pixel out of the main target in plains and again in `tp:glade` and asks that the second is
@@ -2425,12 +2427,18 @@ the weighted sum divided back out is not the same floats and the pass would neve
 **A named tone mapper maps the graded frame.** `bedrock.grading.ToneMapper` holds the shader's five
 operators by the number its switch gives each: `reinhard` 0, `reinhard_luma` 1 (the extended curve per
 channel), `reinhard_luminance` 2 (the extended curve on the luminance), `hable` 3 and `aces` 4.
-Bedrock maps a frame of scene light whose exposure and white point the engine sets and no file states.
-Decided here: Java's linear frame is the scene light, the exposure is one (the fixed average of 0.18
-with a compensation of one) and the white point is one, the brightest a Java frame holds. So
+Bedrock maps a frame of scene light, exposed by `0.18 / average` times a compensation, with a white
+point of `max(white, min_white_point)`. Java's linear frame is the scene light here, and the exposure
+is one: the fixed average of 0.18, which is what the shader uses with auto exposure off, and a
+compensation of one, which Bedrock's renderer file `tone_mapping.json` states as a constant 0 (read as
+EV, so a factor of one; the file states no unit). The white point is one, that file's
+`min_white_point` and the brightest a Java frame holds. Bedrock's auto exposure itself is on, which
+the sky scattering section stands in for. So
 `reinhard_luma` and `reinhard_luminance` leave a frame in range as it was, `reinhard` halves white,
-`hable` brightens and `aces` dims a little. `generic` reads four uniforms Mojang does not publish, so
-a file naming it, as the vanilla pack does, is graded with no tone mapper and reported. A tone mapper
+`hable` brightens and `aces` dims a little. `generic` is Lottes's 2016 curve over five numbers
+(contrast, two curve terms, a crosstalk exponent and a cross saturation) that the engine sets and no
+file states, so a file naming it, as the vanilla pack does, is graded with no tone mapper and
+reported. A tone mapper
 does not blend: a frame between two biomes takes the one with the most weight in the blend. The
 client test reads the wall again in `tp:soot_fields`, whose `color_grading.json` names `hable`.
 
@@ -3432,7 +3440,8 @@ in white (`LightmapRenderStateExtractor.extract`). `EndFlashLightMixin` hands th
 `client/render/EndFlash.light`, which reads the flash of the lighting collection the camera's biome
 names: the client biome's `minecraft:lighting_identifier`, Java's five End biomes taking
 `minecraft:end_lighting` as Bedrock's one End biome does, anything else `minecraft:default_lighting`.
-Mojang publishes no rule linking lux to Java's light, so decided here: Java's raise stands for the
+Mojang publishes no rule linking lux to Java's light, and no 1.26.66.1 material has an End flash
+uniform (the engine sets the flash as a directional light), so decided here: Java's raise stands for the
 3 lux Mojang's own `end_lighting` states, a flash raises the factor by Java's raise times its lux over
 3, and the sky light colour becomes the attribute's colour and the flash's weighed by how much of the
 factor each gives. A collection that states only a flash is not reported as one a biome names.
@@ -5325,14 +5334,18 @@ works three directions through by hand. Decided where nothing is published:
   compensation before it tone maps. Java's frame has no such pass, so the stand-in is the sky's own
   log average luminance straight up and at the four horizons (`AtmosphereDefinition.Sky.exposure`,
   of the blended settings at each moment). The game's own renderer files (`tone_mapping.json` and
-  `average_luminance.json`, read for the 1.26.23 renderer) state a constant compensation of 0, an
-  average taken over the brightest fifth of the frame's log luminance histogram and luminance bounds
-  of -3 and 4, likely in log2 (0.125 to 16); none of them states the units, and Java's frame has no
-  histogram, so the stand-in stays: the
+  `average_luminance.json`, read for the 1.26.23 renderer) state a constant compensation of 0 and a
+  histogram of 256 bins of log2 luminance from -3 across 20, averaged over the bins between the 80
+  and 100 percent quantiles, the brightest fifth of the frame. `CalculateAverage` works in log2 and
+  stores `exp2` of the average, so Bedrock's average is never under 0.125; `tone_mapping.json` clamps
+  it again by `min_luminance` -3 and `max_luminance` 4, whose unit the engine decides. Java's frame
+  has no histogram, so the stand-in stays: the
   average is shown at a linear luminance of 0.32, which is where Bedrock's own noon sky stands on
   screen in its Vibrant Visuals screenshots (0.33 to 0.34 over the sky of a noon frame), and an
   average under 1 is taken as 1, so a sky lit by less (Mojang's sun sets through 1 lux and its moon
-  gives 0.4) darkens toward night as Java's does. Measured with Mojang's `default_atmospherics` and
+  gives 0.4) darkens toward night as Java's does. Bedrock's floor is 0.125, but its exposure lifts the
+  whole frame; here it reaches only the sky, and Java's terrain under it keeps Java's night, so a
+  lower floor would light the night sky over dark ground. Measured with Mojang's `default_atmospherics` and
   `default_lighting`, the top of a noon frame looking 20 degrees up went from (106, 128, 162) to
   (132, 157, 194), and the mean brightness of a frame looking west at time 12000 from 45 to 135, the same as with the
   option off.
@@ -5348,7 +5361,8 @@ works three directions through by hand. Decided where nothing is published:
   draws, that alpha is nothing, since the pass draws the glow and Java's band would lay it a second
   time; under a shader pack Java's band stands for the glow. With no mie term there is no band.
 - **Defaults** for a field a file leaves out (`AtmosphereDefinition.DEFAULTS`): stops 0, 0.5, 0.75
-  and 0.25, rayleigh 10, both mie strengths and the glare shape 0. A collection with neither colour
+  and 0.25, rayleigh 10, both mie strengths and the glare shape 0. Neither Learn, the doc module nor
+  the renderer files state a default. A collection with neither colour
   is not drawn; one with a single colour uses it for both.
 - **Per biome:** a biome takes the collections its client biome names (`atmosphere_identifier`,
   `lighting_identifier`), else `minecraft:default_atmospherics` and `minecraft:default_lighting`. A
@@ -5358,8 +5372,11 @@ works three directions through by hand. Decided where nothing is published:
   stops, terms, light colours and illuminances by weight, light directions by weight and then
   scaled to length one), as Microsoft Learn's biome customization page says Bedrock blends its
   atmospherics and lighting by the viewer's place, and the exposure is worked out from the blend.
-- **Rain** fades the colours back to Java's own by the rain level, as Bedrock draws its classic sky
-  in weather, and `SkyPass` is laid over Java's disc at the share left: the share of the blend a
+- **Rain** fades the colours back to Java's own by the rain level. Bedrock's renderer file
+  `atmospheric_weather.json` turns the directional light to 0 in rain and names a rain sky of
+  (103, 103, 103), a thunder sky of (51, 51, 51) at a contribution of 0.75 and a transition speed of 4,
+  but how those meet the scattering and in what unit the speed runs is in no shader, so the fade
+  stays, and `SkyPass` is laid over Java's disc at the share left: the share of the blend a
   collection paints, times one less the rain level. Lightning's sky flash rides on Java's colour,
   so it shows in that share.
 - **Only a dimension with Java's overworld skybox** is painted. Bedrock's underground fog colour,
@@ -5415,11 +5432,15 @@ and `DeferredShading` shaders and Mojang's volumetric fog page:
   Other media are reported (`fog volumetric <medium>`); water is its own part.
 - **Densities are per block.** A medium's extinction per block is `max_density` times the luminance
   of `scattering` plus the luminance of `absorption`: Mojang's page says Vibrant Visuals absorbs on
-  one channel, the luminance, and Bedrock's volume stores one extinction per cell. The albedo is
+  one channel, the luminance (0.2126, 0.7152, 0.0722), and Bedrock's volume stores one extinction per
+  cell. That the density is per block is not stated; `PopulateVolume` measures its cells in world
+  distances, which fits it. The albedo is
   `scattering` over that extinction, per channel, so a coloured scattering colours the light.
-- **The height ramp** is Bedrock's `HeightFogScaleBias`: full density at and past
-  `max_density_height`, nothing at and past `zero_density_height`, a straight line between. Equal
-  heights (Mojang's own files state 320 for both) are a step with the fog below. `uniform`, or no
+- **The height ramp** is Bedrock's `HeightFogScaleBias`, `clamp(a y + b, 0, 1)` on the extinction and
+  the scattering: full density at and past `max_density_height`, nothing at and past
+  `zero_density_height`, a straight line between. Equal heights (Mojang's own files state 320 for
+  both) are a step with the fog below; the engine works `a` and `b` out of the two heights, and how
+  it does so for equal ones is unpublished. `uniform`, or no
   heights, is the same density everywhere. Missing `max_density` is nothing.
 - **The integral is closed.** With no shadows the light scattered toward the eye is the same at
   every point of a ray, so a pixel is `colour * T + albedo * (phase * directional + ambient) * (1 - T)`,
@@ -5472,15 +5493,18 @@ from.
 
 Decided where Mojang publishes nothing, and where Java has no counterpart:
 
-- **The terms are Bedrock's**, read off `ActorForwardPBR`'s directional light: GGX, Smith-Schlick
-  with `k = a / 2`, Schlick's Fresnel term, a roughness of at least 0.05 squared into `a`, and a
-  reflectance of 0.04 mixed toward the albedo by the metalness. Colours are decoded with a gamma of
+- **The terms are Bedrock's**, read off `ActorForwardPBR`'s directional light, the same BRDF its
+  deferred and point light shading use: GGX, Smith-Schlick with `k = a / 2`, Schlick's Fresnel term,
+  a roughness of at least 0.05 squared into `a`, and a reflectance of 0.04 mixed toward the albedo by
+  the metalness. Colours are decoded with a gamma of
   2.2, Bedrock's `pow` path, and encoded back after; there is no tone mapping.
 - **The light is Java's.** It comes from Java's sun angle at the camera (the `SUN_ANGLE` attribute)
   the way Java draws the sun, `(-sin a, cos a, 0)`, and from the moon, opposite it, once the sun is
   below the horizon. Its brightness is the light map at the texel's sky light and no block light.
   Of that, 0.6 is the sun and 0.4 the ambient light, Java's own entity lighting constants, so a face
-  turned to the light at noon is as bright as Java draws it. The ambient light is the brighter of
+  turned to the light at noon is as bright as Java draws it. Bedrock's ambient is its sky ambient
+  times 0.25, its block ambient times 0.05 and its sky probe times 0.5 (`deferred_renderer.json`),
+  over a sun in lux; Java's light map holds none of those, so Java's proportion stays. The ambient light is the brighter of
   that 0.4 and the light map at the texel's block light and no sky light. Bedrock's diffuse term
   carries `1/pi` and so does its GGX distribution; Java's light here lights a white face to the
   light map's brightness with no `1/pi`, so the specular term is multiplied by pi to keep Bedrock's
@@ -5579,7 +5603,8 @@ Decided where Mojang publishes nothing, read against `DeferredShading`, `Populat
   apart laid out as Bedrock lays them (`cascade_pcf_width` 16, which its shader caps at 9), fading
   to lit over the last eight blocks of the map's reach. Bedrock's depth bias is a depth in the units
   of a cascade box whose size no file gives, so the point moves 0.03 blocks toward the light in its
-  place. Clouds cast no shadow, since Java's clouds are not in Iris's shadow pass. Water casts none
+  place. Clouds cast no shadow, since Java's clouds are not in Iris's shadow pass, where Bedrock's
+  take 0.4 of the light (`cloud_shadow_contribution`). Water casts none
   (`shadow_water` draws nothing). The light is Iris's `shadowLightPosition`, which follows Java's
   `SUN_ANGLE`, so at a clock of 6000 it stands 12 degrees off the zenith; `sunPathRotation` is a
   constant of the pack and stays 0, so a lighting file's `orbital_offset_degrees` is not followed.
