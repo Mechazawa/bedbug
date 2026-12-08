@@ -1,8 +1,10 @@
 package at.ioexception.mcaddon.util;
 
+import at.ioexception.mcaddon.pack.GapReport;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonParser;
+import com.google.gson.JsonPrimitive;
 import com.google.gson.stream.JsonReader;
 
 import java.io.IOException;
@@ -68,9 +70,50 @@ public final class Json {
         return value == null || !value.isJsonPrimitive() ? fallback : value.getAsBoolean();
     }
 
+    /**
+     * The one way a number a pack wrote is read, which is as leniently as Bedrock reads a pack.
+     *
+     * A number, a numeric string, and a boolean as one or nothing are numbers. A list is read as its
+     * first entry and a `range_min` and `range_max` object as the middle of the two, which is what a
+     * field asking for one number gets where a pack wrote the range Bedrock allows there. Anything
+     * else is the fallback, and named among the answers of the pack being read, as Bedrock logs a
+     * content error and takes the default. A missing field or a JSON null is the fallback alone.
+     */
     public static double number(JsonObject json, String key, double fallback) {
-        JsonElement value = json.get(key);
-        return value == null || !value.isJsonPrimitive() ? fallback : value.getAsDouble();
+        JsonElement value = json == null ? null : json.get(key);
+        return value == null ? fallback : number(value, fallback);
+    }
+
+    /** {@link #number(JsonObject, String, double)} for a value already in hand. */
+    public static double number(JsonElement value, double fallback) {
+        if (value.isJsonNull()) return fallback;
+        Double read = numberOf(value);
+        if (read != null) return read;
+
+        GapReport.current().malformed(value.toString());
+        return fallback;
+    }
+
+    private static Double numberOf(JsonElement value) {
+        if (value.isJsonArray()) {
+            return value.getAsJsonArray().isEmpty() ? null : numberOf(value.getAsJsonArray().get(0));
+        }
+        if (value.isJsonObject()) {
+            JsonObject range = value.getAsJsonObject();
+            Double low = range.has("range_min") ? numberOf(range.get("range_min")) : null;
+            Double high = range.has("range_max") ? numberOf(range.get("range_max")) : null;
+            return low == null || high == null ? null : (low + high) / 2;
+        }
+        if (!value.isJsonPrimitive()) return null;
+
+        JsonPrimitive primitive = value.getAsJsonPrimitive();
+        if (primitive.isNumber()) return primitive.getAsDouble();
+        if (primitive.isBoolean()) return primitive.getAsBoolean() ? 1d : 0d;
+        try {
+            return Double.parseDouble(primitive.getAsString().trim());
+        } catch (NumberFormatException notANumber) {
+            return null;
+        }
     }
 
     /**
