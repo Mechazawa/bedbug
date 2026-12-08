@@ -231,6 +231,8 @@ are active, so nothing in it needs to be set by hand.
 - **Sun Shadows** lights the world the way Bedrock does under Vibrant Visuals, with the shadows of
   the sun and the moon. With **Volumetric Fog** on too, the fog has light shafts: the air in shadow
   does not glow.
+- **PBR** also lights blocks by their texture sets: normal maps, heightmaps, metalness, roughness
+  and emissive maps.
 - **Volumetric Fog** is drawn by the pack while it is in use.
 - While any Iris shader pack is in use, Bedbug's own volumetric fog, water and entity PBR are not
   drawn, because the shader pack draws the world. Colour grading and sky scattering still apply.

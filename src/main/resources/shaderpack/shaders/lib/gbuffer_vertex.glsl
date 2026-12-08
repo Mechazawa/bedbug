@@ -6,6 +6,7 @@ out vec2 lightCoord;
 out vec4 tint;
 out vec3 viewNormal;
 out vec3 worldNormal;
+out vec3 viewPosition;
 
 void main() {
     gl_Position = ftransform();
@@ -14,4 +15,5 @@ void main() {
     tint = gl_Color;
     viewNormal = gl_NormalMatrix * gl_Normal;
     worldNormal = mat3(gbufferModelViewInverse) * viewNormal;
+    viewPosition = (gl_ModelViewMatrix * gl_Vertex).xyz;
 }

@@ -5321,17 +5321,12 @@ Decided where Mojang publishes nothing, and where Java has no counterpart:
   `#AARRGGBB`), which Mojang's texture set page allows; `TextureSet` makes a one texel image of it,
   which every map reader already scales.
 
-**Blocks stay unshaded.** A pack block's textures are stitched into Java's block atlas and drawn by
-the terrain shader, which with Sodium installed is Sodium's own program. Neither vertex format
-carries a normal (Java's `BLOCK` format holds position, colour, texture point and light; Sodium's
-packs position, colour, texture point and light and nothing more), the face shade and ambient
-occlusion are already multiplied into the vertex colour, and neither program can be handed extra
-samplers or a light direction without replacing it: Java's `core/terrain` serves every block of
-every pack, and Sodium binds only the samplers its own chunk renderer knows, so the maps would need
-mixins into Sodium's internals for each of its releases. Normal and MER atlases laid out like the
-block atlas could be built from the stitched sprite positions, so the missing piece is the terrain
-program, not the data. Block texture sets keep their labPBR sidecars for shader packs and their
-glowing copy.
+**Blocks are shaded only by the Bedbug Vibrant shader pack** (see its section). Without Iris a
+pack block's textures are stitched into Java's block atlas and drawn by the terrain shader, which
+with Sodium installed is Sodium's own program. Neither vertex format carries a normal, the face shade
+and ambient occlusion are already in the vertex colour, and neither program can be handed extra
+samplers or a light direction without replacing it. Block texture sets keep their labPBR sidecars,
+which Iris loads, and their glowing copy.
 
 ## Vibrant Visuals: Bedbug Vibrant (Iris)
 
@@ -5363,7 +5358,8 @@ vertex colour, and `lib/gbuffer_fragment.glsl` puts it back on that colour (1 up
 and south, 0.6 east and west, mixed by the normal's squared parts), so the albedo it also writes is
 unshaded. `gbuffers_textured_lit` (the fallback of terrain, entities, the hand and particles) is
 `LIT`: it writes the albedo with a lit flag in `colortex1`, the face normal (octahedral) and the
-light coordinates in `colortex2`. `deferred` relights a flagged pixel with
+light coordinates in `colortex2`, the normal its texture set maps and the metalness and roughness in
+`colortex3`, and the emissive share in `colortex4`. `deferred` relights a flagged pixel with
 `surface.glsl`'s `surface_light`, the arithmetic of the entity PBR pipeline, which the install copies
 into `shaders/lib/` so there is one source; its `sunlit` argument is 1 for the entity pipeline.
 `composite` lays Java's fog over everything (Iris leaves fog to the pack: the environmental distances
@@ -5391,13 +5387,22 @@ Decided where Mojang publishes nothing, read against `DeferredShading`, `Populat
   on and 1 with it off, so light shafts need both options. The directional radiance comes from the
   state image (π times Java's sky light), the ambient from Iris's `fogColor`. The sky is left alone,
   as in the Java pass.
+- **PBR** reads Iris's `normals` and `specular` samplers, which Iris fills from Bedbug's `_n` and `_s`
+  sidecars for the block atlas and for an entity texture. `_s` is decoded back into Bedrock's terms
+  (`roughness = (1 - smoothness)^2`, a reflectance of 230 or more a metal, 10 or less none, any
+  other `reflectance / 229`, an emission of 255 none), so a metalness under a half comes back
+  quantised and one at or over a half as a whole metal, which is what the labPBR form keeps. A
+  texture with no sidecar gets Iris's defaults, which decode to a flat rough dielectric, the same
+  surface Sun Shadows lights. A heightmap in the block atlas reads the next sprite's height at a
+  sprite's border. PBR on alone lights by the maps with no shadow.
 
 `VibrantShaders` in the client game tests chooses the pack through Iris's config and `Iris.reload`,
 asserts `Iris.getStoredError()` is empty, and puts Iris's own choice back on close.
 `VibrantPackClientGameTest` asserts the pack is written only with Iris, loads, and carries the
 options in its state image. `SunShadowsClientGameTest` reads ground under a platform against sunlit
 ground, with the shadow placed along the sun's angle, and a black wall through `tp:haze` with and
-without a ceiling over the air. Each class returns at once without Iris.
+without a ceiling over the air. `BlockPbrClientGameTest` reads `tp:tilt`, a cube whose normal map
+turns every texel 70 degrees, against white concrete. Each class returns at once without Iris.
 
 ## Trail offset
 

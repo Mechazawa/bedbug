@@ -318,6 +318,20 @@ def prism_mer(x: int, y: int) -> tuple[int, int, int, int]:
     return (0, 0, 220, 255)
 
 
+# `tp:tilt` is a grey cube whose normal map turns every texel 70 degrees from its face, toward the top
+# of the image, so the Bedbug Vibrant shader pack lights its faces far dimmer than flat ones.
+TILT_GREY = (150, 150, 150, 255)
+TILT_NORMAL = (128, 15, 171, 255)
+
+
+def tilt(x: int, y: int) -> tuple[int, int, int, int]:
+    return TILT_GREY
+
+
+def tilt_normal(x: int, y: int) -> tuple[int, int, int, int]:
+    return TILT_NORMAL
+
+
 # `tp:burnish` is grey all over. Its normal map leaves the top half of each side of the sprite's body
 # flat and tilts the bottom half 45 degrees up, toward the top of the image, written with green
 # pointing down the image as Bedrock reads a normal map.
@@ -400,6 +414,8 @@ TEXTURES = (
     ("textures/blocks/lamp_on.png", 16, lamp_on),
     ("textures/blocks/lamp_on_mer.png", 16, lamp_on_mer),
     ("textures/blocks/lamp_on_normal.png", 16, lamp_on_normal),
+    ("textures/blocks/tilt.png", 16, tilt),
+    ("textures/blocks/tilt_normal.png", 16, tilt_normal),
     ("textures/entity/sprite.png", 64, sprite_skin(SPRITE_BODY)),
     ("subpacks/plain/textures/entity/sprite.png", 64, sprite_skin(PLAIN_SPRITE_BODY)),
     ("subpacks/bright/textures/entity/sprite.png", 64, sprite_skin(BRIGHT_SPRITE_BODY)),

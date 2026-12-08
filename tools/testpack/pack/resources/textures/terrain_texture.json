@@ -9,6 +9,9 @@
     },
     "lamp_on": {
       "textures": "textures/blocks/lamp_on"
+    },
+    "tilt": {
+      "textures": "textures/blocks/tilt"
     }
   }
 }
