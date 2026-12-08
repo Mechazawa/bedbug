@@ -5634,6 +5634,10 @@ Mojang publishes the fields and one line each, so these are decided here:
   an add-on projectile is drawn as no item, so it shows nothing. A name with no Java particle is
   reported.
 
+The two `weatherAtPosition*` tests run in the mod's own `mcaddon:gametest/weather_reading`
+environment (clear weather), a batch of their own, and set the rain and thunder levels they read at
+their start. In the default batches another batch's fading weather could be what they read on tick 0.
+
 The thunder test runs in the mod's own `mcaddon:gametest/thunder` environment, a batch of its own,
 and sets the rain and thunder levels itself, because a storm otherwise takes five seconds to build.
 The despawn test stands its entities 200 blocks over the test, out of reach of every other test's
