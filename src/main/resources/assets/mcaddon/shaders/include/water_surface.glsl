@@ -31,9 +31,9 @@ vec4 viewAt(vec2 coordinate, float depth) {
 bool inWaterTop(vec3 view) {
     vec3 offset = (InverseView * vec4(view, 0.0)).xyz;
     offset += normalize(offset) * 0.01;
-    int width = int(Camera.w);
-    ivec2 column = ivec2(floor(Camera.xz + offset.xz)) + ivec2(Origin.xy);
-    ivec2 texel = ((column % width) + width) % width;
+    // GLSL leaves the integer remainder of a negative number undefined, so the column wraps by
+    // the floored float modulo.
+    ivec2 texel = ivec2(mod(floor(Camera.xz + offset.xz) + Origin.xy, Camera.w));
     vec4 tops = floor(texelFetch(TopsSampler, texel, 0) * 255.0 + 0.5);
     float height = Camera.y + offset.y - Origin.z;
     float first = tops.r + tops.g * 256.0;
