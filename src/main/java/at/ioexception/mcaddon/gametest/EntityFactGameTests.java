@@ -104,6 +104,12 @@ public final class EntityFactGameTests {
 
         helper.assertTrue(filter(pig, Map.of("test", "moon_phase", "value", phase)),
             "The moon_phase filter did not read phase " + phase + ".");
+        helper.assertTrue(filter(pig, Map.of("test", "moon_phase", "value", String.valueOf(phase))),
+            "The moon_phase filter did not read phase " + phase + " written as a string.");
+        // A value that is no number reads as the default and is named.
+        filter(pig, Map.of("test", "moon_phase", "value", "full moon"));
+        helper.assertTrue(at.ioexception.mcaddon.pack.GapReport.SHARED.answers().stream()
+            .anyMatch(line -> line.contains("\"full moon\"")), "The moon_phase value \"full moon\" was not named.");
         double read = MolangParser.parse("q.moon_phase").evaluate(scope(pig)).number();
         helper.assertTrue(read == phase, "q.moon_phase read " + read + " where the filter read " + phase + ".");
         helper.succeed();

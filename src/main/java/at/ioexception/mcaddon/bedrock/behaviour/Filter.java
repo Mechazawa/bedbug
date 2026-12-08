@@ -7,6 +7,7 @@ import at.ioexception.mcaddon.platform.Platform;
 import at.ioexception.mcaddon.registry.AddonBlocks;
 import at.ioexception.mcaddon.registry.AddonItems;
 import at.ioexception.mcaddon.state.AddonState;
+import at.ioexception.mcaddon.util.Json;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import net.minecraft.core.BlockPos;
@@ -349,7 +350,7 @@ public sealed interface Filter {
         }
 
         private double expected() {
-            return value != null && value.isJsonPrimitive() ? value.getAsDouble() : 0;
+            return value == null ? 0 : Json.number(value, 0);
         }
 
         /**
@@ -570,7 +571,7 @@ public sealed interface Filter {
 
         /** The value names the range to roll in rather than something to compare against. */
         private boolean randomChance() {
-            int range = value != null && value.isJsonPrimitive() ? value.getAsInt() : 0;
+            int range = value == null ? 0 : (int) Json.number(value, 0);
             return range > 0 && Math.random() * range < 1;
         }
 
