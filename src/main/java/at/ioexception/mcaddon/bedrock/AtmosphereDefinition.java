@@ -51,8 +51,17 @@ public record AtmosphereDefinition(String identifier, Keyframes zenithColour,
     /** The `1 / 4 pi` both of Bedrock's scattering terms are divided by. */
     private static final float INVERSE_FOUR_PI = (float) (1 / (4 * Math.PI));
 
-    /** The rayleigh phase straight toward or away from a light, the most it reaches. */
-    private static final float PEAK_PHASE = 1.5f;
+    /**
+     * The directions whose light stands for the frame Bedrock exposes by: straight up and the
+     * horizon on each of the four sides.
+     */
+    private static final float[][] AVERAGED = {{0, 1, 0}, {0, 0, 1}, {0, 0, -1}, {1, 0, 0}, {-1, 0, 0}};
+
+    /** The linear luminance the sky's average is shown at, where Bedrock's own noon sky stands. */
+    private static final float SHOWN_AVERAGE = 0.32f;
+
+    /** The least average the exposure is taken from, so a sky lit by almost nothing stays dark. */
+    private static final float LEAST_AVERAGE = 1;
 
     /** The light a direction scatters toward the eye, split into the two terms, in linear light. */
     public record Scattered(float[] rayleigh, float[] mie) {
@@ -186,25 +195,30 @@ public record AtmosphereDefinition(String identifier, Keyframes zenithColour,
     }
 
     /**
-     * What one unit of Bedrock's scattered light is worth on Java's screen, for these settings under
-     * this lighting.
+     * What one unit of Bedrock's scattered light is worth on Java's screen at one moment.
      *
-     * Bedrock exposes its frame by its average brightness. Java's frame has no such pass, so the
-     * exposure is fixed per collection: the brightest the collection's rayleigh term reaches under
-     * the brightest sun its lighting states, looked at straight up with the sun overhead, shows the
-     * zenith colour as the file writes it.
+     * Bedrock exposes its frame by the frame's average luminance, averaged in log space, which Java's
+     * frame has no pass for. The sky's own log average across {@link #AVERAGED} stands for it, shown at
+     * {@link #SHOWN_AVERAGE} and taken as no less than {@link #LEAST_AVERAGE}.
      */
-    public float exposure(LightingDefinition lighting) {
-        float rayleigh = rayleighStrength == null ? DEFAULTS[4] : rayleighStrength.peak();
-        float scale = rayleigh * INVERSE_FOUR_PI * PEAK_PHASE * lighting.sunPeak();
-        return scale <= 0 ? 0 : 1 / scale;
+    public float exposure(int ticks, LightingDefinition.Orbital sun, LightingDefinition.Orbital moon) {
+        double logs = 0;
+        for (float[] view : AVERAGED) {
+            logs += Math.log(Math.max(luminance(scatter(ticks, view, sun, moon).total()), Float.MIN_NORMAL));
+        }
+        return SHOWN_AVERAGE / Math.max((float) Math.exp(logs / AVERAGED.length), LEAST_AVERAGE);
     }
 
-    /** Linear light, exposed and clipped to what a screen shows, as sRGB channels from 0 to 1. */
+    /**
+     * Linear light, exposed and written as sRGB channels from 0 to 1. A colour brighter than the
+     * screen shows is scaled down whole, so it keeps its hue.
+     */
     public static float[] displayed(float[] light, float exposure) {
+        float brightest = Math.max(light[0], Math.max(light[1], light[2])) * exposure;
+        float scale = brightest > 1 ? exposure / brightest : exposure;
         float[] shown = new float[3];
         for (int channel = 0; channel < 3; channel++) {
-            shown[channel] = encoded(Math.clamp(light[channel] * exposure, 0f, 1f));
+            shown[channel] = encoded(Math.max(light[channel] * scale, 0f));
         }
         return shown;
     }
@@ -257,7 +271,7 @@ public record AtmosphereDefinition(String identifier, Keyframes zenithColour,
         return channel <= 0.04045f ? channel / 12.92f : (float) Math.pow((channel + 0.055f) / 1.055f, 2.4);
     }
 
-    private static float encoded(float linear) {
+    static float encoded(float linear) {
         return linear <= 0.0031308f ? linear * 12.92f : 1.055f * (float) Math.pow(linear, 1 / 2.4) - 0.055f;
     }
 }

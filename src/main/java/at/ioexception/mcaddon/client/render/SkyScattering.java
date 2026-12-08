@@ -192,7 +192,7 @@ public final class SkyScattering {
         float sunAngle, float moonAngle) {
         LightingDefinition.Orbital sun = lighting.sun(tick, sunAngle);
         LightingDefinition.Orbital moon = lighting.moon(tick, moonAngle);
-        float exposure = atmosphere.exposure(lighting);
+        float exposure = atmosphere.exposure(tick, sun, moon);
 
         float[] zenith = AtmosphereDefinition.displayed(atmosphere.scatter(tick, OVERHEAD, sun, moon).total(),
             exposure);

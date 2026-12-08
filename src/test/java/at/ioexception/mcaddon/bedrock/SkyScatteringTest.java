@@ -10,8 +10,9 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
  *
  * Every case is the test pack's whole-world atmosphere: a zenith of `[84, 134, 198]`, a horizon of
  * `#b9c6d8`, blend stops of 0, 0.5, 0.5 and 0.25 and a rayleigh strength of 8, under a white sun of
- * 80 lux and no moon. The exposure is then `4 pi / (8 * 1.5 * 80)`, which shows the zenith straight
- * up at noon as the file writes it.
+ * 80 lux and no moon. The exposure shows the log average of the luminance straight up and at the four
+ * horizons at 0.32. At noon that average is the zenith's luminance times the horizon's to the fourth,
+ * to the fifth root, and the common factor `8 * 80 / 4 pi` of the rayleigh term cancels out of it.
  */
 class SkyScatteringTest {
     private static final float CHANNEL = 1 / 255f;
@@ -19,46 +20,82 @@ class SkyScatteringTest {
     private static final float[] SOUTH = {0, 0, 1};
     private static final float[] EAST = {1, 0, 0};
 
-    private static final LightingDefinition LIGHTING = LightingDefinition.tryFrom(Json.parse("""
-        {
-          "minecraft:lighting_settings": {
-            "description": {"identifier": "minecraft:default_lighting"},
-            "directional_lights": {"orbital": {"sun": {"illuminance": 80.0}}}
-          }
-        }
-        """).getAsJsonObject());
+    private static final LightingDefinition LIGHTING = lighting(80);
 
-    /** With the sun overhead, straight up shows the zenith colour itself. */
+    /**
+     * With the sun overhead, straight up is the zenith colour brought up to the exposure.
+     *
+     * The zenith is (0.08866, 0.23840, 0.56471) in linear light, of luminance 0.23012. Each horizon
+     * is half lit, at the phase 0.75 against 1.5 overhead, by a blend of luminance 0.36282 (see
+     * {@link #theHorizonAcrossTheSunIsHalfLitAndPartlyHorizon}). The exposure gives the zenith
+     * `0.32 / (0.23012^0.2 * 0.18141^0.8)`, 1.68202 times its colour, which is sRGB
+     * (107.71, 169.81, 249.29): a brighter, deeper blue than the file writes, as Bedrock's noon sky is.
+     */
     @Test
-    void theZenithAtNoonIsTheFilesZenith() {
+    void theZenithAtNoonIsTheFilesZenithExposed() {
         float[] shown = shown(atmosphere(0, 0), UP, 0);
 
-        assertColour(new float[] {84, 134, 198}, shown);
+        assertColour(new float[] {107.71f, 169.81f, 249.29f}, shown);
+    }
+
+    /**
+     * A sky lit by a tenth of the sun is shown as bright as one lit by all of it, because Bedrock
+     * exposes its frame by its average, which a low sun lowers along with the sky.
+     */
+    @Test
+    void aDimmerSunIsExposedBackUp() {
+        AtmosphereDefinition atmosphere = atmosphere(0, 0);
+        LightingDefinition dim = lighting(8);
+        LightingDefinition.Orbital sun = dim.sun(0, 0);
+        float[] shown = AtmosphereDefinition.displayed(atmosphere.scatter(0, UP, sun, dim.moon(0, 0)).total(),
+            atmosphere.exposure(0, sun, dim.moon(0, 0)));
+
+        assertColour(new float[] {107.71f, 169.81f, 249.29f}, shown);
+    }
+
+    /** A sky whose average is under one is exposed as if it were one, so the night stays dark. */
+    @Test
+    void aSkyLitByAlmostNothingStaysDark() {
+        LightingDefinition night = lighting(0.01f);
+
+        assertEquals(0.32f, atmosphere(0, 0).exposure(0, night.sun(0, 0), night.moon(0, 0)), 1e-6f);
+    }
+
+    /** Light brighter than the screen shows is scaled down whole, so an orange glow stays orange. */
+    @Test
+    void lightBrighterThanTheScreenKeepsItsHue() {
+        float[] shown = AtmosphereDefinition.displayed(new float[] {4, 1, 0.5f}, 1);
+
+        assertEquals(1, shown[0], 1e-6f);
+        assertEquals(AtmosphereDefinition.encoded(0.25f), shown[1], 1e-6f);
+        assertEquals(AtmosphereDefinition.encoded(0.125f), shown[2], 1e-6f);
     }
 
     /**
      * The horizon at noon, at right angles to the sun.
      *
-     * The phase is `0.75 * (1 + 0)` against the 1.5 the exposure is set by, so half. The zenith gives
-     * way to the horizon by `(1 - smoothstep(-0.25, 0.5, 0))^3`: a third of the way along, smoothed to
-     * 7/27, leaves 20/27 cubed, 0.406442. In linear light the zenith is (0.08866, 0.23840, 0.56471) and
-     * the horizon (0.48515, 0.56471, 0.68669), so half their mix is (0.12490, 0.18551, 0.30714), which
-     * is sRGB (99.05, 119.31, 150.48).
+     * The phase is `0.75 * (1 + 0)`, half of the 1.5 straight up. The zenith gives way to the horizon
+     * by `(1 - smoothstep(-0.25, 0.5, 0))^3`: a third of the way along, smoothed to 7/27, leaves 20/27
+     * cubed, 0.406442. In linear light the zenith is (0.08866, 0.23840, 0.56471) and the horizon
+     * (0.48515, 0.56471, 0.68669), so half their mix is (0.12490, 0.18551, 0.30714), which the exposure's
+     * 1.68202 makes sRGB (126.41, 151.57, 190.28).
      */
     @Test
     void theHorizonAcrossTheSunIsHalfLitAndPartlyHorizon() {
         float[] shown = shown(atmosphere(0, 0), SOUTH, 0);
 
-        assertColour(new float[] {99.05f, 119.31f, 150.48f}, shown);
+        assertColour(new float[] {126.41f, 151.57f, 190.28f}, shown);
     }
 
     /**
      * Looking at a sun on the horizon, a glare shape of nothing and a sun mie strength of 0.7.
      *
-     * The lobe is `0.0361 / 0.01^1.5`, 36.1. The mie term stands on the horizon colour under
-     * `(1 - smoothstep(-0.25, 0.25, 0))^3`, an eighth, so after the exposure it adds
-     * `0.125 * 36.1 * 80 * 0.7 / (8 * 1.5 * 80)`, 0.263229 of the horizon, to a rayleigh term at its full
-     * phase. That is sRGB (165.25, 190.78, 230.48), of whose luminance the lobe gives 0.28766.
+     * The lobe is `0.0361 / 0.01^1.5`, 36.1, and a glare shape of nothing gives it to every horizon.
+     * It stands on the horizon colour under `(1 - smoothstep(-0.25, 0.25, 0))^3`, an eighth, and adds
+     * `0.125 * 36.1 * 0.7 / 8`, 0.394844 of the horizon, to the rayleigh term. Before the exposure the
+     * luminances are 8.79002 straight up, 25.05148 to the north and south and 38.91011 to the east and
+     * west, a log average of 24.23016, so the exposure is 0.32 over that, 0.013207. Toward the sun that
+     * is sRGB (165.91, 191.54, 231.39), of whose luminance the lobe gives 0.28766.
      */
     @Test
     void theMieLobeBrightensTheHorizonBelowTheSun() {
@@ -66,8 +103,8 @@ class SkyScatteringTest {
         LightingDefinition.Orbital sun = LIGHTING.sun(0, (float) Math.toRadians(-90));
         AtmosphereDefinition.Scattered scattered = atmosphere.scatter(0, EAST, sun, LIGHTING.moon(0, 0));
 
-        assertColour(new float[] {165.25f, 190.78f, 230.48f},
-            AtmosphereDefinition.displayed(scattered.total(), atmosphere.exposure(LIGHTING)));
+        assertColour(new float[] {165.91f, 191.54f, 231.39f},
+            AtmosphereDefinition.displayed(scattered.total(), atmosphere.exposure(0, sun, LIGHTING.moon(0, 0))));
         assertEquals(0.28766f, scattered.mieShare(), 1e-4f);
     }
 
@@ -90,8 +127,20 @@ class SkyScatteringTest {
 
     private static float[] shown(AtmosphereDefinition atmosphere, float[] view, float sunAngle) {
         LightingDefinition.Orbital sun = LIGHTING.sun(0, sunAngle);
-        return AtmosphereDefinition.displayed(atmosphere.scatter(0, view, sun, LIGHTING.moon(0, 0)).total(),
-            atmosphere.exposure(LIGHTING));
+        LightingDefinition.Orbital moon = LIGHTING.moon(0, 0);
+        return AtmosphereDefinition.displayed(atmosphere.scatter(0, view, sun, moon).total(),
+            atmosphere.exposure(0, sun, moon));
+    }
+
+    private static LightingDefinition lighting(float lux) {
+        return LightingDefinition.tryFrom(Json.parse("""
+            {
+              "minecraft:lighting_settings": {
+                "description": {"identifier": "minecraft:default_lighting"},
+                "directional_lights": {"orbital": {"sun": {"illuminance": %s}}}
+              }
+            }
+            """.formatted(lux)).getAsJsonObject());
     }
 
     private static AtmosphereDefinition atmosphere(float sunMie, float glare) {

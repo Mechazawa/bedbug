@@ -5238,13 +5238,25 @@ works three directions through by hand. Decided where nothing is published:
   orbit tilted south by `orbital_offset_degrees`. A lighting file with no sun illuminance lights the
   sky fully while the sun stands over a tenth above the horizon and fades to nothing a tenth below;
   no moon illuminance is no moon light.
-- **The exposure is fixed per atmospherics collection.** Bedrock exposes its linear HDR frame by its
-  average brightness and tone maps it, and Java has no such pass. The exposure is the one at which
-  the collection's highest rayleigh strength, under the highest sun illuminance of the lighting it
-  is drawn with, shows the zenith colour as written straight up with the sun overhead. The result is
-  clipped to 0 to 1 and written as sRGB, with no tone mapper. The colour grading option grades the
-  frame afterwards as it grades anything else. File colours are read as sRGB and scattered in
-  linear light.
+- **The exposure follows the sky, as Bedrock's auto exposure follows the frame.** Bedrock's
+  `LuminanceHistogram` material averages the frame's log luminance (`BuildHistogram`,
+  `CalculateAverage`) and `ColorPostProcessing` multiplies the frame by `0.18 / average` times a
+  compensation before it tone maps. Java's frame has no such pass, so the stand-in is the sky's own
+  log average luminance straight up and at the four horizons (`AtmosphereDefinition.exposure`, per
+  collection at each moment). Mojang publishes neither the compensation mode nor its value nor the
+  average's clamps (`ExposureCompensation`, `LuminanceMinMaxAndWhitePointAndMinWhitePoint`), so: the
+  average is shown at a linear luminance of 0.32, which is where Bedrock's own noon sky stands on
+  screen in its Vibrant Visuals screenshots (0.33 to 0.34 over the sky of a noon frame), and an
+  average under 1 is taken as 1, so a sky lit by less (Mojang's sun sets through 1 lux and its moon
+  gives 0.4) darkens toward night as Java's does. Measured with Mojang's `default_atmospherics` and
+  `default_lighting`, the top of a noon frame looking 20 degrees up went from (106, 128, 162) to
+  (132, 157, 194), and the mean brightness of a frame looking west at time 12000 from 45 to 135, the same as with the
+  option off.
+  Light brighter than the screen is scaled down whole, every channel by one factor, so a glow
+  keeps its hue, as Bedrock's luminance tone mappers keep it; no tone mapper is applied, since the
+  colour grading option tone maps the frame afterwards. The saturation of Bedrock's noon blue comes
+  from its grade (contrast 1.15, saturation 1.05 and the `generic` tone mapper), which this option
+  leaves to the colour grading option. File colours are read as sRGB and scattered in linear light.
 - **Which directions:** `SKY_COLOR` is straight up. `FOG_COLOR` is the mean of the horizon to the
   north and the south, the directions the sun's orbit is furthest from. `SUNRISE_SUNSET_COLOR` is
   the horizon below the sun along Java's east-west line, at an alpha of the mie lobe's share of its
@@ -5266,7 +5278,8 @@ works three directions through by hand. Decided where nothing is published:
   GLSL's smoothstep with its edges the wrong way round is taken as the turned-over curve, which is
   what the wiki describes for a `start` or `mie_start` under `min`.
 
-`SkyScatteringClientGameTest` reads the probe's colours back at noon in plains and in `tp:glade`, and
+`SkyScatteringClientGameTest` reads the probe's colours back at noon in plains and in `tp:glade`, the
+noon zenith's brightness and a low sun's zenith and glow at 11000 against Bedrock's, and
 the sky overhead off the frame in the morning with the option on and off (the disc is fogged toward
 the frame's fog colour by 16 blocks over the sky's fog end, as `sky.fsh` does).
 

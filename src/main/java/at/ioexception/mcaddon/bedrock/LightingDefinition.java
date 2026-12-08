@@ -256,11 +256,6 @@ public record LightingDefinition(String identifier, Keyframes ambientColour, Key
             moonIlluminance == null ? 0 : moonIlluminance.at(tick).getFirst());
     }
 
-    /** The brightest the sun gets, one where the file states no illuminance for it. */
-    public float sunPeak() {
-        return sunIlluminance == null ? 1 : sunIlluminance.peak();
-    }
-
     private float[] orbit(int tick, float angle) {
         double tilt = orbitalOffset == null ? 0 : Math.toRadians(orbitalOffset.at(tick).getFirst());
         double height = Math.cos(angle);
