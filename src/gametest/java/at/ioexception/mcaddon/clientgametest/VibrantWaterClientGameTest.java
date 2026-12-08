@@ -37,6 +37,11 @@ public final class VibrantWaterClientGameTest implements FabricClientGameTest {
      * brightest: Bedrock's caustics texture is under a fifth of its brightest over half its texels.
      */
     private static final double THIN_LINES = 0.25;
+    /**
+     * The floor is read at this many points along each side. A line of the caustics covers about one
+     * point in twenty-five at any moment, so fewer points can miss every line and read the floor as even.
+     */
+    private static final int ACROSS = 14;
     /** Well past the waves' own change, in steps of eight bits. */
     private static final int OTHER_WATER = 20;
 
@@ -73,9 +78,9 @@ public final class VibrantWaterClientGameTest implements FabricClientGameTest {
             // A point of the floor that a line of the caustics crosses for part of their round.
             Vec3 bottom = new Vec3(2, floor - 3, -5.5);
             int playing = spread(context, CAUSTICS_FRAMES, () -> shaders.pixelAt(bottom));
-            int[] across = IntStream.range(0, 49).map(point -> (int) Math.round(VibrantShaders.luminance(
-                shaders.pixelAt(new Vec3(-2.3 + point % 7 * 0.77, floor - 3, -8.3 + point / 7 * 0.77))))).sorted()
-                .toArray();
+            int[] across = IntStream.range(0, ACROSS * ACROSS).map(point -> (int) Math.round(VibrantShaders.luminance(
+                shaders.pixelAt(new Vec3(-2.3 + point % ACROSS * 0.33, floor - 3, -8.3 + point / ACROSS * 0.33)))))
+                .sorted().toArray();
 
             context.runOnClient(client -> {
                 VibrantVisuals.SUN_SHADOWS.option.set(false);
