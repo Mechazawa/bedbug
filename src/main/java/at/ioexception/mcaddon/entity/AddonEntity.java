@@ -2448,10 +2448,18 @@ public class AddonEntity extends PathfinderMob
                 net.minecraft.world.entity.LivingEntity.class, getBoundingBox().inflate(range),
                 nearby -> nearby != this
                     && filter.matches(new Filter.Context(this, nearby, nearby, ServerHooks.state())));
-        net.minecraft.world.damagesource.DamageSource blow = damageSources().mobAttack(this);
+        // Mojang's documentation names `none` for a cause that is missing or not Bedrock's. Whether the
+        // blow names the entity is `use_self_as_damage_source`'s to say, whatever the cause.
+        at.ioexception.mcaddon.bedrock.behaviour.DamageCause cause =
+            at.ioexception.mcaddon.bedrock.behaviour.DamageCause.named(
+                at.ioexception.mcaddon.util.Json.text(attack, "cause", "none"));
+        net.minecraft.core.Holder<net.minecraft.world.damagesource.DamageType> type =
+            (cause == null ? at.ioexception.mcaddon.bedrock.behaviour.DamageCause.NONE : cause)
+                .source(level.registryAccess(), null).typeHolder();
         net.minecraft.world.damagesource.DamageSource dealt = WordedDamageSource.worded(
             Goals.flag(attack, "use_self_as_damage_source", true)
-                ? blow : new net.minecraft.world.damagesource.DamageSource(blow.typeHolder()),
+                ? new net.minecraft.world.damagesource.DamageSource(type, this, this)
+                : new net.minecraft.world.damagesource.DamageSource(type),
             Goals.text(attack, "death_message_override"));
         struck.forEach(nearby -> Platform.hurt(nearby, level, dealt, damage));
         if (!struck.isEmpty()) areaAttackReadyAt = tickCount + Goals.ticks(attack, "damage_cooldown", 0);

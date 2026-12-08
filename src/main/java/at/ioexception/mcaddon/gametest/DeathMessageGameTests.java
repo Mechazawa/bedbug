@@ -1,5 +1,6 @@
 package at.ioexception.mcaddon.gametest;
 
+import at.ioexception.mcaddon.bedrock.behaviour.DamageCause;
 import at.ioexception.mcaddon.entity.AddonEntity;
 import at.ioexception.mcaddon.platform.Platform;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
@@ -12,8 +13,8 @@ import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 
 /**
- * `tp:scorcher` hurts pigs beside it through a `minecraft:area_attack` naming its own death
- * message, which is what the pig's combat tracker words its death with.
+ * `tp:scorcher` hurts pigs beside it through a `minecraft:area_attack` naming its cause and its own
+ * death message, which is what the pig's combat tracker words its death with.
  */
 public final class DeathMessageGameTests {
     private static final BlockPos STAND = new BlockPos(1, 0, 1);
@@ -46,6 +47,10 @@ public final class DeathMessageGameTests {
             String key = message.getContents() instanceof TranslatableContents words ? words.getKey() : null;
             helper.assertTrue("tp.death.scorched".equals(key),
                 "The pig's death would read " + key + " where the area attack names tp.death.scorched.");
+            helper.assertTrue(DamageCause.FIRE.matches(pig.getLastDamageSource())
+                    && pig.getLastDamageSource().getEntity() == scorcher,
+                "The pig was hurt by " + pig.getLastDamageSource() + " where the area attack names fire"
+                    + " dealt by tp:scorcher.");
         });
     }
 }
