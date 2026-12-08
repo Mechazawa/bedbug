@@ -97,6 +97,30 @@ public final class BedrockCommandGameTests {
     }
 
     /**
+     * Every command registered into the Bedrock tree is one `Functions` translates, and every
+     * command it passes whole is in the tree, so the lists in `Functions` follow the registrations.
+     */
+    @GameTest()
+    public void everyRegisteredCommandIsKnownToTheTranslation(GameTestHelper helper) {
+        java.util.Set<String> registered = at.ioexception.mcaddon.server.BedrockTree
+            .of(helper.getLevel().getServer()).registered();
+        java.util.Set<String> untranslated = new java.util.TreeSet<>();
+        for (String name : registered) {
+            java.util.Set<String> unsupported = new java.util.LinkedHashSet<>();
+            at.ioexception.mcaddon.convert.Functions.line(name,
+                at.ioexception.mcaddon.convert.FunctionNames.NONE, unsupported);
+            if (unsupported.contains("command " + name)) untranslated.add(name);
+        }
+        helper.assertTrue(untranslated.isEmpty(), "registered, and Functions has no way to say them: " + untranslated);
+
+        java.util.Set<String> unregistered = new java.util.TreeSet<>(
+            at.ioexception.mcaddon.convert.Functions.REGISTERED_WHOLE_LINE);
+        unregistered.removeAll(registered);
+        helper.assertTrue(unregistered.isEmpty(), "passed whole but not registered: " + unregistered);
+        helper.succeed();
+    }
+
+    /**
      * `/summon` turns, names and starts what it makes: a rotation, a point and an entity to face, a
      * name written before the position, and a spawn event the pack's own entity answers.
      */
