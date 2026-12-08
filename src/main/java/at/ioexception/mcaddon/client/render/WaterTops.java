@@ -77,7 +77,9 @@ public final class WaterTops {
             }
             texture = device.createTexture(() -> "mcaddon water tops",
                 GpuTexture.USAGE_COPY_DST | GpuTexture.USAGE_TEXTURE_BINDING,
-                //? if >=26.2 {
+                //? if >=26.3 {
+                /*com.mojang.renderpearl.api.GpuFormat.RGBA8_UNORM,
+                *///?} elif >=26.2 {
                 com.mojang.blaze3d.GpuFormat.RGBA8_UNORM,
                 //?} else {
                 /*com.mojang.blaze3d.textures.TextureFormat.RGBA8,

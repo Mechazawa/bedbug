@@ -68,6 +68,13 @@ public final class WaterSurfaceClientGameTest implements FabricClientGameTest {
             int seen = centre(context);
             WaterFrame frame = context.computeOnClient(client -> WaterMedia.fromAbove());
 
+            //? if >=26.4 {
+            /*// 26.4 lays the translucent layer over the rest inside the render pass that draws it, so the
+            // floor stays Java's there.
+            Assert.that(within(seen, wetOrange), () -> "the floor under the water surface is "
+                + Integer.toHexString(seen & 0xFFFFFF) + " where Java shows it as " + Integer.toHexString(wetOrange & 0xFFFFFF)
+                + ", and 26.4 has no place to draw the water under a surface.");
+            *///?} else {
             // The surface lets through the same share of whatever lies under it in every channel.
             float through = (float) ((wetOrange >> 16 & 0xFF) - (wetBlack >> 16 & 0xFF))
                 / ((dryOrange >> 16 & 0xFF) - (dryBlack >> 16 & 0xFF));
@@ -87,6 +94,7 @@ public final class WaterSurfaceClientGameTest implements FabricClientGameTest {
                 + Integer.toHexString(wetOrange & 0xFFFFFF) + ", is " + Integer.toHexString(wanted & 0xFFFFFF) + ".");
             Assert.that(!within(wetOrange, wanted), () -> "the pack's water changes the floor by less than the test"
                 + " can see.");
+            //?}
 
             world.getServer().runCommand("tick unfreeze");
             context.runOnClient(client -> {
