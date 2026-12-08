@@ -1,7 +1,7 @@
 // Bedrock's reflections under Vibrant Visuals, read off DeferredIndirectSpecular,
 // ScreenSpaceReflections and SpecularConvolution: image based lighting from a probe of the sky,
-// with screen space reflections laid over it where they find something. Needs screen.glsl and
-// common.glsl, and the including pass's `fogColor` and `far`.
+// with screen space reflections laid over it where they find something. Needs screen.glsl,
+// common.glsl and sky_reflection.glsl, and the including pass's `fogColor` and `far`.
 //
 // The march's steps, refinements, thickness, distance fade and roughness fade are Bedrock's ultra
 // settings in its renderer's reflection configuration. The edge fade, the ray's origin offset and the
@@ -11,8 +11,6 @@ uniform vec3 skyColor;
 uniform float near;
 uniform mat4 gbufferProjection;
 
-const float REFLECT_PI = 3.14159265;
-const int ENVIRONMENT_SAMPLES = 16;
 const int SSR_STEPS = 800;
 const float SSR_STEP_PIXELS = 1.0;
 const int SSR_REFINEMENTS = 40;
@@ -22,78 +20,6 @@ const float SSR_EDGE_EXPONENT = 8.0;
 const float SSR_DISTANCE_FADE_START = 0.75;
 const float SSR_ROUGHNESS_CUTOFF = 0.4;
 const float SSR_ROUGHNESS_FADE_START = 0.3;
-
-vec3 reflectToLinear(vec3 encoded) {
-    return pow(max(encoded, vec3(0.0)), vec3(2.2));
-}
-
-// The probe: Java's sky toward `direction` as Java paints it, its colour fogged toward the fog colour
-// by the distance to the sky plane 16 blocks up over the render distance, and the fog colour below
-// the horizon. It holds no sun, moon, stars or clouds. Linear light.
-vec3 skyProbe(vec3 direction) {
-    float fogged = direction.y > 0.0 ? clamp(16.0 / (direction.y * far), 0.0, 1.0) : 1.0;
-    return reflectToLinear(mix(skyColor, fogColor, fogged));
-}
-
-float radicalInverse(uint bits) {
-    bits = (bits << 16u) | (bits >> 16u);
-    bits = ((bits & 0x55555555u) << 1u) | ((bits & 0xAAAAAAAAu) >> 1u);
-    bits = ((bits & 0x33333333u) << 2u) | ((bits & 0xCCCCCCCCu) >> 2u);
-    bits = ((bits & 0x0F0F0F0Fu) << 4u) | ((bits & 0xF0F0F0F0u) >> 4u);
-    bits = ((bits & 0x00FF00FFu) << 8u) | ((bits & 0xFF00FF00u) >> 8u);
-    return float(bits) * 2.3283064365386963e-10;
-}
-
-vec3 ggxHalfway(int sample, float alpha, vec3 normal) {
-    vec2 xi = vec2(float(sample) / float(ENVIRONMENT_SAMPLES), radicalInverse(uint(sample)));
-    float phi = 2.0 * REFLECT_PI * xi.x;
-    float cosTheta = sqrt((1.0 - xi.y) / (1.0 + (alpha * alpha - 1.0) * xi.y));
-    float sinTheta = sqrt(1.0 - cosTheta * cosTheta);
-    vec3 up = abs(normal.z) < 0.999 ? vec3(0.0, 0.0, 1.0) : vec3(1.0, 0.0, 0.0);
-    vec3 tangent = normalize(cross(up, normal));
-    vec3 bitangent = cross(normal, tangent);
-    return tangent * (cos(phi) * sinTheta) + bitangent * (sin(phi) * sinTheta) + normal * cosTheta;
-}
-
-// The probe toward `reflected` blurred by GGX, as Bedrock's convolution blurs each level, at the
-// roughness Bedrock looks the level up by, `1 - (1 - r)^2`. The sky is a smooth function, so the
-// integral is taken here rather than stored by level.
-vec3 prefilteredSky(vec3 reflected, float roughness) {
-    float lookup = 1.0 - (1.0 - roughness) * (1.0 - roughness);
-    if (lookup < 0.02) return skyProbe(reflected);
-    float alpha = lookup * lookup;
-    vec3 sum = vec3(0.0);
-    float weights = 0.0;
-    for (int i = 0; i < ENVIRONMENT_SAMPLES; i++) {
-        vec3 halfway = ggxHalfway(i, alpha, reflected);
-        vec3 toward = normalize(2.0 * dot(reflected, halfway) * halfway - reflected);
-        float facing = max(dot(reflected, toward), 0.0);
-        sum += skyProbe(toward) * facing;
-        weights += facing;
-    }
-    return sum / max(weights, 0.001);
-}
-
-// The split sum's `A` and `B`, Bedrock's BRDF table worked out for one pixel.
-vec2 splitSum(float facingView, float roughness) {
-    float alpha = roughness * roughness;
-    vec3 view = vec3(sqrt(1.0 - facingView * facingView), 0.0, facingView);
-    float k = alpha * 0.5;
-    vec2 sum = vec2(0.0);
-    for (int i = 0; i < ENVIRONMENT_SAMPLES; i++) {
-        vec3 halfway = ggxHalfway(i, alpha, vec3(0.0, 0.0, 1.0));
-        vec3 light = 2.0 * dot(view, halfway) * halfway - view;
-        float facingLight = clamp(light.z, 0.0, 1.0);
-        float viewHalf = clamp(dot(view, halfway), 0.0, 1.0);
-        if (facingLight <= 0.0) continue;
-        float shadowing = facingView / (facingView * (1.0 - k) + k + 1e-4)
-            * facingLight / (facingLight * (1.0 - k) + k + 1e-4);
-        float visible = shadowing * viewHalf / (clamp(halfway.z, 0.0, 1.0) * facingView);
-        float fresnel = pow(1.0 - viewHalf, 5.0);
-        sum += vec2(1.0 - fresnel, fresnel) * visible;
-    }
-    return sum / float(ENVIRONMENT_SAMPLES);
-}
 
 float linearDepth01(float depth) {
     float ndc = depth * 2.0 - 1.0;

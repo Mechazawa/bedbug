@@ -10,6 +10,7 @@
 #include "/lib/shadow.glsl"
 #include "/lib/surface.glsl"
 #include "/lib/common.glsl"
+#include "/lib/sky_reflection.glsl"
 
 /*
 const int colortex1Format = RGBA8;

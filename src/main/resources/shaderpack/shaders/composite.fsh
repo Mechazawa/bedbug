@@ -46,6 +46,7 @@ uniform vec3 shadowLightPosition;
 #include "/lib/shadow.glsl"
 #include "/lib/surface.glsl"
 #include "/lib/common.glsl"
+#include "/lib/sky_reflection.glsl"
 #include "/lib/water.glsl"
 #include "/lib/reflections.glsl"
 #include "/lib/voxels.glsl"
@@ -88,7 +89,7 @@ vec3 indirectSpecular(vec3 view, vec3 normal, vec3 reflectance, float roughness,
     vec3 metalFloor) {
     vec3 toEye = -normalize(view);
     vec3 reflected = mat3(gbufferModelViewInverse) * reflect(-toEye, normal);
-    vec3 environment = prefilteredSky(reflected, roughness) * skyReflectionWeight(skyLevel);
+    vec3 environment = prefilteredSky(reflected, roughness, skyColor, fogColor, far) * skyReflectionWeight(skyLevel);
     const vec3 LUMA = vec3(0.2126, 0.7152, 0.0722);
     if (dot(environment, LUMA) < dot(metalFloor, LUMA)) environment = metalFloor;
     if (reflections() == REFLECTIONS_SCREEN_SPACE) {

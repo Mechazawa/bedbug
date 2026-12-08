@@ -18,7 +18,8 @@ import java.util.concurrent.atomic.AtomicInteger;
 
 /**
  * The floor of a pool seen from the air under Fabulous graphics is seen through the water the pack
- * describes, under Java's own water surface.
+ * describes, under Bedrock's water surface up to 26.2 and under Java's own on 26.3, and a pool past
+ * Java's fog is the fog's colour.
  *
  * The test pack's `water/water.json` is the water of every biome. A spectator floats in a closed
  * stone room over a pool four blocks deep whose lowest layer is light blocks, so the floor is lit
@@ -28,9 +29,13 @@ import java.util.concurrent.atomic.AtomicInteger;
  * over the floor as `floor (1 - a) + water`, a sum of the floor and the surface's own colour, and the
  * pass changes only the floor under it. So the floor is read dry and under water, orange and black,
  * with the option off, which gives `1 - a` and the surface's colour, and orange again with the option
- * on. The last has to be the dry orange floor seen through the water from the surface down, laid
- * under the same surface. The tick is frozen while the water is read, so the surface's animated
- * texture stands still.
+ * on. Up to 26.2 the last has to be the dry orange floor seen through the water from the surface
+ * down, of which the surface lets `0.98 - 0.98 (1 - N.V)^5` through. No sky reaches the room, so the
+ * surface reflects nothing. On 26.3 it has to be that floor under Java's surface. The tick is frozen
+ * while the water is read, so the surface's animated texture stands still.
+ *
+ * The far pool lies under the open sky more than the render distance below the camera, so Java's
+ * fog hides it whole, and it has to look the same with the option on as with it off.
  */
 public final class WaterSurfaceClientGameTest implements FabricClientGameTest {
     /** Two steps of an eight bit channel either way, and one more for the measured share. */
@@ -99,7 +104,11 @@ public final class WaterSurfaceClientGameTest implements FabricClientGameTest {
                 float[] under = frame.seen(dry, (float) path);
                 int expected = 0;
                 for (int channel = 0; channel < 3; channel++) {
-                    float wet = channels(wetOrange[view])[channel] + (under[channel] - dry[channel]) * through;
+                    //? if >=26.3 {
+                    /*float wet = channels(wetOrange[view])[channel] + (under[channel] - dry[channel]) * through;
+                    *///?} else {
+                    float wet = encode(decode(under[channel]) * bedrockThrough(context, VIEWS[view]));
+                    //?}
                     expected = expected << 8 | Math.round(Math.clamp(wet, 0f, 1f) * 255);
                 }
                 int wanted = expected;
@@ -108,7 +117,7 @@ public final class WaterSurfaceClientGameTest implements FabricClientGameTest {
                 Assert.that(within(seen, wanted), () -> "the floor under the water surface " + where + " is "
                     + Integer.toHexString(seen & 0xFFFFFF) + " where the dry floor "
                     + Integer.toHexString(dryPixel & 0xFFFFFF) + " seen through " + path
-                    + " blocks of water under Java's surface, which shows the floor as "
+                    + " blocks of water and its surface, where Java shows the floor as "
                     + Integer.toHexString(java & 0xFFFFFF) + ", is " + Integer.toHexString(wanted & 0xFFFFFF) + ".");
                 Assert.that(!within(java, wanted), () -> "the pack's water changes the floor " + where
                     + " by less than the test can see.");
@@ -116,12 +125,58 @@ public final class WaterSurfaceClientGameTest implements FabricClientGameTest {
             }
 
             world.getServer().runCommand("tick unfreeze");
+            farPool(context, world);
             context.runOnClient(client -> {
                 VibrantVisuals.WATER.option.set(false);
                 Platform.hideHud(client, false);
             });
             Worlds.fabulous(context, false);
         }
+    }
+
+    /**
+     * A pool under the open sky, more than the render distance below the camera, looks the same with
+     * the option on as Java draws it: the colour of the fog that hides it.
+     */
+    private static void farPool(ClientGameTestContext context, TestSingleplayerContext world) {
+        world.getServer().runCommand("fill 23 99 -3 29 170 3 minecraft:air");
+        world.getServer().runCommand("fill 23 99 -3 29 110 3 minecraft:stone");
+        world.getServer().runCommand("fill 24 100 -2 28 110 2 minecraft:water");
+        world.getServer().runCommand("tp @a 26.5 160 0.5 0 90");
+        context.waitFor(client -> client.player.getY() == 160 && client.player.getXRot() == 90);
+        int renderDistance = context.computeOnClient(client -> client.options.renderDistance().get());
+        context.runOnClient(client -> {
+            client.options.renderDistance().set(2);
+            VibrantVisuals.WATER.option.set(false);
+        });
+        context.waitTicks(40);
+        world.getServer().runCommand("tick freeze");
+        Vec3 pool = new Vec3(26.5, 105, 0.5);
+        int java = settled(context, pool);
+        context.runOnClient(client -> VibrantVisuals.WATER.option.set(true));
+        Worlds.waitForClient(context, client -> WaterMedia.fromAbove() != null, 100,
+            () -> "the camera stands in the open air over a pool, and no water is seen under its surface.");
+        int seen = settled(context, pool);
+        world.getServer().runCommand("tick unfreeze");
+        context.runOnClient(client -> client.options.renderDistance().set(renderDistance));
+        //? if <26.4 {
+        Assert.that(within(seen, java), () -> "a pool past the fog is " + Integer.toHexString(seen & 0xFFFFFF)
+            + " where Java draws it in the fog's colour, " + Integer.toHexString(java & 0xFFFFFF) + ".");
+        //?}
+    }
+
+    /** The share of what lies under it Bedrock's water surface lets through toward the camera. */
+    private static float bedrockThrough(ClientGameTestContext context, Vec3 target) {
+        Vec3 ray = target.subtract(context.computeOnClient(client -> client.player.getEyePosition())).normalize();
+        return 0.98f - 0.98f * (float) Math.pow(1 + ray.y, 5);
+    }
+
+    private static float decode(float value) {
+        return value <= 0.04045f ? value / 12.92f : (float) Math.pow((value + 0.055) / 1.055, 2.4);
+    }
+
+    private static float encode(float value) {
+        return value <= 0.0031308f ? value * 12.92f : (float) (Math.pow(value, 1 / 2.4) * 1.055 - 0.055);
     }
 
     /** Lays the floor in `block` and reads the floor's pixel in each view once the client has drawn it. */

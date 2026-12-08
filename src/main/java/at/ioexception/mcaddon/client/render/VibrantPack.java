@@ -20,6 +20,7 @@ import java.nio.FloatBuffer;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Comparator;
+import java.util.List;
 import java.util.stream.Stream;
 
 /**
@@ -41,6 +42,7 @@ public final class VibrantPack {
     public static final int SLOTS = 64;
 
     private static final boolean IRIS = FabricLoader.getInstance().isModLoaded("iris");
+    private static final List<String> SHARED = List.of("surface.glsl", "sky_reflection.glsl");
 
     private static Path causticsShown;
     private static int causticsFrames;
@@ -60,8 +62,8 @@ public final class VibrantPack {
     }
 
     /**
-     * Writes the pack, with a copy of `surface.glsl`, which the entity PBR pipeline draws with too, as
-     * its `shaders/lib/surface.glsl`.
+     * Writes the pack, with a copy of each of the {@link #SHARED} includes the mod's own passes draw
+     * with too, in its `shaders/lib/`.
      */
     private static void install(Path root) {
         var mod = FabricLoader.getInstance().getModContainer(McAddon.MOD_ID).orElseThrow();
@@ -79,8 +81,10 @@ public final class VibrantPack {
                     Files.copy(path, target);
                 }
             }
-            Files.copy(mod.findPath("assets/mcaddon/shaders/include/surface.glsl").orElseThrow(),
-                root.resolve("shaders/lib/surface.glsl"));
+            for (String shared : SHARED) {
+                Files.copy(mod.findPath("assets/mcaddon/shaders/include/" + shared).orElseThrow(),
+                    root.resolve("shaders/lib/" + shared));
+            }
         } catch (IOException failed) {
             throw new UncheckedIOException("Could not write the " + NAME + " shader pack to " + root, failed);
         }
