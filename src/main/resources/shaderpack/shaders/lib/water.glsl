@@ -42,14 +42,6 @@ vec3 waveNormal(vec3 worldPosition, vec3 face, float seconds, Waves settings) {
     return normalize(mix(face, normalize(vec3(slope.x, 1.0, slope.y)), face.y));
 }
 
-// How much of the light from above the surface comes through it, Bedrock's own fit: Schlick's term
-// for water, and under water Snell's window, past which the surface reflects everything.
-float waterTransmittance(float facing, bool fromBelow) {
-    if (!fromBelow) return 0.98 - 0.98 * pow(1.0 - facing, 5.0);
-    float bent = 1.7689 * (1.0 - facing * facing);
-    return bent > 1.0 ? 0.0 : 0.98 - 0.98 * pow(1.0 - sqrt(1.0 - bent), 5.0);
-}
-
 vec2 causticsHash(vec2 cell) {
     return fract(sin(vec2(dot(cell, vec2(127.1, 311.7)), dot(cell, vec2(269.5, 183.3)))) * 43758.5453);
 }
@@ -107,28 +99,6 @@ float causticsMultiplier(vec3 worldPosition, vec3 normal, float seconds, Caustic
         pattern = ownCaustics(at, fract(seconds / (64.0 * settings.frameLength)));
     }
     return pow(pattern * 2.0 * clamp(normal.y, 0.0, 1.0), settings.power) * (settings.power + 1.0);
-}
-
-// Java's own water has no texture set; its roughness is the one Mojang's `water_still` set mostly
-// holds, 48 in 255.
-const float WATER_ROUGHNESS = 0.19;
-
-// The sun's or the moon's light the surface reflects toward the eye per unit of its radiance:
-// GGX, Smith-Schlick with k = a / 2 and Schlick's Fresnel term from water's 0.02.
-float waterSunSpecular(vec3 normal, vec3 view, vec3 light) {
-    float facingLight = max(dot(normal, light), 0.0);
-    float facingView = max(dot(normal, view), 0.0);
-    if (facingLight <= 0.0 || facingView <= 0.0) return 0.0;
-    vec3 halfway = normalize(light + view);
-    float facingHalf = max(dot(normal, halfway), 0.0);
-    float alpha = WATER_ROUGHNESS * WATER_ROUGHNESS;
-    float alphaSquared = alpha * alpha;
-    float denominator = facingHalf * facingHalf * (alphaSquared - 1.0) + 1.0;
-    float distribution = alphaSquared / (WATER_PI * denominator * denominator);
-    float k = alpha / 2.0;
-    float shadowing = facingView / (facingView * (1.0 - k) + k) * facingLight / (facingLight * (1.0 - k) + k);
-    float fresnel = 0.02 + 0.98 * pow(1.0 - max(dot(view, halfway), 0.0), 5.0);
-    return fresnel * distribution * shadowing / (4.0 * facingLight * facingView) * facingLight;
 }
 
 // The colour of what lies `distance` blocks beyond, through the water: dimmed per channel and lit

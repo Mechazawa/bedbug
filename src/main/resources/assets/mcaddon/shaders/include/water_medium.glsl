@@ -24,5 +24,6 @@ float travelled(vec2 coordinate) {
 
 void main() {
     vec4 frame = texture(InSampler, texCoord);
-    fragColor = vec4(throughWater(frame.rgb, travelled(texCoord), Extinction.rgb, Scattered), frame.a);
+    fragColor = vec4(clamp(encode(throughWater(frame.rgb, travelled(texCoord), Extinction.rgb, Scattered)), 0.0, 1.0),
+        frame.a);
 }

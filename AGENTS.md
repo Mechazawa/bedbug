@@ -5215,7 +5215,9 @@ Decided where Mojang publishes nothing:
   alone dims the view, and Java's fog still hides the edge of the world.
 - **Water seen from above needs Fabulous graphics.** Without them Java blends its water surface over
   the floor in the same colour target, so the floor cannot be dimmed alone, and 26.3 and 26.4 draw
-  the opaque and translucent layers in one open render pass. With improved transparency on, the water
+  the opaque and translucent layers in one open render pass. Bedrock's surface cannot be drawn
+  there either: Java's and Sodium's terrain shaders write the surface's colour and depth over the
+  floor in one draw, and only a change to both shaders could hold the floor's depth and colour apart. With improved transparency on, the water
   surface writes no main depth, so from under water the view up through it counts as water to the
   render distance.
 
@@ -5229,7 +5231,24 @@ before the composite, reading the depth bounds target's third channel (the neare
 depth). 26.4 runs the whole order independent transparency, composite included, as subpasses of one
 render pass with the depth bounds kept only inside it, so nothing is drawn there and the test asserts
 Java's floor. The projection is the one `GameRendererWaterMixin` sees before `LevelRenderer.render`,
-bobbing included. Sodium draws translucent terrain into the same target on 26.2
+bobbing included.
+
+**Up to 26.2 the pass draws the surface as Bedrock's.** Java's water texture lets about a third of
+the floor through, so shallows came out darker and bluer than Bedrock's and a sea fifteen deep
+looked opaque. Where the translucent layer is a target of its own, the pass draws the floor through
+the water and then the surface over it, and a second pipeline (`post/water_surface_clear`, the same
+shader under `CLEAR_SURFACE`) clears those pixels out of the translucent target, so the transparency
+chain lays nothing of Java's surface over them. The surface is the Bedbug Vibrant pack's: it lets
+`0.98 - 0.98 (1 - N.V)^5` through and adds the sun's glint and the sky's reflection. The arithmetic is
+`include/sky_reflection.glsl`, which the pack's install copies into its `shaders/lib/`, so both
+draw from one source. On 26.3 every translucent surface is folded into the order independent
+transparency's accumulated colour and transmittance coefficients, which hold no separate water, so
+Java's surface stays there and the pass draws only the water under it.
+
+**The pass fogs what it draws as Java fogs the surface** (`javaFog`, from the `FogData` Java hands
+`FogRenderer.updateBuffer`). The floor Java drew was fogged at its own distance, and the light the
+water scatters was added on top of that unfogged, so a sea past the fog far below the camera came
+out as the scattered light under Java's surface, a bright textured blue, where Java draws the fog. Sodium draws translucent terrain into the same target on 26.2
 (`TerrainRenderPass.getTarget`), and the client test passes with it installed. Iris turns
 improved transparency off on every reload while its shaders are enabled, a pack chosen or not
 (`MixinDisableFabulousGraphics`), so a client test turns Fabulous graphics on through
@@ -5237,7 +5256,10 @@ improved transparency off on every reload while its shaders are enabled, a pack 
 
 `WaterSurfaceClientGameTest` reads a pool's floor dry and flooded, orange and black, which gives the
 share of the floor Java's surface lets through and the surface's own colour, and asserts the floor
-with the option on against `WaterFrame.seen` under the same surface. It freezes the tick while it
+with the option on against `WaterFrame.seen` under Bedrock's transmittance up to 26.2 and under
+Java's surface on 26.3. No sky reaches the pool's room, so nothing is reflected there. It then reads
+a pool under the open sky more than the render distance below the camera and asks that it is the
+fog's colour with the option on, as Java draws it. It freezes the tick while it
 reads the water, because the water texture's animation moves the surface's colour.
 
 Decided where Mojang publishes nothing, or where Java has no counterpart:
@@ -5256,9 +5278,17 @@ Decided where Mojang publishes nothing, or where Java has no counterpart:
   leaves the water through its side still counts water to the floor.
 - **The distance** is from the surface to the point the main depth shows, at most the render
   distance. The scattered light and the extinction are those of `WaterFrame`, as under water.
+- **The surface** is flat, as Java's water is, so it takes no waves. Its sky light, which Bedrock
+  reads per pixel to weigh the sky probe (`skyReflectionWeight`) and to keep the sun off a surface no
+  sky reaches, is the camera's here, one value a frame, as the water's scattered light already is.
+  The probe is Java's sky fogged toward the fog colour, as in the shader pack, and there are no
+  screen space reflections.
+- **What else the translucent target held under the surface** (glass under water, a second run of
+  water) is cleared with Java's surface, since a pixel of that target is one blend of all of them.
 - **What is dimmed** is the main target only. Dropped items, particles and weather are in targets of
   their own up to 26.2 and in the translucent layer on 26.3, so they are not dimmed under the surface,
-  and a particle or a rain drop nearer than the water hides the surface in its pixel.
+  and a particle or a rain drop nearer than the water hides the surface in its pixel. Up to 26.2 one
+  under the water is laid over Bedrock's surface whole, where the surface would let 0.98 of it through.
 - Waves and caustics are drawn only by the Bedbug Vibrant shader pack (see its section), so these
   passes read neither. While any Iris shader pack draws, `WaterMedia.at` answers no water at all,
   so neither `WaterPass` nor `WaterSurfacePass` draws.
@@ -5511,7 +5541,7 @@ unshaded. `gbuffers_textured_lit` (the fallback of terrain, entities, the hand a
 light coordinates in `colortex2`, the normal its texture set maps and the metalness and roughness in
 `colortex3`, and the emissive share in `colortex4`. `deferred` relights a flagged pixel with
 `surface.glsl`'s `surface_direct`, the direct term of the entity PBR pipeline, which the install
-copies into `shaders/lib/` so there is one source, and an ambient term of its own (below).
+copies into `shaders/lib/` with `sky_reflection.glsl` so there is one source, and an ambient term of its own (below).
 `composite` lays Java's fog over everything (Iris leaves fog to the pack: the environmental distances
 spherical, the render distance cylindrical, as `fog.glsl`), then the volumetric air. The sky is Java's
 colour fogged toward the horizon by distance (`gbuffers_skybasic`).

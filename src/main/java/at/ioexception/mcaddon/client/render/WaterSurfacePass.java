@@ -1,6 +1,7 @@
 package at.ioexception.mcaddon.client.render;
 
 import at.ioexception.mcaddon.McAddon;
+import at.ioexception.mcaddon.bedrock.pbr.SurfaceLight;
 import at.ioexception.mcaddon.bedrock.water.WaterFrame;
 import com.mojang.blaze3d.pipeline.RenderTarget;
 //? if >=26.3 {
@@ -28,11 +29,16 @@ import com.mojang.blaze3d.textures.GpuTextureView;
 *///?}
 import at.ioexception.mcaddon.platform.Platform;
 import com.mojang.blaze3d.systems.RenderSystem;
+import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.renderer.fog.FogData;
 import net.minecraft.client.renderer.state.level.CameraRenderState;
 import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.LightLayer;
+import org.jetbrains.annotations.Nullable;
 import org.joml.Matrix4f;
 import org.joml.Matrix4fc;
+import org.joml.Vector3f;
 import org.lwjgl.system.MemoryStack;
 
 import java.nio.ByteBuffer;
@@ -46,15 +52,22 @@ import java.nio.ByteBuffer;
  * translucent layer over the main target. Up to 26.2 that depth is the translucent target's own;
  * on 26.3 it is the nearest bound order independent transparency keeps. A pixel whose translucent
  * surface is the top of a run of water (`WaterTops`) is seen through that water over the distance
- * from the surface to what the main target shows behind it.
+ * from the surface to what the main target shows behind it, and fogged as Java fogs the surface.
+ *
+ * Where the translucent layer is a target of its own, up to 26.2, the pass also draws the surface
+ * as Bedrock's: what lies under it comes through by Bedrock's transmittance, and the surface reflects
+ * the sky and the sun. It then clears those pixels of the translucent target, so Java's own surface
+ * is not laid over them.
  */
 public final class WaterSurfacePass {
     private static final String LABEL = "mcaddon water surface";
-    /** Two matrices and five rows of four, in the std140 layout `water_surface.glsl` declares. */
-    private static final int BYTES = 2 * 16 * Float.BYTES + WaterFrame.BYTES + 2 * 4 * Float.BYTES;
+    /** Two matrices and the rows of four after them, in the std140 layout `water_surface.glsl` declares. */
+    private static final int BYTES = 2 * 16 * Float.BYTES + WaterFrame.BYTES + 7 * 4 * Float.BYTES;
 
     private static final Matrix4f PROJECTION = new Matrix4f();
     private static RenderPipeline pipeline;
+    private static RenderPipeline clearing;
+    private static FogData fog;
     private static GpuBuffer uniforms;
     private static GpuTexture copy;
     private static GpuTextureView copyView;
@@ -72,7 +85,15 @@ public final class WaterSurfacePass {
         pipeline = net.minecraft.client.renderer.RenderPipelines.register(Platform.screenPipeline(
             McAddon.id("pipeline/water_surface"), McAddon.id("post/water_surface"), "WaterSurface", "InSampler",
             "DepthSampler", "SurfaceDepthSampler", "TopsSampler"));
+        clearing = net.minecraft.client.renderer.RenderPipelines.register(Platform.screenPipeline(
+            McAddon.id("pipeline/water_surface_clear"), McAddon.id("post/water_surface_clear"), "WaterSurface",
+            "InSampler", "DepthSampler", "SurfaceDepthSampler", "TopsSampler"));
         //?}
+    }
+
+    /** Keeps the fog the level is about to be drawn with, which the surface is fogged by. */
+    public static void fogWith(FogData frameFog) {
+        fog = frameFog;
     }
 
     /** Keeps the projection the level is about to be drawn with, view bobbing included. */
@@ -85,16 +106,27 @@ public final class WaterSurfacePass {
      *
      * @param main the level's opaque layer, with its depth
      * @param surface the device depth of the nearest translucent surface, in the channel `channel`
+     * @param translucent the translucent layer's colour, whose water surfaces the pass draws itself, or
+     *     null where the layer is not a target of its own
      */
-    public static void draw(RenderTarget main, GpuTextureView surface, int channel, CameraRenderState camera) {
+    public static void draw(RenderTarget main, GpuTextureView surface, int channel, CameraRenderState camera,
+        @Nullable GpuTextureView translucent) {
         WaterFrame frame = WaterMedia.fromAbove();
         Minecraft client = Minecraft.getInstance();
-        if (frame == null || client.level == null) return;
+        if (frame == null || client.level == null || fog == null) return;
 
         int radius = client.options.getEffectiveRenderDistance();
         int width = (2 * radius + 1) * 16;
         BlockPos block = BlockPos.containing(camera.pos);
         GpuTextureView tops = WaterTops.around(client.level, block.getX() >> 4, block.getZ() >> 4, radius);
+
+        Camera view = Platform.mainCamera(client);
+        float partialTicks = client.getDeltaTracker().getGameTimeDeltaPartialTick(false);
+        float skyLevel = client.level.getBrightness(LightLayer.SKY, block) / 15f;
+        Vector3f toward = SurfaceLight.lightDirection(SurfaceShading.sunAngle());
+        // Bedrock's sun reaches no surface whose sky light is nothing; the camera's stands for it here.
+        Vector3f sun = skyLevel > 0 ? Platform.skyLight(view, partialTicks).mul((float) Math.PI) : new Vector3f();
+        Vector3f sky = Platform.skyColour(view, partialTicks);
 
         GpuDevice device = RenderSystem.getDevice();
         GpuTexture colour = main.getColorTexture();
@@ -125,16 +157,28 @@ public final class WaterSurfacePass {
                 .putFloat((float) (camera.pos.z - block.getZ())).putFloat(width);
             buffer.putFloat(Math.floorMod(block.getX(), width)).putFloat(Math.floorMod(block.getZ(), width))
                 .putFloat(client.level.getMinY()).putFloat(channel);
+            buffer.putFloat(toward.x).putFloat(toward.y).putFloat(toward.z).putFloat(skyLevel);
+            buffer.putFloat(sun.x).putFloat(sun.y).putFloat(sun.z).putFloat(translucent == null ? 0 : 1);
+            buffer.putFloat(sky.x).putFloat(sky.y).putFloat(sky.z).putFloat(0);
+            buffer.putFloat(fog.color.x).putFloat(fog.color.y).putFloat(fog.color.z).putFloat(fog.color.w);
+            buffer.putFloat(fog.environmentalStart).putFloat(fog.environmentalEnd).putFloat(fog.renderDistanceStart)
+                .putFloat(fog.renderDistanceEnd);
             encoder.writeToBuffer(uniforms.slice(), buffer.flip());
         }
         encoder.copyTextureToTexture(colour, copy, 0, 0, 0, 0, 0, screenWidth, screenHeight);
-        try (RenderPass pass = Platform.screenPass(encoder, () -> LABEL, main.getColorTextureView())) {
+        run(encoder, pipeline, main.getColorTextureView(), main, surface, tops);
+        if (translucent != null) run(encoder, clearing, translucent, main, surface, tops);
+    }
+
+    private static void run(CommandEncoder encoder, RenderPipeline drawn, GpuTextureView target, RenderTarget main,
+        GpuTextureView surface, GpuTextureView tops) {
+        try (RenderPass pass = Platform.screenPass(encoder, () -> LABEL, target)) {
             //? if >=26.4 {
-            /*pass.setPipeline(RenderSystem.getCompiledPipeline(pipeline, pass.activeSubpass()));
+            /*pass.setPipeline(RenderSystem.getCompiledPipeline(drawn, pass.activeSubpass()));
             *///?} elif >=26.3 {
-            /*pass.setPipeline(RenderSystem.getCompiledPipeline(pipeline));
+            /*pass.setPipeline(RenderSystem.getCompiledPipeline(drawn));
             *///?} else {
-            pass.setPipeline(pipeline);
+            pass.setPipeline(drawn);
             //?}
             pass.setUniform("WaterSurface", uniforms);
             var nearest = RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST);

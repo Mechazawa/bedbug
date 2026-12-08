@@ -29,6 +29,7 @@ public abstract class GameRendererWaterMixin {
     @ModifyArg(method = "renderLevel", at = @At(value = "INVOKE",
         target = "Lnet/minecraft/client/renderer/fog/FogRenderer;updateBuffer"))
     private FogData mcaddon$liftWaterFog(FogData fog) {
+        WaterSurfacePass.fogWith(fog);
         Minecraft client = Minecraft.getInstance();
         float reach = PlayerFog.renderDistanceBlocks();
         //? if >=26.2 {

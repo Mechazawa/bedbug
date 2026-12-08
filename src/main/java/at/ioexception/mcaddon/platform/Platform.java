@@ -3402,6 +3402,18 @@ public final class Platform {
         //?}
     }
 
+    /** Java's sky colour at the camera, sRGB. */
+    public static org.joml.Vector3f skyColour(net.minecraft.client.Camera camera, float partialTicks) {
+        net.minecraft.world.attribute.EnvironmentAttributeProbe probe = camera.attributeProbe();
+        //? if >=26.3 {
+        /*return new org.joml.Vector3f(probe.getValue(
+            net.minecraft.world.attribute.EnvironmentAttributes.SKY_COLOR, partialTicks));
+        *///?} else {
+        return net.minecraft.util.ARGB.vector3fFromRGB24(probe.getValue(
+            net.minecraft.world.attribute.EnvironmentAttributes.SKY_COLOR, partialTicks));
+        //?}
+    }
+
     /** The resource pack format this version reads, taken from the game rather than a table. */
     public static int resourcePackFormat() {
         //? if >=26 {

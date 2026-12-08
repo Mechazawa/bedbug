@@ -28,7 +28,8 @@ import net.minecraft.client.renderer.state.level.CameraRenderState;
  * graphics keep them apart.
  *
  * Up to 26.2 the pass is a frame pass of its own between the main pass and the transparency chain,
- * reading the translucent target's depth. On 26.3 it runs inside the main pass, once order
+ * reading the translucent target's depth and clearing the water surfaces it draws itself out of the
+ * translucent target's colour. On 26.3 it runs inside the main pass, once order
  * independent transparency has found the nearest translucent depth and before it composes the
  * layer over the main target. 26.4 draws the whole of that inside one render pass, where no other
  * pass can run, so this does nothing there.
@@ -55,10 +56,11 @@ public abstract class LevelRendererWaterMixin {
 
         FramePass pass = frame.addPass("mcaddon water surface");
         targets.main = pass.readsAndWrites(targets.main);
-        pass.reads(targets.translucent);
+        targets.translucent = pass.readsAndWrites(targets.translucent);
         ResourceHandle<RenderTarget> main = targets.main;
         ResourceHandle<RenderTarget> translucent = targets.translucent;
-        pass.executes(() -> WaterSurfacePass.draw(main.get(), translucent.get().getDepthTextureView(), 0, camera));
+        pass.executes(() -> WaterSurfacePass.draw(main.get(), translucent.get().getDepthTextureView(), 0, camera,
+            translucent.get().getColorTextureView()));
     }
     //?} elif <26.4 {
     /*@Shadow
@@ -71,7 +73,7 @@ public abstract class LevelRendererWaterMixin {
     private void mcaddon$seeUnderWaterSurfaces(CallbackInfo info) {
         if (WaterMedia.fromAbove() == null) return;
         WaterSurfacePass.draw(targets.main.get(), targets.depthBounds.get().getColorTextureView(), 2,
-            levelRenderState.cameraRenderState);
+            levelRenderState.cameraRenderState, null);
     }
     *///?}
 }

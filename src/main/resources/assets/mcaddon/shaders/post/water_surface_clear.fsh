@@ -1,0 +1,11 @@
+#version 330
+
+in vec2 texCoord;
+
+out vec4 fragColor;
+
+#define CLEAR_SURFACE
+
+#moj_import <mcaddon:water_optics.glsl>
+#moj_import <mcaddon:sky_reflection.glsl>
+#moj_import <mcaddon:water_surface.glsl>
