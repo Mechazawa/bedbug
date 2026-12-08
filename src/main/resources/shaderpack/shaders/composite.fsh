@@ -57,7 +57,12 @@ in vec2 texcoord;
 layout(location = 0) out vec4 colour;
 
 const float PI = 3.14159265;
-const int AIR_STEPS = 32;
+// Bedrock's volume: 96 slices of view depth from 0.025 to 250 blocks spaced by exp(4t), the ultra
+// settings of its renderer's volumetric_fog_configuration. A pixel past the centre of the last slice
+// sees the air to there, as Volumetric.Volume.REACH.
+const int AIR_SLICES = 96;
+const float AIR_NEAR = 0.025;
+const float AIR_FAR = 250.0;
 
 float linearFog(float distance, float start, float end) {
     return clamp((distance - start) / max(end - start, 1e-4), 0.0, 1.0);
@@ -72,6 +77,10 @@ float airShare(vec4 density, float height) {
 float henyeyGreenstein(float g, float cosine) {
     float denominator = 1.0 + g * g - 2.0 * g * cosine;
     return (1.0 - g * g) / (4.0 * PI * denominator * sqrt(denominator));
+}
+
+float sliceDepth(float t) {
+    return AIR_NEAR + (AIR_FAR - AIR_NEAR) * (exp(4.0 * t) - 1.0) / (exp(4.0) - 1.0);
 }
 
 // A four by four ordered offset, so the steps of neighbouring pixels interleave.
@@ -208,17 +217,23 @@ void main() {
     vec3 albedo = airAlbedo();
     vec3 ambient = airAmbient();
     float extinction = airExtinction() * density.x;
-    float stepLength = distance / float(AIR_STEPS);
+    float viewDepth = -viewPositionAt(texcoord, depth).z;
+    float alongRay = distance / max(viewDepth, 1e-4);
+    float end = min(viewDepth, sliceDepth((float(AIR_SLICES) - 0.5) / float(AIR_SLICES)));
     float offset = stepOffset(gl_FragCoord.xy);
 
     float transmittance = 1.0;
     vec3 scattered = vec3(0.0);
-    for (int i = 0; i < AIR_STEPS; i++) {
-        vec3 point = direction * ((float(i) + offset) * stepLength);
+    float from = 0.0;
+    for (int k = 0; k < AIR_SLICES && from < end; k++) {
+        float to = min(sliceDepth((float(k) + 0.5) / float(AIR_SLICES)), end);
+        float stepLength = (to - from) * alongRay;
+        vec3 point = direction * (mix(from, to, offset) * alongRay);
         float stepTransmittance = exp(-extinction * airShare(density, cameraPosition.y + point.y) * stepLength);
         float seen = shafts ? airVisibility(point) : 1.0;
         scattered += transmittance * albedo * (directional * seen + ambient) * (1.0 - stepTransmittance);
         transmittance *= stepTransmittance;
+        from = to;
     }
     colour.rgb = colour.rgb * transmittance + scattered;
 }

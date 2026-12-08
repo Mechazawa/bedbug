@@ -5425,7 +5425,12 @@ and `DeferredShading` shaders and Mojang's volumetric fog page:
   every point of a ray, so a pixel is `colour * T + albedo * (phase * directional + ambient) * (1 - T)`,
   `T` being `exp(-extinction * the density summed along the ray)`, and the density sum along a
   straight ray through the ramp is worked out exactly. This is what Bedrock's froxel march converges
-  to, without its depth slices. The sky is left alone, as Bedrock's deferred pass shades geometry only.
+  to, without its depth slices. The ray ends where Bedrock's volume does: its 96 slices run from
+  0.025 to 250 blocks of view depth (`near_plane`, `far_plane` and `depth_slices` of its renderer's
+  `volumetric_fog_configuration.pc.ultra.json`), and a pixel past the centre of the last slice reads
+  that slice, so the air reaches 244.75 blocks along the view axis (`Volumetric.Volume.REACH`).
+  `VolumetricTest.theAirEndsAtTheLastDepthSliceOfBedrocksVolume` holds it. The sky is left alone, as
+  Bedrock's deferred pass shades geometry only.
 - **The light is Java's.** The directional light is the sun, or the moon while the sun is below the
   horizon, placed as `SkyRenderer` places it from `SUN_ANGLE` and `MOON_ANGLE`, at a radiance of pi
   times Java's sky light colour and factor: a white surface facing it is then lit to the sky light's
@@ -5443,8 +5448,9 @@ and `DeferredShading` shaders and Mojang's volumetric fog page:
 - **The arithmetic runs on Java's frame values**, the way Java mixes its own fog, with no linear light
   or tone mapping around it.
 - **No light shafts.** Bedrock multiplies the directional term by a cascaded shadow volume. Java has
-  no shadow map of the sun, so every part of the fog is lit; the docs say so. Point lights do not
-  scatter in the fog either.
+  no shadow map of the sun, so every part of the fog is lit; the docs say so. Bedrock also scatters
+  its clustered point lights in the volume when point light volumetrics are on
+  (`light_clustering.json`, `PopulateVolume`); Bedbug draws no point lights, so none scatter here.
 
 ## Vibrant Visuals: PBR
 
@@ -5577,12 +5583,18 @@ Decided where Mojang publishes nothing, read against `DeferredShading`, `Populat
   (`shadow_water` draws nothing). The light is Iris's `shadowLightPosition`, which follows Java's
   `SUN_ANGLE`, so at a clock of 6000 it stands 12 degrees off the zenith; `sunPathRotation` is a
   constant of the pack and stays 0, so a lighting file's `orbital_offset_degrees` is not followed.
-- **The volumetric air** is marched in 32 steps along each pixel's ray to its surface, the steps of
-  neighbouring pixels offset by a four by four order, where Bedrock fills 96 exponential slices of 8
-  by 8 pixel cells. Each step applies `exp(-extinction ds)` and adds
+- **The volumetric air** is marched along each pixel's ray through Bedrock's depth slices: 96 of
+  them from 0.025 to 250 blocks of view depth spaced by `exp(4t)`, a step running from one slice
+  centre to the next and the last ending at the surface or at the centre of the last slice
+  (`volumetric_fog_configuration.pc.ultra.json`, `VolumeScattering`). Bedrock keeps the slices per 8
+  by 8 pixel cell and jitters each cell's shadow sample over frames; here each pixel marches its own,
+  the sample of each step placed by a four by four order so neighbouring pixels interleave. Each
+  step applies `exp(-extinction ds)` and adds
   `albedo (directional phase visibility + ambient) (1 - exp(-extinction ds))`, the terms
   `VolumetricFogPass` closes in one integral. The visibility is one shadow compare with Sun Shadows
-  on and 1 with it off, so light shafts need both options. The directional radiance and the ambient
+  on and 1 with it off, so light shafts need both options. Bedrock gathers up to nine by nine
+  compares per cell and floors the clouds' shadow at 0.6, which a march per pixel cannot afford, and
+  Java's clouds are not in the shadow map. The directional radiance and the ambient
   light come from the state image (slots 10 and 38), so both passes light the air alike. The sky is
   left alone, as in the Java pass.
 - **PBR** reads Iris's `normals` and `specular` samplers, which Iris fills from Bedbug's `_n` and `_s`
