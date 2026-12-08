@@ -128,7 +128,6 @@ public final class PackSettingsClientGameTest implements FabricClientGameTest {
         Assert.that(registered, "Expected the test add-on's own icon registered as a texture, and found " + row.icon());
         Assert.that(context.computeOnClient(client -> widget(Platform.currentScreen(), "Settings").active),
             "Expected the add-on with settings to have its settings button on.");
-        context.takeScreenshot("addons-screen");
     }
 
     private static void expandedRow(ClientGameTestContext context) {
@@ -147,7 +146,6 @@ public final class PackSettingsClientGameTest implements FabricClientGameTest {
                 && listed.contains("  Module: script 1.0.0")
                 && text.contains("Textures, models and the controllers drawing them."),
             "Expected the open row to list the author, both packs and their modules, and found " + listed);
-        context.takeScreenshot("addons-screen-open");
 
         clickRow(context);
         Worlds.waitForClient(context, client -> !addonRow().expanded(), PATIENCE,
