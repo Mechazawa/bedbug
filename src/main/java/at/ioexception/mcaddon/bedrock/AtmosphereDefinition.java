@@ -7,6 +7,7 @@ import at.ioexception.mcaddon.util.Json;
 import com.google.gson.JsonObject;
 
 import java.io.IOException;
+import java.nio.ByteBuffer;
 import java.nio.file.Path;
 import java.util.Collections;
 import java.util.LinkedHashMap;
@@ -20,7 +21,7 @@ import java.util.Set;
  * The conversion writes the two colours into the overworld's timeline, the zenith as `SKY_COLOR` and
  * the horizon as the band Java paints around the sun, because the horizon itself is the fog colour in
  * Java and that is what a pack's own `fogs/` files state. From 26 the client can draw the sky from
- * the whole scattering model instead ({@link #scatter}), which is the Vibrant Visuals sky scattering
+ * the whole scattering model instead ({@link #at}), which is the Vibrant Visuals sky scattering
  * option.
  *
  * The scattering is Bedrock's deferred shading sky term: a rayleigh term over the zenith colour
@@ -158,55 +159,131 @@ public record AtmosphereDefinition(String identifier, Keyframes zenithColour,
     }
 
     /**
-     * The light Bedrock's sky scatters toward the eye from one direction, in Bedrock's own units.
+     * The sky at one moment of Java's day, lit by these two lights, in Bedrock's own units.
      *
      * @param ticks the moment of Java's day the curves are read at
-     * @param view the direction looked in, of length one
      */
-    public Scattered scatter(int ticks, float[] view, LightingDefinition.Orbital sun,
-        LightingDefinition.Orbital moon) {
+    public Sky at(int ticks, LightingDefinition.Orbital sun, LightingDefinition.Orbital moon) {
         float[] values = scalars(ticks);
-        float min = values[0];
-        float start = values[1];
-        float mieStart = values[2];
-        float max = values[3];
-        float[] zenith = linear(zenithColour != null ? zenithColour : horizonColour, ticks);
-        float[] horizon = linear(horizonColour != null ? horizonColour : zenithColour, ticks);
-
-        float rayleighHeight = cube(1 - smoothstep(min - max, start, view[1]));
-        float mieHeight = cube(1 - smoothstep(min - max, mieStart - max, view[1]));
-        float sunCosine = sun.towards(view);
-        float moonCosine = moon.towards(view);
-        float phase = sun.intensity() * 0.75f * (1 + sunCosine * sunCosine)
-            + moon.intensity() * 0.75f * (1 + moonCosine * moonCosine);
-        float rayleighScale = values[4] * INVERSE_FOUR_PI * phase;
-        float sunLobe = lobe(sunCosine, values[7]) * sun.intensity() * values[5];
-        float moonLobe = lobe(moonCosine, values[7]) * moon.intensity() * values[6];
-
-        float[] rayleigh = new float[3];
-        float[] mie = new float[3];
-        for (int channel = 0; channel < 3; channel++) {
-            rayleigh[channel] = (zenith[channel] + (horizon[channel] - zenith[channel]) * rayleighHeight)
-                * rayleighScale;
-            mie[channel] = horizon[channel] * mieHeight * INVERSE_FOUR_PI
-                * (sun.colour()[channel] * sunLobe + moon.colour()[channel] * moonLobe);
-        }
-        return new Scattered(rayleigh, mie);
+        return new Sky(linear(zenithColour != null ? zenithColour : horizonColour, ticks),
+            linear(horizonColour != null ? horizonColour : zenithColour, ticks),
+            new float[] {values[0], values[1], values[2], values[3]},
+            new float[] {values[4], values[5], values[6], values[7]}, sun, moon);
     }
 
     /**
-     * What one unit of Bedrock's scattered light is worth on Java's screen at one moment.
-     *
-     * Bedrock exposes its frame by the frame's average luminance, averaged in log space, which Java's
-     * frame has no pass for. The sky's own log average across {@link #AVERAGED} stands for it, shown at
-     * {@link #SHOWN_AVERAGE} and taken as no less than {@link #LEAST_AVERAGE}.
+     * Bedrock's sky term at one moment: the two colours in linear light, the blend stops `min`,
+     * `start`, `mie_start` and `max`, the rayleigh, sun mie, moon mie and glare shape terms, and the
+     * two lights. Bedrock blends these settings between biomes and draws the term in every direction
+     * the frame looks, which `sky_scattering.glsl` does on the client with the same arithmetic.
      */
-    public float exposure(int ticks, LightingDefinition.Orbital sun, LightingDefinition.Orbital moon) {
-        double logs = 0;
-        for (float[] view : AVERAGED) {
-            logs += Math.log(Math.max(luminance(scatter(ticks, view, sun, moon).total()), Float.MIN_NORMAL));
+    public record Sky(float[] zenith, float[] horizon, float[] stops, float[] terms,
+        LightingDefinition.Orbital sun, LightingDefinition.Orbital moon) {
+
+        /** The light the sky scatters toward the eye from one direction of length one. */
+        public Scattered scatter(float[] view) {
+            float min = stops[0];
+            float max = stops[3];
+            float rayleighHeight = cube(1 - smoothstep(min - max, stops[1], view[1]));
+            float mieHeight = cube(1 - smoothstep(min - max, stops[2] - max, view[1]));
+            float sunCosine = sun.towards(view);
+            float moonCosine = moon.towards(view);
+            float phase = sun.intensity() * 0.75f * (1 + sunCosine * sunCosine)
+                + moon.intensity() * 0.75f * (1 + moonCosine * moonCosine);
+            float rayleighScale = terms[0] * INVERSE_FOUR_PI * phase;
+            float sunLobe = lobe(sunCosine, terms[3]) * sun.intensity() * terms[1];
+            float moonLobe = lobe(moonCosine, terms[3]) * moon.intensity() * terms[2];
+
+            float[] rayleigh = new float[3];
+            float[] mie = new float[3];
+            for (int channel = 0; channel < 3; channel++) {
+                rayleigh[channel] = (zenith[channel] + (horizon[channel] - zenith[channel]) * rayleighHeight)
+                    * rayleighScale;
+                mie[channel] = horizon[channel] * mieHeight * INVERSE_FOUR_PI
+                    * (sun.colour()[channel] * sunLobe + moon.colour()[channel] * moonLobe);
+            }
+            return new Scattered(rayleigh, mie);
         }
-        return SHOWN_AVERAGE / Math.max((float) Math.exp(logs / AVERAGED.length), LEAST_AVERAGE);
+
+        /**
+         * What one unit of this sky's light is worth on Java's screen.
+         *
+         * Bedrock exposes its frame by the frame's average luminance, averaged in log space, which
+         * Java's frame has no pass for. The sky's own log average across {@link #AVERAGED} stands for
+         * it, shown at {@link #SHOWN_AVERAGE} and taken as no less than {@link #LEAST_AVERAGE}.
+         */
+        public float exposure() {
+            double logs = 0;
+            for (float[] view : AVERAGED) {
+                logs += Math.log(Math.max(luminance(scatter(view).total()), Float.MIN_NORMAL));
+            }
+            return SHOWN_AVERAGE / Math.max((float) Math.exp(logs / AVERAGED.length), LEAST_AVERAGE);
+        }
+
+        /** The uniform block `sky_scattering.glsl` declares, with the exposure and the share drawn. */
+        public ByteBuffer write(ByteBuffer buffer, float exposure, float drawn) {
+            row(buffer, zenith, exposure);
+            row(buffer, horizon, drawn);
+            buffer.putFloat(stops[0]).putFloat(stops[1]).putFloat(stops[2]).putFloat(stops[3]);
+            buffer.putFloat(terms[0]).putFloat(terms[1]).putFloat(terms[2]).putFloat(terms[3]);
+            row(buffer, sun.direction(), sun.intensity());
+            row(buffer, sun.colour(), 0);
+            row(buffer, moon.direction(), moon.intensity());
+            row(buffer, moon.colour(), 0);
+            return buffer;
+        }
+
+        private static void row(ByteBuffer buffer, float[] value, float fourth) {
+            buffer.putFloat(value[0]).putFloat(value[1]).putFloat(value[2]).putFloat(fourth);
+        }
+
+        /** Sums skies by weight, the way Bedrock blends the settings of the biomes around the camera. */
+        public static final class Blend {
+            private final float[] zenith = new float[3];
+            private final float[] horizon = new float[3];
+            private final float[] stops = new float[4];
+            private final float[] terms = new float[4];
+            private final float[][] lights = new float[6][3];
+            private final float[] intensities = new float[2];
+            private float total;
+
+            public void add(Sky sky, float weight) {
+                total += weight;
+                for (int index = 0; index < 4; index++) {
+                    if (index < 3) {
+                        zenith[index] += sky.zenith[index] * weight;
+                        horizon[index] += sky.horizon[index] * weight;
+                        lights[0][index] += sky.sun.direction()[index] * weight;
+                        lights[1][index] += sky.sun.colour()[index] * weight;
+                        lights[2][index] += sky.moon.direction()[index] * weight;
+                        lights[3][index] += sky.moon.colour()[index] * weight;
+                    }
+                    stops[index] += sky.stops[index] * weight;
+                    terms[index] += sky.terms[index] * weight;
+                }
+                intensities[0] += sky.sun.intensity() * weight;
+                intensities[1] += sky.moon.intensity() * weight;
+            }
+
+            /** The blend, or nothing where no sky was added. */
+            public Sky result() {
+                if (total <= 0) return null;
+                return new Sky(divided(zenith), divided(horizon), divided(stops), divided(terms),
+                    new LightingDefinition.Orbital(unit(lights[0]), divided(lights[1]), intensities[0] / total),
+                    new LightingDefinition.Orbital(unit(lights[2]), divided(lights[3]), intensities[1] / total));
+            }
+
+            private float[] divided(float[] sum) {
+                float[] mean = new float[sum.length];
+                for (int index = 0; index < sum.length; index++) mean[index] = sum[index] / total;
+                return mean;
+            }
+
+            private static float[] unit(float[] sum) {
+                float length = (float) Math.sqrt(sum[0] * sum[0] + sum[1] * sum[1] + sum[2] * sum[2]);
+                return length <= 0 ? sum : new float[] {sum[0] / length, sum[1] / length, sum[2] / length};
+            }
+        }
     }
 
     /**

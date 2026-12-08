@@ -47,8 +47,8 @@ class SkyScatteringTest {
         AtmosphereDefinition atmosphere = atmosphere(0, 0);
         LightingDefinition dim = lighting(8);
         LightingDefinition.Orbital sun = dim.sun(0, 0);
-        float[] shown = AtmosphereDefinition.displayed(atmosphere.scatter(0, UP, sun, dim.moon(0, 0)).total(),
-            atmosphere.exposure(0, sun, dim.moon(0, 0)));
+        AtmosphereDefinition.Sky sky = atmosphere.at(0, sun, dim.moon(0, 0));
+        float[] shown = AtmosphereDefinition.displayed(sky.scatter(UP).total(), sky.exposure());
 
         assertColour(new float[] {107.71f, 169.81f, 249.29f}, shown);
     }
@@ -58,7 +58,7 @@ class SkyScatteringTest {
     void aSkyLitByAlmostNothingStaysDark() {
         LightingDefinition night = lighting(0.01f);
 
-        assertEquals(0.32f, atmosphere(0, 0).exposure(0, night.sun(0, 0), night.moon(0, 0)), 1e-6f);
+        assertEquals(0.32f, atmosphere(0, 0).at(0, night.sun(0, 0), night.moon(0, 0)).exposure(), 1e-6f);
     }
 
     /** Light brighter than the screen shows is scaled down whole, so an orange glow stays orange. */
@@ -101,11 +101,30 @@ class SkyScatteringTest {
     void theMieLobeBrightensTheHorizonBelowTheSun() {
         AtmosphereDefinition atmosphere = atmosphere(0.7f, 0);
         LightingDefinition.Orbital sun = LIGHTING.sun(0, (float) Math.toRadians(-90));
-        AtmosphereDefinition.Scattered scattered = atmosphere.scatter(0, EAST, sun, LIGHTING.moon(0, 0));
+        AtmosphereDefinition.Sky sky = atmosphere.at(0, sun, LIGHTING.moon(0, 0));
+        AtmosphereDefinition.Scattered scattered = sky.scatter(EAST);
 
         assertColour(new float[] {165.91f, 191.54f, 231.39f},
-            AtmosphereDefinition.displayed(scattered.total(), atmosphere.exposure(0, sun, LIGHTING.moon(0, 0))));
+            AtmosphereDefinition.displayed(scattered.total(), sky.exposure()));
         assertEquals(0.28766f, scattered.mieShare(), 1e-4f);
+    }
+
+    /**
+     * Halfway between two biomes the sky takes half of each setting, as Bedrock blends a biome's
+     * settings by where the camera stands, and the sun's way stays of length one.
+     */
+    @Test
+    void halfwayBetweenTwoSkiesIsHalfOfEachSetting() {
+        AtmosphereDefinition.Sky.Blend blend = new AtmosphereDefinition.Sky.Blend();
+        blend.add(atmosphere(0, 0).at(0, LIGHTING.sun(0, 0), LIGHTING.moon(0, 0)), 1);
+        blend.add(atmosphere(0.7f, 0).at(0, LIGHTING.sun(0, (float) Math.toRadians(-90)), LIGHTING.moon(0, 0)), 1);
+        AtmosphereDefinition.Sky halfway = blend.result();
+
+        assertEquals(0.35f, halfway.terms()[1], 1e-6f);
+        assertEquals(8, halfway.terms()[0], 1e-6f);
+        assertEquals((float) Math.sqrt(0.5), halfway.sun().direction()[0], 1e-6f);
+        assertEquals((float) Math.sqrt(0.5), halfway.sun().direction()[1], 1e-6f);
+        assertEquals(80, halfway.sun().intensity(), 1e-6f);
     }
 
     /** A sun at -90 degrees stands on the eastern horizon, where Java draws it. */
@@ -128,8 +147,8 @@ class SkyScatteringTest {
     private static float[] shown(AtmosphereDefinition atmosphere, float[] view, float sunAngle) {
         LightingDefinition.Orbital sun = LIGHTING.sun(0, sunAngle);
         LightingDefinition.Orbital moon = LIGHTING.moon(0, 0);
-        return AtmosphereDefinition.displayed(atmosphere.scatter(0, view, sun, moon).total(),
-            atmosphere.exposure(0, sun, moon));
+        AtmosphereDefinition.Sky sky = atmosphere.at(0, sun, moon);
+        return AtmosphereDefinition.displayed(sky.scatter(view).total(), sky.exposure());
     }
 
     private static LightingDefinition lighting(float lux) {

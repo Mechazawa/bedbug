@@ -114,6 +114,8 @@
     "LevelRendererWaterMixin",
     "ClientLevelWaterMixin",
     "GameRendererVolumetricFogMixin",
+    "GameRendererSkyMixin",
+    "SkyRendererScatteringMixin",
     "HudMixin",
     "HudTextMixin",
     "LocatorBarPictureMixin",

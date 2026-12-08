@@ -3147,6 +3147,14 @@ public final class Platform {
     }
 
     /** Which way the player is looking, the turn a name tag is drawn at to face them. */
+    public static net.minecraft.client.Camera mainCamera(net.minecraft.client.Minecraft client) {
+        //? if >=26.2 {
+        return client.gameRenderer.mainCamera();
+        //?} else {
+        /*return client.gameRenderer.getMainCamera();
+        *///?}
+    }
+
     public static org.joml.Quaternionf cameraRotation() {
         //? if >=26.2 {
         return net.minecraft.client.Minecraft.getInstance().gameRenderer.mainCamera().rotation();
@@ -3190,6 +3198,12 @@ public final class Platform {
      ^/
     public static com.mojang.blaze3d.pipeline.RenderPipeline screenPipeline(Identifier location,
         Identifier fragmentShader, String uniformBlock, String... samplers) {
+        return screenPipeline(location, fragmentShader, false, uniformBlock, samplers);
+    }
+
+    /^* The same pipeline, blending what it draws over the target by its alpha where `blended`. ^/
+    public static com.mojang.blaze3d.pipeline.RenderPipeline screenPipeline(Identifier location,
+        Identifier fragmentShader, boolean blended, String uniformBlock, String... samplers) {
         var layout = com.mojang.renderpearl.api.pipeline.BindGroupLayout.builder();
         for (String sampler : samplers) {
             layout.withUniform(sampler, com.mojang.renderpearl.api.pipeline.UniformType.COMBINED_IMAGE_SAMPLER);
@@ -3202,7 +3216,10 @@ public final class Platform {
             .withBindGroupLayout(layout.build())
             .withDepthStencilState(java.util.Optional.empty())
             .withCull(false)
-            .withColorTargetState(com.mojang.renderpearl.api.pipeline.ColorTargetState.DEFAULT)
+            .withColorTargetState(blended
+                ? new com.mojang.renderpearl.api.pipeline.ColorTargetState(
+                    com.mojang.renderpearl.api.pipeline.BlendFunction.TRANSLUCENT)
+                : com.mojang.renderpearl.api.pipeline.ColorTargetState.DEFAULT)
             .withPrimitiveTopology(com.mojang.renderpearl.api.pipeline.PrimitiveTopology.TRIANGLES)
             .build();
     }
@@ -3225,6 +3242,12 @@ public final class Platform {
      ^/
     public static com.mojang.renderpearl.api.pipeline.RenderPipeline screenPipeline(Identifier location,
         Identifier fragmentShader, String uniformBlock, String... samplers) {
+        return screenPipeline(location, fragmentShader, false, uniformBlock, samplers);
+    }
+
+    /^* The same pipeline, blending what it draws over the target by its alpha where `blended`. ^/
+    public static com.mojang.renderpearl.api.pipeline.RenderPipeline screenPipeline(Identifier location,
+        Identifier fragmentShader, boolean blended, String uniformBlock, String... samplers) {
         var layout = com.mojang.renderpearl.api.pipeline.BindGroupLayout.builder();
         for (String sampler : samplers) {
             layout.withUniform(sampler, com.mojang.renderpearl.api.pipeline.UniformType.COMBINED_IMAGE_SAMPLER);
@@ -3237,7 +3260,10 @@ public final class Platform {
             .withBindGroupLayout(layout.build())
             .withDepthStencilState(java.util.Optional.empty())
             .withCull(false)
-            .withColorTargetState(com.mojang.renderpearl.api.pipeline.ColorTargetState.DEFAULT)
+            .withColorTargetState(blended
+                ? new com.mojang.renderpearl.api.pipeline.ColorTargetState(
+                    com.mojang.renderpearl.api.pipeline.BlendFunction.TRANSLUCENT)
+                : com.mojang.renderpearl.api.pipeline.ColorTargetState.DEFAULT)
             .withPrimitiveTopology(com.mojang.renderpearl.api.pipeline.PrimitiveTopology.TRIANGLES)
             .build();
     }
@@ -3258,6 +3284,12 @@ public final class Platform {
      */
     public static com.mojang.blaze3d.pipeline.RenderPipeline screenPipeline(Identifier location,
         Identifier fragmentShader, String uniformBlock, String... samplers) {
+        return screenPipeline(location, fragmentShader, false, uniformBlock, samplers);
+    }
+
+    /** The same pipeline, blending what it draws over the target by its alpha where `blended`. */
+    public static com.mojang.blaze3d.pipeline.RenderPipeline screenPipeline(Identifier location,
+        Identifier fragmentShader, boolean blended, String uniformBlock, String... samplers) {
         var layout = com.mojang.blaze3d.pipeline.BindGroupLayout.builder();
         for (String sampler : samplers) {
             layout.withSampler(sampler);
@@ -3270,6 +3302,10 @@ public final class Platform {
             .withBindGroupLayout(layout.build())
             .withDepthStencilState(java.util.Optional.empty())
             .withCull(false)
+            .withColorTargetState(blended
+                ? new com.mojang.blaze3d.pipeline.ColorTargetState(
+                    com.mojang.blaze3d.pipeline.BlendFunction.TRANSLUCENT)
+                : com.mojang.blaze3d.pipeline.ColorTargetState.DEFAULT)
             .withPrimitiveTopology(com.mojang.blaze3d.PrimitiveTopology.TRIANGLES)
             .build();
     }
@@ -3285,6 +3321,12 @@ public final class Platform {
     //?} elif >=26 {
     /*public static com.mojang.blaze3d.pipeline.RenderPipeline screenPipeline(Identifier location,
         Identifier fragmentShader, String uniformBlock, String... samplers) {
+        return screenPipeline(location, fragmentShader, false, uniformBlock, samplers);
+    }
+
+    /^* The same pipeline, blending what it draws over the target by its alpha where `blended`. ^/
+    public static com.mojang.blaze3d.pipeline.RenderPipeline screenPipeline(Identifier location,
+        Identifier fragmentShader, boolean blended, String uniformBlock, String... samplers) {
         var builder = com.mojang.blaze3d.pipeline.RenderPipeline.builder()
             .withLocation(location)
             .withVertexShader(Identifier.withDefaultNamespace("core/screenquad"))
@@ -3296,6 +3338,10 @@ public final class Platform {
             .withUniform(uniformBlock, com.mojang.blaze3d.shaders.UniformType.UNIFORM_BUFFER)
             .withDepthStencilState(java.util.Optional.empty())
             .withCull(false)
+            .withColorTargetState(blended
+                ? new com.mojang.blaze3d.pipeline.ColorTargetState(
+                    com.mojang.blaze3d.pipeline.BlendFunction.TRANSLUCENT)
+                : com.mojang.blaze3d.pipeline.ColorTargetState.DEFAULT)
             .withVertexFormat(com.mojang.blaze3d.vertex.DefaultVertexFormat.EMPTY,
                 com.mojang.blaze3d.vertex.VertexFormat.Mode.TRIANGLES)
             .build();

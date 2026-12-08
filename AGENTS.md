@@ -5226,10 +5226,19 @@ Decided where Mojang publishes nothing, or where Java has no counterpart:
 ## Vibrant Visuals: sky scattering
 
 `client/render/SkyScattering` draws Java's sky from Bedrock's sky scattering while the player has
-`VibrantVisuals.SKY_SCATTERING` on. `EnvironmentAttributeProbeMixin` hands it `SKY_COLOR`,
-`FOG_COLOR` and `SUNRISE_SUNSET_COLOR` as the client's attribute probe (the camera's, the only one
-there is) gives them out, so the server's timelines stay as they are and the option off changes
-nothing. The arithmetic is `AtmosphereDefinition.scatter`, Bedrock's deferred shading sky term
+`VibrantVisuals.SKY_SCATTERING` on. `client/render/SkyPass` draws the term in every direction the
+frame looks, one screen triangle through `shaders/include/sky_scattering.glsl`, laid over the sky
+disc as soon as Java has drawn it (`SkyRendererScatteringMixin`: at the tail of `renderSkyDisc`, and
+from 26.3 into the sky's own render pass, its uniforms written before that pass opens) and before
+the sun, moon and stars. `GameRendererSkyMixin` hands it the frame's projection and view rotation.
+Java's disc is one colour fogged toward one fog colour, which put the fog colour over the whole low
+sky and could draw no glow around the sun; Bedrock's deferred pass works the term out per pixel
+(`DoDeferredShading`, the sky's pixels at depth 1 take the fog term in full). A shader pack draws its
+own sky, so the pass draws nothing under one. `EnvironmentAttributeProbeMixin` also hands
+`SkyScattering` `SKY_COLOR`, `FOG_COLOR` and `SUNRISE_SUNSET_COLOR` as the client's attribute probe
+(the camera's, the only one there is) gives them out, so the server's timelines stay as they are and
+the option off changes nothing. The arithmetic is `AtmosphereDefinition.Sky.scatter`, Bedrock's
+deferred shading sky term
 (`DoDeferredShading.Fragment.glsl` in veka0/mcbe-shader-codebase): the shader's `FogSkyBlend` is
 `horizon_blend_stops` in the order Mojang's doc module lists it (`min`, `start`, `mie_start`,
 `max`), `AtmosphericScattering` is rayleigh, sun mie, moon mie and glare shape, and `SunColor` and
@@ -5244,9 +5253,12 @@ works three directions through by hand. Decided where nothing is published:
   `LuminanceHistogram` material averages the frame's log luminance (`BuildHistogram`,
   `CalculateAverage`) and `ColorPostProcessing` multiplies the frame by `0.18 / average` times a
   compensation before it tone maps. Java's frame has no such pass, so the stand-in is the sky's own
-  log average luminance straight up and at the four horizons (`AtmosphereDefinition.exposure`, per
-  collection at each moment). Mojang publishes neither the compensation mode nor its value nor the
-  average's clamps (`ExposureCompensation`, `LuminanceMinMaxAndWhitePointAndMinWhitePoint`), so: the
+  log average luminance straight up and at the four horizons (`AtmosphereDefinition.Sky.exposure`,
+  of the blended settings at each moment). The game's own renderer files (`tone_mapping.json` and
+  `average_luminance.json`, read for the 1.26.23 renderer) state a constant compensation of 0, an
+  average taken over the brightest fifth of the frame's log luminance histogram and luminance bounds
+  of -3 and 4, likely in log2 (0.125 to 16); none of them states the units, and Java's frame has no
+  histogram, so the stand-in stays: the
   average is shown at a linear luminance of 0.32, which is where Bedrock's own noon sky stands on
   screen in its Vibrant Visuals screenshots (0.33 to 0.34 over the sky of a noon frame), and an
   average under 1 is taken as 1, so a sky lit by less (Mojang's sun sets through 1 lux and its moon
@@ -5259,21 +5271,27 @@ works three directions through by hand. Decided where nothing is published:
   colour grading option tone maps the frame afterwards. The saturation of Bedrock's noon blue comes
   from its grade (contrast 1.15, saturation 1.05 and the `generic` tone mapper), which this option
   leaves to the colour grading option. File colours are read as sRGB and scattered in linear light.
-- **Which directions:** `SKY_COLOR` is straight up. `FOG_COLOR` is the mean of the horizon to the
-  north and the south, the directions the sun's orbit is furthest from. `SUNRISE_SUNSET_COLOR` is
-  the horizon below the sun along Java's east-west line, at an alpha of the mie lobe's share of its
-  luminance, which is how much Java lays it over the fog toward the sun and how tall it paints the
-  band. With no mie term there is no band.
+- **Which directions:** `SKY_COLOR` is straight up. `FOG_COLOR` is the horizon the camera faces
+  (south when it looks straight up or down), the colour Bedrock's distance fog takes in the middle of
+  the frame; the Iris pack fogs with it too. `SUNRISE_SUNSET_COLOR` is the horizon below the sun
+  along Java's east-west line, at an alpha of the mie lobe's share of its luminance. While `SkyPass`
+  draws, that alpha is nothing, since the pass draws the glow and Java's band would lay it a second
+  time; under a shader pack Java's band stands for the glow. With no mie term there is no band.
 - **Defaults** for a field a file leaves out (`AtmosphereDefinition.DEFAULTS`): stops 0, 0.5, 0.75
   and 0.25, rayleigh 10, both mie strengths and the glare shape 0. A collection with neither colour
   is not drawn; one with a single colour uses it for both.
 - **Per biome:** a biome takes the collections its client biome names (`atmosphere_identifier`,
   `lighting_identifier`), else `minecraft:default_atmospherics` and `minecraft:default_lighting`. A
   biome whose atmospherics no pack ships keeps Java's colours, and one whose lighting no pack ships
-  takes the whole-world lighting, else the fallback sun. The colours are blended over
-  `ColourGrading.weigh`'s lattice around the camera.
+  takes the whole-world lighting, else the fallback sun. The settings themselves are blended over
+  `ColourGrading.weigh`'s lattice around the camera (`AtmosphereDefinition.Sky.Blend`: colours,
+  stops, terms, light colours and illuminances by weight, light directions by weight and then
+  scaled to length one), as Microsoft Learn's biome customization page says Bedrock blends its
+  atmospherics and lighting by the viewer's place, and the exposure is worked out from the blend.
 - **Rain** fades the colours back to Java's own by the rain level, as Bedrock draws its classic sky
-  in weather. Lightning's sky flash rides on Java's colour, so it shows in that share.
+  in weather, and `SkyPass` is laid over Java's disc at the share left: the share of the blend a
+  collection paints, times one less the rain level. Lightning's sky flash rides on Java's colour,
+  so it shows in that share.
 - **Only a dimension with Java's overworld skybox** is painted. Bedrock's underground fog colour,
   its `AtmosphericScatteringToggles` and the Nether and End atmospherics are not drawn.
 - `pow(0, 0)` in the glare is taken as 1 (a glare shape of 0 is the sphere the wiki describes), and
@@ -5281,9 +5299,12 @@ works three directions through by hand. Decided where nothing is published:
   what the wiki describes for a `start` or `mie_start` under `min`.
 
 `SkyScatteringClientGameTest` reads the probe's colours back at noon in plains and in `tp:glade`, the
-noon zenith's brightness and a low sun's zenith and glow at 11000 against Bedrock's, and
-the sky overhead off the frame in the morning with the option on and off (the disc is fogged toward
-the frame's fog colour by 16 blocks over the sky's fog end, as `sky.fsh` does).
+noon zenith's brightness and a low sun's zenith and glow at 11000 against Bedrock's, and the sky
+overhead off the frame in the morning with the option on and off (off, the disc is fogged toward the
+frame's fog colour by 16 blocks over the sky's fog end, as `sky.fsh` does). It reads the frame twelve
+degrees over the northern horizon at noon and two degrees up toward and away from the sun at 11000
+and asks each pixel to be the scattering in that direction: Java's disc drew the low noon sky in the
+fog colour, (121, 154, 202) where the scattering paints (82, 125, 182).
 
 ## Vibrant Visuals: volumetric fog
 
