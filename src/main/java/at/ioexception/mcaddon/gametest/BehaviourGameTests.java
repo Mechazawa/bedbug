@@ -665,9 +665,10 @@ public final class BehaviourGameTests {
      * `weather_at_position` answers rain, snow and thunderstorm for the precipitation falling at
      * the entity's own position: rain over plains, snow over a cold biome, and a storm over either.
      */
-    @GameTest(structure = "fabric-gametest-api-v1:empty")
+    @GameTest(structure = "fabric-gametest-api-v1:empty", environment = WEATHER_READING)
     public void weatherAtPositionReadsRainAndStormOverPlains(GameTestHelper helper) {
         net.minecraft.world.entity.Mob pig = pigAboveTheBox(helper, "minecraft:plains");
+        helper.getLevel().setThunderLevel(0f);
         helper.getLevel().setRainLevel(1f);
         helper.assertTrue(weatherIs(pig, "rain") && !weatherIs(pig, "snow") && !weatherIs(pig, "thunderstorm"),
             "Rain over plains did not read as rain alone.");
@@ -680,9 +681,10 @@ public final class BehaviourGameTests {
         helper.succeed();
     }
 
-    @GameTest(structure = "fabric-gametest-api-v1:empty")
+    @GameTest(structure = "fabric-gametest-api-v1:empty", environment = WEATHER_READING)
     public void weatherAtPositionReadsSnowOverASnowyBiome(GameTestHelper helper) {
         net.minecraft.world.entity.Mob pig = pigAboveTheBox(helper, "minecraft:snowy_plains");
+        helper.getLevel().setThunderLevel(0f);
         helper.getLevel().setRainLevel(1f);
         helper.assertTrue(weatherIs(pig, "snow") && !weatherIs(pig, "rain"),
             "Precipitation over a snowy biome did not read as snow alone: "
@@ -714,6 +716,8 @@ public final class BehaviourGameTests {
     }
 
     private static final int WEATHER_HEIGHT = 20;
+
+    private static final String WEATHER_READING = "mcaddon:gametest/weather_reading";
 
     /**
      * A moment written with an empty sound makes none rather than Java's generic one, and a moment
