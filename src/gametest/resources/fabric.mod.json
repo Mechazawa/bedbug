@@ -8,6 +8,9 @@
     "client": [
       "at.ioexception.mcaddon.clientgametest.HangWatchdog"
     ],
+    "frex_flawless_frames": [
+      "at.ioexception.mcaddon.clientgametest.CompleteFrames"
+    ],
     "fabric-gametest": [
       "at.ioexception.mcaddon.gametest.AddonGameTests",
       "at.ioexception.mcaddon.gametest.SurfaceGameTests",
