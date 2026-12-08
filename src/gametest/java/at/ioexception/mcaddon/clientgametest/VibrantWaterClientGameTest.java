@@ -17,13 +17,22 @@ import java.util.stream.IntStream;
  * reflection and water, and its waves make it shimmer, where Bedbug Vibrant draws no texture of the
  * water. Seen from under the water of a pool with a white floor, with Sun Shadows on so the floor is
  * lit the way Bedrock lights it, the caustics play over the floor. Bedbug Vibrant draws no Java
- * water fog there, whose clearing as the eyes get used to the water would move the picture too.
+ * water fog there, whose clearing as the eyes get used to the water would move the picture too. The
+ * caustics are thin lines over a dim floor, as Bedrock's are, so across the floor most points lie
+ * near the darkest.
  */
 public final class VibrantWaterClientGameTest implements FabricClientGameTest {
     private static final int FRAMES = 8;
+    /** The test pack's caustics go round once in 64 frames of 0.08 seconds, about 102 ticks. */
+    private static final int CAUSTICS_FRAMES = 36;
     private static final int TICKS_APART = 3;
     /** How far the brightest and the darkest of the frames lie apart, in steps of eight bits. */
     private static final int MOVING = 8;
+    /**
+     * The middle of the floor's points lies within this share of the way from the darkest to the
+     * brightest: Bedrock's caustics texture is under a fifth of its brightest over half its texels.
+     */
+    private static final double THIN_LINES = 0.25;
 
     @Override
     public void runTest(ClientGameTestContext context) {
@@ -43,13 +52,17 @@ public final class VibrantWaterClientGameTest implements FabricClientGameTest {
             Worlds.waitForChunks(world);
 
             Vec3 surface = new Vec3(0.5, floor + 0.9, 7.5);
-            int waved = spread(context, () -> shaders.pixelAt(surface));
+            int waved = spread(context, FRAMES, () -> shaders.pixelAt(surface));
 
             world.getServer().runCommand("tp @a 0.5 " + (floor - 2) + " -5.5");
             context.waitFor(client -> client.player.getZ() == -5.5);
             context.runOnClient(client -> VibrantVisuals.SUN_SHADOWS.option.set(true));
-            Vec3 bottom = new Vec3(2.5, floor - 3, -4.5);
-            int playing = spread(context, () -> shaders.pixelAt(bottom));
+            // A point of the floor that a line of the caustics crosses for part of their round.
+            Vec3 bottom = new Vec3(2, floor - 3, -5.5);
+            int playing = spread(context, CAUSTICS_FRAMES, () -> shaders.pixelAt(bottom));
+            int[] across = IntStream.range(0, 49).map(point -> (int) Math.round(VibrantShaders.luminance(
+                shaders.pixelAt(new Vec3(-2.3 + point % 7 * 0.77, floor - 3, -8.3 + point / 7 * 0.77))))).sorted()
+                .toArray();
 
             context.runOnClient(client -> {
                 VibrantVisuals.SUN_SHADOWS.option.set(false);
@@ -62,14 +75,19 @@ public final class VibrantWaterClientGameTest implements FabricClientGameTest {
                 + " over time, though the water's waves move.");
             Assert.that(playing >= MOVING, () -> "with Water on the floor under water changes by only " + playing
                 + " over time, though the water's caustics play on it.");
+            int darkest = across[0];
+            int middle = across[across.length / 2];
+            int brightest = across[across.length - 1];
+            Assert.that(middle - darkest <= (brightest - darkest) * THIN_LINES, () -> "across the floor under water"
+                + " the caustics run from " + darkest + " through " + middle + " to " + brightest + ".");
         }
     }
 
     /** How far apart the brightest and the darkest of a few frames are, with Water on. */
-    private static int spread(ClientGameTestContext context, IntSupplier pixel) {
+    private static int spread(ClientGameTestContext context, int frames, IntSupplier pixel) {
         context.runOnClient(client -> VibrantVisuals.WATER.option.set(true));
         context.waitTicks(2);
-        int[] seen = IntStream.range(0, FRAMES).map(frame -> {
+        int[] seen = IntStream.range(0, frames).map(frame -> {
             context.waitTicks(TICKS_APART);
             return (int) Math.round(VibrantShaders.luminance(pixel.getAsInt()));
         }).toArray();
