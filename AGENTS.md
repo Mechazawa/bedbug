@@ -5190,7 +5190,7 @@ Decided where Mojang publishes nothing:
   no shadow map, so no sun direction or shadow is used here and the fog's water
   `henyey_greenstein_g` is reported.
 - **A fog's water medium** (`WaterOptics.of(Volumetric.Volume)`, the volume `PlayerFog.volumetric`
-  gives for `water`: the pushed fog's, else the camera biome's fog's). Its coefficients times
+  gives for `water`: the pushed fog's, else the fog of the biome whose water it is). Its coefficients times
   `max_density` dim every channel, the absorption reduced to its luminance as Mojang's volumetric
   fog page says; its albedo and one channel extinction are `Volumetric.Coefficients`'. A medium with
   no density is not drawn, as for air. Where a water file and a fog water medium both apply, the
@@ -5198,11 +5198,29 @@ Decided where Mojang publishes nothing:
   Either alone decides both.
 - **Which water a biome holds** (`WaterMedia`): `minecraft:water_identifier`, else
   `minecraft:default_water` for Java's own biomes (every Bedrock biome names it), else
-  `water/water.json`. Nothing is drawn when no pack states any. The camera biome's water is used,
-  unblended. Bedrock blends the water per place on screen, so a lake in another biome takes its own
-  (`PopulateVolume` reads a biome blend map, and Microsoft's biome customisation page says water
-  blends by location; `FINDINGS.md` in `scratchpad/vv-research/` of the main checkout); the passes here take one set of
-  coefficients per frame.
+  `water/water.json`. Nothing is drawn when no pack states any.
+- **The water is blended by where it lies** (`WaterOptics.around`). Microsoft Learn's biome
+  customization page says water blends by the location of what is drawn, while lighting and grading
+  blend by the camera, and Mojang's 1.21.120 notes say water ignores vertical biome blending.
+  Bedrock's `PopulateVolume` and `WaterExtinction` shaders read a biome index from a map of cells
+  for each of the four cells around a place and mix the four biomes' water numbers linearly by how
+  far the place lies between them, across only (`engine-lighting/volumetrics/volumetrics.md` in
+  `scratchpad/vv-research/` of the main checkout). Every number is mixed: the extinction, the
+  albedo (dyed by the biome's water colour first) and the volume's extinction. Decided here, since
+  the size of Bedrock's cells is not published: a cell is Java's four block biome cell, standing at
+  its middle, and a cell whose biome holds no water is left out with the others sharing its weight,
+  since Bedrock has no biome without water. The water the camera is in takes the cells around the
+  camera, each at the camera's height. A water surface seen from the air takes the cells around its
+  own place (`WaterSurfacePass`, and `gbuffers_water` and `composite` in the Bedbug Vibrant pack):
+  `client/render/WaterBiomes` keeps Bedrock's two inputs as images, a map of a biome index per cell
+  across the render distance, addressed by world position modulo its width as `WaterTops` is, and a
+  table of each index's water, and `water_biomes.glsl` (copied into the pack's `lib/`) mixes them as
+  `WaterOptics.around` does. A cell's biome is the one at the top of its middle column
+  (`MOTION_BLOCKING`), read again as its chunk loads, as a block in it changes and as the server
+  sends its biomes again (`ChunkBiomesWaterMixin`, for `/fillbiome`). The table is written again for
+  every frame the pass draws and every tick the pack draws, since a pushed fog changes every biome's
+  water. Under water the view runs through many places, so it keeps the camera's water. The light
+  the water scatters stays the camera's, and so do the waves.
 - **What lies under water is lit by the sky above its run of water** (`UnderwaterLight`), while the
   option is on. Java takes a level of sky light off for every block of water light passes down
   through, so a floor fifteen blocks down has none left before the passes dim it again by the
@@ -5231,8 +5249,8 @@ Decided where Mojang publishes nothing:
   render distance.
 
 `client/render/WaterSurfacePass` draws the water under a surface seen from the air, with the option
-and Fabulous graphics on, while the camera's `FogType` is `NONE` (`WaterMedia.fromAbove`, the camera
-biome's water lit by the light at the camera, as under water). It runs where the opaque layer is in
+and Fabulous graphics on, while the camera's `FogType` is `NONE` (`WaterMedia.fromAbove`: each surface
+takes the water of its own place, `WaterBiomes`, lit by the light at the camera, as under water). It runs where the opaque layer is in
 the main target and the nearest translucent depth is known apart from it, before Java lays the
 translucent layer over the main target: up to 26.2 a frame pass of its own after `addMainPass`
 reading the translucent target's depth (`LevelRendererWaterMixin`), on 26.3 inside `executeOit`
@@ -5631,12 +5649,15 @@ Decided where Mojang publishes nothing, read against `DeferredShading`, `Populat
   surface Sun Shadows lights. A heightmap in the block atlas reads the next sprite's height at a
   sprite's border. PBR on alone lights by the maps with no shadow.
 
-**Water** (with Water on and a pack stating the camera biome's water, from `WaterMedia.around`,
+**Water** (with Water on and a pack stating the water around the camera, from `WaterMedia.around`,
 which `WaterMedia.at` gates for the Java pass) is read off `WaterPrepass`, `DeferredWater` and the
 caustics passes; `scratchpad/vibrant-iris/spec-water.md` of the main checkout holds the reading with
 line references. `block.properties` gives water the id 10001, `gbuffers_water` writes nothing to
 `colortex0` for it (an alpha of nothing, so `alphaTest.gbuffers_water` is off) and its surface to
 `colortex5`: the normal its waves give it in world axes and its sky light. `composite` then draws it.
+A surface is drawn this way where the water of its own place is stated, and then seen through that
+water (`waterAt`, through `WaterBiomes`'s map and table, the pack's custom textures `waterBiomes` and
+`waterTable`); the water the camera is in is the blend around the camera.
 
 - **Waves** are Bedrock's sum of sines over the world's x and z in blocks: per octave a phase of
   `frequency (way . xz) + speed t / 2` (`t` Iris's `frameTimeCounter`, read as seconds), a profile

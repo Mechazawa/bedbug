@@ -136,7 +136,7 @@ public final class VolumetricFogPass {
         if (!VibrantVisuals.VOLUMETRIC_FOG.on() || VibrantPack.shaderPackInUse()
             || state.fogType != FogType.NONE) return null;
 
-        Volumetric.Volume volume = PlayerFog.volumetric(level, BlockPos.containing(state.pos), "air");
+        Volumetric.Volume volume = PlayerFog.volumetric(level.getBiome(BlockPos.containing(state.pos)), "air");
         if (volume == null) return null;
 
         Vector3f toward = celestial(camera.attributeProbe().getValue(EnvironmentAttributes.SUN_ANGLE, partialTicks));

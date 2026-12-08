@@ -6,6 +6,7 @@ import at.ioexception.mcaddon.registry.AddonFogs;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Holder;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.material.FogType;
 
@@ -93,17 +94,17 @@ public final class PlayerFog {
     }
 
     /**
-     * One volumetric medium (`air` or `water`) where the camera stands, or null where neither the
-     * pushed fog nor the camera biome's fog states it. A pushed fog without that medium leaves the
+     * One volumetric medium (`air` or `water`) in a biome, or null where neither the pushed fog nor
+     * that biome's fog states it. A pushed fog without that medium leaves the
      * biome's in force, as Bedrock's fog stack falls through a layer that does not state a setting.
      */
-    public static Volumetric.Volume volumetric(ClientLevel level, BlockPos at, String medium) {
+    public static Volumetric.Volume volumetric(Holder<Biome> biome, String medium) {
         Volumetric.Volume pushed = active == null || active.volumetric() == null ? null
             : active.volumetric().volume(medium);
         if (pushed != null) return pushed;
 
-        FogDefinition biome = AddonFogs.forBiome(level.getBiome(at).getRegisteredName());
-        return biome == null || biome.volumetric() == null ? null : biome.volumetric().volume(medium);
+        FogDefinition own = AddonFogs.forBiome(biome.getRegisteredName());
+        return own == null || own.volumetric() == null ? null : own.volumetric().volume(medium);
     }
 
     /**

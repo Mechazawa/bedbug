@@ -114,6 +114,7 @@
     "GameRendererGradeMixin",
     "GameRendererWaterMixin",
     "LevelRendererWaterMixin",
+    "ChunkBiomesWaterMixin",
     "ClientLevelWaterMixin",
     "GameRendererVolumetricFogMixin",
     "GameRendererSkyMixin",

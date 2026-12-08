@@ -1,11 +1,12 @@
 #version 330 compatibility
 
-// Translucent terrain. Water, while the player has Water on and a pack states the water, leaves the
+// Translucent terrain. Water, while the player has Water on and a pack states the water of its place, leaves the
 // colour behind it alone and writes its surface for the composite pass, which draws the water the
 // way Bedrock's water passes do: the normal its waves give it and its sky light. Everything else is
 // drawn in Java's colours.
 
 #include "/lib/state.glsl"
+#include "/lib/water_biomes.glsl"
 #include "/lib/water.glsl"
 #include "/lib/common.glsl"
 
@@ -33,7 +34,8 @@ layout(location = 1) out vec4 surfaceOut;
 
 void main() {
     vec4 albedo = texture(gtexture, uv) * tint;
-    if (water == 0 || !partOn(PART_WATER) || !waterStated()) {
+    WaterHere here;
+    if (water == 0 || !partOn(PART_WATER) || !waterAt(cameraPosition + playerPosition, here)) {
         if (albedo.a < alphaTestRef) discard;
         colour = vec4(albedo.rgb * texture(lightmap, lightCoord).rgb * javaShade(normalize(worldNormal)), albedo.a);
         surfaceOut = vec4(0.0);

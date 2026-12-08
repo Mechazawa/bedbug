@@ -1,0 +1,14 @@
+{
+  "format_version": "1.21.120",
+  "minecraft:water_settings": {
+    "description": {
+      "identifier": "tp:murk"
+    },
+    "particle_concentrations": {
+      "chlorophyll": 8.0,
+      "cdom": 0.5,
+      "suspended_sediment": 3.0
+    },
+    "biome_water_color_contribution": 0.0
+  }
+}
