@@ -45,3 +45,44 @@ float airExtinction() {
 vec3 directionalLight() {
     return stateVec3(10);
 }
+
+// The water of the camera's biome, as WaterFrame holds it; slot 13 is 1 where a pack states any.
+bool waterStated() {
+    return state(13) > 0.5;
+}
+
+vec3 waterExtinction() {
+    return stateVec3(14);
+}
+
+vec3 waterScattered() {
+    return stateVec3(17);
+}
+
+float waterVolumeExtinction() {
+    return state(20);
+}
+
+float waterReach() {
+    return state(21);
+}
+
+struct Waves {
+    bool enabled;
+    float depth, frequency, frequencyScaling, mixFactor, octaves, pull, shape, speed, speedScaling;
+};
+
+Waves waves() {
+    return Waves(state(22) > 0.5, state(23), state(24), state(25), state(26), state(27), state(28), state(29),
+        state(30), state(31));
+}
+
+struct Caustics {
+    bool enabled;
+    float frameLength, power, scale, frames;
+};
+
+// `frames` is the number of square frames in the pack's caustics texture, 0 where it names none.
+Caustics caustics() {
+    return Caustics(state(32) > 0.5, state(33), state(34), state(35), state(36));
+}

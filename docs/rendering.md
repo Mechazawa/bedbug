@@ -234,6 +234,10 @@ are active, so nothing in it needs to be set by hand.
 - **PBR** also lights blocks by their texture sets: normal maps, heightmaps, metalness, roughness
   and emissive maps.
 - **Volumetric Fog** is drawn by the pack while it is in use.
+- **Water** draws the water as Bedrock does, from above and from below: how it dims and tints what
+  is seen through it, its surface, which reflects the sun, the moon and the sky, and its `waves`. Its
+  `caustics` play on what lies under water when Sun Shadows or PBR is on too. A pack that names no
+  caustics `texture` gets a pattern of Bedbug's own, because Bedrock's own texture is not available.
 - While any Iris shader pack is in use, Bedbug's own volumetric fog, water and entity PBR are not
   drawn, because the shader pack draws the world. Colour grading and sky scattering still apply.
 
@@ -253,9 +257,10 @@ are active, so nothing in it needs to be set by hand.
   controls. Inside drawn layouts, `scroll_view`, toggles, sliders, text
   boxes, `anims`, `font_size` and a modal form's `custom_form` layout are reported.
 - `textures/texture_list.json` adds nothing. Paths it lists that the pack does not ship are reported.
-- Water seen from above stays as Java draws it. Java blends the water surface into the same pixel
-  as the floor under it, so the floor cannot be dimmed alone. Water `waves`, `caustics` and the
-  fog's water `henyey_greenstein_g` are reported. The water is the camera biome's and does not
+- Without the Bedbug Vibrant shader pack, water seen from above stays as Java draws it: Java blends
+  the water surface into the same pixel as the floor under it, so the floor cannot be dimmed alone.
+  Water `waves` and `caustics` need the shader pack too. The fog's water `henyey_greenstein_g` is
+  reported. The water is the camera biome's and does not
   blend at biome edges. With improved transparency on 26.3 and later, the water surface seen from
   below is not in the depth buffer, so the view through it counts as water up to the render
   distance.

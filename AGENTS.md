@@ -5164,9 +5164,8 @@ Decided where Mojang publishes nothing:
   the opaque and translucent layers in one open render pass (with improved transparency off), where
   no pass of this mod can run between them. With improved transparency on, the water surface writes
   no depth, so the view up through it counts as water to the render distance.
-- Waves stay reported (image based surface normals Java's water shader has no input for), and so do
-  caustics (projected onto the surfaces the sun reaches, which needs a sun shadow map Java has not
-  got, and the default texture is Mojang's).
+- Waves and caustics are drawn only by the Bedbug Vibrant shader pack (see its section), so this
+  pass reads neither.
 
 ## Vibrant Visuals: sky scattering
 
@@ -5396,13 +5395,51 @@ Decided where Mojang publishes nothing, read against `DeferredShading`, `Populat
   surface Sun Shadows lights. A heightmap in the block atlas reads the next sprite's height at a
   sprite's border. PBR on alone lights by the maps with no shadow.
 
+**Water** (with Water on and a pack stating the camera biome's water, from `WaterMedia.around`,
+which `WaterMedia.at` gates for the Java pass) is read off `WaterPrepass`, `DeferredWater` and the
+caustics passes; `scratchpad/vibrant-iris/spec-water.md` of the main checkout holds the reading with
+line references. `block.properties` gives water the id 10001, `gbuffers_water` writes nothing to
+`colortex0` for it (an alpha of nothing, so `alphaTest.gbuffers_water` is off) and its surface to
+`colortex5`: the normal its waves give it in world axes and its sky light. `composite` then draws it.
+
+- **Waves** are Bedrock's sum of sines over the world's x and z in blocks: per octave a phase of
+  `frequency (way . xz) + speed t / 2` (`t` Iris's `frameTimeCounter`, read as seconds), a profile
+  `((sin + 1) / 2)^shape`, its gradient worked out per octave, a pull of the position into the larger
+  waves, then the weight mixed toward nothing by `mix`, the frequency and speed scaled and the way
+  turned 1.399 radians. A face takes the wave normal by its own `y`. Bedrock's shader turns each
+  octave by that constant and differentiates exactly, so `direction_increment` and `sampleWidth`
+  reach nothing and are not read. A field left out takes the Minecraft Wiki's default.
+- **The surface** lets `0.98 - 0.98 (1 - N.V)^5` of what is behind it through, and from below the
+  same of the angle Snell's law bends it to, nothing past Snell's window. Mojang's blend state is not
+  in the shaders; decided here, the reflected light is added to what comes through (premultiplied):
+  the sun or the moon by GGX with Schlick's term from 0.02, at the roughness of Mojang's `water_still`
+  set (0.19, as no set is Java's), shadowed under Sun Shadows, and the ambient share
+  `0.02 + 0.98 (1 - N.V)^5` of Java's sky colour times the surface's sky light. Bedrock does not bend
+  what is behind the surface, and neither does this. Under water, what lies past the surface takes
+  the water's scattered light in the share that does not come through.
+- **The water's volume** is `WaterFrame`'s arithmetic, between the surface and what is behind it
+  (`depthtex0` and `depthtex1`), or from the eye to the first surface under water, capped at the
+  render distance. Java's water fog is not drawn under water while this is.
+- **Caustics** multiply the directional light of a lit pixel by `pow(2 r N.y, power) (power + 1)`,
+  `r` the red of the pattern projected straight down at `scale` repeats a block. `deferred` writes
+  that light, the lit colour less the colour lit with no sun, to `colortex6`, so caustics show only
+  where Sun Shadows or PBR lights the world. Bedrock picks the pixels by render state; the Minecraft
+  Wiki's rule is followed: past a water surface with the eye above water, and with the eye in water
+  everywhere but past one. Bedrock reads caustics for the whole world, so they are those of the water
+  every unnamed biome takes, else of `minecraft:default_water` (`WaterMedia.caustics`). A pack's
+  `texture` is a strip of square frames, `VibrantPack.CAUSTICS`, shown `frame_length` seconds each.
+  With none, Bedrock draws a texture of its own that is not shipped here, so `ownCaustics` in
+  `water.glsl` draws the edges of four by four drifting cells, going round once in 64 frames.
+
 `VibrantShaders` in the client game tests chooses the pack through Iris's config and `Iris.reload`,
 asserts `Iris.getStoredError()` is empty, and puts Iris's own choice back on close.
 `VibrantPackClientGameTest` asserts the pack is written only with Iris, loads, and carries the
 options in its state image. `SunShadowsClientGameTest` reads ground under a platform against sunlit
 ground, with the shadow placed along the sun's angle, and a black wall through `tp:haze` with and
 without a ceiling over the air. `BlockPbrClientGameTest` reads `tp:tilt`, a cube whose normal map
-turns every texel 70 degrees, against white concrete. Each class returns at once without Iris.
+turns every texel 70 degrees, against white concrete. `VibrantWaterClientGameTest` reads a pool's
+surface moving with its waves and a pool's floor moving with the caustics, with the clock stopped.
+Each class returns at once without Iris.
 
 ## Trail offset
 

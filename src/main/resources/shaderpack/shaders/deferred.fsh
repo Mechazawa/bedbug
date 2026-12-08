@@ -2,18 +2,22 @@
 
 // Lights what the opaque programs drew the way Bedrock's deferred shading does while the player has
 // Sun Shadows or PBR on: with the sun's or the moon's shadow under Sun Shadows, and by the surface a
-// texture set states under PBR. Anything else keeps Java's colour.
+// texture set states under PBR. Anything else keeps Java's colour. The directional light's share of a
+// lit pixel goes to colortex6 in linear light, for the caustics the composite pass lays under water.
 
 #include "/lib/state.glsl"
 #include "/lib/screen.glsl"
 #include "/lib/shadow.glsl"
 #include "/lib/surface.glsl"
+#include "/lib/common.glsl"
 
 /*
 const int colortex1Format = RGBA8;
 const int colortex2Format = RGBA16;
 const int colortex3Format = RGBA16;
 const int colortex4Format = R8;
+const int colortex6Format = RGB16F;
+const vec4 colortex6ClearColor = vec4(0.0, 0.0, 0.0, 0.0);
 const vec4 colortex1ClearColor = vec4(0.0, 0.0, 0.0, 0.0);
 */
 
@@ -27,18 +31,13 @@ uniform vec3 shadowLightPosition;
 
 in vec2 texcoord;
 
-/* RENDERTARGETS: 0 */
+/* RENDERTARGETS: 0,6 */
 layout(location = 0) out vec4 colour;
-
-vec3 fromOctahedral(vec2 encoded) {
-    encoded = encoded * 2.0 - 1.0;
-    vec3 normal = vec3(encoded, 1.0 - abs(encoded.x) - abs(encoded.y));
-    if (normal.z < 0.0) normal.xy = (1.0 - abs(normal.yx)) * sign(normal.xy);
-    return normalize(normal);
-}
+layout(location = 1) out vec4 directOut;
 
 void main() {
     colour = texture(colortex0, texcoord);
+    directOut = vec4(0.0);
     vec4 albedo = texture(colortex1, texcoord);
     bool shadows = partOn(PART_SUN_SHADOWS);
     bool pbr = partOn(PART_PBR);
@@ -61,6 +60,8 @@ void main() {
     const float NO_LIGHT = 0.5 / 16.0;
     vec3 sky = surface_linear(texture(javaLightmap, vec2(NO_LIGHT, surface.w)).rgb);
     vec3 block = surface_linear(texture(javaLightmap, vec2(surface.z, NO_LIGHT)).rgb);
-    vec3 lit = surface_light(surface_linear(albedo.rgb), normal, normalize(-view), light, mer, sky, block, sunlit);
+    vec3 linearAlbedo = surface_linear(albedo.rgb);
+    vec3 lit = surface_light(linearAlbedo, normal, normalize(-view), light, mer, sky, block, sunlit);
     colour = vec4(surface_encoded(lit), colour.a);
+    directOut = vec4(lit - surface_light(linearAlbedo, normal, normalize(-view), light, mer, sky, block, 0.0), 1.0);
 }

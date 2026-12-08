@@ -7,6 +7,7 @@
 uniform sampler2D gtexture;
 uniform sampler2D lightmap;
 uniform float alphaTestRef;
+#include "/lib/common.glsl"
 #ifdef LIT
 #include "/lib/surface.glsl"
 uniform sampler2D normals;
@@ -31,19 +32,6 @@ layout(location = 4) out vec4 emissiveOut;
 /* RENDERTARGETS: 0 */
 layout(location = 0) out vec4 colour;
 #endif
-
-// Java's own shade of a face by the way it turns: 1 up, 0.5 down, 0.8 north and south, 0.6 east and
-// west, mixed by the normal's squared parts for a face between them.
-float javaShade(vec3 normal) {
-    vec3 squared = normal * normal;
-    return squared.x * 0.6 + squared.z * 0.8 + squared.y * (normal.y > 0.0 ? 1.0 : 0.5);
-}
-
-vec2 octahedral(vec3 normal) {
-    normal /= abs(normal.x) + abs(normal.y) + abs(normal.z);
-    vec2 folded = normal.z >= 0.0 ? normal.xy : (1.0 - abs(normal.yx)) * sign(normal.xy);
-    return folded * 0.5 + 0.5;
-}
 
 void main() {
 #ifdef UNTEXTURED

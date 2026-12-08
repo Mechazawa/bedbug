@@ -39,14 +39,20 @@ class WaterOpticsTest {
     }
 
     @Test
-    void aConcentrationPastMojangsRangeIsBroughtInsideIt() {
+    void aNumberPastMojangsRangeIsBroughtInsideIt() {
         WaterSettings settings = WaterSettings.tryFrom(Json.parse("""
             {"description": {"identifier": "tp:muddy"},
              "particle_concentrations": {"cdom": 40, "chlorophyll": -3, "suspended_sediment": 900},
-             "biome_water_color_contribution": 2}
+             "biome_water_color_contribution": 2,
+             "waves": {"octaves": 40.7, "shape": 0, "pull": -3},
+             "caustics": {"enabled": false, "power": 9, "texture": "textures/caustics"}}
             """).getAsJsonObject());
 
-        assertEquals(new WaterSettings("tp:muddy", 15, 0, 300, 1), settings);
+        WaterSettings.Waves waves = WaterSettings.Waves.DEFAULT;
+        assertEquals(new WaterSettings("tp:muddy", 15, 0, 300, 1,
+            new WaterSettings.Waves(false, waves.depth(), waves.frequency(), waves.frequencyScaling(), waves.mix(), 30,
+                -1, 1, waves.speed(), waves.speedScaling()),
+            new WaterSettings.Caustics(false, 0.09f, 6, 0.5f, "textures/caustics")), settings);
     }
 
     @Test
@@ -99,6 +105,7 @@ class WaterOpticsTest {
     }
 
     private static WaterSettings settings(float cdom, float chlorophyll, float sediment) {
-        return new WaterSettings("tp:water", cdom, chlorophyll, sediment, 0);
+        return new WaterSettings("tp:water", cdom, chlorophyll, sediment, 0, WaterSettings.Waves.DEFAULT,
+            WaterSettings.Caustics.DEFAULT);
     }
 }

@@ -1,20 +1,36 @@
 #version 330 compatibility
 
-// Java's fog over everything drawn, then the volumetric air the camera is in, as Bedrock's volume
-// scattering integrates it: a march along each pixel's ray through the density ramp, lit by the
-// directional light where the shadow map sees it (with Sun Shadows on, which casts light shafts)
-// and by the fog colour from all around. VolumetricFogPass draws the same air in closed form when
-// nothing casts a shadow.
+// Everything after the opaque world is lit, in the order Bedrock lays it on:
+//
+// - The water, while the player has Water on and a pack states it: the caustics on what lies under
+//   it, the water between the eye and what is seen through it, dimmed and lit as WaterPass draws
+//   it, and the surface, which lets Bedrock's share of the light through and reflects the sun or
+//   the moon and the sky.
+// - Java's fog over everything drawn. Under water the water above takes the place of Java's water
+//   fog, so only the edge of the render distance is fogged.
+// - The volumetric air the camera is in, as Bedrock's volume scattering integrates it: a march along
+//   each pixel's ray through the density ramp, lit by the directional light where the shadow map
+//   sees it (with Sun Shadows on, which casts light shafts) and by the fog colour from all around.
+//   VolumetricFogPass draws the same air in closed form when nothing casts a shadow.
 
 #include "/lib/state.glsl"
 #include "/lib/screen.glsl"
 #include "/lib/shadow.glsl"
+#include "/lib/surface.glsl"
+#include "/lib/common.glsl"
+#include "/lib/water.glsl"
 
 uniform sampler2D colortex0;
+uniform sampler2D colortex2;
+uniform sampler2D colortex5;
+uniform sampler2D colortex6;
+uniform sampler2D depthtex1;
 uniform vec3 fogColor;
+uniform vec3 skyColor;
 uniform float fogStart;
 uniform float fogEnd;
 uniform float far;
+uniform float frameTimeCounter;
 uniform int isEyeInWater;
 uniform vec3 cameraPosition;
 uniform vec3 shadowLightPosition;
@@ -53,21 +69,63 @@ float stepOffset(vec2 pixel) {
 void main() {
     colour = texture(colortex0, texcoord);
     float depth = texture(depthtex0, texcoord).r;
-    if (depth >= 1.0) return;
-
+    float behindDepth = texture(depthtex1, texcoord).r;
     vec3 player = playerPositionOf(viewPositionAt(texcoord, depth));
-    float distance = length(player);
+    vec3 direction = normalize(player);
+    float reach = waterReach();
+    float distance = depth < 1.0 ? length(player) : reach;
+    vec3 towardLight = normalize(mat3(gbufferModelViewInverse) * shadowLightPosition);
+    bool underwater = isEyeInWater == 1;
+    bool waterDrawn = partOn(PART_WATER) && waterStated();
+
+    if (waterDrawn) {
+        vec4 water = texture(colortex5, texcoord);
+        bool surface = water.a > 0.5;
+        vec3 behindPlayer = playerPositionOf(viewPositionAt(texcoord, behindDepth));
+
+        // Caustics multiply the directional light of a lit surface seen through a water surface from
+        // above, or seen through no water surface from below one.
+        vec3 direct = texture(colortex6, texcoord).rgb;
+        if (behindDepth < 1.0 && surface != underwater && any(greaterThan(direct, vec3(0.0)))) {
+            vec3 normal = fromOctahedral(texture(colortex2, texcoord).xy);
+            float multiplier = causticsMultiplier(cameraPosition + behindPlayer,
+                mat3(gbufferModelViewInverse) * normal, frameTimeCounter, caustics());
+            colour.rgb = surface_encoded(surface_linear(colour.rgb) + direct * (multiplier - 1.0));
+        }
+
+        vec3 seen = srgbToLinear(colour.rgb);
+        if (surface) {
+            vec3 normal = fromOctahedral(water.xy);
+            float facing = max(dot(normal, -direction), 0.0);
+            if (underwater) {
+                float through = waterTransmittance(facing, true);
+                seen = seen * through + waterScattered() * (1.0 - through);
+            } else {
+                float behind = behindDepth < 1.0 ? length(behindPlayer) : reach;
+                seen = throughWater(seen, behind - distance);
+                float sunlit = partOn(PART_SUN_SHADOWS) ? airVisibility(player) : 1.0;
+                float skyLight = clamp((water.z * 16.0 - 0.5) / 15.0, 0.0, 1.0);
+                float ambientFresnel = 0.02 + 0.98 * pow(1.0 - facing, 5.0);
+                seen = seen * waterTransmittance(facing, false)
+                    + directionalLight() * waterSunSpecular(normal, -direction, towardLight) * sunlit
+                    + srgbToLinear(skyColor) * skyLight * ambientFresnel;
+            }
+        }
+        if (underwater) seen = throughWater(seen, distance);
+        colour.rgb = linearToSrgb(seen);
+    }
+
+    if (depth >= 1.0 && !(waterDrawn && underwater)) return;
+
     float renderStart = far - clamp(far / 10.0, 4.0, 64.0);
-    float fog = max(linearFog(distance, fogStart, fogEnd),
-        linearFog(max(length(player.xz), abs(player.y)), renderStart, far));
-    colour.rgb = mix(colour.rgb, fogColor, fog);
+    float renderFog = linearFog(max(length(player.xz), abs(player.y)), renderStart, far);
+    float fog = waterDrawn && underwater ? renderFog : max(linearFog(distance, fogStart, fogEnd), renderFog);
+    if (depth < 1.0) colour.rgb = mix(colour.rgb, fogColor, fog);
 
     vec4 density = airDensity();
-    if (!partOn(PART_VOLUMETRIC_FOG) || isEyeInWater != 0 || density.x <= 0.0) return;
+    if (!partOn(PART_VOLUMETRIC_FOG) || isEyeInWater != 0 || density.x <= 0.0 || depth >= 1.0) return;
 
     bool shafts = partOn(PART_SUN_SHADOWS);
-    vec3 direction = player / distance;
-    vec3 towardLight = normalize(mat3(gbufferModelViewInverse) * shadowLightPosition);
     vec3 directional = directionalLight() * henyeyGreenstein(airPhaseG(), dot(direction, towardLight));
     vec3 albedo = airAlbedo();
     float extinction = airExtinction() * density.x;

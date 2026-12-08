@@ -2,6 +2,8 @@ package at.ioexception.mcaddon.client.render;
 
 import at.ioexception.mcaddon.McAddon;
 import at.ioexception.mcaddon.bedrock.fog.Volumetric;
+import at.ioexception.mcaddon.bedrock.water.WaterFrame;
+import at.ioexception.mcaddon.bedrock.water.WaterSettings;
 import at.ioexception.mcaddon.client.integration.IrisIntegration;
 import at.ioexception.mcaddon.platform.Platform;
 import com.mojang.blaze3d.platform.NativeImage;
@@ -33,10 +35,15 @@ import java.util.stream.Stream;
 public final class VibrantPack {
     public static final String NAME = "Bedbug Vibrant";
     public static final Identifier STATE = McAddon.id("dynamic/vibrant_state");
+    /** The caustics texture the active water names, a vertical strip of square frames. */
+    public static final Identifier CAUSTICS = McAddon.id("dynamic/vibrant_caustics");
     /** The texels of {@link #STATE}; `state.glsl` names each one. */
     public static final int SLOTS = 64;
 
     private static final boolean IRIS = FabricLoader.getInstance().isModLoaded("iris");
+
+    private static Path causticsShown;
+    private static int causticsFrames;
 
     private VibrantPack() {
     }
@@ -81,8 +88,9 @@ public final class VibrantPack {
 
     /**
      * The slots as `state.glsl` reads them: the options, the volumetric air the camera is in (its
-     * density ramp, albedo, phase and extinction, nothing where there is none) and the directional
-     * light at π times Java's sky light, as `VolumetricFogPass` lights it.
+     * density ramp, albedo, phase and extinction, nothing where there is none), the directional light
+     * at π times Java's sky light, as `VolumetricFogPass` lights it, the water of the camera's biome
+     * as `WaterPass` draws it, with its waves, and the caustics.
      */
     private static FloatBuffer state(Minecraft client) {
         FloatBuffer slots = FloatBuffer.allocate(SLOTS);
@@ -110,7 +118,38 @@ public final class VibrantPack {
             Vector3f directional = Platform.skyLight(camera, 1).mul((float) Math.PI);
             slots.put(10, new float[] {directional.x, directional.y, directional.z});
         }
+
+        float reach = PlayerFog.renderDistanceBlocks();
+        WaterMedia.Seen water = WaterMedia.around(client.level, camera, 1, reach);
+        if (water != null) {
+            WaterFrame frame = water.frame();
+            WaterSettings.Waves waves = water.waves();
+            slots.put(13, new float[] {1, frame.extinction()[0], frame.extinction()[1], frame.extinction()[2],
+                frame.scattered()[0], frame.scattered()[1], frame.scattered()[2], frame.volumeExtinction(), reach,
+                waves.enabled() ? 1 : 0, waves.depth(), waves.frequency(), waves.frequencyScaling(), waves.mix(),
+                waves.octaves(), waves.pull(), waves.shape(), waves.speed(), waves.speedScaling()});
+        }
+        WaterMedia.Caustics caustics = WaterMedia.caustics();
+        showCaustics(caustics.image());
+        slots.put(32, new float[] {caustics.settings().enabled() ? 1 : 0, caustics.settings().frameLength(),
+            caustics.settings().power(), caustics.settings().scale(), causticsFrames});
         return slots;
+    }
+
+    /** Hands the texture at `image` to the pack, or none, counting its frames; nothing where it is shown already. */
+    private static void showCaustics(Path image) {
+        if (java.util.Objects.equals(image, causticsShown)) return;
+        causticsShown = image;
+        causticsFrames = 0;
+        MadeImages.release(CAUSTICS);
+        if (image == null) return;
+        try (var in = Files.newInputStream(image)) {
+            NativeImage frames = NativeImage.read(in);
+            causticsFrames = frames.getHeight() / frames.getWidth();
+            MadeImages.register(CAUSTICS, frames);
+        } catch (IOException unreadable) {
+            McAddon.LOGGER.warn("Could not read the caustics texture {}.", image);
+        }
     }
 
     private static void write(FloatBuffer slots) {
