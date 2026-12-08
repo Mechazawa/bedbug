@@ -4923,6 +4923,10 @@ read live elsewhere. Mojang publishes nothing on what a group leaving does, so t
   a `DamageSource` whose `getLocalizedDeathMessage` answers the pack's key. Mojang publishes no
   arguments for the key, so it takes Bedrock's death message order: the victim, then the killer when
   the blow names one. `DeathMessageGameTests` reads the key off a pig's `CombatTracker`.
+- `minecraft:area_attack` `cause` is the damage type the blow is dealt as. Mojang's documentation
+  names `none` for a cause that is invalid, and is read here as `none` for a missing one too, since
+  every vanilla declaration states one. Whether the blow names the attacker is
+  `use_self_as_damage_source` alone, whatever the cause. `tp:scorcher` deals fire.
 
 ## Census reasons: nav
 
