@@ -102,14 +102,15 @@ public final class WaterMedia {
     }
 
     /**
-     * Works out the water a frame from this camera is seen through: null unless the option is on,
-     * the camera is under water and a pack states the water of the biome it is in.
+     * Works out the water a frame from this camera is seen through: null unless the option is on, no
+     * shader pack draws the world, the camera is under water and a pack states the water of the
+     * biome it is in.
      *
      * @param reach the farthest distance the frame shows, in blocks
      */
     public static WaterFrame at(ClientLevel level, Camera camera, float partialTick, float reach) {
         current = null;
-        if (!VibrantVisuals.WATER.on()) return null;
+        if (!VibrantVisuals.WATER.on() || VibrantPack.shaderPackInUse()) return null;
         //? if >=26.4 {
         /*if (camera.getFogType() != FogType.WATER) return null;
         *///?} else {

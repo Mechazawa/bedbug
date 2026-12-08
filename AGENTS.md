@@ -5334,6 +5334,35 @@ block atlas could be built from the stitched sprite positions, so the missing pi
 program, not the data. Block texture sets keep their labPBR sidecars for shader packs and their
 glowing copy.
 
+## Vibrant Visuals: Bedbug Vibrant (Iris)
+
+`client/render/VibrantPack` copies the shader pack in `src/main/resources/shaderpack/` into
+`shaderpacks/Bedbug Vibrant/` of the game directory as the client starts, when Iris is installed,
+replacing its `shaders/` folder and leaving Iris's own `Bedbug Vibrant.txt` beside it alone. The
+player picks it in Iris's shader pack screen. Iris is `compileOnly` like Sodium:
+`client/integration/IrisIntegration` is the only class naming Iris, loaded only while Iris is.
+`-PwithoutMods=iris,sodium` leaves companion mods out of a dev run, which is how the suite runs
+without Iris.
+
+**The programs are static; the data is an image.** `VibrantPack.STATE`
+(`mcaddon:dynamic/vibrant_state`) is one row of `VibrantPack.SLOTS` texels, each holding a float as
+its four bytes in memory order (`setPixelABGR` of `Float.floatToRawIntBits`), written every client
+tick. The pack names it as an Iris custom texture by resource location (`customTexture.vibrantState`
+in `shaders.properties`), which Iris looks up in the texture manager on every bind, so an image
+uploaded again is read on the next frame. `shaders/lib/state.glsl` decodes a slot with `texelFetch`
+and `uintBitsToFloat`. Slot 0 holds one bit per `VibrantVisuals` constant, in declaration order.
+
+**One renderer at a time.** While any Iris shader pack draws the world
+(`VibrantPack.shaderPackInUse`), `VolumetricFogPass`, `WaterMedia.at` and `SurfaceShading` draw
+nothing: a shader pack has its own fog, water and lighting, and Iris's depth and targets are not the
+ones those passes read. The colour grade and the sky scattering still apply, as they work on the
+final frame and on Java's sky colours.
+
+`VibrantShaders` in the client game tests chooses the pack through Iris's config and `Iris.reload`,
+asserts `Iris.getStoredError()` is empty, and puts Iris's own choice back on close.
+`VibrantPackClientGameTest` asserts the pack is written only with Iris, loads, and carries the
+options in its state image.
+
 ## Trail offset
 
 `minecraft:trail` `spawn_offset` is blocks right, up and forward of the entity's feet block, each capped at 16 and turned with the body yaw. Mojang documents the axes (X left/right as -/+, Z backward/forward as -/+, Y below/above) and nothing on the frame, so the turn with the body is decided here. The default is [0, 0, 0], the feet block itself, where a block with a collision shape is refused as Mojang says. `aTrailLeavesItsBlockAtTheOffsetTurnedWithTheBody` reads it back.
