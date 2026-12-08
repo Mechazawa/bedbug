@@ -17,6 +17,7 @@ import net.minecraft.world.level.LightLayer;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.material.FogType;
 
+import java.nio.file.Path;
 import java.util.HashMap;
 import java.util.IdentityHashMap;
 import java.util.Map;
@@ -42,21 +43,34 @@ public final class WaterMedia {
     /** Bedrock's naming of the water every one of its own biomes holds. */
     static final String VANILLA = "minecraft:default_water";
 
-    /** One biome's water and how much of its water colour tints it. */
-    record Body(WaterOptics optics, float contribution) {
+    /** One biome's water, how much of its water colour tints it, and its surface. */
+    record Body(WaterOptics optics, float contribution, WaterSettings.Waves waves) {
         Body with(Volumetric.Volume volume) {
-            return volume == null ? this : new Body(optics.scatteringAs(WaterOptics.of(volume)), contribution);
+            return volume == null ? this : new Body(optics.scatteringAs(WaterOptics.of(volume)), contribution, waves);
         }
 
         static Body of(WaterSettings settings) {
-            return settings == null ? null : new Body(settings.optics(), settings.contribution());
+            return settings == null ? null : new Body(settings.optics(), settings.contribution(), settings.waves());
         }
+    }
+
+    /** The water around the camera as the Bedbug Vibrant shader pack draws it. */
+    public record Seen(WaterFrame frame, WaterSettings.Waves waves) {
+    }
+
+    /**
+     * The caustics every water draws and the image of their texture, or null where the pack names
+     * none. Bedrock reads caustics for the whole world, not per biome, so they are those of the water
+     * every unnamed biome takes, else of `minecraft:default_water`.
+     */
+    public record Caustics(WaterSettings.Caustics settings, Path image) {
     }
 
     private static final Map<String, Body> BY_BIOME = new HashMap<>();
     private static final Map<Holder<Biome>, Body> BY_HOLDER = new IdentityHashMap<>();
     private static Body unnamed;
     private static Body vanilla;
+    private static Caustics caustics = new Caustics(WaterSettings.Caustics.DEFAULT, null);
     private static WaterFrame current;
     private static WaterFrame fromAbove;
 
@@ -65,11 +79,14 @@ public final class WaterMedia {
 
     public static void load() {
         Map<String, WaterSettings> settings = new HashMap<>();
+        Map<String, ConvertedPack> from = new HashMap<>();
         Map<String, String> named = new HashMap<>();
         String wholeWorld = null;
 
         for (ConvertedPack converted : ActiveAddons.active().converted()) {
-            settings.putAll(WaterSettings.readAll(converted.pack()));
+            Map<String, WaterSettings> own = WaterSettings.readAll(converted.pack());
+            settings.putAll(own);
+            own.keySet().forEach(identifier -> from.put(identifier, converted));
             String packWide = WaterSettings.wholeWorld(converted.pack());
             if (packWide != null) wholeWorld = packWide;
             named.putAll(ClientBiomeDefinition.collectionsNamed(converted.pack(), converted.namespace(),
@@ -84,6 +101,15 @@ public final class WaterMedia {
         named.forEach((biome, collection) -> BY_BIOME.put(biome, Body.of(settings.containsKey(collection)
             ? settings.get(collection) : biome.startsWith("minecraft:") ? ownDefault : whole)));
         vanilla = Body.of(ownDefault);
+
+        WaterSettings global = whole != null ? whole : ownDefault;
+        WaterSettings.Caustics stated = global == null ? WaterSettings.Caustics.DEFAULT : global.caustics();
+        caustics = new Caustics(stated, stated.texture() == null ? null
+            : from.get(global.identifier()).textureFile(stated.texture()));
+    }
+
+    public static Caustics caustics() {
+        return caustics;
     }
 
     /** The water one biome holds, or null where no pack states any. */
@@ -110,9 +136,9 @@ public final class WaterMedia {
     /**
      * Works out the water of the camera's biome, which is what the camera sees through while it is
      * under water and what it sees under a water surface while it is in air: null unless the option
-     * is on, the camera is in water or air and a pack states the water of its biome. The water
-     * under a surface is the camera biome's and lit by the light at the camera, as the water the
-     * camera is in is.
+     * is on, no shader pack draws the world, the camera is in water or air and a pack states the
+     * water of its biome. The water under a surface is the camera biome's and lit by the light at
+     * the camera, as the water the camera is in is.
      *
      * @param reach the farthest distance the frame shows, in blocks
      * @return the water the camera is in, or null
@@ -120,7 +146,7 @@ public final class WaterMedia {
     public static WaterFrame at(ClientLevel level, Camera camera, float partialTick, float reach) {
         current = null;
         fromAbove = null;
-        if (!VibrantVisuals.WATER.on()) return null;
+        if (!VibrantVisuals.WATER.on() || VibrantPack.shaderPackInUse()) return null;
         //? if >=26.4 {
         /*FogType medium = camera.getFogType();
         *///?} else {
@@ -128,25 +154,34 @@ public final class WaterMedia {
         //?}
         if (medium != FogType.WATER && medium != FogType.NONE) return null;
 
+        Seen seen = around(level, camera, partialTick, reach);
+        if (seen == null) return null;
+        if (medium == FogType.NONE) {
+            fromAbove = seen.frame();
+            return null;
+        }
+        current = seen.frame();
+        return current;
+    }
+
+    /**
+     * The water of the camera's biome, lit by the light at the camera, whether or not the camera is
+     * in it; null where no pack states any.
+     */
+    public static Seen around(ClientLevel level, Camera camera, float partialTick, float reach) {
         BlockPos at = camera.blockPosition();
         Holder<Biome> biome = level.getBiome(at);
         Volumetric.Volume volume = PlayerFog.volumetric(level, at, "water");
         Body body = of(biome);
         if (body == null && volume == null) return null;
-        body = body == null ? new Body(WaterOptics.of(volume), 0) : body.with(volume);
+        body = body == null ? new Body(WaterOptics.of(volume), 0, WaterSettings.Waves.DEFAULT) : body.with(volume);
 
         float sky = level.getBrightness(LightLayer.SKY, at)
             * camera.attributeProbe().getValue(EnvironmentAttributes.SKY_LIGHT_FACTOR, partialTick);
         float light = Math.max(level.getBrightness(LightLayer.BLOCK, at), sky) / 15f;
         int colour = biome.value().getWaterColor();
         float[] dye = {linear(colour >> 16), linear(colour >> 8), linear(colour)};
-        WaterFrame frame = body.optics().lit(light, dye, body.contribution(), reach);
-        if (medium == FogType.NONE) {
-            fromAbove = frame;
-            return null;
-        }
-        current = frame;
-        return current;
+        return new Seen(body.optics().lit(light, dye, body.contribution(), reach), body.waves());
     }
 
     private static float linear(int channel) {

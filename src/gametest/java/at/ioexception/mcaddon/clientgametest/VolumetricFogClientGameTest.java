@@ -60,6 +60,9 @@ public final class VolumetricFogClientGameTest implements FabricClientGameTest {
         context.runOnClient(client -> VibrantVisuals.VOLUMETRIC_FOG.option.set(false));
         Worlds.waitForClient(context, client -> VolumetricFogPass.last() == null, PATIENCE,
             () -> "with the option off the pass still draws.");
+        // A loaded chunk is not yet a drawn one, and a busy client reads the sky behind the wall.
+        Worlds.waitForClient(context, client -> client.levelRenderer.hasRenderedAllSections(), PATIENCE,
+            () -> "the world around the wall is never all drawn.");
         int off = centre(context, world);
 
         context.runOnClient(client -> VibrantVisuals.VOLUMETRIC_FOG.option.set(true));

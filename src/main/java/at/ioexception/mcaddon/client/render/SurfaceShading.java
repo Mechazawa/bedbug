@@ -9,14 +9,12 @@ import at.ioexception.mcaddon.bedrock.pbr.SurfaceLight;
 *///?} else {
 import com.mojang.blaze3d.pipeline.RenderPipeline;
 //?}
-import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.rendertype.RenderType;
 import net.minecraft.resources.Identifier;
 import org.joml.Matrix4f;
 import org.joml.Vector4f;
 
-import java.lang.reflect.Method;
 import java.util.Map;
 import java.util.concurrent.ConcurrentHashMap;
 
@@ -39,42 +37,12 @@ public final class SurfaceShading {
     public static final Identifier FLAT_NORMAL = McAddon.id("textures/misc/flat_normal.png");
     public static final Identifier ROUGH_SURFACE = McAddon.id("textures/misc/rough_surface.png");
 
-    private static final Method SHADER_PACK_IN_USE = irisQuestion();
-    private static final Object IRIS = irisApi();
-
     private SurfaceShading() {
     }
 
     /** Whether a pass with a texture set is drawn through this pipeline now. */
     public static boolean active() {
-        return VibrantVisuals.PBR.on() && !shaderPackInUse();
-    }
-
-    private static boolean shaderPackInUse() {
-        if (IRIS == null) return false;
-        try {
-            return (boolean) SHADER_PACK_IN_USE.invoke(IRIS);
-        } catch (ReflectiveOperationException | RuntimeException unanswered) {
-            return false;
-        }
-    }
-
-    private static Method irisQuestion() {
-        if (!FabricLoader.getInstance().isModLoaded("iris")) return null;
-        try {
-            return Class.forName("net.irisshaders.iris.api.v0.IrisApi").getMethod("isShaderPackInUse");
-        } catch (ReflectiveOperationException | LinkageError absent) {
-            return null;
-        }
-    }
-
-    private static Object irisApi() {
-        if (SHADER_PACK_IN_USE == null) return null;
-        try {
-            return SHADER_PACK_IN_USE.getDeclaringClass().getMethod("getInstance").invoke(null);
-        } catch (ReflectiveOperationException | LinkageError absent) {
-            return null;
-        }
+        return VibrantVisuals.PBR.on() && !VibrantPack.shaderPackInUse();
     }
 
     /** The direction the light comes from now, in the frame an entity's vertices are drawn in. */

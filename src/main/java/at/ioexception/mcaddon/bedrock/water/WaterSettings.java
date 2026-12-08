@@ -36,12 +36,57 @@ import java.util.Set;
  *   (2003) found for European coastal waters and their slope, and scatters `0.51 SPM (555 / lambda)`,
  *   their mean for coastal waters with the spectral exponent of a Junge size distribution of 4.
  *
- * A concentration outside the range Mojang documents is brought inside it.
+ * A concentration outside the range Mojang documents is brought inside it, as is every number of the
+ * waves and the caustics, which only the Bedbug Vibrant shader pack draws.
  *
  * @param contribution how much of the biome's water colour tints the water, `biome_water_color_contribution`
  */
 public record WaterSettings(String identifier, float cdom, float chlorophyll, float suspendedSediment,
-    float contribution) {
+    float contribution, Waves waves, Caustics caustics) {
+
+    /**
+     * The surface's waves. A field left out takes the value the Minecraft Wiki gives as Bedrock's
+     * default, which Mojang's ocean example repeats. `direction_increment` and `sampleWidth` are not
+     * read, because Bedrock's water shader turns each octave by a fixed 1.399 radians and works its
+     * normal out without a sample width.
+     */
+    public record Waves(boolean enabled, float depth, float frequency, float frequencyScaling, float mix,
+        float octaves, float pull, float shape, float speed, float speedScaling) {
+
+        public static final Waves DEFAULT = new Waves(false, 1, 1, 1.2f, 0.2f, 28, 0.38f, 1.5f, 2, 1.03f);
+
+        static Waves tryFrom(JsonObject body) {
+            if (body == null) return DEFAULT;
+            return new Waves(body.has("enabled") ? body.get("enabled").getAsBoolean() : DEFAULT.enabled,
+                within(body, "depth", DEFAULT.depth, 0, 3),
+                within(body, "frequency", DEFAULT.frequency, 0.01f, 3),
+                within(body, "frequency_scaling", DEFAULT.frequencyScaling, 0, 2),
+                within(body, "mix", DEFAULT.mix, 0, 1),
+                (float) Math.floor(within(body, "octaves", DEFAULT.octaves, 1, 30)),
+                within(body, "pull", DEFAULT.pull, -1, 1),
+                within(body, "shape", DEFAULT.shape, 1, 10),
+                within(body, "speed", DEFAULT.speed, 0.01f, 10),
+                within(body, "speed_scaling", DEFAULT.speedScaling, 0, 2));
+        }
+    }
+
+    /**
+     * The light the surface throws on what lies under it. A field left out takes the Minecraft Wiki's
+     * default. `texture` names a vertical strip of square frames in the pack; with none, Bedrock
+     * draws a texture of its own, which this mod does not ship.
+     */
+    public record Caustics(boolean enabled, float frameLength, float power, float scale, String texture) {
+
+        public static final Caustics DEFAULT = new Caustics(true, 0.09f, 1, 0.5f, null);
+
+        static Caustics tryFrom(JsonObject body) {
+            if (body == null) return DEFAULT;
+            String texture = Json.text(body, "texture", "");
+            return new Caustics(!body.has("enabled") || body.get("enabled").getAsBoolean(),
+                within(body, "frame_length", DEFAULT.frameLength, 0.01f, 5), within(body, "power", DEFAULT.power, 1, 6),
+                within(body, "scale", DEFAULT.scale, 0.1f, 5), texture.isBlank() ? null : texture);
+        }
+    }
 
     /** The file name Bedrock reserves for the collection every unnamed biome takes. */
     public static final String WHOLE_WORLD_FILE = "water.json";
@@ -56,8 +101,9 @@ public record WaterSettings(String identifier, float cdom, float chlorophyll, fl
     static final float SEDIMENT_ABSORPTION = 0.05f;
     static final float SEDIMENT_SCATTERING = 0.51f;
 
-    /** What the water pass draws, from 26 on. Waves and caustics are named against the pack. */
-    private static final Set<String> READ = Set.of("particle_concentrations", "biome_water_color_contribution");
+    /** What is drawn from 26 on, the waves and the caustics by the Bedbug Vibrant shader pack. */
+    private static final Set<String> READ = Set.of("particle_concentrations", "biome_water_color_contribution",
+        "waves", "caustics");
 
     /** What every settings file carries about itself rather than about the renderer. */
     private static final Set<String> ABOUT_ITSELF = Set.of("format_version", "description");
@@ -92,10 +138,7 @@ public record WaterSettings(String identifier, float cdom, float chlorophyll, fl
         }
     }
 
-    /**
-     * Names every setting the pack's water files carry that is not drawn: on 26 and later the waves
-     * and the caustics, before 26 everything.
-     */
+    /** Names every setting the pack's water files carry that is not drawn: before 26 everything. */
     public static void report(BedrockPack pack) {
         for (Path file : pack.list("water", ".json")) {
             try {
@@ -124,14 +167,20 @@ public record WaterSettings(String identifier, float cdom, float chlorophyll, fl
         String identifier = description == null ? null : Json.text(description, "identifier", null);
         if (identifier == null) return null;
 
-        JsonObject particles = body.has("particle_concentrations") && body.get("particle_concentrations").isJsonObject()
-            ? body.getAsJsonObject("particle_concentrations") : new JsonObject();
-        return new WaterSettings(identifier, within(particles, "cdom", 15), within(particles, "chlorophyll", 10),
-            within(particles, "suspended_sediment", 300), within(body, "biome_water_color_contribution", 1));
+        JsonObject particles = object(body, "particle_concentrations");
+        if (particles == null) particles = new JsonObject();
+        return new WaterSettings(identifier, within(particles, "cdom", 0, 0, 15),
+            within(particles, "chlorophyll", 0, 0, 10), within(particles, "suspended_sediment", 0, 0, 300),
+            within(body, "biome_water_color_contribution", 0, 0, 1), Waves.tryFrom(object(body, "waves")),
+            Caustics.tryFrom(object(body, "caustics")));
     }
 
-    private static float within(JsonObject body, String key, float most) {
-        return Math.clamp((float) Json.number(body, key, 0), 0f, most);
+    private static JsonObject object(JsonObject body, String key) {
+        return body.has(key) && body.get(key).isJsonObject() ? body.getAsJsonObject(key) : null;
+    }
+
+    private static float within(JsonObject body, String key, float fallback, float least, float most) {
+        return Math.clamp((float) Json.number(body, key, fallback), least, most);
     }
 
     /** What this water holds, as coefficients per block. */

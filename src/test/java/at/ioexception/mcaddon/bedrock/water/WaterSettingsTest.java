@@ -33,16 +33,20 @@ class WaterSettingsTest {
         """;
 
     @Test
-    void theWavesAndTheCausticsAreNamedAndTheWaterIsNot(@TempDir Path root) throws IOException {
+    void everySettingIsReadAndNoneIsNamed(@TempDir Path root) throws IOException {
         BedrockPack pack = packHolding(root, Map.of("water/water.json", WATER));
         WaterSettings.report(pack);
 
-        assertNamed(pack, "water caustics", true);
-        assertNamed(pack, "water waves", true);
+        assertNamed(pack, "water caustics", false);
+        assertNamed(pack, "water waves", false);
         assertNamed(pack, "water particle_concentrations", false);
         assertNamed(pack, "water biome_water_color_contribution", false);
         assertEquals("tp:lake", WaterSettings.wholeWorld(pack));
-        assertEquals(new WaterSettings("tp:lake", 6, 1.4f, 0, 0.6f), WaterSettings.readAll(pack).get("tp:lake"));
+        WaterSettings.Waves waves = WaterSettings.Waves.DEFAULT;
+        assertEquals(new WaterSettings("tp:lake", 6, 1.4f, 0, 0.6f,
+            new WaterSettings.Waves(true, waves.depth(), 0.8f, waves.frequencyScaling(), waves.mix(), waves.octaves(),
+                waves.pull(), waves.shape(), waves.speed(), waves.speedScaling()),
+            new WaterSettings.Caustics(true, 0.09f, 1, 1.5f, null)), WaterSettings.readAll(pack).get("tp:lake"));
     }
 
     private static void assertNamed(BedrockPack pack, String opening, boolean named) {

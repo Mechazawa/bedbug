@@ -1,6 +1,7 @@
 package at.ioexception.mcaddon.mixin;
 
 import at.ioexception.mcaddon.client.render.PaperDoll;
+import at.ioexception.mcaddon.client.render.Reflections;
 import at.ioexception.mcaddon.client.render.VibrantVisuals;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
 import com.llamalad7.mixinextras.injector.wrapoperation.WrapOperation;
@@ -28,5 +29,6 @@ public abstract class OptionsMixin {
         for (VibrantVisuals part : VibrantVisuals.values()) {
             original.call(access, "mcaddon." + part.optionName, part.option);
         }
+        original.call(access, "mcaddon.reflections", Reflections.OPTION);
     }
 }

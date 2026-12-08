@@ -2,6 +2,7 @@ package at.ioexception.mcaddon.client.integration;
 
 //? if >=26 {
 import at.ioexception.mcaddon.client.render.PaperDoll;
+import at.ioexception.mcaddon.client.render.Reflections;
 import at.ioexception.mcaddon.client.render.VibrantVisuals;
 import net.caffeinemc.mods.sodium.api.config.ConfigEntryPoint;
 import net.caffeinemc.mods.sodium.api.config.structure.BooleanOptionBuilder;
@@ -14,6 +15,7 @@ import net.minecraft.resources.Identifier;
 /** Adds the paper doll and Vibrant Visuals options to Sodium's video settings, which replace Java's screen. */
 public final class SodiumIntegration implements ConfigEntryPoint {
     public static final Identifier PAPER_DOLL = Identifier.fromNamespaceAndPath("mcaddon", "paper_doll");
+    public static final Identifier REFLECTIONS = Identifier.fromNamespaceAndPath("mcaddon", "reflections");
 
     @Override
     public void registerConfigLate(ConfigBuilder builder) {
@@ -22,6 +24,13 @@ public final class SodiumIntegration implements ConfigEntryPoint {
         for (VibrantVisuals part : VibrantVisuals.values()) {
             group.addOption(option(builder, idOf(part), part.key(), part.option, false));
         }
+        group.addOption(builder.createEnumOption(REFLECTIONS, Reflections.class)
+            .setName(Component.translatable(Reflections.KEY))
+            .setTooltip(Component.translatable(Reflections.KEY + ".tooltip"))
+            .setDefaultValue(Reflections.OFF)
+            .setElementNameProvider(Reflections::label)
+            .setBinding(Reflections.OPTION::set, Reflections.OPTION::get)
+            .setStorageHandler(() -> Minecraft.getInstance().options.save()));
         builder.registerOwnModOptions()
             .addPage(builder.createOptionPage()
                 .setName(Component.translatable("options.mcaddon.title"))

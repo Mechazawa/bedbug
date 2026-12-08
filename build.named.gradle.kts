@@ -25,11 +25,13 @@ repositories {
  * Features both extend, the off-thread chunk loading C2ME introduces, and the dynamic registry
  * entries Lithostitched and Terralith write from packs of their own.
  *
- * A version that has no build of one simply leaves the property empty. None of them is compiled
+ * A version that has no build of one simply leaves the property empty. `-PwithoutMods=iris,sodium`
+ * leaves the named ones out, which is how a run checks the mod without them. None of them is compiled
  * against, so nothing here changes what the mod jar needs.
  */
 fun companionMods() = listOf("sodium", "iris", "indium", "lithium", "ferrite-core",
     "entitytexturefeatures", "entity-model-features", "c2me-fabric", "lithostitched", "terralith")
+    .filter { it !in (findProperty("withoutMods") as String? ?: "").split(",") }
     .mapNotNull { name ->
         val version = findProperty("deps.$name") as String?
         if (version.isNullOrBlank()) null else "maven.modrinth:$name:$version"
@@ -45,6 +47,9 @@ dependencies {
     localRuntime("com.terraformersmc:modmenu:${prop("deps.modmenu")}")
     // Optional at runtime: Sodium reads the config entrypoint only when it is installed.
     compileOnly("maven.modrinth:sodium:${findProperty("deps.sodium_compile") ?: prop("deps.sodium")}")
+    // Optional at runtime: the Bedbug Vibrant shader pack is only installed and fed when Iris is.
+    (findProperty("deps.iris_compile") as String? ?: prop("deps.iris")).takeIf { it.isNotBlank() }
+        ?.let { compileOnly("maven.modrinth:iris:$it") }
     companionMods().forEach { localRuntime(it) }
 }
 

@@ -124,11 +124,12 @@ public final class VolumetricFogPass {
     }
 
     /**
-     * The frame the pass draws with, or null while the option is off, the camera is in anything but
-     * air, or no fog in force states volumetric air.
+     * The frame the pass draws with, or null while the option is off, a shader pack draws the world,
+     * the camera is in anything but air, or no fog in force states volumetric air.
      */
     public static Frame frame(ClientLevel level, Camera camera, CameraRenderState state, float partialTicks) {
-        if (!VibrantVisuals.VOLUMETRIC_FOG.on() || state.fogType != FogType.NONE) return null;
+        if (!VibrantVisuals.VOLUMETRIC_FOG.on() || VibrantPack.shaderPackInUse()
+            || state.fogType != FogType.NONE) return null;
 
         Volumetric.Volume volume = PlayerFog.volumetric(level, BlockPos.containing(state.pos), "air");
         if (volume == null) return null;

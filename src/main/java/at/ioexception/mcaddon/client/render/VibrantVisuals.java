@@ -15,7 +15,9 @@ public enum VibrantVisuals {
     SKY_SCATTERING("skyScattering", "sky_scattering"),
     VOLUMETRIC_FOG("volumetricFog", "volumetric_fog"),
     WATER("water", "water"),
-    PBR("pbr", "pbr");
+    PBR("pbr", "pbr"),
+    /** Drawn only by the Bedbug Vibrant shader pack, as Java's renderer has no shadow map. */
+    SUN_SHADOWS("sunShadows", "sun_shadows");
 
     public final String optionName;
     /** The path of the option's identifier on Sodium's page. */

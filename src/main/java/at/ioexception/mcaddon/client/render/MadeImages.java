@@ -52,6 +52,19 @@ public final class MadeImages {
         //?}
     }
 
+    /** Sends the pixels of an image handed over by that id to the GPU again, after they were changed. */
+    public static void upload(Identifier id) {
+        //? if >=26.4 {
+        /*MadeImage made = MADE.get(id);
+        TextureResources texture = TextureResources.from2dImage(id::toString, made.pixels());
+        Minecraft.getInstance().getTextureManager().registerProvider(id, new ExternalTextureProvider(texture));
+        MADE.put(id, new MadeImage(made.pixels(), texture));
+        made.texture().close();
+        *///?} else {
+        ((DynamicTexture) Minecraft.getInstance().getTextureManager().getTexture(id)).upload();
+        //?}
+    }
+
     /** Forgets an image handed over by that id, and frees it. */
     public static void release(Identifier id) {
         Minecraft.getInstance().getTextureManager().release(id);

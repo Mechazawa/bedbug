@@ -324,6 +324,10 @@ These are the checks it runs, and what each one catches:
     turn within that of zero (1 in 1000 per turn, a few turns a run) read as a missed one, a gap of 40
     ticks. It compares the facing exactly now. Check a test's detection threshold against the random
     range it measures, not only the goal's timing.
+  - **A random tick grows a crop under a test.** `aFertilizerUsesItsBlockNoMoreThanItsMostUses` counts
+    bone meal by a sweet berry bush's age, and random ticks grew the bush a stage in 8 of 400 copies.
+    It runs in `mcaddon:gametest/no_random_ticks`, a test environment setting `random_tick_speed` to
+    nothing, which puts it in a batch of its own. A test counting a crop's growth runs there.
   - **A mock player is a real player to every test beside it.** `makeMockServerPlayerInLevel` adds
     the player to the level, so a tempt, a look or a follow reaching past the structure sees the
     players of the tests beside it. A snowball held next door drew `aFloatTemptReachesAndStopsAsFarAsItsPackSays`'s
@@ -3433,7 +3437,7 @@ glowing copy back.
 
 ## Client options
 
-`PaperDoll.OPTION` and the options of `client/render/VibrantVisuals` are reachable three ways from 26, and only the first on 1.20.1 and 1.21.1. `VibrantVisuals` holds one option per part of a pack Bedrock draws only under Vibrant Visuals, each off by default and saved by `OptionsMixin` as `mcaddon.<optionName>`; a new part is one more constant there and two lines in `en_us.json`. `VideoSettingsScreenMixin` lists them in Java's Video Settings. `client/integration/ModMenuIntegration` opens `client/screen/AddonOptionsScreen` from Mod Menu. `client/integration/SodiumIntegration` adds a "Bedrock Add-ons" page to Sodium's video settings, which replace Java's screen. Sodium reads that class from a `sodium:config_api_user` key under `entrypoints` (not under `custom`) in `fabric.mod.json`. Both entrypoints are written by the `settings_entrypoints` token in `gradle/mod.gradle.kts` for 26 and later only, and both classes are wrapped in a `//? if >=26` block. Sodium and Mod Menu are `compileOnly`, so the jar does not need either. `SettingsClientGameTest` presses the Mod Menu screen's buttons and asks Sodium's `ConfigManager.CONFIG` for every option; it fails when either `fabric.mod.json` key is missing.
+`PaperDoll.OPTION` and the options of `client/render/VibrantVisuals` are reachable three ways from 26, and only the first on 1.20.1 and 1.21.1. `VibrantVisuals` holds one option per part of a pack Bedrock draws only under Vibrant Visuals, each off by default and saved by `OptionsMixin` as `mcaddon.<optionName>`; a new part is one more constant there and two lines in `en_us.json`. `client/render/Reflections` is the one choice of three (Off, Screen space, Ray traced) beside them, saved as `mcaddon.reflections` and written to slot 37 of `VibrantPack`'s state image; Sodium shows it as an enum option. `VideoSettingsScreenMixin` lists them in Java's Video Settings. `client/integration/ModMenuIntegration` opens `client/screen/AddonOptionsScreen` from Mod Menu. `client/integration/SodiumIntegration` adds a "Bedrock Add-ons" page to Sodium's video settings, which replace Java's screen. Sodium reads that class from a `sodium:config_api_user` key under `entrypoints` (not under `custom`) in `fabric.mod.json`. Both entrypoints are written by the `settings_entrypoints` token in `gradle/mod.gradle.kts` for 26 and later only, and both classes are wrapped in a `//? if >=26` block. Sodium and Mod Menu are `compileOnly`, so the jar does not need either. `SettingsClientGameTest` presses the Mod Menu screen's buttons and asks Sodium's `ConfigManager.CONFIG` for every option; it fails when either `fabric.mod.json` key is missing.
 
 ## Add-ons handed over at join
 
@@ -5213,9 +5217,9 @@ Decided where Mojang publishes nothing, or where Java has no counterpart:
 - **What is dimmed** is the main target only. Dropped items, particles and weather are in targets of
   their own up to 26.2 and in the translucent layer on 26.3, so they are not dimmed under the surface,
   and a particle or a rain drop nearer than the water hides the surface in its pixel.
-- Waves stay reported (image based surface normals Java's water shader has no input for), and so do
-  caustics (projected onto the surfaces the sun reaches, which needs a sun shadow map Java has not
-  got, and the default texture is Mojang's).
+- Waves and caustics are drawn only by the Bedbug Vibrant shader pack (see its section), so these
+  passes read neither. While any Iris shader pack draws, `WaterMedia.at` answers no water at all,
+  so neither `WaterPass` nor `WaterSurfacePass` draws.
 
 ## Vibrant Visuals: sky scattering
 
@@ -5319,8 +5323,7 @@ and `DeferredShading` shaders and Mojang's volumetric fog page:
 
 ## Vibrant Visuals: PBR
 
-With `VibrantVisuals.PBR` on and no Iris shader pack in use (`IrisApi.isShaderPackInUse`, asked by
-reflection, since Iris is no dependency of the jar), a pass of an add-on entity or attachable whose
+With `VibrantVisuals.PBR` on and no Iris shader pack in use (`VibrantPack.shaderPackInUse`), a pass of an add-on entity or attachable whose
 texture has a texture set is drawn through `client/render/SurfaceShading`: a pipeline of this mod's
 own, `assets/mcaddon/shaders/core/surface` (`surface_spirv` from 26.3) over `include/surface.glsl`,
 binding `NormalSampler` and `MerSampler` beside the colour. `AddonModels.Pass.surface` names the two
@@ -5371,17 +5374,173 @@ Decided where Mojang publishes nothing, and where Java has no counterpart:
   `#AARRGGBB`), which Mojang's texture set page allows; `TextureSet` makes a one texel image of it,
   which every map reader already scales.
 
-**Blocks stay unshaded.** A pack block's textures are stitched into Java's block atlas and drawn by
-the terrain shader, which with Sodium installed is Sodium's own program. Neither vertex format
-carries a normal (Java's `BLOCK` format holds position, colour, texture point and light; Sodium's
-packs position, colour, texture point and light and nothing more), the face shade and ambient
-occlusion are already multiplied into the vertex colour, and neither program can be handed extra
-samplers or a light direction without replacing it: Java's `core/terrain` serves every block of
-every pack, and Sodium binds only the samplers its own chunk renderer knows, so the maps would need
-mixins into Sodium's internals for each of its releases. Normal and MER atlases laid out like the
-block atlas could be built from the stitched sprite positions, so the missing piece is the terrain
-program, not the data. Block texture sets keep their labPBR sidecars for shader packs and their
-glowing copy.
+**Blocks are shaded only by the Bedbug Vibrant shader pack** (see its section). Without Iris a
+pack block's textures are stitched into Java's block atlas and drawn by the terrain shader, which
+with Sodium installed is Sodium's own program. Neither vertex format carries a normal, the face shade
+and ambient occlusion are already in the vertex colour, and neither program can be handed extra
+samplers or a light direction without replacing it. Block texture sets keep their labPBR sidecars,
+which Iris loads, and their glowing copy.
+
+## Vibrant Visuals: Bedbug Vibrant (Iris)
+
+`client/render/VibrantPack` copies the shader pack in `src/main/resources/shaderpack/` into
+`shaderpacks/Bedbug Vibrant/` of the game directory as the client starts, when Iris is installed,
+replacing its `shaders/` folder and leaving Iris's own `Bedbug Vibrant.txt` beside it alone. The
+player picks it in Iris's shader pack screen. Iris is `compileOnly` like Sodium:
+`client/integration/IrisIntegration` is the only class naming Iris, loaded only while Iris is.
+`-PwithoutMods=iris,sodium` leaves companion mods out of a dev run, which is how the suite runs
+without Iris.
+
+**The programs are static; the data is an image.** `VibrantPack.STATE`
+(`mcaddon:dynamic/vibrant_state`) is one row of `VibrantPack.SLOTS` texels, each holding a float as
+its four bytes in memory order (`setPixelABGR` of `Float.floatToRawIntBits`), written every client
+tick. The pack names it as an Iris custom texture by resource location (`customTexture.vibrantState`
+in `shaders.properties`), which Iris looks up in the texture manager on every bind, so an image
+uploaded again is read on the next frame. `shaders/lib/state.glsl` decodes a slot with `texelFetch`
+and `uintBitsToFloat`. Slot 0 holds one bit per `VibrantVisuals` constant, in declaration order.
+
+**One renderer at a time.** While any Iris shader pack draws the world
+(`VibrantPack.shaderPackInUse`), `VolumetricFogPass`, `SurfaceShading` and both water passes draw
+nothing (`WaterMedia.at` leaves `current` and `fromAbove` null, which `WaterPass` and
+`WaterSurfacePass` read): a shader pack has its own fog, water and lighting, and Iris's depth and targets are not the
+ones those passes read. The colour grade and the sky scattering still apply, as they work on the
+final frame and on Java's sky colours.
+
+**The programs.** Every world program writes the colour Java draws to `colortex0`, so a pixel the
+later passes leave alone looks as in Java. `oldLighting = false` takes Java's face shade out of the
+vertex colour, and `lib/gbuffer_fragment.glsl` puts it back on that colour (1 up, 0.5 down, 0.8 north
+and south, 0.6 east and west, mixed by the normal's squared parts), so the albedo it also writes is
+unshaded. `gbuffers_textured_lit` (the fallback of terrain, entities, the hand and particles) is
+`LIT`: it writes the albedo with a lit flag in `colortex1`, the face normal (octahedral) and the
+light coordinates in `colortex2`, the normal its texture set maps and the metalness and roughness in
+`colortex3`, and the emissive share in `colortex4`. `deferred` relights a flagged pixel with
+`surface.glsl`'s `surface_light`, the arithmetic of the entity PBR pipeline, which the install copies
+into `shaders/lib/` so there is one source; its `sunlit` argument is 1 for the entity pipeline.
+`composite` lays Java's fog over everything (Iris leaves fog to the pack: the environmental distances
+spherical, the render distance cylindrical, as `fog.glsl`), then the volumetric air. The sky is Java's
+colour fogged toward the horizon by distance (`gbuffers_skybasic`).
+
+Decided where Mojang publishes nothing, read against `DeferredShading`, `PopulateVolume` and
+`VolumeScattering` in veka0/mcbe-shader-codebase:
+
+- **Sun Shadows** turns Bedrock's lighting on for lit pixels: `surface_light` with the geometry
+  normal and a rough dielectric (metalness 0, roughness 1), its direct share scaled by the shadow.
+  A face turned from the light is wholly in shadow. With it off and PBR off a pixel keeps Java's
+  colour.
+- **The shadow** is Iris's one map, 2048 texels over 128 blocks, distorted toward the camera. It is
+  read as Bedrock reads a cascade: the point moved off its face along the normal by
+  `0.05 + 0.1 (1 - N.L)` blocks (Bedrock's normal offset strength and depth bias are engine values
+  no shader states), then a bilinear compare over three by three texels. Water casts none
+  (`shadow_water` draws nothing). The light is Iris's `shadowLightPosition`, which follows Java's
+  `SUN_ANGLE`, so at a clock of 6000 it stands 12 degrees off the zenith; `sunPathRotation` is a
+  constant of the pack and stays 0, so a lighting file's `orbital_offset_degrees` is not followed.
+- **The volumetric air** is marched in 32 steps along each pixel's ray to its surface, the steps of
+  neighbouring pixels offset by a four by four order. Each step applies `exp(-extinction ds)` and adds
+  `albedo (directional phase visibility + fog colour) (1 - exp(-extinction ds))`, the terms
+  `VolumetricFogPass` closes in one integral. The visibility is one shadow compare with Sun Shadows
+  on and 1 with it off, so light shafts need both options. The directional radiance comes from the
+  state image (π times Java's sky light), the ambient from Iris's `fogColor`. The sky is left alone,
+  as in the Java pass.
+- **PBR** reads Iris's `normals` and `specular` samplers, which Iris fills from Bedbug's `_n` and `_s`
+  sidecars for the block atlas and for an entity texture. `_s` is decoded back into Bedrock's terms
+  (`roughness = (1 - smoothness)^2`, a reflectance of 230 or more a metal, 10 or less none, any
+  other `reflectance / 229`, an emission of 255 none), so a metalness under a half comes back
+  quantised and one at or over a half as a whole metal, which is what the labPBR form keeps. A
+  texture with no sidecar gets Iris's defaults, which decode to a flat rough dielectric, the same
+  surface Sun Shadows lights. A heightmap in the block atlas reads the next sprite's height at a
+  sprite's border. PBR on alone lights by the maps with no shadow.
+
+**Water** (with Water on and a pack stating the camera biome's water, from `WaterMedia.around`,
+which `WaterMedia.at` gates for the Java pass) is read off `WaterPrepass`, `DeferredWater` and the
+caustics passes; `scratchpad/vibrant-iris/spec-water.md` of the main checkout holds the reading with
+line references. `block.properties` gives water the id 10001, `gbuffers_water` writes nothing to
+`colortex0` for it (an alpha of nothing, so `alphaTest.gbuffers_water` is off) and its surface to
+`colortex5`: the normal its waves give it in world axes and its sky light. `composite` then draws it.
+
+- **Waves** are Bedrock's sum of sines over the world's x and z in blocks: per octave a phase of
+  `frequency (way . xz) + speed t / 2` (`t` Iris's `frameTimeCounter`, read as seconds), a profile
+  `((sin + 1) / 2)^shape`, its gradient worked out per octave, a pull of the position into the larger
+  waves, then the weight mixed toward nothing by `mix`, the frequency and speed scaled and the way
+  turned 1.399 radians. A face takes the wave normal by its own `y`. Bedrock's shader turns each
+  octave by that constant and differentiates exactly, so `direction_increment` and `sampleWidth`
+  reach nothing and are not read. A field left out takes the Minecraft Wiki's default.
+- **The surface** lets `0.98 - 0.98 (1 - N.V)^5` of what is behind it through, and from below the
+  same of the angle Snell's law bends it to, nothing past Snell's window. Mojang's blend state is not
+  in the shaders; decided here, the reflected light is added to what comes through (premultiplied):
+  the sun or the moon by GGX with Schlick's term from 0.02, at the roughness of Mojang's `water_still`
+  set (0.19, as no set is Java's), shadowed under Sun Shadows, and the ambient share
+  `0.02 + 0.98 (1 - N.V)^5` of Java's sky colour times the surface's sky light. Bedrock does not bend
+  what is behind the surface, and neither does this. Under water, what lies past the surface takes
+  the water's scattered light in the share that does not come through.
+- **The water's volume** is `WaterFrame`'s arithmetic, between the surface and what is behind it
+  (`depthtex0` and `depthtex1`), or from the eye to the first surface under water, capped at the
+  render distance. Java's water fog is not drawn under water while this is.
+- **Caustics** multiply the directional light of a lit pixel by `pow(2 r N.y, power) (power + 1)`,
+  `r` the red of the pattern projected straight down at `scale` repeats a block. `deferred` writes
+  that light, the lit colour less the colour lit with no sun, to `colortex6`, so caustics show only
+  where Sun Shadows or PBR lights the world. Bedrock picks the pixels by render state; the Minecraft
+  Wiki's rule is followed: past a water surface with the eye above water, and with the eye in water
+  everywhere but past one. Bedrock reads caustics for the whole world, so they are those of the water
+  every unnamed biome takes, else of `minecraft:default_water` (`WaterMedia.caustics`). A pack's
+  `texture` is a strip of square frames, `VibrantPack.CAUSTICS`, shown `frame_length` seconds each.
+  With none, Bedrock draws a texture of its own that is not shipped here, so `ownCaustics` in
+  `water.glsl` draws the edges of four by four drifting cells, going round once in 64 frames.
+
+**Reflections** (`client/render/Reflections`, slot 37) are Bedrock's indirect specular, read off
+`DeferredIndirectSpecular`, `ScreenSpaceReflections` and `SpecularConvolution`; Bedrock does draw
+screen space reflections under Vibrant Visuals (`SSRRayMarch`, `SSRRayMarchHZB`, `SSRFillGaps` and
+`SSRGetReflectedColor` in veka0/mcbe-shader-codebase), over image based lighting from a probe of the
+sky. `scratchpad/vibrant-iris/spec-reflections.md` of the main checkout holds the reading. With a
+choice other than Off, `deferred` takes `surface.glsl`'s `surface_ambient_reflection` back out of a
+lit pixel and `composite` adds `mix(probe, screen, confidence) (F0 A + B)` (`lib/reflections.glsl`),
+for a lit pixel and for the water surface (F0 0.02, the water's roughness). Off keeps that ambient
+term, and water reflects Java's sky colour by Schlick's term. Decided where Mojang publishes
+nothing (every number of the march, the fades and the probe is an engine value):
+
+- **The probe** is Java's sky as `gbuffers_skybasic` paints it: the sky colour, fogged toward the fog
+  colour by the distance to the sky plane 16 blocks up over the render distance, the fog colour
+  below the horizon. Bedrock's probe also holds the sun, the moon, stars and clouds; this one does
+  not. Bedrock stores levels prefiltered by GGX; the sky here is a smooth function, so
+  `prefilteredSky` takes the same integral per pixel, 16 Hammersley samples at the roughness
+  Bedrock looks a level up by, `1 - (1 - r)^2`. The split sum's `A` and `B` are Bedrock's BRDF table
+  worked out per pixel the same way. The probe is weighted by the cube of the sky light over 15,
+  and a metal reflects at least its block light (Java's light map less what it holds where no light
+  reaches).
+- **The march** is Bedrock's linear one on `depthtex1`: 2 pixels a step, at most 96 steps, a hit
+  where the scene is in front of the ray and the last step no further behind than 2 % of the scene's
+  depth, 5 halvings, the origin 0.01 blocks off the face. The confidence is the least of the edge
+  fade (exponent 8, times the aspect ratio across), the fade over the last quarter of the steps, the
+  hit's back face, and roughness, which fades screen space reflections out from 0.3 to 0.6. The hit
+  reads this frame's lit colour where Bedrock reads the last frame's, and no gap filling or temporal
+  accumulation runs, which are Bedrock's quality settings.
+
+**Ray traced** reflections have Bedrock's RTX mode as their precedent and are not Vibrant
+Visuals. `shadow.vsh` writes every terrain vertex's block (`at_midBlock`) into `voxels`, an Iris
+custom image of 128 by 64 by 128 blocks centred on the camera's block (`lib/voxels.glsl`), as the mean
+colour of its texture (`mc_midTexCoord` at mip 4) times its tint and, in alpha, a half plus half its
+sky light, only while Ray traced is chosen. `composite` walks the grid from the surface along the
+reflected ray a block face at a time, at most 96 faces, and lights the first block it enters as
+`surface.glsl` lights a rough dielectric: its sky light's colour times 0.6 of the light on the face it
+entered, shadowed by the shadow map, plus 0.4. A miss is the sky probe, and roughness fades the trace
+as it fades screen space reflections. Every block is a whole cube, entities are not in the grid, and
+the shadow pass draws only what its frustum holds. The image needs Iris's `CUSTOM_IMAGES` feature,
+which `shaders.properties` asks for as optional; without it Ray traced is the sky probe alone.
+Measured on an RTX 3060 at 1920 by 1080 over a floor of `tp:mirror` filling the view, with Sun
+Shadows, PBR and Water on: about 475 frames a second with Reflections off, 299 under Screen space and
+283 under Ray traced, so the trace costs about 0.2 ms a frame more than the screen space march.
+
+`VibrantShaders` in the client game tests chooses the pack through Iris's config and `Iris.reload`,
+asserts `Iris.getStoredError()` is empty, and puts Iris's own choice back on close.
+`VibrantPackClientGameTest` asserts the pack is written only with Iris, loads, and carries the
+options in its state image. `SunShadowsClientGameTest` reads ground under a platform against sunlit
+ground, with the shadow placed along the sun's angle, and a black wall through `tp:haze` with and
+without a ceiling over the air. `BlockPbrClientGameTest` reads `tp:tilt`, a cube whose normal map
+turns every texel 70 degrees, against white concrete. `VibrantWaterClientGameTest` reads a pool's
+surface moving with its waves and a pool's floor moving with the caustics, with the clock stopped.
+`ReflectionsClientGameTest` reads a floor of `tp:mirror`, a smooth metal, reflecting a red wall on
+screen and, looked at steeply, the sky probe, then a red ceiling out of view, which only Ray traced
+reflects.
+Each class returns at once without Iris.
 
 ## Trail offset
 

@@ -222,6 +222,35 @@ and the colour grade.
 - It is off by default, as Bedrock draws it only under Vibrant Visuals. Turn on **Vibrant Visuals
   Volumetric Fog**.
 
+## Bedbug Vibrant shader pack (Iris)
+
+Some parts of Vibrant Visuals need a shadow map of the sun or a new terrain shader, which Java's
+renderer does not have. With [Iris](https://modrinth.com/mod/iris) installed, Bedbug puts a shader
+pack named **Bedbug Vibrant** in Iris's `shaderpacks` folder each time the game starts. Choose it in
+Iris's shader pack screen (**Options > Video Settings > Shader Packs**). It reads the add-ons that
+are active, so nothing in it needs to be set by hand.
+
+- With every Vibrant Visuals option off, it draws the world in Java's own colours.
+- **Sun Shadows** lights the world the way Bedrock does under Vibrant Visuals, with the shadows of
+  the sun and the moon. With **Volumetric Fog** on too, the fog has light shafts: the air in shadow
+  does not glow.
+- **PBR** also lights blocks by their texture sets: normal maps, heightmaps, metalness, roughness
+  and emissive maps.
+- **Reflections** set what a surface reflects when Sun Shadows or PBR lights it. **Off** reflects
+  the light around it. **Screen space** reflects the sky and what is on screen, the way Bedrock
+  does under Vibrant Visuals: smooth, shiny surfaces and water show the blocks in front of them.
+  **Ray traced** also reflects blocks that are not on screen, up to 64 blocks across and 32 up or
+  down from you, the way Bedrock's ray tracing mode does. It reflects blocks as plain cubes in the
+  average colour of their texture, and no mobs. Clouds, the sun, the moon and stars are not in the
+  reflected sky.
+- **Volumetric Fog** is drawn by the pack while it is in use.
+- **Water** draws the water as Bedrock does, from above and from below: how it dims and tints what
+  is seen through it, its surface, which reflects the sun, the moon and the sky, and its `waves`. Its
+  `caustics` play on what lies under water when Sun Shadows or PBR is on too. A pack that names no
+  caustics `texture` gets a pattern of Bedbug's own, because Bedrock's own texture is not available.
+- While any Iris shader pack is in use, Bedbug's own volumetric fog, water (from inside and from
+  above) and entity PBR are not drawn, because the shader pack draws the world. Colour grading and sky scattering still apply.
+
 ## What does not work
 
 - A depth mask pass with no later pass testing for equal depth is left out.
@@ -238,18 +267,20 @@ and the colour grade.
   controls. Inside drawn layouts, `scroll_view`, toggles, sliders, text
   boxes, `anims`, `font_size` and a modal form's `custom_form` layout are reported.
 - `textures/texture_list.json` adds nothing. Paths it lists that the pack does not ship are reported.
-- Water seen from above stays as Java draws it without Fabulous graphics, and on 26.4. Without
-  Fabulous graphics Java blends the water surface into the same pixel as the floor under it, so the
-  floor cannot be dimmed alone. 26.4 does that blend in a step no other drawing can run inside.
-  Iris turns Fabulous graphics off while its shaders are enabled. Under a surface, only water whose
-  surface is one of the two highest in its column is drawn, the surface has to be the nearest
-  translucent thing in that pixel, and dropped items, particles and weather under the surface are
-  not dimmed. Water `waves`, `caustics` and the
-  fog's water `henyey_greenstein_g` are reported. The water is the camera biome's and does not
+- Without the Bedbug Vibrant shader pack, water seen from above stays as Java draws it without
+  Fabulous graphics, and on 26.4. Without Fabulous graphics Java blends the water surface into the
+  same pixel as the floor under it, so the floor cannot be dimmed alone. 26.4 does that blend in a
+  step no other drawing can run inside. Iris turns Fabulous graphics off while its shaders are
+  enabled; with the Bedbug Vibrant shader pack, the pack draws the water instead. Under a surface,
+  only water whose surface is one of the two highest in its column is drawn, the surface has to be
+  the nearest translucent thing in that pixel, and dropped items, particles and weather under the
+  surface are not dimmed. Water `waves` and `caustics` need the shader pack. The fog's water
+  `henyey_greenstein_g` is reported. The water is the camera biome's and does not
   blend at biome edges. With improved transparency on 26.3 and later, the water surface seen from
   below is not in the depth buffer, so the view through it counts as water up to the render
   distance.
-- Volumetric fog has no light shafts and casts no shadows: Java has no shadow map of the sun, so
-  every part of the fog is lit. A volumetric medium other than `air` and `water` is reported.
+- Without the Bedbug Vibrant shader pack, volumetric fog has no light shafts and casts no shadows:
+  Java has no shadow map of the sun, so every part of the fog is lit. A volumetric medium other than
+  `air` and `water` is reported.
 - A colour grading's `generic` tonemapping operator is reported. Before 26, lighting, atmosphere and
   colour grading files are reported.

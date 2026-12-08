@@ -2,6 +2,7 @@ package at.ioexception.mcaddon.clientgametest;
 
 import at.ioexception.mcaddon.client.integration.SodiumIntegration;
 import at.ioexception.mcaddon.client.render.PaperDoll;
+import at.ioexception.mcaddon.client.render.Reflections;
 import at.ioexception.mcaddon.client.render.VibrantVisuals;
 import com.terraformersmc.modmenu.api.ModMenuApi;
 import net.caffeinemc.mods.sodium.client.config.ConfigManager;
@@ -57,11 +58,38 @@ public final class SettingsClientGameTest implements FabricClientGameTest {
             Assert.that(part.on(), "Pressing the " + label + " button left the option off.");
         }
 
+        String reflections = context.computeOnClient(client -> I18n.get(Reflections.KEY)) + ": Off";
+        Assert.that(labels.contains(reflections), "The Mod Menu screen has no " + reflections + " button: " + labels);
+        press(context, reflections);
+        Assert.that(Reflections.OPTION.get() == Reflections.SCREEN_SPACE,
+            "Pressing the Reflections button did not choose Screen space.");
+        saved(context);
+
         context.runOnClient(client -> {
+            Reflections.OPTION.set(Reflections.OFF);
             PaperDoll.OPTION.set(false);
             for (VibrantVisuals part : VibrantVisuals.values()) part.option.set(false);
         });
         context.setScreen(() -> new TitleScreen());
+    }
+
+    /** The choice is written to options.txt as its name and read back through the game's own loader. */
+    private static void saved(ClientGameTestContext context) {
+        context.runOnClient(client -> {
+            client.options.save();
+            var file = client.gameDirectory.toPath().resolve("options.txt");
+            try {
+                Assert.that(java.nio.file.Files.readAllLines(file).stream()
+                    .anyMatch(line -> line.startsWith("mcaddon.reflections:") && line.contains("screen_space")),
+                    "options.txt does not hold mcaddon.reflections as screen_space.");
+            } catch (java.io.IOException unreadable) {
+                throw new AssertionError(unreadable);
+            }
+            Reflections.OPTION.set(Reflections.OFF);
+            client.options.load();
+            Assert.that(Reflections.OPTION.get() == Reflections.SCREEN_SPACE,
+                "Loading options.txt did not read mcaddon.reflections back.");
+        });
     }
 
     private static void press(ClientGameTestContext context, String label) {
@@ -88,6 +116,9 @@ public final class SettingsClientGameTest implements FabricClientGameTest {
                 Assert.that(config.readBooleanOption(id) == part.on(),
                     "Sodium reads another " + id + " value than the game.");
             }
+            Assert.that(config.getOption(SodiumIntegration.REFLECTIONS) != null, "Sodium lists no Reflections option.");
+            Assert.that(config.readEnumOption(SodiumIntegration.REFLECTIONS, Reflections.class)
+                == Reflections.OPTION.get(), "Sodium reads another Reflections value than the game.");
         });
     }
 
