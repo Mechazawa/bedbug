@@ -4641,6 +4641,12 @@ textures) parses once anyway and keeps nothing. `AddonGameTests.aLoadCountsEachG
 of the test pack twice, converting and then cached, and registers it again, counting the
 `minecraft:connection` trait `tp:pillar` carries, which is reported.
 
+**Every number a pack writes is read through `Json.number`.** Bedrock reads a pack leniently: a
+numeric string and a boolean are numbers, and a list or a `range_min`/`range_max` object where one
+number is asked for gives its first entry or its middle. A value that is none of those falls back
+to the field's default and is named among the pack's answers, as Bedrock logs a content error and
+takes the default. Nothing keeps a copy of that reading of its own.
+
 **A unit is named where a number crosses.** Bedrock counts in seconds, blocks a second and whole
 blocks; Java counts in ticks, blocks a tick and, inside a model, sixteenths. Both sides of every one
 of those is a plain decimal, so a conversion that is missing or applied once too often costs no error
