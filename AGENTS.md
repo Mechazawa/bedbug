@@ -418,6 +418,11 @@ These are the checks it runs, and what each one catches:
   `minecraft-client` pool across every checkout on the machine (`-PclientSlots=<n>` changes the
   count, and `cpu-lock --status` shows who holds them and who waits).
 
+  **The test clients' windows are never shown.** The test mod's `HiddenWindowMixin` keeps the window
+  hidden (it skips the `glfwShowWindow` call in `Minecraft`'s constructor up to 26.2, and adds
+  `SDL_WINDOW_HIDDEN` to the creation flags from 26.3), so a run takes no keyboard focus from the
+  desktop and shows nothing over it. The tests read the render target, not the screen.
+
   **The suite runs as two clients at once.** `runClientGameTest` replaces Loom's launch with its
   own: it reads the command line off the task and starts one client per shard, each in
   `versions/<version>/build/run/clientGameTest-<k>/`, a copy of `run/clientGameTest/` made once the
