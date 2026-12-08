@@ -10,7 +10,6 @@
 #include "/lib/shadow.glsl"
 #include "/lib/surface.glsl"
 #include "/lib/common.glsl"
-#include "/lib/sky_reflection.glsl"
 
 /*
 const int colortex1Format = RGBA8;
@@ -75,12 +74,5 @@ void main() {
     vec3 ambientLight = max(sky * SURFACE_AMBIENT, block);
     float shade = pow(javaShade(mat3(gbufferModelViewInverse) * face), 2.2);
     vec3 lit = direct + linearAlbedo * (1.0 - mer.r) * ambientLight * shade + linearAlbedo * mer.g;
-    // Bedrock reflects the sky by skyReflectionWeight, and a metal at least its block light. The
-    // composite pass does that from the sky probe and the screen while reflections are on.
-    if (reflections() == REFLECTIONS_OFF) {
-        vec3 metalFloor = max(block - surface_linear(texture(javaLightmap, vec2(NO_LIGHT)).rgb), 0.0) * mer.r;
-        vec3 reflected = max(sky * SURFACE_AMBIENT * skyReflectionWeight(skyLevel), metalFloor);
-        lit += surface_ambient_reflection(linearAlbedo, normal, view, mer, reflected);
-    }
     colour = vec4(surface_encoded(lit), colour.a);
 }

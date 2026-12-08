@@ -138,7 +138,7 @@ void main() {
     const float NO_LIGHT = 0.5 / 16.0;
 
     vec4 surfaceAlbedo = texture(colortex1, texcoord);
-    if (reflecting && surfaceAlbedo.a > 0.5 && behindDepth < 1.0 && (partOn(PART_SUN_SHADOWS) || partOn(PART_PBR))) {
+    if (surfaceAlbedo.a > 0.5 && behindDepth < 1.0 && (partOn(PART_SUN_SHADOWS) || partOn(PART_PBR))) {
         vec4 surface = texture(colortex2, texcoord);
         vec4 material = partOn(PART_PBR) ? texture(colortex3, texcoord) : vec4(surface.xy, 0.0, 1.0);
         vec3 linearAlbedo = surface_linear(surfaceAlbedo.rgb);
