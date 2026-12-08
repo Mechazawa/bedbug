@@ -2,6 +2,9 @@
 
 // Everything after the opaque world is lit, in the order Bedrock lays it on:
 //
+// - The reflections, while the player has them on and the deferred pass lit the pixel: Bedrock's
+//   indirect specular, the sky probe and, under Screen space, what the screen shows, by the split
+//   sum.
 // - The water, while the player has Water on and a pack states it: the caustics on what lies under
 //   it, the water between the eye and what is seen through it, dimmed and lit as WaterPass draws
 //   it, and the surface, which lets Bedrock's share of the light through and reflects the sun or
@@ -13,20 +16,19 @@
 //   sees it (with Sun Shadows on, which casts light shafts) and by the fog colour from all around.
 //   VolumetricFogPass draws the same air in closed form when nothing casts a shadow.
 
-#include "/lib/state.glsl"
-#include "/lib/screen.glsl"
-#include "/lib/shadow.glsl"
-#include "/lib/surface.glsl"
-#include "/lib/common.glsl"
-#include "/lib/water.glsl"
-
 uniform sampler2D colortex0;
+uniform sampler2D colortex1;
 uniform sampler2D colortex2;
+uniform sampler2D colortex3;
+uniform sampler2D colortex4;
 uniform sampler2D colortex5;
 uniform sampler2D colortex6;
 uniform sampler2D depthtex1;
+uniform sampler2D javaLightmap;
+uniform mat4 gbufferModelView;
+uniform float viewWidth;
+uniform float viewHeight;
 uniform vec3 fogColor;
-uniform vec3 skyColor;
 uniform float fogStart;
 uniform float fogEnd;
 uniform float far;
@@ -34,6 +36,14 @@ uniform float frameTimeCounter;
 uniform int isEyeInWater;
 uniform vec3 cameraPosition;
 uniform vec3 shadowLightPosition;
+
+#include "/lib/state.glsl"
+#include "/lib/screen.glsl"
+#include "/lib/shadow.glsl"
+#include "/lib/surface.glsl"
+#include "/lib/common.glsl"
+#include "/lib/water.glsl"
+#include "/lib/reflections.glsl"
 
 in vec2 texcoord;
 
@@ -66,6 +76,25 @@ float stepOffset(vec2 pixel) {
     return (order[cell.y * 4 + cell.x] + 0.5) / 16.0;
 }
 
+// Bedrock's indirect specular of a surface: the sky probe by the cube of its sky light, at least the
+// block light a metal throws back, with what the screen shows laid over it by the march's
+// confidence, all by the split sum. Linear light.
+vec3 indirectSpecular(vec3 view, vec3 normal, vec3 reflectance, float roughness, float skyLevel,
+    vec3 metalFloor) {
+    vec3 toEye = -normalize(view);
+    vec3 reflected = mat3(gbufferModelViewInverse) * reflect(-toEye, normal);
+    vec3 environment = prefilteredSky(reflected, roughness) * skyLevel * skyLevel * skyLevel;
+    const vec3 LUMA = vec3(0.2126, 0.7152, 0.0722);
+    if (dot(environment, LUMA) < dot(metalFloor, LUMA)) environment = metalFloor;
+    if (reflections() == REFLECTIONS_SCREEN_SPACE) {
+        vec3 hit = screenSpaceReflection(depthtex1, colortex2, view, normal, roughness,
+            vec2(viewWidth, viewHeight));
+        if (hit.z > 0.0) environment = mix(environment, reflectToLinear(texture(colortex0, hit.xy).rgb), hit.z);
+    }
+    vec2 scale = splitSum(max(dot(normal, toEye), 0.0), roughness);
+    return environment * (reflectance * scale.x + scale.y);
+}
+
 void main() {
     colour = texture(colortex0, texcoord);
     float depth = texture(depthtex0, texcoord).r;
@@ -77,6 +106,22 @@ void main() {
     vec3 towardLight = normalize(mat3(gbufferModelViewInverse) * shadowLightPosition);
     bool underwater = isEyeInWater == 1;
     bool waterDrawn = partOn(PART_WATER) && waterStated();
+    bool reflecting = reflections() != REFLECTIONS_OFF;
+    const float NO_LIGHT = 0.5 / 16.0;
+
+    vec4 surfaceAlbedo = texture(colortex1, texcoord);
+    if (reflecting && surfaceAlbedo.a > 0.5 && behindDepth < 1.0 && (partOn(PART_SUN_SHADOWS) || partOn(PART_PBR))) {
+        vec4 surface = texture(colortex2, texcoord);
+        vec4 material = partOn(PART_PBR) ? texture(colortex3, texcoord) : vec4(surface.xy, 0.0, 1.0);
+        vec3 linearAlbedo = surface_linear(surfaceAlbedo.rgb);
+        // The block light alone: Java's light map is not black where neither light reaches.
+        vec3 metalFloor = max(surface_linear(texture(javaLightmap, vec2(surface.z, NO_LIGHT)).rgb)
+            - surface_linear(texture(javaLightmap, vec2(NO_LIGHT)).rgb), 0.0) * material.z;
+        float skyLevel = clamp((surface.w * 16.0 - 0.5) / 15.0, 0.0, 1.0);
+        vec3 specular = indirectSpecular(viewPositionAt(texcoord, behindDepth), fromOctahedral(material.xy),
+            mix(vec3(0.04), linearAlbedo, material.z), material.w, skyLevel, metalFloor);
+        colour.rgb = surface_encoded(surface_linear(colour.rgb) + specular);
+    }
 
     if (waterDrawn) {
         vec4 water = texture(colortex5, texcoord);
@@ -105,10 +150,15 @@ void main() {
                 seen = throughWater(seen, behind - distance);
                 float sunlit = partOn(PART_SUN_SHADOWS) ? airVisibility(player) : 1.0;
                 float skyLight = clamp((water.z * 16.0 - 0.5) / 15.0, 0.0, 1.0);
-                float ambientFresnel = 0.02 + 0.98 * pow(1.0 - facing, 5.0);
+                vec3 ambient;
+                if (reflecting) {
+                    ambient = indirectSpecular(viewPositionAt(texcoord, depth), mat3(gbufferModelView) * normal,
+                        vec3(0.02), WATER_ROUGHNESS, skyLight, vec3(0.0));
+                } else {
+                    ambient = srgbToLinear(skyColor) * skyLight * (0.02 + 0.98 * pow(1.0 - facing, 5.0));
+                }
                 seen = seen * waterTransmittance(facing, false)
-                    + directionalLight() * waterSunSpecular(normal, -direction, towardLight) * sunlit
-                    + srgbToLinear(skyColor) * skyLight * ambientFresnel;
+                    + directionalLight() * waterSunSpecular(normal, -direction, towardLight) * sunlit + ambient;
             }
         }
         if (underwater) seen = throughWater(seen, distance);

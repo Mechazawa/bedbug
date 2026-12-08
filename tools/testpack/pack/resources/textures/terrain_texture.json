@@ -12,6 +12,9 @@
     },
     "tilt": {
       "textures": "textures/blocks/tilt"
+    },
+    "mirror": {
+      "textures": "textures/blocks/mirror"
     }
   }
 }

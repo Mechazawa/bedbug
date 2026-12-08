@@ -1,0 +1,71 @@
+package at.ioexception.mcaddon.clientgametest;
+
+import at.ioexception.mcaddon.client.render.Reflections;
+import at.ioexception.mcaddon.client.render.VibrantVisuals;
+import at.ioexception.mcaddon.platform.Platform;
+import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
+import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
+import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
+import net.minecraft.world.phys.Vec3;
+
+/**
+ * Bedbug Vibrant reflects the sky and what is on screen in a smooth metal, as Bedrock does.
+ *
+ * The player looks down at a floor of `tp:mirror`, a smooth metal, past which a wall of red concrete
+ * stands in view. With PBR on and Reflections off the floor reflects only the ambient light. Under
+ * Screen space it takes the red of the wall it reflects. Looked at steeply, so the reflected ray
+ * leaves the screen and only the sky probe answers it, it is bluer than the ambient light it
+ * reflected before.
+ */
+public final class ReflectionsClientGameTest implements FabricClientGameTest {
+    /** How much redder than green the floor turns once it reflects the red wall, in steps of eight bits. */
+    private static final int REDDENED = 30;
+    /** How much bluer than red the floor turns once it reflects the sky. */
+    private static final int BLUED = 30;
+
+    @Override
+    public void runTest(ClientGameTestContext context) {
+        if (!VibrantShaders.available()) return;
+        try (TestSingleplayerContext world = context.worldBuilder().create();
+             VibrantShaders shaders = VibrantShaders.choose(context)) {
+            Worlds.waitForChunks(world);
+            Stage.build(context, world, "spectator");
+            world.getServer().runCommand("gamerule advance_time false");
+            int floor = Stage.FLOOR;
+            world.getServer().runCommand("fill -4 " + floor + " 2 4 " + floor + " 10 tp:mirror");
+            String wall = "fill -6 " + (floor + 1) + " 12 6 " + (floor + 6) + " 12 ";
+            world.getServer().runCommand(wall + "minecraft:red_concrete");
+            context.runOnClient(client -> {
+                VibrantVisuals.PBR.option.set(true);
+                Platform.hideHud(client, true);
+            });
+            Worlds.waitForChunks(world);
+            Vec3 mirror = new Vec3(0.5, floor + 1, 6.5);
+            Vec3 below = new Vec3(0.5, floor + 1, 2.5);
+
+            context.runOnClient(client -> Reflections.OPTION.set(Reflections.OFF));
+            int ambient = shaders.pixelAt(mirror);
+            int ambientBelow = shaders.pixelAt(below);
+            context.runOnClient(client -> Reflections.OPTION.set(Reflections.SCREEN_SPACE));
+            int wallSeen = shaders.pixelAt(mirror);
+            int skySeen = shaders.pixelAt(below);
+
+            context.runOnClient(client -> {
+                Reflections.OPTION.set(Reflections.OFF);
+                VibrantVisuals.PBR.option.set(false);
+                Platform.hideHud(client, false);
+            });
+            world.getServer().runCommand("gamerule advance_time true");
+
+            int reddened = (wallSeen >> 16 & 0xFF) - (wallSeen >> 8 & 0xFF) - (ambient >> 16 & 0xFF)
+                + (ambient >> 8 & 0xFF);
+            int blued = (skySeen & 0xFF) - (skySeen >> 16 & 0xFF) - (ambientBelow & 0xFF) + (ambientBelow >> 16 & 0xFF);
+            Assert.that(reddened >= REDDENED, () -> "under Screen space the"
+                + " mirror is " + Integer.toHexString(wallSeen & 0xFFFFFF) + " against " + Integer.toHexString(
+                ambient & 0xFFFFFF) + " with Reflections off, though it reflects a red wall.");
+            Assert.that(blued >= BLUED, () -> "under Screen space the mirror"
+                + " is " + Integer.toHexString(skySeen & 0xFFFFFF) + " against " + Integer.toHexString(ambientBelow
+                & 0xFFFFFF) + " with Reflections off, though it reflects the sky.");
+        }
+    }
+}

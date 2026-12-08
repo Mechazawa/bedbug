@@ -5431,6 +5431,34 @@ line references. `block.properties` gives water the id 10001, `gbuffers_water` w
   With none, Bedrock draws a texture of its own that is not shipped here, so `ownCaustics` in
   `water.glsl` draws the edges of four by four drifting cells, going round once in 64 frames.
 
+**Reflections** (`client/render/Reflections`, slot 37) are Bedrock's indirect specular, read off
+`DeferredIndirectSpecular`, `ScreenSpaceReflections` and `SpecularConvolution`; Bedrock does draw
+screen space reflections under Vibrant Visuals (`SSRRayMarch`, `SSRRayMarchHZB`, `SSRFillGaps` and
+`SSRGetReflectedColor` in veka0/mcbe-shader-codebase), over image based lighting from a probe of the
+sky. `scratchpad/vibrant-iris/spec-reflections.md` of the main checkout holds the reading. With a
+choice other than Off, `deferred` takes `surface.glsl`'s `surface_ambient_reflection` back out of a
+lit pixel and `composite` adds `mix(probe, screen, confidence) (F0 A + B)` (`lib/reflections.glsl`),
+for a lit pixel and for the water surface (F0 0.02, the water's roughness). Off keeps that ambient
+term, and water reflects Java's sky colour by Schlick's term. Decided where Mojang publishes
+nothing (every number of the march, the fades and the probe is an engine value):
+
+- **The probe** is Java's sky as `gbuffers_skybasic` paints it: the sky colour, fogged toward the fog
+  colour by the distance to the sky plane 16 blocks up over the render distance, the fog colour
+  below the horizon. Bedrock's probe also holds the sun, the moon, stars and clouds; this one does
+  not. Bedrock stores levels prefiltered by GGX; the sky here is a smooth function, so
+  `prefilteredSky` takes the same integral per pixel, 16 Hammersley samples at the roughness
+  Bedrock looks a level up by, `1 - (1 - r)^2`. The split sum's `A` and `B` are Bedrock's BRDF table
+  worked out per pixel the same way. The probe is weighted by the cube of the sky light over 15,
+  and a metal reflects at least its block light (Java's light map less what it holds where no light
+  reaches).
+- **The march** is Bedrock's linear one on `depthtex1`: 2 pixels a step, at most 96 steps, a hit
+  where the scene is in front of the ray and the last step no further behind than 2 % of the scene's
+  depth, 5 halvings, the origin 0.01 blocks off the face. The confidence is the least of the edge
+  fade (exponent 8, times the aspect ratio across), the fade over the last quarter of the steps, the
+  hit's back face, and roughness, which fades screen space reflections out from 0.3 to 0.6. The hit
+  reads this frame's lit colour where Bedrock reads the last frame's, and no gap filling or temporal
+  accumulation runs, which are Bedrock's quality settings.
+
 `VibrantShaders` in the client game tests chooses the pack through Iris's config and `Iris.reload`,
 asserts `Iris.getStoredError()` is empty, and puts Iris's own choice back on close.
 `VibrantPackClientGameTest` asserts the pack is written only with Iris, loads, and carries the
@@ -5439,6 +5467,8 @@ ground, with the shadow placed along the sun's angle, and a black wall through `
 without a ceiling over the air. `BlockPbrClientGameTest` reads `tp:tilt`, a cube whose normal map
 turns every texel 70 degrees, against white concrete. `VibrantWaterClientGameTest` reads a pool's
 surface moving with its waves and a pool's floor moving with the caustics, with the clock stopped.
+`ReflectionsClientGameTest` reads a floor of `tp:mirror`, a smooth metal, reflecting a red wall on
+screen and, looked at steeply, the sky probe.
 Each class returns at once without Iris.
 
 ## Trail offset

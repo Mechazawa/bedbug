@@ -45,7 +45,7 @@ void main() {
 
     vec4 surface = texture(colortex2, texcoord);
     vec4 material = texture(colortex3, texcoord);
-    vec3 view = viewPositionAt(texcoord, texture(depthtex0, texcoord).r);
+    vec3 viewPosition = viewPositionAt(texcoord, texture(depthtex0, texcoord).r);
     vec3 face = fromOctahedral(surface.xy);
     vec3 normal = pbr ? fromOctahedral(material.xy) : face;
     vec3 mer = pbr ? vec3(material.z, texture(colortex4, texcoord).r, material.w) : vec3(0.0, 0.0, 1.0);
@@ -54,14 +54,19 @@ void main() {
     float sunlit = 1.0;
     if (shadows) {
         sunlit = facingLight > 0.0
-            ? sunVisibility(playerPositionOf(view), mat3(gbufferModelViewInverse) * face, facingLight) : 0.0;
+            ? sunVisibility(playerPositionOf(viewPosition), mat3(gbufferModelViewInverse) * face, facingLight) : 0.0;
     }
 
     const float NO_LIGHT = 0.5 / 16.0;
     vec3 sky = surface_linear(texture(javaLightmap, vec2(NO_LIGHT, surface.w)).rgb);
     vec3 block = surface_linear(texture(javaLightmap, vec2(surface.z, NO_LIGHT)).rgb);
     vec3 linearAlbedo = surface_linear(albedo.rgb);
-    vec3 lit = surface_light(linearAlbedo, normal, normalize(-view), light, mer, sky, block, sunlit);
+    vec3 view = normalize(-viewPosition);
+    vec3 lit = surface_light(linearAlbedo, normal, view, light, mer, sky, block, sunlit);
+    directOut = vec4(lit - surface_light(linearAlbedo, normal, view, light, mer, sky, block, 0.0), 1.0);
+    // The composite pass reflects the sky and the screen in place of the ambient light.
+    if (reflections() != REFLECTIONS_OFF) {
+        lit -= surface_ambient_reflection(linearAlbedo, normal, view, mer, max(sky * SURFACE_AMBIENT, block));
+    }
     colour = vec4(surface_encoded(lit), colour.a);
-    directOut = vec4(lit - surface_light(linearAlbedo, normal, normalize(-view), light, mer, sky, block, 0.0), 1.0);
 }

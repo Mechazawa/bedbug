@@ -233,6 +233,10 @@ are active, so nothing in it needs to be set by hand.
   does not glow.
 - **PBR** also lights blocks by their texture sets: normal maps, heightmaps, metalness, roughness
   and emissive maps.
+- **Reflections** set what a surface reflects when Sun Shadows or PBR lights it. **Off** reflects
+  the light around it. **Screen space** reflects the sky and what is on screen, the way Bedrock
+  does under Vibrant Visuals: smooth, shiny surfaces and water show the blocks in front of them.
+  Clouds, the sun, the moon and stars are not in the reflected sky.
 - **Volumetric Fog** is drawn by the pack while it is in use.
 - **Water** draws the water as Bedrock does, from above and from below: how it dims and tints what
   is seen through it, its surface, which reflects the sun, the moon and the sky, and its `waves`. Its

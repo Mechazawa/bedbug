@@ -14,6 +14,15 @@ vec3 surface_schlick(vec3 at, vec3 grazing, float cosine) {
     return at + (grazing - at) * pow(1.0 - cosine, 5.0);
 }
 
+// The ambient light a surface reflects with no sky probe to reflect: Schlick's term with the
+// roughness folded in, times the ambient light.
+vec3 surface_ambient_reflection(vec3 albedo, vec3 normal, vec3 view, vec3 mer, vec3 ambientLight) {
+    vec3 reflectance = mix(vec3(SURFACE_DIELECTRIC), albedo, mer.r);
+    float rough = max(mer.b, SURFACE_MIN_ROUGHNESS);
+    float facingView = max(dot(normal, view), 0.0);
+    return surface_schlick(reflectance, max(vec3(1.0 - rough), reflectance), facingView) * ambientLight;
+}
+
 vec3 surface_light(vec3 albedo, vec3 normal, vec3 view, vec3 light, vec3 mer, vec3 sky, vec3 block,
     float sunlit) {
     float metalness = mer.r;
@@ -44,7 +53,7 @@ vec3 surface_light(vec3 albedo, vec3 normal, vec3 view, vec3 light, vec3 mer, ve
     vec3 direct = (diffuse + specular) * sun;
 
     vec3 ambientLight = max(sky * SURFACE_AMBIENT, block);
-    vec3 reflected = surface_schlick(reflectance, max(vec3(1.0 - rough), reflectance), facingView) * ambientLight;
+    vec3 reflected = surface_ambient_reflection(albedo, normal, view, mer, ambientLight);
     vec3 ambient = diffuseColour * ambientLight + reflected;
 
     return direct + ambient + albedo * emissive;

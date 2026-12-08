@@ -63,11 +63,10 @@ administration.
     pack's colour grading, **Sky Scattering** paints the overworld sky from its `atmospherics/` and
     `lighting/` files, **Volumetric Fog** draws a fog's `volumetric` air, **Water** tints and dims the
     view under water from its `water/` files, **PBR** lights add-on entities by their normal,
-    roughness, metalness and emissive maps without a shader pack, and **Sun Shadows** lights the
-    world with the shadows of the sun and the moon. With [Iris](https://modrinth.com/mod/iris),
-    Bedbug installs the **Bedbug Vibrant** shader pack, which also draws sun shadows, light shafts,
-    water seen from above with its waves and caustics, and PBR on blocks. Its **Reflections** (Off, Screen space, Ray traced) option is for the Bedbug Vibrant
-    shader pack. See
+    roughness, metalness and emissive maps without a shader pack. With
+    [Iris](https://modrinth.com/mod/iris), Bedbug installs the **Bedbug Vibrant** shader pack, which
+    also draws **Sun Shadows** with light shafts, water seen from above with its waves and caustics,
+    PBR on blocks, and **Reflections** (Off, Screen space, Ray traced). See
     [Rendering](docs/rendering.md).
 - `/mcaddon packs` lists what loaded, with authors, licence and URL. `/mcaddon` needs operator
   permission (level 2).
