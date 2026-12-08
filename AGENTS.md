@@ -2393,12 +2393,27 @@ as the client starts so the shader manager compiles it with the game's own. `Pla
 draws nothing and the conversion names every grading file. The arithmetic is Bedrock's
 `ColorPostProcessing` fragment shader (veka0/mcbe-shader-codebase) with the average luminance at its
 fixed 0.18, and `bedrock.grading.GradeUniforms.grade` is the same arithmetic
-in Java, which `ColourGradeTest` checks against numbers worked out by hand. Three things the
-published material gets wrong or leaves out: the documentation says `color_temperature` warms the
-image as the number rises, while the vanilla pack grades its hot biomes at 4000 K and its cold ones at
-10000 K under that type, so the files win; no default is published for `shadowsMax` or
-`highlightsMin`, so both are the average itself; and the contrast pivot is a shader constant no file
-states, taken as the average. `client/render/ColourGrading` decides which collection a biome takes,
+in Java, which `ColourGradeTest` checks against numbers worked out by hand. What the published
+material contradicts or leaves out:
+
+- **Which way `color_temperature` turns.** The shader holds both cone ratios, D65 over the
+  temperature's white (a higher temperature warmer) and the reverse, and picks one by a number no
+  published file maps to a type name. Microsoft Learn's colour grading page and the doc module say
+  `color_temperature` warms as the number rises; Mojang's 1.21.90 changelog says "Lower temperature
+  values will cause the scene to appear more red" under `color_temperature` and more blue under
+  `white_balance`, and the vanilla pack grades its hot biomes at 4000 K and its ice spikes at 11000 K
+  under `color_temperature`. Decided here: a higher `color_temperature` cools, a higher
+  `white_balance` warms, and a file naming no type is `white_balance` (Learn's default). Bedrock's
+  own pictures agree when the scattering is worked through Mojang's files: the desert sunset
+  (`Desert_sunset_VV.png` on the Minecraft Wiki) is the scattering's salmon glow and blue zenith
+  turned orange and teal by a 4400 K grade read that way, and would be violet and deep blue read the
+  other way; the ice spikes picture's sky is blue, which Mojang's pale ice spikes sky (209, 229, 255)
+  only becomes under the cooling reading, its warm clouds and glow being the low sun.
+  `ColourGradeTest.aColourTemperatureAboveDaylightCoolsTheFrame` holds both types.
+- No default is published for `shadowsMax` or `highlightsMin`, so both are the average itself; both
+  are factors of the average luminance, as Learn says.
+- The contrast pivot is a uniform (`ColorGrading_Misc.x`) times the average luminance, whose value
+  no file states; it is taken as one, so the pivot is the average. `client/render/ColourGrading` decides which collection a biome takes,
 with `VANILLA` carrying Bedrock's own client biomes' naming onto Java's biome ids, and blends the
 grade around the camera with Java's fog colour weights. `ColourGradingClientGameTest` reads a
 wall's pixel out of the main target in plains and again in `tp:glade` and asks that the second is

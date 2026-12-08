@@ -179,9 +179,10 @@ public record ColourGrade(Band shadows, Band midtones, Band highlights, float sh
      * temperature and the D65 white, and comes back through the inverse. The Planckian white is
      * Krystek's rational approximation in the CIE 1960 UCS.
      *
-     * Which way round the ratio goes is read off Mojang's own files rather than its prose: the
-     * documentation says `color_temperature` warms the image as the number rises, while the vanilla
-     * pack grades its hot biomes at 4000 K and its cold ones at 10000 K under that type. So
+     * The shader holds both ratios and picks one by a number no published file maps to a type name.
+     * Mojang's 1.21.90 notes say a lower `color_temperature` looks redder and a lower `white_balance`
+     * bluer, and the vanilla pack grades its hot biomes at 4000 K and its cold ones at 10000 K and
+     * more under `color_temperature`; Microsoft Learn and the doc module say the opposite. So
      * `color_temperature` tints the frame the colour of a light at that temperature, and
      * `white_balance` corrects for such a light, the way a camera's setting does.
      */

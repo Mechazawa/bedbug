@@ -4,6 +4,8 @@ import at.ioexception.mcaddon.util.Json;
 import com.google.gson.JsonObject;
 import org.junit.jupiter.api.Test;
 
+import java.util.Arrays;
+
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -52,6 +54,26 @@ class ColourGradeTest {
         assertArrayEquals(new float[] {1.14000f, 0.26133f, 0.01330f}, matrix[0], TOLERANCE);
         assertArrayEquals(new float[] {-0.01322f, 0.93742f, -0.00101f}, matrix[1], TOLERANCE);
         assertArrayEquals(new float[] {-0.01167f, -0.05269f, 0.59874f}, matrix[2], TOLERANCE);
+    }
+
+    /**
+     * Mojang's ice spikes grade, 11000 K under `color_temperature`, turns a grey bluer and the same
+     * temperature under `white_balance` turns it redder, as Mojang's 1.21.90 notes describe the two
+     * types.
+     */
+    @Test
+    void aColourTemperatureAboveDaylightCoolsTheFrame() {
+        float[] cooled = temperature(11000, "color_temperature").uniforms().grade(0.5f, 0.5f, 0.5f);
+        float[] warmed = temperature(11000, "white_balance").uniforms().grade(0.5f, 0.5f, 0.5f);
+
+        assertTrue(cooled[2] > cooled[0] * 1.2f, "11000 K colour temperature makes a grey " + Arrays.toString(cooled));
+        assertTrue(warmed[0] > warmed[2] * 1.2f, "11000 K white balance makes a grey " + Arrays.toString(warmed));
+    }
+
+    private static ColourGrade temperature(int kelvin, String type) {
+        return ColourGrade.tryFrom((JsonObject) Json.parse("""
+            {"color_grading": {"temperature": {"enabled": true, "temperature": %d, "type": "%s"}}}
+            """.formatted(kelvin, type)));
     }
 
     @Test
