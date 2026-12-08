@@ -5151,13 +5151,20 @@ Decided where Mojang publishes nothing:
   Brezonik et al. 2019's fit over 434 lakes without its intercept, and Bricaud, Morel and Prieur
   1981's spectral slope); sediment in mg per litre absorbs `0.05 SPM exp(-0.012 (l - 443))` and
   scatters `0.51 SPM (555/l)` (Babin et al. 2003). Values outside Mojang's documented ranges are
-  clamped. Copies of the sources are in `scratchpad/vibrant-water/` of the main checkout.
+  clamped. Copies of the sources are in `scratchpad/vibrant-water/` of the main checkout. Bedrock's
+  own conversion runs on the CPU and is in no shader: its `WaterExtinction` pass receives the
+  coefficients as numbers (`engine-lighting/ssr-water.md` in `scratchpad/vv-research/` of the main checkout), so this
+  stays a reading of the physics.
 - **Two inputs, as Bedrock's shaders take them** (`WaterOptics`): the extinction per channel is
   absorption plus scattering and dims the scene; the volume's albedo is scattering over extinction
   per channel and its extinction is the extinction's luminance, one channel as Bedrock's volumes
-  hold. The scattered light is white at the camera's light, `max(block, sky * SKY_LIGHT_FACTOR) / 15`,
-  scattered evenly (single scattering of an even light, integrated along the ray). No sun direction
-  or shadow is used, so the fog's water `henyey_greenstein_g` is reported.
+  hold. The scattered light is white at the camera's light, `max(block, sky * SKY_LIGHT_FACTOR) / 15`
+  with the sky light taken above the camera's run of water (`UnderwaterLight.sky`), scattered evenly
+  (single scattering of an even light, integrated along the ray). Bedrock lights its water volume
+  with the sun, the sun's shadow and the water's own phase `g` (`PopulateVolume`, sections 2 and 10
+  of `engine-lighting/volumetrics/volumetrics.md` in `scratchpad/vv-research/` of the main checkout); Java's renderer has
+  no shadow map, so no sun direction or shadow is used here and the fog's water
+  `henyey_greenstein_g` is reported.
 - **A fog's water medium** (`WaterOptics.of(Volumetric.Volume)`, the volume `PlayerFog.volumetric`
   gives for `water`: the pushed fog's, else the camera biome's fog's). Its coefficients times
   `max_density` dim every channel, the absorption reduced to its luminance as Mojang's volumetric
@@ -5168,7 +5175,25 @@ Decided where Mojang publishes nothing:
 - **Which water a biome holds** (`WaterMedia`): `minecraft:water_identifier`, else
   `minecraft:default_water` for Java's own biomes (every Bedrock biome names it), else
   `water/water.json`. Nothing is drawn when no pack states any. The camera biome's water is used,
-  unblended.
+  unblended. Bedrock blends the water per place on screen, so a lake in another biome takes its own
+  (`PopulateVolume` reads a biome blend map, and Microsoft's biome customisation page says water
+  blends by location; `FINDINGS.md` in `scratchpad/vv-research/` of the main checkout); the passes here take one set of
+  coefficients per frame.
+- **What lies under water is lit by the sky above its run of water** (`UnderwaterLight`), while the
+  option is on. Java takes a level of sky light off for every block of water light passes down
+  through, so a floor fifteen blocks down has none left before the passes dim it again by the
+  water's extinction, and deep water came out darker than Bedrock's, which lights the floor with the
+  sun and lets the water alone dim it. Every block and fluid face Java and Sodium mesh takes its
+  light through `LightCoordsUtil.getLightCoords` (`LevelRenderer` on 26.1.2); `UnderwaterLightMixin`
+  raises the sky light of a position in water there to that of the first block above its run of
+  water, and `UnderwaterEntityLightMixin` does the same for an entity in water. The run is walked in
+  the client level, because Sodium's copy of a section reaches only two blocks past it. Block light
+  stays as Java spreads it, and water under a roof or in a sealed cave takes the roof's light.
+  Switching the option meshes every section again. The Bedbug Vibrant pack reads the same vertex
+  light, so it is lit the same way. Decided here: the lift applies whether or not a pack states any
+  water and under any shader pack, as it is the option's choice of Bedrock's light under water.
+  `WaterMediumClientGameTest.deepFloor` reads a sand floor fifteen blocks down against the dry floor
+  in daylight seen through the water.
 - `biome_water_color_contribution` multiplies the scattered light by `1 + (colour - 1) * c`, the
   biome's water colour in linear light: a dye in the water, as Mojang's page describes it.
 - **Java's water fog** is moved out to the render distance while the pass draws, so the extinction
@@ -5480,8 +5505,10 @@ line references. `block.properties` gives water the id 10001, `gbuffers_water` w
   octave by that constant and differentiates exactly, so `direction_increment` and `sampleWidth`
   reach nothing and are not read. A field left out takes the Minecraft Wiki's default.
 - **The surface** lets `0.98 - 0.98 (1 - N.V)^5` of what is behind it through, and from below the
-  same of the angle Snell's law bends it to, nothing past Snell's window. Mojang's blend state is not
-  in the shaders; decided here, the reflected light is added to what comes through (premultiplied):
+  same of the angle Snell's law bends it to, nothing past Snell's window. The transmittance and the
+  unbent view are Bedrock's (`FINDINGS.md` and `engine-lighting/ssr-water.md` in
+  `scratchpad/vv-research/` of the main checkout). Mojang's blend state is in neither the shaders nor
+  the `DeferredWater` material, which leaves it to the engine; decided here, the reflected light is added to what comes through (premultiplied):
   the sun or the moon by GGX with Schlick's term from 0.02, at the roughness of Mojang's `water_still`
   set (0.19, as no set is Java's), shadowed under Sun Shadows, and the ambient share
   `0.02 + 0.98 (1 - N.V)^5` of Java's sky colour times the surface's sky light. Bedrock does not bend

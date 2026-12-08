@@ -37,7 +37,8 @@ import java.util.Map;
  *
  * The water is the camera biome's, unblended. The light it scatters is white, as bright as Java's
  * light at the camera: the brighter of the block light and the sky light times the sky's own
- * brightness, each over fifteen.
+ * brightness, each over fifteen, the sky light taken above the camera's run of water
+ * (`UnderwaterLight.sky`).
  */
 public final class WaterMedia {
     /** Bedrock's naming of the water every one of its own biomes holds. */
@@ -176,7 +177,7 @@ public final class WaterMedia {
         if (body == null && volume == null) return null;
         body = body == null ? new Body(WaterOptics.of(volume), 0, WaterSettings.Waves.DEFAULT) : body.with(volume);
 
-        float sky = level.getBrightness(LightLayer.SKY, at)
+        float sky = UnderwaterLight.sky(level, at)
             * camera.attributeProbe().getValue(EnvironmentAttributes.SKY_LIGHT_FACTOR, partialTick);
         float light = Math.max(level.getBrightness(LightLayer.BLOCK, at), sky) / 15f;
         int colour = biome.value().getWaterColor();

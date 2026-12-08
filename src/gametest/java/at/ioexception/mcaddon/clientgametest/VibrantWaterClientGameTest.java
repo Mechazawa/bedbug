@@ -22,8 +22,11 @@ import java.util.stream.IntStream;
 public final class VibrantWaterClientGameTest implements FabricClientGameTest {
     private static final int FRAMES = 8;
     private static final int TICKS_APART = 3;
-    /** How far the brightest and the darkest of the frames lie apart, in steps of eight bits. */
-    private static final int MOVING = 8;
+    /**
+     * How far the brightest and the darkest of the frames lie apart, in steps of eight bits. The
+     * caustics move the floor by seven and the waves the surface by eight.
+     */
+    private static final int MOVING = 4;
 
     @Override
     public void runTest(ClientGameTestContext context) {

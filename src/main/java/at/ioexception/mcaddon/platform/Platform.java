@@ -3048,6 +3048,15 @@ public final class Platform {
         *///?}
     }
 
+    /** What F3 and A do: every section is meshed again. 26.2 moved it to the level extractor. */
+    public static void rebuildSections(net.minecraft.client.Minecraft client) {
+        //? if >=26.2 {
+        client.levelExtractor.allChanged();
+        //?} else {
+        /*client.levelRenderer.allChanged();
+        *///?}
+    }
+
     /**
      * Opens a singleplayer world to the LAN on a port, without asking its guests to authenticate:
      * a development guest has no account, and 1.21.1 and 26 make the integrated server demand one.

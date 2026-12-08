@@ -14,7 +14,7 @@ public enum VibrantVisuals {
     COLOUR_GRADING("colourGrading", "colour_grading"),
     SKY_SCATTERING("skyScattering", "sky_scattering"),
     VOLUMETRIC_FOG("volumetricFog", "volumetric_fog"),
-    WATER("water", "water"),
+    WATER("water", "water", UnderwaterLight::relight),
     PBR("pbr", "pbr"),
     /** Drawn only by the Bedbug Vibrant shader pack, as Java's renderer has no shadow map. */
     SUN_SHADOWS("sunShadows", "sun_shadows");
@@ -25,10 +25,15 @@ public enum VibrantVisuals {
     public final OptionInstance<Boolean> option;
 
     VibrantVisuals(String optionName, String sodiumPath) {
+        this(optionName, sodiumPath, () -> { });
+    }
+
+    VibrantVisuals(String optionName, String sodiumPath, Runnable changed) {
         this.optionName = optionName;
         this.sodiumPath = sodiumPath;
         this.option = OptionInstance.createBoolean(key(),
-            OptionInstance.cachedConstantTooltip(Component.translatable(key() + ".tooltip")), false);
+            OptionInstance.cachedConstantTooltip(Component.translatable(key() + ".tooltip")), false,
+            value -> changed.run());
     }
 
     public String key() {
