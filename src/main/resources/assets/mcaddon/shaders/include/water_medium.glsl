@@ -1,6 +1,5 @@
-// What the camera sees through the water it is in. WaterFrame.seen is the same arithmetic and
-// documents it. The shader including this declares texCoord and fragColor first, in the form its
-// version of the game compiles.
+// What the camera sees through the water it is in. The shader including this declares texCoord and
+// fragColor first, in the form its version of the game compiles, and includes water_optics.glsl.
 
 uniform sampler2D InSampler;
 uniform sampler2D DepthSampler;
@@ -11,14 +10,6 @@ layout(std140) uniform WaterMedium {
     vec4 Scattered;
     vec4 Depth;
 };
-
-vec3 decode(vec3 value) {
-    return mix(pow((value + 0.055) / 1.055, vec3(2.4)), value / 12.92, lessThanEqual(value, vec3(0.04045)));
-}
-
-vec3 encode(vec3 value) {
-    return mix(pow(abs(value), vec3(1.0 / 2.4)) * 1.055 - 0.055, value * 12.92, lessThanEqual(value, vec3(0.0031308)));
-}
 
 // The distance from the eye to the surface a pixel shows, at most the reach.
 float travelled(vec2 coordinate) {
@@ -33,8 +24,5 @@ float travelled(vec2 coordinate) {
 
 void main() {
     vec4 frame = texture(InSampler, texCoord);
-    float distance = travelled(texCoord);
-    vec3 linear = decode(frame.rgb) * exp(-Extinction.rgb * distance)
-        + Scattered.rgb * (1.0 - exp(-Scattered.w * distance));
-    fragColor = vec4(clamp(encode(linear), 0.0, 1.0), frame.a);
+    fragColor = vec4(throughWater(frame.rgb, travelled(texCoord), Extinction.rgb, Scattered), frame.a);
 }

@@ -108,6 +108,29 @@ final class Worlds {
         *///?}
     }
 
+    /**
+     * Turns Fabulous graphics on or off. Iris, which every development run carries, turns them off
+     * again on every reload while its shaders are enabled, a shader pack chosen or not, so its
+     * shaders are disabled while Fabulous graphics are on and enabled again with them off.
+     */
+    static void fabulous(ClientGameTestContext context, boolean on) {
+        context.runOnClient(client -> {
+            if (net.fabricmc.loader.api.FabricLoader.getInstance().isModLoaded("iris")) {
+                try {
+                    Class<?> api = Class.forName("net.irisshaders.iris.api.v0.IrisApi");
+                    Object config = api.getMethod("getConfig").invoke(api.getMethod("getInstance").invoke(null));
+                    config.getClass().getMethod("setShadersEnabledAndApply", boolean.class).invoke(config, !on);
+                } catch (ReflectiveOperationException failure) {
+                    throw new AssertionError("Iris's configuration could not be reached.", failure);
+                }
+            }
+            client.options.improvedTransparency().set(on);
+        });
+        context.waitTicks(2);
+        Assert.that(context.computeOnClient(client -> client.options.improvedTransparency().get()) == on,
+            () -> "Fabulous graphics were set " + (on ? "on" : "off") + " and did not stay so.");
+    }
+
     /** The same wait for a client connected to a dedicated server. */
     static void waitForChunks(TestServerConnection connection) {
         //? if >=26.2 {

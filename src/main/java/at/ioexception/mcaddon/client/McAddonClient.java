@@ -36,6 +36,7 @@ public final class McAddonClient implements ClientModInitializer {
         at.ioexception.mcaddon.client.render.GradePass.register();
         at.ioexception.mcaddon.client.render.SurfaceShading.register();
         at.ioexception.mcaddon.client.render.WaterPass.register();
+        at.ioexception.mcaddon.client.render.WaterSurfacePass.register();
         at.ioexception.mcaddon.client.render.VolumetricFogPass.register();
         at.ioexception.mcaddon.bedrock.entity.EntityReference.readOnClientWith(Animators::scopeOf);
         follow();
@@ -107,7 +108,10 @@ public final class McAddonClient implements ClientModInitializer {
             at.ioexception.mcaddon.client.render.PackHudText::draw);
         // A chunk the server sends again is read into the chunk the client already holds.
         net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientChunkEvents.CHUNK_LOAD
-            .register((level, chunk) -> at.ioexception.mcaddon.block.BorderColumns.forget(chunk));
+            .register((level, chunk) -> {
+                at.ioexception.mcaddon.block.BorderColumns.forget(chunk);
+                at.ioexception.mcaddon.client.render.WaterTops.loaded(chunk);
+            });
 
         // Before the client's own tick, whose pick the target is laid over.
         net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents.START_CLIENT_TICK
