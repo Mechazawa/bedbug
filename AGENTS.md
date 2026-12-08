@@ -374,7 +374,11 @@ These are the checks it runs, and what each one catches:
   what the renderer would draw. This is where anything only a player reaches is asserted: a form
   that stays open across a button press, a model standing on its feet at its pack's scale, a goal
   that runs only while its group is on. A picture is not a test; assert on the state that produced
-  it.
+  it. **No test calls the test API's `context.takeScreenshot` while a world is open.** It draws a
+  frame of its own, and on 26.1.2 Sodium refuses that frame with `Global terrain uniforms have not
+  been updated`, which ends the whole shard. A test that needs the frame's pixels reads them through
+  `Screenshot.takeScreenshot(Platform.mainRenderTarget(client), ...)`, as
+  `ColourGradingClientGameTest` does.
 
   **The drawing side is read back through what it hands the frame.** Four helpers in the same
   source set do that, and a test about drawing goes through one of them rather than through a
