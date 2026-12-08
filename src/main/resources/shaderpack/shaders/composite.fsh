@@ -1,10 +1,13 @@
 #version 330 compatibility
+#ifdef IRIS_FEATURE_CUSTOM_IMAGES
+#extension GL_ARB_shader_image_load_store : require
+#endif
 
 // Everything after the opaque world is lit, in the order Bedrock lays it on:
 //
 // - The reflections, while the player has them on and the deferred pass lit the pixel: Bedrock's
-//   indirect specular, the sky probe and, under Screen space, what the screen shows, by the split
-//   sum.
+//   indirect specular, the sky probe and, under Screen space, what the screen shows, or under Ray
+//   traced the blocks around the camera, by the split sum.
 // - The water, while the player has Water on and a pack states it: the caustics on what lies under
 //   it, the water between the eye and what is seen through it, dimmed and lit as WaterPass draws
 //   it, and the surface, which lets Bedrock's share of the light through and reflects the sun or
@@ -44,6 +47,7 @@ uniform vec3 shadowLightPosition;
 #include "/lib/common.glsl"
 #include "/lib/water.glsl"
 #include "/lib/reflections.glsl"
+#include "/lib/voxels.glsl"
 
 in vec2 texcoord;
 
@@ -91,6 +95,28 @@ vec3 indirectSpecular(vec3 view, vec3 normal, vec3 reflectance, float roughness,
             vec2(viewWidth, viewHeight));
         if (hit.z > 0.0) environment = mix(environment, reflectToLinear(texture(colortex0, hit.xy).rgb), hit.z);
     }
+#ifdef IRIS_FEATURE_CUSTOM_IMAGES
+    if (reflections() == REFLECTIONS_RAY_TRACED && roughness <= SSR_ROUGHNESS_CUTOFF) {
+        vec3 worldNormal = mat3(gbufferModelViewInverse) * normal;
+        vec3 start = playerPositionOf(view) + worldNormal * 0.05;
+        vec3 entered;
+        float travelled;
+        vec4 block = traceVoxels(cameraPosition + start - vec3(voxelOrigin(cameraPosition)), reflected, entered,
+            travelled);
+        if (block.a > 0.25) {
+            const float NO_LIGHT = 0.5 / 16.0;
+            float skyLevel = (block.a - 0.5) * 2.0;
+            vec3 sky = surface_linear(texture(javaLightmap, vec2(NO_LIGHT, (skyLevel * 15.0 + 0.5) / 16.0)).rgb);
+            vec3 point = start + reflected * travelled + entered * 0.05;
+            vec3 light = normalize(mat3(gbufferModelViewInverse) * shadowLightPosition);
+            float lit = max(dot(entered, light), 0.0) * airVisibility(point);
+            vec3 radiance = surface_linear(block.rgb) * sky * (SURFACE_DIRECT * lit + SURFACE_AMBIENT);
+            float fade = 1.0 - (max(roughness, SSR_ROUGHNESS_FADE_START) - SSR_ROUGHNESS_FADE_START)
+                / (SSR_ROUGHNESS_CUTOFF - SSR_ROUGHNESS_FADE_START);
+            environment = mix(environment, radiance, fade);
+        }
+    }
+#endif
     vec2 scale = splitSum(max(dot(normal, toEye), 0.0), roughness);
     return environment * (reflectance * scale.x + scale.y);
 }

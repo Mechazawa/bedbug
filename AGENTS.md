@@ -5459,6 +5459,21 @@ nothing (every number of the march, the fades and the probe is an engine value):
   reads this frame's lit colour where Bedrock reads the last frame's, and no gap filling or temporal
   accumulation runs, which are Bedrock's quality settings.
 
+**Ray traced** reflections have Bedrock's RTX mode as their precedent and are not Vibrant
+Visuals. `shadow.vsh` writes every terrain vertex's block (`at_midBlock`) into `voxels`, an Iris
+custom image of 128 by 64 by 128 blocks centred on the camera's block (`lib/voxels.glsl`), as the mean
+colour of its texture (`mc_midTexCoord` at mip 4) times its tint and, in alpha, a half plus half its
+sky light, only while Ray traced is chosen. `composite` walks the grid from the surface along the
+reflected ray a block face at a time, at most 96 faces, and lights the first block it enters as
+`surface.glsl` lights a rough dielectric: its sky light's colour times 0.6 of the light on the face it
+entered, shadowed by the shadow map, plus 0.4. A miss is the sky probe, and roughness fades the trace
+as it fades screen space reflections. Every block is a whole cube, entities are not in the grid, and
+the shadow pass draws only what its frustum holds. The image needs Iris's `CUSTOM_IMAGES` feature,
+which `shaders.properties` asks for as optional; without it Ray traced is the sky probe alone.
+Measured on an RTX 3060 at 1920 by 1080 over a floor of `tp:mirror` filling the view, with Sun
+Shadows, PBR and Water on: about 475 frames a second with Reflections off, 299 under Screen space and
+283 under Ray traced, so the trace costs about 0.2 ms a frame more than the screen space march.
+
 `VibrantShaders` in the client game tests chooses the pack through Iris's config and `Iris.reload`,
 asserts `Iris.getStoredError()` is empty, and puts Iris's own choice back on close.
 `VibrantPackClientGameTest` asserts the pack is written only with Iris, loads, and carries the
@@ -5468,7 +5483,8 @@ without a ceiling over the air. `BlockPbrClientGameTest` reads `tp:tilt`, a cube
 turns every texel 70 degrees, against white concrete. `VibrantWaterClientGameTest` reads a pool's
 surface moving with its waves and a pool's floor moving with the caustics, with the clock stopped.
 `ReflectionsClientGameTest` reads a floor of `tp:mirror`, a smooth metal, reflecting a red wall on
-screen and, looked at steeply, the sky probe.
+screen and, looked at steeply, the sky probe, then a red ceiling out of view, which only Ray traced
+reflects.
 Each class returns at once without Iris.
 
 ## Trail offset

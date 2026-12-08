@@ -15,13 +15,16 @@ import net.minecraft.world.phys.Vec3;
  * stands in view. With PBR on and Reflections off the floor reflects only the ambient light. Under
  * Screen space it takes the red of the wall it reflects. Looked at steeply, so the reflected ray
  * leaves the screen and only the sky probe answers it, it is bluer than the ambient light it
- * reflected before.
+ * reflected before. A red ceiling then stands over the floor out of view: Screen space cannot see
+ * it, so the steep view still reflects the sky probe there, and Ray traced reflects the ceiling.
  */
 public final class ReflectionsClientGameTest implements FabricClientGameTest {
     /** How much redder than green the floor turns once it reflects the red wall, in steps of eight bits. */
     private static final int REDDENED = 30;
     /** How much bluer than red the floor turns once it reflects the sky. */
     private static final int BLUED = 30;
+    /** How much redder than blue the floor turns once it reflects the ceiling out of view. */
+    private static final int TRACED = 20;
 
     @Override
     public void runTest(ClientGameTestContext context) {
@@ -49,6 +52,13 @@ public final class ReflectionsClientGameTest implements FabricClientGameTest {
             context.runOnClient(client -> Reflections.OPTION.set(Reflections.SCREEN_SPACE));
             int wallSeen = shaders.pixelAt(mirror);
             int skySeen = shaders.pixelAt(below);
+            world.getServer().runCommand(wall + "minecraft:air");
+            world.getServer().runCommand("fill -6 " + (floor + 6) + " 3 6 " + (floor + 6) + " 12 "
+                + "minecraft:red_concrete");
+            context.waitTicks(10);
+            int ceilingMissed = shaders.pixelAt(below);
+            context.runOnClient(client -> Reflections.OPTION.set(Reflections.RAY_TRACED));
+            int ceilingTraced = shaders.pixelAt(below);
 
             context.runOnClient(client -> {
                 Reflections.OPTION.set(Reflections.OFF);
@@ -60,12 +70,17 @@ public final class ReflectionsClientGameTest implements FabricClientGameTest {
             int reddened = (wallSeen >> 16 & 0xFF) - (wallSeen >> 8 & 0xFF) - (ambient >> 16 & 0xFF)
                 + (ambient >> 8 & 0xFF);
             int blued = (skySeen & 0xFF) - (skySeen >> 16 & 0xFF) - (ambientBelow & 0xFF) + (ambientBelow >> 16 & 0xFF);
+            int traced = (ceilingTraced >> 16 & 0xFF) - (ceilingTraced & 0xFF) - (ceilingMissed >> 16 & 0xFF)
+                + (ceilingMissed & 0xFF);
             Assert.that(reddened >= REDDENED, () -> "under Screen space the"
                 + " mirror is " + Integer.toHexString(wallSeen & 0xFFFFFF) + " against " + Integer.toHexString(
                 ambient & 0xFFFFFF) + " with Reflections off, though it reflects a red wall.");
             Assert.that(blued >= BLUED, () -> "under Screen space the mirror"
                 + " is " + Integer.toHexString(skySeen & 0xFFFFFF) + " against " + Integer.toHexString(ambientBelow
                 & 0xFFFFFF) + " with Reflections off, though it reflects the sky.");
+            Assert.that(traced >= TRACED, () -> "under Ray traced the mirror is " + Integer.toHexString(ceilingTraced
+                & 0xFFFFFF) + " against " + Integer.toHexString(ceilingMissed & 0xFFFFFF) + " under Screen space,"
+                + " though it reflects a red ceiling out of view.");
         }
     }
 }
