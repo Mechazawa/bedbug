@@ -66,7 +66,8 @@ administration.
     roughness, metalness and emissive maps without a shader pack, and **Sun Shadows** lights the
     world with the shadows of the sun and the moon. With [Iris](https://modrinth.com/mod/iris),
     Bedbug installs the **Bedbug Vibrant** shader pack, which also draws sun shadows, light shafts,
-    water seen from above with its waves and caustics, and PBR on blocks. See
+    water seen from above with its waves and caustics, and PBR on blocks. Its **Reflections** (Off, Screen space, Ray traced) option is for the Bedbug Vibrant
+    shader pack. See
     [Rendering](docs/rendering.md).
 - `/mcaddon packs` lists what loaded, with authors, licence and URL. `/mcaddon` needs operator
   permission (level 2).
