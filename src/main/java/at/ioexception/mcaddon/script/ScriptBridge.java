@@ -22,6 +22,7 @@ import at.ioexception.mcaddon.script.surface.Registries;
 import at.ioexception.mcaddon.script.surface.Shapes;
 import at.ioexception.mcaddon.script.surface.SimulatedPlayers;
 import at.ioexception.mcaddon.script.surface.Sounds;
+import at.ioexception.mcaddon.script.surface.Pois;
 import at.ioexception.mcaddon.script.surface.TickingAreas;
 import at.ioexception.mcaddon.script.surface.Waypoints;
 import at.ioexception.mcaddon.script.surface.Worlds;
@@ -116,6 +117,9 @@ public final class ScriptBridge {
     public final TickingAreas tickingAreas;
 
     @HostAccess.Export
+    public final Pois pois;
+
+    @HostAccess.Export
     public final Admin admin;
 
     @HostAccess.Export
@@ -145,6 +149,7 @@ public final class ScriptBridge {
         this.worlds = new Worlds(server, coverage);
         this.gametests = new GameTests(server, coverage);
         this.tickingAreas = new TickingAreas(server, coverage);
+        this.pois = new Pois(server, coverage);
         this.admin = new Admin(server, coverage, config);
         this.shapes = new Shapes(server, coverage);
         this.waypoints = new Waypoints(server, coverage);

@@ -500,6 +500,7 @@ public final class ScriptHost {
 
     public void stop() {
         bridge.waypoints.close();
+        bridge.pois.forgetAll();
         bridge.simulatedPlayers.removeAll();
         coverage.logReport();
         context.close(true);
