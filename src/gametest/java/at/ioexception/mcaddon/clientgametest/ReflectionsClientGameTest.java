@@ -8,6 +8,8 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.minecraft.world.phys.Vec3;
 
+import java.util.EnumMap;
+import java.util.Map;
 import java.util.stream.IntStream;
 
 /**
@@ -19,7 +21,8 @@ import java.util.stream.IntStream;
  * Screen space it takes the red of the wall it reflects. Looked at steeply, so the reflected ray
  * leaves the screen and only the sky probe answers it, it is what it was with Reflections off. A red
  * ceiling then stands over the floor out of view: Screen space cannot see it, so the steep view still
- * reflects the sky probe there, and Ray traced reflects the ceiling.
+ * reflects the sky probe there, and Ray traced reflects the ceiling. Last, walls of red, green and
+ * blue concrete close the room, and under each choice the frames of the still room stay the same.
  */
 public final class ReflectionsClientGameTest implements FabricClientGameTest {
     /** How much redder than green the floor turns once it reflects the red wall, in steps of eight bits. */
@@ -30,6 +33,10 @@ public final class ReflectionsClientGameTest implements FabricClientGameTest {
     private static final int SAME_SKY = 3;
     /** How much redder than blue the floor turns once it reflects the ceiling out of view. */
     private static final int TRACED = 20;
+    /** Frames read after the first, each compared with it. */
+    private static final int FRAMES = 6;
+    /** One pixel in this many may change between frames of a still scene. */
+    private static final int STILL = 1000;
 
     @Override
     public void runTest(ClientGameTestContext context) {
@@ -65,6 +72,16 @@ public final class ReflectionsClientGameTest implements FabricClientGameTest {
             context.runOnClient(client -> Reflections.OPTION.set(Reflections.RAY_TRACED));
             int ceilingTraced = shaders.pixelAt(below);
 
+            world.getServer().runCommand(wall + "minecraft:red_concrete");
+            world.getServer().runCommand("fill -6 " + (floor + 1) + " 2 -6 " + (floor + 5) + " 12 minecraft:green_concrete");
+            world.getServer().runCommand("fill 6 " + (floor + 1) + " 2 6 " + (floor + 5) + " 12 minecraft:blue_concrete");
+            context.waitTicks(10);
+            Stage.lookAt(context, mirror);
+            Map<Reflections, Integer> flickering = new EnumMap<>(Reflections.class);
+            for (Reflections mode : Reflections.values()) {
+                flickering.put(mode, changedPixels(context, shaders, mode));
+            }
+
             context.runOnClient(client -> {
                 Reflections.OPTION.set(Reflections.OFF);
                 VibrantVisuals.PBR.option.set(false);
@@ -90,6 +107,26 @@ public final class ReflectionsClientGameTest implements FabricClientGameTest {
             Assert.that(traced >= TRACED, () -> "under Ray traced the mirror is " + Integer.toHexString(ceilingTraced
                 & 0xFFFFFF) + " against " + Integer.toHexString(ceilingMissed & 0xFFFFFF) + " under Screen space,"
                 + " though it reflects a red ceiling out of view.");
+            int limit = context.computeOnClient(client -> client.getWindow().getWidth() * client.getWindow().getHeight())
+                / STILL;
+            flickering.forEach((mode, changed) -> Assert.that(changed <= limit, () -> "under " + mode.getSerializedName()
+                + " " + changed + " pixels of a still room with a mirror floor change between frames."));
         }
+    }
+
+    /** The pixels that differ between frames drawn a few ticks apart under `mode`, with nothing moving. */
+    private static int changedPixels(ClientGameTestContext context, VibrantShaders shaders, Reflections mode) {
+        context.runOnClient(client -> Reflections.OPTION.set(mode));
+        context.waitTicks(3);
+        int[] first = shaders.frame();
+        int changed = 0;
+        for (int frame = 0; frame < FRAMES; frame++) {
+            context.waitTicks(2);
+            int[] later = shaders.frame();
+            changed = Math.max(changed, (int) IntStream.range(0, first.length).filter(pixel -> IntStream.of(16, 8, 0)
+                .anyMatch(shift -> Math.abs((first[pixel] >> shift & 0xFF) - (later[pixel] >> shift & 0xFF))
+                    > SAME_SKY)).count());
+        }
+        return changed;
     }
 }

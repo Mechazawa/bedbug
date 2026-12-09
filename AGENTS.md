@@ -6241,7 +6241,12 @@ and `deferred_renderer.json` where they state one; the rest is decided here:
 Visuals. `shadow.vsh` writes every terrain vertex's block (`at_midBlock`) into `voxels`, an Iris
 custom image of 128 by 64 by 128 blocks centred on the camera's block (`lib/voxels.glsl`), as the mean
 colour of its texture (`mc_midTexCoord` at mip 4) times its tint and, in alpha, a half plus half its
-sky light, only while Ray traced is chosen. `composite` walks the grid from the surface along the
+sky light, only while Ray traced is chosen. Each vertex brings the tint and sky light of its own
+corner, ambient occlusion included, and the vertices run in no fixed order, so a texel is one
+integer with the alpha in its top byte and keeps the largest any vertex wrote (`imageAtomicMax`).
+A plain store kept whichever vertex came last, which changed from frame to frame and made every
+reflected block flicker in patches. `ReflectionsClientGameTest` reads a closed room's frames under
+each choice and asks that they stay the same. `composite` walks the grid from the surface along the
 reflected ray a block face at a time, at most 96 faces, and lights the first block it enters as
 `surface.glsl` lights a rough dielectric: its sky light's colour times 0.8 of the light on the face it
 entered, shadowed by the shadow map, plus 0.2. A miss is the sky probe, and roughness fades the trace
