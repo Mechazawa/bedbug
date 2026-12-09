@@ -159,7 +159,12 @@ public record MolangValue(double number, String text, Map<String, MolangValue> m
         return isText() ? !text.isEmpty() : number != 0;
     }
 
+    /**
+     * `==` as the Bedrock client reads it: numbers as floats, strings exactly, entities by entity, and
+     * a struct or an array against anything as unequal.
+     */
     public boolean matches(MolangValue other) {
+        if (isStruct() || other.isStruct() || entities != null || other.entities != null) return false;
         if (entity != null || other.entity != null) return entity != null && entity.equals(other.entity);
         if (isText() || other.isText()) return isText() && other.isText() && text.equals(other.text);
         return number == other.number;

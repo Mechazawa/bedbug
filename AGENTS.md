@@ -3027,6 +3027,9 @@ loads and runs the rest:
   `inverse_lerp` (no guard for equal ends), `hermite_blend` and every easing leave their progress
   unclamped; the circ easings guard the square root of a negative. Where the expo and elastic easings
   meet their ends was not read, so they keep Penner's ends.
+- **`==` and `!=`** compare two numbers as floats, two strings exactly and with case, and two entity
+  references by entity. A number against a string, and a struct or an array against anything, is
+  unequal.
 
 ## Molang structs
 

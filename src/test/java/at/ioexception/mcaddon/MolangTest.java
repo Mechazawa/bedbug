@@ -452,6 +452,9 @@ class MolangTest {
     void comparesStrings() {
         assertEquals(1, evaluate("'a' == 'a'"), 1e-6);
         assertEquals(0, evaluate("'a' == 1"), 1e-6);
+        assertEquals(1, evaluate("'a' != 'A'"), 1e-6);
+        assertEquals(0, evaluate("v.s.x = 0; v.t.x = 0; return v.s == v.t;"), 1e-6);
+        assertEquals(1, evaluate("v.s.x = 0; return v.s != 0;"), 1e-6);
     }
 
     @Test
