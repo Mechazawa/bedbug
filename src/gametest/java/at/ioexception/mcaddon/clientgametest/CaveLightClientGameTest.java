@@ -1,6 +1,7 @@
 package at.ioexception.mcaddon.clientgametest;
 
 import at.ioexception.mcaddon.bedrock.pbr.SurfaceLight;
+import at.ioexception.mcaddon.client.render.ColourGrading;
 import at.ioexception.mcaddon.client.render.PlayerFog;
 import at.ioexception.mcaddon.client.render.SurfaceShading;
 import at.ioexception.mcaddon.client.render.VibrantVisuals;
@@ -38,6 +39,13 @@ import java.util.Locale;
  * level a block. No pixel there may differ by more than {@link #STEEPEST_CHANGE} from the one beside it:
  * Bedrock lights a pixel by the block light its face's corners blend, where Java's light map read at
  * its nearest texel lights it in steps of a level, whose edges follow the light's diamond contours.
+ *
+ * Last the long cave is opened again and graded, in `tp:glade`, whose grade tone maps, with a floor of gray concrete.
+ * The player stands south of the shaft looking south, so the frame is dark and exposed up. Down the
+ * middle column of the frame the floor brightens toward the shaft, its sky light rising a level a
+ * block. No pixel there may differ by more than {@link #STEEPEST_CHANGE} from the one beside it: Bedrock
+ * grades its frame in floating point, so the floor brightens smoothly, where a frame handed over in
+ * eight bits of sRGB brightens in bands, one for each step of its darkest values.
  */
 public final class CaveLightClientGameTest implements FabricClientGameTest {
     private static final int PATIENCE = 100;
@@ -59,6 +67,8 @@ public final class CaveLightClientGameTest implements FabricClientGameTest {
     private static final double STEEPEST_CHANGE = 0.06;
     /** The least channel value a pixel compared down the column holds, under which a step means little. */
     private static final int DARKEST_COMPARED = 16;
+    /** Seconds to adapt: Bedrock moves the average `1 - e^-t` of the way in `t` seconds. */
+    private static final long ADAPTING_NANOS = 8_000_000_000L;
 
     @Override
     public void runTest(ClientGameTestContext context) {
@@ -76,10 +86,12 @@ public final class CaveLightClientGameTest implements FabricClientGameTest {
             skyAmbientFalls(context, world, shaders);
             beamThroughTheAir(context, world, shaders);
             blockLitWallFallsSmoothly(context, world, shaders);
+            gradedFloorFallsSmoothly(context, world, shaders);
 
             context.runOnClient(client -> {
                 VibrantVisuals.SUN_SHADOWS.option.set(false);
                 VibrantVisuals.VOLUMETRIC_FOG.option.set(false);
+                VibrantVisuals.COLOUR_GRADING.option.set(false);
                 Platform.hideHud(client, false);
             });
             world.getServer().runCommand("gamerule advance_time true");
@@ -189,6 +201,30 @@ public final class CaveLightClientGameTest implements FabricClientGameTest {
     }
 
     private record Change(double steepest, String profile) {
+    }
+
+    private static void gradedFloorFallsSmoothly(ClientGameTestContext context, TestSingleplayerContext world,
+        VibrantShaders shaders) {
+        cave(world, FAR_WALL - 1, 10);
+        world.getServer().runCommand("fill -5 " + Stage.FLOOR + " " + FAR_WALL + " 5 " + Stage.FLOOR + " 9"
+            + " minecraft:gray_concrete");
+        world.getServer().runCommand("fillbiome -10 112 -26 10 132 12 tp:glade");
+        world.getServer().runCommand("tp @a 0.5 " + (Stage.FLOOR + 1) + " -6.5 0 0");
+        context.waitFor(client -> client.player.getZ() == -6.5);
+        Worlds.waitForChunks(world);
+        context.runOnClient(client -> {
+            VibrantVisuals.VOLUMETRIC_FOG.option.set(false);
+            VibrantVisuals.COLOUR_GRADING.option.set(true);
+        });
+        Stage.lookAt(context, new Vec3(0.5, Stage.FLOOR + 1, 3));
+        Worlds.waitForClient(context, client -> ColourGrading.current().toneMaps(), PATIENCE,
+            () -> "the player stands in tp:glade and the frame is not tone mapped.");
+        long start = System.nanoTime();
+        context.waitFor(client -> System.nanoTime() - start > ADAPTING_NANOS, 2000);
+
+        Change change = steepestChange(context, shaders, 0, 1, 1);
+        Assert.that(change.steepest() <= STEEPEST_CHANGE, () -> "down the graded cave's floor a pixel is "
+            + change.steepest() + " brighter than the one beside it, a band of an eight bit frame:" + change.profile());
     }
 
     private static int darkest(int pixel) {

@@ -47,6 +47,8 @@ public final class VibrantPack {
     private static final List<String> SHARED = List.of("transfer.glsl", "volume.glsl", "view_ray.glsl",
         "surface.glsl", "sky_reflection.glsl", "water_biomes.glsl", "water_light.glsl");
 
+    /** Whether the state the pack draws with now has colour grading on. */
+    private static boolean framesEncoded;
     private static Path causticsShown;
     private static int causticsFrames;
 
@@ -62,6 +64,16 @@ public final class VibrantPack {
     /** Whether an Iris shader pack draws the world, which then takes the place of this mod's passes. */
     public static boolean shaderPackInUse() {
         return IRIS && IrisIntegration.shaderPackInUse();
+    }
+
+    /**
+     * Whether the frame in the main target is the pack's, written through `encodeFrame`. The pack does
+     * that while colour grading is on, because the grade exposes a dark frame up by as much as seven
+     * stops, and eight bits of sRGB then show every step between two levels as a band. Bedrock holds
+     * the frame in floating point until it is tone mapped.
+     */
+    public static boolean encodesFrames() {
+        return framesEncoded && IRIS && IrisIntegration.packInUse(NAME);
     }
 
     /**
@@ -184,6 +196,7 @@ public final class VibrantPack {
         }
         for (int i = 0; i < SLOTS; i++) image.setPixelABGR(i, 0, Float.floatToRawIntBits(slots.get(i)));
         MadeImages.upload(STATE);
+        framesEncoded = ((int) slots.get(0) & 1 << VibrantVisuals.COLOUR_GRADING.ordinal()) != 0;
         // Iris looks the caustics texture up when it builds the pipeline, so some image has to hold the id.
         if (MadeImages.pixels(CAUSTICS) == null) {
             MadeImages.register(CAUSTICS, new NativeImage(NativeImage.Format.RGBA, 1, 1, true));

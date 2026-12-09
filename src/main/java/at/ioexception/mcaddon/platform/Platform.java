@@ -3300,10 +3300,10 @@ public final class Platform {
      * A pipeline drawing one screen covering triangle from no vertices, reading textures and one
      * uniform block. 26.4 moved the pipeline back to `com.mojang.blaze3d.pipeline`, and a render
      * pass names the layout of its attachments. What it draws is blended over
-     * the target by its alpha where `blended`.
+     * the target by its alpha where `blended`, into sixteen bits a channel where `sixteenBits`.
      ^/
     public static com.mojang.blaze3d.pipeline.RenderPipeline screenPipeline(Identifier location,
-        Identifier fragmentShader, boolean blended, String uniformBlock, String... samplers) {
+        Identifier fragmentShader, boolean blended, boolean sixteenBits, String uniformBlock, String... samplers) {
         var layout = com.mojang.renderpearl.api.pipeline.BindGroupLayout.builder();
         for (String sampler : samplers) {
             layout.withUniform(sampler, com.mojang.renderpearl.api.pipeline.UniformType.COMBINED_IMAGE_SAMPLER);
@@ -3319,6 +3319,9 @@ public final class Platform {
             .withColorTargetState(blended
                 ? new com.mojang.renderpearl.api.pipeline.ColorTargetState(
                     com.mojang.renderpearl.api.pipeline.BlendFunction.TRANSLUCENT)
+                : sixteenBits ? new com.mojang.renderpearl.api.pipeline.ColorTargetState(java.util.Optional.empty(),
+                    com.mojang.renderpearl.api.GpuFormat.RGBA16_UNORM,
+                    com.mojang.renderpearl.api.pipeline.ColorTargetState.WRITE_ALL)
                 : com.mojang.renderpearl.api.pipeline.ColorTargetState.DEFAULT)
             .withPrimitiveTopology(com.mojang.renderpearl.api.pipeline.PrimitiveTopology.TRIANGLES)
             .build();
@@ -3339,10 +3342,10 @@ public final class Platform {
      * A pipeline drawing one screen covering triangle from no vertices, reading textures and one
      * uniform block. 26.3 moved the device API into a package of its own and declares a sampler as
      * one more uniform of its layout. What it draws is blended over
-     * the target by its alpha where `blended`.
+     * the target by its alpha where `blended`, into sixteen bits a channel where `sixteenBits`.
      ^/
     public static com.mojang.renderpearl.api.pipeline.RenderPipeline screenPipeline(Identifier location,
-        Identifier fragmentShader, boolean blended, String uniformBlock, String... samplers) {
+        Identifier fragmentShader, boolean blended, boolean sixteenBits, String uniformBlock, String... samplers) {
         var layout = com.mojang.renderpearl.api.pipeline.BindGroupLayout.builder();
         for (String sampler : samplers) {
             layout.withUniform(sampler, com.mojang.renderpearl.api.pipeline.UniformType.COMBINED_IMAGE_SAMPLER);
@@ -3358,6 +3361,9 @@ public final class Platform {
             .withColorTargetState(blended
                 ? new com.mojang.renderpearl.api.pipeline.ColorTargetState(
                     com.mojang.renderpearl.api.pipeline.BlendFunction.TRANSLUCENT)
+                : sixteenBits ? new com.mojang.renderpearl.api.pipeline.ColorTargetState(java.util.Optional.empty(),
+                    com.mojang.renderpearl.api.GpuFormat.RGBA16_UNORM,
+                    com.mojang.renderpearl.api.pipeline.ColorTargetState.WRITE_ALL)
                 : com.mojang.renderpearl.api.pipeline.ColorTargetState.DEFAULT)
             .withPrimitiveTopology(com.mojang.renderpearl.api.pipeline.PrimitiveTopology.TRIANGLES)
             .build();
@@ -3376,10 +3382,11 @@ public final class Platform {
     /**
      * A pipeline drawing one screen covering triangle from no vertices, reading textures and one
      * uniform block. 26.2 groups a pipeline's bindings into layouts and names its topology alone.
-     * What it draws is blended over the target by its alpha where `blended`.
+     * What it draws is blended over the target by its alpha where `blended`, into sixteen bits a
+     * channel where `sixteenBits`.
      */
     public static com.mojang.blaze3d.pipeline.RenderPipeline screenPipeline(Identifier location,
-        Identifier fragmentShader, boolean blended, String uniformBlock, String... samplers) {
+        Identifier fragmentShader, boolean blended, boolean sixteenBits, String uniformBlock, String... samplers) {
         var layout = com.mojang.blaze3d.pipeline.BindGroupLayout.builder();
         for (String sampler : samplers) {
             layout.withSampler(sampler);
@@ -3395,6 +3402,8 @@ public final class Platform {
             .withColorTargetState(blended
                 ? new com.mojang.blaze3d.pipeline.ColorTargetState(
                     com.mojang.blaze3d.pipeline.BlendFunction.TRANSLUCENT)
+                : sixteenBits ? new com.mojang.blaze3d.pipeline.ColorTargetState(java.util.Optional.empty(),
+                    com.mojang.blaze3d.GpuFormat.RGBA16_UNORM, com.mojang.blaze3d.pipeline.ColorTargetState.WRITE_ALL)
                 : com.mojang.blaze3d.pipeline.ColorTargetState.DEFAULT)
             .withPrimitiveTopology(com.mojang.blaze3d.PrimitiveTopology.TRIANGLES)
             .build();
@@ -3409,9 +3418,9 @@ public final class Platform {
         pass.draw(3, 1, 0, 0);
     }
     //?} elif >=26 {
-    /*/^* What it draws is blended over the target by its alpha where `blended`. ^/
+    /*/^* What it draws is blended over the target by its alpha where `blended`. 26.1.2 has one target format. ^/
     public static com.mojang.blaze3d.pipeline.RenderPipeline screenPipeline(Identifier location,
-        Identifier fragmentShader, boolean blended, String uniformBlock, String... samplers) {
+        Identifier fragmentShader, boolean blended, boolean sixteenBits, String uniformBlock, String... samplers) {
         var builder = com.mojang.blaze3d.pipeline.RenderPipeline.builder()
             .withLocation(location)
             .withVertexShader(Identifier.withDefaultNamespace("core/screenquad"))

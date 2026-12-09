@@ -6315,6 +6315,22 @@ light's spread: the rounded plateaus round the glow berries on the floor and cei
 so it varies smoothly across a face. `CaveLightClientGameTest` reads a far wall lit by a light block:
 no pixel differs by more than 6 percent from the next, where the nearest read stepped 10 percent.
 
+**The frame reaches the colour grade in more than eight bits.** The pack lights a cave by Bedrock's
+fifth power of the sky level, so a cave's frame holds channel values of 5 to 30, and the grade's auto
+exposure then raises it by up to seven stops. Handed over as eight bits of sRGB, each step between two
+of those values became a step of up to 16 percent in the graded frame, in bands along the light's
+contours. Bedrock keeps its frame in floating point until it tone maps. So `colortex0` is `RGBA16F`,
+and while colour grading is on the pack's `final` writes the frame through `encodeFrame`
+(`transfer.glsl`): the colour times the power of two that lifts its brightest channel into the top
+half of eight bits, the power in alpha. `GradePass` copies the frame aside through
+`frame_decode.glsl` into sixteen bits a channel, read back with `decodeFrame`, before any of its
+passes reads it, and draws even a grade that leaves the frame alone, so the encoding never reaches
+the screen. `VibrantPack.encodesFrames` is the colour grading bit of the state the pack draws with
+now, while the pack in use is Bedbug Vibrant. 26.1.2 has no sixteen bit format, so there the copy
+keeps eight bits and the bands stay. `CaveLightClientGameTest` reads a gray concrete floor down a
+graded dark cave: no pixel differs by more than 6 percent from the next, where the eight bit hand-over
+made steps of 16 percent.
+
 **One renderer at a time.** While any Iris shader pack draws the world
 (`VibrantPack.shaderPackInUse`), `VolumetricFogPass`, `SurfaceShading` and both water passes draw
 nothing (`WaterMedia.at` leaves `current` and `fromAbove` null, which `WaterPass` and
