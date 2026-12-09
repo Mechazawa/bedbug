@@ -2139,8 +2139,8 @@ some 150 components that read none of them.
   ```
 
   Pass a geometry name it does not have and it lists the ones it does.
-- **`/mcaddon packs`** and **`/mcaddon scripts`** in game report what loaded and what a pack asked
-  for that is not implemented.
+- **`/mcaddon packs full`** and **`/mcaddon scripts full`** (or the same without `full` on the
+  console) report what loaded and what a pack asked for that is not implemented.
 - **`tools/census/components.py`** measures the other direction. The in-game reports only see what a
   loaded pack happened to ask for, so they can say nothing about a feature no pack used. This reads
   the vocabulary Mojang publishes and the names this mod acts on, and prints coverage per surface
@@ -3874,10 +3874,7 @@ shrinks the gap over Save and Cancel to nothing to make room for its button, and
 `EditWorldAddonsClientGameTest` asks that every widget stays on the screen. The row
 draws through `Platform.paint`, and the gear and info pictures are this mod's own
 `textures/gui/*.png`, since Java ships no gear. The version-specific widget API is written for 26
-and later only. `AddonReportScreen`
-prints `PackSet.report(pack)` for each pack, then the add-on's own gaps (`ConvertedPack.gaps()` and
-`ScriptCoverage.report(pack)` for each of its packs), then under a heading of its own what no one
-add-on can be held to (`GapReport.SHARED` and `ScriptCoverage.unattributed()`). See "Gaps per add-on".
+and later only. `AddonReportScreen` shows a `report.Compatibility`; see "The compatibility report".
 
 `pack/PackSettings` holds the declared settings of the active set and three layers of values over
 them: `WORLD` on a server, `TOLD` (what the server sent) and `CHOSEN` (the player's resource pack
@@ -4712,6 +4709,65 @@ each pack.
 `AddonGameTests.eachGapIsCountedAgainstTheAddOnThatAskedForIt` loads `tools/testpack/second/` (built by
 `build_second.py`, installed beside the test pack for the server game tests only) and reads the test
 pack's, the second add-on's and the second script's gaps back, each under its own add-on only.
+
+## The compatibility report
+
+`report/Compatibility` is what a player is told about one add-on: a `Verdict`, the problems that
+decided it, a `Notice` per kind of note with how many different gap names it stands for, and the raw
+`/mcaddon` lines behind Show details. `Compatibility.of(addon)` builds it from `ConvertedPack.gaps()`
+and, where the world runs in this process, `ScriptCoverage.notes(pack)`. It is built again each time
+it is asked for, because gaps and script errors grow while the add-on runs. `AddonReportScreen`
+draws it, `AddonRow` shows a verdict worse than "works" in red under the name, `/mcaddon` gives it as
+one chat line per add-on, and the game's start logs `logLine()` once per add-on at `INFO`; the old
+register goes to `DEBUG`.
+
+**What a gap name means to a player is `report/NoteKind`.** Gap names are written at about eighty
+places, so `NoteKind.of` reads a name by its first words, the first matching rule deciding, into a
+group (Looks, Sounds, Behaviour, World, Commands, Other), whether a player can notice it, and a plain
+sentence. Sounds are matched before Looks and Behaviour, so a biome's or an item's sound field is a
+sound. A name no rule matches is a counted note in Other; `NoteKindTest` lists the test pack's names
+and fails when one falls through, so a new gap name gets a rule. Not noticed, and never counted: a
+manifest field, `interact_button`, `hud touch_controls`, `project` and a `texture_list.json` entry
+with no image, none of which has any effect in Java. The answers (`GapReport.answers()`) and what no
+one add-on can be held to (`GapReport.SHARED`, `ScriptCoverage.unattributed()`) are never counted
+against an add-on; the second is not on its screen at all, since any add-on may have caused it.
+
+**The verdict** (`Verdict.Facts.verdict()`, decided with a Fable agent; `VerdictTest` holds it) is the
+worst fact, and the sentence names that fact alone:
+
+- **Off in this world** while the add-on is not active.
+- **Does not work: its script did not start** when its script did not start and it adds no
+  entity, item or block of its own.
+- **Mostly works: its script did not start** when it does add some, and **Mostly works: its script
+  stopped N times with an error** for errors while it ran. A refused `permissions.json` is one reason
+  a script did not start, named in the problem line.
+- **Works. N small things are ignored.** for N counted notes, **Works, with N things ignored.** past
+  ten. A count never makes the verdict worse: thirty fields Java draws its own way can all be cosmetic.
+  A command that did not parse is a note too, since each line runs on its own and the rest of its
+  function still runs.
+- **Works.** with nothing counted. A pack whose `min_engine_version` is newer than
+  `PackManifest.KNOWN_ENGINE` (1.26.50, the newest bedrock-samples this mod follows; a hotfix such
+  as 1.26.51 is not newer) adds a problem line and turns a green "Works." yellow, never worse.
+
+A script's facts reach `ScriptCoverage` from `ScriptHost.load` (`didNotStart`), from `enter`'s catch
+and from `ScriptBridge.reportError` (`failed`). An error is held against the pack whose folder the
+first path of its own stack names, else the running script's caller.
+
+**`/mcaddon` in chat.** A player is given one line per add-on (`McAddonCommand.summary()`): its name,
+the verdict's few words in its colour and a `[Details]` link running `/mcaddon report <namespace>`
+(the pack uuid where two loaded add-ons share a namespace), then a red line per archive that did not
+load. `packs`, `entities` and `scripts` give a player the same summary and print their whole old text
+to the console, a command block or a function, and to anybody with `full`; `verify.py` and the game
+tests read that text. `/mcaddon report` sends a client with this mod the report as the
+`compatibility` instruction, built on the server, where the add-on's script runs, and trimmed under a
+network string's length; any other source is given the report as text. `CompatibilityGameTests` and
+`CompatibilityClientGameTest` hold both halves.
+
+**What the start logs.** One `Loaded <name> <version>: N entities, N items, N blocks, N sounds, N
+notes; see the Add-Ons screen.` per add-on, one `Registered from add-ons: N entity types, N items, N
+blocks, N sound events.` from `AddonRegistry.ensureRegistered`, which `verify.py` reads for its counts,
+and a `WARN` per archive that did not load. The pack list, the gap register, the per-registry counts
+and the script register at server stop are at `DEBUG`.
 
 ## Conventions
 
