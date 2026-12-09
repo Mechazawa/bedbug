@@ -70,17 +70,22 @@ A Java villager also gives Bedrock's states:
 
 ## Forms
 
-`@minecraft/server-ui` forms open as screens.
+`@minecraft/server-ui` forms open as screens: a framed panel with the title in its header.
 
 - A 2.x `CustomForm` stays open while its button handlers run, and redraws when its observables
   change.
-- A form taller than the window scrolls under its title.
+- A form taller than the window scrolls inside its panel.
+- An `ActionFormData` button's icon is drawn to the left of the button. The icon is an image an
+  active add-on ships, or the icon of the game's own item or block for a Bedrock
+  `textures/items/<name>` or `textures/blocks/<name>` path. An icon from a web address is not drawn.
+- A `ModalFormData` always ends with its submit button, labelled "Submit" unless the pack names it.
 - A resource pack can lay out forms in `ui/server_form.json`. See
   [Rendering](rendering.md#interface-files).
 
 ## NPC dialogue
 
-A scene in `dialogue/` has a name, text and buttons. It opens in the same screen as a form.
+A scene in `dialogue/` has a name, text and buttons. It opens in the same screen as a form, with the
+NPC drawn in a portrait box to the left of its words.
 
 - Each button runs its commands as the NPC, with function authority. `@initiator` is the player
   reading the screen.

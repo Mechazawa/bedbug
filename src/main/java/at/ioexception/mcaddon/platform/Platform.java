@@ -2322,6 +2322,9 @@ public final class Platform {
 
         /** Stretches the whole of a texture over a rectangle. */
         void image(Identifier texture, int left, int top, int width, int height);
+
+        /** Draws an item's icon, 16 pixels square, the way a slot draws it. */
+        void item(net.minecraft.world.item.ItemStack stack, int left, int top);
     }
 
     /**
@@ -2474,6 +2477,11 @@ public final class Platform {
             public void image(Identifier texture, int left, int top, int width, int height) {
                 graphics.blit(texture, left, top, left + width, top + height, 0, 1, 0, 1);
             }
+
+            @Override
+            public void item(net.minecraft.world.item.ItemStack stack, int left, int top) {
+                graphics.item(stack, left, top);
+            }
         };
     }
     //?} else {
@@ -2515,6 +2523,11 @@ public final class Platform {
             @Override
             public void image(Identifier texture, int left, int top, int width, int height) {
                 graphics.blit(texture, left, top, 0, 0, width, height, width, height);
+            }
+
+            @Override
+            public void item(net.minecraft.world.item.ItemStack stack, int left, int top) {
+                graphics.renderItem(stack, left, top);
             }
         };
     }

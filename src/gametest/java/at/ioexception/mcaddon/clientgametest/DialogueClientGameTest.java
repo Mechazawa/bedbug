@@ -24,6 +24,8 @@ import java.util.List;
  * closing commands add ten, each naming the reader as `@initiator`, so a reader who opens the scene
  * and feeds the ember ends on 111.
  *
+ * The screen draws the NPC in a portrait box beside its words, as Bedrock's NPC screen does.
+ *
  * The NPC is a `tp:brute` without AI, which stays where it is summoned. A wisp does not: its
  * `minecraft:teleport` runs every two to four seconds whatever `NoAI` says, and a jump whose target
  * lies inside the stage's floor falls through to the ground far below, out of the player's reach.
@@ -46,6 +48,9 @@ public final class DialogueClientGameTest implements FabricClientGameTest {
                 && hit.getEntity() instanceof AddonEntity);
             context.getInput().pressKey(options -> options.keyUse);
             context.waitForScreen(AddonFormScreen.class);
+            long drawnBefore = Drawn.entities();
+            context.waitTicks(3);
+            Assert.that(Drawn.entities() > drawnBefore, "Expected the scene's speaker drawn in its portrait box.");
 
             String title = context.computeOnClient(client -> Platform.currentScreen().getTitle().getString());
             Assert.that(title.equals("The Ember Keeper"), "Expected the scene's screen to carry the name it gives its"

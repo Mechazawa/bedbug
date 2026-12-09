@@ -1196,6 +1196,13 @@ public final class ScriptBridge {
         return true;
     }
 
+    /** Whether a form button's icon path names a picture the player's screen can draw. */
+    @HostAccess.Export
+    public boolean formIconShown(String path) {
+        return at.ioexception.mcaddon.resource.FormIcon.tryFrom(path,
+            at.ioexception.mcaddon.registry.ActiveAddons.active()) != null;
+    }
+
     @HostAccess.Export
     public void closeForm(String playerId) {
         if (entity(playerId) instanceof ServerPlayer player) Channels.sendForm(player, 0, "");

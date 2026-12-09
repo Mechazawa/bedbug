@@ -69,6 +69,11 @@ final class ScrollingColumn {
         return Math.max(0, contentHeight - (bottom - top));
     }
 
+    /** The window the column's widgets show through. */
+    net.minecraft.client.gui.navigation.ScreenRectangle window() {
+        return new net.minecraft.client.gui.navigation.ScreenRectangle(left, top, right - left, bottom - top);
+    }
+
     int scrolled() {
         return scrolled;
     }

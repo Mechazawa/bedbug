@@ -59,5 +59,6 @@
   "mcaddon.settings.player": "Your settings (resource packs)",
   "mcaddon.settings.value": "%s: %s",
   "mcaddon.settings.on": "On",
-  "mcaddon.settings.off": "Off"
+  "mcaddon.settings.off": "Off",
+  "mcaddon.form.submit": "Submit"
 }

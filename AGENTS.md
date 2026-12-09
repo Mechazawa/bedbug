@@ -3460,6 +3460,33 @@ block of its own at each corner, and the `tp:post_*` features place it.
 `StructureFeatureGameTests` reads each corner back: at the origin, turned, moved by the search,
 refused by each constraint, on level ground and sunk by `ground_level`.
 
+## The form screen
+
+`client/screen/AddonFormScreen` draws every script form and NPC scene no pack lays out. Decided
+here from Bedrock's own screens (`server_form.json`'s `long_form` and `custom_form`, the Bedrock
+wiki's form pictures and the Minecraft Wiki's NPC page):
+
+- The panel is framed like Java's `popup/background` sprite, drawn with fills: the title centred in
+  a header band, the column scrolling in a darker well, the scroll bar inside the panel.
+- An `ActionFormData` button naming an icon is moved right by a square the button's height, as
+  Bedrock's `dynamic_button` puts its image beside the button. `resource/FormIcon` resolves the path:
+  an image an active add-on ships (`AddonSet.texture`), else for `textures/items/<name>` and
+  `textures/blocks/<name>` the game's item or block `<name>` names through `AddonItems.named` and
+  `AddonBlocks.named`, drawn as its item icon. The script reports a web address and a path neither
+  resolves (`ScriptBridge.formIconShown`); the square stays empty for both. Bedrock's other texture
+  names (`textures/ui/`, an item texture named apart from its item) are not mapped.
+- A `submit` element is drawn after every other element, and a `custom_form` naming none gets one
+  labelled `mcaddon.form.submit`. Any other form with no button gets `gui.done`. A toggle reads
+  `options.generic_value` over `options.on` or `options.off`. A text field's name stands on a line
+  over it, as Bedrock labels one.
+- A scene's description carries the NPC's entity id as `npc` (`Dialogues.show`); the screen draws a
+  living NPC in a portrait box left of the column through `Platform.Painter.entity`.
+
+`FormClientGameTest.seeTheIcons` reads the icons back through the test source set's
+`GuiGraphicsExtractorMixin` (`blit` of a whole texture and `item`) and the panel, window and title
+bounds through `AddonFormScreen.panel()` and `window()`. `DialogueClientGameTest` counts the portrait
+among the mobs drawn.
+
 ## JSON UI
 
 `bedrock/ui/` reads a resource pack's `ui/` files and lays out what packs do with them to a server's

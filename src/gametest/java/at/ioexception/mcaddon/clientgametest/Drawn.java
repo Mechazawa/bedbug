@@ -35,6 +35,11 @@ public final class Drawn {
         return SIZES.get(texture);
     }
 
+    /** The name an item's icon is counted under, which no sprite shares. */
+    public static Identifier item(Identifier item) {
+        return Identifier.fromNamespaceAndPath("item", item.getNamespace() + "/" + item.getPath());
+    }
+
     public static long times(String sprite) {
         return SPRITES.getOrDefault(sprite, 0L);
     }

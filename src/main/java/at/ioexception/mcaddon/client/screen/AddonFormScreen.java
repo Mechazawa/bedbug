@@ -5,6 +5,8 @@ import at.ioexception.mcaddon.bedrock.ui.UiControl;
 import at.ioexception.mcaddon.bedrock.ui.UiPlaced;
 import at.ioexception.mcaddon.network.Channels;
 import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.registry.ActiveAddons;
+import at.ioexception.mcaddon.resource.FormIcon;
 import at.ioexception.mcaddon.util.Json;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
@@ -17,8 +19,12 @@ import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.components.EditBox;
 import net.minecraft.client.gui.components.StringWidget;
 import net.minecraft.client.gui.components.Tooltip;
+import net.minecraft.client.gui.navigation.ScreenRectangle;
 import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
+import net.minecraft.world.entity.LivingEntity;
+import net.minecraft.world.item.ItemStack;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -39,10 +45,15 @@ import java.util.Map;
  *
  * Everything is a button, a text box or a slider, and a label is a button that cannot be pressed.
  * Drawing text directly would mean a different call on every supported version for no gain.
+ *
+ * The form sits on a framed panel the way Bedrock draws one, in the frame Java's own pop-ups use:
+ * the title centred in a header, the column scrolling inside the panel, a button's icon in a square
+ * to its left, a modal form's submit button last, and an NPC's portrait to the left of its words.
  */
 public final class AddonFormScreen extends Screen {
     private static final int WIDGET_WIDTH = 240;
     private static final int ROW_HEIGHT = 24;
+    private static final int BUTTON_HEIGHT = 20;
 
     /** A line of body text takes the height of the text, not the height of a button. */
     private static final int LINE_HEIGHT = 12;
@@ -50,14 +61,35 @@ public final class AddonFormScreen extends Screen {
     /** Room for the button's own border on each side of the text it holds. */
     private static final int TEXT_PADDING = 8;
 
-    /** Between the heading and the first widget, so the two do not read as one block of text. */
-    private static final int HEADING_GAP = 6;
+    /** Between the panel and the edge of the screen, and between the panel's frame and what it holds. */
+    private static final int MARGIN = 8;
+    private static final int PADDING = 10;
 
-    /** Room above the heading, and below the column so its last row does not sit on the edge. */
-    private static final int TOP_MARGIN = 36;
-    private static final int BOTTOM_MARGIN = 8;
+    /** The band at the top of the panel the title is centred in. */
+    private static final int HEADER = 24;
+
+    /** The scroll bar's gap and width to the right of the column. */
+    private static final int BAR_ROOM = 10;
+
+    /** The square an icon takes to the left of its button, and the gap between the two. */
+    private static final int ICON_GAP = 4;
+
+    /** How far an icon moves its button right: its square, the button's height, and the gap. */
+    public static final int ICON_SQUARE = BUTTON_HEIGHT + ICON_GAP;
+
+    /** The box an NPC's portrait is drawn in, to the left of the column. */
+    private static final int PORTRAIT_WIDTH = 72;
+    private static final int PORTRAIT_HEIGHT = 104;
+
+    private static final int FRAME_DARK = 0xFF000000;
+    private static final int FRAME_LIGHT = 0xFFC6C6C6;
+    private static final int FRAME_MIDDLE = 0xFF555555;
+    private static final int PANEL_FILL = 0xFF303030;
+    private static final int WELL_FILL = 0xFF1E1E1E;
+    private static final int PORTRAIT_FILL = 0xFF444444;
 
     private static final String VALUE = "value";
+    private static final String SUBMIT = "submit";
 
     private final int formId;
     private JsonObject description;
@@ -65,6 +97,8 @@ public final class AddonFormScreen extends Screen {
     private final ScrollingColumn column = new ScrollingColumn(ROW_HEIGHT);
 
     private boolean answered;
+    private int columnWidth = WIDGET_WIDTH;
+    private ScreenRectangle panel = ScreenRectangle.empty();
     private UiPlaced packLayout;
     private final List<AbstractWidget> packWidgets = new ArrayList<>();
 
@@ -160,32 +194,55 @@ public final class AddonFormScreen extends Screen {
             if (packLayout.drawn().noneMatch(control -> control.type().equals(UiControl.VANILLA_FORM))) return;
         }
 
-        int left = width / 2 - WIDGET_WIDTH / 2;
+        boolean npc = description.has("npc");
+        int portrait = npc ? PORTRAIT_WIDTH + PADDING : 0;
+        int chrome = 2 * PADDING + BAR_ROOM + portrait;
+        columnWidth = Math.min(WIDGET_WIDTH, width - 2 * MARGIN - chrome);
+        int panelWidth = columnWidth + chrome;
+        int panelLeft = (width - panelWidth) / 2;
+        int left = panelLeft + PADDING + portrait;
         int row = 0;
         int buttonIndex = 0;
 
+        // Drawn first so everything else lies on it, and placed once the column's height is known.
+        Platform.addRenderable(this, Platform.renderable(painter -> drawPanel(painter, left)));
+
         // The heading is what a form is called and what an NPC scene names the speaker with, and a
         // screen draws nothing of its own title. It stays put while the rest scrolls under it.
-        StringWidget heading = addRenderableWidget(new StringWidget(left, 0, WIDGET_WIDTH, LINE_HEIGHT,
-            heading(description), font));
+        Component title = heading(description);
+        int titleWidth = Math.min(font.width(title), panelWidth - 2 * PADDING);
+        StringWidget heading = addRenderableWidget(new StringWidget(width / 2 - titleWidth / 2, 0, titleWidth,
+            LINE_HEIGHT, title, font).setMaxWidth(titleWidth));
         Platform.addRenderable(this, column.clip());
 
-        for (JsonObject widget : elements()) {
+        // Bedrock draws a modal form's submit button under every input, wherever the pack added it.
+        List<JsonObject> elements = new ArrayList<>(elements());
+        elements.sort(java.util.Comparator.comparing(element -> Json.text(element, "type", "").equals(SUBMIT)));
+
+        for (JsonObject widget : elements) {
             String type = Json.text(widget, "type", "label");
             String text = Json.text(widget, "text", "");
             AbstractWidget drawn;
 
             switch (type) {
-                case "button", "submit" -> {
+                case "button", SUBMIT -> {
                     int index = buttonIndex++;
-                    drawn = Button.builder(Component.literal(text), button -> press(widget, index))
-                        .bounds(left, 0, WIDGET_WIDTH, 20).build();
+                    String iconPath = Json.text(widget, "icon", "");
+                    int indent = iconPath.isEmpty() ? 0 : ICON_SQUARE;
+                    Button pressed = Button.builder(Component.literal(text), button -> press(widget, index))
+                        .bounds(left + indent, 0, columnWidth - indent, BUTTON_HEIGHT).build();
+                    FormIcon icon = FormIcon.tryFrom(iconPath, ActiveAddons.active());
+                    if (icon != null) {
+                        Platform.addRenderable(this,
+                            Platform.renderable(painter -> drawIcon(painter, icon, left, pressed.getY())));
+                    }
+                    drawn = pressed;
                 }
-                case "toggle" -> drawn = Button.builder(Component.literal(toggleLabel(widget)), button -> {
+                case "toggle" -> drawn = Button.builder(toggleLabel(widget), button -> {
                     widget.addProperty(VALUE, !Json.bool(widget, VALUE, false));
-                    button.setMessage(Component.literal(toggleLabel(widget)));
+                    button.setMessage(toggleLabel(widget));
                     changed(widget);
-                }).bounds(left, 0, WIDGET_WIDTH, 20).build();
+                }).bounds(left, 0, columnWidth, BUTTON_HEIGHT).build();
                 case "dropdown" -> {
                     List<String> options = new ArrayList<>();
                     for (JsonElement option : Json.list(widget, "options")) options.add(option.getAsString());
@@ -199,7 +256,7 @@ public final class AddonFormScreen extends Screen {
                             button.setMessage(Component.literal(text + ": " + options.get(chosen)));
                             button.setTooltip(tooltipOf(widget));
                             changed(widget);
-                        }).bounds(left, 0, WIDGET_WIDTH, 20).build();
+                        }).bounds(left, 0, columnWidth, BUTTON_HEIGHT).build();
                 }
                 case "slider" -> {
                     double minimum = Json.number(widget, "min", 0);
@@ -208,7 +265,11 @@ public final class AddonFormScreen extends Screen {
                         Json.number(widget, VALUE, minimum));
                 }
                 case "textField" -> {
-                    EditBox field = new EditBox(font, left, 0, WIDGET_WIDTH, 20, Component.literal(text));
+                    // A text box shows only what is typed in it, so its name stands over it, as in Bedrock.
+                    addRenderableWidget(column.add(new StringWidget(left, 0, columnWidth, LINE_HEIGHT,
+                        Component.literal(text), font), row));
+                    row += LINE_HEIGHT;
+                    EditBox field = new EditBox(font, left, 0, columnWidth, BUTTON_HEIGHT, Component.literal(text));
                     field.setValue(Json.text(widget, VALUE, ""));
                     field.setHint(Component.literal(Json.text(widget, "placeholder", "")));
                     field.setResponder(typed -> {
@@ -225,11 +286,12 @@ public final class AddonFormScreen extends Screen {
                 default -> {
                     // A form describes its text and not its layout, and a pack expects its newlines
                     // kept, which a button's one line of message would show as a missing glyph.
-                    for (String line : ColumnScreen.wrap(font, text, WIDGET_WIDTH - TEXT_PADDING)) {
-                        addRenderableWidget(column.add(new StringWidget(left, 0, WIDGET_WIDTH, LINE_HEIGHT,
+                    for (String line : ColumnScreen.wrap(font, text, columnWidth - TEXT_PADDING)) {
+                        addRenderableWidget(column.add(new StringWidget(left, 0, columnWidth, LINE_HEIGHT,
                             Component.literal(line), font), row));
                         row += LINE_HEIGHT;
                     }
+                    row += LINE_HEIGHT / 2;
                     continue;
                 }
             }
@@ -241,17 +303,81 @@ public final class AddonFormScreen extends Screen {
             row += ROW_HEIGHT;
         }
 
-        // A form with no button of its own still needs a way out that counts as an answer.
+        // A form with no button of its own still needs a way out that counts as an answer, which on a
+        // modal form is Bedrock's submit button.
         if (buttonIndex == 0) {
-            addRenderableWidget(column.add(Button.builder(Component.literal("Done"), button -> answer(false, 0, null))
-                .bounds(left, 0, WIDGET_WIDTH, 20).build(), row));
+            Component label = Json.text(description, "kind", "").equals("custom_form")
+                ? Component.translatable("mcaddon.form.submit") : CommonComponents.GUI_DONE;
+            addRenderableWidget(column.add(Button.builder(label, button -> answer(false, 0, null))
+                .bounds(left, 0, columnWidth, BUTTON_HEIGHT).build(), row));
             row += ROW_HEIGHT;
         }
+        row -= ROW_HEIGHT - BUTTON_HEIGHT;
         Platform.addRenderable(this, column.unclip());
 
-        int top = Math.max(TOP_MARGIN, (height - row) / 2);
-        column.place(left, WIDGET_WIDTH, top, Math.min(height - BOTTOM_MARGIN, top + row), row);
-        heading.setY(top - LINE_HEIGHT - HEADING_GAP);
+        int content = Math.max(row, npc ? PORTRAIT_HEIGHT : 0);
+        int panelHeight = Math.min(height - 2 * MARGIN, HEADER + content + 2 * PADDING);
+        int panelTop = (height - panelHeight) / 2;
+        panel = new ScreenRectangle(panelLeft, panelTop, panelWidth, panelHeight);
+        int top = panelTop + HEADER + PADDING;
+        column.place(left, columnWidth, top, panelTop + panelHeight - PADDING, row);
+        heading.setY(panelTop + (HEADER - font.lineHeight) / 2 + 1);
+    }
+
+    /**
+     * The panel the form is drawn on, in the frame of Java's pop-up sprite: a black edge, a light and
+     * a grey bevel and a dark face, with a line under the header and a darker well under the column.
+     * A scene's speaker stands in a box to the left of the column.
+     */
+    private void drawPanel(Platform.Painter painter, int left) {
+        int right = panel.right();
+        int bottom = panel.bottom();
+        painter.fill(panel.left(), panel.top(), right, bottom, FRAME_DARK);
+        painter.fill(panel.left() + 1, panel.top() + 1, right - 1, bottom - 1, FRAME_LIGHT);
+        painter.fill(panel.left() + 2, panel.top() + 2, right - 1, bottom - 1, FRAME_MIDDLE);
+        painter.fill(panel.left() + 4, panel.top() + 4, right - 4, bottom - 4, FRAME_DARK);
+        painter.fill(panel.left() + 5, panel.top() + 5, right - 5, bottom - 5, PANEL_FILL);
+
+        int rule = panel.top() + HEADER;
+        painter.fill(panel.left() + 5, rule - 1, right - 5, rule, FRAME_DARK);
+        painter.fill(panel.left() + 5, rule, right - 5, rule + 1, FRAME_MIDDLE);
+
+        int wellTop = rule + PADDING / 2;
+        int wellBottom = bottom - PADDING / 2;
+        painter.fill(left - PADDING / 2, wellTop, left + columnWidth + BAR_ROOM + PADDING / 2, wellBottom, WELL_FILL);
+
+        if (!description.has("npc")) return;
+        int boxLeft = panel.left() + PADDING;
+        int boxTop = rule + PADDING;
+        int boxBottom = Math.min(boxTop + PORTRAIT_HEIGHT, wellBottom);
+        painter.fill(boxLeft, boxTop, boxLeft + PORTRAIT_WIDTH, boxBottom, FRAME_DARK);
+        painter.fill(boxLeft + 1, boxTop + 1, boxLeft + PORTRAIT_WIDTH - 1, boxBottom - 1, PORTRAIT_FILL);
+        if (minecraft != null && minecraft.level != null
+            && minecraft.level.getEntity((int) Json.number(description, "npc", -1)) instanceof LivingEntity speaker) {
+            float tallest = Math.max(0.5F, Math.max(speaker.getBbHeight(), speaker.getBbWidth()));
+            int size = (int) ((boxBottom - boxTop - 2 * PADDING) / tallest);
+            painter.entity(speaker, boxLeft + 1, boxTop + 1, boxLeft + PORTRAIT_WIDTH - 1, boxBottom - 1, size,
+                0, 0);
+        }
+    }
+
+    /** An icon in the square to the left of its button, an item's centred in it as a slot centres one. */
+    private static void drawIcon(Platform.Painter painter, FormIcon icon, int left, int top) {
+        if (icon.texture() != null) {
+            painter.image(icon.texture(), left, top, BUTTON_HEIGHT, BUTTON_HEIGHT);
+        } else {
+            painter.item(new ItemStack(icon.item()), left + 2, top + 2);
+        }
+    }
+
+    /** Where the panel lies on the screen, frame included. */
+    public ScreenRectangle panel() {
+        return panel;
+    }
+
+    /** The window of the panel the form's column scrolls in. */
+    public ScreenRectangle window() {
+        return column.window();
     }
 
     /**
@@ -448,8 +574,9 @@ public final class AddonFormScreen extends Screen {
         return hover.isEmpty() ? null : Tooltip.create(Component.literal(hover));
     }
 
-    private static String toggleLabel(JsonObject toggle) {
-        return Json.text(toggle, "text", "") + ": " + (Json.bool(toggle, VALUE, false) ? "on" : "off");
+    private static Component toggleLabel(JsonObject toggle) {
+        return Component.translatable("options.generic_value", Json.text(toggle, "text", ""),
+            Component.translatable(Json.bool(toggle, VALUE, false) ? "options.on" : "options.off"));
     }
 
     /**
@@ -464,7 +591,7 @@ public final class AddonFormScreen extends Screen {
         private final double maximum;
 
         ValueSlider(int x, int y, JsonObject element, double minimum, double maximum, double initial) {
-            super(x, y, WIDGET_WIDTH, 20, Component.literal(Json.text(element, "text", "")),
+            super(x, y, columnWidth, BUTTON_HEIGHT, Component.literal(Json.text(element, "text", "")),
                 maximum <= minimum ? 0 : (initial - minimum) / (maximum - minimum));
             this.element = element;
             this.minimum = minimum;

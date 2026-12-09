@@ -188,8 +188,9 @@ public final class Dialogues {
 
         int form = nextForm--;
         READING.put(form, new Reading(viewer, npc, scene));
-        Channels.sendForm(viewer, form,
-            description(scene, npc.getName().getString()).toString());
+        JsonObject described = description(scene, npc.getName().getString());
+        described.addProperty("npc", npc.getId());
+        Channels.sendForm(viewer, form, described.toString());
     }
 
     /**
