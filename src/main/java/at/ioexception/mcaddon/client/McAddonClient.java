@@ -87,6 +87,9 @@ public final class McAddonClient implements ClientModInitializer {
                 case at.ioexception.mcaddon.bedrock.entity.LevelSeed.KIND ->
                     at.ioexception.mcaddon.bedrock.entity.LevelSeed.accept(body);
                 case at.ioexception.mcaddon.server.WorldPackSettings.KIND -> PlayerPackSettings.accept(body);
+                case at.ioexception.mcaddon.report.Compatibility.KIND -> Platform.setScreen(
+                    new at.ioexception.mcaddon.client.screen.AddonReportScreen(null,
+                        at.ioexception.mcaddon.report.Compatibility.decode(body)));
                 case at.ioexception.mcaddon.bedrock.shape.ShownText.KIND ->
                     at.ioexception.mcaddon.client.render.PlayerShapes.accept(body);
                 default -> {

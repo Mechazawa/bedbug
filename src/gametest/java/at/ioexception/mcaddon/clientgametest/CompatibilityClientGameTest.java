@@ -1,0 +1,89 @@
+package at.ioexception.mcaddon.clientgametest;
+
+import at.ioexception.mcaddon.client.screen.AddonReportScreen;
+import at.ioexception.mcaddon.convert.ConvertedPack;
+import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.registry.ActiveAddons;
+import at.ioexception.mcaddon.report.Compatibility;
+import at.ioexception.mcaddon.report.Verdict;
+import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
+import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
+import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
+import net.minecraft.client.gui.components.AbstractWidget;
+import net.minecraft.client.gui.screens.Screen;
+
+import java.util.List;
+
+/**
+ * The Compatibility screen says first whether an add-on works. An add-on with nothing to report shows
+ * the verdict alone. `/mcaddon report` typed by a player opens the screen the server built, and the
+ * raw names wait behind Show details.
+ */
+public final class CompatibilityClientGameTest implements FabricClientGameTest {
+    private static final int PATIENCE = 200;
+
+    @Override
+    public void runTest(ClientGameTestContext context) {
+        clean(context);
+        try (TestSingleplayerContext world = context.worldBuilder()
+            .adjustSettings(ui -> ui.setAllowCommands(true)).create()) {
+            Worlds.waitForChunks(world);
+            typed(context);
+        }
+    }
+
+    /** A report with nothing in it, sent the way a server sends one, shows the verdict and nothing else. */
+    private static void clean(ClientGameTestContext context) {
+        Compatibility clean = new Compatibility("Clean Add-On 1.0.0",
+            new Verdict.Facts(true, 0, null, 0, true, false).verdict(), List.of(), List.of(), List.of(),
+            new Compatibility.Contents(1, 1, 1, 1));
+        context.runOnClient(client -> Platform.setScreen(
+            new AddonReportScreen(null, Compatibility.decode(clean.encode()))));
+        context.waitForScreen(AddonReportScreen.class);
+        List<String> shown = context.computeOnClient(client -> shown(Platform.currentScreen()));
+        Assert.that(shown.equals(List.of("Clean Add-On 1.0.0: compatibility", "Works.", "Done")),
+            "A clean add-on's report shows more than its verdict: " + shown);
+        context.runOnClient(client -> Platform.currentScreen().onClose());
+    }
+
+    /** `/mcaddon report tp` opens the test pack's report, built where its script runs. */
+    private static void typed(ClientGameTestContext context) {
+        context.runOnClient(client -> client.player.connection.sendCommand("mcaddon report tp"));
+        Worlds.waitForClient(context, client -> Platform.currentScreen() instanceof AddonReportScreen, PATIENCE,
+            () -> "/mcaddon report tp opened no report, and the screen is " + Platform.currentScreen());
+
+        Compatibility expected = context.computeOnClient(client -> Compatibility.of(testPack()));
+        Compatibility opened = context.computeOnClient(client ->
+            ((AddonReportScreen) Platform.currentScreen()).report());
+        Assert.that(opened.name().equals("Test Add-On 1.0.0")
+                && opened.verdict().sentence().equals(expected.verdict().sentence()),
+            () -> "The report opened reads \"" + opened.name() + ": " + opened.verdict().sentence()
+                + "\", where the test pack's own reads \"" + expected.verdict().sentence() + "\".");
+
+        List<String> shown = context.computeOnClient(client -> shown(Platform.currentScreen()));
+        Assert.that(shown.get(1).equals(opened.verdict().sentence()),
+            "The verdict is not the first line under the title: " + shown);
+        Assert.that(shown.stream().anyMatch(line -> line.startsWith("Looks: ")),
+            "The test pack's report groups nothing under Looks: " + shown);
+        Assert.that(shown.contains("Show details") && shown.stream().noneMatch(line -> line.contains("x1")),
+            "The raw names are shown before Show details is pressed: " + shown);
+
+        context.clickScreenButton("mcaddon.report.details.show");
+        Worlds.waitForClient(context, client -> shown(Platform.currentScreen()).stream()
+                .anyMatch(line -> line.contains("block trait minecraft:connection")), PATIENCE,
+            () -> "Show details does not list the raw names: " + shown(Platform.currentScreen()));
+        context.runOnClient(client -> Platform.currentScreen().onClose());
+    }
+
+    private static ConvertedPack testPack() {
+        return ActiveAddons.loaded().stream().filter(addon -> "tp".equals(addon.namespace())).findFirst()
+            .orElseThrow(() -> new AssertionError("The test pack is not loaded."));
+    }
+
+    private static List<String> shown(Screen screen) {
+        return screen == null ? List.of() : screen.children().stream()
+            .filter(AbstractWidget.class::isInstance)
+            .map(widget -> ((AbstractWidget) widget).getMessage().getString())
+            .toList();
+    }
+}

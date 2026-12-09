@@ -1,0 +1,176 @@
+package at.ioexception.mcaddon.report;
+
+import at.ioexception.mcaddon.bedrock.behaviour.BlockDefinition;
+import at.ioexception.mcaddon.bedrock.behaviour.ItemDefinition;
+import at.ioexception.mcaddon.bedrock.behaviour.ServerEntityDefinition;
+import at.ioexception.mcaddon.convert.ConvertedPack;
+import at.ioexception.mcaddon.pack.BedrockPack;
+import at.ioexception.mcaddon.pack.PackManifest;
+import at.ioexception.mcaddon.registry.ActiveAddons;
+import at.ioexception.mcaddon.script.ScriptCoverage;
+import at.ioexception.mcaddon.script.ScriptHost;
+import at.ioexception.mcaddon.server.ServerHooks;
+import com.google.gson.Gson;
+
+import java.util.ArrayList;
+import java.util.Comparator;
+import java.util.LinkedHashMap;
+import java.util.List;
+import java.util.Map;
+import java.util.function.Function;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
+
+/**
+ * How well one add-on works here, for a player: a verdict, the problems that decided it, what is
+ * ignored grouped by what a player notices, and the raw lines behind those.
+ *
+ * Gaps no one add-on can be held to are left out, since any add-on may have caused them. A script
+ * runs where the world runs, so its facts are known only in that process; a server hands a client
+ * the whole report for that reason.
+ *
+ * @param name     the add-on's name and version
+ * @param problems what decided a verdict worse than "works", and what may make a "works" untrue
+ * @param notices  what is ignored, a line per kind of note, worst group first
+ * @param details  every raw gap and answer, as `/mcaddon` prints them
+ */
+public record Compatibility(String name, Verdict verdict, List<String> problems, List<Notice> notices,
+    List<String> details, Contents contents) {
+
+    /** The instruction that opens the report screen on a client. */
+    public static final String KIND = "compatibility";
+
+    private static final Gson GSON = new Gson();
+    /** Under the length a network string carries, with room for the line saying what was left out. */
+    private static final int SENT_LENGTH = 30000;
+
+    /** One kind of note and how many different gaps it stands for. */
+    public record Notice(String group, String text, int count) {
+        public String line() {
+            return group + ": " + text + " (" + count + ")";
+        }
+    }
+
+    /** What the add-on adds of its own. */
+    public record Contents(int entities, int items, int blocks, int sounds) {
+    }
+
+    /** The report of an installed or visiting add-on, as this process sees it now. */
+    public static Compatibility of(ConvertedPack addon) {
+        boolean active = ActiveAddons.active().converted().stream().anyMatch(one -> one.root().equals(addon.root()));
+        ScriptHost host = ServerHooks.scripts();
+        List<BedrockPack> scripted = addon.behaviours().stream()
+            .filter(pack -> pack.manifest().scriptEntry() != null)
+            .toList();
+        List<ScriptCoverage.Notes> scripts = host == null ? List.of()
+            : scripted.stream().map(host.coverage()::notes).toList();
+
+        Map<String, NoteKind> named = new LinkedHashMap<>();
+        addon.gaps().unsupportedNames().forEach(name -> named.put(name, NoteKind.of(name)));
+        scripts.forEach(notes -> {
+            notes.members().forEach(member -> named.put("script " + member, NoteKind.SCRIPT_MEMBER));
+            notes.missingSounds().forEach(sound -> named.put("script sound " + sound, NoteKind.MISSING_SOUND));
+            notes.commands().forEach(command -> named.put(command, NoteKind.of(command)));
+        });
+        List<Notice> notices = named.values().stream()
+            .filter(NoteKind::noticed)
+            .collect(Collectors.groupingBy(Function.identity(), LinkedHashMap::new, Collectors.counting()))
+            .entrySet().stream()
+            .sorted(Map.Entry.comparingByKey(Comparator.comparing(NoteKind::group)))
+            .map(entry -> new Notice(entry.getKey().group().title(), entry.getKey().text(),
+                entry.getValue().intValue()))
+            .toList();
+
+        String startFailure = scripts.stream().map(ScriptCoverage.Notes::startFailure)
+            .filter(java.util.Objects::nonNull).findFirst().orElse(null);
+        int errors = scripts.stream().mapToInt(ScriptCoverage.Notes::errors).sum();
+        String lastError = scripts.stream().map(ScriptCoverage.Notes::lastError)
+            .filter(java.util.Objects::nonNull).reduce((first, last) -> last).orElse(null);
+        PackManifest newest = addon.packs().stream().map(BedrockPack::manifest)
+            .filter(PackManifest::newerThanKnown).findFirst().orElse(null);
+        Contents contents = contentsOf(addon);
+
+        List<String> problems = new ArrayList<>();
+        if (startFailure != null) problems.add("Its script did not start: " + startFailure);
+        if (errors > 0) {
+            problems.add("Its script stopped " + (errors == 1 ? "once" : errors + " times")
+                + " with an error. The last error: " + lastError);
+        }
+        if (newest != null) {
+            problems.add("Made for Bedrock " + newest.minEngineVersion() + ", newer than the "
+                + PackManifest.KNOWN_ENGINE + " Bedbug knows. Some things may be missing.");
+        }
+        if (host == null && !scripted.isEmpty() && active) {
+            problems.add("Its script runs where the world runs, so how it runs is not known here.");
+        }
+
+        List<String> details = new ArrayList<>(addon.gaps().lines());
+        if (host != null) {
+            scripted.stream().flatMap(pack -> host.coverage().report(pack).stream())
+                .filter(line -> !line.equals(ScriptCoverage.ALL_IMPLEMENTED))
+                .forEach(details::add);
+        }
+
+        int counted = notices.stream().mapToInt(Notice::count).sum();
+        Verdict verdict = new Verdict.Facts(active, counted, startFailure, errors,
+            contents.entities() + contents.items() + contents.blocks() > 0, newest != null).verdict();
+        return new Compatibility(addon.displayName() + " " + addon.pack().manifest().version(),
+            verdict, problems, notices, details, contents);
+    }
+
+    private static Contents contentsOf(ConvertedPack addon) {
+        List<BedrockPack> behaviours = addon.behaviours();
+        int entities = (int) behaviours.stream().flatMap(pack -> ServerEntityDefinition.readAll(pack).stream())
+            .filter(definition -> !definition.identifier().startsWith("minecraft:"))
+            .count();
+        int items = behaviours.stream().mapToInt(pack -> ItemDefinition.readAll(pack).size()).sum();
+        int blocks = behaviours.stream().mapToInt(pack -> BlockDefinition.readAll(pack).size()).sum();
+        return new Contents(entities, items, blocks, addon.soundEvents().size());
+    }
+
+    /** How many different things a player could notice are ignored. */
+    public int notes() {
+        return notices.stream().mapToInt(Notice::count).sum();
+    }
+
+    /** Everything, as lines of text: the verdict, the problems, the notices, then the details. */
+    public List<String> lines() {
+        return Stream.of(List.of(name + ": " + verdict.sentence()), problems,
+                notices.stream().map(Notice::line).toList(), details)
+            .flatMap(List::stream)
+            .toList();
+    }
+
+    /** The one line the log gives the add-on as the game starts. */
+    public String logLine() {
+        return "Loaded %s: %s, %s, %s, %s, %s; see the Add-Ons screen.".formatted(name,
+            counted(contents.entities(), "entity", "entities"), counted(contents.items(), "item", "items"),
+            counted(contents.blocks(), "block", "blocks"), counted(contents.sounds(), "sound", "sounds"),
+            counted(notes(), "note", "notes"));
+    }
+
+    private static String counted(int count, String one, String many) {
+        return count + " " + (count == 1 ? one : many);
+    }
+
+    /** As JSON short enough to send, the last details left out where the whole is too long. */
+    public String encode() {
+        String json = GSON.toJson(this);
+        if (json.length() <= SENT_LENGTH) return json;
+
+        List<String> kept = new ArrayList<>(details);
+        while (!kept.isEmpty() && GSON.toJson(withDetails(kept)).length() > SENT_LENGTH) {
+            kept.subList(Math.max(0, kept.size() - 10), kept.size()).clear();
+        }
+        kept.add("And " + (details.size() - kept.size()) + " more lines, which /mcaddon entities full prints.");
+        return GSON.toJson(withDetails(kept));
+    }
+
+    private Compatibility withDetails(List<String> kept) {
+        return new Compatibility(name, verdict, problems, notices, List.copyOf(kept), contents);
+    }
+
+    public static Compatibility decode(String json) {
+        return GSON.fromJson(json, Compatibility.class);
+    }
+}

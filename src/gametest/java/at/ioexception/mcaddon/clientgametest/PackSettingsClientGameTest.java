@@ -91,7 +91,7 @@ public final class PackSettingsClientGameTest implements FabricClientGameTest {
         collapsedRow(context);
         expandedRow(context);
 
-        clickOnRow(context, "What does not work");
+        clickOnRow(context, "Compatibility");
         context.waitForScreen(AddonReportScreen.class);
         context.runOnClient(client -> Platform.currentScreen().onClose());
         context.waitForScreen(AddonsScreen.class);
