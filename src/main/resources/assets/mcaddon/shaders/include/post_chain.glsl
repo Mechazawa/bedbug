@@ -31,12 +31,22 @@ vec3 genericCurve(vec3 colour, vec4 curve, float crossSaturation) {
         * mapped;
 }
 
+// ToneMapper.GENERIC_TOP: the brightest a pixel of Java's frame is read as.
+const float GENERIC_TOP = 0.8;
+
 vec3 genericUncurve(vec3 shown, vec4 curve, float crossSaturation) {
     float peak = max(shown.r, max(shown.g, shown.b));
     if (peak <= 0.0) return vec3(0.0);
-    float top = min(peak, min(1.0, 1.0 / curve.y) - 1.0 / 512.0);
+    float top = min(peak, GENERIC_TOP);
     float white = pow(top, curve.w);
     float exposed = pow(curve.z * top / (1.0 - curve.y * top), 1.0 / curve.x);
     vec3 ratio = clamp((pow(shown / peak, vec3(1.0 / crossSaturation)) - white) / max(1.0 - white, 1e-6), 0.0, 1.0);
     return pow(ratio, vec3(crossSaturation)) * exposed;
+}
+
+// Per channel, the share of what generic shows of the scene light genericUncurve reads `shown` as that
+// `shown` holds: ToneMapper.beyondGeneric.
+vec3 beyondGeneric(vec3 shown, vec4 curve, float crossSaturation) {
+    vec3 back = genericCurve(genericUncurve(shown, curve, crossSaturation), curve, crossSaturation);
+    return mix(vec3(1.0), shown / max(back, vec3(1e-30)), greaterThan(back, vec3(0.0)));
 }

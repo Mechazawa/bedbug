@@ -21,10 +21,13 @@ class AutoExposureTest {
         assertEquals(0.116355f, ToneMapper.GENERIC.map(new float[] {0.18f, 0.18f, 0.18f}, 1)[1], 1e-5f);
     }
 
-    /** Inverting `generic` gives back the light it mapped, a saturated colour included. */
+    /**
+     * Inverting `generic` gives back the light it mapped up to the brightest a pixel of Java's frame is
+     * read as, a saturated colour included.
+     */
     @Test
     void genericIsUndoneByItsInverse() {
-        for (float[] light : new float[][] {{0.05f, 0.1f, 0.3f}, {2f, 0.5f, 0.1f}, {8f, 7f, 6f}}) {
+        for (float[] light : new float[][] {{0.05f, 0.1f, 0.3f}, {2f, 0.5f, 0.1f}, {4f, 3.5f, 3f}}) {
             assertArrayEquals(light, ToneMapper.unmapGeneric(ToneMapper.GENERIC.map(light, 1)), 1e-3f * light[0],
                 Arrays.toString(light));
         }

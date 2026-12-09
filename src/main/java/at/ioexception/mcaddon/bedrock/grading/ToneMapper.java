@@ -68,8 +68,8 @@ public enum ToneMapper {
     }
 
     /**
-     * The exposed scene light `generic` maps to this colour, linear. A channel at or past the
-     * brightest the curve reaches is taken just under it.
+     * The exposed scene light `generic` maps to this colour, linear, the brightest channel taken at
+     * most at {@link #GENERIC_TOP}.
      */
     public static float[] unmapGeneric(float[] shown) {
         float peak = Math.max(shown[0], Math.max(shown[1], shown[2]));
@@ -87,10 +87,29 @@ public enum ToneMapper {
     }
 
     /**
-     * The brightest output {@link #unmapGeneric} inverts: one step of an eight bit channel under the
-     * curve's own top, past which the curve is too flat to invert.
+     * Per channel, the share of what `generic` shows of the scene light {@link #unmapGeneric} reads
+     * this colour as that the colour itself holds. It is one wherever `generic` can show the colour.
+     * Near the curve's top `generic` runs every channel toward the brightest, so a bright saturated
+     * colour, such as Java's noon sky, reads as a paler one and its other channels as lower.
      */
-    static final float GENERIC_TOP = Math.min(1f, 1f / EngineValues.GENERIC_SCALE) - 1f / 512;
+    public static float[] beyondGeneric(float[] shown) {
+        float[] back = GENERIC.map(unmapGeneric(shown), 0);
+        return new float[] {share(shown[0], back[0]), share(shown[1], back[1]), share(shown[2], back[2])};
+    }
+
+    private static float share(float shown, float back) {
+        return back > 0 ? shown / back : 1;
+    }
+
+    /**
+     * The brightest a pixel of Java's frame is read as by {@link #unmapGeneric}, linear. Java draws its
+     * noon sky, `#79a6ff`, at full blue, where `generic` is so flat that the sky would read as scene
+     * light far past anything Bedrock's exposure shows, and a grade lifting it a little would run it
+     * to white. Read at most this bright, that sky is a scene luminance of 23, the luminance of
+     * Mojang's own noon sky (a log average of 24). {@link #beyondGeneric} gives a brighter pixel its
+     * own colour back.
+     */
+    static final float GENERIC_TOP = 0.8f;
 
     private static double hable(double value) {
         return (value * (value * 0.15f + 0.05f) + 0.004f) / (value * (value * 0.15f + 0.5f) + 0.06f)

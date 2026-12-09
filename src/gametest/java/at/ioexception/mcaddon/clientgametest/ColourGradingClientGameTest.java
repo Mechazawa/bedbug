@@ -12,6 +12,8 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContex
 import net.minecraft.client.Screenshot;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.world.level.biome.Biome;
+import net.minecraft.world.phys.Vec3;
 
 import java.util.concurrent.atomic.AtomicReference;
 
@@ -29,11 +31,18 @@ import java.util.concurrent.atomic.AtomicReference;
  *
  * `tp:soot_fields` names no grade, so it takes the test pack's `color_grading/color_grading.json`,
  * whose `hable` tone mapper the wall's pixel is then read back through.
+ *
+ * Last the player looks up into a desert's noon sky, whose blue Java draws at full, brighter and more
+ * saturated than `generic` shows anything. The test pack grades the desert with `generic` and a
+ * little more contrast and saturation. The graded sky has to be the grade's arithmetic of the
+ * ungraded one and stay Java's sky: no channel moves further than {@link #SKY_SHIFT}.
  */
 public final class ColourGradingClientGameTest implements FabricClientGameTest {
     private static final int PATIENCE = 100;
     /** One step of an eight bit channel either way, for the rounding on each side of the pass. */
     private static final int CHANNEL_TOLERANCE = 2;
+    /** How far the desert's grade may move a channel of Java's noon sky, in eight bit steps. */
+    private static final int SKY_SHIFT = 16;
 
     @Override
     public void runTest(ClientGameTestContext context) {
@@ -88,7 +97,36 @@ public final class ColourGradingClientGameTest implements FabricClientGameTest {
             Assert.that(channelsWithin(off, plain), () -> "with the grading option off the wall in "
                 + "tp:soot_fields is " + Integer.toHexString(off & 0xFFFFFF) + " where the ungraded wall is "
                 + Integer.toHexString(plain & 0xFFFFFF) + ".");
+
+            sky(context, world);
             context.runOnClient(client -> Platform.hideHud(client, false));
+        }
+    }
+
+    /** Reads a desert's noon sky with the grading option off, then on. The option is off as this starts. */
+    private static void sky(ClientGameTestContext context, TestSingleplayerContext world) {
+        world.getServer().runCommand("fillbiome -12 108 -12 12 136 12 minecraft:desert");
+        ResourceKey<Biome> desert = ResourceKey.create(Registries.BIOME, Platform.id("minecraft", "desert"));
+        Worlds.waitForClient(context, client -> client.level.getBiome(client.player.blockPosition()).is(desert),
+            PATIENCE, () -> "the client never had a desert under the player.");
+        Vec3 eye = context.computeOnClient(client -> client.player.getEyePosition());
+        Stage.lookAt(context, eye.add(0, 25, -50));
+        context.waitTicks(10);
+        AutoExposureClientGameTest.Frame plainSky = frame(context, world);
+
+        context.runOnClient(client -> VibrantVisuals.COLOUR_GRADING.option.set(true));
+        Worlds.waitForClient(context, client -> Math.abs(midtoneContrast(ColourGrading.current()) - 1.2f) < 1e-4
+            && ColourGrading.current().value(GradeUniforms.TONE_MAPPER, 0) == ToneMapper.GENERIC.ordinal(),
+            PATIENCE, () -> "the grading option is on in a desert and the frame does not take the test pack's "
+                + "minecraft:desert_color_grading.");
+        context.waitTicks(20);
+        int graded = frame(context, world).centre();
+        assertGraded("the desert's sky", plainSky, graded);
+        int sky = plainSky.centre();
+        for (int shift = 16; shift >= 0; shift -= 8) {
+            int moved = Math.abs((graded >> shift & 0xFF) - (sky >> shift & 0xFF));
+            Assert.that(moved <= SKY_SHIFT, () -> "the desert's grade moves Java's noon sky "
+                + Integer.toHexString(sky & 0xFFFFFF) + " to " + Integer.toHexString(graded & 0xFFFFFF) + ".");
         }
     }
 
