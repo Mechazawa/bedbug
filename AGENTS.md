@@ -2033,6 +2033,42 @@ water, whose numbers differ from Java's, a second and a half after the camera we
   python3 tools/scene/zoom.py build/scene/26.2-items.png --box 340 380 560 470 --out /tmp/one.png
   ```
 
+- **`tools/capture/capture.py`** photographs the Vibrant Visuals scenes, an off and an on picture
+  of each option in a scene lit and graded by Mojang's own files, and is the gate for a rendering
+  release (see "Releasing"). The tests assert the numbers a change was written against, and a
+  picture shows what they never asked about: a sky gone white, a sun gone orange.
+
+  ```bash
+  bash tools/census/fetch.sh                              # bedrock-samples, once
+  python3 tools/capture/capture.py --against <last capture> --fetch-references
+  python3 tools/capture/capture.py --only 02,09           # the scenes with those tags
+  python3 tools/capture/capture.py --measure-only --against <dir>
+  ```
+
+  It copies the test pack into `build/capture/<version>/work/`, puts Mojang's `atmospherics/`,
+  `lighting/`, `color_grading/`, `water/` and biome fog files from `scratchpad/bedrock` in it (each
+  entry with one key added, so `MojangCopy` does not leave it to Java), writes client biome files
+  naming them for the Java biomes the scenes stand in, and makes labPBR `_s` maps of the copper and
+  tuff blocks from Mojang's `_mers` maps. Nothing of Mojang's is committed, and neither are the Bedrock
+  pictures, which `--fetch-references` downloads from the Minecraft Wiki into
+  `scratchpad/capture-references/`. The scenes are `tools/capture/scenes.py`; scene B of each
+  feature is framed to match the Bedrock picture `REFERENCES` in `capture.py` names for its tag.
+
+  The pictures are taken by `CaptureClientGameTest` in the `gametest` source set, which is in no
+  entry point list of the test mod. `./gradlew :<version>:runCapture`, which the script starts,
+  launches one client in `run/capture/` the way the client game tests launch theirs, with the
+  capture's add-on in place of the test pack and `work/mod/` added through `fabric.addMods`: that
+  mod names the class as its `fabric-client-gametest` entry point and carries the `_s` maps. So the
+  client game test suite never runs it and the mod jar never carries it. The class reads each
+  picture through `Screenshot.takeScreenshot` of the main target, as `ColourGradingClientGameTest`
+  does. Scenes marked `iris` are drawn by the Bedbug Vibrant pack, so Iris has to be among the
+  companion mods; Terralith is left out, so the biomes are vanilla.
+
+  The pictures and `means.md` (the mean colour of the whole frame and of its top, middle and low
+  rows) land in `build/capture/<version>/`; `--against` writes `against.md` with each region's
+  change and marks a channel moving more than `--threshold` (12). A move is a question, not a
+  failure: read the picture. The run takes one `minecraft-client` slot and about twenty minutes.
+
 - **`tools/census/script.py`** says how much of the published script API this mod offers, which is
   the one measurement `/mcaddon scripts` cannot make. That report names what a *loaded pack* asked
   for and did not get, so a pack that never opens a form says nothing about forms, and a surface no
@@ -4269,6 +4305,10 @@ named under the answers of `/mcaddon entities`. A changed entry applies whole.
 
 A pushed `v*` tag runs `.github/workflows/release.yml`, which builds the jars, makes the GitHub release and then runs `tools/release/modrinth.py` to publish each jar to Modrinth.
 **`RELEASED` at the top of `release.yml` is the switch for which Minecraft versions a release builds, tests and publishes.** 26.4 stays out of it while only release candidates exist; once Mojang releases 26.4, set `deps.minecraft=26.4` in `versions/26.4/gradle.properties`, add `26.4` to `RELEASED`, and add it to the README and the Modrinth text. `modrinth.py` also skips any jar whose `deps.minecraft` names a snapshot, pre-release or release candidate, since Modrinth lists no game version for one.
+**A release that touches rendering, lighting, colour grading, the sky, water or the shader pack is
+tagged only after a capture.** Run `tools/capture/capture.py --against <the last release's capture>
+--fetch-references` on 26.2, look at every picture, read the moves `against.md` marks, and tag only
+when they look right. Keep the capture directory of each such release to compare the next one with.
 The repository secret `MODRINTH_TOKEN` must hold a Modrinth token with the read-project, read-version, create-version and write-version scopes. The read scopes are needed while the project is a draft. `--dry-run` prints the requests without a token.
 
 ## Primitive shapes
@@ -4925,6 +4965,7 @@ tools/checkall.sh            Every check, in the order that fails fastest
 tools/census/script.py       How much of the published script API this mod offers
 tools/scene/scene.py         Scenes run inside the game, with nobody at the keyboard
 tools/scene/zoom.py          One piece of a scene's picture, scaled up to look at
+tools/capture/capture.py     Vibrant Visuals pictures before a rendering release, and what moved
 tools/mojang/fingerprints.py The fingerprints of Mojang's own entries a pack may copy unchanged
 
 src/main/java/at/ioexception/mcaddon/
