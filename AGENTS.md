@@ -6306,6 +6306,15 @@ in `shaders.properties`), which Iris looks up in the texture manager on every bi
 uploaded again is read on the next frame. `shaders/lib/state.glsl` decodes a slot with `texelFetch`
 and `uintBitsToFloat`. Slot 0 holds one bit per `VibrantVisuals` constant, in declaration order.
 
+**Java's light map is read between its texels.** The pack lights a pixel from Java's light map at the
+light coordinate its face's corners blend (`lightmapAt` in `lib/common.glsl`), interpolated by hand
+between the map's sixteen levels, as Java's own terrain shader reads it. Read at its nearest texel,
+the block share stepped a whole level at a time, and the steps followed the diamond contours of a
+light's spread: the rounded plateaus round the glow berries on the floor and ceiling of capture scene
+09 B. Bedrock's block term is the block light its G-buffer interpolates (FINDINGS-RE.md section 11),
+so it varies smoothly across a face. `CaveLightClientGameTest` reads a far wall lit by a light block:
+no pixel differs by more than 6 percent from the next, where the nearest read stepped 10 percent.
+
 **One renderer at a time.** While any Iris shader pack draws the world
 (`VibrantPack.shaderPackInUse`), `VolumetricFogPass`, `SurfaceShading` and both water passes draw
 nothing (`WaterMedia.at` leaves `current` and `fromAbove` null, which `WaterPass` and

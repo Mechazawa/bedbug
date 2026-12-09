@@ -32,6 +32,12 @@ import java.util.Locale;
  * at the south end, where no sky light reaches, and looks north through the air the sun lights below
  * the shaft at the far wall, which no light reaches. That point of the wall is at least {@link #BEAM}
  * times as bright, in linear light, as a point beside it seen past the sunlit air.
+ *
+ * Then the long cave is closed and lit by a light block of level 15 three blocks from its far wall.
+ * Along the middle row of the frame the wall darkens away from the light, its block light falling a
+ * level a block. No pixel there may differ by more than {@link #STEEPEST_CHANGE} from the one beside it:
+ * Bedrock lights a pixel by the block light its face's corners blend, where Java's light map read at
+ * its nearest texel lights it in steps of a level, whose edges follow the light's diamond contours.
  */
 public final class CaveLightClientGameTest implements FabricClientGameTest {
     private static final int PATIENCE = 100;
@@ -47,6 +53,12 @@ public final class CaveLightClientGameTest implements FabricClientGameTest {
      * lush cave") shows its beams at 4.3 times the linear luminance of the dark cave beside them.
      */
     private static final double BEAM = 4;
+    /** A share of a pixel's brightness, past what the white concrete's texture and a smooth rise give. */
+    /** How far toward the frame's edge the far wall is read: about three blocks, short of its corner. */
+    private static final double WALL_SHARE = 0.2;
+    private static final double STEEPEST_CHANGE = 0.06;
+    /** The least channel value a pixel compared down the column holds, under which a step means little. */
+    private static final int DARKEST_COMPARED = 16;
 
     @Override
     public void runTest(ClientGameTestContext context) {
@@ -63,6 +75,7 @@ public final class CaveLightClientGameTest implements FabricClientGameTest {
 
             skyAmbientFalls(context, world, shaders);
             beamThroughTheAir(context, world, shaders);
+            blockLitWallFallsSmoothly(context, world, shaders);
 
             context.runOnClient(client -> {
                 VibrantVisuals.SUN_SHADOWS.option.set(false);
@@ -132,6 +145,54 @@ public final class CaveLightClientGameTest implements FabricClientGameTest {
         Assert.that(ratio >= BEAM, () -> "the far wall seen through the sunlit air under the shaft is "
             + Integer.toHexString(through & 0xFFFFFF) + ", " + ratio + " times the brightness of "
             + Integer.toHexString(beside & 0xFFFFFF) + " beside it.");
+    }
+
+    private static void blockLitWallFallsSmoothly(ClientGameTestContext context, TestSingleplayerContext world,
+        VibrantShaders shaders) {
+        cave(world, FAR_WALL - 1, 10);
+        world.getServer().runCommand("fill -1 " + TOP + " " + SHAFT_NORTH + " 1 " + TOP + " " + SHAFT_SOUTH
+            + " minecraft:white_concrete");
+        world.getServer().runCommand("setblock 0 " + (Stage.FLOOR + 5) + " " + (FAR_WALL + 3)
+            + " minecraft:light[level=15]");
+        world.getServer().runCommand("tp @a 0.5 " + (Stage.FLOOR + 1) + " -12.5 180 0");
+        context.waitFor(client -> client.player.getZ() == -12.5);
+        Worlds.waitForChunks(world);
+        context.runOnClient(client -> VibrantVisuals.VOLUMETRIC_FOG.option.set(false));
+        Stage.lookAt(context, new Vec3(0.5, Stage.FLOOR + 5.5, FAR_WALL));
+        context.waitTicks(10);
+        Change change = steepestChange(context, shaders, 1, 0, WALL_SHARE);
+        Assert.that(change.steepest() <= STEEPEST_CHANGE, () -> "along the block lit cave's far wall a pixel is "
+            + change.steepest() + " brighter than the one beside it, a step of a light level:" + change.profile());
+    }
+
+    /**
+     * The most one pixel differs from the next, as a share of the darker, from the middle of the frame
+     * in steps of `across` and `down` for `share` of the way to its edge, and the pixels every fourth step.
+     */
+    private static Change steepestChange(ClientGameTestContext context, VibrantShaders shaders, int across,
+        int down, double share) {
+        int width = context.computeOnClient(client -> Platform.mainRenderTarget(client).width);
+        int[] frame = shaders.frame();
+        int height = frame.length / width;
+        double steepest = 0;
+        StringBuilder profile = new StringBuilder();
+        int steps = (int) (share * (across != 0 ? width / 2 : height / 2)) - 1;
+        for (int step = 0, x = width / 2, y = height / 2; step < steps; step++, x += across, y += down) {
+            int here = frame[y * width + x];
+            int next = frame[(y + down) * width + x + across];
+            if (step % 4 == 0) profile.append(' ').append(Integer.toHexString(here & 0xFFFFFF));
+            if (Math.min(darkest(here), darkest(next)) < DARKEST_COMPARED) continue;
+            double ratio = VibrantShaders.luminance(here) / VibrantShaders.luminance(next);
+            steepest = Math.max(steepest, Math.max(ratio, 1 / ratio) - 1);
+        }
+        return new Change(steepest, profile.toString());
+    }
+
+    private record Change(double steepest, String profile) {
+    }
+
+    private static int darkest(int pixel) {
+        return Math.min(pixel >> 16 & 0xFF, Math.min(pixel >> 8 & 0xFF, pixel & 0xFF));
     }
 
     /** A closed cave of white concrete from z = `north` to `south` with the shaft cut in its roof. */
