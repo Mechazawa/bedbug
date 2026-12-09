@@ -280,7 +280,7 @@ public final class Containers extends Surface {
 
     // The stack, as the guest sees it
 
-    private static String json(ItemStack stack) {
+    static String json(ItemStack stack) {
         if (stack.isEmpty()) return null;
 
         JsonObject item = new JsonObject();

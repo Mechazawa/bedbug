@@ -4644,12 +4644,13 @@ movement over them. Mojang publishes the members and their one line each. Decide
 
 `ScriptGameTests.aSimulatedPlayerDoesWhatItsTestAsks` runs the test pack's `tp:simulated`.
 
-## Crafting and the cursor
+## Crafting, the cursor and the recipe components
 
 `server/MenuEvents` raises `playerCraftRecipe`, `playerCursorItemGrab` and `playerCursorItemRelease`
 from the server's handling of a click (`MenuClickMixin` on `AbstractContainerMenu.clicked` and the
 shift click loop in `doClick`, `CraftTakeMixin` on the `onTake` of a result). `server/RecipeMenu` is
-an open menu that crafts by recipe. `CraftGameTests` clicks menus as a mock player and reads `craft.js`'s tags back. Mojang
+an open menu that crafts by recipe, and `script/surface/Recipes` answers the two block components
+through it. `CraftGameTests` clicks menus as a mock player and reads `craft.js`'s tags back. Mojang
 publishes one line per member, so these are decided here:
 
 - **A recipe is crafted** in the player's own two by two grid, a crafting table, a stonecutter and a
@@ -4673,6 +4674,18 @@ publishes one line per member, so these are decided here:
 - **The creative inventory screen raises none of these.** Java's client runs it and tells the
   server only which slots it set. A creative player in any other menu is heard as anyone is.
 - The three events are delivered once the tick is done, as Bedrock delivers an after event.
+- **`minecraft:recipe_crafting`** is carried by a crafting table, a stonecutter and a smithing
+  table. `players` is everyone with that block's menu open, and a `RecipeCraftingContext` is one
+  player's open menu there, named by its container id, so it is invalid once that menu closes and a
+  menu opened again is a new context. The grid has no block, so it has no context. The input slots
+  are the grid's nine, the stonecutter's one and the smithing table's three, in the menu's order.
+  `validRecipes` is every recipe a stonecutter offers for its input, and the one recipe Java would
+  craft from a crafting table's or a smithing table's inputs. `setSelectedRecipe` picks a
+  stonecutter's recipe as its button does; at the other two it accepts that one recipe and changes
+  nothing. Any other id throws `InvalidRecipeError`, a member of an invalid context `EngineError`.
+- **`minecraft:recipe_processing`** is the crafter's: nine input slots, `getOutputItem` is what the
+  crafter would make from its inputs when powered, and a slot holding an item cannot be disabled,
+  as in Java's crafter screen, so `setInputSlotEnabled(slot, false)` leaves it enabled.
 
 ## Script events Java has no moment for
 

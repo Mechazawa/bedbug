@@ -101,6 +101,53 @@ public final class CraftGameTests {
             "tp_release_dirt_9", "tp_grab_stone_3", "tp_release_stone_3"), List.of());
     }
 
+    /**
+     * A stonecutter's context takes an input, lists and picks the recipe the pack names, refuses one
+     * it cannot make and a slot it has not got, and stops being valid once the menu closes.
+     */
+    @GameTest()
+    public void aStonecutterContextPicksTheRecipeAPackNames(GameTestHelper helper) {
+        if (ServerHooks.scripts() == null) {
+            helper.succeed();
+            return;
+        }
+
+        ServerPlayer player = open(helper, Blocks.STONECUTTER);
+        helper.setBlock(BLOCK.below(), Blocks.STONE);
+        BlockPos at = helper.absolutePos(BLOCK);
+        probe(helper, player, "tp:craft_context " + at.getX() + " " + at.getY() + " " + at.getZ());
+        helper.runAfterDelay(DELIVERED, () -> {
+            helper.assertTrue(player.containerMenu.getSlot(1).getItem().is(Items.STONE_BRICKS),
+                "The stonecutter offers " + player.containerMenu.getSlot(1).getItem() + " rather than stone bricks.");
+            player.closeContainer();
+            probe(helper, player, "tp:craft_context_closed");
+            helper.runAfterDelay(DELIVERED, () -> {
+                finish(helper, player, List.of("tp_context_players_1", "tp_context_slots_1",
+                    "tp_context_input_stone_2", "tp_context_offers_bricks_true", "tp_context_output_before_none",
+                    "tp_context_output_stone_bricks", "tp_context_refused_InvalidRecipeError_true",
+                    "tp_context_slot_refused_ArgumentOutOfBoundsError", "tp_context_valid_true",
+                    "tp_context_on_stone_true", "tp_context_closed_false"), List.of());
+            });
+        });
+    }
+
+    /** A crafter's inputs are filled and locked through the processing component, which names its output. */
+    @GameTest()
+    public void aCrafterTakesItsInputsAndNamesWhatTheyMake(GameTestHelper helper) {
+        if (ServerHooks.scripts() == null) {
+            helper.succeed();
+            return;
+        }
+
+        ServerPlayer player = standing(helper);
+        helper.setBlock(BLOCK, Blocks.CRAFTER);
+        BlockPos at = helper.absolutePos(BLOCK);
+        probe(helper, player, "tp:crafter " + at.getX() + " " + at.getY() + " " + at.getZ());
+        helper.runAfterDelay(DELIVERED, () -> finish(helper, player, List.of("tp_crafter_slots_9",
+            "tp_crafter_middle_false", "tp_crafter_input_oak_planks", "tp_crafter_output_stick_4",
+            "tp_crafter_filled_true", "tp_crafter_refused_ArgumentOutOfBoundsError"), List.of()));
+    }
+
     /** Opens a menu at the block, or uses the player's own inventory with none, clicks it and reads the tags. */
     private static void withMenu(GameTestHelper helper, Block block,
         BiConsumer<ServerPlayer, AbstractContainerMenu> clicks, List<String> expected,
