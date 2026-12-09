@@ -210,14 +210,13 @@ public final class SurfaceShadingClientGameTest implements FabricClientGameTest 
      */
     static SurfaceLight.Light around(ClientGameTestContext context) {
         Vector3f fullSky = fullSky(context);
-        return context.computeOnClient(client -> new SurfaceLight.Light(fullSky, fullSky, 1, new Vector3f(),
-            srgb(SurfaceShading.atCamera(net.minecraft.world.attribute.EnvironmentAttributes.SKY_COLOR, 0)),
-            srgb(SurfaceShading.atCamera(net.minecraft.world.attribute.EnvironmentAttributes.FOG_COLOR, 0)),
-            client.options.getEffectiveRenderDistance() * 16f, CameraSkyLight.ambient()));
-    }
-
-    private static Vector3f srgb(int rgb) {
-        return new Vector3f((rgb >> 16 & 0xFF) / 255f, (rgb >> 8 & 0xFF) / 255f, (rgb & 0xFF) / 255f);
+        return context.computeOnClient(client -> {
+            float partial = client.getDeltaTracker().getGameTimeDeltaPartialTick(false);
+            return new SurfaceLight.Light(fullSky, fullSky, 1, new Vector3f(),
+                Platform.skyColour(Platform.mainCamera(client), partial),
+                Platform.fogColour(Platform.mainCamera(client), partial),
+                client.options.getEffectiveRenderDistance() * 16f, CameraSkyLight.ambient());
+        });
     }
 
     private static double luminance(Vector3f linear) {
