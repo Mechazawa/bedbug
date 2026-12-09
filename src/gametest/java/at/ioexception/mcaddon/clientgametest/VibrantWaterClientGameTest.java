@@ -49,8 +49,12 @@ public final class VibrantWaterClientGameTest implements FabricClientGameTest {
      * the floor as even.
      */
     private static final int ACROSS = 14;
-    /** Well past the waves' own change, in steps of eight bits. */
-    private static final int OTHER_WATER = 20;
+    /**
+     * How far one channel of the pool's colour moves between the two waters, well past the waves' own
+     * change of up to eighteen, in steps of eight bits. The two waters are a blue and a grey whose
+     * luminance can lie close together.
+     */
+    private static final int OTHER_WATER = 40;
 
     @Override
     public void runTest(ClientGameTestContext context) {
@@ -98,7 +102,9 @@ public final class VibrantWaterClientGameTest implements FabricClientGameTest {
             });
             world.getServer().runCommand("gamerule advance_time true");
 
-            Assert.that(Math.abs(VibrantShaders.luminance(glade) - VibrantShaders.luminance(plains)) > OTHER_WATER,
+            Assert.that(IntStream.of(16, 8, 0)
+                    .map(shift -> Math.abs((glade >> shift & 0xFF) - (plains >> shift & 0xFF))).max().orElseThrow()
+                    > OTHER_WATER,
                 () -> "the pool seen from plains is " + Integer.toHexString(plains & 0xFFFFFF) + " in plains and "
                     + Integer.toHexString(glade & 0xFFFFFF) + " in tp:glade, whose water is another.");
             Assert.that(waved >= MOVING, () -> "with Water on the surface of a pool changes by only " + waved
