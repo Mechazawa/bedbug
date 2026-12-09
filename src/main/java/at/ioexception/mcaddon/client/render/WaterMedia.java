@@ -5,6 +5,7 @@ import at.ioexception.mcaddon.bedrock.water.WaterFrame;
 import at.ioexception.mcaddon.bedrock.water.WaterOptics;
 import at.ioexception.mcaddon.bedrock.water.WaterSettings;
 import at.ioexception.mcaddon.bedrock.fog.Volumetric;
+import at.ioexception.mcaddon.bedrock.pbr.SurfaceLight;
 import at.ioexception.mcaddon.convert.ConvertedPack;
 import at.ioexception.mcaddon.platform.Platform;
 import at.ioexception.mcaddon.registry.ActiveAddons;
@@ -13,9 +14,9 @@ import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.world.attribute.EnvironmentAttributes;
-import net.minecraft.world.level.LightLayer;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.material.FogType;
+import org.joml.Vector3f;
 
 import java.nio.file.Path;
 import java.util.HashMap;
@@ -36,10 +37,8 @@ import java.util.Map;
  * water scatters, which is what a volume is. Either alone decides both.
  *
  * The water around a place is blended across the biomes beside it (`WaterOptics.around`), as
- * Bedrock blends water by where it lies. The light it scatters is white, as bright as Java's
- * light at the camera: the brighter of the block light and the sky light times the sky's own
- * brightness, each over fifteen, the sky light taken above the camera's run of water
- * (`UnderwaterLight.sky`).
+ * Bedrock blends water by where it lies. The light it scatters is the sun's or the moon's and Java's
+ * light at each place (`WaterLight`, `water_light.glsl`).
  */
 public final class WaterMedia {
     /** Bedrock's naming of the water every one of its own biomes holds. */
@@ -60,11 +59,8 @@ public final class WaterMedia {
     public record Seen(WaterFrame frame, WaterSettings.Waves waves) {
     }
 
-    /**
-     * What a frame seen from the air shows the water under a surface lit by: the light at the camera,
-     * and the reach.
-     */
-    public record Above(float light, float reach) {
+    /** What a frame seen from the air shows the water under a surface lit by, and the reach. */
+    public record Above(WaterFrame.Light light, float reach) {
         /** The water at a place across the world as `WaterBiomes` last held it, or null for none. */
         public WaterFrame at(double x, double z) {
             WaterOptics optics = WaterBiomes.at(x, z);
@@ -168,6 +164,7 @@ public final class WaterMedia {
         //?}
         if (medium != FogType.WATER && medium != FogType.NONE) return null;
 
+        WaterLight.around(level, camera.blockPosition());
         if (medium == FogType.NONE) {
             fromAbove = new Above(light(level, camera, partialTick), reach);
             return null;
@@ -195,12 +192,19 @@ public final class WaterMedia {
             own == null ? WaterSettings.Waves.DEFAULT : own.waves());
     }
 
-    /** The brightness of the light water scatters, from nothing to full: the light at the camera. */
-    public static float light(ClientLevel level, Camera camera, float partialTick) {
-        BlockPos at = camera.blockPosition();
-        float sky = UnderwaterLight.sky(level, at)
-            * camera.attributeProbe().getValue(EnvironmentAttributes.SKY_LIGHT_FACTOR, partialTick);
-        return Math.max(level.getBrightness(LightLayer.BLOCK, at), sky) / 15f;
+    /**
+     * The sun or the moon the water is lit by: Java's light from the sky at pi times its sky light
+     * colour, as `VolumetricFogPass` lights the air, and the asymmetry of the water medium of the fog
+     * in force at the camera, which scatters evenly where no fog states one.
+     */
+    public static WaterFrame.Light light(ClientLevel level, Camera camera, float partialTick) {
+        Vector3f toward = SurfaceLight.lightDirection(camera.attributeProbe().getValue(EnvironmentAttributes.SUN_ANGLE,
+            partialTick));
+        Vector3f radiance = level.dimensionType().hasSkyLight()
+            ? Platform.skyLight(camera, partialTick).mul((float) Math.PI) : new Vector3f();
+        Volumetric.Volume volume = PlayerFog.volumetric(level.getBiome(camera.blockPosition()), "water");
+        return new WaterFrame.Light(volume == null ? 0 : volume.henyeyGreensteinG(),
+            new float[] {toward.x, toward.y, toward.z}, new float[] {radiance.x, radiance.y, radiance.z});
     }
 
     /**

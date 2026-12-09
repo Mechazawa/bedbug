@@ -5268,13 +5268,45 @@ Decided where Mojang publishes nothing:
 - **Two inputs, as Bedrock's shaders take them** (`WaterOptics`): the extinction per channel is
   absorption plus scattering and dims the scene; the volume's albedo is scattering over extinction
   per channel and its extinction is the extinction's luminance, one channel as Bedrock's volumes
-  hold. The scattered light is white at the camera's light, `max(block, sky * SKY_LIGHT_FACTOR) / 15`
-  with the sky light taken above the camera's run of water (`UnderwaterLight.sky`), scattered evenly
-  (single scattering of an even light, integrated along the ray). Bedrock lights its water volume
-  with the sun, the sun's shadow and the water's own phase `g` (`PopulateVolume`, sections 2 and 10
-  of `engine-lighting/volumetrics/volumetrics.md` in `scratchpad/vv-research/` of the main checkout); Java's renderer has
-  no shadow map, so no sun direction or shadow is used here and the fog's water
-  `henyey_greenstein_g` is reported.
+  hold.
+- **The water is lit where the light is** (`water_light.glsl`, `WaterFrame.Light`), as Bedrock's
+  `PopulateVolume` lights each cell of its volume and `VolumeScattering` walks a ray through the
+  cells (sections 2 and 4 of `engine-lighting/volumetrics/volumetrics.md` in `scratchpad/vv-research/`
+  of the main checkout): each stretch of the ray scatters `albedo (sun phase visibility + ambient)`
+  times `1 - exp(-volumeExtinction ds)`, dimmed by the water before it. The ray is walked in 32 steps
+  spaced as Bedrock spaces its depth slices (`exp(4t)`) over the distance in water, each sample placed
+  by a four by four ordered offset. The sun is the sun, or the moon while the sun is down
+  (`SurfaceLight.lightDirection`), at pi times Java's sky light colour and factor, as the volumetric
+  air takes it, with the Henyey-Greenstein phase of the fog's water `henyey_greenstein_g` (even where
+  no fog states one; Mojang's own fogs state none). The ambient light is Java's light map at the sky
+  and block light of the place, in linear light, over 4 pi: Bedrock's volume takes
+  `BlockAmbient * block + SkyAmbient * sky` times `1/(4 pi)` where a surface takes the same light
+  whole, and Java's light map is what Java lights a surface at that place with. So water in full
+  daylight scatters a quarter of the sun plus a twelfth of the daylight, where the camera's light whole
+  once lit it, which drew open water a bright even blue.
+  `client/render/WaterLight` holds Java's light in every block of five sections a side around the
+  camera, an image `mcaddon:dynamic/water_light` addressed by world position modulo 80 with each
+  layer of one height a tile: the sky light raised as `UnderwaterLight.sky` raises it, the block
+  light, and whether the block stops light (`getLightDampening` 15). A section is read again when it
+  comes into reach and when the client marks it for meshing again (`ClientLevelWaterMixin`, on
+  `setSectionDirtyWithNeighbors` and `setSectionRangeDirty`), which it does when a block or the light
+  in it changes. A place takes the light of the eight blocks around it, those that let light through
+  and are known, so a wall does not darken the water beside it; a place none of them holds takes the
+  camera's.
+  Decided here, since Java has no shadow map: **the sun reaches a place found by walking the blocks
+  toward the sun** (`waterSunTrace`), up to 32 blocks: a block that stops light shades it, a block
+  whose sky light is 15, which Java gives only a block open to the sky straight above, lights it, and
+  a block not loaded lets it through. A place whose block has no sky light takes no sun, as Bedrock's
+  `DirectionalLightSkyLightHeuristicToggles` keeps the sun out of a cell of no sky light.
+  `WaterLightClientGameTest` reads a flooded room through a hole in its roof and the same view turned
+  under the roof.
+- **Mojang's `minecraft:default_water` is pure water** (no particles, no biome colour), and every
+  Bedrock biome names it, so its colour is the pure water coefficients alone: extinction 0.341, 0.058
+  and 0.014 per block and an albedo of 0.003, 0.033 and 0.33, a deep blue. Mojang's picture of its
+  particle settings (the default quarter) shows open water blue at a linear green over blue of 0.21.
+  The wiki's aquifer picture is teal (green over blue about 1.5), which no light through this water gives,
+  since pure water dims blue least; its biome's colour grading and the exposure are the likely
+  cause, so the coefficients stay as the physics gives them.
 - **A fog's water medium** (`WaterOptics.of(Volumetric.Volume)`, the volume `PlayerFog.volumetric`
   gives for `water`: the pushed fog's, else the fog of the biome whose water it is). Its coefficients times
   `max_density` dim every channel, the absorption reduced to its luminance as Mojang's volumetric
@@ -5305,8 +5337,8 @@ Decided where Mojang publishes nothing:
   (`MOTION_BLOCKING`), read again as its chunk loads, as a block in it changes and as the server
   sends its biomes again (`ChunkBiomesWaterMixin`, for `/fillbiome`). The table is written again for
   every frame the pass draws and every tick the pack draws, since a pushed fog changes every biome's
-  water. Under water the view runs through many places, so it keeps the camera's water. The light
-  the water scatters stays the camera's, and so do the waves.
+  water. Under water the view runs through many places, so it keeps the camera's water, and the
+  waves stay the camera's. The light it scatters is that of each place (below).
 - **What lies under water is lit by the sky above its run of water** (`UnderwaterLight`), while the
   option is on. Java takes a level of sky light off for every block of water light passes down
   through, so a floor fifteen blocks down has none left before the passes dim it again by the
@@ -5336,7 +5368,7 @@ Decided where Mojang publishes nothing:
 
 `client/render/WaterSurfacePass` draws the water under a surface seen from the air, with the option
 and Fabulous graphics on, while the camera's `FogType` is `NONE` (`WaterMedia.fromAbove`: each surface
-takes the water of its own place, `WaterBiomes`, lit by the light at the camera, as under water). It runs where the opaque layer is in
+takes the water of its own place, `WaterBiomes`, lit by the light of each place, as under water). It runs where the opaque layer is in
 the main target and the nearest translucent depth is known apart from it, before Java lays the
 translucent layer over the main target: up to 26.2 a frame pass of its own after `addMainPass`
 reading the translucent target's depth (`LevelRendererWaterMixin`), on 26.3 inside `executeOit`
@@ -5393,7 +5425,7 @@ Decided where Mojang publishes nothing, or where Java has no counterpart:
   distance. The scattered light and the extinction are those of `WaterFrame`, as under water.
 - **The surface** is flat, as Java's water is, so it takes no waves. Its sky light, which Bedrock
   reads per pixel to weigh the sky probe (`skyReflectionWeight`) and to keep the sun off a surface no
-  sky reaches, is the camera's here, one value a frame, as the water's scattered light already is.
+  sky reaches, is the camera's here, one value a frame.
   The probe is Java's sky fogged toward the fog colour, as in the shader pack, and there are no
   screen space reflections.
 - **What else the translucent target held under the surface** (glass under water, a second run of
@@ -5826,7 +5858,12 @@ water (`waterAt`, through `WaterBiomes`'s map and table, the pack's custom textu
   the water's scattered light in the share that does not come through.
 - **The water's volume** is `WaterFrame`'s arithmetic, between the surface and what is behind it
   (`depthtex0` and `depthtex1`), or from the eye to the first surface under water, capped at the
-  render distance. Java's water fog is not drawn under water while this is.
+  render distance, walked through `water_light.glsl` (copied into the pack's `lib/`) as the Java pass
+  walks it, with `WaterLight`'s image as the custom texture `waterLight` and Java's light map as
+  `javaLightmap`. With Sun Shadows on the sun reaches a place where the shadow map sees it
+  (`airVisibility`), which casts light shafts in the water; with it off, where `waterSunTrace` finds
+  it. Past Snell's window the water's light at the camera fills in (`waterGlow`). Java's water fog is
+  not drawn under water while this is.
 - **Caustics** multiply the directional light of a lit pixel by `pow(2 r N.y, power) (power + 1)`,
   `r` the red of the pattern projected straight down at `scale` repeats a block. `deferred` writes
   that light, the lit colour less the colour lit with no sun, to `colortex6`, so caustics show only
