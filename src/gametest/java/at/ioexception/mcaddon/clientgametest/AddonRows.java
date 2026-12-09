@@ -69,6 +69,11 @@ final class AddonRows {
         });
     }
 
+    /** Clicks the body of the add-on's row with the pointer, which opens or closes it. */
+    static void clickRowBody(ClientGameTestContext context, String namespace) {
+        pressInColumn(context, screen -> row(namespace));
+    }
+
     static boolean shows(ClientGameTestContext context, String text) {
         return context.computeOnClient(client -> Platform.currentScreen().children().stream()
             .filter(AbstractWidget.class::isInstance)

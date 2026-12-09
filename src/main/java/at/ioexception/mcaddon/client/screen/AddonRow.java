@@ -18,6 +18,7 @@ import net.minecraft.resources.Identifier;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.stream.Collectors;
 
 /**
  * One add-on as a row of the add-on list: its icon, its name and version over one line of its
@@ -40,17 +41,19 @@ public final class AddonRow extends AbstractWidget {
     private static final int NAME = 0xFFFFFFFF;
     private static final int QUIET = 0xFFAAAAAA;
     private static final int ON = 0xFF55FF55;
-    private static final int WARNING = 0xFFFFFF55;
+    /** Where the line under the name begins, from the row's top. */
+    private static final int BODY_TOP = 22;
 
     private final Font font;
     private final Identifier icon;
     private final boolean on;
     private final boolean expanded;
     private final boolean switchable;
-    private final String warning;
+    private final List<Card.Line> warnings;
     private final String trouble;
     private final int troubleColour;
-    private final List<String> warnings;
+    private final List<net.minecraft.util.FormattedCharSequence> warningLines = new ArrayList<>();
+    private final List<Integer> warningColours = new ArrayList<>();
     private final Runnable toggle;
     private final String title;
     private final String summary;
@@ -60,17 +63,17 @@ public final class AddonRow extends AbstractWidget {
 
     /**
      * @param switchable whether the screen puts an On/Off switch over the row, in place of the state
-     * @param warning    shown under the name, or empty
+     * @param warnings   shown under the name, each in its own colour
      */
     AddonRow(int left, int width, Font font, AddonEntry addon, Identifier icon, boolean expanded, boolean switchable,
-        String warning, Runnable toggle) {
+        List<Card.Line> warnings, Runnable toggle) {
         super(left, 0, width, HEADER, Component.empty());
         this.font = font;
         this.icon = icon;
         this.on = addon.active();
         this.expanded = expanded;
         this.switchable = switchable;
-        this.warning = warning;
+        this.warnings = List.copyOf(warnings);
         this.toggle = toggle;
         this.title = addon.converted().displayName() + " " + addon.converted().pack().manifest().version();
         this.state = Component.translatable(on ? "mcaddon.addons.state.on" : "mcaddon.addons.state.off").getString();
@@ -82,11 +85,13 @@ public final class AddonRow extends AbstractWidget {
         boolean troubled = verdict.level() == Verdict.Level.MOSTLY || verdict.level() == Verdict.Level.BROKEN;
         this.trouble = troubled ? shortened(verdict.sentence(), width - textLeft() - PAD) : "";
         this.troubleColour = verdict.level().colour();
-        this.warnings = warning.isEmpty() ? List.of() : ColumnScreen.wrap(font, warning, width - textLeft() - PAD);
-        this.details = expanded ? details(addon, width - textLeft() - PAD) : List.of();
+        warnings.forEach(line -> font.split(line.text(), width - textLeft() - PAD).forEach(part -> {
+            warningLines.add(part);
+            warningColours.add(line.colour());
+        }));
+        this.details = expanded ? details(addon, textRight - textLeft()) : List.of();
         setMessage(Component.literal(title));
-        int lines = (trouble.isEmpty() ? 0 : 1) + warnings.size() + details.size();
-        setHeight(HEADER + (lines == 0 ? 0 : lines * LINE + PAD));
+        setHeight(Math.max(HEADER, BODY_TOP + bodyLines() * LINE + PAD));
     }
 
     public String title() {
@@ -113,9 +118,14 @@ public final class AddonRow extends AbstractWidget {
         return trouble;
     }
 
-    /** What turning the add-on off may cost, or empty. */
+    /** What turning the add-on off may cost, every warning one after another, or empty. */
     public String warning() {
-        return warning;
+        return warnings.stream().map(line -> line.text().getString()).collect(Collectors.joining(" "));
+    }
+
+    /** The lines under the name: the summary, or the details of an open row, then trouble and warnings. */
+    private int bodyLines() {
+        return (expanded ? details.size() : 1) + (trouble.isEmpty() ? 0 : 1) + warningLines.size();
     }
 
     public boolean expanded() {
@@ -197,18 +207,21 @@ public final class AddonRow extends AbstractWidget {
             }
             painter.image(icon, left + PAD, top + (HEADER - ICON) / 2, ICON, ICON);
             painter.text(shortened(title, textRight - textLeft()), left + textLeft(), top + 10, NAME);
-            painter.text(summary, left + textLeft(), top + 22, QUIET);
+            List<String> body = expanded ? details : List.of(summary);
+            int line = top + BODY_TOP;
+            for (String text : body) {
+                painter.text(text, left + textLeft(), line, QUIET);
+                line += LINE;
+            }
             if (!switchable) {
                 painter.text(state, left + textRight + PAD, top + (HEADER - font.lineHeight) / 2, on ? ON : QUIET);
             }
-            int troubleLines = trouble.isEmpty() ? 0 : 1;
-            if (!trouble.isEmpty()) painter.text(trouble, left + textLeft(), top + HEADER, troubleColour);
-            for (int i = 0; i < warnings.size(); i++) {
-                painter.text(warnings.get(i), left + textLeft(), top + HEADER + (troubleLines + i) * LINE, WARNING);
+            if (!trouble.isEmpty()) {
+                painter.text(trouble, left + textLeft(), line, troubleColour);
+                line += LINE;
             }
-            for (int i = 0; i < details.size(); i++) {
-                painter.text(details.get(i), left + textLeft(),
-                    top + HEADER + (troubleLines + warnings.size() + i) * LINE, QUIET);
+            for (int i = 0; i < warningLines.size(); i++) {
+                painter.text(warningLines.get(i), left + textLeft(), line + i * LINE, warningColours.get(i));
             }
         });
     }

@@ -104,6 +104,8 @@ public final class PackSettingsClientGameTest implements FabricClientGameTest {
                 && widget(Platform.currentScreen(), "Ember glows: On").active, PATIENCE,
             () -> "Expected the host's own world settings to be changeable, and found "
                 + shown(Platform.currentScreen()));
+        Assert.that(shown(context).contains("For this world") && shown(context).contains("For you"),
+            "Expected the settings headed by whom they are for, and found " + shown(context));
     }
 
     private static AddonRow addonRow() {
@@ -211,6 +213,8 @@ public final class PackSettingsClientGameTest implements FabricClientGameTest {
         server.runOnServer(minecraft -> Platform.setOperator(minecraft, player(minecraft), false));
         context.runOnClient(client -> Platform.setScreen(new AddonsScreen(null)));
         context.waitForScreen(AddonsScreen.class);
+        Assert.that(!shown(context).contains("Turn add-ons on or off for a world in Edit World."),
+            "Expected the Add-Ons screen on a server to say nothing of switching add-ons, and found " + shown(context));
         clickOnRow(context, "Settings");
         Worlds.waitForClient(context, client -> Platform.currentScreen() instanceof PackSettingsScreen, PATIENCE,
             () -> "Expected Settings to open the add-on's settings, and found " + Platform.currentScreen() + " "
