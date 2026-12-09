@@ -60,7 +60,7 @@ administration.
   - **Paper Doll** (off by default) draws the player at the top left while sneaking, swimming,
     flying, gliding or riding, as Bedrock does. `mcaddon.paperDoll` in `options.txt`.
   - **Vibrant Visuals** (each off by default, 26 and later): **Colour Grading** draws a resource
-    pack's colour grading, **Sky Scattering** paints the overworld sky from its `atmospherics/` and
+    pack's colour grading with Bedrock's exposure and tone mapping, **Sky Scattering** paints the overworld sky from its `atmospherics/` and
     `lighting/` files, **Volumetric Fog** draws a fog's `volumetric` air, **Water** tints and dims the
     view under water from its `water/` files (with Fabulous graphics, also the floor under a water
     surface), and **PBR** lights add-on entities by their normal, roughness, metalness and emissive
