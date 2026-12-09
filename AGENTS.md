@@ -5752,8 +5752,15 @@ Decided where Mojang publishes nothing, read against `DeferredShading`, `Populat
   the sample of each step placed by a four by four order so neighbouring pixels interleave. Each
   step applies `exp(-extinction ds)` and adds
   `albedo (directional phase visibility + ambient) (1 - exp(-extinction ds))`, the terms
-  `VolumetricFogPass` closes in one integral. The visibility is one shadow compare with Sun Shadows
-  on and 1 with it off, so light shafts need both options. Bedrock gathers up to nine by nine
+  `VolumetricFogPass` closes in one integral. The march runs in linear light, as Bedrock's volume does
+  before its tone mapper, on the frame decoded by the pack's 2.2 power and the air's ambient light
+  decoded the same way before it is averaged (`SurfaceLight::linear` on slot 38); Java's frame values,
+  which `VolumetricFogPass` keeps, add the same small light to a dark wall at a fraction of its
+  brightness, and a sunlit beam in a cave did not show. `CaveLightClientGameTest` reads the far wall of
+  a cave through the haze lit under a shaft at 13 times the wall beside it (1.8 on Java's frame
+  values), against the 4.3 of the beams over a dark cave in Bedrock's picture of light falling into a
+  lush cave. The visibility is one shadow compare with Sun Shadows on and 1 with it off, so light
+  shafts need both options. Bedrock gathers up to nine by nine
   compares per cell and floors the clouds' shadow at 0.6, which a march per pixel cannot afford, and
   Java's clouds are not in the shadow map. The directional radiance and the ambient
   light come from the state image (slots 10 and 38), so both passes light the air alike. The sky is

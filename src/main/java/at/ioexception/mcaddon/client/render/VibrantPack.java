@@ -3,6 +3,7 @@ package at.ioexception.mcaddon.client.render;
 import at.ioexception.mcaddon.McAddon;
 import at.ioexception.mcaddon.bedrock.ShadowStyle;
 import at.ioexception.mcaddon.bedrock.fog.Volumetric;
+import at.ioexception.mcaddon.bedrock.pbr.SurfaceLight;
 import at.ioexception.mcaddon.bedrock.water.WaterFrame;
 import at.ioexception.mcaddon.bedrock.water.WaterSettings;
 import at.ioexception.mcaddon.client.integration.IrisIntegration;
@@ -96,7 +97,8 @@ public final class VibrantPack {
     /**
      * The slots as `state.glsl` reads them: the options, the volumetric air the camera is in (its
      * density ramp, albedo, phase and extinction, nothing where there is none), the directional light
-     * at π times Java's sky light and the air's ambient light, as `VolumetricFogPass` lights it, the
+     * at π times Java's sky light and the air's ambient light, as `VolumetricFogPass` lights it but in
+     * linear light, which the pack integrates the air in, the
      * water around the camera as `WaterPass` draws it, with its waves, the caustics, and the light
      * water scatters and the width of `WaterBiomes`' map, by which the pack takes the water of the
      * place a surface lies, and the active packs' shadow style.
@@ -130,7 +132,7 @@ public final class VibrantPack {
             Vector3f directional = Platform.skyLight(camera, 1).mul((float) Math.PI);
             slots.put(10, new float[] {directional.x, directional.y, directional.z});
         }
-        Vector3f ambient = VolumetricFogPass.ambient(client.level, camera, 1);
+        Vector3f ambient = VolumetricFogPass.ambient(client.level, camera, 1, SurfaceLight::linear);
         slots.put(38, new float[] {ambient.x, ambient.y, ambient.z});
         slots.put(43, SkyScattering.emissiveDesaturation());
 

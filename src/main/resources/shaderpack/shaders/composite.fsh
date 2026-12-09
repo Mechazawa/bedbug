@@ -225,6 +225,8 @@ void main() {
     bool points = partOn(PART_POINT_LIGHTS);
     vec3 gridCorner = cameraPosition - vec3(voxelOrigin(cameraPosition));
 
+    // The air is integrated in linear light, as Bedrock's volume is, so a little light scattered
+    // in a dark place shows as much as it does in Bedrock's frame.
     float transmittance = 1.0;
     vec3 scattered = vec3(0.0);
     float from = 0.0;
@@ -242,5 +244,5 @@ void main() {
         transmittance *= stepTransmittance;
         from = to;
     }
-    colour.rgb = colour.rgb * transmittance + scattered;
+    colour.rgb = surface_encoded(surface_linear(colour.rgb) * transmittance + scattered);
 }
