@@ -74,7 +74,11 @@ public final class PanickingGoal extends PanicGoal {
 
     @Override
     public boolean canUse() {
-        if (!shouldPanic()) return false;
+        return shouldPanic() && pickSpot();
+    }
+
+    /** Water within reach where the panic prefers it or the entity burns, else anywhere. */
+    private boolean pickSpot() {
         if ((prefersWater || panicking.isOnFire()) && headForWater()) return true;
         return findRandomPosition();
     }
@@ -86,7 +90,7 @@ public final class PanickingGoal extends PanicGoal {
     @Override
     public boolean canContinueToUse() {
         if (!panicking.getNavigation().isDone()) return true;
-        if (!shouldPanic() || !findRandomPosition()) return false;
+        if (!shouldPanic() || !pickSpot()) return false;
 
         panicking.getNavigation().moveTo(posX, posY, posZ, speedModifier);
         return true;
