@@ -2965,6 +2965,8 @@ public class AddonEntity extends PathfinderMob
         updateSwingTime();
         //?}
         super.aiStep();
+        // Java moves the walk state on a client alone, and a behaviour pack's script asks for it here.
+        if (!isClientSide()) calculateEntityAnimation(false);
         if (definition == null || isClientSide() || getControllingPassenger() instanceof Player) return;
 
         float limit = maxTurn();

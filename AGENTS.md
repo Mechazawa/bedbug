@@ -948,11 +948,17 @@ These are the checks it runs, and what each one catches:
   `pre_animation` keeps `q.ground_speed`. `AnimationClientGameTest` teleports it a tenth of a block
   each tick, which is how a pack walks a model it draws over a vanilla mob, and reads a walk and two
   blocks a second back: the client is sent no velocity for an entity the server only teleports, so
-  the speed queries read how far the entity went in its last tick. Its `pre_animation` also keeps
-  `q.modified_distance_moved`, which grows across the same walk: Java counts `moveDist` only inside
-  `Entity.move`, which neither a teleported entity nor a client's copy of another entity runs, so
-  `EntityTravelMixin` counts every entity's step at `setOldPosAndRot`, the moment the level has it
-  remember where it stood before each tick, in `moveDist`'s own measure.
+  `q.ground_speed` is 20 times the length of the entity's last step, all three axes (read from the
+  Bedrock client). Its `pre_animation` also keeps `q.modified_distance_moved`, which grows across the
+  same walk. Read from the Bedrock client, both walk queries read one walk state per entity of
+  position, speed and the speed a tick ago, the shape of Java's `WalkAnimationState`:
+  `modified_distance_moved` is `walkAnimation.position(partial)` and `modified_move_speed` is
+  `min(1, walkAnimation.speed(partial))`, times 1.5 for a baby. Java moves that state from each
+  tick's step on a client (`calculateEntityAnimation`, teleports included), and `AddonEntity.aiStep`
+  moves it on the server too, where a behaviour pack's script asks. How Bedrock moves its walk state
+  each tick was not found, so Java's rule stands. `q.walk_distance` still reads
+  `EntityTravelMixin`'s count of every entity's step at `setOldPosAndRot`, in `moveDist`'s measure,
+  because Java counts `moveDist` only inside `Entity.move`.
 
   `tp:pedlar` is a trader with a trade table, a look at the trading player and a stroll it starts at
   every chance, and no `minecraft:behavior.trade_with_player`.

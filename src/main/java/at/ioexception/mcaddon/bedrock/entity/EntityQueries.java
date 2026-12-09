@@ -364,15 +364,16 @@ public final class EntityQueries implements MolangEnvironment.Queries {
             case "rider_head_x_rotation" -> MolangValue.of(headPitch(rider(arguments)));
             case "rider_head_y_rotation" -> MolangValue.of(headYaw(rider(arguments)));
 
-            // The speed queries read how far the entity went in its last tick, because a client is
-            // sent no velocity for an entity the server only teleports, which is how a pack walks a
-            // model it draws over a vanilla mob. Bedrock states both speeds in blocks a second.
-            case "ground_speed" -> MolangValue.of(moved().horizontalDistance() * 20);
+            // The speed queries read how far the entity went in its last tick, all three axes, in
+            // blocks a second (read from the Bedrock client). A client is sent no velocity for an
+            // entity the server only teleports, which is how a pack walks a model it draws over a
+            // vanilla mob, so the step is the measure both sides hold.
+            case "ground_speed" -> MolangValue.of(moved().length() * 20);
             // `minecraft:walk_animation_speed` is a pack scaling how fast its own walk runs, and
             // this is the number that walk is played against.
-            case "modified_move_speed" -> MolangValue.of(Math.min(1, moved().horizontalDistance() / 0.22
+            case "modified_move_speed" -> MolangValue.of(walkSpeed(facts.isBaby())
                 * (properties.containsKey("walk_animation_speed")
-                    ? number(properties.get("walk_animation_speed")) : 1)));
+                    ? number(properties.get("walk_animation_speed")) : 1));
             case "vertical_speed" -> MolangValue.of(moved().y * 20);
             case "position" -> MolangValue.of(axis(entity.position(), arguments));
             case "position_delta" -> MolangValue.of(axis(moved(), arguments));
@@ -476,7 +477,8 @@ public final class EntityQueries implements MolangEnvironment.Queries {
                 && arguments.get(0).number() >= arguments.get(1).number()
                 && arguments.get(0).number() <= arguments.get(2).number());
             case "facing_target_to_range_attack" -> MolangValue.of(facts.hasTarget());
-            case "modified_distance_moved" -> MolangValue.of(walkedDistance() * 8);
+            case "modified_distance_moved" -> MolangValue.of(entity instanceof LivingEntity living
+                ? living.walkAnimation.position(partialTick) : 0);
             case "ride_body_y_rotation" -> MolangValue.of(entity.getVehicle() == null ? 0
                 : entity.getVehicle() instanceof LivingEntity riding ? riding.yBodyRot
                 : entity.getVehicle().getYRot());
@@ -690,6 +692,17 @@ public final class EntityQueries implements MolangEnvironment.Queries {
         //?} else {
         /*return living.getUseItem().getUseDuration();
         *///?}
+    }
+
+    /**
+     * The walk speed of the walk state the Bedrock client keeps per entity, which is Java's
+     * `WalkAnimationState`: the speed mixed by the partial tick, at most one, half as much again for
+     * a baby (read from the Bedrock client).
+     */
+    private double walkSpeed(boolean baby) {
+        if (!(entity instanceof LivingEntity living)) return 0;
+
+        return Math.min(1, living.walkAnimation.speed(partialTick)) * (baby ? 1.5 : 1);
     }
 
     /**
