@@ -6162,8 +6162,8 @@ and `DeferredShading` shaders and Mojang's volumetric fog page:
 - **The air in force** is the pushed fog's, else the camera biome's, as the fog stack falls through
   a layer that does not state a setting. It is drawn only while the camera's `FogType` is `NONE`.
   Other media are reported (`fog volumetric <medium>`); water is its own part.
-- **Densities are per block.** As read from the Bedrock client, a medium's extinction per block is
-  the Rec. 709 luminance of `max_density (scattering + absorption)`, one channel, and its albedo is
+- **Densities are per block.** As read from the Bedrock client 1.26.65.1, a medium's extinction
+  per block is the Rec. 709 luminance of `max_density (scattering + absorption)`, one channel, and its albedo is
   `scattering_c / (scattering_c + absorption_c)` per channel, nothing where that sum is under
   1.19e-7, so a coloured scattering colours the light. That the density is per block is not stated;
   `PopulateVolume` measures its cells in world distances, which fits it.

@@ -4,7 +4,7 @@ package at.ioexception.mcaddon.bedrock.water;
  * How a body of water dims what is seen through it and how much light it scatters back toward the
  * eye, per block, in the red, green and blue channels.
  *
- * Bedrock's shaders take water as two inputs, as read from the Bedrock client.
+ * Bedrock's shaders take water as two inputs, as read from the Bedrock client 1.26.65.1.
  * `WaterExtinctionCoefficients` is the extinction `a + b` per channel, which dims the scene behind
  * the water over the distance travelled in it. `WaterAlbedoExtinction` is the water's volume: the
  * albedo `b / (a + b)` per channel, nothing where that sum is under {@link #LEAST}, and one

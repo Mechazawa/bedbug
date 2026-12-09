@@ -28,7 +28,7 @@ public record Volumetric(Map<String, Density> density, Map<String, Coefficients>
     /**
      * How dense a medium is at a height.
      *
-     * As read from the Bedrock client (`HeightFogScaleBias`), the share of `max_density` at height `y`
+     * As read from the Bedrock client 1.26.65.1 (`HeightFogScaleBias`), the share of `max_density` at height `y`
      * is {@code clamp((zero - y) / max(1, zero - max), 0, 1)}, `zero` and `max` being
      * `zero_density_height` and `max_density_height`: full at and below `max_density_height`, nothing
      * at and above `zero_density_height`. Two equal heights, as Mojang's own files state 320 for both,
@@ -99,7 +99,7 @@ public record Volumetric(Map<String, Density> density, Map<String, Coefficients>
     /**
      * How much light a medium scatters and absorbs per unit of density, per channel.
      *
-     * As read from the Bedrock client: the volume's extinction is one channel, the Rec. 709 luminance
+     * As read from the Bedrock client 1.26.65.1: the volume's extinction is one channel, the Rec. 709 luminance
      * of both coefficients summed, and the albedo is per channel, each channel's scattering over that
      * channel's scattering and absorption, nothing where that sum is under `WaterOptics.LEAST`.
      */
