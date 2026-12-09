@@ -13,6 +13,7 @@
     ],
     "fabric-gametest": [
       "at.ioexception.mcaddon.gametest.AddonGameTests",
+      "at.ioexception.mcaddon.gametest.WorldClockGameTests",
       "at.ioexception.mcaddon.gametest.CompatibilityGameTests",
       "at.ioexception.mcaddon.gametest.SurfaceGameTests",
       "at.ioexception.mcaddon.gametest.PackGameTests",

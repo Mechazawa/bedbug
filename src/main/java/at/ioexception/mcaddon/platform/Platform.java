@@ -104,12 +104,23 @@ public final class Platform {
 
     //? if >=26 {
     /** The ticks a world clock has counted. 26.3 reads them off the clock's instance. */
-    public static long clockTicks(net.minecraft.server.level.ServerLevel level,
+    public static long clockTicks(net.minecraft.world.clock.ServerClockManager clocks,
         net.minecraft.core.Holder<net.minecraft.world.clock.WorldClock> clock) {
         //? if >=26.3 {
-        /*return level.clockManager().getInstance(clock).totalTicks();
+        /*return clocks.getInstance(clock).totalTicks();
         *///?} else {
-        return level.clockManager().getTotalTicks(clock);
+        return clocks.getTotalTicks(clock);
+        //?}
+    }
+
+    /** Whether a world clock stands still. Before 26.3 only the clock's saved state says so. */
+    public static boolean clockPaused(net.minecraft.world.clock.ServerClockManager clocks,
+        net.minecraft.core.Holder<net.minecraft.world.clock.WorldClock> clock) {
+        //? if >=26.3 {
+        /*return clocks.getInstance(clock).isPaused();
+        *///?} else {
+        net.minecraft.world.clock.ClockState state = clocks.packState().clocks().get(clock);
+        return state != null && state.paused();
         //?}
     }
     //?}

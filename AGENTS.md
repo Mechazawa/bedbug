@@ -4560,6 +4560,53 @@ definitions to `world.soundDefinitionRegistry`. Decided where nothing is publish
 read the test pack's three definitions back. `KeeperGoalGameTests.Listener` records the stop packets
 a player is sent.
 
+## World clocks
+
+`script/surface/Clocks` (`bridge.clocks`) holds every clock a script sees: Java's own, one per
+entry of the `minecraft:world_clock` registry (`minecraft:overworld`, `minecraft:the_end`), and the
+clocks a script registers. Bedrock's command metadata lists only `minecraft:overworld`. A name with
+no namespace is read in `minecraft:`. Before 26 Java has no clocks, and every clock member is
+reported. Mojang publishes the members and their one line each, so these are decided here:
+
+- **Java's clocks are Java's.** `time` is Java's total ticks, held to the int32 range, and setting
+  it, pausing it or moving it to a marker goes through Java's `ServerClockManager`, so the day cycle
+  follows. Their markers are the ones Java's timelines declare for them, `minecraft:noon` and the
+  rest, with the markers a script adds kept beside them.
+- **A script's clock is this mod's own.** Java's clock registry is frozen data, so a registered
+  clock is kept in `Clocks` and moves one tick on every server tick while it is not paused. Its time
+  and whether it is paused are saved in the `worldClocks` section of `AddonState`, and a clock
+  registered again in a later run starts from them. Markers are not saved: the registration states
+  them on every start, and a marker added later lasts until the server stops.
+- **What raises an event.** A change of time raises `worldClockOnTimeModified` and then
+  `worldClockOnTimeMarker` for each marker that happens exactly at the new time. A clock set past a
+  marker does not pass it. A tick raises `worldClockOnTimeMarker` for each time the clock passes a
+  marker, a repeating marker once per repeat. A change to the time the clock already shows raises
+  nothing. Every change Java makes to its own clocks outside its tick goes through
+  `ServerClockManager.modifyClock`, which `ServerClockManagerMixin` hands to `Clocks.javaChanged`, so
+  `/time set`, a script, waking from sleep and a game test environment are heard alike. The after
+  events are raised at the script tick, at the end of the server tick.
+- **Moving to a marker.** `set` puts the clock at the marker's `time`. `skipTo` puts it at the
+  marker's next time after the clock's own, or at the marker's `time` when the marker does not
+  happen again inside the clock's range. `rewindTo` puts it at the marker's last time at or before
+  the clock's own, and throws `WorldClockRewindError` when the marker has not happened yet. A
+  `period` of nothing happens once.
+- **The restart.** A clock at 2147483647 that would move on asks `worldClockOnRestart` first.
+  `cancel` holds it there for that tick, and it asks again on the next. `newTime` is truncated and
+  held to the clock's range, and the restart is a change of time. On one of Java's clocks the
+  restart sets Java's clock.
+- **Names.** A clock and a marker name is `namespace:path` of letters, digits, `_`, `.` and `-`,
+  the path also `/`. `registerClock` refuses a bad name, a `minecraft:` name, a name already in use
+  and a bad marker with `WorldClockRegistrationError`, and refuses outside the startup event with
+  `WorldClockInvalidRegistryError`. `addTimeMarker` refuses a bad, a repeated or a `minecraft:`
+  name and a time or period outside 0 to 2147483647 with `WorldClockAddTimeMarkerError`. A
+  `minecraft:` marker cannot be removed. `WorldClockReloadNewWorldClockError` and
+  `WorldClockReloadTimeMarkerError` are never thrown, because this mod does not run the scripts
+  again on `/reload`.
+
+`WorldClockGameTests` reads the test pack's `tp:tide`, `tp:dial` and `tp:brink`
+(`tools/testpack/pack/behaviour/scripts/clock.js`) and the overworld's clock, the last in the
+`mcaddon:gametest/world_clock` environment, a batch of its own.
+
 ## Script and entity details worth knowing
 
 - A script reads an add-on entity's components from the live set, the top level and the groups that are on, as Bedrock does: `EntityMembers.packComponent` answers `EntityComponents.live` and `packComponents` answers `EntityComponents.names`, so `EntityInventoryComponent.containerType` and every `DeclaredComponent` field follow a group. `Containers.ofEntity` hands a script the entity's own slots (`Stock.slots`), siphoned or not. `ScriptGameTests.aScriptReadsAComponentAGroupBrought` holds it.
