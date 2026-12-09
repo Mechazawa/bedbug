@@ -133,6 +133,17 @@ system.beforeEvents.startup.subscribe(event => {
     });
 });
 
+// `tp:rime` names this component for its neighbour above alone, so a block set over it turns the
+// block under it to gold and a block set beside it does nothing.
+system.beforeEvents.startup.subscribe(event => {
+    event.blockComponentRegistry.registerCustomComponent("tp:nudged", {
+        onNeighborChanged(change) {
+            const { x, y, z } = change.block.location;
+            change.dimension.getBlock({ x, y: y - 1, z })?.setType("minecraft:gold_block");
+        },
+    });
+});
+
 // `/scriptevent "tp:names" <x> <y> <z>` reads the block there by Bedrock's id and answers in blocks
 // above it: a lit pumpkin resolved under Bedrock's id one up, and a gold block two up when the block
 // read back as Bedrock's `golden_rail`.

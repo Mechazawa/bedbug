@@ -312,11 +312,12 @@ def surfaces(samples):
     def split(names, goals):
         return {n for n in names if n.startswith(GOAL_PREFIXES) == goals}
 
+    entity_legacy = literal_set(JAVA / "registry/AddonEntities.java", "LEGACY = Set.of")
     found = [
         Surface("entity components", split(entity_published, False), split(mod_entity, False),
-                entity_source),
+                entity_source, split(entity_legacy, False)),
         Surface("entity ai goals", split(entity_published, True), split(mod_entity, True),
-                entity_source),
+                entity_source, split(entity_legacy, True)),
     ]
     if not metadata.is_dir():
         return found
@@ -344,10 +345,13 @@ def surfaces(samples):
         "block components",
         schema_properties(
             (metadata / "json_schemas/server/block").glob("*/Components.json"))
+        | schema_properties(
+            (metadata / "json_schemas/server/block_components").glob("*/Block Components.json"))
         | block_doc_names(samples)
         | vanilla_components(samples, "behavior_pack/blocks", "minecraft:block"),
         literal_set(JAVA / "registry/AddonBlocks.java", "IMPLEMENTED = List.of"),
-        "the block component schema, the block docs and the vanilla blocks"))
+        "the block component schemas, the block docs and the vanilla blocks",
+        unanswerable=literal_set(JAVA / "registry/AddonBlocks.java", "BEDROCK_ONLY = Set.of")))
     found.append(Surface(
         "item components",
         schema_properties((metadata / "json_schemas/server/item").glob("*/Item Components*.json"))

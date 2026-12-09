@@ -207,6 +207,11 @@ public class AddonBlock extends Block {
     }
     *///?}
 
+    /** Whether a player sneaking while climbing this block stops going down it. */
+    public boolean holdsSneakingClimber() {
+        return components != null && components.holdsClimber();
+    }
+
     /**
      * Whether a fence, a wall or a pane is allowed to reach across to a block of this kind.
      *
@@ -373,6 +378,20 @@ public class AddonBlock extends Block {
         fire("minecraft:random_ticking", level, position, null);
         scripted("onRandomTick", level, position, null);
     }
+
+    // A neighbour whose state changes updates the shape of the block beside it, from the side it is on.
+    //? if >=1.21.2 {
+    @Override
+    public BlockState updateShape(BlockState state, LevelReader level,
+        net.minecraft.world.level.ScheduledTickAccess ticks, BlockPos position, Direction direction,
+        BlockPos neighbour, BlockState neighbourState, RandomSource random) {
+        if (components != null && components.neighborChanges().contains(direction)
+            && level instanceof ServerLevel server) {
+            scripted("onNeighborChanged", server, position, null);
+        }
+        return super.updateShape(state, level, ticks, position, direction, neighbour, neighbourState, random);
+    }
+    //?}
 
     @Override
     public boolean canSurvive(BlockState state, LevelReader level, BlockPos position) {

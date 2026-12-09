@@ -70,6 +70,7 @@ public class AddonEntity extends PathfinderMob
     private final Trader trader = new Trader(this);
     private final Seats seats = new Seats(this);
     private final Sensors sensors = new Sensors(this);
+    private final TimeMarkerSensor timeMarkers = new TimeMarkerSensor();
     private final Teleporting teleporting = new Teleporting(this);
     private final Home home = new Home(this);
     private final Stock stock = new Stock(this);
@@ -784,6 +785,22 @@ public class AddonEntity extends PathfinderMob
             || components().has("minecraft:annotation.break_door"));
         if (navigation instanceof WalkingNavigation walking) priceBlocks(walking);
         applyMoveControl();
+        applyLookControl();
+    }
+
+    /** The look control Java gave the mob, kept for when `minecraft:spherical_look_control` goes. */
+    private net.minecraft.world.entity.ai.control.LookControl javaLook;
+
+    /** Turns the head the way `minecraft:spherical_look_control` says while the entity carries it. */
+    private void applyLookControl() {
+        if (javaLook == null) javaLook = lookControl;
+
+        com.google.gson.JsonObject spherical = components().live("minecraft:spherical_look_control");
+        if (spherical == null) {
+            lookControl = javaLook;
+        } else if (!(lookControl instanceof SphericalLookControl current) || !current.builtFrom(spherical)) {
+            lookControl = new SphericalLookControl(this, spherical);
+        }
     }
 
     /** Whether the navigation component the entity carries closes the node at the position to it. */
@@ -2549,6 +2566,8 @@ public class AddonEntity extends PathfinderMob
                 goals.add(priority, MemoryGoal.fleeing(this));
             case "minecraft:memory_behavior.move_to_position" ->
                 goals.add(priority, MemoryGoal.movingToPosition(this));
+            case "minecraft:memory_behavior.melee_attack" ->
+                goals.add(priority, new MemoryMeleeGoal(this, goal));
 
             case "minecraft:behavior.tempt" -> goals.add(priority, new TemptedGoal(this, goal, tempting(goal)));
             case "minecraft:behavior.float_tempt" ->
@@ -2951,6 +2970,8 @@ public class AddonEntity extends PathfinderMob
         float limit = maxTurn();
         float turned = net.minecraft.util.Mth.wrapDegrees(getYRot() - facing);
         if (limit >= 0 && Math.abs(turned) > limit) setYRot(facing + Math.signum(turned) * limit);
+        // The look behaviours have turned the head by now, and this overrides the movement's turn.
+        if (components().has("minecraft:entity_rotation_always_follows_head")) setYRot(getYHeadRot());
     }
 
     /** Bedrock's turn rate for a movement component that states none, in degrees a tick. */
@@ -3508,6 +3529,8 @@ public class AddonEntity extends PathfinderMob
         breatheForRider();
         tickTheWorldAround();
         noticeEquipmentChanging();
+        // Every tick, so a marker is heard on the tick the clock passes it.
+        timeMarkers.tick(this, (net.minecraft.server.level.ServerLevel) level());
         beat();
         hover();
         noticeTheBlockItIsIn();
@@ -5316,6 +5339,15 @@ public class AddonEntity extends PathfinderMob
     /** Whether powder snow bears the entity's weight, which `minecraft:can_stand_on_powder_snow` says. */
     public boolean standsOnPowderSnow() {
         return components().has("minecraft:can_stand_on_powder_snow");
+    }
+
+    /**
+     * Whether brittle ice holds under the entity without cracking, which
+     * `minecraft:can_stand_on_brittle_ice` says. Java has brittle ice from 26.4; before that nothing
+     * asks.
+     */
+    public boolean standsOnBrittleIce() {
+        return components().has("minecraft:can_stand_on_brittle_ice");
     }
 
     /**

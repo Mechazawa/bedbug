@@ -30,6 +30,7 @@ import net.minecraft.world.phys.shapes.VoxelShape;
 import java.util.ArrayList;
 import java.util.EnumSet;
 import java.util.List;
+import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 
@@ -62,6 +63,8 @@ import java.util.Set;
  * @param permutations   what the permutations make of each state, or null where they change nothing
  *                       a state is asked
  * @param traits         the states set from how the block was placed, or null where it has none
+ * @param neighborChanges the sides whose neighbour changing reaches the block's custom components
+ * @param holdsClimber   whether a player sneaking on the block stops climbing down it
  */
 public record BlockComponents(VoxelShape collision, VoxelShape selection, int lightDampening,
     Component craftingTitle, int catchChance, int destroyChance, Redstone redstone,
@@ -69,7 +72,7 @@ public record BlockComponents(VoxelShape collision, VoxelShape selection, int li
     at.ioexception.mcaddon.bedrock.behaviour.CustomComponents scripted,
     boolean dynamicProperties, ChestObstruction chestObstruction, Support support,
     Connections connections, Set<Direction> connectionSides, VoxelShape occlusion, Permutations permutations,
-    PlacementTraits traits) {
+    PlacementTraits traits, Set<Direction> neighborChanges, boolean holdsClimber) {
 
     /** The explosion resistance Java gives bedrock, which no blast reaches. */
     private static final float BLAST_PROOF = 3600000f;
@@ -213,7 +216,27 @@ public record BlockComponents(VoxelShape collision, VoxelShape selection, int li
             ChestObstruction.of(text(components, "minecraft:chest_obstruction", "obstruction_rule")),
             support(components), connections(components), connectionSides(components),
             shapes.named(cullingShape(components)), Permutations.of(definition, properties),
-            PlacementTraits.of(definition, properties));
+            PlacementTraits.of(definition, properties), neighborChanges(components),
+            flag(components, "minecraft:climbable", "can_hold_position_while_sneaking"));
+    }
+
+    /**
+     * The sides `minecraft:neighbor_change` names, every side for `all` and where it names none, and
+     * none when the block does not carry it.
+     */
+    private static Set<Direction> neighborChanges(JsonObject components) {
+        if (!components.has("minecraft:neighbor_change")) return Set.of();
+        JsonElement named = value(components, "minecraft:neighbor_change", "neighbor_directions");
+        if (named == null || !named.isJsonArray()) return EnumSet.allOf(Direction.class);
+
+        Set<Direction> sides = EnumSet.noneOf(Direction.class);
+        for (JsonElement side : named.getAsJsonArray()) {
+            String name = side.getAsString().toLowerCase(Locale.ROOT);
+            if (name.equals("all")) return EnumSet.allOf(Direction.class);
+            Direction direction = Direction.byName(name);
+            if (direction != null) sides.add(direction);
+        }
+        return sides;
     }
 
     /** The area entities collide with in this state, or null for the whole block. */
@@ -805,6 +828,20 @@ public record BlockComponents(VoxelShape collision, VoxelShape selection, int li
             "minecraft:precipitation_interactions", "precipitation_behavior"))) {
             tags.add(at.ioexception.mcaddon.platform.Platform.snowSupportTag());
         }
+
+        // Java decides from tags what blocks and muffles a vibration, what an enchanting table reads
+        // a bookshelf through and what can be climbed.
+        JsonObject components = definition.components();
+        if (flag(components, "minecraft:vibration_properties", "occlude_vibrations")) {
+            tags.add("minecraft:occludes_vibration_signals");
+        }
+        if (flag(components, "minecraft:vibration_properties", "dampen_vibrations")) {
+            tags.add("minecraft:dampens_vibrations");
+        }
+        if (flag(components, "minecraft:enchantment_power_transmitter", null)) {
+            tags.add("minecraft:enchantment_power_transmitter");
+        }
+        if (flag(components, "minecraft:climbable", "can_climb")) tags.add("minecraft:climbable");
 
         definition.components().keySet().stream()
             .filter(name -> name.startsWith(TAG_COMPONENT))

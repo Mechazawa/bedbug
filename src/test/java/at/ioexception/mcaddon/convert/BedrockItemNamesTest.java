@@ -118,4 +118,14 @@ class BedrockItemNamesTest {
         assertTrue(lost.isEmpty(), lost.toString());
         assertTrue(BedrockItemNames.bedrockOnly("minecraft:allow"));
     }
+
+    /** An item of 26.4's frozen content answers as itself where the registry holds it, else as Bedrock's own. */
+    @ParameterizedTest
+    @ValueSource(strings = {"ice_ball", "frostbite_spawn_egg", "music_disc_flurry", "snow_bricks"})
+    void answersAFrozenItemOnlyWhereJavaShipsIt(String name) {
+        boolean shipped = net.minecraft.core.registries.BuiltInRegistries.ITEM
+            .containsKey(at.ioexception.mcaddon.platform.Platform.id("minecraft", name));
+        assertEquals(shipped ? "minecraft:" + name : null, BedrockItemNames.java("minecraft:" + name, 0));
+        assertEquals(!shipped, BedrockItemNames.bedrockOnly("minecraft:" + name));
+    }
 }

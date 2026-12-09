@@ -2,6 +2,7 @@ package at.ioexception.mcaddon.mixin;
 
 import at.ioexception.mcaddon.entity.Travelled;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.phys.Vec3;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.Unique;
@@ -53,7 +54,7 @@ public abstract class EntityTravelMixin implements Travelled {
     private float mcaddonTravelled;
 
     @Unique
-    private double mcaddonLastStep;
+    private Vec3 mcaddonLastStep = Vec3.ZERO;
 
     /**
      * Nothing is counted before the entity's first tick, because its old position is not a place it
@@ -65,8 +66,7 @@ public abstract class EntityTravelMixin implements Travelled {
     private void mcaddon$countStep(CallbackInfo info) {
         if (tickCount == 0) return;
         mcaddonTravelled += (float) Math.hypot(getX() - xOld, getZ() - zOld) * STRIDE;
-        mcaddonLastStep = Math.sqrt(Math.pow(getX() - xOld, 2) + Math.pow(getY() - yOld, 2)
-            + Math.pow(getZ() - zOld, 2));
+        mcaddonLastStep = new Vec3(getX() - xOld, getY() - yOld, getZ() - zOld);
     }
 
     @Override
@@ -75,7 +75,7 @@ public abstract class EntityTravelMixin implements Travelled {
     }
 
     @Override
-    public double mcaddon$lastStep() {
+    public Vec3 mcaddon$lastStep() {
         return mcaddonLastStep;
     }
 }

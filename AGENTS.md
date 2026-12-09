@@ -2226,7 +2226,8 @@ some 150 components that read none of them.
   entity docs, the engine's Molang query and function lists, the block component schema together
   with the block docs, and the item component schemas. The block docs are read beside the schema
   because Mojang leaves `minecraft:custom_components` out of the schema and names it only in the
-  documentation. With `metadata/` absent it falls back to the component names the vanilla behaviour pack's
+  documentation. The block components are read from both schema folders, `block/` up to 1.26.50
+  and `block_components/` from 1.26.60. With `metadata/` absent it falls back to the component names the vanilla behaviour pack's
   own entities use, which is a lower bound rather than the vocabulary. `scratchpad/` is gitignored,
   so the checkout is never committed.
 
@@ -2256,8 +2257,8 @@ some 150 components that read none of them.
   anyway, which is why the declaration names it, or a coverage claim nothing backs; each
   declaration's docblock says which it allows.
 
-  **A gap with a decision is listed apart from one without.** `AddonItems.BEDROCK_ONLY` names the
-  item components Java has nothing to answer with, each with its reason in the docblock. They still
+  **A gap with a decision is listed apart from one without.** `AddonItems.BEDROCK_ONLY` and
+  `AddonBlocks.BEDROCK_ONLY` name the item and block components Java has nothing to answer with, each with its reason in the docblock. They still
   count against the percentage and are still reported as a pack declares them, and `--strict` fails
   only on a missing name no such declaration carries, or on a declared name that has since been
   implemented or stopped being published.
@@ -2873,6 +2874,9 @@ Mojang's geometry is not committed, so that list is the one place this knowledge
   resolve, the 109 and 302 left being Bedrock's own and none unanswered. Every one of them was checked
   against the 26.2 and 26.3 registries and language files: only `frosted_ice` has a Java name, as a
   block, and Java keeps no item for it. The 26.3 additions are already answered under `>=26.3`.
+  Bedrock 1.26.70 adds the calcite, packed ice and snow brick families, brittle ice, icicles, ice
+  crystals, chiseled soulshale, the ice ball, the frostbite spawn egg and the flurry disc, which 26.4
+  ships under the same names, so they are Bedrock's own only below `>=26.4`.
 
 **A trade table path naming one of Mojang's own tables, which no pack ships, borrows Java's offers.**
 `TradeTable.read` maps `trading/economy_trades/wandering_trader_trades.json` to the wandering trader
@@ -3086,8 +3090,14 @@ name, so these are decided here:
 - `is_moving` is a step of more than a thousandth of a block, in any direction, between the last
   two times the level had the entity remember where it stood (`Travelled.mcaddon$lastStep`). Inside
   a tick that is the tick before, and a teleported entity moves as a walking one does.
+- The filters `speed`, `horizontal_speed` and `vertical_speed` are that same last step, times twenty
+  ticks a second: its length, its length across the ground, and its height with its sign. Mojang
+  says only "in meters per second".
 - `is_sitting` is the sitting pose, a tamed animal's sitting flag, or a fox's or a panda's.
   `is_sleeping` is lying in a bed or the sleeping pose a nap or a pet's rest puts the entity in.
+- `q.is_laying` ("laying on a block", behind Bedrock's gametest experiment) is lying on the block
+  Java keeps as the sleeper's position (`LivingEntity.isSleeping`), which a client is sent too.
+  `q.is_laying_down` is the sleeping pose alone.
 - `has_target` is the mob's target on a server. Java sends a client none, so `AddonEntity` publishes
   `has_target` as it changes and as its groups settle, and a client reads that.
 - The world tags `overworld`, `nether` and `the_end` ask Java's `is_overworld`, `is_nether` and
@@ -4193,6 +4203,21 @@ the component. Both become Java block tags in the converted data pack, a bare na
 `minecraft:`, so a descriptor's `q.any_tag`, the block tag queries and a filter ask Java's tag.
 `PackGameTests.aBlocksTagComponentsAreItsTags` reads `tp:pillar`'s two back.
 
+## Vibrations, enchanting, climbing and neighbour changes
+
+`minecraft:vibration_properties`, `minecraft:enchantment_power_transmitter` and
+`minecraft:climbable` `can_climb` add the block to the Java tag that decides the same thing
+(`occludes_vibration_signals`, `dampens_vibrations`, `enchantment_power_transmitter`, `climbable`),
+written with its other tags. Java holds a sneaking player on every climbable block but scaffolding;
+`ClimbHoldMixin` lets a player slide down a pack's block unless its `minecraft:climbable` sets
+`can_hold_position_while_sneaking`, which Mojang defaults to false. `minecraft:neighbor_change`
+runs a custom component's `onNeighborChanged` from `AddonBlock.updateShape`, the call Java makes on
+a block when the state of the neighbour on one side changes, for the sides `neighbor_directions`
+names (`all`, the default, is every side). Mojang does not say whether a neighbour update that
+changes no state counts; here it does not. `minecraft:jukebox_playlist_source` is
+`AddonBlocks.BEDROCK_ONLY`: Java's jukebox plays one disc. `tp:rime` carries all five and
+`BlockComponentGameTests` reads them back.
+
 ## Recipe unlock context, priority and symmetry
 
 Mojang's recipes write four unlock contexts: `AlwaysUnlocked`, `PlayerInWater`, `PlayerHasManyItems`
@@ -4414,8 +4439,8 @@ named under the answers of `/mcaddon entities`. A changed entry applies whole.
   fingerprints after it, written by `python3 tools/mojang/fingerprints.py`. Mojang's files are not
   committed, only the hashes. The script clones `bedrock-samples` with no blobs into
   `scratchpad/bedrock/bedrock-samples-history` and fetches only the files it reads (`--history`
-  points it at another clone). Run it again when Mojang publishes a version. 428 ids, 878
-  fingerprints as of 1.26.50.
+  points it at another clone). Run it again when Mojang publishes a version. 428 ids, 879
+  fingerprints as of 1.26.70.
 - **A fingerprint** is the first 16 hex digits of the SHA-256 of the value's canonical form: keys
   sorted, numbers as the shortest plain decimal (`1.0` is `1`, `-0` is `0`), strings quoted with
   only `\` and `"` escaped. `MojangCopy.canonical` and the script's `canonical` must agree;
@@ -4933,8 +4958,8 @@ worst fact, and the sentence names that fact alone:
   A command that did not parse is a note too, since each line runs on its own and the rest of its
   function still runs.
 - **Works.** with nothing counted. A pack whose `min_engine_version` is newer than
-  `PackManifest.KNOWN_ENGINE` (1.26.50, the newest bedrock-samples this mod follows; a hotfix such
-  as 1.26.51 is not newer) adds a problem line and turns a green "Works." yellow, never worse.
+  `PackManifest.KNOWN_ENGINE` (1.26.70, the newest bedrock-samples this mod follows; a hotfix such
+  as 1.26.71 is not newer) adds a problem line and turns a green "Works." yellow, never worse.
 
 A script's facts reach `ScriptCoverage` from `ScriptHost.load` (`didNotStart`), from `enter`'s catch
 and from `ScriptBridge.reportError` (`failed`). An error is held against the pack whose folder the
@@ -6509,3 +6534,37 @@ publishes nothing:
   was in sight. A goal that ends clears the target, as Java's `TargetGoal.stop` does.
 - `defend_village_target` `persist_time` keeps the attack up that many seconds after the target
   left `within_radius` or was forgotten.
+
+## Tinker: components Mojang added in 1.26
+
+`tp:tinker` carries one group per component and `TinkerGameTests` reads each back. Mojang publishes
+one line for each of these, so these are decided here:
+
+- `minecraft:memory_behavior.melee_attack` (`MemoryMeleeGoal`) states only a priority and the
+  controls. It hits the entity's target once it stands in reach and never walks towards it, leaving
+  the walk to the goals that move the entity. The blow is `minecraft:behavior.melee_attack` with
+  every field at its default: twice the attacker's width, one blow a second, a target in sight
+  within 45 degrees either side of the head. Its controls are `control_flags`, none by default.
+- `minecraft:can_stand_on_brittle_ice` answers `BrittleIceBlock.shouldEntityIncreaseCracking`
+  (`BrittleIceBlockMixin`), which Java otherwise answers from the `does_not_break_brittle_ice`
+  entity type tag. Java has brittle ice from 26.4; below it the component does nothing.
+- `minecraft:entity_rotation_always_follows_head` sets the yaw to the head's at the end of
+  `AddonEntity.aiStep`, after the look control and the `max_turn` limit, so it overrides both. The
+  body is left to Java and to `minecraft:body_rotation_always_follows_head`.
+- `minecraft:spherical_look_control` is `SphericalLookControl`, installed while the live set
+  carries it, Java's own control coming back when it goes. The two speeds a look behaviour gives
+  Java's `setLookAt` are its yaw and pitch speeds, in degrees a tick, and the turn is their average
+  along the great circle from the way the head faces to the eyes' line to the point. The breathing
+  point `reference_distance` measures from is the eyes. A pitch outside `pitch_limits` is cut to
+  them while a look runs; with no look the head keeps its direction, where Java's control drops the
+  pitch to level every tick.
+- `minecraft:time_marker_sensor` (`TimeMarkerSensor`) names a clock and a marker as Java names its
+  world clocks and the time markers its timelines declare, a bare name being in `minecraft:`.
+  Bedrock's command metadata lists only the clock `minecraft:overworld` and publishes no marker
+  names, so `minecraft:day`, `noon`, `night`, `midnight` and the rest are Java's. A marker fires when
+  `ClockTimeMarker.getRepetitionCount` of the clock's ticks goes up, asked every tick so none is
+  missed between sensor passes: ticking past it and a clock set forward over it both fire it, once
+  however many it passed, and a clock set back fires nothing. The count is taken first when the
+  entity starts carrying the trigger, so a marker passed while it was unloaded fires nothing. A
+  clock or marker the world lacks fires nothing and is named among the pack's answers. The test
+  runs in `mcaddon:gametest/time_marker`, a batch of its own, since it moves the overworld's clock.
