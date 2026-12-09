@@ -212,7 +212,8 @@ public final class BlockScriptGameTests {
         tame.addTag("tp_tame_wolf");
         wild.addTag("tp_wild_wolf");
         //? if >=26 {
-        EntityType<?> horse = BuiltInRegistries.ENTITY_TYPE.getOptional(Platform.id("minecraft", "horse")).orElseThrow();
+        EntityType<?> horse =
+            BuiltInRegistries.ENTITY_TYPE.getOptional(Platform.id("minecraft", "horse")).orElseThrow();
         net.minecraft.world.entity.animal.equine.AbstractHorse ridden =
             (net.minecraft.world.entity.animal.equine.AbstractHorse) helper.spawn(horse, TOTEM.west());
         ridden.tameWithName(player);
