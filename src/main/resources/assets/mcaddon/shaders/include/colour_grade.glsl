@@ -22,10 +22,6 @@ vec3 band(vec4 shadows, vec4 midtones, vec4 highlights, float luminance, float a
     return midtones.xyz;
 }
 
-vec3 encode(vec3 value) {
-    return mix(pow(abs(value), vec3(1.0 / 2.4)) * 1.055 - 0.055, value * 12.92, lessThanEqual(value, vec3(0.0031308)));
-}
-
 float hable(float value) {
     return (value * (value * 0.15 + 0.05) + 0.004) / (value * (value * 0.15 + 0.5) + 0.06) - 0.06666666;
 }
@@ -54,7 +50,7 @@ vec3 toneMap(vec3 colour, int mapper, float whiteSquared) {
 void main() {
     vec4 frame = texture(InSampler, texCoord);
     int mapper = int(ToneMapping.x);
-    vec3 linear = decode(frame.rgb);
+    vec3 linear = decodeSrgb(frame.rgb);
     float average = Misc.w;
     if (mapper >= 0) {
         float adapted = decodeAverage(texelFetch(AverageSampler, ivec2(0), 0));
@@ -78,9 +74,9 @@ void main() {
         float exposure = 0.18 / average * ToneMapping.w;
         float white = exposure * max(ToneMapping.z, ToneMapping.y);
         colour = toneMap(colour * exposure, mapper, white * white)
-            * beyondGeneric(decode(frame.rgb), Curve, Exposure.x);
+            * beyondGeneric(decodeSrgb(frame.rgb), Curve, Exposure.x);
     }
 
     vec3 gamma = band(Gamma[0], Gamma[1], Gamma[2], dot(colour, LUMA), 0.18);
-    fragColor = vec4(clamp(pow(encode(colour), 2.2 / gamma), 0.0, 1.0), frame.a);
+    fragColor = vec4(clamp(pow(encodeSrgb(colour), 2.2 / gamma), 0.0, 1.0), frame.a);
 }

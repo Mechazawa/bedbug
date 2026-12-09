@@ -1,5 +1,7 @@
 package at.ioexception.mcaddon.bedrock.water;
 
+import at.ioexception.mcaddon.bedrock.Srgb;
+import at.ioexception.mcaddon.bedrock.fog.Volumetric;
 import java.nio.ByteBuffer;
 
 /**
@@ -33,8 +35,7 @@ public record WaterFrame(float[] extinction, float[] albedo, float volumeExtinct
          */
         public float[] source(float[] ray, float visibility, float[] ambient) {
             float cosine = ray[0] * toward[0] + ray[1] * toward[1] + ray[2] * toward[2];
-            float denominator = 1 + g * g - 2 * g * cosine;
-            float phase = (float) ((1 - g * g) / (4 * Math.PI * denominator * Math.sqrt(denominator)));
+            float phase = Volumetric.henyeyGreenstein(g, cosine);
             float[] source = new float[3];
             for (int channel = 0; channel < 3; channel++) {
                 source[channel] = radiance[channel] * phase * visibility + ambient[channel];
@@ -52,9 +53,9 @@ public record WaterFrame(float[] extinction, float[] albedo, float volumeExtinct
         float haze = 1 - (float) Math.exp(-volumeExtinction * travelled);
         float[] seen = new float[3];
         for (int channel = 0; channel < 3; channel++) {
-            float linear = decode(colour[channel]) * (float) Math.exp(-extinction[channel] * travelled)
+            float linear = Srgb.decode(colour[channel]) * (float) Math.exp(-extinction[channel] * travelled)
                 + albedo[channel] * source[channel] * haze;
-            seen[channel] = Math.clamp(encode(linear), 0f, 1f);
+            seen[channel] = Math.clamp(Srgb.encode(linear), 0f, 1f);
         }
         return seen;
     }
@@ -71,13 +72,5 @@ public record WaterFrame(float[] extinction, float[] albedo, float volumeExtinct
         buffer.putFloat(light.toward[0]).putFloat(light.toward[1]).putFloat(light.toward[2]).putFloat(0);
         buffer.putFloat(light.radiance[0]).putFloat(light.radiance[1]).putFloat(light.radiance[2]).putFloat(0);
         return buffer;
-    }
-
-    static float decode(float value) {
-        return value <= 0.04045f ? value / 12.92f : (float) Math.pow((value + 0.055) / 1.055, 2.4);
-    }
-
-    static float encode(float value) {
-        return value <= 0.0031308f ? value * 12.92f : (float) (Math.pow(Math.abs(value), 1 / 2.4) * 1.055 - 0.055);
     }
 }

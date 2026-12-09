@@ -20,5 +20,5 @@ layout(std140) uniform ColourGrade {
 
 // Only a grade with a tone mapper reads the frame as scene light.
 vec3 sceneLight(vec3 frame) {
-    return genericUncurve(decode(frame), Curve, Exposure.x) / Exposure.y;
+    return genericUncurve(decodeSrgb(frame), Curve, Exposure.x) / Exposure.y;
 }

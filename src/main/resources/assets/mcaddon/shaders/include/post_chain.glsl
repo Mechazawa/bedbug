@@ -2,11 +2,7 @@
 // curve x: contrast, y: scale, z: offset, w: crosstalk, and a cross saturation (ToneMapper.GENERIC
 // and ToneMapper.unmapGeneric are the same arithmetic and document it), and the adapted average
 // exposure.glsl hands colour_grade.glsl: its log2 over a span of 32 stops in sixteen bits, the high
-// byte in red and the low byte in green of an eight bit texel.
-
-vec3 decode(vec3 value) {
-    return mix(pow((value + 0.055) / 1.055, vec3(2.4)), value / 12.92, lessThanEqual(value, vec3(0.04045)));
-}
+// byte in red and the low byte in green of an eight bit texel. Needs transfer.glsl.
 
 const float AVERAGE_LOW = -16.0;
 const float AVERAGE_SPAN = 32.0;

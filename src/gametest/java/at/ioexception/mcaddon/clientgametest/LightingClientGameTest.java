@@ -1,5 +1,6 @@
 package at.ioexception.mcaddon.clientgametest;
 
+import at.ioexception.mcaddon.bedrock.Srgb;
 import at.ioexception.mcaddon.client.render.PackTextures;
 import at.ioexception.mcaddon.clientgametest.mixin.EndFlashAccessor;
 import at.ioexception.mcaddon.clientgametest.mixin.LightmapExtractorAccessor;
@@ -78,10 +79,12 @@ public final class LightingClientGameTest implements FabricClientGameTest {
             return new int[] {PackTextures.colourAt(texture(tp.texturePaths().get(LAMP)), 8, 8),
                 PackTextures.colourAt(texture(glow), 8, 8)};
         });
-        double[] plain = {linear(texels[0] >> 16 & 0xFF), linear(texels[0] >> 8 & 0xFF), linear(texels[0] & 0xFF)};
+        double[] plain = {Srgb.decode((texels[0] >> 16 & 0xFF) / 255f), Srgb.decode((texels[0] >> 8 & 0xFF) / 255f),
+            Srgb.decode((texels[0] & 0xFF) / 255f)};
         double grey = 0.2126 * plain[0] + 0.7152 * plain[1] + 0.0722 * plain[2];
         for (int channel = 0; channel < 3; channel++) {
-            int wanted = srgb(plain[channel] + (grey - plain[channel]) * DESATURATION);
+            float desaturated = (float) (plain[channel] + (grey - plain[channel]) * DESATURATION);
+            int wanted = Math.round(Srgb.encode(desaturated) * 255);
             int found = texels[1] >> (16 - channel * 8) & 0xFF;
             int index = channel;
             Assert.that(Math.abs(found - wanted) <= CHANNEL_TOLERANCE, () -> "channel " + index
@@ -95,15 +98,7 @@ public final class LightingClientGameTest implements FabricClientGameTest {
         return Platform.id(converted.substring(0, colon), "textures/" + converted.substring(colon + 1) + ".png");
     }
 
-    private static double linear(int channel) {
-        double value = channel / 255.0;
-        return value <= 0.04045 ? value / 12.92 : Math.pow((value + 0.055) / 1.055, 2.4);
-    }
 
-    private static int srgb(double linear) {
-        double encoded = linear <= 0.0031308 ? linear * 12.92 : 1.055 * Math.pow(linear, 1 / 2.4) - 0.055;
-        return (int) Math.round(encoded * 255);
-    }
 
     /**
      * The sky light factor and colour the game states at the camera, what Java's own flash raises

@@ -1,6 +1,6 @@
 // Bedrock's volumetric air, over a frame Java has finished: Volumetric.Volume.shade is the same
 // arithmetic and documents it. The shader including this declares texCoord and fragColor and includes
-// surface.glsl first.
+// transfer.glsl, volume.glsl and view_ray.glsl first.
 
 uniform sampler2D InSampler;
 uniform sampler2D DepthSampler;
@@ -21,16 +21,6 @@ layout(std140) uniform VolumetricFog {
     vec4 Ambient;
 };
 
-const float PI = 3.14159265;
-// Volumetric.Volume.REACH
-const float REACH = 0.025 + (250.0 - 0.025) * (exp(4.0 * 95.5 / 96.0) - 1.0) / (exp(4.0) - 1.0);
-
-float share(float height) {
-    if (Density.w > 0.5) return 1.0;
-    if (Density.y == Density.z) return height <= Density.y ? 1.0 : 0.0;
-    return clamp((Density.y - height) / (Density.y - Density.z), 0.0, 1.0);
-}
-
 float rampIntegral(float at, float zero, float full) {
     if (zero == full) return min(at, zero);
     float sign = 1.0;
@@ -49,16 +39,10 @@ float rampIntegral(float at, float zero, float full) {
 
 float along(float from, float to, float length) {
     float rise = to - from;
-    if (Density.w > 0.5 || abs(rise) < 1e-4) return Density.x * share((from + to) / 2.0) * length;
+    if (Density.w > 0.5 || abs(rise) < 1e-4) return Density.x * airShare(Density, (from + to) / 2.0) * length;
     float zero = Density.y - from;
     float full = Density.z - from;
     return Density.x * (rampIntegral(rise, zero, full) - rampIntegral(0.0, zero, full)) / rise * length;
-}
-
-float phase(float cosine) {
-    float g = AlbedoAndPhase.w;
-    float denominator = 1.0 + g * g - 2.0 * g * cosine;
-    return (1.0 - g * g) / (4.0 * PI * denominator * sqrt(denominator));
 }
 
 void main() {
@@ -69,18 +53,20 @@ void main() {
         return;
     }
 
-    float clipDepth = DepthAndEye.y > 0.5 ? depth : depth * 2.0 - 1.0;
-    vec4 view = InverseProjection * vec4(texCoord * 2.0 - 1.0, clipDepth, 1.0);
+    vec4 view = viewAt(InverseProjection, DepthAndEye.y > 0.5, texCoord, depth);
     vec3 position = view.xyz / view.w;
     float distance = length(position);
     vec3 direction = (InverseViewRotation * vec4(position / distance, 0.0)).xyz;
     float eye = DepthAndEye.z;
-    float reach = -position.z > REACH ? distance * REACH / -position.z : distance;
+    // Volumetric.Volume.REACH: a pixel past the centre of the last slice sees the air to there.
+    float volumeReach = airSliceDepth(95.5 / 96.0);
+    float reach = -position.z > volumeReach ? distance * volumeReach / -position.z : distance;
 
     float transmittance = exp(-Extinction.x * along(eye, eye + direction.y * reach, reach));
-    vec3 scattered = (Directional.rgb * phase(dot(direction, TowardLight.xyz)) + Ambient.rgb)
+    vec3 scattered = (Directional.rgb * henyeyGreenstein(AlbedoAndPhase.w, dot(direction, TowardLight.xyz))
+        + Ambient.rgb)
         * AlbedoAndPhase.rgb * (1.0 - transmittance);
     // In linear light, as Bedrock's volume is integrated before its tone mapper, so the light a dark
     // place scatters shows as much as it does in Bedrock's frame.
-    fragColor = vec4(surface_encoded(surface_linear(colour.rgb) * transmittance + scattered), colour.a);
+    fragColor = vec4(encodeGamma(decodeGamma(colour.rgb) * transmittance + scattered), colour.a);
 }

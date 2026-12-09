@@ -1,6 +1,6 @@
 // What the camera sees through the water it is in. The shader including this declares texCoord and
-// fragColor first, in the form its version of the game compiles, and includes water_optics.glsl and
-// water_light.glsl.
+// fragColor first, in the form its version of the game compiles, and includes transfer.glsl, volume.glsl,
+// view_ray.glsl and water_light.glsl.
 
 uniform sampler2D InSampler;
 uniform sampler2D DepthSampler;
@@ -24,14 +24,9 @@ layout(std140) uniform WaterMedium {
     vec4 Camera;
 };
 
-vec4 viewAt(vec2 coordinate, float depth) {
-    float clip = Depth.x > 0.5 ? depth : depth * 2.0 - 1.0;
-    return InverseProjection * vec4(coordinate * 2.0 - 1.0, clip, 1.0);
-}
-
 // The distance from the eye to the surface a pixel shows, at most the reach.
 float travelled(vec2 coordinate) {
-    vec4 view = viewAt(coordinate, texture(DepthSampler, coordinate).r);
+    vec4 view = viewAt(InverseProjection, Depth.x > 0.5, coordinate, texture(DepthSampler, coordinate).r);
     if (abs(view.w) < 1e-6) return Extinction.w;
     float distance = length(view.xyz / view.w);
     if (isnan(distance) || isinf(distance)) return Extinction.w;
@@ -41,11 +36,11 @@ float travelled(vec2 coordinate) {
 void main() {
     vec4 frame = texture(InSampler, texCoord);
     float distance = travelled(texCoord);
-    vec4 near = viewAt(texCoord, 0.5);
+    vec4 near = viewAt(InverseProjection, Depth.x > 0.5, texCoord, 0.5);
     vec3 direction = normalize((InverseViewRotation * vec4(near.xyz / near.w, 0.0)).xyz);
     vec2 here = waterLightLevels(LightSampler, Camera.xyz, vec2(1.0, 0.0));
     vec3 scattered = waterInScatter(LightSampler, LightmapSampler, Camera.xyz, vec3(0.0), direction, distance,
         Albedo.rgb, Albedo.w, Depth.y, Toward.xyz, Sun.rgb, waterJitter(gl_FragCoord.xy), here);
-    vec3 seen = decode(frame.rgb) * exp(-Extinction.rgb * distance) + scattered;
-    fragColor = vec4(clamp(encode(seen), 0.0, 1.0), frame.a);
+    vec3 seen = decodeSrgb(frame.rgb) * exp(-Extinction.rgb * distance) + scattered;
+    fragColor = vec4(clamp(encodeSrgb(seen), 0.0, 1.0), frame.a);
 }

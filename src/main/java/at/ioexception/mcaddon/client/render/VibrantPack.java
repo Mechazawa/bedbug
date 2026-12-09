@@ -44,8 +44,8 @@ public final class VibrantPack {
     public static final int SLOTS = 64;
 
     private static final boolean IRIS = FabricLoader.getInstance().isModLoaded("iris");
-    private static final List<String> SHARED = List.of("surface.glsl", "sky_reflection.glsl", "water_biomes.glsl",
-        "water_light.glsl");
+    private static final List<String> SHARED = List.of("transfer.glsl", "volume.glsl", "view_ray.glsl",
+        "surface.glsl", "sky_reflection.glsl", "water_biomes.glsl", "water_light.glsl");
 
     private static Path causticsShown;
     private static int causticsFrames;

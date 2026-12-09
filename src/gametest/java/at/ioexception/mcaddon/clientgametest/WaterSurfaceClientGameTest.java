@@ -1,5 +1,6 @@
 package at.ioexception.mcaddon.clientgametest;
 
+import at.ioexception.mcaddon.bedrock.Srgb;
 import at.ioexception.mcaddon.bedrock.water.WaterFrame;
 import at.ioexception.mcaddon.client.render.VibrantVisuals;
 import at.ioexception.mcaddon.client.render.WaterMedia;
@@ -152,7 +153,7 @@ public final class WaterSurfaceClientGameTest implements FabricClientGameTest {
                     //? if >=26.3 {
                     /*float wet = java[channel] + (under[channel] - dry[channel]) * through;
                     *///?} else {
-                    float wet = encode(decode(under[channel]) * transmitted);
+                    float wet = Srgb.encode(Srgb.decode(under[channel]) * transmitted);
                     //?}
                     expected = expected << 8 | Math.round(Math.clamp(wet, 0f, 1f) * 255);
                 }
@@ -227,13 +228,7 @@ public final class WaterSurfaceClientGameTest implements FabricClientGameTest {
         return 0.98f - 0.98f * (float) Math.pow(1 + ray.y, 5);
     }
 
-    private static float decode(float value) {
-        return value <= 0.04045f ? value / 12.92f : (float) Math.pow((value + 0.055) / 1.055, 2.4);
-    }
 
-    private static float encode(float value) {
-        return value <= 0.0031308f ? value * 12.92f : (float) (Math.pow(value, 1 / 2.4) * 1.055 - 0.055);
-    }
 
     /** Lays the floor in `block` and reads the floor's pixel in each view once the client has drawn it. */
     private static int[] floor(ClientGameTestContext context, TestSingleplayerContext world, String block) {

@@ -292,7 +292,7 @@ public record AtmosphereDefinition(String identifier, Keyframes zenithColour,
     public static float[] displayed(float[] light, float exposure) {
         float[] mapped = ToneMapper.GENERIC.map(new float[] {Math.max(light[0], 0) * exposure,
             Math.max(light[1], 0) * exposure, Math.max(light[2], 0) * exposure}, 1);
-        return new float[] {encoded(mapped[0]), encoded(mapped[1]), encoded(mapped[2])};
+        return new float[] {Srgb.encode(mapped[0]), Srgb.encode(mapped[1]), Srgb.encode(mapped[2])};
     }
 
     /** The eight numbers of the model at one moment, in the order of {@link #DEFAULTS}. */
@@ -330,20 +330,12 @@ public record AtmosphereDefinition(String identifier, Keyframes zenithColour,
 
     private static float[] linear(Keyframes colour, int ticks) {
         List<Float> channels = colour.at(ticks);
-        return new float[] {decoded(channels.get(0) / 255f), decoded(channels.get(1) / 255f),
-            decoded(channels.get(2) / 255f)};
+        return new float[] {Srgb.decode(channels.get(0) / 255f), Srgb.decode(channels.get(1) / 255f),
+            Srgb.decode(channels.get(2) / 255f)};
     }
 
     static float luminance(float[] light) {
         return 0.2126f * light[0] + 0.7152f * light[1] + 0.0722f * light[2];
     }
 
-    /** An sRGB channel from 0 to 1 as linear light. */
-    public static float decoded(float channel) {
-        return channel <= 0.04045f ? channel / 12.92f : (float) Math.pow((channel + 0.055f) / 1.055f, 2.4);
-    }
-
-    static float encoded(float linear) {
-        return linear <= 0.0031308f ? linear * 12.92f : 1.055f * (float) Math.pow(linear, 1 / 2.4) - 0.055f;
-    }
 }

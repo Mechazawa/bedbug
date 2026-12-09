@@ -1,5 +1,7 @@
 package at.ioexception.mcaddon.bedrock.grading;
 
+import at.ioexception.mcaddon.bedrock.Srgb;
+
 /**
  * The surroundings Bedrock's local exposure reads round a pixel: the bilateral grid of the frame's log
  * luminance (`BuildBilateralGrid`, `FilterBilateralGrid`) mixed with its Gaussian blur
@@ -178,7 +180,7 @@ public final class LocalExposure {
             float stored = (channel(left, top, shift) * (1 - across) + channel(left + 1, top, shift) * across)
                 * (1 - down) + (channel(left, top + 1, shift) * (1 - across) + channel(left + 1, top + 1, shift)
                 * across) * down;
-            shown[channel] = stored <= 0.04045f ? stored / 12.92f : (float) Math.pow((stored + 0.055f) / 1.055f, 2.4);
+            shown[channel] = Srgb.decode(stored);
         }
         return AutoExposure.luminance(AutoExposure.scene(shown));
     }

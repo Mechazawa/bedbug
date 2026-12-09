@@ -1,5 +1,6 @@
 package at.ioexception.mcaddon.clientgametest;
 
+import at.ioexception.mcaddon.bedrock.Srgb;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.state.LightmapRenderState;
 
@@ -42,9 +43,7 @@ final class JavaLightmap {
         float[] texel = at(client, sky, block);
         float[] ambient = new float[3];
         for (int channel = 0; channel < 3; channel++) {
-            float value = texel[channel];
-            float linear = value <= 0.04045f ? value / 12.92f : (float) Math.pow((value + 0.055) / 1.055, 2.4);
-            ambient[channel] = linear / (float) (4 * Math.PI);
+            ambient[channel] = Srgb.decode(texel[channel]) / (float) (4 * Math.PI);
         }
         return ambient;
     }

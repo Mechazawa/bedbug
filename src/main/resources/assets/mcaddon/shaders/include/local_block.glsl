@@ -15,5 +15,5 @@ layout(std140) uniform LocalExposure {
 
 // The scene light of the frame at `place`, as AutoExposure.scene reads a pixel.
 vec3 sceneAt(vec2 place) {
-    return genericUncurve(decode(texture(InSampler, place).rgb), Curve, Frame.x) / Frame.y;
+    return genericUncurve(decodeSrgb(texture(InSampler, place).rgb), Curve, Frame.x) / Frame.y;
 }

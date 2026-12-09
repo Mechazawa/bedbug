@@ -29,7 +29,7 @@ void main() {
 
     for (int y = 0; y < DOWN; y++) {
         for (int x = 0; x < ACROSS; x++) {
-            vec3 shown = decode(texture(InSampler, (vec2(x, y) + 0.5) / vec2(ACROSS, DOWN)).rgb);
+            vec3 shown = decodeSrgb(texture(InSampler, (vec2(x, y) + 0.5) / vec2(ACROSS, DOWN)).rgb);
             float luminance = dot(genericUncurve(shown, Curve, Frame.x) / Frame.y, LUMA);
             int bin = 0;
             if (luminance >= DARKEST) {

@@ -1,6 +1,7 @@
 package at.ioexception.mcaddon.client.render;
 
 import at.ioexception.mcaddon.bedrock.ClientBiomeDefinition;
+import at.ioexception.mcaddon.bedrock.Srgb;
 import at.ioexception.mcaddon.bedrock.water.WaterFrame;
 import at.ioexception.mcaddon.bedrock.water.WaterOptics;
 import at.ioexception.mcaddon.bedrock.water.WaterSettings;
@@ -225,12 +226,8 @@ public final class WaterMedia {
         if (body == null && volume == null) return null;
         body = body == null ? new Body(WaterOptics.of(volume), 0, WaterSettings.Waves.DEFAULT) : body.with(volume);
         int colour = biome.value().getWaterColor();
-        return body.optics().dyed(new float[] {linear(colour >> 16), linear(colour >> 8), linear(colour)},
+        return body.optics().dyed(new float[] {Srgb.decode((colour >> 16 & 0xFF) / 255f),
+            Srgb.decode((colour >> 8 & 0xFF) / 255f), Srgb.decode((colour & 0xFF) / 255f)},
             body.contribution());
-    }
-
-    private static float linear(int channel) {
-        float value = (channel & 0xFF) / 255f;
-        return value <= 0.04045f ? value / 12.92f : (float) Math.pow((value + 0.055) / 1.055, 2.4);
     }
 }

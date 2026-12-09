@@ -1,6 +1,7 @@
 // Bedrock's deferred shading sky term in the direction of each pixel: AtmosphereDefinition.Sky.scatter
 // and AtmosphereDefinition.displayed are the same arithmetic and document it. The shader including
-// this declares texCoord and fragColor and includes post_chain.glsl first.
+// this declares texCoord and fragColor and includes transfer.glsl, view_ray.glsl and post_chain.glsl
+// first.
 
 layout(std140) uniform SkyScattering {
     mat4 InverseProjection;
@@ -39,14 +40,8 @@ float lobe(float cosine) {
     return glare * 0.0361 / (spread * sqrt(spread));
 }
 
-vec3 encoded(vec3 linear) {
-    vec3 low = linear * 12.92;
-    vec3 high = 1.055 * pow(linear, vec3(1.0 / 2.4)) - 0.055;
-    return mix(high, low, vec3(lessThanEqual(linear, vec3(0.0031308))));
-}
-
 void main() {
-    vec4 view = InverseProjection * vec4(texCoord * 2.0 - 1.0, 0.5, 1.0);
+    vec4 view = viewAt(InverseProjection, true, texCoord, 0.5);
     vec3 direction = normalize((InverseViewRotation * vec4(view.xyz / view.w, 0.0)).xyz);
 
     float rayleighHeight = 1.0 - blend(Stops.x - Stops.w, Stops.y, direction.y);
@@ -63,5 +58,5 @@ void main() {
         + MoonColour.rgb * lobe(moonCosine) * MoonDirection.w * Terms.z);
 
     vec3 light = max(rayleigh + mie, vec3(0.0)) * Zenith.w;
-    fragColor = vec4(encoded(genericCurve(light, Curve, CurveSaturation.x)), Horizon.w);
+    fragColor = vec4(encodeSrgb(genericCurve(light, Curve, CurveSaturation.x)), Horizon.w);
 }

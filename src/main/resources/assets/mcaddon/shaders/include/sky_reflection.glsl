@@ -1,6 +1,7 @@
 // What a surface reflects of Java's sky and of the sun, as Bedrock's image based lighting and its
 // water surface work it out (DeferredIndirectSpecular, SpecularConvolution and DeferredWater). The
 // water surface pass draws with it and the Bedbug Vibrant shader pack carries a copy of this file.
+// Needs transfer.glsl.
 
 const float REFLECT_PI = 3.14159265;
 const int ENVIRONMENT_SAMPLES = 16;
@@ -8,10 +9,6 @@ const int ENVIRONMENT_SAMPLES = 16;
 // Java's own water has no texture set; its roughness is the one Mojang's `water_still` set mostly
 // holds, 48 in 255.
 const float WATER_ROUGHNESS = 0.19;
-
-vec3 reflectToLinear(vec3 encoded) {
-    return pow(max(encoded, vec3(0.0)), vec3(2.2));
-}
 
 // How much of the sky a surface reflects by its sky light from 0 to 1, as Bedrock weighs its sky
 // probe: whole at sky light 15, nothing at 12 and below, the cube of the way between, times its
@@ -26,7 +23,7 @@ float skyReflectionWeight(float skyLevel) {
 // below the horizon. It holds no sun, moon, stars or clouds. The colours are sRGB, the answer linear.
 vec3 skyProbe(vec3 direction, vec3 sky, vec3 fog, float reach) {
     float fogged = direction.y > 0.0 ? clamp(16.0 / (direction.y * reach), 0.0, 1.0) : 1.0;
-    return reflectToLinear(mix(sky, fog, fogged));
+    return decodeGamma(mix(sky, fog, fogged));
 }
 
 float radicalInverse(uint bits) {
