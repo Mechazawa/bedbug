@@ -2107,8 +2107,32 @@ water, whose numbers differ from Java's, a second and a half after the camera we
 
   The pictures and `means.md` (the mean colour of the whole frame and of its top, middle and low
   rows) land in `build/capture/<version>/`; `--against` writes `against.md` with each region's
-  change and marks a channel moving more than `--threshold` (12). A move is a question, not a
+  change and marks a channel moving more than `--threshold` (THRESHOLD). A move is a question, not a
   failure: read the picture. The run takes one `minecraft-client` slot and about twenty minutes.
+
+  **Two captures of one commit match within NOISE per channel in every region**, measured over
+  three captures in one world. The test holds still everything that moved between runs:
+
+  - **The world is saved.** Java does not place a world's features in the same order on every run,
+    so two worlds made from one seed differ in their trees. The first capture makes the world, stands
+    at every scene until the client holds each chunk in view, and keeps an untouched copy as `world/`
+    beside the pictures. `--against` takes that capture's world and `--world <dir>` names one, so a
+    release is compared in the world of the capture it is compared with.
+  - **The client is told its render distance** (`Options.broadcastOptions`). The server sends a
+    player the chunks of the distance the client last sent, and Fabric starts the client at 5, so
+    without it a scene saw five chunks whatever it asked for.
+  - **Nothing in the world moves.** Random ticks and every spawner are off, every entity the setup
+    did not summon is discarded before the clock stops, and `place` runs with the overworld's random
+    seeded from the command line, so a `place feature` grows the same tree.
+  - **Every clock is set.** Once the clock stops, the game time moves forward to a multiple of the
+    clouds' round, more than a round ahead: the clouds stand in one place, and a pack's water fog,
+    whose `transition_fog` counts game time from the moment the camera went under, has finished
+    clearing. A jump back once left a scene drawn in the fog's first, densest stage. The test mod's
+    `IrisTimerMixin` holds Iris's `frameTimeCounter` at 10 seconds (the shader pack's waves and
+    caustics), and Java's water vision is full (its water fog).
+  - **The exposure starts afresh.** `GradePass` adapts by wall clock time and starts its average
+    again after a pause of over a second, so the test thread waits 1.2 seconds, while the client draws
+    nothing, before the frame it photographs. Particles are minimal and cleared first.
 
 - **`tools/census/script.py`** says how much of the published script API this mod offers, which is
   the one measurement `/mcaddon scripts` cannot make. That report names what a *loaded pack* asked

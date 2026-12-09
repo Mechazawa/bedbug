@@ -457,7 +457,7 @@ project.afterEvaluate {
             project.delete(addons)
             File(work, "addons").copyRecursively(addons)
             val properties = mapOf("out" to "captureOut", "scenes" to "captureScenes", "only" to "captureOnly",
-                "seed" to "captureSeed")
+                "seed" to "captureSeed", "world" to "captureWorld")
                 .mapNotNull { (name, property) ->
                     project.findProperty(property)?.let { "-Dmcaddon.capture.$name=$it" }
                 }

@@ -26,6 +26,11 @@ more than `--threshold`. The Bedrock pictures are Minecraft Wiki files and are d
 into `scratchpad/capture-references/`, never committed; `--references <dir>` reads them from a
 directory instead.
 
+The pictures are taken in a saved world, because Java does not place a world's features in the same
+order on every run and two worlds made from one seed differ in their trees. The first capture makes
+it and keeps an untouched copy as `world/` beside the pictures; `--against` takes that capture's
+world and `--world <dir>` names one, so two captures of one commit match.
+
 It needs `scratchpad/bedrock/bedrock-samples` (`bash tools/census/fetch.sh`), Pillow, a display and
 Iris among the companion mods. The run takes one `minecraft-client` slot and about twenty minutes.
 """
@@ -223,6 +228,10 @@ def capture(arguments, out: Path) -> None:
     if not arguments.only:
         for old in out.glob("*.png"):
             old.unlink()
+    world = given_world(arguments)
+    if world:
+        shutil.copytree(world, work / "world")
+    shutil.rmtree(out / "world", ignore_errors=True)
     build_pack(work)
     build_mod(work)
     scene_file = work / "scenes.txt"
@@ -234,14 +243,27 @@ def capture(arguments, out: Path) -> None:
                f"-PclientSlots={arguments.client_slots}", "-PwithoutMods=terralith"]
     if arguments.only:
         command.append(f"-PcaptureOnly={arguments.only}")
+    if world:
+        command.append(f"-PcaptureWorld={work / 'world'}")
     print(f"capture: running {arguments.version}, Gradle output in {log}, game output in "
           f"versions/{arguments.version}/build/run/capture/output.log")
     with log.open("w") as written:
         result = subprocess.run(command, cwd=ROOT, env=display_environment(), stdout=written, stderr=subprocess.STDOUT)
+    if world:
+        shutil.copytree(work / "world", out / "world")
     if result.returncode != 0:
         reasons = [line for line in log.read_text().splitlines()
                    if "capture client failed" in line or "FAILURE" in line or "What went wrong" in line]
         sys.exit("capture: the run failed:\n" + "\n".join(reasons[:6]) + f"\nsee {log}")
+
+
+def given_world(arguments) -> Path | None:
+    """The saved world to take the pictures in: `--world`, else the one the `--against` capture kept."""
+    if arguments.world:
+        return Path(arguments.world)
+    if arguments.against and (Path(arguments.against) / "world" / "level.dat").exists():
+        return Path(arguments.against) / "world"
+    return None
 
 
 def references(arguments) -> Path | None:
@@ -324,6 +346,8 @@ def main() -> int:
     parser.add_argument("--references", help="a directory holding the Bedrock pictures by their wiki file name")
     parser.add_argument("--fetch-references", action="store_true", help="download the Bedrock pictures")
     parser.add_argument("--seed", default="12345", help="the world seed (default 12345)")
+    parser.add_argument("--world", help="a world an earlier capture kept (default: the --against capture's, "
+                        "else a new one, kept as world/ beside the pictures)")
     parser.add_argument("--client-slots", default="3", help="cpu-lock minecraft-client slots (default 3)")
     parser.add_argument("--measure-only", action="store_true", help="measure the pictures already there")
     arguments = parser.parse_args()
