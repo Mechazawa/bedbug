@@ -71,6 +71,28 @@ public final class EngineValues {
      */
     public static final float DEFAULT_EDGE = 1f;
 
+    /**
+     * Bedrock's local exposure (`LocalExposureParams`): how much of the distance between a pixel's
+     * surroundings and the frame's average is kept, how much of the pixel's own detail over its
+     * surroundings, and the share of the blurred log luminance in the surroundings, the rest being the
+     * bilateral grid's. No pack sets them. `local_exposure.glsl` holds the same numbers.
+     */
+    public static final float LOCAL_BASE_CONTRAST = 0.75f;
+    public static final float LOCAL_DETAIL = 1f;
+    public static final float LOCAL_GAUSSIAN_SHARE = 0.4f;
+    /** The log2 luminance the local exposure reads, `LuminanceRangeParams`. */
+    public static final float LOCAL_LOG_LOW = -10f;
+    public static final float LOCAL_LOG_HIGH = 20f;
+
+    /**
+     * The frame's pixels across a cell of the local exposure's bilateral grid: Bedrock divides its blur
+     * pyramid's second level, taken as a quarter of the frame, into cells of 32. The grid's 32 slices
+     * and its filter are in the passes beside `local_exposure.glsl`.
+     */
+    public static final int LOCAL_EXPOSURE_CELL = 4 * 32;
+    /** How many times smaller than the frame the blurred log luminance is: the blur pyramid's fourth level. */
+    public static final int LOCAL_EXPOSURE_BLUR_SCALE = 16;
+
     private EngineValues() {
     }
 }

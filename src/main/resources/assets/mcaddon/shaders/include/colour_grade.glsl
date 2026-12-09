@@ -1,28 +1,12 @@
 // Bedrock's ColorPostProcessing grade, exposure and tone mappers, over a frame Java has finished.
-// GradeUniforms.grade, AutoExposure and ToneMapper are the same arithmetic and document the block. The shader
-// including this declares texCoord and fragColor and includes post_chain.glsl first.
+// GradeUniforms.grade, AutoExposure and ToneMapper are the same arithmetic and document the block, and
+// local_exposure.glsl lays Bedrock's local exposure over the scene light first. The shader including
+// this declares texCoord and fragColor and includes post_chain.glsl, local_exposure.glsl,
+// grade_block.glsl and local_exposure_apply.glsl first.
 
 uniform sampler2D InSampler;
 // The adapted average exposure.glsl wrote, encoded as post_chain.glsl says.
 uniform sampler2D AverageSampler;
-
-layout(std140) uniform ColourGrade {
-    vec4 Contrast[3];
-    vec4 Saturation[3];
-    vec4 Gain[3];
-    vec4 Offset[3];
-    vec4 Gamma[3];
-    vec4 Temperature[3];
-    vec4 Misc;
-    // x: the tone mapper (-1 for none), y: the least white point, z: the white point, w: the exposure
-    // compensation
-    vec4 ToneMapping;
-    vec4 Curve;
-    // x: the curve's cross saturation, y: the reference exposure, z and w: the clamps on the average
-    vec4 Exposure;
-};
-
-const vec3 LUMA = vec3(0.2126, 0.7152, 0.0722);
 
 vec3 band(vec4 shadows, vec4 midtones, vec4 highlights, float luminance, float average) {
     float shadowsEdge = average * Misc.z;
@@ -73,8 +57,9 @@ void main() {
     vec3 linear = decode(frame.rgb);
     float average = Misc.w;
     if (mapper >= 0) {
-        linear = genericUncurve(linear, Curve, Exposure.x) / Exposure.y;
-        average = clamp(decodeAverage(texelFetch(AverageSampler, ivec2(0), 0)), Exposure.z, Exposure.w);
+        float adapted = decodeAverage(texelFetch(AverageSampler, ivec2(0), 0));
+        linear = locallyExposed(sceneLight(frame.rgb), texCoord, adapted);
+        average = clamp(adapted, Exposure.z, Exposure.w);
     }
     float luminance = dot(linear, LUMA);
 

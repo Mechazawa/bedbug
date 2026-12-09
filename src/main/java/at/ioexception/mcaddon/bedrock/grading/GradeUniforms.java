@@ -115,13 +115,31 @@ public final class GradeUniforms {
      * What the grading pass makes of one pixel of the finished frame, each channel from 0 to 1 as
      * the frame stores it.
      *
+     * A tone mapped grade first lays Bedrock's local exposure over the scene light: the pixel's log
+     * luminance moved to the average plus {@link EngineValues#LOCAL_BASE_CONTRAST} of its surroundings'
+     * distance from the average, plus {@link EngineValues#LOCAL_DETAIL} of its own distance from its
+     * surroundings. Surroundings at the average leave the pixel as it was.
+     *
      * @param average the frame's adapted average scene luminance, which only a tone mapped grade reads
+     * @param surroundings the scene luminance the local exposure reads round the pixel, its bilateral
+     *     grid and blurred log luminance mixed; only a tone mapped grade reads it
      */
-    public float[] grade(float red, float green, float blue, float average) {
+    public float[] grade(float red, float green, float blue, float average, float surroundings) {
         float[] shown = {decode(red), decode(green), decode(blue)};
         boolean mapped = toneMaps();
         float[] linear = mapped ? AutoExposure.scene(shown) : shown;
         if (mapped) {
+            double low = Math.pow(2, EngineValues.LOCAL_LOG_LOW);
+            double high = Math.pow(2, EngineValues.LOCAL_LOG_HIGH);
+            double own = Math.log(Math.clamp(luminance(linear), low, high)) / Math.log(2);
+            double base = Math.log(Math.clamp(surroundings, low, high)) / Math.log(2);
+            double centre = Math.log(Math.clamp(average, low, high)) / Math.log(2);
+            double exposed = centre + EngineValues.LOCAL_BASE_CONTRAST * (base - centre)
+                + EngineValues.LOCAL_DETAIL * (own - base);
+            float scale = (float) Math.pow(2, exposed - own);
+            for (int channel = 0; channel < 3; channel++) {
+                linear[channel] *= scale;
+            }
             average = AutoExposure.clamped(average);
         } else {
             average = value(MISC, 3);

@@ -86,7 +86,9 @@ void main() {
     // less the light Java's map holds where neither light reaches, so a place no light reaches is dark;
     // under Point Lights, where the lights themselves give what Java's block light gave, it is Bedrock's
     // ambient weight of that.
-    vec3 skyAmbient = fullSky * pow(min(floor(surface.w * 16.0) / 15.0, 1.0), 5.0) * SURFACE_AMBIENT;
+    // The level as the face's corners blend it, as Bedrock's G-buffer keeps the interpolated level.
+    float skyLevel = clamp((surface.w * 16.0 - 0.5) / 15.0, 0.0, 1.0);
+    vec3 skyAmbient = fullSky * pow(skyLevel, 5.0) * SURFACE_AMBIENT;
     vec3 ambientLight = max(skyAmbient + (block - noLight) * (points ? SURFACE_BLOCK_AMBIENT : 1.0),
         vec3(0.02 * SURFACE_DIRECT / SURFACE_SUN_LUX));
     float shade = pow(javaShade(mat3(gbufferModelViewInverse) * face), 2.2);

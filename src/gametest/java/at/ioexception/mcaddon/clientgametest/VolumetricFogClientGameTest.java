@@ -1,5 +1,6 @@
 package at.ioexception.mcaddon.clientgametest;
 
+import at.ioexception.mcaddon.bedrock.pbr.SurfaceLight;
 import at.ioexception.mcaddon.client.render.PlayerFog;
 import at.ioexception.mcaddon.client.render.VibrantVisuals;
 import at.ioexception.mcaddon.client.render.VolumetricFogPass;
@@ -19,8 +20,9 @@ import java.util.concurrent.atomic.AtomicInteger;
  * The player pushes `tp:haze`, whose only block is a volumetric one: air 0.2 dense up to height 100,
  * thinning to nothing at 200, scattering more red than blue. They look south at a wall of black
  * concrete 29.5 blocks off, level with their eyes at 121.62. The middle pixel with the option on has
- * to be the same pixel with it off, dimmed by that much air and lit by what it scatters, which is
- * what the pass and `Volumetric.Volume.shade` both have to get right. The same holds with Fabulous
+ * to be the same pixel with it off, dimmed by that much air and lit by what it scatters, added in
+ * linear light as Bedrock's volume is integrated before its tone mapper, which is what the pass and
+ * `Volumetric.Volume.shade` both have to get right. The same holds with Fabulous
  * graphics, which draw the translucent layers into targets of their own and compose them into the
  * main one before the pass runs. In the open at noon the air takes about the sky's own brightness from
  * all around, so dense air in daylight is pale.
@@ -76,15 +78,17 @@ public final class VolumetricFogClientGameTest implements FabricClientGameTest {
 
         Assert.near(frame.eyeHeight(), Stage.FLOOR + 1 + 1.62, 1e-3, "the eye height the pass reads");
         Vector3f horizon = context.computeOnClient(client -> Platform.fogColour(Platform.mainCamera(client), 1));
-        float sky = luminance(horizon);
+        float sky = luminance(SurfaceLight.linear(new Vector3f(horizon)));
         Assert.that(luminance(new Vector3f(frame.ambient())) >= sky / 2, () -> "under the noon sky the air takes "
             + frame.ambient() + " from all around, under half the brightness of the horizon " + horizon + ".");
-        Vector3f wanted = frame.shade(new Vector3f((off >> 16 & 0xFF) / 255f, (off >> 8 & 0xFF) / 255f,
-            (off & 0xFF) / 255f), new Vector3f(0, 0, 1), distance, distance);
+        Vector3f clear = SurfaceLight.linear(new Vector3f((off >> 16 & 0xFF) / 255f, (off >> 8 & 0xFF) / 255f,
+            (off & 0xFF) / 255f));
+        Vector3f wanted = frame.volume().shade(clear, frame.eyeHeight(), 0, distance, distance,
+            frame.towardLight().z(), frame.directional(), frame.ambient());
         int[] found = {on >> 16 & 0xFF, on >> 8 & 0xFF, on & 0xFF};
         float[] expected = {wanted.x, wanted.y, wanted.z};
         for (int channel = 0; channel < 3; channel++) {
-            int target = Math.round(Math.min(expected[channel], 1f) * 255);
+            int target = Math.round(SurfaceLight.encoded(expected[channel]) * 255);
             int channelIndex = channel;
             Assert.that(Math.abs(found[channel] - target) <= CHANNEL_TOLERANCE, () -> "with " + graphics
                 + " channel " + channelIndex + " of the wall " + distance + " blocks off through tp:haze is "

@@ -5,4 +5,5 @@ layout(location = 0) in vec2 texCoord;
 
 layout(location = 0) out vec4 fragColor;
 
+#include <mcaddon:surface.glsl>
 #include <mcaddon:volumetric_fog.glsl>

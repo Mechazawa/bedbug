@@ -2,6 +2,7 @@ package at.ioexception.mcaddon.clientgametest;
 
 import at.ioexception.mcaddon.bedrock.grading.AutoExposure;
 import at.ioexception.mcaddon.bedrock.grading.GradeUniforms;
+import at.ioexception.mcaddon.bedrock.grading.LocalExposure;
 import at.ioexception.mcaddon.client.render.ColourGrading;
 import at.ioexception.mcaddon.client.render.VibrantVisuals;
 import at.ioexception.mcaddon.platform.Platform;
@@ -21,7 +22,8 @@ import java.util.concurrent.atomic.AtomicReference;
  * fifth stands well under what `generic` makes of the middle grey. With the option on, and some
  * seconds for the average to adapt, the middle pixel has to be Java's pixel through the glade's grade
  * at the average auto exposure takes of Java's frame, and brighter than the same grade leaves it at a
- * daylight frame's exposure.
+ * daylight frame's exposure, the local exposure reading Java's frame round the pixel as Bedrock's
+ * does.
  */
 public final class AutoExposureClientGameTest implements FabricClientGameTest {
     private static final int PATIENCE = 100;
@@ -55,9 +57,9 @@ public final class AutoExposureClientGameTest implements FabricClientGameTest {
 
             GradeUniforms grade = context.computeOnClient(client -> ColourGrading.current());
             int exposed = pixel(grade.grade(red(java.centre()), green(java.centre()), blue(java.centre()),
-                java.average()));
+                java.average(), java.surroundings()));
             int daylight = pixel(grade.grade(red(java.centre()), green(java.centre()), blue(java.centre()),
-                AutoExposure.MAX_AVERAGE));
+                AutoExposure.MAX_AVERAGE, java.surroundings()));
             Assert.that(within(graded, exposed), () -> "the middle of the exposed room is "
                 + Integer.toHexString(graded) + " where the grade at the frame's average " + java.average()
                 + " makes " + Integer.toHexString(exposed) + " of Java's " + Integer.toHexString(java.centre()) + ".");
@@ -70,17 +72,30 @@ public final class AutoExposureClientGameTest implements FabricClientGameTest {
         }
     }
 
-    private record Frame(int centre, float average) {
+    /** The middle pixel of a frame, the average auto exposure takes of it and the pixel's surroundings. */
+    record Frame(int centre, float average, float surroundings) {
+        static Frame of(NativeImage image) {
+            int[] pixels = new int[image.getWidth() * image.getHeight()];
+            for (int y = 0; y < image.getHeight(); y++) {
+                for (int x = 0; x < image.getWidth(); x++) {
+                    pixels[y * image.getWidth() + x] = image.getPixel(x, y);
+                }
+            }
+            int middleX = image.getWidth() / 2;
+            int middleY = image.getHeight() / 2;
+            return new Frame(image.getPixel(middleX, middleY) & 0xFFFFFF, AutoExposureClientGameTest.average(image),
+                new LocalExposure(pixels, image.getWidth(), image.getHeight()).surroundings(
+                    (middleX + 0.5f) / image.getWidth(), (middleY + 0.5f) / image.getHeight()));
+        }
     }
 
-    /** The middle pixel of the last frame and the average auto exposure takes of the whole of it. */
+    /** The middle pixel of the last frame and what auto exposure and local exposure read of it. */
     private static Frame frame(ClientGameTestContext context) {
         context.waitTicks(2);
         AtomicReference<Frame> read = new AtomicReference<>();
         context.runOnClient(client -> Screenshot.takeScreenshot(Platform.mainRenderTarget(client), image -> {
             try (image) {
-                read.set(new Frame(image.getPixel(image.getWidth() / 2, image.getHeight() / 2) & 0xFFFFFF,
-                    average(image)));
+                read.set(Frame.of(image));
             }
         }));
         context.waitFor(client -> read.get() != null);

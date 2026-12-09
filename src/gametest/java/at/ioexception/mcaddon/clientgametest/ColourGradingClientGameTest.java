@@ -56,7 +56,7 @@ public final class ColourGradingClientGameTest implements FabricClientGameTest {
 
             Worlds.waitForClient(context, client -> ColourGrading.current().leavesFrameAlone(), PATIENCE,
                 () -> "the player stands in plains, which no pack grades, and the frame is graded.");
-            Frame plainFrame = frame(context, world);
+            AutoExposureClientGameTest.Frame plainFrame = frame(context, world);
             int plain = plainFrame.centre();
             // The wall stands against the noon sky, a frame bright enough that auto exposure leaves it at
             // the reference, so the expected pixels do not hang on the adaptation's progress.
@@ -73,13 +73,13 @@ public final class ColourGradingClientGameTest implements FabricClientGameTest {
                         + biome.getRegisteredName() + " there, which takes "
                         + midtoneContrast(ColourGrading.of(biome)) + ".";
                 });
-            assertGraded("tp:glade", plain, frame(context, world).centre());
+            assertGraded("tp:glade", plainFrame, frame(context, world).centre());
 
             world.getServer().runCommand("fillbiome -12 108 -12 12 136 12 tp:soot_fields");
             Worlds.waitForClient(context, client -> ColourGrading.current().value(GradeUniforms.TONE_MAPPER, 0)
                 == ToneMapper.HABLE.ordinal(), PATIENCE,
                 () -> "the player stands in tp:soot_fields and the frame is not tone mapped with hable.");
-            assertGraded("tp:soot_fields", plain, frame(context, world).centre());
+            assertGraded("tp:soot_fields", plainFrame, frame(context, world).centre());
 
             context.runOnClient(client -> VibrantVisuals.COLOUR_GRADING.option.set(false));
             Worlds.waitForClient(context, client -> ColourGrading.current().leavesFrameAlone(), PATIENCE,
@@ -92,9 +92,12 @@ public final class ColourGradingClientGameTest implements FabricClientGameTest {
         }
     }
 
-    private static void assertGraded(String biome, int plain, int graded) {
-        float[] wanted = ColourGrading.current().grade((plain >> 16 & 0xFF) / 255f,
-            (plain >> 8 & 0xFF) / 255f, (plain & 0xFF) / 255f, AutoExposure.MAX_AVERAGE);
+    /** The local exposure reads the ungraded frame round the middle pixel, as Bedrock's reads its scene. */
+    private static void assertGraded(String biome, AutoExposureClientGameTest.Frame plainFrame, int graded) {
+        int plain = plainFrame.centre();
+        float[] shown = {(plain >> 16 & 0xFF) / 255f, (plain >> 8 & 0xFF) / 255f, (plain & 0xFF) / 255f};
+        float[] wanted = ColourGrading.current().grade(shown[0], shown[1], shown[2], plainFrame.average(),
+            plainFrame.surroundings());
         int[] found = {graded >> 16 & 0xFF, graded >> 8 & 0xFF, graded & 0xFF};
         for (int channel = 0; channel < 3; channel++) {
             int expected = Math.round(wanted[channel] * 255);
@@ -117,21 +120,19 @@ public final class ColourGradingClientGameTest implements FabricClientGameTest {
     }
 
     /** The pixel in the middle of a frame, and the average auto exposure takes of the whole frame. */
-    private record Frame(int centre, float average) {
-    }
 
     /**
      * The last frame drawn at noon, read out of the main target the way the game's own screenshot
      * key reads it, so no frame is drawn outside the game's own loop.
      */
-    private static Frame frame(ClientGameTestContext context, TestSingleplayerContext world) {
+    private static AutoExposureClientGameTest.Frame frame(ClientGameTestContext context,
+        TestSingleplayerContext world) {
         world.getServer().runCommand("time set noon");
         context.waitTicks(2);
-        AtomicReference<Frame> read = new AtomicReference<>();
+        AtomicReference<AutoExposureClientGameTest.Frame> read = new AtomicReference<>();
         context.runOnClient(client -> Screenshot.takeScreenshot(Platform.mainRenderTarget(client), image -> {
             try (image) {
-                read.set(new Frame(image.getPixel(image.getWidth() / 2, image.getHeight() / 2),
-                    AutoExposureClientGameTest.average(image)));
+                read.set(AutoExposureClientGameTest.Frame.of(image));
             }
         }));
         context.waitFor(client -> read.get() != null);

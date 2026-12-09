@@ -23,7 +23,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 class ColourGradeTest {
     private static final float TOLERANCE = 2e-4f;
-    /** The average a grade with no tone mapper does not read. */
+    /** The average and surroundings a grade with no tone mapper does not read. */
     private static final float UNUSED = 0;
 
     private static final String GRADE = """
@@ -64,11 +64,36 @@ class ColourGradeTest {
      */
     @Test
     void aColourTemperatureAboveDaylightCoolsTheFrame() {
-        float[] cooled = temperature(11000, "color_temperature").uniforms().grade(0.5f, 0.5f, 0.5f, UNUSED);
-        float[] warmed = temperature(11000, "white_balance").uniforms().grade(0.5f, 0.5f, 0.5f, UNUSED);
+        float[] cooled = temperature(11000, "color_temperature").uniforms().grade(0.5f, 0.5f, 0.5f, UNUSED, UNUSED);
+        float[] warmed = temperature(11000, "white_balance").uniforms().grade(0.5f, 0.5f, 0.5f, UNUSED, UNUSED);
 
         assertTrue(cooled[2] > cooled[0] * 1.2f, "11000 K colour temperature makes a grey " + Arrays.toString(cooled));
         assertTrue(warmed[0] > warmed[2] * 1.2f, "11000 K white balance makes a grey " + Arrays.toString(warmed));
+    }
+
+    /**
+     * White through the white balance, worked out from the shader's own float literals: Krystek's
+     * Planckian locus, CAT02 and its `LIN_2_LMS` and `LMS_2_LIN` matrices. The Planckian white at
+     * 6500 K is not D65 and the two three-digit matrices are not each other's inverse, so 6500 K
+     * tints white under both types.
+     */
+    @Test
+    void whiteTakesTheShadersTintAtEachTemperature() {
+        assertWhite(4000, "white_balance", 0.61077f, 1.07499f, 1.77699f);
+        assertWhite(4000, "color_temperature", 1.41462f, 0.92319f, 0.53437f);
+        assertWhite(6500, "white_balance", 0.95582f, 1.01616f, 0.96504f);
+        assertWhite(6500, "color_temperature", 1.04410f, 0.98250f, 1.03598f);
+        assertWhite(11000, "white_balance", 1.16189f, 1.00357f, 0.64687f);
+        assertWhite(11000, "color_temperature", 0.84525f, 0.99435f, 1.50253f);
+    }
+
+    private static void assertWhite(int kelvin, String type, float... expected) {
+        float[][] matrix = temperature(kelvin, type).temperatureMatrix();
+        float[] white = new float[3];
+        for (int row = 0; row < 3; row++) {
+            white[row] = matrix[row][0] + matrix[row][1] + matrix[row][2];
+        }
+        assertArrayEquals(expected, white, TOLERANCE, kelvin + " K " + type + " makes white " + Arrays.toString(white));
     }
 
     private static ColourGrade temperature(int kelvin, String type) {
@@ -82,11 +107,11 @@ class ColourGradeTest {
         GradeUniforms uniforms = grade().uniforms();
 
         assertArrayEquals(new float[] {0.13741f, 0.17056f, 0.24878f},
-            uniforms.grade(0.1f, 0.2f, 0.3f, UNUSED), TOLERANCE);
+            uniforms.grade(0.1f, 0.2f, 0.3f, UNUSED, UNUSED), TOLERANCE);
         assertArrayEquals(new float[] {0.56715f, 0.36478f, 0.27562f},
-            uniforms.grade(0.5f, 0.4f, 0.3f, UNUSED), TOLERANCE);
+            uniforms.grade(0.5f, 0.4f, 0.3f, UNUSED, UNUSED), TOLERANCE);
         assertArrayEquals(new float[] {1.00000f, 0.79871f, 0.37936f},
-            uniforms.grade(0.9f, 0.85f, 0.8f, UNUSED), TOLERANCE);
+            uniforms.grade(0.9f, 0.85f, 0.8f, UNUSED, UNUSED), TOLERANCE);
     }
 
     @Test
@@ -94,7 +119,7 @@ class ColourGradeTest {
         GradeUniforms nothing = ColourGrade.tryFrom((JsonObject) Json.parse("{}")).uniforms();
 
         assertTrue(nothing.leavesFrameAlone());
-        assertArrayEquals(new float[] {0.3f, 0.6f, 0.9f}, nothing.grade(0.3f, 0.6f, 0.9f, UNUSED), TOLERANCE);
+        assertArrayEquals(new float[] {0.3f, 0.6f, 0.9f}, nothing.grade(0.3f, 0.6f, 0.9f, UNUSED, UNUSED), TOLERANCE);
         assertFalse(grade().uniforms().leavesFrameAlone());
     }
 
@@ -118,11 +143,12 @@ class ColourGradeTest {
     @Test
     void aNamedToneMapperMapsTheExposedSceneLight() {
         assertArrayEquals(new float[] {0.2f, 0.5f, 0.9f}, mapped("generic").uniforms().grade(0.2f, 0.5f, 0.9f,
-            AutoExposure.MAX_AVERAGE), TOLERANCE);
+            AutoExposure.MAX_AVERAGE, AutoExposure.MAX_AVERAGE), TOLERANCE);
         assertArrayEquals(new float[] {0.45251f, 0.78332f, 0.92302f},
-            mapped("reinhard").uniforms().grade(0.2f, 0.5f, 0.9f, AutoExposure.MAX_AVERAGE), TOLERANCE);
+            mapped("reinhard").uniforms().grade(0.2f, 0.5f, 0.9f, AutoExposure.MAX_AVERAGE,
+                AutoExposure.MAX_AVERAGE), TOLERANCE);
         assertArrayEquals(new float[] {0.20229f, 0.46971f, 0.20229f}, mapped("hable").uniforms().grade(0.2f, 0.5f, 0.2f,
-            AutoExposure.MAX_AVERAGE), TOLERANCE);
+            AutoExposure.MAX_AVERAGE, AutoExposure.MAX_AVERAGE), TOLERANCE);
         assertEquals(-1f, grade().uniforms().value(GradeUniforms.TONE_MAPPER, 0));
     }
 
@@ -130,13 +156,37 @@ class ColourGradeTest {
     @Test
     void aDarkerFrameIsExposedUp() {
         assertArrayEquals(new float[] {0.49048f, 0.73087f, 0.98652f},
-            mapped("generic").uniforms().grade(0.2f, 0.5f, 0.9f, AutoExposure.MAX_AVERAGE / 8), TOLERANCE);
+            mapped("generic").uniforms().grade(0.2f, 0.5f, 0.9f, AutoExposure.MAX_AVERAGE / 8,
+                AutoExposure.MAX_AVERAGE / 8), TOLERANCE);
     }
 
     /**
      * A pixel whose scene light is the frame's average comes out as `generic` shows the middle grey,
      * 0.116355, which is sRGB 0.375522.
      */
+    /**
+     * A dark pixel in surroundings as dark as itself, in a frame whose average is bright, keeps a
+     * quarter of its distance below the average less: Bedrock's local exposure keeps 0.75 of the
+     * surroundings' distance and all of the pixel's own. `generic` is near a straight line that far
+     * down, so the shown light rises by about that much.
+     */
+    @Test
+    void darkSurroundingsAreLiftedAQuarterOfTheirStopsTowardTheAverage() {
+        float shown = 0.1f;
+        float own = AutoExposure.luminance(AutoExposure.scene(new float[] {decode(shown), decode(shown),
+            decode(shown)}));
+        GradeUniforms generic = mapped("generic").uniforms();
+        float apart = generic.grade(shown, shown, shown, AutoExposure.MAX_AVERAGE, AutoExposure.MAX_AVERAGE)[0];
+        float alone = generic.grade(shown, shown, shown, AutoExposure.MAX_AVERAGE, own)[0];
+
+        double lift = Math.pow(2, 0.25 * Math.log(AutoExposure.MAX_AVERAGE / own) / Math.log(2));
+        assertEquals(lift, decode(alone) / decode(apart), lift * 0.03);
+    }
+
+    private static float decode(float value) {
+        return value <= 0.04045f ? value / 12.92f : (float) Math.pow((value + 0.055f) / 1.055f, 2.4);
+    }
+
     @Test
     void thePixelAtTheAverageShowsAsTheMiddleGrey() {
         float average = 0.25f;
@@ -145,7 +195,7 @@ class ColourGradeTest {
                 average * AutoExposure.REFERENCE}, 1)[0]);
 
         assertArrayEquals(new float[] {0.375522f, 0.375522f, 0.375522f},
-            mapped("generic").uniforms().grade(shown, shown, shown, average), TOLERANCE);
+            mapped("generic").uniforms().grade(shown, shown, shown, average, average), TOLERANCE);
     }
 
     /** A collection naming no operator takes the whole world collection's, and one naming its own keeps it. */

@@ -25,6 +25,8 @@ import java.util.Locale;
  * from the light shining down the shaft keeps that power of its sky level's share of the brightness
  * the point in the light has. Neither faces the sun, so the ambient light is all either takes. Java's
  * light map falls far less, and lights a place no light reaches as well, which leaves a cave lit.
+ * Across one face the level is the blend of its corners, so the wall darkens smoothly along it rather
+ * than in a step at each block's edge.
  *
  * Then the cave runs from z = -24 to 9, with `tp:haze` pushed and Volumetric fog on. The player stands
  * at the south end, where no sky light reaches, and looks north through the air the sun lights below
@@ -39,6 +41,7 @@ public final class CaveLightClientGameTest implements FabricClientGameTest {
     private static final int FAR_WALL = -24;
     /** A fifth power read off an eight bit channel holds to a quarter either way. */
     private static final double FALLOFF_TOLERANCE = 0.25;
+    private static final double QUARTER = 0.25;
     /**
      * Bedrock's picture of sunlight falling into a lush cave (the Minecraft Wiki's "Light falling into
      * lush cave") shows its beams at 4.3 times the linear luminance of the dark cave beside them.
@@ -87,6 +90,19 @@ public final class CaveLightClientGameTest implements FabricClientGameTest {
         Assert.that(Math.abs(ratio / expected - 1) <= FALLOFF_TOLERANCE, () -> "with Sun Shadows on a wall at sky"
             + " light " + asideLevel + " is " + ratio + " of the brightness of the wall at sky light " + lightLevel
             + ", against Bedrock's " + expected + ".");
+
+        // Across one face the level runs between its corners' blend of the levels around them, and
+        // Bedrock keeps that blend: a quarter of a block either side of the face's middle, the levels a
+        // quarter of the way to each neighbour's.
+        int nearer = skyLevel(context, BlockPos.containing(aside.x + 1, aside.y, aside.z + 0.5));
+        int farther = skyLevel(context, BlockPos.containing(aside.x - 1, aside.y, aside.z + 0.5));
+        double slope = (nearer - farther) / 2.0;
+        double blended = Math.pow((asideLevel - QUARTER * slope) / (asideLevel + QUARTER * slope), 5);
+        double across = linear(shaders.pixelAt(aside.add(-QUARTER, 0, 0)))
+            / linear(shaders.pixelAt(aside.add(QUARTER, 0, 0)));
+        Assert.that(across <= 1 - (1 - blended) / 2, () -> "across one face at sky light " + asideLevel
+            + " the far quarter is " + across + " of the near quarter's brightness, against Bedrock's "
+            + blended + ".");
     }
 
     private static void beamThroughTheAir(ClientGameTestContext context, TestSingleplayerContext world,

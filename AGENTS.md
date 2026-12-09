@@ -2419,6 +2419,12 @@ material contradicts or leaves out:
   other way; the ice spikes picture's sky is blue, which Mojang's pale ice spikes sky (209, 229, 255)
   only becomes under the cooling reading, its warm clouds and glow being the low sun.
   `ColourGradeTest.aColourTemperatureAboveDaylightCoolsTheFrame` holds both types.
+- **6500 K tints white.** The temperature's white is Krystek's Planckian locus, which at 6500 K is
+  not D65, and the shader's `LIN_2_LMS` and `LMS_2_LIN` are rounded to three digits and are not each
+  other's inverse, so white comes out (1.044, 0.983, 1.036) under `color_temperature` and (0.956,
+  1.016, 0.965) under `white_balance`, as in Bedrock (static analysis of the 1.26.65.1 client found
+  the same constants). `ColourGrade.temperatureMatrix` uses those matrices as they stand, and
+  `ColourGradeTest.whiteTakesTheShadersTintAtEachTemperature` holds white at 4000, 6500 and 11000 K.
 - `shadowsMax` and `highlightsMin` are factors of the average luminance (`ColorPostProcess` lines
   265 and 266, and Learn). The engine's default for either is still unpublished, so a missing one is
   1, the average itself.
@@ -2480,6 +2486,28 @@ Shadows and PBR with Iris (a closed room lit by five copper bulbs), the frame we
 (25, 30, 31) over the whole frame, against Bedrock's trial chambers screenshot at (32, 37, 31). The other operators map the same scene light against
 the `f_stop` white point, so `reinhard` and `hable` map a daylight frame differently from `generic`,
 which gives it back.
+
+**A tone mapped grade lays Bedrock's local exposure over the scene light first.** Bedrock's PC
+deferred configuration sets `local_exposure` true, and its `ApplyLocalExposure` moves each pixel's log
+luminance to `average + 0.75 (base - average) + (L - base)`, `base` being its surroundings: the
+bilateral grid of the frame's log luminance mixed with a Gaussian blur of it, 0.6 to 0.4. Static
+analysis of the 1.26.65.1 client (`LOCAL-EXPOSURE.md` beside `FINDINGS-RE.md`) gives the numbers:
+`LocalExposureParams` (0.75, 1, 0.4), `LuminanceRangeParams` log2 -10 to 20, a grid of 32 slices
+over cells of 32 texels of the blur pyramid's second level, filtered per slice by a Gaussian of
+radius 6 cells and sigma 3, and a Gaussian of radius 12 and sigma 6 texels on the pyramid's fourth
+level. No pack sets any of them. Decided here: the pyramid's second and fourth levels are a quarter
+and a sixteenth of the frame, so a cell is 128 pixels and the blur is read at a sixteenth (the
+binary does not show the levels' sizes); the grid is built by gathering each cell's 32 by 32 samples
+rather than by Bedrock's atomic scatter, and kept in sixteen bits a value; the frame is not
+pre-exposed, so the pre-exposure Bedrock subtracts is nothing. `GradePass` draws `local_grid.glsl`,
+`local_filter.glsl` and `local_blur.glsl` after the average, and `colour_grade.glsl` applies it.
+`bedrock.grading.LocalExposure` is the same arithmetic in Java, which `AutoExposureClientGameTest`
+and `ColourGradingClientGameTest` read the surroundings of the middle pixel through. A dark cave
+under a bright shaft keeps a quarter of its stops below the average less. Measured on the capture
+rig's lush cave lit through a shaft with every option on, the frame's mean went from (51, 46, 37) to
+(62, 56, 46), against (59, 55, 56) in Bedrock's picture of light falling into a lush cave (the
+Minecraft Wiki's "Light falling into lush cave"); the walls far from the shaft stay darker than
+Bedrock's, whose cave has wider openings.
 
 **A collection naming no operator takes the whole world collection's.** Bedrock tone maps every
 frame under Vibrant Visuals, and Mojang names an operator only in its `default_color_grading`; its
@@ -5598,8 +5626,11 @@ and `DeferredShading` shaders and Mojang's volumetric fog page:
   show in it. A pack's `lighting/` sun is in lux for an exposure Java's frame does not have, so it
   is not used. The phase is Henyey-Greenstein with Bedrock's `1/(4 pi)`, against the cosine between
   the view ray and the way to the light; a medium stating no `g` scatters evenly.
-- **The arithmetic runs on Java's frame values**, the way Java mixes its own fog, with no linear light
-  or tone mapping around it.
+- **The air is integrated in linear light**, as Bedrock's volume is before its tone mapper: the frame
+  is decoded by the 2.2 power the Bedbug Vibrant pack decodes by (`SurfaceLight.linear`), the
+  ambient light's two colours are decoded before they are averaged, and the sum is encoded again. On
+  Java's frame values a little light scattered over a dark wall added a fraction of what it adds in
+  Bedrock. `VolumetricFogClientGameTest` reads a black wall through `tp:haze` at the linear sum.
 - **No light shafts.** Bedrock multiplies the directional term by a cascaded shadow volume. Java has
   no shadow map of the sun, so every part of the fog is lit; the docs say so. Bedrock also scatters
   its clustered point lights in the volume when point light volumetrics are on
@@ -5752,6 +5783,10 @@ Decided where Mojang publishes nothing, read against `DeferredShading`, `Populat
   Java draws it. Bedrock's ambient term carries no shade of the face; with the shade, shaded ground
   under a canopy and the underside of leaves keep their contrast. `CaveLightClientGameTest` reads a
   wall at sky light 12 beside one at 15 at `(12/15)^5` of its brightness (0.59 with Java's light map).
+  The level is the one the face's corners blend, read continuously as Bedrock's G-buffer keeps the
+  interpolated light map coordinate; read as a whole level it stepped at every block's edge, which
+  the fifth power turned into rings round every opening. The same test reads a quarter of a block
+  either side of a face's middle at the blended levels' ratio.
 - **The shadow** is Iris's one map, 2048 texels over 128 blocks, distorted toward the camera, where
   Bedrock's ultra setting draws four cascades of 2048 over 21, 43, 64 and 128 blocks
   (`shadow_configuration.pc.ultra.json` in Bedrock's renderer). It is read as Bedrock reads its
@@ -5787,8 +5822,8 @@ Decided where Mojang publishes nothing, read against `DeferredShading`, `Populat
   `albedo (directional phase visibility + ambient) (1 - exp(-extinction ds))`, the terms
   `VolumetricFogPass` closes in one integral. The march runs in linear light, as Bedrock's volume does
   before its tone mapper, on the frame decoded by the pack's 2.2 power and the air's ambient light
-  decoded the same way before it is averaged (`SurfaceLight::linear` on slot 38); Java's frame values,
-  which `VolumetricFogPass` keeps, add the same small light to a dark wall at a fraction of its
+  decoded the same way before it is averaged (slot 38, `VolumetricFogPass.ambient`), as the pass
+  without Iris does too; Java's frame values add the same small light to a dark wall at a fraction of its
   brightness, and a sunlit beam in a cave did not show. `CaveLightClientGameTest` reads the far wall of
   a cave through the haze lit under a shaft at 13 times the wall beside it (1.8 on Java's frame
   values), against the 4.3 of the beams over a dark cave in Bedrock's picture of light falling into a
