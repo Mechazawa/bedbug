@@ -30,8 +30,9 @@ import java.util.List;
  * scattered, beyond the light from all around that the ceiling takes either way.
  *
  * Last, the player stands in a closed room of white concrete lit by a light block, where neither the
- * sky nor the sun reaches. Sun Shadows leaves its floor, wall and ceiling at Java's colours, and the
- * haze in the room scatters no light from outside.
+ * sky nor the sun reaches. Sun Shadows lights its floor, wall and ceiling by Java's block light less
+ * the light Java's map holds where no light reaches, so each is no brighter than Java draws it and
+ * keeps most of that brightness, and the haze in the room scatters no light from outside.
  */
 public final class SunShadowsClientGameTest implements FabricClientGameTest {
     private static final int PATIENCE = 100;
@@ -56,6 +57,8 @@ public final class SunShadowsClientGameTest implements FabricClientGameTest {
     private static final double HALF_STEP = 2;
     /** The test pack's `shadows/global.json` `texel_size`. */
     private static final int PACK_TEXELS = 32;
+    /** What a face lit by a light block keeps without the light of nothing in Java's map, about 0.85. */
+    private static final double ROOM_KEPT = 0.75;
     /** Less than half of the sunlight tp:haze scatters toward the wall in red, about 22 steps. */
     private static final int SHAFT_LOSS = 8;
 
@@ -220,10 +223,13 @@ public final class SunShadowsClientGameTest implements FabricClientGameTest {
             for (int shift = 0; shift <= 16; shift += 8) {
                 int javaChannel = javaPixel >> shift & 0xFF;
                 int shadowChannel = shadowPixel >> shift & 0xFF;
-                Assert.that(Math.abs(shadowChannel - javaChannel) <= CHANNEL_TOLERANCE, () -> "with Sun Shadows on"
-                    + " a closed room's face is " + Integer.toHexString(shadowPixel & 0xFFFFFF) + " against "
+                Assert.that(shadowChannel <= javaChannel + CHANNEL_TOLERANCE, () -> "with Sun Shadows on a closed"
+                    + " room's face is " + Integer.toHexString(shadowPixel & 0xFFFFFF) + ", brighter than "
                     + Integer.toHexString(javaPixel & 0xFFFFFF) + " in Java's colours.");
             }
+            Assert.that(VibrantShaders.luminance(shadowPixel) >= ROOM_KEPT * VibrantShaders.luminance(javaPixel),
+                () -> "with Sun Shadows on a closed room's face is " + Integer.toHexString(shadowPixel & 0xFFFFFF)
+                    + " against " + Integer.toHexString(javaPixel & 0xFFFFFF) + " in Java's colours.");
         }
         for (int shift = 0; shift <= 16; shift += 8) {
             int clearChannel = clear >> shift & 0xFF;
