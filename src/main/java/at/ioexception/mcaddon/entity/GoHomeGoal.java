@@ -51,7 +51,7 @@ public final class GoHomeGoal extends Goal {
     public boolean canUse() {
         if (mob.getRandom().nextInt(reducedTickDelay(interval)) != 0) return false;
 
-        home = mob.homePosition();
+        home = mob.home().position();
         return home != null && !arrived();
     }
 

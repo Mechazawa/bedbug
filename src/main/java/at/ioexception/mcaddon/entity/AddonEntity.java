@@ -72,6 +72,7 @@ public class AddonEntity extends PathfinderMob
     private final Seats seats = new Seats(this);
     private final Sensors sensors = new Sensors(this);
     private final Teleporting teleporting = new Teleporting(this);
+    private final Home home = new Home(this);
     private Identifier lootTable;
     private Age age;
     private Anger anger;
@@ -459,7 +460,7 @@ public class AddonEntity extends PathfinderMob
         refreshPhysics();
         refreshBuoyancy();
         refreshFuse();
-        refreshHome();
+        home.hold();
         refreshContainer();
         releaseLeadsAGroupTook();
         refreshAngerLevel();
@@ -658,62 +659,10 @@ public class AddonEntity extends PathfinderMob
     /** How far below empty Java lets a mob's air fall before drowning hurts it. */
     private static final int DROWNED_AT = -20;
 
-    /** Whether the entity stands in a level, which it does not while it is being built. */
-    private boolean placed;
-
     @Override
     public void setLevelCallback(net.minecraft.world.level.entity.EntityInLevelCallback callback) {
         super.setLevelCallback(callback);
-        placed = callback != net.minecraft.world.level.entity.EntityInLevelCallback.NULL;
-        if (placed && definition != null && !isClientSide()) refreshHome();
-    }
-
-    /**
-     * Where the entity is held, which `minecraft:home` and `minecraft:dweller` both state as a radius.
-     *
-     * Both say the entity belongs somewhere rather than wandering, and Bedrock brings either in with
-     * the group that gives the entity its place: a villager is a dweller of the village it took a job
-     * in. So the centre is wherever the entity stands as the group arrives, and it wanders again once
-     * the group has gone. A place it already has is left alone, because walking away from home is not
-     * the same as moving house.
-     */
-    private void refreshHome() {
-        // The entity is built before it is put anywhere, and a centre taken then is the world's origin.
-        if (!placed) return;
-
-        if (components().has("minecraft:home") && homePosition() == null) {
-            net.minecraft.core.BlockPos at = blockPosition();
-            setValue(HOME, new at.ioexception.mcaddon.state.PropertyVector(at.getX(), at.getY(), at.getZ()));
-        }
-
-        String component = components().has("minecraft:home") ? "minecraft:home"
-            : components().has("minecraft:dweller") ? "minecraft:dweller" : null;
-        // `restriction_type` is `none` unless the pack says otherwise, which keeps a home without
-        // holding the entity to it: Mojang writes an empty `minecraft:home` on entities whose events
-        // only need somewhere to remember.
-        if (component != null && component.equals("minecraft:home")
-            && ("none".equals(at.ioexception.mcaddon.util.Json.text(
-                components().live("minecraft:home"), "restriction_type", "none")) || !homeBlockStands())) {
-            component = null;
-        }
-        if (component == null) {
-            Platform.clearHome(this);
-            return;
-        }
-        if (Platform.hasHome(this)) return;
-
-        net.minecraft.core.BlockPos centre = component.equals("minecraft:home") ? homePosition() : blockPosition();
-        Platform.setHome(this, centre, Math.max(1, (int) components().number(component, "restriction_radius", 16)));
-    }
-
-    /**
-     * Whether a block `home_block_list` names stands at the home, which holds whenever the list is
-     * empty. The home restricts the entity only while one does.
-     */
-    private boolean homeBlockStands() {
-        java.util.Set<net.minecraft.world.level.block.Block> homes =
-            Goals.blocks(components().live("minecraft:home"), "home_block_list");
-        return homes.isEmpty() || homes.contains(level().getBlockState(homePosition()).getBlock());
+        home.place(callback != net.minecraft.world.level.entity.EntityInLevelCallback.NULL);
     }
 
     /**
@@ -734,18 +683,6 @@ public class AddonEntity extends PathfinderMob
             .map(bed -> bed.getY() + Json.number(sleep, "sleep_y_offset", 1)).orElse(at.y);
         return new net.minecraft.world.phys.AABB(at.x - half, bottom, at.z - half,
             at.x + half, bottom + Json.number(sleep, "sleep_collider_height", 1), at.z + half);
-    }
-
-    /** The value the home `minecraft:home` saves is kept under, which a chunk written out keeps. */
-    private static final String HOME = "home_position";
-
-    /**
-     * Where `minecraft:home` saved the entity's home: where it stood as the component arrived, which
-     * is where it was spawned when the component is there from the start. Null with no home saved.
-     */
-    public net.minecraft.core.BlockPos homePosition() {
-        return value(HOME) instanceof at.ioexception.mcaddon.state.PropertyVector at
-            ? net.minecraft.core.BlockPos.containing(at.x(), at.y(), at.z()) : null;
     }
 
     /**
@@ -848,6 +785,10 @@ public class AddonEntity extends PathfinderMob
 
     public Seats seats() {
         return seats;
+    }
+
+    public Home home() {
+        return home;
     }
 
     /**
@@ -3486,7 +3427,7 @@ public class AddonEntity extends PathfinderMob
             hurtOverTime();
             breakBlocks();
             giveEffect();
-            refreshHome();
+            home.hold();
             attackAround();
             leaveTrail();
             growCrops();

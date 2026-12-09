@@ -4092,7 +4092,7 @@ publishes nothing on, decided here:
 - `move_to_random_block` picks a block evenly in a disc of `block_distance` at the entity's height and
   walks a 10 block leg at a time towards one further off. `move_to_village` walks to a bed, bell or job
   site picked evenly among those within 32 blocks of the nearest.
-- `go_home` walks to `AddonEntity.homePosition`, which `minecraft:home` saves as the `home_position`
+- `go_home` walks to `Home.position`, which `minecraft:home` saves as the `home_position`
   value where the entity stands as the component arrives. It starts at one in `interval` per goal
   check, plans again within `calculate_new_path_radius` of a path that falls short and raises
   `on_failed` when the new path ends where the last did. A trigger aimed at the block is reported.
@@ -5190,7 +5190,7 @@ publishes nothing:
   walk goes to where the target stood as it began and ends there.
 - `minecraft:home` `home_block_list`: Mojang documents that the home restriction is removed once no
   listed block stands at the home position. Here the home restricts the entity only while a listed
-  block stands at `homePosition()`, the block the entity's feet were in as the component arrived,
+  block stands at `Home.position()`, the block the entity's feet were in as the component arrived,
   asked as the component arrives and on every sensor pass, so a broken block lets go within ten
   ticks and one put back holds the entity again. An entity spawned in the open has no listed block
   at its home and is not held, which is what a bee summoned away from a hive is.
