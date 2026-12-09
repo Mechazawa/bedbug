@@ -102,6 +102,14 @@ public final class FormClientGameTest implements FabricClientGameTest {
         context.clickScreenButton("No");
         context.waitForScreen(null);
 
+        openHints(context, world, "box");
+        expect(hover(context, "Keep").equals("Keeps it"), "the first option button's tooltip", shown(context));
+        expect(hover(context, "Drop").equals("Drops it"), "the second option button's tooltip", shown(context));
+        expect(hover(context, "Later").equals("Asks again"), "the third option button's tooltip as a RawMessage",
+            shown(context));
+        context.clickScreenButton("Later");
+        context.waitForScreen(null);
+
         openHints(context, world, "custom");
         expect(hover(context, "Echo: OFF").equals("Repeats sounds"), "the toggle's description", shown(context));
         expect(hover(context, "Shape: Round").equals("Pick a shape\nHas no corners"),

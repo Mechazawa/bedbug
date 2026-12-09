@@ -305,14 +305,19 @@ class FormBuilder {
      */
     button(label, onClick, options) {
         const click = typeof onClick === "function" ? onClick : undefined;
-        const icon = click === undefined ? text(onClick) : "";
-        if (/^https?:\/\//i.test(icon)) {
-            unsupported(this.constructor.name + ".button icon (a web address)");
-        } else if (icon !== "" && !bridge.formIconShown(icon)) {
-            unsupported(this.constructor.name + ".button icon (naming an image no add-on ships)");
-        }
+        const icon = this.#icon(click === undefined ? text(onClick) : "");
         return this.#add("button", () => ({ text: text(label), icon }),
             { options, click });
+    }
+
+    /** An icon path as the screen is handed it, reporting one it cannot draw. */
+    #icon(path) {
+        if (/^https?:\/\//i.test(path)) {
+            unsupported(this.constructor.name + ".button icon (a web address)");
+        } else if (path !== "" && !bridge.formIconShown(path)) {
+            unsupported(this.constructor.name + ".button icon (naming an image no add-on ships)");
+        }
+        return path;
     }
 
     /** The way out of a form that counts as the player closing it rather than answering it. */
@@ -334,14 +339,31 @@ class FormBuilder {
         return this.#positionButtons();
     }
 
+    button1WithOptions(label, options) {
+        this.#buttons[0] = { label, tooltip: options?.tooltip, image: options?.imageDetails };
+        return this.#positionButtons();
+    }
+
+    button2WithOptions(label, options) {
+        this.#buttons[1] = { label, tooltip: options?.tooltip, image: options?.imageDetails };
+        return this.#positionButtons();
+    }
+
+    button3WithOptions(label, options) {
+        this.#buttons[2] = { label, tooltip: options?.tooltip, image: options?.imageDetails };
+        return this.#positionButtons();
+    }
+
     /**
-     * A two-button question names its buttons by position rather than adding them in turn, so both
-     * are laid out again whenever either is named and the order holds whichever was set first.
+     * A message box names its buttons by position rather than adding them in turn, so every one is
+     * laid out again whenever one is named and the order holds whichever was set first. An image is
+     * looked up among the active add-ons by its path, whichever pack `imagePackId` names.
      */
     #positionButtons() {
         this.components = this.components.filter(component => component.type !== "button");
         this.#buttons.forEach(button => this.#add("button",
-            () => ({ text: text(button?.label ?? ""), icon: "" }), { options: { tooltip: button?.tooltip } }));
+            () => ({ text: text(button?.label ?? ""), icon: this.#icon(text(button?.image?.imageSrc ?? "")) }),
+            { options: { tooltip: button?.tooltip } }));
         return this;
     }
 

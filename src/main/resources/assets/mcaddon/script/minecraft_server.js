@@ -63,7 +63,7 @@ export const EntityComponentTypes = Object.freeze({
 });
 
 export const ItemComponentTypes = Object.freeze({
-    Book: "minecraft:book", Compostable: "minecraft:compostable", Cooldown: "minecraft:cooldown",
+    BlockDynamicProperties: "minecraft:block_dynamic_properties", Book: "minecraft:book", Compostable: "minecraft:compostable", Cooldown: "minecraft:cooldown",
     Durability: "minecraft:durability", Dyeable: "minecraft:dyeable",
     Enchantable: "minecraft:enchantable", Food: "minecraft:food", Inventory: "minecraft:inventory",
     Potion: "minecraft:potion",
@@ -808,6 +808,26 @@ export class Block {
 
     get type() {
         return blockType(this.typeId);
+    }
+
+    getAllScheduledNamedTicks() {
+        return unsupported("Block.getAllScheduledNamedTicks", []);
+    }
+
+    getScheduledNamedTickCount() {
+        return unsupported("Block.getScheduledNamedTickCount", 0);
+    }
+
+    hasScheduledNamedTick(eventName) {
+        return unsupported("Block.hasScheduledNamedTick", false);
+    }
+
+    removeScheduledNamedTicks(eventName) {
+        unsupported("Block.removeScheduledNamedTicks");
+    }
+
+    scheduleNamedTick(eventName, tickDelay) {
+        unsupported("Block.scheduleNamedTick");
     }
 
     get localizationKey() {
@@ -3928,6 +3948,7 @@ const COMPONENT_CLASSES = Object.freeze({
     "minecraft:variant": EntityVariantComponent,
     "minecraft:mark_variant": EntityMarkVariantComponent,
     "minecraft:skin_id": EntitySkinIdComponent,
+    "minecraft:is_tamed": EntityIsTamedComponent,
 });
 
 function componentFor(entity, name) {
@@ -4022,6 +4043,14 @@ const dimensionCache = new Map();
 export class Dimension {
     constructor(id) {
         this.id = id;
+    }
+
+    get poiManager() {
+        return unsupported("Dimension.poiManager");
+    }
+
+    spawnXp(location, amount) {
+        unsupported("Dimension.spawnXp");
     }
 
     get heightRange() {
@@ -4632,8 +4661,17 @@ function unraisedFor(group) {
         entityUpgrade: EntityUpgradeAfterEventSignal,
         playerEmote: PlayerEmoteAfterEventSignal,
         playerInputModeChange: PlayerInputModeChangeAfterEventSignal,
+        playerCraftRecipe: PlayerCraftRecipeAfterEventSignal,
+        playerCursorItemGrab: PlayerCursorItemGrabAfterEventSignal,
+        playerCursorItemRelease: PlayerCursorItemReleaseAfterEventSignal,
+        worldClockOnPaused: WorldClockOnPausedAfterEventSignal,
+        worldClockOnResumed: WorldClockOnResumedAfterEventSignal,
+        worldClockOnTimeMarker: WorldClockOnTimeMarkerAfterEventSignal,
+        worldClockOnTimeModified: WorldClockOnTimeModifiedAfterEventSignal,
     },
-    worldBefore: {},
+    worldBefore: {
+        worldClockOnRestart: WorldClockOnRestartBeforeEventSignal,
+    },
     systemAfter: {},
     systemBefore: {},
 };
@@ -4898,6 +4936,10 @@ export class World {
 
     get tickingAreaManager() {
         return tickingAreaManager;
+    }
+
+    getClock(name) {
+        return unsupported("World.getClock");
     }
 
     getDimension(id) {
@@ -5585,6 +5627,7 @@ globalThis.__mcaddon_runtime__ = {
             customCommandRegistry: new CustomCommandRegistry(),
             blockComponentRegistry: new BlockComponentRegistry(),
             itemComponentRegistry: new ItemComponentRegistry(),
+            worldClockRegistry: new WorldClockRegistry(),
         };
         commandRegistryOpen = true;
         try {
@@ -5664,7 +5707,7 @@ function parameter(declaration) {
  * called on one of these reports itself through the coverage report rather than throwing.
  */
 
-export const BlockComponentTypes = Object.freeze({ FluidContainer: 'minecraft:fluid_container', Inventory: 'minecraft:inventory', MapColor: 'minecraft:map_color', Movable: 'minecraft:movable', Piston: 'minecraft:piston', PrecipitationInteractions: 'minecraft:precipitation_interactions', RecordPlayer: 'minecraft:record_player', RedstoneProducer: 'minecraft:redstone_producer', Sign: 'minecraft:sign' });
+export const BlockComponentTypes = Object.freeze({ DynamicProperties: 'minecraft:dynamic_properties', FluidContainer: 'minecraft:fluid_container', Instrument: 'minecraft:instrument_sound', RecipeCrafting: 'minecraft:recipe_crafting', RecipeProcessing: 'minecraft:recipe_processing', VibrationProperties: 'minecraft:vibration_properties', Inventory: 'minecraft:inventory', MapColor: 'minecraft:map_color', Movable: 'minecraft:movable', Piston: 'minecraft:piston', PrecipitationInteractions: 'minecraft:precipitation_interactions', RecordPlayer: 'minecraft:record_player', RedstoneProducer: 'minecraft:redstone_producer', Sign: 'minecraft:sign' });
 export const BlockPistonState = Object.freeze({ Expanded: 'Expanded', Expanding: 'Expanding', Retracted: 'Retracted', Retracting: 'Retracting' });
 export const BlockVolumeIntersection = Object.freeze({ Disjoint: 0, Contains: 1, Intersects: 2 });
 export const BookErrorReason = Object.freeze({ ExceedsMaxPageLength: 'ExceedsMaxPageLength', ExceedsMaxPages: 'ExceedsMaxPages', ExceedsTitleLength: 'ExceedsTitleLength' });
@@ -5689,7 +5732,7 @@ export const HeldItemOption = Object.freeze({ AnyItem: 'AnyItem', NoItem: 'NoIte
 export const HudElement = Object.freeze({ PaperDoll: 0, Armor: 1, ToolTips: 2, TouchControls: 3, Crosshair: 4, Hotbar: 5, Health: 6, ProgressBar: 7, Hunger: 8, AirBubbles: 9, HorseHealth: 10, StatusEffects: 11, ItemText: 12 });
 export const HudVisibility = Object.freeze({ Hide: 0, Reset: 1 });
 export const InputButton = Object.freeze({ Jump: 'Jump', Sneak: 'Sneak' });
-export const InputMode = Object.freeze({ Gamepad: 'Gamepad', KeyboardAndMouse: 'KeyboardAndMouse', MotionController: 'MotionController', Touch: 'Touch' });
+export const InputMode = Object.freeze({ Gamepad: 'Gamepad', GamepadAndMouse: 'GamepadAndMouse', KeyboardAndMouse: 'KeyboardAndMouse', MotionController: 'MotionController', Touch: 'Touch' });
 export const InputPermissionCategory = Object.freeze({ Camera: 1, Movement: 2, LateralMovement: 4, Sneak: 5, Jump: 6, Mount: 7, Dismount: 8, MoveForward: 9, MoveBackward: 10, MoveLeft: 11, MoveRight: 12 });
 export const ItemLockMode = Object.freeze({ inventory: 'inventory', none: 'none', slot: 'slot' });
 export const LiquidSettings = Object.freeze({ ApplyWaterlogging: 'ApplyWaterlogging', IgnoreWaterlogging: 'IgnoreWaterlogging' });
@@ -6240,7 +6283,19 @@ export class EntityIsShakingComponent {}
 export class EntityIsShearedComponent {}
 export class EntityIsStackableComponent {}
 export class EntityIsStunnedComponent {}
-export class EntityIsTamedComponent {}
+export class EntityIsTamedComponent extends EntityComponent {
+    static componentId = "minecraft:is_tamed";
+
+    get tamedToPlayerId() {
+        const owner = bridge.entityMembers.owner(this.entity.id);
+        return owner !== null && bridge.entityIsPlayer(owner) ? owner : undefined;
+    }
+
+    get tamedToPlayer() {
+        const owner = this.tamedToPlayerId;
+        return owner === undefined ? undefined : entityFor(owner, true);
+    }
+}
 export class EntityItemDropAfterEvent {
     get entity() {
         return unsupported("EntityItemDropAfterEvent.entity");
@@ -7353,6 +7408,10 @@ export class StartupEvent {
     get itemComponentRegistry() {
         return unsupported("StartupEvent.itemComponentRegistry");
     }
+
+    get worldClockRegistry() {
+        return unsupported("StartupEvent.worldClockRegistry");
+    }
 }
 export class SystemAfterEvents {}
 export class SystemBeforeEvents {}
@@ -7652,6 +7711,30 @@ export class SoundInstance {
      * Stops the sound on every client it was sent to. A stopped sound is no longer tracked, and it
      * raises no `soundCompleted`, whose sound is one whose declared duration elapsed.
      */
+    fade(duration, targetVolume) {
+        unsupported("SoundInstance.fade");
+    }
+
+    pause() {
+        unsupported("SoundInstance.pause");
+    }
+
+    resume() {
+        unsupported("SoundInstance.resume");
+    }
+
+    seekTo(seconds) {
+        unsupported("SoundInstance.seekTo");
+    }
+
+    setPitch(pitch) {
+        unsupported("SoundInstance.setPitch");
+    }
+
+    setVolume(volume) {
+        unsupported("SoundInstance.setVolume");
+    }
+
     stop() {
         bridge.sounds.stop(this.#soundEventId, this.#heardBy);
         this.#clock?.end();
@@ -7841,6 +7924,8 @@ export class PrimitiveShape {
     #maximumRenderDistance;
     #timeLeft;
     #visibleTo = [];
+    #hiddenFrom = [];
+    #defaultVisibleToAll = true;
 
     constructor(location) {
         this.#place(location);
@@ -7864,12 +7949,30 @@ export class PrimitiveShape {
         this[SHAPE.changed]();
     }
 
+    get defaultVisibleToAll() {
+        return this.#defaultVisibleToAll;
+    }
+
+    set defaultVisibleToAll(visible) {
+        this.#defaultVisibleToAll = Boolean(visible);
+        this[SHAPE.changed]();
+    }
+
     get dimension() {
         return this.#dimension === null ? undefined : dimensionOf(this.#dimension);
     }
 
     get hasDuration() {
         return this.timeLeft !== undefined;
+    }
+
+    get hiddenFrom() {
+        return this.#hiddenFrom.map(id => entityFor(id, true));
+    }
+
+    set hiddenFrom(players) {
+        this.#hiddenFrom = (players ?? []).map(player => player.id);
+        this[SHAPE.changed]();
     }
 
     get location() {
@@ -7974,6 +8077,8 @@ export class PrimitiveShape {
             scale: this.#scale,
             maximumRenderDistance: this.#maximumRenderDistance ?? null,
             visibleTo: this.#visibleTo,
+            hiddenFrom: this.#hiddenFrom,
+            defaultVisibleToAll: this.#defaultVisibleToAll,
         };
     }
 }
@@ -7982,6 +8087,7 @@ export class TextPrimitive extends PrimitiveShape {
     #backfaceVisible = true;
     #backgroundColorOverride;
     #depthTest = false;
+    #lineGapHeight = 0;
     #textBackfaceVisible = true;
     #useRotation = false;
 
@@ -8015,6 +8121,15 @@ export class TextPrimitive extends PrimitiveShape {
 
     set depthTest(tested) {
         this.#depthTest = Boolean(tested);
+        this[SHAPE.changed]();
+    }
+
+    get lineGapHeight() {
+        return this.#lineGapHeight;
+    }
+
+    set lineGapHeight(height) {
+        this.#lineGapHeight = Number(height) || 0;
         this[SHAPE.changed]();
     }
 
@@ -8054,6 +8169,7 @@ export class TextPrimitive extends PrimitiveShape {
             text: this.#text,
             background: this.#backgroundColorOverride ?? null,
             depthTest: this.#depthTest,
+            lineGapHeight: this.#lineGapHeight,
             backfaceVisible: this.backfaceVisible,
             textBackfaceVisible: this.textBackfaceVisible,
             useRotation: this.#useRotation,
@@ -8251,6 +8367,348 @@ export const LocatorBarErrorReason = Object.freeze({
     WaypointLimitExceeded: "WaypointLimitExceeded",
     WaypointNotFound: "WaypointNotFound",
 });
+
+/** A named moment on a world clock, as `WorldClock.timeMarkers` hands it out. */
+export class TimeMarker {
+    get name() {
+        return unsupported("TimeMarker.name");
+    }
+
+    get period() {
+        return unsupported("TimeMarker.period");
+    }
+
+    get time() {
+        return unsupported("TimeMarker.time");
+    }
+}
+
+export class WorldClock {
+    get isPaused() {
+        return unsupported("WorldClock.isPaused", false);
+    }
+
+    set isPaused(paused) {
+        unsupported("WorldClock.isPaused");
+    }
+
+    get name() {
+        return unsupported("WorldClock.name");
+    }
+
+    get time() {
+        return unsupported("WorldClock.time", 0);
+    }
+
+    set time(ticks) {
+        unsupported("WorldClock.time");
+    }
+
+    get timeMarkers() {
+        return unsupported("WorldClock.timeMarkers", []);
+    }
+
+    addTimeMarker(timeMarkerOptions) {
+        unsupported("WorldClock.addTimeMarker");
+    }
+
+    removeTimeMarker(timeMarker) {
+        unsupported("WorldClock.removeTimeMarker");
+    }
+
+    rewindTo(timeMarker) {
+        unsupported("WorldClock.rewindTo");
+    }
+
+    set(timeMarker) {
+        unsupported("WorldClock.set");
+    }
+
+    skipTo(timeMarker) {
+        unsupported("WorldClock.skipTo");
+    }
+}
+
+export class WorldClockRegistry {
+    registerClock(name, registrationOptions) {
+        unsupported("WorldClockRegistry.registerClock");
+    }
+}
+
+export class WorldClockOnPausedAfterEvent {
+    get clock() {
+        return unsupported("WorldClockOnPausedAfterEvent.clock");
+    }
+}
+export class WorldClockOnResumedAfterEvent {
+    get clock() {
+        return unsupported("WorldClockOnResumedAfterEvent.clock");
+    }
+}
+export class WorldClockOnTimeModifiedAfterEvent {
+    get clock() {
+        return unsupported("WorldClockOnTimeModifiedAfterEvent.clock");
+    }
+}
+export class WorldClockOnTimeMarkerAfterEvent {
+    get clock() {
+        return unsupported("WorldClockOnTimeMarkerAfterEvent.clock");
+    }
+
+    get timeMarker() {
+        return unsupported("WorldClockOnTimeMarkerAfterEvent.timeMarker");
+    }
+}
+export class WorldClockOnRestartBeforeEvent {
+    get clock() {
+        return unsupported("WorldClockOnRestartBeforeEvent.clock");
+    }
+
+    get newTime() {
+        return unsupported("WorldClockOnRestartBeforeEvent.newTime", 0);
+    }
+
+    set newTime(ticks) {
+        unsupported("WorldClockOnRestartBeforeEvent.newTime");
+    }
+}
+export class WorldClockOnPausedAfterEventSignal extends EventSignal {}
+export class WorldClockOnResumedAfterEventSignal extends EventSignal {}
+export class WorldClockOnTimeModifiedAfterEventSignal extends EventSignal {}
+export class WorldClockOnTimeMarkerAfterEventSignal extends EventSignal {}
+export class WorldClockOnRestartBeforeEventSignal extends EventSignal {}
+
+export const PoiBlockOccupancyFilter = Object.freeze({ Any: "Any", Full: "Full", HasVacancy: "HasVacancy" });
+
+export class PoiBlockType {
+    get id() {
+        return unsupported("PoiBlockType.id");
+    }
+
+    get name() {
+        return unsupported("PoiBlockType.name");
+    }
+
+    get tickets() {
+        return unsupported("PoiBlockType.tickets");
+    }
+
+    get usableRange() {
+        return unsupported("PoiBlockType.usableRange");
+    }
+
+    equals(other) {
+        return unsupported("PoiBlockType.equals", false);
+    }
+
+    hasTag(tag) {
+        return unsupported("PoiBlockType.hasTag", false);
+    }
+}
+
+export class PoiBlockInstance {
+    get position() {
+        return unsupported("PoiBlockInstance.position");
+    }
+
+    get tickets() {
+        return unsupported("PoiBlockInstance.tickets");
+    }
+
+    get type() {
+        return unsupported("PoiBlockInstance.type");
+    }
+}
+
+export class PoiBlockManager {
+    addTemporary(position, poi) {
+        unsupported("PoiBlockManager.addTemporary");
+    }
+
+    at(position) {
+        return unsupported("PoiBlockManager.at");
+    }
+
+    exists(position, filter) {
+        return unsupported("PoiBlockManager.exists", false);
+    }
+
+    getInRange(filter, center, blockRadius, occupancyFilter) {
+        return unsupported("PoiBlockManager.getInRange", []);
+    }
+
+    getInRangeSorted(filter, center, blockRadius, occupancyFilter) {
+        return unsupported("PoiBlockManager.getInRangeSorted", []);
+    }
+
+    getInSquare(filter, center, blockRadius, occupancyFilter) {
+        return unsupported("PoiBlockManager.getInSquare", []);
+    }
+
+    release(center) {
+        return unsupported("PoiBlockManager.release", false);
+    }
+
+    take(filter, center, blockRadius) {
+        return unsupported("PoiBlockManager.take");
+    }
+}
+
+export class PoiManager {
+    get blocks() {
+        return unsupported("PoiManager.blocks");
+    }
+}
+
+export class PlayerCraftRecipeAfterEvent {
+    get block() {
+        return unsupported("PlayerCraftRecipeAfterEvent.block");
+    }
+
+    get itemStack() {
+        return unsupported("PlayerCraftRecipeAfterEvent.itemStack");
+    }
+
+    get player() {
+        return unsupported("PlayerCraftRecipeAfterEvent.player");
+    }
+}
+export class PlayerCursorItemGrabAfterEvent {
+    get item() {
+        return unsupported("PlayerCursorItemGrabAfterEvent.item");
+    }
+
+    get player() {
+        return unsupported("PlayerCursorItemGrabAfterEvent.player");
+    }
+}
+export class PlayerCursorItemReleaseAfterEvent {
+    get item() {
+        return unsupported("PlayerCursorItemReleaseAfterEvent.item");
+    }
+
+    get player() {
+        return unsupported("PlayerCursorItemReleaseAfterEvent.player");
+    }
+}
+export class PlayerCraftRecipeAfterEventSignal extends EventSignal {}
+export class PlayerCursorItemGrabAfterEventSignal extends EventSignal {}
+export class PlayerCursorItemReleaseAfterEventSignal extends EventSignal {}
+
+export class RecipeCraftingContext {
+    get inputSlotCount() {
+        return unsupported("RecipeCraftingContext.inputSlotCount", 0);
+    }
+
+    get isValid() {
+        return unsupported("RecipeCraftingContext.isValid", false);
+    }
+
+    get validRecipes() {
+        return unsupported("RecipeCraftingContext.validRecipes", []);
+    }
+
+    getInputItem(slot) {
+        return unsupported("RecipeCraftingContext.getInputItem");
+    }
+
+    getOutputItem() {
+        return unsupported("RecipeCraftingContext.getOutputItem");
+    }
+
+    setInputItem(slot, item) {
+        unsupported("RecipeCraftingContext.setInputItem");
+    }
+
+    setSelectedRecipe(recipeId) {
+        unsupported("RecipeCraftingContext.setSelectedRecipe");
+    }
+}
+
+export class BlockRecipeCraftingComponent extends BlockComponent {
+    static componentId = "minecraft:recipe_crafting";
+
+    get players() {
+        return unsupported("BlockRecipeCraftingComponent.players", []);
+    }
+
+    getCraftingContext(player) {
+        return unsupported("BlockRecipeCraftingComponent.getCraftingContext");
+    }
+}
+
+export class BlockRecipeProcessingComponent extends BlockComponent {
+    static componentId = "minecraft:recipe_processing";
+
+    get inputSlotCount() {
+        return unsupported("BlockRecipeProcessingComponent.inputSlotCount", 0);
+    }
+
+    getInputItem(slot) {
+        return unsupported("BlockRecipeProcessingComponent.getInputItem");
+    }
+
+    getInputSlotEnabled(slot) {
+        return unsupported("BlockRecipeProcessingComponent.getInputSlotEnabled", false);
+    }
+
+    getOutputItem() {
+        return unsupported("BlockRecipeProcessingComponent.getOutputItem");
+    }
+
+    setInputItem(slot, item) {
+        unsupported("BlockRecipeProcessingComponent.setInputItem");
+    }
+
+    setInputSlotEnabled(slot, enabled) {
+        unsupported("BlockRecipeProcessingComponent.setInputSlotEnabled");
+    }
+}
+
+export class BlockVibrationPropertiesComponent extends BlockComponent {
+    static componentId = "minecraft:vibration_properties";
+
+    getCanDampenVibrations() {
+        return unsupported("BlockVibrationPropertiesComponent.getCanDampenVibrations", false);
+    }
+
+    getCanOccludeVibrations() {
+        return unsupported("BlockVibrationPropertiesComponent.getCanOccludeVibrations", false);
+    }
+}
+
+export class BlockComponentNamedTickEvent extends BlockEvent {
+    get name() {
+        return unsupported("BlockComponentNamedTickEvent.name");
+    }
+
+    isMine() {
+        return unsupported("BlockComponentNamedTickEvent.isMine", false);
+    }
+}
+
+export class BlockComponentNeighborChangedAfterEvent extends BlockEvent {
+    getChanges() {
+        return unsupported("BlockComponentNeighborChangedAfterEvent.getChanges", []);
+    }
+}
+
+export class InvalidRecipeError extends Error {
+    constructor(message, recipeId) {
+        super(message);
+        this.recipeId = recipeId;
+    }
+}
+export class WorldClockAddTimeMarkerError extends Error {}
+export class WorldClockInvalidRegistryError extends Error {}
+export class WorldClockInvalidTimeMarkerError extends Error {}
+export class WorldClockNotFoundError extends Error {}
+export class WorldClockRegistrationError extends Error {}
+export class WorldClockReloadNewWorldClockError extends Error {}
+export class WorldClockReloadTimeMarkerError extends Error {}
+export class WorldClockRemoveMinecraftTimeMarkerError extends Error {}
+export class WorldClockRewindError extends Error {}
+export class WorldClockTimeMarkerNotFoundError extends Error {}
 
 /** A failure a pack catches by name, which is why each of these is a real error. */
 export class BlockCustomComponentAlreadyRegisteredError extends Error {}
