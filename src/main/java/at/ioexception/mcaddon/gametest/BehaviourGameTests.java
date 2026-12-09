@@ -1,6 +1,8 @@
 package at.ioexception.mcaddon.gametest;
 
 import at.ioexception.mcaddon.McAddon;
+import at.ioexception.mcaddon.bedrock.entity.EntityReference;
+import at.ioexception.mcaddon.bedrock.molang.MolangValue;
 import at.ioexception.mcaddon.entity.AddonEntity;
 import at.ioexception.mcaddon.platform.Platform;
 import at.ioexception.mcaddon.registry.AddonEntities;
@@ -2080,9 +2082,12 @@ public final class BehaviourGameTests {
     }
 
     /**
-     * `tp:herald` adds up `tp:settled` over the wisps near it, reading each wisp's property through
-     * `->` from inside `for_each`, and counts the entities near it once each through
+     * `tp:herald` adds up `tp:settled` over the wisps its `v.wisps` holds, reading each wisp's property
+     * through `->` from inside `for_each`, and counts them and itself once each through
      * `q.combine_entities`. Each answer it reaches plays a clip that tags it.
+     *
+     * No query Bedrock answers hands a behaviour pack an entity, so the test puts the references into
+     * the herald's variables, as a variable a pack carried them in would hold them.
      */
     @GameTest()
     public void anEntityReadsThePropertiesOfTheEntitiesNearItThroughAnArrow(GameTestHelper helper) {
@@ -2094,6 +2099,12 @@ public final class BehaviourGameTests {
             return;
         }
         EntityEvents.trigger(settled, "tp:settle", null, ServerHooks.state());
+        // The scope is the herald's script, which its first tick builds.
+        helper.runAfterDelay(2, () -> {
+            herald.scope().setVariable("wisps", MolangValue.of(List.of(
+                new EntityReference(settled), new EntityReference(restless))));
+            herald.scope().setVariable("herald", MolangValue.of(new EntityReference(herald)));
+        });
 
         helper.runAfterDelay(HERALD_TICKS, () -> {
             helper.assertTrue(Platform.tagsOf(herald).contains("tp_herald_heard"),
@@ -2132,7 +2143,7 @@ public final class BehaviourGameTests {
     private static final String WISP = "tp:wisp";
 
     /** Before a wisp's first random teleport, which comes two seconds after it spawns at the soonest. */
-    private static final int HERALD_TICKS = 5;
+    private static final int HERALD_TICKS = 7;
 
     private static final String BENCH = "tp:bench";
     private static final float BENCH_FACING = 90f;
@@ -2293,6 +2304,28 @@ public final class BehaviourGameTests {
             ENTITY + " was dealt a fatal blow and its sensor never called it fatal.");
         helper.assertTrue(ember.isAlive() && ember.getHealth() == whole - SCRATCH,
             ENTITY + " carries a sensor refusing fatal damage and lost health to it.");
+        helper.succeed();
+    }
+
+    /**
+     * A damage sensor calls a blow fatal when the health, rounded up, is no more than the damage cut
+     * to a whole number (read from the Bedrock client). At 3.5 health a blow of 3.9 is not fatal, so
+     * the mortal group's sensor lets it land, and it kills.
+     */
+    @GameTest()
+    public void aDamageSensorWeighsAFatalBlowInWholePoints(GameTestHelper helper) {
+        AddonEntity ember = spawn(helper, ENTITY);
+        if (ember == null) {
+            helper.succeed();
+            return;
+        }
+
+        EntityEvents.trigger(ember, "tp:ember_mortal_on", null, ServerHooks.state());
+        ember.setHealth(3.5f);
+        Platform.hurt(ember, helper.getLevel(), helper.getLevel().damageSources().generic(), 3.9f);
+        helper.assertTrue(!Boolean.TRUE.equals(ember.value("tp:spared")),
+            ENTITY + " took 3.9 of 3.5 health and its sensor called it fatal, where 3 is under 4.");
+        helper.assertTrue(!ember.isAlive(), ENTITY + " was dealt 3.9 of 3.5 health and lived.");
         helper.succeed();
     }
 

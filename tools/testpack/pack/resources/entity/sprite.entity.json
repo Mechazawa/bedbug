@@ -22,6 +22,7 @@
         "ring": "controller.animation.tp.sprite.ring"
       },
       "scripts": {
+        "initialize": ["v.rung = 0;", "v.chimed = 0;"],
         "pre_animation": ["v.bob = math.sin(q.life_time * 90) * 0.5;"],
         "animate": ["idle", {"chime": "q.is_alive"}, "ring"]
       },

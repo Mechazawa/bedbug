@@ -6,10 +6,10 @@ import java.util.random.RandomGenerator;
 import java.util.concurrent.ThreadLocalRandom;
 
 /**
- * The `Math.*` functions.
+ * The `Math.*` functions, as the Bedrock client computes them.
  *
- * Bedrock's trigonometry works in degrees, not radians, which is the one detail that silently
- * ruins every animation if you miss it.
+ * Bedrock's trigonometry works in degrees. No function clamps its progress argument: `lerp`,
+ * `lerprotate`, `inverse_lerp`, `hermite_blend` and every easing take it as given, outside 0 to 1 too.
  */
 public final class MolangMath {
     /** The overshoot constant from Penner's back curves, and the wider one its in-out form takes. */
@@ -23,18 +23,17 @@ public final class MolangMath {
         double a = argument(arguments, 0);
         double b = argument(arguments, 1);
         double c = argument(arguments, 2);
-        double progress = clamp01(c);
 
         return MolangValue.of(switch (name.toLowerCase(Locale.ROOT)) {
             case "abs" -> Math.abs(a);
             case "pi" -> Math.PI;
             case "copy_sign" -> Math.copySign(a, b);
-            case "acos" -> Math.toDegrees(Math.acos(a));
-            case "asin" -> Math.toDegrees(Math.asin(a));
+            case "acos" -> Math.toDegrees(Math.acos(nearUnit(a)));
+            case "asin" -> Math.toDegrees(Math.asin(nearUnit(a)));
             case "atan" -> Math.toDegrees(Math.atan(a));
             case "atan2" -> Math.toDegrees(Math.atan2(a, b));
             case "ceil" -> Math.ceil(a);
-            case "clamp" -> Math.min(Math.max(a, b), c);
+            case "clamp" -> a > c ? c : Math.max(a, b);
             case "cos" -> Math.cos(Math.toRadians(a));
             case "sin" -> Math.sin(Math.toRadians(a));
             case "exp" -> Math.exp(a);
@@ -44,49 +43,49 @@ public final class MolangMath {
             case "min" -> Math.min(a, b);
             case "mod" -> b == 0 ? 0 : a % b;
             case "pow" -> Math.pow(a, b);
-            case "round" -> Math.round(a);
+            case "round" -> a < 0 ? -Math.floor(0.5 - a) : Math.floor(a + 0.5);
             case "sqrt" -> Math.sqrt(a);
             case "trunc" -> (long) a;
-            case "lerp" -> a + (b - a) * progress;
-            case "inverse_lerp" -> a == b ? 0 : clamp01((c - a) / (b - a));
-            case "lerprotate" -> lerpRotate(a, b, progress);
-            case "hermite_blend" -> hermite(a);
-            case "die_roll" -> dieRoll(a, b, c);
-            case "die_roll_integer" -> Math.floor(dieRoll(a, b + 1, c));
+            case "lerp" -> a + (b - a) * c;
+            case "inverse_lerp" -> (c - a) / (b - a);
+            case "lerprotate" -> a + minAngle(b - a) * c;
+            case "hermite_blend" -> a * a * (3 - 2 * a);
+            case "die_roll" -> dieRoll(a, b, c, false);
+            case "die_roll_integer" -> dieRoll(a, b, c, true);
             case "random" -> arguments.isEmpty() ? random().nextDouble() : a + random().nextDouble() * (b - a);
-            case "random_integer" -> Math.floor(a + random().nextDouble() * (b - a + 1));
-            case "ease_in_sine" -> ease(a, b, 1 - Math.cos(progress * Math.PI / 2));
-            case "ease_out_sine" -> ease(a, b, Math.sin(progress * Math.PI / 2));
-            case "ease_in_out_sine" -> ease(a, b, (1 - Math.cos(progress * Math.PI)) / 2);
-            case "ease_in_quad" -> ease(a, b, Math.pow(progress, 2));
-            case "ease_out_quad" -> ease(a, b, 1 - Math.pow(1 - progress, 2));
-            case "ease_in_out_quad" -> ease(a, b, inOut(progress, Math.pow(mirrored(progress), 2)));
-            case "ease_in_cubic" -> ease(a, b, Math.pow(progress, 3));
-            case "ease_out_cubic" -> ease(a, b, 1 - Math.pow(1 - progress, 3));
-            case "ease_in_out_cubic" -> ease(a, b, inOut(progress, Math.pow(mirrored(progress), 3)));
-            case "ease_in_quart" -> ease(a, b, Math.pow(progress, 4));
-            case "ease_out_quart" -> ease(a, b, 1 - Math.pow(1 - progress, 4));
-            case "ease_in_out_quart" -> ease(a, b, inOut(progress, Math.pow(mirrored(progress), 4)));
-            case "ease_in_quint" -> ease(a, b, Math.pow(progress, 5));
-            case "ease_out_quint" -> ease(a, b, 1 - Math.pow(1 - progress, 5));
-            case "ease_in_out_quint" -> ease(a, b, inOut(progress, Math.pow(mirrored(progress), 5)));
-            case "ease_in_expo" -> ease(a, b, expoIn(progress));
-            case "ease_out_expo" -> ease(a, b, 1 - expoIn(1 - progress));
-            case "ease_in_out_expo" -> ease(a, b, inOut(progress, expoIn(mirrored(progress))));
-            case "ease_in_circ" -> ease(a, b, circIn(progress));
-            case "ease_out_circ" -> ease(a, b, 1 - circIn(1 - progress));
-            case "ease_in_out_circ" -> ease(a, b, inOut(progress, circIn(mirrored(progress))));
-            case "ease_in_back" -> ease(a, b, backIn(progress, BACK_OVERSHOOT));
-            case "ease_out_back" -> ease(a, b, 1 - backIn(1 - progress, BACK_OVERSHOOT));
-            case "ease_in_out_back" -> ease(a, b, inOut(progress, backIn(mirrored(progress), BACK_OVERSHOOT_INOUT)));
-            case "ease_in_elastic" -> ease(a, b, elasticIn(progress, 10.75, 3));
-            case "ease_out_elastic" -> ease(a, b, 1 - elasticIn(1 - progress, 10.75, 3));
-            case "ease_in_out_elastic" -> ease(a, b, inOut(progress, elasticIn(mirrored(progress), 11.125, 4.5)));
-            case "ease_in_bounce" -> ease(a, b, 1 - bounceOut(1 - progress));
-            case "ease_out_bounce" -> ease(a, b, bounceOut(progress));
-            case "ease_in_out_bounce" -> ease(a, b, inOut(progress, 1 - bounceOut(1 - mirrored(progress))));
+            case "random_integer" -> randomInteger(a, b);
+            case "ease_in_sine" -> ease(a, b, 1 - Math.cos(c * Math.PI / 2));
+            case "ease_out_sine" -> ease(a, b, Math.sin(c * Math.PI / 2));
+            case "ease_in_out_sine" -> ease(a, b, (1 - Math.cos(c * Math.PI)) / 2);
+            case "ease_in_quad" -> ease(a, b, Math.pow(c, 2));
+            case "ease_out_quad" -> ease(a, b, 1 - Math.pow(1 - c, 2));
+            case "ease_in_out_quad" -> ease(a, b, inOut(c, Math.pow(mirrored(c), 2)));
+            case "ease_in_cubic" -> ease(a, b, Math.pow(c, 3));
+            case "ease_out_cubic" -> ease(a, b, 1 - Math.pow(1 - c, 3));
+            case "ease_in_out_cubic" -> ease(a, b, inOut(c, Math.pow(mirrored(c), 3)));
+            case "ease_in_quart" -> ease(a, b, Math.pow(c, 4));
+            case "ease_out_quart" -> ease(a, b, 1 - Math.pow(1 - c, 4));
+            case "ease_in_out_quart" -> ease(a, b, inOut(c, Math.pow(mirrored(c), 4)));
+            case "ease_in_quint" -> ease(a, b, Math.pow(c, 5));
+            case "ease_out_quint" -> ease(a, b, 1 - Math.pow(1 - c, 5));
+            case "ease_in_out_quint" -> ease(a, b, inOut(c, Math.pow(mirrored(c), 5)));
+            case "ease_in_expo" -> ease(a, b, expoIn(c));
+            case "ease_out_expo" -> ease(a, b, 1 - expoIn(1 - c));
+            case "ease_in_out_expo" -> ease(a, b, inOut(c, expoIn(mirrored(c))));
+            case "ease_in_circ" -> ease(a, b, circIn(c));
+            case "ease_out_circ" -> ease(a, b, 1 - circIn(1 - c));
+            case "ease_in_out_circ" -> ease(a, b, inOut(c, circIn(mirrored(c))));
+            case "ease_in_back" -> ease(a, b, backIn(c, BACK_OVERSHOOT));
+            case "ease_out_back" -> ease(a, b, 1 - backIn(1 - c, BACK_OVERSHOOT));
+            case "ease_in_out_back" -> ease(a, b, inOut(c, backIn(mirrored(c), BACK_OVERSHOOT_INOUT)));
+            case "ease_in_elastic" -> ease(a, b, elasticIn(c, 10.75, 3));
+            case "ease_out_elastic" -> ease(a, b, 1 - elasticIn(1 - c, 10.75, 3));
+            case "ease_in_out_elastic" -> ease(a, b, inOut(c, elasticIn(mirrored(c), 11.125, 4.5)));
+            case "ease_in_bounce" -> ease(a, b, 1 - bounceOut(1 - c));
+            case "ease_out_bounce" -> ease(a, b, bounceOut(c));
+            case "ease_in_out_bounce" -> ease(a, b, inOut(c, 1 - bounceOut(1 - mirrored(c))));
             case "min_angle" -> minAngle(a);
-            case "sign" -> Math.signum(a);
+            case "sign" -> a < 0 ? -1 : 1;
             // Reading an unknown function as zero keeps one stray expression from breaking a model.
             default -> 0;
         });
@@ -96,19 +95,9 @@ public final class MolangMath {
         return index < arguments.size() ? arguments.get(index).number() : 0;
     }
 
-    private static double clamp01(double value) {
-        return Math.min(Math.max(value, 0), 1);
-    }
-
-    /** Smoothstep, which Bedrock names after the Hermite curve it comes from. */
-    private static double hermite(double value) {
-        double t = clamp01(value);
-        return t * t * (3 - 2 * t);
-    }
-
-    private static double lerpRotate(double from, double to, double progress) {
-        double difference = minAngle(to - from);
-        return from + difference * progress;
+    /** `acos` and `asin` take an input a little past one as one, so a rounding error is no NaN. */
+    private static double nearUnit(double value) {
+        return Math.abs(value) <= 1.0005 ? Math.clamp(value, -1, 1) : value;
     }
 
     /** Folds an angle into -180 to 180, so a turn takes the short way round. */
@@ -119,10 +108,23 @@ public final class MolangMath {
         return angle;
     }
 
-    private static double dieRoll(double count, double low, double high) {
+    /** The sum of `count` draws between the floored bounds, each a whole number for `die_roll_integer`. */
+    private static double dieRoll(double count, double first, double second, boolean whole) {
+        double low = Math.min(Math.floor(first), Math.floor(second));
+        double high = Math.max(Math.floor(first), Math.floor(second));
         double total = 0;
-        for (int roll = 0; roll < (int) count; roll++) total += low + random().nextDouble() * (high - low);
+        for (int roll = 0; roll < (int) count; roll++) {
+            total += whole ? randomInteger(low, high) : low + random().nextDouble() * (high - low);
+        }
         return total;
+    }
+
+    /** A whole number from the lower bound to the upper, both included, whichever order they come in. */
+    private static double randomInteger(double first, double second) {
+        double low = Math.min(first, second);
+        double high = Math.max(first, second);
+        double draw = random().nextDouble();
+        return Math.clamp(Math.floor((high + 1 - 1.1920929e-7 * high) * draw + low * (1 - draw)), low, high);
     }
 
     /**
@@ -150,7 +152,7 @@ public final class MolangMath {
     }
 
     private static double circIn(double progress) {
-        return 1 - Math.sqrt(1 - progress * progress);
+        return 1 - Math.sqrt(Math.max(0, 1 - progress * progress));
     }
 
     private static double backIn(double progress, double overshoot) {

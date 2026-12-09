@@ -118,12 +118,12 @@ public class AddonParticle extends SingleQuadParticle {
         }
 
         carry();
+        environment.setVariable("particle_age", MolangValue.of(age));
         ParticleDefinition.Particle particle = definition.particle();
         if (particle.initialization() != null) {
             particle.initialization().perUpdate().evaluate(environment);
         }
         if (particle.collision() != null) {
-            environment.setVariable("particle_age", MolangValue.of(age));
             hasPhysics = particle.collision().enabled().evaluate(environment).truthy();
         }
         if (particle.dynamic() != null) accelerate(particle.dynamic());

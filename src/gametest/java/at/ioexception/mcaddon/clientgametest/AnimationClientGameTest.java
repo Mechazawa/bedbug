@@ -120,8 +120,11 @@ public final class AnimationClientGameTest implements FabricClientGameTest {
      * A gaze the server only teleports, a tenth of a block each tick, which is how a pack walks a
      * model it draws over a vanilla mob. The client is sent no velocity for it, and its walk still
      * has to play: `q.ground_speed` reads two blocks a second and `stride`, weighted by
-     * `q.modified_move_speed`, turns its bone by that share of 90 degrees. `q.modified_distance_moved`
-     * grows by the distance in Java's walking measure, six tenths of a block a block, times eight.
+     * `q.modified_move_speed`, turns its bone by that share of 90 degrees.
+     *
+     * Both walk queries read the walk state Bedrock keeps, which is Java's `WalkAnimationState`:
+     * the speed moves four tenths of the way to four times the step each tick, so toward 0.4 here,
+     * and `q.modified_distance_moved` is the position that speed has walked.
      *
      * The gaze is summoned behind the player, where no frame draws it before its first tick, so the
      * client's copy starts that tick with its old position still at the origin it was made at.
@@ -138,22 +141,19 @@ public final class AnimationClientGameTest implements FabricClientGameTest {
         float[] read = context.computeOnClient(client -> {
             ScriptClock clock = ScriptClock.of(gaze);
             clock.tick();
-            return new float[] {clock.variable("ground_speed"), clock.pose("stride").rotation.x};
+            return new float[] {clock.variable("ground_speed"), clock.pose("stride").rotation.x,
+                clock.variable("distance_moved"), gaze.walkAnimation.speed(0), gaze.walkAnimation.position(0)};
         });
-        Assert.near(read[1], 90 * STRIDE_STEP / 0.22, 5, "the stride bone's turn, 90 degrees weighted by"
+        Assert.near(read[3], 4 * STRIDE_STEP, 0.05, "the walk speed Java's walk state holds for a gaze"
+            + " teleported along each tick");
+        Assert.near(read[1], 90 * read[3], 1, "the stride bone's turn, 90 degrees weighted by"
             + " q.modified_move_speed of a gaze teleported along each tick");
         Assert.near(read[0], STRIDE_STEP * 20, 0.2, "q.ground_speed of a gaze teleported along each tick,"
             + " in blocks a second");
-        Assert.near(context.computeOnClient(client -> distanceMoved(gaze)),
-            STRIDE_TICKS * STRIDE_STEP * 0.6 * 8, 2, "q.modified_distance_moved of a gaze teleported two blocks"
-            + " since it was summoned, which lags the server by the ticks the client takes to follow and counts"
-            + " nothing for the copy being placed where the server put it");
-    }
-
-    private static float distanceMoved(AddonEntity gaze) {
-        ScriptClock clock = ScriptClock.of(gaze);
-        clock.tick();
-        return clock.variable("distance_moved");
+        Assert.near(read[2], read[4], 0.01, "q.modified_distance_moved of a gaze teleported two blocks,"
+            + " the walk state's position");
+        Assert.that(read[2] > 4, "q.modified_distance_moved of a gaze teleported two blocks is " + read[2]
+            + ", the walk state having walked about 0.4 a tick for most of twenty ticks");
     }
 
     /**

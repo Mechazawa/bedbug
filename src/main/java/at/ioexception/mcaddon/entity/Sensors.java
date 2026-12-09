@@ -55,7 +55,8 @@ import static at.ioexception.mcaddon.bedrock.behaviour.ServerEntityDefinition.fl
  */
 public final class Sensors {
     /**
-     * How often the sensors are evaluated. Bedrock's own rate is not exact either.
+     * How often the sensors other than the environment and entity sensors are evaluated. The rate
+     * the Bedrock client asks those others at was not read.
      *
      * It is also the half second a hurt entity is invulnerable for, so a sensor that hurts something
      * lands once per window and needs no pacing of its own. A sensor reading a rate Bedrock states
@@ -102,14 +103,25 @@ public final class Sensors {
         AddonState state = ServerHooks.state();
         if (owner.definition() == null || state == null) return;
 
-        environment(state);
-        nearby(state);
+        target(state);
         timer(state);
         scheduler(state);
         hurtOnCondition(state);
         dryingOut(state);
         spawnEntity(state);
         calmDown(state);
+    }
+
+    /**
+     * `minecraft:environment_sensor` and `minecraft:entity_sensor`, which the Bedrock client
+     * evaluates on every tick of every entity carrying them.
+     */
+    final void everyTick() {
+        AddonState state = ServerHooks.state();
+        if (owner.definition() == null || state == null) return;
+
+        environment(state);
+        nearby(state);
     }
 
     /** True the first time a `single_use` trigger asks, and false for every ask after it. */
@@ -552,10 +564,6 @@ public final class Sensors {
      * is still running. Only a subsensor that fired starts its cooldown.
      */
     private void nearby(AddonState state) {
-        // `target_nearby_sensor` is the same question asked about whatever the entity is hunting,
-        // and Bedrock writes it as a component of its own rather than as one more subsensor.
-        target(state);
-
         JsonObject sensor = owner.components().live("minecraft:entity_sensor");
         if (sensor == null) return;
 
