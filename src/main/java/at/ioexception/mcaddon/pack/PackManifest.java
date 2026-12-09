@@ -35,7 +35,7 @@ public record PackManifest(
     List<String> unread
 ) {
     /** The newest Bedrock release whose published schemas and files this mod follows. */
-    public static final SemVer KNOWN_ENGINE = new SemVer(1, 26, 50);
+    public static final SemVer KNOWN_ENGINE = new SemVer(1, 26, 70);
 
     /**
      * Whether the pack is made for a Bedrock release newer than {@link #KNOWN_ENGINE}, whose additions

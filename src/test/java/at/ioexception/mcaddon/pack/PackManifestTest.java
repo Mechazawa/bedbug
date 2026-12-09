@@ -351,9 +351,9 @@ class PackManifestTest {
             {"header": {"uuid": "%s", "version": [1, 0, 0], "min_engine_version": %s}}
             """;
 
-        assertTrue(manifest(header.formatted(SELF, "[1, 26, 60]")).newerThanKnown());
+        assertTrue(manifest(header.formatted(SELF, "[1, 26, 80]")).newerThanKnown());
         assertTrue(manifest(header.formatted(SELF, "[1, 27, 0]")).newerThanKnown());
-        assertFalse(manifest(header.formatted(SELF, "[1, 26, 51]")).newerThanKnown());
+        assertFalse(manifest(header.formatted(SELF, "[1, 26, 72]")).newerThanKnown());
         assertFalse(manifest(header.formatted(SELF, "[1, 21, 0]")).newerThanKnown());
         assertFalse(manifest("""
             {"header": {"uuid": "%s", "version": [1, 0, 0]}}

@@ -2840,6 +2840,9 @@ Mojang's geometry is not committed, so that list is the one place this knowledge
   resolve, the 109 and 302 left being Bedrock's own and none unanswered. Every one of them was checked
   against the 26.2 and 26.3 registries and language files: only `frosted_ice` has a Java name, as a
   block, and Java keeps no item for it. The 26.3 additions are already answered under `>=26.3`.
+  Bedrock 1.26.70 adds the calcite, packed ice and snow brick families, brittle ice, icicles, ice
+  crystals, chiseled soulshale, the ice ball, the frostbite spawn egg and the flurry disc, which 26.4
+  ships under the same names, so they are Bedrock's own only below `>=26.4`.
 
 **A trade table path naming one of Mojang's own tables, which no pack ships, borrows Java's offers.**
 `TradeTable.read` maps `trading/economy_trades/wandering_trader_trades.json` to the wandering trader
@@ -4402,8 +4405,8 @@ named under the answers of `/mcaddon entities`. A changed entry applies whole.
   fingerprints after it, written by `python3 tools/mojang/fingerprints.py`. Mojang's files are not
   committed, only the hashes. The script clones `bedrock-samples` with no blobs into
   `scratchpad/bedrock/bedrock-samples-history` and fetches only the files it reads (`--history`
-  points it at another clone). Run it again when Mojang publishes a version. 428 ids, 878
-  fingerprints as of 1.26.50.
+  points it at another clone). Run it again when Mojang publishes a version. 428 ids, 879
+  fingerprints as of 1.26.70.
 - **A fingerprint** is the first 16 hex digits of the SHA-256 of the value's canonical form: keys
   sorted, numbers as the shortest plain decimal (`1.0` is `1`, `-0` is `0`), strings quoted with
   only `\` and `"` escaped. `MojangCopy.canonical` and the script's `canonical` must agree;
@@ -4921,8 +4924,8 @@ worst fact, and the sentence names that fact alone:
   A command that did not parse is a note too, since each line runs on its own and the rest of its
   function still runs.
 - **Works.** with nothing counted. A pack whose `min_engine_version` is newer than
-  `PackManifest.KNOWN_ENGINE` (1.26.50, the newest bedrock-samples this mod follows; a hotfix such
-  as 1.26.51 is not newer) adds a problem line and turns a green "Works." yellow, never worse.
+  `PackManifest.KNOWN_ENGINE` (1.26.70, the newest bedrock-samples this mod follows; a hotfix such
+  as 1.26.71 is not newer) adds a problem line and turns a green "Works." yellow, never worse.
 
 A script's facts reach `ScriptCoverage` from `ScriptHost.load` (`didNotStart`), from `enter`'s catch
 and from `ScriptBridge.reportError` (`failed`). An error is held against the pack whose folder the
