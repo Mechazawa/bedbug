@@ -371,6 +371,15 @@ public final class Platform {
         *///?}
     }
 
+    /** Whether the level's scheduled ticks run this tick, which `/tick freeze` stops. */
+    public static boolean ticksRunNormally(ServerLevel level) {
+        //? if >=1.21 {
+        return level.tickRateManager().runsNormally();
+        //?} else {
+        /*return true;
+        *///?}
+    }
+
     /** One chunk's coordinates packed into the number Java keys its chunk maps by. */
     public static long chunkKey(int x, int z) {
         //? if >=26 {

@@ -318,6 +318,7 @@ public final class ServerHooks {
             scripts = null;
         }
         WorldEvents.forget();
+        at.ioexception.mcaddon.block.NeighbourChanges.forget();
         at.ioexception.mcaddon.structure.StructurePlacement.forget();
         Music.forget();
         WorldPackSettings.forget();

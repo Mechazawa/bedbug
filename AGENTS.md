@@ -4702,6 +4702,51 @@ movement over them. Mojang publishes the members and their one line each. Decide
   `InputInfo.lastInputModeUsed` answers `KeyboardAndMouse`
   (`ScriptGameTests.aPlayersInputModeIsTheKeyboardAndMouse`).
 
+## Named block ticks and neighbour changes
+
+`Block.scheduleNamedTick` is `script/surface/NamedTicks`, which the bridge holds as `namedTicks`.
+Every pack's script shares one copy of the module, so the pack that scheduled a tick is the header
+uuid of the innermost stack frame under a pack's folder (`callingPack` in `minecraft_server.js`), and
+the pack that registered a block custom component is read the same way as it registers. Mojang gives
+the limits (a name of at most 31 characters, a delay of at least 1) and nothing else. Decided here,
+after Java's own scheduled block ticks:
+
+- A tick belongs to the block that stood at its position when it was scheduled. A change of that
+  block's state keeps it. Once another block stands there the tick is forgotten.
+- The delay counts down once a server tick while the block's chunk ticks blocks and the level's
+  ticks run, so it waits while the chunk is unloaded and under `/tick freeze`. What is left of each
+  tick is kept in the `namedTicks` section of `AddonState`, so a restart keeps it.
+- A tick of delay `d` fires `d` server ticks after the tick it was scheduled in, at the start of the
+  script tick, before `system.run` callbacks. Ticks due together fire in the order they were
+  scheduled, whatever their block or name.
+- A tick is spent whatever the block makes of it. A block whose custom components answer no
+  `onNamedTick`, and a block of the game's own, count the tick and raise nothing.
+- `getAllScheduledNamedTicks` lists the calling pack's ticks with the ticks left,
+  `getScheduledNamedTickCount` counts every pack's, and `hasScheduledNamedTick` and
+  `removeScheduledNamedTicks` see every pack's ticks of that name.
+- `isMine()` is true when the pack that registered the component is the pack that scheduled the tick.
+- A name past 31 characters raises `Error`. A delay under 1 raises `ArgumentOutOfBoundsError`, which
+  is what Bedrock raises for an argument outside its stated range.
+
+`onNeighborChanged` is fed by `block/NeighbourChanges`. `NeighbourChangeMixin` sees every
+`LevelChunk.setBlockState` on the server thread that sets a different state, and notes it for each
+add-on block beside it whose `minecraft:neighbor_change` names the side the change is on and which
+carries a custom component. Setting the same state again is no change. The changes are delivered at
+the start of the next script tick, which is the end of the server tick they happened in, as one event
+per block with one `NeighborChange` per side in the order the sides first changed, the state before
+the first change and after the last. A side that ends where it began is still listed. A change a
+script makes during its own tick is delivered with the next tick. An event is raised only when an
+add-on block stands at the position at delivery. `BlockScriptGameTests` reads all of it back through
+the test pack's `blocks.js`.
+
+`minecraft:vibration_properties` puts a block in Java's `dampens_vibrations` and
+`occludes_vibration_signals` tags at conversion, and `BlockVibrationPropertiesComponent` answers from
+those tags for any block, so the game's wool answers as well. A block in neither tag has no such
+component. `Dimension.spawnXp` is Java's `ExperienceOrb.award`, which splits the amount into orbs
+the way a mob's reward is split, and an amount outside 1 to 12000 raises `ArgumentOutOfBoundsError`.
+`minecraft:is_tamed` is on a Java animal while it is tame and on an add-on entity while its live set
+carries it; `tamedToPlayer` names the player owner of a Java animal.
+
 ## A block's store carried on an item
 
 `ItemBlockDynamicPropertiesComponent` (`minecraft:block_actor_dynamic_properties`, the name Mojang's

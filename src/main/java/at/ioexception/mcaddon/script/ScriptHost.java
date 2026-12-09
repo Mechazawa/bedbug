@@ -254,6 +254,8 @@ public final class ScriptHost {
         long started = System.nanoTime();
         bridge.beginTick(TICK_BUDGET_NANOS);
         deliverQueued();
+        at.ioexception.mcaddon.block.NeighbourChanges.deliver();
+        bridge.namedTicks.tick();
         enter("during tick " + tick, () -> runtime.invokeMember("tick", tick), null);
         bridge.simulatedPlayers.tick();
         bridge.shapes.tick();

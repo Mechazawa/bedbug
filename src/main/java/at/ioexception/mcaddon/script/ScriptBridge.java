@@ -18,6 +18,7 @@ import at.ioexception.mcaddon.script.surface.Containers;
 import at.ioexception.mcaddon.script.surface.EntityMembers;
 import at.ioexception.mcaddon.script.surface.GameTests;
 import at.ioexception.mcaddon.script.surface.Items;
+import at.ioexception.mcaddon.script.surface.NamedTicks;
 import at.ioexception.mcaddon.script.surface.Players;
 import at.ioexception.mcaddon.script.surface.Registries;
 import at.ioexception.mcaddon.script.surface.Shapes;
@@ -138,6 +139,9 @@ public final class ScriptBridge {
     @HostAccess.Export
     public final Clocks clocks;
 
+    @HostAccess.Export
+    public final NamedTicks namedTicks;
+
     ScriptBridge(MinecraftServer server, AddonState state, ScriptCoverage coverage, ScriptConfig config,
         String namespace, Map<String, ServerSoundDefinition> soundDefinitions) {
         this.server = server;
@@ -160,6 +164,7 @@ public final class ScriptBridge {
         this.sounds = new Sounds(server, coverage, namespace, soundDefinitions);
         this.simulatedPlayers = new SimulatedPlayers(server, coverage);
         this.clocks = new Clocks(server, coverage, state);
+        this.namedTicks = new NamedTicks(server, coverage, state);
     }
 
     void beginTick(long budgetNanos) {
@@ -727,6 +732,10 @@ public final class ScriptBridge {
             case "minecraft:type_family" -> true;
             case "minecraft:is_baby" -> entity instanceof LivingEntity living && living.isBaby();
             case "minecraft:item" -> entity instanceof ItemEntity;
+            case "minecraft:is_tamed" -> entity instanceof net.minecraft.world.entity.TamableAnimal animal
+                ? animal.isTame()
+                : entity instanceof at.ioexception.mcaddon.entity.AddonEntity addon
+                    && addon.components().has(component);
             case "minecraft:variant", "minecraft:mark_variant", "minecraft:skin_id" ->
                 entityProperty(id, component.substring("minecraft:".length())) != null;
             default -> false;
@@ -739,7 +748,8 @@ public final class ScriptBridge {
         for (String component : List.of("minecraft:health", "minecraft:equippable", "minecraft:riding",
             "minecraft:rideable", "minecraft:type_family", "minecraft:is_baby", "minecraft:item",
             "minecraft:movement", "minecraft:onfire", "minecraft:player.hunger",
-            "minecraft:player.saturation", "minecraft:variant", "minecraft:mark_variant", "minecraft:skin_id")) {
+            "minecraft:player.saturation", "minecraft:variant", "minecraft:mark_variant", "minecraft:skin_id",
+            "minecraft:is_tamed")) {
             if (entityHasComponent(id, component)) present.add(component);
         }
         return present.toArray(String[]::new);

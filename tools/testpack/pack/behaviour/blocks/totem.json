@@ -39,7 +39,7 @@
         "size": [16, 8, 16]
       },
       "minecraft:loot": "loot_tables/blocks/totem.json",
-      "minecraft:custom_components": ["tp:tapped"],
+      "minecraft:custom_components": ["tp:tapped", "tp:ticked"],
       "minecraft:on_interact": {
         "event": "tp:tap"
       }

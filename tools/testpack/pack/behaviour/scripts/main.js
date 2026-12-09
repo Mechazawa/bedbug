@@ -36,6 +36,9 @@ import { register, SimulatedPlayer } from "@minecraft/server-gametest";
 import { weighTheProbe } from "./weigh.js";
 import { addPlaces, freeThePlaces, readThePlaces } from "./poi.js";
 import { brinkProbe, dialHeardProbe, dialProbe, tideProbe, worldProbe } from "./clock.js";
+import {
+    mixNamedTicks, readTheTamer, readVibrations, scheduleNamedTicks, scheduleOneNamedTick, spawnExperience,
+} from "./blocks.js";
 import { dedicatedServer, deopPlayer, opPlayer, secrets, SecretString, variables } from "@minecraft/server-admin";
 
 const VILLAGER = "minecraft:villager_v2";
@@ -564,6 +567,12 @@ system.afterEvents.scriptEventReceive.subscribe(event => {
         case "tp:clock_dial_heard": dialHeardProbe(player); break;
         case "tp:clock_brink": brinkProbe(player, event.message); break;
         case "tp:clock_world": worldProbe(player, event.message); break;
+        case "tp:named_schedule": scheduleNamedTicks(player, event.message); break;
+        case "tp:named_mixed": mixNamedTicks(player, event.message); break;
+        case "tp:named_simple": scheduleOneNamedTick(player, event.message); break;
+        case "tp:vibration": readVibrations(player, event.message); break;
+        case "tp:spawn_xp": spawnExperience(player, event.message); break;
+        case "tp:tamed": readTheTamer(player); break;
         default: break;
     }
 });

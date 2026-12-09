@@ -7,7 +7,7 @@
 // Everything that touches the game goes through `bridge`, a Java object of primitives and handles.
 // An entity handle is its UUID string; a dimension handle is its id.
 
-import { PropertyOutOfBoundsError } from "@minecraft/common";
+import { ArgumentOutOfBoundsError, PropertyOutOfBoundsError } from "@minecraft/common";
 
 const bridge = globalThis.__mcaddon_bridge__;
 
@@ -15,6 +15,19 @@ function unsupported(member, answer) {
     bridge.unsupported(member);
     return answer;
 }
+
+const PACK_FOLDER = /\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\//i;
+
+/**
+ * The header uuid of the pack whose script called, or null when no frame names one. Every pack's
+ * script shares this module, and each pack's files sit under its header uuid.
+ */
+function callingPack() {
+    return PACK_FOLDER.exec(new Error().stack ?? "")?.[1] ?? null;
+}
+
+/** Bedrock's longest named tick name. */
+const LONGEST_TICK_NAME = 31;
 
 export class Vector3 {
     constructor(x, y, z) {
@@ -811,23 +824,29 @@ export class Block {
     }
 
     getAllScheduledNamedTicks() {
-        return unsupported("Block.getAllScheduledNamedTicks", []);
+        return JSON.parse(bridge.namedTicks.scheduledBy(...blockAt(this), callingPack()));
     }
 
     getScheduledNamedTickCount() {
-        return unsupported("Block.getScheduledNamedTickCount", 0);
+        return bridge.namedTicks.count(...blockAt(this));
     }
 
     hasScheduledNamedTick(eventName) {
-        return unsupported("Block.hasScheduledNamedTick", false);
+        return bridge.namedTicks.has(...blockAt(this), String(eventName));
     }
 
     removeScheduledNamedTicks(eventName) {
-        unsupported("Block.removeScheduledNamedTicks");
+        bridge.namedTicks.remove(...blockAt(this), String(eventName));
     }
 
     scheduleNamedTick(eventName, tickDelay) {
-        unsupported("Block.scheduleNamedTick");
+        const name = String(eventName);
+        if (name.length > LONGEST_TICK_NAME) {
+            throw new Error("A named tick's name is at most " + LONGEST_TICK_NAME + " characters.");
+        }
+        const delay = Math.trunc(Number(tickDelay));
+        if (!(delay >= 1 && delay <= 4294967295)) throw new ArgumentOutOfBoundsError(tickDelay, 1, 4294967295, 1);
+        bridge.namedTicks.schedule(...blockAt(this), name, Math.min(delay, 2147483647), callingPack());
     }
 
     get localizationKey() {
@@ -1070,6 +1089,7 @@ const COMPONENT_READERS = Object.freeze({
     "minecraft:piston": "piston",
     "minecraft:map_color": "mapColour",
     "minecraft:redstone_producer": "redstoneProducer",
+    "minecraft:vibration_properties": "vibrationProperties",
 });
 
 /** Every block answers how a piston moves it, so this one is carried by all of them. */
@@ -1238,6 +1258,19 @@ export class BlockDynamicPropertiesComponent extends BlockComponent {
     }
 }
 
+/** Present on a block that dampens or occludes vibrations, which Java reads off two block tags. */
+export class BlockVibrationPropertiesComponent extends BlockComponent {
+    static componentId = "minecraft:vibration_properties";
+
+    getCanDampenVibrations() {
+        return this.read()?.dampens === true;
+    }
+
+    getCanOccludeVibrations() {
+        return this.read()?.occludes === true;
+    }
+}
+
 const BLOCK_COMPONENTS = Object.freeze({
     "minecraft:dynamic_properties": BlockDynamicPropertiesComponent,
     "minecraft:instrument_sound": BlockInstrumentComponent,
@@ -1247,6 +1280,7 @@ const BLOCK_COMPONENTS = Object.freeze({
     "minecraft:piston": BlockPistonComponent,
     "minecraft:map_color": BlockMapColorComponent,
     "minecraft:redstone_producer": BlockRedstoneProducerComponent,
+    "minecraft:vibration_properties": BlockVibrationPropertiesComponent,
 });
 
 // Component classes. A pack imports one to name a type, and `getComponent` hands back an instance of
@@ -4064,7 +4098,9 @@ export class Dimension {
     }
 
     spawnXp(location, amount) {
-        unsupported("Dimension.spawnXp");
+        const worth = Math.trunc(Number(amount));
+        if (!(worth >= 1 && worth <= 12000)) throw new ArgumentOutOfBoundsError(amount, 1, 12000, 1);
+        bridge.worlds.spawnXp(this.id, location.x, location.y, location.z, worth);
     }
 
     get heightRange() {
@@ -4444,9 +4480,11 @@ function runCustomComponent(registered, name, callback, argumentsJson) {
     if (typeof answer !== "function") return false;
 
     const fields = JSON.parse(argumentsJson);
-    const event = {
-        block: fields.block === undefined ? undefined : blockFrom(fields.block),
-        dimension: fields.dimension === undefined ? undefined : dimensionOf(fields.dimension),
+    const block = fields.block === undefined ? undefined : blockFrom(fields.block);
+    const dimension = fields.dimension === undefined ? undefined : dimensionOf(fields.dimension);
+    const event = componentEvent(name, fields, block, dimension) ?? {
+        block,
+        dimension,
         source: fields.source === undefined ? undefined : entityFor(fields.source),
         player: fields.player === undefined ? undefined : entityFor(fields.player),
         entity: fields.entity === undefined ? undefined : entityFor(fields.entity),
@@ -4462,6 +4500,18 @@ function runCustomComponent(registered, name, callback, argumentsJson) {
         bridge.reportError(String(error && error.stack ? error.stack : error));
     }
     return event.cancel === true;
+}
+
+/** The event of a moment that has a class of its own, or undefined for the plain ones. */
+function componentEvent(name, fields, block, dimension) {
+    if (fields.namedTick !== undefined) {
+        const mine = (customBlockComponentPacks.get(name) ?? null) === (fields.namedTick.pack ?? null);
+        return new BlockComponentNamedTickEvent(block, dimension, fields.namedTick.name, mine);
+    }
+    if (fields.changes !== undefined) {
+        return new BlockComponentNeighborChangedAfterEvent(block, dimension, fields.changes);
+    }
+    return undefined;
 }
 
 function permutationFrom(fields) {
@@ -5619,6 +5669,9 @@ let commandRegistryOpen = false;
  * rather than declaring the trigger the callback answers.
  */
 const customBlockComponents = new Map();
+
+/** The header uuid of the pack that registered each block component, which a named tick compares against. */
+const customBlockComponentPacks = new Map();
 const customItemComponents = new Map();
 
 // What Java calls into, and where the other `@minecraft/*` modules read the helpers they share from.
@@ -5892,6 +5945,7 @@ export class BlockComponentRegistry {
     registerCustomComponent(name, component) {
         requireOwnNamespace(name);
         customBlockComponents.set(name, component ?? {});
+        customBlockComponentPacks.set(name, callingPack());
     }
 }
 export class BlockComponentStepOffEvent {
@@ -8826,31 +8880,63 @@ export class BlockRecipeProcessingComponent extends BlockComponent {
     }
 }
 
-export class BlockVibrationPropertiesComponent extends BlockComponent {
-    static componentId = "minecraft:vibration_properties";
-
-    getCanDampenVibrations() {
-        return unsupported("BlockVibrationPropertiesComponent.getCanDampenVibrations", false);
-    }
-
-    getCanOccludeVibrations() {
-        return unsupported("BlockVibrationPropertiesComponent.getCanOccludeVibrations", false);
-    }
-}
-
 export class BlockComponentNamedTickEvent extends BlockEvent {
+    #block;
+    #dimension;
+    #name;
+    #mine;
+
+    constructor(block, dimension, name, mine) {
+        super();
+        this.#block = block;
+        this.#dimension = dimension;
+        this.#name = name;
+        this.#mine = mine;
+    }
+
+    get block() {
+        return this.#block;
+    }
+
+    get dimension() {
+        return this.#dimension;
+    }
+
     get name() {
-        return unsupported("BlockComponentNamedTickEvent.name");
+        return this.#name;
     }
 
     isMine() {
-        return unsupported("BlockComponentNamedTickEvent.isMine", false);
+        return this.#mine;
     }
 }
 
 export class BlockComponentNeighborChangedAfterEvent extends BlockEvent {
+    #block;
+    #dimension;
+    #changes;
+
+    constructor(block, dimension, changes) {
+        super();
+        this.#block = block;
+        this.#dimension = dimension;
+        this.#changes = changes;
+    }
+
+    get block() {
+        return this.#block;
+    }
+
+    get dimension() {
+        return this.#dimension;
+    }
+
     getChanges() {
-        return unsupported("BlockComponentNeighborChangedAfterEvent.getChanges", []);
+        return this.#changes.map(change => ({
+            blockPermutation: permutationFrom(change.after),
+            direction: change.direction,
+            previousPermutation: permutationFrom(change.before),
+        }));
     }
 }
 
