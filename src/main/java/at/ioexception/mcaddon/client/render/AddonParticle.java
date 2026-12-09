@@ -75,6 +75,8 @@ public class AddonParticle extends SingleQuadParticle {
         *///?}
         this.definition = definition;
         this.environment = environment;
+        // A particle's own expressions may read its age from its first one on.
+        environment.setVariable("particle_age", MolangValue.ZERO);
 
         ParticleDefinition.Particle particle = definition.particle();
         this.maxLifetime = particle.lifetime() == null ? 1f
@@ -118,12 +120,12 @@ public class AddonParticle extends SingleQuadParticle {
         }
 
         carry();
+        environment.setVariable("particle_age", MolangValue.of(age));
         ParticleDefinition.Particle particle = definition.particle();
         if (particle.initialization() != null) {
             particle.initialization().perUpdate().evaluate(environment);
         }
         if (particle.collision() != null) {
-            environment.setVariable("particle_age", MolangValue.of(age));
             hasPhysics = particle.collision().enabled().evaluate(environment).truthy();
         }
         if (particle.dynamic() != null) accelerate(particle.dynamic());
