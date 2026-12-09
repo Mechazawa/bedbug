@@ -2490,7 +2490,7 @@ which gives it back.
 **Java's frame is read at most as bright as 0.8 in linear light, and a pixel `generic` cannot show
 keeps its own colour.** Java draws its daytime sky with blue at full (`#79a6ff` in a forest). There
 `generic` is so flat that the inverse read the sky as about 230 times the middle grey, and its crosstalk
-had run the sky's red and green into the blue, since near its top `generic` shows nothing that
+ran the sky's red and green into the blue, since near its top `generic` shows nothing that
 saturated. Any grade lifting the sky a little then pushed it past the curve's `hdrMax` and the frame
 clipped to white, and even a grade changing nothing turned the sky (121, 166, 255) into (80, 80, 254).
 Decided here: `ToneMapper.GENERIC_TOP` (0.8, `GENERIC_TOP` in `post_chain.glsl`) is the brightest
