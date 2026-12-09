@@ -6,7 +6,6 @@ import at.ioexception.mcaddon.pack.McAddonPaths;
 import at.ioexception.mcaddon.platform.Platform;
 import at.ioexception.mcaddon.registry.ActiveAddons;
 import at.ioexception.mcaddon.state.WorldAddonList;
-import com.mojang.blaze3d.platform.NativeImage;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
 import net.fabricmc.fabric.api.client.screen.v1.Screens;
 import net.minecraft.client.gui.components.AbstractWidget;
@@ -18,15 +17,10 @@ import net.minecraft.client.gui.screens.worldselection.CreateWorldScreen;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.Identifier;
 
-import java.io.IOException;
-import java.io.InputStream;
-import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Comparator;
-import java.util.HashMap;
 import java.util.HashSet;
 import java.util.List;
-import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 
@@ -61,7 +55,7 @@ public final class AddonsScreen extends ColumnScreen {
     private final WorldAddonList initial;
     private WorldAddonList chosen;
     private final Set<Path> opened = new HashSet<>();
-    private final Map<Path, Identifier> icons = new HashMap<>();
+    private final PackIcons icons = new PackIcons();
 
     public AddonsScreen(Screen parent) {
         this(parent, Mode.IN_WORLD, null, null, null);
@@ -165,8 +159,8 @@ public final class AddonsScreen extends ColumnScreen {
         boolean saved = mode == Mode.EDIT_WORLD || mode == Mode.FIRST_OPEN;
         String warning = saved && !addon.active() && addon.converted().addsDimension()
             ? Component.translatable("mcaddon.addons.dimension_warning").getString() : "";
-        AddonRow row = widget(new AddonRow(left(), WIDTH, font, addon, iconOf(root), opened.contains(root),
-            switchable, warning, () -> {
+        AddonRow row = widget(new AddonRow(left(), WIDTH, font, addon, icons.of(root.resolve("pack.png")),
+            opened.contains(root), switchable, warning, () -> {
                 if (!opened.remove(root)) opened.add(root);
                 rebuildWidgets();
             }));
@@ -232,26 +226,9 @@ public final class AddonsScreen extends ColumnScreen {
         }
     }
 
-    /** The pack's own icon as a texture of this screen's, or the game's blank one where there is none. */
-    private Identifier iconOf(Path root) {
-        return icons.computeIfAbsent(root, key -> {
-            Path file = key.resolve("pack.png");
-            if (!Files.isRegularFile(file)) return AddonRow.unknownIcon();
-            Identifier id = Platform.id("mcaddon", "addon_icon/" + Integer.toHexString(key.toString().hashCode()));
-            try (InputStream stream = Files.newInputStream(file)) {
-                at.ioexception.mcaddon.client.render.MadeImages.register(id, NativeImage.read(stream));
-                return id;
-            } catch (IOException | RuntimeException unreadable) {
-                return AddonRow.unknownIcon();
-            }
-        });
-    }
-
     @Override
     public void removed() {
-        icons.values().stream().filter(id -> !id.equals(AddonRow.unknownIcon()))
-            .forEach(at.ioexception.mcaddon.client.render.MadeImages::release);
-        icons.clear();
+        icons.release();
         super.removed();
     }
 }

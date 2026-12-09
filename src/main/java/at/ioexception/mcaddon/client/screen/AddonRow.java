@@ -41,7 +41,6 @@ public final class AddonRow extends AbstractWidget {
     private static final int QUIET = 0xFFAAAAAA;
     private static final int ON = 0xFF55FF55;
     private static final int WARNING = 0xFFFFFF55;
-    private static final Identifier UNKNOWN_ICON = Platform.id("minecraft", "textures/misc/unknown_pack.png");
 
     private final Font font;
     private final Identifier icon;
@@ -125,10 +124,6 @@ public final class AddonRow extends AbstractWidget {
 
     public Identifier icon() {
         return icon;
-    }
-
-    static Identifier unknownIcon() {
-        return UNKNOWN_ICON;
     }
 
     /** Where the settings and report buttons the screen puts over the row begin, from the row's left. */

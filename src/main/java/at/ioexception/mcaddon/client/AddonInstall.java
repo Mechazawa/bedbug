@@ -50,8 +50,16 @@ public final class AddonInstall {
     private AddonInstall() {
     }
 
-    /** One add-on as it came out of the install, and what became of it. */
-    public record Result(DroppedAddon addon, Component outcome, boolean playable) {
+    /**
+     * One add-on as it came out of the install, and what became of it.
+     *
+     * @param became the add-on's verdict, or {@link DroppedAddon.Verdict#REFUSED} where the install failed
+     */
+    public record Result(DroppedAddon addon, Component outcome, DroppedAddon.Verdict became) {
+        /** Whether the add-on is installed and registered, so a world's list can turn it on. */
+        public boolean playable() {
+            return became == DroppedAddon.Verdict.NEW;
+        }
     }
 
     /**
@@ -72,7 +80,7 @@ public final class AddonInstall {
         if (client.getConnection() != null && !client.hasSingleplayerServer()) {
             Platform.setScreen(new AlertScreen(() -> Platform.setScreen(back),
                 Component.translatable("mcaddon.drop.title"), Component.translatable("mcaddon.drop.on_server",
-                    McAddonPaths.addons().toString())));
+                    McAddonPaths.shown(McAddonPaths.addons()))));
             return;
         }
         ProgressScreen progress = new ProgressScreen(false);
@@ -110,7 +118,7 @@ public final class AddonInstall {
         List<BedrockPack> packs = new ArrayList<>();
         for (DroppedAddon addon : dropped) {
             if (addon.verdict() == DroppedAddon.Verdict.REFUSED) {
-                others.add(new Result(addon, addon.message(), false));
+                others.add(new Result(addon, addon.message(), DroppedAddon.Verdict.REFUSED));
                 continue;
             }
             stage.accept(Component.translatable("mcaddon.drop.copying", addon.title()));
@@ -123,13 +131,13 @@ public final class AddonInstall {
                 } else {
                     others.add(new Result(addon, addon.verdict() == DroppedAddon.Verdict.UPDATE
                         ? Component.translatable("mcaddon.drop.done.update")
-                        : Component.translatable("mcaddon.drop.done.after_restart", McAddonPaths.addons().toString()),
-                        false));
+                        : Component.translatable("mcaddon.drop.done.after_restart",
+                            McAddonPaths.shown(McAddonPaths.addons())), addon.verdict()));
                 }
             } catch (IOException | RuntimeException failure) {
                 McAddon.LOGGER.error("Could not install {}.", addon.source(), failure);
                 others.add(new Result(addon, Component.translatable("mcaddon.drop.done.failed",
-                    String.valueOf(failure.getMessage())), false));
+                    String.valueOf(failure.getMessage())), DroppedAddon.Verdict.REFUSED));
             }
         }
         if (fresh.isEmpty()) return new Placed(List.of(), null, others);
@@ -142,7 +150,7 @@ public final class AddonInstall {
             McAddon.LOGGER.error("Could not convert the dropped add-ons.", failure);
             copies.forEach(AddonInstall::remove);
             fresh.forEach(addon -> others.add(new Result(addon, Component.translatable("mcaddon.drop.done.failed",
-                String.valueOf(failure.getMessage())), false)));
+                String.valueOf(failure.getMessage())), DroppedAddon.Verdict.REFUSED)));
             return new Placed(List.of(), null, others);
         }
     }
@@ -167,7 +175,7 @@ public final class AddonInstall {
         CompletableFuture<Void> registered = AddonSession.install(placed.added());
         Component outcome = Component.translatable(world == null ? "mcaddon.drop.done.new"
             : "mcaddon.drop.done.new_in_world");
-        placed.converted().forEach(addon -> results.add(new Result(addon, outcome, true)));
+        placed.converted().forEach(addon -> results.add(new Result(addon, outcome, DroppedAddon.Verdict.NEW)));
         // A world that is open lets the add-on wait for it to close, so the player is told now.
         return world == null ? registered.thenApply(ignored -> new Outcome(results, null))
             : CompletableFuture.completedFuture(new Outcome(results, world));

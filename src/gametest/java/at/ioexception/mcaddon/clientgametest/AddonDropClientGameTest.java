@@ -2,6 +2,7 @@ package at.ioexception.mcaddon.clientgametest;
 
 import at.ioexception.mcaddon.client.screen.AddonDropScreen;
 import at.ioexception.mcaddon.client.screen.AddonsScreen;
+import at.ioexception.mcaddon.client.screen.Card;
 import at.ioexception.mcaddon.pack.Archives;
 import at.ioexception.mcaddon.pack.McAddonPaths;
 import at.ioexception.mcaddon.platform.Platform;
@@ -83,6 +84,8 @@ public final class AddonDropClientGameTest implements FabricClientGameTest {
                     "A Bedrock world is not refused as one: " + asked);
                 Assert.that(asked.contains("this add-on is installed already"),
                     "A copy of the installed test add-on is not refused: " + asked);
+                colour(context, "Second Test Add-On 1.0.0", "Installs now.", Card.GREEN);
+                colour(context, "notes.txt", "Not installed", Card.RED);
                 screenshot(context, "confirm-in-world");
 
                 install(context);
@@ -92,6 +95,13 @@ public final class AddonDropClientGameTest implements FabricClientGameTest {
                 Assert.that(Files.isRegularFile(game.resolve("addons").resolve("second-addon.mcaddon")),
                     "The second add-on was not copied into the addons folder.");
                 Assert.that(!ActiveAddons.isActive(SECOND), "The second add-on was played in the open world.");
+                colour(context, "Second Test Add-On 1.0.0", "It loads when you leave this world", Card.GREEN);
+                Assert.that(context.computeOnClient(client -> {
+                    Card card = card("Second Test Add-On 1.0.0");
+                    AbstractWidget button = labelled("Turn on in this world");
+                    return button.getY() > card.getY() && button.getY() + button.getHeight() < card.getY()
+                        + card.getHeight();
+                }), "The button turning the add-on on is not in its card.");
                 AddonRows.clickInColumn(context, "Turn on in this world");
                 Assert.that(WorldAddonList.read(save.getSaveDirectory()).orElseThrow().plays(SECOND_UUID),
                     "Turning the add-on on did not write it on in the world's list.");
@@ -114,6 +124,7 @@ public final class AddonDropClientGameTest implements FabricClientGameTest {
 
             drop(context, () -> new AddonsScreen(new TitleScreen()), List.of(update, second));
             screenshot(context, "confirm-title");
+            colour(context, "Test Add-On 9.0.0", "Updates the installed version", Card.YELLOW);
             String asked = text(context);
             Assert.that(asked.contains("Updates the installed version"),
                 "A newer version of the test add-on is not offered as an update: " + asked);
@@ -121,6 +132,7 @@ public final class AddonDropClientGameTest implements FabricClientGameTest {
                 "A second copy of the add-on just installed is not refused: " + asked);
             install(context);
             screenshot(context, "outcome-title");
+            colour(context, "Test Add-On 9.0.0", "Start the game again to finish it", Card.YELLOW);
             Assert.that(text(context).contains("Start the game again to finish it"),
                 "The outcome does not say the update waits for the next start.");
             Assert.that(Files.isRegularFile(McAddonPaths.cache().resolve("pending").resolve("test-addon-next.mcaddon")),
@@ -134,6 +146,12 @@ public final class AddonDropClientGameTest implements FabricClientGameTest {
                 "The Add-Ons screen does not name a web page saved as an add-on: " + listed);
             Assert.that(listed.contains("World.mcworld is a Bedrock world, not an add-on."),
                 "The Add-Ons screen does not name a Bedrock world in the addons folder: " + listed);
+            colour(context, "Broken Download.mcaddon", "Could not load everything in", Card.RED);
+            Path home = Path.of(System.getProperty("user.home")).toAbsolutePath();
+            if (game.toAbsolutePath().startsWith(home)) {
+                Assert.that(listed.contains("Could not load everything in ~/"),
+                    "The Add-Ons screen does not write the home folder as ~: " + listed);
+            }
             screenshot(context, "addons-title");
             AddonRows.click(context, "Done");
         } catch (IOException failure) {
@@ -158,6 +176,31 @@ public final class AddonDropClientGameTest implements FabricClientGameTest {
                     && button.getMessage().getString().equals("Done"))
                 && Worlds.overlay(client) == null, PATIENCE,
             () -> "The install never said what became of the add-ons.");
+    }
+
+    /** Asserts the line holding `fragment` of the card holding `title` is drawn in `colour`. */
+    private static void colour(ClientGameTestContext context, String title, String fragment, int colour) {
+        int drawn = context.computeOnClient(client -> card(title).colourOf(fragment));
+        Assert.that(drawn == colour, "The line \"" + fragment + "\" of " + title + " is drawn in "
+            + Integer.toHexString(drawn) + ", not " + Integer.toHexString(colour) + ".");
+    }
+
+    private static Card card(String title) {
+        return Platform.currentScreen().children().stream()
+            .filter(Card.class::isInstance)
+            .map(Card.class::cast)
+            .filter(card -> card.getMessage().getString().contains(title))
+            .findFirst()
+            .orElseThrow(() -> new AssertionError("No card for " + title + " on " + Platform.currentScreen()));
+    }
+
+    private static AbstractWidget labelled(String label) {
+        return Platform.currentScreen().children().stream()
+            .filter(AbstractWidget.class::isInstance)
+            .map(AbstractWidget.class::cast)
+            .filter(widget -> widget.getMessage().getString().equals(label))
+            .findFirst()
+            .orElseThrow(() -> new AssertionError("No widget labelled " + label + "."));
     }
 
     /** Every line of the open screen, joined with spaces, which puts a wrapped sentence back together. */

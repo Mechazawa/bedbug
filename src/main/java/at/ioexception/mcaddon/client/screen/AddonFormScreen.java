@@ -81,10 +81,6 @@ public final class AddonFormScreen extends Screen {
     private static final int PORTRAIT_WIDTH = 72;
     private static final int PORTRAIT_HEIGHT = 104;
 
-    private static final int FRAME_DARK = 0xFF000000;
-    private static final int FRAME_LIGHT = 0xFFC6C6C6;
-    private static final int FRAME_MIDDLE = 0xFF555555;
-    private static final int PANEL_FILL = 0xFF303030;
     private static final int WELL_FILL = 0xFF1E1E1E;
     private static final int PORTRAIT_FILL = 0xFF444444;
 
@@ -332,15 +328,11 @@ public final class AddonFormScreen extends Screen {
     private void drawPanel(Platform.Painter painter, int left) {
         int right = panel.right();
         int bottom = panel.bottom();
-        painter.fill(panel.left(), panel.top(), right, bottom, FRAME_DARK);
-        painter.fill(panel.left() + 1, panel.top() + 1, right - 1, bottom - 1, FRAME_LIGHT);
-        painter.fill(panel.left() + 2, panel.top() + 2, right - 1, bottom - 1, FRAME_MIDDLE);
-        painter.fill(panel.left() + 4, panel.top() + 4, right - 4, bottom - 4, FRAME_DARK);
-        painter.fill(panel.left() + 5, panel.top() + 5, right - 5, bottom - 5, PANEL_FILL);
+        Panels.framed(painter, panel.left(), panel.top(), right, bottom, Panels.FACE);
 
         int rule = panel.top() + HEADER;
-        painter.fill(panel.left() + 5, rule - 1, right - 5, rule, FRAME_DARK);
-        painter.fill(panel.left() + 5, rule, right - 5, rule + 1, FRAME_MIDDLE);
+        painter.fill(panel.left() + 5, rule - 1, right - 5, rule, Panels.DARK);
+        painter.fill(panel.left() + 5, rule, right - 5, rule + 1, Panels.MIDDLE);
 
         int wellTop = rule + PADDING / 2;
         int wellBottom = bottom - PADDING / 2;
@@ -350,7 +342,7 @@ public final class AddonFormScreen extends Screen {
         int boxLeft = panel.left() + PADDING;
         int boxTop = rule + PADDING;
         int boxBottom = Math.min(boxTop + PORTRAIT_HEIGHT, wellBottom);
-        painter.fill(boxLeft, boxTop, boxLeft + PORTRAIT_WIDTH, boxBottom, FRAME_DARK);
+        painter.fill(boxLeft, boxTop, boxLeft + PORTRAIT_WIDTH, boxBottom, Panels.DARK);
         painter.fill(boxLeft + 1, boxTop + 1, boxLeft + PORTRAIT_WIDTH - 1, boxBottom - 1, PORTRAIT_FILL);
         if (minecraft != null && minecraft.level != null
             && minecraft.level.getEntity((int) Json.number(description, "npc", -1)) instanceof LivingEntity speaker) {

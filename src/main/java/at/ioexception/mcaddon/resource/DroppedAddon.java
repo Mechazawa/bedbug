@@ -40,12 +40,23 @@ public record DroppedAddon(Path source, String name, List<BedrockPack> packs, Ve
 
     public enum Verdict {
         /** Installed, and registered at once or as the open world closes. */
-        NEW,
+        NEW(0xFF55FF55),
         /** Copied into `addons/` and loaded at the next start, as it redefines something registered. */
-        AFTER_RESTART,
+        AFTER_RESTART(0xFFFFFF55),
         /** A copy of an installed add-on that is not older, put in its place at the next start. */
-        UPDATE,
-        REFUSED
+        UPDATE(0xFFFFFF55),
+        REFUSED(0xFFFF5555);
+
+        private final int colour;
+
+        Verdict(int colour) {
+            this.colour = colour;
+        }
+
+        /** The colour a screen writes the verdict in, as ARGB: green, yellow for a wait, red for a refusal. */
+        public int colour() {
+            return colour;
+        }
     }
 
     /** Every dropped file read, in the order dropped. A copy of an add-on dropped earlier in the list is refused. */
@@ -142,6 +153,15 @@ public record DroppedAddon(Path source, String name, List<BedrockPack> packs, Ve
             .or(() -> packs.stream().findFirst())
             .map(pack -> pack.displayName() + " " + pack.manifest().version())
             .orElse(source.getFileName().toString());
+    }
+
+    /** The add-on's icon: its resource pack's `pack_icon.png`, else another pack's, or null where none has one. */
+    public Path icon() {
+        return packs.stream().sorted(java.util.Comparator.comparing(pack -> pack.role() != PackRole.RESOURCE))
+            .filter(pack -> pack.has("pack_icon.png"))
+            .findFirst()
+            .map(pack -> pack.file("pack_icon.png"))
+            .orElse(null);
     }
 
     /** What a world's add-on list names this add-on by, the same pack its converted form is named after. */

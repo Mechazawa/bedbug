@@ -33,4 +33,12 @@ public final class McAddonPaths {
         }
         return candidate;
     }
+
+    /** A path as a player reads it: absolute, with the home folder written as `~`. */
+    public static String shown(Path path) {
+        Path absolute = path.toAbsolutePath().normalize();
+        Path home = Path.of(System.getProperty("user.home")).toAbsolutePath().normalize();
+        return absolute.startsWith(home) && !absolute.equals(home)
+            ? "~" + java.io.File.separator + home.relativize(absolute) : absolute.toString();
+    }
 }
