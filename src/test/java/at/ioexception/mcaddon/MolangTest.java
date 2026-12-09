@@ -88,11 +88,22 @@ class MolangTest {
         assertEquals(expected, evaluate(source), 1e-6, source);
     }
 
-    /** Dividing by zero is a zero rather than an error, which is what a pack relies on. */
+    /** Dividing by a zero known as the expression loads is a zero, which is what a pack relies on. */
     @ParameterizedTest
-    @CsvSource({"'1 / 0', 0", "'math.mod(7, 0)', 0", "'q.missing_query', 0", "'0 ? 1', 0"})
+    @CsvSource({"'1 / 0', 0", "'1 / (2 - 2)', 0", "'1 / 0.0000001', 0", "'math.mod(7, 0)', 0",
+        "'q.missing_query', 0", "'0 ? 1', 0"})
     void answersZeroRatherThanFailing(String source, double expected) {
         assertEquals(expected, evaluate(source), 1e-6, source);
+    }
+
+    /** A divisor worked out as the expression runs divides as floats do, and its NaN is true. */
+    @Test
+    void dividesByAZeroWorkedOutAtRunTimeAsFloatsDo() {
+        assertEquals(Double.POSITIVE_INFINITY, evaluate("v.z = 0; return 1 / v.z;"));
+        assertEquals(Double.NEGATIVE_INFINITY, evaluate("v.z = 0; return -1 / v.z;"));
+        assertTrue(Double.isNaN(evaluate("v.z = 0; return 0 / v.z;")));
+        assertEquals(1, evaluate("v.z = 0; return (0 / v.z) ? 1 : 2;"), 1e-6);
+        assertEquals(0.5, evaluate("v.h = 2; return 1 / v.h;"), 1e-6);
     }
 
     /**

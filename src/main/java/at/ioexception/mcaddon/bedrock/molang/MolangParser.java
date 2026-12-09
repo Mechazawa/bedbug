@@ -20,6 +20,13 @@ public final class MolangParser {
     private static final int LOOP_LIMIT = 1024;
 
     /**
+     * A divisor known as the expression loads becomes a multiplication by its inverse, and by zero
+     * where it is smaller than this (read from the Bedrock client). A divisor worked out as the
+     * expression runs divides as floats do, so it may give an infinity or NaN that flows on.
+     */
+    private static final double SMALLEST_DIVISOR = 1.1920929e-7;
+
+    /**
      * Thrown where the parser meets something it cannot read.
      *
      * Bedrock answers zero for a malformed expression as a whole, so reading the part in front of
@@ -312,11 +319,7 @@ public final class MolangParser {
 
             at += 1;
             MolangExpression right = parseMultiplicative();
-            MolangExpression current = left;
-            boolean add = operator == '+';
-            left = environment -> MolangValue.of(add
-                ? current.evaluate(environment).number() + right.evaluate(environment).number()
-                : current.evaluate(environment).number() - right.evaluate(environment).number());
+            left = operator == '+' ? arithmetic(left, right, Double::sum) : arithmetic(left, right, (a, b) -> a - b);
         }
     }
 
@@ -329,15 +332,31 @@ public final class MolangParser {
 
             at += 1;
             MolangExpression right = parseUnary();
-            MolangExpression current = left;
-            boolean multiply = operator == '*';
-            left = environment -> {
-                double a = current.evaluate(environment).number();
-                double b = right.evaluate(environment).number();
-                if (multiply) return MolangValue.of(a * b);
-                return MolangValue.of(b == 0 ? 0 : a / b);
-            };
+            if (operator == '*') {
+                left = arithmetic(left, right, (a, b) -> a * b);
+            } else if (right instanceof MolangExpression.Constant divisor) {
+                double b = divisor.value().number();
+                left = arithmetic(left, MolangExpression.constant(Math.abs(b) >= SMALLEST_DIVISOR ? 1 / b : 0),
+                    (a, factor) -> a * factor);
+            } else {
+                left = arithmetic(left, right, (a, b) -> a / b);
+            }
         }
+    }
+
+    /**
+     * Two numbers combined, folded into a constant where both are known as the expression loads.
+     *
+     * Bedrock folds the same way, which is what lets a division by a known divisor become a
+     * multiplication by its inverse.
+     */
+    private static MolangExpression arithmetic(MolangExpression left, MolangExpression right,
+        java.util.function.DoubleBinaryOperator operator) {
+        if (left instanceof MolangExpression.Constant a && right instanceof MolangExpression.Constant b) {
+            return MolangExpression.constant(operator.applyAsDouble(a.value().number(), b.value().number()));
+        }
+        return environment -> MolangValue.of(operator.applyAsDouble(
+            left.evaluate(environment).number(), right.evaluate(environment).number()));
     }
 
     private MolangExpression parseUnary() {
@@ -345,6 +364,9 @@ public final class MolangParser {
         if (peek() == '-') {
             at += 1;
             MolangExpression operand = parseUnary();
+            if (operand instanceof MolangExpression.Constant constant) {
+                return MolangExpression.constant(-constant.value().number());
+            }
             return environment -> MolangValue.of(-operand.evaluate(environment).number());
         }
         if (peek() == '!' && peekAt(1) != '=') {
@@ -406,8 +428,8 @@ public final class MolangParser {
         String head = readName().toLowerCase(Locale.ROOT);
 
         if (head.equals("this")) return MolangEnvironment::self;
-        if (head.equals("true")) return environment -> MolangValue.ONE;
-        if (head.equals("false")) return environment -> MolangValue.ZERO;
+        if (head.equals("true")) return MolangExpression.constant(1);
+        if (head.equals("false")) return MolangExpression.constant(0);
 
         if (head.equals("loop")) return parseLoop();
         if (head.equals("for_each")) return parseForEach();

@@ -3003,6 +3003,10 @@ loads and runs the rest:
   operator, function and query answer is rounded at each step, `0.1 + 0.2 == 0.3` is true and a
   counter stops growing past 2^24. The arithmetic itself runs in doubles and is then rounded, which
   for `+`, `-`, `*`, `/` and `sqrt` gives the float answer exactly.
+- **Constant parts are folded as the expression loads** (`MolangExpression.Constant`). A divisor
+  known then becomes a multiplication by its inverse, or by zero where it is under 1.1920929e-7, so
+  `x / 0` is 0. A divisor worked out as the expression runs divides as floats do: `1 / v.zero` is an
+  infinity and `0 / v.zero` is NaN, and both flow on. NaN is true in a condition.
 
 ## Molang structs
 
