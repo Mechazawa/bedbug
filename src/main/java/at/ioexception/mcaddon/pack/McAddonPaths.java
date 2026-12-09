@@ -18,4 +18,27 @@ public final class McAddonPaths {
     public static Path cache() {
         return FabricLoader.getInstance().getGameDir().resolve(".mcaddon");
     }
+
+    /**
+     * `name` inside `directory`, or the same name with ` (2)`, ` (3)` and so on before its extension
+     * where an entry already holds it.
+     */
+    public static Path free(Path directory, String name) {
+        int dot = name.lastIndexOf('.');
+        String stem = dot > 0 ? name.substring(0, dot) : name;
+        String extension = dot > 0 ? name.substring(dot) : "";
+        Path candidate = directory.resolve(name);
+        for (int copy = 2; java.nio.file.Files.exists(candidate); copy++) {
+            candidate = directory.resolve(stem + " (" + copy + ")" + extension);
+        }
+        return candidate;
+    }
+
+    /** A path as a player reads it: absolute, with the home folder written as `~`. */
+    public static String shown(Path path) {
+        Path absolute = path.toAbsolutePath().normalize();
+        Path home = Path.of(System.getProperty("user.home")).toAbsolutePath().normalize();
+        return absolute.startsWith(home) && !absolute.equals(home)
+            ? "~" + java.io.File.separator + home.relativize(absolute) : absolute.toString();
+    }
 }

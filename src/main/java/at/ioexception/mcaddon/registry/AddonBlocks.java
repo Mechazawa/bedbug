@@ -31,6 +31,7 @@ import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Set;
 import java.util.function.Consumer;
 
 /**
@@ -160,7 +161,8 @@ public final class AddonBlocks {
         for (String component : definition.components().keySet()) {
             if (!IMPLEMENTED.contains(component) && !component.startsWith(BlockComponents.TAG_COMPONENT)
                 && !at.ioexception.mcaddon.bedrock.behaviour.CustomComponents.isCustom(component)) {
-                GapReport.current().unsupported(component);
+                GapReport.current().unsupported(component
+                    + (BEDROCK_ONLY.contains(component) ? ", which Java has nothing for" : ""));
             }
         }
         if (definition.components().has("minecraft:crafting_table")) {
@@ -243,7 +245,16 @@ public final class AddonBlocks {
         "minecraft:leashable", "minecraft:custom_components",
         "minecraft:breathability", "minecraft:embedded_visual", "minecraft:block_entity",
         "minecraft:chest_obstruction", "minecraft:support", "minecraft:connection_rule",
-        "minecraft:precipitation_interactions");
+        "minecraft:precipitation_interactions", "minecraft:vibration_properties",
+        "minecraft:enchantment_power_transmitter", "minecraft:climbable", "minecraft:neighbor_change");
+
+    /**
+     * Block components Java has nothing to answer with, each still reported as a pack declares it.
+     *
+     * `minecraft:jukebox_playlist_source` lets a jukebox below the block play the discs of the
+     * block's container in turn. Java's jukebox holds one disc and plays only that one.
+     */
+    private static final Set<String> BEDROCK_ONLY = Set.of("minecraft:jukebox_playlist_source");
 
     private static Identifier identifier(String bedrock) {
         Names.Identifier split = Names.split(bedrock, "minecraft");

@@ -1,0 +1,175 @@
+{
+  "format_version": "1.21.0",
+  "minecraft:entity": {
+    "description": {
+      "identifier": "tp:tinker",
+      "is_spawnable": false,
+      "is_summonable": true,
+      "is_experimental": false,
+      "properties": {
+        "tp:chimes": {
+          "type": "int",
+          "range": [
+            0,
+            10
+          ],
+          "default": 0
+        },
+        "tp:tolls": {
+          "type": "int",
+          "range": [
+            0,
+            10
+          ],
+          "default": 0
+        }
+      }
+    },
+    "component_groups": {
+      "tp:tinker_striking": {
+        "minecraft:memory_behavior.melee_attack": {
+          "priority": 0
+        }
+      },
+      "tp:tinker_icebound": {
+        "minecraft:can_stand_on_brittle_ice": {}
+      },
+      "tp:tinker_swivelling": {
+        "minecraft:entity_rotation_always_follows_head": {}
+      },
+      "tp:tinker_spherical": {
+        "minecraft:spherical_look_control": {
+          "pitch_limits": {
+            "min": -20,
+            "max": 20
+          },
+          "pitch_recovery_speed": 60
+        }
+      },
+      "tp:tinker_spherical_near": {
+        "minecraft:spherical_look_control": {}
+      },
+      "tp:tinker_spherical_far": {
+        "minecraft:spherical_look_control": {
+          "reference_distance": 4
+        }
+      },
+      "tp:tinker_chiming": {
+        "minecraft:time_marker_sensor": {
+          "triggers": [
+            {
+              "clock": "minecraft:overworld",
+              "time_marker": "minecraft:noon",
+              "on_time_marker": "tp:tinker_chime"
+            },
+            {
+              "clock": "minecraft:overworld",
+              "time_marker": "minecraft:noon",
+              "on_time_marker": "tp:tinker_chime"
+            },
+            {
+              "clock": "overworld",
+              "time_marker": "midnight",
+              "on_time_marker": {
+                "event": "tp:tinker_toll",
+                "target": "self"
+              }
+            },
+            {
+              "clock": "minecraft:the_end",
+              "time_marker": "minecraft:noon",
+              "on_time_marker": "tp:tinker_toll"
+            }
+          ]
+        }
+      }
+    },
+    "components": {
+      "minecraft:type_family": {
+        "family": [
+          "tp_tinker",
+          "mob"
+        ]
+      },
+      "minecraft:collision_box": {
+        "width": 0.6,
+        "height": 0.6
+      },
+      "minecraft:health": {
+        "value": 20,
+        "max": 20
+      },
+      "minecraft:attack": {
+        "damage": 1
+      },
+      "minecraft:movement": {
+        "value": 0.25
+      },
+      "minecraft:physics": {},
+      "minecraft:movement.basic": {},
+      "minecraft:navigation.walk": {},
+      "minecraft:jump.static": {}
+    },
+    "events": {
+      "tp:tinker_make_striking": {
+        "add": {
+          "component_groups": [
+            "tp:tinker_striking"
+          ]
+        }
+      },
+      "tp:tinker_make_icebound": {
+        "add": {
+          "component_groups": [
+            "tp:tinker_icebound"
+          ]
+        }
+      },
+      "tp:tinker_make_swivelling": {
+        "add": {
+          "component_groups": [
+            "tp:tinker_swivelling"
+          ]
+        }
+      },
+      "tp:tinker_make_spherical": {
+        "add": {
+          "component_groups": [
+            "tp:tinker_spherical"
+          ]
+        }
+      },
+      "tp:tinker_make_spherical_near": {
+        "add": {
+          "component_groups": [
+            "tp:tinker_spherical_near"
+          ]
+        }
+      },
+      "tp:tinker_make_spherical_far": {
+        "add": {
+          "component_groups": [
+            "tp:tinker_spherical_far"
+          ]
+        }
+      },
+      "tp:tinker_make_chiming": {
+        "add": {
+          "component_groups": [
+            "tp:tinker_chiming"
+          ]
+        }
+      },
+      "tp:tinker_chime": {
+        "set_property": {
+          "tp:chimes": "q.property('tp:chimes') + 1"
+        }
+      },
+      "tp:tinker_toll": {
+        "set_property": {
+          "tp:tolls": "q.property('tp:tolls') + 1"
+        }
+      }
+    }
+  }
+}

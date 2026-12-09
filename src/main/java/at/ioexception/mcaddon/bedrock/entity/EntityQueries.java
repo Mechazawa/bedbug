@@ -579,6 +579,9 @@ public final class EntityQueries implements MolangEnvironment.Queries {
             // anything, so these read it rather than a property.
             case "is_standing" -> MolangValue.of(entity.getPose() == Pose.STANDING);
             case "is_laying_down" -> MolangValue.of(entity.getPose() == Pose.SLEEPING);
+            // Mojang says only "laying on a block": read as lying on the block it sleeps in, which is
+            // the position Java keeps and sends a client for a sleeper.
+            case "is_laying" -> MolangValue.of(entity instanceof LivingEntity living && living.isSleeping());
             case "is_scenting" -> MolangValue.of(entity.getPose() == Pose.SNIFFING);
             case "is_grazing" -> MolangValue.of(entity.getPose() == Pose.DIGGING);
 

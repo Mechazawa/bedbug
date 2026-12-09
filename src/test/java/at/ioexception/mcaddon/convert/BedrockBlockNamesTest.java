@@ -1,5 +1,6 @@
 package at.ioexception.mcaddon.convert;
 
+import at.ioexception.mcaddon.platform.Platform;
 import net.minecraft.SharedConstants;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.server.Bootstrap;
@@ -117,6 +118,16 @@ class BedrockBlockNamesTest {
         assertNull(BedrockBlockNames.state("minecraft:element_1", Map.of(), reported::add));
         assertTrue(BedrockBlockNames.bedrockOnly("minecraft:element_1"));
         assertTrue(BedrockBlockNames.bedrockOnly("minecraft:hard_red_stained_glass_pane"));
+    }
+
+    /** The frozen content 26.4 ships is Bedrock's own on every version whose registry lacks it. */
+    @ParameterizedTest
+    @CsvSource({"snow_bricks", "polished_calcite_brick_wall", "calcite_double_slab", "packed_ice_bricks",
+        "brittle_ice", "icicle", "chiseled_soulshale"})
+    void namesAFrozenBlockBedrocksOwnUntilJavaShipsIt(String name) {
+        String java = name.replace("double_slab", "slab");
+        assertEquals(!BuiltInRegistries.BLOCK.containsKey(Platform.id("minecraft", java)),
+            BedrockBlockNames.bedrockOnly("minecraft:" + name));
     }
 
     /** The border block is the mod's own, and its item and its block are reported under Bedrock's id. */

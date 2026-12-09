@@ -23,6 +23,7 @@
     "ConnectionReasonMixin",
     "SettingsAccessor",
     "LivingEntityMixin",
+    "ClimbHoldMixin",
     "JumpingAccessor",
     "AreaEffectCloudAccessor",
     "JigsawStructureAccessor",
@@ -55,6 +56,7 @@
     "TripWireBlockMixin",
     "TargetBlockMixin",
     "PowderSnowBlockMixin",
+    "BrittleIceBlockMixin",
     "TamableAnimalMixin",
     "VillagerMixin",
     "MobEventsMixin",
@@ -146,6 +148,7 @@
     "ModelBakeryMixin",
     "BlockStateModelLoaderMixin",
     "ParticleCollisionAccessor",
-    "ScreenAccessor"
+    "ScreenAccessor",
+    "ScreenFileDropMixin"
   ]
 }

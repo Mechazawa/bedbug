@@ -77,7 +77,8 @@ class PackOrderTest {
         PackSet set = PackOrder.sort(List.of(pack("Alpha", ONE, "resources", ABSENT)), problems);
 
         assertEquals(List.of("Alpha"), names(set));
-        assertEquals(List.of("Alpha requires a pack that is not installed: " + ABSENT + " 1.0.0"), problems);
+        assertEquals(List.of("Alpha needs a pack that is not installed (uuid " + ABSENT + ", version 1.0.0)."),
+            problems);
     }
 
     @Test
@@ -89,8 +90,8 @@ class PackOrderTest {
             """)), problems);
 
         assertEquals(List.of("Alpha"), names(set));
-        assertEquals(List.of("Alpha requires a script API this mod does not provide: @minecraft/server-net"),
-            problems);
+        assertEquals(List.of("Alpha needs the script module @minecraft/server-net, which Bedbug does not provide. "
+            + "Its script may not load."), problems);
     }
 
     private static BedrockPack scripted(String name, String uuid, String dependencies) {

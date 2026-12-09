@@ -1,7 +1,7 @@
 # Bedbug
 
-Play Bedrock add-ons in Minecraft Java Edition. Drop a `.mcaddon` into `addons/` and Bedbug loads its
-entities, items, blocks, scripts and world generation at startup.
+Play Bedrock add-ons in Minecraft Java Edition. Drop a `.mcaddon` onto the game window, or into
+`addons/`, and Bedbug loads its entities, items, blocks, scripts and world generation.
 
 ## Install
 
@@ -9,6 +9,9 @@ You need Fabric Loader and Fabric API.
 
 1. Put the Bedbug jar in `mods/`.
 2. Put your add-ons in `addons/`. `.mcaddon`, `.mcpack` and unpacked pack folders all work.
+   You can also drag them onto the game window on the title screen, the world list or an
+   **Add-Ons** screen. Bedbug asks first, then installs them without a restart. See
+   [Installing by dropping files](docs/packs.md#installing-by-dropping-files).
 
 ```
 .minecraft/
@@ -31,7 +34,8 @@ Each version has its own jar.
 ## Try it
 
 No add-on of your own? Each [release](https://github.com/Mechazawa/bedbug/releases) carries
-two to start with: `bedbug-showcase.mcaddon` and `bedbug-test-addon.mcaddon`. Put one in `addons/`.
+two to start with: `bedbug-showcase.mcaddon` and `bedbug-test-addon.mcaddon`. Drop one onto the
+game window, or put it in `addons/`.
 See [Example add-ons](docs/packs.md#example-add-ons).
 
 ## Servers and LAN

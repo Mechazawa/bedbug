@@ -342,6 +342,12 @@ class FunctionsTest {
         assertTrue(problems.contains("game rule nosuchrule"), problems.toString());
     }
 
+    @Test
+    void namesARuleBedrockAloneKeeps() throws IOException {
+        assertEquals(List.of(), translate("gamerule invisiblearmor true"));
+        assertTrue(problems.contains("game rule invisiblearmor, which Java keeps no rule for"), problems.toString());
+    }
+
     /** A rule Java keeps none of is read by the `gamerule` the Bedrock tree holds, under its own name. */
     @Test
     void writesARuleHeldHereUnderItsBedrockName() throws IOException {

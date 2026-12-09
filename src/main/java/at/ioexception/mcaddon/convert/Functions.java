@@ -177,8 +177,12 @@ public final class Functions {
         "recipesUnlock", "respawnBlocksExplode", "showBorderEffect", "showCoordinates", "showDaysPlayed",
         "showRecipeMessages", "showTags");
 
-    /** Bedrock rules Java has nothing to answer with, each reported when a function sets it. */
-    private static final Set<String> RULES_BEDROCK_ONLY = Set.of();
+    /**
+     * Bedrock rules Java has nothing to answer with, each reported when a function sets it.
+     * `invisibleArmor` lets each player hide their own armour with a button in Bedrock's inventory
+     * screen, which Java's inventory has no counterpart for.
+     */
+    private static final Set<String> RULES_BEDROCK_ONLY = Set.of("invisibleArmor");
 
     private static final Map<String, String> GAME_RULES = lowerCased(RULES_JAVA_SHARES,
         RULES_NEWER_JAVA_HAS, RULES_HELD_HERE, RULES_JAVA_FOLDS);

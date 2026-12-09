@@ -24,7 +24,7 @@ public record EntityFacts(Entity entity, Map<String, Object> properties) {
 
     /** Whether the entity went anywhere in its last tick, however it got there. */
     public boolean isMoving() {
-        return ((Travelled) entity).mcaddon$lastStep() > STILL;
+        return ((Travelled) entity).mcaddon$lastStep().length() > STILL;
     }
 
     /**

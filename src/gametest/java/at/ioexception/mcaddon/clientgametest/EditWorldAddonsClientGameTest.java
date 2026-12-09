@@ -23,12 +23,14 @@ import java.util.List;
  * Each switch is written into the world's file at once. Every control is clicked with the pointer,
  * and Edit World with its Add-Ons button still fits the test window, 240 high at its scale. Bedrock
  * behaviour for vanilla reads Off for a world whose list does not turn it on, and its switch is
- * written into the same file.
+ * written into the same file. Opened again with the add-on on, the row the player turns off says
+ * its blocks, mobs and items leave the world, and stops saying so once it is turned on again.
  */
 public final class EditWorldAddonsClientGameTest implements FabricClientGameTest {
     private static final String NAMESPACE = "tp";
     private static final String HINT = "Turn add-ons on or off for a world in Edit World.";
     private static final String VANILLA = "Bedrock behaviour for vanilla: ";
+    private static final String REMOVAL = "will be removed from this world the next time it opens";
 
     @Override
     public void runTest(ClientGameTestContext context) {
@@ -79,6 +81,22 @@ public final class EditWorldAddonsClientGameTest implements FabricClientGameTest
         Assert.that(!list(root).bedrockForVanilla(),
             "Switching Bedrock behaviour for vanilla off did not write it off.");
         Assert.that(ActiveAddons.active() == active, "Switching an add-on in Edit World activated a set.");
+        Assert.that(!AddonRows.warning(context, NAMESPACE).contains(REMOVAL),
+            "An add-on the world never played warns that its content leaves the world.");
+
+        AddonRows.turn(context, NAMESPACE);
+        AddonRows.click(context, "Done");
+        context.waitForScreen(EditWorldScreen.class);
+        AddonRows.click(context, "Add-Ons");
+        context.waitForScreen(AddonsScreen.class);
+        Assert.that(!AddonRows.warning(context, NAMESPACE).contains(REMOVAL),
+            "An add-on the world plays warns that its content leaves the world.");
+        AddonRows.turn(context, NAMESPACE);
+        Assert.that(AddonRows.warning(context, NAMESPACE).contains(REMOVAL),
+            "An add-on the world played and Edit World turned off does not say its content leaves the world.");
+        AddonRows.turn(context, NAMESPACE);
+        Assert.that(!AddonRows.warning(context, NAMESPACE).contains(REMOVAL),
+            "An add-on turned on again still says its content leaves the world.");
 
         AddonRows.click(context, "Done");
         context.waitForScreen(EditWorldScreen.class);

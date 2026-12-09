@@ -201,6 +201,40 @@ against the 26.3 build (`deps.sodium_compile`).
 before saying a change is done. Every census runs there with `--strict`, so a gap Mojang publishes
 fails the run until it is answered or named with the reason Java cannot answer it.
 
+**The suites run on the home cluster too, with no window on any desktop.** The Check workflow
+(`.github/workflows/check.yml`) runs on the `home-k8s` runner scale set: one pod per run on server4,
+12 CPUs and 20 GiB, a JDK, Xvfb and Mesa's software renderers, two runs at once at most. The cluster
+side is `gitops/infra/arc` in `homelab-gitops`, whose README holds the limits.
+
+```bash
+# Any commit: push it to a branch under ci/. That runs checkstyle, unit, server and client for 26.2.
+git push https://github.com/Mechazawa/bedbug.git HEAD:ci/<name>
+# Another version or a part of it (the workflow file must be on master for this form):
+gh workflow run check.yml -R Mechazawa/bedbug --ref <branch> -f version=26.3 -f suites="server client"
+gh run list -R Mechazawa/bedbug -w check.yml -L 3          # the run id
+gh run watch <id> -R Mechazawa/bedbug --exit-status       # waits; the run goes on without it
+gh run view <id> -R Mechazawa/bedbug --log-failed | tail -50
+gh run download <id> -R Mechazawa/bedbug -D scratchpad/<branch>/run-<id>   # reports and game logs
+```
+
+A run of the default set takes about 22 minutes: a minute and a half to the server tests, then the
+client tests, whose first shard holds the Vibrant Visuals classes and takes about 20 minutes on Mesa's
+software renderer (8 on the desktop's GPU). The first run on an empty cache took 25.
+`census` runs against the `bedrock-samples` the cache holds, or clones today's when it holds none, so
+it can fail on a name Mojang added after the copy in your `scratchpad/`.
+
+`suites` takes `checkstyle`, `unit`, `server`, `client` and `census`; `gradle-args` passes more,
+such as `-PclientShard=1/2`. The artifact holds `versions/*/build/reports`, the test results, the
+game test logs, both client shards' `output.log` and any `hang-*.txt` or crash report, also when the
+run failed. A second push to the same branch cancels the run before it. A run ends when the pod does:
+nothing is kept on the runner.
+
+What a run keeps between runs: `tools/ci/gradle-cache.sh` copies a snapshot of the Gradle home, the
+shared Loom caches and the census material off the runners' cache volume at the start and writes a
+new one when the build files changed or the last one is a week old. Task outputs go to a Gradle
+remote build cache in the cluster's Garage (`/opt/ci/s3-build-cache.init.gradle.kts` in the runner
+image, which changes nothing in the build itself).
+
 **Do not build while a game is running.** A dev client and a dev server read their classes out of
 `versions/<version>/build/`, and a build that replaces those underneath a running game gives it a
 `NoClassDefFoundError` the moment it next needs one of them. That reads as a failure of whatever was
@@ -2192,7 +2226,8 @@ some 150 components that read none of them.
   entity docs, the engine's Molang query and function lists, the block component schema together
   with the block docs, and the item component schemas. The block docs are read beside the schema
   because Mojang leaves `minecraft:custom_components` out of the schema and names it only in the
-  documentation. With `metadata/` absent it falls back to the component names the vanilla behaviour pack's
+  documentation. The block components are read from both schema folders, `block/` up to 1.26.50
+  and `block_components/` from 1.26.60. With `metadata/` absent it falls back to the component names the vanilla behaviour pack's
   own entities use, which is a lower bound rather than the vocabulary. `scratchpad/` is gitignored,
   so the checkout is never committed.
 
@@ -2222,8 +2257,8 @@ some 150 components that read none of them.
   anyway, which is why the declaration names it, or a coverage claim nothing backs; each
   declaration's docblock says which it allows.
 
-  **A gap with a decision is listed apart from one without.** `AddonItems.BEDROCK_ONLY` names the
-  item components Java has nothing to answer with, each with its reason in the docblock. They still
+  **A gap with a decision is listed apart from one without.** `AddonItems.BEDROCK_ONLY` and
+  `AddonBlocks.BEDROCK_ONLY` name the item and block components Java has nothing to answer with, each with its reason in the docblock. They still
   count against the percentage and are still reported as a pack declares them, and `--strict` fails
   only on a missing name no such declaration carries, or on a declared name that has since been
   implemented or stopped being published.
@@ -2839,6 +2874,9 @@ Mojang's geometry is not committed, so that list is the one place this knowledge
   resolve, the 109 and 302 left being Bedrock's own and none unanswered. Every one of them was checked
   against the 26.2 and 26.3 registries and language files: only `frosted_ice` has a Java name, as a
   block, and Java keeps no item for it. The 26.3 additions are already answered under `>=26.3`.
+  Bedrock 1.26.70 adds the calcite, packed ice and snow brick families, brittle ice, icicles, ice
+  crystals, chiseled soulshale, the ice ball, the frostbite spawn egg and the flurry disc, which 26.4
+  ships under the same names, so they are Bedrock's own only below `>=26.4`.
 
 **A trade table path naming one of Mojang's own tables, which no pack ships, borrows Java's offers.**
 `TradeTable.read` maps `trading/economy_trades/wandering_trader_trades.json` to the wandering trader
@@ -3052,8 +3090,14 @@ name, so these are decided here:
 - `is_moving` is a step of more than a thousandth of a block, in any direction, between the last
   two times the level had the entity remember where it stood (`Travelled.mcaddon$lastStep`). Inside
   a tick that is the tick before, and a teleported entity moves as a walking one does.
+- The filters `speed`, `horizontal_speed` and `vertical_speed` are that same last step, times twenty
+  ticks a second: its length, its length across the ground, and its height with its sign. Mojang
+  says only "in meters per second".
 - `is_sitting` is the sitting pose, a tamed animal's sitting flag, or a fox's or a panda's.
   `is_sleeping` is lying in a bed or the sleeping pose a nap or a pet's rest puts the entity in.
+- `q.is_laying` ("laying on a block", behind Bedrock's gametest experiment) is lying on the block
+  Java keeps as the sleeper's position (`LivingEntity.isSleeping`), which a client is sent too.
+  `q.is_laying_down` is the sleeping pose alone.
 - `has_target` is the mob's target on a server. Java sends a client none, so `AddonEntity` publishes
   `has_target` as it changes and as its groups settle, and a client reads that.
 - The world tags `overworld`, `nether` and `the_end` ask Java's `is_overworld`, `is_nether` and
@@ -3466,8 +3510,9 @@ refused by each constraint, on level ground and sunk by `ground_level`.
 here from Bedrock's own screens (`server_form.json`'s `long_form` and `custom_form`, the Bedrock
 wiki's form pictures and the Minecraft Wiki's NPC page):
 
-- The panel is framed like Java's `popup/background` sprite, drawn with fills: the title centred in
-  a header band, the column scrolling in a darker well, the scroll bar inside the panel.
+- The panel is framed like Java's `popup/background` sprite, drawn with fills (`Panels.framed`, which
+  the add-on cards share): the title centred in a header band, the column scrolling in a darker
+  well, the scroll bar inside the panel.
 - An `ActionFormData` button naming an icon is moved right by a square the button's height, as
   Bedrock's `dynamic_button` puts its image beside the button. `resource/FormIcon` resolves the path:
   an image an active add-on ships (`AddonSet.texture`), else for `textures/items/<name>` and
@@ -3939,6 +3984,18 @@ draws through `Platform.paint`, and the gear and info pictures are this mod's ow
 `textures/gui/*.png`, since Java ships no gear. The version-specific widget API is written for 26
 and later only. `AddonReportScreen` shows a `report.Compatibility`; see "The compatibility report".
 
+Above the rows is a framed `Card` with the drop hint and the Open the Add-Ons Folder button, and a
+red one listing what `PackSet.problems()` holds for the addons folder: the folder through
+`McAddonPaths.shown` (the home folder as `~`), then a line per problem, the name of the `addons/`
+entry it starts with in bold. `ColumnScreen.wrap` breaks a line at a space or after a `/`, so a path
+breaks between folders; a `Card` line in one style is wrapped that way, and a line mixing styles by
+the game's splitter. The first-open list puts its note, **Turn All On** and the rows first and the
+install card after them. Every list with switches puts Bedrock behaviour for vanilla under the rows.
+A row Edit World turned off from the world's list as the screen opened carries a red line saying its
+content is removed the next time the world opens (`RemovedAddons`). An open row draws its details
+where its summary line stood. The line naming Edit World is left out on a server the client does not
+host. `PackIcons` loads and releases the pack icons of a screen.
+
 `pack/PackSettings` holds the declared settings of the active set and three layers of values over
 them: `WORLD` on a server, `TOLD` (what the server sent) and `CHOSEN` (the player's resource pack
 choices) on a client. The statics are shared by both sides in one process, so each side needs
@@ -3961,6 +4018,79 @@ stopped in four of its first runs with the render thread in `glfwSwapBuffers` un
 watchdog ended the run, and every later run of the same code passed: that is the compositor stall
 described under the client game tests, which only a dedicated server's watchdog turns into a
 failure.
+
+## Installing a dropped add-on
+
+Files dropped onto an `AddonsScreen` (every mode), the title screen or the world list
+(`ScreenFileDropMixin`, at the head of `Screen.onFilesDrop`) go to `client/AddonInstall.drop`.
+Decided with a second opinion between installing from the menus only and installing anywhere with
+registration held back while a world is open; the second was taken, because a refused drop in the
+pause menu throws away what the player asked for and buys nothing.
+
+- **Read first, then ask.** `resource/DroppedAddon.read` runs on a thread of its own behind Java's
+  `ProgressScreen`: each entry is read with `PackDiscovery.read`, under the name it will have in
+  `addons/` (`McAddonPaths.free` adds ` (2)` where another entry holds the name), and given a verdict.
+  `AddonDropScreen.confirm` lists each add-on, its packs, the verdict and its warnings, with Install
+  and Cancel. Java's own screen asks before it reads; this one reads first so the question can say
+  what each file does.
+- **Verdicts.** `NEW` installs. `AFTER_RESTART` is a new add-on `AddonRegistry.conflict` finds
+  redefining a registered object, copied into `addons/` only. A dropped add-on sharing a header uuid
+  with an installed one is refused when its archive digest is the installed one's (installed already)
+  or its version is lower (older), and is an `UPDATE` otherwise, a same version with other bytes
+  included, since authors change packs without raising the version. `.mcworld`, `.mctemplate`, a file
+  of any other kind, an archive with no pack and a second copy within one drop are refused. A script
+  module this mod lacks and a pack dependency neither installed nor dropped are warnings, because
+  startup loads such a pack from `addons/` with the same problems reported.
+- **An update never swaps live.** A block is never rebound, spawn and feature rules are Fabric biome
+  modifications that would be added twice, and scripts keep the old copy. `pack/PendingUpdates`
+  stages the new entry in `.mcaddon/pending/` with the name of the entry it replaces, and
+  `PackDiscovery.scan` puts it in place before reading `addons/`, keeping the old one in
+  `.mcaddon/replaced/`.
+- **Install.** `AddonInstall.install` copies each add-on (`DroppedAddon.install`), reads the new ones
+  again from their copies and converts them with `AddonPacks.convertBeside`, whose function names
+  cover the installed add-ons as well, sorted by `PackOrder` among the installed packs. A conversion
+  that throws removes the copies. The packs are then handed to `AddonSession.install`.
+- **Registration waits for no world.** A single player world's server reads the built-in registries
+  from its own thread, so `AddonSession.install` queues the set and registers it on the `settled`
+  chain only while the client holds no connection and no integrated server (the client tick, and the
+  head of `holdOpen` and `play`, start it). `ActiveAddons.add` grows the installed set and plays it
+  where the installed set is the one answering, else only registers it; the session then adds the
+  add-on's feature and spawn rules and reports its function lines, and reloads the resources when it
+  was played.
+- **Per world.** Outside a world the outcome screen waits for the registration and reload. In a world
+  it says the add-on loads once the world is left and offers **Turn on in this world**, which writes
+  the world's list (read only as a world opens). `AddonsScreen.installed` names a new add-on in the
+  list being chosen: on in Create World, which plays every installed add-on, off in Edit World and
+  the first-open list.
+- **Servers.** A client connected to a server it does not host is refused at the drop
+  (`mcaddon.drop.on_server`); its active set is the server's.
+- **The screen.** `AddonDropScreen` puts each file in a `Card`: the add-on's `pack_icon.png`
+  (`DroppedAddon.icon`, the resource pack's first), its title, a grey line naming its packs, and the
+  verdict or outcome in `DroppedAddon.Verdict.colour()`: green installs, yellow waits for a restart,
+  red is refused. An outcome's verdict is `AddonInstall.Result.became`, which is `REFUSED` where the
+  install failed. A card is red for a refusal, and **Turn on in this world** sits in the card of the
+  add-on it turns on. `AddonDropClientGameTest` reads the colours back through `Card.colourOf`.
+
+**What could not be loaded is one sentence per file.** `PackDiscovery.read` never throws: a file
+that is no archive Java can read, an archive or folder with no `manifest.json`, a `.mcworld`, a
+`.mctemplate`, a world template inside an archive, an unreadable manifest and a missing pack or
+script module each add a plain sentence to the problems, naming the file, and the log gets the cause
+at `WARN` without a stack trace. `McAddon` logs every problem at `WARN`. `AddonsScreen` lists the
+installed set's problems at the top, under the path of `addons/` and an **Open the Add-Ons Folder**
+button (`Util.getPlatform().openPath`). `PackDiscovery.newestCopies` keeps one copy of an add-on per
+header uuid at startup: the higher version, or the first by name of two of one version, and names
+the other as ignored, so two copies never load under one namespace. A dropped newer version is an
+`UPDATE` and replaces the older file at the next start. `PackDiscoveryTest` holds the copies.
+
+`AddonDropClientGameTest` drops the second test add-on (built into
+`run/clientGameTest/addons-dropped/` by `installClientTestPack`), a text file, an archive holding
+nothing, a Bedrock world and a copy of the test add-on in a world, installs, turns it on, leaves and
+reopens the world. It then drops a raised version of the test add-on and a second copy of the add-on
+just installed on the title screen's list, and reads the broken web page and world that
+`installClientTestPack` puts in `addons/` named there. It saves the screens it reads to
+`drop-screenshots/` in its run directory. It puts the installed set back at the end, leaving the
+second add-on registered and dormant, as a server visit does. `PendingUpdatesTest` holds the swap at
+startup.
 
 ## Script developer tools
 
@@ -4072,6 +4202,21 @@ before that list; Mojang's schemas name only the list, and the Bedrock wiki's bl
 the component. Both become Java block tags in the converted data pack, a bare name under
 `minecraft:`, so a descriptor's `q.any_tag`, the block tag queries and a filter ask Java's tag.
 `PackGameTests.aBlocksTagComponentsAreItsTags` reads `tp:pillar`'s two back.
+
+## Vibrations, enchanting, climbing and neighbour changes
+
+`minecraft:vibration_properties`, `minecraft:enchantment_power_transmitter` and
+`minecraft:climbable` `can_climb` add the block to the Java tag that decides the same thing
+(`occludes_vibration_signals`, `dampens_vibrations`, `enchantment_power_transmitter`, `climbable`),
+written with its other tags. Java holds a sneaking player on every climbable block but scaffolding;
+`ClimbHoldMixin` lets a player slide down a pack's block unless its `minecraft:climbable` sets
+`can_hold_position_while_sneaking`, which Mojang defaults to false. `minecraft:neighbor_change`
+runs a custom component's `onNeighborChanged` from `AddonBlock.updateShape`, the call Java makes on
+a block when the state of the neighbour on one side changes, for the sides `neighbor_directions`
+names (`all`, the default, is every side). Mojang does not say whether a neighbour update that
+changes no state counts; here it does not. `minecraft:jukebox_playlist_source` is
+`AddonBlocks.BEDROCK_ONLY`: Java's jukebox plays one disc. `tp:rime` carries all five and
+`BlockComponentGameTests` reads them back.
 
 ## Recipe unlock context, priority and symmetry
 
@@ -4294,8 +4439,8 @@ named under the answers of `/mcaddon entities`. A changed entry applies whole.
   fingerprints after it, written by `python3 tools/mojang/fingerprints.py`. Mojang's files are not
   committed, only the hashes. The script clones `bedrock-samples` with no blobs into
   `scratchpad/bedrock/bedrock-samples-history` and fetches only the files it reads (`--history`
-  points it at another clone). Run it again when Mojang publishes a version. 428 ids, 878
-  fingerprints as of 1.26.50.
+  points it at another clone). Run it again when Mojang publishes a version. 428 ids, 879
+  fingerprints as of 1.26.70.
 - **A fingerprint** is the first 16 hex digits of the SHA-256 of the value's canonical form: keys
   sorted, numbers as the shortest plain decimal (`1.0` is `1`, `-0` is `0`), strings quoted with
   only `\` and `"` escaped. `MojangCopy.canonical` and the script's `canonical` must agree;
@@ -4813,8 +4958,8 @@ worst fact, and the sentence names that fact alone:
   A command that did not parse is a note too, since each line runs on its own and the rest of its
   function still runs.
 - **Works.** with nothing counted. A pack whose `min_engine_version` is newer than
-  `PackManifest.KNOWN_ENGINE` (1.26.50, the newest bedrock-samples this mod follows; a hotfix such
-  as 1.26.51 is not newer) adds a problem line and turns a green "Works." yellow, never worse.
+  `PackManifest.KNOWN_ENGINE` (1.26.70, the newest bedrock-samples this mod follows; a hotfix such
+  as 1.26.71 is not newer) adds a problem line and turns a green "Works." yellow, never worse.
 
 A script's facts reach `ScriptCoverage` from `ScriptHost.load` (`didNotStart`), from `enter`'s catch
 and from `ScriptBridge.reportError` (`failed`). An error is held against the pack whose folder the
@@ -6172,7 +6317,12 @@ and `deferred_renderer.json` where they state one; the rest is decided here:
 Visuals. `shadow.vsh` writes every terrain vertex's block (`at_midBlock`) into `voxels`, an Iris
 custom image of 128 by 64 by 128 blocks centred on the camera's block (`lib/voxels.glsl`), as the mean
 colour of its texture (`mc_midTexCoord` at mip 4) times its tint and, in alpha, a half plus half its
-sky light, only while Ray traced is chosen. `composite` walks the grid from the surface along the
+sky light, only while Ray traced is chosen. Each vertex brings the tint and sky light of its own
+corner, ambient occlusion included, and the vertices run in no fixed order, so a texel is one
+integer with the alpha in its top byte and keeps the largest any vertex wrote (`imageAtomicMax`).
+A plain store kept whichever vertex came last, which changed from frame to frame and made every
+reflected block flicker in patches. `ReflectionsClientGameTest` reads a closed room's frames under
+each choice and asks that they stay the same. `composite` walks the grid from the surface along the
 reflected ray a block face at a time, at most 96 faces, and lights the first block it enters as
 `surface.glsl` lights a rough dielectric: its sky light's colour times 0.8 of the light on the face it
 entered, shadowed by the shadow map, plus 0.2. A miss is the sky probe, and roughness fades the trace
@@ -6406,3 +6556,37 @@ publishes nothing:
   was in sight. A goal that ends clears the target, as Java's `TargetGoal.stop` does.
 - `defend_village_target` `persist_time` keeps the attack up that many seconds after the target
   left `within_radius` or was forgotten.
+
+## Tinker: components Mojang added in 1.26
+
+`tp:tinker` carries one group per component and `TinkerGameTests` reads each back. Mojang publishes
+one line for each of these, so these are decided here:
+
+- `minecraft:memory_behavior.melee_attack` (`MemoryMeleeGoal`) states only a priority and the
+  controls. It hits the entity's target once it stands in reach and never walks towards it, leaving
+  the walk to the goals that move the entity. The blow is `minecraft:behavior.melee_attack` with
+  every field at its default: twice the attacker's width, one blow a second, a target in sight
+  within 45 degrees either side of the head. Its controls are `control_flags`, none by default.
+- `minecraft:can_stand_on_brittle_ice` answers `BrittleIceBlock.shouldEntityIncreaseCracking`
+  (`BrittleIceBlockMixin`), which Java otherwise answers from the `does_not_break_brittle_ice`
+  entity type tag. Java has brittle ice from 26.4; below it the component does nothing.
+- `minecraft:entity_rotation_always_follows_head` sets the yaw to the head's at the end of
+  `AddonEntity.aiStep`, after the look control and the `max_turn` limit, so it overrides both. The
+  body is left to Java and to `minecraft:body_rotation_always_follows_head`.
+- `minecraft:spherical_look_control` is `SphericalLookControl`, installed while the live set
+  carries it, Java's own control coming back when it goes. The two speeds a look behaviour gives
+  Java's `setLookAt` are its yaw and pitch speeds, in degrees a tick, and the turn is their average
+  along the great circle from the way the head faces to the eyes' line to the point. The breathing
+  point `reference_distance` measures from is the eyes. A pitch outside `pitch_limits` is cut to
+  them while a look runs; with no look the head keeps its direction, where Java's control drops the
+  pitch to level every tick.
+- `minecraft:time_marker_sensor` (`TimeMarkerSensor`) names a clock and a marker as Java names its
+  world clocks and the time markers its timelines declare, a bare name being in `minecraft:`.
+  Bedrock's command metadata lists only the clock `minecraft:overworld` and publishes no marker
+  names, so `minecraft:day`, `noon`, `night`, `midnight` and the rest are Java's. A marker fires when
+  `ClockTimeMarker.getRepetitionCount` of the clock's ticks goes up, asked every tick so none is
+  missed between sensor passes: ticking past it and a clock set forward over it both fire it, once
+  however many it passed, and a clock set back fires nothing. The count is taken first when the
+  entity starts carrying the trigger, so a marker passed while it was unloaded fires nothing. A
+  clock or marker the world lacks fires nothing and is named among the pack's answers. The test
+  runs in `mcaddon:gametest/time_marker`, a batch of its own, since it moves the overworld's clock.

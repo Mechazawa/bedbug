@@ -30,7 +30,7 @@ public final class Archives {
     private Archives() {
     }
 
-    static boolean isArchive(Path file) {
+    public static boolean isArchive(Path file) {
         String name = file.getFileName().toString().toLowerCase(Locale.ROOT);
         return name.endsWith(".mcaddon") || name.endsWith(".mcpack") || name.endsWith(".zip");
     }
@@ -165,7 +165,22 @@ public final class Archives {
         return destination.startsWith(target) ? destination : null;
     }
 
-    static void delete(Path root) throws IOException {
+    /** A file, or a folder with everything in it, copied to `target`, which must not exist yet. */
+    public static void copy(Path source, Path target) throws IOException {
+        try (var walk = Files.walk(source)) {
+            for (Path path : walk.toList()) {
+                Path destination = target.resolve(source.relativize(path).toString());
+                if (Files.isDirectory(path)) {
+                    Files.createDirectories(destination);
+                } else {
+                    Files.createDirectories(destination.getParent());
+                    Files.copy(path, destination);
+                }
+            }
+        }
+    }
+
+    public static void delete(Path root) throws IOException {
         try (var walk = Files.walk(root)) {
             for (Path path : walk.sorted(Comparator.reverseOrder()).toList()) Files.deleteIfExists(path);
         }

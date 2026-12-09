@@ -102,6 +102,18 @@ public final class Platform {
         *///?}
     }
 
+    //? if >=26 {
+    /** The ticks a world clock has counted. 26.3 reads them off the clock's instance. */
+    public static long clockTicks(net.minecraft.server.level.ServerLevel level,
+        net.minecraft.core.Holder<net.minecraft.world.clock.WorldClock> clock) {
+        //? if >=26.3 {
+        /*return level.clockManager().getInstance(clock).totalTicks();
+        *///?} else {
+        return level.clockManager().getTotalTicks(clock);
+        //?}
+    }
+    //?}
+
     /**
      * The moon over a place, numbered from the full moon as both editions number it. From 26 the
      * phase is an environment attribute a data pack's timeline may move.
@@ -2329,6 +2341,9 @@ public final class Platform {
         /** Writes one line with a shadow under it, in the game's own font. */
         void text(String line, int left, int top, int argb);
 
+        /** Writes one line as {@link #text(String, int, int, int)} does, keeping the styles it carries. */
+        void text(net.minecraft.util.FormattedCharSequence line, int left, int top, int argb);
+
         /**
          * Draws a mob standing in a box the way the inventory draws the player, turned to look at a
          * point `lookX` and `lookY` from the middle of the box.
@@ -2458,6 +2473,11 @@ public final class Platform {
                 graphics.text(net.minecraft.client.Minecraft.getInstance().font, line, left, top, argb, true);
             }
 
+            @Override
+            public void text(net.minecraft.util.FormattedCharSequence line, int left, int top, int argb) {
+                graphics.text(net.minecraft.client.Minecraft.getInstance().font, line, left, top, argb, true);
+            }
+
             /**
              * 26.4 reads the point looked at from the pointer alone, so the turns the inventory works
              * out from it are worked out here.
@@ -2520,6 +2540,11 @@ public final class Platform {
 
             @Override
             public void text(String line, int left, int top, int argb) {
+                graphics.drawString(net.minecraft.client.Minecraft.getInstance().font, line, left, top, argb, true);
+            }
+
+            @Override
+            public void text(net.minecraft.util.FormattedCharSequence line, int left, int top, int argb) {
                 graphics.drawString(net.minecraft.client.Minecraft.getInstance().font, line, left, top, argb, true);
             }
 
@@ -3161,6 +3186,15 @@ public final class Platform {
                 (stack, layer) -> egg.getColor(layer), egg);
         }
         *///?}
+    }
+
+    /** Opens a folder in the system's file manager. 26.3 moved this from `Util`'s platform to `Blaze3D`. */
+    public static void openFolder(java.nio.file.Path folder) {
+        //? if >=26.3 {
+        /*com.mojang.blaze3d.Blaze3D.openPath(folder);
+        *///?} else {
+        net.minecraft.util.Util.getPlatform().openPath(folder);
+        //?}
     }
 
     /** Opens a screen, or closes whatever is open when given null. Renamed in 26. */

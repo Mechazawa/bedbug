@@ -18,6 +18,8 @@ final class AddonRows {
     /** How far the column of the Add-Ons screen lies from the window's top and bottom edges. */
     private static final int COLUMN_MARGIN = 32;
     private static final int PATIENCE = 50;
+    /** How far down a row its own buttons reach. */
+    private static final int ROW_HEADER = 40;
 
     private AddonRows() {
     }
@@ -67,6 +69,11 @@ final class AddonRows {
         });
     }
 
+    /** Clicks the body of the add-on's row with the pointer, which opens or closes it. */
+    static void clickRowBody(ClientGameTestContext context, String namespace) {
+        pressInColumn(context, screen -> row(namespace));
+    }
+
     static boolean shows(ClientGameTestContext context, String text) {
         return context.computeOnClient(client -> Platform.currentScreen().children().stream()
             .filter(AbstractWidget.class::isInstance)
@@ -94,17 +101,24 @@ final class AddonRows {
     }
 
     private static void pressInColumn(ClientGameTestContext context, Function<Screen, AbstractWidget> find) {
+        reveal(context, find);
+        press(context, find);
+    }
+
+    /**
+     * Turns the wheel until the top of the widget `find` gives lies inside the Add-Ons screen's column,
+     * as far down as a row's own buttons reach.
+     */
+    static void reveal(ClientGameTestContext context, Function<Screen, AbstractWidget> find) {
         for (int notch = 0; notch < PATIENCE; notch++) {
             int off = context.computeOnClient(client -> {
                 Screen screen = Platform.currentScreen();
                 AbstractWidget widget = find.apply(screen);
                 if (widget.getY() < COLUMN_MARGIN) return 1;
-                return widget.getY() + widget.getHeight() > screen.height - COLUMN_MARGIN ? -1 : 0;
+                return widget.getY() + Math.min(widget.getHeight(), ROW_HEADER) > screen.height - COLUMN_MARGIN
+                    ? -1 : 0;
             });
-            if (off == 0) {
-                press(context, find);
-                return;
-            }
+            if (off == 0) return;
             context.getInput().setCursorPos(context.computeOnClient(client -> client.getWindow().getWidth() / 2.0),
                 context.computeOnClient(client -> client.getWindow().getHeight() / 2.0));
             context.getInput().scroll(off);

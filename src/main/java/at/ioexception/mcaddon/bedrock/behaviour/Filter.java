@@ -2,6 +2,7 @@ package at.ioexception.mcaddon.bedrock.behaviour;
 
 import at.ioexception.mcaddon.bedrock.entity.EntityFacts;
 import at.ioexception.mcaddon.convert.BedrockItemTags;
+import at.ioexception.mcaddon.entity.Travelled;
 import at.ioexception.mcaddon.pack.GapReport;
 import at.ioexception.mcaddon.platform.Platform;
 import at.ioexception.mcaddon.registry.AddonBlocks;
@@ -195,6 +196,12 @@ public sealed interface Filter {
                 case "hourly_clock_time" -> compare(Platform.dayTime(entity.level()) % 24000L);
                 case "weather_at_position", "weather", "is_weather" -> weather(entity);
                 case "distance_to_nearest_player" -> compare(distanceToNearestPlayer(entity));
+                case "speed" -> compare(((Travelled) entity).mcaddon$lastStep().length()
+                    * BedrockUnits.TICKS_PER_SECOND);
+                case "horizontal_speed" -> compare(((Travelled) entity).mcaddon$lastStep().horizontalDistance()
+                    * BedrockUnits.TICKS_PER_SECOND);
+                case "vertical_speed" -> compare(((Travelled) entity).mcaddon$lastStep().y
+                    * BedrockUnits.TICKS_PER_SECOND);
                 case "has_mob_effect" -> effect(entity);
                 case "has_equipment" -> equipment(entity);
                 case "bool_property" -> property(entity, context) instanceof Boolean held

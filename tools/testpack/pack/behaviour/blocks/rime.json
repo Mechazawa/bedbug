@@ -1,0 +1,35 @@
+{
+  "format_version": "1.26.70",
+  "minecraft:block": {
+    "description": {
+      "identifier": "tp:rime",
+      "menu_category": {
+        "category": "construction"
+      }
+    },
+    "components": {
+      "minecraft:material_instances": {
+        "*": {
+          "texture": "lamp_off",
+          "render_method": "opaque"
+        }
+      },
+      "minecraft:destructible_by_mining": {
+        "seconds_to_destroy": 1.0
+      },
+      "minecraft:vibration_properties": {
+        "dampen_vibrations": true,
+        "occlude_vibrations": true
+      },
+      "minecraft:enchantment_power_transmitter": true,
+      "minecraft:climbable": {
+        "can_climb": true
+      },
+      "minecraft:neighbor_change": {
+        "neighbor_directions": ["up"]
+      },
+      "minecraft:jukebox_playlist_source": {},
+      "tp:nudged": {}
+    }
+  }
+}
