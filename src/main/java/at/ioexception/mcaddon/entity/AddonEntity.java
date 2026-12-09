@@ -3022,6 +3022,7 @@ public class AddonEntity extends PathfinderMob
             EntityEvents.trigger(this, event, null, ServerHooks.state());
         }
         teleporting.tick();
+        sensors.everyTick();
         if ((tickCount + getId()) % Sensors.INTERVAL_TICKS == 0) {
             sensors.tick();
             rememberSomethingNearby();
