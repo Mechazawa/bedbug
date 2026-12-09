@@ -62,6 +62,9 @@ public final class McAddon implements ModInitializer {
         // names a block or an item.
         at.ioexception.mcaddon.block.BorderBlock.register();
 
+        at.ioexception.mcaddon.bedrock.molang.MolangParser.reportMissingVariablesTo(name ->
+            at.ioexception.mcaddon.pack.GapReport.current().undeclared("Molang " + name + " read before it was set"));
+
         packs = PackDiscovery.scan();
         packs.report().forEach(LOGGER::debug);
         packs.problems().forEach(LOGGER::warn);

@@ -19,6 +19,10 @@ import java.util.stream.Stream;
  *
  * An entity is held as a reference that `->` evaluates its right side against. An entity, and an
  * array of them, read as zero where a number is wanted.
+ *
+ * A number is held as a 32-bit float, because Bedrock evaluates Molang in floats (read from the
+ * Bedrock client): every operator, function and query answer is rounded to float, so
+ * `0.1 + 0.2 == 0.3` holds and a counter stops counting past 2^24.
  */
 public record MolangValue(double number, String text, Map<String, MolangValue> members,
     Reference entity, List<Reference> entities) {
@@ -29,6 +33,15 @@ public record MolangValue(double number, String text, Map<String, MolangValue> m
     public interface Reference {
         /** The entity's scope as another entity may read it, or null once the entity is gone. */
         MolangEnvironment scope();
+
+        /** Where the entity stands in a combined array: an entity answers its id, anything else 0. */
+        default long identity() {
+            return 0;
+        }
+    }
+
+    public MolangValue {
+        number = (float) number;
     }
 
     public MolangValue(double number, String text) {
@@ -127,9 +140,13 @@ public record MolangValue(double number, String text, Map<String, MolangValue> m
         return held.filter(reference -> reference.scope() != null);
     }
 
-    /** `q.combine_entities`: every entity any argument refers to, each once. */
+    /**
+     * `q.combine_entities`: every entity any argument refers to, each once, ordered by identity as the
+     * Bedrock client sorts them rather than by mention.
+     */
     public static MolangValue combined(List<MolangValue> arguments) {
-        return of(arguments.stream().flatMap(MolangValue::references).toList());
+        return of(arguments.stream().flatMap(MolangValue::references)
+            .sorted(java.util.Comparator.comparingLong(Reference::identity)).toList());
     }
 
     /** `q.count`: an array counts as its elements and anything else as one. */
@@ -151,7 +168,12 @@ public record MolangValue(double number, String text, Map<String, MolangValue> m
         return isText() ? !text.isEmpty() : number != 0;
     }
 
+    /**
+     * `==` as the Bedrock client reads it: numbers as floats, strings exactly, entities by entity, and
+     * a struct or an array against anything as unequal.
+     */
     public boolean matches(MolangValue other) {
+        if (isStruct() || other.isStruct() || entities != null || other.entities != null) return false;
         if (entity != null || other.entity != null) return entity != null && entity.equals(other.entity);
         if (isText() || other.isText()) return isText() && other.isText() && text.equals(other.text);
         return number == other.number;

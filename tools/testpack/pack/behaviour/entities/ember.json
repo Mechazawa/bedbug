@@ -532,6 +532,13 @@
           ]
         }
       },
+      "tp:ember_greedy": {
+        "minecraft:behavior.tempt": {
+          "priority": 0,
+          "items": ["minecraft:wheat"],
+          "within_radius": 0
+        }
+      },
       "tp:ember_peckish": {
         "minecraft:behavior.tempt": {
           "priority": 0,
@@ -809,6 +816,11 @@
       "tp:ember_anchor": {
         "add": {
           "component_groups": ["tp:ember_anchored"]
+        }
+      },
+      "tp:ember_greed": {
+        "add": {
+          "component_groups": ["tp:ember_greedy"]
         }
       },
       "tp:ember_hunger": {

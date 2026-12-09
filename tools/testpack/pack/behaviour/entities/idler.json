@@ -121,7 +121,7 @@
         "minecraft:behavior.random_look_around": {
           "priority": 0,
           "probability": 1,
-          "look_time": [3, 3],
+          "look_time": [60, 60],
           "min_angle_of_view_horizontal": 90,
           "max_angle_of_view_horizontal": 90
         }

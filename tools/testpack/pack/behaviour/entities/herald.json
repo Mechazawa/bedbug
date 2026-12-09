@@ -18,10 +18,10 @@
           "hum",
           "chime",
           {
-            "heard": "v.settled_wisps = 0; for_each(t.wisp, q.get_nearby_entities_except_self(3, 'tp:wisp'), { v.settled_wisps = v.settled_wisps + t.wisp->q.property('tp:settled'); }); return v.settled_wisps == 1;"
+            "heard": "v.settled_wisps = 0; for_each(t.wisp, v.wisps, { v.settled_wisps = v.settled_wisps + t.wisp->q.property('tp:settled'); }); return v.settled_wisps == 1;"
           },
           {
-            "counted": "q.count(q.combine_entities(q.get_nearby_entities(3, 'tp:wisp'), q.get_nearby_entities_except_self(3, 'tp:wisp'), q.get_nearby_entities(3, 'tp:herald'))) == 3"
+            "counted": "q.count(q.combine_entities(v.wisps, v.wisps, v.herald, v.herald)) == 3"
           }
         ]
       }

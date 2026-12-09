@@ -509,7 +509,7 @@ public final class IdleGoalGameTests {
 
     /**
      * A random look starts at its `probability`, is aimed inside the window of angles measured from
-     * the body and lasts `look_time` seconds: the group asks for a quarter turn to the right for three.
+     * the body and lasts `look_time` ticks: the group asks for a quarter turn to the right for 60.
      * The body is turned half a circle once the first look starts, so the next look aims elsewhere and
      * the tick its aim moves is the tick the first one ended.
      */
@@ -553,7 +553,7 @@ public final class IdleGoalGameTests {
             helper.assertTrue(Math.abs(aim[1] - 90) < 1,
                 IDLER + " looks a quarter turn to its right and looked " + aim[1] + " degrees from its body.");
             helper.assertTrue(Math.abs(window[1] - window[0] - 60) <= SLACK,
-                IDLER + " holds a look for three seconds and held it for " + (window[1] - window[0]) + " ticks.");
+                IDLER + " holds a look for 60 ticks and held it for " + (window[1] - window[0]) + " ticks.");
             helper.succeed();
         });
     }
