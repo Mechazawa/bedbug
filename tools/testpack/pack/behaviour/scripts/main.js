@@ -34,6 +34,7 @@ import {
 } from "@minecraft/server-ui";
 import { register, SimulatedPlayer } from "@minecraft/server-gametest";
 import { weighTheProbe } from "./weigh.js";
+import "./craft.js";
 import { dedicatedServer, deopPlayer, opPlayer, secrets, SecretString, variables } from "@minecraft/server-admin";
 
 const VILLAGER = "minecraft:villager_v2";

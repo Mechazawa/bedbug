@@ -4644,6 +4644,36 @@ movement over them. Mojang publishes the members and their one line each. Decide
 
 `ScriptGameTests.aSimulatedPlayerDoesWhatItsTestAsks` runs the test pack's `tp:simulated`.
 
+## Crafting and the cursor
+
+`server/MenuEvents` raises `playerCraftRecipe`, `playerCursorItemGrab` and `playerCursorItemRelease`
+from the server's handling of a click (`MenuClickMixin` on `AbstractContainerMenu.clicked` and the
+shift click loop in `doClick`, `CraftTakeMixin` on the `onTake` of a result). `server/RecipeMenu` is
+an open menu that crafts by recipe. `CraftGameTests` clicks menus as a mock player and reads `craft.js`'s tags back. Mojang
+publishes one line per member, so these are decided here:
+
+- **A recipe is crafted** in the player's own two by two grid, a crafting table, a stonecutter and a
+  smithing table, the menus that craft by a recipe type a pack can write. A furnace's output is
+  smelted by the block, a trade is not a recipe, and Java's loom, cartography table, grindstone and
+  anvil have no recipes, so taking from those raises nothing. The crafter crafts with no player.
+- **One event per craft.** A click, a hotbar key and a drop key on the result each take one craft.
+  A shift click crafts again for every step of Java's loop, so it raises one event per result, each
+  carrying one craft's stack, and puts nothing on the cursor. `block` is the table, the stonecutter
+  (Bedrock's `minecraft:stonecutter_block`) or the smithing table, and undefined for the grid. An
+  event with no block passes no `blockFilter`.
+- **The cursor is compared across one click.** The same item grown on the cursor is a grab of the
+  difference and the same item shrunk a release of it, so a right click taking half a stack grabs
+  that half and one putting down a single item releases one. Any other change releases what the
+  cursor held and grabs what it holds now, so a swap of the cursor and a slot is a release and then
+  a grab. A drag over several slots is one release of what it laid down. A click outside the menu
+  drops the stack into the world, which is no container, and raises nothing; neither do a shift
+  click, a hotbar key or a menu closed with an item on the cursor. A crafted result taken onto the
+  cursor is a craft and then a grab. A cursor whose stack changed only its contents, as a bundle
+  does, raises nothing.
+- **The creative inventory screen raises none of these.** Java's client runs it and tells the
+  server only which slots it set. A creative player in any other menu is heard as anyone is.
+- The three events are delivered once the tick is done, as Bedrock delivers an after event.
+
 ## Script events Java has no moment for
 
 - **`entityUpgrade`** names a data driven upgrade. Mojang's entity schema lists an `upgrades` key

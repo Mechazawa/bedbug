@@ -4338,7 +4338,7 @@ class Subscription {
         this.callback = callback;
         this.#options = options ?? undefined;
         this.#types = options?.entityTypes?.map(type => EntityTypes.get(type)?.id ?? namespaced(type));
-        this.#itemTypes = options?.itemFilter?.includeTypes?.map(namespaced);
+        this.#itemTypes = options?.itemFilter?.includeTypes?.map(type => namespaced(type?.id ?? type));
         if (options?.accessSourceFilter !== undefined) bridge.unsupported(event + " options.accessSourceFilter");
     }
 
@@ -4350,6 +4350,8 @@ class Subscription {
         if (options.entities !== undefined && !options.entities.some(one => one?.id === subject?.id)) return false;
         if (this.#types !== undefined && !this.#types.includes(subject?.typeId)) return false;
         if (options.entityFilter !== undefined && !(subject?.matches?.(options.entityFilter) ?? false)) return false;
+        if (options.playerFilter !== undefined && !(subject?.matches?.(options.playerFilter) ?? false)) return false;
+        if (options.blockFilter !== undefined && !blockPasses(event.block, options.blockFilter)) return false;
         if (options.eventTypes !== undefined && !options.eventTypes.includes(event.eventId)) return false;
         if (options.allowedDamageCauses !== undefined
             && !options.allowedDamageCauses.includes(event.damageSource?.cause)) return false;
@@ -4361,10 +4363,17 @@ class Subscription {
     }
 }
 
+/** Whether an event's block passes a `BlockFilter`. An event with no block passes none. */
+function blockPasses(block, filter) {
+    return block !== undefined && bridge.worlds.containsBlock(block.dimension.id, block.x, block.y, block.z,
+        block.x, block.y, block.z, JSON.stringify(filter), false);
+}
+
 /** The item stacks an event is about, which a listener's `itemFilter` is measured against. */
 const EVENT_ITEMS = {
     entityItemDrop: event => event.items.map(item => item.getComponent("minecraft:item")?.itemStack),
     entityItemPickup: event => event.items ?? [event.item?.getComponent("minecraft:item")?.itemStack],
+    playerCraftRecipe: event => [event.itemStack],
 };
 
 /**
@@ -4386,6 +4395,7 @@ const EVENT_SUBJECTS = {
     entityItemDrop: event => event.entity,
     entityItemPickup: event => event.entity,
     entityRemove: event => event.removedEntity ?? { id: event.removedEntityId, typeId: event.typeId },
+    playerCraftRecipe: event => event.player,
 };
 
 class EventSignal {
@@ -4498,6 +4508,13 @@ function shapeFields(event) {
     return event;
 }
 
+/** A cursor event names its stack `item`, which every other event calls `itemStack`. */
+function cursorItem(event) {
+    event.item = event.itemStack;
+    delete event.itemStack;
+    return event;
+}
+
 /**
  * The events that carry more than the plain fields the mod raises them with.
  *
@@ -4532,6 +4549,9 @@ const EVENT_SHAPES = {
         }
         return event;
     },
+
+    playerCursorItemGrab: cursorItem,
+    playerCursorItemRelease: cursorItem,
 
     weatherChange(event) {
         // The one event that names its dimension by id rather than handing the dimension over.
@@ -4638,6 +4658,9 @@ function payloadsFor(group) {
         entityTamed: EntityTamedAfterEvent,
         packSettingChange: PackSettingChangeAfterEvent,
         soundCompleted: SoundCompletedAfterEvent,
+        playerCraftRecipe: PlayerCraftRecipeAfterEvent,
+        playerCursorItemGrab: PlayerCursorItemGrabAfterEvent,
+        playerCursorItemRelease: PlayerCursorItemReleaseAfterEvent,
     },
     worldBefore: {
         entityTamed: EntityTamedBeforeEvent,
@@ -4675,9 +4698,6 @@ function unraisedFor(group) {
         entityUpgrade: EntityUpgradeAfterEventSignal,
         playerEmote: PlayerEmoteAfterEventSignal,
         playerInputModeChange: PlayerInputModeChangeAfterEventSignal,
-        playerCraftRecipe: PlayerCraftRecipeAfterEventSignal,
-        playerCursorItemGrab: PlayerCursorItemGrabAfterEventSignal,
-        playerCursorItemRelease: PlayerCursorItemReleaseAfterEventSignal,
         worldClockOnPaused: WorldClockOnPausedAfterEventSignal,
         worldClockOnResumed: WorldClockOnResumedAfterEventSignal,
         worldClockOnTimeMarker: WorldClockOnTimeMarkerAfterEventSignal,
@@ -4796,6 +4816,9 @@ export class EntityTamedAfterEventSignal extends EventSignal {}
 export class PackSettingChangeAfterEventSignal extends EventSignal {}
 export class SoundCompletedAfterEventSignal extends EventSignal {}
 export class EntityTamedBeforeEventSignal extends EventSignal {}
+export class PlayerCraftRecipeAfterEventSignal extends EventSignal {}
+export class PlayerCursorItemGrabAfterEventSignal extends EventSignal {}
+export class PlayerCursorItemReleaseAfterEventSignal extends EventSignal {}
 
 const RAISED = {
     worldAfter: {
@@ -4846,6 +4869,9 @@ const RAISED = {
         entityTamed: EntityTamedAfterEventSignal,
         packSettingChange: PackSettingChangeAfterEventSignal,
         soundCompleted: SoundCompletedAfterEventSignal,
+        playerCraftRecipe: PlayerCraftRecipeAfterEventSignal,
+        playerCursorItemGrab: PlayerCursorItemGrabAfterEventSignal,
+        playerCursorItemRelease: PlayerCursorItemReleaseAfterEventSignal,
     },
     worldBefore: {
         entityTamed: EntityTamedBeforeEventSignal,
@@ -8561,40 +8587,38 @@ export class PoiManager {
     }
 }
 
+/** The fields are the event's own, so these getters only answer for a field the server left out. */
 export class PlayerCraftRecipeAfterEvent {
     get block() {
-        return unsupported("PlayerCraftRecipeAfterEvent.block");
+        return undefined;
     }
 
     get itemStack() {
-        return unsupported("PlayerCraftRecipeAfterEvent.itemStack");
+        return undefined;
     }
 
     get player() {
-        return unsupported("PlayerCraftRecipeAfterEvent.player");
+        return undefined;
     }
 }
 export class PlayerCursorItemGrabAfterEvent {
     get item() {
-        return unsupported("PlayerCursorItemGrabAfterEvent.item");
+        return undefined;
     }
 
     get player() {
-        return unsupported("PlayerCursorItemGrabAfterEvent.player");
+        return undefined;
     }
 }
 export class PlayerCursorItemReleaseAfterEvent {
     get item() {
-        return unsupported("PlayerCursorItemReleaseAfterEvent.item");
+        return undefined;
     }
 
     get player() {
-        return unsupported("PlayerCursorItemReleaseAfterEvent.player");
+        return undefined;
     }
 }
-export class PlayerCraftRecipeAfterEventSignal extends EventSignal {}
-export class PlayerCursorItemGrabAfterEventSignal extends EventSignal {}
-export class PlayerCursorItemReleaseAfterEventSignal extends EventSignal {}
 
 export class RecipeCraftingContext {
     get inputSlotCount() {
