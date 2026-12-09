@@ -5,6 +5,7 @@ import at.ioexception.mcaddon.platform.Platform;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
+import net.minecraft.core.BlockPos;
 import net.minecraft.world.phys.Vec3;
 
 import java.util.function.IntSupplier;
@@ -70,6 +71,9 @@ public final class VibrantWaterClientGameTest implements FabricClientGameTest {
             // Every cell around the pool turns glade, whose water is the test pack's tp:murk, and every
             // cell around the camera stays plains.
             world.getServer().runCommand("fillbiome -12 100 4 12 136 12 tp:glade");
+            // A client drawing on the CPU can take longer than a few ticks to hear of the new biome.
+            BlockPos pool = BlockPos.containing(surface);
+            context.waitFor(client -> client.level.getBiome(pool).getRegisteredName().equals("tp:glade"));
             context.waitTicks(10);
             int glade = shaders.pixelAt(surface);
             world.getServer().runCommand("fillbiome -12 100 4 12 136 12 minecraft:plains");

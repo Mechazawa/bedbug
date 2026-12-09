@@ -1,0 +1,102 @@
+name: Check
+
+# Runs the test suites on the home cluster's runners (`home-k8s`, a JDK, Xvfb and Mesa's software
+# renderers), so the client game tests open no window on anybody's desktop. Run it by hand with the
+# inputs below, or push a branch named ci/<anything> to run the default set on that commit.
+# AGENTS.md, under "Verifying a change", says how to start one and read it back.
+#
+# The runners sit in the owner's home cluster, so no trigger here may run code from a fork: no
+# pull_request or pull_request_target. Only people who can push to the repository start a run.
+on:
+  push:
+    branches: ["ci/**"]
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Minecraft version whose tests run (Stonecutter switches to it first)
+        default: "26.2"
+      suites:
+        description: Any of checkstyle unit server client census, separated by spaces
+        default: checkstyle unit server client
+      gradle-args:
+        description: Extra Gradle arguments, such as -PclientShard=1/2
+        default: ""
+
+concurrency:
+  group: check-${{ github.ref }}-${{ inputs.version || '26.2' }}
+  cancel-in-progress: true
+
+env:
+  VERSION: ${{ inputs.version || '26.2' }}
+  SUITES: ${{ inputs.suites || 'checkstyle unit server client' }}
+  GRADLE_ARGS: ${{ inputs.gradle-args || '' }}
+  # The remote build cache stores results only from runs no outside contributor started.
+  S3_BUILD_CACHE_PUSH: ${{ github.event_name != 'pull_request' }}
+
+jobs:
+  check:
+    runs-on: home-k8s
+    timeout-minutes: 120
+    steps:
+      - uses: actions/checkout@v4
+
+      - name: Restore the download cache
+        run: tools/ci/gradle-cache.sh restore
+
+      - name: Switch to ${{ env.VERSION }}
+        if: env.VERSION != '26.2'
+        run: ./gradlew --init-script /opt/ci/s3-build-cache.init.gradle.kts "Set active project to $VERSION"
+
+      - name: Run the suites
+        run: |
+          tasks=()
+          for suite in $SUITES; do
+            case $suite in
+              checkstyle) tasks+=(":$VERSION:checkstyleMain" ":$VERSION:checkstyleGametest") ;;
+              unit) tasks+=(":$VERSION:test") ;;
+              server) tasks+=(":$VERSION:runGameTest") ;;
+              client) tasks+=(":$VERSION:runClientGameTest") ;;
+              census) ;;
+              *) echo "unknown suite $suite" >&2; exit 2 ;;
+            esac
+          done
+          if [ ${#tasks[@]} -gt 0 ]; then
+            # One virtual display for every client the client game tests start.
+            xvfb-run -a -s "-screen 0 1920x1080x24" \
+              ./gradlew --init-script /opt/ci/s3-build-cache.init.gradle.kts --continue \
+              "${tasks[@]}" $GRADLE_ARGS
+          fi
+
+      - name: Run the censuses
+        if: contains(env.SUITES, 'census')
+        run: |
+          mkdir -p build
+          bash tools/census/fetch.sh
+          failed=""
+          for census in components fields model commands particles data packfiles manifest declaration script ids; do
+            python3 tools/census/$census.py --strict > "build/census-$census.log" 2>&1 || failed="$failed $census"
+          done
+          [ -z "$failed" ] || { echo "censuses failed:$failed"; exit 1; }
+
+      - name: Keep the reports and the game logs
+        if: always()
+        uses: actions/upload-artifact@v4
+        with:
+          name: check-${{ env.VERSION }}-${{ github.run_attempt }}
+          if-no-files-found: ignore
+          retention-days: 14
+          path: |
+            build/census-*.log
+            versions/*/build/reports/
+            versions/*/build/test-results/
+            versions/*/build/run/gameTest/logs/
+            versions/*/build/run/gameTest/hang-*.txt
+            versions/*/build/run/gameTest/crash-reports/
+            versions/*/build/run/clientGameTest-*/output.log
+            versions/*/build/run/clientGameTest-*/hang-*.txt
+            versions/*/build/run/clientGameTest-*/crash-reports/
+            versions/*/build/run/clientGameTest-*/logs/
+
+      - name: Save the download cache
+        if: success() && github.event_name != 'pull_request'
+        run: tools/ci/gradle-cache.sh save
