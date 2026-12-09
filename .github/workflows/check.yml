@@ -47,11 +47,6 @@ jobs:
         if: env.VERSION != '26.2'
         run: ./gradlew --init-script /opt/ci/s3-build-cache.init.gradle.kts "Set active project to $VERSION"
 
-      - name: Scratch diagnostics
-        run: |
-          ulimit -a; df -h /tmp /dev/shm "$HOME" . || true; free -m; nproc; cat /proc/meminfo | grep -i huge; cat /sys/kernel/mm/transparent_hugepage/enabled || true
-          ls -la /tmp | head -30; env | grep -iE '^(SDL|LIBGL|MESA|GALLIUM|EGL|JAVA|XDG|TMP)' || true
-
       - name: Run the suites
         run: |
           tasks=()
