@@ -10,4 +10,8 @@ public final class IrisIntegration {
     public static boolean shaderPackInUse() {
         return IrisApi.getInstance().isShaderPackInUse();
     }
+
+    public static boolean drawsWith(String pack) {
+        return shaderPackInUse() && pack.equals(net.irisshaders.iris.Iris.getCurrentPackName());
+    }
 }

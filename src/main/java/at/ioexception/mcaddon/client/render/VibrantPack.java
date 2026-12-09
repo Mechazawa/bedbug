@@ -66,6 +66,15 @@ public final class VibrantPack {
     }
 
     /**
+     * Whether this pack lights the world with Bedrock's light: it draws, and Sun Shadows, PBR or Point
+     * Lights is on. Bedrock's light is measured for a frame its auto exposure lifts.
+     */
+    public static boolean drawsBedrockLight() {
+        return IRIS && IrisIntegration.drawsWith(NAME) && (VibrantVisuals.SUN_SHADOWS.on()
+            || VibrantVisuals.PBR.on() || VibrantVisuals.POINT_LIGHTS.on());
+    }
+
+    /**
      * Writes the pack, with a copy of each of the {@link #SHARED} includes the mod's own passes draw
      * with too, in its `shaders/lib/`.
      */

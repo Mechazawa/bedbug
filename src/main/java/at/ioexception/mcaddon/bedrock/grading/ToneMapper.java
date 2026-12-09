@@ -28,6 +28,10 @@ public enum ToneMapper {
         this.bedrockName = bedrockName;
     }
 
+    public String bedrockName() {
+        return bedrockName;
+    }
+
     /** Null for a name Bedrock has no operator by. */
     public static ToneMapper tryFrom(String name) {
         return Arrays.stream(values()).filter(mapper -> mapper.bedrockName.equals(name)).findFirst()

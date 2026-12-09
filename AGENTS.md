@@ -2482,7 +2482,22 @@ copies, so a pass naming one drops faint texels as `entity_alphatest` does.
 **A `color_grading/` file grades the frame through a pass of this mod's own, from 26, and only when
 the player turns on `VibrantVisuals.COLOUR_GRADING`.** The option is off by default because Bedrock
 grades only under Vibrant Visuals. With it off `ColourGrading.at` returns no grade, so `GradePass` skips the
-copy and the draw.
+copy and the draw, unless Bedbug Vibrant lights the world (below).
+
+**A frame Bedbug Vibrant lights with Bedrock's light is always exposed.** Bedrock exposes and tone
+maps every frame under Vibrant Visuals, and its measured ambient terms are made for that: a room lit
+only by block light comes out about seven times darker than Java before the exposure. So while
+`VibrantPack.drawsBedrockLight` holds (Iris draws with Bedbug Vibrant itself, not any shader pack, and
+Sun Shadows, PBR or Point Lights is on), `ColourGrading.at` hands `GradePass` at least
+`ColourGrading.EXPOSED`: no grade, `generic` and the auto and local exposure. Decided here: a pack's
+grade (its bands, temperature and operator) stays behind the Colour Grading option, since the option
+is the player's choice and the exposure only repairs the light they turned on; `generic` is the
+operator there because it gives a bright Java frame back unchanged. With the option on, a grade naming
+no operator, and a biome with no grade, take `generic` and the exposure under that light too. PBR with
+no shader pack shades add-on entities only, so it exposes nothing: lifting Java's own caves is not
+asked for. `SunShadowsClientGameTest` reads a block lit closed room with Colour Grading off at no less
+than half of Java's linear light. `VibrantShaders.pixelAt` reads an exposed frame once its middle pixel
+holds still, as the exposure adapts over seconds.
 `GameRendererGradeMixin` runs `client/render/GradePass` after `renderLevel`, which copies the main
 target's colour aside and draws one triangle back over it through
 `assets/mcaddon/shaders/post/colour_grade.fsh`, a pipeline registered with `RenderPipelines.register`

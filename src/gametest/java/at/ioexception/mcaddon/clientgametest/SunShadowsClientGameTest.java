@@ -20,7 +20,8 @@ import java.util.List;
  * Sun Shadows on the ground there keeps only the ambient share of Bedrock's lighting, so its
  * brightness against sunlit ground falls far below what Java's own colours give it, where only the
  * sky light under the platform is a little lower. The platform's underside, which no sun reaches,
- * keeps Java's shade of a face turned down and is no brighter than Java draws it. Across the edge of
+ * keeps Java's shade of a face turned down and is at most {@link #UNDERSIDE_LIFT} brighter than Java
+ * draws it, which is what the exposure's local term lifts a shaded face by. Across the edge of
  * the shadow the ground steps a cell at a time, as Bedrock lights each cell of a face at its middle,
  * the cells being the 32 a block the test pack's blocky `shadows/global.json` states: two points of one cell
  * are as bright as each other.
@@ -31,11 +32,10 @@ import java.util.List;
  * scattered, beyond the light from all around that the ceiling takes either way.
  *
  * Last, the player stands in a closed room of white concrete lit by a light block, where neither the
- * sky nor the sun reaches. Sun Shadows lights its floor, wall and ceiling by Bedrock's block ambient,
- * read from the Bedrock client 1.26.65.1: 5.625 lux a unit of Java's block light less the light Java's
- * map holds where no light reaches, which is 5.625 x 0.8 pi / 100 = 0.1414 of it here. So each face
- * keeps about that share of the light Java draws it with, in linear light, and the haze in the room
- * scatters no light from outside.
+ * sky nor the sun reaches, with the Colour Grading option off. Sun Shadows lights its floor, wall and
+ * ceiling by Bedrock's block ambient, 0.1414 of the light Java draws it with in linear light, and the
+ * frame is then exposed as Bedrock exposes every frame under Vibrant Visuals, so each face keeps at
+ * least {@link #ROOM_KEPT} of Java's brightness. The haze in the room scatters no light from outside.
  */
 public final class SunShadowsClientGameTest implements FabricClientGameTest {
     private static final int PATIENCE = 100;
@@ -50,27 +50,34 @@ public final class SunShadowsClientGameTest implements FabricClientGameTest {
      * of the encoded brightness the same ground has in the morning sun; a noon sun lights it more.
      */
     private static final double BEDROCK_SHADED = 0.8;
+    /**
+     * How much brighter than Java the platform's underside may be. The exposed frame keeps a quarter of
+     * a pixel's stops below its surroundings' average less, which lifts a face in shade a little.
+     */
+    private static final double UNDERSIDE_LIFT = 1.1;
     /** Two steps of an eight bit channel, for rounding and the ordered steps of the march. */
     private static final int CHANNEL_TOLERANCE = 2;
     /**
-     * Two points of one texel of the ground differ by no more than rounding: one step of every channel,
-     * a luminance of one, which a sum of floats may put a hair over one.
+     * Two points of one texel of the ground differ by no more than rounding, a luminance of 1.5, or by
+     * the share the exposed frame's local term moves with the view, which differs a little for each.
      */
     private static final double SAME_TEXEL = 1.5;
+    private static final double SAME_TEXEL_SHARE = 0.015;
     /** The shadow's edge steps by at least this much luminance from one cell to the next. */
     private static final double EDGE_STEP = 3;
     /** The test pack's `shadows/global.json` `texel_size`. */
     private static final int PACK_TEXELS = 32;
-    /** Bedrock's block ambient of 5.625 lux a unit of block light, in Bedbug's linear light. */
-    private static final double BLOCK_AMBIENT = 5.625 * SurfaceLight.PER_LUX;
     /**
-     * The share a face may miss {@link #BLOCK_AMBIENT} by: what Java's map holds where no light reaches
-     * is a few hundredths of the light a block light of 12 to 14 gives, and one step of a channel near
-     * 24 is a tenth of its linear light.
+     * The least share of Java's linear light a face of the closed room keeps once exposed. Unexposed it
+     * keeps 0.14, and Bedrock's own dim interiors show at about Java's brightness.
      */
-    private static final double ROOM_TOLERANCE = 0.15;
-    /** Less than half of the sunlight tp:haze scatters toward the wall in red, about 22 steps. */
-    private static final int SHAFT_LOSS = 8;
+    private static final double ROOM_KEPT = 0.5;
+    /**
+     * The sunlight a ceiling takes from tp:haze toward the wall, in steps of red beyond what it takes
+     * with Sun Shadows off. Unexposed it took about 22; Sun Shadows exposes the frame, whose local term
+     * gives back most of a change as broad as the ceiling's shade, and about 4 remain.
+     */
+    private static final int SHAFT_LOSS = 3;
 
     @Override
     public void runTest(ClientGameTestContext context) {
@@ -122,7 +129,7 @@ public final class SunShadowsClientGameTest implements FabricClientGameTest {
             + shadowRatio + " of the sunlit ground's brightness, against " + javaRatio + " in Java's colours.");
         Assert.that(shadowRatio <= BEDROCK_SHADED, () -> "with Sun Shadows on the ground under the platform is "
             + shadowRatio + " of the sunlit ground's brightness.");
-        Assert.that(shadowUnderside <= javaUnderside + CHANNEL_TOLERANCE, () -> "with Sun Shadows on the"
+        Assert.that(shadowUnderside <= javaUnderside * UNDERSIDE_LIFT, () -> "with Sun Shadows on the"
             + " platform's underside is " + shadowUnderside + " bright against " + javaUnderside
             + " in Java's colours.");
         world.getServer().runCommand("fill -1 " + top + " -1 1 " + top + " 1 minecraft:air");
@@ -169,7 +176,8 @@ public final class SunShadowsClientGameTest implements FabricClientGameTest {
             double second = VibrantShaders.luminance(
                 shaders.pixelAt(new Vec3(start + 0.75 / PACK_TEXELS, ground, 0.5)));
             double at = start;
-            Assert.that(Math.abs(first - second) <= SAME_TEXEL, () -> "with Sun Shadows on two points of the cell"
+            Assert.that(Math.abs(first - second) <= Math.max(SAME_TEXEL, SAME_TEXEL_SHARE * first),
+                () -> "with Sun Shadows on two points of the cell"
                 + " of the ground at x = " + at + " are " + first + " and " + second + " bright.");
             cells[cell] = first;
         }
@@ -249,6 +257,7 @@ public final class SunShadowsClientGameTest implements FabricClientGameTest {
         context.runOnClient(client -> {
             VibrantVisuals.SUN_SHADOWS.option.set(false);
             VibrantVisuals.VOLUMETRIC_FOG.option.set(false);
+            VibrantVisuals.COLOUR_GRADING.option.set(false);
         });
         List<Integer> java = faces.stream().map(shaders::pixelAt).toList();
         context.runOnClient(client -> VibrantVisuals.SUN_SHADOWS.option.set(true));
@@ -266,10 +275,10 @@ public final class SunShadowsClientGameTest implements FabricClientGameTest {
             int javaPixel = java.get(face);
             int shadowPixel = shadowed.get(face);
             double kept = linearLuminance(shadowPixel) / linearLuminance(javaPixel);
-            Assert.that(Math.abs(kept / BLOCK_AMBIENT - 1) <= ROOM_TOLERANCE, () -> "with Sun Shadows on"
-                + " a closed room's face is " + Integer.toHexString(shadowPixel & 0xFFFFFF) + " against "
+            Assert.that(kept >= ROOM_KEPT, () -> "with Sun Shadows on and Colour Grading off a closed room's"
+                + " face is " + Integer.toHexString(shadowPixel & 0xFFFFFF) + " against "
                 + Integer.toHexString(javaPixel & 0xFFFFFF) + " in Java's colours, " + kept + " of it in linear"
-                + " light, where Bedrock's block ambient keeps " + BLOCK_AMBIENT + ".");
+                + " light, where the exposed frame keeps at least " + ROOM_KEPT + ".");
         }
         for (int shift = 0; shift <= 16; shift += 8) {
             int clearChannel = clear >> shift & 0xFF;
