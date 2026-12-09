@@ -4,6 +4,13 @@
 
 - `.mcaddon`, `.mcpack` and unpacked pack folders in `addons/` all load.
 - Bedbug orders packs by their dependencies and reports problems.
+- When two files hold the same add-on (the same header uuid), Bedbug loads the higher version once
+  and ignores the other copy. Of two copies of one version, it loads the first by file name.
+- The **Add-Ons** screen lists, at the top, each file it could not load and why, in one sentence:
+  a file that is not a valid add-on (for example a web page saved as `.mcaddon`, or a broken
+  download), a Bedrock world or world template, a pack that needs another pack that is not
+  installed, a script module Bedbug does not provide, and an ignored copy. The log has the same
+  lines as warnings. **Open the Add-Ons Folder** opens `addons/`.
 - Converted output is cached in `.mcaddon/` next to `addons/`. Deleting it costs one slower start.
 - `/mcaddon packs` lists what loaded, with the authors, licence and URL from the manifest's
   `metadata`, and the subpack that loaded.

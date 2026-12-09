@@ -3948,13 +3948,26 @@ pause menu throws away what the player asked for and buys nothing.
 - **Servers.** A client connected to a server it does not host is refused at the drop
   (`mcaddon.drop.on_server`); its active set is the server's.
 
-`AddonDropClientGameTest` drops the second test add-on (built into `run/clientGameTest/addons-dropped/`
-by `installClientTestPack`), a text file, an archive holding nothing and a copy of the test add-on
-in a world, installs, turns it on, leaves and reopens the world; then drops a raised version of the
-test add-on and a second copy of the add-on just installed on the title screen's list. It saves the
-screens it reads to `drop-screenshots/` in its run directory. It puts the installed set back at the
-end, leaving the second add-on registered and dormant, as a server visit does. `PendingUpdatesTest`
-holds the swap at startup.
+**What could not be loaded is one sentence per file.** `PackDiscovery.read` never throws: a file
+that is no archive Java can read, an archive or folder with no `manifest.json`, a `.mcworld`, a
+`.mctemplate`, a world template inside an archive, an unreadable manifest and a missing pack or
+script module each add a plain sentence to the problems, naming the file, and the log gets the cause
+at `WARN` without a stack trace. `McAddon` logs every problem at `WARN`. `AddonsScreen` lists the
+installed set's problems at the top, under the path of `addons/` and an **Open the Add-Ons Folder**
+button (`Util.getPlatform().openPath`). `PackDiscovery.newestCopies` keeps one copy of an add-on per
+header uuid at startup: the higher version, or the first by name of two of one version, and names
+the other as ignored, so two copies never load under one namespace. A dropped newer version is an
+`UPDATE` and replaces the older file at the next start. `PackDiscoveryTest` holds the copies.
+
+`AddonDropClientGameTest` drops the second test add-on (built into
+`run/clientGameTest/addons-dropped/` by `installClientTestPack`), a text file, an archive holding
+nothing, a Bedrock world and a copy of the test add-on in a world, installs, turns it on, leaves and
+reopens the world. It then drops a raised version of the test add-on and a second copy of the add-on
+just installed on the title screen's list, and reads the broken web page and world that
+`installClientTestPack` puts in `addons/` named there. It saves the screens it reads to
+`drop-screenshots/` in its run directory. It puts the installed set back at the end, leaving the
+second add-on registered and dormant, as a server visit does. `PendingUpdatesTest` holds the swap at
+startup.
 
 ## Script developer tools
 
