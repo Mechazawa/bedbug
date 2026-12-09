@@ -32,8 +32,8 @@ public final class PackOrder {
         for (BedrockPack pack : packs) {
             pack.manifest().moduleDependencies().stream()
                 .filter(dependency -> !dependency.optional() && !ScriptHost.provides(dependency.moduleName()))
-                .forEach(dependency -> problems.add(pack.displayName()
-                    + " requires a script API this mod does not provide: " + dependency.moduleName()));
+                .forEach(dependency -> problems.add(pack.displayName() + " needs the script module "
+                    + dependency.moduleName() + ", which Bedbug does not provide. Its script may not load."));
         }
 
         List<BedrockPack> ordered = new ArrayList<>(packs.size());
@@ -54,8 +54,8 @@ public final class PackOrder {
                 if (byUuid.containsKey(dependency.uuid())) {
                     required.add(dependency.uuid());
                 } else if (!known.contains(dependency.uuid())) {
-                    problems.add(pack.displayName() + " requires a pack that is not installed: "
-                        + dependency.uuid() + " " + dependency.version());
+                    problems.add(pack.displayName() + " needs a pack that is not installed (uuid "
+                        + dependency.uuid() + ", version " + dependency.version() + ").");
                 }
             }
             waitingOn.put(pack.manifest().uuid(), required);

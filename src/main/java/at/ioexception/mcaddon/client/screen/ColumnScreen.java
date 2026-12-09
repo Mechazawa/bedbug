@@ -26,9 +26,12 @@ abstract class ColumnScreen extends Screen {
     private static final int HEADING_GAP = 6;
     private static final int FOOTER = 32;
     private static final int DONE_WIDTH = 200;
+    private static final int FOOTER_GAP = 8;
 
     final Screen parent;
     private final ScrollingColumn column = new ScrollingColumn(ROW_HEIGHT);
+    /** The buttons under the column, which alone take a click there: the column's widgets scroll behind them. */
+    private List<Button> footerButtons = List.of();
     private int row;
 
     ColumnScreen(Component title, Screen parent) {
@@ -58,10 +61,20 @@ abstract class ColumnScreen extends Screen {
         column.scrollTo(scrolled);
         heading.setX(width / 2 - heading.getWidth() / 2);
         heading.setY(TOP_MARGIN - LINE_HEIGHT - HEADING_GAP);
-        addRenderableWidget(Button.builder(CommonComponents.GUI_DONE, button -> onClose())
-            .bounds(width / 2 - DONE_WIDTH / 2, height - FOOTER + (FOOTER - BUTTON_HEIGHT) / 2, DONE_WIDTH,
-                BUTTON_HEIGHT)
-            .build());
+        footerButtons = footer();
+        List<Button> buttons = footerButtons;
+        int each = buttons.size() == 1 ? DONE_WIDTH : (WIDTH - FOOTER_GAP * (buttons.size() - 1)) / buttons.size();
+        int x = width / 2 - (each * buttons.size() + FOOTER_GAP * (buttons.size() - 1)) / 2;
+        for (Button button : buttons) {
+            button.setRectangle(each, BUTTON_HEIGHT, x, height - FOOTER + (FOOTER - BUTTON_HEIGHT) / 2);
+            addRenderableWidget(button);
+            x += each + FOOTER_GAP;
+        }
+    }
+
+    /** The buttons under the column, side by side: Done, unless a screen asks for others. */
+    List<Button> footer() {
+        return List.of(Button.builder(CommonComponents.GUI_DONE, button -> onClose()).build());
     }
 
     /**
@@ -141,8 +154,10 @@ abstract class ColumnScreen extends Screen {
     //? if >=26 {
     @Override
     public boolean mouseClicked(net.minecraft.client.input.MouseButtonEvent event, boolean doubleClick) {
-        return column.grab(event.x(), event.y())
-            || (column.shows(event.y()) || event.y() >= height - FOOTER) && super.mouseClicked(event, doubleClick);
+        if (event.y() >= height - FOOTER) {
+            return footerButtons.stream().anyMatch(button -> button.mouseClicked(event, doubleClick));
+        }
+        return column.grab(event.x(), event.y()) || column.shows(event.y()) && super.mouseClicked(event, doubleClick);
     }
 
     @Override
@@ -158,7 +173,8 @@ abstract class ColumnScreen extends Screen {
     //?} else {
     /*@Override
     public boolean mouseClicked(double x, double y, int button) {
-        return column.grab(x, y) || (column.shows(y) || y >= height - FOOTER) && super.mouseClicked(x, y, button);
+        if (y >= height - FOOTER) return footerButtons.stream().anyMatch(one -> one.mouseClicked(x, y, button));
+        return column.grab(x, y) || column.shows(y) && super.mouseClicked(x, y, button);
     }
 
     @Override

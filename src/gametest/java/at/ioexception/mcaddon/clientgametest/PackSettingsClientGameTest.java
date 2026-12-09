@@ -153,6 +153,7 @@ public final class PackSettingsClientGameTest implements FabricClientGameTest {
     }
 
     private static void clickRow(ClientGameTestContext context) {
+        AddonRows.reveal(context, screen -> addonRow());
         double[] point = context.computeOnClient(client -> {
             AddonRow row = addonRow();
             int scale = client.getWindow().getGuiScale();
@@ -287,6 +288,7 @@ public final class PackSettingsClientGameTest implements FabricClientGameTest {
 
     /** A click with the pointer on the button labelled `label` laid over the test add-on's row. */
     private static void clickOnRow(ClientGameTestContext context, String label) {
+        AddonRows.reveal(context, screen -> addonRow());
         double[] point = context.computeOnClient(client -> {
             AddonRow row = widgets(Platform.currentScreen()).stream()
                 .filter(AddonRow.class::isInstance)

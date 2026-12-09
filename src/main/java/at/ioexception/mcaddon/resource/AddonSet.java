@@ -86,4 +86,15 @@ public record AddonSet(PackSet packs, List<ConvertedPack> converted, FunctionNam
             .toList();
         return new AddonSet(new PackSet(remaining, packs.problems()), kept, functions);
     }
+
+    /**
+     * This set with `added` after it. The functions are `added`'s, which were read against every
+     * add-on of both.
+     */
+    public AddonSet plus(AddonSet added) {
+        List<BedrockPack> every = Stream.concat(packs.packs().stream(), added.packs().packs().stream()).toList();
+        List<String> problems = Stream.concat(packs.problems().stream(), added.packs().problems().stream()).toList();
+        return new AddonSet(new PackSet(every, problems),
+            Stream.concat(converted.stream(), added.converted().stream()).toList(), added.functions());
+    }
 }

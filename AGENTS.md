@@ -3962,6 +3962,73 @@ watchdog ended the run, and every later run of the same code passed: that is the
 described under the client game tests, which only a dedicated server's watchdog turns into a
 failure.
 
+## Installing a dropped add-on
+
+Files dropped onto an `AddonsScreen` (every mode), the title screen or the world list
+(`ScreenFileDropMixin`, at the head of `Screen.onFilesDrop`) go to `client/AddonInstall.drop`.
+Decided with a second opinion between installing from the menus only and installing anywhere with
+registration held back while a world is open; the second was taken, because a refused drop in the
+pause menu throws away what the player asked for and buys nothing.
+
+- **Read first, then ask.** `resource/DroppedAddon.read` runs on a thread of its own behind Java's
+  `ProgressScreen`: each entry is read with `PackDiscovery.read`, under the name it will have in
+  `addons/` (`McAddonPaths.free` adds ` (2)` where another entry holds the name), and given a verdict.
+  `AddonDropScreen.confirm` lists each add-on, its packs, the verdict and its warnings, with Install
+  and Cancel. Java's own screen asks before it reads; this one reads first so the question can say
+  what each file does.
+- **Verdicts.** `NEW` installs. `AFTER_RESTART` is a new add-on `AddonRegistry.conflict` finds
+  redefining a registered object, copied into `addons/` only. A dropped add-on sharing a header uuid
+  with an installed one is refused when its archive digest is the installed one's (installed already)
+  or its version is lower (older), and is an `UPDATE` otherwise, a same version with other bytes
+  included, since authors change packs without raising the version. `.mcworld`, `.mctemplate`, a file
+  of any other kind, an archive with no pack and a second copy within one drop are refused. A script
+  module this mod lacks and a pack dependency neither installed nor dropped are warnings, because
+  startup loads such a pack from `addons/` with the same problems reported.
+- **An update never swaps live.** A block is never rebound, spawn and feature rules are Fabric biome
+  modifications that would be added twice, and scripts keep the old copy. `pack/PendingUpdates`
+  stages the new entry in `.mcaddon/pending/` with the name of the entry it replaces, and
+  `PackDiscovery.scan` puts it in place before reading `addons/`, keeping the old one in
+  `.mcaddon/replaced/`.
+- **Install.** `AddonInstall.install` copies each add-on (`DroppedAddon.install`), reads the new ones
+  again from their copies and converts them with `AddonPacks.convertBeside`, whose function names
+  cover the installed add-ons as well, sorted by `PackOrder` among the installed packs. A conversion
+  that throws removes the copies. The packs are then handed to `AddonSession.install`.
+- **Registration waits for no world.** A single player world's server reads the built-in registries
+  from its own thread, so `AddonSession.install` queues the set and registers it on the `settled`
+  chain only while the client holds no connection and no integrated server (the client tick, and the
+  head of `holdOpen` and `play`, start it). `ActiveAddons.add` grows the installed set and plays it
+  where the installed set is the one answering, else only registers it; the session then adds the
+  add-on's feature and spawn rules and reports its function lines, and reloads the resources when it
+  was played.
+- **Per world.** Outside a world the outcome screen waits for the registration and reload. In a world
+  it says the add-on loads once the world is left and offers **Turn on in this world**, which writes
+  the world's list (read only as a world opens). `AddonsScreen.installed` names a new add-on in the
+  list being chosen: on in Create World, which plays every installed add-on, off in Edit World and
+  the first-open list.
+- **Servers.** A client connected to a server it does not host is refused at the drop
+  (`mcaddon.drop.on_server`); its active set is the server's.
+
+**What could not be loaded is one sentence per file.** `PackDiscovery.read` never throws: a file
+that is no archive Java can read, an archive or folder with no `manifest.json`, a `.mcworld`, a
+`.mctemplate`, a world template inside an archive, an unreadable manifest and a missing pack or
+script module each add a plain sentence to the problems, naming the file, and the log gets the cause
+at `WARN` without a stack trace. `McAddon` logs every problem at `WARN`. `AddonsScreen` lists the
+installed set's problems at the top, under the path of `addons/` and an **Open the Add-Ons Folder**
+button (`Util.getPlatform().openPath`). `PackDiscovery.newestCopies` keeps one copy of an add-on per
+header uuid at startup: the higher version, or the first by name of two of one version, and names
+the other as ignored, so two copies never load under one namespace. A dropped newer version is an
+`UPDATE` and replaces the older file at the next start. `PackDiscoveryTest` holds the copies.
+
+`AddonDropClientGameTest` drops the second test add-on (built into
+`run/clientGameTest/addons-dropped/` by `installClientTestPack`), a text file, an archive holding
+nothing, a Bedrock world and a copy of the test add-on in a world, installs, turns it on, leaves and
+reopens the world. It then drops a raised version of the test add-on and a second copy of the add-on
+just installed on the title screen's list, and reads the broken web page and world that
+`installClientTestPack` puts in `addons/` named there. It saves the screens it reads to
+`drop-screenshots/` in its run directory. It puts the installed set back at the end, leaving the
+second add-on registered and dormant, as a server visit does. `PendingUpdatesTest` holds the swap at
+startup.
+
 ## Script developer tools
 
 `/bedrock script` is `server.ScriptCommand`, over three classes in `script/`:

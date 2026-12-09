@@ -146,6 +146,7 @@
     "ModelBakeryMixin",
     "BlockStateModelLoaderMixin",
     "ParticleCollisionAccessor",
-    "ScreenAccessor"
+    "ScreenAccessor",
+    "ScreenFileDropMixin"
   ]
 }

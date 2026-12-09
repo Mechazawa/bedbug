@@ -1,0 +1,223 @@
+package at.ioexception.mcaddon.clientgametest;
+
+import at.ioexception.mcaddon.client.screen.AddonDropScreen;
+import at.ioexception.mcaddon.client.screen.AddonsScreen;
+import at.ioexception.mcaddon.pack.Archives;
+import at.ioexception.mcaddon.pack.McAddonPaths;
+import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.registry.ActiveAddons;
+import at.ioexception.mcaddon.resource.AddonSet;
+import at.ioexception.mcaddon.state.WorldAddonList;
+import com.google.gson.JsonArray;
+import com.google.gson.JsonObject;
+import com.google.gson.JsonParser;
+import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
+import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
+import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
+import net.fabricmc.fabric.api.client.gametest.v1.world.TestWorldSave;
+import net.fabricmc.loader.api.FabricLoader;
+import net.minecraft.client.Screenshot;
+import net.minecraft.client.gui.components.AbstractWidget;
+import net.minecraft.client.gui.screens.TitleScreen;
+import net.minecraft.core.registries.BuiltInRegistries;
+
+import java.io.IOException;
+import java.io.UncheckedIOException;
+import java.nio.charset.StandardCharsets;
+import java.nio.file.Files;
+import java.nio.file.Path;
+import java.util.List;
+import java.util.UUID;
+import java.util.function.Supplier;
+import java.util.stream.Collectors;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipInputStream;
+import java.util.zip.ZipOutputStream;
+
+/**
+ * Add-on files dropped onto the Add-Ons screen are read, confirmed and installed.
+ *
+ * In a single player world the second test add-on, a text file, a web page saved as an add-on, a
+ * Bedrock world and a copy of the installed test add-on are dropped together. The first is offered for
+ * install and the rest are refused, each for its own reason. Installed, the second add-on waits for
+ * the world to close and is off in the world until the outcome's button writes it on in the world's
+ * list. Once the world closes it is registered, its entity type with it, and the world opens again
+ * playing it. On the title screen a newer version of the test add-on is offered as an update, which
+ * waits in the queue for the next start, and a second copy of the add-on just installed is refused.
+ * The title screen's Add-Ons screen then names the broken files of the addons folder.
+ */
+public final class AddonDropClientGameTest implements FabricClientGameTest {
+    private static final String SECOND = "tq";
+    private static final UUID SECOND_UUID = UUID.fromString("69ad336a-08f9-460e-96cb-04f5fc523976");
+    private static final int PATIENCE = 1200;
+
+    @Override
+    public void runTest(ClientGameTestContext context) {
+        Served.waitForInstalled(context);
+        AddonSet before = ActiveAddons.installed();
+        Path game = FabricLoader.getInstance().getGameDir();
+        Path files = game.resolve("dropped-files");
+        Path second = game.resolve("addons-dropped").resolve("second-addon.mcaddon");
+        Path testAddon = game.resolve("addons").resolve("test-addon.mcaddon");
+        try {
+            Files.createDirectories(files);
+            Path notes = Files.writeString(files.resolve("notes.txt"), "Not an add-on.");
+            Path empty = Files.writeString(files.resolve("empty.mcaddon"), "Not a zip.");
+            Path bedrockWorld = Files.writeString(files.resolve("Survival.mcworld"), "A Bedrock world.");
+            Path copy = Files.copy(testAddon, files.resolve("test-addon.mcaddon"));
+            Path update = raised(testAddon, files.resolve("test-addon-next.mcaddon"));
+
+            TestWorldSave save;
+            try (TestSingleplayerContext world = context.worldBuilder().create()) {
+                save = world.getWorldSave();
+                Worlds.waitForChunks(world);
+                drop(context, () -> new AddonsScreen(null), List.of(second, notes, empty, bedrockWorld, copy));
+                String asked = text(context);
+                Assert.that(asked.contains("Second Test Add-On 1.0.0") && asked.contains("Installs now."),
+                    "The second add-on is not offered for install: " + asked);
+                Assert.that(asked.contains("an add-on is a .mcaddon or .mcpack file"),
+                    "A text file is not refused as no add-on: " + asked);
+                Assert.that(asked.contains("empty.mcaddon is not a valid add-on file. Download it again."),
+                    "An archive holding no pack is not refused: " + asked);
+                Assert.that(asked.contains("Survival.mcworld is a Bedrock world, not an add-on."),
+                    "A Bedrock world is not refused as one: " + asked);
+                Assert.that(asked.contains("this add-on is installed already"),
+                    "A copy of the installed test add-on is not refused: " + asked);
+                screenshot(context, "confirm-in-world");
+
+                install(context);
+                String outcome = text(context);
+                Assert.that(outcome.contains("It loads when you leave this world"),
+                    "The outcome does not say the add-on waits for the world to close: " + outcome);
+                Assert.that(Files.isRegularFile(game.resolve("addons").resolve("second-addon.mcaddon")),
+                    "The second add-on was not copied into the addons folder.");
+                Assert.that(!ActiveAddons.isActive(SECOND), "The second add-on was played in the open world.");
+                AddonRows.clickInColumn(context, "Turn on in this world");
+                Assert.that(WorldAddonList.read(save.getSaveDirectory()).orElseThrow().plays(SECOND_UUID),
+                    "Turning the add-on on did not write it on in the world's list.");
+                screenshot(context, "outcome-in-world");
+                AddonRows.click(context, "Done");
+            }
+
+            Worlds.waitForClient(context, client -> ActiveAddons.installed().converted().stream()
+                    .anyMatch(one -> one.namespace().equals(SECOND)) && Worlds.overlay(client) == null, PATIENCE,
+                () -> "The second add-on was not registered once the world closed.");
+            Assert.that(BuiltInRegistries.ENTITY_TYPE.containsKey(Platform.id(SECOND, "hermit")),
+                "The second add-on's entity type was not registered.");
+            Assert.that(ActiveAddons.isActive(SECOND), "The second add-on is not played with no world open.");
+
+            try (TestSingleplayerContext world = save.open()) {
+                Worlds.waitForChunks(world);
+                Assert.that(ActiveAddons.isActive(SECOND), "The world does not play the add-on its list turned on.");
+            }
+            Served.waitForInstalled(context);
+
+            drop(context, () -> new AddonsScreen(new TitleScreen()), List.of(update, second));
+            screenshot(context, "confirm-title");
+            String asked = text(context);
+            Assert.that(asked.contains("Updates the installed version"),
+                "A newer version of the test add-on is not offered as an update: " + asked);
+            Assert.that(asked.contains("this add-on is installed already"),
+                "A second copy of the add-on just installed is not refused: " + asked);
+            install(context);
+            screenshot(context, "outcome-title");
+            Assert.that(text(context).contains("Start the game again to finish it"),
+                "The outcome does not say the update waits for the next start.");
+            Assert.that(Files.isRegularFile(McAddonPaths.cache().resolve("pending").resolve("test-addon-next.mcaddon")),
+                "The update does not wait in the queue for the next start.");
+            AddonRows.click(context, "Done");
+            context.waitForScreen(AddonsScreen.class);
+            Assert.that(context.computeOnClient(client -> AddonRows.row(SECOND) != null),
+                "The Add-Ons screen has no row for the add-on just installed.");
+            String listed = text(context);
+            Assert.that(listed.contains("Broken Download.mcaddon is not a valid add-on file. Download it again."),
+                "The Add-Ons screen does not name a web page saved as an add-on: " + listed);
+            Assert.that(listed.contains("World.mcworld is a Bedrock world, not an add-on."),
+                "The Add-Ons screen does not name a Bedrock world in the addons folder: " + listed);
+            screenshot(context, "addons-title");
+            AddonRows.click(context, "Done");
+        } catch (IOException failure) {
+            throw new UncheckedIOException(failure);
+        } finally {
+            restore(context, before, game);
+        }
+    }
+
+    private static void drop(ClientGameTestContext context, Supplier<AddonsScreen> screen, List<Path> files) {
+        context.runOnClient(client -> Platform.setScreen(screen.get()));
+        context.waitForScreen(AddonsScreen.class);
+        context.runOnClient(client -> Platform.currentScreen().onFilesDrop(files));
+        context.waitForScreen(AddonDropScreen.class);
+    }
+
+    /** Presses Install and waits for the screen saying what became of each add-on. */
+    private static void install(ClientGameTestContext context) {
+        AddonRows.click(context, "Install");
+        Worlds.waitForClient(context, client -> Platform.currentScreen() instanceof AddonDropScreen screen
+                && screen.children().stream().anyMatch(widget -> widget instanceof AbstractWidget button
+                    && button.getMessage().getString().equals("Done"))
+                && Worlds.overlay(client) == null, PATIENCE,
+            () -> "The install never said what became of the add-ons.");
+    }
+
+    /** Every line of the open screen, joined with spaces, which puts a wrapped sentence back together. */
+    private static String text(ClientGameTestContext context) {
+        return context.computeOnClient(client -> Platform.currentScreen().children().stream()
+            .filter(AbstractWidget.class::isInstance)
+            .map(widget -> ((AbstractWidget) widget).getMessage().getString())
+            .collect(Collectors.joining(" ")));
+    }
+
+    /** The archive with every manifest's header version raised, a later release of the same add-on. */
+    private static Path raised(Path archive, Path target) throws IOException {
+        try (ZipInputStream in = new ZipInputStream(Files.newInputStream(archive));
+             ZipOutputStream out = new ZipOutputStream(Files.newOutputStream(target))) {
+            for (ZipEntry entry = in.getNextEntry(); entry != null; entry = in.getNextEntry()) {
+                byte[] bytes = in.readAllBytes();
+                if (entry.getName().endsWith("manifest.json")) {
+                    JsonObject manifest = JsonParser.parseString(new String(bytes, StandardCharsets.UTF_8))
+                        .getAsJsonObject();
+                    JsonArray version = new JsonArray();
+                    List.of(9, 0, 0).forEach(version::add);
+                    manifest.getAsJsonObject("header").add("version", version);
+                    bytes = manifest.toString().getBytes(StandardCharsets.UTF_8);
+                }
+                out.putNextEntry(new ZipEntry(entry.getName()));
+                out.write(bytes);
+                out.closeEntry();
+            }
+        }
+        return target;
+    }
+
+    private static void screenshot(ClientGameTestContext context, String name) {
+        Path file = FabricLoader.getInstance().getGameDir().resolve("drop-screenshots").resolve(name + ".png");
+        context.waitTicks(2);
+        context.runOnClient(client -> Screenshot.takeScreenshot(Platform.mainRenderTarget(client), image -> {
+            try (image) {
+                Files.createDirectories(file.getParent());
+                image.writeToFile(file);
+            } catch (IOException failure) {
+                throw new UncheckedIOException(failure);
+            }
+        }));
+        context.waitTicks(2);
+    }
+
+    /** Puts the installed set back, leaving the second add-on registered and dormant, and the files out. */
+    private static void restore(ClientGameTestContext context, AddonSet before, Path game) {
+        context.runOnClient(client -> {
+            ActiveAddons.install(before);
+            client.reloadResourcePacks();
+        });
+        try {
+            Files.deleteIfExists(game.resolve("addons").resolve("second-addon.mcaddon"));
+            Path pending = McAddonPaths.cache().resolve("pending");
+            if (Files.exists(pending)) Archives.delete(pending);
+        } catch (IOException failure) {
+            throw new UncheckedIOException(failure);
+        }
+        context.waitFor(client -> Worlds.overlay(client) == null);
+        context.runOnClient(client -> Platform.setScreen(new TitleScreen()));
+    }
+}
