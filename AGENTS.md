@@ -2192,7 +2192,8 @@ some 150 components that read none of them.
   entity docs, the engine's Molang query and function lists, the block component schema together
   with the block docs, and the item component schemas. The block docs are read beside the schema
   because Mojang leaves `minecraft:custom_components` out of the schema and names it only in the
-  documentation. With `metadata/` absent it falls back to the component names the vanilla behaviour pack's
+  documentation. The block components are read from both schema folders, `block/` up to 1.26.50
+  and `block_components/` from 1.26.60. With `metadata/` absent it falls back to the component names the vanilla behaviour pack's
   own entities use, which is a lower bound rather than the vocabulary. `scratchpad/` is gitignored,
   so the checkout is never committed.
 
@@ -2222,8 +2223,8 @@ some 150 components that read none of them.
   anyway, which is why the declaration names it, or a coverage claim nothing backs; each
   declaration's docblock says which it allows.
 
-  **A gap with a decision is listed apart from one without.** `AddonItems.BEDROCK_ONLY` names the
-  item components Java has nothing to answer with, each with its reason in the docblock. They still
+  **A gap with a decision is listed apart from one without.** `AddonItems.BEDROCK_ONLY` and
+  `AddonBlocks.BEDROCK_ONLY` name the item and block components Java has nothing to answer with, each with its reason in the docblock. They still
   count against the percentage and are still reported as a pack declares them, and `--strict` fails
   only on a missing name no such declaration carries, or on a declared name that has since been
   implemented or stopped being published.
@@ -4164,6 +4165,21 @@ before that list; Mojang's schemas name only the list, and the Bedrock wiki's bl
 the component. Both become Java block tags in the converted data pack, a bare name under
 `minecraft:`, so a descriptor's `q.any_tag`, the block tag queries and a filter ask Java's tag.
 `PackGameTests.aBlocksTagComponentsAreItsTags` reads `tp:pillar`'s two back.
+
+## Vibrations, enchanting, climbing and neighbour changes
+
+`minecraft:vibration_properties`, `minecraft:enchantment_power_transmitter` and
+`minecraft:climbable` `can_climb` add the block to the Java tag that decides the same thing
+(`occludes_vibration_signals`, `dampens_vibrations`, `enchantment_power_transmitter`, `climbable`),
+written with its other tags. Java holds a sneaking player on every climbable block but scaffolding;
+`ClimbHoldMixin` lets a player slide down a pack's block unless its `minecraft:climbable` sets
+`can_hold_position_while_sneaking`, which Mojang defaults to false. `minecraft:neighbor_change`
+runs a custom component's `onNeighborChanged` from `AddonBlock.updateShape`, the call Java makes on
+a block when the state of the neighbour on one side changes, for the sides `neighbor_directions`
+names (`all`, the default, is every side). Mojang does not say whether a neighbour update that
+changes no state counts; here it does not. `minecraft:jukebox_playlist_source` is
+`AddonBlocks.BEDROCK_ONLY`: Java's jukebox plays one disc. `tp:rime` carries all five and
+`BlockComponentGameTests` reads them back.
 
 ## Recipe unlock context, priority and symmetry
 

@@ -345,10 +345,13 @@ def surfaces(samples):
         "block components",
         schema_properties(
             (metadata / "json_schemas/server/block").glob("*/Components.json"))
+        | schema_properties(
+            (metadata / "json_schemas/server/block_components").glob("*/Block Components.json"))
         | block_doc_names(samples)
         | vanilla_components(samples, "behavior_pack/blocks", "minecraft:block"),
         literal_set(JAVA / "registry/AddonBlocks.java", "IMPLEMENTED = List.of"),
-        "the block component schema, the block docs and the vanilla blocks"))
+        "the block component schemas, the block docs and the vanilla blocks",
+        unanswerable=literal_set(JAVA / "registry/AddonBlocks.java", "BEDROCK_ONLY = Set.of")))
     found.append(Surface(
         "item components",
         schema_properties((metadata / "json_schemas/server/item").glob("*/Item Components*.json"))

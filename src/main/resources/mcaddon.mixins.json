@@ -23,6 +23,7 @@
     "ConnectionReasonMixin",
     "SettingsAccessor",
     "LivingEntityMixin",
+    "ClimbHoldMixin",
     "JumpingAccessor",
     "AreaEffectCloudAccessor",
     "JigsawStructureAccessor",
