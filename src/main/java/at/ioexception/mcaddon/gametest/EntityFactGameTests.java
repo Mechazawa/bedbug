@@ -75,6 +75,7 @@ public final class EntityFactGameTests {
     /** `q.is_laying` asks for a block lain on, which the sleeping pose alone does not give. */
     @GameTest(structure = "fabric-gametest-api-v1:empty")
     public void anEntityLyingInABedIsLayingAndOneOnlyInTheSleepingPoseIsNot(GameTestHelper helper) {
+        NapperGameTests.bed(helper, STAND);
         Mob bedded = mob(helper, "villager", STAND);
         bedded.startSleeping(helper.absolutePos(STAND));
         Mob posed = mob(helper, "villager", STAND.east(3));
