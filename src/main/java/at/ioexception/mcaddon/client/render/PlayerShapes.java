@@ -77,7 +77,9 @@ public final class PlayerShapes {
 
         List<FormattedCharSequence> lines = font.split(shape.text(), UNWRAPPED);
         int width = lines.stream().mapToInt(font::width).max().orElse(0);
-        float top = -lines.size() * font.lineHeight / 2f;
+        float step = font.lineHeight + shape.lineGap();
+        float height = lines.size() * step - (lines.isEmpty() ? 0 : shape.lineGap());
+        float top = -height / 2f;
         float size = FONT_PIXEL * shape.scale();
         float flip = front ? 1 : -1;
 
@@ -87,12 +89,12 @@ public final class PlayerShapes {
         poseStack.scale(size * flip, -size, size * flip);
         if (drawsPlate) {
             Platform.submitTextBackground(collector, poseStack, -width / 2f - 1, top - 1, width / 2f + 1,
-                top + lines.size() * font.lineHeight, PLATE_DEPTH, shape.background(),
+                top + height, PLATE_DEPTH, shape.background(),
                 shape.depthTest() ? Font.DisplayMode.NORMAL : Font.DisplayMode.SEE_THROUGH, FULL_BRIGHT);
         }
         Font.DisplayMode mode = shape.depthTest() ? Font.DisplayMode.POLYGON_OFFSET : Font.DisplayMode.SEE_THROUGH;
         for (int i = 0; drawsText && i < lines.size(); i++) {
-            collector.submitText(poseStack, -font.width(lines.get(i)) / 2f, top + i * font.lineHeight, lines.get(i),
+            collector.submitText(poseStack, -font.width(lines.get(i)) / 2f, top + i * step, lines.get(i),
                 false, mode, FULL_BRIGHT, shape.colour(), 0, 0);
         }
         poseStack.popPose();

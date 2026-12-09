@@ -18,10 +18,11 @@ import java.util.List;
  *
  * The text is already built for that player. A shape attached to an entity carries the entity's
  * network id and its location as the offset from the entity's feet; any other carries -1 and its
- * place in the world. A render distance of -1 is the client's own.
+ * place in the world. A render distance of -1 is the client's own. The gap between lines is in font
+ * pixels, so it grows with the scale as the text does.
  */
 public record ShownText(int id, Vec3 location, int entity, int colour, float pitch, float yaw, float roll,
-    float scale, double renderDistance, Component text, int background, boolean depthTest,
+    float scale, double renderDistance, Component text, float lineGap, int background, boolean depthTest,
     boolean backfaceVisible, boolean textBackfaceVisible, boolean useRotation) {
     /** The kind every player's whole set of shapes is sent under. */
     public static final String KIND = "primitive_shapes";
@@ -55,6 +56,7 @@ public record ShownText(int id, Vec3 location, int entity, int colour, float pit
         shape.addProperty("scale", scale);
         shape.addProperty("distance", renderDistance);
         shape.add("text", ComponentSerialization.CODEC.encodeStart(JsonOps.INSTANCE, text).getOrThrow());
+        shape.addProperty("line_gap", lineGap);
         shape.addProperty("background", background);
         shape.addProperty("depth_test", depthTest);
         shape.addProperty("backface", backfaceVisible);
@@ -72,7 +74,8 @@ public record ShownText(int id, Vec3 location, int entity, int colour, float pit
             new Vec3(at.get(0).getAsDouble(), at.get(1).getAsDouble(), at.get(2).getAsDouble()),
             shape.get("entity").getAsInt(), shape.get("colour").getAsInt(), rotation.get(0).getAsFloat(),
             rotation.get(1).getAsFloat(), rotation.get(2).getAsFloat(), shape.get("scale").getAsFloat(),
-            shape.get("distance").getAsDouble(), text, shape.get("background").getAsInt(),
+            shape.get("distance").getAsDouble(), text, shape.get("line_gap").getAsFloat(),
+            shape.get("background").getAsInt(),
             shape.get("depth_test").getAsBoolean(), shape.get("backface").getAsBoolean(),
             shape.get("text_backface").getAsBoolean(), shape.get("use_rotation").getAsBoolean());
     }

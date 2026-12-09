@@ -7,7 +7,7 @@
 // Everything that touches the game goes through `bridge`, a Java object of primitives and handles.
 // An entity handle is its UUID string; a dimension handle is its id.
 
-import { PropertyOutOfBoundsError } from "@minecraft/common";
+import { ArgumentOutOfBoundsError, EngineError, PropertyOutOfBoundsError } from "@minecraft/common";
 
 const bridge = globalThis.__mcaddon_bridge__;
 
@@ -15,6 +15,19 @@ function unsupported(member, answer) {
     bridge.unsupported(member);
     return answer;
 }
+
+const PACK_FOLDER = /\/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})\//i;
+
+/**
+ * The header uuid of the pack whose script called, or null when no frame names one. Every pack's
+ * script shares this module, and each pack's files sit under its header uuid.
+ */
+function callingPack() {
+    return PACK_FOLDER.exec(new Error().stack ?? "")?.[1] ?? null;
+}
+
+/** Bedrock's longest named tick name. */
+const LONGEST_TICK_NAME = 31;
 
 export class Vector3 {
     constructor(x, y, z) {
@@ -63,7 +76,7 @@ export const EntityComponentTypes = Object.freeze({
 });
 
 export const ItemComponentTypes = Object.freeze({
-    Book: "minecraft:book", Compostable: "minecraft:compostable", Cooldown: "minecraft:cooldown",
+    BlockDynamicProperties: "minecraft:block_dynamic_properties", Book: "minecraft:book", Compostable: "minecraft:compostable", Cooldown: "minecraft:cooldown",
     Durability: "minecraft:durability", Dyeable: "minecraft:dyeable",
     Enchantable: "minecraft:enchantable", Food: "minecraft:food", Inventory: "minecraft:inventory",
     Potion: "minecraft:potion",
@@ -810,6 +823,32 @@ export class Block {
         return blockType(this.typeId);
     }
 
+    getAllScheduledNamedTicks() {
+        return JSON.parse(bridge.namedTicks.scheduledBy(...blockAt(this), callingPack()));
+    }
+
+    getScheduledNamedTickCount() {
+        return bridge.namedTicks.count(...blockAt(this));
+    }
+
+    hasScheduledNamedTick(eventName) {
+        return bridge.namedTicks.has(...blockAt(this), String(eventName));
+    }
+
+    removeScheduledNamedTicks(eventName) {
+        bridge.namedTicks.remove(...blockAt(this), String(eventName));
+    }
+
+    scheduleNamedTick(eventName, tickDelay) {
+        const name = String(eventName);
+        if (name.length > LONGEST_TICK_NAME) {
+            throw new Error("A named tick's name is at most " + LONGEST_TICK_NAME + " characters.");
+        }
+        const delay = Math.trunc(Number(tickDelay));
+        if (!(delay >= 1 && delay <= 4294967295)) throw new ArgumentOutOfBoundsError(tickDelay, 1, 4294967295, 1);
+        bridge.namedTicks.schedule(...blockAt(this), name, Math.min(delay, 2147483647), callingPack());
+    }
+
     get localizationKey() {
         return this.type.localizationKey;
     }
@@ -1050,6 +1089,7 @@ const COMPONENT_READERS = Object.freeze({
     "minecraft:piston": "piston",
     "minecraft:map_color": "mapColour",
     "minecraft:redstone_producer": "redstoneProducer",
+    "minecraft:vibration_properties": "vibrationProperties",
 });
 
 /** Every block answers how a piston moves it, so this one is carried by all of them. */
@@ -1218,6 +1258,157 @@ export class BlockDynamicPropertiesComponent extends BlockComponent {
     }
 }
 
+/** Present on a block that dampens or occludes vibrations, which Java reads off two block tags. */
+export class BlockVibrationPropertiesComponent extends BlockComponent {
+    static componentId = "minecraft:vibration_properties";
+
+    getCanDampenVibrations() {
+        return this.read()?.dampens === true;
+    }
+
+    getCanOccludeVibrations() {
+        return this.read()?.occludes === true;
+    }
+}
+
+/**
+ * The menu one player has open at a crafting table, a stonecutter or a smithing table.
+ *
+ * It is named by the player and the menu's container id, so it stops being valid once that menu
+ * closes, and a menu opened again at the same block is a context of its own.
+ */
+export class RecipeCraftingContext {
+    #player;
+    #container;
+
+    constructor(player, container) {
+        this.#player = player;
+        this.#container = container;
+    }
+
+    get isValid() {
+        return bridge.recipes.isValid(this.#player.id, this.#container);
+    }
+
+    get inputSlotCount() {
+        return this.#open();
+    }
+
+    get validRecipes() {
+        this.#open();
+        return JSON.parse(bridge.recipes.validRecipes(this.#player.id, this.#container));
+    }
+
+    getInputItem(slot) {
+        this.#slot(slot);
+        return stackOrUndefined(bridge.recipes.input(this.#player.id, this.#container, slot));
+    }
+
+    getOutputItem() {
+        this.#open();
+        return stackOrUndefined(bridge.recipes.output(this.#player.id, this.#container));
+    }
+
+    setInputItem(slot, item) {
+        this.#slot(slot);
+        bridge.recipes.setInput(this.#player.id, this.#container, slot, itemJson(item));
+    }
+
+    setSelectedRecipe(recipeId) {
+        this.#open();
+        if (!bridge.recipes.select(this.#player.id, this.#container, String(recipeId))) {
+            throw new InvalidRecipeError("The recipe " + recipeId + " is not valid for the inputs.", recipeId);
+        }
+    }
+
+    /** The input slot count of a context still open, which every member asks before it answers. */
+    #open() {
+        const count = bridge.recipes.inputCount(this.#player.id, this.#container);
+        if (count < 0) throw new EngineError("The recipe crafting context is no longer valid.");
+        return count;
+    }
+
+    #slot(slot) {
+        const count = this.#open();
+        if (!(Number.isInteger(slot) && slot >= 0 && slot < count)) {
+            throw new ArgumentOutOfBoundsError(slot, 0, count - 1);
+        }
+    }
+}
+
+function stackOrUndefined(json) {
+    return json === null || json === undefined ? undefined : itemFrom(JSON.parse(json));
+}
+
+/** A crafting table, a stonecutter and a smithing table, which open a recipe menu. */
+export class BlockRecipeCraftingComponent extends BlockComponent {
+    static componentId = "minecraft:recipe_crafting";
+
+    present() {
+        return bridge.recipes.crafts(...blockAt(this.block));
+    }
+
+    get players() {
+        return JSON.parse(bridge.recipes.players(...blockAt(this.block))).map(id => entityFor(id, true));
+    }
+
+    getCraftingContext(player) {
+        if (!(player instanceof Entity) || !player.isValid) {
+            throw new InvalidEntityError("The player is not valid.", player?.id, player?.typeId);
+        }
+        const container = bridge.recipes.context(...blockAt(this.block), player.id);
+        return container < 0 ? undefined : new RecipeCraftingContext(player, container);
+    }
+}
+
+/** The crafter, whose nine inputs a pack can fill and lock. */
+export class BlockRecipeProcessingComponent extends BlockComponent {
+    static componentId = "minecraft:recipe_processing";
+
+    present() {
+        return bridge.recipes.processes(...blockAt(this.block));
+    }
+
+    get inputSlotCount() {
+        this.#present();
+        return 9;
+    }
+
+    getInputItem(slot) {
+        this.#slot(slot);
+        return stackOrUndefined(bridge.recipes.processingInput(...blockAt(this.block), slot));
+    }
+
+    getInputSlotEnabled(slot) {
+        this.#slot(slot);
+        return bridge.recipes.processingSlotEnabled(...blockAt(this.block), slot);
+    }
+
+    getOutputItem() {
+        this.#present();
+        return stackOrUndefined(bridge.recipes.processingOutput(...blockAt(this.block)));
+    }
+
+    setInputItem(slot, item) {
+        this.#slot(slot);
+        bridge.recipes.setProcessingInput(...blockAt(this.block), slot, itemJson(item));
+    }
+
+    setInputSlotEnabled(slot, enabled) {
+        this.#slot(slot);
+        bridge.recipes.setProcessingSlotEnabled(...blockAt(this.block), slot, enabled === true);
+    }
+
+    #present() {
+        if (!this.present()) throw new InvalidBlockComponentError("The block is no longer a crafter.");
+    }
+
+    #slot(slot) {
+        this.#present();
+        if (!(Number.isInteger(slot) && slot >= 0 && slot < 9)) throw new ArgumentOutOfBoundsError(slot, 0, 8);
+    }
+}
+
 const BLOCK_COMPONENTS = Object.freeze({
     "minecraft:dynamic_properties": BlockDynamicPropertiesComponent,
     "minecraft:instrument_sound": BlockInstrumentComponent,
@@ -1227,6 +1418,9 @@ const BLOCK_COMPONENTS = Object.freeze({
     "minecraft:piston": BlockPistonComponent,
     "minecraft:map_color": BlockMapColorComponent,
     "minecraft:redstone_producer": BlockRedstoneProducerComponent,
+    "minecraft:vibration_properties": BlockVibrationPropertiesComponent,
+    "minecraft:recipe_crafting": BlockRecipeCraftingComponent,
+    "minecraft:recipe_processing": BlockRecipeProcessingComponent,
 });
 
 // Component classes. A pack imports one to name a type, and `getComponent` hands back an instance of
@@ -2934,8 +3128,8 @@ export class Entity {
     }
 
     playSound(soundId, options) {
-        return new SoundInstance(soundIdOf(soundId), undefined, bridge.sounds.playAt(this.id,
-            soundIdOf(soundId), options?.volume ?? 1, options?.pitch ?? 1));
+        return new SoundInstance(soundIdOf(soundId), undefined, instance => bridge.sounds.playAt(instance,
+            this.id, soundIdOf(soundId), options?.volume ?? 1, options?.pitch ?? 1));
     }
 
     playAnimation(animation, options) {
@@ -3188,8 +3382,8 @@ export class Player extends Entity {
 
     playSound(soundId, options) {
         if (options?.location !== undefined) unsupported("PlayerSoundOptions.location");
-        return new SoundInstance(soundIdOf(soundId), this, bridge.sounds.playTo(this.id, soundIdOf(soundId),
-            options?.volume ?? 1, options?.pitch ?? 1));
+        return new SoundInstance(soundIdOf(soundId), this, instance => bridge.sounds.playTo(instance, this.id,
+            soundIdOf(soundId), options?.volume ?? 1, options?.pitch ?? 1));
     }
 
     // Java has no track queue, so a queued track starts now, which is what `/music queue` does too.
@@ -3906,6 +4100,20 @@ function declaredComponents(entity) {
         .filter(name => DECLARED_COMPONENTS[name] !== undefined);
 }
 
+export class EntityIsTamedComponent extends EntityComponent {
+    static componentId = "minecraft:is_tamed";
+
+    get tamedToPlayerId() {
+        const owner = bridge.entityMembers.owner(this.entity.id);
+        return owner !== null && bridge.entityIsPlayer(owner) ? owner : undefined;
+    }
+
+    get tamedToPlayer() {
+        const owner = this.tamedToPlayerId;
+        return owner === undefined ? undefined : entityFor(owner, true);
+    }
+}
+
 /**
  * The component class each name is answered with.
  *
@@ -3928,6 +4136,7 @@ const COMPONENT_CLASSES = Object.freeze({
     "minecraft:variant": EntityVariantComponent,
     "minecraft:mark_variant": EntityMarkVariantComponent,
     "minecraft:skin_id": EntitySkinIdComponent,
+    "minecraft:is_tamed": EntityIsTamedComponent,
 });
 
 function componentFor(entity, name) {
@@ -4022,6 +4231,16 @@ const dimensionCache = new Map();
 export class Dimension {
     constructor(id) {
         this.id = id;
+    }
+
+    get poiManager() {
+        return new PoiManager(this.id);
+    }
+
+    spawnXp(location, amount) {
+        const worth = Math.trunc(Number(amount));
+        if (!(worth >= 1 && worth <= 12000)) throw new ArgumentOutOfBoundsError(amount, 1, 12000, 1);
+        bridge.worlds.spawnXp(this.id, location.x, location.y, location.z, worth);
     }
 
     get heightRange() {
@@ -4239,8 +4458,9 @@ export class Dimension {
     }
 
     playSound(soundId, location, options) {
-        return new SoundInstance(soundIdOf(soundId), undefined, bridge.sounds.playAtLocation(this.id,
-            soundIdOf(soundId), location.x, location.y, location.z, options?.volume ?? 1, options?.pitch ?? 1));
+        return new SoundInstance(soundIdOf(soundId), undefined, instance => bridge.sounds.playAtLocation(instance,
+            this.id, soundIdOf(soundId), location.x, location.y, location.z, options?.volume ?? 1,
+            options?.pitch ?? 1));
     }
 
     runCommand(command) {
@@ -4295,7 +4515,7 @@ class Subscription {
         this.callback = callback;
         this.#options = options ?? undefined;
         this.#types = options?.entityTypes?.map(type => EntityTypes.get(type)?.id ?? namespaced(type));
-        this.#itemTypes = options?.itemFilter?.includeTypes?.map(namespaced);
+        this.#itemTypes = options?.itemFilter?.includeTypes?.map(type => namespaced(type?.id ?? type));
         if (options?.accessSourceFilter !== undefined) bridge.unsupported(event + " options.accessSourceFilter");
     }
 
@@ -4307,7 +4527,11 @@ class Subscription {
         if (options.entities !== undefined && !options.entities.some(one => one?.id === subject?.id)) return false;
         if (this.#types !== undefined && !this.#types.includes(subject?.typeId)) return false;
         if (options.entityFilter !== undefined && !(subject?.matches?.(options.entityFilter) ?? false)) return false;
+        if (options.playerFilter !== undefined && !(subject?.matches?.(options.playerFilter) ?? false)) return false;
+        if (options.blockFilter !== undefined && !blockPasses(event.block, options.blockFilter)) return false;
         if (options.eventTypes !== undefined && !options.eventTypes.includes(event.eventId)) return false;
+        if (options.clock !== undefined && clockName(options.clock) !== event.clock?.name) return false;
+        if (options.timeMarker !== undefined && options.timeMarker !== event.timeMarker?.name) return false;
         if (options.allowedDamageCauses !== undefined
             && !options.allowedDamageCauses.includes(event.damageSource?.cause)) return false;
         if (options.allowedHealCauses !== undefined
@@ -4318,10 +4542,17 @@ class Subscription {
     }
 }
 
+/** Whether an event's block passes a `BlockFilter`. An event with no block passes none. */
+function blockPasses(block, filter) {
+    return block !== undefined && bridge.worlds.containsBlock(block.dimension.id, block.x, block.y, block.z,
+        block.x, block.y, block.z, JSON.stringify(filter), false);
+}
+
 /** The item stacks an event is about, which a listener's `itemFilter` is measured against. */
 const EVENT_ITEMS = {
     entityItemDrop: event => event.items.map(item => item.getComponent("minecraft:item")?.itemStack),
     entityItemPickup: event => event.items ?? [event.item?.getComponent("minecraft:item")?.itemStack],
+    playerCraftRecipe: event => [event.itemStack],
 };
 
 /**
@@ -4343,6 +4574,12 @@ const EVENT_SUBJECTS = {
     entityItemDrop: event => event.entity,
     entityItemPickup: event => event.entity,
     entityRemove: event => event.removedEntity ?? { id: event.removedEntityId, typeId: event.typeId },
+    worldClockOnPaused: event => event.clock,
+    worldClockOnResumed: event => event.clock,
+    worldClockOnRestart: event => event.clock,
+    worldClockOnTimeMarker: event => event.clock,
+    worldClockOnTimeModified: event => event.clock,
+    playerCraftRecipe: event => event.player,
 };
 
 class EventSignal {
@@ -4394,9 +4631,11 @@ function runCustomComponent(registered, name, callback, argumentsJson) {
     if (typeof answer !== "function") return false;
 
     const fields = JSON.parse(argumentsJson);
-    const event = {
-        block: fields.block === undefined ? undefined : blockFrom(fields.block),
-        dimension: fields.dimension === undefined ? undefined : dimensionOf(fields.dimension),
+    const block = fields.block === undefined ? undefined : blockFrom(fields.block);
+    const dimension = fields.dimension === undefined ? undefined : dimensionOf(fields.dimension);
+    const event = componentEvent(name, fields, block, dimension) ?? {
+        block,
+        dimension,
         source: fields.source === undefined ? undefined : entityFor(fields.source),
         player: fields.player === undefined ? undefined : entityFor(fields.player),
         entity: fields.entity === undefined ? undefined : entityFor(fields.entity),
@@ -4412,6 +4651,18 @@ function runCustomComponent(registered, name, callback, argumentsJson) {
         bridge.reportError(String(error && error.stack ? error.stack : error));
     }
     return event.cancel === true;
+}
+
+/** The event of a moment that has a class of its own, or undefined for the plain ones. */
+function componentEvent(name, fields, block, dimension) {
+    if (fields.namedTick !== undefined) {
+        const mine = (customBlockComponentPacks.get(name) ?? null) === (fields.namedTick.pack ?? null);
+        return new BlockComponentNamedTickEvent(block, dimension, fields.namedTick.name, mine);
+    }
+    if (fields.changes !== undefined) {
+        return new BlockComponentNeighborChangedAfterEvent(block, dimension, fields.changes);
+    }
+    return undefined;
 }
 
 function permutationFrom(fields) {
@@ -4455,6 +4706,13 @@ function shapeFields(event) {
     return event;
 }
 
+/** A cursor event names its stack `item`, which every other event calls `itemStack`. */
+function cursorItem(event) {
+    event.item = event.itemStack;
+    delete event.itemStack;
+    return event;
+}
+
 /**
  * The events that carry more than the plain fields the mod raises them with.
  *
@@ -4489,6 +4747,9 @@ const EVENT_SHAPES = {
         }
         return event;
     },
+
+    playerCursorItemGrab: cursorItem,
+    playerCursorItemRelease: cursorItem,
 
     weatherChange(event) {
         // The one event that names its dimension by id rather than handing the dimension over.
@@ -4595,9 +4856,17 @@ function payloadsFor(group) {
         entityTamed: EntityTamedAfterEvent,
         packSettingChange: PackSettingChangeAfterEvent,
         soundCompleted: SoundCompletedAfterEvent,
+        worldClockOnPaused: WorldClockOnPausedAfterEvent,
+        worldClockOnResumed: WorldClockOnResumedAfterEvent,
+        worldClockOnTimeMarker: WorldClockOnTimeMarkerAfterEvent,
+        worldClockOnTimeModified: WorldClockOnTimeModifiedAfterEvent,
+        playerCraftRecipe: PlayerCraftRecipeAfterEvent,
+        playerCursorItemGrab: PlayerCursorItemGrabAfterEvent,
+        playerCursorItemRelease: PlayerCursorItemReleaseAfterEvent,
     },
     worldBefore: {
         entityTamed: EntityTamedBeforeEvent,
+        worldClockOnRestart: WorldClockOnRestartBeforeEvent,
         entityHurt: EntityHurtBeforeEvent, entityRemove: EntityRemoveBeforeEvent,
         itemUse: ItemUseBeforeEvent, playerBreakBlock: PlayerBreakBlockBeforeEvent,
         playerInteractWithBlock: PlayerInteractWithBlockBeforeEvent,
@@ -4632,6 +4901,16 @@ function unraisedFor(group) {
         entityUpgrade: EntityUpgradeAfterEventSignal,
         playerEmote: PlayerEmoteAfterEventSignal,
         playerInputModeChange: PlayerInputModeChangeAfterEventSignal,
+        playerCraftRecipe: PlayerCraftRecipeAfterEventSignal,
+        playerCursorItemGrab: PlayerCursorItemGrabAfterEventSignal,
+        playerCursorItemRelease: PlayerCursorItemReleaseAfterEventSignal,
+        worldClockOnPaused: WorldClockOnPausedAfterEventSignal,
+        worldClockOnResumed: WorldClockOnResumedAfterEventSignal,
+        worldClockOnTimeMarker: WorldClockOnTimeMarkerAfterEventSignal,
+        worldClockOnTimeModified: WorldClockOnTimeModifiedAfterEventSignal,
+    },
+    worldBefore: {
+        worldClockOnRestart: WorldClockOnRestartBeforeEventSignal,
     },
     worldBefore: {},
     systemAfter: {},
@@ -4744,6 +5023,14 @@ export class EntityTamedAfterEventSignal extends EventSignal {}
 export class PackSettingChangeAfterEventSignal extends EventSignal {}
 export class SoundCompletedAfterEventSignal extends EventSignal {}
 export class EntityTamedBeforeEventSignal extends EventSignal {}
+export class WorldClockOnPausedAfterEventSignal extends EventSignal {}
+export class WorldClockOnResumedAfterEventSignal extends EventSignal {}
+export class WorldClockOnTimeModifiedAfterEventSignal extends EventSignal {}
+export class WorldClockOnTimeMarkerAfterEventSignal extends EventSignal {}
+export class WorldClockOnRestartBeforeEventSignal extends EventSignal {}
+export class PlayerCraftRecipeAfterEventSignal extends EventSignal {}
+export class PlayerCursorItemGrabAfterEventSignal extends EventSignal {}
+export class PlayerCursorItemReleaseAfterEventSignal extends EventSignal {}
 
 const RAISED = {
     worldAfter: {
@@ -4794,9 +5081,17 @@ const RAISED = {
         entityTamed: EntityTamedAfterEventSignal,
         packSettingChange: PackSettingChangeAfterEventSignal,
         soundCompleted: SoundCompletedAfterEventSignal,
+        worldClockOnPaused: WorldClockOnPausedAfterEventSignal,
+        worldClockOnResumed: WorldClockOnResumedAfterEventSignal,
+        worldClockOnTimeMarker: WorldClockOnTimeMarkerAfterEventSignal,
+        worldClockOnTimeModified: WorldClockOnTimeModifiedAfterEventSignal,
+        playerCraftRecipe: PlayerCraftRecipeAfterEventSignal,
+        playerCursorItemGrab: PlayerCursorItemGrabAfterEventSignal,
+        playerCursorItemRelease: PlayerCursorItemReleaseAfterEventSignal,
     },
     worldBefore: {
         entityTamed: EntityTamedBeforeEventSignal,
+        worldClockOnRestart: WorldClockOnRestartBeforeEventSignal,
         entityHurt: EntityHurtBeforeEventSignal, entityRemove: EntityRemoveBeforeEventSignal,
         itemUse: ItemUseBeforeEventSignal, playerBreakBlock: PlayerBreakBlockBeforeEventSignal,
         playerInteractWithBlock: PlayerInteractWithBlockBeforeEventSignal,
@@ -4898,6 +5193,15 @@ export class World {
 
     get tickingAreaManager() {
         return tickingAreaManager;
+    }
+
+    getClock(name) {
+        if (!clocksAvailable("World.getClock")) return undefined;
+        const clock = clockName(name);
+        if (!bridge.clocks.exists(clock)) {
+            throw new WorldClockNotFoundError("There is no world clock named " + name + ".");
+        }
+        return new WorldClock(clock);
     }
 
     getDimension(id) {
@@ -5542,6 +5846,9 @@ let commandRegistryOpen = false;
  * rather than declaring the trigger the callback answers.
  */
 const customBlockComponents = new Map();
+
+/** The header uuid of the pack that registered each block component, which a named tick compares against. */
+const customBlockComponentPacks = new Map();
 const customItemComponents = new Map();
 
 // What Java calls into, and where the other `@minecraft/*` modules read the helpers they share from.
@@ -5560,6 +5867,7 @@ globalThis.__mcaddon_runtime__ = {
     tick(tick) {
         system.pump(tick);
         completeSounds();
+        tickClocks();
         // Only a pack importing `@minecraft/server-gametest` installs this, so its absence means no
         // pack ships tests and there is nothing to advance.
         globalThis.__mcaddon_gametests__?.pump(tick);
@@ -5585,6 +5893,7 @@ globalThis.__mcaddon_runtime__ = {
             customCommandRegistry: new CustomCommandRegistry(),
             blockComponentRegistry: new BlockComponentRegistry(),
             itemComponentRegistry: new ItemComponentRegistry(),
+            worldClockRegistry: new WorldClockRegistry(),
         };
         commandRegistryOpen = true;
         try {
@@ -5664,7 +5973,7 @@ function parameter(declaration) {
  * called on one of these reports itself through the coverage report rather than throwing.
  */
 
-export const BlockComponentTypes = Object.freeze({ FluidContainer: 'minecraft:fluid_container', Inventory: 'minecraft:inventory', MapColor: 'minecraft:map_color', Movable: 'minecraft:movable', Piston: 'minecraft:piston', PrecipitationInteractions: 'minecraft:precipitation_interactions', RecordPlayer: 'minecraft:record_player', RedstoneProducer: 'minecraft:redstone_producer', Sign: 'minecraft:sign' });
+export const BlockComponentTypes = Object.freeze({ DynamicProperties: 'minecraft:dynamic_properties', FluidContainer: 'minecraft:fluid_container', Instrument: 'minecraft:instrument_sound', RecipeCrafting: 'minecraft:recipe_crafting', RecipeProcessing: 'minecraft:recipe_processing', VibrationProperties: 'minecraft:vibration_properties', Inventory: 'minecraft:inventory', MapColor: 'minecraft:map_color', Movable: 'minecraft:movable', Piston: 'minecraft:piston', PrecipitationInteractions: 'minecraft:precipitation_interactions', RecordPlayer: 'minecraft:record_player', RedstoneProducer: 'minecraft:redstone_producer', Sign: 'minecraft:sign' });
 export const BlockPistonState = Object.freeze({ Expanded: 'Expanded', Expanding: 'Expanding', Retracted: 'Retracted', Retracting: 'Retracting' });
 export const BlockVolumeIntersection = Object.freeze({ Disjoint: 0, Contains: 1, Intersects: 2 });
 export const BookErrorReason = Object.freeze({ ExceedsMaxPageLength: 'ExceedsMaxPageLength', ExceedsMaxPages: 'ExceedsMaxPages', ExceedsTitleLength: 'ExceedsTitleLength' });
@@ -5689,7 +5998,7 @@ export const HeldItemOption = Object.freeze({ AnyItem: 'AnyItem', NoItem: 'NoIte
 export const HudElement = Object.freeze({ PaperDoll: 0, Armor: 1, ToolTips: 2, TouchControls: 3, Crosshair: 4, Hotbar: 5, Health: 6, ProgressBar: 7, Hunger: 8, AirBubbles: 9, HorseHealth: 10, StatusEffects: 11, ItemText: 12 });
 export const HudVisibility = Object.freeze({ Hide: 0, Reset: 1 });
 export const InputButton = Object.freeze({ Jump: 'Jump', Sneak: 'Sneak' });
-export const InputMode = Object.freeze({ Gamepad: 'Gamepad', KeyboardAndMouse: 'KeyboardAndMouse', MotionController: 'MotionController', Touch: 'Touch' });
+export const InputMode = Object.freeze({ Gamepad: 'Gamepad', GamepadAndMouse: 'GamepadAndMouse', KeyboardAndMouse: 'KeyboardAndMouse', MotionController: 'MotionController', Touch: 'Touch' });
 export const InputPermissionCategory = Object.freeze({ Camera: 1, Movement: 2, LateralMovement: 4, Sneak: 5, Jump: 6, Mount: 7, Dismount: 8, MoveForward: 9, MoveBackward: 10, MoveLeft: 11, MoveRight: 12 });
 export const ItemLockMode = Object.freeze({ inventory: 'inventory', none: 'none', slot: 'slot' });
 export const LiquidSettings = Object.freeze({ ApplyWaterlogging: 'ApplyWaterlogging', IgnoreWaterlogging: 'IgnoreWaterlogging' });
@@ -5813,6 +6122,7 @@ export class BlockComponentRegistry {
     registerCustomComponent(name, component) {
         requireOwnNamespace(name);
         customBlockComponents.set(name, component ?? {});
+        customBlockComponentPacks.set(name, callingPack());
     }
 }
 export class BlockComponentStepOffEvent {
@@ -6240,7 +6550,6 @@ export class EntityIsShakingComponent {}
 export class EntityIsShearedComponent {}
 export class EntityIsStackableComponent {}
 export class EntityIsStunnedComponent {}
-export class EntityIsTamedComponent {}
 export class EntityItemDropAfterEvent {
     get entity() {
         return unsupported("EntityItemDropAfterEvent.entity");
@@ -7353,6 +7662,10 @@ export class StartupEvent {
     get itemComponentRegistry() {
         return unsupported("StartupEvent.itemComponentRegistry");
     }
+
+    get worldClockRegistry() {
+        return unsupported("StartupEvent.worldClockRegistry");
+    }
 }
 export class SystemAfterEvents {}
 export class SystemBeforeEvents {}
@@ -7608,7 +7921,8 @@ const primitiveShapesManager = new PrimitiveShapesManager();
  * A sound a script played, which is what `playSound` hands back.
  *
  * Bedrock follows a sound's lifetime on the server only when a server sound definition gives it a
- * duration, so only such an instance carries duration information.
+ * duration, so only such an instance carries duration information. Every change is sent to the
+ * clients the sound was played to, which apply it to that sound alone.
  */
 export class SoundInstance {
     #id;
@@ -7617,12 +7931,14 @@ export class SoundInstance {
     #heardBy;
     #clock;
     #durationInfo;
+    #stopped = false;
 
-    constructor(soundEventId, recipient, heardBy) {
+    /** `play` sends the sound under the id it is handed and answers the players it reached. */
+    constructor(soundEventId, recipient, play) {
         this.#id = String(++soundsPlayed);
         this.#soundEventId = soundEventId;
         this.#recipient = recipient;
-        this.#heardBy = [...(heardBy ?? [])];
+        this.#heardBy = [...(play(this.#id) ?? [])];
         const definition = soundDefinitions().find(known => known.soundEventId.toLowerCase()
             === String(soundEventId).toLowerCase());
         if (definition?.durationInfo !== undefined) {
@@ -7648,14 +7964,60 @@ export class SoundInstance {
         return this.#durationInfo;
     }
 
+    #change(change) {
+        if (!this.#stopped) bridge.sounds.change(this.#id, this.#heardBy, JSON.stringify(change));
+    }
+
+    /** A straight ramp of the volume multiplier, worked out by each client a tick at a time. */
+    fade(duration, targetVolume) {
+        checkArgument(duration, 0, Infinity, 0);
+        checkArgument(targetVolume, 0, Infinity, 1);
+        this.#change({ action: "fade", duration, volume: targetVolume });
+    }
+
+    /** A paused sound's declared duration stands still, so it cannot complete until it resumes. */
+    pause() {
+        this.#clock?.pause();
+        this.#change({ action: "pause" });
+    }
+
+    resume() {
+        this.#clock?.resume();
+        this.#change({ action: "resume" });
+    }
+
+    seekTo(seconds) {
+        checkArgument(seconds, 0, this.#clock?.seconds ?? 107374184, 0);
+        this.#clock?.seekTo(seconds);
+        this.#change({ action: "seek", seconds });
+    }
+
+    setPitch(pitch) {
+        checkArgument(pitch, 0.009999999776482582, 10, 0);
+        this.#change({ action: "pitch", pitch });
+    }
+
+    setVolume(volume) {
+        checkArgument(volume, 0, 10, 0);
+        this.#change({ action: "volume", volume });
+    }
+
     /**
      * Stops the sound on every client it was sent to. A stopped sound is no longer tracked, and it
      * raises no `soundCompleted`, whose sound is one whose declared duration elapsed.
      */
     stop() {
-        bridge.sounds.stop(this.#soundEventId, this.#heardBy);
+        bridge.sounds.stop(this.#id, this.#soundEventId, this.#heardBy);
+        this.#stopped = true;
         this.#clock?.end();
         runningSounds.delete(this.#id);
+    }
+}
+
+/** Throws Bedrock's error for a numeric argument outside the bounds its binding declares. */
+function checkArgument(value, minValue, maxValue, index) {
+    if (!(value >= minValue && value <= maxValue)) {
+        throw new ArgumentOutOfBoundsError(value, minValue, maxValue, index);
     }
 }
 
@@ -7678,12 +8040,13 @@ function completeSounds() {
  * How far into its declared length a played sound is.
  *
  * A length in game time counts the server's ticks, twenty to the second, so it stands still while
- * the server does. One in real time counts the wall clock.
+ * the server does. One in real time counts the wall clock. A pause holds the position where it is.
  */
 class SoundClock {
     #seconds;
     #realTime;
     #started;
+    #paused;
     #ended;
 
     constructor(seconds, realTime) {
@@ -7696,20 +8059,38 @@ class SoundClock {
         return this.#realTime ? Date.now() / 1000 : bridge.currentTick() / 20;
     }
 
+    #stood() {
+        return this.#ended ?? this.#paused ?? this.#now();
+    }
+
     get seconds() {
         return this.#seconds;
     }
 
     get position() {
-        return Math.min(this.#seconds, (this.#ended ?? this.#now()) - this.#started);
+        return Math.min(this.#seconds, this.#stood() - this.#started);
     }
 
     get running() {
         return this.#ended === undefined;
     }
 
+    pause() {
+        if (this.running) this.#paused ??= this.#now();
+    }
+
+    resume() {
+        if (!this.running || this.#paused === undefined) return;
+        this.#started += this.#now() - this.#paused;
+        this.#paused = undefined;
+    }
+
+    seekTo(seconds) {
+        if (this.running) this.#started = this.#stood() - seconds;
+    }
+
     end() {
-        this.#ended ??= this.#now();
+        this.#ended ??= this.#stood();
     }
 }
 
@@ -7841,6 +8222,8 @@ export class PrimitiveShape {
     #maximumRenderDistance;
     #timeLeft;
     #visibleTo = [];
+    #hiddenFrom = [];
+    #defaultVisibleToAll = true;
 
     constructor(location) {
         this.#place(location);
@@ -7864,12 +8247,30 @@ export class PrimitiveShape {
         this[SHAPE.changed]();
     }
 
+    get defaultVisibleToAll() {
+        return this.#defaultVisibleToAll;
+    }
+
+    set defaultVisibleToAll(visible) {
+        this.#defaultVisibleToAll = Boolean(visible);
+        this[SHAPE.changed]();
+    }
+
     get dimension() {
         return this.#dimension === null ? undefined : dimensionOf(this.#dimension);
     }
 
     get hasDuration() {
         return this.timeLeft !== undefined;
+    }
+
+    get hiddenFrom() {
+        return this.#hiddenFrom.map(id => entityFor(id, true));
+    }
+
+    set hiddenFrom(players) {
+        this.#hiddenFrom = (players ?? []).map(player => player.id);
+        this[SHAPE.changed]();
     }
 
     get location() {
@@ -7974,6 +8375,8 @@ export class PrimitiveShape {
             scale: this.#scale,
             maximumRenderDistance: this.#maximumRenderDistance ?? null,
             visibleTo: this.#visibleTo,
+            hiddenFrom: this.#hiddenFrom,
+            defaultVisibleToAll: this.#defaultVisibleToAll,
         };
     }
 }
@@ -7982,6 +8385,7 @@ export class TextPrimitive extends PrimitiveShape {
     #backfaceVisible = true;
     #backgroundColorOverride;
     #depthTest = false;
+    #lineGapHeight = 0;
     #textBackfaceVisible = true;
     #useRotation = false;
 
@@ -8015,6 +8419,15 @@ export class TextPrimitive extends PrimitiveShape {
 
     set depthTest(tested) {
         this.#depthTest = Boolean(tested);
+        this[SHAPE.changed]();
+    }
+
+    get lineGapHeight() {
+        return this.#lineGapHeight;
+    }
+
+    set lineGapHeight(height) {
+        this.#lineGapHeight = Number(height) || 0;
         this[SHAPE.changed]();
     }
 
@@ -8054,6 +8467,7 @@ export class TextPrimitive extends PrimitiveShape {
             text: this.#text,
             background: this.#backgroundColorOverride ?? null,
             depthTest: this.#depthTest,
+            lineGapHeight: this.#lineGapHeight,
             backfaceVisible: this.backfaceVisible,
             textBackfaceVisible: this.textBackfaceVisible,
             useRotation: this.#useRotation,
@@ -8251,6 +8665,446 @@ export const LocatorBarErrorReason = Object.freeze({
     WaypointLimitExceeded: "WaypointLimitExceeded",
     WaypointNotFound: "WaypointNotFound",
 });
+
+/**
+ * The name a pack gives a clock, as the clocks are kept. A bare name is one of Java's, so
+ * `overworld` names `minecraft:overworld`.
+ */
+function clockName(name) {
+    return String(name).includes(":") ? String(name) : "minecraft:" + name;
+}
+
+/** The marker a call names, written either as its name or as the marker itself. */
+function markerName(timeMarker) {
+    return timeMarker instanceof TimeMarker ? timeMarker.name : String(timeMarker);
+}
+
+/** Whether this version has world clocks; before 26 every clock member is reported instead. */
+function clocksAvailable(member) {
+    if (bridge.clocks.available()) return true;
+    bridge.unsupported(member);
+    return false;
+}
+
+/**
+ * A named moment on a world clock, as `WorldClock.timeMarkers` hands it out.
+ *
+ * It reads the clock each time, so a marker the clock no longer has throws rather than answering
+ * with what it was.
+ */
+export class TimeMarker {
+    #clock;
+    #name;
+
+    constructor(clock, name) {
+        this.#clock = clock;
+        this.#name = name;
+    }
+
+    get name() {
+        return this.#name;
+    }
+
+    get period() {
+        return this.#fields().period;
+    }
+
+    get time() {
+        return this.#fields().time;
+    }
+
+    #fields() {
+        const fields = bridge.clocks.marker(this.#clock, this.#name);
+        if (fields === null || fields === undefined) {
+            throw new WorldClockInvalidTimeMarkerError("The time marker " + this.#name + " is no longer on "
+                + this.#clock + ".");
+        }
+        return JSON.parse(fields);
+    }
+}
+
+/** One of the world's clocks: Java's own, or one a pack registered at startup. */
+export class WorldClock {
+    #name;
+
+    constructor(name) {
+        this.#name = name;
+    }
+
+    get isPaused() {
+        return bridge.clocks.paused(this.#name);
+    }
+
+    set isPaused(paused) {
+        bridge.clocks.setPaused(this.#name, paused === true);
+    }
+
+    get name() {
+        return this.#name;
+    }
+
+    get time() {
+        return bridge.clocks.time(this.#name);
+    }
+
+    set time(ticks) {
+        if (!Number.isInteger(ticks) || ticks < 0 || ticks > CLOCK_MAX_TIME) {
+            throw new PropertyOutOfBoundsError(ticks, 0, CLOCK_MAX_TIME);
+        }
+        bridge.clocks.setTime(this.#name, ticks);
+    }
+
+    get timeMarkers() {
+        return JSON.parse(bridge.clocks.markers(this.#name)).map(marker => new TimeMarker(this.#name, marker.name));
+    }
+
+    addTimeMarker(timeMarkerOptions) {
+        const refused = bridge.clocks.addMarker(this.#name, JSON.stringify(timeMarkerOptions ?? {}));
+        if (refused !== null && refused !== undefined) throw new WorldClockAddTimeMarkerError(refused);
+    }
+
+    removeTimeMarker(timeMarker) {
+        const name = markerName(timeMarker);
+        const refused = bridge.clocks.removeMarker(this.#name, name);
+        if (refused === "Minecraft") {
+            throw new WorldClockRemoveMinecraftTimeMarkerError("The time marker " + name
+                + " belongs to the game and cannot be removed.");
+        }
+        if (refused === "NotFound") this.#notFound(name);
+    }
+
+    rewindTo(timeMarker) {
+        this.#moveTo(timeMarker, "rewind");
+    }
+
+    set(timeMarker) {
+        this.#moveTo(timeMarker, "set");
+    }
+
+    skipTo(timeMarker) {
+        this.#moveTo(timeMarker, "skip");
+    }
+
+    #moveTo(timeMarker, how) {
+        const name = markerName(timeMarker);
+        const refused = bridge.clocks.moveTo(this.#name, name, how);
+        if (refused === "NotFound") this.#notFound(name);
+        if (refused === "Rewind") {
+            throw new WorldClockRewindError("The world clock " + this.#name + " has not reached " + name + " yet.");
+        }
+    }
+
+    #notFound(name) {
+        throw new WorldClockTimeMarkerNotFoundError("The world clock " + this.#name + " has no time marker "
+            + name + ".");
+    }
+}
+
+/** A clock's time is a signed 32 bit count, and the clock restarts once it reaches the top. */
+const CLOCK_MAX_TIME = 2147483647;
+
+export class WorldClockRegistry {
+    registerClock(name, registrationOptions) {
+        if (!clocksAvailable("WorldClockRegistry.registerClock")) return;
+        if (!commandRegistryOpen) {
+            throw new WorldClockInvalidRegistryError("World clocks can only be registered during the startup event.");
+        }
+        const refused = bridge.clocks.register(String(name), JSON.stringify(registrationOptions?.timeMarkers ?? []));
+        if (refused !== null && refused !== undefined) throw new WorldClockRegistrationError(refused);
+    }
+}
+
+/**
+ * Moves every clock on by a tick and raises what that and the scripts' own changes did.
+ *
+ * A clock at the end of its range asks the restart listeners first. A listener calling the restart
+ * off holds the clock at the top for this tick, and the clock asks again on the next one.
+ */
+function tickClocks() {
+    if (!bridge.clocks.available()) return;
+    for (const name of list(bridge.clocks.advance())) {
+        const event = { clock: new WorldClock(name), cancel: false, newTime: 0 };
+        world.beforeEvents.worldClockOnRestart.emit(event);
+        const newTime = Math.trunc(Number(event.newTime));
+        bridge.clocks.restart(name, event.cancel === true,
+            Number.isFinite(newTime) ? Math.min(Math.max(newTime, 0), CLOCK_MAX_TIME) : 0);
+    }
+    for (const happened of JSON.parse(bridge.clocks.drain())) {
+        const event = { clock: new WorldClock(happened.clock) };
+        if (happened.marker !== undefined) event.timeMarker = new TimeMarker(happened.clock, happened.marker);
+        world.afterEvents[happened.event].emit(event);
+    }
+}
+
+export class WorldClockOnPausedAfterEvent {
+    get clock() {
+        return unsupported("WorldClockOnPausedAfterEvent.clock");
+    }
+}
+export class WorldClockOnResumedAfterEvent {
+    get clock() {
+        return unsupported("WorldClockOnResumedAfterEvent.clock");
+    }
+}
+export class WorldClockOnTimeModifiedAfterEvent {
+    get clock() {
+        return unsupported("WorldClockOnTimeModifiedAfterEvent.clock");
+    }
+}
+export class WorldClockOnTimeMarkerAfterEvent {
+    get clock() {
+        return unsupported("WorldClockOnTimeMarkerAfterEvent.clock");
+    }
+
+    get timeMarker() {
+        return unsupported("WorldClockOnTimeMarkerAfterEvent.timeMarker");
+    }
+}
+export class WorldClockOnRestartBeforeEvent {
+    get clock() {
+        return unsupported("WorldClockOnRestartBeforeEvent.clock");
+    }
+
+    get newTime() {
+        return unsupported("WorldClockOnRestartBeforeEvent.newTime", 0);
+    }
+
+    set newTime(ticks) {
+        unsupported("WorldClockOnRestartBeforeEvent.newTime");
+    }
+}
+
+export const PoiBlockOccupancyFilter = Object.freeze({ Any: "Any", Full: "Full", HasVacancy: "HasVacancy" });
+
+// The point of interest types are Java's, the same for as long as the game runs, so they are read
+// once and every query hands out the same object per type.
+let poiTypes;
+
+function poiTypeList() {
+    poiTypes ??= JSON.parse(bridge.pois.types()).map(fields => new PoiBlockType(fields));
+    return poiTypes;
+}
+
+function poiTypeNamed(name) {
+    return poiTypeList().find(type => type.name === name);
+}
+
+// A filter is a callback, `{ name }` or `{ tags }`; what crosses to Java is the names it admits.
+function poiNames(filter) {
+    let admits;
+    if (typeof filter === "function") admits = type => filter(type) === true;
+    else if (typeof filter?.name === "string") admits = type => type.name === filter.name;
+    else if (Array.isArray(filter?.tags)) admits = type => filter.tags.every(tag => type.hasTag(tag));
+    else throw new TypeError("A POI filter is a function, a name filter or a tag filter.");
+    return JSON.stringify(poiTypeList().filter(admits).map(type => type.name));
+}
+
+function poiOccupancy(occupancyFilter) {
+    return occupancyFilter === undefined ? PoiBlockOccupancyFilter.Any : occupancyFilter;
+}
+
+export class PoiBlockType {
+    #tags;
+
+    constructor(fields) {
+        this.id = fields.id;
+        this.name = fields.name;
+        this.tickets = fields.tickets;
+        this.usableRange = fields.usableRange;
+        this.#tags = fields.tags;
+        Object.freeze(this);
+    }
+
+    equals(other) {
+        return other instanceof PoiBlockType && other.name === this.name;
+    }
+
+    hasTag(tag) {
+        const name = String(tag).replace(/^#/, "");
+        return this.#tags.includes(name.includes(":") ? name : "minecraft:" + name);
+    }
+}
+
+export class PoiBlockInstance {
+    constructor(fields) {
+        this.position = { x: fields.x, y: fields.y, z: fields.z };
+        this.tickets = fields.tickets;
+        this.type = poiTypeNamed(fields.type);
+        Object.freeze(this);
+    }
+}
+
+export class PoiBlockManager {
+    #dimension;
+
+    constructor(dimension) {
+        this.#dimension = dimension;
+    }
+
+    addTemporary(position, poi) {
+        const type = poi instanceof PoiBlockType ? poi
+            : typeof poi === "number" ? poiTypeList().find(one => one.id === poi)
+            : poiTypeNamed(String(poi).includes(":") ? String(poi) : "minecraft:" + poi);
+        if (type === undefined) return;
+        bridge.pois.addTemporary(this.#dimension, Math.floor(position.x), Math.floor(position.y),
+            Math.floor(position.z), type.name);
+    }
+
+    at(position) {
+        const name = bridge.pois.at(this.#dimension, Math.floor(position.x), Math.floor(position.y),
+            Math.floor(position.z));
+        return name === null || name === undefined ? undefined : poiTypeNamed(name);
+    }
+
+    exists(position, filter) {
+        const type = this.at(position);
+        return type !== undefined && JSON.parse(poiNames(filter)).includes(type.name);
+    }
+
+    getInRange(filter, center, blockRadius, occupancyFilter) {
+        return this.#find(filter, center, blockRadius, false, occupancyFilter).map(one => new PoiBlockInstance(one));
+    }
+
+    getInRangeSorted(filter, center, blockRadius, occupancyFilter) {
+        return this.#find(filter, center, blockRadius, false, occupancyFilter)
+            .map(one => ({ distance: one.distance, poi: new PoiBlockInstance(one) }));
+    }
+
+    getInSquare(filter, center, blockRadius, occupancyFilter) {
+        return this.#find(filter, center, blockRadius, true, occupancyFilter).map(one => new PoiBlockInstance(one));
+    }
+
+    release(center) {
+        return bridge.pois.release(this.#dimension, Math.floor(center.x), Math.floor(center.y), Math.floor(center.z));
+    }
+
+    take(filter, center, blockRadius) {
+        const at = bridge.pois.take(this.#dimension, poiNames(filter), center.x, center.y, center.z, blockRadius);
+        return at === null || at === undefined ? undefined : vector(list(at));
+    }
+
+    #find(filter, center, blockRadius, square, occupancyFilter) {
+        return JSON.parse(bridge.pois.find(this.#dimension, poiNames(filter), center.x, center.y, center.z,
+            blockRadius, square, poiOccupancy(occupancyFilter)));
+    }
+}
+
+export class PoiManager {
+    constructor(dimension) {
+        this.blocks = new PoiBlockManager(dimension);
+        Object.freeze(this);
+    }
+}
+
+/** The fields are the event's own, so these getters only answer for a field the server left out. */
+export class PlayerCraftRecipeAfterEvent {
+    get block() {
+        return undefined;
+    }
+
+    get itemStack() {
+        return undefined;
+    }
+
+    get player() {
+        return undefined;
+    }
+}
+export class PlayerCursorItemGrabAfterEvent {
+    get item() {
+        return undefined;
+    }
+
+    get player() {
+        return undefined;
+    }
+}
+export class PlayerCursorItemReleaseAfterEvent {
+    get item() {
+        return undefined;
+    }
+
+    get player() {
+        return undefined;
+    }
+}
+
+export class BlockComponentNamedTickEvent extends BlockEvent {
+    #block;
+    #dimension;
+    #name;
+    #mine;
+
+    constructor(block, dimension, name, mine) {
+        super();
+        this.#block = block;
+        this.#dimension = dimension;
+        this.#name = name;
+        this.#mine = mine;
+    }
+
+    get block() {
+        return this.#block;
+    }
+
+    get dimension() {
+        return this.#dimension;
+    }
+
+    get name() {
+        return this.#name;
+    }
+
+    isMine() {
+        return this.#mine;
+    }
+}
+
+export class BlockComponentNeighborChangedAfterEvent extends BlockEvent {
+    #block;
+    #dimension;
+    #changes;
+
+    constructor(block, dimension, changes) {
+        super();
+        this.#block = block;
+        this.#dimension = dimension;
+        this.#changes = changes;
+    }
+
+    get block() {
+        return this.#block;
+    }
+
+    get dimension() {
+        return this.#dimension;
+    }
+
+    getChanges() {
+        return this.#changes.map(change => ({
+            blockPermutation: permutationFrom(change.after),
+            direction: change.direction,
+            previousPermutation: permutationFrom(change.before),
+        }));
+    }
+}
+
+export class InvalidRecipeError extends Error {
+    constructor(message, recipeId) {
+        super(message);
+        this.recipeId = recipeId;
+    }
+}
+export class WorldClockAddTimeMarkerError extends Error {}
+export class WorldClockInvalidRegistryError extends Error {}
+export class WorldClockInvalidTimeMarkerError extends Error {}
+export class WorldClockNotFoundError extends Error {}
+export class WorldClockRegistrationError extends Error {}
+export class WorldClockReloadNewWorldClockError extends Error {}
+export class WorldClockReloadTimeMarkerError extends Error {}
+export class WorldClockRemoveMinecraftTimeMarkerError extends Error {}
+export class WorldClockRewindError extends Error {}
+export class WorldClockTimeMarkerNotFoundError extends Error {}
 
 /** A failure a pack catches by name, which is why each of these is a real error. */
 export class BlockCustomComponentAlreadyRegisteredError extends Error {}

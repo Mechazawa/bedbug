@@ -104,12 +104,23 @@ public final class Platform {
 
     //? if >=26 {
     /** The ticks a world clock has counted. 26.3 reads them off the clock's instance. */
-    public static long clockTicks(net.minecraft.server.level.ServerLevel level,
+    public static long clockTicks(net.minecraft.world.clock.ServerClockManager clocks,
         net.minecraft.core.Holder<net.minecraft.world.clock.WorldClock> clock) {
         //? if >=26.3 {
-        /*return level.clockManager().getInstance(clock).totalTicks();
+        /*return clocks.getInstance(clock).totalTicks();
         *///?} else {
-        return level.clockManager().getTotalTicks(clock);
+        return clocks.getTotalTicks(clock);
+        //?}
+    }
+
+    /** Whether a world clock stands still. Before 26.3 only the clock's saved state says so. */
+    public static boolean clockPaused(net.minecraft.world.clock.ServerClockManager clocks,
+        net.minecraft.core.Holder<net.minecraft.world.clock.WorldClock> clock) {
+        //? if >=26.3 {
+        /*return clocks.getInstance(clock).isPaused();
+        *///?} else {
+        net.minecraft.world.clock.ClockState state = clocks.packState().clocks().get(clock);
+        return state != null && state.paused();
         //?}
     }
     //?}
@@ -357,6 +368,15 @@ public final class Platform {
         return !type.isAllowedInPeaceful();
         //?} else {
         /*return type.getCategory() == net.minecraft.world.entity.MobCategory.MONSTER;
+        *///?}
+    }
+
+    /** Whether the level's scheduled ticks run this tick, which `/tick freeze` stops. */
+    public static boolean ticksRunNormally(ServerLevel level) {
+        //? if >=1.21 {
+        return level.tickRateManager().runsNormally();
+        //?} else {
+        /*return true;
         *///?}
     }
 
@@ -3524,6 +3544,21 @@ public final class Platform {
         return animal.getOwnerReference() == null ? null : animal.getOwnerReference().getUUID();
         //?} else {
         /*return animal.getOwnerUUID();
+        *///?}
+    }
+
+    /**
+     * Who tamed an entity Java lets a player own, a horse as much as a wolf, or null. Before 26 the
+     * horses keep their owner under a spelling of their own, so only the tamable animals answer.
+     */
+    public static UUID ownerOf(Entity entity) {
+        //? if >=26 {
+        if (entity instanceof net.minecraft.world.entity.TamableAnimal animal && !animal.isTame()) return null;
+        return entity instanceof net.minecraft.world.entity.OwnableEntity ownable
+            && ownable.getOwnerReference() != null ? ownable.getOwnerReference().getUUID() : null;
+        //?} else {
+        /*return entity instanceof net.minecraft.world.entity.TamableAnimal animal && animal.isTame()
+            ? animal.getOwnerUUID() : null;
         *///?}
     }
 

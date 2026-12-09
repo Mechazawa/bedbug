@@ -137,9 +137,12 @@ public final class Shapes extends Surface {
 
         /** The shape as this player is shown it, or null when it is not for this player or not here. */
         private ShownText shownTo(int id, ServerPlayer viewer) {
-            List<String> visibleTo = description.getAsJsonArray("visibleTo").asList().stream()
-                .map(JsonElement::getAsString).toList();
-            if (!visibleTo.isEmpty() && !visibleTo.contains(viewer.getUUID().toString())) return null;
+            String viewerId = viewer.getUUID().toString();
+            if (players(description, "hiddenFrom").contains(viewerId)) return null;
+            List<String> visibleTo = players(description, "visibleTo");
+            boolean shown = visibleTo.isEmpty() ? Json.bool(description, "defaultVisibleToAll", true)
+                : visibleTo.contains(viewerId);
+            if (!shown) return null;
 
             String dimension = Json.text(description, "dimension", null);
             if (dimension != null && !dimension.equals(dimensionOf(viewer.level()))) return null;
@@ -157,11 +160,17 @@ public final class Shapes extends Surface {
                 (float) Json.number(rotation, "z", 0), (float) Json.number(description, "scale", 1),
                 Json.number(description, "maximumRenderDistance", -1),
                 new RawMessage(description.get("text")).to(server, viewer),
+                (float) Json.number(description, "lineGapHeight", 0),
                 description.get("background") instanceof JsonObject background ? argb(background)
                     : DEFAULT_BACKGROUND,
                 Json.bool(description, "depthTest", false), Json.bool(description, "backfaceVisible", true),
                 Json.bool(description, "textBackfaceVisible", true), Json.bool(description, "useRotation", false));
         }
+    }
+
+    private static List<String> players(JsonObject description, String list) {
+        return description.has(list) ? description.getAsJsonArray(list).asList().stream()
+            .map(JsonElement::getAsString).toList() : List.of();
     }
 
     /** An `RGBA` of channels from nothing to one as Java's packed colour. */

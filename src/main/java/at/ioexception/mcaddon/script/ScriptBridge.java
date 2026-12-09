@@ -13,15 +13,18 @@ import at.ioexception.mcaddon.registry.AddonEntities;
 import at.ioexception.mcaddon.registry.AddonItems;
 import at.ioexception.mcaddon.script.surface.Admin;
 import at.ioexception.mcaddon.script.surface.Blocks;
+import at.ioexception.mcaddon.script.surface.Clocks;
 import at.ioexception.mcaddon.script.surface.Containers;
 import at.ioexception.mcaddon.script.surface.EntityMembers;
 import at.ioexception.mcaddon.script.surface.GameTests;
 import at.ioexception.mcaddon.script.surface.Items;
+import at.ioexception.mcaddon.script.surface.NamedTicks;
 import at.ioexception.mcaddon.script.surface.Players;
 import at.ioexception.mcaddon.script.surface.Registries;
 import at.ioexception.mcaddon.script.surface.Shapes;
 import at.ioexception.mcaddon.script.surface.SimulatedPlayers;
 import at.ioexception.mcaddon.script.surface.Sounds;
+import at.ioexception.mcaddon.script.surface.Pois;
 import at.ioexception.mcaddon.script.surface.TickingAreas;
 import at.ioexception.mcaddon.script.surface.Waypoints;
 import at.ioexception.mcaddon.script.surface.Worlds;
@@ -116,6 +119,9 @@ public final class ScriptBridge {
     public final TickingAreas tickingAreas;
 
     @HostAccess.Export
+    public final Pois pois;
+
+    @HostAccess.Export
     public final Admin admin;
 
     @HostAccess.Export
@@ -129,6 +135,20 @@ public final class ScriptBridge {
 
     @HostAccess.Export
     public final SimulatedPlayers simulatedPlayers;
+
+    @HostAccess.Export
+    public final Clocks clocks;
+
+    @HostAccess.Export
+    public final NamedTicks namedTicks;
+
+    //? if >=26 {
+    @HostAccess.Export
+    public final at.ioexception.mcaddon.script.surface.Recipes recipes;
+    //?} else {
+    /*@HostAccess.Export
+    public final Object recipes;
+    *///?}
 
     ScriptBridge(MinecraftServer server, AddonState state, ScriptCoverage coverage, ScriptConfig config,
         String namespace, Map<String, ServerSoundDefinition> soundDefinitions) {
@@ -145,11 +165,19 @@ public final class ScriptBridge {
         this.worlds = new Worlds(server, coverage);
         this.gametests = new GameTests(server, coverage);
         this.tickingAreas = new TickingAreas(server, coverage);
+        this.pois = new Pois(server, coverage);
         this.admin = new Admin(server, coverage, config);
         this.shapes = new Shapes(server, coverage);
         this.waypoints = new Waypoints(server, coverage);
         this.sounds = new Sounds(server, coverage, namespace, soundDefinitions);
         this.simulatedPlayers = new SimulatedPlayers(server, coverage);
+        this.clocks = new Clocks(server, coverage, state);
+        this.namedTicks = new NamedTicks(server, coverage, state);
+        //? if >=26 {
+        this.recipes = new at.ioexception.mcaddon.script.surface.Recipes(server, coverage);
+        //?} else {
+        /*this.recipes = null;
+        *///?}
     }
 
     void beginTick(long budgetNanos) {
@@ -717,6 +745,8 @@ public final class ScriptBridge {
             case "minecraft:type_family" -> true;
             case "minecraft:is_baby" -> entity instanceof LivingEntity living && living.isBaby();
             case "minecraft:item" -> entity instanceof ItemEntity;
+            case "minecraft:is_tamed" -> entity instanceof at.ioexception.mcaddon.entity.AddonEntity addon
+                ? addon.components().has(component) : Platform.ownerOf(entity) != null;
             case "minecraft:variant", "minecraft:mark_variant", "minecraft:skin_id" ->
                 entityProperty(id, component.substring("minecraft:".length())) != null;
             default -> false;
@@ -729,7 +759,8 @@ public final class ScriptBridge {
         for (String component : List.of("minecraft:health", "minecraft:equippable", "minecraft:riding",
             "minecraft:rideable", "minecraft:type_family", "minecraft:is_baby", "minecraft:item",
             "minecraft:movement", "minecraft:onfire", "minecraft:player.hunger",
-            "minecraft:player.saturation", "minecraft:variant", "minecraft:mark_variant", "minecraft:skin_id")) {
+            "minecraft:player.saturation", "minecraft:variant", "minecraft:mark_variant", "minecraft:skin_id",
+            "minecraft:is_tamed")) {
             if (entityHasComponent(id, component)) present.add(component);
         }
         return present.toArray(String[]::new);

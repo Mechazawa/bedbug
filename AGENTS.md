@@ -632,7 +632,7 @@ These are the checks it runs, and what each one catches:
 
   Everything it ships is written in this repository rather than taken from anybody's pack: the JSON,
   the `.lang` files and the `.mcfunction` are under `tools/testpack/pack/`, the textures are painted
-  by the script, and the one sound is a sine tone. The archive is a build output, so it is the
+  by the script, and the two sounds are sine tones. The archive is a build output, so it is the
   sources and the script that are committed.
 
   It carries one of everything the mod has a reader for, so a reader that stops working shows up as
@@ -1209,10 +1209,14 @@ These are the checks it runs, and what each one catches:
   small window `FormClientGameTest` gives the client: the wheel has to bring the signing button into
   view where a click with the pointer reaches it, and the tally the pack redraws on a press has to
   leave the form scrolled where it was.
-  `/bedrock scriptevent tp:hints modal|message|custom` opens a form of each generation whose
+  `/bedrock scriptevent tp:hints modal|message|box|custom` opens a form of each generation whose
   controls carry a `tooltip` or a `description` (and a description on each dropdown item). The form
   sends them as the element's `tooltip` and a dropdown's `descriptions`, and `AddonFormScreen` sets
-  them as the widget's Java tooltip; `FormClientGameTest` reads the tooltip off the widget.
+  them as the widget's Java tooltip; `FormClientGameTest` reads the tooltip off the widget. `box` is
+  a 2.x `MessageBox` naming three buttons through `button1WithOptions` to `button3WithOptions`. A
+  button's `imageDetails.imageSrc` is looked up among the active add-ons like any button icon,
+  whichever pack `imagePackId` names, and `MessageBoxOptions.showHorizontalButtons` is not read,
+  since the screen lays out one column.
 
   `animation.tp.wisp.lift` raises the wisp's one bone by four pixels for two seconds, which is what
   `/bedrock playanimation` on an add-on entity is measured by. `/bedrock scriptevent tp:animate_wisp`
@@ -4487,8 +4491,9 @@ The repository secret `MODRINTH_TOKEN` must hold a Modrinth token with the read-
 description to `script/surface/Shapes` (`bridge.shapes`) whenever one changes. `Shapes` counts
 durations down and, at the end of every script tick, sends each player the shapes that player may
 see as one `primitive_shapes` instruction (`bedrock/shape/ShownText`), only when the set differs
-from the last one sent. A shape is for a player when `visibleTo` is empty or names them, its
-dimension is none or theirs and the entity it is attached to stands in their level. Text is built
+from the last one sent. A shape is for a player when `hiddenFrom` does not name them, `visibleTo`
+names them or is empty while `defaultVisibleToAll` is true (the default), its dimension is none or
+theirs and the entity it is attached to stands in their level. Text is built
 per player through `script/RawMessage`, so a `translate` is read in the client's language and a `*`
 score is the reader's. `client/render/PlayerShapes` draws the set from Fabric's
 `LevelRenderEvents.COLLECT_SUBMITS`. `ShapesClientGameTest` reads it back through
@@ -4498,6 +4503,8 @@ Mojang publishes the members and not these, so they are decided here:
 
 - `maxShapes` is 1000. `addText` raises `PrimitiveShapeError` when the world holds that many, and
   when the shape is already added. A shape whose time ran out may be added again.
+- `lineGapHeight` is in font pixels, the unit the text is laid out in, so it grows with `scale` as
+  the text does. The plate covers the gaps.
 - A shape is drawn the way Java draws a name tag: full brightness, a font pixel 0.025 blocks at a
   `scale` of 1, centred on its location, the lines of the text stacked and centred, and a plate one
   font pixel wider than the text all round. The default plate is Java's name tag plate, black at a
@@ -4541,10 +4548,11 @@ definitions to `world.soundDefinitionRegistry`. Decided where nothing is publish
 - **`soundCompleted` fires only for a length that ran out**, on the first script tick at or past it
   (`completeSounds`), as Microsoft's page for the event says ("a sound thats declared duration
   elapsed"). A stopped sound raises nothing and its `isActive` is false from the stop on.
-- **`stop` reaches the players the sound was sent to.** Each play hands back their ids, and the
-  instance sends each of them Java's stop packet for the event under `SoundSource.NEUTRAL`, which is
-  what a script's sounds play under. Java's client stops by name and source, so every copy of the
-  event on that client stops, also one another instance played.
+- **`stop` reaches the players the sound was sent to.** Each play hands back their ids. A client
+  running this mod stops that one sound (see "Sound instance controls"). Any other client is sent
+  Java's stop packet for the event under `SoundSource.NEUTRAL`, which is what a script's sounds play
+  under. Java's client stops by name and source, so every copy of the event on that client stops,
+  also one another instance played.
 - **A filter** (`getDefinitions`) asks every field it states. A list holds when one of its words is
   among the definition's, without case. A length bound refuses a definition stating no length.
 
@@ -4552,6 +4560,87 @@ definitions to `world.soundDefinitionRegistry`. Decided where nothing is publish
 `aStoppedSoundStopsOnItsClientsAndNeverCompletes` and `aBroadcastSoundCarriesOnlyAsFarAsItsDefinitionSays`
 read the test pack's three definitions back. `KeeperGoalGameTests.Listener` records the stop packets
 a player is sent.
+
+## World clocks
+
+`script/surface/Clocks` (`bridge.clocks`) holds every clock a script sees: Java's own, one per
+entry of the `minecraft:world_clock` registry (`minecraft:overworld`, `minecraft:the_end`), and the
+clocks a script registers. Bedrock's command metadata lists only `minecraft:overworld`. A name with
+no namespace is read in `minecraft:`. Before 26 Java has no clocks, and every clock member is
+reported. Mojang publishes the members and their one line each, so these are decided here:
+
+- **Java's clocks are Java's.** `time` is Java's total ticks, held to the int32 range, and setting
+  it, pausing it or moving it to a marker goes through Java's `ServerClockManager`, so the day cycle
+  follows. Their markers are the ones Java's timelines declare for them, `minecraft:noon` and the
+  rest, with the markers a script adds kept beside them.
+- **A script's clock is this mod's own.** Java's clock registry is frozen data, so a registered
+  clock is kept in `Clocks` and moves one tick on every server tick while it is not paused. Its time
+  and whether it is paused are saved in the `worldClocks` section of `AddonState`, and a clock
+  registered again in a later run starts from them. Markers are not saved: the registration states
+  them on every start, and a marker added later lasts until the server stops.
+- **What raises an event.** A change of time raises `worldClockOnTimeModified` and then
+  `worldClockOnTimeMarker` for each marker that happens exactly at the new time. A clock set past a
+  marker does not pass it. A tick raises `worldClockOnTimeMarker` for each time the clock passes a
+  marker, a repeating marker once per repeat. A change to the time the clock already shows raises
+  nothing. Every change Java makes to its own clocks outside its tick goes through
+  `ServerClockManager.modifyClock`, which `ServerClockManagerMixin` hands to `Clocks.javaChanged`, so
+  `/time set`, a script, waking from sleep and a game test environment are heard alike. The after
+  events are raised at the script tick, at the end of the server tick.
+- **Moving to a marker.** `set` puts the clock at the marker's `time`. `skipTo` puts it at the
+  marker's next time after the clock's own, or at the marker's `time` when the marker does not
+  happen again inside the clock's range. `rewindTo` puts it at the marker's last time at or before
+  the clock's own, and throws `WorldClockRewindError` when the marker has not happened yet. A
+  `period` of nothing happens once.
+- **The restart.** A clock at 2147483647 that would move on asks `worldClockOnRestart` first.
+  `cancel` holds it there for that tick, and it asks again on the next. `newTime` is truncated and
+  held to the clock's range, and the restart is a change of time. On one of Java's clocks the
+  restart sets Java's clock.
+- **Names.** A clock and a marker name is `namespace:path` of letters, digits, `_`, `.` and `-`,
+  the path also `/`. `registerClock` refuses a bad name, a `minecraft:` name, a name already in use
+  and a bad marker with `WorldClockRegistrationError`, and refuses outside the startup event with
+  `WorldClockInvalidRegistryError`. `addTimeMarker` refuses a bad, a repeated or a `minecraft:`
+  name and a time or period outside 0 to 2147483647 with `WorldClockAddTimeMarkerError`. A
+  `minecraft:` marker cannot be removed. `WorldClockReloadNewWorldClockError` and
+  `WorldClockReloadTimeMarkerError` are never thrown, because this mod does not run the scripts
+  again on `/reload`.
+
+`WorldClockGameTests` reads the test pack's `tp:tide`, `tp:dial` and `tp:brink`
+(`tools/testpack/pack/behaviour/scripts/clock.js`) and the overworld's clock, the last in the
+`mcaddon:gametest/world_clock` environment, a batch of its own.
+
+## Sound instance controls
+
+`SoundInstance.fade`, `pause`, `resume`, `seekTo`, `setPitch` and `setVolume` act on one playing
+sound. Java's sound packet names no instance, so `script.surface.Sounds` sends a client running this
+mod each script sound as a `script_sound` instruction carrying the instance's id, and each control
+as another instruction naming that id. `client.PlayerSounds` plays the sound as a `ScriptSound`, a
+tickable sound the engine reads the volume and pitch of every tick, and pauses, resumes and moves its
+OpenAL source on the sound thread through `SoundEngineAccessor`. A client without this mod gets
+Java's own sound packet and hears no control but a stop. Mojang publishes the bounds and nothing
+more, so these are decided here:
+
+- **A value outside a control's bounds throws `ArgumentOutOfBoundsError`**, with the bounds the
+  bindings state and the index of the argument. `seekTo` past a sound's declared duration names that
+  duration as its upper bound. `fade` has no upper bound on either argument.
+- **The multipliers apply to the variant's own volume and pitch**, drawn once as the variant is
+  picked. `playSound`'s `volume` and `pitch` are the first multipliers. Java's engine holds a gain at
+  full volume, so a volume over the variant's full loudness sounds no louder; the range is the one
+  the sound started with. The pitch is not held to Java's half to double (`SoundEngineMixin`).
+- **A fade is a straight line** of the volume multiplier from where it stands to the target, over
+  the seconds given, counted in client ticks, which a script pause does not stop. `setVolume` ends a
+  fade, and a later fade starts from where the last one reached.
+- **A pause holds the server clock** of a sound with a declared duration, so a paused sound cannot
+  raise `soundCompleted` until it resumes and runs out. `seekTo` moves that clock to the second
+  given. A control on a stopped sound sends nothing; a stopped sound stays stopped.
+- **A seek on the client** sets the source's `AL_SEC_OFFSET` once its buffer is attached. A second
+  past the end of the file stops the sound, as it has played out. A streamed sound
+  (`"stream": true`) does not seek, because its source holds only the next few seconds of the file.
+- **The end of a game pause** unpauses every sound, and the next client tick pauses again any sound
+  the script paused.
+
+`SoundInstanceGameTests` reads the bounds, the paused clock and the moved clock back through the
+test pack's `sounds.js`. `SoundInstanceClientGameTest` plays `tp:hum`, a four second tone, and reads
+the gain, the pitch, the state and the offset of its OpenAL source after each control.
 
 ## Script and entity details worth knowing
 
@@ -4637,6 +4726,49 @@ movement over them. Mojang publishes the members and their one line each. Decide
 
 `ScriptGameTests.aSimulatedPlayerDoesWhatItsTestAsks` runs the test pack's `tp:simulated`.
 
+## Crafting, the cursor and the recipe components
+
+`server/MenuEvents` raises `playerCraftRecipe`, `playerCursorItemGrab` and `playerCursorItemRelease`
+from the server's handling of a click (`MenuClickMixin` on `AbstractContainerMenu.clicked` and the
+shift click loop in `doClick`, `CraftTakeMixin` on the `onTake` of a result). `server/RecipeMenu` is
+an open menu that crafts by recipe, and `script/surface/Recipes` answers the two block components
+through it. `CraftGameTests` clicks menus as a mock player and reads `craft.js`'s tags back. Mojang
+publishes one line per member, so these are decided here:
+
+- **A recipe is crafted** in the player's own two by two grid, a crafting table, a stonecutter and a
+  smithing table, the menus that craft by a recipe type a pack can write. A furnace's output is
+  smelted by the block, a trade is not a recipe, and Java's loom, cartography table, grindstone and
+  anvil have no recipes, so taking from those raises nothing. The crafter crafts with no player.
+- **One event per craft.** A click, a hotbar key and a drop key on the result each take one craft.
+  A shift click crafts again for every step of Java's loop, so it raises one event per result, each
+  carrying one craft's stack, and puts nothing on the cursor. `block` is the table, the stonecutter
+  (Bedrock's `minecraft:stonecutter_block`) or the smithing table, and undefined for the grid. An
+  event with no block passes no `blockFilter`.
+- **The cursor is compared across one click.** The same item grown on the cursor is a grab of the
+  difference and the same item shrunk a release of it, so a right click taking half a stack grabs
+  that half and one putting down a single item releases one. Any other change releases what the
+  cursor held and grabs what it holds now, so a swap of the cursor and a slot is a release and then
+  a grab. A drag over several slots is one release of what it laid down. A click outside the menu
+  drops the stack into the world, which is no container, and raises nothing; neither do a shift
+  click, a hotbar key or a menu closed with an item on the cursor. A crafted result taken onto the
+  cursor is a craft and then a grab. A cursor whose stack changed only its contents, as a bundle
+  does, raises nothing.
+- **The creative inventory screen raises none of these.** Java's client runs it and tells the
+  server only which slots it set. A creative player in any other menu is heard as anyone is.
+- The three events are delivered once the tick is done, as Bedrock delivers an after event.
+- **`minecraft:recipe_crafting`** is carried by a crafting table, a stonecutter and a smithing
+  table. `players` is everyone with that block's menu open, and a `RecipeCraftingContext` is one
+  player's open menu there, named by its container id, so it is invalid once that menu closes and a
+  menu opened again is a new context. The grid has no block, so it has no context. The input slots
+  are the grid's nine, the stonecutter's one and the smithing table's three, in the menu's order.
+  `validRecipes` is every recipe a stonecutter offers for its input, and the one recipe Java would
+  craft from a crafting table's or a smithing table's inputs. `setSelectedRecipe` picks a
+  stonecutter's recipe as its button does; at the other two it accepts that one recipe and changes
+  nothing. Any other id throws `InvalidRecipeError`, a member of an invalid context `EngineError`.
+- **`minecraft:recipe_processing`** is the crafter's: nine input slots, `getOutputItem` is what the
+  crafter would make from its inputs when powered, and a slot holding an item cannot be disabled,
+  as in Java's crafter screen, so `setInputSlotEnabled(slot, false)` leaves it enabled.
+
 ## Script events Java has no moment for
 
 - **`entityUpgrade`** names a data driven upgrade. Mojang's entity schema lists an `upgrades` key
@@ -4647,6 +4779,52 @@ movement over them. Mojang publishes the members and their one line each. Decide
   client jars have no touchscreen option and no controller input, so the mode never changes and
   `InputInfo.lastInputModeUsed` answers `KeyboardAndMouse`
   (`ScriptGameTests.aPlayersInputModeIsTheKeyboardAndMouse`).
+
+## Named block ticks and neighbour changes
+
+`Block.scheduleNamedTick` is `script/surface/NamedTicks`, which the bridge holds as `namedTicks`.
+Every pack's script shares one copy of the module, so the pack that scheduled a tick is the header
+uuid of the innermost stack frame under a pack's folder (`callingPack` in `minecraft_server.js`), and
+the pack that registered a block custom component is read the same way as it registers. Mojang gives
+the limits (a name of at most 31 characters, a delay of at least 1) and nothing else. Decided here,
+after Java's own scheduled block ticks:
+
+- A tick belongs to the block that stood at its position when it was scheduled. A change of that
+  block's state keeps it. Once another block stands there the tick is forgotten.
+- The delay counts down once a server tick while the block's chunk ticks blocks and the level's
+  ticks run, so it waits while the chunk is unloaded and under `/tick freeze`. What is left of each
+  tick is kept in the `namedTicks` section of `AddonState`, so a restart keeps it.
+- A tick of delay `d` fires `d` server ticks after the tick it was scheduled in, at the start of the
+  script tick, before `system.run` callbacks. Ticks due together fire in the order they were
+  scheduled, whatever their block or name.
+- A tick is spent whatever the block makes of it. A block whose custom components answer no
+  `onNamedTick`, and a block of the game's own, count the tick and raise nothing.
+- `getAllScheduledNamedTicks` lists the calling pack's ticks with the ticks left,
+  `getScheduledNamedTickCount` counts every pack's, and `hasScheduledNamedTick` and
+  `removeScheduledNamedTicks` see every pack's ticks of that name.
+- `isMine()` is true when the pack that registered the component is the pack that scheduled the tick.
+- A name past 31 characters raises `Error`. A delay under 1 raises `ArgumentOutOfBoundsError`, which
+  is what Bedrock raises for an argument outside its stated range.
+
+`onNeighborChanged` is fed by `block/NeighbourChanges`. `NeighbourChangeMixin` sees every
+`LevelChunk.setBlockState` on the server thread that sets a different state, and notes it for each
+add-on block beside it whose `minecraft:neighbor_change` names the side the change is on and which
+carries a custom component. Setting the same state again is no change. The changes are delivered at
+the start of the next script tick, which is the end of the server tick they happened in, as one event
+per block with one `NeighborChange` per side in the order the sides first changed, the state before
+the first change and after the last. A side that ends where it began is still listed. A change a
+script makes during its own tick is delivered with the next tick. An event is raised only when an
+add-on block stands at the position at delivery. `BlockScriptGameTests` reads all of it back through
+the test pack's `blocks.js`.
+
+`minecraft:vibration_properties` puts a block in Java's `dampens_vibrations` and
+`occludes_vibration_signals` tags at conversion, and `BlockVibrationPropertiesComponent` answers from
+those tags for any block, so the game's wool answers as well. A block in neither tag has no such
+component. `Dimension.spawnXp` is Java's `ExperienceOrb.award`, which splits the amount into orbs
+the way a mob's reward is split, and an amount outside 1 to 12000 raises `ArgumentOutOfBoundsError`.
+`minecraft:is_tamed` is on a Java mob while it has an owner (`Platform.ownerOf`: a tame
+`TamableAnimal`, and from 26 any `OwnableEntity`, so a horse too) and on an add-on entity while its
+live set carries it. `tamedToPlayer` names that owner when it is a player.
 
 ## A block's store carried on an item
 
@@ -4722,6 +4900,38 @@ sprites and records the size each texture `blit` is drawn at.
 whose far ends are queues and applies each waypoint packet to a `TrackedWaypointManager` of its own,
 the way a client does, while the test pack's `tp:waypoint` probe adds, moves, recolours and disables
 waypoints.
+
+## Points of interest
+
+`Dimension.poiManager.blocks` is `script/surface/Pois` over the level's `PoiManager`, so a script
+claims and frees the same tickets a villager and an add-on dweller (`entity/Dwelling`) claim. The
+filters are worked out on the script side into the type names they admit, and the queries cross with
+those names. Mojang publishes the members and their one line each, and names no Bedrock point of
+interest type in any file of bedrock-samples, the bindings or the wiki. Decided here:
+
+- **The types are Java's.** A `PoiBlockType` is a `PoiType` by its registry name
+  (`minecraft:meeting` for a bell, `minecraft:librarian` for a lectern, `minecraft:home` for a bed).
+  `id` is its raw id in `BuiltInRegistries.POINT_OF_INTEREST_TYPE`, which stays the same for as long
+  as the game runs. `tickets` is `maxTickets` and `usableRange` is `validRange`.
+- **`hasTag` asks Java's `poi_type` tags**, written with or without `#` and with `minecraft:` where
+  no namespace is given, so `village` and `minecraft:acquirable_job_site` both answer.
+- **Distances run from the centre as given to the place's block coordinates**, which `position`
+  reports. `getInRange`, `getInRangeSorted` and `take` hold a place whose squared distance is at most
+  the radius squared. `getInRangeSorted` is described once as a square and once as a three
+  dimensional distance; it is read as `getInRange` sorted. `getInSquare` holds a place no further
+  than the radius from the centre along each of the three axes.
+- **`take` claims the nearest place with a free ticket**, which Mojang's line leaves open.
+  `release` frees one claimed ticket and answers false where no place or no claim is.
+- **`Full` is a place with no free ticket**, which Java's own `IS_OCCUPIED` is not (any claimed).
+- **`addTemporary` lasts until the chunk unloads.** Mojang says the place is "replaced when chunk is
+  reloaded". The place is remembered, and as its chunk unloads, or as the server stops, the block
+  becomes again what its own state makes it: no place for air, a librarian's job site for a lectern.
+  A place already there of another type is replaced, its claims with it. A name, an id or a type
+  no `PoiType` carries adds nothing, since the bindings name no error for it.
+
+`PoiGameTests` reads every query back through the test pack's `scripts/poi.js`, a hundred blocks
+over its test so no village of another test is in reach, and asks Java's `PoiManager` whether the
+script's claim and release reached it.
 
 ## Random look around
 
@@ -5255,6 +5465,12 @@ to the script module uuid naming the pack's folder under `config/`. A game test 
 of it runs, so a specifier a pack imports that is not in that map, or a named export missing from
 one that is, ends that pack's whole script rather than the line that asked for it. Add the name
 even when the mod cannot act on what the module offers.
+
+A pack's `dependencies` entry for a script module is matched by `module_name` alone
+(`ScriptHost.provides`), so a pack asking for any version of a module loads against the one surface
+this mod offers. That surface follows the newest published packages, `@minecraft/server` 2.12.0
+and `@minecraft/server-ui` 2.4.0 as `tools/census/fetch.sh --refresh` last fetched them; the
+module test pack (`tools/testpack/modules/`) asks for those versions.
 
 **An entity type crosses the bridge under its Bedrock id.** `AddonEntities.identifierOf` is what
 the surface reports (`typeId`, `EntityTypes`, event payloads, families) and `AddonEntities.typeOf`

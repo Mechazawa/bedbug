@@ -63,11 +63,15 @@ public final class Blocks extends Surface {
     /** The block at a position, as the type and states a permutation is rebuilt from. */
     @HostAccess.Export
     public String permutationAt(String dimension, int x, int y, int z) {
-        BlockState state = stateAt(dimension, x, y, z);
+        return permutationOf(stateAt(dimension, x, y, z)).toString();
+    }
+
+    /** A state as the type and states a permutation is rebuilt from. */
+    public static JsonObject permutationOf(BlockState state) {
         JsonObject permutation = new JsonObject();
         permutation.addProperty("typeId", AddonBlocks.identifierOf(state));
         permutation.add("states", statesOf(state));
-        return permutation.toString();
+        return permutation;
     }
 
     /**
@@ -79,12 +83,7 @@ public final class Blocks extends Surface {
     @HostAccess.Export
     public String resolve(String typeId, String statesJson) {
         BlockState state = permutation(typeId, statesJson);
-        if (state == null) return null;
-
-        JsonObject permutation = new JsonObject();
-        permutation.addProperty("typeId", AddonBlocks.identifierOf(state));
-        permutation.add("states", statesOf(state));
-        return permutation.toString();
+        return state == null ? null : permutationOf(state).toString();
     }
 
     /**
@@ -403,6 +402,26 @@ public final class Blocks extends Surface {
 
         level.playSound(null, position, played.getSoundEvent().value(),
             net.minecraft.sounds.SoundSource.RECORDS, (float) volume, (float) pitch);
+    }
+
+    /**
+     * Whether the block dampens or occludes vibrations, which `minecraft:vibration_properties` puts
+     * the block in Java's tags for, and null for a block that does neither.
+     */
+    @HostAccess.Export
+    public String vibrationProperties(String dimension, int x, int y, int z) {
+        ServerLevel level = level(dimension);
+        if (level == null) return null;
+
+        BlockState state = level.getBlockState(new BlockPos(x, y, z));
+        boolean dampens = state.is(net.minecraft.tags.BlockTags.DAMPENS_VIBRATIONS);
+        boolean occludes = state.is(net.minecraft.tags.BlockTags.OCCLUDES_VIBRATION_SIGNALS);
+        if (!dampens && !occludes) return null;
+
+        JsonObject component = new JsonObject();
+        component.addProperty("dampens", dampens);
+        component.addProperty("occludes", occludes);
+        return component.toString();
     }
 
     /** What the block feeds the redstone around it, and null for a block that powers nothing. */
