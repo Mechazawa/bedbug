@@ -195,8 +195,12 @@ fun installTestPackInto(name: String, runDirectory: String, withSecond: Boolean,
             if (process.waitFor() != 0) throw GradleException("The test pack would not build: $output")
         }
 
-        // The second add-on also goes beside `addons/` uninstalled, for a test to drop onto the window.
+        // The second add-on also goes beside `addons/` uninstalled, for a test to drop onto the window,
+        // and `addons/` holds a web page saved as an add-on and a Bedrock world, which it names as files
+        // that could not be loaded.
         droppedDirectory?.let { directory ->
+            File(target, "Broken Download.mcaddon").writeText("<html><body>Not found</body></html>")
+            File(target, "World.mcworld").writeText("A Bedrock world.")
             val archive = File(directory.get().asFile.apply { mkdirs() }, "second-addon.mcaddon")
             val process = ProcessBuilder("python3", secondGenerator.absolutePath, "--out", archive.absolutePath)
                 .redirectErrorStream(true)

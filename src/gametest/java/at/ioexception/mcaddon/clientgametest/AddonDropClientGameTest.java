@@ -37,13 +37,14 @@ import java.util.zip.ZipOutputStream;
 /**
  * Add-on files dropped onto the Add-Ons screen are read, confirmed and installed.
  *
- * In a single player world the second test add-on, a file that is no archive, an archive holding no
- * pack and a copy of the installed test add-on are dropped together. The first is offered for
+ * In a single player world the second test add-on, a text file, a web page saved as an add-on, a
+ * Bedrock world and a copy of the installed test add-on are dropped together. The first is offered for
  * install and the rest are refused, each for its own reason. Installed, the second add-on waits for
  * the world to close and is off in the world until the outcome's button writes it on in the world's
  * list. Once the world closes it is registered, its entity type with it, and the world opens again
  * playing it. On the title screen a newer version of the test add-on is offered as an update, which
  * waits in the queue for the next start, and a second copy of the add-on just installed is refused.
+ * The title screen's Add-Ons screen then names the broken files of the addons folder.
  */
 public final class AddonDropClientGameTest implements FabricClientGameTest {
     private static final String SECOND = "tq";
@@ -62,6 +63,7 @@ public final class AddonDropClientGameTest implements FabricClientGameTest {
             Files.createDirectories(files);
             Path notes = Files.writeString(files.resolve("notes.txt"), "Not an add-on.");
             Path empty = Files.writeString(files.resolve("empty.mcaddon"), "Not a zip.");
+            Path bedrockWorld = Files.writeString(files.resolve("Survival.mcworld"), "A Bedrock world.");
             Path copy = Files.copy(testAddon, files.resolve("test-addon.mcaddon"));
             Path update = raised(testAddon, files.resolve("test-addon-next.mcaddon"));
 
@@ -69,14 +71,16 @@ public final class AddonDropClientGameTest implements FabricClientGameTest {
             try (TestSingleplayerContext world = context.worldBuilder().create()) {
                 save = world.getWorldSave();
                 Worlds.waitForChunks(world);
-                drop(context, () -> new AddonsScreen(null), List.of(second, notes, empty, copy));
+                drop(context, () -> new AddonsScreen(null), List.of(second, notes, empty, bedrockWorld, copy));
                 String asked = text(context);
                 Assert.that(asked.contains("Second Test Add-On 1.0.0") && asked.contains("Installs now."),
                     "The second add-on is not offered for install: " + asked);
                 Assert.that(asked.contains("an add-on is a .mcaddon or .mcpack file"),
                     "A text file is not refused as no add-on: " + asked);
-                Assert.that(asked.contains("it holds no resource pack or behaviour pack"),
+                Assert.that(asked.contains("empty.mcaddon is not a valid add-on file. Download it again."),
                     "An archive holding no pack is not refused: " + asked);
+                Assert.that(asked.contains("Survival.mcworld is a Bedrock world, not an add-on."),
+                    "A Bedrock world is not refused as one: " + asked);
                 Assert.that(asked.contains("this add-on is installed already"),
                     "A copy of the installed test add-on is not refused: " + asked);
                 screenshot(context, "confirm-in-world");
@@ -109,12 +113,12 @@ public final class AddonDropClientGameTest implements FabricClientGameTest {
             Served.waitForInstalled(context);
 
             drop(context, () -> new AddonsScreen(new TitleScreen()), List.of(update, second));
+            screenshot(context, "confirm-title");
             String asked = text(context);
             Assert.that(asked.contains("Updates the installed version"),
                 "A newer version of the test add-on is not offered as an update: " + asked);
             Assert.that(asked.contains("this add-on is installed already"),
                 "A second copy of the add-on just installed is not refused: " + asked);
-            screenshot(context, "confirm-title");
             install(context);
             screenshot(context, "outcome-title");
             Assert.that(text(context).contains("Start the game again to finish it"),
@@ -125,6 +129,12 @@ public final class AddonDropClientGameTest implements FabricClientGameTest {
             context.waitForScreen(AddonsScreen.class);
             Assert.that(context.computeOnClient(client -> AddonRows.row(SECOND) != null),
                 "The Add-Ons screen has no row for the add-on just installed.");
+            String listed = text(context);
+            Assert.that(listed.contains("Broken Download.mcaddon is not a valid add-on file. Download it again."),
+                "The Add-Ons screen does not name a web page saved as an add-on: " + listed);
+            Assert.that(listed.contains("World.mcworld is a Bedrock world, not an add-on."),
+                "The Add-Ons screen does not name a Bedrock world in the addons folder: " + listed);
+            screenshot(context, "addons-title");
             AddonRows.click(context, "Done");
         } catch (IOException failure) {
             throw new UncheckedIOException(failure);

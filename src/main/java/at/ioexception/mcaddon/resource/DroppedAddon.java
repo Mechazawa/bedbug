@@ -19,7 +19,6 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Optional;
 import java.util.Set;
@@ -68,22 +67,13 @@ public record DroppedAddon(Path source, String name, List<BedrockPack> packs, Ve
 
     private static DroppedAddon readOne(Path source, Map<UUID, BedrockPack> installed, Set<UUID> seen) {
         String file = source.getFileName().toString();
-        String lower = file.toLowerCase(Locale.ROOT);
-        if (lower.endsWith(".mcworld")) return refused(source, "mcaddon.drop.refused.world");
-        if (lower.endsWith(".mctemplate")) return refused(source, "mcaddon.drop.refused.template");
-        if (!Files.isDirectory(source) && !Archives.isArchive(source)) {
-            return refused(source, "mcaddon.drop.refused.kind");
-        }
-
         String name = McAddonPaths.free(McAddonPaths.addons(), file).getFileName().toString();
-        List<BedrockPack> packs;
         List<String> problems = new ArrayList<>();
-        try {
-            packs = PackDiscovery.read(source, name, problems);
-        } catch (IOException | RuntimeException unreadable) {
-            return refused(source, "mcaddon.drop.refused.unreadable", String.valueOf(unreadable.getMessage()));
+        List<BedrockPack> packs = PackDiscovery.read(source, name, problems);
+        if (packs.isEmpty()) {
+            return problems.isEmpty() ? refused(source, "mcaddon.drop.refused.kind")
+                : refused(source, "mcaddon.drop.refused.because", problems.get(0).replace(name, file));
         }
-        if (packs.isEmpty()) return refused(source, "mcaddon.drop.refused.no_packs");
         if (packs.stream().anyMatch(pack -> seen.contains(pack.manifest().uuid()))) {
             return new DroppedAddon(source, name, packs, Verdict.REFUSED,
                 Component.translatable("mcaddon.drop.refused.twice"), null, List.of());

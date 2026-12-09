@@ -4,6 +4,7 @@ import at.ioexception.mcaddon.McAddon;
 import at.ioexception.mcaddon.client.screen.AddonDropScreen;
 import at.ioexception.mcaddon.pack.Archives;
 import at.ioexception.mcaddon.pack.BedrockPack;
+import at.ioexception.mcaddon.pack.McAddonPaths;
 import at.ioexception.mcaddon.pack.PackDiscovery;
 import at.ioexception.mcaddon.pack.PackOrder;
 import at.ioexception.mcaddon.pack.PackSet;
@@ -70,7 +71,8 @@ public final class AddonInstall {
         Minecraft client = Minecraft.getInstance();
         if (client.getConnection() != null && !client.hasSingleplayerServer()) {
             Platform.setScreen(new AlertScreen(() -> Platform.setScreen(back),
-                Component.translatable("mcaddon.drop.title"), Component.translatable("mcaddon.drop.on_server")));
+                Component.translatable("mcaddon.drop.title"), Component.translatable("mcaddon.drop.on_server",
+                    McAddonPaths.addons().toString())));
             return;
         }
         ProgressScreen progress = new ProgressScreen(false);
@@ -119,8 +121,10 @@ public final class AddonInstall {
                     packs.addAll(PackDiscovery.read(copy, addon.name(), new ArrayList<>()));
                     fresh.add(addon);
                 } else {
-                    others.add(new Result(addon, Component.translatable(addon.verdict() == DroppedAddon.Verdict.UPDATE
-                        ? "mcaddon.drop.done.update" : "mcaddon.drop.done.after_restart"), false));
+                    others.add(new Result(addon, addon.verdict() == DroppedAddon.Verdict.UPDATE
+                        ? Component.translatable("mcaddon.drop.done.update")
+                        : Component.translatable("mcaddon.drop.done.after_restart", McAddonPaths.addons().toString()),
+                        false));
                 }
             } catch (IOException | RuntimeException failure) {
                 McAddon.LOGGER.error("Could not install {}.", addon.source(), failure);

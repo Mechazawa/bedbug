@@ -2,6 +2,7 @@ package at.ioexception.mcaddon.client.screen;
 
 import at.ioexception.mcaddon.client.AddonInstall;
 import at.ioexception.mcaddon.client.WorldAddons;
+import at.ioexception.mcaddon.pack.McAddonPaths;
 import at.ioexception.mcaddon.platform.Platform;
 import at.ioexception.mcaddon.registry.ActiveAddons;
 import at.ioexception.mcaddon.state.WorldAddonList;
@@ -125,6 +126,15 @@ public final class AddonsScreen extends ColumnScreen {
             .map(addon -> chosen == null ? addon : new AddonEntry(addon.converted(), chosen.plays(addon.uuid())))
             .toList();
         text(Component.translatable("mcaddon.addons.drop_hint").getString());
+        widget(Button.builder(Component.translatable("mcaddon.addons.open_folder"),
+                button -> net.minecraft.util.Util.getPlatform().openPath(McAddonPaths.addons()))
+            .bounds(left(), 0, WIDTH, BUTTON_HEIGHT).build());
+        nextRow();
+        List<String> problems = ActiveAddons.installed().packs().problems();
+        if (!problems.isEmpty()) {
+            text(Component.translatable("mcaddon.addons.problems", McAddonPaths.addons().toString()).getString());
+            problems.forEach(this::text);
+        }
         gap();
         if (mode == Mode.FIRST_OPEN) {
             text(Component.translatable("mcaddon.addons.first_open").getString());
@@ -141,7 +151,7 @@ public final class AddonsScreen extends ColumnScreen {
             gap();
         }
         if (addons.isEmpty()) {
-            text(Component.translatable("mcaddon.addons.none").getString());
+            text(Component.translatable("mcaddon.addons.none", McAddonPaths.addons().toString()).getString());
         } else if (chosen == null) {
             text(Component.translatable("mcaddon.addons.switch_hint").getString());
             skip(AddonRow.GAP);

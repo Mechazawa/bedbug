@@ -61,7 +61,8 @@ public final class AddonDropScreen extends ColumnScreen {
             if (outcome.world() != null && result.playable()) turnOnButton(result.addon().uuid());
             gap();
         });
-        if (outcome.results().stream().anyMatch(result -> result.addon().verdict() != DroppedAddon.Verdict.REFUSED)) {
+        if (outcome.results().stream().anyMatch(result -> result.playable()
+            || result.addon().verdict() == DroppedAddon.Verdict.AFTER_RESTART)) {
             text(Component.translatable("mcaddon.drop.other_worlds").getString());
         }
     }
