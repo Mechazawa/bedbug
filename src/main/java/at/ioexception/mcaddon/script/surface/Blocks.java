@@ -405,6 +405,26 @@ public final class Blocks extends Surface {
             net.minecraft.sounds.SoundSource.RECORDS, (float) volume, (float) pitch);
     }
 
+    /**
+     * Whether the block dampens or occludes vibrations, which `minecraft:vibration_properties` puts
+     * the block in Java's tags for, and null for a block that does neither.
+     */
+    @HostAccess.Export
+    public String vibrationProperties(String dimension, int x, int y, int z) {
+        ServerLevel level = level(dimension);
+        if (level == null) return null;
+
+        BlockState state = level.getBlockState(new BlockPos(x, y, z));
+        boolean dampens = state.is(net.minecraft.tags.BlockTags.DAMPENS_VIBRATIONS);
+        boolean occludes = state.is(net.minecraft.tags.BlockTags.OCCLUDES_VIBRATION_SIGNALS);
+        if (!dampens && !occludes) return null;
+
+        JsonObject component = new JsonObject();
+        component.addProperty("dampens", dampens);
+        component.addProperty("occludes", occludes);
+        return component.toString();
+    }
+
     /** What the block feeds the redstone around it, and null for a block that powers nothing. */
     @HostAccess.Export
     public String redstoneProducer(String dimension, int x, int y, int z) {

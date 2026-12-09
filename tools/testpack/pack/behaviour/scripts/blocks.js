@@ -1,6 +1,11 @@
 // Probes for the block and dimension members of the script API, which `BlockScriptGameTests` runs.
 // Each answers by tagging the player that ran it.
 
+function blockAt(player, message) {
+    const [x, y, z] = message.split(" ").map(Number);
+    return player.dimension.getBlock({ x, y, z });
+}
+
 function refusal(player, name, attempt) {
     try {
         attempt();
@@ -8,6 +13,17 @@ function refusal(player, name, attempt) {
     } catch (error) {
         player.addTag(`tp_${name}_${error.constructor.name}`);
     }
+}
+
+// `/scriptevent tp:vibration <x> <y> <z>` reads the block's vibration properties.
+export function readVibrations(player, message) {
+    const block = blockAt(player, message);
+    const component = block.getComponent("minecraft:vibration_properties");
+    if (component === undefined) {
+        player.addTag(`tp_vibration_none_${block.hasComponent("vibration_properties")}`);
+        return;
+    }
+    player.addTag(`tp_vibration_${component.getCanDampenVibrations()}_${component.getCanOccludeVibrations()}`);
 }
 
 // `/scriptevent tp:spawn_xp <x> <y> <z>` spawns seven experience there, and tries nothing and too much.

@@ -10,6 +10,8 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.TamableAnimal;
+import net.minecraft.world.level.block.Block;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.AABB;
 
 import java.util.function.Consumer;
@@ -25,6 +27,33 @@ public final class BlockScriptGameTests {
 
     /** The ticks a probe takes to be delivered and answered. */
     private static final int DELIVERED = 3;
+
+    /** `minecraft:vibration_properties` answers from the two block tags Java reads vibrations off. */
+    @GameTest(structure = "fabric-gametest-api-v1:empty")
+    public void aBlocksVibrationPropertiesAreJavasVibrationTags(GameTestHelper helper) {
+        Block rime = block("rime");
+        if (ServerHooks.scripts() == null || rime == null) {
+            helper.succeed();
+            return;
+        }
+        BlockPos stone = TOTEM.east();
+        BlockPos carpet = TOTEM.east(2);
+        helper.setBlock(TOTEM, rime);
+        helper.setBlock(stone, Blocks.STONE);
+        helper.setBlock(carpet, BuiltInRegistries.BLOCK.getOptional(Platform.id("minecraft", "white_carpet"))
+            .orElseThrow());
+        ServerPlayer player = standing(helper);
+        run(helper, player, "tp:vibration", coordinates(helper.absolutePos(TOTEM)));
+        run(helper, player, "tp:vibration", coordinates(helper.absolutePos(stone)));
+        run(helper, player, "tp:vibration", coordinates(helper.absolutePos(carpet)));
+        helper.runAfterDelay(DELIVERED, () -> {
+            helper.getLevel().getServer().getPlayerList().remove(player);
+            expectTag(helper, player, "tp_vibration_true_true");
+            expectTag(helper, player, "tp_vibration_none_false");
+            expectTag(helper, player, "tp_vibration_true_false");
+            helper.succeed();
+        });
+    }
 
     /** `Dimension.spawnXp` drops that much experience and refuses an amount outside 1 to 12000. */
     @GameTest(structure = "fabric-gametest-api-v1:empty")
@@ -94,6 +123,10 @@ public final class BlockScriptGameTests {
 
     private static String coordinates(BlockPos at) {
         return at.getX() + " " + at.getY() + " " + at.getZ();
+    }
+
+    private static Block block(String name) {
+        return BuiltInRegistries.BLOCK.getOptional(Platform.id("tp", name)).orElse(null);
     }
 
     private static void expectTag(GameTestHelper helper, Entity entity, String tag) {

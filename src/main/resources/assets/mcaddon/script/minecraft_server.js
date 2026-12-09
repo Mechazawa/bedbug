@@ -1070,6 +1070,7 @@ const COMPONENT_READERS = Object.freeze({
     "minecraft:piston": "piston",
     "minecraft:map_color": "mapColour",
     "minecraft:redstone_producer": "redstoneProducer",
+    "minecraft:vibration_properties": "vibrationProperties",
 });
 
 /** Every block answers how a piston moves it, so this one is carried by all of them. */
@@ -1238,6 +1239,19 @@ export class BlockDynamicPropertiesComponent extends BlockComponent {
     }
 }
 
+/** Present on a block that dampens or occludes vibrations, which Java reads off two block tags. */
+export class BlockVibrationPropertiesComponent extends BlockComponent {
+    static componentId = "minecraft:vibration_properties";
+
+    getCanDampenVibrations() {
+        return this.read()?.dampens === true;
+    }
+
+    getCanOccludeVibrations() {
+        return this.read()?.occludes === true;
+    }
+}
+
 const BLOCK_COMPONENTS = Object.freeze({
     "minecraft:dynamic_properties": BlockDynamicPropertiesComponent,
     "minecraft:instrument_sound": BlockInstrumentComponent,
@@ -1247,6 +1261,7 @@ const BLOCK_COMPONENTS = Object.freeze({
     "minecraft:piston": BlockPistonComponent,
     "minecraft:map_color": BlockMapColorComponent,
     "minecraft:redstone_producer": BlockRedstoneProducerComponent,
+    "minecraft:vibration_properties": BlockVibrationPropertiesComponent,
 });
 
 // Component classes. A pack imports one to name a type, and `getComponent` hands back an instance of
@@ -8665,18 +8680,6 @@ export class BlockRecipeProcessingComponent extends BlockComponent {
 
     setInputSlotEnabled(slot, enabled) {
         unsupported("BlockRecipeProcessingComponent.setInputSlotEnabled");
-    }
-}
-
-export class BlockVibrationPropertiesComponent extends BlockComponent {
-    static componentId = "minecraft:vibration_properties";
-
-    getCanDampenVibrations() {
-        return unsupported("BlockVibrationPropertiesComponent.getCanDampenVibrations", false);
-    }
-
-    getCanOccludeVibrations() {
-        return unsupported("BlockVibrationPropertiesComponent.getCanOccludeVibrations", false);
     }
 }
 
