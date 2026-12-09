@@ -52,8 +52,9 @@ administration.
   Edit World also have an **Add-Ons** button, where you turn each add-on on or off for that world,
   and **Bedrock behaviour for vanilla** (off by default), which lets vanilla mobs act as in Bedrock.
   - **Settings** opens the add-on's own settings. See [Pack settings](docs/packs.md#pack-settings).
-  - **What does not work** shows what `/mcaddon packs`, `/mcaddon entities` and `/mcaddon scripts`
-    report for that add-on, and then what Bedbug cannot tie to one add-on.
+  - **Compatibility** says first whether the add-on works, then what is ignored, grouped by what you
+    notice (looks, sounds, behaviour, world, commands). **Show details** lists the raw names. A
+    script that did not start or stopped with an error also shows in red on the add-on's row.
 - Bedbug's own options are under **Options > Video Settings**. With Sodium, they are on the
   **Bedrock Add-ons** page of Sodium's video settings. From 26.1 they are also on the Mod Menu
   screen.
@@ -69,11 +70,11 @@ administration.
     Lights** from the blocks that shed light, water seen
     from above with its waves and caustics, PBR on blocks, and **Reflections** (Off, Screen space,
     Ray traced). See [Rendering](docs/rendering.md).
-- `/mcaddon packs` lists what loaded, with authors, licence and URL. `/mcaddon` needs operator
-  permission (level 2).
-- `/mcaddon entities` and `/mcaddon scripts` list what a pack asked for that Bedbug does not do:
-  first for all add-ons together, then for each add-on. On a server, run `/mcaddon scripts` there to
-  get the server's script report.
+- `/mcaddon` gives one line per add-on in chat, such as `Villager News 1.0.4: works, 2 notes`, with a
+  **[Details]** link that opens its Compatibility screen. It needs operator permission (level 2).
+- `/mcaddon packs full`, `/mcaddon entities full` and `/mcaddon scripts full` (or the same commands on
+  the server console) print the whole text: what loaded, and what each pack asked for that Bedbug
+  does not do.
 
 Bedrock commands run through `/bedrock`, for example `/bedrock camera @s set minecraft:free`. See
 [Commands](docs/commands.md).

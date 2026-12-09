@@ -66,7 +66,7 @@ public final class BedrockAssets {
             assets.each(pack, "attachables", root ->
                 assets.readDescribed(root, "minecraft:attachable", assets.attachables, MojangCopy.ATTACHABLE));
 
-            McAddon.LOGGER.info("{}: {} geometries, {} animations, {} animation controllers, "
+            McAddon.LOGGER.debug("{}: {} geometries, {} animations, {} animation controllers, "
                     + "{} render controllers, {} entities, {} attachables.",
                 pack.displayName(), assets.geometries.size(), assets.animations.size(),
                 assets.animationControllers.size(), assets.renderControllers.size(),

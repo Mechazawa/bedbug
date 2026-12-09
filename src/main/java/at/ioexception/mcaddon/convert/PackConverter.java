@@ -198,7 +198,7 @@ public final class PackConverter {
 
             out.seal();
             if (out.fresh()) {
-                McAddon.LOGGER.info("Converted {}: {} textures, {} sound events.",
+                McAddon.LOGGER.debug("Converted {}: {} textures, {} sound events.",
                     pack.displayName(), textures.written(), sounds.size());
             }
         } catch (IOException error) {
@@ -511,7 +511,7 @@ public final class PackConverter {
                 for (Map.Entry<String, JsonObject> file : byNamespace.entrySet()) {
                     out.asset(file.getKey(), "sounds.json", file.getValue());
                 }
-                if (repaired > 0) McAddon.LOGGER.info("Rewrote the page headers of {} Ogg files.", repaired);
+                if (repaired > 0) McAddon.LOGGER.debug("Rewrote the page headers of {} Ogg files.", repaired);
                 if (missing > 0) {
                     McAddon.LOGGER.warn("{} names {} sound files it does not ship; those play silent.",
                         pack.displayName(), missing);

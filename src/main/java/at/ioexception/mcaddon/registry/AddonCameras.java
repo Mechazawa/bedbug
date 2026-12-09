@@ -43,11 +43,11 @@ public final class AddonCameras {
             CameraPreset.written(pack).forEach(written::putIfAbsent);
         }
         written.keySet().forEach(identifier -> resolve(identifier, written, new HashSet<>()));
-        if (!PRESETS.isEmpty()) McAddon.LOGGER.info("Read {} camera presets from add-ons.", PRESETS.size());
+        if (!PRESETS.isEmpty()) McAddon.LOGGER.debug("Read {} camera presets from add-ons.", PRESETS.size());
 
         SPLINES.clear();
         packs.withRole(PackRole.BEHAVIOUR).forEach(AddonCameras::readSplines);
-        if (!SPLINES.isEmpty()) McAddon.LOGGER.info("Read {} camera splines from add-ons.", SPLINES.size());
+        if (!SPLINES.isEmpty()) McAddon.LOGGER.debug("Read {} camera splines from add-ons.", SPLINES.size());
     }
 
     /** The names `/camera play_spline` suggests. */

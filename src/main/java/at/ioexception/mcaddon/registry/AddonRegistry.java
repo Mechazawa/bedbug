@@ -1,5 +1,6 @@
 package at.ioexception.mcaddon.registry;
 
+import at.ioexception.mcaddon.McAddon;
 import at.ioexception.mcaddon.pack.BedrockPack;
 import at.ioexception.mcaddon.pack.PackSet;
 import at.ioexception.mcaddon.resource.AddonSet;
@@ -97,6 +98,10 @@ public final class AddonRegistry {
         }
         Set<EntityType<?>> types = new LinkedHashSet<>();
         Set<Item> items = new LinkedHashSet<>();
+        int entityTypes = BuiltInRegistries.ENTITY_TYPE.size();
+        int itemCount = BuiltInRegistries.ITEM.size();
+        int blockCount = BuiltInRegistries.BLOCK.size();
+        int soundEvents = BuiltInRegistries.SOUND_EVENT.size();
         RegistryEdits.adding(() -> {
             AddonSounds.register(set.converted());
             types.addAll(AddonEntities.register(set));
@@ -107,6 +112,12 @@ public final class AddonRegistry {
             items.addAll(AddonItems.register(set, types));
             AddonParticles.register(set.converted());
         });
+        int[] added = {BuiltInRegistries.ENTITY_TYPE.size() - entityTypes, BuiltInRegistries.ITEM.size() - itemCount,
+            BuiltInRegistries.BLOCK.size() - blockCount, BuiltInRegistries.SOUND_EVENT.size() - soundEvents};
+        if (java.util.Arrays.stream(added).anyMatch(count -> count > 0)) {
+            McAddon.LOGGER.info("Registered from add-ons: {} entity types, {} items, {} blocks, {} sound events.",
+                added[0], added[1], added[2], added[3]);
+        }
         items.stream().map(BuiltInRegistries.ITEM::getKey).forEach(ITEMS::add);
         return items;
     }

@@ -204,7 +204,7 @@ public final class AddonSounds {
                 registered++;
             }
         }
-        if (registered > 0) McAddon.LOGGER.info("Registered {} sound events from add-ons.", registered);
+        McAddon.LOGGER.debug("Registered {} sound events from add-ons.", registered);
     }
 
     /**

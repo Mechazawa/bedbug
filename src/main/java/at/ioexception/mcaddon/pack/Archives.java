@@ -91,7 +91,7 @@ public final class Archives {
         }
 
         Files.writeString(marker, archive.getFileName().toString());
-        McAddon.LOGGER.info("Unpacked {} ({} files).", archive.getFileName(), files);
+        McAddon.LOGGER.debug("Unpacked {} ({} files).", archive.getFileName(), files);
         return target;
     }
 

@@ -28,6 +28,9 @@ public final class ScriptCoverage implements CommandReport {
     private static final Pattern PACK_FOLDER = Pattern.compile(
         "/([0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12})/", Pattern.CASE_INSENSITIVE);
 
+    /** What a report says of scripts that asked for nothing missing. */
+    public static final String ALL_IMPLEMENTED = "Everything the packs asked for was implemented.";
+
     private final List<BedrockPack> packs;
     private final Map<BedrockPack, Tally> byPack = new LinkedHashMap<>();
     private final Tally shared = new Tally();
@@ -43,6 +46,23 @@ public final class ScriptCoverage implements CommandReport {
 
     public synchronized void missingSound(String sound) {
         caller().missingSounds.merge(sound, 1, Integer::sum);
+    }
+
+    /** The pack's script did not start, for this reason. Nothing of it runs. */
+    public synchronized void didNotStart(BedrockPack pack, String reason) {
+        byPack.computeIfAbsent(pack, any -> new Tally()).startFailure = reason;
+    }
+
+    /**
+     * A script error that stopped one call into the scripts. `where` is the error's stack, whose
+     * innermost frame under a pack's folder names the pack, or the running script's stack when it
+     * names none.
+     */
+    public synchronized void failed(String message, String where) {
+        BedrockPack named = packs.size() == 1 ? packs.get(0) : packIn(where);
+        Tally tally = named != null ? byPack.computeIfAbsent(named, any -> new Tally()) : caller();
+        tally.errors++;
+        tally.lastError = message;
     }
 
     @Override
@@ -83,13 +103,35 @@ public final class ScriptCoverage implements CommandReport {
         return tally == null ? List.of() : tally.lines();
     }
 
+    /** What this pack's script asked for and did not get, and whether it started and ran cleanly. */
+    public synchronized Notes notes(BedrockPack pack) {
+        Tally tally = byPack.getOrDefault(pack, new Tally());
+        return new Notes(List.copyOf(tally.unsupported.keySet()), List.copyOf(tally.missingSounds.keySet()),
+            java.util.stream.Stream.concat(tally.untranslatable.keySet().stream(),
+                tally.failedCommands.keySet().stream().map(command -> "command " + command + " that did not parse"))
+                .toList(),
+            tally.startFailure, tally.errors, tally.lastError);
+    }
+
+    /**
+     * One pack's script, as the compatibility report reads it.
+     *
+     * @param members       script members it used that this mod does not implement
+     * @param missingSounds sounds it played that are not registered
+     * @param commands      command parts it ran that could not be translated or did not parse
+     * @param startFailure  why it did not start, or null when it started
+     */
+    public record Notes(List<String> members, List<String> missingSounds, List<String> commands,
+        String startFailure, int errors, String lastError) {
+    }
+
     /** What no pack's script can be held to, which may have come from any of them. */
     public synchronized List<String> unattributed() {
         return shared.isEmpty() ? List.of() : shared.lines();
     }
 
     void logReport() {
-        report().forEach(McAddon.LOGGER::info);
+        report().forEach(McAddon.LOGGER::debug);
     }
 
     private Tally caller() {
@@ -99,12 +141,16 @@ public final class ScriptCoverage implements CommandReport {
 
     /** The pack the innermost script frame belongs to, or null outside a script or past every pack's frame. */
     private BedrockPack calling() {
-        String stack;
         try {
-            stack = Context.getCurrent().eval("js", "new Error().stack").asString();
+            return packIn(Context.getCurrent().eval("js", "new Error().stack").asString());
         } catch (IllegalStateException | PolyglotException outside) {
             return null;
         }
+    }
+
+    /** The pack whose folder the first path of this stack lies under, or null. */
+    private BedrockPack packIn(String stack) {
+        if (stack == null) return null;
         Matcher found = PACK_FOLDER.matcher(stack);
         if (!found.find()) return null;
 
@@ -122,9 +168,13 @@ public final class ScriptCoverage implements CommandReport {
         private final Map<String, Integer> missingSounds = new LinkedHashMap<>();
         private final Map<String, String> failedCommands = new LinkedHashMap<>();
         private final Map<String, String> refusedCommands = new LinkedHashMap<>();
+        private String startFailure;
+        private int errors;
+        private String lastError;
 
         boolean isEmpty() {
-            return unsupported.isEmpty() && untranslatable.isEmpty() && missingSounds.isEmpty()
+            return startFailure == null && errors == 0 && unsupported.isEmpty() && untranslatable.isEmpty()
+                && missingSounds.isEmpty()
                 && failedCommands.isEmpty() && refusedCommands.isEmpty();
         }
 
@@ -134,6 +184,9 @@ public final class ScriptCoverage implements CommandReport {
             other.missingSounds.forEach((name, uses) -> missingSounds.merge(name, uses, Integer::sum));
             other.failedCommands.forEach(failedCommands::putIfAbsent);
             other.refusedCommands.forEach(refusedCommands::putIfAbsent);
+            errors += other.errors;
+            if (other.lastError != null) lastError = other.lastError;
+            if (other.startFailure != null) startFailure = other.startFailure;
         }
 
         List<String> lines() {
@@ -154,7 +207,12 @@ public final class ScriptCoverage implements CommandReport {
                 lines.add("Commands the packs ran that did not parse:");
                 failedCommands.forEach((command, reason) -> lines.add("    " + command + ": " + reason));
             }
-            if (lines.isEmpty()) lines.add("Everything the packs asked for was implemented.");
+            if (lines.isEmpty()) lines.add(ALL_IMPLEMENTED);
+            if (errors > 0) {
+                lines.add(0, "The script stopped " + (errors == 1 ? "once" : errors + " times")
+                    + " with an error. The last: " + lastError);
+            }
+            if (startFailure != null) lines.add(0, "The script did not start: " + startFailure);
 
             // Listed after the verdict rather than among the gaps: a command the game read and then
             // declined is the game answering, and counting it would make a pack that asks about an

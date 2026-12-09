@@ -46,7 +46,7 @@ public final class AddonSpawns {
                 if (add(rule, namespace)) added++;
             }
         }
-        if (added > 0) McAddon.LOGGER.info("Added {} natural spawns from add-ons.", added);
+        if (added > 0) McAddon.LOGGER.debug("Added {} natural spawns from add-ons.", added);
     }
 
     private static boolean add(SpawnRuleDefinition rule, String namespace) {

@@ -63,7 +63,8 @@ public final class McAddon implements ModInitializer {
         at.ioexception.mcaddon.block.BorderBlock.register();
 
         packs = PackDiscovery.scan();
-        packs.report().forEach(LOGGER::info);
+        packs.report().forEach(LOGGER::debug);
+        packs.problems().forEach(problem -> LOGGER.warn("Not loaded: {}", problem));
 
         ActiveAddons.onActivate(at.ioexception.mcaddon.server.EntityPropertySync::follow);
         ActiveAddons.install(AddonPacks.convert(packs));
@@ -78,7 +79,11 @@ public final class McAddon implements ModInitializer {
         AddonPacks.reportFunctionLines();
         // Logged after the spawn rules are read and the function lines translated, because what
         // either drops belongs in the same register as the components an entity declares.
-        at.ioexception.mcaddon.server.ServerHooks.entitiesReport().forEach(LOGGER::info);
+        at.ioexception.mcaddon.server.ServerHooks.entitiesReport().forEach(LOGGER::debug);
+        ActiveAddons.loaded().stream()
+            .map(at.ioexception.mcaddon.report.Compatibility::of)
+            .map(at.ioexception.mcaddon.report.Compatibility::logLine)
+            .forEach(LOGGER::info);
         AddonCreativeTab.register();
         Channels.register();
         at.ioexception.mcaddon.network.SyncChannels.register();

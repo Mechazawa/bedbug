@@ -198,7 +198,7 @@ public final class AddonEntities {
             DECLARED.addAll(definition.components().keySet());
             definition.componentGroups().values().forEach(group -> DECLARED.addAll(group.keySet()));
         }
-        if (!types.isEmpty()) McAddon.LOGGER.info("Registered {} entity types from add-ons.", types.size());
+        if (!types.isEmpty()) McAddon.LOGGER.debug("Registered {} entity types from add-ons.", types.size());
         return types;
     }
 

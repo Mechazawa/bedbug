@@ -13,6 +13,7 @@
     ],
     "fabric-gametest": [
       "at.ioexception.mcaddon.gametest.AddonGameTests",
+      "at.ioexception.mcaddon.gametest.CompatibilityGameTests",
       "at.ioexception.mcaddon.gametest.SurfaceGameTests",
       "at.ioexception.mcaddon.gametest.PackGameTests",
       "at.ioexception.mcaddon.gametest.BehaviourGameTests",
@@ -80,6 +81,7 @@
       "at.ioexception.mcaddon.clientgametest.DrawnSizeClientGameTest",
       "at.ioexception.mcaddon.clientgametest.FormClientGameTest",
       "at.ioexception.mcaddon.clientgametest.PackSettingsClientGameTest",
+      "at.ioexception.mcaddon.clientgametest.CompatibilityClientGameTest",
       "at.ioexception.mcaddon.clientgametest.JsonUiClientGameTest",
       "at.ioexception.mcaddon.clientgametest.PackHudPiecesClientGameTest",
       "at.ioexception.mcaddon.clientgametest.GroupGoalClientGameTest",

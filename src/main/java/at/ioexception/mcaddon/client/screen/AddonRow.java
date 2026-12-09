@@ -4,6 +4,8 @@ import at.ioexception.mcaddon.pack.BedrockPack;
 import at.ioexception.mcaddon.pack.PackManifest;
 import at.ioexception.mcaddon.pack.PackRole;
 import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.report.Compatibility;
+import at.ioexception.mcaddon.report.Verdict;
 import net.minecraft.client.gui.Font;
 import net.minecraft.client.gui.GuiGraphicsExtractor;
 import net.minecraft.client.gui.components.AbstractWidget;
@@ -20,9 +22,9 @@ import java.util.Locale;
 /**
  * One add-on as a row of the add-on list: its icon, its name and version over one line of its
  * description, whether it is on, and room on the right for the buttons the screen puts over it: an
- * On/Off switch where the add-on can be switched, then settings and report. A warning about turning
- * it off goes under the name. A click on the row opens it to the full descriptions, the authors and
- * both packs, and another closes it.
+ * On/Off switch where the add-on can be switched, then settings and report. Under the name go why the
+ * add-on works only in part, in red, and a warning about turning it off. A click on the row opens it
+ * to the full descriptions, the authors and both packs, and another closes it.
  */
 public final class AddonRow extends AbstractWidget {
     static final int HEADER = 40;
@@ -47,6 +49,8 @@ public final class AddonRow extends AbstractWidget {
     private final boolean expanded;
     private final boolean switchable;
     private final String warning;
+    private final String trouble;
+    private final int troubleColour;
     private final List<String> warnings;
     private final Runnable toggle;
     private final String title;
@@ -75,10 +79,14 @@ public final class AddonRow extends AbstractWidget {
         this.summary = addon.descriptions().stream().findFirst()
             .map(description -> shortened(description.split("\\r?\\n", 2)[0], textRight - textLeft()))
             .orElse("");
+        Verdict verdict = Compatibility.of(addon.converted()).verdict();
+        boolean troubled = verdict.level() == Verdict.Level.MOSTLY || verdict.level() == Verdict.Level.BROKEN;
+        this.trouble = troubled ? shortened(verdict.sentence(), width - textLeft() - PAD) : "";
+        this.troubleColour = verdict.level().colour();
         this.warnings = warning.isEmpty() ? List.of() : ColumnScreen.wrap(font, warning, width - textLeft() - PAD);
         this.details = expanded ? details(addon, width - textLeft() - PAD) : List.of();
         setMessage(Component.literal(title));
-        int lines = warnings.size() + details.size();
+        int lines = (trouble.isEmpty() ? 0 : 1) + warnings.size() + details.size();
         setHeight(HEADER + (lines == 0 ? 0 : lines * LINE + PAD));
     }
 
@@ -99,6 +107,11 @@ public final class AddonRow extends AbstractWidget {
     /** `On` or `Off`. */
     public String state() {
         return state;
+    }
+
+    /** Why the add-on works only in part or not at all, shown in red under the name, or empty. */
+    public String trouble() {
+        return trouble;
     }
 
     /** What turning the add-on off may cost, or empty. */
@@ -193,11 +206,14 @@ public final class AddonRow extends AbstractWidget {
             if (!switchable) {
                 painter.text(state, left + textRight + PAD, top + (HEADER - font.lineHeight) / 2, on ? ON : QUIET);
             }
+            int troubleLines = trouble.isEmpty() ? 0 : 1;
+            if (!trouble.isEmpty()) painter.text(trouble, left + textLeft(), top + HEADER, troubleColour);
             for (int i = 0; i < warnings.size(); i++) {
-                painter.text(warnings.get(i), left + textLeft(), top + HEADER + i * LINE, WARNING);
+                painter.text(warnings.get(i), left + textLeft(), top + HEADER + (troubleLines + i) * LINE, WARNING);
             }
             for (int i = 0; i < details.size(); i++) {
-                painter.text(details.get(i), left + textLeft(), top + HEADER + (warnings.size() + i) * LINE, QUIET);
+                painter.text(details.get(i), left + textLeft(),
+                    top + HEADER + (troubleLines + warnings.size() + i) * LINE, QUIET);
             }
         });
     }

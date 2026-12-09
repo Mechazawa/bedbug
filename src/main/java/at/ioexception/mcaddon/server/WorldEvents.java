@@ -678,16 +678,24 @@ public final class WorldEvents {
      * Healing, which a pack may refuse before it lands.
      *
      * Java says how much and to whom, and nothing about why, so every heal carries Bedrock's plain
-     * cause. Naming regeneration or a potion here would be a guess.
+     * cause. Naming regeneration or a potion here would be a guess. A mob a chunk generator makes on
+     * a thread of its own is healed there, before it is in the world, and raises nothing.
      */
     public static boolean healRefused(net.minecraft.world.entity.LivingEntity entity, float amount) {
-        ScriptHost scripts = ServerHooks.scripts();
+        ScriptHost scripts = onServerThread(entity);
         return scripts != null && scripts.raiseCancellable("entityHeal", heal(entity, amount));
     }
 
     public static void healed(net.minecraft.world.entity.LivingEntity entity, float amount) {
-        ScriptHost scripts = ServerHooks.scripts();
+        ScriptHost scripts = onServerThread(entity);
         if (scripts != null) scripts.raiseWorldEvent("entityHeal", heal(entity, amount));
+    }
+
+    /** The scripts, when this entity's server is running this thread, else null. */
+    private static ScriptHost onServerThread(net.minecraft.world.entity.LivingEntity entity) {
+        ScriptHost scripts = ServerHooks.scripts();
+        net.minecraft.server.MinecraftServer server = entity.level().getServer();
+        return scripts != null && server != null && server.isSameThread() ? scripts : null;
     }
 
     private static Map<String, Object> heal(net.minecraft.world.entity.LivingEntity entity, float amount) {

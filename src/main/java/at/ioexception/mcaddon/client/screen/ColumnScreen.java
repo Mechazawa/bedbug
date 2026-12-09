@@ -69,9 +69,14 @@ abstract class ColumnScreen extends Screen {
      * line, so the breaks a pack wrote are taken here and a line too wide is broken at a space.
      */
     void text(String text) {
+        text(text, 0xFFFFFFFF);
+    }
+
+    /** Text as {@link #text(String)} puts it, in a colour given as ARGB. */
+    void text(String text, int colour) {
         wrap(font, text, WIDTH - TEXT_PADDING).forEach(line -> {
             addRenderableWidget(column.add(new StringWidget(left(), 0, WIDTH, LINE_HEIGHT,
-                Component.literal(line), font), row));
+                Component.literal(line).withColor(colour & 0xFFFFFF), font), row));
             row += LINE_HEIGHT;
         });
     }

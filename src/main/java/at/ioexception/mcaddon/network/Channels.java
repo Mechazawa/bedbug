@@ -256,6 +256,15 @@ public final class Channels {
         *///?}
     }
 
+    /** Whether this player's client reads an instruction, which one without this mod does not. */
+    public static boolean canInstruct(ServerPlayer player) {
+        //? if >=1.21 {
+        return ServerPlayNetworking.canSend(player, Instruction.TYPE);
+        //?} else {
+        /*return ServerPlayNetworking.canSend(player, INSTRUCTION);
+        *///?}
+    }
+
     /** Hands every instruction to the handler on the client's own thread, by its kind and its body. */
     public static void receiveInstructions(BiConsumer<String, String> handler) {
         //? if >=1.21 {
