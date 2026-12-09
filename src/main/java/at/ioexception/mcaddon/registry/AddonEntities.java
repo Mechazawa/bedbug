@@ -615,6 +615,15 @@ public final class AddonEntities {
         "minecraft:player.level", "minecraft:player.experience", "minecraft:exhaustion_values");
 
     /**
+     * Entity components read on purpose that the material Mojang publishes today does not carry.
+     *
+     * `minecraft:behavior.follow_target_captain` is the raider's walk behind its captain, which
+     * Mojang's raiders wrote before `minecraft:behavior.follow_target_leader` replaced it.
+     * `tools/census/components.py` reads this declaration, as it reads the items' `LEGACY`.
+     */
+    private static final Set<String> LEGACY = Set.of("minecraft:behavior.follow_target_captain");
+
+    /**
      * Every trade table an entity names, read while the pack it came from is still in hand.
      *
      * Bedrock has two components for this and they differ only in whether the trades cost emeralds,

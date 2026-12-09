@@ -312,11 +312,12 @@ def surfaces(samples):
     def split(names, goals):
         return {n for n in names if n.startswith(GOAL_PREFIXES) == goals}
 
+    entity_legacy = literal_set(JAVA / "registry/AddonEntities.java", "LEGACY = Set.of")
     found = [
         Surface("entity components", split(entity_published, False), split(mod_entity, False),
-                entity_source),
+                entity_source, split(entity_legacy, False)),
         Surface("entity ai goals", split(entity_published, True), split(mod_entity, True),
-                entity_source),
+                entity_source, split(entity_legacy, True)),
     ]
     if not metadata.is_dir():
         return found
