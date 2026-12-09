@@ -6,6 +6,7 @@
 #include "/lib/shadow.glsl"
 #include "/lib/state.glsl"
 #include "/lib/voxels.glsl"
+#include "/lib/light_cells.glsl"
 
 uniform sampler2D gtexture;
 uniform mat4 shadowModelViewInverse;
@@ -14,12 +15,36 @@ uniform int renderStage;
 
 in vec4 at_midBlock;
 in vec2 mc_midTexCoord;
+in vec4 mc_Entity;
 
 out vec2 uv;
 out vec4 tint;
 
 #ifdef IRIS_FEATURE_CUSTOM_IMAGES
 layout(rgba8) uniform writeonly image3D voxels;
+layout(r32ui) uniform uimage3D lightCells;
+layout(r32ui) uniform uimage3D lightSeen;
+
+// Files the light of `block` under every cell its sphere reaches.
+void fileLight(ivec3 block, int emission) {
+    int colour = int(mc_Entity.x + 0.5) - 10100;
+    uint entry = packLight(block, emission, colour >= 1 && colour <= 6 ? colour : 0);
+    vec3 centre = vec3(block) + 0.5;
+    ivec3 first = max(ivec3(floor(centre - float(emission))) / LIGHT_CELL, ivec3(0));
+    ivec3 last = min(ivec3(floor(centre + float(emission))) / LIGHT_CELL, LIGHT_CELLS - 1);
+    for (int z = first.z; z <= last.z; z++) {
+        for (int y = first.y; y <= last.y; y++) {
+            for (int x = first.x; x <= last.x; x++) {
+                ivec3 cell = ivec3(x, y, z);
+                vec3 corner = vec3(cell * LIGHT_CELL);
+                vec3 nearest = clamp(centre, corner, corner + float(LIGHT_CELL));
+                if (dot(nearest - centre, nearest - centre) >= float(emission * emission)) continue;
+                uint slot = imageAtomicAdd(lightCells, lightSlot(cell, 0), 1u);
+                if (slot < uint(LIGHTS_PER_CELL)) imageStore(lightCells, lightSlot(cell, int(slot) + 1), uvec4(entry));
+            }
+        }
+    }
+}
 #endif
 
 void main() {
@@ -31,13 +56,20 @@ void main() {
 #ifdef IRIS_FEATURE_CUSTOM_IMAGES
     bool terrain = renderStage == MC_RENDER_STAGE_TERRAIN_SOLID || renderStage == MC_RENDER_STAGE_TERRAIN_CUTOUT
         || renderStage == MC_RENDER_STAGE_TERRAIN_CUTOUT_MIPPED;
-    if (terrain && reflections() == REFLECTIONS_RAY_TRACED) {
+    bool voxel = reflections() == REFLECTIONS_RAY_TRACED;
+    // Iris hands the block's light emission over in at_midBlock.w.
+    int emission = partOn(PART_POINT_LIGHTS) ? int(at_midBlock.w + 0.5) : 0;
+    if (terrain && (voxel || emission > 0)) {
         vec3 player = (shadowModelViewInverse * (gl_ModelViewMatrix * gl_Vertex)).xyz;
         ivec3 block = ivec3(floor(cameraPosition + player + at_midBlock.xyz / 64.0)) - voxelOrigin(cameraPosition);
         if (all(greaterThanEqual(block, ivec3(0))) && all(lessThan(block, VOXEL_GRID))) {
-            vec3 colour = textureLod(gtexture, mc_midTexCoord, 4.0).rgb * gl_Color.rgb;
-            float sky = clamp(((gl_TextureMatrix[1] * gl_MultiTexCoord1).y * 16.0 - 0.5) / 15.0, 0.0, 1.0);
-            imageStore(voxels, block, vec4(colour, 0.5 + 0.5 * sky));
+            if (voxel) {
+                vec3 colour = textureLod(gtexture, mc_midTexCoord, 4.0).rgb * gl_Color.rgb;
+                float sky = clamp(((gl_TextureMatrix[1] * gl_MultiTexCoord1).y * 16.0 - 0.5) / 15.0, 0.0, 1.0);
+                imageStore(voxels, block, vec4(colour, 0.5 + 0.5 * sky));
+            }
+            // Every vertex of the block gets here; the first to mark it files its light.
+            if (emission > 0 && imageAtomicExchange(lightSeen, block, 1u) == 0u) fileLight(block, emission);
         }
     }
 #endif

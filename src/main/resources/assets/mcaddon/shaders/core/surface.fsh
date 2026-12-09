@@ -17,6 +17,7 @@ in vec3 surfacePosition;
 in vec3 surfaceNormal;
 in vec3 skyLight;
 in vec3 blockLight;
+in vec3 noLight;
 
 out vec4 fragColor;
 
@@ -33,9 +34,11 @@ void main() {
     // SurfaceShading hands the direction of the light over in the first column of the texture matrix,
     // and the emissive desaturation in its fourth component.
     vec3 light = normalize(TextureMat[0].xyz);
+    // The block light stands in for the lights near the entity, so the light Java's map holds where no
+    // light reaches, which a lighting file's ambient colour sets, is taken out of it.
+    vec3 block = max(surface_linear(blockLight) - surface_linear(noLight), 0.0);
     vec3 lit = surface_light(surface_linear(color.rgb), normal, normalize(-surfacePosition), light,
-        texture(MerSampler, texCoord0).rgb, surface_linear(skyLight), surface_linear(blockLight), 1.0,
-        TextureMat[0].w);
+        texture(MerSampler, texCoord0).rgb, surface_linear(skyLight), block, 1.0, TextureMat[0].w);
     color.rgb = surface_encoded(lit);
 
     fragColor = apply_fog(color, sphericalVertexDistance, cylindricalVertexDistance, FogEnvironmentalStart, FogEnvironmentalEnd, FogRenderDistanceStart, FogRenderDistanceEnd, FogColor);

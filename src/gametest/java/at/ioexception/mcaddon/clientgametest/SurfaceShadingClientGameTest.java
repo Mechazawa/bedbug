@@ -27,7 +27,9 @@ import java.util.concurrent.atomic.AtomicReference;
  * player's eye height in front of them at noon. With the option off, Java's entity lighting lights
  * both halves of the side facing the player alike. With it on, the pass binds the set's two maps,
  * the flat half takes only the ambient share of the sky light, and the tilted half takes the sun as
- * well, by exactly as much more as {@link SurfaceLight} works out for the two normals.
+ * well, by exactly as much more as {@link SurfaceLight} works out for the two normals. The ambient
+ * share is Bedrock's: its sky's ambient light weighs 0.25 against a sun of one, so a face no sun
+ * reaches keeps 0.2 of the light of a face turned to it.
  */
 public final class SurfaceShadingClientGameTest implements FabricClientGameTest {
     /** How far above and below the middle of the frame the two halves are read, as a share of its height. */
@@ -35,6 +37,8 @@ public final class SurfaceShadingClientGameTest implements FabricClientGameTest 
     /** The share the ratio of the two halves may miss by: eight bit channels, a filtered lightmap. */
     private static final double RATIO_TOLERANCE = 0.12;
     private static final float GREY = 128 / 255f;
+    /** `sky_light_indirect_contribution_multiplier` in Bedrock's `deferred_renderer.json`, over a sun of one. */
+    private static final double BEDROCK_AMBIENT_SHARE = 0.25 / (1 + 0.25);
 
     @Override
     public void runTest(ClientGameTestContext context) {
@@ -83,9 +87,15 @@ public final class SurfaceShadingClientGameTest implements FabricClientGameTest 
             Assert.near(on[1] / on[0] / wanted, 1, RATIO_TOLERANCE,
                 "the bottom half of tp:burnish over its top half with physically based shading on, over the "
                     + wanted + " SurfaceLight works out (top " + on[0] + ", bottom " + on[1] + ")");
+            // The ambient light reaches the grey diffusely and by a dielectric's reflectance of 0.04 head on.
+            double ambientShare = on[0] / (SurfaceLight.linear(GREY) + 0.04);
+            Assert.near(ambientShare / BEDROCK_AMBIENT_SHARE, 1, RATIO_TOLERANCE, "the flat half of tp:burnish,"
+                + " which no sun reaches at noon, takes " + ambientShare + " of the light at full sky, over Bedrock's "
+                + BEDROCK_AMBIENT_SHARE);
             Assert.that(on[0] < off[0], "the flat half of tp:burnish takes only the ambient light with physically"
                 + " based shading on, and it is " + on[0] + " where Java's lighting gives " + off[0] + ".");
 
+            unlit(context, world, burnish, texture);
             glint(context, world, eye, light, sunAngle);
 
             context.runOnClient(client -> VibrantVisuals.PBR.option.set(false));
@@ -94,6 +104,30 @@ public final class SurfaceShadingClientGameTest implements FabricClientGameTest 
                 "with physically based shading off again tp:burnish is still drawn through the surface pipeline.");
             context.runOnClient(client -> Platform.hideHud(client, false));
         }
+    }
+
+    /**
+     * A closed box of black concrete takes every light away from `tp:burnish`. What Java's light map
+     * holds there is the floor a lighting file's ambient colour sets, which Bedrock's ambient light of
+     * a few hundredths of a lux does not reach, so with physically based shading on the burnish is no
+     * brighter than Java draws it.
+     */
+    private static void unlit(ClientGameTestContext context, TestSingleplayerContext world, AddonEntity burnish,
+        Identifier texture) {
+        String box = "fill -3 " + Stage.FLOOR + " -3 3 " + (Stage.FLOOR + 5) + " 5 ";
+        world.getServer().runCommand(box + "minecraft:black_concrete hollow");
+        context.waitTicks(10);
+        double[] on = halves(context, world);
+        context.runOnClient(client -> VibrantVisuals.PBR.option.set(false));
+        Frames.waitFor(context, burnish,
+            frame -> frame.geometry().get(0).renderType() == Platform.renderType(texture, false, false, false),
+            "with physically based shading off tp:burnish is still drawn through the surface pipeline.");
+        double[] off = halves(context, world);
+        context.runOnClient(client -> VibrantVisuals.PBR.option.set(true));
+        world.getServer().runCommand(box + "minecraft:air");
+        world.getServer().runCommand("fill -3 " + Stage.FLOOR + " -3 3 " + Stage.FLOOR + " 5 minecraft:stone");
+        Assert.that(on[0] <= off[0], "in a box no light reaches the flat half of tp:burnish is " + on[0]
+            + " with physically based shading on, against " + off[0] + " in Java's lighting.");
     }
 
     /**

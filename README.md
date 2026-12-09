@@ -65,7 +65,8 @@ administration.
     view under water from its `water/` files (with Fabulous graphics, also the floor under a water
     surface), and **PBR** lights add-on entities by their normal, roughness, metalness and emissive
     maps without a shader pack. With [Iris](https://modrinth.com/mod/iris), Bedbug installs the
-    **Bedbug Vibrant** shader pack, which also draws **Sun Shadows** with light shafts, water seen
+    **Bedbug Vibrant** shader pack, which also draws **Sun Shadows** with light shafts, **Point
+    Lights** from the blocks that shed light, water seen
     from above with its waves and caustics, PBR on blocks, and **Reflections** (Off, Screen space,
     Ray traced). See [Rendering](docs/rendering.md).
 - `/mcaddon packs` lists what loaded, with authors, licence and URL. `/mcaddon` needs operator

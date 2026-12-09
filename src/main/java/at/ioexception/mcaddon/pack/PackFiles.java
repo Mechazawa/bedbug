@@ -46,7 +46,7 @@ public final class PackFiles {
     private static final Set<String> RESOURCE_READ = Set.of(
         "manifest.json", "pack_icon.png", "animations", "animation_controllers", "atmospherics",
         "attachables", "biomes", "biomes_client.json", "blocks.json", "color_grading", "entity", "fogs", "font",
-        "lighting", "materials", "models", "particles", "render_controllers", "sounds",
+        "lighting", "materials", "models", "particles", "render_controllers", "shadows", "sounds",
         "sounds.json", "subpacks", "texts", "textures", "ui", "water",
         "sounds/music_definitions.json", "sounds/sound_definitions.json",
         "textures/flipbook_textures.json", "textures/item_texture.json",

@@ -17,7 +17,9 @@ public enum VibrantVisuals {
     WATER("water", "water", UnderwaterLight::relight),
     PBR("pbr", "pbr"),
     /** Drawn only by the Bedbug Vibrant shader pack, as Java's renderer has no shadow map. */
-    SUN_SHADOWS("sunShadows", "sun_shadows");
+    SUN_SHADOWS("sunShadows", "sun_shadows"),
+    /** Drawn only by the Bedbug Vibrant shader pack, which finds the blocks shedding light in its shadow pass. */
+    POINT_LIGHTS("pointLights", "point_lights");
 
     public final String optionName;
     /** The path of the option's identifier on Sodium's page. */

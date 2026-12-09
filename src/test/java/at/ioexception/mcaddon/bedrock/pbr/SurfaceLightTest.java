@@ -10,7 +10,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
  *
  * Every case but the last looks straight at a surface under a full sky and no block light. There the
  * GGX distribution of a fully rough surface is `1 / pi`, Smith's shadowing is `(1 / 1.0001)^2`, so
- * the specular term is `F * 0.99980003 / 4.0001 = F * 0.24994376`, and the ambient light is 0.4.
+ * the specular term is `F * 0.99980003 / 4.0001 = F * 0.24994376`, and the ambient light is 0.2.
  */
 class SurfaceLightTest {
     private static final float DELTA = 1e-5f;
@@ -18,24 +18,24 @@ class SurfaceLightTest {
     private static final Vector3f FULL_SKY = new Vector3f(1);
     private static final Vector3f NO_BLOCK_LIGHT = new Vector3f(0);
 
-    /** Grey at half, lit head on: 0.6 x (0.96 x 0.5 + 0.04 x 0.24994376), plus 0.4 x 0.5 + 0.04 x 0.4. */
+    /** Grey at half, lit head on: 0.8 x (0.96 x 0.5 + 0.04 x 0.24994376), plus 0.2 x 0.5 + 0.04 x 0.2. */
     @Test
     void litHeadOnARoughDielectricTakesTheSunAndTheAmbientLight() {
-        assertGrey(0.50999865f, SurfaceLight.shade(new Vector3f(0.5f), OUT, OUT, OUT, 0, 0, 1,
+        assertGrey(0.4999982f, SurfaceLight.shade(new Vector3f(0.5f), OUT, OUT, OUT, 0, 0, 1,
             FULL_SKY, NO_BLOCK_LIGHT, 0));
     }
 
-    /** Lit edge on, the sun adds nothing, and 0.4 x 0.5 + 0.04 x 0.4 is left. */
+    /** Lit edge on, the sun adds nothing, and 0.2 x 0.5 + 0.04 x 0.2 is left. */
     @Test
     void litEdgeOnASurfaceTakesOnlyTheAmbientLight() {
-        assertGrey(0.216f, SurfaceLight.shade(new Vector3f(0.5f), OUT, OUT, new Vector3f(1, 0, 0), 0, 0, 1,
+        assertGrey(0.108f, SurfaceLight.shade(new Vector3f(0.5f), OUT, OUT, new Vector3f(1, 0, 0), 0, 0, 1,
             FULL_SKY, NO_BLOCK_LIGHT, 0));
     }
 
     /** A glowing texel adds its whole albedo times the emissive channel. */
     @Test
     void anEmissiveTexelAddsItsAlbedo() {
-        assertGrey(0.50999865f + 0.5f, SurfaceLight.shade(new Vector3f(0.5f), OUT, OUT, OUT, 0, 1, 1,
+        assertGrey(0.4999982f + 0.5f, SurfaceLight.shade(new Vector3f(0.5f), OUT, OUT, OUT, 0, 1, 1,
             FULL_SKY, NO_BLOCK_LIGHT, 0));
     }
 
@@ -65,26 +65,41 @@ class SurfaceLightTest {
     }
 
     /**
-     * A metal has no diffuse term and reflects in its own colour: 0.6 x 0.24994376 of the sun and all
-     * of the 0.4 of ambient light, 0.54996625 of the albedo in all.
+     * A metal has no diffuse term and reflects in its own colour: 0.8 x 0.24994376 of the sun and all
+     * of the 0.2 of ambient light, 0.39995501 of the albedo in all.
      */
     @Test
     void aMetalReflectsInItsOwnColour() {
         Vector3f lit = SurfaceLight.shade(new Vector3f(1, 0.5f, 0), OUT, OUT, OUT, 1, 0, 1,
             FULL_SKY, NO_BLOCK_LIGHT, 0);
-        assertEquals(0.54996625f, lit.x, DELTA);
-        assertEquals(0.27498313f, lit.y, DELTA);
+        assertEquals(0.39995501f, lit.x, DELTA);
+        assertEquals(0.19997750f, lit.y, DELTA);
         assertEquals(0, lit.z, DELTA);
     }
 
     /**
-     * Block light brighter than the ambient share of the sky stands in for it: the sun is 0.6 x 0.5,
-     * the ambient light 0.5, so 0.3 x 0.48999775 + 0.5 x 0.5 + 0.04 x 0.5.
+     * Block light brighter than the ambient share of the sky stands in for it: the sun is 0.8 x 0.5,
+     * the ambient light 0.5, so 0.4 x 0.48999775 + 0.5 x 0.5 + 0.04 x 0.5.
      */
     @Test
     void blockLightBrighterThanTheSkysShareIsTheAmbientLight() {
-        assertGrey(0.41699933f, SurfaceLight.shade(new Vector3f(0.5f), OUT, OUT, OUT, 0, 0, 1,
+        assertGrey(0.4659991f, SurfaceLight.shade(new Vector3f(0.5f), OUT, OUT, OUT, 0, 0, 1,
             new Vector3f(0.5f), new Vector3f(0.5f), 0));
+    }
+
+    /**
+     * A torch, emission 14, sheds 1262.665 lumens, 100.47970 candela. One block from its middle that
+     * is 100.47970 lux times the window `(1 - (1 / 196.0001)^2)^2 = 0.99994794`, which over the
+     * 100 lux of the sun the 0.8 of Java's sky light stands for is 0.80379567. Four blocks off the
+     * window is `(1 - (16 / 196.0001)^2)^2 = 0.98671664` and the light a sixteenth of that over 1:
+     * 0.04957249. At its radius it gives nothing.
+     */
+    @Test
+    void aPointLightFallsOffByTheInverseSquareToNothingAtItsRadius() {
+        assertEquals(0.80379567f, SurfaceLight.pointLight(14, 1), DELTA);
+        assertEquals(0.04957249f, SurfaceLight.pointLight(14, 4), DELTA);
+        assertEquals(0, SurfaceLight.pointLight(14, 14), DELTA);
+        assertEquals(0, SurfaceLight.pointLight(0, 1), DELTA);
     }
 
     @Test
