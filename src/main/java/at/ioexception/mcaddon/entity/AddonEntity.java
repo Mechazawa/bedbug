@@ -784,6 +784,22 @@ public class AddonEntity extends PathfinderMob
             || components().has("minecraft:annotation.break_door"));
         if (navigation instanceof WalkingNavigation walking) priceBlocks(walking);
         applyMoveControl();
+        applyLookControl();
+    }
+
+    /** The look control Java gave the mob, kept for when `minecraft:spherical_look_control` goes. */
+    private net.minecraft.world.entity.ai.control.LookControl javaLook;
+
+    /** Turns the head the way `minecraft:spherical_look_control` says while the entity carries it. */
+    private void applyLookControl() {
+        if (javaLook == null) javaLook = lookControl;
+
+        com.google.gson.JsonObject spherical = components().live("minecraft:spherical_look_control");
+        if (spherical == null) {
+            lookControl = javaLook;
+        } else if (!(lookControl instanceof SphericalLookControl current) || !current.builtFrom(spherical)) {
+            lookControl = new SphericalLookControl(this, spherical);
+        }
     }
 
     /** Whether the navigation component the entity carries closes the node at the position to it. */

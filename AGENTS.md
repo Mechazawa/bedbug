@@ -6492,3 +6492,10 @@ one line for each of these, so these are decided here:
 - `minecraft:entity_rotation_always_follows_head` sets the yaw to the head's at the end of
   `AddonEntity.aiStep`, after the look control and the `max_turn` limit, so it overrides both. The
   body is left to Java and to `minecraft:body_rotation_always_follows_head`.
+- `minecraft:spherical_look_control` is `SphericalLookControl`, installed while the live set
+  carries it, Java's own control coming back when it goes. The two speeds a look behaviour gives
+  Java's `setLookAt` are its yaw and pitch speeds, in degrees a tick, and the turn is their average
+  along the great circle from the way the head faces to the eyes' line to the point. The breathing
+  point `reference_distance` measures from is the eyes. A pitch outside `pitch_limits` is cut to
+  them while a look runs; with no look the head keeps its direction, where Java's control drops the
+  pitch to level every tick.

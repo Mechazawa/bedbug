@@ -111,6 +111,83 @@ public final class TinkerGameTests {
         looker.getLookControl().setLookAt(looker.getX() - 3, looker.getEyeY(), looker.getZ() + 3, 30, 30);
     }
 
+    /** A look up stops at the highest pitch `pitch_limits` allows, where no limit lets it go higher. */
+    @GameTest(structure = EMPTY, maxTicks = 40)
+    public void aSphericalLookStaysInsideItsPitchLimits(GameTestHelper helper) {
+        floor(helper);
+        AddonEntity limited = tinker(helper, "spherical", new BlockPos(1, 1, 1));
+        if (limited == null) {
+            helper.succeed();
+            return;
+        }
+        AddonEntity free = tinker(helper, "spherical_near", new BlockPos(5, 1, 1));
+        helper.onEachTick(() -> {
+            for (Mob looker : new Mob[] {limited, free}) {
+                looker.getLookControl().setLookAt(looker.getX(), looker.getEyeY() + 10, looker.getZ() + 1, 40, 40);
+            }
+        });
+
+        helper.runAfterDelay(20, () -> {
+            helper.assertTrue(Math.abs(limited.getXRot() + 20) < 0.01,
+                TINKER + " with a pitch limit of -20 looks up at " + limited.getXRot() + ".");
+            helper.assertTrue(free.getXRot() < -70,
+                TINKER + " with no pitch limit looks up only to " + free.getXRot() + ".");
+            helper.succeed();
+        });
+    }
+
+    /**
+     * With nothing to look at, a pitch outside the limits comes back to the nearest one at
+     * `pitch_recovery_speed`, 60 degrees a second, which is three a tick.
+     */
+    @GameTest(structure = EMPTY, maxTicks = 40)
+    public void anIdleSphericalLookBringsItsPitchBackAtItsRecoverySpeed(GameTestHelper helper) {
+        floor(helper);
+        AddonEntity limited = tinker(helper, "spherical", new BlockPos(1, 1, 1));
+        if (limited == null) {
+            helper.succeed();
+            return;
+        }
+        helper.runAfterDelay(2, () -> limited.setXRot(60));
+        helper.runAfterDelay(7, () -> helper.assertTrue(limited.getXRot() > 35 && limited.getXRot() < 58,
+            TINKER + " brought its pitch from 60 to " + limited.getXRot() + " in five ticks."));
+        helper.runAfterDelay(25, () -> {
+            helper.assertTrue(Math.abs(limited.getXRot() - 20) < 0.01,
+                TINKER + " left its pitch at " + limited.getXRot() + " where its limit is 20.");
+            helper.succeed();
+        });
+    }
+
+    /**
+     * The turn is the average of the look's two speeds, and past `reference_distance` it slows by
+     * that distance over the distance to the point. Both turn a quarter circle to a point 32 blocks
+     * east, at 40 degrees a tick, and the one with a reference distance of 4 at five.
+     */
+    @GameTest(structure = EMPTY, maxTicks = 40)
+    public void aSphericalLookSlowsPastItsReferenceDistance(GameTestHelper helper) {
+        floor(helper);
+        AddonEntity near = tinker(helper, "spherical_near", new BlockPos(1, 1, 1));
+        if (near == null) {
+            helper.succeed();
+            return;
+        }
+        AddonEntity far = tinker(helper, "spherical_far", new BlockPos(1, 1, 5));
+        helper.onEachTick(() -> {
+            for (Mob looker : new Mob[] {near, far}) {
+                looker.getLookControl().setLookAt(looker.getX() + 32, looker.getEyeY(), looker.getZ(), 40, 40);
+            }
+        });
+
+        helper.runAfterDelay(8, () -> {
+            helper.assertTrue(Math.abs(Mth.wrapDegrees(near.getYHeadRot() + 90)) < 1,
+                TINKER + " turning at 40 degrees a tick faces " + near.getYHeadRot() + " after eight ticks.");
+            float turned = Math.abs(Mth.wrapDegrees(far.getYHeadRot()));
+            helper.assertTrue(turned > 10 && turned < 50,
+                TINKER + " slowed by its reference distance turned " + turned + " degrees in eight ticks.");
+            helper.succeed();
+        });
+    }
+
     private static void floor(GameTestHelper helper) {
         BlockPos.betweenClosed(BlockPos.ZERO, new BlockPos(7, 0, 7)).forEach(at -> helper.setBlock(at, Blocks.STONE));
     }
