@@ -5,6 +5,7 @@ import at.ioexception.mcaddon.client.render.PackTextures;
 import at.ioexception.mcaddon.client.render.SurfaceShading;
 import at.ioexception.mcaddon.client.render.Submitted;
 import at.ioexception.mcaddon.client.render.VibrantVisuals;
+import at.ioexception.mcaddon.clientgametest.mixin.LightmapExtractorAccessor;
 import at.ioexception.mcaddon.entity.AddonEntity;
 import at.ioexception.mcaddon.platform.Platform;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
@@ -12,6 +13,7 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.minecraft.client.Screenshot;
 import net.minecraft.client.renderer.rendertype.RenderType;
+import net.minecraft.client.renderer.state.LightmapRenderState;
 import net.minecraft.resources.Identifier;
 import org.joml.Vector3f;
 
@@ -88,7 +90,7 @@ public final class SurfaceShadingClientGameTest implements FabricClientGameTest 
                 "the bottom half of tp:burnish over its top half with physically based shading on, over the "
                     + wanted + " SurfaceLight works out (top " + on[0] + ", bottom " + on[1] + ")");
             // The ambient light reaches the grey diffusely and by a dielectric's reflectance of 0.04 head on.
-            double ambientShare = on[0] / (SurfaceLight.linear(GREY) + 0.04);
+            double ambientShare = on[0] / (SurfaceLight.linear(GREY) + 0.04) / luminance(fullSky(context));
             Assert.near(ambientShare / BEDROCK_AMBIENT_SHARE, 1, RATIO_TOLERANCE, "the flat half of tp:burnish,"
                 + " which no sun reaches at noon, takes " + ambientShare + " of the light at full sky, over Bedrock's "
                 + BEDROCK_AMBIENT_SHARE);
@@ -162,9 +164,10 @@ public final class SurfaceShadingClientGameTest implements FabricClientGameTest 
         Vector3f albedo = new Vector3f(SurfaceLight.linear(120 / 255f), SurfaceLight.linear(60 / 255f),
             SurfaceLight.linear(20 / 255f));
         Vector3f view = new Vector3f(0, 0, -1);
-        Vector3f desaturated = SurfaceLight.shade(albedo, view, view, light, 0, 1, 1, new Vector3f(1),
+        Vector3f sky = fullSky(context);
+        Vector3f desaturated = SurfaceLight.shade(albedo, view, view, light, 0, 1, 1, sky,
             new Vector3f(0), 0.15f);
-        Vector3f plain = SurfaceLight.shade(albedo, view, view, light, 0, 1, 1, new Vector3f(1),
+        Vector3f plain = SurfaceLight.shade(albedo, view, view, light, 0, 1, 1, sky,
             new Vector3f(0), 0);
         double wantedRatio = desaturated.y / desaturated.x;
         double plainRatio = plain.y / plain.x;
@@ -174,6 +177,27 @@ public final class SurfaceShadingClientGameTest implements FabricClientGameTest 
             + " based shading on at a sun angle of " + sunAngle + ", over the " + wantedRatio + " SurfaceLight"
             + " works out with the emissive desaturation (" + plainRatio + " with none; pixel "
             + Integer.toHexString(pixel & 0xFFFFFF) + ")");
+    }
+
+    /**
+     * The light map's texel, in linear light, at full sky light and no block light, which is
+     * the light the surface pipeline reads, worked out as Java's `lightmap.fsh` works it out.
+     */
+    private static Vector3f fullSky(ClientGameTestContext context) {
+        return context.computeOnClient(client -> {
+            LightmapRenderState state = new LightmapRenderState();
+            var extractor = ((LightmapExtractorAccessor) client.gameRenderer).mcaddon$lightmapExtractor();
+            extractor.tick();
+            extractor.extract(state, 0f);
+            Vector3f texel = new Vector3f(state.skyLightColor).mul(state.skyFactor).add(state.ambientColor)
+                .sub(state.darknessEffectScale, state.darknessEffectScale, state.darknessEffectScale);
+            texel.set(Math.clamp(texel.x, 0f, 1f), Math.clamp(texel.y, 0f, 1f), Math.clamp(texel.z, 0f, 1f));
+            float inverted = 1 - Math.max(texel.x, Math.max(texel.y, texel.z));
+            float scaled = 1 - inverted * inverted * inverted * inverted;
+            Vector3f lifted = new Vector3f(texel).mul(scaled / Math.max(1e-6f, 1 - inverted));
+            texel.lerp(lifted, state.brightness);
+            return SurfaceLight.linear(texel);
+        });
     }
 
     private static Vector3f shade(Vector3f normal, Vector3f light, Vector3f view) {

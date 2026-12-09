@@ -86,7 +86,7 @@ public final class Timelines {
     /** Every attribute a lighting file drives, by the name the timeline holds its track under. */
     public static Map<String, JsonObject> tracks(LightingDefinition lighting) {
         Map<String, JsonObject> tracks = new LinkedHashMap<>();
-        // The ambient term is a colour in both editions, so it is stated outright.
+        // The ambient term is a colour in Java, which the reader already weighed by its lux.
         put(tracks, "minecraft:visual/ambient_light_color", lighting.ambientColour(), null);
         // The sky intensity is already a factor on how much the sky lights a scene.
         put(tracks, "minecraft:visual/sky_light_factor", lighting.skyIntensity(), "multiply");

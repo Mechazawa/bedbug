@@ -3533,6 +3533,26 @@ ids `spawn_egg / N`). Decided here:
 
 `client/render/VanillaTextures` maps a Bedrock vanilla texture path a pack names without shipping (the signs) to the game's own. Bedrock's sign texture is 64 by 32 in the layout Java's `textures/entity/signs/<wood>.png` had up to 26.1.2. From 26.2 Java ships only `textures/block/<wood>_sign.png`, 32 by 32, which the block models `template_sign_rot_*` and `template_wall_sign` sample at two texels per model unit. `VanillaTextures.SIGN_FACES` copies each face out of it into a 64 by 32 `DynamicTexture`, `mcaddon:textures/vanilla/sign/<wood>`, made once per `AddonModels`; checked against 26.1.2's entity textures, every texel matches except the post's two ends, which the block model draws only at the bottom. A hanging sign still maps to the block texture. `tp:placard` and `RenderControllerClientGameTest.vanillaSignTexture` assert the board front and the post.
 
+## Ambient light
+
+A `lighting/` file's `ambient` reaches the overworld as Java's `minecraft:visual/ambient_light_color`,
+the floor of every lightmap texel, weighed by its lux in `LightingDefinition.ambient`:
+`colour * min(1, illuminance / 0.02 * 10/255)`. Mojang's own default, white at 0.02 lux
+(`global.json`, and Microsoft Learn's default for a file stating none), is Java's own overworld
+floor, `#0a0a0a`, and other values scale linearly from it, capped at the colour as written so its
+hue stays. Written as the colour alone, an edited copy of Mojang's file lit every texel white and
+drew the whole world as in full light. Decided here, as Mojang publishes no mapping from lux to
+Java's light: the physical scale of the PBR calibration (a 100 lux sun at 0.8 of Java's full sky
+light, so a lightmap unit is about 125 lux) turns 0.02 lux into black, which Bedrock's auto exposure
+lifts and Java's frame cannot, so a cave would be darker than Java draws it. Mojang's End, 0.125 lux,
+comes out at 0.245 against Java's End floor of about 0.26; its Nether, 0.5 lux, does not fit any
+curve that keeps the other two, and only the whole-world collection is written. A colour stated
+with no lux takes 0.02, and a lux with no colour is white, as every Mojang file states.
+`LightingTimelineTest.aWhiteAmbientIsWeighedByItsLux` and `PackBiomeClientGameTest`'s lighting check
+(the test pack's white at 0.03 lux, `#0f0f0f`, and the lightmap's darkest texel) hold it. The Iris
+pack and the entity PBR pipeline take Java's floor out and put a fixed 0.02 lux back, so a pack's own
+ambient lux does not reach them.
+
 ## The End flash and emissive desaturation
 
 `directional_lights.flash` in a `lighting/` file is the light of the End flash (Microsoft's lighting
@@ -5675,9 +5695,9 @@ Decided where Mojang publishes nothing, and where Java has no counterpart:
   The ambient light is the brighter of that 0.2 and the light map at the texel's block light and no
   sky light, the block light standing in for the point lights this pipeline does not draw. The light
   Java's map holds where no light reaches is taken out of the block light: a lighting file's
-  `ambient.color` sets that floor through the `ambient_light_color` timeline, Mojang's vanilla file
-  makes it white, and as block light it drew every mob flat and as bright as at noon, where Bedrock's
-  ambient floor is the file's 0.02 lux. Bedrock's diffuse term
+  `ambient` sets that floor through the `ambient_light_color` timeline (see "Ambient light"), and as
+  block light it drew every mob flat and as bright as at noon, where Bedrock's ambient floor is the
+  file's 0.02 lux. Bedrock's diffuse term
   carries `1/pi` and so does its GGX distribution; Java's light here lights a white face to the
   light map's brightness with no `1/pi`, so the specular term is multiplied by pi to keep Bedrock's
   proportion between the two. No shadows: the sun lights a texel by its sky light alone.
@@ -5864,7 +5884,12 @@ Decided where Mojang publishes nothing, read against `DeferredShading`, `Populat
     draws nothing in the shadow pass and lights nothing.
   `PointLightsClientGameTest` reads a closed room with a torch: the floor four blocks off at no
   more than 0.6 of Java's brightness, the floor beside the torch at least twice as bright against
-  it as Java draws, and the haze round the torch scattering its light.
+  it as Java draws, the haze round the torch scattering its light, and glowstone, which takes Java's
+  light map colour, lighting the floor beside it (about 23 times the dark room's floor on 26.2).
+  The copper bulbs stay on the light map path: Mojang's lighting customisation page lists them among
+  no point lights, and the Minecraft Wiki's Vibrant Visuals history gives them only a static light
+  colour (`#f3dfc5` before Preview 26.0.23), Bedrock's coloured block light, which Bedbug does not
+  draw. Their point light colours in community packs are those packs' own.
 - **PBR** reads Iris's `normals` and `specular` samplers, which Iris fills from Bedbug's `_n` and `_s`
   sidecars for the block atlas and for an entity texture. `_s` is decoded back into Bedrock's terms
   (`roughness = (1 - smoothness)^2`, a reflectance of 230 or more a metal, 10 or less none, any
