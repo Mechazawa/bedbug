@@ -184,5 +184,9 @@ public final class VibrantPack {
         }
         for (int i = 0; i < SLOTS; i++) image.setPixelABGR(i, 0, Float.floatToRawIntBits(slots.get(i)));
         MadeImages.upload(STATE);
+        // Iris looks the caustics texture up when it builds the pipeline, so some image has to hold the id.
+        if (MadeImages.pixels(CAUSTICS) == null) {
+            MadeImages.register(CAUSTICS, new NativeImage(NativeImage.Format.RGBA, 1, 1, true));
+        }
     }
 }
