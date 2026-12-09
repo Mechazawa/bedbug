@@ -183,6 +183,20 @@ class ColourGradeTest {
         assertEquals(lift, decode(alone) / decode(apart), lift * 0.03);
     }
 
+    /**
+     * Java's noon sky, sRGB (121, 166, 255), is brighter and more saturated than anything `generic`
+     * shows, since near its top the curve runs every channel toward the brightest. A tone mapped grade
+     * that changes nothing else leaves it as Java drew it.
+     */
+    @Test
+    void aGradeChangingNothingLeavesJavasNoonSkyAlone() {
+        float[] sky = {121 / 255f, 166 / 255f, 1};
+        float own = AutoExposure.luminance(AutoExposure.scene(new float[] {decode(sky[0]), decode(sky[1]),
+            decode(sky[2])}));
+
+        assertArrayEquals(sky, mapped("generic").uniforms().grade(sky[0], sky[1], sky[2], own, own), 0.5f / 255);
+    }
+
     private static float decode(float value) {
         return value <= 0.04045f ? value / 12.92f : (float) Math.pow((value + 0.055f) / 1.055f, 2.4);
     }

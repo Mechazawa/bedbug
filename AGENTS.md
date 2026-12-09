@@ -2487,6 +2487,25 @@ Shadows and PBR with Iris (a closed room lit by five copper bulbs), the frame we
 the `f_stop` white point, so `reinhard` and `hable` map a daylight frame differently from `generic`,
 which gives it back.
 
+**Java's frame is read at most as bright as 0.8 in linear light, and a pixel `generic` cannot show
+keeps its own colour.** Java draws its daytime sky with blue at full (`#79a6ff` in a forest). There
+`generic` is so flat that the inverse read the sky as about 230 times the middle grey, and its crosstalk
+ran the sky's red and green into the blue, since near its top `generic` shows nothing that
+saturated. Any grade lifting the sky a little then pushed it past the curve's `hdrMax` and the frame
+clipped to white, and even a grade changing nothing turned the sky (121, 166, 255) into (80, 80, 254).
+Decided here: `ToneMapper.GENERIC_TOP` (0.8, `GENERIC_TOP` in `post_chain.glsl`) is the brightest
+channel the inverse reads, which puts that sky at a scene luminance of 23, Mojang's own noon sky's log
+average of 24; and after the tone mapper each channel is multiplied by `ToneMapper.beyondGeneric`, the
+pixel over what `generic` shows of the scene light it was read as. That is one for any pixel `generic`
+can show at or under the top, so every other pixel is graded as before, and a grade changing nothing
+leaves every pixel as Java drew it. Measured with Mojang's grading, lighting and atmospherics files and
+Sky Scattering off (sky region means): the forest at 3000 graded went from (255, 255, 255) to
+(154, 186, 255) against (156, 190, 255) ungraded, and its ground from (88, 128, 65) to (71, 106, 52), as
+the sky no longer pulls the local exposure's average up; the cherry grove at noon went from
+(252, 251, 252) to (128, 167, 251), against Bedrock's graded noon sky at (141, 165, 227).
+`ColourGradeTest.aGradeChangingNothingLeavesJavasNoonSkyAlone` and the desert sky of
+`ColourGradingClientGameTest`, which the test pack grades with `generic`, hold it.
+
 **A tone mapped grade lays Bedrock's local exposure over the scene light first.** Bedrock's PC
 deferred configuration sets `local_exposure` true, and its `ApplyLocalExposure` moves each pixel's log
 luminance to `average + 0.75 (base - average) + (L - base)`, `base` being its surroundings: the

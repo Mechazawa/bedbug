@@ -77,7 +77,8 @@ void main() {
     if (mapper >= 0) {
         float exposure = 0.18 / average * ToneMapping.w;
         float white = exposure * max(ToneMapping.z, ToneMapping.y);
-        colour = toneMap(colour * exposure, mapper, white * white);
+        colour = toneMap(colour * exposure, mapper, white * white)
+            * beyondGeneric(decode(frame.rgb), Curve, Exposure.x);
     }
 
     vec3 gamma = band(Gamma[0], Gamma[1], Gamma[2], dot(colour, LUMA), 0.18);

@@ -180,6 +180,10 @@ public final class GradeUniforms {
                 colour[channel] *= exposure;
             }
             colour = ToneMapper.values()[(int) value(TONE_MAPPER, 0)].map(colour, white * white);
+            float[] beyond = ToneMapper.beyondGeneric(shown);
+            for (int channel = 0; channel < 3; channel++) {
+                colour[channel] *= beyond[channel];
+            }
         }
 
         float[] gamma = band(GAMMA, luminance(colour), EngineValues.MIDDLE_GREY);
