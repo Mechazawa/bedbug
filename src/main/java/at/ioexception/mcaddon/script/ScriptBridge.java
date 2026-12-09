@@ -717,6 +717,10 @@ public final class ScriptBridge {
             case "minecraft:type_family" -> true;
             case "minecraft:is_baby" -> entity instanceof LivingEntity living && living.isBaby();
             case "minecraft:item" -> entity instanceof ItemEntity;
+            case "minecraft:is_tamed" -> entity instanceof net.minecraft.world.entity.TamableAnimal animal
+                ? animal.isTame()
+                : entity instanceof at.ioexception.mcaddon.entity.AddonEntity addon
+                    && addon.components().has(component);
             case "minecraft:variant", "minecraft:mark_variant", "minecraft:skin_id" ->
                 entityProperty(id, component.substring("minecraft:".length())) != null;
             default -> false;
@@ -729,7 +733,8 @@ public final class ScriptBridge {
         for (String component : List.of("minecraft:health", "minecraft:equippable", "minecraft:riding",
             "minecraft:rideable", "minecraft:type_family", "minecraft:is_baby", "minecraft:item",
             "minecraft:movement", "minecraft:onfire", "minecraft:player.hunger",
-            "minecraft:player.saturation", "minecraft:variant", "minecraft:mark_variant", "minecraft:skin_id")) {
+            "minecraft:player.saturation", "minecraft:variant", "minecraft:mark_variant", "minecraft:skin_id",
+            "minecraft:is_tamed")) {
             if (entityHasComponent(id, component)) present.add(component);
         }
         return present.toArray(String[]::new);

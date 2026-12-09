@@ -34,6 +34,7 @@ import {
 } from "@minecraft/server-ui";
 import { register, SimulatedPlayer } from "@minecraft/server-gametest";
 import { weighTheProbe } from "./weigh.js";
+import { readTheTamer } from "./blocks.js";
 import { dedicatedServer, deopPlayer, opPlayer, secrets, SecretString, variables } from "@minecraft/server-admin";
 
 const VILLAGER = "minecraft:villager_v2";
@@ -554,6 +555,7 @@ system.afterEvents.scriptEventReceive.subscribe(event => {
         case "tp:sound_broadcast": broadcastTheHit(player); break;
         case "tp:sound_stop": stopTheChimes(player); break;
         case "tp:group_components": readGroupComponents(player); break;
+        case "tp:tamed": readTheTamer(player); break;
         default: break;
     }
 });
