@@ -326,7 +326,7 @@ public final class AddonGameTests {
         helper.succeed();
     }
 
-    /** The test pack gives `tp:file` and `tp:brute` no text, so each is named from its id, and a named one keeps its name. */
+    /** `tp:file` and `tp:brute` have no text in the test pack and are named from their ids. */
     @GameTest()
     public void anUnnamedItemAndEntityAreNamedFromTheirIds(GameTestHelper helper) throws java.io.IOException {
         at.ioexception.mcaddon.convert.ConvertedPack pack = ActiveAddons.active().converted().stream()
