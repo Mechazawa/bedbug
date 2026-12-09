@@ -83,17 +83,19 @@ public final class SurfaceShadingClientGameTest implements FabricClientGameTest 
             Vector3f view = new Vector3f(0, 0, -1);
             Vector3f flat = new Vector3f(0, 0, -1);
             Vector3f tilted = new Vector3f(0, 1, -1).normalize();
-            double wanted = luminance(shade(tilted, light, view)) / luminance(shade(flat, light, view));
+            SurfaceLight.Light around = around(context);
+            double wanted = luminance(shade(tilted, light, view, around)) / luminance(shade(flat, light, view, around));
             Assert.that(wanted > 1.5, "the sun at an angle of " + sunAngle + " lights the tilted half by only "
                 + wanted + " times the flat one, which tells nothing apart.");
             Assert.near(on[1] / on[0] / wanted, 1, RATIO_TOLERANCE,
                 "the bottom half of tp:burnish over its top half with physically based shading on, over the "
                     + wanted + " SurfaceLight works out (top " + on[0] + ", bottom " + on[1] + ")");
-            // The ambient light reaches the grey diffusely and by a dielectric's reflectance of 0.04 head on.
-            double ambientShare = on[0] / (SurfaceLight.linear(GREY) + 0.04) / luminance(fullSky(context));
-            Assert.near(ambientShare / BEDROCK_AMBIENT_SHARE, 1, RATIO_TOLERANCE, "the flat half of tp:burnish,"
-                + " which no sun reaches at noon, takes " + ambientShare + " of the light at full sky, over Bedrock's "
-                + BEDROCK_AMBIENT_SHARE);
+            // The flat half takes the ambient light: the sky's diffuse share and the sky it reflects.
+            Vector3f flatAmbient = shade(flat, light, view, around);
+            Assert.near(on[0] / luminance(flatAmbient), 1, RATIO_TOLERANCE, "the flat half of tp:burnish,"
+                + " which no sun reaches at noon, over the " + luminance(flatAmbient) + " SurfaceLight works out with"
+                + " Bedrock's diffuse share of " + BEDROCK_AMBIENT_SHARE + " of the light at full sky and its ambient"
+                + " specular (top " + on[0] + ")");
             Assert.that(on[0] < off[0], "the flat half of tp:burnish takes only the ambient light with physically"
                 + " based shading on, and it is " + on[0] + " where Java's lighting gives " + off[0] + ".");
 
@@ -164,11 +166,9 @@ public final class SurfaceShadingClientGameTest implements FabricClientGameTest 
         Vector3f albedo = new Vector3f(SurfaceLight.linear(120 / 255f), SurfaceLight.linear(60 / 255f),
             SurfaceLight.linear(20 / 255f));
         Vector3f view = new Vector3f(0, 0, -1);
-        Vector3f sky = fullSky(context);
-        Vector3f desaturated = SurfaceLight.shade(albedo, view, view, light, 0, 1, 1, sky,
-            new Vector3f(0), 0.15f);
-        Vector3f plain = SurfaceLight.shade(albedo, view, view, light, 0, 1, 1, sky,
-            new Vector3f(0), 0);
+        SurfaceLight.Light around = around(context);
+        Vector3f desaturated = SurfaceLight.shade(albedo, view, view, light, 0, 1, 1, around, 0.15f);
+        Vector3f plain = SurfaceLight.shade(albedo, view, view, light, 0, 1, 1, around, 0);
         double wantedRatio = desaturated.y / desaturated.x;
         double plainRatio = plain.y / plain.x;
         Assert.that(wantedRatio / plainRatio > 1.05, "a desaturation of 0.15 moves the green over red of tp:glint"
@@ -200,9 +200,25 @@ public final class SurfaceShadingClientGameTest implements FabricClientGameTest 
         });
     }
 
-    private static Vector3f shade(Vector3f normal, Vector3f light, Vector3f view) {
+    private static Vector3f shade(Vector3f normal, Vector3f light, Vector3f view, SurfaceLight.Light around) {
         Vector3f albedo = new Vector3f(SurfaceLight.linear(GREY));
-        return SurfaceLight.shade(albedo, normal, view, light, 0, 0, 1, new Vector3f(1), new Vector3f(0), 0);
+        return SurfaceLight.shade(albedo, normal, view, light, 0, 0, 1, around, 0);
+    }
+
+    /**
+     * The light at the camera under the open sky with no block light: Java's light map at full sky,
+     * and Java's sky and fog colours, which the ambient specular reflects, over the render distance.
+     */
+    private static SurfaceLight.Light around(ClientGameTestContext context) {
+        Vector3f fullSky = fullSky(context);
+        return context.computeOnClient(client -> new SurfaceLight.Light(fullSky, fullSky, 1, new Vector3f(),
+            srgb(SurfaceShading.atCamera(net.minecraft.world.attribute.EnvironmentAttributes.SKY_COLOR, 0)),
+            srgb(SurfaceShading.atCamera(net.minecraft.world.attribute.EnvironmentAttributes.FOG_COLOR, 0)),
+            client.options.getEffectiveRenderDistance() * 16f));
+    }
+
+    private static Vector3f srgb(int rgb) {
+        return new Vector3f((rgb >> 16 & 0xFF) / 255f, (rgb >> 8 & 0xFF) / 255f, (rgb & 0xFF) / 255f);
     }
 
     private static double luminance(Vector3f linear) {

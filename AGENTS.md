@@ -6223,8 +6223,8 @@ adds the glow itself. Before 26 nothing changes.
 
 The pipeline has no uniform block of its own, because a render type binds only the game's default
 blocks. The direction of the light is the first column of the render type's texture matrix
-(`TextureTransform`, a supplier the game calls for every draw), which the shader reads nothing else
-from.
+(`TextureTransform`, a supplier the game calls for every draw), and Java's sky colour at the camera
+its second; the shader reads nothing else from it.
 
 Decided where Mojang publishes nothing, and where Java has no counterpart:
 
@@ -6244,16 +6244,23 @@ Decided where Mojang publishes nothing, and where Java has no counterpart:
   `11-iris-sun-shadows-bedrock-sunlight.png`), sunlit podzol over shaded dirt, each over Java's
   texture, is 3.5 in linear light under a low sun: 0.8 and 0.2 give 3 at a sun 30 degrees up, where
   Java's own entity constants of 0.6 and 0.4 gave 1.75 and drew a mob under a low sun flat and bright.
-  The ambient light is the brighter of that 0.2 and the light map at the texel's block light and no
-  sky light, the block light standing in for the point lights this pipeline does not draw. The light
-  Java's map holds where no light reaches is taken out of the block light: as block light it drew
-  every mob flat and as bright as at noon, where Bedrock's ambient floor is the vanilla lighting
-  file's 0.02 lux. Bedrock's diffuse term
+  The ambient terms are `ActorForwardPBR`'s, read from the Bedrock client 1.26.65.1. The diffuse
+  ambient is `albedo (1 - m) max(block + sky s^5, floor)`: the sky's share is 0.2 of Java's light
+  map at full sky light times the fifth power of the texel's sky level, the block light is the light
+  map at the texel's block light and no sky light, standing in for the point lights this pipeline
+  does not draw, and the floor is the vanilla lighting file's 0.02 lux. The light Java's map holds
+  where no light reaches is taken out of the block light: as block light it drew every mob flat and
+  as bright as at noon. Bedrock's diffuse term
   carries `1/pi` and so does its GGX distribution; Java's light here lights a white face to the
   light map's brightness with no `1/pi`, so the specular term is multiplied by pi to keep Bedrock's
   proportion between the two. No shadows: the sun lights a texel by its sky light alone.
-- **A metal reflects the ambient light** by Schlick's Fresnel term with the roughness folded in,
-  since there is no sky probe to reflect.
+- **The ambient specular** is `ActorForwardPBR`'s, read from the Bedrock client 1.26.65.1: the
+  split sum `F0 A + B` (`splitSum`) times the sky probe at the reflected direction, blurred at the
+  level `1 - (1 - r)^2` and weighed by `skyReflectionWeight`, or, where brighter, the light a metal
+  throws back: the floor mixed toward the block light by the block light's luminance, times the
+  metalness (`surface_environment`, which the Bedbug Vibrant pack's indirect specular takes too).
+  The probe is Java's sky colour fogged toward its fog colour, as the shader pack's is, until a sky
+  probe is drawn.
 - **Emission** adds the albedo mixed toward its Rec. 709 luminance by `emissive.desaturation` of the
   whole-world lighting, times the emissive channel, in linear light: the emissive term of Bedrock's
   `DoDeferredShading` (veka0/mcbe-shader-codebase), whose multiplier is the
@@ -6538,8 +6545,10 @@ and `deferred_renderer.json` where they state one; the rest is decided here:
   worked out per pixel the same way. The probe is weighted as Bedrock's `DoIndirectSpecularShading`
   weighs it (`skyReflectionWeight` in `common.glsl`): the cube of `(sky light - 12) / 3`, whole at 15
   and gone at 12 (`start_ibl_fade_light_level` and `end_ibl_fade_light_level`), times
-  `ibl_indirect_contribution_multiplier` 0.5, and a metal reflects at least its block light (Java's light map less what it holds where no light
-  reaches).
+  `ibl_indirect_contribution_multiplier` 0.5. Where it is brighter, a metal reflects the floor of
+  0.02 lux mixed toward its block light (Java's light map less what it holds where no light reaches)
+  by the block light's luminance, times its metalness (`surface_environment`; read from the Bedrock
+  client 1.26.65.1).
 - **The march** is Bedrock's linear one on `depthtex1`: 1 pixel a step, at most 800 steps, a hit
   where the scene is in front of the ray and the last step no further behind than 2.5 % of the
   scene's depth (`thickness` 0.025), 40 halvings, the origin 0.01 blocks off the face (no file states

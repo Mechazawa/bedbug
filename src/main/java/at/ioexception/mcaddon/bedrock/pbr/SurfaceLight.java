@@ -14,12 +14,15 @@ import org.joml.Vector3f;
  * distribution both carry `1/pi`, and the diffuse term here carries none, so the specular term is
  * multiplied by pi to keep the two in Bedrock's proportion.
  *
- * The ambient term is the brighter of Java's block light and {@link #AMBIENT} times its sky light.
- * Bedrock weighs its sky's ambient light by 0.25 against a sun of one
- * (`sky_light_indirect_contribution_multiplier` in its `deferred_renderer.json`), so a face turned to
- * the light takes 0.8 of Java's sky light from the sun and 0.2 from the sky, and adds up to what Java
- * draws. A metal takes the ambient term as reflection instead of as diffuse light, weighed by
- * Schlick's Fresnel term with the roughness folded in, since Java has no sky to reflect.
+ * The ambient terms are Bedrock's `ActorForwardPBR`'s, read from the Bedrock client 1.26.65.1. The
+ * diffuse ambient is `albedo (1 - m) max(block + sky s^5, floor)`: the sky's share is {@link #AMBIENT}
+ * of Java's full sky light at the fifth power of the sky level, Bedrock weighing its sky's ambient
+ * light by 0.25 against a sun of one (`sky_light_indirect_contribution_multiplier` in its
+ * `deferred_renderer.json`), so a face turned to the light under the open sky takes 0.8 of Java's sky
+ * light from the sun and 0.2 from the sky. The floor is the vanilla lighting file's 0.02 lux. The
+ * ambient specular is the sky probe, weighed by the sky light, or where brighter the floor mixed
+ * toward the block light by its luminance times the metalness, times the split sum
+ * `F0 A + B`. The probe stands in as Java's sky (`sky_reflection.glsl`).
  */
 public final class SurfaceLight {
     /** The share of Java's sky light a face turned away from the sun takes. */
@@ -31,6 +34,9 @@ public final class SurfaceLight {
     /** The luminous flux of one unit of block light emission, Mojang's calibration of a torch. */
     private static final double LUMENS_PER_EMISSION = 90.190359;
 
+    /** The vanilla lighting file's 0.02 lux, in the units {@link #DIRECT} gives the sun's {@link #SUN_LUX}. */
+    private static final float AMBIENT_FLOOR = 0.02f * DIRECT / SUN_LUX;
+    private static final int ENVIRONMENT_SAMPLES = 16;
     private static final float DIELECTRIC = 0.04f;
     private static final float MIN_ROUGHNESS = 0.05f;
     private static final float EPSILON = 1e-4f;
@@ -52,18 +58,34 @@ public final class SurfaceLight {
     }
 
     /**
+     * The light at the texel, the sky probe and the light levels that reach it.
+     *
+     * @param sky     Java's light map at the texel's sky light and no block light, linear
+     * @param fullSky Java's light map at full sky light and no block light, linear
+     * @param skyLevel the texel's sky light from 0 to 1
+     * @param block   Java's light map at the texel's block light and no sky light, less what it holds
+     *     where no light reaches, linear
+     * @param skyColour Java's sky colour, sRGB, which the probe reflects
+     * @param fogColour Java's fog colour, sRGB
+     * @param reach   the render distance in blocks
+     */
+    public record Light(Vector3f sky, Vector3f fullSky, float skyLevel, Vector3f block, Vector3f skyColour,
+        Vector3f fogColour, float reach) {
+        /** Under a full sky with no block light and a sky and fog of `colour`. */
+        public static Light open(Vector3f fullSky, Vector3f colour) {
+            return new Light(fullSky, fullSky, 1, new Vector3f(), colour, colour, 128);
+        }
+    }
+
+    /**
      * @param albedo the texel's colour times its tint, linear
      * @param normal the surface's normal, the normal map applied, unit length
      * @param view   toward the camera, unit length
      * @param light  toward the light, unit length
-     * @param sky    Java's light map at the texel's sky light and no block light, linear
-     * @param block  Java's light map at the texel's block light and no sky light, less what it holds where no
-     *     light reaches, linear
      * @param desaturation the whole-world lighting's `emissive.desaturation`
      */
     public static Vector3f shade(Vector3f albedo, Vector3f normal, Vector3f view, Vector3f light,
-        float metalness, float emissive, float roughness, Vector3f sky, Vector3f block,
-        float desaturation) {
+        float metalness, float emissive, float roughness, Light around, float desaturation) {
         Vector3f reflectance = new Vector3f(DIELECTRIC).lerp(albedo, metalness);
         Vector3f diffuseColour = new Vector3f(albedo).mul(1 - metalness);
 
@@ -83,18 +105,100 @@ public final class SurfaceLight {
             * facingLight / (facingLight * (1 - k) + k + EPSILON);
         Vector3f fresnel = schlick(reflectance, new Vector3f(1), viewHalf);
 
-        Vector3f sun = new Vector3f(sky).mul(DIRECT);
+        Vector3f sun = new Vector3f(around.sky()).mul(DIRECT);
         Vector3f diffuse = new Vector3f(1).sub(fresnel).mul(diffuseColour).mul(facingLight);
         Vector3f specular = new Vector3f(fresnel).mul((float) Math.PI * distribution * shadowing
             / (4 * facingLight * facingView + EPSILON) * facingLight);
         Vector3f direct = diffuse.add(specular).mul(sun);
 
-        Vector3f ambientLight = new Vector3f(sky).mul(AMBIENT).max(block);
-        Vector3f reflected = schlick(reflectance,
-            new Vector3f(1 - rough).max(reflectance), facingView).mul(ambientLight);
-        Vector3f ambient = new Vector3f(diffuseColour).mul(ambientLight).add(reflected);
+        Vector3f ambientLight = new Vector3f(around.fullSky()).mul(AMBIENT * (float) Math.pow(around.skyLevel(), 5))
+            .add(around.block()).max(new Vector3f(AMBIENT_FLOOR));
+        Vector3f reflected = new Vector3f(view).negate().reflect(normal);
+        Vector3f skyReflected = prefilteredSky(reflected, rough, around)
+            .mul(skyReflectionWeight(around.skyLevel()));
+        float[] split = splitSum(facingView, rough);
+        Vector3f ambientSpecular = environment(skyReflected, around.block(), metalness)
+            .mul(new Vector3f(reflectance).mul(split[0]).add(split[1], split[1], split[1]));
+        Vector3f ambient = diffuseColour.mul(ambientLight).add(ambientSpecular);
 
         return direct.add(ambient).add(emission(albedo, emissive, desaturation));
+    }
+
+    /**
+     * What the ambient specular reflects before the split sum, as `surface_environment` works it out:
+     * the weighed sky probe, or the light a metal throws back where that is brighter.
+     */
+    static Vector3f environment(Vector3f skyReflected, Vector3f block, float metalness) {
+        Vector3f local = new Vector3f(AMBIENT_FLOOR).lerp(block, Math.clamp(luminance(block), 0, 1)).mul(metalness);
+        return luminance(skyReflected) >= luminance(local) ? new Vector3f(skyReflected) : local;
+    }
+
+    /** How much of the sky a surface reflects at this sky light, as `skyReflectionWeight` weighs it. */
+    static float skyReflectionWeight(float skyLevel) {
+        float fade = Math.clamp((skyLevel * 15 - 12) / 3, 0, 1);
+        return fade * fade * fade * 0.5f;
+    }
+
+    /** Java's sky toward `direction`, linear, as `skyProbe` paints it. */
+    private static Vector3f skyProbe(Vector3f direction, Light around) {
+        float fogged = direction.y > 0 ? Math.clamp(16 / (direction.y * around.reach()), 0, 1) : 1;
+        return linear(new Vector3f(around.skyColour()).lerp(around.fogColour(), fogged));
+    }
+
+    /** The probe toward `reflected` blurred by GGX, as `prefilteredSky` blurs it. */
+    static Vector3f prefilteredSky(Vector3f reflected, float roughness, Light around) {
+        float lookup = 1 - (1 - roughness) * (1 - roughness);
+        if (lookup < 0.02f) return skyProbe(reflected, around);
+        float alpha = lookup * lookup;
+        Vector3f sum = new Vector3f();
+        float weights = 0;
+        for (int index = 0; index < ENVIRONMENT_SAMPLES; index++) {
+            Vector3f halfway = ggxHalfway(index, alpha, reflected);
+            Vector3f toward = new Vector3f(halfway).mul(2 * reflected.dot(halfway)).sub(reflected).normalize();
+            float facing = Math.max(reflected.dot(toward), 0);
+            sum.add(skyProbe(toward, around).mul(facing));
+            weights += facing;
+        }
+        return sum.div(Math.max(weights, 0.001f));
+    }
+
+    /** The split sum's `A` and `B` at this facing and roughness, as `splitSum` works them out. */
+    static float[] splitSum(float facingView, float roughness) {
+        float alpha = roughness * roughness;
+        Vector3f view = new Vector3f((float) Math.sqrt(1 - facingView * facingView), 0, facingView);
+        float k = alpha * 0.5f;
+        float scale = 0;
+        float bias = 0;
+        for (int index = 0; index < ENVIRONMENT_SAMPLES; index++) {
+            Vector3f halfway = ggxHalfway(index, alpha, new Vector3f(0, 0, 1));
+            Vector3f light = new Vector3f(halfway).mul(2 * view.dot(halfway)).sub(view);
+            float facingLight = Math.clamp(light.z, 0, 1);
+            float viewHalf = Math.clamp(view.dot(halfway), 0, 1);
+            if (facingLight <= 0) continue;
+            float shadowing = facingView / (facingView * (1 - k) + k + EPSILON)
+                * facingLight / (facingLight * (1 - k) + k + EPSILON);
+            float visible = shadowing * viewHalf / (Math.clamp(halfway.z, 0, 1) * facingView);
+            float fresnel = (float) Math.pow(1 - viewHalf, 5);
+            scale += (1 - fresnel) * visible;
+            bias += fresnel * visible;
+        }
+        return new float[] {scale / ENVIRONMENT_SAMPLES, bias / ENVIRONMENT_SAMPLES};
+    }
+
+    private static Vector3f ggxHalfway(int index, float alpha, Vector3f normal) {
+        float phi = (float) (2 * Math.PI * index / ENVIRONMENT_SAMPLES);
+        float xi = Integer.toUnsignedLong(Integer.reverse(index)) * 2.3283064365386963e-10f;
+        float cosTheta = (float) Math.sqrt((1 - xi) / (1 + (alpha * alpha - 1) * xi));
+        float sinTheta = (float) Math.sqrt(1 - cosTheta * cosTheta);
+        Vector3f up = Math.abs(normal.z) < 0.999f ? new Vector3f(0, 0, 1) : new Vector3f(1, 0, 0);
+        Vector3f tangent = new Vector3f(up).cross(normal).normalize();
+        Vector3f bitangent = new Vector3f(normal).cross(tangent);
+        return tangent.mul((float) Math.cos(phi) * sinTheta).add(bitangent.mul((float) Math.sin(phi) * sinTheta))
+            .add(new Vector3f(normal).mul(cosTheta));
+    }
+
+    private static float luminance(Vector3f colour) {
+        return 0.2126f * colour.x + 0.7152f * colour.y + 0.0722f * colour.z;
     }
 
     /**

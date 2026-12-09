@@ -19,15 +19,6 @@ vec3 surface_schlick(vec3 at, vec3 grazing, float cosine) {
     return at + (grazing - at) * pow(1.0 - cosine, 5.0);
 }
 
-// The ambient light a surface reflects with no sky probe to reflect: Schlick's term with the
-// roughness folded in, times the ambient light.
-vec3 surface_ambient_reflection(vec3 albedo, vec3 normal, vec3 view, vec3 mer, vec3 ambientLight) {
-    vec3 reflectance = mix(vec3(SURFACE_DIELECTRIC), albedo, mer.r);
-    float rough = max(mer.b, SURFACE_MIN_ROUGHNESS);
-    float facingView = max(dot(normal, view), 0.0);
-    return surface_schlick(reflectance, max(vec3(1.0 - rough), reflectance), facingView) * ambientLight;
-}
-
 // The light the sun or the moon reflects off the texel, `sun` being its light where it reaches it.
 vec3 surface_direct(vec3 albedo, vec3 normal, vec3 view, vec3 light, vec3 mer, vec3 sun) {
     float metalness = mer.r;
@@ -64,13 +55,29 @@ vec3 surface_emission(vec3 albedo, float emissive, float desaturation) {
     return mix(albedo, vec3(grey), desaturation) * emissive;
 }
 
-vec3 surface_light(vec3 albedo, vec3 normal, vec3 view, vec3 light, vec3 mer, vec3 sky, vec3 block,
-    float sunlit, float desaturation) {
+// The floor of the ambient light: the vanilla lighting file's 0.02 lux, in the units SURFACE_DIRECT
+// of Java's full sky light gives Bedrock's 100 lux sun.
+const vec3 SURFACE_AMBIENT_FLOOR = vec3(0.02 * SURFACE_DIRECT / SURFACE_SUN_LUX);
+
+// What a surface's ambient specular reflects before the split sum: the sky probe `skyReflected`,
+// already weighed by the sky light, or where the light a metal throws back is brighter, that. The
+// metal's light is the floor mixed toward the block light by the block light's luminance.
+vec3 surface_environment(vec3 skyReflected, vec3 block, float metalness) {
+    const vec3 LUMA = vec3(0.2126, 0.7152, 0.0722);
+    vec3 local = mix(SURFACE_AMBIENT_FLOOR, block, clamp(dot(block, LUMA), 0.0, 1.0)) * metalness;
+    return dot(skyReflected, LUMA) >= dot(local, LUMA) ? skyReflected : local;
+}
+
+// Bedrock's ActorForwardPBR: the sun, the diffuse ambient `albedo (1 - m) max(block + sky s^5, floor)`
+// with the sky's share SURFACE_AMBIENT of Java's full sky light `fullSky` at the sky level `skyLevel`,
+// the ambient specular `surface_environment` times the split sum `split`, and the glow.
+vec3 surface_light(vec3 albedo, vec3 normal, vec3 view, vec3 light, vec3 mer, vec3 sky, vec3 fullSky,
+    float skyLevel, vec3 block, vec3 skyReflected, vec2 split, float sunlit, float desaturation) {
     vec3 direct = surface_direct(albedo, normal, view, light, mer, sky * SURFACE_DIRECT * sunlit);
-    vec3 ambientLight = max(sky * SURFACE_AMBIENT, block);
-    vec3 reflected = surface_ambient_reflection(albedo, normal, view, mer, ambientLight);
-    vec3 ambient = albedo * (1.0 - mer.r) * ambientLight + reflected;
-    return direct + ambient + surface_emission(albedo, mer.g, desaturation);
+    vec3 ambientLight = max(block + fullSky * SURFACE_AMBIENT * pow(skyLevel, 5.0), SURFACE_AMBIENT_FLOOR);
+    vec3 reflectance = mix(vec3(SURFACE_DIELECTRIC), albedo, mer.r);
+    vec3 specular = surface_environment(skyReflected, block, mer.r) * (reflectance * split.x + split.y);
+    return direct + albedo * (1.0 - mer.r) * ambientLight + specular + surface_emission(albedo, mer.g, desaturation);
 }
 
 // The light a block shedding `emission` gives a point `distanceSquared` blocks from its middle, as a

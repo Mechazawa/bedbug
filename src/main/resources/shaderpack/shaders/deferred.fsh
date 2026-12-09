@@ -94,7 +94,7 @@ void main() {
     float skyLevel = clamp((surface.w * 16.0 - 0.5) / 15.0, 0.0, 1.0);
     vec3 skyAmbient = fullSky * pow(skyLevel, 5.0) * SURFACE_AMBIENT;
     vec3 ambientLight = max(skyAmbient + (block - noLight) * (points ? SURFACE_BLOCK_AMBIENT : 1.0),
-        vec3(0.02 * SURFACE_DIRECT / SURFACE_SUN_LUX));
+        SURFACE_AMBIENT_FLOOR);
     float shade = pow(javaShade(mat3(gbufferModelViewInverse) * face), 2.2);
     vec3 lit = direct + linearAlbedo * (1.0 - mer.r) * ambientLight * shade
         + surface_emission(linearAlbedo, mer.g, emissiveDesaturation());

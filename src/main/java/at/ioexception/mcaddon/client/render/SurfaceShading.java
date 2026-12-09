@@ -48,26 +48,32 @@ public final class SurfaceShading {
 
     /**
      * The direction the light comes from now, in the frame an entity's vertices are drawn in, with
-     * the whole-world lighting's emissive desaturation as the fourth component.
+     * the whole-world lighting's emissive desaturation as the fourth component, and Java's sky colour
+     * at the camera, sRGB, as the second column: what the ambient specular reflects.
      */
     public static Matrix4f lightMatrix() {
         Vector3f direction = SurfaceLight.lightDirection(sunAngle());
+        int sky = atCamera(net.minecraft.world.attribute.EnvironmentAttributes.SKY_COLOR, 0);
         return new Matrix4f().setColumn(0,
-            new Vector4f(direction, VibrantSettings.active().sky().emissiveDesaturation()));
+            new Vector4f(direction, VibrantSettings.active().sky().emissiveDesaturation()))
+            .setColumn(1, new Vector4f((sky >> 16 & 0xFF) / 255f, (sky >> 8 & 0xFF) / 255f, (sky & 0xFF) / 255f, 0));
     }
 
     /** Java's sun angle in degrees at the camera, which Java turns the sun by as it draws the sky. */
     public static float sunAngle() {
+        return atCamera(net.minecraft.world.attribute.EnvironmentAttributes.SUN_ANGLE, 0f);
+    }
+
+    /** An environment attribute at the camera, or `outside` with no level. */
+    public static <T> T atCamera(net.minecraft.world.attribute.EnvironmentAttribute<T> attribute, T outside) {
         Minecraft client = Minecraft.getInstance();
-        if (client.level == null) return 0;
+        if (client.level == null) return outside;
         //? if >=26.2 {
         net.minecraft.client.Camera camera = client.gameRenderer.mainCamera();
         //?} else {
         /*net.minecraft.client.Camera camera = client.gameRenderer.getMainCamera();
         *///?}
-        return camera.attributeProbe().getValue(
-            net.minecraft.world.attribute.EnvironmentAttributes.SUN_ANGLE,
-            client.getDeltaTracker().getGameTimeDeltaPartialTick(false));
+        return camera.attributeProbe().getValue(attribute, client.getDeltaTracker().getGameTimeDeltaPartialTick(false));
     }
 
     private static final Map<String, RenderType> TYPES = new ConcurrentHashMap<>();
