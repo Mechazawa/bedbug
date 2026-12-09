@@ -1,5 +1,6 @@
 package at.ioexception.mcaddon.clientgametest;
 
+import at.ioexception.mcaddon.bedrock.pbr.SurfaceLight;
 import at.ioexception.mcaddon.client.render.PlayerFog;
 import at.ioexception.mcaddon.client.render.SurfaceShading;
 import at.ioexception.mcaddon.client.render.VibrantVisuals;
@@ -133,7 +134,8 @@ public final class CaveLightClientGameTest implements FabricClientGameTest {
 
     /** The luminance in linear light, each channel decoded with the pack's 2.2 power. */
     private static double linear(int pixel) {
-        return 0.2126 * Math.pow((pixel >> 16 & 0xFF) / 255.0, 2.2) + 0.7152 * Math.pow((pixel >> 8 & 0xFF) / 255.0, 2.2)
-            + 0.0722 * Math.pow((pixel & 0xFF) / 255.0, 2.2);
+        return 0.2126 * SurfaceLight.linear((pixel >> 16 & 0xFF) / 255f)
+            + 0.7152 * SurfaceLight.linear((pixel >> 8 & 0xFF) / 255f)
+            + 0.0722 * SurfaceLight.linear((pixel & 0xFF) / 255f);
     }
 }
