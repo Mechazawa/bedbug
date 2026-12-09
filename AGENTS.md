@@ -217,6 +217,12 @@ gh run view <id> -R Mechazawa/bedbug --log-failed | tail -50
 gh run download <id> -R Mechazawa/bedbug -D scratchpad/<branch>/run-<id>   # reports and game logs
 ```
 
+A run of the default set takes about 22 minutes: a minute and a half to the server tests, then the
+client tests, whose first shard holds the Vibrant Visuals classes and takes about 20 minutes on Mesa's
+software renderer (8 on the desktop's GPU). The first run on an empty cache took 25.
+`census` runs against the `bedrock-samples` the cache holds, or clones today's when it holds none, so
+it can fail on a name Mojang added after the copy in your `scratchpad/`.
+
 `suites` takes `checkstyle`, `unit`, `server`, `client` and `census`; `gradle-args` passes more,
 such as `-PclientShard=1/2`. The artifact holds `versions/*/build/reports`, the test results, the
 game test logs, both client shards' `output.log` and any `hang-*.txt` or crash report, also when the
