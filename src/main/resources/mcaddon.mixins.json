@@ -96,7 +96,8 @@
     "BundleCapacityMixin",
     "BundleItemMixin",
     "BorderCollisionMixin",
-    "BorderChunkMixin"
+    "BorderChunkMixin",
+    "NeighbourChangeMixin"
   ],
   "injectors": {
     "defaultRequire": 1

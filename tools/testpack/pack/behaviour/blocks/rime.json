@@ -29,7 +29,8 @@
         "neighbor_directions": ["up"]
       },
       "minecraft:jukebox_playlist_source": {},
-      "tp:nudged": {}
+      "tp:nudged": {},
+      "tp:noted": {}
     }
   }
 }

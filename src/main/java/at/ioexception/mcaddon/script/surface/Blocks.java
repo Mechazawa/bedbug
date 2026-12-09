@@ -63,11 +63,15 @@ public final class Blocks extends Surface {
     /** The block at a position, as the type and states a permutation is rebuilt from. */
     @HostAccess.Export
     public String permutationAt(String dimension, int x, int y, int z) {
-        BlockState state = stateAt(dimension, x, y, z);
+        return permutationOf(stateAt(dimension, x, y, z)).toString();
+    }
+
+    /** A state as the type and states a permutation is rebuilt from. */
+    public static JsonObject permutationOf(BlockState state) {
         JsonObject permutation = new JsonObject();
         permutation.addProperty("typeId", AddonBlocks.identifierOf(state));
         permutation.add("states", statesOf(state));
-        return permutation.toString();
+        return permutation;
     }
 
     /**
@@ -79,12 +83,7 @@ public final class Blocks extends Surface {
     @HostAccess.Export
     public String resolve(String typeId, String statesJson) {
         BlockState state = permutation(typeId, statesJson);
-        if (state == null) return null;
-
-        JsonObject permutation = new JsonObject();
-        permutation.addProperty("typeId", AddonBlocks.identifierOf(state));
-        permutation.add("states", statesOf(state));
-        return permutation.toString();
+        return state == null ? null : permutationOf(state).toString();
     }
 
     /**

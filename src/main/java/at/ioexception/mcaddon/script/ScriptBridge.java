@@ -17,6 +17,7 @@ import at.ioexception.mcaddon.script.surface.Containers;
 import at.ioexception.mcaddon.script.surface.EntityMembers;
 import at.ioexception.mcaddon.script.surface.GameTests;
 import at.ioexception.mcaddon.script.surface.Items;
+import at.ioexception.mcaddon.script.surface.NamedTicks;
 import at.ioexception.mcaddon.script.surface.Players;
 import at.ioexception.mcaddon.script.surface.Registries;
 import at.ioexception.mcaddon.script.surface.Shapes;
@@ -130,6 +131,9 @@ public final class ScriptBridge {
     @HostAccess.Export
     public final SimulatedPlayers simulatedPlayers;
 
+    @HostAccess.Export
+    public final NamedTicks namedTicks;
+
     ScriptBridge(MinecraftServer server, AddonState state, ScriptCoverage coverage, ScriptConfig config,
         String namespace, Map<String, ServerSoundDefinition> soundDefinitions) {
         this.server = server;
@@ -150,6 +154,7 @@ public final class ScriptBridge {
         this.waypoints = new Waypoints(server, coverage);
         this.sounds = new Sounds(server, coverage, namespace, soundDefinitions);
         this.simulatedPlayers = new SimulatedPlayers(server, coverage);
+        this.namedTicks = new NamedTicks(server, coverage, state);
     }
 
     void beginTick(long budgetNanos) {

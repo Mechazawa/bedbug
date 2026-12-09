@@ -61,6 +61,9 @@ public class AddonBlock extends Block {
         super(settings);
         this.properties = BEING_BUILT.get() == null ? List.of() : List.copyOf(BEING_BUILT.get());
         this.components = COMPONENTS.get();
+        if (components != null && !components.scripted().isEmpty() && !components.neighborChanges().isEmpty()) {
+            NeighbourChanges.listen();
+        }
 
         BlockState state = getStateDefinition().any();
         registerDefaultState(state);
@@ -379,19 +382,28 @@ public class AddonBlock extends Block {
         scripted("onRandomTick", level, position, null);
     }
 
-    // A neighbour whose state changes updates the shape of the block beside it, from the side it is on.
-    //? if >=1.21.2 {
-    @Override
-    public BlockState updateShape(BlockState state, LevelReader level,
-        net.minecraft.world.level.ScheduledTickAccess ticks, BlockPos position, Direction direction,
-        BlockPos neighbour, BlockState neighbourState, RandomSource random) {
-        if (components != null && components.neighborChanges().contains(direction)
-            && level instanceof ServerLevel server) {
-            scripted("onNeighborChanged", server, position, null);
-        }
-        return super.updateShape(state, level, ticks, position, direction, neighbour, neighbourState, random);
+    /** Whether a neighbour changing on that side reaches the block's custom components. */
+    public boolean hearsNeighbour(Direction side) {
+        return components != null && !components.scripted().isEmpty()
+            && components.neighborChanges().contains(side);
     }
-    //?}
+
+    /** Hands the neighbours that changed during a tick to `onNeighborChanged`, as Bedrock's `NeighborChange`s. */
+    public void neighboursChanged(ServerLevel level, BlockPos position, com.google.gson.JsonArray changes) {
+        com.google.gson.JsonObject extra = new com.google.gson.JsonObject();
+        extra.add("changes", changes);
+        scripted("onNeighborChanged", level, position, null, extra);
+    }
+
+    /** Hands a named tick that came due to `onNamedTick`, with the header uuid of the pack that scheduled it. */
+    public void namedTick(ServerLevel level, BlockPos position, String name, String pack) {
+        com.google.gson.JsonObject tick = new com.google.gson.JsonObject();
+        tick.addProperty("name", name);
+        if (pack != null) tick.addProperty("pack", pack);
+        com.google.gson.JsonObject extra = new com.google.gson.JsonObject();
+        extra.add("namedTick", tick);
+        scripted("onNamedTick", level, position, null, extra);
+    }
 
     @Override
     public boolean canSurvive(BlockState state, LevelReader level, BlockPos position) {
@@ -434,6 +446,12 @@ public class AddonBlock extends Block {
      * moment about, and is absent for the ones nobody did.
      */
     protected void scripted(String callback, Level level, BlockPos position, Entity who) {
+        scripted(callback, level, position, who, new com.google.gson.JsonObject());
+    }
+
+    /** The same, with fields of the callback's own event beside the ones every event carries. */
+    private void scripted(String callback, Level level, BlockPos position, Entity who,
+        com.google.gson.JsonObject extra) {
         if (components == null || components.scripted().isEmpty()) return;
         if (!(level instanceof ServerLevel server)) return;
 
@@ -447,7 +465,7 @@ public class AddonBlock extends Block {
         where.addProperty("y", position.getY());
         where.addProperty("z", position.getZ());
 
-        com.google.gson.JsonObject fields = new com.google.gson.JsonObject();
+        com.google.gson.JsonObject fields = extra.deepCopy();
         fields.addProperty("dimension", dimension);
         fields.add("block", where);
         if (who != null) {

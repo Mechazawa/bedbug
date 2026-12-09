@@ -34,7 +34,9 @@ import {
 } from "@minecraft/server-ui";
 import { register, SimulatedPlayer } from "@minecraft/server-gametest";
 import { weighTheProbe } from "./weigh.js";
-import { readTheTamer, readVibrations, spawnExperience } from "./blocks.js";
+import {
+    mixNamedTicks, readTheTamer, readVibrations, scheduleNamedTicks, scheduleOneNamedTick, spawnExperience,
+} from "./blocks.js";
 import { dedicatedServer, deopPlayer, opPlayer, secrets, SecretString, variables } from "@minecraft/server-admin";
 
 const VILLAGER = "minecraft:villager_v2";
@@ -555,6 +557,9 @@ system.afterEvents.scriptEventReceive.subscribe(event => {
         case "tp:sound_broadcast": broadcastTheHit(player); break;
         case "tp:sound_stop": stopTheChimes(player); break;
         case "tp:group_components": readGroupComponents(player); break;
+        case "tp:named_schedule": scheduleNamedTicks(player, event.message); break;
+        case "tp:named_mixed": mixNamedTicks(player, event.message); break;
+        case "tp:named_simple": scheduleOneNamedTick(player, event.message); break;
         case "tp:vibration": readVibrations(player, event.message); break;
         case "tp:spawn_xp": spawnExperience(player, event.message); break;
         case "tp:tamed": readTheTamer(player); break;
