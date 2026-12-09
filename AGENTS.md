@@ -1209,10 +1209,14 @@ These are the checks it runs, and what each one catches:
   small window `FormClientGameTest` gives the client: the wheel has to bring the signing button into
   view where a click with the pointer reaches it, and the tally the pack redraws on a press has to
   leave the form scrolled where it was.
-  `/bedrock scriptevent tp:hints modal|message|custom` opens a form of each generation whose
+  `/bedrock scriptevent tp:hints modal|message|box|custom` opens a form of each generation whose
   controls carry a `tooltip` or a `description` (and a description on each dropdown item). The form
   sends them as the element's `tooltip` and a dropdown's `descriptions`, and `AddonFormScreen` sets
-  them as the widget's Java tooltip; `FormClientGameTest` reads the tooltip off the widget.
+  them as the widget's Java tooltip; `FormClientGameTest` reads the tooltip off the widget. `box` is
+  a 2.x `MessageBox` naming three buttons through `button1WithOptions` to `button3WithOptions`. A
+  button's `imageDetails.imageSrc` is looked up among the active add-ons like any button icon,
+  whichever pack `imagePackId` names, and `MessageBoxOptions.showHorizontalButtons` is not read,
+  since the screen lays out one column.
 
   `animation.tp.wisp.lift` raises the wisp's one bone by four pixels for two seconds, which is what
   `/bedrock playanimation` on an add-on entity is measured by. `/bedrock scriptevent tp:animate_wisp`
@@ -4487,8 +4491,9 @@ The repository secret `MODRINTH_TOKEN` must hold a Modrinth token with the read-
 description to `script/surface/Shapes` (`bridge.shapes`) whenever one changes. `Shapes` counts
 durations down and, at the end of every script tick, sends each player the shapes that player may
 see as one `primitive_shapes` instruction (`bedrock/shape/ShownText`), only when the set differs
-from the last one sent. A shape is for a player when `visibleTo` is empty or names them, its
-dimension is none or theirs and the entity it is attached to stands in their level. Text is built
+from the last one sent. A shape is for a player when `hiddenFrom` does not name them, `visibleTo`
+names them or is empty while `defaultVisibleToAll` is true (the default), its dimension is none or
+theirs and the entity it is attached to stands in their level. Text is built
 per player through `script/RawMessage`, so a `translate` is read in the client's language and a `*`
 score is the reader's. `client/render/PlayerShapes` draws the set from Fabric's
 `LevelRenderEvents.COLLECT_SUBMITS`. `ShapesClientGameTest` reads it back through
@@ -4498,6 +4503,8 @@ Mojang publishes the members and not these, so they are decided here:
 
 - `maxShapes` is 1000. `addText` raises `PrimitiveShapeError` when the world holds that many, and
   when the shape is already added. A shape whose time ran out may be added again.
+- `lineGapHeight` is in font pixels, the unit the text is laid out in, so it grows with `scale` as
+  the text does. The plate covers the gaps.
 - A shape is drawn the way Java draws a name tag: full brightness, a font pixel 0.025 blocks at a
   `scale` of 1, centred on its location, the lines of the text stacked and centred, and a plate one
   font pixel wider than the text all round. The default plate is Java's name tag plate, black at a
@@ -5255,6 +5262,12 @@ to the script module uuid naming the pack's folder under `config/`. A game test 
 of it runs, so a specifier a pack imports that is not in that map, or a named export missing from
 one that is, ends that pack's whole script rather than the line that asked for it. Add the name
 even when the mod cannot act on what the module offers.
+
+A pack's `dependencies` entry for a script module is matched by `module_name` alone
+(`ScriptHost.provides`), so a pack asking for any version of a module loads against the one surface
+this mod offers. That surface follows the newest published packages, `@minecraft/server` 2.12.0
+and `@minecraft/server-ui` 2.4.0 as `tools/census/fetch.sh --refresh` last fetched them; the
+module test pack (`tools/testpack/modules/`) asks for those versions.
 
 **An entity type crosses the bridge under its Bedrock id.** `AddonEntities.identifierOf` is what
 the surface reports (`typeId`, `EntityTypes`, event payloads, families) and `AddonEntities.typeOf`
