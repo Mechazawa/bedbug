@@ -74,6 +74,7 @@ public class AddonEntity extends PathfinderMob
     private final Home home = new Home(this);
     private final Stock stock = new Stock(this);
     private final StatedAttributes statedAttributes = new StatedAttributes(this);
+    private final Breeding breeding = new Breeding(this);
     private Identifier lootTable;
     private Age age;
     private Anger anger;
@@ -650,6 +651,10 @@ public class AddonEntity extends PathfinderMob
 
     public Stock stock() {
         return stock;
+    }
+
+    public Breeding breeding() {
+        return breeding;
     }
 
     /**
@@ -1244,27 +1249,6 @@ public class AddonEntity extends PathfinderMob
     }
 
     /**
-     * Being handed one of the foods a pack said puts this entity in the mood.
-     *
-     * Bedrock states breeding as a component naming the items and the offspring; Java writes the
-     * same behaviour into `Animal`, which a pack's entity is not one of, so the part of it a pack
-     * describes is carried out here.
-     */
-    private boolean fed(Player player, InteractionHand hand) {
-        com.google.gson.JsonObject breedable = components().live("minecraft:breedable");
-        if (breedable == null || !breedsWith(breedable, player.getItemInHand(hand))) return false;
-        if (!willingToBreed(breedable, player)) return false;
-
-        if (!player.getAbilities().instabuild) player.getItemInHand(hand).shrink(1);
-        inLoveUntil = tickCount + LOVE_TICKS;
-        for (int i = 0; i < 7; i++) {
-            level().addParticle(net.minecraft.core.particles.ParticleTypes.HEART,
-                getRandomX(1), getRandomY() + 0.5, getRandomZ(1), 0, 0, 0);
-        }
-        return true;
-    }
-
-    /**
      * Being handed one of the items `minecraft:bribeable` names, which buys the entity's company.
      *
      * Whoever pays becomes the owner a pack's own following behaviours read, which is what makes a
@@ -1295,161 +1279,6 @@ public class AddonEntity extends PathfinderMob
 
     private int bribedUntilTick;
     private int bribeReadyAt;
-
-    /** Whether one of the items the pack named as breeding food is what was offered. */
-    private static boolean breedsWith(com.google.gson.JsonObject breedable,
-        net.minecraft.world.item.ItemStack offered) {
-        com.google.gson.JsonArray items = breedable.getAsJsonArray("breed_items");
-        if (items == null || offered.isEmpty()) return false;
-
-        String id = AddonItems.identifierOf(offered.getItem());
-        for (com.google.gson.JsonElement item : items) {
-            if (item.isJsonPrimitive() && names(item.getAsString(), id)) return true;
-        }
-        return false;
-    }
-
-    /**
-     * Whether food may put the entity in the mood at all, which every condition
-     * `minecraft:breedable` states has to allow.
-     *
-     * `require_tame` is yes unless a pack says otherwise, so an entity nobody owns refuses the food
-     * of a pack that never mentions it, and Mojang's own breedable entities each write it out.
-     */
-    private boolean willingToBreed(com.google.gson.JsonObject breedable, Player feeder) {
-        if (tickCount < breedReadyAt) return false;
-        if (Goals.flag(breedable, "require_tame", true) && ownerUuid() == null) return false;
-        if (Goals.flag(breedable, "require_full_health", false) && getHealth() < getMaxHealth()) {
-            return false;
-        }
-        if (!Goals.flag(breedable, "allow_sitting", false)
-            && getPose() == net.minecraft.world.entity.Pose.SITTING) {
-            return false;
-        }
-        return Goals.filter(breedable, "love_filters")
-                .matches(new Filter.Context(this, feeder, feeder, ServerHooks.state()))
-            && environmentAllowsBreeding(breedable);
-    }
-
-    /** `environment_requirements`: enough of the named blocks within the radius, for each entry. */
-    private boolean environmentAllowsBreeding(com.google.gson.JsonObject breedable) {
-        for (com.google.gson.JsonElement element
-            : at.ioexception.mcaddon.util.Json.list(breedable, "environment_requirements")) {
-            if (!element.isJsonObject()) continue;
-
-            com.google.gson.JsonObject requirement = element.getAsJsonObject();
-            java.util.Set<net.minecraft.world.level.block.Block> wanted = Goals.blocks(requirement, "blocks");
-            int radius = (int) Math.max(0, Math.min(BREEDING_SEARCH_LIMIT, Json.number(requirement, "radius", 0)));
-            long found = net.minecraft.core.BlockPos.betweenClosedStream(
-                    blockPosition().offset(-radius, -radius, -radius), blockPosition().offset(radius, radius, radius))
-                .filter(position -> wanted.contains(level().getBlockState(position).getBlock()))
-                .count();
-            if (found < Json.number(requirement, "count", 1)) return false;
-        }
-        return true;
-    }
-
-    /** The widest radius Bedrock lets `environment_requirements` search. */
-    private static final int BREEDING_SEARCH_LIMIT = 16;
-
-    /** How long food keeps an entity in the mood, which is the thirty seconds Java's animals get. */
-    private static final int LOVE_TICKS = 600;
-
-    /** When this entity may be put in the mood again after it last bred, in ticks of its own age. */
-    private int breedReadyAt;
-
-    /**
-     * Whether `breeds_with` names the kind the other entity is.
-     *
-     * Mojang writes it as a map from each mate to the event breeding with it raises, and the
-     * schema as a list of objects naming `mate_type`; either names who this entity pairs with.
-     */
-    public boolean breedsWith(AddonEntity other) {
-        return breedingEntry(other) != null;
-    }
-
-    /**
-     * Breeds with the mate, and answers whether a child is born where the two stand.
-     *
-     * The event `breeds_with` names for the mate is raised, which is how a pack makes its entity
-     * pregnant, and `causes_pregnancy` is that event carrying the child instead of one being born.
-     * The entity then rests for `breed_cooldown` seconds before food works on it again.
-     */
-    public boolean conceive(AddonEntity mate) {
-        com.google.gson.JsonObject breedable = components().live("minecraft:breedable");
-        com.google.gson.JsonElement entry = breedingEntry(mate);
-        restAfterBreeding();
-
-        String event = entry == null || !entry.isJsonObject() ? null
-            : entry.getAsJsonObject().has("breed_event")
-                ? Goals.event(entry.getAsJsonObject(), "breed_event")
-                : Goals.text(entry.getAsJsonObject(), "event");
-        fire(event);
-        return !Goals.flag(breedable, "causes_pregnancy", false);
-    }
-
-    /** Leaves the mood and waits out `breed_cooldown`, whose seconds Bedrock defaults to sixty. */
-    public void restAfterBreeding() {
-        inLoveUntil = 0;
-        breedReadyAt = tickCount + Goals.ticks(components().live("minecraft:breedable"), "breed_cooldown", 60);
-    }
-
-    /** The `breeds_with` entry naming the other entity's kind, or null where none does. */
-    private com.google.gson.JsonElement breedingEntry(AddonEntity other) {
-        com.google.gson.JsonObject breedable = components().live("minecraft:breedable");
-        com.google.gson.JsonElement listed = breedable == null ? null : breedable.get("breeds_with");
-        if (listed == null) return null;
-
-        String kind = BuiltInRegistries.ENTITY_TYPE.getKey(other.getType()).toString();
-        if (listed.isJsonObject() && !listed.getAsJsonObject().has("mate_type")) {
-            return listed.getAsJsonObject().get(kind);
-        }
-        return at.ioexception.mcaddon.util.Json.list(breedable, "breeds_with").stream()
-            .filter(com.google.gson.JsonElement::isJsonObject)
-            .filter(entry -> kind.equals(Goals.text(entry.getAsJsonObject(), "mate_type")))
-            .findFirst()
-            .orElse(null);
-    }
-
-    /** Whether the food `minecraft:breedable` names has put this entity in the mood. */
-    public boolean inTheMood() {
-        return inLoveUntil > tickCount;
-    }
-
-    /** A pack's controller reads being in the mood back as `q.is_in_love`. */
-    private void publishBeingInLove() {
-        if (!components().has("minecraft:breedable")) return;
-
-        boolean inLove = inTheMood();
-        if (inLove != Boolean.TRUE.equals(value("is_in_love"))) setValue("is_in_love", inLove);
-    }
-
-    /**
-     * What a pack says is born, or another of the same kind when it says nothing.
-     *
-     * A pack names the child in three places: `minecraft:offspring` names it outright, its
-     * `offspring_pairs` name one per pair of parents, and `minecraft:breedable` names one per mate.
-     * All three are the same statement, so whichever the pack wrote is taken.
-     */
-    public net.minecraft.world.entity.EntityType<?> offspringType() {
-        com.google.gson.JsonObject component = components().live("minecraft:offspring");
-        String named = component == null ? null
-            : at.ioexception.mcaddon.util.Json.text(component, "identifier", null);
-
-        if (named == null) named = firstNamed(component, "offspring_pairs", "baby");
-        if (named == null) named = firstNamed(components().live("minecraft:breedable"), "breeds_with", "baby_type");
-        return named == null ? getType() : AddonEntities.typeOf(named.split("<")[0]);
-    }
-
-    /** The first entity a list of entries names under the given field. */
-    private static String firstNamed(com.google.gson.JsonObject body, String list, String field) {
-        return at.ioexception.mcaddon.util.Json.list(body, list).stream()
-            .filter(com.google.gson.JsonElement::isJsonObject)
-            .map(entry -> at.ioexception.mcaddon.util.Json.text(entry.getAsJsonObject(), field, null))
-            .filter(java.util.Objects::nonNull)
-            .findFirst()
-            .orElse(null);
-    }
 
     /**
      * Java's distance rule removes the entity only where `minecraft:tick_world` turns
@@ -1558,9 +1387,6 @@ public class AddonEntity extends PathfinderMob
         // Bedrock's own manager gives a trader two game days before it wanders off.
         if (tickCount > 48000) discard();
     }
-
-    /** How long this entity stays willing to breed, counted in its own ticks. */
-    private int inLoveUntil;
 
     /** Born of its parents, or of a spawn egg used on one, rather than placed in the world. */
     private boolean born;
@@ -3687,7 +3513,7 @@ public class AddonEntity extends PathfinderMob
         noticeTheBlockItIsIn();
         reflectProjectiles();
         celebrateTheKill();
-        publishBeingInLove();
+        breeding.publish();
         if (rails != null) rails.tick();
         lookedAt.tick();
         if (flight != null) flight.tick();
@@ -5798,7 +5624,7 @@ public class AddonEntity extends PathfinderMob
             if (scooped.isPresent()) return scooped.get();
         }
         if (!isClientSide() && bredBySpawnEgg(player, hand)) return InteractionResult.SUCCESS;
-        if (!isClientSide() && fed(player, hand)) return InteractionResult.SUCCESS;
+        if (!isClientSide() && breeding.feed(player, hand)) return InteractionResult.SUCCESS;
         if (!isClientSide() && bribed(player, hand)) return InteractionResult.SUCCESS;
         if (!isClientSide() && healed(player, hand)) return InteractionResult.SUCCESS;
         if (!isClientSide() && tamedBy(player, hand)) return InteractionResult.SUCCESS;
