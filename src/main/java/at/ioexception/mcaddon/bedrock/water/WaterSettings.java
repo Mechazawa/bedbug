@@ -10,32 +10,30 @@ import java.nio.file.Path;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Set;
+import java.util.function.DoubleUnaryOperator;
 
 /**
  * One `water/` settings collection: what a body of water holds, and how much of the biome's water
  * colour it takes.
  *
- * Bedrock turns the three particle concentrations into the coefficients its shaders take on the
- * CPU, by a model Mojang does not publish. {@link #optics} is a bio-optical model of natural water
- * built from published measurements, at 650, 550 and 450 nm for red, green and blue:
+ * {@link #optics} turns the three particle concentrations into coefficients per block as the Bedrock
+ * client does, which was read from the Bedrock client (1.26.65.1) by static analysis. Each
+ * concentration term is a table of 101 knots over its documented range, read linearly between knots;
+ * the knots follow the closed forms below. Chlorophyll is in mg per litre, read over 0 to 10, CDOM
+ * over 4 to 15 (it absorbs nothing below 4), and sediment over 0 to 300.
  *
- * - Pure water absorbs as Pope and Fry (1997) measured, 0.340, 0.0565 and 0.00922 per metre, and
- *   scatters `0.00288 (lambda / 500)^-4.32` per metre (Morel 1974).
- * - Chlorophyll absorbs `A Chl^E` per metre, with `A` and `E` from Bricaud et al. (1998) as tabulated
- *   for Mobley's Case 1 IOP model in the Ocean Optics Web Book, and scatters
- *   `0.30 Chl^0.62 (550 / lambda)` (Morel and Maritorena 2001). The concentration is read in mg per
- *   cubic metre: Mojang's range of 0 to 10 and its own ocean example of 0.5 describe natural water in
- *   that unit, where in mg per litre 0.5 would be a hundred times the densest bloom.
- * - CDOM is read as dissolved organic carbon in mg per litre, whose range of 0 to 15 is that of
- *   natural water. It absorbs `0.868 DOC exp(-0.014 (lambda - 440))` per metre: the change of the
- *   absorption at 440 nm with dissolved carbon over 434 lakes (Brezonik et al. 2019), without that
- *   fit's intercept so clear water stays clear, and the spectral slope of Bricaud, Morel and Prieur
- *   (1981). It scatters nothing.
- * - Suspended sediment in mg per litre, which is grams per cubic metre, absorbs
- *   `0.05 SPM exp(-0.012 (lambda - 443))`, the middle of the mass specific absorption Babin et al.
- *   (2003) found for European coastal waters and their slope, and scatters `0.51 SPM (555 / lambda)`,
- *   their mean for coastal waters with the spectral exponent of a Junge size distribution of 4.
+ * - Pure water absorbs (0.30197, 0.04553, 0.003) and scatters (0.00707, 0.01554, 0.03815).
+ * - Chlorophyll absorbs (0.020961, 0.0358017, 0.21087) {@code chl^0.65} and scatters
+ *   (0.254873, 0.3033, 0.37274) {@code chl^0.62}.
+ * - CDOM absorbs (0.0308574, 0.125062, 0.419751) {@code (cdom - 4.0345)}, the first knot being nothing.
+ * - Suspended sediment absorbs (0.00172998, 0.00536965, 0.0146605) per mg per litre. Its scattering
+ *   table, (0.0179221, 0.0259612, 0.0399566) per mg per litre, is read with the chlorophyll value in
+ *   Bedrock, so sediment never scatters and chlorophyll scatters that much more. This is matched.
+ * - `biome_water_color_contribution` `p` adds `p` to every channel's scattering and `9 p` to its
+ *   absorption: the client divides `p` by a colour that its loaders leave at nothing, held to 0.1,
+ *   so the contribution is a grey medium of albedo 0.1.
  *
+ * A concentration a file leaves out is the client's default: chlorophyll 0.5, CDOM 0.5 and sediment 1.
  * A concentration outside the range Mojang documents is brought inside it, as is every number of the
  * waves and the caustics, which only the Bedbug Vibrant shader pack draws.
  *
@@ -91,15 +89,22 @@ public record WaterSettings(String identifier, float cdom, float chlorophyll, fl
     /** The file name Bedrock reserves for the collection every unnamed biome takes. */
     public static final String WHOLE_WORLD_FILE = "water.json";
 
-    /** Red, green and blue, in nanometres. */
-    static final float[] WAVELENGTHS = {650, 550, 450};
+    static final float[] PURE_WATER_ABSORPTION = {0.3019707f, 0.0455319f, 0.003f};
+    static final float[] PURE_WATER_SCATTERING = {0.00706993f, 0.01553689f, 0.0381471f};
+    static final float[] CHLOROPHYLL_ABSORPTION = {0.020961f, 0.0358017f, 0.21087f};
+    static final float[] CHLOROPHYLL_SCATTERING = {0.254873f, 0.3033f, 0.37274f};
+    static final float[] CDOM_ABSORPTION = {0.0308574f, 0.125062f, 0.419751f};
+    static final float[] SEDIMENT_ABSORPTION = {0.00172998f, 0.00536965f, 0.0146605f};
+    static final float[] SEDIMENT_SCATTERING = {0.0179221f, 0.0259612f, 0.0399566f};
+    /** The colour the client divides the contribution by: nothing, held to its least, 0.1. */
+    static final float UNSET_COLOUR = 0.1f;
 
-    static final float[] PURE_WATER_ABSORPTION = {0.340f, 0.0565f, 0.00922f};
-    static final float[] CHLOROPHYLL_A = {0.0103f, 0.0118f, 0.0479f};
-    static final float[] CHLOROPHYLL_E = {0.8142f, 0.8385f, 0.6151f};
-    static final float CDOM_PER_CARBON = 0.868f;
-    static final float SEDIMENT_ABSORPTION = 0.05f;
-    static final float SEDIMENT_SCATTERING = 0.51f;
+    /**
+     * The water a biome takes where no pack names one, as Mojang's `minecraft:default_water` states it:
+     * no particles and no contribution.
+     */
+    public static final WaterSettings PURE = new WaterSettings("minecraft:default_water", 0, 0, 0, 0, Waves.DEFAULT,
+        Caustics.DEFAULT);
 
     /** What is drawn from 26 on, the waves and the caustics by the Bedbug Vibrant shader pack. */
     private static final Set<String> READ = Set.of("particle_concentrations", "biome_water_color_contribution",
@@ -169,8 +174,8 @@ public record WaterSettings(String identifier, float cdom, float chlorophyll, fl
 
         JsonObject particles = object(body, "particle_concentrations");
         if (particles == null) particles = new JsonObject();
-        return new WaterSettings(identifier, within(particles, "cdom", 0, 0, 15),
-            within(particles, "chlorophyll", 0, 0, 10), within(particles, "suspended_sediment", 0, 0, 300),
+        return new WaterSettings(identifier, within(particles, "cdom", 0.5f, 0, 15),
+            within(particles, "chlorophyll", 0.5f, 0, 10), within(particles, "suspended_sediment", 1, 0, 300),
             within(body, "biome_water_color_contribution", 0, 0, 1), Waves.tryFrom(object(body, "waves")),
             Caustics.tryFrom(object(body, "caustics")));
     }
@@ -185,19 +190,33 @@ public record WaterSettings(String identifier, float cdom, float chlorophyll, fl
 
     /** What this water holds, as coefficients per block. */
     public WaterOptics optics() {
+        float chlorophyllAbsorbed = table(chlorophyll, 10, concentration -> Math.pow(concentration, 0.65));
+        float chlorophyllScattered = table(chlorophyll, 10, concentration -> Math.pow(concentration, 0.62));
+        float cdomAbsorbed = table(cdom - 4, 11, aboveFour -> aboveFour <= 0 ? 0 : aboveFour - 0.0345);
+        float sedimentAbsorbed = table(suspendedSediment, 300, concentration -> concentration);
+        float sedimentScattered = table(chlorophyll, 300, concentration -> concentration);
         float[] absorption = new float[3];
         float[] scattering = new float[3];
         for (int channel = 0; channel < 3; channel++) {
-            float wavelength = WAVELENGTHS[channel];
             absorption[channel] = PURE_WATER_ABSORPTION[channel]
-                + (chlorophyll <= 0 ? 0
-                    : CHLOROPHYLL_A[channel] * (float) Math.pow(chlorophyll, CHLOROPHYLL_E[channel]))
-                + CDOM_PER_CARBON * cdom * (float) Math.exp(-0.014 * (wavelength - 440))
-                + SEDIMENT_ABSORPTION * suspendedSediment * (float) Math.exp(-0.012 * (wavelength - 443));
-            scattering[channel] = 0.00288f * (float) Math.pow(wavelength / 500, -4.32)
-                + 0.30f * (float) Math.pow(chlorophyll, 0.62) * (550 / wavelength)
-                + SEDIMENT_SCATTERING * suspendedSediment * (555 / wavelength);
+                + CHLOROPHYLL_ABSORPTION[channel] * chlorophyllAbsorbed
+                + CDOM_ABSORPTION[channel] * cdomAbsorbed
+                + SEDIMENT_ABSORPTION[channel] * sedimentAbsorbed
+                + contribution * (1 / UNSET_COLOUR - 1);
+            scattering[channel] = PURE_WATER_SCATTERING[channel]
+                + CHLOROPHYLL_SCATTERING[channel] * chlorophyllScattered
+                + SEDIMENT_SCATTERING[channel] * sedimentScattered
+                + contribution;
         }
         return WaterOptics.of(absorption, scattering);
+    }
+
+    /** One of Bedrock's tables: `knots` sampled at 101 knots across `range` and read linearly between two. */
+    private static float table(float value, float range, DoubleUnaryOperator knots) {
+        float index = Math.clamp(value / range, 0f, 1f) * 100;
+        int knot = (int) Math.min(index, 99);
+        float past = index - knot;
+        return (float) ((1 - past) * knots.applyAsDouble(knot * range / 100)
+            + past * knots.applyAsDouble((knot + 1) * range / 100));
     }
 }

@@ -1,17 +1,14 @@
 package at.ioexception.mcaddon.bedrock.water;
 
-import at.ioexception.mcaddon.bedrock.fog.Volumetric;
-
 /**
  * How a body of water dims what is seen through it and how much light it scatters back toward the
  * eye, per block, in the red, green and blue channels.
  *
- * Bedrock's shaders take water as two inputs. `WaterExtinctionCoefficients` is a per channel
- * extinction that dims the scene behind the water over the distance travelled in it.
- * `WaterAlbedoExtinction` is the water's volume: an albedo per channel and one extinction, since
- * Bedrock's volumes hold a single channel of extinction. Here the extinction is the sum of the
- * absorption and the scattering, the albedo is the scattering over that sum in each channel, which is
- * the single scattering albedo, and the volume's extinction is the sum's luminance.
+ * Bedrock's shaders take water as two inputs, as read from the Bedrock client 1.26.65.1.
+ * `WaterExtinctionCoefficients` is the extinction `a + b` per channel, which dims the scene behind
+ * the water over the distance travelled in it. `WaterAlbedoExtinction` is the water's volume: the
+ * albedo `b / (a + b)` per channel, nothing where that sum is under {@link #LEAST}, and one
+ * extinction, the Rec. 709 luminance of `a + b`, since Bedrock's volumes hold a single channel.
  *
  * A block is a metre, so a coefficient per metre is a coefficient per block.
  */
@@ -20,46 +17,17 @@ public record WaterOptics(float[] extinction, float[] albedo, float volumeExtinc
     /** The weights Bedrock reduces a colour to one channel with. */
     static final float[] LUMA = {0.2126f, 0.7152f, 0.0722f};
 
+    /** The least extinction Bedrock divides by for an albedo. */
+    public static final float LEAST = 1.19e-7f;
+
     public static WaterOptics of(float[] absorption, float[] scattering) {
         float[] extinction = new float[3];
         float[] albedo = new float[3];
         for (int channel = 0; channel < 3; channel++) {
             extinction[channel] = absorption[channel] + scattering[channel];
-            albedo[channel] = extinction[channel] <= 0 ? 0 : scattering[channel] / extinction[channel];
+            albedo[channel] = extinction[channel] < LEAST ? 0 : scattering[channel] / extinction[channel];
         }
         return new WaterOptics(extinction, albedo, luminance(extinction));
-    }
-
-    /**
-     * A fog's water medium: its density times its coefficients, with the absorption reduced to its
-     * luminance and the volume's albedo and extinction as `Volumetric.Coefficients` gives them. The
-     * density is `max_density`, which Mojang's page states with `uniform` for water.
-     */
-    public static WaterOptics of(Volumetric.Volume volume) {
-        float density = volume.density().maxDensity();
-        Volumetric.Coefficients light = volume.coefficients();
-        float[] scattering = {light.scattering().x(), light.scattering().y(), light.scattering().z()};
-        float absorbed = light.extinction() - luminance(scattering);
-        float[] extinction = new float[3];
-        for (int channel = 0; channel < 3; channel++) {
-            extinction[channel] = density * (absorbed + scattering[channel]);
-        }
-        org.joml.Vector3f albedo = light.albedo();
-        return new WaterOptics(extinction, new float[] {albedo.x, albedo.y, albedo.z}, density * light.extinction());
-    }
-
-    /** This water's dimming of the scene, scattering light as `volume` does. */
-    public WaterOptics scatteringAs(WaterOptics volume) {
-        return new WaterOptics(extinction, volume.albedo, volume.volumeExtinction);
-    }
-
-    /** This water with its albedo coloured by a biome's water colour `dye`, linear, `contribution` of the way. */
-    public WaterOptics dyed(float[] dye, float contribution) {
-        float[] coloured = new float[3];
-        for (int channel = 0; channel < 3; channel++) {
-            coloured[channel] = albedo[channel] * (1 + (dye[channel] - 1) * contribution);
-        }
-        return new WaterOptics(extinction, coloured, volumeExtinction);
     }
 
     /**

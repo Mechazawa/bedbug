@@ -5919,23 +5919,29 @@ shader). `WaterMediumClientGameTest` reads a wall in a closed room dry and flood
 
 Decided where Mojang publishes nothing:
 
-- **Concentrations to coefficients** (`bedrock.water.WaterSettings.optics`), at 650, 550 and 450 nm
-  for red, green and blue, a block being a metre: pure water absorbs as Pope and Fry (1997) and
-  scatters `0.00288 (l/500)^-4.32` (Morel 1974); chlorophyll absorbs `A Chl^E` with Bricaud et al.
-  (1998) `A` and `E` as Mobley's Case 1 IOP model tabulates them and scatters
-  `0.30 Chl^0.62 (550/l)` (Morel and Maritorena 2001), Chl read in mg per cubic metre; CDOM is
-  dissolved organic carbon in mg per litre absorbing `0.868 DOC exp(-0.014 (l - 440))` (the slope of
-  Brezonik et al. 2019's fit over 434 lakes without its intercept, and Bricaud, Morel and Prieur
-  1981's spectral slope); sediment in mg per litre absorbs `0.05 SPM exp(-0.012 (l - 443))` and
-  scatters `0.51 SPM (555/l)` (Babin et al. 2003). Values outside Mojang's documented ranges are
-  clamped. Copies of the sources are in `scratchpad/vibrant-water/` of the main checkout. Bedrock's
-  own conversion runs on the CPU and is in no shader: its `WaterExtinction` pass receives the
-  coefficients as numbers (`engine-lighting/ssr-water.md` in `scratchpad/vv-research/` of the main checkout), so this
-  stays a reading of the physics.
-- **Two inputs, as Bedrock's shaders take them** (`WaterOptics`): the extinction per channel is
-  absorption plus scattering and dims the scene; the volume's albedo is scattering over extinction
-  per channel and its extinction is the extinction's luminance, one channel as Bedrock's volumes
-  hold.
+- **Concentrations to coefficients** (`bedrock.water.WaterSettings.optics`), read from the Bedrock
+  client (1.26.65.1): each concentration term is a table of 101 knots over its documented range
+  (chlorophyll 0 to 10, CDOM 4 to 15, sediment 0 to 300, mg per litre), read linearly between knots,
+  and the knots follow closed forms. Absorption per block is pure water (0.30197, 0.04553, 0.003),
+  plus (0.020961, 0.0358017, 0.21087) `chl^0.65`, plus (0.0308574, 0.125062, 0.419751) `(cdom - 4.0345)`
+  (the first knot is nothing, so CDOM under 4 absorbs nothing and rises linearly to 4.11), plus
+  (0.00172998, 0.00536965, 0.0146605) per mg of sediment. Scattering is pure water (0.00707, 0.01554,
+  0.03815), plus (0.254873, 0.3033, 0.37274) `chl^0.62`, plus the sediment table
+  (0.0179221, 0.0259612, 0.0399566) per mg, which Bedrock reads with the chlorophyll value: sediment
+  never scatters, and chlorophyll scatters a little more. That defect is matched. A value outside
+  Mojang's documented range is clamped as it is read (the client takes its fatal error path for a
+  chlorophyll index past its table). A concentration a file leaves out is the client's default:
+  chlorophyll 0.5, CDOM 0.5, sediment 1.
+- **`biome_water_color_contribution`** `p` adds `p` to every channel's scattering and
+  `p (1 / max(0.1, C) - 1)` to its absorption in the client, and its water file loaders leave `C` at
+  nothing, so the absorption gains `9 p`: a grey medium of albedo 0.1 (`WaterSettings.UNSET_COLOUR`).
+  The biome's water colour does not reach the water. No Mojang water file states a contribution.
+- **Two inputs, as Bedrock's shaders take them** (`WaterOptics`): the extinction `a + b` per channel
+  dims the scene over `min(scene distance, R) - min(surface distance, R) + shift`, `R` the render
+  distance and `shift` Bedrock's `water_extinction_distance_shift`, 0 in its deferred lighting
+  configuration (`WaterFrame.EXTINCTION_SHIFT`, `WATER_EXTINCTION_SHIFT` in `water_light.glsl`). The
+  volume's albedo is `b / (a + b)` per channel, nothing where that sum is under 1.19e-7, and its one
+  channel extinction is the Rec. 709 luminance of `a + b`.
 - **The water is lit where the light is** (`water_light.glsl`, `WaterFrame.Light`), as Bedrock's
   `PopulateVolume` lights each cell of its volume and `VolumeScattering` walks a ray through the
   cells (sections 2 and 4 of `engine-lighting/volumetrics/volumetrics.md` in `scratchpad/vv-research/`
@@ -5944,8 +5950,8 @@ Decided where Mojang publishes nothing:
   spaced as Bedrock spaces its depth slices (`exp(4t)`) over the distance in water, each sample placed
   by a four by four ordered offset. The sun is the sun, or the moon while the sun is down
   (`SurfaceLight.lightDirection`), at pi times Java's sky light colour and factor, as the volumetric
-  air takes it, with the Henyey-Greenstein phase of the fog's water `henyey_greenstein_g` (even where
-  no fog states one; Mojang's own fogs state none). The ambient light is Java's light map at the sky
+  air takes it, with the Henyey-Greenstein phase of the fog's water `henyey_greenstein_g`, clamped to
+  0.99 either way as the client clamps it (even where no fog states one; Mojang's own fogs state none). The ambient light is Java's light map at the sky
   and block light of the place, in linear light, over 4 pi: Bedrock's volume takes
   `BlockAmbient * block + SkyAmbient * sky` times `1/(4 pi)` where a surface takes the same light
   whole, and Java's light map is what Java lights a surface at that place with. So water in full
@@ -5968,22 +5974,18 @@ Decided where Mojang publishes nothing:
   `WaterLightClientGameTest` reads a flooded room through a hole in its roof and the same view turned
   under the roof.
 - **Mojang's `minecraft:default_water` is pure water** (no particles, no biome colour), and every
-  Bedrock biome names it, so its colour is the pure water coefficients alone: extinction 0.341, 0.058
-  and 0.014 per block and an albedo of 0.003, 0.033 and 0.33, a deep blue. Mojang's picture of its
-  particle settings (the default quarter) shows open water blue at a linear green over blue of 0.21.
-  The wiki's aquifer picture is teal (green over blue about 1.5), which no light through this water gives,
-  since pure water dims blue least; its biome's colour grading and the exposure are the likely
-  cause, so the coefficients stay as the physics gives them.
-- **A fog's water medium** (`WaterOptics.of(Volumetric.Volume)`, the volume `PlayerFog.volumetric`
-  gives for `water`: the pushed fog's, else the fog of the biome whose water it is). Its coefficients times
-  `max_density` dim every channel, the absorption reduced to its luminance as Mojang's volumetric
-  fog page says; its albedo and one channel extinction are `Volumetric.Coefficients`'. A medium with
-  no density is not drawn, as for air. Where a water file and a fog water medium both apply, the
-  water file decides the extinction and the fog decides the scattering (`WaterOptics.scatteringAs`).
-  Either alone decides both.
+  Bedrock biome names it, so its colour is the pure water coefficients alone: extinction 0.309, 0.061
+  and 0.041 per block, an albedo of 0.023, 0.254 and 0.927 and a volume extinction of 0.112, a bright
+  blue with a strong green share.
+- **A fog's water medium** sets only the water's `henyey_greenstein_g`. The client reads the water's
+  extinction always, and its albedo and volume extinction per biome while it blends biomes (its PC
+  default), from the water file; a fog's water medium feeds a global volume used only with biome
+  blending off, which is not drawn here. A biome no water file reaches takes
+  `minecraft:default_water`, and where no pack states that either but a fog states a water medium,
+  the water is Mojang's default water as it states it, pure water (`WaterSettings.PURE`).
 - **Which water a biome holds** (`WaterMedia`): `minecraft:water_identifier`, else
   `minecraft:default_water` for Java's own biomes (every Bedrock biome names it), else
-  `water/water.json`. Nothing is drawn when no pack states any.
+  `water/water.json`, else `minecraft:default_water`. Nothing is drawn when no pack states a water file or a fog water medium.
 - **The water is blended by where it lies** (`WaterOptics.around`). Microsoft Learn's biome
   customization page says water blends by the location of what is drawn, while lighting and grading
   blend by the camera, and Mojang's 1.21.120 notes say water ignores vertical biome blending.
@@ -5991,7 +5993,7 @@ Decided where Mojang publishes nothing:
   for each of the four cells around a place and mix the four biomes' water numbers linearly by how
   far the place lies between them, across only (`engine-lighting/volumetrics/volumetrics.md` in
   `scratchpad/vv-research/` of the main checkout). Every number is mixed: the extinction, the
-  albedo (dyed by the biome's water colour first) and the volume's extinction. Decided here, since
+  albedo (each biome's own, its water colour included) and the volume's extinction. Decided here, since
   the size of Bedrock's cells is not published: a cell is Java's four block biome cell, standing at
   its middle, and a cell whose biome holds no water is left out with the others sharing its weight,
   since Bedrock has no biome without water. The water the camera is in takes the cells around the
@@ -6021,8 +6023,10 @@ Decided where Mojang publishes nothing:
   water and under any shader pack, as it is the option's choice of Bedrock's light under water.
   `WaterMediumClientGameTest.deepFloor` reads a sand floor fifteen blocks down against the dry floor
   in daylight seen through the water.
-- `biome_water_color_contribution` multiplies the scattered light by `1 + (colour - 1) * c`, the
-  biome's water colour in linear light: a dye in the water, as Mojang's page describes it.
+- **Not taken from the client yet:** the lighting uniforms (the block and sky ambient intensities
+  and the units of a lighting file's lux) and the point lights' radius, intensity and attenuation
+  window are set on the client's CPU and were not traced, so the lighting and point light numbers
+  elsewhere in this file stay as decided there.
 - **Java's water fog** is moved out to the render distance while the pass draws, so the extinction
   alone dims the view, and Java's fog still hides the edge of the world.
 - **Water seen from above needs Fabulous graphics.** Without them Java blends its water surface over
@@ -6226,18 +6230,17 @@ and `DeferredShading` shaders and Mojang's volumetric fog page:
 - **The air in force** is the pushed fog's, else the camera biome's, as the fog stack falls through
   a layer that does not state a setting. It is drawn only while the camera's `FogType` is `NONE`.
   Other media are reported (`fog volumetric <medium>`); water is its own part.
-- **Densities are per block.** A medium's extinction per block is `max_density` times the luminance
-  of `scattering` plus the luminance of `absorption`: Mojang's page says Vibrant Visuals absorbs on
-  one channel, the luminance (0.2126, 0.7152, 0.0722), and Bedrock's volume stores one extinction per
-  cell. That the density is per block is not stated; `PopulateVolume` measures its cells in world
-  distances, which fits it. The albedo is
-  `scattering` over that extinction, per channel, so a coloured scattering colours the light.
-- **The height ramp** is Bedrock's `HeightFogScaleBias`, `clamp(a y + b, 0, 1)` on the extinction and
-  the scattering: full density at and past `max_density_height`, nothing at and past
-  `zero_density_height`, a straight line between. Equal heights (Mojang's own files state 320 for
-  both) are a step with the fog below; the engine works `a` and `b` out of the two heights, and how
-  it does so for equal ones is unpublished. `uniform`, or no
-  heights, is the same density everywhere. Missing `max_density` is nothing.
+- **Densities are per block.** As read from the Bedrock client 1.26.65.1, a medium's extinction
+  per block is the Rec. 709 luminance of `max_density (scattering + absorption)`, one channel, and its albedo is
+  `scattering_c / (scattering_c + absorption_c)` per channel, nothing where that sum is under
+  1.19e-7, so a coloured scattering colours the light. That the density is per block is not stated;
+  `PopulateVolume` measures its cells in world distances, which fits it.
+- **The height ramp** is the client's `HeightFogScaleBias`: the share of `max_density` is
+  `clamp((zero_density_height - y) / max(1, zero_density_height - max_density_height), 0, 1)`, on
+  the extinction and the scattering. Equal heights (Mojang's own files state 320 for both), or a zero
+  density height under the max density height, ramp over the one block under
+  `zero_density_height`. `uniform`, or no heights, is the same density everywhere. Missing
+  `max_density` is nothing. The asymmetry `henyey_greenstein_g` is clamped to 0.99 either way.
 - **The integral is closed.** With no shadows the light scattered toward the eye is the same at
   every point of a ray, so a pixel is `colour * T + albedo * (phase * directional + ambient) * (1 - T)`,
   `T` being `exp(-extinction * the density summed along the ray)`, and the density sum along a

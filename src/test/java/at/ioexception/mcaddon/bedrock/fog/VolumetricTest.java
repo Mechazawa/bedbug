@@ -74,20 +74,28 @@ class VolumetricTest {
         assertEquals(0f, density.along(210, 260, 70), TOLERANCE);
     }
 
-    /** With the heights the other way round the fog lies above: 100 to 200 averages a half again. */
+    /**
+     * With the heights the other way round the ramp is one block tall just under the zero density
+     * height: full to 99, half on average from 99 to 100. From 50 to 250 that is 49.5 of 200 blocks.
+     */
     @Test
-    void aRampMayRiseAsWellAsFall() {
-        Volumetric.Density above = new Volumetric.Density(0.2f, false, 100, 200);
-        assertEquals(0.2f * 0.5f * 200, above.along(50, 250, 200), TOLERANCE);
-        assertEquals(0.2f * 100, above.along(200, 300, 100), TOLERANCE);
+    void reversedHeightsRampOverOneBlockUnderTheZeroDensityHeight() {
+        Volumetric.Density reversed = new Volumetric.Density(0.2f, false, 100, 200);
+        assertEquals(0.2f * 49.5f, reversed.along(50, 250, 200), TOLERANCE);
+        assertEquals(0f, reversed.along(200, 300, 100), TOLERANCE);
+        assertEquals(0.5f, reversed.share(99.5f), TOLERANCE);
     }
 
-    /** Equal heights, as all of Mojang's own fogs state them, put the whole density below and none above. */
+    /**
+     * Equal heights, as all of Mojang's own fogs state them, ramp over the one block under them:
+     * from 300 to 340 that is 19 whole blocks and half of one.
+     */
     @Test
-    void equalHeightsAreAStep() {
+    void equalHeightsRampOverTheBlockUnderThem() {
         Volumetric.Density step = new Volumetric.Density(0.2f, false, 320, 320);
-        assertEquals(0.2f * 20, step.along(300, 340, 40), TOLERANCE);
+        assertEquals(0.2f * 19.5f, step.along(300, 340, 40), TOLERANCE);
         assertEquals(0.2f * 50, step.along(10, 60, 50), TOLERANCE);
+        assertEquals(0.25f, step.share(319.75f), TOLERANCE);
         Volumetric.Density uniform = new Volumetric.Density(0.2f, true, 0, 0);
         assertEquals(0.2f * 40, uniform.along(300, 340, 40), TOLERANCE);
     }
@@ -100,40 +108,47 @@ class VolumetricTest {
         assertEquals(0.4774648f, Volumetric.henyeyGreenstein(air.henyeyGreensteinG(), 1), TOLERANCE);
     }
 
+    /** An asymmetry past 0.99 either way is held there: at a right angle 0.0199 / (4 pi 1.9801^1.5) = 5.68346e-4. */
+    @Test
+    void theAsymmetryIsClampedToNinetyNineHundredths() {
+        assertEquals(5.68346e-4f, Volumetric.henyeyGreenstein(1.5f, 0), 1e-8f);
+        assertEquals(5.68346e-4f, Volumetric.henyeyGreenstein(-1, 0), 1e-8f);
+    }
+
     /**
      * A surface of 0.4 grey 29.5 blocks off along a level ray at height 122.62, the sun straight up
      * at a radiance of pi, and an ambient of (0.5, 0.6, 0.8).
      *
      * The path's extinction is 0.16765 * 0.2 * 0.7738 * 29.5 = 0.765393, which keeps e^-0.765393 =
-     * 0.465151 of the surface. The albedo is the scattering over 0.16765: (1.192962, 0.596481,
-     * 0.298240). The light scattered at the right angle is pi * 0.0427058 = 0.134165 of the sun plus
-     * the ambient, and 1 - 0.465151 of it reaches the eye, so red is 0.4 * 0.465151 + 1.192962 *
-     * 0.634165 * 0.534849 = 0.590691.
+     * 0.465151 of the surface. The albedo is each channel's scattering over its scattering and
+     * absorption: (0.8, 0.666667, 0.5). The light scattered at the right angle is pi * 0.0427058 =
+     * 0.134165 of the sun plus the ambient, and 1 - 0.465151 of it reaches the eye, so red is
+     * 0.4 * 0.465151 + 0.8 * 0.634165 * 0.534849 = 0.457406.
      */
     @Test
     void aSurfaceIsDimmedByThePathAndLitByWhatItScatters() throws IOException {
         Volumetric.Volume air = read(AIR).volumetric().volume("air");
         Vector3f seen = air.shade(new Vector3f(0.4f), 122.62f, 0, 29.5f, 29.5f, 0, new Vector3f((float) Math.PI),
             new Vector3f(0.5f, 0.6f, 0.8f));
-        assertEquals(0.590691f, seen.x, TOLERANCE);
-        assertEquals(0.420279f, seen.y, TOLERANCE);
-        assertEquals(0.335072f, seen.z, TOLERANCE);
+        assertEquals(0.457406f, seen.x, TOLERANCE);
+        assertEquals(0.447838f, seen.y, TOLERANCE);
+        assertEquals(0.435879f, seen.z, TOLERANCE);
     }
 
     /**
      * At height 190 the air is a tenth as dense, so its extinction is 0.0033530 a block. A wall 400
      * blocks off along the view axis sees the air only to the centre of Bedrock's last depth slice,
      * 0.025 + 249.975 (e^(4 * 95.5 / 96) - 1) / (e^4 - 1) = 244.7499 blocks, which keeps
-     * e^-0.820647 = 0.440147 of it: red is 0.4 * 0.440147 + 1.192962 * 0.559853 = 0.843942. A ray 500
+     * e^-0.820647 = 0.440147 of it: red is 0.4 * 0.440147 + 0.8 * 0.559853 = 0.623941. A ray 500
      * blocks long to a wall 400 deep is cut in the same proportion, to 305.9374 blocks.
      */
     @Test
     void theAirEndsAtTheLastDepthSliceOfBedrocksVolume() throws IOException {
         Volumetric.Volume air = read(AIR).volumetric().volume("air");
         Vector3f straight = air.shade(new Vector3f(0.4f), 190, 0, 400, 400, 0, new Vector3f(), new Vector3f(1));
-        assertEquals(0.843942f, straight.x, TOLERANCE);
+        assertEquals(0.623941f, straight.x, TOLERANCE);
         Vector3f slanted = air.shade(new Vector3f(0.4f), 190, 0, 500, 400, 0, new Vector3f(), new Vector3f(1));
-        assertEquals(0.908680f, slanted.x, TOLERANCE);
+        assertEquals(0.656597f, slanted.x, TOLERANCE);
     }
 
     private FogDefinition read(String json) throws IOException {
