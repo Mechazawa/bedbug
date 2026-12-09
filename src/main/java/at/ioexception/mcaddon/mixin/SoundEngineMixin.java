@@ -1,5 +1,6 @@
 package at.ioexception.mcaddon.mixin;
 
+import at.ioexception.mcaddon.client.PlayerSounds;
 import at.ioexception.mcaddon.client.render.PlayerCamera;
 import at.ioexception.mcaddon.registry.AddonSounds;
 import com.llamalad7.mixinextras.injector.wrapoperation.Operation;
@@ -13,13 +14,16 @@ import net.minecraft.client.sounds.SoundEngine;
 import org.lwjgl.openal.AL10;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
+import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.ModifyVariable;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
 import java.util.function.Consumer;
 
 /**
  * Puts the ears back at the player's head while a camera preset that asks for it is up, and lets a
- * pack sound play at full volume within its `min_distance`.
+ * pack sound play at full volume within its `min_distance`, and plays a script's sound at the pitch
+ * the script set, which reaches past Java's half to double.
  *
  * The game hears from wherever its camera stands, which is Bedrock's default too, so the only
  * change is for a preset naming `"listener": "player"`. The engine reads the position and the
@@ -47,5 +51,10 @@ public abstract class SoundEngineMixin {
                 AL10.alGetSourcef(source, AL10.AL_MAX_DISTANCE));
             if (reference != null) AL10.alSourcef(source, AL10.AL_REFERENCE_DISTANCE, reference);
         }));
+    }
+
+    @Inject(method = "calculatePitch", at = @At("HEAD"), cancellable = true)
+    private void mcaddon$scriptPitch(SoundInstance instance, CallbackInfoReturnable<Float> pitch) {
+        if (instance instanceof PlayerSounds.ScriptSound) pitch.setReturnValue(instance.getPitch());
     }
 }

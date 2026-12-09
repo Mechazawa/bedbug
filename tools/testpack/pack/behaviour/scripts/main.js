@@ -40,6 +40,9 @@ import {
     mixNamedTicks, readTheTamer, readVibrations, scheduleNamedTicks, scheduleOneNamedTick, spawnExperience,
 } from "./blocks.js";
 import "./craft.js";
+import {
+    changeTheHum, pauseTheChime, resumeTheChime, seekTheChime, tagThePosition, testTheBounds,
+} from "./sounds.js";
 import { dedicatedServer, deopPlayer, opPlayer, secrets, SecretString, variables } from "@minecraft/server-admin";
 
 const VILLAGER = "minecraft:villager_v2";
@@ -562,6 +565,12 @@ system.afterEvents.scriptEventReceive.subscribe(event => {
         case "tp:sound_check": checkTheChime(player); break;
         case "tp:sound_broadcast": broadcastTheHit(player); break;
         case "tp:sound_stop": stopTheChimes(player); break;
+        case "tp:sound_bounds": testTheBounds(player); break;
+        case "tp:sound_pause": pauseTheChime(player); break;
+        case "tp:sound_resume": resumeTheChime(player); break;
+        case "tp:sound_seek": seekTheChime(player); break;
+        case "tp:sound_position": tagThePosition(player); break;
+        case "tp:sound_hum": changeTheHum(player, event.message); break;
         case "tp:group_components": readGroupComponents(player); break;
         case "tp:clock_tide": tideProbe(player, event.message); break;
         case "tp:clock_dial": dialProbe(player); break;

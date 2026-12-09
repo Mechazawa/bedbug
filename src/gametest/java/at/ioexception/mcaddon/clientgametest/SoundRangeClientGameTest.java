@@ -1,7 +1,7 @@
 package at.ioexception.mcaddon.clientgametest;
 
-import at.ioexception.mcaddon.clientgametest.mixin.SoundEngineAccessor;
-import at.ioexception.mcaddon.clientgametest.mixin.SoundManagerAccessor;
+import at.ioexception.mcaddon.mixin.SoundEngineAccessor;
+import at.ioexception.mcaddon.mixin.SoundManagerAccessor;
 import at.ioexception.mcaddon.mixin.ChannelAccessor;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
