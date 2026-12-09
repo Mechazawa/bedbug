@@ -5,9 +5,9 @@
       "identifier": "tp:murk"
     },
     "particle_concentrations": {
-      "chlorophyll": 8.0,
-      "cdom": 0.5,
-      "suspended_sediment": 3.0
+      "chlorophyll": 10.0,
+      "cdom": 0.0,
+      "suspended_sediment": 0.0
     },
     "biome_water_color_contribution": 0.0
   }
