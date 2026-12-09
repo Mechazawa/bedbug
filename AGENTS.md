@@ -2475,7 +2475,9 @@ screen): its dim places stand at that level, 0.129 under water looking at Snell'
 a cave lit through a shaft, its daylight frames over it (0.30 to 0.75), and its darkest (a trial
 chamber at 0.056, an aquifer at 0.070) under it, as frames at the bottom clamp. A compensation that
 put the auto exposed level near the daylight frames (two and a half stops) would bring every dim Java
-frame up to 0.4 and more, past Bedrock's caves. The other operators map the same scene light against
+frame up to 0.4 and more, past Bedrock's caves. Measured on the capture rig's trial chamber under Point Lights, Sun
+Shadows and PBR with Iris (a closed room lit by five copper bulbs), the frame went from (3, 4, 4) to
+(25, 30, 31) over the whole frame, against Bedrock's trial chambers screenshot at (32, 37, 31). The other operators map the same scene light against
 the `f_stop` white point, so `reinhard` and `hable` map a daylight frame differently from `generic`,
 which gives it back.
 
