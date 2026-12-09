@@ -295,14 +295,14 @@ public final class PackBiomeClientGameTest implements FabricClientGameTest {
     /**
      * The overworld is lit as Java lights it, whatever the pack's lighting and atmospherics state.
      *
-     * Bedrock reads both only under Vibrant Visuals, and every option is off here. The pack's sun
-     * turns orange from Bedrock's sunset to its sunrise, its ambient light is white at 0.03 lux and
-     * its sky intensity is 0.8, so a late afternoon shows each of them: a sky light tinted by the
+     * Bedrock reads both only under Vibrant Visuals, and every option is off here. The pack's
+     * afternoon sun is warmer than white, its ambient light is white at 0.03 lux and its sky
+     * intensity is 0.8, so a late afternoon shows each of them. A sky light tinted by Mojang's own
      * sun draws white sand orange.
      */
     private static void lighting(ClientGameTestContext context, TestServerContext server) {
         server.runCommand("time set 10600");
-        context.waitTicks(5);
+        context.waitTicks(40);
         BlockPos at = context.computeOnClient(client -> client.player.blockPosition());
         colour(attribute(context, EnvironmentAttributes.SKY_LIGHT_COLOR, at), 0xffffff,
             "sky light in the overworld's afternoon");
