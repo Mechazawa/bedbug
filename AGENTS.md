@@ -3145,7 +3145,10 @@ worldgen scatter's `has_biome_tag` asks too, and the moon is `Platform.moonPhase
 asks the property map. `EntityFactGameTests` reads each both ways. Mojang publishes one line per
 name, so these are decided here:
 
-- `is_moving` is a step of more than a thousandth of a block, in any direction, between the last
+- `is_moving`, `is_sitting` and `is_sleeping` read status flags the server sets and sends in the
+  Bedrock client (MOVING, SITTING and SLEEPING), so each query answers what the server last said.
+  The rule that sets the moving flag was not found in the client, so this one is decided here:
+  `is_moving` is a step of more than a thousandth of a block, in any direction, between the last
   two times the level had the entity remember where it stood (`Travelled.mcaddon$lastStep`). Inside
   a tick that is the tick before, and a teleported entity moves as a walking one does.
 - The filters `speed`, `horizontal_speed` and `vertical_speed` are that same last step, times twenty
