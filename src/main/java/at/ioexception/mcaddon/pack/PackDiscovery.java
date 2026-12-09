@@ -22,6 +22,7 @@ public final class PackDiscovery {
 
     public static PackSet scan() {
         Path addons = McAddonPaths.addons();
+        PendingUpdates.apply(McAddonPaths.cache(), addons);
         List<BedrockPack> packs = new ArrayList<>();
         List<String> problems = new ArrayList<>();
 
@@ -39,13 +40,9 @@ public final class PackDiscovery {
         Set<String> unpacked = new HashSet<>(ReceivedArchives.inCache().held());
         for (Path entry : entries) {
             try {
-                if (Files.isDirectory(entry)) {
-                    collect(entry, entry.getFileName().toString(), null, packs, problems);
-                } else if (Archives.isArchive(entry)) {
-                    String sha256 = Archives.sha256(entry);
-                    unpacked.add(sha256);
-                    packs.addAll(readArchive(entry, sha256, entry.getFileName().toString(), problems));
-                }
+                List<BedrockPack> read = read(entry, entry.getFileName().toString(), problems);
+                read.stream().map(BedrockPack::archive).filter(java.util.Objects::nonNull).forEach(unpacked::add);
+                packs.addAll(read);
             } catch (IOException error) {
                 problems.add(entry.getFileName() + ": " + error.getMessage());
                 McAddon.LOGGER.error("Could not read {}.", entry, error);
@@ -64,6 +61,20 @@ public final class PackDiscovery {
             problems.add("Could not list " + addons + ": " + error.getMessage());
             return null;
         }
+    }
+
+    /**
+     * The packs one entry of `addons/` holds, a folder or an archive, reported under `origin`, or none
+     * for a file of any other kind.
+     */
+    public static List<BedrockPack> read(Path entry, String origin, List<String> problems) throws IOException {
+        List<BedrockPack> packs = new ArrayList<>();
+        if (Files.isDirectory(entry)) {
+            collect(entry, origin, null, packs, problems);
+        } else if (Archives.isArchive(entry)) {
+            packs.addAll(readArchive(entry, Archives.sha256(entry), origin, problems));
+        }
+        return packs;
     }
 
     /**
