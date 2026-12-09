@@ -36,7 +36,7 @@ public final class CompatibilityClientGameTest implements FabricClientGameTest {
     private static void clean(ClientGameTestContext context) {
         Compatibility clean = new Compatibility("Clean Add-On 1.0.0",
             new Verdict.Facts(true, 0, null, 0, true, false).verdict(), List.of(), List.of(), List.of(),
-            new Compatibility.Contents(1, 1, 1, 1));
+            new Compatibility.Contents(1, 1, 1, 1, false));
         context.runOnClient(client -> Platform.setScreen(
             new AddonReportScreen(null, Compatibility.decode(clean.encode()))));
         context.waitForScreen(AddonReportScreen.class);

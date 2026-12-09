@@ -51,8 +51,8 @@ public record Compatibility(String name, Verdict verdict, List<String> problems,
         }
     }
 
-    /** What the add-on adds of its own. */
-    public record Contents(int entities, int items, int blocks, int sounds) {
+    /** What the add-on adds of its own, and whether it ships a script. */
+    public record Contents(int entities, int items, int blocks, int sounds, boolean script) {
     }
 
     /** The report of an installed or visiting add-on, as this process sees it now. */
@@ -88,7 +88,7 @@ public record Compatibility(String name, Verdict verdict, List<String> problems,
             .filter(java.util.Objects::nonNull).reduce((first, last) -> last).orElse(null);
         PackManifest newest = addon.packs().stream().map(BedrockPack::manifest)
             .filter(PackManifest::newerThanKnown).findFirst().orElse(null);
-        Contents contents = contentsOf(addon);
+        Contents contents = contentsOf(addon, !scripted.isEmpty());
 
         List<String> problems = new ArrayList<>();
         if (startFailure != null) problems.add("Its script did not start: " + startFailure);
@@ -118,14 +118,14 @@ public record Compatibility(String name, Verdict verdict, List<String> problems,
             verdict, problems, notices, details, contents);
     }
 
-    private static Contents contentsOf(ConvertedPack addon) {
+    private static Contents contentsOf(ConvertedPack addon, boolean script) {
         List<BedrockPack> behaviours = addon.behaviours();
         int entities = (int) behaviours.stream().flatMap(pack -> ServerEntityDefinition.readAll(pack).stream())
             .filter(definition -> !definition.identifier().startsWith("minecraft:"))
             .count();
         int items = behaviours.stream().mapToInt(pack -> ItemDefinition.readAll(pack).size()).sum();
         int blocks = behaviours.stream().mapToInt(pack -> BlockDefinition.readAll(pack).size()).sum();
-        return new Contents(entities, items, blocks, addon.soundEvents().size());
+        return new Contents(entities, items, blocks, addon.soundEvents().size(), script);
     }
 
     /** How many different things a player could notice are ignored. */
@@ -143,10 +143,10 @@ public record Compatibility(String name, Verdict verdict, List<String> problems,
 
     /** The one line the log gives the add-on as the game starts. */
     public String logLine() {
-        return "Loaded %s: %s, %s, %s, %s, %s; see the Add-Ons screen.".formatted(name,
+        return "Loaded %s: %s, %s, %s, %s%s, %s; see the Add-Ons screen.".formatted(name,
             counted(contents.entities(), "entity", "entities"), counted(contents.items(), "item", "items"),
             counted(contents.blocks(), "block", "blocks"), counted(contents.sounds(), "sound", "sounds"),
-            counted(notes(), "note", "notes"));
+            contents.script() ? ", a script" : "", counted(notes(), "note", "notes"));
     }
 
     private static String counted(int count, String one, String many) {

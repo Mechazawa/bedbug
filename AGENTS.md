@@ -4763,9 +4763,11 @@ tests read that text. `/mcaddon report` sends a client with this mod the report 
 network string's length; any other source is given the report as text. `CompatibilityGameTests` and
 `CompatibilityClientGameTest` hold both halves.
 
-**What the start logs.** One `Loaded <name> <version>: N entities, N items, N blocks, N sounds, N
-notes; see the Add-Ons screen.` per add-on, one `Registered from add-ons: N entity types, N items, N
-blocks, N sound events.` from `AddonRegistry.ensureRegistered`, which `verify.py` reads for its counts,
+**What the start logs.** One `Loaded <name> <version>: N entities, N items, N blocks, N sounds, a
+script, N notes; see the Add-Ons screen.` per add-on (`a script` only where it ships one; `verify.py`
+reads both halves), one `Registered from add-ons: N entity types, N items, N
+blocks, N sound events.` from `AddonRegistry.ensureRegistered` naming what each call added to the
+registries, which `verify.py` reads for its counts,
 and a `WARN` per archive that did not load. The pack list, the gap register, the per-registry counts
 and the script register at server stop are at `DEBUG`.
 

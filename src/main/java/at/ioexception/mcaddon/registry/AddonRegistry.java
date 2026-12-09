@@ -98,23 +98,25 @@ public final class AddonRegistry {
         }
         Set<EntityType<?>> types = new LinkedHashSet<>();
         Set<Item> items = new LinkedHashSet<>();
-        int[] counts = new int[3];
+        int entityTypes = BuiltInRegistries.ENTITY_TYPE.size();
+        int itemCount = BuiltInRegistries.ITEM.size();
+        int blockCount = BuiltInRegistries.BLOCK.size();
+        int soundEvents = BuiltInRegistries.SOUND_EVENT.size();
         RegistryEdits.adding(() -> {
-            counts[0] = AddonSounds.register(set.converted());
+            AddonSounds.register(set.converted());
             types.addAll(AddonEntities.register(set));
             // Blocks before items: an item that places a block names it, so the block has to be in
             // the registry by the time the item asking for it is built.
             List<Block> blocks = AddonBlocks.register(set.packs());
-            counts[1] = blocks.size();
             blocks.stream().map(Block::asItem).filter(item -> item != Items.AIR).forEach(items::add);
-            List<Item> own = AddonItems.register(set, types);
-            counts[2] = own.size();
-            items.addAll(own);
+            items.addAll(AddonItems.register(set, types));
             AddonParticles.register(set.converted());
         });
-        if (!types.isEmpty() || counts[0] + counts[1] + counts[2] > 0) {
+        int[] added = {BuiltInRegistries.ENTITY_TYPE.size() - entityTypes, BuiltInRegistries.ITEM.size() - itemCount,
+            BuiltInRegistries.BLOCK.size() - blockCount, BuiltInRegistries.SOUND_EVENT.size() - soundEvents};
+        if (java.util.Arrays.stream(added).anyMatch(count -> count > 0)) {
             McAddon.LOGGER.info("Registered from add-ons: {} entity types, {} items, {} blocks, {} sound events.",
-                types.size(), counts[2], counts[1], counts[0]);
+                added[0], added[1], added[2], added[3]);
         }
         items.stream().map(BuiltInRegistries.ITEM::getKey).forEach(ITEMS::add);
         return items;

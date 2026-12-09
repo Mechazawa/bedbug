@@ -186,8 +186,7 @@ public final class AddonSounds {
         return MUSIC.get(biome);
     }
 
-    /** Registers every sound event these packs define that is not registered yet, and says how many it registered. */
-    public static int register(List<ConvertedPack> packs) {
+    public static void register(List<ConvertedPack> packs) {
         Set<String> seen = new HashSet<>();
         int registered = 0;
 
@@ -205,7 +204,7 @@ public final class AddonSounds {
                 registered++;
             }
         }
-        return registered;
+        McAddon.LOGGER.debug("Registered {} sound events from add-ons.", registered);
     }
 
     /**

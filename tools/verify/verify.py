@@ -109,13 +109,13 @@ BENIGN = (
 # What has to be in the log of a run that worked.
 EXPECTED_WITH_ADDON = (
     ("mod logged its startup", r"\(Bedrock Add-ons\)"),
-    ("a pack was read", r"\(Bedrock Add-ons\) (?:resources|behaviour) "),
+    ("a pack was read", r"\(Bedrock Add-ons\) Loaded "),
 )
 
 # A pack shipping a script, and the line saying its script engine came up. A module a pack imports is
 # linked before any of it runs, so one missing name switches the whole engine off; reading the
 # startup line back is what tells that apart from a pack that ships no script at all.
-SHIPS_SCRIPT = re.compile(r"\(Bedrock Add-ons\) .*modules \[[^]]*script")
+SHIPS_SCRIPT = re.compile(r"\(Bedrock Add-ons\) Loaded .*, a script, ")
 SCRIPTS_RUNNING = re.compile(r"Running scripts from \d+ of \d+ behaviour pack")
 
 # The mod's line saying how much of an add-on reached the client, and the count it opens with.
@@ -514,18 +514,22 @@ def item_identifiers(names, read) -> list[str]:
 def dimension_identifiers(names, read) -> list[str]:
     """The worlds of its own a behaviour pack declares, narrowed to the ones that convert.
 
-    Bedrock builds a dimension a pack declares as empty space and accepts no other generator, so a
-    file naming one is reported rather than written and asking the server for it would fail whatever
-    the mod did.
+    Bedrock builds every dimension a pack declares as empty space, whatever generator it names, and
+    makes none of a file without `minecraft:generation` or of one written in a format before 1.26.50
+    without `minecraft:dimension_bounds`. The mod leaves those out the same way, so asking the server
+    for one would fail whatever the mod did.
     """
     identifiers = []
     for name in declared(names, "dimensions"):
-        body = json.loads(read(name)).get("minecraft:dimension", {})
+        file = json.loads(read(name))
+        body = file.get("minecraft:dimension", {})
         identifier = body.get("description", {}).get("identifier")
-        generation = body.get("components", {}).get("minecraft:generation", {})
-        if not identifier or ":" not in identifier:
+        components = body.get("components", {})
+        if not identifier or ":" not in identifier or "minecraft:generation" not in components:
             continue
-        if generation.get("generator_type", "void") != "void":
+        written = tuple(int(part) for part in str(file.get("format_version", "0")).split(".")[:3]
+                        if part.isdigit())
+        if written < (1, 26, 50) and "minecraft:dimension_bounds" not in components:
             continue
         namespace, path = identifier.split(":", 1)
         identifiers.append(f"{sanitise(namespace)}:{sanitise(path)}")
