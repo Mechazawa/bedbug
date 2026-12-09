@@ -4730,6 +4730,38 @@ whose far ends are queues and applies each waypoint packet to a `TrackedWaypoint
 the way a client does, while the test pack's `tp:waypoint` probe adds, moves, recolours and disables
 waypoints.
 
+## Points of interest
+
+`Dimension.poiManager.blocks` is `script/surface/Pois` over the level's `PoiManager`, so a script
+claims and frees the same tickets a villager and an add-on dweller (`entity/Dwelling`) claim. The
+filters are worked out on the script side into the type names they admit, and the queries cross with
+those names. Mojang publishes the members and their one line each, and names no Bedrock point of
+interest type in any file of bedrock-samples, the bindings or the wiki. Decided here:
+
+- **The types are Java's.** A `PoiBlockType` is a `PoiType` by its registry name
+  (`minecraft:meeting` for a bell, `minecraft:librarian` for a lectern, `minecraft:home` for a bed).
+  `id` is its raw id in `BuiltInRegistries.POINT_OF_INTEREST_TYPE`, which stays the same for as long
+  as the game runs. `tickets` is `maxTickets` and `usableRange` is `validRange`.
+- **`hasTag` asks Java's `poi_type` tags**, written with or without `#` and with `minecraft:` where
+  no namespace is given, so `village` and `minecraft:acquirable_job_site` both answer.
+- **Distances run from the centre as given to the place's block coordinates**, which `position`
+  reports. `getInRange`, `getInRangeSorted` and `take` hold a place whose squared distance is at most
+  the radius squared. `getInRangeSorted` is described once as a square and once as a three
+  dimensional distance; it is read as `getInRange` sorted. `getInSquare` holds a place no further
+  than the radius from the centre along each of the three axes.
+- **`take` claims the nearest place with a free ticket**, which Mojang's line leaves open.
+  `release` frees one claimed ticket and answers false where no place or no claim is.
+- **`Full` is a place with no free ticket**, which Java's own `IS_OCCUPIED` is not (any claimed).
+- **`addTemporary` lasts until the chunk unloads.** Mojang says the place is "replaced when chunk is
+  reloaded". The place is remembered, and as its chunk unloads, or as the server stops, the block
+  becomes again what its own state makes it: no place for air, a librarian's job site for a lectern.
+  A place already there of another type is replaced, its claims with it. A name, an id or a type
+  no `PoiType` carries adds nothing, since the bindings name no error for it.
+
+`PoiGameTests` reads every query back through the test pack's `scripts/poi.js`, a hundred blocks
+over its test so no village of another test is in reach, and asks Java's `PoiManager` whether the
+script's claim and release reached it.
+
 ## Random look around
 
 `minecraft:behavior.random_look_around` is `entity/LookAroundGoal`, Java's `RandomLookAroundGoal`

@@ -34,6 +34,7 @@ import {
 } from "@minecraft/server-ui";
 import { register, SimulatedPlayer } from "@minecraft/server-gametest";
 import { weighTheProbe } from "./weigh.js";
+import { addPlaces, freeThePlaces, readThePlaces } from "./poi.js";
 import { dedicatedServer, deopPlayer, opPlayer, secrets, SecretString, variables } from "@minecraft/server-admin";
 
 const VILLAGER = "minecraft:villager_v2";
@@ -509,6 +510,9 @@ system.afterEvents.scriptEventReceive.subscribe(event => {
             break;
         case "tp:fog": stackFogs(player); break;
         case "tp:clone": cloneTheRow(player, event.message); break;
+        case "tp:poi_read": readThePlaces(player, event.message); break;
+        case "tp:poi_free": freeThePlaces(player, event.message); break;
+        case "tp:poi_add": addPlaces(player, event.message); break;
         case "tp:row": measureTheRow(player); break;
         case "tp:block": readTheBlock(player, event.message); break;
         case "tp:shake":

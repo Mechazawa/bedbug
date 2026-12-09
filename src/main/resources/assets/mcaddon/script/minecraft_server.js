@@ -4060,7 +4060,7 @@ export class Dimension {
     }
 
     get poiManager() {
-        return unsupported("Dimension.poiManager");
+        return new PoiManager(this.id);
     }
 
     spawnXp(location, amount) {
@@ -8481,83 +8481,123 @@ export class WorldClockOnRestartBeforeEventSignal extends EventSignal {}
 
 export const PoiBlockOccupancyFilter = Object.freeze({ Any: "Any", Full: "Full", HasVacancy: "HasVacancy" });
 
+// The point of interest types are Java's, the same for as long as the game runs, so they are read
+// once and every query hands out the same object per type.
+let poiTypes;
+
+function poiTypeList() {
+    poiTypes ??= JSON.parse(bridge.pois.types()).map(fields => new PoiBlockType(fields));
+    return poiTypes;
+}
+
+function poiTypeNamed(name) {
+    return poiTypeList().find(type => type.name === name);
+}
+
+// A filter is a callback, `{ name }` or `{ tags }`; what crosses to Java is the names it admits.
+function poiNames(filter) {
+    let admits;
+    if (typeof filter === "function") admits = type => filter(type) === true;
+    else if (typeof filter?.name === "string") admits = type => type.name === filter.name;
+    else if (Array.isArray(filter?.tags)) admits = type => filter.tags.every(tag => type.hasTag(tag));
+    else throw new TypeError("A POI filter is a function, a name filter or a tag filter.");
+    return JSON.stringify(poiTypeList().filter(admits).map(type => type.name));
+}
+
+function poiOccupancy(occupancyFilter) {
+    return occupancyFilter === undefined ? PoiBlockOccupancyFilter.Any : occupancyFilter;
+}
+
 export class PoiBlockType {
-    get id() {
-        return unsupported("PoiBlockType.id");
-    }
+    #tags;
 
-    get name() {
-        return unsupported("PoiBlockType.name");
-    }
-
-    get tickets() {
-        return unsupported("PoiBlockType.tickets");
-    }
-
-    get usableRange() {
-        return unsupported("PoiBlockType.usableRange");
+    constructor(fields) {
+        this.id = fields.id;
+        this.name = fields.name;
+        this.tickets = fields.tickets;
+        this.usableRange = fields.usableRange;
+        this.#tags = fields.tags;
+        Object.freeze(this);
     }
 
     equals(other) {
-        return unsupported("PoiBlockType.equals", false);
+        return other instanceof PoiBlockType && other.name === this.name;
     }
 
     hasTag(tag) {
-        return unsupported("PoiBlockType.hasTag", false);
+        const name = String(tag).replace(/^#/, "");
+        return this.#tags.includes(name.includes(":") ? name : "minecraft:" + name);
     }
 }
 
 export class PoiBlockInstance {
-    get position() {
-        return unsupported("PoiBlockInstance.position");
-    }
-
-    get tickets() {
-        return unsupported("PoiBlockInstance.tickets");
-    }
-
-    get type() {
-        return unsupported("PoiBlockInstance.type");
+    constructor(fields) {
+        this.position = { x: fields.x, y: fields.y, z: fields.z };
+        this.tickets = fields.tickets;
+        this.type = poiTypeNamed(fields.type);
+        Object.freeze(this);
     }
 }
 
 export class PoiBlockManager {
+    #dimension;
+
+    constructor(dimension) {
+        this.#dimension = dimension;
+    }
+
     addTemporary(position, poi) {
-        unsupported("PoiBlockManager.addTemporary");
+        const type = poi instanceof PoiBlockType ? poi
+            : typeof poi === "number" ? poiTypeList().find(one => one.id === poi)
+            : poiTypeNamed(String(poi).includes(":") ? String(poi) : "minecraft:" + poi);
+        if (type === undefined) return;
+        bridge.pois.addTemporary(this.#dimension, Math.floor(position.x), Math.floor(position.y),
+            Math.floor(position.z), type.name);
     }
 
     at(position) {
-        return unsupported("PoiBlockManager.at");
+        const name = bridge.pois.at(this.#dimension, Math.floor(position.x), Math.floor(position.y),
+            Math.floor(position.z));
+        return name === null || name === undefined ? undefined : poiTypeNamed(name);
     }
 
     exists(position, filter) {
-        return unsupported("PoiBlockManager.exists", false);
+        const type = this.at(position);
+        return type !== undefined && JSON.parse(poiNames(filter)).includes(type.name);
     }
 
     getInRange(filter, center, blockRadius, occupancyFilter) {
-        return unsupported("PoiBlockManager.getInRange", []);
+        return this.#find(filter, center, blockRadius, false, occupancyFilter).map(one => new PoiBlockInstance(one));
     }
 
     getInRangeSorted(filter, center, blockRadius, occupancyFilter) {
-        return unsupported("PoiBlockManager.getInRangeSorted", []);
+        return this.#find(filter, center, blockRadius, false, occupancyFilter)
+            .map(one => ({ distance: one.distance, poi: new PoiBlockInstance(one) }));
     }
 
     getInSquare(filter, center, blockRadius, occupancyFilter) {
-        return unsupported("PoiBlockManager.getInSquare", []);
+        return this.#find(filter, center, blockRadius, true, occupancyFilter).map(one => new PoiBlockInstance(one));
     }
 
     release(center) {
-        return unsupported("PoiBlockManager.release", false);
+        return bridge.pois.release(this.#dimension, Math.floor(center.x), Math.floor(center.y), Math.floor(center.z));
     }
 
     take(filter, center, blockRadius) {
-        return unsupported("PoiBlockManager.take");
+        const at = bridge.pois.take(this.#dimension, poiNames(filter), center.x, center.y, center.z, blockRadius);
+        return at === null || at === undefined ? undefined : vector(list(at));
+    }
+
+    #find(filter, center, blockRadius, square, occupancyFilter) {
+        return JSON.parse(bridge.pois.find(this.#dimension, poiNames(filter), center.x, center.y, center.z,
+            blockRadius, square, poiOccupancy(occupancyFilter)));
     }
 }
 
 export class PoiManager {
-    get blocks() {
-        return unsupported("PoiManager.blocks");
+    constructor(dimension) {
+        this.blocks = new PoiBlockManager(dimension);
+        Object.freeze(this);
     }
 }
 
