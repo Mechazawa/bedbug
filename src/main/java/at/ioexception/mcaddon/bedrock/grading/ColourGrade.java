@@ -60,7 +60,7 @@ public record ColourGrade(Band shadows, Band midtones, Band highlights, float sh
             JsonArray values = body.getAsJsonArray(key);
             float[] read = fallback.clone();
             for (int i = 0; i < Math.min(3, values.size()); i++) {
-                read[i] = values.get(i).getAsFloat();
+                read[i] = (float) Json.number(values.get(i), 0);
             }
             return read;
         }

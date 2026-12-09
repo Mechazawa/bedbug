@@ -3,6 +3,7 @@ package at.ioexception.mcaddon.entity;
 import at.ioexception.mcaddon.bedrock.behaviour.Filter;
 import at.ioexception.mcaddon.platform.Platform;
 import at.ioexception.mcaddon.server.ServerHooks;
+import at.ioexception.mcaddon.util.Json;
 import com.google.gson.JsonObject;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Pose;
@@ -87,9 +88,9 @@ public final class PoseHoldGoal extends Goal {
     public static PoseHoldGoal sniffing(AddonEntity mob, JsonObject component) {
         return new PoseHoldGoal(mob, component, Pose.SNIFFING, Goals.span(component, "duration", 1, 1),
             Goals.span(component, "cooldown_range", 3, 10), false,
-            Goals.number(component, "sniffing_radius", 5), false,
-            Goals.number(component, "suspicion_radius_horizontal", 3),
-            Goals.number(component, "suspicion_radius_vertical", 3));
+            Json.number(component, "sniffing_radius", 5), false,
+            Json.number(component, "suspicion_radius_horizontal", 3),
+            Json.number(component, "suspicion_radius_vertical", 3));
     }
 
     /** `minecraft:behavior.emerge`, which a pack gives to something that arrives out of the ground. */

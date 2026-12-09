@@ -1,5 +1,6 @@
 package at.ioexception.mcaddon.entity;
 
+import at.ioexception.mcaddon.util.Json;
 import com.google.gson.JsonObject;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.goal.Goal;
@@ -38,16 +39,16 @@ public final class CircleAroundAnchorGoal extends Goal {
 
     public CircleAroundAnchorGoal(AddonEntity mob, JsonObject component) {
         this.mob = mob;
-        this.speed = Goals.number(component, "speed_multiplier", 1);
-        this.angleChange = Goals.number(component, "angle_change", 15);
-        this.goalRadius = Goals.number(component, "goal_radius", 0.5);
+        this.speed = Json.number(component, "speed_multiplier", 1);
+        this.angleChange = Json.number(component, "angle_change", 15);
+        this.goalRadius = Json.number(component, "goal_radius", 0.5);
         this.radiusLow = Goals.low(component, "radius_range", 5);
         this.radiusHigh = Goals.high(component, "radius_range", 15);
-        this.radiusChange = Goals.number(component, "radius_change", 1);
-        this.radiusChangeChance = Goals.number(component, "radius_adjustment_chance", 0.004);
+        this.radiusChange = Json.number(component, "radius_change", 1);
+        this.radiusChangeChance = Json.number(component, "radius_adjustment_chance", 0.004);
         this.heightLow = Goals.low(component, "height_offset_range", 0);
         this.heightHigh = Goals.high(component, "height_offset_range", 0);
-        this.heightChangeChance = Goals.number(component, "height_adjustment_chance", 0.00286);
+        this.heightChangeChance = Json.number(component, "height_adjustment_chance", 0.00286);
         this.aboveTargetLow = Goals.low(component, "height_above_target_range", 0);
         this.aboveTargetHigh = Goals.high(component, "height_above_target_range", 0);
         setFlags(EnumSet.of(Goal.Flag.MOVE));

@@ -5,6 +5,7 @@ import at.ioexception.mcaddon.platform.Platform;
 import at.ioexception.mcaddon.registry.AddonEntities;
 import at.ioexception.mcaddon.server.EntityEvents;
 import at.ioexception.mcaddon.server.ServerHooks;
+import at.ioexception.mcaddon.util.Json;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -80,16 +81,16 @@ public final class DropItemForGoal extends Goal {
         this.mob = mob;
         this.wanted = component.has("entity_types") ? TargetSelection.from(component, LivingEntity.class, 0) : null;
         this.targetRange = vector(component, "target_range", new Vec3(1, 1, 1));
-        this.searchRange = (int) Goals.number(component, "search_range", 0);
-        this.searchHeight = (int) Goals.number(component, "search_height", 1);
-        this.searchCount = Math.max(0, (int) Goals.number(component, "search_count", 0));
-        this.offeringDistance = Goals.number(component, "offering_distance", 1);
-        this.teleportDistance = Goals.number(component, "minimum_teleport_distance", 2);
+        this.searchRange = (int) Json.number(component, "search_range", 0);
+        this.searchHeight = (int) Json.number(component, "search_height", 1);
+        this.searchCount = Math.max(0, (int) Json.number(component, "search_count", 0));
+        this.offeringDistance = Json.number(component, "offering_distance", 1);
+        this.teleportDistance = Json.number(component, "minimum_teleport_distance", 2);
         this.teleportOffset = vector(component, "teleport_offset", new Vec3(0, 1, 0));
-        this.goalRadius = Goals.number(component, "goal_radius", 0.5);
-        this.speed = Goals.number(component, "speed_multiplier", 1);
-        this.maxLookHeight = Goals.number(component, "max_head_look_at_height", 10);
-        this.dropChance = Goals.number(component, "drop_item_chance", 1);
+        this.goalRadius = Json.number(component, "goal_radius", 0.5);
+        this.speed = Json.number(component, "speed_multiplier", 1);
+        this.maxLookHeight = Json.number(component, "max_head_look_at_height", 10);
+        this.dropChance = Json.number(component, "drop_item_chance", 1);
         this.pickupDelay = Goals.ticks(component, "seconds_before_pickup", 0);
         this.cooldown = Goals.ticks(component, "cooldown", 0.25);
         this.dayFrom = Goals.low(component, "time_of_day_range", 0);
@@ -266,6 +267,6 @@ public final class DropItemForGoal extends Goal {
         if (value == null || !value.isJsonArray() || value.getAsJsonArray().size() < 3) return fallback;
 
         JsonArray parts = value.getAsJsonArray();
-        return new Vec3(parts.get(0).getAsDouble(), parts.get(1).getAsDouble(), parts.get(2).getAsDouble());
+        return new Vec3(Json.number(parts.get(0), 0), Json.number(parts.get(1), 0), Json.number(parts.get(2), 0));
     }
 }

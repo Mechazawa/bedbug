@@ -155,7 +155,7 @@ public final class Seats {
         if (lock == null || !lock.isJsonPrimitive() || !lock.getAsJsonPrimitive().isNumber()) return;
 
         float off = Mth.wrapDegrees(rider.getYRot() - facing);
-        float kept = Math.max(-lock.getAsFloat(), Math.min(off, lock.getAsFloat()));
+        float kept = Math.max(-(float) Json.number(lock, 0), Math.min(off, (float) Json.number(lock, 0)));
         rider.yRotO += kept - off;
         rider.setYRot(rider.getYRot() + kept - off);
         rider.setYHeadRot(rider.getYRot());

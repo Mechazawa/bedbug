@@ -2,6 +2,7 @@ package at.ioexception.mcaddon.entity;
 
 import at.ioexception.mcaddon.bedrock.behaviour.Filter;
 import at.ioexception.mcaddon.server.ServerHooks;
+import at.ioexception.mcaddon.util.Json;
 import com.google.gson.JsonObject;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.LivingEntity;
@@ -31,15 +32,15 @@ final class LookGoal extends LookAtPlayerGoal {
 
     private LookGoal(AddonEntity looker, Class<? extends LivingEntity> kind, JsonObject goal,
         Supplier<LivingEntity> chosen) {
-        super(looker, kind, (float) Goals.number(goal, "look_distance", 8),
-            (float) Goals.number(goal, "probability", 0.02));
+        super(looker, kind, (float) Json.number(goal, "look_distance", 8),
+            (float) Json.number(goal, "probability", 0.02));
         this.looker = looker;
         this.shortest = Goals.ticksLow(goal, "look_time", 2);
         this.longest = Goals.ticksHigh(goal, "look_time", 4);
-        this.horizontalView = (float) Goals.number(goal, "angle_of_view_horizontal", 360);
-        this.verticalView = (float) Goals.number(goal, "angle_of_view_vertical", 360);
+        this.horizontalView = (float) Json.number(goal, "angle_of_view_horizontal", 360);
+        this.verticalView = (float) Json.number(goal, "angle_of_view_vertical", 360);
         this.chosen = chosen;
-        this.chance = (float) Goals.number(goal, "probability", 0.02);
+        this.chance = (float) Json.number(goal, "probability", 0.02);
         this.filters = Goals.filter(goal, "filters");
     }
 

@@ -3,7 +3,6 @@ package at.ioexception.mcaddon.server;
 import at.ioexception.mcaddon.McAddon;
 import at.ioexception.mcaddon.entity.Sensors;
 import at.ioexception.mcaddon.pack.GapReport;
-import at.ioexception.mcaddon.bedrock.behaviour.DamageCause;
 import at.ioexception.mcaddon.bedrock.behaviour.PlayerDefinition;
 import at.ioexception.mcaddon.bedrock.behaviour.SwingSounds;
 import at.ioexception.mcaddon.registry.ActiveAddons;
@@ -146,7 +145,8 @@ public final class ServerHooks {
         // Both sides are asked whatever the other answers: a pack's script watches for the attempt
         // and not only for the damage that lands.
         ServerLivingEntityEvents.ALLOW_DAMAGE.register((entity, source, amount) -> {
-            boolean lands = damageSensor(entity, source, amount);
+            boolean lands = !(entity instanceof at.ioexception.mcaddon.entity.AddonEntity addon)
+                || addon.sensors().letsDamageLand(source, amount);
             if (at.ioexception.mcaddon.registry.AddonItems.absorbed(entity, source, amount)) {
                 return false;
             }
@@ -281,57 +281,6 @@ public final class ServerHooks {
         left.put("playerId", player.getStringUUID());
         left.put("playerName", player.getName().getString());
         scripts.raiseWorldEvent("playerLeave", left);
-    }
-
-    /**
-     * `minecraft:damage_sensor` is how a pack reacts to its entity being hurt.
-     *
-     * The sensor's own filters run against the damage's source, so a pack can tell a fall from a
-     * player's sword without the damage itself carrying that meaning. False when a matching trigger
-     * says the damage does not land, which is how a pack makes its entity immune to one kind of
-     * harm without making it immune to everything.
-     */
-    private static boolean damageSensor(net.minecraft.world.entity.LivingEntity entity,
-        net.minecraft.world.damagesource.DamageSource source, float amount) {
-        if (state == null || !(entity instanceof at.ioexception.mcaddon.entity.AddonEntity addon)) return true;
-        if (addon.definition() == null) return true;
-
-        com.google.gson.JsonObject sensor = addon.components().live("minecraft:damage_sensor");
-        if (sensor == null) return true;
-
-        boolean lands = true;
-        for (com.google.gson.JsonElement element
-            : at.ioexception.mcaddon.util.Json.list(sensor, "triggers")) {
-            if (!element.isJsonObject()) continue;
-            com.google.gson.JsonObject trigger = element.getAsJsonObject();
-
-            DamageCause cause = DamageCause.named(
-                at.ioexception.mcaddon.util.Json.text(trigger, "cause", "all"));
-            if (cause == null || !cause.matches(source)) continue;
-
-            com.google.gson.JsonObject onDamage = trigger.getAsJsonObject("on_damage");
-            at.ioexception.mcaddon.bedrock.behaviour.Filter filter =
-                at.ioexception.mcaddon.bedrock.behaviour.Filter.parse(
-                    onDamage == null ? null : onDamage.get("filters"));
-            if (!filter.matches(new at.ioexception.mcaddon.bedrock.behaviour.Filter.Context(
-                entity, source.getEntity() == null ? entity : source.getEntity(), null, state, source, amount))) {
-                continue;
-            }
-
-            if (trigger.has("deals_damage") && !dealsDamage(trigger.get("deals_damage"))) lands = false;
-
-            String event = onDamage == null
-                ? null : at.ioexception.mcaddon.util.Json.text(onDamage, "event", null);
-            if (event != null) EntityEvents.trigger(entity, event, source.getEntity(), state);
-        }
-        return lands;
-    }
-
-    /** Bedrock writes this as a boolean, or as one of `yes`, `no` and `no_but_side_effects`. */
-    private static boolean dealsDamage(com.google.gson.JsonElement value) {
-        if (!value.isJsonPrimitive()) return true;
-        if (value.getAsJsonPrimitive().isBoolean()) return value.getAsBoolean();
-        return !value.getAsString().startsWith("no");
     }
 
     private static void start(MinecraftServer server) {

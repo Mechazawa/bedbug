@@ -39,7 +39,7 @@ public final class MoveToPoiGoal extends Goal {
 
     public MoveToPoiGoal(AddonEntity mob, JsonObject component) {
         this.mob = mob;
-        this.speed = Goals.number(component, "speed_multiplier", 1);
+        this.speed = Json.number(component, "speed_multiplier", 1);
         this.wanted = kind(component);
         setFlags(EnumSet.of(Goal.Flag.MOVE));
     }

@@ -1,5 +1,6 @@
 package at.ioexception.mcaddon.entity;
 
+import at.ioexception.mcaddon.util.Json;
 import com.google.gson.JsonObject;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
@@ -53,12 +54,12 @@ public final class DolphinGoal extends Goal {
     private DolphinGoal(AddonEntity mob, JsonObject component, Kind kind) {
         this.mob = mob;
         this.kind = kind;
-        this.speed = Goals.number(component, "speed_multiplier", 1);
-        this.searchRange = Goals.number(component, "search_range", 30);
-        this.stopDistance = Goals.number(component, "stop_distance", 50);
-        this.interval = Math.max(1, (int) Goals.number(component, "interval", 120));
-        this.across = Math.max(1, (int) Goals.number(component, "xz_dist", 10));
-        this.upOrDown = Math.max(1, (int) Goals.number(component, "y_dist", 7));
+        this.speed = Json.number(component, "speed_multiplier", 1);
+        this.searchRange = Json.number(component, "search_range", 30);
+        this.stopDistance = Json.number(component, "stop_distance", 50);
+        this.interval = Math.max(1, (int) Json.number(component, "interval", 120));
+        this.across = Math.max(1, (int) Json.number(component, "xz_dist", 10));
+        this.upOrDown = Math.max(1, (int) Json.number(component, "y_dist", 7));
         this.cooldown = Goals.ticks(component, "cooldown_time", 0);
         setFlags(EnumSet.of(Goal.Flag.MOVE));
     }

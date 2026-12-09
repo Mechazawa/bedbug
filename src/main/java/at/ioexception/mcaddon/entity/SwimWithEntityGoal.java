@@ -2,6 +2,7 @@ package at.ioexception.mcaddon.entity;
 
 import at.ioexception.mcaddon.bedrock.behaviour.Filter;
 import at.ioexception.mcaddon.server.ServerHooks;
+import at.ioexception.mcaddon.util.Json;
 import com.google.gson.JsonObject;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.goal.Goal;
@@ -46,14 +47,14 @@ final class SwimWithEntityGoal extends Goal {
 
     SwimWithEntityGoal(AddonEntity mob, JsonObject component) {
         this.mob = mob;
-        this.catchUpSpeed = Goals.number(component, "speed_multiplier", 1.5);
-        this.matchSpeed = Goals.number(component, "catch_up_multiplier", 2.5);
-        this.searchRange = Goals.number(component, "search_range", 20);
-        this.catchUpThreshold = Goals.number(component, "catch_up_threshold", 12);
-        this.stopDistance = Goals.number(component, "stop_distance", 5);
-        this.matchThreshold = Goals.number(component, "match_direction_threshold", 2);
-        this.successRate = Goals.number(component, "success_rate", 0.1);
-        this.chanceToStop = Goals.number(component, "chance_to_stop", 0.0333);
+        this.catchUpSpeed = Json.number(component, "speed_multiplier", 1.5);
+        this.matchSpeed = Json.number(component, "catch_up_multiplier", 2.5);
+        this.searchRange = Json.number(component, "search_range", 20);
+        this.catchUpThreshold = Json.number(component, "catch_up_threshold", 12);
+        this.stopDistance = Json.number(component, "stop_distance", 5);
+        this.matchThreshold = Json.number(component, "match_direction_threshold", 2);
+        this.successRate = Json.number(component, "success_rate", 0.1);
+        this.chanceToStop = Json.number(component, "chance_to_stop", 0.0333);
         this.checkInterval = Math.max(1, Goals.ticks(component, "state_check_interval", 0.5));
         this.followable = component.has("entity_types") ? Filter.entityTypes(component.get("entity_types")) : null;
         setFlags(EnumSet.of(Goal.Flag.MOVE, Goal.Flag.LOOK));

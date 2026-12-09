@@ -2,6 +2,7 @@ package at.ioexception.mcaddon.entity;
 
 import at.ioexception.mcaddon.bedrock.behaviour.Filter;
 import at.ioexception.mcaddon.server.ServerHooks;
+import at.ioexception.mcaddon.util.Json;
 import com.google.gson.JsonObject;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.PathfinderMob;
@@ -35,13 +36,13 @@ public final class CircleTargetGoal extends Goal {
     public CircleTargetGoal(PathfinderMob mob, JsonObject component) {
         this.mob = mob;
         this.filters = Goals.filter(component, "filters");
-        this.speed = Goals.number(component, "movement_speed", 0.6);
+        this.speed = Json.number(component, "movement_speed", 0.6);
         this.nearest = Goals.low(component, "destination_position_range", 4);
         this.furthest = Goals.high(component, "destination_position_range", 8);
-        this.spread = Goals.number(component, "destination_pos_spread_degrees", 90);
-        this.heightLimit = Goals.number(component, "height_difference_limit", 10);
-        this.searchAcross = (int) Goals.number(component, "horizontal_search_distance", 5);
-        this.searchUp = (int) Goals.number(component, "vertical_search_distance", 5);
+        this.spread = Json.number(component, "destination_pos_spread_degrees", 90);
+        this.heightLimit = Json.number(component, "height_difference_limit", 10);
+        this.searchAcross = (int) Json.number(component, "horizontal_search_distance", 5);
+        this.searchUp = (int) Json.number(component, "vertical_search_distance", 5);
         setFlags(EnumSet.of(Goal.Flag.MOVE));
     }
 

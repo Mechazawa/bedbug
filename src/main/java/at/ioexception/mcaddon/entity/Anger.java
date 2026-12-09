@@ -31,13 +31,13 @@ public final class Anger {
     private int sinceDecrement;
 
     private Anger(JsonObject component) {
-        this.angryThreshold = (int) Goals.number(component, "angry_threshold", 80);
-        this.angryBoost = (int) Goals.number(component, "angry_boost", 20);
+        this.angryThreshold = (int) Json.number(component, "angry_threshold", 80);
+        this.angryBoost = (int) Json.number(component, "angry_boost", 20);
         this.decrementInterval = Goals.ticks(component, "anger_decrement_interval", 1);
-        this.annoyingness = (int) Goals.number(component, "default_annoyingness", 0);
+        this.annoyingness = (int) Json.number(component, "default_annoyingness", 0);
         this.projectileAnnoyingness =
-            (int) Goals.number(component, "default_projectile_annoyingness", 0);
-        this.maxAnger = (int) Goals.number(component, "max_anger", 100);
+            (int) Json.number(component, "default_projectile_annoyingness", 0);
+        this.maxAnger = (int) Json.number(component, "max_anger", 100);
         this.nuisances = Goals.filter(component, "nuisance_filter");
         this.removesTargets = Goals.flag(component, "remove_targets_below_angry_threshold", true);
         for (JsonElement element : Json.list(component, "on_increase_sounds")) {

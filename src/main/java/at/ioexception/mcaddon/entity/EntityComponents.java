@@ -59,7 +59,7 @@ public final class EntityComponents {
 
     /** A field of a live component as a number; a range is its middle and a boolean one or nothing. */
     public double number(String component, String field, double fallback) {
-        return ServerEntityDefinition.number(live(component), field, fallback);
+        return Json.number(live(component), field, fallback);
     }
 
     public boolean flag(String component, String field, boolean fallback) {

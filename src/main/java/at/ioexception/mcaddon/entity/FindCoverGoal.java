@@ -1,6 +1,7 @@
 package at.ioexception.mcaddon.entity;
 
 import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.util.Json;
 import com.google.gson.JsonObject;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -31,7 +32,7 @@ public final class FindCoverGoal extends FleeSunGoal {
     private int readyAt;
 
     public FindCoverGoal(PathfinderMob mob, JsonObject component) {
-        super(mob, Goals.number(component, "speed_multiplier", 1));
+        super(mob, Json.number(component, "speed_multiplier", 1));
         this.cooldown = Goals.ticks(component, "cooldown_time", 0);
     }
 

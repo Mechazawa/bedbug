@@ -312,12 +312,12 @@ public record LootTableDefinition(String path, JsonObject java) {
         static Span tryFrom(JsonElement stated) {
             if (stated == null) return null;
             if (stated.isJsonPrimitive()) {
-                int value = (int) stated.getAsDouble();
+                int value = (int) Json.number(stated, 0);
                 return new Span(value, value);
             }
             if (stated.isJsonArray() && stated.getAsJsonArray().size() == 2) {
-                return new Span(stated.getAsJsonArray().get(0).getAsInt(),
-                    stated.getAsJsonArray().get(1).getAsInt());
+                return new Span((int) Json.number(stated.getAsJsonArray().get(0), 0),
+                    (int) Json.number(stated.getAsJsonArray().get(1), 0));
             }
             if (!stated.isJsonObject()) return null;
 

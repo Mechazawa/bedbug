@@ -1,5 +1,6 @@
 package at.ioexception.mcaddon.entity;
 
+import at.ioexception.mcaddon.util.Json;
 import com.google.gson.JsonObject;
 import net.minecraft.world.entity.ai.goal.Goal;
 import net.minecraft.world.phys.Vec3;
@@ -23,7 +24,7 @@ public final class RollGoal extends Goal {
 
     public RollGoal(AddonEntity mob, JsonObject component) {
         this.mob = mob;
-        this.probability = Goals.number(component, "probability", 0.02);
+        this.probability = Json.number(component, "probability", 0.02);
         setFlags(EnumSet.of(Goal.Flag.MOVE, Goal.Flag.JUMP));
     }
 

@@ -2,6 +2,7 @@ package at.ioexception.mcaddon.entity;
 
 import at.ioexception.mcaddon.bedrock.behaviour.Filter;
 import at.ioexception.mcaddon.server.ServerHooks;
+import at.ioexception.mcaddon.util.Json;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import net.minecraft.core.BlockPos;
@@ -69,21 +70,21 @@ public final class JumpAroundGoal extends Goal {
         this.furthest = Goals.high(goal, "valid_distance_to_target", 20);
         this.landNearest = Goals.low(goal, "landing_distance_from_target", 4);
         this.landFurthest = Goals.high(goal, "landing_distance_from_target", 8);
-        this.spread = Goals.number(goal, "landing_position_spread_degrees", 90);
+        this.spread = Json.number(goal, "landing_position_spread_degrees", 90);
         for (JsonElement angle : at.ioexception.mcaddon.util.Json.list(goal, "jump_angles")) {
-            angles.add(angle.getAsInt());
+            angles.add((int) Json.number(angle, 0));
         }
         if (angles.isEmpty()) angles.addAll(List.of(40, 55, 60, 75, 80));
-        this.maxVelocity = Goals.number(goal, "max_jump_velocity", 1.4);
+        this.maxVelocity = Json.number(goal, "max_jump_velocity", 1.4);
         this.prepare = Goals.ticks(goal, "prepare_jump_duration", 0.5);
         this.cooldown = Goals.ticks(goal, "jump_cooldown_duration", 0.5);
         this.hurtCooldown = Goals.ticks(goal, "jump_cooldown_when_hurt_duration", 0.1);
         this.hurtWindow = Goals.ticks(goal, "last_hurt_duration", 2);
-        this.headroom = (int) Goals.number(goal, "required_vertical_space", 4);
-        this.snapRange = (int) Goals.number(goal, "snap_to_surface_block_range", 10);
-        this.sightOver = Goals.number(goal, "line_of_sight_obstruction_height_ignore", 4);
+        this.headroom = (int) Json.number(goal, "required_vertical_space", 4);
+        this.snapRange = (int) Json.number(goal, "snap_to_surface_block_range", 10);
+        this.sightOver = Json.number(goal, "line_of_sight_obstruction_height_ignore", 4);
         this.collides = Goals.flag(goal, "check_collision", false);
-        this.boxScale = (float) Goals.number(goal, "entity_bounding_box_scale", 0.7);
+        this.boxScale = (float) Json.number(goal, "entity_bounding_box_scale", 0.7);
         setFlags(EnumSet.of(Goal.Flag.MOVE, Goal.Flag.LOOK, Goal.Flag.JUMP));
     }
 

@@ -68,7 +68,7 @@ public final class EntityPropertySync {
             String name = component.substring("minecraft:".length());
             if (body != null && state.property(entity.getUUID(), name) == null) {
                 state.setProperty(entity.getUUID(), name,
-                    body.has("value") ? body.get("value").getAsDouble() : 0d);
+                    Json.number(body, "value", 0d));
             }
         }
     }

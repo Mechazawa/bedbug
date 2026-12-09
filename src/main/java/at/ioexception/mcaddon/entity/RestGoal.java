@@ -1,5 +1,6 @@
 package at.ioexception.mcaddon.entity;
 
+import at.ioexception.mcaddon.util.Json;
 import com.google.gson.JsonObject;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.Pose;
@@ -42,8 +43,8 @@ public final class RestGoal extends Goal {
      * `min_sit_time` and then gets up on a chance each tick, and waits `cooldown` seconds to sit again.
      */
     public static RestGoal sitting(Mob mob, JsonObject component) {
-        return new RestGoal(mob, Pose.SITTING, Goals.number(component, "start_chance", 0.1),
-            Goals.number(component, "stop_chance", 0.3), Goals.ticks(component, "min_sit_time", 10),
+        return new RestGoal(mob, Pose.SITTING, Json.number(component, "start_chance", 0.1),
+            Json.number(component, "stop_chance", 0.3), Goals.ticks(component, "min_sit_time", 10),
             Goals.ticks(component, "cooldown", 100));
     }
 
@@ -52,8 +53,8 @@ public final class RestGoal extends Goal {
      * tick, to lie down and to get up.
      */
     public static RestGoal lyingDown(Mob mob, JsonObject component) {
-        return new RestGoal(mob, Pose.SLEEPING, 1 / Math.max(1, Goals.number(component, "interval", 120)),
-            1 / Math.max(1, Goals.number(component, "random_stop_interval", 120)), 0, 0);
+        return new RestGoal(mob, Pose.SLEEPING, 1 / Math.max(1, Json.number(component, "interval", 120)),
+            1 / Math.max(1, Json.number(component, "random_stop_interval", 120)), 0, 0);
     }
 
     @Override

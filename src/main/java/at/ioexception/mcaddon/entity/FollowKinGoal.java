@@ -3,6 +3,7 @@ package at.ioexception.mcaddon.entity;
 import at.ioexception.mcaddon.bedrock.behaviour.Filter;
 import at.ioexception.mcaddon.platform.Platform;
 import at.ioexception.mcaddon.server.ServerHooks;
+import at.ioexception.mcaddon.util.Json;
 import com.google.gson.JsonObject;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.LivingEntity;
@@ -59,16 +60,17 @@ public final class FollowKinGoal extends Goal {
         boolean caravan, boolean captain, boolean leading) {
 
         this.mob = mob;
-        this.speed = number(component, "speed_multiplier", 1);
-        this.range = captain || leading ? number(component, "within_radius", range) : range;
+        this.speed = Json.number(component, "speed_multiplier", 1);
+        this.range = captain || leading ? Json.number(component, "within_radius", range) : range;
         this.grownOnly = grownOnly;
         this.caravan = caravan ? Filter.entityTypes(component.get("entity_types")) : null;
-        this.caravanSize = (int) number(component, "entity_count", 1);
+        this.caravanSize = (int) Json.number(component, "entity_count", 1);
         this.captain = captain;
-        this.close = captain || leading ? number(component, "follow_distance", COMFORTABLE) : COMFORTABLE;
+        this.close = captain || leading ? Json.number(component, "follow_distance", COMFORTABLE) : COMFORTABLE;
         this.leaders = leading && component.has("leader_filters") ? Goals.filter(component, "leader_filters") : null;
         this.searchesAgain = !leading || Goals.flag(component, "always_look_for_leader", false);
-        this.searchCooldown = leading ? (int) number(component, "search_cooldown", SEARCH_COOLDOWN) : SEARCH_COOLDOWN;
+        this.searchCooldown = leading
+            ? (int) Json.number(component, "search_cooldown", SEARCH_COOLDOWN) : SEARCH_COOLDOWN;
         setFlags(EnumSet.of(Goal.Flag.MOVE));
     }
 
@@ -189,10 +191,5 @@ public final class FollowKinGoal extends Goal {
             count++;
         }
         return count;
-    }
-
-    private static double number(JsonObject component, String key, double fallback) {
-        return at.ioexception.mcaddon.bedrock.behaviour.ServerEntityDefinition
-            .number(component, key, fallback);
     }
 }

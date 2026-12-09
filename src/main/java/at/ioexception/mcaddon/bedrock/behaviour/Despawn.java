@@ -1,5 +1,6 @@
 package at.ioexception.mcaddon.bedrock.behaviour;
 
+import at.ioexception.mcaddon.util.Json;
 import com.google.gson.JsonObject;
 
 /**
@@ -17,10 +18,10 @@ public record Despawn(double minDistance, double maxDistance, int randomChance, 
     public static Despawn from(JsonObject body) {
         JsonObject distance = body.getAsJsonObject("despawn_from_distance");
         return new Despawn(
-            ServerEntityDefinition.number(distance, "min_distance", 32),
-            ServerEntityDefinition.number(distance, "max_distance", 128),
-            (int) ServerEntityDefinition.number(body, "min_range_random_chance", 800),
-            (int) Math.round(ServerEntityDefinition.number(body, "min_range_inactivity_timer", 30)
+            Json.number(distance, "min_distance", 32),
+            Json.number(distance, "max_distance", 128),
+            (int) Json.number(body, "min_range_random_chance", 800),
+            (int) Math.round(Json.number(body, "min_range_inactivity_timer", 30)
                 * BedrockUnits.TICKS_PER_SECOND),
             ServerEntityDefinition.flag(body, "despawn_from_distance", true),
             ServerEntityDefinition.flag(body, "despawn_from_chance", true),

@@ -48,14 +48,6 @@ final class ParticleJson {
         return primitive.isNumber() ? primitive.getAsDouble() != 0 : primitive.getAsBoolean();
     }
 
-    static float number(JsonObject json, String key, float fallback) {
-        JsonElement value = json == null ? null : json.get(key);
-        if (value == null || !value.isJsonPrimitive() || !value.getAsJsonPrimitive().isNumber()) {
-            return fallback;
-        }
-        return value.getAsFloat();
-    }
-
     /** Null for a key a pack wrote as something other than an object, which has nothing to read. */
     static JsonObject object(JsonObject json, String key) {
         JsonElement value = json == null ? null : json.get(key);

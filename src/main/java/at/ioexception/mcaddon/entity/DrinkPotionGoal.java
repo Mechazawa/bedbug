@@ -32,7 +32,7 @@ public final class DrinkPotionGoal extends Goal {
     public DrinkPotionGoal(AddonEntity mob, JsonObject component) {
         this.mob = mob;
         this.component = component;
-        this.slowdown = Goals.number(component, "speed_modifier", 0);
+        this.slowdown = Json.number(component, "speed_modifier", 0);
         setFlags(Goals.controls(component));
     }
 
@@ -49,9 +49,9 @@ public final class DrinkPotionGoal extends Goal {
             .map(JsonElement::getAsJsonObject)
             .filter(potion -> Goals.filter(potion, "filters").matches(context))
             .filter(potion -> mob.getRandom().nextDouble()
-                < BedrockUnits.chanceOverTicks(Goals.number(potion, "chance", 1), ASKED_EVERY))
+                < BedrockUnits.chanceOverTicks(Json.number(potion, "chance", 1), ASKED_EVERY))
             .findFirst()
-            .flatMap(potion -> BedrockPotions.numbered((int) Goals.number(potion, "id", -1)))
+            .flatMap(potion -> BedrockPotions.numbered((int) Json.number(potion, "id", -1)))
             .map(potion -> chosen = potion)
             .isPresent();
     }

@@ -1,5 +1,6 @@
 package at.ioexception.mcaddon.entity;
 
+import at.ioexception.mcaddon.util.Json;
 import com.google.gson.JsonObject;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.ai.goal.Goal;
@@ -27,8 +28,8 @@ public final class InvestigateGoal extends Goal {
 
     public InvestigateGoal(AddonEntity mob, JsonObject component) {
         this.mob = mob;
-        this.speed = Goals.number(component, "speed_multiplier", 1);
-        this.goalRadius = Goals.number(component, "goal_radius", 0.5);
+        this.speed = Json.number(component, "speed_multiplier", 1);
+        this.goalRadius = Json.number(component, "goal_radius", 0.5);
         setFlags(EnumSet.of(Goal.Flag.MOVE, Goal.Flag.LOOK));
     }
 
