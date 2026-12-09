@@ -30,6 +30,8 @@ abstract class ColumnScreen extends Screen {
 
     final Screen parent;
     private final ScrollingColumn column = new ScrollingColumn(ROW_HEIGHT);
+    /** The buttons under the column, which alone take a click there: the column's widgets scroll behind them. */
+    private List<Button> footerButtons = List.of();
     private int row;
 
     ColumnScreen(Component title, Screen parent) {
@@ -59,7 +61,8 @@ abstract class ColumnScreen extends Screen {
         column.scrollTo(scrolled);
         heading.setX(width / 2 - heading.getWidth() / 2);
         heading.setY(TOP_MARGIN - LINE_HEIGHT - HEADING_GAP);
-        List<Button> buttons = footer();
+        footerButtons = footer();
+        List<Button> buttons = footerButtons;
         int each = buttons.size() == 1 ? DONE_WIDTH : (WIDTH - FOOTER_GAP * (buttons.size() - 1)) / buttons.size();
         int x = width / 2 - (each * buttons.size() + FOOTER_GAP * (buttons.size() - 1)) / 2;
         for (Button button : buttons) {
@@ -146,8 +149,10 @@ abstract class ColumnScreen extends Screen {
     //? if >=26 {
     @Override
     public boolean mouseClicked(net.minecraft.client.input.MouseButtonEvent event, boolean doubleClick) {
-        return column.grab(event.x(), event.y())
-            || (column.shows(event.y()) || event.y() >= height - FOOTER) && super.mouseClicked(event, doubleClick);
+        if (event.y() >= height - FOOTER) {
+            return footerButtons.stream().anyMatch(button -> button.mouseClicked(event, doubleClick));
+        }
+        return column.grab(event.x(), event.y()) || column.shows(event.y()) && super.mouseClicked(event, doubleClick);
     }
 
     @Override
@@ -163,7 +168,8 @@ abstract class ColumnScreen extends Screen {
     //?} else {
     /*@Override
     public boolean mouseClicked(double x, double y, int button) {
-        return column.grab(x, y) || (column.shows(y) || y >= height - FOOTER) && super.mouseClicked(x, y, button);
+        if (y >= height - FOOTER) return footerButtons.stream().anyMatch(one -> one.mouseClicked(x, y, button));
+        return column.grab(x, y) || column.shows(y) && super.mouseClicked(x, y, button);
     }
 
     @Override
