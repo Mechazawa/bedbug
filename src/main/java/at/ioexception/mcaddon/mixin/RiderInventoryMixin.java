@@ -30,6 +30,6 @@ public abstract class RiderInventoryMixin {
         MinecraftServer server = player.level().getServer();
         if (server == null || !server.isSameThread()) return;
 
-        if (player.getVehicle() instanceof AddonEntity mount && mount.openedByRider(player)) info.cancel();
+        if (player.getVehicle() instanceof AddonEntity mount && mount.stock().openToRider(player)) info.cancel();
     }
 }

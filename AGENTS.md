@@ -4346,7 +4346,7 @@ a player is sent.
 
 ## Script and entity details worth knowing
 
-- A script reads an add-on entity's components from the live set, the top level and the groups that are on, as Bedrock does: `EntityMembers.packComponent` answers `EntityComponents.live` and `packComponents` answers `EntityComponents.names`, so `EntityInventoryComponent.containerType` and every `DeclaredComponent` field follow a group. `Containers.ofEntity` hands a script the entity's own slots (`AddonEntity.inventory`), siphoned or not. `ScriptGameTests.aScriptReadsAComponentAGroupBrought` holds it.
+- A script reads an add-on entity's components from the live set, the top level and the groups that are on, as Bedrock does: `EntityMembers.packComponent` answers `EntityComponents.live` and `packComponents` answers `EntityComponents.names`, so `EntityInventoryComponent.containerType` and every `DeclaredComponent` field follow a group. `Containers.ofEntity` hands a script the entity's own slots (`Stock.slots`), siphoned or not. `ScriptGameTests.aScriptReadsAComponentAGroupBrought` holds it.
 - `minecraft:out_of_control` is one of the markers, so every path that changes the live set (an event, a chunk load, a bucket) publishes it through `publishMarkers`. `BehaviourGameTests.anEntityLetOutOfABucketIsStillOutOfControl` holds it.
 
 - `minecraft:entity_spawned` runs once per entity: `AddonState.firstAnnouncement` records it, and `ServerHooks.announce` raises it from the load event.
@@ -5241,9 +5241,9 @@ Java decides this on both sides by the vehicle's class (`HasCustomInventoryScree
 `InventoryScreen`, and `ServerGamePacketListenerImpl.handlePlayerCommand` opens the vehicle's screen.
 Mojang states the horse inventory inside the tamed group (`horse_tamed`, `donkey_tamed`,
 `llama_tamed`, `camel_adult`), so a class chosen at registration would answer for an untamed mount
-too. `RiderInventoryKeyMixin` answers the client's question with `AddonEntity.opensToRider`, read off
+too. `RiderInventoryKeyMixin` answers the client's question with `Stock.opensToRider`, read off
 the groups the server mirrors to it, and `RiderInventoryMixin` opens the slots on the server through
-`openedByRider`. Mojang's docs and the Bedrock wiki say only that `horse` is a container type; the
+`openToRider`. Mojang's docs and the Bedrock wiki say only that `horse` is a container type; the
 Minecraft Wiki's horse page says a player opens a horse's inventory by riding it and pressing the
 inventory key, or by crouching and using it. Nothing published says what the key does on a mount
 with no horse inventory, so it opens the player's own, which is what Java does on any vehicle that

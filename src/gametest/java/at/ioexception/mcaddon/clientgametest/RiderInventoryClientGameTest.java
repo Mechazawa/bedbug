@@ -30,7 +30,7 @@ public final class RiderInventoryClientGameTest implements FabricClientGameTest 
             expectOwnInventory(context, server, "no inventory");
 
             server.runCommand("bedrock event entity @e[type=tp:saddler] tp:saddler_saddlebag");
-            context.waitFor(client -> saddler.opensToRider());
+            context.waitFor(client -> saddler.stock().opensToRider());
             context.getInput().pressKey(options -> options.keyInventory);
             context.waitFor(client -> Worlds.screen(client) instanceof ContainerScreen
                 || Worlds.screen(client) instanceof InventoryScreen);
@@ -42,7 +42,7 @@ public final class RiderInventoryClientGameTest implements FabricClientGameTest 
             close(context, server);
 
             server.runCommand("bedrock event entity @e[type=tp:saddler] tp:saddler_crate");
-            context.waitFor(client -> !saddler.opensToRider());
+            context.waitFor(client -> !saddler.stock().opensToRider());
             expectOwnInventory(context, server, "a chest inventory");
         }
     }

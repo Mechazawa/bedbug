@@ -108,7 +108,7 @@ final class PickupItemsGoal extends Goal {
     public void tick() {
         if (wanted == null) return;
         if (within()) {
-            mob.pickUp(wanted);
+            mob.stock().pickUp(wanted);
             wanted = null;
             return;
         }
@@ -131,15 +131,15 @@ final class PickupItemsGoal extends Goal {
      */
     private boolean wants(net.minecraft.world.item.ItemStack stack) {
         if (AddonEntity.named(component, "excluded_items", stack)) return false;
-        if (!Goals.flag(component, "can_pickup_any_item", false) && !mob.shareable(stack)) return false;
+        if (!Goals.flag(component, "can_pickup_any_item", false) && !mob.stock().shareable(stack)) return false;
         if (Goals.flag(component, "pickup_same_items_as_in_hand", false)
             && !net.minecraft.world.item.ItemStack.isSameItem(mob.getMainHandItem(), stack)) {
             return false;
         }
 
-        boolean slotFree = mob.slotFreeFor(stack);
+        boolean slotFree = mob.getItemBySlot(mob.getEquipmentSlotForItem(stack)).isEmpty();
         if (Goals.flag(component, "stop_if_holding_item", false) && !slotFree) return false;
-        return mob.carriesInventory()
+        return mob.stock().slots() != null
             || (Goals.flag(component, "can_pickup_to_hand_or_equipment", true) && slotFree);
     }
 

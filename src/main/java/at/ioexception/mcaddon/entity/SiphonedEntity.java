@@ -23,8 +23,8 @@ public class SiphonedEntity extends AddonEntity implements Container {
     }
 
     private Container open() {
-        return inventory() != null
-            && components().flag("minecraft:inventory", "can_be_siphoned_from", false) ? inventory() : SHUT;
+        return stock().slots() != null
+            && components().flag("minecraft:inventory", "can_be_siphoned_from", false) ? stock().slots() : SHUT;
     }
 
     @Override

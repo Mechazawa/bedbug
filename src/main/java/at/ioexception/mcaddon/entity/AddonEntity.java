@@ -73,6 +73,7 @@ public class AddonEntity extends PathfinderMob
     private final Sensors sensors = new Sensors(this);
     private final Teleporting teleporting = new Teleporting(this);
     private final Home home = new Home(this);
+    private final Stock stock = new Stock(this);
     private Identifier lootTable;
     private Age age;
     private Anger anger;
@@ -82,7 +83,6 @@ public class AddonEntity extends PathfinderMob
     private Projectiles flight;
     private Pathing pathing;
     private net.minecraft.server.level.ServerBossEvent bossBar;
-    private net.minecraft.world.SimpleContainer carried;
 
     public AddonEntity(EntityType<? extends PathfinderMob> type, Level level) {
         super(type, level);
@@ -461,7 +461,7 @@ public class AddonEntity extends PathfinderMob
         refreshBuoyancy();
         refreshFuse();
         home.hold();
-        refreshContainer();
+        stock.resize();
         releaseLeadsAGroupTook();
         refreshAngerLevel();
         publishAnger();
@@ -686,40 +686,6 @@ public class AddonEntity extends PathfinderMob
     }
 
     /**
-     * The container the entity carries, sized by whichever component asks for one at this moment.
-     *
-     * `minecraft:inventory` states the number of slots outright and `minecraft:strength` states how
-     * much the entity can carry, three slots per point in both editions. With both, the inventory's
-     * `additional_slots_per_strength` gives the slots per point, up to its `inventory_size`. Either arrives with the
-     * group that gives the entity something to carry things for, so the container is built again
-     * whenever the number of slots the pack asks for has moved. What was in it is carried across,
-     * because the items belong to the entity rather than to the group that asked for the room.
-     */
-    private void refreshContainer() {
-        int slots = 0;
-        int strength = (int) Math.min(components().number("minecraft:strength", "value", 1),
-            components().number("minecraft:strength", "max", 5));
-        int perStrength = (int) components().number("minecraft:inventory", "additional_slots_per_strength", 0);
-        if (components().has("minecraft:inventory")) {
-            slots = Math.max(1, (int) components().number("minecraft:inventory", "inventory_size", 5));
-            if (perStrength > 0 && components().has("minecraft:strength")) {
-                slots = Math.max(1, Math.min(slots, perStrength * strength));
-            }
-        } else if (components().has("minecraft:strength")) {
-            slots = Math.max(1, strength * 3);
-        }
-        if (slots == 0 || (carried != null && carried.getContainerSize() == slots)) return;
-
-        net.minecraft.world.SimpleContainer sized = new net.minecraft.world.SimpleContainer(slots);
-        if (carried != null) {
-            for (int slot = 0; slot < Math.min(slots, carried.getContainerSize()); slot++) {
-                sized.setItem(slot, carried.getItem(slot));
-            }
-        }
-        carried = sized;
-    }
-
-    /**
      * The flags a pack's own Molang reads back off a component whose group can come and go.
      *
      * Each is a fact about what the entity may do rather than a number Java holds anywhere, so the
@@ -789,6 +755,10 @@ public class AddonEntity extends PathfinderMob
 
     public Home home() {
         return home;
+    }
+
+    public Stock stock() {
+        return stock;
     }
 
     /**
@@ -1316,106 +1286,14 @@ public class AddonEntity extends PathfinderMob
     }
     //?}
 
-    /**
-     * Picks up what the pack said this entity collects.
-     *
-     * Bedrock keeps an inventory on the entity and lists what may go in it; Java gives a mob one
-     * hand and a body, so what is picked up is held rather than stored, which is what a pack using
-     * this for a villager carrying bread is describing anyway.
-     */
-    /** The slots `minecraft:inventory` or `minecraft:strength` gives the entity, or null while it has none. */
-    public net.minecraft.world.Container inventory() {
-        return carried;
-    }
-
-    /** Whether the entity has slots of its own to put what it picks up in. */
-    boolean carriesInventory() {
-        return carried != null;
-    }
-
     /** Whether the slot Java would wear this item in is empty, a hand for most things. */
     boolean slotFreeFor(ItemStack stack) {
         return getItemBySlot(getEquipmentSlotForItem(stack)).isEmpty();
     }
 
-    /**
-     * Takes what the dropped stack holds into wherever the entity keeps things, and answers whether
-     * any of it fitted.
-     */
-    public boolean pickUp(net.minecraft.world.entity.item.ItemEntity dropped) {
-        // `singular_pickup` is the pack asking for one of the stack rather than all of it.
-        ItemStack taken = dropped.getItem().copy();
-        if (components().flag("minecraft:shareables", "singular_pickup", false)) {
-            taken.setCount(1);
-        }
-        taken.setCount(Math.min(taken.getCount(), roomFor(taken)));
-        if (taken.isEmpty() || !stow(taken)) return false;
-
-        dropped.getItem().shrink(taken.getCount());
-        if (dropped.getItem().isEmpty()) dropped.discard();
-        return true;
-    }
-
     /** Raises one of the entity's own events, for a goal that names one. */
     void raiseEvent(String event) {
         fire(event);
-    }
-
-    /**
-     * Puts one item where the pack said this entity keeps what it collects.
-     *
-     * `minecraft:inventory` gives the entity slots of its own, which is what a pack describes for
-     * something that hauls goods. Without it the item goes to the slot Java would wear it in, a
-     * hand for most things and the head for a helmet. False when there is nowhere left to put it.
-     */
-    private boolean stow(ItemStack stack) {
-        if (carried != null) return carried.addItem(stack).isEmpty();
-
-        net.minecraft.world.entity.EquipmentSlot slot = getEquipmentSlotForItem(stack);
-        if (!getItemBySlot(slot).isEmpty()) return false;
-
-        setItemSlot(slot, stack);
-        return true;
-    }
-
-    /**
-     * Whether the pack's `shareables` list allows this item.
-     *
-     * An entity with no list wants nothing: `can_pickup_any_item` on the pickup behaviour is how a
-     * pack says otherwise. `all_items` is the pack saying the list is a preference rather than a
-     * gate, so an entity declaring it takes whatever it finds.
-     */
-    public boolean shareable(net.minecraft.world.item.ItemStack stack) {
-        com.google.gson.JsonObject body = components().live("minecraft:shareables");
-        if (body == null || roomFor(stack) <= 0) return false;
-        if (ServerEntityDefinition.flag(body, "all_items", false)) return true;
-        return named(body, "items", stack);
-    }
-
-    /**
-     * How many more of the item the entity will hold: the `max_amount` of the first entry naming
-     * it, or `all_items_max_amount` for anything else, less what it holds already. A cap of -1, which
-     * Bedrock writes for none, leaves no limit.
-     */
-    private int roomFor(net.minecraft.world.item.ItemStack stack) {
-        com.google.gson.JsonObject body = components().live("minecraft:shareables");
-        String id = AddonItems.identifierOf(stack.getItem());
-        int cap = at.ioexception.mcaddon.util.Json.list(body, "items").stream()
-            .filter(com.google.gson.JsonElement::isJsonObject)
-            .map(com.google.gson.JsonElement::getAsJsonObject)
-            .filter(entry -> names(Goals.text(entry, "item"), id))
-            .findFirst()
-            .map(entry -> (int) Json.number(entry, "max_amount", -1))
-            .orElse((int) Json.number(body, "all_items_max_amount", -1));
-        if (cap < 0) return Integer.MAX_VALUE;
-
-        int held = (carried == null ? 0 : carried.countItem(stack.getItem()))
-            + java.util.Arrays.stream(net.minecraft.world.entity.EquipmentSlot.values())
-                .map(this::getItemBySlot)
-                .filter(worn -> worn.is(stack.getItem()))
-                .mapToInt(ItemStack::getCount)
-                .sum();
-        return Math.max(0, cap - held);
     }
 
     /** Whether an item list a component carries names this stack, in any shape of item descriptor. */
@@ -1968,14 +1846,6 @@ public class AddonEntity extends PathfinderMob
         owner = id;
         ownerRead = true;
         ServerHooks.state().setProperty(getUUID(), "owner", id.toString());
-    }
-
-    /** Leaves what the entity carries in its inventory on the ground where it stands. */
-    public void dropInventory() {
-        if (carried == null) return;
-
-        net.minecraft.world.Containers.dropContents(level(), blockPosition(), carried);
-        carried.clearContent();
     }
 
     /** Makes one of the noises the entity's `sounds.json` names, by Bedrock's name for the moment. */
@@ -3439,7 +3309,7 @@ public class AddonEntity extends PathfinderMob
             countKin();
             beAngry();
             noticeKinAnger();
-            drawFromHopper();
+            stock.drawFromHopper();
             coolDownAnger();
             rollGenes();
             loseSleep();
@@ -3596,33 +3466,6 @@ public class AddonEntity extends PathfinderMob
 
         String id = BuiltInRegistries.ENTITY_TYPE.getKey(shot.getType()).toString();
         return wanted.contains(id) || wanted.contains(id.substring("minecraft:".length()));
-    }
-
-    /**
-     * `minecraft:item_hopper` takes what is in the container above the entity.
-     *
-     * A Bedrock hopper minecart is described this way, and what it does is a hopper's: one item per
-     * pull, out of whatever is directly overhead, into the inventory the pack gave the entity.
-     */
-    private void drawFromHopper() {
-        if (!components().has("minecraft:item_hopper") || carried == null) return;
-        if (!(level().getBlockEntity(blockPosition().above())
-            instanceof net.minecraft.world.Container above)) {
-            return;
-        }
-
-        for (int slot = 0; slot < above.getContainerSize(); slot++) {
-            ItemStack held = above.getItem(slot);
-            if (held.isEmpty()) continue;
-
-            ItemStack one = held.split(1);
-            if (carried.addItem(one).isEmpty()) {
-                above.setChanged();
-                return;
-            }
-            held.grow(1);
-            return;
-        }
     }
 
     /** Lets an entity's anger fade, and tells everybody watching how cross it still is. */
@@ -4879,7 +4722,7 @@ public class AddonEntity extends PathfinderMob
     }
 
     /** Bedrock writes an item without its namespace as often as with one, and means the same thing. */
-    private static boolean names(String bedrock, String identifier) {
+    static boolean names(String bedrock, String identifier) {
         return bedrock != null && AddonItems.identifierOf(bedrock).equals(identifier);
     }
 
@@ -5139,11 +4982,7 @@ public class AddonEntity extends PathfinderMob
             broadcastAnger(killer);
         }
 
-        // What a mob was hauling belongs on the ground once it is dead, the same as a chest's does,
-        // unless `private` says the inventory goes with it.
-        if (carried != null && !components().flag("minecraft:inventory", "private", false)) {
-            net.minecraft.world.Containers.dropContents(level, blockPosition(), carried);
-        }
+        stock.dropOnDeath();
         spawnOnDeath(level, source);
         explode(level);
     }
@@ -6054,7 +5893,7 @@ public class AddonEntity extends PathfinderMob
             && player.getVehicle() == this) {
             return InteractionResult.PASS;
         }
-        if (!isClientSide() && openedBy(player)) return InteractionResult.SUCCESS;
+        if (!isClientSide() && stock.openTo(player)) return InteractionResult.SUCCESS;
         // `crouching_skip_interact` is a rideable entity asking to be mounted rather than used when
         // the player is crouching, which is the opposite of what Java does for its own mounts.
         com.google.gson.JsonObject rideable = definition == null
@@ -6089,48 +5928,6 @@ public class AddonEntity extends PathfinderMob
 
         trader.openTo(player);
         return InteractionResult.SUCCESS;
-    }
-
-    /**
-     * Opens the entity's slots to the player where its `container_type` lets a player open them: a
-     * chest kind on any use, and a horse's saddlebags while the player crouches, as Bedrock's horse
-     * opens them. True as well when the player already has them open, so the other hand's use does
-     * not open them a second time.
-     */
-    private boolean openedBy(Player player) {
-        String type = components().text("minecraft:inventory", "container_type");
-        if (carried == null || type == null) return false;
-        boolean opens = switch (type) {
-            case "horse" -> player.isCrouching();
-            case "container", "minecart_chest", "chest_boat", "hopper", "minecart_hopper" -> true;
-            default -> false;
-        };
-        if (!opens) return false;
-
-        showStock(player);
-        return true;
-    }
-
-    /**
-     * Whether the inventory key of a player riding the entity opens its slots, as it opens a tamed
-     * horse's in Bedrock. Both sides answer it, the client from the groups the server sent it.
-     */
-    public boolean opensToRider() {
-        return "horse".equals(components().text("minecraft:inventory", "container_type"));
-    }
-
-    /** Opens the entity's slots to a player riding it, where {@link #opensToRider} says they open. */
-    public boolean openedByRider(Player player) {
-        if (carried == null || !hasPassenger(player) || !opensToRider()) return false;
-
-        showStock(player);
-        return true;
-    }
-
-    private void showStock(Player player) {
-        if (!(player.containerMenu instanceof StockMenu open && open.belongsTo(this))) {
-            player.openMenu(StockMenu.of(this, carried));
-        }
     }
 
     /**
@@ -6226,18 +6023,7 @@ public class AddonEntity extends PathfinderMob
         com.google.gson.JsonObject saved = java.util.Objects.requireNonNullElseGet(trader.saved(ops),
             com.google.gson.JsonObject::new);
         sensors.writeTo(saved);
-        if (carried != null) {
-            com.google.gson.JsonArray stock = new com.google.gson.JsonArray();
-            for (int slot = 0; slot < carried.getContainerSize(); slot++) {
-                ItemStack stack = carried.getItem(slot);
-                if (stack.isEmpty()) continue;
-                com.google.gson.JsonObject entry = new com.google.gson.JsonObject();
-                entry.addProperty("slot", slot);
-                ItemStack.CODEC.encodeStart(ops, stack).result().ifPresent(json -> entry.add("stack", json));
-                stock.add(entry);
-            }
-            saved.add("inventory", stock);
-        }
+        stock.writeTo(saved, ops);
         if (!saved.isEmpty()) ServerHooks.state().setTrading(getUUID(), saved);
     }
 
@@ -6248,13 +6034,7 @@ public class AddonEntity extends PathfinderMob
         var ops = level().registryAccess().createSerializationContext(com.mojang.serialization.JsonOps.INSTANCE);
         sensors.readFrom(saved);
         trader.readFrom(saved, ops);
-
-        for (com.google.gson.JsonElement element : at.ioexception.mcaddon.util.Json.list(saved, "inventory")) {
-            com.google.gson.JsonObject entry = element.getAsJsonObject();
-            int slot = entry.get("slot").getAsInt();
-            if (carried == null || slot >= carried.getContainerSize() || !entry.has("stack")) continue;
-            ItemStack.CODEC.parse(ops, entry.get("stack")).result().ifPresent(stack -> carried.setItem(slot, stack));
-        }
+        stock.readFrom(saved, ops);
     }
 
     @Override

@@ -217,7 +217,7 @@ public final class Containers extends Surface {
         }
         // A siphoned entity's own container answers a hopper; a script reaches its slots whatever
         // a hopper may do.
-        Container container = found instanceof AddonEntity addon ? addon.inventory()
+        Container container = found instanceof AddonEntity addon ? addon.stock().slots()
             : found instanceof Container own ? own : null;
         return container == null ? null : new Held(container, container.getContainerSize(), null);
     }

@@ -586,8 +586,8 @@ public final class ComponentGameTests {
 
         EntityEvents.trigger(hoarder, "tp:ember_hoard", null, ServerHooks.state());
         EntityEvents.trigger(hauler, "tp:ember_load", null, ServerHooks.state());
-        hoarder.inventory().setItem(0, new ItemStack(Items.DIAMOND));
-        hauler.inventory().setItem(0, new ItemStack(Items.EMERALD));
+        hoarder.stock().slots().setItem(0, new ItemStack(Items.DIAMOND));
+        hauler.stock().slots().setItem(0, new ItemStack(Items.EMERALD));
         Platform.kill(hoarder, helper.getLevel());
         Platform.kill(hauler, helper.getLevel());
 
