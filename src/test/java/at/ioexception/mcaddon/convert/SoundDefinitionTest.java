@@ -71,7 +71,7 @@ class SoundDefinitionTest {
         Files.writeString(root.resolve("sounds/sound_definitions.json"), DEFINITIONS, StandardCharsets.UTF_8);
 
         Path output = root.resolve("out");
-        new PackConverter.Sounds("tp").convert(pack(root), output, true);
+        new PackConverter.Sounds("tp").convert(pack(root), PackOutput.open(output, "test"));
         return Json.parseObject(output.resolve("assets/tp/sounds.json"));
     }
 

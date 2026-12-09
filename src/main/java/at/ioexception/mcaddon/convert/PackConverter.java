@@ -30,12 +30,10 @@ import net.minecraft.resources.Identifier;
 import javax.imageio.ImageIO;
 import java.awt.image.BufferedImage;
 import java.io.IOException;
-import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.nio.file.StandardCopyOption;
 import java.util.ArrayList;
-import java.util.Comparator;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -55,9 +53,6 @@ import java.util.function.Predicate;
  * startup for nothing.
  */
 public final class PackConverter {
-    /** Written alongside the output so an interrupted conversion is redone rather than trusted. */
-    private static final String MARKER = ".converted";
-
     private PackConverter() {
     }
 
@@ -104,15 +99,6 @@ public final class PackConverter {
             stamp.append(' ').append(behaviour.contentStamp());
         }
         return stamp.toString();
-    }
-
-    /** What the last conversion into this directory was made from, or null where there was none. */
-    private static String readMarker(Path root) {
-        try {
-            return Files.readString(root.resolve(MARKER));
-        } catch (IOException nothingThere) {
-            return null;
-        }
     }
 
     /**
@@ -172,47 +158,44 @@ public final class PackConverter {
         });
 
         try {
-            String stamp = stampOf(bundle, namespace, functions);
-            boolean fresh = !stamp.equals(readMarker(root));
-            if (fresh) {
-                deleteRecursively(root);
-                Files.createDirectories(root);
-            }
+            PackOutput out = PackOutput.open(root, stampOf(bundle, namespace, functions));
 
-            textures.convert(pack, root, fresh);
-            sounds.addAll(new Sounds(namespace).convert(pack, root, fresh));
-            Set<String> locales = new Texts(namespace).convert(bundle, blocks, root, fresh);
-            if (fresh) writeMetadata(pack, bundle, locales, root);
+            textures.convert(pack, out);
+            sounds.addAll(new Sounds(namespace).convert(pack, out));
+            Set<String> locales = new Texts(namespace).convert(bundle, blocks, out);
+            if (out.fresh()) writeMetadata(pack, bundle, locales, out);
             icons.putAll(new Icons(namespace).convert(pack, textures.paths()));
-            if (fresh) {
+            if (out.fresh()) {
                 Set<String> sprites = new LinkedHashSet<>();
-                writeItemModels(root, icons, items, sprites);
-                writeSpawnEggs(root, icons, eggs, sprites);
-                writeBuckets(root, bundle.behaviours());
-                writeRecipes(root, recipes);
+                writeItemModels(out, icons, items, sprites);
+                writeSpawnEggs(out, icons, eggs, sprites);
+                writeBuckets(out, bundle.behaviours());
+                writeRecipes(out, recipes);
                 if (Platform.brewingFuelAndCompostAreData()) {
-                    writeBrewing(root, recipes, items);
-                    writeFuelAndCompost(root, items);
+                    writeBrewing(out, recipes, items);
+                    writeFuelAndCompost(out, items);
                 }
-                writeLootTables(root, loot, namespace);
-                writeBlockData(root, blocks, loot);
-                writeItemTags(root, items);
-                writeJukeboxSongs(root, items, namespace, sounds);
-                writeDyeRecipes(root, items);
-                writeBlockModels(root, icons, blocks, assets, sprites,
+                writeLootTables(out, loot, namespace);
+                writeBlockData(out, blocks, loot);
+                writeItemTags(out, items);
+                writeJukeboxSongs(out, items, namespace, sounds);
+                writeDyeRecipes(out, items);
+                writeBlockModels(out, icons, blocks, assets, sprites,
                     ClientBlockDefinition.readAll(pack));
-                writeAtlas(root, sprites);
-                writeParticles(pack, root, textures.paths());
-                writeFunctions(bundle, root, namespace, functions);
-                writeFont(pack, root, namespace);
+                writeAtlas(out, sprites);
+                writeParticles(pack, out, textures.paths());
+                for (BedrockPack behaviour : bundle.behaviours()) {
+                    Functions.convert(behaviour, out, namespace, functions);
+                }
+                writeFont(pack, out, namespace);
             }
-            Worldgen.write(root, fresh, namespace, biomes,
+            Worldgen.write(out, namespace, biomes,
                 at.ioexception.mcaddon.bedrock.ClientBiomeDefinition.readAll(pack,
                     name -> BedrockSoundNames.java(name, namespace, sounds)),
                 features, featureRules, dimensions);
 
-            if (fresh) {
-                Files.writeString(root.resolve(MARKER), stamp);
+            out.seal();
+            if (out.fresh()) {
                 McAddon.LOGGER.info("Converted {}: {} textures, {} sound events.",
                     pack.displayName(), textures.written(), sounds.size());
             }
@@ -224,8 +207,8 @@ public final class PackConverter {
             textures.emissive(), icons, List.copyOf(sounds), eggs);
     }
 
-    private static void writeMetadata(BedrockPack pack, Bundle bundle, Set<String> locales, Path root)
-        throws IOException {
+    private static void writeMetadata(BedrockPack pack, Bundle bundle, Set<String> locales,
+        PackOutput out) throws IOException {
         JsonObject meta = new JsonObject();
         JsonObject section = new JsonObject();
         section.addProperty("pack_format", Platform.resourcePackFormat());
@@ -238,11 +221,11 @@ public final class PackConverter {
 
         JsonObject languages = languages(bundle, locales);
         if (languages.size() > 0) meta.add("language", languages);
-        Files.writeString(root.resolve("pack.mcmeta"), meta.toString(), StandardCharsets.UTF_8);
+        out.json("pack.mcmeta", meta);
 
         Path icon = pack.file("pack_icon.png");
         if (Files.isRegularFile(icon)) {
-            Files.copy(icon, root.resolve("pack.png"), StandardCopyOption.REPLACE_EXISTING);
+            Files.copy(icon, out.root().resolve("pack.png"), StandardCopyOption.REPLACE_EXISTING);
         }
     }
 
@@ -296,13 +279,13 @@ public final class PackConverter {
             return written;
         }
 
-        void convert(BedrockPack pack, Path root, boolean write) throws IOException {
+        void convert(BedrockPack pack, PackOutput out) throws IOException {
             List<TextureSet> sets = TextureSet.readAll(pack);
             Map<String, Flipbook> flipbooks = Flipbook.readAll(pack);
             Set<String> auxiliary = new HashSet<>();
             for (TextureSet set : sets) auxiliary.addAll(set.auxiliary());
 
-            Path target = root.resolve("assets").resolve(namespace).resolve("textures");
+            Path target = out.assetFile(namespace, "textures");
             for (Path source : pack.list("textures", "")) {
                 String relative = pack.relative(source).toString().replace('\\', '/');
                 String name = source.getFileName().toString().toLowerCase(Locale.ROOT);
@@ -312,7 +295,7 @@ public final class PackConverter {
 
                 String inside = Names.sanitise(withoutExtension(relative).substring("textures/".length()));
                 paths.put(withoutExtension(relative), namespace + ":" + inside);
-                if (!write) continue;
+                if (!out.fresh()) continue;
 
                 // One texture this reader cannot make sense of costs the pack that texture, not the
                 // rest of its sounds, models and functions.
@@ -345,8 +328,7 @@ public final class PackConverter {
                     }
                     String trim = vanillaTrim(relative);
                     if (trim != null) {
-                        Path vanilla = root.resolve("assets").resolve("minecraft").resolve("textures")
-                            .resolve(trim + ".png");
+                        Path vanilla = out.assetFile("minecraft", "textures").resolve(trim + ".png");
                         Files.createDirectories(vanilla.getParent());
                         Files.copy(destination, vanilla, StandardCopyOption.REPLACE_EXISTING);
                         //? if >=26.3 {
@@ -368,7 +350,7 @@ public final class PackConverter {
             // A cached conversion has the files already, so what glows is read back rather than redone.
             for (TextureSet set : sets) {
                 String inside = Names.sanitise(set.colour().substring("textures/".length()));
-                if (write) writeSurface(pack, set, target, inside);
+                if (out.fresh()) writeSurface(pack, set, target, inside);
                 if (Files.isRegularFile(target.resolve(inside + "_emissive.png"))) {
                     emissive.put(set.colour(), namespace + ":" + inside + "_emissive");
                 }
@@ -457,7 +439,7 @@ public final class PackConverter {
             this.namespace = namespace;
         }
 
-        List<String> convert(BedrockPack pack, Path root, boolean write) throws IOException {
+        List<String> convert(BedrockPack pack, PackOutput out) throws IOException {
             Path definitions = pack.file("sounds/sound_definitions.json");
             if (!Files.isRegularFile(definitions)) return List.of();
 
@@ -511,8 +493,8 @@ public final class PackConverter {
                     if (attenuation > 0) reference.addProperty("attenuation_distance", attenuation);
                     files.add(reference);
 
-                    if (write && copy(source, root.resolve("assets").resolve(eventNamespace)
-                        .resolve("sounds").resolve(inside + ".ogg"))) {
+                    if (out.fresh() && copy(source, out.assetFile(eventNamespace, "sounds")
+                        .resolve(inside + ".ogg"))) {
                         repaired++;
                     }
                 }
@@ -523,11 +505,9 @@ public final class PackConverter {
                 events.add(eventNamespace + ":" + eventPath);
             }
 
-            if (write) {
+            if (out.fresh()) {
                 for (Map.Entry<String, JsonObject> file : byNamespace.entrySet()) {
-                    Path target = root.resolve("assets").resolve(file.getKey()).resolve("sounds.json");
-                    Files.createDirectories(target.getParent());
-                    Files.writeString(target, file.getValue().toString(), StandardCharsets.UTF_8);
+                    out.asset(file.getKey(), "sounds.json", file.getValue());
                 }
                 if (repaired > 0) McAddon.LOGGER.info("Rewrote the page headers of {} Ogg files.", repaired);
                 if (missing > 0) {
@@ -582,9 +562,9 @@ public final class PackConverter {
          * rather than taken from the resource pack alone. The resource pack is read last, because
          * what a player sees is what it says.
          */
-        Set<String> convert(Bundle bundle, List<BlockDefinition> blocks, Path root, boolean write)
+        Set<String> convert(Bundle bundle, List<BlockDefinition> blocks, PackOutput out)
             throws IOException {
-            if (!write) return Set.of();
+            if (!out.fresh()) return Set.of();
 
             Map<String, Map<String, String>> byLocale = new LinkedHashMap<>();
             List<BedrockPack> everywhere = new ArrayList<>(bundle.behaviours());
@@ -611,10 +591,7 @@ public final class PackConverter {
                 });
                 blockNames(blocks, locale.getValue(), json);
 
-                Path target = root.resolve("assets").resolve(namespace).resolve("lang")
-                    .resolve(locale.getKey() + ".json");
-                Files.createDirectories(target.getParent());
-                Files.writeString(target, json.toString(), StandardCharsets.UTF_8);
+                out.asset(namespace, "lang/" + locale.getKey() + ".json", json);
             }
             return written;
         }
@@ -726,7 +703,7 @@ public final class PackConverter {
      * Up to 1.21.3 an item finds its model by name under `models/item`; from 1.21.4 it needs an entry
      * under `items` naming that model. Writing both costs a few hundred bytes and covers all three.
      */
-    private static void writeItemModels(Path root, Map<String, String> icons,
+    private static void writeItemModels(PackOutput out, Map<String, String> icons,
         List<ItemDefinition> items, Set<String> sprites) throws IOException {
         for (ItemDefinition item : items) {
             String icon = item.iconKey() == null ? null : icons.get(item.iconKey());
@@ -736,7 +713,7 @@ public final class PackConverter {
             // `hand_equipped` means the item is carried the way a tool is, which Java draws by
             // parenting the model to `handheld` rather than to the flat one.
             boolean held = item.components().containsKey("minecraft:hand_equipped");
-            writeFlatItem(root, Names.split(item.identifier(), "minecraft"), "",
+            writeFlatItem(out, Names.split(item.identifier(), "minecraft"), "",
                 flat(icon, held ? "minecraft:item/handheld" : "minecraft:item/generated"),
                 dyeTint(item.dyeColour()));
         }
@@ -764,11 +741,10 @@ public final class PackConverter {
      * reads `items/<name>.json` first and that names the model, so both are written and whichever
      * the running version looks for is there.
      */
-    private static void writeFlatItem(Path root, Names.Identifier id, String suffix, JsonObject model,
+    private static void writeFlatItem(PackOutput out, Names.Identifier id, String suffix, JsonObject model,
         JsonArray tints) throws IOException {
         String name = id.path() + suffix;
-        Path assets = root.resolve("assets").resolve(id.namespace());
-        write(assets.resolve("models/item").resolve(name + ".json"), model);
+        out.asset(id.namespace(), "models/item/" + name + ".json", model);
 
         JsonObject reference = new JsonObject();
         reference.addProperty("type", "minecraft:model");
@@ -777,7 +753,7 @@ public final class PackConverter {
 
         JsonObject definition = new JsonObject();
         definition.add("model", reference);
-        write(assets.resolve("items").resolve(name + ".json"), definition);
+        out.asset(id.namespace(), "items/" + name + ".json", definition);
     }
 
     /** The model for an item drawn from one texture, under whichever parent holds it right. */
@@ -801,7 +777,7 @@ public final class PackConverter {
      * by any route is stitched and one nothing draws is not. Atlas definitions from every loaded
      * pack are merged, so naming the sprites here adds to vanilla's list rather than replacing it.
      */
-    private static void writeAtlas(Path root, Set<String> icons) throws IOException {
+    private static void writeAtlas(PackOutput out, Set<String> icons) throws IOException {
         JsonArray sources = new JsonArray();
         for (String icon : icons) {
             JsonObject single = new JsonObject();
@@ -813,7 +789,7 @@ public final class PackConverter {
 
         JsonObject atlas = new JsonObject();
         atlas.add("sources", sources);
-        write(root.resolve("assets/minecraft/atlases/blocks.json"), atlas);
+        out.asset("minecraft", "atlases/blocks.json", atlas);
     }
 
     /**
@@ -823,7 +799,7 @@ public final class PackConverter {
      * gave colours gets a grey egg painted with them, which on a version reading item
      * definitions is two constant tints and on an older one is the colours the item itself carries.
      */
-    private static void writeSpawnEggs(Path root, Map<String, String> icons,
+    private static void writeSpawnEggs(PackOutput out, Map<String, String> icons,
         Map<String, SpawnEggAppearance> eggs, Set<String> sprites) throws IOException {
         for (SpawnEggAppearance egg : eggs.values()) {
             String icon = egg.iconKey() == null ? null : icons.get(egg.iconKey());
@@ -831,7 +807,7 @@ public final class PackConverter {
             JsonObject vanilla = new JsonObject();
             vanilla.addProperty("parent", Platform.spawnEggTemplate());
 
-            writeFlatItem(root, Names.split(egg.identifier(), "minecraft"), "_spawn_egg",
+            writeFlatItem(out, Names.split(egg.identifier(), "minecraft"), "_spawn_egg",
                 icon == null ? vanilla : flat(icon, "minecraft:item/generated"),
                 icon == null ? tints(egg) : null);
         }
@@ -844,7 +820,7 @@ public final class PackConverter {
      * Bedrock draws the entity inside the bucket from its own model, and a Java item model has no
      * way to name an entity, so the bucket shows what it holds by its name instead.
      */
-    private static void writeBuckets(Path root, List<BedrockPack> behaviours) throws IOException {
+    private static void writeBuckets(PackOutput out, List<BedrockPack> behaviours) throws IOException {
         for (BedrockPack behaviour : behaviours) {
             for (at.ioexception.mcaddon.bedrock.behaviour.ServerEntityDefinition entity
                 : at.ioexception.mcaddon.bedrock.behaviour.ServerEntityDefinition.readAll(behaviour)) {
@@ -855,7 +831,7 @@ public final class PackConverter {
 
                 JsonObject bucket = new JsonObject();
                 bucket.addProperty("parent", "minecraft:item/water_bucket");
-                writeFlatItem(root, Names.split(entity.identifier(), "minecraft"), "_bucket", bucket,
+                writeFlatItem(out, Names.split(entity.identifier(), "minecraft"), "_bucket", bucket,
                     null);
             }
         }
@@ -893,35 +869,35 @@ public final class PackConverter {
      * listing four cookers becomes one Java recipe per cooker, because a Java cooking recipe names
      * the one block it belongs to.
      */
-    private static void writeRecipes(Path root, List<RecipeDefinition> recipes) throws IOException {
+    private static void writeRecipes(PackOutput out, List<RecipeDefinition> recipes) throws IOException {
         JsonObject rules = new JsonObject();
         for (RecipeDefinition recipe : recipes) {
             switch (recipe.kind()) {
-                case SHAPED -> writeRecipe(root, recipe, "", shaped(recipe), rules);
-                case SHAPELESS -> writeRecipe(root, recipe, "",
+                case SHAPED -> writeRecipe(out, recipe, "", shaped(recipe), rules);
+                case SHAPELESS -> writeRecipe(out, recipe, "",
                     recipe.tags().contains("stonecutter") ? stonecutting(recipe) : shapeless(recipe),
                     rules);
                 case FURNACE -> {
                     for (Map.Entry<String, String> cooker : cookers(recipe).entrySet()) {
-                        writeRecipe(root, recipe, cooker.getKey(), cooking(recipe, cooker.getValue()),
+                        writeRecipe(out, recipe, cooker.getKey(), cooking(recipe, cooker.getValue()),
                             rules);
                     }
                 }
-                case SMITHING_TRANSFORM -> writeRecipe(root, recipe, "", smithingTransform(recipe),
+                case SMITHING_TRANSFORM -> writeRecipe(out, recipe, "", smithingTransform(recipe),
                     rules);
                 case SMITHING_TRIM -> {
                     for (Map.Entry<String, JsonObject> trim : smithingTrims(recipe).entrySet()) {
-                        writeRecipe(root, recipe, trim.getKey(), trim.getValue(), rules);
+                        writeRecipe(out, recipe, trim.getKey(), trim.getValue(), rules);
                     }
                 }
                 default -> { }
             }
             reportStations(recipe);
         }
-        if (!rules.isEmpty()) write(root.resolve(RecipeRules.FILE), rules);
+        if (!rules.isEmpty()) out.json(RecipeRules.FILE, rules);
     }
 
-    private static void writeRecipe(Path root, RecipeDefinition recipe, String suffix, JsonObject json,
+    private static void writeRecipe(PackOutput out, RecipeDefinition recipe, String suffix, JsonObject json,
         JsonObject rules) throws IOException {
         if (recipe.group() != null) json.addProperty("group", recipe.group());
         if (recipe.contexts().contains(RecipeDefinition.UnlockContext.ALWAYS_UNLOCKED)) {
@@ -929,15 +905,13 @@ public final class PackConverter {
         }
 
         Names.Identifier id = Names.split(recipe.identifier(), "minecraft");
-        Path data = root.resolve("data").resolve(id.namespace());
-        write(data.resolve(dataDirectory("recipe")).resolve(id.path() + suffix + ".json"), json);
+        out.json(DataFolder.RECIPE, new Names.Identifier(id.namespace(), id.path() + suffix), json);
 
         RecipeRules.Rule rule = new RecipeRules.Rule(recipe.priority(), recipe.mirrors());
         if (!rule.equals(RecipeRules.Rule.DEFAULT)) rules.add(id.namespace() + ":" + id.path() + suffix, rule.json());
 
         if (recipe.unlock().isEmpty() && recipe.contexts().isEmpty()) return;
-        write(data.resolve(dataDirectory("advancement")).resolve("recipes")
-            .resolve(id.path() + suffix + ".json"),
+        out.json(DataFolder.ADVANCEMENT, new Names.Identifier(id.namespace(), "recipes/" + id.path() + suffix),
             unlockAdvancement(id.namespace() + ":" + id.path() + suffix, recipe.unlock(),
                 recipe.contexts()));
     }
@@ -946,7 +920,7 @@ public final class PackConverter {
      * The brewing stand recipes. An item one names is the add-on's own or one the game already has,
      * because an id the registry has not got makes the game refuse the whole recipe.
      */
-    private static void writeBrewing(Path root, List<RecipeDefinition> recipes, List<ItemDefinition> items)
+    private static void writeBrewing(PackOutput out, List<RecipeDefinition> recipes, List<ItemDefinition> items)
         throws IOException {
         Set<String> own = new HashSet<>();
         items.forEach(item -> own.add(BedrockItemNames.java(item.identifier())));
@@ -955,7 +929,7 @@ public final class PackConverter {
             Identifier id = java == null ? null : Identifier.tryParse(java);
             return id != null && (own.contains(java) || BuiltInRegistries.ITEM.containsKey(id)) ? java : null;
         })) {
-            writeRecipe(root, written.recipe(), written.suffix(), written.json(), new JsonObject());
+            writeRecipe(out, written.recipe(), written.suffix(), written.json(), new JsonObject());
         }
     }
 
@@ -967,17 +941,18 @@ public final class PackConverter {
      * burn the item half as long. A composting entry adds a layer to an empty composter and
      * otherwise adds one at the item's chance.
      */
-    private static void writeFuelAndCompost(Path root, List<ItemDefinition> items) throws IOException {
+    private static void writeFuelAndCompost(PackOutput out, List<ItemDefinition> items) throws IOException {
         for (ItemDefinition item : items) {
             Names.Identifier id = Names.split(item.identifier(), "minecraft");
             if (id.namespace().isEmpty() || id.path().isEmpty()) continue;
 
-            Path providers = root.resolve("data").resolve(id.namespace()).resolve("context_int_provider");
             if (item.burnTicks() > 0) {
-                write(providers.resolve("cooking").resolve(id.path() + ".json"), burnTime(item.burnTicks()));
+                out.json(DataFolder.CONTEXT_INT_PROVIDER, new Names.Identifier(id.namespace(), "cooking/" + id.path()),
+                    burnTime(item.burnTicks()));
             }
             if (item.compostingChance() > 0f) {
-                write(providers.resolve("compostable").resolve(id.path() + ".json"),
+                out.json(DataFolder.CONTEXT_INT_PROVIDER,
+                    new Names.Identifier(id.namespace(), "compostable/" + id.path()),
                     compostLayers(item.compostingChance()));
             }
         }
@@ -1260,7 +1235,7 @@ public final class PackConverter {
      * write. The recipe holds no result of its own: the crafting grid keeps the item and changes
      * only the colour it carries.
      */
-    private static void writeDyeRecipes(Path root, List<ItemDefinition> items) throws IOException {
+    private static void writeDyeRecipes(PackOutput out, List<ItemDefinition> items) throws IOException {
         if (!Platform.dyeingIsARecipe()) return;
 
         for (ItemDefinition item : items) {
@@ -1277,8 +1252,7 @@ public final class PackConverter {
             result.addProperty(Platform.recipeResultKey(), name);
             json.add("result", result);
 
-            write(root.resolve("data").resolve(id.namespace()).resolve(dataDirectory("recipe"))
-                .resolve(id.path() + "_dyed.json"), json);
+            out.json(DataFolder.RECIPE, new Names.Identifier(id.namespace(), id.path() + "_dyed"), json);
         }
     }
 
@@ -1288,7 +1262,7 @@ public final class PackConverter {
      * `minecraft:material_instances` names a face, `sides` for the four around it, or `*` for all of
      * them, and the texture it names is a key resolved the same way an item's icon is.
      */
-    private static void writeBlockModels(Path root, Map<String, String> textureKeys,
+    private static void writeBlockModels(PackOutput out, Map<String, String> textureKeys,
         List<BlockDefinition> blocks, BedrockAssets geometries, Set<String> sprites,
         Map<String, ClientBlockDefinition> appearance) throws IOException {
         for (BlockDefinition block : blocks) {
@@ -1303,15 +1277,14 @@ public final class PackConverter {
             String namespace = Names.sanitise(colon > 0 ? block.identifier().substring(0, colon) : "minecraft");
             String name = Names.sanitise(colon > 0
                 ? block.identifier().substring(colon + 1) : block.identifier());
-            Path assets = root.resolve("assets").resolve(namespace);
 
-            writeCubeModel(assets, name, faces, particle, geometryOf(block, geometries),
+            writeCubeModel(out, namespace, name, faces, particle, geometryOf(block, geometries),
                 block.drawsBone(block.defaultStates()));
 
             JsonObject blockstate = new JsonObject();
             blockstate.add("variants",
-                variants(block, namespace, name, textureKeys, assets, geometries, sprites, appearance));
-            write(assets.resolve("blockstates").resolve(name + ".json"), blockstate);
+                variants(block, namespace, name, textureKeys, out, geometries, sprites, appearance));
+            out.asset(namespace, "blockstates/" + name + ".json", blockstate);
 
             // `minecraft:item_visual` gives the block's item a shape of its own, which Java reaches
             // by pointing the item model at a second block model rather than at the block's.
@@ -1319,24 +1292,24 @@ public final class PackConverter {
             String drawnAs = name;
             if (held != null) {
                 drawnAs = name + "_in_hand";
-                writeCubeModel(assets, drawnAs, faces, particle, held, bone -> true);
+                writeCubeModel(out, namespace, drawnAs, faces, particle, held, bone -> true);
             }
 
             JsonObject item = new JsonObject();
             item.addProperty("parent", namespace + ":block/" + drawnAs);
-            write(assets.resolve("models/item").resolve(name + ".json"), item);
+            out.asset(namespace, "models/item/" + name + ".json", item);
 
             JsonObject reference = new JsonObject();
             reference.addProperty("type", "minecraft:model");
             reference.addProperty("model", namespace + ":block/" + drawnAs);
             JsonObject definition = new JsonObject();
             definition.add("model", reference);
-            write(assets.resolve("items").resolve(name + ".json"), definition);
+            out.asset(namespace, "items/" + name + ".json", definition);
 
             if (block.components().has("minecraft:flower_pottable")) {
                 Map<String, String> embedded = embeddedFaces(block, faces, textureKeys);
                 sprites.addAll(embedded.values());
-                writePottedModel(assets, namespace, name, embedded,
+                writePottedModel(out, namespace, name, embedded,
                     embeddedGeometryOf(block, geometries));
             }
         }
@@ -1375,12 +1348,12 @@ public final class PackConverter {
      * two crossed quads above the rim wear the block's texture, which is how every potted plant in
      * the game is drawn.
      */
-    private static void writePottedModel(Path assets, String namespace, String name,
+    private static void writePottedModel(PackOutput out, String namespace, String name,
         Map<String, String> faces, BedrockGeometry geometry) throws IOException {
         if (faces.isEmpty()) return;
 
         if (geometry != null) {
-            writeCubeModel(assets, "potted_" + name, faces, null, geometry, bone -> true);
+            writeCubeModel(out, namespace, "potted_" + name, faces, null, geometry, bone -> true);
         } else {
             JsonObject textures = new JsonObject();
             textures.addProperty("plant", faces.values().iterator().next());
@@ -1388,7 +1361,7 @@ public final class PackConverter {
             JsonObject model = new JsonObject();
             model.addProperty("parent", "minecraft:block/flower_pot_cross");
             model.add("textures", textures);
-            write(assets.resolve("models/block").resolve("potted_" + name + ".json"), model);
+            out.asset(namespace, "models/block/potted_" + name + ".json", model);
         }
 
         JsonObject variant = new JsonObject();
@@ -1397,7 +1370,7 @@ public final class PackConverter {
         variants.add("", variant);
         JsonObject blockstate = new JsonObject();
         blockstate.add("variants", variants);
-        write(assets.resolve("blockstates").resolve("potted_" + name + ".json"), blockstate);
+        out.asset(namespace, "blockstates/potted_" + name + ".json", blockstate);
     }
 
     /**
@@ -1407,7 +1380,7 @@ public final class PackConverter {
      * themselves come off the particle atlas rather than the block one, so both the definition and
      * an atlas source are written. A pack's own particle texture is what its effect draws.
      */
-    private static void writeParticles(BedrockPack pack, Path root, Map<String, String> texturePaths)
+    private static void writeParticles(BedrockPack pack, PackOutput out, Map<String, String> texturePaths)
         throws IOException {
         Map<String, ParticleDefinition> particles = ParticleDefinition.readAll(pack);
         if (particles.isEmpty()) return;
@@ -1423,8 +1396,7 @@ public final class PackConverter {
 
             JsonObject definition = new JsonObject();
             definition.add("textures", textures);
-            write(root.resolve("assets").resolve(id.namespace()).resolve("particles")
-                .resolve(id.path() + ".json"), definition);
+            out.asset(id.namespace(), "particles/" + id.path() + ".json", definition);
 
             JsonObject source = new JsonObject();
             source.addProperty("type", "minecraft:single");
@@ -1435,17 +1407,16 @@ public final class PackConverter {
 
         JsonObject sources = new JsonObject();
         sources.add("sources", atlas);
-        write(root.resolve("assets/minecraft/atlases/particles.json"), sources);
+        out.asset("minecraft", "atlases/particles.json", sources);
     }
 
-    /** Functions come from the behaviour packs, which is where a pack keeps its commands. */
     /**
      * A pack's own glyphs, added to the font the game draws ordinary text with.
      *
      * The image goes under the pack's own namespace and the definition under Java's, because a font
      * is named by the game and the providers every pack declares for one name are read together.
      */
-    private static void writeFont(BedrockPack pack, Path root, String namespace) throws IOException {
+    private static void writeFont(BedrockPack pack, PackOutput out, String namespace) throws IOException {
         List<GlyphPage> pages = GlyphPage.readAll(pack);
         JsonArray providers = new JsonArray();
 
@@ -1453,8 +1424,7 @@ public final class PackConverter {
             JsonObject provider = page.provider(namespace);
             if (provider == null) continue;
 
-            Path target = root.resolve("assets").resolve(namespace).resolve("textures")
-                .resolve(page.texturePath());
+            Path target = out.assetFile(namespace, "textures").resolve(page.texturePath());
             Files.createDirectories(target.getParent());
             Files.copy(page.source(), target, StandardCopyOption.REPLACE_EXISTING);
             providers.add(provider);
@@ -1463,14 +1433,7 @@ public final class PackConverter {
 
         JsonObject font = new JsonObject();
         font.add("providers", providers);
-        write(root.resolve("assets/minecraft/font/default.json"), font);
-    }
-
-    private static void writeFunctions(Bundle bundle, Path root, String namespace, FunctionNames functions)
-        throws IOException {
-        for (BedrockPack behaviour : bundle.behaviours()) {
-            Functions.convert(behaviour, root, namespace, functions);
-        }
+        out.asset("minecraft", "font/default.json", font);
     }
 
     /**
@@ -1481,7 +1444,7 @@ public final class PackConverter {
      * Bedrock applies them in.
      */
     private static JsonObject variants(BlockDefinition block, String namespace, String name,
-        Map<String, String> textureKeys, Path assets, BedrockAssets geometries, Set<String> sprites,
+        Map<String, String> textureKeys, PackOutput out, BedrockAssets geometries, Set<String> sprites,
         Map<String, ClientBlockDefinition> appearance) throws IOException {
         JsonObject variants = new JsonObject();
         int[] rotation = BlockComponents.rotation(block);
@@ -1519,7 +1482,7 @@ public final class PackConverter {
             if (particle != null) sprites.add(particle);
 
             String variantName = name + "_" + combination;
-            writeCubeModel(assets, variantName, faces, particle, geometryOf(block, geometries),
+            writeCubeModel(out, namespace, variantName, faces, particle, geometryOf(block, geometries),
                 block.drawsBone(chosen));
             variants.add(String.join(",", key), modelReference(namespace, variantName,
                 BlockComponents.rotation(components)));
@@ -1624,7 +1587,7 @@ public final class PackConverter {
      * The block breaks into `particle` where it names one, and otherwise into the texture of its
      * `down` face, which is the face Bedrock takes its breaking particles from.
      */
-    private static void writeCubeModel(Path assets, String name, Map<String, String> faces,
+    private static void writeCubeModel(PackOutput out, String namespace, String name, Map<String, String> faces,
         String particle, BedrockGeometry geometry, Predicate<String> drawsBone) throws IOException {
         if (faces.isEmpty()) return;
 
@@ -1650,7 +1613,7 @@ public final class PackConverter {
             if (display != null) model.add("display", display);
         }
         model.add("textures", textures);
-        write(assets.resolve("models/block").resolve(name + ".json"), model);
+        out.asset(namespace, "models/block/" + name + ".json", model);
     }
 
     /**
@@ -1697,13 +1660,11 @@ public final class PackConverter {
      * Bedrock's paths are pack relative and keep their `loot_tables/` prefix, so the same string a
      * pack writes resolves as a Java loot table id.
      */
-    private static void writeLootTables(Path root, List<LootTableDefinition> tables, String namespace)
+    private static void writeLootTables(PackOutput out, List<LootTableDefinition> tables, String namespace)
         throws IOException {
-        String directory = dataDirectory("loot_table");
-
         for (LootTableDefinition table : tables) {
-            write(root.resolve("data").resolve(namespace).resolve(directory)
-                .resolve(LootTableDefinition.javaPath(table.path()) + ".json"), table.java());
+            out.json(DataFolder.LOOT_TABLE,
+                new Names.Identifier(namespace, LootTableDefinition.javaPath(table.path())), table.java());
         }
     }
 
@@ -1716,7 +1677,7 @@ public final class PackConverter {
      * of the entity one every converted table carries, because that is what validation checks a
      * block's own table against.
      */
-    private static void writeBlockData(Path root, List<BlockDefinition> blocks,
+    private static void writeBlockData(PackOutput out, List<BlockDefinition> blocks,
         List<LootTableDefinition> tables) throws IOException {
         Map<String, List<String>> tagged = new LinkedHashMap<>();
 
@@ -1730,9 +1691,7 @@ public final class PackConverter {
                 : named == null ? dropsItself(id.namespace() + ":" + id.path()) : null;
             if (drops != null) {
                 drops.addProperty("type", "minecraft:block");
-                write(root.resolve("data").resolve(id.namespace())
-                    .resolve(dataDirectory("loot_table")).resolve("blocks")
-                    .resolve(id.path() + ".json"), drops);
+                out.json(DataFolder.LOOT_TABLE, new Names.Identifier(id.namespace(), "blocks/" + id.path()), drops);
             }
 
             for (String tag : BlockComponents.tags(block)) {
@@ -1749,9 +1708,7 @@ public final class PackConverter {
             tag.getValue().forEach(values::add);
             JsonObject json = new JsonObject();
             json.add("values", values);
-            write(root.resolve("data").resolve(id.namespace())
-                .resolve("tags").resolve(dataDirectory("block"))
-                .resolve(id.path() + ".json"), json);
+            out.json(DataFolder.BLOCK_TAG, id, json);
         }
     }
 
@@ -1792,7 +1749,7 @@ public final class PackConverter {
      * Bedrock tag that is a Java tag under another name, such as `minecraft:trimmable_armors`, is
      * written under the Java name.
      */
-    private static void writeItemTags(Path root, List<ItemDefinition> items) throws IOException {
+    private static void writeItemTags(PackOutput out, List<ItemDefinition> items) throws IOException {
         Map<String, Set<String>> tagged = new TreeMap<>();
         for (ItemDefinition item : items) {
             Names.Identifier id = Names.split(item.identifier(), "minecraft");
@@ -1811,9 +1768,7 @@ public final class PackConverter {
             tag.getValue().forEach(values::add);
             JsonObject json = new JsonObject();
             json.add("values", values);
-            write(root.resolve("data").resolve(id.namespace())
-                .resolve("tags").resolve(dataDirectory("item"))
-                .resolve(id.path() + ".json"), json);
+            out.json(DataFolder.ITEM_TAG, id, json);
         }
     }
 
@@ -1827,7 +1782,7 @@ public final class PackConverter {
      * Nothing is written on the versions with no such registry. A record is the whole item there,
      * and `AddonItems` builds it as one.
      */
-    private static void writeJukeboxSongs(Path root, List<ItemDefinition> items, String namespace,
+    private static void writeJukeboxSongs(PackOutput out, List<ItemDefinition> items, String namespace,
         List<String> soundEvents) throws IOException {
         if (!Platform.jukeboxSongsAreARegistry()) return;
 
@@ -1852,8 +1807,7 @@ public final class PackConverter {
                 Math.max(0.1f, item.number("minecraft:record", "duration", 1f)));
             song.addProperty("comparator_output", Math.clamp(
                 (int) item.number("minecraft:record", "comparator_signal", 1f), 0, 15));
-            write(root.resolve("data").resolve(id.namespace()).resolve("jukebox_song")
-                .resolve(id.path() + ".json"), song);
+            out.json(DataFolder.JUKEBOX_SONG, id, song);
         }
     }
 
@@ -1899,16 +1853,6 @@ public final class PackConverter {
     }
 
     /**
-     * A data pack directory, spelt the way the running version spells it.
-     *
-     * 1.21 dropped the plural from every one of them: `loot_tables` became `loot_table` and
-     * `tags/blocks` became `tags/block`.
-     */
-    private static String dataDirectory(String singular) {
-        return Platform.singularDataDirectories() ? singular : singular + "s";
-    }
-
-    /**
      * One ingredient, as the running version writes one.
      *
      * A name opening with `#` is a tag, which the object form states under its own key and the bare
@@ -1932,20 +1876,8 @@ public final class PackConverter {
         return wrapped;
     }
 
-    private static void write(Path file, JsonObject content) throws IOException {
-        Files.createDirectories(file.getParent());
-        Files.writeString(file, content.toString(), StandardCharsets.UTF_8);
-    }
-
     private static String withoutExtension(String path) {
         int dot = path.lastIndexOf('.');
         return dot < 0 ? path : path.substring(0, dot);
-    }
-
-    private static void deleteRecursively(Path root) throws IOException {
-        if (!Files.exists(root)) return;
-        try (var walk = Files.walk(root)) {
-            for (Path path : walk.sorted(Comparator.reverseOrder()).toList()) Files.deleteIfExists(path);
-        }
     }
 }

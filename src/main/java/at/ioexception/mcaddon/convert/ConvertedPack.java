@@ -47,7 +47,8 @@ public record ConvertedPack(BedrockPack pack, List<BedrockPack> behaviours, Path
      */
     public boolean addsDimension() {
         try (java.util.stream.Stream<Path> namespaces = Files.list(root.resolve("data"))) {
-            return namespaces.anyMatch(namespace -> Files.isDirectory(namespace.resolve("dimension")));
+            String dimensions = DataFolder.DIMENSION.folder();
+            return namespaces.anyMatch(namespace -> Files.isDirectory(namespace.resolve(dimensions)));
         } catch (java.io.IOException none) {
             return false;
         }
