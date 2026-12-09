@@ -1,5 +1,6 @@
 package at.ioexception.mcaddon.client.screen;
 
+import at.ioexception.mcaddon.client.AddonInstall;
 import at.ioexception.mcaddon.client.WorldAddons;
 import at.ioexception.mcaddon.platform.Platform;
 import at.ioexception.mcaddon.registry.ActiveAddons;
@@ -26,6 +27,7 @@ import java.util.HashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.UUID;
 
 /**
  * Bedrock's pack list: every add-on this game has loaded as a row with its icon, name, description
@@ -122,6 +124,8 @@ public final class AddonsScreen extends ColumnScreen {
         List<AddonEntry> addons = AddonEntry.loaded().stream()
             .map(addon -> chosen == null ? addon : new AddonEntry(addon.converted(), chosen.plays(addon.uuid())))
             .toList();
+        text(Component.translatable("mcaddon.addons.drop_hint").getString());
+        gap();
         if (mode == Mode.FIRST_OPEN) {
             text(Component.translatable("mcaddon.addons.first_open").getString());
             gap();
@@ -178,6 +182,25 @@ public final class AddonsScreen extends ColumnScreen {
         report.setTooltip(Tooltip.create(Component.translatable("mcaddon.addons.report")));
 
         skip(row.getHeight() + AddonRow.GAP);
+    }
+
+    /** Files dropped onto the window are read as add-ons to install, and the player is asked first. */
+    @Override
+    public void onFilesDrop(List<Path> files) {
+        AddonInstall.drop(this, files);
+    }
+
+    /**
+     * Names add-ons just installed in the list being chosen: on for a world being created, which
+     * plays every installed add-on, and off for a saved one, which never takes one by itself.
+     */
+    public void installed(Set<UUID> uuids) {
+        if (chosen == null || uuids.isEmpty()) return;
+        WorldAddonList named = chosen.naming(ActiveAddons.installed());
+        if (mode == Mode.CREATE_WORLD) {
+            for (UUID uuid : uuids) named = named.with(uuid, true);
+        }
+        choose(named);
     }
 
     /** Takes a changed list, which Edit World writes into the world at once. */

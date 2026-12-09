@@ -42,7 +42,7 @@ public final class ActiveAddons {
     private ActiveAddons() {
     }
 
-    /** The add-ons found in `addons/` at startup. */
+    /** The add-ons found in `addons/` at startup, and the ones installed since. */
     public static AddonSet installed() {
         return installed;
     }
@@ -86,6 +86,22 @@ public final class ActiveAddons {
     public static void install(AddonSet set) {
         installed = set;
         activate(set);
+    }
+
+    /**
+     * Adds add-ons installed while the game runs to the installed set and registers them. They are
+     * played at once where the installed set is the one that answers, and wait for the next world
+     * otherwise. True when they are played.
+     */
+    public static boolean add(AddonSet added) {
+        boolean playing = isActive(installed);
+        installed = installed.plus(added);
+        if (playing) {
+            activate(installed);
+        } else {
+            AddonRegistry.ensureRegistered(added);
+        }
+        return playing;
     }
 
     /**

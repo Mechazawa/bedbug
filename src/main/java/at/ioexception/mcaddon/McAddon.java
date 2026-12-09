@@ -75,7 +75,7 @@ public final class McAddon implements ModInitializer {
         AddonSpawns.register(ActiveAddons.installed());
         // Once the add-ons' own entities, items and blocks are registered, because a function line
         // naming one of them translates only once the name can be found.
-        AddonPacks.reportFunctionLines();
+        AddonPacks.reportFunctionLines(ActiveAddons.active());
         // Logged after the spawn rules are read and the function lines translated, because what
         // either drops belongs in the same register as the components an entity declares.
         at.ioexception.mcaddon.server.ServerHooks.entitiesReport().forEach(LOGGER::info);

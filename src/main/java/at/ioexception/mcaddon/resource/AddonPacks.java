@@ -45,6 +45,14 @@ public final class AddonPacks {
      * conversion each of them is a model the game looks for and never finds.
      */
     public static AddonSet convert(PackSet packs) {
+        return convertBeside(AddonSet.EMPTY, packs);
+    }
+
+    /**
+     * Converts the add-ons of `packs` to join the ones `installed` already converted, and returns
+     * them alone. A function line of theirs reaches the functions of every add-on of both.
+     */
+    public static AddonSet convertBeside(AddonSet installed, PackSet packs) {
         Map<String, List<BedrockPack>> behavioursByOrigin = new LinkedHashMap<>();
         for (BedrockPack pack : packs.packs()) {
             PackFiles.report(pack);
@@ -69,6 +77,8 @@ public final class AddonPacks {
         Map<PackConverter.Bundle, String> namespaces = new LinkedHashMap<>();
         bundles.forEach(bundle -> namespaces.put(bundle, Names.namespaceOf(bundle.resources(), bundle.behaviours())));
         Map<String, List<BedrockPack>> behavioursByNamespace = new LinkedHashMap<>();
+        installed.converted().forEach(one -> behavioursByNamespace
+            .computeIfAbsent(one.namespace(), ignored -> new ArrayList<>()).addAll(one.behaviours()));
         namespaces.forEach((bundle, namespace) -> behavioursByNamespace
             .computeIfAbsent(namespace, ignored -> new ArrayList<>()).addAll(bundle.behaviours()));
         FunctionNames functions = FunctionNames.of(behavioursByNamespace);
@@ -78,11 +88,10 @@ public final class AddonPacks {
             .toList(), functions);
     }
 
-    /** Reports each function line of every active add-on that cannot be translated, without running any. */
-    public static void reportFunctionLines() {
-        AddonSet active = ActiveAddons.active();
-        active.converted().forEach(pack -> pack.behaviours().forEach(behaviour ->
-            Functions.untranslatable(behaviour, active.functions().issuedBy(pack.namespace()))
+    /** Reports each function line of every add-on of `set` that cannot be translated, without running any. */
+    public static void reportFunctionLines(AddonSet set) {
+        set.converted().forEach(pack -> pack.behaviours().forEach(behaviour ->
+            Functions.untranslatable(behaviour, set.functions().issuedBy(pack.namespace()))
                 .forEach(behaviour.gaps()::unsupported)));
     }
 

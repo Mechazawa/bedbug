@@ -64,6 +64,12 @@ public final class AddonSession {
     /** Set while a world whose add-ons are now active opens again, so its open goes ahead. */
     private static boolean reopening;
 
+    /** Add-ons installed while a world was open, and what is told once each is registered. */
+    private static final List<Installed> WAITING = new ArrayList<>();
+
+    private record Installed(AddonSet added, CompletableFuture<Void> registered) {
+    }
+
     private AddonSession() {
     }
 
@@ -168,7 +174,10 @@ public final class AddonSession {
         net.fabricmc.fabric.api.client.networking.v1.ClientPlayConnectionEvents.DISCONNECT
             .register((handler, client) -> ended());
         net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents.END_CLIENT_TICK.register(client -> {
-            if (client.getConnection() == null) leaveIfEnded();
+            if (client.getConnection() == null) {
+                leaveIfEnded();
+                registerWaiting();
+            }
         });
     }
 
@@ -235,6 +244,7 @@ public final class AddonSession {
     public static boolean holdOpen(Path world, Runnable open) {
         if (reopening) return false;
         leaveIfEnded();
+        registerWaiting();
         AddonSet installed = ActiveAddons.installed();
         WorldAddonList list = WorldAddonList.read(world).orElseGet(() -> new WorldAddonList(List.of()));
         Optional<WorldAddonList> asked = list.withNewcomers(installed);
@@ -262,8 +272,53 @@ public final class AddonSession {
      */
     public static CompletableFuture<Void> play(AddonSet set) {
         leaveIfEnded();
+        registerWaiting();
         settled = settled.thenCompose(ignored -> enterWorld(set)).exceptionally(AddonSession::failed);
         return settled;
+    }
+
+    /**
+     * Registers add-ons the player installed while the game runs, once no world is open, because a
+     * single player world's server reads the registries from a thread of its own. The future
+     * completes once they are registered and, where they are played at once, the resources reloaded.
+     */
+    public static CompletableFuture<Void> install(AddonSet added) {
+        Installed installed = new Installed(added, new CompletableFuture<>());
+        WAITING.add(installed);
+        registerWaiting();
+        return installed.registered();
+    }
+
+    private static void registerWaiting() {
+        Minecraft client = Minecraft.getInstance();
+        if (WAITING.isEmpty() || client.getConnection() != null || client.hasSingleplayerServer()) return;
+        List<Installed> taken = List.copyOf(WAITING);
+        WAITING.clear();
+        settled = settled.thenCompose(ignored -> register(taken)).exceptionally(AddonSession::failed);
+    }
+
+    private static CompletableFuture<Void> register(List<Installed> taken) {
+        CompletableFuture<Void> reloaded;
+        try {
+            boolean played = false;
+            for (Installed one : taken) {
+                played |= ActiveAddons.add(one.added());
+                at.ioexception.mcaddon.registry.AddonWorldgen.register(one.added().converted());
+                at.ioexception.mcaddon.registry.AddonSpawns.register(one.added());
+                AddonPacks.reportFunctionLines(one.added());
+                McAddon.LOGGER.info("Installed {} add-ons.", one.added().converted().size());
+            }
+            reloaded = played ? Minecraft.getInstance().reloadResourcePacks() : CompletableFuture.completedFuture(null);
+        } catch (RuntimeException failure) {
+            reloaded = CompletableFuture.failedFuture(failure);
+        }
+        return reloaded.whenComplete((ignored, failure) -> taken.forEach(one -> {
+            if (failure == null) {
+                one.registered().complete(null);
+            } else {
+                one.registered().completeExceptionally(failure);
+            }
+        }));
     }
 
     private static CompletableFuture<Void> enterWorld(AddonSet set) {
