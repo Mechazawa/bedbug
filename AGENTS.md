@@ -2419,6 +2419,12 @@ material contradicts or leaves out:
   other way; the ice spikes picture's sky is blue, which Mojang's pale ice spikes sky (209, 229, 255)
   only becomes under the cooling reading, its warm clouds and glow being the low sun.
   `ColourGradeTest.aColourTemperatureAboveDaylightCoolsTheFrame` holds both types.
+- **6500 K tints white.** The temperature's white is Krystek's Planckian locus, which at 6500 K is
+  not D65, and the shader's `LIN_2_LMS` and `LMS_2_LIN` are rounded to three digits and are not each
+  other's inverse, so white comes out (1.044, 0.983, 1.036) under `color_temperature` and (0.956,
+  1.016, 0.965) under `white_balance`, as in Bedrock (static analysis of the 1.26.65.1 client found
+  the same constants). `ColourGrade.temperatureMatrix` uses those matrices as they stand, and
+  `ColourGradeTest.whiteTakesTheShadersTintAtEachTemperature` holds white at 4000, 6500 and 11000 K.
 - `shadowsMax` and `highlightsMin` are factors of the average luminance (`ColorPostProcess` lines
   265 and 266, and Learn). The engine's default for either is still unpublished, so a missing one is
   1, the average itself.

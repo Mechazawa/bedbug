@@ -71,6 +71,31 @@ class ColourGradeTest {
         assertTrue(warmed[0] > warmed[2] * 1.2f, "11000 K white balance makes a grey " + Arrays.toString(warmed));
     }
 
+    /**
+     * White through the white balance, worked out from the shader's own float literals: Krystek's
+     * Planckian locus, CAT02 and its `LIN_2_LMS` and `LMS_2_LIN` matrices. The Planckian white at
+     * 6500 K is not D65 and the two three-digit matrices are not each other's inverse, so 6500 K
+     * tints white under both types.
+     */
+    @Test
+    void whiteTakesTheShadersTintAtEachTemperature() {
+        assertWhite(4000, "white_balance", 0.61077f, 1.07499f, 1.77699f);
+        assertWhite(4000, "color_temperature", 1.41462f, 0.92319f, 0.53437f);
+        assertWhite(6500, "white_balance", 0.95582f, 1.01616f, 0.96504f);
+        assertWhite(6500, "color_temperature", 1.04410f, 0.98250f, 1.03598f);
+        assertWhite(11000, "white_balance", 1.16189f, 1.00357f, 0.64687f);
+        assertWhite(11000, "color_temperature", 0.84525f, 0.99435f, 1.50253f);
+    }
+
+    private static void assertWhite(int kelvin, String type, float... expected) {
+        float[][] matrix = temperature(kelvin, type).temperatureMatrix();
+        float[] white = new float[3];
+        for (int row = 0; row < 3; row++) {
+            white[row] = matrix[row][0] + matrix[row][1] + matrix[row][2];
+        }
+        assertArrayEquals(expected, white, TOLERANCE, kelvin + " K " + type + " makes white " + Arrays.toString(white));
+    }
+
     private static ColourGrade temperature(int kelvin, String type) {
         return ColourGrade.tryFrom((JsonObject) Json.parse("""
             {"color_grading": {"temperature": {"enabled": true, "temperature": %d, "type": "%s"}}}
