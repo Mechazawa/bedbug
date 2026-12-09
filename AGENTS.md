@@ -4477,6 +4477,16 @@ named under the answers of `/mcaddon entities`. A changed entry applies whole.
   `MojangCopyGameTests`, which marks the test pack's `villager_v2` entry and reads the villager's
   voice back.
 
+## Learning what Mojang does not publish
+
+Where Mojang publishes nothing, behaviour is learnt in a clean room, as the README says: one agent
+studies the owner's Bedrock client and writes a behaviour spec in its own words (formulas, constants,
+units, order of steps) into `scratchpad/bedrock-re/FINDINGS-RE.md`, keeping raw material only under
+`scratchpad/bedrock-re/raw/`. A different agent implements from that spec alone and never opens
+`raw/`, disassembly or Bedrock's shader source; it asks the first agent through the parent session
+when the spec is unclear. Neither side commits anything taken from the client. A rule implemented
+this way names its source as read from the Bedrock client, with the client version.
+
 ## Releasing
 
 A pushed `v*` tag runs `.github/workflows/release.yml`, which builds the jars, makes the GitHub release and then runs `tools/release/modrinth.py` to publish each jar to Modrinth.

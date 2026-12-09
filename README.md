@@ -159,3 +159,19 @@ Jars land in `versions/<minecraft>/build/libs/`. [AGENTS.md](AGENTS.md) covers t
 and the conventions.
 
 No textures, sounds, models or text from any pack are in this repository. Bring your own `.mcaddon`.
+
+## How Bedrock's behaviour is learnt
+
+Most of Bedbug follows what Mojang publishes: the JSON schemas, the documentation and the vanilla
+packs in `bedrock-samples`, the script API type definitions and Microsoft Learn. Where Mojang
+publishes nothing, such as the numbers Vibrant Visuals draws with, the behaviour comes from a
+clean room:
+
+1. One person studies a legally owned Bedrock client and writes down how a feature behaves: its
+   formulas, constants, units and order of steps, in their own words.
+2. Another person, who never sees the client's code, shaders or files, builds Bedbug from that
+   written description alone.
+
+No code, shader source or file from Bedrock is in this repository, and nothing in Bedbug bypasses
+Bedrock's licence or DRM. Mojang's own files that the tests compare against, such as
+`bedrock-samples`, are downloaded at run time and never committed.
