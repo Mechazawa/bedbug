@@ -6325,9 +6325,9 @@ and while colour grading is on the pack's `final` writes the frame through `enco
 half of eight bits, the power in alpha. `GradePass` copies the frame aside through
 `frame_decode.glsl` into sixteen bits a channel, read back with `decodeFrame`, before any of its
 passes reads it, and draws even a grade that leaves the frame alone, so the encoding never reaches
-the screen. `VibrantPack.encodesFrames` is the colour grading bit of the state the pack draws with
-now, while the pack in use is Bedbug Vibrant. 26.1.2 has no sixteen bit format, so there the copy
-keeps eight bits and the bands stay. `CaveLightClientGameTest` reads a gray concrete floor down a
+the screen. `VibrantPack.encodesFrames` is slot 46 of the state the pack draws with now, set while
+colour grading is on, and the pack in use is Bedbug Vibrant. 26.1.2 has no sixteen bit format to read
+it back into, so there slot 46 stays nothing and the bands stay. `CaveLightClientGameTest` reads a gray concrete floor down a
 graded dark cave: no pixel differs by more than 6 percent from the next, where the eight bit hand-over
 made steps of 16 percent.
 

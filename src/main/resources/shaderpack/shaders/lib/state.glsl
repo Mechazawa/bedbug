@@ -125,3 +125,8 @@ float shadowTexels() {
 bool blockyShadows() {
     return state(45) > 0.5;
 }
+
+// Whether `final` hands the frame to the colour grade through encodeFrame (VibrantPack.encodesFrames).
+bool frameEncoded() {
+    return state(46) > 0.5;
+}

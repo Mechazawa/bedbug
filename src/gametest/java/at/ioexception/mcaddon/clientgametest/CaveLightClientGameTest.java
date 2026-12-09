@@ -13,7 +13,9 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.LightLayer;
 import net.minecraft.world.phys.Vec3;
 
+import java.util.Comparator;
 import java.util.Locale;
+import java.util.stream.IntStream;
 
 /**
  * Bedbug Vibrant lights a cave the way Bedrock does, through a shaft in its roof at noon.
@@ -40,12 +42,13 @@ import java.util.Locale;
  * Bedrock lights a pixel by the block light its face's corners blend, where Java's light map read at
  * its nearest texel lights it in steps of a level, whose edges follow the light's diamond contours.
  *
- * Last the long cave is opened again and graded, in `tp:glade`, whose grade tone maps, with a floor of gray concrete.
- * The player stands south of the shaft looking south, so the frame is dark and exposed up. Down the
- * middle column of the frame the floor brightens toward the shaft, its sky light rising a level a
- * block. No pixel there may differ by more than {@link #STEEPEST_CHANGE} from the one beside it: Bedrock
- * grades its frame in floating point, so the floor brightens smoothly, where a frame handed over in
- * eight bits of sRGB brightens in bands, one for each step of its darkest values.
+ * Last, from 26.2, the long cave is opened again and graded, in `tp:glade`, whose grade tone maps,
+ * with a floor of gray concrete. The player stands south of the shaft looking south, so the frame is
+ * dark and exposed up. Down the middle column of the frame the floor brightens toward the shaft, its
+ * sky light rising a level a block. No pixel there may differ by more than {@link #STEEPEST_CHANGE}
+ * from the one beside it: Bedrock grades its frame in floating point, so the floor brightens smoothly,
+ * where a frame handed over in eight bits of sRGB brightens in bands, one for each step of its darkest
+ * values.
  */
 public final class CaveLightClientGameTest implements FabricClientGameTest {
     private static final int PATIENCE = 100;
@@ -64,6 +67,7 @@ public final class CaveLightClientGameTest implements FabricClientGameTest {
     /** A share of a pixel's brightness, past what the white concrete's texture and a smooth rise give. */
     /** How far toward the frame's edge the far wall is read: about three blocks, short of its corner. */
     private static final double WALL_SHARE = 0.2;
+    private static final int SPREAD = 9;
     private static final double STEEPEST_CHANGE = 0.06;
     /** The least channel value a pixel compared down the column holds, under which a step means little. */
     private static final int DARKEST_COMPARED = 16;
@@ -86,7 +90,9 @@ public final class CaveLightClientGameTest implements FabricClientGameTest {
             skyAmbientFalls(context, world, shaders);
             beamThroughTheAir(context, world, shaders);
             blockLitWallFallsSmoothly(context, world, shaders);
+            //? if >=26.2 {
             gradedFloorFallsSmoothly(context, world, shaders);
+            //?}
 
             context.runOnClient(client -> {
                 VibrantVisuals.SUN_SHADOWS.option.set(false);
@@ -180,6 +186,8 @@ public final class CaveLightClientGameTest implements FabricClientGameTest {
     /**
      * The most one pixel differs from the next, as a share of the darker, from the middle of the frame
      * in steps of `across` and `down` for `share` of the way to its edge, and the pixels every fourth step.
+     * Each pixel is the median of the {@link #SPREAD} pixels across the line, so a particle drifting
+     * over it is passed over.
      */
     private static Change steepestChange(ClientGameTestContext context, VibrantShaders shaders, int across,
         int down, double share) {
@@ -190,8 +198,8 @@ public final class CaveLightClientGameTest implements FabricClientGameTest {
         StringBuilder profile = new StringBuilder();
         int steps = (int) (share * (across != 0 ? width / 2 : height / 2)) - 1;
         for (int step = 0, x = width / 2, y = height / 2; step < steps; step++, x += across, y += down) {
-            int here = frame[y * width + x];
-            int next = frame[(y + down) * width + x + across];
+            int here = median(frame, width, x, y, down, across);
+            int next = median(frame, width, x + across, y + down, down, across);
             if (step % 4 == 0) profile.append(' ').append(Integer.toHexString(here & 0xFFFFFF));
             if (Math.min(darkest(here), darkest(next)) < DARKEST_COMPARED) continue;
             double ratio = VibrantShaders.luminance(here) / VibrantShaders.luminance(next);
@@ -201,6 +209,13 @@ public final class CaveLightClientGameTest implements FabricClientGameTest {
     }
 
     private record Change(double steepest, String profile) {
+    }
+
+    private static int median(int[] frame, int width, int x, int y, int across, int down) {
+        return IntStream.rangeClosed(-SPREAD / 2, SPREAD / 2)
+            .mapToObj(offset -> frame[(y + offset * down) * width + x + offset * across])
+            .sorted(Comparator.comparingDouble(VibrantShaders::luminance))
+            .toList().get(SPREAD / 2);
     }
 
     private static void gradedFloorFallsSmoothly(ClientGameTestContext context, TestSingleplayerContext world,

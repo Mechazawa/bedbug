@@ -14,5 +14,5 @@ layout(location = 0) out vec4 colour;
 
 void main() {
     vec3 frame = texture(colortex0, texcoord).rgb;
-    colour = partOn(PART_COLOUR_GRADING) ? encodeFrame(frame) : vec4(frame, 1.0);
+    colour = frameEncoded() ? encodeFrame(frame) : vec4(frame, 1.0);
 }
