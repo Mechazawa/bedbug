@@ -24,9 +24,9 @@
   ],
   "capabilities": ["pbr", "experimental_custom_ui"],
   "metadata": {
-    "authors": ["mcaddon-fabric"],
+    "authors": ["Bedbug"],
     "license": "MIT",
-    "url": "https://github.com/Bas-Bieling/mcaddon-fabric",
+    "url": "https://github.com/Mechazawa/bedbug",
     "product_type": "addon"
   },
   "subpacks": [

@@ -320,7 +320,24 @@ def particle_sheet() -> Canvas:
     return sheet
 
 
+def pack_icon(x: int, y: int) -> Colour:
+    """A ladybird-style bug on a teal quilt background, 64 by 64."""
+    dx, dy = x - 31.5, y - 33.5
+    if dx * dx / 26 ** 2 + dy * dy / 24 ** 2 <= 1:
+        if abs(dx) < 1.2:
+            return shade((30, 24, 28), 0)
+        for spot_x, spot_y in ((-12, -8), (12, -8), (-14, 8), (14, 8), (-6, 18), (6, 18)):
+            if (dx - spot_x) ** 2 + (dy - spot_y) ** 2 <= 16:
+                return shade((30, 24, 28), 0)
+        return shade(ROSE, -40 + 30 * noise(x, y))
+    if dx * dx + (dy + 22) ** 2 <= 11 ** 2:
+        return shade((30, 24, 28), 0)
+    cell = (x // 16 + y // 16) % 2
+    return shade(TEAL, -25 * cell + 8 * noise(x, y, 3))
+
+
 ICONS = (
+    ("pack_icon.png", 64, pack_icon),
     ("textures/blocks/quilt_top.png", 16, quilt_top),
     ("textures/blocks/quilt_side.png", 16, quilt_side),
     ("textures/items/bug_net.png", 16, lambda x, y: bug_net().get(x, y)),
