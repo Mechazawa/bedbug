@@ -5599,11 +5599,20 @@ Decided where Mojang publishes nothing, and where Java has no counterpart:
 - **The light is Java's.** It comes from Java's sun angle at the camera (the `SUN_ANGLE` attribute)
   the way Java draws the sun, `(-sin a, cos a, 0)`, and from the moon, opposite it, once the sun is
   below the horizon. Its brightness is the light map at the texel's sky light and no block light.
-  Of that, 0.6 is the sun and 0.4 the ambient light, Java's own entity lighting constants, so a face
-  turned to the light at noon is as bright as Java draws it. Bedrock's ambient is its sky ambient
-  times 0.25, its block ambient times 0.05 and its sky probe times 0.5 (`deferred_renderer.json`),
-  over a sun in lux; Java's light map holds none of those, so Java's proportion stays. The ambient light is the brighter of
-  that 0.4 and the light map at the texel's block light and no sky light. Bedrock's diffuse term
+  Of that, 0.8 is the sun and 0.2 the ambient light, so a face turned to the light at noon is as
+  bright as Java draws it. Bedrock weighs its sky ambient by 0.25 against its sun
+  (`sky_light_indirect_contribution_multiplier` in `deferred_renderer.json`) and publishes the sky
+  ambient's own brightness nowhere, so it is read as the sun's: 1 to 0.25, scaled to add up to one.
+  Measured on the Minecraft Wiki's picture of Bedrock's sun shadows in a taiga (vv-research
+  `11-iris-sun-shadows-bedrock-sunlight.png`), sunlit podzol over shaded dirt, each over Java's
+  texture, is 3.5 in linear light under a low sun: 0.8 and 0.2 give 3 at a sun 30 degrees up, where
+  Java's own entity constants of 0.6 and 0.4 gave 1.75 and drew a mob under a low sun flat and bright.
+  The ambient light is the brighter of that 0.2 and the light map at the texel's block light and no
+  sky light, the block light standing in for the point lights this pipeline does not draw. The light
+  Java's map holds where no light reaches is taken out of the block light: a lighting file's
+  `ambient.color` sets that floor through the `ambient_light_color` timeline, Mojang's vanilla file
+  makes it white, and as block light it drew every mob flat and as bright as at noon, where Bedrock's
+  ambient floor is the file's 0.02 lux. Bedrock's diffuse term
   carries `1/pi` and so does its GGX distribution; Java's light here lights a white face to the
   light map's brightness with no `1/pi`, so the specular term is multiplied by pi to keep Bedrock's
   proportion between the two. No shadows: the sun lights a texel by its sky light alone.
@@ -5693,11 +5702,12 @@ Decided where Mojang publishes nothing, read against `DeferredShading`, `Populat
   pixel keeps Java's colour.
 - **The sun reaches no pixel whose sky light is nothing**, as Bedrock's
   `DirectionalLightSkyLightHeuristicToggles` decides in `DeferredShading`, whatever the shadow map
-  says. Under Sun Shadows the sun's light is the light map at full sky light wherever the shadow map
+  says, the level read as the floor of sixteen times its coordinate so a level of nothing is never
+  rounded up. Under Sun Shadows the sun's light is the light map at full sky light wherever the shadow map
   lets it through, as Bedrock's sun has one illuminance. With PBR alone it is the light map at the
   texel's sky light, the only measure of how open a place is without a shadow map.
 - **The ambient light keeps Java's shade of the face** (`javaShade`, in linear light): a pixel no sun
-  reaches is the albedo times the brighter of 0.4 of the sky light and the block light, times that
+  reaches is the albedo times the brighter of 0.2 of the sky light and the block light, times that
   shade. Bedrock's ambient term carries no shade of the face, but Bedrock's sky ambient falls with
   the fifth power of the sky light where Java's light map falls much less, and without the shade
   every wall and ceiling of a closed room or a cave came out far brighter than Java draws it. With
@@ -5711,7 +5721,19 @@ Decided where Mojang publishes nothing, read against `DeferredShading`, `Populat
   apart laid out as Bedrock lays them (`cascade_pcf_width` 16, which its shader caps at 9), fading
   to lit over the last eight blocks of the map's reach. Bedrock's depth bias is a depth in the units
   of a cascade box whose size no file gives, so the point moves 0.03 blocks toward the light in its
-  place. Clouds cast no shadow, since Java's clouds are not in Iris's shadow pass, where Bedrock's
+  place. Before any of that the point is moved to the middle of the cell of `1 / texel_size` blocks it
+  lies in, within the plane of its face, as Bedrock's deferred and forward shaders do while
+  `QuantizationParameters.y` is set (`texelCentre` in `shadow.glsl`), so a shadow's edge steps across
+  a face a texel at a time; the point lights are read at the same point. Bedrock's face normal there
+  is rounded from screen derivatives; the face normal of `colortex2` is used here. `texel_size` and
+  `shadow_style` come from the active packs' `shadows/global.json` (`bedrock.ShadowStyle`, the last
+  pack stating one winning, slots 44 and 45), 16 and soft where none does, as Mojang's shadows page
+  says. Under `blocky_shadows` the map is read with one compare of the nearest texel, Bedrock's
+  `QuantizationParameters.x` path. Which style sets `.y` is not published; static analysis of the
+  game binds `.y` and `.x` to two flags of `ShadowStylizationSettings`, and vanilla Bedrock, which
+  ships no shadows file and so draws soft shadows, steps its shadow edges by texel, so here the
+  point is snapped under both styles. The test pack states `soft_shadows` at 32 texels, and
+  `SunShadowsClientGameTest` reads the edge stepping by a thirty-second of a block. Clouds cast no shadow, since Java's clouds are not in Iris's shadow pass, where Bedrock's
   take 0.4 of the light (`cloud_shadow_contribution`). Water casts none
   (`shadow_water` draws nothing). The light is Iris's `shadowLightPosition`, which follows Java's
   `SUN_ANGLE`, so at a clock of 6000 it stands 12 degrees off the zenith; `sunPathRotation` is a
@@ -5730,6 +5752,38 @@ Decided where Mojang publishes nothing, read against `DeferredShading`, `Populat
   Java's clouds are not in the shadow map. The directional radiance and the ambient
   light come from the state image (slots 10 and 38), so both passes light the air alike. The sky is
   left alone, as in the Java pass.
+- **Point Lights** (`VibrantVisuals.POINT_LIGHTS`, slot 0 bit 6) light a pixel from every block
+  shedding light within the ray traced reflections' grid of 128 by 64 by 128 blocks, as Bedrock's
+  clustered point lights do (`DoDeferredShading`, `ClusterLights.Compute`). `shadow.vsh` finds them:
+  Iris hands a terrain vertex its block's light emission in `at_midBlock.w`, the first vertex of a
+  block each frame marks it in `lightSeen`, and its light is filed under every cell of 8 by 8 by 8
+  blocks its sphere reaches in `lightCells` (`lib/light_cells.glsl`), at most 24 a cell
+  (`lights_per_cluster`), the first 24 the pass meets where Bedrock keeps the 24 nearest. `deferred`
+  adds each light of the pixel's cell by `surface.glsl`'s `surface_direct`, the sun's BRDF, and
+  `composite` adds each light of a step's cell to the volumetric air by the air's phase, as
+  Bedrock's `Populate` does under `PointLightVolumetricsEnabled`. Point light shadows are not drawn,
+  as Bedrock's Windows presets ship `point_light_shadows` off, so a light reaches through a wall.
+  Decided where Mojang publishes nothing:
+  - A light of emission L sheds `90.190359 L` lumens (GDC 2026, "Modernizing the Rendering of
+    Minecraft": a torch's 14 units are 1262.665 lumens) spread over the sphere from the block's
+    middle, by the inverse square with Bedrock's window `(1 - (d/r)^4)^2` and its floor of 0.1 on
+    `d^2`, its radius `r` L blocks, Java's reach of the light. The radius per light is a CPU value
+    Bedrock's shaders do not show. Its lux count against the 100 lux of Bedrock's vanilla noon sun,
+    which `SURFACE_DIRECT` of Java's full sky light stands for (`surface_point_light`,
+    `SurfaceLight.pointLight`).
+  - Every block shedding light is a point light, since Java has no list of static lights. Bedrock's
+    own point light blocks (torches, candles, lanterns, the end rod, sea pickles, soul and copper
+    lights) take Bedrock's colours from Mojang's lighting customisation page, by `block.properties`
+    ids 10101 to 10106; any other takes Java's full block light colour less the light Java's map
+    holds where none reaches, at a brightest channel of one.
+  - The block light keeps only Bedrock's ambient weight, 0.05 against the sky's 0.25 (0.04 of the
+    light map), and the light Java's map holds where neither light reaches is taken out of both,
+    over the 0.02 lux ambient floor of Bedrock's vanilla lighting file, so a room is dark between
+    its lights as Bedrock draws it before its exposure lifts the frame. An invisible light block
+    draws nothing in the shadow pass and lights nothing.
+  `PointLightsClientGameTest` reads a closed room with a torch: the floor four blocks off at no
+  more than 0.6 of Java's brightness, the floor beside the torch at least twice as bright against
+  it as Java draws, and the haze round the torch scattering its light.
 - **PBR** reads Iris's `normals` and `specular` samplers, which Iris fills from Bedbug's `_n` and `_s`
   sidecars for the block atlas and for an entity texture. `_s` is decoded back into Bedrock's terms
   (`roughness = (1 - smoothness)^2`, a reflectance of 230 or more a metal, 10 or less none, any
@@ -5833,8 +5887,8 @@ custom image of 128 by 64 by 128 blocks centred on the camera's block (`lib/voxe
 colour of its texture (`mc_midTexCoord` at mip 4) times its tint and, in alpha, a half plus half its
 sky light, only while Ray traced is chosen. `composite` walks the grid from the surface along the
 reflected ray a block face at a time, at most 96 faces, and lights the first block it enters as
-`surface.glsl` lights a rough dielectric: its sky light's colour times 0.6 of the light on the face it
-entered, shadowed by the shadow map, plus 0.4. A miss is the sky probe, and roughness fades the trace
+`surface.glsl` lights a rough dielectric: its sky light's colour times 0.8 of the light on the face it
+entered, shadowed by the shadow map, plus 0.2. A miss is the sky probe, and roughness fades the trace
 as it fades screen space reflections. Every block is a whole cube, entities are not in the grid, and
 the shadow pass draws only what its frustum holds. The image needs Iris's `CUSTOM_IMAGES` feature,
 which `shaders.properties` asks for as optional; without it Ray traced is the sky probe alone.

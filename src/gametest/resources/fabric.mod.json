@@ -141,6 +141,7 @@
       "at.ioexception.mcaddon.clientgametest.VolumetricFogClientGameTest",
       "at.ioexception.mcaddon.clientgametest.VibrantPackClientGameTest",
       "at.ioexception.mcaddon.clientgametest.SunShadowsClientGameTest",
+      "at.ioexception.mcaddon.clientgametest.PointLightsClientGameTest",
       "at.ioexception.mcaddon.clientgametest.BlockPbrClientGameTest",
       "at.ioexception.mcaddon.clientgametest.VibrantWaterClientGameTest",
       "at.ioexception.mcaddon.clientgametest.ReflectionsClientGameTest",

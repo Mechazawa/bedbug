@@ -65,6 +65,7 @@ WIDENED = {
     "resource": {
         "font": None,
         "materials": None,
+        "shadows": None,
         "subpacks": "metadata/json_schemas/client_server/packaging/3.0.0/Subpack.json",
     },
 }

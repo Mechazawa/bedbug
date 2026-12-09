@@ -16,8 +16,8 @@
 //   fog, so only the edge of the render distance is fogged.
 // - The volumetric air the camera is in, as Bedrock's volume scattering integrates it: a march along
 //   each pixel's ray through the density ramp, lit by the directional light where the shadow map
-//   sees it (with Sun Shadows on, which casts light shafts) and by the sky's ambient light at the
-//   camera from all around.
+//   sees it (with Sun Shadows on, which casts light shafts), by the sky's ambient light at the
+//   camera from all around, and under Point Lights by every block shedding light near each step.
 //   VolumetricFogPass draws the same air in closed form when nothing casts a shadow.
 
 uniform sampler2D colortex0;
@@ -51,6 +51,8 @@ uniform vec3 shadowLightPosition;
 #include "/lib/water.glsl"
 #include "/lib/reflections.glsl"
 #include "/lib/voxels.glsl"
+#include "/lib/light_cells.glsl"
+#include "/lib/point_lights.glsl"
 
 in vec2 texcoord;
 
@@ -73,11 +75,6 @@ float airShare(vec4 density, float height) {
     if (density.w > 0.5) return 1.0;
     if (density.y == density.z) return height <= density.y ? 1.0 : 0.0;
     return clamp((density.y - height) / (density.y - density.z), 0.0, 1.0);
-}
-
-float henyeyGreenstein(float g, float cosine) {
-    float denominator = 1.0 + g * g - 2.0 * g * cosine;
-    return (1.0 - g * g) / (4.0 * PI * denominator * sqrt(denominator));
 }
 
 float sliceDepth(float t) {
@@ -225,6 +222,8 @@ void main() {
     float alongRay = distance / max(viewDepth, 1e-4);
     float end = min(viewDepth, sliceDepth((float(AIR_SLICES) - 0.5) / float(AIR_SLICES)));
     float offset = stepOffset(gl_FragCoord.xy);
+    bool points = partOn(PART_POINT_LIGHTS);
+    vec3 gridCorner = cameraPosition - vec3(voxelOrigin(cameraPosition));
 
     float transmittance = 1.0;
     vec3 scattered = vec3(0.0);
@@ -235,7 +234,11 @@ void main() {
         vec3 point = direction * (mix(from, to, offset) * alongRay);
         float stepTransmittance = exp(-extinction * airShare(density, cameraPosition.y + point.y) * stepLength);
         float seen = shafts ? airVisibility(point) : 1.0;
-        scattered += transmittance * albedo * (directional * seen + ambient) * (1.0 - stepTransmittance);
+        vec3 inScattered = directional * seen + ambient;
+#ifdef IRIS_FEATURE_CUSTOM_IMAGES
+        if (points) inScattered += pointScattered(gridCorner + point, direction, airPhaseG());
+#endif
+        scattered += transmittance * albedo * inScattered * (1.0 - stepTransmittance);
         transmittance *= stepTransmittance;
         from = to;
     }

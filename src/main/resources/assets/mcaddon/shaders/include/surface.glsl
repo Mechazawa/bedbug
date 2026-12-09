@@ -3,8 +3,13 @@
 // of the directional light reaches the texel past the shadows, 1 where nothing casts any. The Bedbug
 // Vibrant shader pack carries a copy of this file.
 
-const float SURFACE_AMBIENT = 0.4;
-const float SURFACE_DIRECT = 0.6;
+// Bedrock weighs its sky's ambient light by 0.25 against the sun and its block light's by 0.05
+// (deferred_renderer.json); as shares of Java's light map, which a face turned to the sun takes whole.
+const float SURFACE_AMBIENT = 0.2;
+const float SURFACE_DIRECT = 0.8;
+const float SURFACE_BLOCK_AMBIENT = 0.04;
+// The illuminance of Bedrock's vanilla sun, which SURFACE_DIRECT of Java's sky light stands for.
+const float SURFACE_SUN_LUX = 100.0;
 const float SURFACE_DIELECTRIC = 0.04;
 const float SURFACE_MIN_ROUGHNESS = 0.05;
 const float SURFACE_EPSILON = 1e-4;
@@ -66,6 +71,18 @@ vec3 surface_light(vec3 albedo, vec3 normal, vec3 view, vec3 light, vec3 mer, ve
     vec3 reflected = surface_ambient_reflection(albedo, normal, view, mer, ambientLight);
     vec3 ambient = albedo * (1.0 - mer.r) * ambientLight + reflected;
     return direct + ambient + surface_emission(albedo, mer.g, desaturation);
+}
+
+// The light a block shedding `emission` gives a point `distanceSquared` blocks from its middle, as a
+// share of the light map, as Bedrock's point lights fall off: 90.190359 lumens a unit of emission
+// spread over the sphere, by the inverse square with Bedrock's window to nothing at `emission` blocks.
+float surface_point_light(float emission, float distanceSquared) {
+    float radiusSquared = emission * emission;
+    if (distanceSquared >= radiusSquared) return 0.0;
+    float reach = distanceSquared / (radiusSquared + SURFACE_EPSILON);
+    float window = clamp(1.0 - reach * reach, 0.0, 1.0);
+    float candela = 90.190359 * emission / (4.0 * SURFACE_PI);
+    return candela * window * window / max(distanceSquared, 0.1) * SURFACE_DIRECT / SURFACE_SUN_LUX;
 }
 
 float surface_height(sampler2D normals, ivec2 texel) {
