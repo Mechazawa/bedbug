@@ -3015,6 +3015,11 @@ loads and runs the rest:
   or does not publish answers 0 and the evaluation goes on. A member missing from a variable that is
   set still reads as zero, which the Bedrock client was not read for. A pack (the test pack included)
   sets a counter in `scripts.initialize` or reads it through `??`.
+- **`loop(count, {body})`** evaluates its count once and runs while what is left of it is above
+  zero, so 2.5 runs three passes and a count of 0, below 0 or NaN none. The body has to be a brace
+  block, or the expression does not load. Nothing in the Bedrock client's loop caps the passes;
+  Mojang's documentation names 1024 and where that is enforced was not found, so `LOOP_LIMIT` is a
+  guard of 65536 passes rather than Bedrock's number.
 
 ## Molang structs
 

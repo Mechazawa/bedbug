@@ -17,8 +17,12 @@ import java.util.function.Consumer;
  * variables and the structs they hold, `this`, and statement lists ending in `return`.
  */
 public final class MolangParser {
-    /** Bedrock caps a loop's iterations too, so a pack cannot hang the game inside one expression. */
-    private static final int LOOP_LIMIT = 1024;
+    /**
+     * The most passes a loop runs. The Bedrock client applies no cap in its loop instructions, so this
+     * is a guard against a pack hanging the game inside one expression, set far past any count a
+     * pack writes.
+     */
+    private static final int LOOP_LIMIT = 65536;
 
     /**
      * A divisor known as the expression loads becomes a multiplication by its inverse, and by zero
@@ -554,20 +558,30 @@ public final class MolangParser {
     }
 
     /**
-     * `loop(count, {statements})` runs its block a fixed number of times.
-     *
-     * Bedrock caps the count so a pack cannot hang the game inside one expression, and so does this.
+     * `loop(count, {statements})` evaluates its count once and runs its block while what is left of
+     * the count is above zero, so 2.5 runs three passes and NaN none (read from the Bedrock client).
+     * The body has to be a brace block.
      */
     private MolangExpression parseLoop() {
+        skipSpace();
+        if (peek() != '(') throw new Malformed();
+        at += 1;
+        MolangExpression count = parseExpression();
+        skipSpace();
+        if (peek() != ',') throw new Malformed();
+        at += 1;
+        skipSpace();
+        if (peek() != '{') throw new Malformed();
         loops += 1;
-        List<MolangExpression> arguments = readArguments();
+        MolangExpression body = parseExpression();
         loops -= 1;
-        if (arguments.size() < 2) throw new Malformed();
+        skipSpace();
+        if (peek() != ')') throw new Malformed();
+        at += 1;
 
-        MolangExpression count = arguments.get(0);
-        MolangExpression body = arguments.get(1);
         return environment -> {
-            int times = Math.min((int) count.evaluate(environment).number(), LOOP_LIMIT);
+            double passes = Math.ceil(count.evaluate(environment).number());
+            int times = passes > 0 ? (int) Math.min(passes, LOOP_LIMIT) : 0;
             for (int i = 0; i < times; i++) {
                 if (!pass(body, environment)) break;
             }

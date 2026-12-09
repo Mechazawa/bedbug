@@ -230,6 +230,19 @@ class MolangTest {
         assertEquals(0, evaluate("v.pose"), 1e-6);
     }
 
+    /** A loop runs while what is left of its count is above zero, and needs a brace block. */
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', value = {
+        "v.n = 0; loop(2.5, {v.n = v.n + 1;}); return v.n; | 3",
+        "v.n = 0; loop(0.1, {v.n = v.n + 1;}); return v.n; | 1",
+        "v.n = 0; loop(-2, {v.n = v.n + 1;}); return v.n; | 0",
+        "v.z = 0; v.n = 0; loop(0 / v.z, {v.n = v.n + 1;}); return v.n; | 0",
+        "v.n = 7; loop(2, v.n = 1); return v.n; | 0",
+    })
+    void runsALoopForTheCeilingOfItsCount(String source, double expected) {
+        assertEquals(expected, evaluate(source), 1e-6, source);
+    }
+
     @Test
     void runsLoops() {
         assertEquals(8, evaluate("{v.total = 0; loop(4, {v.total = v.total + 2;}); return v.total;}"), 1e-6);
@@ -266,7 +279,7 @@ class MolangTest {
     /** A loop that never ends has to stop anyway, because a pack's frame cannot wait for it. */
     @Test
     void stopsARunawayLoop() {
-        assertEquals(1024, evaluate("{v.n = 0; loop(100000, {v.n = v.n + 1;}); return v.n;}"), 1e-6);
+        assertEquals(65536, evaluate("{v.n = 0; loop(100000, {v.n = v.n + 1;}); return v.n;}"), 1e-6);
     }
 
     @Test
