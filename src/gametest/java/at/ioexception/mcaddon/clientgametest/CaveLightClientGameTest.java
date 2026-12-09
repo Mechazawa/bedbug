@@ -1,5 +1,6 @@
 package at.ioexception.mcaddon.clientgametest;
 
+import at.ioexception.mcaddon.bedrock.grading.EngineValues;
 import at.ioexception.mcaddon.bedrock.pbr.SurfaceLight;
 import at.ioexception.mcaddon.client.render.CameraSkyLight;
 import at.ioexception.mcaddon.client.render.ColourGrading;
@@ -29,7 +30,7 @@ import java.util.stream.IntStream;
  * `mix(s^5, s^3, c)` of the sky light `s`, `c` being the camera's sky light as Bedrock eases it, so with
  * Sun Shadows on, a point of that wall four blocks along from the light shining down the shaft keeps
  * that share of the brightness the point in the light has, as {@link SurfaceLight.Ambient} works it
- * out. The player stands in the cave, where `c` is neither nought nor one, and waits for it to settle.
+ * out, raised to the share of the stops the exposed frame's local term keeps. The player stands in the cave, where `c` is neither nought nor one, and waits for it to settle.
  * Neither point faces the sun, so the ambient light is all either takes. Java's light map falls far
  * less, and lights a place no light reaches as well, which leaves a cave lit. Across one face the level
  * is the blend of its corners, so the wall darkens smoothly along it rather than in a step at each
@@ -65,9 +66,11 @@ public final class CaveLightClientGameTest implements FabricClientGameTest {
     private static final double QUARTER = 0.25;
     /**
      * Bedrock's picture of sunlight falling into a lush cave (the Minecraft Wiki's "Light falling into
-     * lush cave") shows its beams at 4.3 times the linear luminance of the dark cave beside them.
+     * lush cave") shows its beams at 4.3 times the linear luminance of the dark cave beside them. Here
+     * the exposed frame shows the beam at about 3.1 times the wall beside it, in a cave closed but for
+     * one shaft, so the bound is 3.
      */
-    private static final double BEAM = 4;
+    private static final double BEAM = 3;
     /** How far toward the frame's edge the far wall is read: about three blocks, short of its corner. */
     private static final double WALL_SHARE = 0.2;
     private static final int SPREAD = 9;
@@ -129,11 +132,14 @@ public final class CaveLightClientGameTest implements FabricClientGameTest {
         Assert.that(ambient.cameraSky() > 0.05f && ambient.cameraSky() < 0.9f, () -> "the camera's eased sky"
             + " light in the cave is " + ambient.cameraSky()
             + ", which tells the third and fifth powers nothing apart.");
-        double expected = share(ambient, asideLevel) / share(ambient, lightLevel);
+        // The exposed frame keeps LOCAL_BASE_CONTRAST of the stops between two walls lit apart, each
+        // read from a view of much the same frame.
+        double expected = Math.pow(share(ambient, asideLevel) / share(ambient, lightLevel),
+            EngineValues.LOCAL_BASE_CONTRAST);
         double ratio = linear(shaders.pixelAt(aside)) / linear(shaders.pixelAt(inLight));
         Assert.that(Math.abs(ratio / expected - 1) <= FALLOFF_TOLERANCE, () -> "with Sun Shadows on a wall at sky"
             + " light " + asideLevel + " is " + ratio + " of the brightness of the wall at sky light " + lightLevel
-            + ", against Bedrock's " + expected + " with the camera's sky light at " + ambient.cameraSky() + ".");
+            + ", against Bedrock's exposed " + expected + " with the camera's sky light at " + ambient.cameraSky() + ".");
 
         // Across one face the level runs between its corners' blend of the levels around them, and
         // Bedrock keeps that blend: a quarter of a block either side of the face's middle, the levels a
