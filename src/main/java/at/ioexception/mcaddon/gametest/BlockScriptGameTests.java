@@ -10,6 +10,7 @@ import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.TamableAnimal;
+import net.minecraft.world.phys.AABB;
 
 import java.util.function.Consumer;
 
@@ -24,6 +25,18 @@ public final class BlockScriptGameTests {
 
     /** The ticks a probe takes to be delivered and answered. */
     private static final int DELIVERED = 3;
+
+    /** `Dimension.spawnXp` drops that much experience and refuses an amount outside 1 to 12000. */
+    @GameTest(structure = "fabric-gametest-api-v1:empty")
+    public void aScriptSpawnsExperienceWithinItsBounds(GameTestHelper helper) {
+        BlockPos at = helper.absolutePos(TOTEM);
+        probe(helper, "tp:spawn_xp", coordinates(at), player -> {
+            expectTag(helper, player, "tp_xp_none_ArgumentOutOfBoundsError");
+            expectTag(helper, player, "tp_xp_lot_ArgumentOutOfBoundsError");
+            helper.assertValueEqual(AbacusGameTests.experienceIn(helper, new AABB(at).inflate(2)), 7,
+                "the experience spawned");
+        }, helper::succeed);
+    }
 
     /** A tamed wolf names the player it is tamed to, and a wild one has no `minecraft:is_tamed`. */
     @GameTest(structure = "fabric-gametest-api-v1:empty")

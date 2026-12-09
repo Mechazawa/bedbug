@@ -7,7 +7,7 @@
 // Everything that touches the game goes through `bridge`, a Java object of primitives and handles.
 // An entity handle is its UUID string; a dimension handle is its id.
 
-import { PropertyOutOfBoundsError } from "@minecraft/common";
+import { ArgumentOutOfBoundsError, PropertyOutOfBoundsError } from "@minecraft/common";
 
 const bridge = globalThis.__mcaddon_bridge__;
 
@@ -4064,7 +4064,9 @@ export class Dimension {
     }
 
     spawnXp(location, amount) {
-        unsupported("Dimension.spawnXp");
+        const worth = Math.trunc(Number(amount));
+        if (!(worth >= 1 && worth <= 12000)) throw new ArgumentOutOfBoundsError(amount, 1, 12000, 1);
+        bridge.worlds.spawnXp(this.id, location.x, location.y, location.z, worth);
     }
 
     get heightRange() {

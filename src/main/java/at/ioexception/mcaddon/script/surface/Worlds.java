@@ -467,6 +467,13 @@ public final class Worlds extends Surface {
         return spawned.getStringUUID();
     }
 
+    /** Experience orbs worth `amount` in all, split the way Java splits a mob's reward. */
+    @HostAccess.Export
+    public void spawnXp(String dimension, double x, double y, double z, int amount) {
+        ServerLevel level = level(dimension);
+        if (level != null) net.minecraft.world.entity.ExperienceOrb.award(level, new Vec3(x, y, z), amount);
+    }
+
     // World
 
     /** Bedrock capitalises its difficulty names where Java does not, so `easy` reads `Easy`. */
