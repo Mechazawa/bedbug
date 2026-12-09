@@ -243,25 +243,17 @@ public final class Functions {
     private Functions() {
     }
 
-    /** A pack's functions, calling only one another. */
-    public static List<String> convert(BedrockPack pack, Path root, String namespace) throws IOException {
-        return convert(pack, root, namespace, FunctionNames.of(Map.of(namespace, List.of(pack))));
-    }
-
     /**
-     * Writes each of the pack's functions as Java's, and answers their names, so the caller can
-     * build the tick tag from them.
+     * Writes each of the pack's functions as Java's, and the tick tag naming those `tick.json` lists.
      *
      * A comment stays a comment and a blank line goes. Every other line is handed to `/bedrock` as
      * the pack wrote it, except for a function it calls by a name another add-on ships too, which is
      * written as the id this add-on's own call reaches: nothing at run time says which add-on wrote
      * the line.
      */
-    public static List<String> convert(BedrockPack pack, Path root, String namespace,
+    static void convert(BedrockPack pack, PackOutput out, String namespace,
         FunctionNames functions) throws IOException {
         List<String> converted = new ArrayList<>();
-        String directory = Platform.singularDataDirectories()
-            ? "function" : "functions";
         FunctionNames calls = functions.issuedBy(namespace);
 
         for (Path file : pack.list("functions", ".mcfunction")) {
@@ -272,15 +264,12 @@ public final class Functions {
                     : "bedrock " + calls.pinned(line.startsWith("/") ? line.substring(1) : line))
                 .toList();
 
-            Path target = root.resolve("data").resolve(namespace).resolve(directory)
-                .resolve(inside + ".mcfunction");
-            Files.createDirectories(target.getParent());
-            Files.writeString(target, String.join("\n", lines), StandardCharsets.UTF_8);
+            out.text(DataFolder.FUNCTION, new Names.Identifier(namespace, inside), ".mcfunction",
+                String.join("\n", lines));
             converted.add(namespace + ":" + inside);
         }
 
-        writeTickTag(pack, root, namespace, converted);
-        return converted;
+        writeTickTag(pack, out, namespace, converted);
     }
 
     /**
@@ -1498,7 +1487,7 @@ public final class Functions {
     /**
      * `functions/tick.json` names the functions Bedrock runs every tick; Java uses a function tag.
      */
-    private static void writeTickTag(BedrockPack pack, Path root, String namespace, List<String> converted)
+    private static void writeTickTag(BedrockPack pack, PackOutput out, String namespace, List<String> converted)
         throws IOException {
         Path file = pack.file("functions/tick.json");
         if (!Files.isRegularFile(file)) return;
@@ -1514,12 +1503,7 @@ public final class Functions {
 
             JsonObject tag = new JsonObject();
             tag.add("values", values);
-
-            String directory = Platform.singularDataDirectories()
-                ? "tags/function" : "tags/functions";
-            Path target = root.resolve("data/minecraft").resolve(directory).resolve("tick.json");
-            Files.createDirectories(target.getParent());
-            Files.writeString(target, tag.toString(), StandardCharsets.UTF_8);
+            out.json(DataFolder.FUNCTION_TAG, new Names.Identifier("minecraft", "tick"), tag);
         } catch (IOException | RuntimeException error) {
             McAddon.LOGGER.warn("Could not read {}: {}", file.getFileName(), error.toString());
         }
