@@ -45,6 +45,17 @@ class MolangTest {
         assertEquals(expected, evaluate(source), 1e-6, source);
     }
 
+    /** Bedrock evaluates Molang in 32-bit floats, so these hold there and not in doubles. */
+    @ParameterizedTest
+    @CsvSource({
+        "'0.1 + 0.2 == 0.3', 1",
+        "'16777216 + 1 == 16777216', 1",
+        "'v.n = 16777216; v.n = v.n + 1; return v.n == 16777216;', 1",
+    })
+    void evaluatesInFloats(String source, double expected) {
+        assertEquals(expected, evaluate(source), 1e-6, source);
+    }
+
     /** Bedrock measures angles in degrees, unlike every maths library the parser could borrow. */
     @ParameterizedTest
     @CsvSource({"'math.sin(90)', 1", "'math.cos(0)', 1", "'math.sin(0)', 0"})

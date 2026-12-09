@@ -2994,6 +2994,16 @@ nothing either. Those files are left out and listed with the answers through
 `GapReport.unloaded`. The probe scripts are in `scratchpad/edu-camera/run_dims.py`; the server
 binary is not committed.
 
+## Molang evaluation
+
+Read from the Bedrock client, which parses an expression into a tree, folds its constant parts as it
+loads and runs the rest:
+
+- **Every number is a 32-bit float.** `MolangValue` rounds every number it holds to float, so each
+  operator, function and query answer is rounded at each step, `0.1 + 0.2 == 0.3` is true and a
+  counter stops growing past 2^24. The arithmetic itself runs in doubles and is then rounded, which
+  for `+`, `-`, `*`, `/` and `sqrt` gives the float answer exactly.
+
 ## Molang structs
 
 A `MolangValue` is a number, a string or a struct of lowercase members, and it is never changed in

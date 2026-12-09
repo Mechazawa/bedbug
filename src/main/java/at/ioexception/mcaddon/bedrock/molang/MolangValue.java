@@ -19,6 +19,10 @@ import java.util.stream.Stream;
  *
  * An entity is held as a reference that `->` evaluates its right side against. An entity, and an
  * array of them, read as zero where a number is wanted.
+ *
+ * A number is held as a 32-bit float, because Bedrock evaluates Molang in floats (read from the
+ * Bedrock client): every operator, function and query answer is rounded to float, so
+ * `0.1 + 0.2 == 0.3` holds and a counter stops counting past 2^24.
  */
 public record MolangValue(double number, String text, Map<String, MolangValue> members,
     Reference entity, List<Reference> entities) {
@@ -29,6 +33,10 @@ public record MolangValue(double number, String text, Map<String, MolangValue> m
     public interface Reference {
         /** The entity's scope as another entity may read it, or null once the entity is gone. */
         MolangEnvironment scope();
+    }
+
+    public MolangValue {
+        number = (float) number;
     }
 
     public MolangValue(double number, String text) {
