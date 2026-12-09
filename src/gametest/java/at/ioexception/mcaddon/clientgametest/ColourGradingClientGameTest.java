@@ -1,5 +1,6 @@
 package at.ioexception.mcaddon.clientgametest;
 
+import at.ioexception.mcaddon.bedrock.grading.AutoExposure;
 import at.ioexception.mcaddon.bedrock.grading.GradeUniforms;
 import at.ioexception.mcaddon.bedrock.grading.ToneMapper;
 import at.ioexception.mcaddon.client.render.ColourGrading;
@@ -12,8 +13,7 @@ import net.minecraft.client.Screenshot;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceKey;
 
-import java.util.concurrent.atomic.AtomicBoolean;
-import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
 
 /**
  * The grade a pack gives a biome is the grade the frame is drawn with.
@@ -56,7 +56,12 @@ public final class ColourGradingClientGameTest implements FabricClientGameTest {
 
             Worlds.waitForClient(context, client -> ColourGrading.current().leavesFrameAlone(), PATIENCE,
                 () -> "the player stands in plains, which no pack grades, and the frame is graded.");
-            int plain = centre(context, world);
+            Frame plainFrame = frame(context, world);
+            int plain = plainFrame.centre();
+            // The wall stands against the noon sky, a frame bright enough that auto exposure leaves it at
+            // the reference, so the expected pixels do not hang on the adaptation's progress.
+            Assert.that(plainFrame.average() >= AutoExposure.MAX_AVERAGE, () -> "the frame's average is "
+                + plainFrame.average() + ", under the top clamp " + AutoExposure.MAX_AVERAGE + ".");
 
             world.getServer().runCommand("fillbiome -12 108 -12 12 136 12 tp:glade");
             Worlds.waitForClient(context, client -> Math.abs(midtoneContrast(ColourGrading.current()) - 1.3f) < 1e-4,
@@ -68,18 +73,18 @@ public final class ColourGradingClientGameTest implements FabricClientGameTest {
                         + biome.getRegisteredName() + " there, which takes "
                         + midtoneContrast(ColourGrading.of(biome)) + ".";
                 });
-            assertGraded("tp:glade", plain, centre(context, world));
+            assertGraded("tp:glade", plain, frame(context, world).centre());
 
             world.getServer().runCommand("fillbiome -12 108 -12 12 136 12 tp:soot_fields");
             Worlds.waitForClient(context, client -> ColourGrading.current().value(GradeUniforms.TONE_MAPPER, 0)
                 == ToneMapper.HABLE.ordinal(), PATIENCE,
                 () -> "the player stands in tp:soot_fields and the frame is not tone mapped with hable.");
-            assertGraded("tp:soot_fields", plain, centre(context, world));
+            assertGraded("tp:soot_fields", plain, frame(context, world).centre());
 
             context.runOnClient(client -> VibrantVisuals.COLOUR_GRADING.option.set(false));
             Worlds.waitForClient(context, client -> ColourGrading.current().leavesFrameAlone(), PATIENCE,
                 () -> "the grading option is off and the frame is still graded.");
-            int off = centre(context, world);
+            int off = frame(context, world).centre();
             Assert.that(channelsWithin(off, plain), () -> "with the grading option off the wall in "
                 + "tp:soot_fields is " + Integer.toHexString(off & 0xFFFFFF) + " where the ungraded wall is "
                 + Integer.toHexString(plain & 0xFFFFFF) + ".");
@@ -89,7 +94,7 @@ public final class ColourGradingClientGameTest implements FabricClientGameTest {
 
     private static void assertGraded(String biome, int plain, int graded) {
         float[] wanted = ColourGrading.current().grade((plain >> 16 & 0xFF) / 255f,
-            (plain >> 8 & 0xFF) / 255f, (plain & 0xFF) / 255f);
+            (plain >> 8 & 0xFF) / 255f, (plain & 0xFF) / 255f, AutoExposure.MAX_AVERAGE);
         int[] found = {graded >> 16 & 0xFF, graded >> 8 & 0xFF, graded & 0xFF};
         for (int channel = 0; channel < 3; channel++) {
             int expected = Math.round(wanted[channel] * 255);
@@ -111,22 +116,25 @@ public final class ColourGradingClientGameTest implements FabricClientGameTest {
         return grade.value(GradeUniforms.CONTRAST + 1, 0);
     }
 
+    /** The pixel in the middle of a frame, and the average auto exposure takes of the whole frame. */
+    private record Frame(int centre, float average) {
+    }
+
     /**
-     * The pixel in the middle of the last frame drawn at noon, read out of the main target the way
-     * the game's own screenshot key reads it, so no frame is drawn outside the game's own loop.
+     * The last frame drawn at noon, read out of the main target the way the game's own screenshot
+     * key reads it, so no frame is drawn outside the game's own loop.
      */
-    private static int centre(ClientGameTestContext context, TestSingleplayerContext world) {
+    private static Frame frame(ClientGameTestContext context, TestSingleplayerContext world) {
         world.getServer().runCommand("time set noon");
         context.waitTicks(2);
-        AtomicInteger pixel = new AtomicInteger();
-        AtomicBoolean read = new AtomicBoolean();
+        AtomicReference<Frame> read = new AtomicReference<>();
         context.runOnClient(client -> Screenshot.takeScreenshot(Platform.mainRenderTarget(client), image -> {
             try (image) {
-                pixel.set(image.getPixel(image.getWidth() / 2, image.getHeight() / 2));
+                read.set(new Frame(image.getPixel(image.getWidth() / 2, image.getHeight() / 2),
+                    AutoExposureClientGameTest.average(image)));
             }
-            read.set(true);
         }));
-        context.waitFor(client -> read.get());
-        return pixel.get();
+        context.waitFor(client -> read.get() != null);
+        return read.get();
     }
 }

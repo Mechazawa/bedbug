@@ -84,8 +84,10 @@ public final class ColourGrading {
         graded = !grades.isEmpty();
         BY_BIOME.clear();
         BY_HOLDER.clear();
+        ColourGrade wholeWorldGrade = wholeWorld == null ? null : grades.get(wholeWorld);
+        String wholeWorldOperator = wholeWorldGrade == null ? null : wholeWorldGrade.toneMapping();
         Map<String, GradeUniforms> uniforms = new HashMap<>();
-        grades.forEach((identifier, grade) -> uniforms.put(identifier, grade.uniforms()));
+        grades.forEach((identifier, grade) -> uniforms.put(identifier, grade.uniforms(wholeWorldOperator)));
         named.forEach((biome, grade) -> BY_BIOME.put(biome, uniforms.getOrDefault(grade, GradeUniforms.NONE)));
         unnamed = wholeWorld == null ? GradeUniforms.NONE : uniforms.getOrDefault(wholeWorld, GradeUniforms.NONE);
     }

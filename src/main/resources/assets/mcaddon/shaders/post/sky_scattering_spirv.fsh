@@ -5,4 +5,5 @@ layout(location = 0) in vec2 texCoord;
 
 layout(location = 0) out vec4 fragColor;
 
+#include <mcaddon:post_chain.glsl>
 #include <mcaddon:sky_scattering.glsl>

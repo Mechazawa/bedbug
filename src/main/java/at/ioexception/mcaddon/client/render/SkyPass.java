@@ -39,8 +39,8 @@ import java.nio.ByteBuffer;
 public final class SkyPass {
     private static final String LABEL = "mcaddon sky scattering";
 
-    /** Two matrices and eight rows of four, in the std140 layout `sky_scattering.glsl` declares. */
-    private static final int BYTES = 2 * 16 * Float.BYTES + 8 * 4 * Float.BYTES;
+    /** Two matrices and ten rows of four, in the std140 layout `sky_scattering.glsl` declares. */
+    private static final int BYTES = 2 * 16 * Float.BYTES + 10 * 4 * Float.BYTES;
 
     private static RenderPipeline pipeline;
     private static GpuBuffer uniforms;

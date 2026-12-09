@@ -21,31 +21,18 @@ import java.util.Map;
  * balance from the 6500 K of daylight to a Planckian white, built here into the matrix Bedrock's
  * shader applies.
  *
- * Bedrock grades a frame of scene light and then tone maps it into range. Java's finished frame is
- * the scene light here, as {@link ToneMapper} says. A file naming no operator, or `generic`, is graded
- * the way Bedrock's shader does with its tone mapper off, and `generic` is reported.
+ * Bedrock grades a frame of scene light, exposes it and tone maps it into range; {@link AutoExposure}
+ * says what scene light Java's frame stands for. A file naming no operator takes the one its whole
+ * world collection names ({@link #uniforms(String)}), and with none there it is graded the way
+ * Bedrock's shader does with its tone mapper off, on Java's own light.
  *
  * @param toneMapping the operator the file names, or null
  */
 public record ColourGrade(Band shadows, Band midtones, Band highlights, float shadowsMax,
     float highlightsMin, boolean temperatureOn, float kelvin, boolean whiteBalance, String toneMapping) {
 
-    /**
-     * Where the shadows end and the highlights begin when a file switches a band on and leaves its
-     * edge out. Mojang publishes no default for either, so both are taken at the average luminance,
-     * which the documentation describes as each band covering its whole side of the average.
-     */
-    static final float DEFAULT_EDGE = 1f;
-
-    /**
-     * The contrast pivot as a factor of the average luminance. Bedrock's shader reads it from the
-     * uniform `ColorGrading_Misc.x`, whose value no file states; contrast about the average itself is
-     * what leaves the average grey.
-     */
-    static final float CONTRAST_PIVOT = 1f;
-
     public static final ColourGrade NONE = new ColourGrade(Band.OFF, Band.IDENTITY, Band.OFF,
-        DEFAULT_EDGE, DEFAULT_EDGE, false, 6500f, true, null);
+        EngineValues.DEFAULT_EDGE, EngineValues.DEFAULT_EDGE, false, 6500f, true, null);
 
     /** The file name Bedrock reserves for the collection every unnamed biome takes. */
     public static final String WHOLE_WORLD_FILE = "color_grading.json";
@@ -124,12 +111,15 @@ public record ColourGrade(Band shadows, Band midtones, Band highlights, float sh
 
         return new ColourGrade(Band.tryFrom(shadows, false), Band.tryFrom(grading.getAsJsonObject("midtones"), true),
             Band.tryFrom(highlights, false),
-            shadows == null ? DEFAULT_EDGE : (float) Json.number(shadows, "shadowsMax", DEFAULT_EDGE),
-            highlights == null ? DEFAULT_EDGE : (float) Json.number(highlights, "highlightsMin", DEFAULT_EDGE),
+            edge(shadows, "shadowsMax"), edge(highlights, "highlightsMin"),
             temperature != null && Json.bool(temperature, "enabled", false),
             temperature == null ? 6500f : (float) Json.number(temperature, "temperature", 6500),
             temperature == null || !"color_temperature".equals(Json.text(temperature, "type", "white_balance")),
             toneMapping == null ? null : Json.text(toneMapping, "operator", null));
+    }
+
+    private static float edge(JsonObject band, String key) {
+        return band == null ? EngineValues.DEFAULT_EDGE : (float) Json.number(band, key, EngineValues.DEFAULT_EDGE);
     }
 
     /** Names what a pack wrote that the grading pass does not apply. */
@@ -138,12 +128,23 @@ public record ColourGrade(Band shadows, Band midtones, Band highlights, float sh
         /*GapReport.current().unsupported("color grading (needs 26 or newer)");
         *///?}
         if (toneMapping != null && ToneMapper.tryFrom(toneMapping) == null) {
-            GapReport.current().unsupported("color grading tone_mapping " + toneMapping
-                + ", whose curve reads values Mojang does not publish");
+            GapReport.current().unsupported("color grading tone_mapping " + toneMapping);
         }
     }
 
     public GradeUniforms uniforms() {
+        return uniforms(null);
+    }
+
+    /**
+     * The block this grade is drawn with.
+     *
+     * Bedrock tone maps every frame under Vibrant Visuals, and Mojang names an operator only in its
+     * whole world collection, so a biome's collection naming none takes that one's.
+     *
+     * @param wholeWorldOperator the operator the whole world collection names, or null
+     */
+    public GradeUniforms uniforms(String wholeWorldOperator) {
         float[] values = new float[GradeUniforms.ROWS * 4];
         Band[] bands = {shadows, midtones, highlights};
         for (int band = 0; band < 3; band++) {
@@ -159,11 +160,18 @@ public record ColourGrade(Band shadows, Band midtones, Band highlights, float sh
             put(values, GradeUniforms.TEMPERATURE + column,
                 new float[] {matrix[0][column], matrix[1][column], matrix[2][column]}, false);
         }
-        put(values, GradeUniforms.MISC, new float[] {CONTRAST_PIVOT, highlightsMin, shadowsMax}, false);
-        values[GradeUniforms.MISC * 4 + 3] = GradeUniforms.AVERAGE_LUMINANCE;
-        ToneMapper mapper = ToneMapper.tryFrom(toneMapping);
-        put(values, GradeUniforms.TONE_MAPPER,
-            new float[] {mapper == null ? -1 : mapper.ordinal(), ToneMapper.WHITE_SQUARED, 0}, false);
+        put(values, GradeUniforms.MISC, new float[] {EngineValues.CONTRAST_PIVOT, highlightsMin, shadowsMax}, false);
+        values[GradeUniforms.MISC * 4 + 3] = EngineValues.MIDDLE_GREY;
+        ToneMapper mapper = ToneMapper.tryFrom(toneMapping == null ? wholeWorldOperator : toneMapping);
+        put(values, GradeUniforms.TONE_MAPPER, new float[] {mapper == null ? -1 : mapper.ordinal(),
+            EngineValues.MIN_WHITE_POINT, AutoExposure.WHITE_POINT}, false);
+        values[GradeUniforms.TONE_MAPPER * 4 + 3] = AutoExposure.COMPENSATION;
+        put(values, GradeUniforms.CURVE, new float[] {EngineValues.GENERIC_CONTRAST, EngineValues.GENERIC_SCALE,
+            EngineValues.GENERIC_OFFSET}, false);
+        values[GradeUniforms.CURVE * 4 + 3] = EngineValues.GENERIC_CROSSTALK;
+        put(values, GradeUniforms.EXPOSURE, new float[] {EngineValues.GENERIC_CROSS_SATURATION,
+            AutoExposure.REFERENCE, AutoExposure.MIN_AVERAGE}, false);
+        values[GradeUniforms.EXPOSURE * 4 + 3] = AutoExposure.MAX_AVERAGE;
         return new GradeUniforms(values);
     }
 

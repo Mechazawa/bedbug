@@ -1,0 +1,76 @@
+package at.ioexception.mcaddon.bedrock.grading;
+
+/**
+ * The numbers Bedrock's post chain reads that its engine sets rather than a pack, in one place.
+ *
+ * The renderer files are Bedrock's `average_luminance.json` and `tone_mapping.json` (game 1.26.23).
+ * The engine's own defaults and the way it turns the files' fields into the shader's uniforms were
+ * read off the 1.26.65.1 client by static analysis (`scratchpad/bedrock-re/FINDINGS-RE.md` of the main
+ * checkout): its render settings constructor and the functions filling `ColorPostProcessing`'s and
+ * `LuminanceHistogram`'s uniforms.
+ */
+public final class EngineValues {
+    /** `generic` is Lottes's 2016 curve with a shoulder of one, set from these four by the engine. */
+    public static final float GENERIC_CONTRAST = 1f;
+    public static final float GENERIC_MID_IN = 0.3f;
+    public static final float GENERIC_MID_OUT = 0.18f;
+    public static final float GENERIC_HDR_MAX = 500f;
+    /** The power of the curve's output at which a colour runs to white. */
+    public static final float GENERIC_CROSSTALK = 25f;
+    /** The exponent a colour's ratio to its brightest channel is mixed toward white in. */
+    public static final float GENERIC_CROSS_SATURATION = 8f;
+
+    private static final double CURVED_MID_IN = Math.pow(GENERIC_MID_IN, GENERIC_CONTRAST);
+    private static final double CURVED_HDR_MAX = Math.pow(GENERIC_HDR_MAX, GENERIC_CONTRAST);
+    /** The curve's `b` and `c`, worked out from the four as the engine works them out. */
+    public static final float GENERIC_SCALE = (float) ((CURVED_MID_IN - CURVED_HDR_MAX * GENERIC_MID_OUT)
+        / (CURVED_MID_IN * GENERIC_MID_OUT - CURVED_HDR_MAX * GENERIC_MID_OUT));
+    public static final float GENERIC_OFFSET = (float) (CURVED_HDR_MAX - CURVED_HDR_MAX * GENERIC_SCALE);
+
+    /** The histogram's 256 bins span log2 luminance from this across {@link #HISTOGRAM_RANGE}. */
+    public static final float HISTOGRAM_MIN_LOG = -3f;
+    public static final float HISTOGRAM_RANGE = 20f;
+    /** The share of the histogram's weight below the part averaged, and below its top. */
+    public static final float QUANTILE_LOW = 0.8f;
+    public static final float QUANTILE_HIGH = 1f;
+
+    /**
+     * `min_luminance` and `max_luminance`, in stops over the luminance {@link #EV_ZERO}: the engine
+     * clamps the adapted average to `0.125 * 2^ev` of each.
+     */
+    public static final float MIN_LUMINANCE_EV = -3f;
+    public static final float MAX_LUMINANCE_EV = 4f;
+    public static final float EV_ZERO = 0.125f;
+
+    /** `exposure_compensation` 0 of the constant mode, in stops. */
+    public static final float COMPENSATION_STOPS = 0f;
+
+    /** `f_stop`: the white point the tone mappers but `generic` read is the middle grey times `2^f_stop`. */
+    public static final float F_STOP = 19f;
+
+    /**
+     * `adaptive_time_coefficient`, `light_adaptation` and `dark_adaptation`, per second, the light
+     * rate taken while the average rises and the dark one while it falls.
+     */
+    public static final float ADAPTIVE_TIME = 1f;
+    public static final float LIGHT_ADAPTATION = 1f;
+    public static final float DARK_ADAPTATION = 1f;
+
+    /** `min_white_point`: the least white point the tone mappers but `generic` are given. */
+    public static final float MIN_WHITE_POINT = 1f;
+
+    /** The scene luminance auto exposure brings a frame's average to. */
+    public static final float MIDDLE_GREY = 0.18f;
+
+    /** The contrast pivot as a factor of the average luminance, `ColorGrading_Misc.x`. */
+    public static final float CONTRAST_PIVOT = 1f;
+
+    /**
+     * Where the shadows end and the highlights begin, as factors of the average, when a file switches
+     * a band on and leaves its edge out: the engine's `ColorGrading_Misc.z` and `.y` defaults.
+     */
+    public static final float DEFAULT_EDGE = 1f;
+
+    private EngineValues() {
+    }
+}

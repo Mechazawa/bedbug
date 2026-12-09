@@ -7,21 +7,25 @@ import java.util.Arrays;
 /**
  * One grade as the block of uniforms the grading pass reads, and the same arithmetic the pass runs.
  *
- * The block is twenty four-component rows in the std140 layout: contrast, saturation, gain, offset
+ * The block is twenty two four-component rows in the std140 layout: contrast, saturation, gain, offset
  * and gamma for shadows, midtones and highlights in that order, each row's fourth component saying
  * whether its band is on, then the three columns of the white balance matrix, then the contrast pivot
  * as a factor of the average luminance, the highlights minimum, the shadows maximum and the average
- * luminance itself, then the number of the tone mapper in {@link ToneMapper} (-1 for none) and the
- * square of its white point. Two grades blend by blending their rows, which is how a frame between two biomes
- * gets a grade between theirs. A tone mapper does not blend, so the blend takes the one weighing most.
+ * luminance a frame with no tone mapper is graded about, then the number of the tone mapper in
+ * {@link ToneMapper} (-1 for none), the least white point, the white point and the exposure
+ * compensation, then `generic`'s contrast, scale, offset and crosstalk, and its cross
+ * saturation, the reference exposure of {@link AutoExposure} and the clamps on the average. Two grades
+ * blend by blending their rows, which is how a frame between two biomes gets a grade between theirs. A
+ * tone mapper does not blend, so the blend takes the one weighing most.
  *
- * {@link #grade} is Bedrock's `ColorPostProcessing` fragment shader with its average luminance held at
- * the 0.18 it uses when exposure does not adapt. With no tone mapper it takes the branch that shader
- * takes when `TonemapParams0.y` is below one half. `colour_grade.glsl` is the same
- * arithmetic on the frame.
+ * {@link #grade} is Bedrock's `ColorPostProcessing` fragment shader. With a tone mapper it grades the
+ * scene light Java's frame stands for about the frame's average and exposes it by
+ * {@link AutoExposure}; with none it takes the branch that shader takes when `TonemapParams0.y` is
+ * below one half, about the fixed average of 0.18, on Java's linear light. `colour_grade.glsl` is the
+ * same arithmetic on the frame.
  */
 public final class GradeUniforms {
-    public static final int ROWS = 20;
+    public static final int ROWS = 22;
     public static final int BYTES = ROWS * 4 * Float.BYTES;
 
     public static final int CONTRAST = 0;
@@ -32,9 +36,8 @@ public final class GradeUniforms {
     public static final int TEMPERATURE = 15;
     public static final int MISC = 18;
     public static final int TONE_MAPPER = 19;
-
-    /** The scene's average luminance, the value Bedrock's shader uses when exposure is fixed. */
-    static final float AVERAGE_LUMINANCE = 0.18f;
+    public static final int CURVE = 20;
+    public static final int EXPOSURE = 21;
 
     private static final float[] LUMA = {0.2126f, 0.7152f, 0.0722f};
 
@@ -104,13 +107,25 @@ public final class GradeUniforms {
         return values[row * 4 + component];
     }
 
+    public boolean toneMaps() {
+        return value(TONE_MAPPER, 0) >= 0;
+    }
+
     /**
      * What the grading pass makes of one pixel of the finished frame, each channel from 0 to 1 as
      * the frame stores it.
+     *
+     * @param average the frame's adapted average scene luminance, which only a tone mapped grade reads
      */
-    public float[] grade(float red, float green, float blue) {
-        float[] linear = {decode(red), decode(green), decode(blue)};
-        float average = value(MISC, 3);
+    public float[] grade(float red, float green, float blue, float average) {
+        float[] shown = {decode(red), decode(green), decode(blue)};
+        boolean mapped = toneMaps();
+        float[] linear = mapped ? AutoExposure.scene(shown) : shown;
+        if (mapped) {
+            average = AutoExposure.clamped(average);
+        } else {
+            average = value(MISC, 3);
+        }
         float luminance = luminance(linear);
 
         float[] colour = new float[3];
@@ -140,10 +155,16 @@ public final class GradeUniforms {
                 + average * offset[channel], 0);
         }
 
-        int mapper = (int) value(TONE_MAPPER, 0);
-        if (mapper >= 0) colour = ToneMapper.values()[mapper].map(colour);
+        if (mapped) {
+            float exposure = AutoExposure.exposure(average);
+            float white = exposure * Math.max(value(TONE_MAPPER, 2), value(TONE_MAPPER, 1));
+            for (int channel = 0; channel < 3; channel++) {
+                colour[channel] *= exposure;
+            }
+            colour = ToneMapper.values()[(int) value(TONE_MAPPER, 0)].map(colour, white * white);
+        }
 
-        float[] gamma = band(GAMMA, luminance(colour), AVERAGE_LUMINANCE);
+        float[] gamma = band(GAMMA, luminance(colour), EngineValues.MIDDLE_GREY);
         for (int channel = 0; channel < 3; channel++) {
             colour[channel] = Math.min(Math.max(
                 (float) Math.pow(encode(colour[channel]), 2.2f / gamma[channel]), 0f), 1f);

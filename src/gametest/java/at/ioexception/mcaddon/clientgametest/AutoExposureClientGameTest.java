@@ -1,0 +1,153 @@
+package at.ioexception.mcaddon.clientgametest;
+
+import at.ioexception.mcaddon.bedrock.grading.AutoExposure;
+import at.ioexception.mcaddon.bedrock.grading.GradeUniforms;
+import at.ioexception.mcaddon.client.render.ColourGrading;
+import at.ioexception.mcaddon.client.render.VibrantVisuals;
+import at.ioexception.mcaddon.platform.Platform;
+import com.mojang.blaze3d.platform.NativeImage;
+import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
+import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
+import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
+import net.minecraft.client.Screenshot;
+
+import java.util.concurrent.atomic.AtomicReference;
+
+/**
+ * A dim frame is exposed up toward Bedrock's middle grey once the grade in force tone maps.
+ *
+ * The player stands in a closed room of smooth stone lit by a light block of level 5, in `tp:glade`,
+ * whose grade names `generic`. With the grading option off the frame is Java's, and its brightest
+ * fifth stands well under what `generic` makes of the middle grey. With the option on, and some
+ * seconds for the average to adapt, the middle pixel has to be Java's pixel through the glade's grade
+ * at the average auto exposure takes of Java's frame, and brighter than the same grade leaves it at a
+ * daylight frame's exposure.
+ */
+public final class AutoExposureClientGameTest implements FabricClientGameTest {
+    private static final int PATIENCE = 100;
+    /** Three steps of an eight bit channel, for the rounding on each side of the pass and the adaptation left. */
+    private static final int CHANNEL_TOLERANCE = 3;
+    /** Seconds to adapt: Bedrock moves the average `1 - e^-t` of the way in `t` seconds. */
+    private static final long ADAPTING_NANOS = 8_000_000_000L;
+
+    @Override
+    public void runTest(ClientGameTestContext context) {
+        try (TestSingleplayerContext world = context.worldBuilder().create()) {
+            Worlds.waitForChunks(world);
+            Stage.build(context, world, "creative");
+            world.getServer().runCommand("fill -4 119 -4 4 125 4 minecraft:smooth_stone hollow");
+            world.getServer().runCommand("setblock 0 124 0 minecraft:light[level=5]");
+            world.getServer().runCommand("fillbiome -12 108 -12 12 136 12 tp:glade");
+            context.runOnClient(client -> Platform.hideHud(client, true));
+            Worlds.waitForChunks(world);
+            context.waitTicks(10);
+
+            Frame java = frame(context);
+            Assert.that(java.average() < AutoExposure.MAX_AVERAGE / 2, () -> "the closed room's frame averages "
+                + java.average() + ", too near the top clamp " + AutoExposure.MAX_AVERAGE + " to show the exposure.");
+
+            context.runOnClient(client -> VibrantVisuals.COLOUR_GRADING.option.set(true));
+            Worlds.waitForClient(context, client -> ColourGrading.current().toneMaps(), PATIENCE,
+                () -> "the player stands in tp:glade and the frame is not tone mapped.");
+            long start = System.nanoTime();
+            context.waitFor(client -> System.nanoTime() - start > ADAPTING_NANOS, 2000);
+            int graded = frame(context).centre();
+
+            GradeUniforms grade = context.computeOnClient(client -> ColourGrading.current());
+            int exposed = pixel(grade.grade(red(java.centre()), green(java.centre()), blue(java.centre()),
+                java.average()));
+            int daylight = pixel(grade.grade(red(java.centre()), green(java.centre()), blue(java.centre()),
+                AutoExposure.MAX_AVERAGE));
+            Assert.that(within(graded, exposed), () -> "the middle of the exposed room is "
+                + Integer.toHexString(graded) + " where the grade at the frame's average " + java.average()
+                + " makes " + Integer.toHexString(exposed) + " of Java's " + Integer.toHexString(java.centre()) + ".");
+            Assert.that((exposed & 0xFF) - (daylight & 0xFF) >= 10, () -> "exposing the room makes "
+                + Integer.toHexString(exposed) + ", hardly brighter than the daylight exposure's "
+                + Integer.toHexString(daylight) + ".");
+
+            context.runOnClient(client -> VibrantVisuals.COLOUR_GRADING.option.set(false));
+            context.runOnClient(client -> Platform.hideHud(client, false));
+        }
+    }
+
+    private record Frame(int centre, float average) {
+    }
+
+    /** The middle pixel of the last frame and the average auto exposure takes of the whole of it. */
+    private static Frame frame(ClientGameTestContext context) {
+        context.waitTicks(2);
+        AtomicReference<Frame> read = new AtomicReference<>();
+        context.runOnClient(client -> Screenshot.takeScreenshot(Platform.mainRenderTarget(client), image -> {
+            try (image) {
+                read.set(new Frame(image.getPixel(image.getWidth() / 2, image.getHeight() / 2) & 0xFFFFFF,
+                    average(image)));
+            }
+        }));
+        context.waitFor(client -> read.get() != null);
+        return read.get();
+    }
+
+    /**
+     * The average `exposure.glsl` takes of a frame: 64 by 36 samples at the middles of as many cells,
+     * each filtered between its four nearest pixels as the eight bit frame stores them.
+     */
+    static float average(NativeImage image) {
+        int across = 64;
+        int down = 36;
+        float[] luminances = new float[across * down];
+        for (int row = 0; row < down; row++) {
+            for (int column = 0; column < across; column++) {
+                float x = (column + 0.5f) / across * image.getWidth() - 0.5f;
+                float y = (row + 0.5f) / down * image.getHeight() - 0.5f;
+                float[] shown = new float[3];
+                for (int channel = 0; channel < 3; channel++) {
+                    shown[channel] = decode(filtered(image, x, y, 16 - channel * 8) / 255f);
+                }
+                luminances[row * across + column] = AutoExposure.luminance(AutoExposure.scene(shown));
+            }
+        }
+        return AutoExposure.average(luminances);
+    }
+
+    private static float filtered(NativeImage image, float x, float y, int shift) {
+        int left = (int) Math.floor(x);
+        int top = (int) Math.floor(y);
+        float across = x - left;
+        float down = y - top;
+        float upper = channel(image, left, top, shift) * (1 - across) + channel(image, left + 1, top, shift) * across;
+        float lower = channel(image, left, top + 1, shift) * (1 - across)
+            + channel(image, left + 1, top + 1, shift) * across;
+        return upper * (1 - down) + lower * down;
+    }
+
+    private static int channel(NativeImage image, int x, int y, int shift) {
+        return image.getPixel(Math.clamp(x, 0, image.getWidth() - 1), Math.clamp(y, 0, image.getHeight() - 1))
+            >> shift & 0xFF;
+    }
+
+    private static float decode(float value) {
+        return value <= 0.04045f ? value / 12.92f : (float) Math.pow((value + 0.055f) / 1.055f, 2.4);
+    }
+
+    private static float red(int pixel) {
+        return (pixel >> 16 & 0xFF) / 255f;
+    }
+
+    private static float green(int pixel) {
+        return (pixel >> 8 & 0xFF) / 255f;
+    }
+
+    private static float blue(int pixel) {
+        return (pixel & 0xFF) / 255f;
+    }
+
+    private static int pixel(float[] graded) {
+        return Math.round(graded[0] * 255) << 16 | Math.round(graded[1] * 255) << 8 | Math.round(graded[2] * 255);
+    }
+
+    private static boolean within(int found, int expected) {
+        return Math.abs((found >> 16 & 0xFF) - (expected >> 16 & 0xFF)) <= CHANNEL_TOLERANCE
+            && Math.abs((found >> 8 & 0xFF) - (expected >> 8 & 0xFF)) <= CHANNEL_TOLERANCE
+            && Math.abs((found & 0xFF) - (expected & 0xFF)) <= CHANNEL_TOLERANCE;
+    }
+}

@@ -1,0 +1,42 @@
+// What the passes of Bedrock's post chain share: the `generic` tone mapper and its inverse, over the
+// curve x: contrast, y: scale, z: offset, w: crosstalk, and a cross saturation (ToneMapper.GENERIC
+// and ToneMapper.unmapGeneric are the same arithmetic and document it), and the adapted average
+// exposure.glsl hands colour_grade.glsl: its log2 over a span of 32 stops in sixteen bits, the high
+// byte in red and the low byte in green of an eight bit texel.
+
+vec3 decode(vec3 value) {
+    return mix(pow((value + 0.055) / 1.055, vec3(2.4)), value / 12.92, lessThanEqual(value, vec3(0.04045)));
+}
+
+const float AVERAGE_LOW = -16.0;
+const float AVERAGE_SPAN = 32.0;
+
+vec4 encodeAverage(float average) {
+    float steps = floor(clamp((log2(average) - AVERAGE_LOW) / AVERAGE_SPAN, 0.0, 1.0) * 65535.0 + 0.5);
+    return vec4(floor(steps / 256.0), mod(steps, 256.0), 0.0, 255.0) / 255.0;
+}
+
+float decodeAverage(vec4 stored) {
+    vec2 bytes = floor(stored.rg * 255.0 + 0.5);
+    return exp2(AVERAGE_LOW + (bytes.r * 256.0 + bytes.g) / 65535.0 * AVERAGE_SPAN);
+}
+
+vec3 genericCurve(vec3 colour, vec4 curve, float crossSaturation) {
+    float peak = max(colour.r, max(colour.g, colour.b));
+    if (peak <= 0.0) return vec3(0.0);
+    float curved = pow(peak, curve.x);
+    float mapped = curved / (curve.y * curved + curve.z);
+    float white = pow(mapped, curve.w);
+    return pow(mix(pow(colour / peak, vec3(1.0 / crossSaturation)), vec3(1.0), white), vec3(crossSaturation))
+        * mapped;
+}
+
+vec3 genericUncurve(vec3 shown, vec4 curve, float crossSaturation) {
+    float peak = max(shown.r, max(shown.g, shown.b));
+    if (peak <= 0.0) return vec3(0.0);
+    float top = min(peak, min(1.0, 1.0 / curve.y) - 1.0 / 512.0);
+    float white = pow(top, curve.w);
+    float exposed = pow(curve.z * top / (1.0 - curve.y * top), 1.0 / curve.x);
+    vec3 ratio = clamp((pow(shown / peak, vec3(1.0 / crossSaturation)) - white) / max(1.0 - white, 1e-6), 0.0, 1.0);
+    return pow(ratio, vec3(crossSaturation)) * exposed;
+}

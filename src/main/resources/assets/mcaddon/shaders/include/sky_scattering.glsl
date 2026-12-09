@@ -1,11 +1,11 @@
 // Bedrock's deferred shading sky term in the direction of each pixel: AtmosphereDefinition.Sky.scatter
 // and AtmosphereDefinition.displayed are the same arithmetic and document it. The shader including
-// this declares texCoord and fragColor first.
+// this declares texCoord and fragColor and includes post_chain.glsl first.
 
 layout(std140) uniform SkyScattering {
     mat4 InverseProjection;
     mat4 InverseViewRotation;
-    // rgb: the zenith colour in linear light, w: the exposure
+    // rgb: the zenith colour in linear light, w: what the light is exposed by
     vec4 Zenith;
     // rgb: the horizon colour in linear light, w: the share of Java's sky this sky is drawn over
     vec4 Horizon;
@@ -18,6 +18,9 @@ layout(std140) uniform SkyScattering {
     vec4 SunColour;
     vec4 MoonDirection;
     vec4 MoonColour;
+    vec4 Curve;
+    // x: the curve's cross saturation
+    vec4 CurveSaturation;
 };
 
 const float INVERSE_FOUR_PI = 0.0795774715;
@@ -59,8 +62,6 @@ void main() {
         * (SunColour.rgb * lobe(sunCosine) * SunDirection.w * Terms.y
         + MoonColour.rgb * lobe(moonCosine) * MoonDirection.w * Terms.z);
 
-    vec3 light = rayleigh + mie;
-    float brightest = max(light.r, max(light.g, light.b)) * Zenith.w;
-    float scale = brightest > 1.0 ? Zenith.w / brightest : Zenith.w;
-    fragColor = vec4(encoded(max(light * scale, vec3(0.0))), Horizon.w);
+    vec3 light = max(rayleigh + mie, vec3(0.0)) * Zenith.w;
+    fragColor = vec4(encoded(genericCurve(light, Curve, CurveSaturation.x)), Horizon.w);
 }
