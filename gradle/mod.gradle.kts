@@ -157,7 +157,8 @@ project.tasks.register<JavaExec>("idCensus") {
  * of the conversion untested in a running world. The pack is this repository's own, built from
  * `tools/testpack`, so nothing anybody else authored is copied anywhere.
  */
-fun installTestPackInto(name: String, runDirectory: String, withSecond: Boolean) = project.tasks.register(name) {
+fun installTestPackInto(name: String, runDirectory: String, withSecond: Boolean, dropped: String? = null) =
+    project.tasks.register(name) {
     group = "verification"
     description = "Build the synthetic add-on into $runDirectory."
 
@@ -166,6 +167,8 @@ fun installTestPackInto(name: String, runDirectory: String, withSecond: Boolean)
     val addons = project.layout.buildDirectory.dir("$runDirectory/addons")
     inputs.dir(rootProject.layout.projectDirectory.dir("tools/testpack"))
     outputs.dir(addons)
+    val droppedDirectory = dropped?.let { project.layout.buildDirectory.dir("$runDirectory/$it") }
+    droppedDirectory?.let { outputs.dir(it) }
 
     // `-Paddons=<directory>` adds every `.mcaddon` in it beside the synthetic one, so the same tests
     // can be run against a real pack that may not be committed here.
@@ -191,11 +194,21 @@ fun installTestPackInto(name: String, runDirectory: String, withSecond: Boolean)
             val output = process.inputStream.bufferedReader().readText()
             if (process.waitFor() != 0) throw GradleException("The test pack would not build: $output")
         }
+
+        // The second add-on also goes beside `addons/` uninstalled, for a test to drop onto the window.
+        droppedDirectory?.let { directory ->
+            val archive = File(directory.get().asFile.apply { mkdirs() }, "second-addon.mcaddon")
+            val process = ProcessBuilder("python3", secondGenerator.absolutePath, "--out", archive.absolutePath)
+                .redirectErrorStream(true)
+                .start()
+            val output = process.inputStream.bufferedReader().readText()
+            if (process.waitFor() != 0) throw GradleException("The second test pack would not build: $output")
+        }
     }
 }
 
 val installTestPack = installTestPackInto("installTestPack", "run/gameTest", true)
-val installClientTestPack = installTestPackInto("installClientTestPack", "run/clientGameTest", false)
+val installClientTestPack = installTestPackInto("installClientTestPack", "run/clientGameTest", false, "addons-dropped")
 
 // Each run places its tests somewhere new, so a world kept between runs only ever grows.
 project.tasks.named("runGameTest") {
