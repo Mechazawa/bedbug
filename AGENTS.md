@@ -3794,7 +3794,7 @@ does with `emissive_brightness_multiplier` at the 1 that `deferred_renderer.json
 
 ## Client options
 
-`PaperDoll.OPTION` and the options of `client/render/VibrantVisuals` are reachable three ways from 26, and only the first on 1.20.1 and 1.21.1. `VibrantVisuals` holds one option per part of a pack Bedrock draws only under Vibrant Visuals, each off by default and saved by `OptionsMixin` as `mcaddon.<optionName>`; a new part is one more constant there and two lines in `en_us.json`. `client/render/Reflections` is the one choice of three (Off, Screen space, Ray traced) beside them, saved as `mcaddon.reflections` and written to slot 37 of `VibrantPack`'s state image; Sodium shows it as an enum option. `VideoSettingsScreenMixin` lists them in Java's Video Settings. `client/integration/ModMenuIntegration` opens `client/screen/AddonOptionsScreen` from Mod Menu. `client/integration/SodiumIntegration` adds a "Bedrock Add-ons" page to Sodium's video settings, which replace Java's screen. Sodium reads that class from a `sodium:config_api_user` key under `entrypoints` (not under `custom`) in `fabric.mod.json`. Both entrypoints are written by the `settings_entrypoints` token in `gradle/mod.gradle.kts` for 26 and later only, and both classes are wrapped in a `//? if >=26` block. Sodium and Mod Menu are `compileOnly`, so the jar does not need either. `SettingsClientGameTest` presses the Mod Menu screen's buttons and asks Sodium's `ConfigManager.CONFIG` for every option; it fails when either `fabric.mod.json` key is missing.
+`PaperDoll.OPTION` and the options of `client/render/VibrantVisuals` are reachable three ways from 26, and only the first on 1.20.1 and 1.21.1. `VibrantVisuals` holds one option per part of a pack Bedrock draws only under Vibrant Visuals, each off by default and saved by `OptionsMixin` as `mcaddon.<optionName>`; a new part is one more constant there and two lines in `en_us.json`. `client/render/Reflections` is the one choice of three (Off, Screen space, Ray traced) beside them, saved as `mcaddon.reflections` and written to slot 37 of `VibrantPack`'s state image; `client/render/ShadowTexels` (4, 8, 16, 32 or 64, 16 by default) is saved as `mcaddon.shadowTexels`, with its boolean `OVERRIDE` as `mcaddon.overrideShadowTexels`, and the texel size they give is written to slot 44. Sodium shows both choices as enum options. `VideoSettingsScreenMixin` lists them in Java's Video Settings. `client/integration/ModMenuIntegration` opens `client/screen/AddonOptionsScreen` from Mod Menu. `client/integration/SodiumIntegration` adds a "Bedrock Add-ons" page to Sodium's video settings, which replace Java's screen. Sodium reads that class from a `sodium:config_api_user` key under `entrypoints` (not under `custom`) in `fabric.mod.json`. Both entrypoints are written by the `settings_entrypoints` token in `gradle/mod.gradle.kts` for 26 and later only, and both classes are wrapped in a `//? if >=26` block. Sodium and Mod Menu are `compileOnly`, so the jar does not need either. `SettingsClientGameTest` presses the Mod Menu screen's buttons and asks Sodium's `ConfigManager.CONFIG` for every option; it fails when either `fabric.mod.json` key is missing.
 
 ## Add-ons handed over at join
 
@@ -6501,18 +6501,24 @@ Decided where Mojang publishes nothing, read against `DeferredShading`, `Populat
   of a cascade box whose size no file gives, so the point moves 0.03 blocks toward the light in its
   place. The normal offset of 0.065 and the map of 2048 texels over 128 blocks are the values the
   Bedrock client 1.26.65.1 uploads (`ShadowFilterOffsetAndRangeFarAndMapSizeAndNormalOffsetStrength`,
-  read on a running game). `texel_size` and `shadow_style` come from the active packs'
-  `shadows/global.json` (`bedrock.ShadowStyle`, the last pack stating one winning, slots 44 and 45).
+  read on a running game). `shadow_style` comes from the active packs' `shadows/global.json`
+  (`bedrock.ShadowStyle`, the last pack stating one winning, slot 45). The texel size is the pack's
+  `texel_size` (slot 44); where no active pack states one it is the player's
+  `client.render.ShadowTexels` option (Shadow Texels per Block, 4 to 64, 16 by default, saved as
+  `mcaddon.shadowTexels`), and `ShadowTexels.OVERRIDE` (Override Add-on Shadow Texel Size, off by
+  default, `mcaddon.overrideShadowTexels`) has the option win over a pack's too
+  (`ShadowStyle.texels`).
   Read from the Bedrock client 1.26.65.1 (`QuantizationParameters` on a running game): with no such
-  file in any pack Bedrock draws blocky shadows at 16 texels a block; a file stating no style is soft
-  and one stating no size is 16, as Mojang's shadows page says. Under `blocky_shadows` the map is read
+  file in any pack Bedrock draws blocky shadows at 16 texels a block; a file stating no style is soft,
+  as Mojang's shadows page says. Under `blocky_shadows` the map is read
   with one compare of the nearest texel, and before any of the above the point is moved to the middle
   of the cell of `1 / texel_size` blocks it lies in, within the plane of its face (`texelCentre` in
   `shadow.glsl`), so a shadow's edge steps across a face a texel at a time; the point lights are read
   at the same point. Under `soft_shadows` neither happens. Bedrock's face normal there is rounded from
   screen derivatives; the face normal of `colortex2` is used here. The test pack states
-  `blocky_shadows` at 32 texels, and `SunShadowsClientGameTest` reads the edge stepping by a
-  thirty-second of a block. Clouds cast no shadow, since Java's clouds are not in Iris's shadow pass, where Bedrock's
+  `blocky_shadows` at 32 texels, and `SunShadowsClientGameTest` reads the edge stepping at an odd
+  thirty-second of a block with the override off and at an even one with the option at 16 overriding
+  it. Clouds cast no shadow, since Java's clouds are not in Iris's shadow pass, where Bedrock's
   take 0.4 of the light (`cloud_shadow_contribution`). Water casts none
   (`shadow_water` draws nothing). The light is Iris's `shadowLightPosition`, which follows Java's
   `SUN_ANGLE`, so at a clock of 6000 it stands 12 degrees off the zenith; `sunPathRotation` is a

@@ -2,6 +2,7 @@ package at.ioexception.mcaddon.mixin;
 
 import at.ioexception.mcaddon.client.render.PaperDoll;
 import at.ioexception.mcaddon.client.render.Reflections;
+import at.ioexception.mcaddon.client.render.ShadowTexels;
 import at.ioexception.mcaddon.client.render.VibrantVisuals;
 import com.llamalad7.mixinextras.injector.ModifyReturnValue;
 import net.minecraft.client.OptionInstance;
@@ -22,8 +23,9 @@ public abstract class VideoSettingsScreenMixin {
     /*@ModifyReturnValue(method = "options", at = @At("RETURN"))
     *///?}
     private static OptionInstance<?>[] mcaddon$addPaperDoll(OptionInstance<?>[] options) {
-        return ArrayUtils.add(ArrayUtils.addAll(ArrayUtils.add(options, PaperDoll.OPTION),
+        return ArrayUtils.addAll(ArrayUtils.addAll(ArrayUtils.add(options, PaperDoll.OPTION),
             java.util.Arrays.stream(VibrantVisuals.values()).map(part -> part.option)
-                .toArray(OptionInstance<?>[]::new)), Reflections.OPTION);
+                .toArray(OptionInstance<?>[]::new)), Reflections.OPTION, ShadowTexels.OPTION,
+            ShadowTexels.OVERRIDE);
     }
 }

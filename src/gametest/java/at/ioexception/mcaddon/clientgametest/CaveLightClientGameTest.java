@@ -30,7 +30,8 @@ import java.util.stream.IntStream;
  * `mix(s^5, s^3, c)` of the sky light `s`, `c` being the camera's sky light as Bedrock eases it, so with
  * Sun Shadows on, a point of that wall four blocks along from the light shining down the shaft keeps
  * that share of the brightness the point in the light has, as {@link SurfaceLight.Ambient} works it
- * out, raised to the share of the stops the exposed frame's local term keeps. The player stands in the cave, where `c` is neither nought nor one, and waits for it to settle.
+ * out, raised to the share of the stops the exposed frame's local term keeps. The player stands in
+ * the cave, where `c` is neither nought nor one, and waits for it to settle.
  * Neither point faces the sun, so the ambient light is all either takes. Java's light map falls far
  * less, and lights a place no light reaches as well, which leaves a cave lit. Across one face the level
  * is the blend of its corners, so the wall darkens smoothly along it rather than in a step at each
@@ -139,7 +140,8 @@ public final class CaveLightClientGameTest implements FabricClientGameTest {
         double ratio = linear(shaders.pixelAt(aside)) / linear(shaders.pixelAt(inLight));
         Assert.that(Math.abs(ratio / expected - 1) <= FALLOFF_TOLERANCE, () -> "with Sun Shadows on a wall at sky"
             + " light " + asideLevel + " is " + ratio + " of the brightness of the wall at sky light " + lightLevel
-            + ", against Bedrock's exposed " + expected + " with the camera's sky light at " + ambient.cameraSky() + ".");
+            + ", against Bedrock's exposed " + expected + " with the camera's sky light at "
+            + ambient.cameraSky() + ".");
 
         // Across one face the level runs between its corners' blend of the levels around them, and
         // Bedrock keeps that blend: a quarter of a block either side of the face's middle, the levels a

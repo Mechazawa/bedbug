@@ -242,7 +242,9 @@ are active, so nothing in it needs to be set by hand.
 - **Sun Shadows** lights the world the way Bedrock does under Vibrant Visuals, with the shadows of
   the sun and the moon. As in Bedrock, the edge of a shadow steps across a block a texture pixel at
   a time. A pack's `shadows/global.json` sets the size of those steps (`texel_size`) and can ask
-  for hard `blocky_shadows`. Places the sky does not reach, such as caves and closed rooms, keep Java's
+  for hard `blocky_shadows`. Where no pack sets a size, the **Shadow Texels per Block** option does:
+  4, 8, 16, 32 or 64 to a block, 16 by default, as in Bedrock. **Override Add-on Shadow Texel Size**
+  makes the option win over a pack's size too. Places the sky does not reach, such as caves and closed rooms, keep Java's
   own light. With **Volumetric Fog** on too, the fog has light shafts: the air in shadow does not
   glow, and fog in a cave takes no light from the sky.
 - **PBR** also lights blocks by their texture sets: normal maps, heightmaps, metalness, roughness

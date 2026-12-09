@@ -3,6 +3,7 @@ package at.ioexception.mcaddon.clientgametest;
 import at.ioexception.mcaddon.bedrock.pbr.SurfaceLight;
 import at.ioexception.mcaddon.client.render.CameraSkyLight;
 import at.ioexception.mcaddon.client.render.MadeImages;
+import at.ioexception.mcaddon.client.render.ShadowTexels;
 import at.ioexception.mcaddon.client.render.VibrantSettings;
 import at.ioexception.mcaddon.client.render.VibrantPack;
 import at.ioexception.mcaddon.client.render.VibrantVisuals;
@@ -73,10 +74,30 @@ public final class VibrantPackClientGameTest implements FabricClientGameTest {
             Assert.near(slots[1][4], 0.8f, 1e-6f, "the test pack's sky intensity");
             Assert.near(slots[1][9], 0.03f, 1e-6f, "the test pack's ambient illuminance");
 
+            // Slot 44 holds the test pack's texel size of 32, and the player's Shadow Texels per Block
+            // once it overrides the pack's.
+            context.runOnClient(client -> ShadowTexels.OPTION.set(ShadowTexels.SIXTY_FOUR));
+            context.waitTicks(2);
+            float packs = slot(context, 44);
+            context.runOnClient(client -> ShadowTexels.OVERRIDE.set(true));
+            context.waitTicks(2);
+            float chosen = slot(context, 44);
+            context.runOnClient(client -> {
+                ShadowTexels.OPTION.set(ShadowTexels.SIXTEEN);
+                ShadowTexels.OVERRIDE.set(false);
+            });
+            Assert.near(packs, 32, 0, "state slot 44 with the override off");
+            Assert.near(chosen, 64, 0, "state slot 44 with Shadow Texels per Block at 64 overriding the pack");
+
             int pixel = centre(context);
             Assert.that((pixel & 0xFFFFFF) != 0, "the frame drawn through " + VibrantPack.NAME + " is black.");
             context.runOnClient(client -> Platform.hideHud(client, false));
         }
+    }
+
+    private static float slot(ClientGameTestContext context, int slot) {
+        return context.computeOnClient(client ->
+            Float.intBitsToFloat(MadeImages.pixels(VibrantPack.STATE).getPixelsABGR()[slot]));
     }
 
     private static int centre(ClientGameTestContext context) {

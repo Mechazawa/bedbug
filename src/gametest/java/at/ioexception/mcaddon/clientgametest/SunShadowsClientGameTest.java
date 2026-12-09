@@ -2,6 +2,7 @@ package at.ioexception.mcaddon.clientgametest;
 
 import at.ioexception.mcaddon.bedrock.pbr.SurfaceLight;
 import at.ioexception.mcaddon.client.render.PlayerFog;
+import at.ioexception.mcaddon.client.render.ShadowTexels;
 import at.ioexception.mcaddon.client.render.SurfaceShading;
 import at.ioexception.mcaddon.client.render.VibrantVisuals;
 import at.ioexception.mcaddon.platform.Platform;
@@ -23,8 +24,9 @@ import java.util.List;
  * keeps Java's shade of a face turned down and is at most {@link #UNDERSIDE_LIFT} brighter than Java
  * draws it, which is what the exposure's local term lifts a shaded face by. Across the edge of
  * the shadow the ground steps a cell at a time, as Bedrock lights each cell of a face at its middle,
- * the cells being the 32 a block the test pack's blocky `shadows/global.json` states: two points of one cell
- * are as bright as each other.
+ * the cells being the 32 a block the test pack's blocky `shadows/global.json` states, or the player's
+ * Shadow Texels per Block of 16 once it overrides the pack's. Two points of one 32nd of a block are
+ * as bright as each other, and the edge steps at an odd 32nd at 32 cells and at an even one at 16.
  *
  * Then the player pushes `tp:haze` and looks south through it at a wall of black concrete, whose
  * pixel is nothing but the light the air scatters. A ceiling between them and the wall puts the air
@@ -65,8 +67,8 @@ public final class SunShadowsClientGameTest implements FabricClientGameTest {
     private static final double SAME_TEXEL_SHARE = 0.015;
     /** The shadow's edge steps by at least this much luminance from one cell to the next. */
     private static final double EDGE_STEP = 3;
-    /** The test pack's `shadows/global.json` `texel_size`. */
-    private static final int PACK_TEXELS = 32;
+    /** The cells a block is read in across the shadow's edge, a 32nd of a block each. */
+    private static final int READ_CELLS = 32;
     /**
      * The least share of Java's linear light a face of the closed room keeps once exposed. Unexposed it
      * keeps 0.14, and Bedrock's own dim interiors show at about Java's brightness.
@@ -133,18 +135,24 @@ public final class SunShadowsClientGameTest implements FabricClientGameTest {
             + " platform's underside is " + shadowUnderside + " bright against " + javaUnderside
             + " in Java's colours.");
         world.getServer().runCommand("fill -1 " + top + " -1 1 " + top + " 1 minecraft:air");
-        edgeStepsByTexel(context, world, shaders);
+        edgeStepsByTexel(context, world, shaders, false, 32);
+        edgeStepsByTexel(context, world, shaders, true, 16);
     }
 
     /**
-     * Reads the ground across the eastern edge of a platform's shadow at two points in each of the
-     * 32 cells a block the test pack's blocky `shadows/global.json` cuts a face into. The platform
-     * stands at the height that puts the edge within a quarter cell of an odd 32nd of a block, so a
-     * face lit at the middle of each 32nd steps there and one lit at the middle of each 16th cannot.
+     * Reads the ground across the eastern edge of a platform's shadow at two points in each 32nd of a
+     * block, with Shadow Texels per Block at 16 and the override `overridden`, which gives `texels`.
+     * The platform stands at the height that puts the edge within a quarter cell of an odd 32nd of a
+     * block, so a face lit at the middle of each 32nd steps there and one lit at the middle of each
+     * 16th steps at an even 32nd.
      * Read from a block and a half away, a pixel covers a few hundredths of a cell.
      */
     private static void edgeStepsByTexel(ClientGameTestContext context, TestSingleplayerContext world,
-        VibrantShaders shaders) {
+        VibrantShaders shaders, boolean overridden, int texels) {
+        context.runOnClient(client -> {
+            ShadowTexels.OPTION.set(ShadowTexels.SIXTEEN);
+            ShadowTexels.OVERRIDE.set(overridden);
+        });
         // At noon the sun stands overhead and every edge of a block's shadow lies on the block grid.
         world.getServer().runCommand("time set 5000");
         context.waitTicks(5);
@@ -153,9 +161,9 @@ public final class SunShadowsClientGameTest implements FabricClientGameTest {
         double edge = 0;
         for (int above = 6; above <= 24 && height == 0; above++) {
             double at = 2 + above * Math.tan(sunAngle);
-            double place = (at - Math.floor(at)) * PACK_TEXELS;
+            double place = (at - Math.floor(at)) * READ_CELLS;
             long boundary = Math.round(place);
-            if (boundary % 2 == 1 && Math.abs(place - boundary) < 0.25 && boundary > 1 && boundary < PACK_TEXELS - 1) {
+            if (boundary % 2 == 1 && Math.abs(place - boundary) < 0.25 && boundary > 1 && boundary < READ_CELLS - 1) {
                 height = above;
                 edge = at;
             }
@@ -169,12 +177,12 @@ public final class SunShadowsClientGameTest implements FabricClientGameTest {
         world.getServer().runCommand(String.format(java.util.Locale.ROOT, "tp @a %.4f %d 2.0", edge, Stage.FLOOR + 1));
         context.waitFor(client -> Math.abs(client.player.getZ() - 2) < 1e-3);
         Worlds.waitForChunks(world);
-        double[] cells = new double[PACK_TEXELS];
-        for (int cell = 0; cell < PACK_TEXELS; cell++) {
-            double start = from + cell / (double) PACK_TEXELS;
-            double first = VibrantShaders.luminance(shaders.pixelAt(new Vec3(start + 0.25 / PACK_TEXELS, ground, 0.5)));
+        double[] cells = new double[READ_CELLS];
+        for (int cell = 0; cell < READ_CELLS; cell++) {
+            double start = from + cell / (double) READ_CELLS;
+            double first = VibrantShaders.luminance(shaders.pixelAt(new Vec3(start + 0.25 / READ_CELLS, ground, 0.5)));
             double second = VibrantShaders.luminance(
-                shaders.pixelAt(new Vec3(start + 0.75 / PACK_TEXELS, ground, 0.5)));
+                shaders.pixelAt(new Vec3(start + 0.75 / READ_CELLS, ground, 0.5)));
             double at = start;
             Assert.that(Math.abs(first - second) <= Math.max(SAME_TEXEL, SAME_TEXEL_SHARE * first),
                 () -> "with Sun Shadows on two points of the cell"
@@ -183,7 +191,7 @@ public final class SunShadowsClientGameTest implements FabricClientGameTest {
         }
         int largestAt = 0;
         double largestStep = 0;
-        for (int cell = 1; cell < PACK_TEXELS; cell++) {
+        for (int cell = 1; cell < READ_CELLS; cell++) {
             double step = Math.abs(cells[cell] - cells[cell - 1]);
             if (step > largestStep) {
                 largestStep = step;
@@ -192,12 +200,15 @@ public final class SunShadowsClientGameTest implements FabricClientGameTest {
         }
         double step = largestStep;
         int stepAt = largestAt;
-        double expected = (edge - from) * PACK_TEXELS;
+        double expected = (edge - from) * READ_CELLS;
         Assert.that(step >= EDGE_STEP, () -> "the ground across x = " + from + " changes by at most " + step
             + " from one cell to the next, so the shadow's edge is not there.");
-        Assert.that(stepAt % 2 == 1, () -> "the shadow's edge steps at the " + stepAt + "th 32nd of a block, where"
-            + " it falls at " + expected + ": the face is not lit at the middle of each of the pack's "
-            + PACK_TEXELS + " cells.");
+        int parity = texels == 32 ? 1 : 0;
+        Assert.that(stepAt % 2 == parity, () -> "with " + texels + " shadow texels a block"
+            + " the shadow's edge steps at the " + stepAt + "th 32nd of a block, where"
+            + " it falls at " + expected + ": the face is not lit at the middle of each of its "
+            + texels + " cells a block.");
+        context.runOnClient(client -> ShadowTexels.OVERRIDE.set(false));
         world.getServer().runCommand("fill -1 " + top + " -1 1 " + top + " 1 minecraft:air");
         world.getServer().runCommand("time set noon");
         context.waitTicks(5);

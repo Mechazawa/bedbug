@@ -138,7 +138,8 @@ public final class VibrantPack {
         slots.put(37, Reflections.OPTION.get().ordinal());
         VibrantSettings settings = VibrantSettings.active();
         ShadowStyle shadows = settings.shadows();
-        slots.put(44, new float[] {shadows.texelSize(), shadows.blocky() ? 1 : 0});
+        slots.put(44, new float[] {shadows.texels(ShadowTexels.OPTION.get().texels, ShadowTexels.OVERRIDE.get()),
+            shadows.blocky() ? 1 : 0});
         //? if >=26.2 {
         slots.put(46, VibrantVisuals.COLOUR_GRADING.on() || drawsBedrockLight() ? 1 : 0);
         //?}
