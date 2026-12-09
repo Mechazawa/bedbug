@@ -175,8 +175,8 @@ public final class WorldClockGameTests {
         String prefix) {
         BedrockLines.run(helper, source, "scriptevent tp:clock_" + clock + " read");
         String start = "tp:" + clock + "_" + prefix;
-        String tag = Platform.tagsOf(player).stream().filter(one -> one.startsWith(start)).findFirst()
-            .orElseThrow(() -> new AssertionError("The pack's script left no " + start + " tag."));
+        String tag = Platform.tagsOf(player).stream().filter(one -> one.startsWith(start)).findFirst().orElse(null);
+        helper.assertTrue(tag != null, "The pack's script left " + Platform.tagsOf(player) + " and no " + start + ".");
         player.removeTag(tag);
         return tag.substring(start.length()).split("_");
     }
