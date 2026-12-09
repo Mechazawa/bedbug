@@ -13,6 +13,29 @@
   mob entries of `sounds.json`, attachables, the fog a biome names, `lighting/`, `atmospherics/`
   and each field of `entities/player.json`. `/mcaddon entities` lists such copies as left to Java.
 
+## Installing by dropping files
+
+Drag `.mcaddon` or `.mcpack` files, or pack folders, onto the game window while it shows the title
+screen, the world list or an **Add-Ons** screen. Bedbug reads them and lists each add-on with its
+packs and what installing it does. Press **Install** to install, or **Cancel**.
+
+- A new add-on is copied into `addons/`, converted and loaded at once, with no restart. A progress
+  screen shows while it converts.
+- In a world, a new add-on loads when you leave the world. It is off in that world until you press
+  **Turn on in this world** after the install, and then plays from the next time the world opens.
+- A world being created plays the new add-on. A saved world asks about it the next time it opens,
+  as for any new add-on.
+- A newer version of an installed add-on, or a copy with other content and the same version,
+  replaces it the next time you start the game. The old file is kept in `.mcaddon/replaced/`.
+- An add-on that changes something already loaded in a way a running game cannot follow, such as the
+  size of a mob of the same name, is copied into `addons/` and loads at the next start.
+- These are refused, with the reason: a file that is not an add-on, an archive with no pack in it, a
+  Bedrock world or world template, an add-on that is installed already, an older version of an
+  installed add-on, and the same add-on dropped twice.
+- An add-on whose script needs a module Bedbug does not provide, or that needs a pack that is not
+  installed, installs with a warning, as it would from `addons/`.
+- On a server, add-ons cannot be installed. The server gives you its add-ons.
+
 ## Example add-ons
 
 Each release attaches two add-ons built from this repository. Both are written here from nothing and
@@ -26,7 +49,7 @@ carry no content from any other pack. The archive is the same for every Minecraf
   nearly everything Bedbug has a reader for, such as recipes, loot, trades, entities with many
   behaviours, particles, fogs and scripts. Use it to check that an install works.
 
-To build them, run `python3 tools/showcase/build.py` and `python3 tools/testpack/build.py`. The
+Drop one onto the game window to install it. To build them, run `python3 tools/showcase/build.py` and `python3 tools/testpack/build.py`. The
 archives land in `build/showcase/` and `build/testpack/`.
 
 ## Add-ons per world
