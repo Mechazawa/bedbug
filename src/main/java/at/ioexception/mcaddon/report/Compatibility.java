@@ -100,9 +100,6 @@ public record Compatibility(String name, Verdict verdict, List<String> problems,
             problems.add("Made for Bedrock " + newest.minEngineVersion() + ", newer than the "
                 + PackManifest.KNOWN_ENGINE + " Bedbug knows. Some things may be missing.");
         }
-        if (host == null && !scripted.isEmpty() && active) {
-            problems.add("Its script runs where the world runs, so how it runs is not known here.");
-        }
 
         List<String> details = new ArrayList<>(addon.gaps().lines());
         if (host != null) {
