@@ -12,6 +12,9 @@
         "minecraft:memory_behavior.melee_attack": {
           "priority": 0
         }
+      },
+      "tp:tinker_icebound": {
+        "minecraft:can_stand_on_brittle_ice": {}
       }
     },
     "components": {
@@ -45,6 +48,13 @@
         "add": {
           "component_groups": [
             "tp:tinker_striking"
+          ]
+        }
+      },
+      "tp:tinker_make_icebound": {
+        "add": {
+          "component_groups": [
+            "tp:tinker_icebound"
           ]
         }
       }

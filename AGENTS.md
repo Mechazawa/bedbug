@@ -6486,3 +6486,6 @@ one line for each of these, so these are decided here:
   the walk to the goals that move the entity. The blow is `minecraft:behavior.melee_attack` with
   every field at its default: twice the attacker's width, one blow a second, a target in sight
   within 45 degrees either side of the head. Its controls are `control_flags`, none by default.
+- `minecraft:can_stand_on_brittle_ice` answers `BrittleIceBlock.shouldEntityIncreaseCracking`
+  (`BrittleIceBlockMixin`), which Java otherwise answers from the `does_not_break_brittle_ice`
+  entity type tag. Java has brittle ice from 26.4; below it the component does nothing.

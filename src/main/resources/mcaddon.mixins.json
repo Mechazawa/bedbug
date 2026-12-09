@@ -55,6 +55,7 @@
     "TripWireBlockMixin",
     "TargetBlockMixin",
     "PowderSnowBlockMixin",
+    "BrittleIceBlockMixin",
     "TamableAnimalMixin",
     "VillagerMixin",
     "MobEventsMixin",

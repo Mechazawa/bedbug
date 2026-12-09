@@ -45,6 +45,38 @@ public final class TinkerGameTests {
         });
     }
 
+    /** Brittle ice cracks under a plain mob and holds under one carrying the component. */
+    @GameTest(structure = EMPTY, maxTicks = 160)
+    public void brittleIceHoldsUnderAnEntityThatMayStandOnIt(GameTestHelper helper) {
+        //? if >=26.4 {
+        /*floor(helper);
+        BlockPos plainIce = new BlockPos(1, 0, 1);
+        BlockPos keptIce = new BlockPos(6, 0, 6);
+        helper.setBlock(plainIce, Blocks.BRITTLE_ICE);
+        helper.setBlock(keptIce, Blocks.BRITTLE_ICE);
+        AddonEntity plain = BehaviourGameTests.spawn(helper, TINKER, plainIce.above());
+        if (plain == null) {
+            helper.succeed();
+            return;
+        }
+        plain.setNoAi(false);
+        tinker(helper, "icebound", keptIce.above());
+
+        helper.runAfterDelay(140, () -> {
+            helper.assertFalse(helper.getBlockState(plainIce).is(Blocks.BRITTLE_ICE)
+                && helper.getBlockState(plainIce).getValue(net.minecraft.world.level.block.CrackingIceBlock.AGE) == 0,
+                "Brittle ice under a plain " + TINKER + " never cracked.");
+            helper.assertTrue(helper.getBlockState(keptIce).is(Blocks.BRITTLE_ICE)
+                && helper.getBlockState(keptIce).getValue(net.minecraft.world.level.block.CrackingIceBlock.AGE) == 0,
+                "Brittle ice cracked under " + TINKER + " carrying minecraft:can_stand_on_brittle_ice.");
+            helper.succeed();
+        });
+        *///?} else {
+        // Java has no brittle ice before 26.4.
+        helper.succeed();
+        //?}
+    }
+
     private static void floor(GameTestHelper helper) {
         BlockPos.betweenClosed(BlockPos.ZERO, new BlockPos(7, 0, 7)).forEach(at -> helper.setBlock(at, Blocks.STONE));
     }

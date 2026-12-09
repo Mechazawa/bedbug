@@ -5321,6 +5321,15 @@ public class AddonEntity extends PathfinderMob
     }
 
     /**
+     * Whether brittle ice holds under the entity without cracking, which
+     * `minecraft:can_stand_on_brittle_ice` says. Java has brittle ice from 26.4; before that nothing
+     * asks.
+     */
+    public boolean standsOnBrittleIce() {
+        return components().has("minecraft:can_stand_on_brittle_ice");
+    }
+
+    /**
      * Inside a block that holds back whatever is in it, unless the entity is immune to that block.
      *
      * Java slows an entity inside a cobweb, a sweet berry bush or powder snow through this one call,
