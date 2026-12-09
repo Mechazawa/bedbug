@@ -2531,7 +2531,7 @@ Every number the engine sets and no pack states is in `bedrock.grading.EngineVal
 to change them, read off the 1.26.65.1 client by static analysis (`scratchpad/bedrock-re/FINDINGS-RE.md`
 of the main checkout: the render settings constructor and the functions filling the post chain's
 uniforms). `generic` is Lottes's curve with a contrast of 1, a mid in of 0.3 shown at 0.18 and a top
-of 500, from which the engine works out `b` 0.997265 and `c` 1.36749, a crosstalk of 25 and a cross
+of 500, from which the engine works out `b` 0.997265 and `c` 1.36752, a crosstalk of 25 and a cross
 saturation of 8; the Escheridia shader pack's public guess had `c` 1.1152 and a cross saturation of 1.
 The histogram is `average_luminance.json`'s, plain log2 luminance from -3 across 20, the 80 to 100
 percent quantiles, adaptation 1, 1 and 1 per second, the light rate while the average rises and the
