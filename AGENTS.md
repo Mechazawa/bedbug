@@ -2501,14 +2501,16 @@ material contradicts or leaves out:
   not D65, and the shader's `LIN_2_LMS` and `LMS_2_LIN` are rounded to three digits and are not each
   other's inverse, so white comes out (1.044, 0.983, 1.036) under `color_temperature` and (0.956,
   1.016, 0.965) under `white_balance`, as in Bedrock (static analysis of the 1.26.65.1 client found
-  the same constants). `ColourGrade.temperatureMatrix` uses those matrices as they stand, and
+  the same constants). Read from the Bedrock client 1.26.65.1: the type is an enum whose
+  `white_balance` is 0 and `color_temperature` 1, and a temperature block is off, at 6500 K and of
+  type `white_balance` where the file leaves those out. `ColourGrade.temperatureMatrix` uses those matrices as they stand, and
   `ColourGradeTest.whiteTakesTheShadersTintAtEachTemperature` holds white at 4000, 6500 and 11000 K.
 - `shadowsMax` and `highlightsMin` are factors of the average luminance (`ColorPostProcess` lines
-  265 and 266, and Learn). The engine's default for either is still unpublished, so a missing one is
-  1, the average itself.
+  265 and 266, and Learn). Read from the Bedrock client 1.26.65.1, the engine starts both at 1
+  (`ColorGrading_Misc.y` and `.z`), so a missing one is 1, the average itself.
 - The contrast pivot is the uniform `ColorGrading_Misc.x` times the average luminance
-  (`ColorPostProcess` line 462). Its value is still in no file; it is taken as one, so the pivot is
-  the average. `client/render/ColourGrading` decides which collection a biome takes,
+  (`ColorPostProcess` line 462). Read from the Bedrock client 1.26.65.1, the engine sets it to 1
+  and no file changes it, so the pivot is the average. `client/render/ColourGrading` decides which collection a biome takes,
 with `VANILLA` carrying Bedrock's own client biomes' naming onto Java's biome ids, and blends the
 grade around the camera with Java's fog colour weights. `ColourGradingClientGameTest` reads a
 wall's pixel out of the main target in plains and again in `tp:glade` and asks that the second is
@@ -6403,7 +6405,10 @@ Decided where Mojang publishes nothing, read against `DeferredShading`, `Populat
   Java's clouds are not in the shadow map. The directional radiance and the ambient
   light come from the state image (slots 10 and 38), so both passes light the air alike. The sky is
   left alone, as in the Java pass.
-- **Point Lights** (`VibrantVisuals.POINT_LIGHTS`, slot 0 bit 6) light a pixel from every block
+- **Point Lights** (`VibrantVisuals.POINT_LIGHTS`, slot 0 bit 6, off by default). Bedrock 1.26.65.1
+  on PC draws no point lights: its platform configuration sets `block_lights` off in every preset,
+  its video settings offer no such option, and a running game kept the light list empty with
+  torches placed. With the option on, Bedbug lights a pixel from every block
   shedding light within the ray traced reflections' grid of 128 by 64 by 128 blocks, as Bedrock's
   clustered point lights do (`DoDeferredShading`, `ClusterLights.Compute`). `shadow.vsh` finds them:
   Iris hands a terrain vertex its block's light emission in `at_midBlock.w`, the first vertex of a
@@ -6417,9 +6422,11 @@ Decided where Mojang publishes nothing, read against `DeferredShading`, `Populat
   Decided where Mojang publishes nothing:
   - A light of emission L sheds `90.190359 L` lumens (GDC 2026, "Modernizing the Rendering of
     Minecraft": a torch's 14 units are 1262.665 lumens) spread over the sphere from the block's
-    middle, by the inverse square with Bedrock's window `(1 - (d/r)^4)^2` and its floor of 0.1 on
-    `d^2`, its radius `r` L blocks, Java's reach of the light. The radius per light is a CPU value
-    Bedrock's shaders do not show. Its lux count against the 100 lux of Bedrock's vanilla noon sun,
+    middle, its radius `r` L blocks, Java's reach of the light. The radius and the intensity per
+    light are set on the CPU, where no writer was found. The falloff is read from the Bedrock client
+    (1.26.65.1, static analysis): nothing at `d^2 >= r^2`, else
+    `1 / max(d^2, 0.1) * clamp(1 - (d^2 / (r^2 + 0.0001))^2, 0, 1)^2`. Bedrock's optional
+    attenuation window and Manhattan distance are left off, since their settings were not found. Its lux count against the 100 lux of Bedrock's vanilla noon sun,
     which `SURFACE_DIRECT` of Java's full sky light stands for (`surface_point_light`,
     `SurfaceLight.pointLight`).
   - Every block shedding light is a point light, since Java has no list of static lights. Bedrock's
