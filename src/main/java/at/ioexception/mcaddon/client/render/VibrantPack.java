@@ -1,11 +1,13 @@
 package at.ioexception.mcaddon.client.render;
 
 import at.ioexception.mcaddon.McAddon;
+import at.ioexception.mcaddon.bedrock.ShadowStyle;
 import at.ioexception.mcaddon.bedrock.fog.Volumetric;
 import at.ioexception.mcaddon.bedrock.water.WaterFrame;
 import at.ioexception.mcaddon.bedrock.water.WaterSettings;
 import at.ioexception.mcaddon.client.integration.IrisIntegration;
 import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.registry.ActiveAddons;
 import com.mojang.blaze3d.platform.NativeImage;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.loader.api.FabricLoader;
@@ -97,7 +99,7 @@ public final class VibrantPack {
      * at π times Java's sky light and the air's ambient light, as `VolumetricFogPass` lights it, the
      * water around the camera as `WaterPass` draws it, with its waves, the caustics, and the light
      * water scatters and the width of `WaterBiomes`' map, by which the pack takes the water of the
-     * place a surface lies.
+     * place a surface lies, and the active packs' shadow style.
      */
     private static FloatBuffer state(Minecraft client) {
         FloatBuffer slots = FloatBuffer.allocate(SLOTS);
@@ -107,6 +109,8 @@ public final class VibrantPack {
         }
         slots.put(0, flags);
         slots.put(37, Reflections.OPTION.get().ordinal());
+        ShadowStyle shadows = ShadowStyle.of(ActiveAddons.active().converted());
+        slots.put(44, new float[] {shadows.texelSize(), shadows.blocky() ? 1 : 0});
         if (client.level == null) return slots;
 
         //? if >=26.2 {

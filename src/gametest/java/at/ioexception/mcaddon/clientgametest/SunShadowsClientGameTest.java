@@ -20,8 +20,9 @@ import java.util.List;
  * brightness against sunlit ground falls far below what Java's own colours give it, where only the
  * sky light under the platform is a little lower. The platform's underside, which no sun reaches,
  * keeps Java's shade of a face turned down and is no brighter than Java draws it. Across the edge of
- * the shadow the ground steps a sixteenth of a block at a time, as Bedrock lights each texel of a
- * face at its middle: two points of one texel are as bright as each other.
+ * the shadow the ground steps a cell at a time, as Bedrock lights each cell of a face at its middle,
+ * the cells being the 32 a block the test pack's `shadows/global.json` states: two points of one cell
+ * are as bright as each other.
  *
  * Then the player pushes `tp:haze` and looks south through it at a wall of black concrete, whose
  * pixel is nothing but the light the air scatters. A ceiling between them and the wall puts the air
@@ -49,8 +50,12 @@ public final class SunShadowsClientGameTest implements FabricClientGameTest {
     private static final int CHANNEL_TOLERANCE = 2;
     /** Two points of one texel of the ground differ by no more than rounding. */
     private static final double SAME_TEXEL = 1;
-    /** The shadow's edge steps by at least this much luminance from one texel to the next. */
+    /** The shadow's edge steps by at least this much luminance from one cell to the next. */
     private static final double EDGE_STEP = 3;
+    /** And by at least this much from one cell to the next within a sixteenth of a block. */
+    private static final double HALF_STEP = 2;
+    /** The test pack's `shadows/global.json` `texel_size`. */
+    private static final int PACK_TEXELS = 32;
     /** Less than half of the sunlight tp:haze scatters toward the wall in red, about 22 steps. */
     private static final int SHAFT_LOSS = 8;
 
@@ -113,29 +118,39 @@ public final class SunShadowsClientGameTest implements FabricClientGameTest {
 
     /**
      * Reads the ground across the platform's southern shadow edge, which runs along x at z = 2, at two
-     * points in each sixteenth of a block from z = 1.5 to 2.5, from a block and a half away, where a
-     * pixel covers a few hundredths of a texel.
+     * points in each of the 32 cells a block the test pack's `shadows/global.json` cuts a face into,
+     * from z = 1.5 to 2.5, from a block and a half away, where a pixel covers a few hundredths of a
+     * cell. Two cells of one sixteenth of a block differ somewhere in the shadow's soft edge, which a
+     * sixteenth of a block lit at its middle would not.
      */
     private static void edgeStepsByTexel(ClientGameTestContext context, TestSingleplayerContext world,
         VibrantShaders shaders, double x) {
         double ground = Stage.FLOOR + 1;
         world.getServer().runCommand(String.format(java.util.Locale.ROOT, "tp @a %.4f %d 2", x + 1.5, Stage.FLOOR + 1));
         context.waitFor(client -> Math.abs(client.player.getX() - x - 1.5) < 1e-3);
-        double previous = -1;
-        double largestStep = 0;
-        for (int texel = 0; texel < 16; texel++) {
-            double start = 1.5 + texel / 16.0;
-            double first = VibrantShaders.luminance(shaders.pixelAt(new Vec3(x, ground, start + 0.25 / 16)));
-            double second = VibrantShaders.luminance(shaders.pixelAt(new Vec3(x, ground, start + 0.75 / 16)));
+        double[] cells = new double[PACK_TEXELS];
+        for (int cell = 0; cell < PACK_TEXELS; cell++) {
+            double start = 1.5 + cell / (double) PACK_TEXELS;
+            double first = VibrantShaders.luminance(shaders.pixelAt(new Vec3(x, ground, start + 0.25 / PACK_TEXELS)));
+            double second = VibrantShaders.luminance(shaders.pixelAt(new Vec3(x, ground, start + 0.75 / PACK_TEXELS)));
             double at = start;
-            Assert.that(Math.abs(first - second) <= SAME_TEXEL, () -> "with Sun Shadows on two points of the texel"
+            Assert.that(Math.abs(first - second) <= SAME_TEXEL, () -> "with Sun Shadows on two points of the cell"
                 + " of the ground at z = " + at + " are " + first + " and " + second + " bright.");
-            if (previous >= 0) largestStep = Math.max(largestStep, Math.abs(first - previous));
-            previous = first;
+            cells[cell] = first;
+        }
+        double largestStep = 0;
+        double largestHalfStep = 0;
+        for (int cell = 1; cell < PACK_TEXELS; cell++) {
+            double step = Math.abs(cells[cell] - cells[cell - 1]);
+            largestStep = Math.max(largestStep, step);
+            if (cell % 2 == 1) largestHalfStep = Math.max(largestHalfStep, step);
         }
         double step = largestStep;
+        double halfStep = largestHalfStep;
         Assert.that(step >= EDGE_STEP, () -> "the ground from z = 1.5 to 2.5 changes by at most " + step
-            + " from one texel to the next, so the shadow's edge is not there.");
+            + " from one cell to the next, so the shadow's edge is not there.");
+        Assert.that(halfStep >= HALF_STEP, () -> "the ground changes by at most " + halfStep + " within a"
+            + " sixteenth of a block, so the pack's texel_size of " + PACK_TEXELS + " is not read.");
     }
 
     private static void airInShadow(ClientGameTestContext context, TestSingleplayerContext world,

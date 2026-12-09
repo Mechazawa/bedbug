@@ -62,10 +62,10 @@ void main() {
     // (L + 0.5) / 16, so the floor of sixteen times it is the level whatever the target's rounding.
     float sunlit = floor(surface.w * 16.0) > 0.0 ? 1.0 : 0.0;
     mat3 toWorld = mat3(gbufferModelViewInverse);
-    vec3 player = texelCentre(playerPositionOf(viewPosition), toWorld * face, cameraPosition);
+    vec3 player = texelCentre(playerPositionOf(viewPosition), toWorld * face, cameraPosition, 1.0 / shadowTexels());
     if (shadows && sunlit > 0.0) {
         sunlit = facingLight > 0.0 ? sunVisibility(player, toWorld * normal, toWorld * light,
-            max(dot(normal, light), 0.0), -viewPosition.z) : 0.0;
+            max(dot(normal, light), 0.0), -viewPosition.z, blockyShadows()) : 0.0;
     }
 
     const float NO_LIGHT = 0.5 / 16.0;

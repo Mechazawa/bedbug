@@ -115,3 +115,13 @@ Caustics caustics() {
 float emissiveDesaturation() {
     return state(43);
 }
+
+// The active packs' shadows/global.json: the cells a block is cut into along each side, which a
+// surface is lit at the middle of, and whether a shadow is read with one compare.
+float shadowTexels() {
+    return state(44);
+}
+
+bool blockyShadows() {
+    return state(45) > 0.5;
+}
