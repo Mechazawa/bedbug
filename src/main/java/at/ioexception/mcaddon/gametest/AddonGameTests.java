@@ -326,6 +326,24 @@ public final class AddonGameTests {
         helper.succeed();
     }
 
+    /** The test pack gives `tp:file` and `tp:brute` no text, so each is named from its id, and a named one keeps its name. */
+    @GameTest()
+    public void anUnnamedItemAndEntityAreNamedFromTheirIds(GameTestHelper helper) throws java.io.IOException {
+        at.ioexception.mcaddon.convert.ConvertedPack pack = ActiveAddons.active().converted().stream()
+            .filter(one -> one.namespace().equals("tp")).findFirst().orElse(null);
+        if (pack == null) {
+            helper.succeed();
+            return;
+        }
+
+        com.google.gson.JsonObject english = at.ioexception.mcaddon.util.Json.parseObject(
+            pack.root().resolve("assets").resolve("tp").resolve("lang").resolve("en_us.json"));
+        helper.assertValueEqual(english.get("item.tp.file").getAsString(), "File", "the name of tp:file");
+        helper.assertValueEqual(english.get("entity.tp.brute").getAsString(), "Brute", "the name of tp:brute");
+        helper.assertValueEqual(english.get("item.tp.wand").getAsString(), "Test Wand", "the name of tp:wand");
+        helper.succeed();
+    }
+
     /** The test pack's texture list names one image it ships and one it does not, and only the second is named. */
     @GameTest()
     public void aTextureListNamesWhatItListsAndThePackLacks(GameTestHelper helper) {
