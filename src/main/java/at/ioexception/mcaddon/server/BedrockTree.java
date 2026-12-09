@@ -32,6 +32,7 @@ import java.util.Collections;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
+import java.util.TreeSet;
 import java.util.WeakHashMap;
 import java.util.concurrent.CompletableFuture;
 
@@ -82,6 +83,7 @@ public final class BedrockTree {
 
     private final CommandDispatcher<CommandSourceStack> bedrock = new CommandDispatcher<>();
     private final CommandDispatcher<CommandSourceStack> java;
+    private final Set<String> registered = new TreeSet<>();
     private boolean holdsJava;
 
     private BedrockTree(CommandDispatcher<CommandSourceStack> java) {
@@ -100,6 +102,7 @@ public final class BedrockTree {
         ExecuteCommand.register(tree.bedrock, context);
         BY_JAVA_TREE.put(java, tree);
         //?}
+        tree.bedrock.getRoot().getChildren().forEach(command -> tree.registered.add(command.getName()));
 
         // Two is the level Java runs a function at, so a data pack's function may run a Bedrock
         // line, and each command the line names asks for its own level on top of that.
@@ -168,9 +171,15 @@ public final class BedrockTree {
         return tree;
     }
 
+    /** The names of the commands registered into this tree, not those it holds of Java's. */
+    public synchronized Set<String> registered() {
+        return new TreeSet<>(registered);
+    }
+
     /** A script's own command, which only a Bedrock line can name. */
     public synchronized void register(LiteralArgumentBuilder<CommandSourceStack> command) {
         holding().register(command);
+        registered.add(command.getLiteral());
         //? if >=26.4 {
         /*parsing = null;
         *///?}
