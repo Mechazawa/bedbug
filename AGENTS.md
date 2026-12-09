@@ -5884,7 +5884,12 @@ Decided where Mojang publishes nothing, read against `DeferredShading`, `Populat
     draws nothing in the shadow pass and lights nothing.
   `PointLightsClientGameTest` reads a closed room with a torch: the floor four blocks off at no
   more than 0.6 of Java's brightness, the floor beside the torch at least twice as bright against
-  it as Java draws, and the haze round the torch scattering its light.
+  it as Java draws, the haze round the torch scattering its light, and glowstone, which takes Java's
+  light map colour, lighting the floor beside it (about 23 times the dark room's floor on 26.2).
+  The copper bulbs stay on the light map path: Mojang's lighting customisation page lists them among
+  no point lights, and the Minecraft Wiki's Vibrant Visuals history gives them only a static light
+  colour (`#f3dfc5` before Preview 26.0.23), Bedrock's coloured block light, which Bedbug does not
+  draw. Their point light colours in community packs are those packs' own.
 - **PBR** reads Iris's `normals` and `specular` samplers, which Iris fills from Bedbug's `_n` and `_s`
   sidecars for the block atlas and for an entity texture. `_s` is decoded back into Bedrock's terms
   (`roughness = (1 - smoothness)^2`, a reflectance of 230 or more a metal, 10 or less none, any

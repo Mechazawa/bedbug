@@ -6,6 +6,8 @@ import at.ioexception.mcaddon.platform.Platform;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
+import net.minecraft.core.BlockPos;
+import net.minecraft.world.level.LightLayer;
 import net.minecraft.world.phys.Vec3;
 
 /**
@@ -20,6 +22,10 @@ import net.minecraft.world.phys.Vec3;
  *
  * Then `tp:haze` fills the room. With Volumetric Fog on and Point Lights off a closed room's air
  * scatters no light; with both on the air round the torch scatters its light toward the player.
+ *
+ * Last, glowstone stands where the torch stood. It is no point light of Bedrock's own, so it takes its
+ * colour from Java's light map, and with Point Lights on it lights the floor beside it far above the
+ * same floor in the dark room.
  */
 public final class PointLightsClientGameTest implements FabricClientGameTest {
     private static final int PATIENCE = 100;
@@ -29,6 +35,8 @@ public final class PointLightsClientGameTest implements FabricClientGameTest {
     private static final double SHARPER = 2;
     /** The light the air round the torch scatters to a wall beyond it, in steps of the red channel. */
     private static final int SCATTERED = 4;
+    /** How many times as bright glowstone makes the floor beside it as the dark room leaves it. */
+    private static final double LIT = 4;
 
     @Override
     public void runTest(ClientGameTestContext context) {
@@ -71,11 +79,33 @@ public final class PointLightsClientGameTest implements FabricClientGameTest {
                 + " in Java's colours.");
 
             hazeScatters(context, world, shaders, wall, javaWall, pointWall);
+            glowstoneLights(context, world, shaders, floor, near);
 
             world.getServer().runCommand("fill -6 " + floor + " -6 6 " + (floor + 6) + " 6 minecraft:air");
             context.runOnClient(client -> Platform.hideHud(client, false));
             world.getServer().runCommand("gamerule advance_time true");
         }
+    }
+
+    private static void glowstoneLights(ClientGameTestContext context, TestSingleplayerContext world,
+        VibrantShaders shaders, int floor, Vec3 near) {
+        context.runOnClient(client -> VibrantVisuals.POINT_LIGHTS.option.set(true));
+        world.getServer().runCommand("setblock 0 " + (floor + 1) + " 0 minecraft:air");
+        Worlds.waitForClient(context, client -> client.level.getBrightness(LightLayer.BLOCK,
+            BlockPos.containing(near)) == 0, PATIENCE, () -> "the room never went dark.");
+        Worlds.waitForChunks(world);
+        int dark = shaders.pixelAt(near);
+        world.getServer().runCommand("setblock 0 " + (floor + 1) + " 0 minecraft:glowstone");
+        Worlds.waitForClient(context, client -> client.level.getBrightness(LightLayer.BLOCK,
+            BlockPos.containing(near)) > 0, PATIENCE, () -> "the glowstone never lit the room.");
+        Worlds.waitForChunks(world);
+        int lit = shaders.pixelAt(near);
+        context.runOnClient(client -> VibrantVisuals.POINT_LIGHTS.option.set(false));
+
+        double gain = VibrantShaders.luminance(lit) / Math.max(VibrantShaders.luminance(dark), 1e-3);
+        Assert.that(gain >= LIT, () -> "with Point Lights on glowstone makes the floor beside it " + gain
+            + " times as bright as the dark room (" + Integer.toHexString(lit & 0xFFFFFF) + " against "
+            + Integer.toHexString(dark & 0xFFFFFF) + ").");
     }
 
     private static void hazeScatters(ClientGameTestContext context, TestSingleplayerContext world,
