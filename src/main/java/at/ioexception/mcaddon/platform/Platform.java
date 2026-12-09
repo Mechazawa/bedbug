@@ -2329,6 +2329,9 @@ public final class Platform {
         /** Writes one line with a shadow under it, in the game's own font. */
         void text(String line, int left, int top, int argb);
 
+        /** Writes one line as {@link #text(String, int, int, int)} does, keeping the styles it carries. */
+        void text(net.minecraft.util.FormattedCharSequence line, int left, int top, int argb);
+
         /**
          * Draws a mob standing in a box the way the inventory draws the player, turned to look at a
          * point `lookX` and `lookY` from the middle of the box.
@@ -2458,6 +2461,11 @@ public final class Platform {
                 graphics.text(net.minecraft.client.Minecraft.getInstance().font, line, left, top, argb, true);
             }
 
+            @Override
+            public void text(net.minecraft.util.FormattedCharSequence line, int left, int top, int argb) {
+                graphics.text(net.minecraft.client.Minecraft.getInstance().font, line, left, top, argb, true);
+            }
+
             /**
              * 26.4 reads the point looked at from the pointer alone, so the turns the inventory works
              * out from it are worked out here.
@@ -2520,6 +2528,11 @@ public final class Platform {
 
             @Override
             public void text(String line, int left, int top, int argb) {
+                graphics.drawString(net.minecraft.client.Minecraft.getInstance().font, line, left, top, argb, true);
+            }
+
+            @Override
+            public void text(net.minecraft.util.FormattedCharSequence line, int left, int top, int argb) {
                 graphics.drawString(net.minecraft.client.Minecraft.getInstance().font, line, left, top, argb, true);
             }
 

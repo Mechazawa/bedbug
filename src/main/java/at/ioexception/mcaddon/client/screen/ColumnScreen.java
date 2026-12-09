@@ -27,6 +27,7 @@ abstract class ColumnScreen extends Screen {
     private static final int FOOTER = 32;
     private static final int DONE_WIDTH = 200;
     private static final int FOOTER_GAP = 8;
+    private static final int CARD_GAP = 6;
 
     final Screen parent;
     private final ScrollingColumn column = new ScrollingColumn(ROW_HEIGHT);
@@ -121,22 +122,43 @@ abstract class ColumnScreen extends Screen {
         row += ROW_HEIGHT / 2;
     }
 
-    /** Text broken at its own line breaks, and at a space wherever a line is wider than `width`. */
+    /**
+     * Text broken at its own line breaks, and wherever a line is wider than `width` at the last space
+     * or after the last `/` that fits, so a path breaks between its folders. A word with neither is cut
+     * where it has to be.
+     */
     static List<String> wrap(net.minecraft.client.gui.Font font, String text, int width) {
         List<String> lines = new ArrayList<>();
         for (String paragraph : text.split("\\r?\\n", -1)) {
             String rest = paragraph;
             while (font.width(rest) > width) {
-                int cut = rest.length();
-                while (cut > 1 && font.width(rest.substring(0, cut)) > width) {
-                    cut = rest.lastIndexOf(' ', cut - 1) > 0 ? rest.lastIndexOf(' ', cut - 1) : cut - 1;
-                }
-                lines.add(rest.substring(0, cut));
+                int cut = cut(font, rest, width);
+                lines.add(rest.substring(0, cut).stripTrailing());
                 rest = rest.substring(cut).stripLeading();
             }
             lines.add(rest);
         }
         return lines;
+    }
+
+    private static int cut(net.minecraft.client.gui.Font font, String line, int width) {
+        int fits = Math.max(1, font.plainSubstrByWidth(line, width).length());
+        for (int at = fits; at > 0; at--) {
+            if (at < line.length() && line.charAt(at) == ' ' || line.charAt(at - 1) == '/') return at;
+        }
+        return fits;
+    }
+
+    /** A framed card of `lines` beside `icon`, or across the card where it is null, with `buttons` in it. */
+    Card card(net.minecraft.resources.Identifier icon, List<Card.Line> lines, boolean alert, List<Button> buttons) {
+        int room = buttons.isEmpty() ? 0 : buttons.size() * ROW_HEIGHT - (ROW_HEIGHT - BUTTON_HEIGHT);
+        Card card = widget(new Card(left(), WIDTH, font, icon, lines, room, alert));
+        for (int i = 0; i < buttons.size(); i++) {
+            Button button = widgetBelow(buttons.get(i), card.roomTop() + i * ROW_HEIGHT);
+            button.setRectangle(card.roomWidth(), BUTTON_HEIGHT, left() + card.roomLeft(), button.getY());
+        }
+        row += card.getHeight() + CARD_GAP;
+        return card;
     }
 
     @Override

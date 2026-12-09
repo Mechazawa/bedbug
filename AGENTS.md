@@ -3466,8 +3466,9 @@ refused by each constraint, on level ground and sunk by `ground_level`.
 here from Bedrock's own screens (`server_form.json`'s `long_form` and `custom_form`, the Bedrock
 wiki's form pictures and the Minecraft Wiki's NPC page):
 
-- The panel is framed like Java's `popup/background` sprite, drawn with fills: the title centred in
-  a header band, the column scrolling in a darker well, the scroll bar inside the panel.
+- The panel is framed like Java's `popup/background` sprite, drawn with fills (`Panels.framed`, which
+  the add-on cards share): the title centred in a header band, the column scrolling in a darker
+  well, the scroll bar inside the panel.
 - An `ActionFormData` button naming an icon is moved right by a square the button's height, as
   Bedrock's `dynamic_button` puts its image beside the button. `resource/FormIcon` resolves the path:
   an image an active add-on ships (`AddonSet.texture`), else for `textures/items/<name>` and
@@ -3939,6 +3940,18 @@ draws through `Platform.paint`, and the gear and info pictures are this mod's ow
 `textures/gui/*.png`, since Java ships no gear. The version-specific widget API is written for 26
 and later only. `AddonReportScreen` shows a `report.Compatibility`; see "The compatibility report".
 
+Above the rows is a framed `Card` with the drop hint and the Open the Add-Ons Folder button, and a
+red one listing what `PackSet.problems()` holds for the addons folder: the folder through
+`McAddonPaths.shown` (the home folder as `~`), then a line per problem, the name of the `addons/`
+entry it starts with in bold. `ColumnScreen.wrap` breaks a line at a space or after a `/`, so a path
+breaks between folders; a `Card` line in one style is wrapped that way, and a line mixing styles by
+the game's splitter. The first-open list puts its note, **Turn All On** and the rows first and the
+install card after them. Every list with switches puts Bedrock behaviour for vanilla under the rows.
+A row Edit World turned off from the world's list as the screen opened carries a red line saying its
+content is removed the next time the world opens (`RemovedAddons`). An open row draws its details
+where its summary line stood. The line naming Edit World is left out on a server the client does not
+host. `PackIcons` loads and releases the pack icons of a screen.
+
 `pack/PackSettings` holds the declared settings of the active set and three layers of values over
 them: `WORLD` on a server, `TOLD` (what the server sent) and `CHOSEN` (the player's resource pack
 choices) on a client. The statics are shared by both sides in one process, so each side needs
@@ -4007,6 +4020,12 @@ pause menu throws away what the player asked for and buys nothing.
   the first-open list.
 - **Servers.** A client connected to a server it does not host is refused at the drop
   (`mcaddon.drop.on_server`); its active set is the server's.
+- **The screen.** `AddonDropScreen` puts each file in a `Card`: the add-on's `pack_icon.png`
+  (`DroppedAddon.icon`, the resource pack's first), its title, a grey line naming its packs, and the
+  verdict or outcome in `DroppedAddon.Verdict.colour()`: green installs, yellow waits for a restart,
+  red is refused. An outcome's verdict is `AddonInstall.Result.became`, which is `REFUSED` where the
+  install failed. A card is red for a refusal, and **Turn on in this world** sits in the card of the
+  add-on it turns on. `AddonDropClientGameTest` reads the colours back through `Card.colourOf`.
 
 **What could not be loaded is one sentence per file.** `PackDiscovery.read` never throws: a file
 that is no archive Java can read, an archive or folder with no `manifest.json`, a `.mcworld`, a

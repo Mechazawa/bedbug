@@ -23,13 +23,16 @@
 ## Installing by dropping files
 
 Drag `.mcaddon` or `.mcpack` files, or pack folders, onto the game window while it shows the title
-screen, the world list or an **Add-Ons** screen. Bedbug reads them and lists each add-on with its
-packs and what installing it does. Press **Install** to install, or **Cancel**.
+screen, the world list or an **Add-Ons** screen. Bedbug reads them and shows a card for each file:
+the add-on's icon, name, version and packs, and what installing it does. Green means it installs,
+yellow means it waits for a restart or has a warning, and red means it is not installed, with the
+reason. Press **Install** to install, or **Cancel**.
 
 - A new add-on is copied into `addons/`, converted and loaded at once, with no restart. A progress
   screen shows while it converts.
 - In a world, a new add-on loads when you leave the world. It is off in that world until you press
-  **Turn on in this world** after the install, and then plays from the next time the world opens.
+  **Turn on in this world** in its card after the install, and then plays from the next time the
+  world opens.
 - A world being created plays the new add-on. A saved world asks about it the next time it opens,
   as for any new add-on.
 - A newer version of an installed add-on, or a copy with other content and the same version,
@@ -68,7 +71,8 @@ when an add-on is installed, so a game with no add-ons leaves its worlds as they
 - Bedbug never adds an add-on to a saved world by itself, as in Bedrock. When you open a saved
   world that has not used an installed add-on before, or a world with no list, the world's add-on
   list opens first, with a note that the world has not used these add-ons before. The new add-ons
-  are off. Turn on the ones you want and press **Done**, and the world opens.
+  are off. Turn on the ones you want, or press **Turn All On**, then press **Done**, and the world
+  opens.
 - A dedicated server uses the list of the world `level-name` names. It sends an add-on that is off
   to joining players as inactive. Nobody can answer a question there, so a server world with no
   list plays every installed add-on, and an add-on installed after the list was made is off.
@@ -93,7 +97,8 @@ and a cured nitwit becomes jobless. When it is off, a cure works as in Java. The
 the world's `data/mcaddon-addons.json`, so a dedicated server reads it from its world.
 
 An add-on that adds a dimension shows a warning when it is off in a saved world: the world may not
-open without that dimension.
+open without that dimension. In Edit World, an add-on the world played that you turn off says that
+its blocks, mobs and items will be removed from the world the next time it opens.
 
 Turning an add-on off in a world deletes its content from that world, as Bedrock does. When the
 world opens, the add-on's blocks become air, its mobs are removed, and its items are removed from
@@ -119,7 +124,7 @@ Add-on packs are not listed in Java's Resource Packs and Data Packs screens. The
 - A setting nobody changed holds its `default`, brought inside the slider's range and step or the
   dropdown's options.
 
-Behaviour pack settings belong to the world:
+Behaviour pack settings belong to the world, under **For this world**:
 
 - They are saved in the world's `data/mcaddon-state.json`.
 - Only an operator, or the owner of a single player world, can change them. Others see them greyed
@@ -127,7 +132,7 @@ Behaviour pack settings belong to the world:
 - A change applies at once. `World.getPackSettings` and the server's `query.*_pack_setting*` read
   the new value, and the script receives `packSettingChange`.
 
-Resource pack settings belong to each player:
+Resource pack settings belong to each player, under **For you**:
 
 - They are saved in `config/mcaddon-pack-settings.json`.
 - The client's `query.get_pack_setting`, `query.is_pack_setting_enabled` and

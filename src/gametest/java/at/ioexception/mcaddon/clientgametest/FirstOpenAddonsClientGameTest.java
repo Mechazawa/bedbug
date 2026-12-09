@@ -1,5 +1,6 @@
 package at.ioexception.mcaddon.clientgametest;
 
+import at.ioexception.mcaddon.client.screen.AddonRow;
 import at.ioexception.mcaddon.client.screen.AddonsScreen;
 import at.ioexception.mcaddon.platform.Platform;
 import at.ioexception.mcaddon.registry.ActiveAddons;
@@ -18,17 +19,38 @@ import java.io.IOException;
 import java.io.UncheckedIOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.List;
 
 /**
  * A saved world with no add-on list shows the player its list before it opens, every installed
- * add-on off, as Bedrock never adds a pack to an existing world by itself. The player turns the test
- * add-on on with the pointer and presses Done, and the world opens playing it with the choice
- * written. Opened again, the world asks nothing.
+ * add-on off, as Bedrock never adds a pack to an existing world by itself, with the rows above Bedrock
+ * behaviour for vanilla. The player presses Turn All On with the pointer, which turns every add-on on
+ * and leaves Bedrock behaviour for vanilla off, and presses Done, and the world opens playing the test
+ * add-on with the choice written. Opened again, the world asks nothing.
  */
 public final class FirstOpenAddonsClientGameTest implements FabricClientGameTest {
     private static final String NAMESPACE = "tp";
     private static final String NOTE = "This world has not used these add-ons before.";
+    private static final String ALL_ON = "Turn All On";
     private static final int PATIENCE = 1200;
+
+    private static boolean rowsAboveVanilla() {
+        List<AbstractWidget> widgets = Platform.currentScreen().children().stream()
+            .filter(AbstractWidget.class::isInstance).map(AbstractWidget.class::cast).toList();
+        int lastRow = widgets.stream().filter(AddonRow.class::isInstance).mapToInt(AbstractWidget::getY).max()
+            .orElseThrow();
+        int vanilla = widgets.stream().filter(widget -> widget.getMessage().getString()
+            .startsWith("Bedrock behaviour for vanilla")).mapToInt(AbstractWidget::getY).findFirst().orElseThrow();
+        int allOn = allOnButton().getY();
+        return allOn < lastRow && lastRow < vanilla;
+    }
+
+    private static AbstractWidget allOnButton() {
+        return Platform.currentScreen().children().stream()
+            .filter(AbstractWidget.class::isInstance).map(AbstractWidget.class::cast)
+            .filter(widget -> widget.getMessage().getString().equals(ALL_ON))
+            .findFirst().orElseThrow(() -> new AssertionError("The list has no " + ALL_ON + " button."));
+    }
 
     @Override
     public void runTest(ClientGameTestContext context) {
@@ -58,7 +80,17 @@ public final class FirstOpenAddonsClientGameTest implements FabricClientGameTest
             "An add-on new to a saved world reads On before the player chose it.");
         Assert.that(ActiveAddons.active() == before, "A set was activated before the player chose.");
 
-        AddonRows.turn(context, NAMESPACE);
+        Assert.that(context.computeOnClient(client -> rowsAboveVanilla()),
+            "The add-on rows do not come before Bedrock behaviour for vanilla.");
+        AddonRows.clickInColumn(context, ALL_ON);
+        Assert.that(context.computeOnClient(client -> Platform.currentScreen().children().stream()
+                .filter(AddonRow.class::isInstance).map(AddonRow.class::cast)
+                .allMatch(row -> row.state().equals("On"))),
+            "Turn All On left an add-on off.");
+        Assert.that(!context.computeOnClient(client -> allOnButton().active),
+            "Turn All On can still be pressed with every add-on on.");
+        Assert.that(AddonRows.shows(context, "Bedrock behaviour for vanilla: Off"),
+            "Turn All On turned Bedrock behaviour for vanilla on.");
         AddonRows.click(context, "Done");
         context.waitFor(client -> client.level != null && client.getSingleplayerServer() != null, PATIENCE);
         Worlds.waitForClient(context, client -> client.player != null, PATIENCE,

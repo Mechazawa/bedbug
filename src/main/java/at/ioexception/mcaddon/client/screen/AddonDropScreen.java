@@ -1,7 +1,6 @@
 package at.ioexception.mcaddon.client.screen;
 
 import at.ioexception.mcaddon.client.AddonInstall;
-import at.ioexception.mcaddon.pack.BedrockPack;
 import at.ioexception.mcaddon.pack.PackRole;
 import at.ioexception.mcaddon.resource.DroppedAddon;
 import at.ioexception.mcaddon.state.WorldAddonList;
@@ -10,20 +9,24 @@ import net.minecraft.client.gui.screens.Screen;
 import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
 
+import java.util.ArrayList;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
 import java.util.UUID;
+import java.util.stream.Collectors;
 
 /**
- * What a drop of add-on files does, before and after: each add-on with its packs and what installing
- * it does, and Install and Cancel; then what became of each, with a switch that turns a new add-on on
- * in the single player world that is open.
+ * What a drop of add-on files does, before and after: a card per file with the add-on's icon, name,
+ * version and packs and what installing it does, in green, yellow for a wait and red for a refusal,
+ * with Install and Cancel; then what became of each, with a switch in the card of a new add-on that
+ * turns it on in the single player world that is open.
  */
 public final class AddonDropScreen extends ColumnScreen {
     private final List<DroppedAddon> dropped;
     private final AddonInstall.Outcome outcome;
     private final Set<UUID> turnedOn = new HashSet<>();
+    private final PackIcons icons = new PackIcons();
 
     private AddonDropScreen(Screen parent, List<DroppedAddon> dropped, AddonInstall.Outcome outcome) {
         super(Component.translatable("mcaddon.drop.title"), parent);
@@ -48,49 +51,53 @@ public final class AddonDropScreen extends ColumnScreen {
             text(Component.translatable("mcaddon.drop.confirm").getString());
             gap();
             dropped.forEach(addon -> {
-                describe(addon);
-                text(addon.message().getString());
-                addon.warnings().forEach(warning -> text(warning.getString()));
-                gap();
+                List<Card.Line> lines = described(addon);
+                lines.add(new Card.Line(addon.message(), addon.verdict().colour()));
+                addon.warnings().forEach(warning -> lines.add(new Card.Line(warning, Card.YELLOW)));
+                card(icons.of(addon.icon()), lines, addon.verdict() == DroppedAddon.Verdict.REFUSED, List.of());
             });
             return;
         }
         outcome.results().forEach(result -> {
-            describe(result.addon());
-            text(result.outcome().getString());
-            if (outcome.world() != null && result.playable()) turnOnButton(result.addon().uuid());
-            gap();
+            List<Card.Line> lines = described(result.addon());
+            lines.add(new Card.Line(result.outcome(), result.became().colour()));
+            boolean turnsOn = outcome.world() != null && result.playable();
+            card(icons.of(result.addon().icon()), lines, result.became() == DroppedAddon.Verdict.REFUSED,
+                turnsOn ? List.of(turnOnButton(result.addon().uuid())) : List.of());
         });
         if (outcome.results().stream().anyMatch(result -> result.playable()
-            || result.addon().verdict() == DroppedAddon.Verdict.AFTER_RESTART)) {
-            text(Component.translatable("mcaddon.drop.other_worlds").getString());
+            || result.became() == DroppedAddon.Verdict.AFTER_RESTART)) {
+            text(Component.translatable("mcaddon.drop.other_worlds").getString(), Card.GREY);
         }
     }
 
-    /** The add-on's name and version and each of its packs. */
-    private void describe(DroppedAddon addon) {
-        text(addon.title());
-        addon.packs().forEach(pack -> text(Component.translatable(pack.role() == PackRole.RESOURCE
-            ? "mcaddon.addons.pack.resources" : "mcaddon.addons.pack.behaviour", nameOf(pack)).getString()));
-    }
-
-    private static String nameOf(BedrockPack pack) {
-        return pack.displayName() + " " + pack.manifest().version();
+    /** The add-on's name and version, and a grey line naming its packs where it has any. */
+    private static List<Card.Line> described(DroppedAddon addon) {
+        List<Card.Line> lines = new ArrayList<>();
+        lines.add(new Card.Line(Component.literal(addon.title()), Card.WHITE));
+        if (!addon.packs().isEmpty()) {
+            String kinds = addon.packs().stream()
+                .map(pack -> Component.translatable(pack.role() == PackRole.RESOURCE
+                    ? "mcaddon.drop.pack.resource" : "mcaddon.drop.pack.behaviour").getString())
+                .collect(Collectors.joining(", "));
+            lines.add(new Card.Line(Component.translatable("mcaddon.drop.packs", kinds), Card.GREY));
+        }
+        return lines;
     }
 
     /** Writes the add-on on in the open world's list, which it plays from the next time the world opens. */
-    private void turnOnButton(UUID uuid) {
+    private Button turnOnButton(UUID uuid) {
         boolean on = turnedOn.contains(uuid);
-        Button button = widget(Button.builder(Component.translatable(on ? "mcaddon.drop.turned_on"
+        Button button = Button.builder(Component.translatable(on ? "mcaddon.drop.turned_on"
                 : "mcaddon.drop.turn_on"), pressed -> {
                     WorldAddonList.read(outcome.world()).orElseGet(() -> new WorldAddonList(List.of()))
                         .with(uuid, true).write(outcome.world());
                     turnedOn.add(uuid);
                     rebuildWidgets();
                 })
-            .bounds(left(), 0, WIDTH, BUTTON_HEIGHT).build());
+            .build();
         button.active = !on;
-        nextRow();
+        return button;
     }
 
     @Override
@@ -107,5 +114,11 @@ public final class AddonDropScreen extends ColumnScreen {
     public void onClose() {
         if (outcome != null && parent instanceof AddonsScreen addons) addons.installed(outcome.playable());
         super.onClose();
+    }
+
+    @Override
+    public void removed() {
+        icons.release();
+        super.removed();
     }
 }
