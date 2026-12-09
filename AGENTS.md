@@ -2487,6 +2487,24 @@ Shadows and PBR with Iris (a closed room lit by five copper bulbs), the frame we
 the `f_stop` white point, so `reinhard` and `hable` map a daylight frame differently from `generic`,
 which gives it back.
 
+**A tone mapped grade lays Bedrock's local exposure over the scene light first.** Bedrock's PC
+deferred configuration sets `local_exposure` true, and its `ApplyLocalExposure` moves each pixel's log
+luminance to `average + 0.75 (base - average) + (L - base)`, `base` being its surroundings: the
+bilateral grid of the frame's log luminance mixed with a Gaussian blur of it, 0.6 to 0.4. Static
+analysis of the 1.26.65.1 client (`LOCAL-EXPOSURE.md` beside `FINDINGS-RE.md`) gives the numbers:
+`LocalExposureParams` (0.75, 1, 0.4), `LuminanceRangeParams` log2 -10 to 20, a grid of 32 slices
+over cells of 32 texels of the blur pyramid's second level, filtered per slice by a Gaussian of
+radius 6 cells and sigma 3, and a Gaussian of radius 12 and sigma 6 texels on the pyramid's fourth
+level. No pack sets any of them. Decided here: the pyramid's second and fourth levels are a quarter
+and a sixteenth of the frame, so a cell is 128 pixels and the blur is read at a sixteenth (the
+binary does not show the levels' sizes); the grid is built by gathering each cell's 32 by 32 samples
+rather than by Bedrock's atomic scatter, and kept in sixteen bits a value; the frame is not
+pre-exposed, so the pre-exposure Bedrock subtracts is nothing. `GradePass` draws `local_grid.glsl`,
+`local_filter.glsl` and `local_blur.glsl` after the average, and `colour_grade.glsl` applies it.
+`bedrock.grading.LocalExposure` is the same arithmetic in Java, which `AutoExposureClientGameTest`
+and `ColourGradingClientGameTest` read the surroundings of the middle pixel through. A dark cave
+under a bright shaft keeps a quarter of its stops below the average less.
+
 **A collection naming no operator takes the whole world collection's.** Bedrock tone maps every
 frame under Vibrant Visuals, and Mojang names an operator only in its `default_color_grading`; its
 thirteen biome collections name none. With no whole world collection, or one naming none, the grade
