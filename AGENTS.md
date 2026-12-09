@@ -341,6 +341,9 @@ These are the checks it runs, and what each one catches:
     `Sensors.INTERVAL_TICKS` block tries at most once in ten ticks, whatever interval the pack
     states. `minecraft:teleport` was there, so a teleport stated for every tick tried four times in
     two seconds and missed all four about one run in sixteen. It now runs every tick on its own timer.
+    `minecraft:environment_sensor` and `minecraft:entity_sensor` run every tick
+    (`Sensors.everyTick`), as the Bedrock client evaluates them (read from it), and an entity sensor
+    subsensor is skipped while its cooldown runs.
   - **An arrow aimed as Java's skeleton aims skims a pig four blocks off.** `performRangedAttack`
     lifts the aim a fifth of a block per block of distance, which at four blocks brings the arrow
     over a pig's back at the height of its top, so the spread decides each shot and about 60 in a
@@ -748,7 +751,10 @@ These are the checks it runs, and what each one catches:
   a damage sensor refusing the blow and raising an event about it. The mortal group's sensor
   refuses only a blow `has_damage` calls `fatal`, which the sensor answers from the damage on its
   way in against the health left, and `aDamageSensorKnowsAFatalBlow` deals a scratch and then a
-  killing blow. The box is the one that proves a
+  killing blow. Read from the Bedrock client, a blow is fatal when the health rounded up (nothing at
+  or below nothing) is no more than the damage cut to a whole number, so 3.9 against 3.5 health is
+  not (`aDamageSensorWeighsAFatalBlowInWholePoints`). A trigger with `deals_damage` false still runs
+  its `on_damage` event. The box is the one that proves a
   group moves the width and the height apart from each other, which no scale can do, and the laden
   group's components are otherwise unrelated so that each assertion names one of them alone.
 
@@ -948,11 +954,17 @@ These are the checks it runs, and what each one catches:
   `pre_animation` keeps `q.ground_speed`. `AnimationClientGameTest` teleports it a tenth of a block
   each tick, which is how a pack walks a model it draws over a vanilla mob, and reads a walk and two
   blocks a second back: the client is sent no velocity for an entity the server only teleports, so
-  the speed queries read how far the entity went in its last tick. Its `pre_animation` also keeps
-  `q.modified_distance_moved`, which grows across the same walk: Java counts `moveDist` only inside
-  `Entity.move`, which neither a teleported entity nor a client's copy of another entity runs, so
-  `EntityTravelMixin` counts every entity's step at `setOldPosAndRot`, the moment the level has it
-  remember where it stood before each tick, in `moveDist`'s own measure.
+  `q.ground_speed` is 20 times the length of the entity's last step, all three axes (read from the
+  Bedrock client). Its `pre_animation` also keeps `q.modified_distance_moved`, which grows across the
+  same walk. Read from the Bedrock client, both walk queries read one walk state per entity of
+  position, speed and the speed a tick ago, the shape of Java's `WalkAnimationState`:
+  `modified_distance_moved` is `walkAnimation.position(partial)` and `modified_move_speed` is
+  `min(1, walkAnimation.speed(partial))`, times 1.5 for a baby. Java moves that state from each
+  tick's step on a client (`calculateEntityAnimation`, teleports included), and `AddonEntity.aiStep`
+  moves it on the server too, where a behaviour pack's script asks. How Bedrock moves its walk state
+  each tick was not found, so Java's rule stands. `q.walk_distance` still reads
+  `EntityTravelMixin`'s count of every entity's step at `setOldPosAndRot`, in `moveDist`'s measure,
+  because Java counts `moveDist` only inside `Entity.move`.
 
   `tp:pedlar` is a trader with a trade table, a look at the trading player and a stroll it starts at
   every chance, and no `minecraft:behavior.trade_with_player`.
@@ -2197,11 +2209,10 @@ some 150 components that read none of them.
   measurement; the assertions are.
 
   ```bash
-  mkdir -p /tmp/molang && cp -r src/main/java/at/ioexception/mcaddon/bedrock/molang \
-    /tmp/molang/at/ioexception/mcaddon/bedrock/ 2>/dev/null
-  javac -d /tmp/molang/out $(find src/main/java/at/ioexception/mcaddon/bedrock/molang -name '*.java') \
+  gson=$(find ~/.gradle/caches -name 'gson-2*.jar' | head -1)   # the parser reads JSON expressions too
+  javac -cp "$gson" -d /tmp/molang/out $(find src/main/java/at/ioexception/mcaddon/bedrock/molang -name '*.java') \
     tools/molang/MolangCheck.java
-  java -cp /tmp/molang/out MolangCheck <expressions.txt>
+  java -cp "/tmp/molang/out:$gson" MolangCheck <expressions.txt>
   ```
 
 - **`tools/preview/render.py`** bakes a geometry with the same conversion the mod uses and paints a
@@ -2994,13 +3005,50 @@ nothing either. Those files are left out and listed with the answers through
 `GapReport.unloaded`. The probe scripts are in `scratchpad/edu-camera/run_dims.py`; the server
 binary is not committed.
 
+## Molang evaluation
+
+Read from the Bedrock client, which parses an expression into a tree, folds its constant parts as it
+loads and runs the rest:
+
+- **Every number is a 32-bit float.** `MolangValue` rounds every number it holds to float, so each
+  operator, function and query answer is rounded at each step, `0.1 + 0.2 == 0.3` is true and a
+  counter stops growing past 2^24. The arithmetic itself runs in doubles and is then rounded, which
+  for `+`, `-`, `*`, `/` and `sqrt` gives the float answer exactly.
+- **Constant parts are folded as the expression loads** (`MolangExpression.Constant`). A divisor
+  known then becomes a multiplication by its inverse, or by zero where it is under 1.1920929e-7, so
+  `x / 0` is 0. A divisor worked out as the expression runs divides as floats do: `1 / v.zero` is an
+  infinity and `0 / v.zero` is NaN, and both flow on. NaN is true in a condition.
+- **A variable that holds no value ends the evaluation.** Reading a `v.` or `t.` variable that was
+  never set stops the whole expression, which answers 0; what ran before the read keeps its
+  assignments and nothing after it runs. `MolangParser.reportMissingVariablesTo` hears the name, which
+  `McAddon` lists among the answers as Bedrock logs a content error. Inside the left side of `??` the
+  miss takes the right side instead. A read through `->` of a variable the other entity does not hold
+  or does not publish answers 0 and the evaluation goes on. A member missing from a variable that is
+  set still reads as zero, which the Bedrock client was not read for. A pack (the test pack included)
+  sets a counter in `scripts.initialize` or reads it through `??`.
+- **`loop(count, {body})`** evaluates its count once and runs while what is left of it is above
+  zero, so 2.5 runs three passes and a count of 0, below 0 or NaN none. The body has to be a brace
+  block, or the expression does not load. Nothing in the Bedrock client's loop caps the passes;
+  Mojang's documentation names 1024 and where that is enforced was not found, so `LOOP_LIMIT` is a
+  guard of 65536 passes rather than Bedrock's number.
+- **The math functions** (`MolangMath`) follow the client: `round` rounds half away from zero, `sign`
+  answers 1 for 0, -0 and NaN, `acos` and `asin` take an input within 1.0005 of one as one, `clamp`
+  answers `hi` when x is above it and else `max(x, lo)`, `random_integer` sorts its bounds and
+  `die_roll` and `die_roll_integer` floor theirs (the second sums whole draws). `lerp`, `lerprotate`,
+  `inverse_lerp` (no guard for equal ends), `hermite_blend` and every easing leave their progress
+  unclamped; the circ easings guard the square root of a negative. Where the expo and elastic easings
+  meet their ends was not read, so they keep Penner's ends.
+- **`==` and `!=`** compare two numbers as floats, two strings exactly and with case, and two entity
+  references by entity. A number against a string, and a struct or an array against anything, is
+  unequal.
+
 ## Molang structs
 
 A `MolangValue` is a number, a string or a struct of lowercase members, and it is never changed in
 place, so `v.a = v.b` copies the whole struct by sharing it. `v.x.t.x = 1` rebuilds `v.x` with the
 member set, making a struct of any step that held a number, which is how a pack declares one
-(`v.pose = 0; v.pose.t = 0; v.pose.t.x = 0;`). A missing member reads as zero and a struct read as a
-number is zero, as Mojang's Molang documentation says of errors. A query is asked by its own name and
+(`v.pose = 0; v.pose.t = 0; v.pose.t.x = 0;`). A missing member of a variable that is set reads as
+zero and a struct read as a number is zero, as Mojang's Molang documentation says of errors. A query is asked by its own name and
 answers a struct whole; the parser reads the member a pack names after the name or after the call
 off it, so `v.c = q.spellcolor; return v.c.r;` works.
 
@@ -3056,8 +3104,10 @@ is what Mojang's `v.pigpig->v.test.a.b.c = 1.23` examples need. A reference to a
 is false and `??` falls through on it. `for_each(t.x, array, {...})` binds each entity that is still
 there in turn. `break` and `continue` end the pass of the innermost `loop` or `for_each`; outside
 one they leave the expression malformed, which answers zero, as Bedrock's content error does. A
-loop answers zero itself. `q.combine_entities` keeps each entity once, in order of first mention, and
-`q.count` counts an array as its elements and anything else as one.
+loop answers zero itself. `q.combine_entities` keeps each entity once, ordered by identity as the
+Bedrock client sorts them (`Reference.identity`, Java's entity id, which like Bedrock's runtime id
+grows with each entity a level adds), so a pack cannot rely on the order. `q.count` counts an array as
+its elements and anything else as one.
 
 `bedrock.entity.EntityReference` is the reference to a Java entity, and the side reading it decides
 the scope. A client reads `Animators.rootOf`'s animator through `published()`, so only the variables
@@ -3068,19 +3118,19 @@ with no script of its own on that side gets `EntityReference.questions`, a scope
 queries and holds no variables. An attachable's `c.owning_entity` is a reference to the entity
 wearing it, so a wearer Java draws with a model of its own answers its queries through it as well.
 
-Which queries answer an entity, decided from the published material: Mojang's query list
-(`mojang-molang-queries.json`) types one query as an array of entities, `combine_entities`, and none
-as a single entity. `query.get_nearby_entities(distance, identifier)` is absent from that list and
-from the experimental list in `documentation/Molang.html`, which is empty, yet Mojang's own Molang
-documentation uses it in its `->` and `for_each` examples, so it is answered: the entities whose feet
-stand within the distance, itself included, of the type named where one is. `get_nearby_entities_except_self`
-is the same without the entity asking, a name found in no Mojang material today. Both are listed in
-`EntityQueries.EXPERIMENTAL`, which `components.py` reads as answered on purpose. `q.get_ride`,
-`q.target` and `context.player` appear in no Mojang material and are not answered. `context.other`
-is the item repairing another in an item's `repair_amount`, which `item.Repairable` answers.
-`BehaviourGameTests.anEntityReadsThePropertiesOfTheEntitiesNearItThroughAnArrow` has `tp:herald` add
-up `tp:settled` over two wisps through `->` inside `for_each` and count them through
-`combine_entities`; `MolangTest` runs Mojang's struct examples against stub entities.
+Which queries answer an entity: Mojang's query list (`mojang-molang-queries.json`) types one query
+as an array of entities, `combine_entities`, and none as a single entity. `query.get_nearby_entities`
+and `get_nearby_entities_except_self`, which Mojang's Molang documentation still writes in its `->`
+and `for_each` examples, are not in the Bedrock client (read from it: none of its 390 query names), so
+neither is answered. Bedrock fails to load an expression naming a query it does not know. Bedbug
+answers 0 for any query it lacks, because it cannot tell a query Bedrock lacks from one Bedbug has not
+implemented yet. `q.get_ride`, `q.target` and `context.player` appear in no Mojang material and are
+not answered. `context.other` is the item repairing another in an item's `repair_amount`, which
+`item.Repairable` answers.
+`BehaviourGameTests.anEntityReadsThePropertiesOfTheEntitiesNearItThroughAnArrow` puts two wisps and
+`tp:herald` itself into the herald's variables, since nothing in Bedrock hands a behaviour pack an
+entity, and the herald adds up `tp:settled` over the wisps through `->` inside `for_each` and counts
+them through `combine_entities`; `MolangTest` runs Mojang's struct examples against stub entities.
 
 ## Facts a filter and a query share
 
@@ -3094,7 +3144,10 @@ worldgen scatter's `has_biome_tag` asks too, and the moon is `Platform.moonPhase
 asks the property map. `EntityFactGameTests` reads each both ways. Mojang publishes one line per
 name, so these are decided here:
 
-- `is_moving` is a step of more than a thousandth of a block, in any direction, between the last
+- `is_moving`, `is_sitting` and `is_sleeping` read status flags the server sets and sends in the
+  Bedrock client (MOVING, SITTING and SLEEPING), so each query answers what the server last said.
+  The rule that sets the moving flag was not found in the client, so this one is decided here:
+  `is_moving` is a step of more than a thousandth of a block, in any direction, between the last
   two times the level had the entity remember where it stood (`Travelled.mcaddon$lastStep`). Inside
   a tick that is the tick before, and a teleported entity moves as a walking one does.
 - The filters `speed`, `horizontal_speed` and `vertical_speed` are that same last step, times twenty
@@ -4948,15 +5001,17 @@ script's claim and release reached it.
 
 ## Random look around
 
-`minecraft:behavior.random_look_around` is `entity/LookAroundGoal`, Java's `RandomLookAroundGoal`
-with the pack's fields. Mojang's two sources disagree on the defaults: the schema gives `look_time`
-20 to 40 and the angles -180 to 180, the doc module 2 to 4 seconds and -30 to 30. Both call
-`look_time` seconds. Decided here: `look_time` is in seconds, and a field left out takes the schema's
-numbers as Java holds them, so the defaults are Java's own goal: a chance of 0.02 a check, a look of
-1 to 2 seconds (Java's 20 to 39 ticks) and any bearing round the circle. The angles are measured from
-the body's facing as the look starts, positive to the right. The goal holds `move` and `look`, as
-Java's does. No vertical angle or `look_distance` is published: the look stays at eye height.
-`IdleGoalGameTests.aRandomLookKeepsToItsWindowForItsTime` reads `tp:idler_glancing` back.
+`minecraft:behavior.random_look_around` is `entity/LookAroundGoal`, read from the Bedrock client.
+Mojang's schema gives `look_time` 20 to 40 and the angles -180 to 180, its doc module 2 to 4 seconds
+and -30 to 30, and both call `look_time` seconds. The client takes the schema's defaults and reads
+`look_time` in ticks with no change of unit: the look lasts the low end plus a random whole number
+under the span, so 20 to 39 ticks with the defaults, and exactly the low end when the high end is not
+above it. The goal starts when a random number in 0 to 1 is below `probability` (0.02), the bearing
+is the body's facing as the look starts plus a share of the angle window, positive to the right, and
+the goal goes on while the time left is 0 or more. With the defaults that is Java's own goal. The goal
+holds `move` and `look`, as Java's does. The look stays at eye height.
+`IdleGoalGameTests.aRandomLookKeepsToItsWindowForItsTime` reads `tp:idler_glancing`, a look of 60
+ticks, back.
 
 ## Sleep, sit, mingle and avoid block goals
 
@@ -5676,6 +5731,17 @@ publishes nothing:
   the other names lose their underscores). `SleepGoal` and `WorkGoal` go
   to the claimed bed and job site first.
 
+## Panic
+
+`minecraft:behavior.panic` is `entity/PanickingGoal`, read from the Bedrock client. An empty
+`damage_sources` list is the client's own eighteen causes (`DEFAULT_CAUSES`). The goal starts when
+the entity was hurt in the last 40 ticks (Java forgets its last damage source after as long) and
+either a living attacker dealt the blow, which `ignore_mob_damage` refuses and the cause list is not
+asked about, or the blow's cause is listed. `force` skips that question. It goes on while the entity
+still counts as hurt or its path is not finished, picking a new spot each time it arrives.
+`GoalGameTests.aLivingAttackersBlowStartsAPanicWhateverItsCausesList` hits `tp:brute_jumpy`, which
+lists only falling, with a pig.
+
 ## Census reasons: goals
 
 `tp:rover` carries one group per field and `RoverGameTests` reads each back.
@@ -5709,7 +5775,9 @@ publishes nothing:
 - `minecraft:behavior.tempt` `tempt_sound` is made as the entity is tempted and every
   `sound_interval` seconds while it stays so. Mojang's documentation says ticks, but its strider
   states 2 to 5, a sound several times a second in ticks, where its cat's 0 to 100 reads as seconds
-  too. The schema gives every other sound interval in seconds, so seconds it is.
+  too. The Bedrock client reads seconds (read from it). Its `within_radius` of nothing or less is 16
+  blocks and an unset or negative `stop_distance` 1.5, as the client takes them
+  (`ComponentGameTests.temptationWithNoStatedReachReachesSixteenBlocks`).
 - `minecraft:behavior.follow_owner` `ignore_vibration` false holds the follower back for 600 ticks
   after it hears a note block play within 16 blocks (`AddonEntity.sinceNoteBlock`, fed from
   `ServerLevelGameEventMixin` by `GameEvent.NOTE_BLOCK_PLAY`). Mojang does not say what vibration

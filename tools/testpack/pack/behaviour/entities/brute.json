@@ -103,6 +103,14 @@
           "can_spread_on_fire": true
         }
       },
+      "tp:brute_jumpy": {
+        "minecraft:behavior.panic": {
+          "priority": 0,
+          "damage_sources": [
+            "fall"
+          ]
+        }
+      },
       "tp:brute_skittish": {
         "minecraft:behavior.panic": {
           "priority": 0,
@@ -1390,6 +1398,13 @@
       "tp:brute_felled": {
         "set_property": {
           "tp:felled": true
+        }
+      },
+      "tp:brute_jump": {
+        "add": {
+          "component_groups": [
+            "tp:brute_jumpy"
+          ]
         }
       },
       "tp:brute_skit": {

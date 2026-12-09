@@ -27,6 +27,12 @@ public record EntityReference(Entity entity) implements MolangValue.Reference {
         onClient = scopes;
     }
 
+    /** Java's entity id, which like Bedrock's runtime id grows with each entity a level adds. */
+    @Override
+    public long identity() {
+        return entity.getId();
+    }
+
     @Override
     public MolangEnvironment scope() {
         if (entity.isRemoved()) return null;

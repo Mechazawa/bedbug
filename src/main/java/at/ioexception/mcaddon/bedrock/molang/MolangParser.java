@@ -6,6 +6,7 @@ import com.google.gson.JsonPrimitive;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.function.Consumer;
 
 /**
  * Turns a Molang source string into an expression tree.
@@ -16,8 +17,19 @@ import java.util.Locale;
  * variables and the structs they hold, `this`, and statement lists ending in `return`.
  */
 public final class MolangParser {
-    /** Bedrock caps a loop's iterations too, so a pack cannot hang the game inside one expression. */
-    private static final int LOOP_LIMIT = 1024;
+    /**
+     * The most passes a loop runs. The Bedrock client applies no cap in its loop instructions, so this
+     * is a guard against a pack hanging the game inside one expression, set far past any count a
+     * pack writes.
+     */
+    private static final int LOOP_LIMIT = 65536;
+
+    /**
+     * A divisor known as the expression loads becomes a multiplication by its inverse, and by zero
+     * where it is smaller than this (read from the Bedrock client). A divisor worked out as the
+     * expression runs divides as floats do, so it may give an infinity or NaN that flows on.
+     */
+    private static final double SMALLEST_DIVISOR = 1.1920929e-7;
 
     /**
      * Thrown where the parser meets something it cannot read.
@@ -64,9 +76,27 @@ public final class MolangParser {
         }
     }
 
+    /**
+     * A `v.` or `t.` variable read while it holds no value, which ends the whole evaluation with
+     * zero (read from the Bedrock client). Statements before the read keep what they did, `??` takes
+     * its right side instead, and a read through `->` answers zero and goes on.
+     */
+    private static final class Missing extends RuntimeException {
+        private static final long serialVersionUID = 1L;
+
+        private final String name;
+
+        Missing(String name) {
+            super(null, null, false, false);
+            this.name = name;
+        }
+    }
+
+    /** Hears each variable an evaluation stopped at, which Bedrock logs as a content error. */
+    private static volatile Consumer<String> missingVariables = name -> { };
+
     private final String source;
     private int at;
-    private boolean returnsFromBlock;
 
     /** How many loops the parser is inside, which is where `break` and `continue` may stand. */
     private int loops;
@@ -74,6 +104,10 @@ public final class MolangParser {
     private MolangParser(String source) {
         this.source = source;
         this.at = 0;
+    }
+
+    public static void reportMissingVariablesTo(Consumer<String> listener) {
+        missingVariables = listener;
     }
 
     /** Parses a whole Molang value, which may be a plain expression or a list of statements. */
@@ -161,14 +195,15 @@ public final class MolangParser {
                 return result;
             };
         }
-        if (!returnsFromBlock) return whole;
-
         MolangExpression body = whole;
         return environment -> {
             try {
                 return body.evaluate(environment);
             } catch (Returned returned) {
                 return returned.value;
+            } catch (Missing missing) {
+                missingVariables.accept(missing.name);
+                return MolangValue.ZERO;
             }
         };
     }
@@ -186,7 +221,6 @@ public final class MolangParser {
             boolean returns = word("return");
             MolangExpression statement = parseExpression();
             if (returns) {
-                returnsFromBlock = true;
                 statements.add(environment -> {
                     throw new Returned(statement.evaluate(environment));
                 });
@@ -235,9 +269,16 @@ public final class MolangParser {
 
         at += 2;
         MolangExpression right = parseNullCoalesce();
-        return environment -> left instanceof MolangExpression.Maybe maybe && !maybe.isPresent(environment)
-            ? right.evaluate(environment)
-            : left.evaluate(environment);
+        return environment -> {
+            MolangValue value;
+            try {
+                value = left instanceof MolangExpression.Maybe maybe && !maybe.isPresent(environment)
+                    ? null : left.evaluate(environment);
+            } catch (Missing missing) {
+                value = null;
+            }
+            return value != null ? value : right.evaluate(environment);
+        };
     }
 
     private MolangExpression parseOr() {
@@ -312,11 +353,7 @@ public final class MolangParser {
 
             at += 1;
             MolangExpression right = parseMultiplicative();
-            MolangExpression current = left;
-            boolean add = operator == '+';
-            left = environment -> MolangValue.of(add
-                ? current.evaluate(environment).number() + right.evaluate(environment).number()
-                : current.evaluate(environment).number() - right.evaluate(environment).number());
+            left = operator == '+' ? arithmetic(left, right, Double::sum) : arithmetic(left, right, (a, b) -> a - b);
         }
     }
 
@@ -329,15 +366,31 @@ public final class MolangParser {
 
             at += 1;
             MolangExpression right = parseUnary();
-            MolangExpression current = left;
-            boolean multiply = operator == '*';
-            left = environment -> {
-                double a = current.evaluate(environment).number();
-                double b = right.evaluate(environment).number();
-                if (multiply) return MolangValue.of(a * b);
-                return MolangValue.of(b == 0 ? 0 : a / b);
-            };
+            if (operator == '*') {
+                left = arithmetic(left, right, (a, b) -> a * b);
+            } else if (right instanceof MolangExpression.Constant divisor) {
+                double b = divisor.value().number();
+                left = arithmetic(left, MolangExpression.constant(Math.abs(b) >= SMALLEST_DIVISOR ? 1 / b : 0),
+                    (a, factor) -> a * factor);
+            } else {
+                left = arithmetic(left, right, (a, b) -> a / b);
+            }
         }
+    }
+
+    /**
+     * Two numbers combined, folded into a constant where both are known as the expression loads.
+     *
+     * Bedrock folds the same way, which is what lets a division by a known divisor become a
+     * multiplication by its inverse.
+     */
+    private static MolangExpression arithmetic(MolangExpression left, MolangExpression right,
+        java.util.function.DoubleBinaryOperator operator) {
+        if (left instanceof MolangExpression.Constant a && right instanceof MolangExpression.Constant b) {
+            return MolangExpression.constant(operator.applyAsDouble(a.value().number(), b.value().number()));
+        }
+        return environment -> MolangValue.of(operator.applyAsDouble(
+            left.evaluate(environment).number(), right.evaluate(environment).number()));
     }
 
     private MolangExpression parseUnary() {
@@ -345,6 +398,9 @@ public final class MolangParser {
         if (peek() == '-') {
             at += 1;
             MolangExpression operand = parseUnary();
+            if (operand instanceof MolangExpression.Constant constant) {
+                return MolangExpression.constant(-constant.value().number());
+            }
             return environment -> MolangValue.of(-operand.evaluate(environment).number());
         }
         if (peek() == '!' && peekAt(1) != '=') {
@@ -406,8 +462,8 @@ public final class MolangParser {
         String head = readName().toLowerCase(Locale.ROOT);
 
         if (head.equals("this")) return MolangEnvironment::self;
-        if (head.equals("true")) return environment -> MolangValue.ONE;
-        if (head.equals("false")) return environment -> MolangValue.ZERO;
+        if (head.equals("true")) return MolangExpression.constant(1);
+        if (head.equals("false")) return MolangExpression.constant(0);
 
         if (head.equals("loop")) return parseLoop();
         if (head.equals("for_each")) return parseForEach();
@@ -473,7 +529,12 @@ public final class MolangParser {
         MolangExpression right = parsePrimary();
         return environment -> {
             MolangEnvironment scope = left.evaluate(environment).scope();
-            return scope == null ? MolangValue.ZERO : right.evaluate(scope);
+            if (scope == null) return MolangValue.ZERO;
+            try {
+                return right.evaluate(scope);
+            } catch (Missing missing) {
+                return MolangValue.ZERO;
+            }
         };
     }
 
@@ -497,20 +558,30 @@ public final class MolangParser {
     }
 
     /**
-     * `loop(count, {statements})` runs its block a fixed number of times.
-     *
-     * Bedrock caps the count so a pack cannot hang the game inside one expression, and so does this.
+     * `loop(count, {statements})` evaluates its count once and runs its block while what is left of
+     * the count is above zero, so 2.5 runs three passes and NaN none (read from the Bedrock client).
+     * The body has to be a brace block.
      */
     private MolangExpression parseLoop() {
+        skipSpace();
+        if (peek() != '(') throw new Malformed();
+        at += 1;
+        MolangExpression count = parseExpression();
+        skipSpace();
+        if (peek() != ',') throw new Malformed();
+        at += 1;
+        skipSpace();
+        if (peek() != '{') throw new Malformed();
         loops += 1;
-        List<MolangExpression> arguments = readArguments();
+        MolangExpression body = parseExpression();
         loops -= 1;
-        if (arguments.size() < 2) throw new Malformed();
+        skipSpace();
+        if (peek() != ')') throw new Malformed();
+        at += 1;
 
-        MolangExpression count = arguments.get(0);
-        MolangExpression body = arguments.get(1);
         return environment -> {
-            int times = Math.min((int) count.evaluate(environment).number(), LOOP_LIMIT);
+            double passes = Math.ceil(count.evaluate(environment).number());
+            int times = passes > 0 ? (int) Math.min(passes, LOOP_LIMIT) : 0;
             for (int i = 0; i < times; i++) {
                 if (!pass(body, environment)) break;
             }
@@ -576,6 +647,9 @@ public final class MolangParser {
     /** A `v.` or `t.` variable, and the path of members into the struct it holds. */
     private record Variable(boolean temporary, String name, List<String> members) {
         MolangValue read(MolangEnvironment environment) {
+            if (!(temporary ? environment.hasTemporary(name) : environment.hasVariable(name))) {
+                throw new Missing((temporary ? "t." : "v.") + name);
+            }
             return (temporary ? environment.temporary(name) : environment.variable(name)).member(members);
         }
 

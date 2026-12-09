@@ -22,7 +22,14 @@ public interface MolangExpression {
     }
 
     static MolangExpression constant(double value) {
-        MolangValue result = MolangValue.of(value);
-        return environment -> result;
+        return new Constant(MolangValue.of(value));
+    }
+
+    /** An expression whose answer is known as it loads, which Bedrock folds there. */
+    record Constant(MolangValue value) implements MolangExpression {
+        @Override
+        public MolangValue evaluate(MolangEnvironment environment) {
+            return value;
+        }
     }
 }
