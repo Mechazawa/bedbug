@@ -73,8 +73,9 @@ public final class ReflectionsClientGameTest implements FabricClientGameTest {
             int ceilingTraced = shaders.pixelAt(below);
 
             world.getServer().runCommand(wall + "minecraft:red_concrete");
-            world.getServer().runCommand("fill -6 " + (floor + 1) + " 2 -6 " + (floor + 5) + " 12 minecraft:green_concrete");
-            world.getServer().runCommand("fill 6 " + (floor + 1) + " 2 6 " + (floor + 5) + " 12 minecraft:blue_concrete");
+            String side = " " + (floor + 1) + " 2 ";
+            world.getServer().runCommand("fill -6" + side + "-6 " + (floor + 5) + " 12 minecraft:green_concrete");
+            world.getServer().runCommand("fill 6" + side + "6 " + (floor + 5) + " 12 minecraft:blue_concrete");
             context.waitTicks(10);
             Stage.lookAt(context, mirror);
             Map<Reflections, Integer> flickering = new EnumMap<>(Reflections.class);
@@ -107,10 +108,11 @@ public final class ReflectionsClientGameTest implements FabricClientGameTest {
             Assert.that(traced >= TRACED, () -> "under Ray traced the mirror is " + Integer.toHexString(ceilingTraced
                 & 0xFFFFFF) + " against " + Integer.toHexString(ceilingMissed & 0xFFFFFF) + " under Screen space,"
                 + " though it reflects a red ceiling out of view.");
-            int limit = context.computeOnClient(client -> client.getWindow().getWidth() * client.getWindow().getHeight())
-                / STILL;
-            flickering.forEach((mode, changed) -> Assert.that(changed <= limit, () -> "under " + mode.getSerializedName()
-                + " " + changed + " pixels of a still room with a mirror floor change between frames."));
+            int limit = context.computeOnClient(
+                client -> client.getWindow().getWidth() * client.getWindow().getHeight()) / STILL;
+            flickering.forEach((mode, changed) -> Assert.that(changed <= limit, () -> "under "
+                + mode.getSerializedName() + " " + changed + " pixels of a still room with a mirror floor change"
+                + " between frames."));
         }
     }
 
