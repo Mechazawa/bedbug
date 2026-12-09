@@ -5776,7 +5776,9 @@ lists only falling, with a pig.
 - `minecraft:behavior.tempt` `tempt_sound` is made as the entity is tempted and every
   `sound_interval` seconds while it stays so. Mojang's documentation says ticks, but its strider
   states 2 to 5, a sound several times a second in ticks, where its cat's 0 to 100 reads as seconds
-  too. The schema gives every other sound interval in seconds, so seconds it is.
+  too. The Bedrock client reads seconds (read from it). Its `within_radius` of nothing or less is 16
+  blocks and an unset or negative `stop_distance` 1.5, as the client takes them
+  (`ComponentGameTests.temptationWithNoStatedReachReachesSixteenBlocks`).
 - `minecraft:behavior.follow_owner` `ignore_vibration` false holds the follower back for 600 ticks
   after it hears a note block play within 16 blocks (`AddonEntity.sinceNoteBlock`, fed from
   `ServerLevelGameEventMixin` by `GameEvent.NOTE_BLOCK_PLAY`). Mojang does not say what vibration

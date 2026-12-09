@@ -30,8 +30,8 @@ final class TemptedGoal extends Goal {
     /** How long a startled or disappointed entity waits before it can be tempted again, Java's five seconds. */
     private static final int CALM_DOWN_TICKS = 100;
 
-    /** Java's reach for a tempt goal, which a pack stating no `within_radius` gets. */
-    private static final double JAVA_REACH = 10;
+    /** The reach a `within_radius` of nothing or less gets in the Bedrock client. */
+    private static final double DEFAULT_REACH = 16;
 
     private final AddonEntity mob;
     private final double speed;
@@ -66,9 +66,10 @@ final class TemptedGoal extends Goal {
         this.items = items;
         this.speed = Json.number(goal, "speed_multiplier", 1);
         double stated = Json.number(goal, "within_radius", 0);
-        this.reach = stated > 0 ? stated : JAVA_REACH;
+        this.reach = stated > 0 ? stated : DEFAULT_REACH;
         this.vertical = Goals.flag(goal, "can_tempt_vertically", false);
-        this.stopDistance = Json.number(goal, "stop_distance", 1.5);
+        double stop = Json.number(goal, "stop_distance", 1.5);
+        this.stopDistance = stop < 0 ? 1.5 : stop;
         this.scares = Goals.flag(goal, "can_get_scared", false);
         this.whileRidden = Goals.flag(goal, "can_tempt_while_ridden", false);
         this.startEvent = Goals.event(goal, "on_tempt_start");
