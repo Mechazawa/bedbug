@@ -1725,9 +1725,9 @@ public final class GoalGameTests {
         }
 
         helper.runAfterDelay(1, () -> {
-            helper.assertTrue(brute.inventory() != null && brute.inventory().getContainerSize() == HAULED,
+            helper.assertTrue(brute.stock().slots() != null && brute.stock().slots().getContainerSize() == HAULED,
                 BRUTE + " has a strength of two at most and carries "
-                    + (brute.inventory() == null ? 0 : brute.inventory().getContainerSize()) + " slots.");
+                    + (brute.stock().slots() == null ? 0 : brute.stock().slots().getContainerSize()) + " slots.");
             helper.succeed();
         });
     }
@@ -2333,16 +2333,16 @@ public final class GoalGameTests {
         EntityEvents.trigger(brute, "tp:brute_make_frugal", null, ServerHooks.state());
         net.minecraft.world.entity.item.ItemEntity stones = dropped(helper, net.minecraft.world.item.Items.STONE, 5);
         net.minecraft.world.entity.item.ItemEntity apples = dropped(helper, net.minecraft.world.item.Items.APPLE, 3);
-        brute.pickUp(stones);
-        brute.pickUp(apples);
-        brute.pickUp(stones);
+        brute.stock().pickUp(stones);
+        brute.stock().pickUp(apples);
+        brute.stock().pickUp(stones);
 
-        helper.assertTrue(brute.inventory().countItem(net.minecraft.world.item.Items.STONE) == 2,
+        helper.assertTrue(brute.stock().slots().countItem(net.minecraft.world.item.Items.STONE) == 2,
             BRUTE + " holds two of anything unlisted and holds "
-                + brute.inventory().countItem(net.minecraft.world.item.Items.STONE) + " stone.");
-        helper.assertTrue(brute.inventory().countItem(net.minecraft.world.item.Items.APPLE) == 1,
+                + brute.stock().slots().countItem(net.minecraft.world.item.Items.STONE) + " stone.");
+        helper.assertTrue(brute.stock().slots().countItem(net.minecraft.world.item.Items.APPLE) == 1,
             BRUTE + " holds one apple and holds "
-                + brute.inventory().countItem(net.minecraft.world.item.Items.APPLE) + ".");
+                + brute.stock().slots().countItem(net.minecraft.world.item.Items.APPLE) + ".");
         helper.assertTrue(stones.getItem().getCount() == 3, BRUTE + " left " + stones.getItem().getCount()
             + " of the five stones on the ground.");
         helper.succeed();

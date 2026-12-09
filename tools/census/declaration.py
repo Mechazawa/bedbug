@@ -58,10 +58,10 @@ MEMBER = re.compile(r"^\s+(?:@\w+\s+)*(?:(?:public|private|protected|static|fina
 ALLOWED = {
     ("entity/AddonEntity.java", "components"):
         "makes the live set itself, from the type's definition",
-    ("entity/AddonEntity.java", "attributes"):
+    ("entity/StatedAttributes.java", "forType"):
         "the type's attributes, fixed at registration before any group can be on; a group's own "
-        "value is set on the entity by refreshStatedAttributes",
-    ("entity/AddonEntity.java", "refreshStatedAttributes"):
+        "value is set on the entity by StatedAttributes.refresh",
+    ("entity/StatedAttributes.java", "refresh"):
         "tells a body a group brought from the top level's, which is how a group bringing "
         "minecraft:health sets the health as well as the ceiling",
     ("entity/AddonEntity.java", "pathing"):

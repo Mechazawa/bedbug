@@ -340,7 +340,7 @@ public final class EntityEvents {
             if (ServerEntityDefinition.flag(values, "keep_owner", false)) becomes.keepOwnerOf(was);
         }
         if (before instanceof AddonEntity was && ServerEntityDefinition.flag(values, "drop_inventory", false)) {
-            was.dropInventory();
+            was.stock().dropAll();
         }
 
         boolean kept = ServerEntityDefinition.flag(values, "preserve_equipment", false);

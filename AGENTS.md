@@ -795,7 +795,7 @@ These are the checks it runs, and what each one catches:
   the empty structure's barrier floor. `tp:brute_hopping` jumps around its target the way a breeze does. `vaulting` leaps by `target_dist` and from the air, `soothing` hands out an ambient
   effect on a cooldown, `ramming` runs up to a far target, `lunging` rests between aquatic charges and
   `hauling` holds a strength over its `max`. `trampling` stomps and `winding` lands a delayed blow. `touchy` turns on what pushes it, `prickly` hurts without naming itself and `gunning` fires from
-  and at its anchors within its view. `choosy` picks its arrow from its shooter's `projectiles`. `mirrored` turns a reflected snowball by its Molang angle. `flitting` teleports every tick in a box eight blocks high, and `aRandomTeleportLandsOnTheGround` asks that every jump ends on the ground and outside any block, the check `LivingEntity.randomTeleport` makes. `skimming` jumps in a box one block high from a floor one block thick, and `aRandomTeleportNeverFallsThroughTheFloorItStandsOn` asks that it stays on that floor: Java's search for ground starts under the block the target lies in, so `AddonEntity.jumpTo` lands a target inside a block that stops movement on top of it. Mojang publishes nothing on where the drop starts, so that is decided here. Four more brute groups each blow up one
+  and at its anchors within its view. `choosy` picks its arrow from its shooter's `projectiles`. `mirrored` turns a reflected snowball by its Molang angle. `flitting` teleports every tick in a box eight blocks high, and `aRandomTeleportLandsOnTheGround` asks that every jump ends on the ground and outside any block, the check `LivingEntity.randomTeleport` makes. `skimming` jumps in a box one block high from a floor one block thick, and `aRandomTeleportNeverFallsThroughTheFloorItStandsOn` asks that it stays on that floor: Java's search for ground starts under the block the target lies in, so `Teleporting.jumpTo` lands a target inside a block that stops movement on top of it. Mojang publishes nothing on where the drop starts, so that is decided here. Four more brute groups each blow up one
   way (`submerged`, `gentle`, `switching`, `launching`), read back in `GoalGameTests.aBlast*`. The brute's `tp:brute_roaring` group roars,
   pushing pigs tagged `tp_pushable` and hurting those tagged `tp_hurtable`.
   `tp:brute_milky` drinks milk only while it burns, which `anEntityDrinksThePotionItsConditionsName`
@@ -4092,7 +4092,7 @@ publishes nothing on, decided here:
 - `move_to_random_block` picks a block evenly in a disc of `block_distance` at the entity's height and
   walks a 10 block leg at a time towards one further off. `move_to_village` walks to a bed, bell or job
   site picked evenly among those within 32 blocks of the nearest.
-- `go_home` walks to `AddonEntity.homePosition`, which `minecraft:home` saves as the `home_position`
+- `go_home` walks to `Home.position`, which `minecraft:home` saves as the `home_position`
   value where the entity stands as the component arrives. It starts at one in `interval` per goal
   check, plans again within `calculate_new_path_radius` of a path that falls short and raises
   `on_failed` when the new path ends where the last did. A trigger aimed at the block is reported.
@@ -4346,7 +4346,7 @@ a player is sent.
 
 ## Script and entity details worth knowing
 
-- A script reads an add-on entity's components from the live set, the top level and the groups that are on, as Bedrock does: `EntityMembers.packComponent` answers `EntityComponents.live` and `packComponents` answers `EntityComponents.names`, so `EntityInventoryComponent.containerType` and every `DeclaredComponent` field follow a group. `Containers.ofEntity` hands a script the entity's own slots (`AddonEntity.inventory`), siphoned or not. `ScriptGameTests.aScriptReadsAComponentAGroupBrought` holds it.
+- A script reads an add-on entity's components from the live set, the top level and the groups that are on, as Bedrock does: `EntityMembers.packComponent` answers `EntityComponents.live` and `packComponents` answers `EntityComponents.names`, so `EntityInventoryComponent.containerType` and every `DeclaredComponent` field follow a group. `Containers.ofEntity` hands a script the entity's own slots (`Stock.slots`), siphoned or not. `ScriptGameTests.aScriptReadsAComponentAGroupBrought` holds it.
 - `minecraft:out_of_control` is one of the markers, so every path that changes the live set (an event, a chunk load, a bucket) publishes it through `publishMarkers`. `BehaviourGameTests.anEntityLetOutOfABucketIsStillOutOfControl` holds it.
 
 - `minecraft:entity_spawned` runs once per entity: `AddonState.firstAnnouncement` records it, and `ServerHooks.announce` raises it from the load event.
@@ -5024,7 +5024,7 @@ modifier or an effect lifts the value. The three `BehaviourGameTests.a*CeilingHo
 
 `minecraft:health`, `minecraft:movement`, `minecraft:follow_range`, `minecraft:knockback_resistance`,
 `minecraft:luck`, `minecraft:flying_speed` and `minecraft:horse.jump_strength` set their attribute's
-base value from the live component, in `AddonEntity.refreshStatedAttributes`. Mojang writes
+base value from the live component, in `StatedAttributes.refresh`. Mojang writes
 `minecraft:health` into 15 groups, `minecraft:movement` into 38 and `minecraft:knockback_resistance`
 into 17 (a baby's speed, a tamed wolf's health). `minecraft:attack` and the three medium speeds are
 read live elsewhere. Mojang publishes nothing on what a group leaving does, so this is decided here:
@@ -5190,7 +5190,7 @@ publishes nothing:
   walk goes to where the target stood as it began and ends there.
 - `minecraft:home` `home_block_list`: Mojang documents that the home restriction is removed once no
   listed block stands at the home position. Here the home restricts the entity only while a listed
-  block stands at `homePosition()`, the block the entity's feet were in as the component arrived,
+  block stands at `Home.position()`, the block the entity's feet were in as the component arrived,
   asked as the component arrives and on every sensor pass, so a broken block lets go within ten
   ticks and one put back holds the entity again. An entity spawned in the open has no listed block
   at its home and is not held, which is what a bee summoned away from a hive is.
@@ -5241,9 +5241,9 @@ Java decides this on both sides by the vehicle's class (`HasCustomInventoryScree
 `InventoryScreen`, and `ServerGamePacketListenerImpl.handlePlayerCommand` opens the vehicle's screen.
 Mojang states the horse inventory inside the tamed group (`horse_tamed`, `donkey_tamed`,
 `llama_tamed`, `camel_adult`), so a class chosen at registration would answer for an untamed mount
-too. `RiderInventoryKeyMixin` answers the client's question with `AddonEntity.opensToRider`, read off
+too. `RiderInventoryKeyMixin` answers the client's question with `Stock.opensToRider`, read off
 the groups the server mirrors to it, and `RiderInventoryMixin` opens the slots on the server through
-`openedByRider`. Mojang's docs and the Bedrock wiki say only that `horse` is a container type; the
+`openToRider`. Mojang's docs and the Bedrock wiki say only that `horse` is a container type; the
 Minecraft Wiki's horse page says a player opens a horse's inventory by riding it and pressing the
 inventory key, or by crouching and using it. Nothing published says what the key does on a mount
 with no horse inventory, so it opens the player's own, which is what Java does on any vehicle that

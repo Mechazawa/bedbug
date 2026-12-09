@@ -33,7 +33,7 @@ public final class PackerGameTests {
             return;
         }
 
-        packer.inventory().setItem(0, new ItemStack(Items.APPLE));
+        packer.stock().slots().setItem(0, new ItemStack(Items.APPLE));
         HagglerGameTests.Customer customer = HagglerGameTests.Customer.join(helper);
         packer.mobInteract(customer.player(), InteractionHand.MAIN_HAND);
         AbstractContainerMenu menu = customer.player().containerMenu;
@@ -59,8 +59,8 @@ public final class PackerGameTests {
             return;
         }
 
-        helper.assertTrue(packer.inventory().getContainerSize() == SADDLEBAG_SLOTS,
-            PACKER + " has a strength of two and " + packer.inventory().getContainerSize() + " slots.");
+        helper.assertTrue(packer.stock().slots().getContainerSize() == SADDLEBAG_SLOTS,
+            PACKER + " has a strength of two and " + packer.stock().slots().getContainerSize() + " slots.");
         HagglerGameTests.Customer customer = HagglerGameTests.Customer.join(helper);
         packer.mobInteract(customer.player(), InteractionHand.MAIN_HAND);
         boolean openedStanding = customer.player().containerMenu instanceof ChestMenu;
@@ -91,13 +91,13 @@ public final class PackerGameTests {
             return;
         }
 
-        siphoned.inventory().setItem(0, new ItemStack(Items.APPLE));
-        sealed.inventory().setItem(0, new ItemStack(Items.APPLE));
+        siphoned.stock().slots().setItem(0, new ItemStack(Items.APPLE));
+        sealed.stock().slots().setItem(0, new ItemStack(Items.APPLE));
         helper.startSequence()
             .thenWaitUntil(() -> helper.assertTrue(
                 helper.getBlockEntity(STAND, HopperBlockEntity.class).countItem(Items.APPLE) == 1,
                 "The hopper under the siphoned " + PACKER + " took nothing."))
-            .thenExecute(() -> helper.assertTrue(sealed.inventory().countItem(Items.APPLE) == 1,
+            .thenExecute(() -> helper.assertTrue(sealed.stock().slots().countItem(Items.APPLE) == 1,
                 "A hopper took the apple of a " + PACKER + " that is not siphoned."))
             .thenSucceed();
     }
@@ -111,7 +111,7 @@ public final class PackerGameTests {
             return;
         }
 
-        packer.inventory().setItem(0, new ItemStack(Items.APPLE, 3));
+        packer.stock().slots().setItem(0, new ItemStack(Items.APPLE, 3));
         packer.sensors().spend("tp:test_trigger");
         packer.saveTrading();
 
@@ -119,8 +119,8 @@ public final class PackerGameTests {
         copy.setUUID(packer.getUUID());
         copy.restoreGroups();
 
-        helper.assertTrue(copy.inventory() != null && copy.inventory().getItem(0).is(Items.APPLE)
-            && copy.inventory().getItem(0).getCount() == 3, PACKER + " read back lost its inventory.");
+        helper.assertTrue(copy.stock().slots() != null && copy.stock().slots().getItem(0).is(Items.APPLE)
+            && copy.stock().slots().getItem(0).getCount() == 3, PACKER + " read back lost its inventory.");
         helper.assertFalse(copy.sensors().spend("tp:test_trigger"),
             PACKER + " read back forgot a spent single use trigger.");
         helper.succeed();

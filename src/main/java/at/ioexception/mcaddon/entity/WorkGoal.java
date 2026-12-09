@@ -201,7 +201,7 @@ public final class WorkGoal extends Goal {
     }
 
     private void fillFromInventory(ServerLevel level, BlockState state) {
-        Container inventory = mob.inventory();
+        Container inventory = mob.stock().slots();
         if (inventory == null) return;
 
         int budget = itemsPerUse;

@@ -38,12 +38,12 @@ public final class BreedGoal extends Goal {
 
     @Override
     public boolean canUse() {
-        if (!mob.inTheMood()) return false;
+        if (!mob.breeding().inTheMood()) return false;
 
         mate = mob.level().getEntitiesOfClass(AddonEntity.class,
                 mob.getBoundingBox().inflate(SEARCH_RANGE)).stream()
-            .filter(other -> other != mob && other.inTheMood()
-                && (other.getType() == mob.getType() || mob.breedsWith(other)))
+            .filter(other -> other != mob && other.breeding().inTheMood()
+                && (other.getType() == mob.getType() || mob.breeding().pairsWith(other)))
             .min(Comparator.comparingDouble(mob::distanceToSqr))
             .orElse(null);
         return mate != null;
@@ -51,7 +51,7 @@ public final class BreedGoal extends Goal {
 
     @Override
     public boolean canContinueToUse() {
-        return mate != null && mate.isAlive() && mob.inTheMood() && mate.inTheMood();
+        return mate != null && mate.isAlive() && mob.breeding().inTheMood() && mate.breeding().inTheMood();
     }
 
     @Override
@@ -75,13 +75,13 @@ public final class BreedGoal extends Goal {
     private void bear() {
         if (!(mob.level() instanceof ServerLevel level)) return;
 
-        mate.restAfterBreeding();
-        if (!mob.conceive(mate)) {
+        mate.breeding().rest();
+        if (!mob.breeding().conceive(mate)) {
             mate = null;
             return;
         }
 
-        EntityType<?> born = mob.offspringType();
+        EntityType<?> born = mob.breeding().offspringType();
         Entity child = born == null ? null : Platform.createMob(born, level);
         if (child == null) return;
 

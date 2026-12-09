@@ -214,11 +214,11 @@ public final class ComponentGameTests {
         EntityEvents.trigger(ember, "tp:ember_make_fertile", null, ServerHooks.state());
         Player owner = holding(helper, ember, Items.WHEAT);
         ember.mobInteract(owner, InteractionHand.MAIN_HAND);
-        helper.assertFalse(ember.inTheMood(), EMBER + " belongs to nobody and was put in the mood.");
+        helper.assertFalse(ember.breeding().inTheMood(), EMBER + " belongs to nobody and was put in the mood.");
 
         ember.setOwner(owner);
         ember.mobInteract(owner, InteractionHand.MAIN_HAND);
-        helper.assertTrue(ember.inTheMood(), EMBER + " belongs to its feeder and stayed out of the mood.");
+        helper.assertTrue(ember.breeding().inTheMood(), EMBER + " belongs to its feeder and stayed out of the mood.");
         helper.succeed();
     }
 
@@ -238,18 +238,18 @@ public final class ComponentGameTests {
         EntityEvents.trigger(ember, "tp:ember_make_fertile", null, ServerHooks.state());
         Player owner = holding(helper, ember, Items.WHEAT);
         ember.setOwner(owner);
-        helper.assertTrue(ember.breedsWith(mate), EMBER + " names its own kind as a mate and refuses it.");
+        helper.assertTrue(ember.breeding().pairsWith(mate), EMBER + " names its own kind as a mate and refuses it.");
 
-        helper.assertFalse(ember.conceive(mate),
+        helper.assertFalse(ember.breeding().conceive(mate),
             EMBER + " becomes pregnant by its pack's word and a child was born anyway.");
         helper.assertTrue(Boolean.TRUE.equals(ember.value("tp:pregnant")),
             EMBER + " bred and never raised the event breeds_with names for its mate.");
 
         ember.mobInteract(owner, InteractionHand.MAIN_HAND);
-        helper.assertFalse(ember.inTheMood(), EMBER + " was put in the mood again the moment it bred.");
+        helper.assertFalse(ember.breeding().inTheMood(), EMBER + " was put in the mood again the moment it bred.");
         ember.tickCount += BREED_COOLDOWN + 1;
         ember.mobInteract(owner, InteractionHand.MAIN_HAND);
-        helper.assertTrue(ember.inTheMood(), EMBER + " rested its two seconds and still refuses food.");
+        helper.assertTrue(ember.breeding().inTheMood(), EMBER + " rested its two seconds and still refuses food.");
         helper.succeed();
     }
 
@@ -586,8 +586,8 @@ public final class ComponentGameTests {
 
         EntityEvents.trigger(hoarder, "tp:ember_hoard", null, ServerHooks.state());
         EntityEvents.trigger(hauler, "tp:ember_load", null, ServerHooks.state());
-        hoarder.inventory().setItem(0, new ItemStack(Items.DIAMOND));
-        hauler.inventory().setItem(0, new ItemStack(Items.EMERALD));
+        hoarder.stock().slots().setItem(0, new ItemStack(Items.DIAMOND));
+        hauler.stock().slots().setItem(0, new ItemStack(Items.EMERALD));
         Platform.kill(hoarder, helper.getLevel());
         Platform.kill(hauler, helper.getLevel());
 

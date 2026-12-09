@@ -23,7 +23,7 @@ public abstract class RiderInventoryKeyMixin {
     @Inject(method = "isServerControlledInventory", at = @At("HEAD"), cancellable = true)
     private void mcaddon$mountStock(CallbackInfoReturnable<Boolean> info) {
         if (minecraft.player != null && minecraft.player.getVehicle() instanceof AddonEntity mount
-            && mount.opensToRider()) {
+            && mount.stock().opensToRider()) {
             info.setReturnValue(true);
         }
     }

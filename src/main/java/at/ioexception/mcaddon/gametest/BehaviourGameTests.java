@@ -2926,7 +2926,7 @@ public final class BehaviourGameTests {
         ember.notifyTrade(first);
         ember.notifyTrade(first);
         ember.sensors().spend("tp:test_trigger");
-        ember.inventory().setItem(0, new ItemStack(net.minecraft.world.item.Items.GOLD_INGOT, 3));
+        ember.stock().slots().setItem(0, new ItemStack(net.minecraft.world.item.Items.GOLD_INGOT, 3));
         ember.saveTrading();
 
         AddonEntity copy = (AddonEntity) Platform.createMob(ember.getType(), helper.getLevel());
@@ -2939,7 +2939,7 @@ public final class BehaviourGameTests {
             "A trader read back lost its trade experience.");
         helper.assertTrue(!copy.sensors().spend("tp:test_trigger"),
             "A trader read back forgot a spent single use trigger.");
-        helper.assertTrue(copy.inventory().getItem(0).getCount() == 3, "A trader read back lost its inventory.");
+        helper.assertTrue(copy.stock().slots().getItem(0).getCount() == 3, "A trader read back lost its inventory.");
         helper.succeed();
     }
 

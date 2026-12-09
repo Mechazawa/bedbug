@@ -397,7 +397,7 @@ public final class KeeperGoalGameTests {
             return;
         }
 
-        keeper.inventory().setItem(0, new ItemStack(Items.WHEAT_SEEDS, SEEDS));
+        keeper.stock().slots().setItem(0, new ItemStack(Items.WHEAT_SEEDS, SEEDS));
         helper.startSequence()
             .thenWaitUntil(() -> helper.assertTrue(Boolean.TRUE.equals(keeper.value("tp:arrived")),
                 KEEPER + " never reached its station."))
@@ -445,7 +445,7 @@ public final class KeeperGoalGameTests {
             return;
         }
 
-        if (seeds > 0) keeper.inventory().setItem(0, new ItemStack(Items.WHEAT_SEEDS, seeds));
+        if (seeds > 0) keeper.stock().slots().setItem(0, new ItemStack(Items.WHEAT_SEEDS, seeds));
         helper.startSequence()
             .thenWaitUntil(() -> helper.assertTrue(Boolean.TRUE.equals(keeper.value("tp:arrived")),
                 KEEPER + " never reached its station."))
@@ -455,7 +455,7 @@ public final class KeeperGoalGameTests {
     }
 
     private static int seedsOf(AddonEntity keeper) {
-        return keeper.inventory().getItem(0).getCount();
+        return keeper.stock().slots().getItem(0).getCount();
     }
 
 

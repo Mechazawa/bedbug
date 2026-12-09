@@ -17,7 +17,6 @@ import at.ioexception.mcaddon.util.Json;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.PathfinderMob;
 import net.minecraft.world.entity.ai.attributes.Attribute;
-import net.minecraft.world.entity.ai.attributes.AttributeSupplier;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.ai.goal.MoveTowardsRestrictionGoal;
 import net.minecraft.world.entity.ai.goal.MoveTowardsTargetGoal;
@@ -71,6 +70,11 @@ public class AddonEntity extends PathfinderMob
     private final Trader trader = new Trader(this);
     private final Seats seats = new Seats(this);
     private final Sensors sensors = new Sensors(this);
+    private final Teleporting teleporting = new Teleporting(this);
+    private final Home home = new Home(this);
+    private final Stock stock = new Stock(this);
+    private final StatedAttributes statedAttributes = new StatedAttributes(this);
+    private final Breeding breeding = new Breeding(this);
     private Identifier lootTable;
     private Age age;
     private Anger anger;
@@ -80,7 +84,6 @@ public class AddonEntity extends PathfinderMob
     private Projectiles flight;
     private Pathing pathing;
     private net.minecraft.server.level.ServerBossEvent bossBar;
-    private net.minecraft.world.SimpleContainer carried;
 
     public AddonEntity(EntityType<? extends PathfinderMob> type, Level level) {
         super(type, level);
@@ -193,7 +196,7 @@ public class AddonEntity extends PathfinderMob
 
         components().replace(group -> Boolean.TRUE.equals(value(GROUP + group)));
         // The attributes were saved with the entity, inherited and rolled values included.
-        refreshStatedAttributes(false);
+        statedAttributes.refresh(false);
         settleGroups();
         restoreTrading();
     }
@@ -240,71 +243,11 @@ public class AddonEntity extends PathfinderMob
         admireUntilTick = tick;
     }
 
-    /**
-     * The attributes a pack's components describe, which Java fixes when the type is registered.
-     *
-     * Bedrock states these as components on the entity and Java as attributes on the type, so the
-     * top level's numbers are the type's. A group stating one sets it on the entity, in
-     * {@link #refreshStatedAttributes}.
-     */
-    public static AttributeSupplier.Builder attributes(ServerEntityDefinition definition) {
-        EntityComponents type = new EntityComponents(definition);
-        AttributeSupplier.Builder built = PathfinderMob.createMobAttributes()
-            .add(Attributes.MAX_HEALTH, definition.maxHealth())
-            .add(Attributes.MOVEMENT_SPEED, definition.movementSpeed())
-            .add(Attributes.FOLLOW_RANGE, type.number("minecraft:follow_range", "value", 16))
-            .add(Attributes.KNOCKBACK_RESISTANCE, type.number("minecraft:knockback_resistance", "value", 0))
-            .add(Attributes.ATTACK_DAMAGE, attackDamage(type))
-            .add(Attributes.FLYING_SPEED, type.number("minecraft:flying_speed", "value", 0.4))
-            .add(Attributes.LUCK, type.number("minecraft:luck", "value", 0))
-            .add(Attributes.JUMP_STRENGTH, type.number("minecraft:horse.jump_strength", "value", 0.42));
-
-        // 26 moved how far food tempts a mob out of the goal and onto the mob itself, and a goal
-        // reading an attribute the type never declared fails the tick it runs in.
-        //? if >=26 {
-        built = built.add(Attributes.TEMPT_RANGE, 10);
-        //?}
-        // From 1.21 how high a mob steps is an attribute; before that it is a field on the entity.
-        //? if >=1.21 {
-        built = built.add(Attributes.STEP_HEIGHT,
-            type.number("minecraft:variable_max_auto_step", "base_value", 0.6));
-        //?}
-        return built;
-    }
-
-    /** The components whose `max` is the most their attribute comes to, modifiers and effects included. */
-    private static final java.util.Map<Holder<Attribute>, String> CEILINGS =
-        java.util.Map.of(Attributes.MOVEMENT_SPEED, "minecraft:movement",
-            Attributes.FOLLOW_RANGE, "minecraft:follow_range",
-            Attributes.KNOCKBACK_RESISTANCE, "minecraft:knockback_resistance");
-
     @Override
     public double getAttributeValue(Holder<Attribute> attribute) {
         double value = super.getAttributeValue(attribute);
-        String component = CEILINGS.get(attribute);
-        return component == null ? value
-            : Math.min(value, components().number(component, "max", Double.POSITIVE_INFINITY));
-    }
-
-    /**
-     * How hard the entity hits, from either component Bedrock lets a pack say it with.
-     *
-     * `minecraft:attack` writes the damage as a number or as a low and high pair, and a Java
-     * attribute holds one number, so a range becomes its midpoint.
-     */
-    private static double attackDamage(EntityComponents carried) {
-        com.google.gson.JsonObject attack = carried.live("minecraft:attack");
-        return attack == null ? carried.number("minecraft:attack_damage", "value", 1) : attackDamage(attack);
-    }
-
-    /** The one number `minecraft:attack` names, whichever of the two shapes a pack wrote it in. */
-    private static double attackDamage(com.google.gson.JsonObject attack) {
-        com.google.gson.JsonElement damage = attack.get("damage");
-        if (damage != null && damage.isJsonArray() && damage.getAsJsonArray().size() >= 2) {
-            return (Json.number(damage.getAsJsonArray().get(0), 1)
-                + Json.number(damage.getAsJsonArray().get(1), 1)) / 2;
-        }
-        return Json.number(damage, 1);
+        // Java's constructors ask before this class's own fields are set.
+        return statedAttributes == null ? value : statedAttributes.capped(attribute, value);
     }
 
     /**
@@ -437,11 +380,7 @@ public class AddonEntity extends PathfinderMob
         refreshDimensions();
         refreshNavigation();
 
-        net.minecraft.world.entity.ai.attributes.AttributeInstance damage =
-            getAttribute(Attributes.ATTACK_DAMAGE);
-        if (damage != null) damage.setBaseValue(attackDamage(components()));
-
-        refreshStatedAttributes(true);
+        statedAttributes.refresh(true);
 
         // Java has no way back: a mob told to stay cannot be told to despawn again.
         if (components().live("minecraft:persistent") != null) setPersistenceRequired();
@@ -458,8 +397,8 @@ public class AddonEntity extends PathfinderMob
         refreshPhysics();
         refreshBuoyancy();
         refreshFuse();
-        refreshHome();
-        refreshContainer();
+        home.hold();
+        stock.resize();
         releaseLeadsAGroupTook();
         refreshAngerLevel();
         publishAnger();
@@ -492,51 +431,6 @@ public class AddonEntity extends PathfinderMob
 
     private com.google.gson.JsonObject heldLeashable;
     private com.google.gson.JsonObject heldLeashableTo;
-
-    /** A component that states an attribute, and the field holding the attribute's value. */
-    private record StatedAttribute(Holder<Attribute> attribute, String component, String field) { }
-
-    private static final java.util.List<StatedAttribute> STATED_ATTRIBUTES = java.util.List.of(
-        new StatedAttribute(Attributes.MAX_HEALTH, "minecraft:health", "max"),
-        new StatedAttribute(Attributes.MOVEMENT_SPEED, "minecraft:movement", "value"),
-        new StatedAttribute(Attributes.FOLLOW_RANGE, "minecraft:follow_range", "value"),
-        new StatedAttribute(Attributes.KNOCKBACK_RESISTANCE, "minecraft:knockback_resistance", "value"),
-        new StatedAttribute(Attributes.LUCK, "minecraft:luck", "value"),
-        new StatedAttribute(Attributes.FLYING_SPEED, "minecraft:flying_speed", "value"),
-        new StatedAttribute(Attributes.JUMP_STRENGTH, "minecraft:horse.jump_strength", "value"));
-
-    /** The component body each stated attribute was last set from. */
-    private final java.util.Map<String, com.google.gson.JsonObject> heldStated = new java.util.HashMap<>();
-
-    /**
-     * Sets each attribute whose component changed to what the live component states.
-     *
-     * Only a change sets it, so a value breeding inherited or a range rolled stays until a group
-     * brings or takes the component. With no live component the attribute takes the type's value,
-     * which is the top level's or the default where the top level states none. A group bringing
-     * `minecraft:health` sets the health to its `value`, as taming heals a wolf; any other change
-     * of the ceiling only keeps the health under it.
-     */
-    private void refreshStatedAttributes(boolean apply) {
-        AttributeSupplier type = null;
-        for (StatedAttribute stated : STATED_ATTRIBUTES) {
-            com.google.gson.JsonObject live = components().live(stated.component());
-            if (heldStated.containsKey(stated.component()) && heldStated.get(stated.component()) == live) continue;
-            heldStated.put(stated.component(), live);
-
-            net.minecraft.world.entity.ai.attributes.AttributeInstance instance = getAttribute(stated.attribute());
-            if (!apply || instance == null) continue;
-            if (type == null) type = attributes(definition).build();
-            double base = type.getBaseValue(stated.attribute());
-            double ceiling = Json.number(live, stated.field(), Json.number(live, "value", base));
-            instance.setBaseValue(stated.attribute() == Attributes.MAX_HEALTH ? Math.max(1, ceiling) : ceiling);
-
-            if (stated.attribute() != Attributes.MAX_HEALTH) continue;
-            boolean broughtByGroup = live != null && live != components().topLevel(stated.component());
-            setHealth(broughtByGroup ? (float) Math.min(Json.number(live, "value", ceiling), getMaxHealth())
-                : Math.min(getHealth(), getMaxHealth()));
-        }
-    }
 
     /** Past the distance at which Java snaps a lead on any supported version. */
     private static final double LEASH_REACH = 16;
@@ -657,62 +551,10 @@ public class AddonEntity extends PathfinderMob
     /** How far below empty Java lets a mob's air fall before drowning hurts it. */
     private static final int DROWNED_AT = -20;
 
-    /** Whether the entity stands in a level, which it does not while it is being built. */
-    private boolean placed;
-
     @Override
     public void setLevelCallback(net.minecraft.world.level.entity.EntityInLevelCallback callback) {
         super.setLevelCallback(callback);
-        placed = callback != net.minecraft.world.level.entity.EntityInLevelCallback.NULL;
-        if (placed && definition != null && !isClientSide()) refreshHome();
-    }
-
-    /**
-     * Where the entity is held, which `minecraft:home` and `minecraft:dweller` both state as a radius.
-     *
-     * Both say the entity belongs somewhere rather than wandering, and Bedrock brings either in with
-     * the group that gives the entity its place: a villager is a dweller of the village it took a job
-     * in. So the centre is wherever the entity stands as the group arrives, and it wanders again once
-     * the group has gone. A place it already has is left alone, because walking away from home is not
-     * the same as moving house.
-     */
-    private void refreshHome() {
-        // The entity is built before it is put anywhere, and a centre taken then is the world's origin.
-        if (!placed) return;
-
-        if (components().has("minecraft:home") && homePosition() == null) {
-            net.minecraft.core.BlockPos at = blockPosition();
-            setValue(HOME, new at.ioexception.mcaddon.state.PropertyVector(at.getX(), at.getY(), at.getZ()));
-        }
-
-        String component = components().has("minecraft:home") ? "minecraft:home"
-            : components().has("minecraft:dweller") ? "minecraft:dweller" : null;
-        // `restriction_type` is `none` unless the pack says otherwise, which keeps a home without
-        // holding the entity to it: Mojang writes an empty `minecraft:home` on entities whose events
-        // only need somewhere to remember.
-        if (component != null && component.equals("minecraft:home")
-            && ("none".equals(at.ioexception.mcaddon.util.Json.text(
-                components().live("minecraft:home"), "restriction_type", "none")) || !homeBlockStands())) {
-            component = null;
-        }
-        if (component == null) {
-            Platform.clearHome(this);
-            return;
-        }
-        if (Platform.hasHome(this)) return;
-
-        net.minecraft.core.BlockPos centre = component.equals("minecraft:home") ? homePosition() : blockPosition();
-        Platform.setHome(this, centre, Math.max(1, (int) components().number(component, "restriction_radius", 16)));
-    }
-
-    /**
-     * Whether a block `home_block_list` names stands at the home, which holds whenever the list is
-     * empty. The home restricts the entity only while one does.
-     */
-    private boolean homeBlockStands() {
-        java.util.Set<net.minecraft.world.level.block.Block> homes =
-            Goals.blocks(components().live("minecraft:home"), "home_block_list");
-        return homes.isEmpty() || homes.contains(level().getBlockState(homePosition()).getBlock());
+        home.place(callback != net.minecraft.world.level.entity.EntityInLevelCallback.NULL);
     }
 
     /**
@@ -733,52 +575,6 @@ public class AddonEntity extends PathfinderMob
             .map(bed -> bed.getY() + Json.number(sleep, "sleep_y_offset", 1)).orElse(at.y);
         return new net.minecraft.world.phys.AABB(at.x - half, bottom, at.z - half,
             at.x + half, bottom + Json.number(sleep, "sleep_collider_height", 1), at.z + half);
-    }
-
-    /** The value the home `minecraft:home` saves is kept under, which a chunk written out keeps. */
-    private static final String HOME = "home_position";
-
-    /**
-     * Where `minecraft:home` saved the entity's home: where it stood as the component arrived, which
-     * is where it was spawned when the component is there from the start. Null with no home saved.
-     */
-    public net.minecraft.core.BlockPos homePosition() {
-        return value(HOME) instanceof at.ioexception.mcaddon.state.PropertyVector at
-            ? net.minecraft.core.BlockPos.containing(at.x(), at.y(), at.z()) : null;
-    }
-
-    /**
-     * The container the entity carries, sized by whichever component asks for one at this moment.
-     *
-     * `minecraft:inventory` states the number of slots outright and `minecraft:strength` states how
-     * much the entity can carry, three slots per point in both editions. With both, the inventory's
-     * `additional_slots_per_strength` gives the slots per point, up to its `inventory_size`. Either arrives with the
-     * group that gives the entity something to carry things for, so the container is built again
-     * whenever the number of slots the pack asks for has moved. What was in it is carried across,
-     * because the items belong to the entity rather than to the group that asked for the room.
-     */
-    private void refreshContainer() {
-        int slots = 0;
-        int strength = (int) Math.min(components().number("minecraft:strength", "value", 1),
-            components().number("minecraft:strength", "max", 5));
-        int perStrength = (int) components().number("minecraft:inventory", "additional_slots_per_strength", 0);
-        if (components().has("minecraft:inventory")) {
-            slots = Math.max(1, (int) components().number("minecraft:inventory", "inventory_size", 5));
-            if (perStrength > 0 && components().has("minecraft:strength")) {
-                slots = Math.max(1, Math.min(slots, perStrength * strength));
-            }
-        } else if (components().has("minecraft:strength")) {
-            slots = Math.max(1, strength * 3);
-        }
-        if (slots == 0 || (carried != null && carried.getContainerSize() == slots)) return;
-
-        net.minecraft.world.SimpleContainer sized = new net.minecraft.world.SimpleContainer(slots);
-        if (carried != null) {
-            for (int slot = 0; slot < Math.min(slots, carried.getContainerSize()); slot++) {
-                sized.setItem(slot, carried.getItem(slot));
-            }
-        }
-        carried = sized;
     }
 
     /**
@@ -847,6 +643,18 @@ public class AddonEntity extends PathfinderMob
 
     public Seats seats() {
         return seats;
+    }
+
+    public Home home() {
+        return home;
+    }
+
+    public Stock stock() {
+        return stock;
+    }
+
+    public Breeding breeding() {
+        return breeding;
     }
 
     /**
@@ -1374,106 +1182,14 @@ public class AddonEntity extends PathfinderMob
     }
     //?}
 
-    /**
-     * Picks up what the pack said this entity collects.
-     *
-     * Bedrock keeps an inventory on the entity and lists what may go in it; Java gives a mob one
-     * hand and a body, so what is picked up is held rather than stored, which is what a pack using
-     * this for a villager carrying bread is describing anyway.
-     */
-    /** The slots `minecraft:inventory` or `minecraft:strength` gives the entity, or null while it has none. */
-    public net.minecraft.world.Container inventory() {
-        return carried;
-    }
-
-    /** Whether the entity has slots of its own to put what it picks up in. */
-    boolean carriesInventory() {
-        return carried != null;
-    }
-
     /** Whether the slot Java would wear this item in is empty, a hand for most things. */
     boolean slotFreeFor(ItemStack stack) {
         return getItemBySlot(getEquipmentSlotForItem(stack)).isEmpty();
     }
 
-    /**
-     * Takes what the dropped stack holds into wherever the entity keeps things, and answers whether
-     * any of it fitted.
-     */
-    public boolean pickUp(net.minecraft.world.entity.item.ItemEntity dropped) {
-        // `singular_pickup` is the pack asking for one of the stack rather than all of it.
-        ItemStack taken = dropped.getItem().copy();
-        if (components().flag("minecraft:shareables", "singular_pickup", false)) {
-            taken.setCount(1);
-        }
-        taken.setCount(Math.min(taken.getCount(), roomFor(taken)));
-        if (taken.isEmpty() || !stow(taken)) return false;
-
-        dropped.getItem().shrink(taken.getCount());
-        if (dropped.getItem().isEmpty()) dropped.discard();
-        return true;
-    }
-
     /** Raises one of the entity's own events, for a goal that names one. */
     void raiseEvent(String event) {
         fire(event);
-    }
-
-    /**
-     * Puts one item where the pack said this entity keeps what it collects.
-     *
-     * `minecraft:inventory` gives the entity slots of its own, which is what a pack describes for
-     * something that hauls goods. Without it the item goes to the slot Java would wear it in, a
-     * hand for most things and the head for a helmet. False when there is nowhere left to put it.
-     */
-    private boolean stow(ItemStack stack) {
-        if (carried != null) return carried.addItem(stack).isEmpty();
-
-        net.minecraft.world.entity.EquipmentSlot slot = getEquipmentSlotForItem(stack);
-        if (!getItemBySlot(slot).isEmpty()) return false;
-
-        setItemSlot(slot, stack);
-        return true;
-    }
-
-    /**
-     * Whether the pack's `shareables` list allows this item.
-     *
-     * An entity with no list wants nothing: `can_pickup_any_item` on the pickup behaviour is how a
-     * pack says otherwise. `all_items` is the pack saying the list is a preference rather than a
-     * gate, so an entity declaring it takes whatever it finds.
-     */
-    public boolean shareable(net.minecraft.world.item.ItemStack stack) {
-        com.google.gson.JsonObject body = components().live("minecraft:shareables");
-        if (body == null || roomFor(stack) <= 0) return false;
-        if (ServerEntityDefinition.flag(body, "all_items", false)) return true;
-        return named(body, "items", stack);
-    }
-
-    /**
-     * How many more of the item the entity will hold: the `max_amount` of the first entry naming
-     * it, or `all_items_max_amount` for anything else, less what it holds already. A cap of -1, which
-     * Bedrock writes for none, leaves no limit.
-     */
-    private int roomFor(net.minecraft.world.item.ItemStack stack) {
-        com.google.gson.JsonObject body = components().live("minecraft:shareables");
-        String id = AddonItems.identifierOf(stack.getItem());
-        int cap = at.ioexception.mcaddon.util.Json.list(body, "items").stream()
-            .filter(com.google.gson.JsonElement::isJsonObject)
-            .map(com.google.gson.JsonElement::getAsJsonObject)
-            .filter(entry -> names(Goals.text(entry, "item"), id))
-            .findFirst()
-            .map(entry -> (int) Json.number(entry, "max_amount", -1))
-            .orElse((int) Json.number(body, "all_items_max_amount", -1));
-        if (cap < 0) return Integer.MAX_VALUE;
-
-        int held = (carried == null ? 0 : carried.countItem(stack.getItem()))
-            + java.util.Arrays.stream(net.minecraft.world.entity.EquipmentSlot.values())
-                .map(this::getItemBySlot)
-                .filter(worn -> worn.is(stack.getItem()))
-                .mapToInt(ItemStack::getCount)
-                .sum();
-        return Math.max(0, cap - held);
     }
 
     /** Whether an item list a component carries names this stack, in any shape of item descriptor. */
@@ -1482,98 +1198,6 @@ public class AddonEntity extends PathfinderMob
         return at.ioexception.mcaddon.bedrock.behaviour.Descriptor.listed(body, field).stream()
             .anyMatch(descriptor -> descriptor.matches(stack));
     }
-
-    /**
-     * Moves the entity somewhere else nearby, the way Bedrock's teleport component does.
-     *
-     * A pack gives how often to try, how likely each try is and the box to land in; what it is
-     * describing is a mob that blinks about rather than walks, which Java has no component for but
-     * can be asked to do outright. The two teleport times are seconds between tries and
-     * `random_teleport_cube` is the whole width of the box on each axis, so a jump reaches half of
-     * it from where the entity stands. A jump out of the light is priced apart from one out of the
-     * dark, which is what makes an enderman's daylight blink more likely than its night one.
-     *
-     * A try with a target further off than `target_distance` blocks is spent on closing that
-     * distance instead, at `target_teleport_chance`, which is how an enderman crosses a field to
-     * whoever looked at it. Java writes the same jump into its enderman, sixteen blocks at a time.
-     */
-    private void teleportAbout() {
-        com.google.gson.JsonObject body = components().live("minecraft:teleport");
-        if (body == null || level().isClientSide() || tickCount < teleportReadyAt) return;
-
-        teleportReadyAt = tickCount + Goals.between(random,
-            Math.max(1, Goals.ticks(body, "min_random_teleport_time", 0)),
-            Math.max(1, Goals.ticks(body, "max_random_teleport_time", 20)));
-
-        net.minecraft.world.entity.LivingEntity target = getTarget();
-        double reach = Json.number(body, "target_distance", 16);
-        if (target != null && target.isAlive() && distanceTo(target) > reach) {
-            if (random.nextDouble() < Json.number(body, "target_teleport_chance", 1)) {
-                net.minecraft.world.phys.Vec3 towards =
-                    target.position().subtract(position()).normalize().scale(reach);
-                jumpTo(getX() + towards.x, getY() + towards.y, getZ() + towards.z);
-            }
-            return;
-        }
-
-        if (!Goals.flag(body, "random_teleports", true)) return;
-        boolean lit = level().getMaxLocalRawBrightness(blockPosition()) > 7;
-        double chance = lit ? Json.number(body, "light_teleport_chance", 0.01)
-            : Json.number(body, "dark_teleport_chance", 0.01);
-        if (random.nextDouble() <= chance) blink(body);
-    }
-
-    /**
-     * One jump to somewhere in `random_teleport_cube`, which is in blocks and centred on the entity.
-     *
-     * Like Bedrock's teleport, the jump drops to the first block below that stops movement and is
-     * given up where the entity would stand inside a block or in a liquid, which `randomTeleport`
-     * does for Java's enderman.
-     */
-    private boolean blink(com.google.gson.JsonObject teleport) {
-        net.minecraft.world.phys.Vec3 cube =
-            at.ioexception.mcaddon.bedrock.behaviour.BedrockUnits.blocks(
-                teleport.get("random_teleport_cube"),
-                new net.minecraft.world.phys.Vec3(32, 16, 32));
-        double x = getX() + (random.nextDouble() - 0.5) * cube.x;
-        double y = getY() + (random.nextDouble() - 0.5) * cube.y;
-        double z = getZ() + (random.nextDouble() - 0.5) * cube.z;
-        return jumpTo(x, y, z);
-    }
-
-    /**
-     * Java's enderman jump, which drops from a target to the first block below it that stops
-     * movement. Java starts that search under the block the target lies in, so a target inside a
-     * floor one block thick dropped through it to the ground below. Such a target lands on the block.
-     */
-    private boolean jumpTo(double x, double y, double z) {
-        net.minecraft.core.BlockPos inside = net.minecraft.core.BlockPos.containing(x, y, z);
-        double landing = Platform.blocksMotion(level().getBlockState(inside)) ? inside.getY() + 1 : y;
-        return Platform.randomTeleport(this, x, landing, z);
-    }
-
-    /**
-     * Blinks out of the way of a projectile about to land, which costs the projectile its blow.
-     *
-     * `teleports_on_projectile_hit` asks for it and `projectile_filter` says which projectiles are
-     * worth it, with the projectile as `other`. Java's enderman does the same for every projectile.
-     */
-    private boolean dodged(net.minecraft.world.damagesource.DamageSource source) {
-        com.google.gson.JsonObject teleport = components().live("minecraft:teleport");
-        if (teleport == null || !Goals.flag(teleport, "teleports_on_projectile_hit", false)) return false;
-        if (!source.is(net.minecraft.tags.DamageTypeTags.IS_PROJECTILE)) return false;
-        if (!Goals.filter(teleport, "projectile_filter").matches(new Filter.Context(this,
-            source.getDirectEntity(), source.getDirectEntity(), ServerHooks.state()))) {
-            return false;
-        }
-
-        return java.util.stream.IntStream.range(0, DODGE_TRIES).anyMatch(ignored -> blink(teleport));
-    }
-
-    /** As many places as Java's enderman tries before a projectile it could not get away from lands. */
-    private static final int DODGE_TRIES = 64;
-
-    private int teleportReadyAt;
 
     /**
      * Faces each rider the way its seat turns it.
@@ -1625,27 +1249,6 @@ public class AddonEntity extends PathfinderMob
     }
 
     /**
-     * Being handed one of the foods a pack said puts this entity in the mood.
-     *
-     * Bedrock states breeding as a component naming the items and the offspring; Java writes the
-     * same behaviour into `Animal`, which a pack's entity is not one of, so the part of it a pack
-     * describes is carried out here.
-     */
-    private boolean fed(Player player, InteractionHand hand) {
-        com.google.gson.JsonObject breedable = components().live("minecraft:breedable");
-        if (breedable == null || !breedsWith(breedable, player.getItemInHand(hand))) return false;
-        if (!willingToBreed(breedable, player)) return false;
-
-        if (!player.getAbilities().instabuild) player.getItemInHand(hand).shrink(1);
-        inLoveUntil = tickCount + LOVE_TICKS;
-        for (int i = 0; i < 7; i++) {
-            level().addParticle(net.minecraft.core.particles.ParticleTypes.HEART,
-                getRandomX(1), getRandomY() + 0.5, getRandomZ(1), 0, 0, 0);
-        }
-        return true;
-    }
-
-    /**
      * Being handed one of the items `minecraft:bribeable` names, which buys the entity's company.
      *
      * Whoever pays becomes the owner a pack's own following behaviours read, which is what makes a
@@ -1676,161 +1279,6 @@ public class AddonEntity extends PathfinderMob
 
     private int bribedUntilTick;
     private int bribeReadyAt;
-
-    /** Whether one of the items the pack named as breeding food is what was offered. */
-    private static boolean breedsWith(com.google.gson.JsonObject breedable,
-        net.minecraft.world.item.ItemStack offered) {
-        com.google.gson.JsonArray items = breedable.getAsJsonArray("breed_items");
-        if (items == null || offered.isEmpty()) return false;
-
-        String id = AddonItems.identifierOf(offered.getItem());
-        for (com.google.gson.JsonElement item : items) {
-            if (item.isJsonPrimitive() && names(item.getAsString(), id)) return true;
-        }
-        return false;
-    }
-
-    /**
-     * Whether food may put the entity in the mood at all, which every condition
-     * `minecraft:breedable` states has to allow.
-     *
-     * `require_tame` is yes unless a pack says otherwise, so an entity nobody owns refuses the food
-     * of a pack that never mentions it, and Mojang's own breedable entities each write it out.
-     */
-    private boolean willingToBreed(com.google.gson.JsonObject breedable, Player feeder) {
-        if (tickCount < breedReadyAt) return false;
-        if (Goals.flag(breedable, "require_tame", true) && ownerUuid() == null) return false;
-        if (Goals.flag(breedable, "require_full_health", false) && getHealth() < getMaxHealth()) {
-            return false;
-        }
-        if (!Goals.flag(breedable, "allow_sitting", false)
-            && getPose() == net.minecraft.world.entity.Pose.SITTING) {
-            return false;
-        }
-        return Goals.filter(breedable, "love_filters")
-                .matches(new Filter.Context(this, feeder, feeder, ServerHooks.state()))
-            && environmentAllowsBreeding(breedable);
-    }
-
-    /** `environment_requirements`: enough of the named blocks within the radius, for each entry. */
-    private boolean environmentAllowsBreeding(com.google.gson.JsonObject breedable) {
-        for (com.google.gson.JsonElement element
-            : at.ioexception.mcaddon.util.Json.list(breedable, "environment_requirements")) {
-            if (!element.isJsonObject()) continue;
-
-            com.google.gson.JsonObject requirement = element.getAsJsonObject();
-            java.util.Set<net.minecraft.world.level.block.Block> wanted = Goals.blocks(requirement, "blocks");
-            int radius = (int) Math.max(0, Math.min(BREEDING_SEARCH_LIMIT, Json.number(requirement, "radius", 0)));
-            long found = net.minecraft.core.BlockPos.betweenClosedStream(
-                    blockPosition().offset(-radius, -radius, -radius), blockPosition().offset(radius, radius, radius))
-                .filter(position -> wanted.contains(level().getBlockState(position).getBlock()))
-                .count();
-            if (found < Json.number(requirement, "count", 1)) return false;
-        }
-        return true;
-    }
-
-    /** The widest radius Bedrock lets `environment_requirements` search. */
-    private static final int BREEDING_SEARCH_LIMIT = 16;
-
-    /** How long food keeps an entity in the mood, which is the thirty seconds Java's animals get. */
-    private static final int LOVE_TICKS = 600;
-
-    /** When this entity may be put in the mood again after it last bred, in ticks of its own age. */
-    private int breedReadyAt;
-
-    /**
-     * Whether `breeds_with` names the kind the other entity is.
-     *
-     * Mojang writes it as a map from each mate to the event breeding with it raises, and the
-     * schema as a list of objects naming `mate_type`; either names who this entity pairs with.
-     */
-    public boolean breedsWith(AddonEntity other) {
-        return breedingEntry(other) != null;
-    }
-
-    /**
-     * Breeds with the mate, and answers whether a child is born where the two stand.
-     *
-     * The event `breeds_with` names for the mate is raised, which is how a pack makes its entity
-     * pregnant, and `causes_pregnancy` is that event carrying the child instead of one being born.
-     * The entity then rests for `breed_cooldown` seconds before food works on it again.
-     */
-    public boolean conceive(AddonEntity mate) {
-        com.google.gson.JsonObject breedable = components().live("minecraft:breedable");
-        com.google.gson.JsonElement entry = breedingEntry(mate);
-        restAfterBreeding();
-
-        String event = entry == null || !entry.isJsonObject() ? null
-            : entry.getAsJsonObject().has("breed_event")
-                ? Goals.event(entry.getAsJsonObject(), "breed_event")
-                : Goals.text(entry.getAsJsonObject(), "event");
-        fire(event);
-        return !Goals.flag(breedable, "causes_pregnancy", false);
-    }
-
-    /** Leaves the mood and waits out `breed_cooldown`, whose seconds Bedrock defaults to sixty. */
-    public void restAfterBreeding() {
-        inLoveUntil = 0;
-        breedReadyAt = tickCount + Goals.ticks(components().live("minecraft:breedable"), "breed_cooldown", 60);
-    }
-
-    /** The `breeds_with` entry naming the other entity's kind, or null where none does. */
-    private com.google.gson.JsonElement breedingEntry(AddonEntity other) {
-        com.google.gson.JsonObject breedable = components().live("minecraft:breedable");
-        com.google.gson.JsonElement listed = breedable == null ? null : breedable.get("breeds_with");
-        if (listed == null) return null;
-
-        String kind = BuiltInRegistries.ENTITY_TYPE.getKey(other.getType()).toString();
-        if (listed.isJsonObject() && !listed.getAsJsonObject().has("mate_type")) {
-            return listed.getAsJsonObject().get(kind);
-        }
-        return at.ioexception.mcaddon.util.Json.list(breedable, "breeds_with").stream()
-            .filter(com.google.gson.JsonElement::isJsonObject)
-            .filter(entry -> kind.equals(Goals.text(entry.getAsJsonObject(), "mate_type")))
-            .findFirst()
-            .orElse(null);
-    }
-
-    /** Whether the food `minecraft:breedable` names has put this entity in the mood. */
-    public boolean inTheMood() {
-        return inLoveUntil > tickCount;
-    }
-
-    /** A pack's controller reads being in the mood back as `q.is_in_love`. */
-    private void publishBeingInLove() {
-        if (!components().has("minecraft:breedable")) return;
-
-        boolean inLove = inTheMood();
-        if (inLove != Boolean.TRUE.equals(value("is_in_love"))) setValue("is_in_love", inLove);
-    }
-
-    /**
-     * What a pack says is born, or another of the same kind when it says nothing.
-     *
-     * A pack names the child in three places: `minecraft:offspring` names it outright, its
-     * `offspring_pairs` name one per pair of parents, and `minecraft:breedable` names one per mate.
-     * All three are the same statement, so whichever the pack wrote is taken.
-     */
-    public net.minecraft.world.entity.EntityType<?> offspringType() {
-        com.google.gson.JsonObject component = components().live("minecraft:offspring");
-        String named = component == null ? null
-            : at.ioexception.mcaddon.util.Json.text(component, "identifier", null);
-
-        if (named == null) named = firstNamed(component, "offspring_pairs", "baby");
-        if (named == null) named = firstNamed(components().live("minecraft:breedable"), "breeds_with", "baby_type");
-        return named == null ? getType() : AddonEntities.typeOf(named.split("<")[0]);
-    }
-
-    /** The first entity a list of entries names under the given field. */
-    private static String firstNamed(com.google.gson.JsonObject body, String list, String field) {
-        return at.ioexception.mcaddon.util.Json.list(body, list).stream()
-            .filter(com.google.gson.JsonElement::isJsonObject)
-            .map(entry -> at.ioexception.mcaddon.util.Json.text(entry.getAsJsonObject(), field, null))
-            .filter(java.util.Objects::nonNull)
-            .findFirst()
-            .orElse(null);
-    }
 
     /**
      * Java's distance rule removes the entity only where `minecraft:tick_world` turns
@@ -1939,9 +1387,6 @@ public class AddonEntity extends PathfinderMob
         // Bedrock's own manager gives a trader two game days before it wanders off.
         if (tickCount > 48000) discard();
     }
-
-    /** How long this entity stays willing to breed, counted in its own ticks. */
-    private int inLoveUntil;
 
     /** Born of its parents, or of a spawn egg used on one, rather than placed in the world. */
     private boolean born;
@@ -2118,14 +1563,6 @@ public class AddonEntity extends PathfinderMob
         owner = id;
         ownerRead = true;
         ServerHooks.state().setProperty(getUUID(), "owner", id.toString());
-    }
-
-    /** Leaves what the entity carries in its inventory on the ground where it stands. */
-    public void dropInventory() {
-        if (carried == null) return;
-
-        net.minecraft.world.Containers.dropContents(level(), blockPosition(), carried);
-        carried.clearContent();
     }
 
     /** Makes one of the noises the entity's `sounds.json` names, by Bedrock's name for the moment. */
@@ -3561,7 +2998,7 @@ public class AddonEntity extends PathfinderMob
             spawnRuleEvent = null;
             EntityEvents.trigger(this, event, null, ServerHooks.state());
         }
-        teleportAbout();
+        teleporting.tick();
         if ((tickCount + getId()) % Sensors.INTERVAL_TICKS == 0) {
             sensors.tick();
             rememberSomethingNearby();
@@ -3577,7 +3014,7 @@ public class AddonEntity extends PathfinderMob
             hurtOverTime();
             breakBlocks();
             giveEffect();
-            refreshHome();
+            home.hold();
             attackAround();
             leaveTrail();
             growCrops();
@@ -3589,7 +3026,7 @@ public class AddonEntity extends PathfinderMob
             countKin();
             beAngry();
             noticeKinAnger();
-            drawFromHopper();
+            stock.drawFromHopper();
             coolDownAnger();
             rollGenes();
             loseSleep();
@@ -3746,33 +3183,6 @@ public class AddonEntity extends PathfinderMob
 
         String id = BuiltInRegistries.ENTITY_TYPE.getKey(shot.getType()).toString();
         return wanted.contains(id) || wanted.contains(id.substring("minecraft:".length()));
-    }
-
-    /**
-     * `minecraft:item_hopper` takes what is in the container above the entity.
-     *
-     * A Bedrock hopper minecart is described this way, and what it does is a hopper's: one item per
-     * pull, out of whatever is directly overhead, into the inventory the pack gave the entity.
-     */
-    private void drawFromHopper() {
-        if (!components().has("minecraft:item_hopper") || carried == null) return;
-        if (!(level().getBlockEntity(blockPosition().above())
-            instanceof net.minecraft.world.Container above)) {
-            return;
-        }
-
-        for (int slot = 0; slot < above.getContainerSize(); slot++) {
-            ItemStack held = above.getItem(slot);
-            if (held.isEmpty()) continue;
-
-            ItemStack one = held.split(1);
-            if (carried.addItem(one).isEmpty()) {
-                above.setChanged();
-                return;
-            }
-            held.grow(1);
-            return;
-        }
     }
 
     /** Lets an entity's anger fade, and tells everybody watching how cross it still is. */
@@ -4103,7 +3513,7 @@ public class AddonEntity extends PathfinderMob
         noticeTheBlockItIsIn();
         reflectProjectiles();
         celebrateTheKill();
-        publishBeingInLove();
+        breeding.publish();
         if (rails != null) rails.tick();
         lookedAt.tick();
         if (flight != null) flight.tick();
@@ -5029,7 +4439,7 @@ public class AddonEntity extends PathfinderMob
     }
 
     /** Bedrock writes an item without its namespace as often as with one, and means the same thing. */
-    private static boolean names(String bedrock, String identifier) {
+    static boolean names(String bedrock, String identifier) {
         return bedrock != null && AddonItems.identifierOf(bedrock).equals(identifier);
     }
 
@@ -5289,11 +4699,7 @@ public class AddonEntity extends PathfinderMob
             broadcastAnger(killer);
         }
 
-        // What a mob was hauling belongs on the ground once it is dead, the same as a chest's does,
-        // unless `private` says the inventory goes with it.
-        if (carried != null && !components().flag("minecraft:inventory", "private", false)) {
-            net.minecraft.world.Containers.dropContents(level, blockPosition(), carried);
-        }
+        stock.dropOnDeath();
         spawnOnDeath(level, source);
         explode(level);
     }
@@ -5883,14 +5289,17 @@ public class AddonEntity extends PathfinderMob
     @Override
     public boolean hurtServer(net.minecraft.server.level.ServerLevel level,
         net.minecraft.world.damagesource.DamageSource source, float amount) {
-        return AddonEntities.gapsOf(getType()).during(() -> !dodged(source)
+        return AddonEntities.gapsOf(getType()).during(() -> !teleporting.dodges(source)
             && (flight == null || !flight.struck(source))
             && super.hurtServer(level, source, coldScaled(source, amount)));
     }
     //?} else {
     /*@Override
     public boolean hurt(net.minecraft.world.damagesource.DamageSource source, float amount) {
-        if (!level().isClientSide() && (dodged(source) || flight != null && flight.struck(source))) return false;
+        if (!level().isClientSide()
+            && (teleporting.dodges(source) || flight != null && flight.struck(source))) {
+            return false;
+        }
         return super.hurt(source, coldScaled(source, amount));
     }
     *///?}
@@ -6201,7 +5610,7 @@ public class AddonEntity extends PathfinderMob
             && player.getVehicle() == this) {
             return InteractionResult.PASS;
         }
-        if (!isClientSide() && openedBy(player)) return InteractionResult.SUCCESS;
+        if (!isClientSide() && stock.openTo(player)) return InteractionResult.SUCCESS;
         // `crouching_skip_interact` is a rideable entity asking to be mounted rather than used when
         // the player is crouching, which is the opposite of what Java does for its own mounts.
         com.google.gson.JsonObject rideable = definition == null
@@ -6215,7 +5624,7 @@ public class AddonEntity extends PathfinderMob
             if (scooped.isPresent()) return scooped.get();
         }
         if (!isClientSide() && bredBySpawnEgg(player, hand)) return InteractionResult.SUCCESS;
-        if (!isClientSide() && fed(player, hand)) return InteractionResult.SUCCESS;
+        if (!isClientSide() && breeding.feed(player, hand)) return InteractionResult.SUCCESS;
         if (!isClientSide() && bribed(player, hand)) return InteractionResult.SUCCESS;
         if (!isClientSide() && healed(player, hand)) return InteractionResult.SUCCESS;
         if (!isClientSide() && tamedBy(player, hand)) return InteractionResult.SUCCESS;
@@ -6236,48 +5645,6 @@ public class AddonEntity extends PathfinderMob
 
         trader.openTo(player);
         return InteractionResult.SUCCESS;
-    }
-
-    /**
-     * Opens the entity's slots to the player where its `container_type` lets a player open them: a
-     * chest kind on any use, and a horse's saddlebags while the player crouches, as Bedrock's horse
-     * opens them. True as well when the player already has them open, so the other hand's use does
-     * not open them a second time.
-     */
-    private boolean openedBy(Player player) {
-        String type = components().text("minecraft:inventory", "container_type");
-        if (carried == null || type == null) return false;
-        boolean opens = switch (type) {
-            case "horse" -> player.isCrouching();
-            case "container", "minecart_chest", "chest_boat", "hopper", "minecart_hopper" -> true;
-            default -> false;
-        };
-        if (!opens) return false;
-
-        showStock(player);
-        return true;
-    }
-
-    /**
-     * Whether the inventory key of a player riding the entity opens its slots, as it opens a tamed
-     * horse's in Bedrock. Both sides answer it, the client from the groups the server sent it.
-     */
-    public boolean opensToRider() {
-        return "horse".equals(components().text("minecraft:inventory", "container_type"));
-    }
-
-    /** Opens the entity's slots to a player riding it, where {@link #opensToRider} says they open. */
-    public boolean openedByRider(Player player) {
-        if (carried == null || !hasPassenger(player) || !opensToRider()) return false;
-
-        showStock(player);
-        return true;
-    }
-
-    private void showStock(Player player) {
-        if (!(player.containerMenu instanceof StockMenu open && open.belongsTo(this))) {
-            player.openMenu(StockMenu.of(this, carried));
-        }
     }
 
     /**
@@ -6373,18 +5740,7 @@ public class AddonEntity extends PathfinderMob
         com.google.gson.JsonObject saved = java.util.Objects.requireNonNullElseGet(trader.saved(ops),
             com.google.gson.JsonObject::new);
         sensors.writeTo(saved);
-        if (carried != null) {
-            com.google.gson.JsonArray stock = new com.google.gson.JsonArray();
-            for (int slot = 0; slot < carried.getContainerSize(); slot++) {
-                ItemStack stack = carried.getItem(slot);
-                if (stack.isEmpty()) continue;
-                com.google.gson.JsonObject entry = new com.google.gson.JsonObject();
-                entry.addProperty("slot", slot);
-                ItemStack.CODEC.encodeStart(ops, stack).result().ifPresent(json -> entry.add("stack", json));
-                stock.add(entry);
-            }
-            saved.add("inventory", stock);
-        }
+        stock.writeTo(saved, ops);
         if (!saved.isEmpty()) ServerHooks.state().setTrading(getUUID(), saved);
     }
 
@@ -6395,13 +5751,7 @@ public class AddonEntity extends PathfinderMob
         var ops = level().registryAccess().createSerializationContext(com.mojang.serialization.JsonOps.INSTANCE);
         sensors.readFrom(saved);
         trader.readFrom(saved, ops);
-
-        for (com.google.gson.JsonElement element : at.ioexception.mcaddon.util.Json.list(saved, "inventory")) {
-            com.google.gson.JsonObject entry = element.getAsJsonObject();
-            int slot = entry.get("slot").getAsInt();
-            if (carried == null || slot >= carried.getContainerSize() || !entry.has("stack")) continue;
-            ItemStack.CODEC.parse(ops, entry.get("stack")).result().ifPresent(stack -> carried.setItem(slot, stack));
-        }
+        stock.readFrom(saved, ops);
     }
 
     @Override
