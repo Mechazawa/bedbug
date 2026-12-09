@@ -93,7 +93,7 @@ public record Billboard(Vector2Expression size, FacingCameraMode facing, Directi
         return new Direction(
             !"derive_from_velocity".equals(mode),
             ParticleJson.vector(json, "custom_direction"),
-            ParticleJson.number(json, "min_speed_threshold", Direction.DEFAULT.minSpeedThreshold()));
+            (float) Json.number(json, "min_speed_threshold", Direction.DEFAULT.minSpeedThreshold()));
     }
 
     private static Uv readUv(JsonObject json) {
@@ -101,8 +101,8 @@ public record Billboard(Vector2Expression size, FacingCameraMode facing, Directi
 
         // Packs are written with either the name the schema gives these or the older run-together one.
         return new Uv(
-            ParticleJson.number(json, "texture_width", ParticleJson.number(json, "texturewidth", 1)),
-            ParticleJson.number(json, "texture_height", ParticleJson.number(json, "textureheight", 1)),
+            (float) Json.number(json, "texture_width", Json.number(json, "texturewidth", 1)),
+            (float) Json.number(json, "texture_height", Json.number(json, "textureheight", 1)),
             Vector2Expression.read(json, "uv", Vector2Expression.ZERO),
             Vector2Expression.read(json, "uv_size", Vector2Expression.ONE),
             readFlipbook(ParticleJson.object(json, "flipbook")));

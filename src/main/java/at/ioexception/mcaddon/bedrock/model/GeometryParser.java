@@ -1,6 +1,7 @@
 package at.ioexception.mcaddon.bedrock.model;
 
 import at.ioexception.mcaddon.bedrock.molang.MolangParser;
+import at.ioexception.mcaddon.util.Json;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -29,11 +30,11 @@ public final class GeometryParser {
         }
         return new BedrockGeometry(
             identifier,
-            optionalInt(description, "texture_width", 64),
-            optionalInt(description, "texture_height", 64),
+            (int) Json.number(description, "texture_width", 64),
+            (int) Json.number(description, "texture_height", 64),
             visibleBounds(
-                optionalFloat(description, "visible_bounds_width"),
-                optionalFloat(description, "visible_bounds_height"),
+                (float) Json.number(description, "visible_bounds_width", 0),
+                (float) Json.number(description, "visible_bounds_height", 0),
                 optionalVector(description, "visible_bounds_offset")),
             List.copyOf(bones),
             json.has("item_display_transforms") && json.get("item_display_transforms").isJsonObject()
@@ -144,7 +145,7 @@ public final class GeometryParser {
                 uv.get(0).getAsFloat(), uv.get(1).getAsFloat(),
                 size == null ? fallback.x : size.get(0).getAsFloat(),
                 size == null ? fallback.y : size.get(1).getAsFloat(),
-                optionalInt(value, "uv_rotation", 0),
+                (int) Json.number(value, "uv_rotation", 0),
                 value.has("material_instance") ? value.get("material_instance").getAsString() : null));
         }
         return new CubeUv.PerFace(Map.copyOf(faces));
@@ -185,14 +186,6 @@ public final class GeometryParser {
 
     private static Vector3f vector(JsonArray array) {
         return new Vector3f(array.get(0).getAsFloat(), array.get(1).getAsFloat(), array.get(2).getAsFloat());
-    }
-
-    private static int optionalInt(JsonObject json, String field, int fallback) {
-        return json.has(field) ? json.get(field).getAsInt() : fallback;
-    }
-
-    private static float optionalFloat(JsonObject json, String field) {
-        return json.has(field) ? json.get(field).getAsFloat() : 0f;
     }
 
 }

@@ -1,5 +1,6 @@
 package at.ioexception.mcaddon.bedrock.ui;
 
+import at.ioexception.mcaddon.util.Json;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 
@@ -66,7 +67,7 @@ public record UiPlaced(UiControl control, int x, int y, int width, int height, i
     }
 
     private static int channel(JsonElement value) {
-        double fraction = value.isJsonPrimitive() && value.getAsJsonPrimitive().isNumber() ? value.getAsDouble() : 1;
+        double fraction = Json.number(value, 1);
         return (int) Math.round(Math.max(0, Math.min(1, fraction)) * 255);
     }
 

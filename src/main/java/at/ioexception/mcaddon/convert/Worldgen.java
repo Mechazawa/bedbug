@@ -1056,7 +1056,7 @@ public final class Worldgen {
 
     private static double weightOf(JsonElement entry) {
         return entry.isJsonArray() && entry.getAsJsonArray().size() == 2
-            ? Math.max(0, entry.getAsJsonArray().get(1).getAsDouble()) : 1;
+            ? Math.max(0, Json.number(entry.getAsJsonArray().get(1), 1)) : 1;
     }
 
     private static String featureOf(JsonElement entry, String namespace) {

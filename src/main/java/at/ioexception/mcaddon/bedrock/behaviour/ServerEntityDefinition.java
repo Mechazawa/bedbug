@@ -117,7 +117,7 @@ public record ServerEntityDefinition(
     }
 
     public double number(String component, String field, double fallback) {
-        return number(components.get(component), field, fallback);
+        return Json.number(components.get(component), field, fallback);
     }
 
     public boolean flag(String component, String field, boolean fallback) {
@@ -127,44 +127,6 @@ public record ServerEntityDefinition(
     public String text(String component, String field, String fallback) {
         JsonObject body = components.get(component);
         return body == null ? fallback : Json.text(body, field, fallback);
-    }
-
-    /**
-     * A number a component's field carries, whatever shape the pack wrote it in.
-     *
-     * A pack writes `true` where a number is expected and a Molang expression where a constant is,
-     * and Gson answers either with a thrown exception rather than a value, which would cost the
-     * entity the whole read. A range is answered by its lower bound, because a caller wanting the
-     * spread asks for both ends by name.
-     */
-    public static double number(JsonObject body, String field, double fallback) {
-        JsonElement value = body == null ? null : body.get(field);
-        if (value == null) return fallback;
-        if (value.isJsonArray()) {
-            return value.getAsJsonArray().isEmpty()
-                ? fallback : number(value.getAsJsonArray().get(0), fallback);
-        }
-        // A field that varies per entity is written as an object naming both ends of its range, and
-        // a caller asking for one number wants the middle of it.
-        if (value.isJsonObject()) {
-            JsonObject range = value.getAsJsonObject();
-            if (!range.has("range_min") || !range.has("range_max")) return fallback;
-            return (number(range.get("range_min"), fallback)
-                + number(range.get("range_max"), fallback)) / 2;
-        }
-        return number(value, fallback);
-    }
-
-    /** One number written as a number, a boolean or a numeric string; anything else is the fallback. */
-    public static double number(JsonElement value, double fallback) {
-        if (!value.isJsonPrimitive()) return fallback;
-        if (value.getAsJsonPrimitive().isNumber()) return value.getAsDouble();
-        if (value.getAsJsonPrimitive().isBoolean()) return value.getAsBoolean() ? 1 : 0;
-        try {
-            return Double.parseDouble(value.getAsString().trim());
-        } catch (NumberFormatException notANumber) {
-            return fallback;
-        }
     }
 
     /**
@@ -185,7 +147,7 @@ public record ServerEntityDefinition(
         JsonElement value = body == null ? null : body.get(field);
         if (value == null || !value.isJsonPrimitive()) return fallback;
         if (value.getAsJsonPrimitive().isBoolean()) return value.getAsBoolean();
-        return number(value, fallback ? 1 : 0) != 0;
+        return Json.number(value, fallback ? 1 : 0) != 0;
     }
 
     public static List<ServerEntityDefinition> readAll(BedrockPack pack) {
@@ -244,19 +206,19 @@ public record ServerEntityDefinition(
 
         // Bedrock states a starting health and a ceiling; Java's attribute is the ceiling and the
         // entity is spawned at it, so an entity declaring only one of the two gets it for both.
-        double value = number(health, "value", 20);
-        double ceiling = number(health, "max", value);
+        double value = Json.number(health, "value", 20);
+        double ceiling = Json.number(health, "max", value);
 
         return new ServerEntityDefinition(
             identifier,
             bool(description, "is_spawnable", true),
             bool(description, "is_summonable", true),
-            (float) number(collision, "width", 1),
-            (float) number(collision, "height", 1),
+            (float) Json.number(collision, "width", 1),
+            (float) Json.number(collision, "height", 1),
             (float) Math.max(1, ceiling),
             (float) Math.min(value, Math.max(1, ceiling)),
-            (float) number(movement, "value", 0.23),
-            (float) number(scale, "value", 1),
+            (float) Json.number(movement, "value", 0.23),
+            (float) Json.number(scale, "value", 1),
             families(components.get("minecraft:type_family")),
             properties(description.getAsJsonObject("properties")),
             components,

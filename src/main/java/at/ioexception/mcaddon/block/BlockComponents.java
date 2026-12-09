@@ -690,7 +690,7 @@ public record BlockComponents(VoxelShape collision, VoxelShape selection, int li
 
     private static boolean moves(JsonObject offsets, String name) {
         JsonObject range = object(object(offsets, name), "range");
-        return axis(range, "min", 0) != 0 || axis(range, "max", 0) != 0;
+        return Json.number(range, "min", 0) != 0 || Json.number(range, "max", 0) != 0;
     }
 
     /** The parts of a `minecraft:transformation` a Java blockstate cannot carry. */
@@ -741,8 +741,9 @@ public record BlockComponents(VoxelShape collision, VoxelShape selection, int li
 
     private static float number(JsonObject components, String name, String key, float fallback) {
         JsonElement value = value(components, name, key);
-        return value != null && value.isJsonPrimitive() && value.getAsJsonPrimitive().isNumber()
-            ? value.getAsFloat() : fallback;
+        // A bare `true` switches the component on and carries no number.
+        boolean flag = value != null && value.isJsonPrimitive() && value.getAsJsonPrimitive().isBoolean();
+        return value == null || flag ? fallback : (float) Json.number(value, fallback);
     }
 
     private static String text(JsonObject components, String name, String key) {
@@ -776,12 +777,7 @@ public record BlockComponents(VoxelShape collision, VoxelShape selection, int li
         if (!value.isJsonObject()) return fallback;
 
         JsonObject axes = value.getAsJsonObject();
-        return new double[] {axis(axes, "x", x), axis(axes, "y", y), axis(axes, "z", z)};
-    }
-
-    private static double axis(JsonObject axes, String name, double fallback) {
-        JsonElement value = axes.get(name);
-        return value != null && value.isJsonPrimitive() ? value.getAsDouble() : fallback;
+        return new double[] {Json.number(axes, "x", x), Json.number(axes, "y", y), Json.number(axes, "z", z)};
     }
 
     /** The named member, or an empty object when the pack left it out or wrote something else. */

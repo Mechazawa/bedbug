@@ -773,7 +773,7 @@ final class Trees {
      */
     private static double chance(JsonElement declared, double fallback) {
         if (declared == null) return fallback;
-        if (declared.isJsonPrimitive()) return Math.clamp(declared.getAsDouble() / 100, 0, 1);
+        if (declared.isJsonPrimitive()) return Math.clamp(Json.number(declared, fallback) / 100, 0, 1);
         if (!declared.isJsonObject()) return fallback;
         JsonObject fraction = declared.getAsJsonObject();
         double denominator = Json.number(fraction, "denominator", 1);
@@ -784,7 +784,10 @@ final class Trees {
     private static Span inclusive(JsonObject body, String key, int min, int max) {
         JsonElement declared = body.get(key);
         if (declared == null) return new Span(min, max);
-        if (declared.isJsonPrimitive()) return new Span(declared.getAsInt(), declared.getAsInt());
+        if (!declared.isJsonObject()) {
+            int single = (int) Json.number(declared, min);
+            return new Span(single, single);
+        }
         JsonObject range = declared.getAsJsonObject();
         int low = (int) Json.number(range, "range_min", min);
         return new Span(low, Math.max(low, (int) Json.number(range, "range_max", max)));
@@ -815,7 +818,10 @@ final class Trees {
     private record Span(int min, int max) {
         static Span of(JsonElement declared) {
             if (declared == null) return new Span(0, 0);
-            if (declared.isJsonPrimitive()) return new Span(declared.getAsInt(), declared.getAsInt());
+            if (!declared.isJsonObject()) {
+                int single = (int) Json.number(declared, 0);
+                return new Span(single, single);
+            }
             JsonObject range = declared.getAsJsonObject();
             int low = (int) Json.number(range, "range_min", 0);
             return new Span(low, Math.max(low, (int) Json.number(range, "range_max", low + 1) - 1));

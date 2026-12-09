@@ -406,8 +406,8 @@ public final class BlockEvents {
         if (!target.equals("self")) GapReport.current().unsupported(component + " target " + target);
 
         return new Trigger(event, MolangParser.parse(Json.text(values, "condition", "1")),
-            Math.max(number(values, "min_fall_distance"),
-                number(object(components.get("minecraft:entity_fall_on")), "min_fall_distance")));
+            Math.max(Json.number(values, "min_fall_distance", 0),
+                Json.number(object(components.get("minecraft:entity_fall_on")), "min_fall_distance", 0)));
     }
 
     private static Clock clock(JsonObject components) {
@@ -454,19 +454,19 @@ public final class BlockEvents {
                 : new PlaySound(named(body, "sound"));
             case "play_effect" -> named(body, "effect") == null ? null
                 : new PlayEffect(named(body, "effect"),
-                    Math.max(1, (int) number(body, "particle_count")));
-            case "damage" -> new Damage(number(body, "amount"), Objects.requireNonNullElse(
+                    Math.max(1, (int) Json.number(body, "particle_count", 0)));
+            case "damage" -> new Damage(Json.number(body, "amount", 0), Objects.requireNonNullElse(
                 DamageCause.named(Json.text(body, "type", "none")), DamageCause.NONE));
             case "add_mob_effect" -> named(body, "effect") == null ? null
                 : new ChangeEffect(named(body, "effect"), true,
-                    number(body, "duration"), (int) number(body, "amplifier"));
+                    Json.number(body, "duration", 0), (int) Json.number(body, "amplifier", 0));
             case "remove_mob_effect" -> named(body, "effect") == null ? null
                 : new ChangeEffect(named(body, "effect"), false, 0, 0);
             case "decrement_stack" -> new SpendHeld(null);
             case "transform_item" -> new SpendHeld(Json.text(body, "transform", null));
             case "swing" -> new Swing();
-            case "teleport" -> new Teleport(number(body, "max_range") <= 0 ? 8
-                : number(body, "max_range"), flag(body, "avoid_water"), flag(body, "land_on_block"));
+            case "teleport" -> new Teleport(Json.number(body, "max_range", 0) <= 0 ? 8
+                : Json.number(body, "max_range", 0), flag(body, "avoid_water"), flag(body, "land_on_block"));
             case "spawn_loot" -> Json.text(body, "table", null) == null ? null
                 : new SpawnLoot(Json.text(body, "table", null));
             case "set_block" -> SetBlock.of(body, net.minecraft.core.Vec3i.ZERO);
@@ -507,12 +507,6 @@ public final class BlockEvents {
             .forEach(entry -> parsed.put(entry.getKey(),
                 MolangParser.parse(entry.getValue().getAsString())));
         return parsed;
-    }
-
-    private static double number(JsonObject values, String key) {
-        JsonElement value = values == null ? null : values.get(key);
-        return value != null && value.isJsonPrimitive() && value.getAsJsonPrimitive().isNumber()
-            ? value.getAsDouble() : 0;
     }
 
     /** Null when the pack wrote something other than an object, which nothing here can read. */
