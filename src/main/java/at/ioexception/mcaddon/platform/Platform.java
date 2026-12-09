@@ -3245,14 +3245,9 @@ public final class Platform {
     /*/^*
      * A pipeline drawing one screen covering triangle from no vertices, reading textures and one
      * uniform block. 26.4 moved the pipeline back to `com.mojang.blaze3d.pipeline`, and a render
-     * pass names the layout of its attachments.
+     * pass names the layout of its attachments. What it draws is blended over
+     * the target by its alpha where `blended`.
      ^/
-    public static com.mojang.blaze3d.pipeline.RenderPipeline screenPipeline(Identifier location,
-        Identifier fragmentShader, String uniformBlock, String... samplers) {
-        return screenPipeline(location, fragmentShader, false, uniformBlock, samplers);
-    }
-
-    /^* The same pipeline, blending what it draws over the target by its alpha where `blended`. ^/
     public static com.mojang.blaze3d.pipeline.RenderPipeline screenPipeline(Identifier location,
         Identifier fragmentShader, boolean blended, String uniformBlock, String... samplers) {
         var layout = com.mojang.renderpearl.api.pipeline.BindGroupLayout.builder();
@@ -3289,14 +3284,9 @@ public final class Platform {
     /*/^*
      * A pipeline drawing one screen covering triangle from no vertices, reading textures and one
      * uniform block. 26.3 moved the device API into a package of its own and declares a sampler as
-     * one more uniform of its layout.
+     * one more uniform of its layout. What it draws is blended over
+     * the target by its alpha where `blended`.
      ^/
-    public static com.mojang.renderpearl.api.pipeline.RenderPipeline screenPipeline(Identifier location,
-        Identifier fragmentShader, String uniformBlock, String... samplers) {
-        return screenPipeline(location, fragmentShader, false, uniformBlock, samplers);
-    }
-
-    /^* The same pipeline, blending what it draws over the target by its alpha where `blended`. ^/
     public static com.mojang.renderpearl.api.pipeline.RenderPipeline screenPipeline(Identifier location,
         Identifier fragmentShader, boolean blended, String uniformBlock, String... samplers) {
         var layout = com.mojang.renderpearl.api.pipeline.BindGroupLayout.builder();
@@ -3332,13 +3322,8 @@ public final class Platform {
     /**
      * A pipeline drawing one screen covering triangle from no vertices, reading textures and one
      * uniform block. 26.2 groups a pipeline's bindings into layouts and names its topology alone.
+     * What it draws is blended over the target by its alpha where `blended`.
      */
-    public static com.mojang.blaze3d.pipeline.RenderPipeline screenPipeline(Identifier location,
-        Identifier fragmentShader, String uniformBlock, String... samplers) {
-        return screenPipeline(location, fragmentShader, false, uniformBlock, samplers);
-    }
-
-    /** The same pipeline, blending what it draws over the target by its alpha where `blended`. */
     public static com.mojang.blaze3d.pipeline.RenderPipeline screenPipeline(Identifier location,
         Identifier fragmentShader, boolean blended, String uniformBlock, String... samplers) {
         var layout = com.mojang.blaze3d.pipeline.BindGroupLayout.builder();
@@ -3370,12 +3355,7 @@ public final class Platform {
         pass.draw(3, 1, 0, 0);
     }
     //?} elif >=26 {
-    /*public static com.mojang.blaze3d.pipeline.RenderPipeline screenPipeline(Identifier location,
-        Identifier fragmentShader, String uniformBlock, String... samplers) {
-        return screenPipeline(location, fragmentShader, false, uniformBlock, samplers);
-    }
-
-    /^* The same pipeline, blending what it draws over the target by its alpha where `blended`. ^/
+    /*/^* What it draws is blended over the target by its alpha where `blended`. ^/
     public static com.mojang.blaze3d.pipeline.RenderPipeline screenPipeline(Identifier location,
         Identifier fragmentShader, boolean blended, String uniformBlock, String... samplers) {
         var builder = com.mojang.blaze3d.pipeline.RenderPipeline.builder()

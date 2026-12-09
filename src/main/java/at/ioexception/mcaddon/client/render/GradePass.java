@@ -1,34 +1,24 @@
 package at.ioexception.mcaddon.client.render;
 
-import at.ioexception.mcaddon.McAddon;
 import at.ioexception.mcaddon.bedrock.grading.AutoExposure;
 import at.ioexception.mcaddon.bedrock.grading.EngineValues;
 import at.ioexception.mcaddon.bedrock.grading.GradeUniforms;
-import at.ioexception.mcaddon.platform.Platform;
 import com.mojang.blaze3d.pipeline.RenderTarget;
 //? if >=26.3 {
 /*import com.mojang.renderpearl.api.buffers.GpuBuffer;
 import com.mojang.renderpearl.api.commands.CommandEncoder;
-import com.mojang.renderpearl.api.commands.RenderPass;
 import com.mojang.renderpearl.api.device.GpuDevice;
 import com.mojang.renderpearl.api.textures.FilterMode;
 import com.mojang.renderpearl.api.textures.GpuTexture;
 import com.mojang.renderpearl.api.textures.GpuTextureView;
 *///?} elif >=26 {
 import com.mojang.blaze3d.buffers.GpuBuffer;
-import com.mojang.blaze3d.pipeline.RenderPipeline;
 import com.mojang.blaze3d.systems.CommandEncoder;
 import com.mojang.blaze3d.systems.GpuDevice;
-import com.mojang.blaze3d.systems.RenderPass;
 import com.mojang.blaze3d.textures.FilterMode;
 import com.mojang.blaze3d.textures.GpuTexture;
 import com.mojang.blaze3d.textures.GpuTextureView;
 //?}
-//? if >=26.4 {
-/*import com.mojang.blaze3d.pipeline.RenderPipeline;
-*///?} elif >=26.3 {
-/*import com.mojang.renderpearl.api.pipeline.RenderPipeline;
-*///?}
 import com.mojang.blaze3d.systems.RenderSystem;
 import org.lwjgl.system.MemoryStack;
 
@@ -67,17 +57,16 @@ public final class GradePass {
     }
 
     //? if >=26 {
-    private static RenderPipeline pipeline;
-    private static RenderPipeline exposurePipeline;
-    private static RenderPipeline gridPipeline;
-    private static RenderPipeline filterPipeline;
-    private static RenderPipeline blurPipeline;
+    private static ScreenPipeline pipeline;
+    private static ScreenPipeline exposurePipeline;
+    private static ScreenPipeline gridPipeline;
+    private static ScreenPipeline filterPipeline;
+    private static ScreenPipeline blurPipeline;
 
     private static GpuBuffer uniforms;
     private static GpuBuffer exposureUniforms;
     private static GpuBuffer localUniforms;
-    private static GpuTexture copy;
-    private static GpuTextureView copyView;
+    private static final FrameCopy COPY = new FrameCopy(LABEL);
     /** The adapted average this frame draws and the one the last frame drew, swapped every frame. */
     private static final Target[] AVERAGES = new Target[2];
     private static int latest;
@@ -114,31 +103,15 @@ public final class GradePass {
         }
     }
 
-    /** A texture a pass reads under a sampler's name. */
-    private record Bound(String name, GpuTextureView view, FilterMode filter) {
-    }
-
-    /**
-     * Builds the pass's pipelines. Before 26.3 it joins the game's own list, which the shader manager
-     * compiles as resources load; from 26.3 the game compiles a pipeline the first time it is used.
-     */
+    /** Builds the pass's pipelines. */
     public static void register() {
-        pipeline = register("colour_grade", "ColourGrade", "InSampler", "AverageSampler", "GridSampler",
-            "BlurSampler");
-        exposurePipeline = register("exposure", "AutoExposure", "InSampler", "LastSampler");
-        gridPipeline = register("local_grid", "LocalExposure", "InSampler");
-        filterPipeline = register("local_filter", "LocalExposure", "InSampler");
-        blurPipeline = register("local_blur", "LocalExposure", "InSampler");
-    }
-
-    private static RenderPipeline register(String shader, String block, String... samplers) {
-        //? if >=26.3 {
-        /*return Platform.screenPipeline(McAddon.id("pipeline/" + shader), McAddon.id("post/" + shader + "_spirv"),
-            block, samplers);
-        *///?} else {
-        return net.minecraft.client.renderer.RenderPipelines.register(Platform.screenPipeline(
-            McAddon.id("pipeline/" + shader), McAddon.id("post/" + shader), block, samplers));
-        //?}
+        pipeline = ScreenPipeline.register(LABEL, "colour_grade", false, "ColourGrade", "InSampler",
+            "AverageSampler", "GridSampler", "BlurSampler");
+        exposurePipeline = ScreenPipeline.register(EXPOSURE_LABEL, "exposure", false, "AutoExposure", "InSampler",
+            "LastSampler");
+        gridPipeline = ScreenPipeline.register(LOCAL_LABEL, "local_grid", false, "LocalExposure", "InSampler");
+        filterPipeline = ScreenPipeline.register(LOCAL_LABEL, "local_filter", false, "LocalExposure", "InSampler");
+        blurPipeline = ScreenPipeline.register(LOCAL_LABEL, "local_blur", false, "LocalExposure", "InSampler");
     }
 
     public static void draw(RenderTarget target, GradeUniforms grade) {
@@ -151,15 +124,6 @@ public final class GradePass {
         GpuTexture colour = target.getColorTexture();
         int width = colour.getWidth(0);
         int height = colour.getHeight(0);
-        if (copy == null || copy.getWidth(0) != width || copy.getHeight(0) != height) {
-            if (copy != null) {
-                copyView.close();
-                copy.close();
-            }
-            copy = device.createTexture(() -> LABEL, GpuTexture.USAGE_COPY_DST | GpuTexture.USAGE_TEXTURE_BINDING,
-                colour.getFormat(), width, height, 1, 1);
-            copyView = device.createTextureView(copy);
-        }
         if (uniforms == null) {
             uniforms = device.createBuffer(() -> LABEL, GpuBuffer.USAGE_UNIFORM | GpuBuffer.USAGE_COPY_DST,
                 GradeUniforms.BYTES);
@@ -192,20 +156,21 @@ public final class GradePass {
         try (MemoryStack stack = MemoryStack.stackPush()) {
             encoder.writeToBuffer(uniforms.slice(), grade.write(stack.malloc(GradeUniforms.BYTES)));
         }
-        encoder.copyTextureToTexture(colour, copy, 0, 0, 0, 0, 0, width, height);
+        // The exposure passes read the copy too, so it is taken before them.
+        GpuTextureView copied = COPY.of(encoder, colour);
         if (grade.toneMaps()) {
-            expose(encoder);
-            exposeLocally(encoder, cellsAcross, cellsDown, blurAcross, blurDown);
+            expose(encoder, copied);
+            exposeLocally(encoder, copied, cellsAcross, cellsDown, blurAcross, blurDown);
         }
-        screen(encoder, LABEL, target.getColorTextureView(), pipeline, "ColourGrade", uniforms,
-            new Bound("InSampler", copyView, FilterMode.NEAREST),
-            new Bound("AverageSampler", AVERAGES[latest].view(), FilterMode.NEAREST),
-            new Bound("GridSampler", grid.view(), FilterMode.NEAREST),
-            new Bound("BlurSampler", blur.view(), FilterMode.LINEAR));
+        pipeline.draw(encoder, target.getColorTextureView(), uniforms,
+            new ScreenPipeline.Bound("InSampler", copied, FilterMode.NEAREST),
+            new ScreenPipeline.Bound("AverageSampler", AVERAGES[latest].view(), FilterMode.NEAREST),
+            new ScreenPipeline.Bound("GridSampler", grid.view(), FilterMode.NEAREST),
+            new ScreenPipeline.Bound("BlurSampler", blur.view(), FilterMode.LINEAR));
     }
 
     /** Draws this frame's adapted average from the copy of the frame and the last average. */
-    private static void expose(CommandEncoder encoder) {
+    private static void expose(CommandEncoder encoder, GpuTextureView copied) {
         long now = System.nanoTime();
         float seconds = lastExposed == 0 ? -1 : (now - lastExposed) / 1e9f;
         if (seconds > LONGEST_ADAPTATION) seconds = -1;
@@ -225,17 +190,17 @@ public final class GradePass {
                 .putFloat(0).putFloat(0);
             encoder.writeToBuffer(exposureUniforms.slice(), buffer.flip());
         }
-        screen(encoder, EXPOSURE_LABEL, AVERAGES[latest].view(), exposurePipeline, "AutoExposure", exposureUniforms,
-            new Bound("InSampler", copyView, FilterMode.LINEAR),
-            new Bound("LastSampler", AVERAGES[last].view(), FilterMode.NEAREST));
+        exposurePipeline.draw(encoder, AVERAGES[latest].view(), exposureUniforms,
+            new ScreenPipeline.Bound("InSampler", copied, FilterMode.LINEAR),
+            new ScreenPipeline.Bound("LastSampler", AVERAGES[last].view(), FilterMode.NEAREST));
     }
 
     /**
      * Draws what Bedrock's local exposure reads: the bilateral grid of the frame's log luminance, built
      * and then filtered across its cells, and the log luminance blurred at a sixteenth of the frame.
      */
-    private static void exposeLocally(CommandEncoder encoder, int cellsAcross, int cellsDown, int blurAcross,
-        int blurDown) {
+    private static void exposeLocally(CommandEncoder encoder, GpuTextureView copied, int cellsAcross,
+        int cellsDown, int blurAcross, int blurDown) {
         try (MemoryStack stack = MemoryStack.stackPush()) {
             ByteBuffer buffer = stack.malloc(LOCAL_BYTES).order(ByteOrder.nativeOrder());
             buffer.putFloat(EngineValues.GENERIC_CONTRAST).putFloat(EngineValues.GENERIC_SCALE)
@@ -245,37 +210,12 @@ public final class GradePass {
             buffer.putFloat(cellsAcross).putFloat(cellsDown).putFloat(blurAcross).putFloat(blurDown);
             encoder.writeToBuffer(localUniforms.slice(), buffer.flip());
         }
-        screen(encoder, LOCAL_LABEL, rawGrid.view(), gridPipeline, "LocalExposure", localUniforms,
-            new Bound("InSampler", copyView, FilterMode.LINEAR));
-        screen(encoder, LOCAL_LABEL, grid.view(), filterPipeline, "LocalExposure", localUniforms,
-            new Bound("InSampler", rawGrid.view(), FilterMode.NEAREST));
-        screen(encoder, LOCAL_LABEL, blur.view(), blurPipeline, "LocalExposure", localUniforms,
-            new Bound("InSampler", copyView, FilterMode.LINEAR));
-    }
-
-    /** Draws one screen covering triangle into `into` through `pipeline`. */
-    private static void screen(CommandEncoder encoder, String label, GpuTextureView into, RenderPipeline pipeline,
-        String block, GpuBuffer buffer, Bound... samplers) {
-        try (RenderPass pass = Platform.screenPass(encoder, () -> label, into)) {
-            //? if >=26.4 {
-            /*pass.setPipeline(RenderSystem.getCompiledPipeline(pipeline, pass.activeSubpass()));
-            *///?} elif >=26.3 {
-            /*pass.setPipeline(RenderSystem.getCompiledPipeline(pipeline));
-            *///?} else {
-            pass.setPipeline(pipeline);
-            //?}
-            pass.setUniform(block, buffer);
-            for (Bound sampler : samplers) {
-                //? if >=26.3 {
-                /*pass.setUniform(sampler.name(), sampler.view(),
-                    RenderSystem.getSamplerCache().getClampToEdge(sampler.filter()));
-                *///?} else {
-                pass.bindTexture(sampler.name(), sampler.view(),
-                    RenderSystem.getSamplerCache().getClampToEdge(sampler.filter()));
-                //?}
-            }
-            Platform.drawScreenTriangle(pass);
-        }
+        gridPipeline.draw(encoder, rawGrid.view(), localUniforms,
+            new ScreenPipeline.Bound("InSampler", copied, FilterMode.LINEAR));
+        filterPipeline.draw(encoder, grid.view(), localUniforms,
+            new ScreenPipeline.Bound("InSampler", rawGrid.view(), FilterMode.NEAREST));
+        blurPipeline.draw(encoder, blur.view(), localUniforms,
+            new ScreenPipeline.Bound("InSampler", copied, FilterMode.LINEAR));
     }
     //?} else {
     /*// Before 26 the frame is left as drawn, and the conversion names every grade a pack ships.

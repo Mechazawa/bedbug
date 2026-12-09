@@ -1,6 +1,5 @@
 package at.ioexception.mcaddon.client.render;
 
-import at.ioexception.mcaddon.McAddon;
 import at.ioexception.mcaddon.platform.Platform;
 //? if >=26.3 {
 /*import com.mojang.renderpearl.api.buffers.GpuBuffer;
@@ -9,16 +8,10 @@ import com.mojang.renderpearl.api.commands.RenderPass;
 import com.mojang.renderpearl.api.device.GpuDevice;
 *///?} else {
 import com.mojang.blaze3d.buffers.GpuBuffer;
-import com.mojang.blaze3d.pipeline.RenderPipeline;
 import com.mojang.blaze3d.systems.CommandEncoder;
 import com.mojang.blaze3d.systems.GpuDevice;
 import com.mojang.blaze3d.systems.RenderPass;
 //?}
-//? if >=26.4 {
-/*import com.mojang.blaze3d.pipeline.RenderPipeline;
-*///?} elif >=26.3 {
-/*import com.mojang.renderpearl.api.pipeline.RenderPipeline;
-*///?}
 import com.mojang.blaze3d.systems.RenderSystem;
 import net.minecraft.client.Minecraft;
 import org.joml.Matrix4f;
@@ -42,7 +35,7 @@ public final class SkyPass {
     /** Two matrices and ten rows of four, in the std140 layout `sky_scattering.glsl` declares. */
     private static final int BYTES = 2 * 16 * Float.BYTES + 10 * 4 * Float.BYTES;
 
-    private static RenderPipeline pipeline;
+    private static ScreenPipeline pipeline;
     private static GpuBuffer uniforms;
     private static final Matrix4f INVERSE_PROJECTION = new Matrix4f();
     private static final Matrix4f INVERSE_VIEW_ROTATION = new Matrix4f();
@@ -51,18 +44,9 @@ public final class SkyPass {
     private SkyPass() {
     }
 
-    /**
-     * Builds the pass's pipeline. Before 26.3 it joins the game's own list, which the shader manager
-     * compiles as resources load; from 26.3 the game compiles a pipeline the first time it is used.
-     */
+    /** Builds the pass's pipeline, which blends the sky over the disc by the share it paints. */
     public static void register() {
-        //? if >=26.3 {
-        /*pipeline = Platform.screenPipeline(McAddon.id("pipeline/sky_scattering"),
-            McAddon.id("post/sky_scattering_spirv"), true, "SkyScattering");
-        *///?} else {
-        pipeline = net.minecraft.client.renderer.RenderPipelines.register(Platform.screenPipeline(
-            McAddon.id("pipeline/sky_scattering"), McAddon.id("post/sky_scattering"), true, "SkyScattering"));
-        //?}
+        pipeline = ScreenPipeline.register(LABEL, "sky_scattering", true, "SkyScattering");
     }
 
     /** The projection and the view rotation the frame about to be drawn looks through. */
@@ -104,27 +88,15 @@ public final class SkyPass {
 
     /** Draws the sky {@link #prepare} wrote into a pass drawing the sky, if it wrote one. */
     public static void draw(RenderPass pass) {
-        if (!ready) return;
-        //? if >=26.4 {
-        /*pass.setPipeline(RenderSystem.getCompiledPipeline(pipeline, pass.activeSubpass()));
-        *///?} elif >=26.3 {
-        /*pass.setPipeline(RenderSystem.getCompiledPipeline(pipeline));
-        *///?} else {
-        pass.setPipeline(pipeline);
-        //?}
-        pass.setUniform("SkyScattering", uniforms);
-        Platform.drawScreenTriangle(pass);
+        if (ready) pipeline.drawIn(pass, uniforms);
     }
 
     //? if <26.3 {
     /** Draws the sky into the main target in a pass of its own, which is how Java draws its disc here. */
     public static void drawOverDisc() {
         if (!prepare()) return;
-        CommandEncoder encoder = RenderSystem.getDevice().createCommandEncoder();
-        try (RenderPass pass = Platform.screenPass(encoder, () -> LABEL,
-            Platform.mainRenderTarget(Minecraft.getInstance()).getColorTextureView())) {
-            draw(pass);
-        }
+        pipeline.draw(RenderSystem.getDevice().createCommandEncoder(),
+            Platform.mainRenderTarget(Minecraft.getInstance()).getColorTextureView(), uniforms);
     }
     //?}
 }

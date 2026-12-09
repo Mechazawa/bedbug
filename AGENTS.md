@@ -5446,6 +5446,22 @@ and answers its questions itself; a pass asks `VibrantSettings.active()` and rea
 whole frame. A new kind of Vibrant Visuals file is one more part there. The readers still go through
 `BedrockPack.parsed` and `MojangCopy`, so the gaps are counted once per pack as before.
 
+## Vibrant Visuals: what the passes share
+
+Every full screen pass of the mod (`SkyPass`, `VolumetricFogPass`, `WaterPass`, `WaterSurfacePass` and
+the `GradePass` steps) draws through a `client/render/ScreenPipeline`, which builds its pipeline from
+`shaders/post/<shader>` (`_spirv` from 26.3) and holds the version branches of setting the pipeline
+and binding textures; a pass reading the frame it draws over takes the copy from a `FrameCopy`. Each
+pass still writes its own uniform block, whose rows are its own data.
+
+The arithmetic more than one shader needs lives once in `shaders/include/`: `transfer.glsl` (the sRGB
+transfer, `bedrock.Srgb` in Java, and the 2.2 power, `SurfaceLight.linear`), `volume.glsl` (the
+Henyey-Greenstein phase, `Volumetric.henyeyGreenstein`, and the air's depth slices and density ramp)
+and `view_ray.glsl` (a pixel's view position from its depth). `VibrantPack.SHARED` copies them into
+the Bedbug Vibrant pack's `lib/`. An include cannot include another in both pipelines' syntax
+(`#moj_import` or `#include <...>` in the mod, `#include "/lib/..."` in Iris), so each shader includes
+what its includes need, first, and a file's header names what it needs.
+
 ## Vibrant Visuals: water
 
 `client/render/WaterPass` draws the water the camera is in, behind `VibrantVisuals.WATER`, from 26.
@@ -5932,7 +5948,8 @@ unshaded. `gbuffers_textured_lit` (the fallback of terrain, entities, the hand a
 light coordinates in `colortex2`, the normal its texture set maps and the metalness and roughness in
 `colortex3`, and the emissive share in `colortex4`. `deferred` relights a flagged pixel with
 `surface.glsl`'s `surface_direct`, the direct term of the entity PBR pipeline, which the install
-copies into `shaders/lib/` with `sky_reflection.glsl` so there is one source, and an ambient term of its own (below).
+copies into `shaders/lib/` with the other shared includes (`VibrantPack.SHARED`) so there is one
+source, and an ambient term of its own (below).
 `composite` lays Java's fog over everything (Iris leaves fog to the pack: the environmental distances
 spherical, the render distance cylindrical, as `fog.glsl`), then the volumetric air. The sky is Java's
 colour fogged toward the horizon by distance (`gbuffers_skybasic`).
