@@ -142,6 +142,14 @@ public final class ScriptBridge {
     @HostAccess.Export
     public final NamedTicks namedTicks;
 
+    //? if >=26 {
+    @HostAccess.Export
+    public final at.ioexception.mcaddon.script.surface.Recipes recipes;
+    //?} else {
+    /*@HostAccess.Export
+    public final Object recipes;
+    *///?}
+
     ScriptBridge(MinecraftServer server, AddonState state, ScriptCoverage coverage, ScriptConfig config,
         String namespace, Map<String, ServerSoundDefinition> soundDefinitions) {
         this.server = server;
@@ -165,6 +173,11 @@ public final class ScriptBridge {
         this.simulatedPlayers = new SimulatedPlayers(server, coverage);
         this.clocks = new Clocks(server, coverage, state);
         this.namedTicks = new NamedTicks(server, coverage, state);
+        //? if >=26 {
+        this.recipes = new at.ioexception.mcaddon.script.surface.Recipes(server, coverage);
+        //?} else {
+        /*this.recipes = null;
+        *///?}
     }
 
     void beginTick(long budgetNanos) {

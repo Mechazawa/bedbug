@@ -7,7 +7,7 @@
 // Everything that touches the game goes through `bridge`, a Java object of primitives and handles.
 // An entity handle is its UUID string; a dimension handle is its id.
 
-import { ArgumentOutOfBoundsError, PropertyOutOfBoundsError } from "@minecraft/common";
+import { ArgumentOutOfBoundsError, EngineError, PropertyOutOfBoundsError } from "@minecraft/common";
 
 const bridge = globalThis.__mcaddon_bridge__;
 
@@ -1271,6 +1271,144 @@ export class BlockVibrationPropertiesComponent extends BlockComponent {
     }
 }
 
+/**
+ * The menu one player has open at a crafting table, a stonecutter or a smithing table.
+ *
+ * It is named by the player and the menu's container id, so it stops being valid once that menu
+ * closes, and a menu opened again at the same block is a context of its own.
+ */
+export class RecipeCraftingContext {
+    #player;
+    #container;
+
+    constructor(player, container) {
+        this.#player = player;
+        this.#container = container;
+    }
+
+    get isValid() {
+        return bridge.recipes.isValid(this.#player.id, this.#container);
+    }
+
+    get inputSlotCount() {
+        return this.#open();
+    }
+
+    get validRecipes() {
+        this.#open();
+        return JSON.parse(bridge.recipes.validRecipes(this.#player.id, this.#container));
+    }
+
+    getInputItem(slot) {
+        this.#slot(slot);
+        return stackOrUndefined(bridge.recipes.input(this.#player.id, this.#container, slot));
+    }
+
+    getOutputItem() {
+        this.#open();
+        return stackOrUndefined(bridge.recipes.output(this.#player.id, this.#container));
+    }
+
+    setInputItem(slot, item) {
+        this.#slot(slot);
+        bridge.recipes.setInput(this.#player.id, this.#container, slot, itemJson(item));
+    }
+
+    setSelectedRecipe(recipeId) {
+        this.#open();
+        if (!bridge.recipes.select(this.#player.id, this.#container, String(recipeId))) {
+            throw new InvalidRecipeError("The recipe " + recipeId + " is not valid for the inputs.", recipeId);
+        }
+    }
+
+    /** The input slot count of a context still open, which every member asks before it answers. */
+    #open() {
+        const count = bridge.recipes.inputCount(this.#player.id, this.#container);
+        if (count < 0) throw new EngineError("The recipe crafting context is no longer valid.");
+        return count;
+    }
+
+    #slot(slot) {
+        const count = this.#open();
+        if (!(Number.isInteger(slot) && slot >= 0 && slot < count)) {
+            throw new ArgumentOutOfBoundsError(slot, 0, count - 1);
+        }
+    }
+}
+
+function stackOrUndefined(json) {
+    return json === null || json === undefined ? undefined : itemFrom(JSON.parse(json));
+}
+
+/** A crafting table, a stonecutter and a smithing table, which open a recipe menu. */
+export class BlockRecipeCraftingComponent extends BlockComponent {
+    static componentId = "minecraft:recipe_crafting";
+
+    present() {
+        return bridge.recipes.crafts(...blockAt(this.block));
+    }
+
+    get players() {
+        return JSON.parse(bridge.recipes.players(...blockAt(this.block))).map(id => entityFor(id, true));
+    }
+
+    getCraftingContext(player) {
+        if (!(player instanceof Entity) || !player.isValid) {
+            throw new InvalidEntityError("The player is not valid.", player?.id, player?.typeId);
+        }
+        const container = bridge.recipes.context(...blockAt(this.block), player.id);
+        return container < 0 ? undefined : new RecipeCraftingContext(player, container);
+    }
+}
+
+/** The crafter, whose nine inputs a pack can fill and lock. */
+export class BlockRecipeProcessingComponent extends BlockComponent {
+    static componentId = "minecraft:recipe_processing";
+
+    present() {
+        return bridge.recipes.processes(...blockAt(this.block));
+    }
+
+    get inputSlotCount() {
+        this.#present();
+        return 9;
+    }
+
+    getInputItem(slot) {
+        this.#slot(slot);
+        return stackOrUndefined(bridge.recipes.processingInput(...blockAt(this.block), slot));
+    }
+
+    getInputSlotEnabled(slot) {
+        this.#slot(slot);
+        return bridge.recipes.processingSlotEnabled(...blockAt(this.block), slot);
+    }
+
+    getOutputItem() {
+        this.#present();
+        return stackOrUndefined(bridge.recipes.processingOutput(...blockAt(this.block)));
+    }
+
+    setInputItem(slot, item) {
+        this.#slot(slot);
+        bridge.recipes.setProcessingInput(...blockAt(this.block), slot, itemJson(item));
+    }
+
+    setInputSlotEnabled(slot, enabled) {
+        this.#slot(slot);
+        bridge.recipes.setProcessingSlotEnabled(...blockAt(this.block), slot, enabled === true);
+    }
+
+    #present() {
+        if (!this.present()) throw new InvalidBlockComponentError("The block is no longer a crafter.");
+    }
+
+    #slot(slot) {
+        this.#present();
+        if (!(Number.isInteger(slot) && slot >= 0 && slot < 9)) throw new ArgumentOutOfBoundsError(slot, 0, 8);
+    }
+}
+
 const BLOCK_COMPONENTS = Object.freeze({
     "minecraft:dynamic_properties": BlockDynamicPropertiesComponent,
     "minecraft:instrument_sound": BlockInstrumentComponent,
@@ -1281,6 +1419,8 @@ const BLOCK_COMPONENTS = Object.freeze({
     "minecraft:map_color": BlockMapColorComponent,
     "minecraft:redstone_producer": BlockRedstoneProducerComponent,
     "minecraft:vibration_properties": BlockVibrationPropertiesComponent,
+    "minecraft:recipe_crafting": BlockRecipeCraftingComponent,
+    "minecraft:recipe_processing": BlockRecipeProcessingComponent,
 });
 
 // Component classes. A pack imports one to name a type, and `getComponent` hands back an instance of
@@ -4374,7 +4514,7 @@ class Subscription {
         this.callback = callback;
         this.#options = options ?? undefined;
         this.#types = options?.entityTypes?.map(type => EntityTypes.get(type)?.id ?? namespaced(type));
-        this.#itemTypes = options?.itemFilter?.includeTypes?.map(namespaced);
+        this.#itemTypes = options?.itemFilter?.includeTypes?.map(type => namespaced(type?.id ?? type));
         if (options?.accessSourceFilter !== undefined) bridge.unsupported(event + " options.accessSourceFilter");
     }
 
@@ -4386,6 +4526,8 @@ class Subscription {
         if (options.entities !== undefined && !options.entities.some(one => one?.id === subject?.id)) return false;
         if (this.#types !== undefined && !this.#types.includes(subject?.typeId)) return false;
         if (options.entityFilter !== undefined && !(subject?.matches?.(options.entityFilter) ?? false)) return false;
+        if (options.playerFilter !== undefined && !(subject?.matches?.(options.playerFilter) ?? false)) return false;
+        if (options.blockFilter !== undefined && !blockPasses(event.block, options.blockFilter)) return false;
         if (options.eventTypes !== undefined && !options.eventTypes.includes(event.eventId)) return false;
         if (options.clock !== undefined && clockName(options.clock) !== event.clock?.name) return false;
         if (options.timeMarker !== undefined && options.timeMarker !== event.timeMarker?.name) return false;
@@ -4399,10 +4541,17 @@ class Subscription {
     }
 }
 
+/** Whether an event's block passes a `BlockFilter`. An event with no block passes none. */
+function blockPasses(block, filter) {
+    return block !== undefined && bridge.worlds.containsBlock(block.dimension.id, block.x, block.y, block.z,
+        block.x, block.y, block.z, JSON.stringify(filter), false);
+}
+
 /** The item stacks an event is about, which a listener's `itemFilter` is measured against. */
 const EVENT_ITEMS = {
     entityItemDrop: event => event.items.map(item => item.getComponent("minecraft:item")?.itemStack),
     entityItemPickup: event => event.items ?? [event.item?.getComponent("minecraft:item")?.itemStack],
+    playerCraftRecipe: event => [event.itemStack],
 };
 
 /**
@@ -4429,6 +4578,7 @@ const EVENT_SUBJECTS = {
     worldClockOnRestart: event => event.clock,
     worldClockOnTimeMarker: event => event.clock,
     worldClockOnTimeModified: event => event.clock,
+    playerCraftRecipe: event => event.player,
 };
 
 class EventSignal {
@@ -4555,6 +4705,13 @@ function shapeFields(event) {
     return event;
 }
 
+/** A cursor event names its stack `item`, which every other event calls `itemStack`. */
+function cursorItem(event) {
+    event.item = event.itemStack;
+    delete event.itemStack;
+    return event;
+}
+
 /**
  * The events that carry more than the plain fields the mod raises them with.
  *
@@ -4589,6 +4746,9 @@ const EVENT_SHAPES = {
         }
         return event;
     },
+
+    playerCursorItemGrab: cursorItem,
+    playerCursorItemRelease: cursorItem,
 
     weatherChange(event) {
         // The one event that names its dimension by id rather than handing the dimension over.
@@ -4699,6 +4859,9 @@ function payloadsFor(group) {
         worldClockOnResumed: WorldClockOnResumedAfterEvent,
         worldClockOnTimeMarker: WorldClockOnTimeMarkerAfterEvent,
         worldClockOnTimeModified: WorldClockOnTimeModifiedAfterEvent,
+        playerCraftRecipe: PlayerCraftRecipeAfterEvent,
+        playerCursorItemGrab: PlayerCursorItemGrabAfterEvent,
+        playerCursorItemRelease: PlayerCursorItemReleaseAfterEvent,
     },
     worldBefore: {
         entityTamed: EntityTamedBeforeEvent,
@@ -4740,6 +4903,13 @@ function unraisedFor(group) {
         playerCraftRecipe: PlayerCraftRecipeAfterEventSignal,
         playerCursorItemGrab: PlayerCursorItemGrabAfterEventSignal,
         playerCursorItemRelease: PlayerCursorItemReleaseAfterEventSignal,
+        worldClockOnPaused: WorldClockOnPausedAfterEventSignal,
+        worldClockOnResumed: WorldClockOnResumedAfterEventSignal,
+        worldClockOnTimeMarker: WorldClockOnTimeMarkerAfterEventSignal,
+        worldClockOnTimeModified: WorldClockOnTimeModifiedAfterEventSignal,
+    },
+    worldBefore: {
+        worldClockOnRestart: WorldClockOnRestartBeforeEventSignal,
     },
     worldBefore: {},
     systemAfter: {},
@@ -4857,6 +5027,9 @@ export class WorldClockOnResumedAfterEventSignal extends EventSignal {}
 export class WorldClockOnTimeModifiedAfterEventSignal extends EventSignal {}
 export class WorldClockOnTimeMarkerAfterEventSignal extends EventSignal {}
 export class WorldClockOnRestartBeforeEventSignal extends EventSignal {}
+export class PlayerCraftRecipeAfterEventSignal extends EventSignal {}
+export class PlayerCursorItemGrabAfterEventSignal extends EventSignal {}
+export class PlayerCursorItemReleaseAfterEventSignal extends EventSignal {}
 
 const RAISED = {
     worldAfter: {
@@ -4911,6 +5084,9 @@ const RAISED = {
         worldClockOnResumed: WorldClockOnResumedAfterEventSignal,
         worldClockOnTimeMarker: WorldClockOnTimeMarkerAfterEventSignal,
         worldClockOnTimeModified: WorldClockOnTimeModifiedAfterEventSignal,
+        playerCraftRecipe: PlayerCraftRecipeAfterEventSignal,
+        playerCursorItemGrab: PlayerCursorItemGrabAfterEventSignal,
+        playerCursorItemRelease: PlayerCursorItemReleaseAfterEventSignal,
     },
     worldBefore: {
         entityTamed: EntityTamedBeforeEventSignal,
@@ -8775,108 +8951,36 @@ export class PoiManager {
     }
 }
 
+/** The fields are the event's own, so these getters only answer for a field the server left out. */
 export class PlayerCraftRecipeAfterEvent {
     get block() {
-        return unsupported("PlayerCraftRecipeAfterEvent.block");
+        return undefined;
     }
 
     get itemStack() {
-        return unsupported("PlayerCraftRecipeAfterEvent.itemStack");
+        return undefined;
     }
 
     get player() {
-        return unsupported("PlayerCraftRecipeAfterEvent.player");
+        return undefined;
     }
 }
 export class PlayerCursorItemGrabAfterEvent {
     get item() {
-        return unsupported("PlayerCursorItemGrabAfterEvent.item");
+        return undefined;
     }
 
     get player() {
-        return unsupported("PlayerCursorItemGrabAfterEvent.player");
+        return undefined;
     }
 }
 export class PlayerCursorItemReleaseAfterEvent {
     get item() {
-        return unsupported("PlayerCursorItemReleaseAfterEvent.item");
+        return undefined;
     }
 
     get player() {
-        return unsupported("PlayerCursorItemReleaseAfterEvent.player");
-    }
-}
-export class PlayerCraftRecipeAfterEventSignal extends EventSignal {}
-export class PlayerCursorItemGrabAfterEventSignal extends EventSignal {}
-export class PlayerCursorItemReleaseAfterEventSignal extends EventSignal {}
-
-export class RecipeCraftingContext {
-    get inputSlotCount() {
-        return unsupported("RecipeCraftingContext.inputSlotCount", 0);
-    }
-
-    get isValid() {
-        return unsupported("RecipeCraftingContext.isValid", false);
-    }
-
-    get validRecipes() {
-        return unsupported("RecipeCraftingContext.validRecipes", []);
-    }
-
-    getInputItem(slot) {
-        return unsupported("RecipeCraftingContext.getInputItem");
-    }
-
-    getOutputItem() {
-        return unsupported("RecipeCraftingContext.getOutputItem");
-    }
-
-    setInputItem(slot, item) {
-        unsupported("RecipeCraftingContext.setInputItem");
-    }
-
-    setSelectedRecipe(recipeId) {
-        unsupported("RecipeCraftingContext.setSelectedRecipe");
-    }
-}
-
-export class BlockRecipeCraftingComponent extends BlockComponent {
-    static componentId = "minecraft:recipe_crafting";
-
-    get players() {
-        return unsupported("BlockRecipeCraftingComponent.players", []);
-    }
-
-    getCraftingContext(player) {
-        return unsupported("BlockRecipeCraftingComponent.getCraftingContext");
-    }
-}
-
-export class BlockRecipeProcessingComponent extends BlockComponent {
-    static componentId = "minecraft:recipe_processing";
-
-    get inputSlotCount() {
-        return unsupported("BlockRecipeProcessingComponent.inputSlotCount", 0);
-    }
-
-    getInputItem(slot) {
-        return unsupported("BlockRecipeProcessingComponent.getInputItem");
-    }
-
-    getInputSlotEnabled(slot) {
-        return unsupported("BlockRecipeProcessingComponent.getInputSlotEnabled", false);
-    }
-
-    getOutputItem() {
-        return unsupported("BlockRecipeProcessingComponent.getOutputItem");
-    }
-
-    setInputItem(slot, item) {
-        unsupported("BlockRecipeProcessingComponent.setInputItem");
-    }
-
-    setInputSlotEnabled(slot, enabled) {
-        unsupported("BlockRecipeProcessingComponent.setInputSlotEnabled");
+        return undefined;
     }
 }
 

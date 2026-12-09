@@ -46,6 +46,10 @@ A Java villager also gives Bedrock's states:
   - containers opening and closing on blocks and on entities
   - a player crouching and standing up
   - taming of wolves, cats, parrots, horses and pack entities
+  - a player crafting in the inventory grid, a crafting table, a stonecutter or a smithing table,
+    once per crafted result
+  - a player moving an item onto the cursor or off it in a menu. The creative inventory screen
+    tells the server nothing of this, so it raises neither event
 - Explosions and taming have before events, so a listener can cancel them. The blocks an explosion
   lists are the ones still standing.
 
@@ -53,6 +57,10 @@ A Java villager also gives Bedrock's states:
 
 - A player's fog stack is the one `/fog` uses. A camera shake is the one `/camerashake` sends.
 - A dimension clones a region with Java's `/clone`. A filter picks blocks one at a time.
+- A crafting table, a stonecutter and a smithing table carry `minecraft:recipe_crafting`, whose
+  context reads and fills the inputs of the menu a player has open there and picks a stonecutter's
+  recipe. A crafter carries `minecraft:recipe_processing`: its nine slots, their locks and what it
+  would craft.
 - Text primitives from `world.primitiveShapesManager` are drawn in the world like name tags, for the
   players they are visible to. The world holds at most 1000.
 - Waypoints a script adds to `Player.locatorBar` show on that player's locator bar only. The four

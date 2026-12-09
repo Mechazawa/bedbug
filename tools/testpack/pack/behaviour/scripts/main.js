@@ -39,6 +39,7 @@ import { brinkProbe, dialHeardProbe, dialProbe, tideProbe, worldProbe } from "./
 import {
     mixNamedTicks, readTheTamer, readVibrations, scheduleNamedTicks, scheduleOneNamedTick, spawnExperience,
 } from "./blocks.js";
+import "./craft.js";
 import { dedicatedServer, deopPlayer, opPlayer, secrets, SecretString, variables } from "@minecraft/server-admin";
 
 const VILLAGER = "minecraft:villager_v2";
