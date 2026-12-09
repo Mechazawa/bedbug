@@ -15,6 +15,9 @@
       },
       "tp:tinker_icebound": {
         "minecraft:can_stand_on_brittle_ice": {}
+      },
+      "tp:tinker_swivelling": {
+        "minecraft:entity_rotation_always_follows_head": {}
       }
     },
     "components": {
@@ -55,6 +58,13 @@
         "add": {
           "component_groups": [
             "tp:tinker_icebound"
+          ]
+        }
+      },
+      "tp:tinker_make_swivelling": {
+        "add": {
+          "component_groups": [
+            "tp:tinker_swivelling"
           ]
         }
       }

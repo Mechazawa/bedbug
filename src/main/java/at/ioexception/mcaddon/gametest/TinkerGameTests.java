@@ -8,6 +8,7 @@ import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.phys.Vec3;
@@ -75,6 +76,39 @@ public final class TinkerGameTests {
         // Java has no brittle ice before 26.4.
         helper.succeed();
         //?}
+    }
+
+    /** The rotation is the head's once the look has run, where a plain mob's stays where it was. */
+    @GameTest(structure = EMPTY, maxTicks = 40)
+    public void theRotationFollowsTheHeadWhereTheComponentSays(GameTestHelper helper) {
+        floor(helper);
+        AddonEntity swivelling = tinker(helper, "swivelling", new BlockPos(1, 1, 1));
+        if (swivelling == null) {
+            helper.succeed();
+            return;
+        }
+        AddonEntity plain = BehaviourGameTests.spawn(helper, TINKER, new BlockPos(1, 1, 5));
+        plain.setNoAi(false);
+        helper.onEachTick(() -> {
+            lookEastAndAhead(swivelling);
+            lookEastAndAhead(plain);
+        });
+
+        helper.runAfterDelay(20, () -> {
+            helper.assertTrue(Math.abs(swivelling.getYHeadRot()) > 20,
+                TINKER + " never turned its head.");
+            helper.assertTrue(Math.abs(Mth.wrapDegrees(swivelling.getYRot() - swivelling.getYHeadRot())) < 1,
+                TINKER + " with minecraft:entity_rotation_always_follows_head faces " + swivelling.getYRot()
+                    + " with its head at " + swivelling.getYHeadRot() + ".");
+            helper.assertTrue(Math.abs(Mth.wrapDegrees(plain.getYRot())) < 1,
+                "A plain " + TINKER + " turned to " + plain.getYRot() + " with its head.");
+            helper.succeed();
+        });
+    }
+
+    /** Half way between ahead and to the east, at the height of the eyes, so no clamp of Java's comes in. */
+    private static void lookEastAndAhead(Mob looker) {
+        looker.getLookControl().setLookAt(looker.getX() - 3, looker.getEyeY(), looker.getZ() + 3, 30, 30);
     }
 
     private static void floor(GameTestHelper helper) {

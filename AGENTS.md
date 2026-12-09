@@ -6489,3 +6489,6 @@ one line for each of these, so these are decided here:
 - `minecraft:can_stand_on_brittle_ice` answers `BrittleIceBlock.shouldEntityIncreaseCracking`
   (`BrittleIceBlockMixin`), which Java otherwise answers from the `does_not_break_brittle_ice`
   entity type tag. Java has brittle ice from 26.4; below it the component does nothing.
+- `minecraft:entity_rotation_always_follows_head` sets the yaw to the head's at the end of
+  `AddonEntity.aiStep`, after the look control and the `max_turn` limit, so it overrides both. The
+  body is left to Java and to `minecraft:body_rotation_always_follows_head`.

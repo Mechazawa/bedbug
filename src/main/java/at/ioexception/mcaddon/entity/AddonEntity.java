@@ -2953,6 +2953,8 @@ public class AddonEntity extends PathfinderMob
         float limit = maxTurn();
         float turned = net.minecraft.util.Mth.wrapDegrees(getYRot() - facing);
         if (limit >= 0 && Math.abs(turned) > limit) setYRot(facing + Math.signum(turned) * limit);
+        // The look behaviours have turned the head by now, and this overrides the movement's turn.
+        if (components().has("minecraft:entity_rotation_always_follows_head")) setYRot(getYHeadRot());
     }
 
     /** Bedrock's turn rate for a movement component that states none, in degrees a tick. */
