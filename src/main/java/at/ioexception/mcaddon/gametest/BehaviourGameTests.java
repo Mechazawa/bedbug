@@ -1,6 +1,8 @@
 package at.ioexception.mcaddon.gametest;
 
 import at.ioexception.mcaddon.McAddon;
+import at.ioexception.mcaddon.bedrock.entity.EntityReference;
+import at.ioexception.mcaddon.bedrock.molang.MolangValue;
 import at.ioexception.mcaddon.entity.AddonEntity;
 import at.ioexception.mcaddon.platform.Platform;
 import at.ioexception.mcaddon.registry.AddonEntities;
@@ -2080,9 +2082,12 @@ public final class BehaviourGameTests {
     }
 
     /**
-     * `tp:herald` adds up `tp:settled` over the wisps near it, reading each wisp's property through
-     * `->` from inside `for_each`, and counts the entities near it once each through
+     * `tp:herald` adds up `tp:settled` over the wisps its `v.wisps` holds, reading each wisp's property
+     * through `->` from inside `for_each`, and counts them and itself once each through
      * `q.combine_entities`. Each answer it reaches plays a clip that tags it.
+     *
+     * No query Bedrock answers hands a behaviour pack an entity, so the test puts the references into
+     * the herald's variables, as a variable a pack carried them in would hold them.
      */
     @GameTest()
     public void anEntityReadsThePropertiesOfTheEntitiesNearItThroughAnArrow(GameTestHelper helper) {
@@ -2094,6 +2099,12 @@ public final class BehaviourGameTests {
             return;
         }
         EntityEvents.trigger(settled, "tp:settle", null, ServerHooks.state());
+        // The scope is the herald's script, which its first tick builds.
+        helper.runAfterDelay(2, () -> {
+            herald.scope().setVariable("wisps", MolangValue.of(List.of(
+                new EntityReference(settled), new EntityReference(restless))));
+            herald.scope().setVariable("herald", MolangValue.of(new EntityReference(herald)));
+        });
 
         helper.runAfterDelay(HERALD_TICKS, () -> {
             helper.assertTrue(Platform.tagsOf(herald).contains("tp_herald_heard"),
@@ -2132,7 +2143,7 @@ public final class BehaviourGameTests {
     private static final String WISP = "tp:wisp";
 
     /** Before a wisp's first random teleport, which comes two seconds after it spawns at the soonest. */
-    private static final int HERALD_TICKS = 5;
+    private static final int HERALD_TICKS = 7;
 
     private static final String BENCH = "tp:bench";
     private static final float BENCH_FACING = 90f;

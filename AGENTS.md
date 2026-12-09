@@ -3093,8 +3093,10 @@ is what Mojang's `v.pigpig->v.test.a.b.c = 1.23` examples need. A reference to a
 is false and `??` falls through on it. `for_each(t.x, array, {...})` binds each entity that is still
 there in turn. `break` and `continue` end the pass of the innermost `loop` or `for_each`; outside
 one they leave the expression malformed, which answers zero, as Bedrock's content error does. A
-loop answers zero itself. `q.combine_entities` keeps each entity once, in order of first mention, and
-`q.count` counts an array as its elements and anything else as one.
+loop answers zero itself. `q.combine_entities` keeps each entity once, ordered by identity as the
+Bedrock client sorts them (`Reference.identity`, Java's entity id, which like Bedrock's runtime id
+grows with each entity a level adds), so a pack cannot rely on the order. `q.count` counts an array as
+its elements and anything else as one.
 
 `bedrock.entity.EntityReference` is the reference to a Java entity, and the side reading it decides
 the scope. A client reads `Animators.rootOf`'s animator through `published()`, so only the variables
@@ -3105,19 +3107,19 @@ with no script of its own on that side gets `EntityReference.questions`, a scope
 queries and holds no variables. An attachable's `c.owning_entity` is a reference to the entity
 wearing it, so a wearer Java draws with a model of its own answers its queries through it as well.
 
-Which queries answer an entity, decided from the published material: Mojang's query list
-(`mojang-molang-queries.json`) types one query as an array of entities, `combine_entities`, and none
-as a single entity. `query.get_nearby_entities(distance, identifier)` is absent from that list and
-from the experimental list in `documentation/Molang.html`, which is empty, yet Mojang's own Molang
-documentation uses it in its `->` and `for_each` examples, so it is answered: the entities whose feet
-stand within the distance, itself included, of the type named where one is. `get_nearby_entities_except_self`
-is the same without the entity asking, a name found in no Mojang material today. Both are listed in
-`EntityQueries.EXPERIMENTAL`, which `components.py` reads as answered on purpose. `q.get_ride`,
-`q.target` and `context.player` appear in no Mojang material and are not answered. `context.other`
-is the item repairing another in an item's `repair_amount`, which `item.Repairable` answers.
-`BehaviourGameTests.anEntityReadsThePropertiesOfTheEntitiesNearItThroughAnArrow` has `tp:herald` add
-up `tp:settled` over two wisps through `->` inside `for_each` and count them through
-`combine_entities`; `MolangTest` runs Mojang's struct examples against stub entities.
+Which queries answer an entity: Mojang's query list (`mojang-molang-queries.json`) types one query
+as an array of entities, `combine_entities`, and none as a single entity. `query.get_nearby_entities`
+and `get_nearby_entities_except_self`, which Mojang's Molang documentation still writes in its `->`
+and `for_each` examples, are not in the Bedrock client (read from it: none of its 390 query names), so
+neither is answered. Bedrock fails to load an expression naming a query it does not know. Bedbug
+answers 0 for any query it lacks, because it cannot tell a query Bedrock lacks from one Bedbug has not
+implemented yet. `q.get_ride`, `q.target` and `context.player` appear in no Mojang material and are
+not answered. `context.other` is the item repairing another in an item's `repair_amount`, which
+`item.Repairable` answers.
+`BehaviourGameTests.anEntityReadsThePropertiesOfTheEntitiesNearItThroughAnArrow` puts two wisps and
+`tp:herald` itself into the herald's variables, since nothing in Bedrock hands a behaviour pack an
+entity, and the herald adds up `tp:settled` over the wisps through `->` inside `for_each` and counts
+them through `combine_entities`; `MolangTest` runs Mojang's struct examples against stub entities.
 
 ## Facts a filter and a query share
 

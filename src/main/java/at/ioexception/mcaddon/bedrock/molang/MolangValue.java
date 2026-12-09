@@ -33,6 +33,11 @@ public record MolangValue(double number, String text, Map<String, MolangValue> m
     public interface Reference {
         /** The entity's scope as another entity may read it, or null once the entity is gone. */
         MolangEnvironment scope();
+
+        /** Where the entity stands in a combined array: an entity answers its id, anything else 0. */
+        default long identity() {
+            return 0;
+        }
     }
 
     public MolangValue {
@@ -135,9 +140,13 @@ public record MolangValue(double number, String text, Map<String, MolangValue> m
         return held.filter(reference -> reference.scope() != null);
     }
 
-    /** `q.combine_entities`: every entity any argument refers to, each once. */
+    /**
+     * `q.combine_entities`: every entity any argument refers to, each once, ordered by identity as the
+     * Bedrock client sorts them rather than by mention.
+     */
     public static MolangValue combined(List<MolangValue> arguments) {
-        return of(arguments.stream().flatMap(MolangValue::references).toList());
+        return of(arguments.stream().flatMap(MolangValue::references)
+            .sorted(java.util.Comparator.comparingLong(Reference::identity)).toList());
     }
 
     /** `q.count`: an array counts as its elements and anything else as one. */

@@ -391,7 +391,7 @@ class MolangTest {
         assertEquals(1.2, evaluate("v.pig ?? 1.2"), 1e-6);
     }
 
-    /** Mojang's own example: count the pigs near, and add up what each of them answers. */
+    /** Count the pigs an array holds, and add up what each of them answers. */
     @Test
     void runsABlockOncePerEntityOfAnArray() {
         List<Entity> pigs = List.of(new Entity("minecraft:pig"), new Entity("minecraft:pig"),
@@ -400,12 +400,10 @@ class MolangTest {
             double flammable = i == 1 ? 0 : 1;
             pigs.get(i).scope.setQueries((name, arguments) -> MolangValue.of(flammable));
         }
-        environment.setQueries((name, arguments) -> name.equals("get_nearby_entities")
-            ? MolangValue.of(pigs) : MolangValue.ZERO);
+        environment.setVariable("pigs", MolangValue.of(pigs));
 
-        assertEquals(3, evaluate("v.x = 0; for_each(t.pig, query.get_nearby_entities(4, 'minecraft:pig'), {"
-            + " v.x = v.x + 1; }); return v.x;"), 1e-6);
-        assertEquals(2, evaluate("v.x = 0; for_each(v.pig, query.get_nearby_entities(4, 'minecraft:pig'), {"
+        assertEquals(3, evaluate("v.x = 0; for_each(t.pig, v.pigs, { v.x = v.x + 1; }); return v.x;"), 1e-6);
+        assertEquals(2, evaluate("v.x = 0; for_each(v.pig, v.pigs, {"
             + " v.x = v.x + v.pig->query.get_relative_block_state(0, 1, 0, 'flammable'); }); return v.x;"), 1e-6);
     }
 
@@ -419,18 +417,22 @@ class MolangTest {
         environment.setVariable("both", MolangValue.of(List.of(cow, pig)));
         environment.setVariable("gone", MolangValue.of(gone));
 
-        List<MolangValue> combined = List.of(environment.variable("both"), environment.variable("cow"),
-            environment.variable("gone"));
+        List<MolangValue> combined = List.of(MolangValue.of(pig), environment.variable("both"),
+            environment.variable("cow"), environment.variable("gone"));
         MolangValue array = MolangValue.combined(combined);
         assertEquals(List.of(cow, pig), array.entities());
+        assertEquals(List.of(cow, pig), MolangValue.combined(List.of(MolangValue.of(List.of(pig, cow)))).entities());
         assertEquals(2, MolangValue.count(List.of(array)));
         assertEquals(4, MolangValue.count(List.of(array, MolangValue.of(7), MolangValue.of(cow))));
     }
 
     /** A stand-in for an entity: a scope of its own, and a switch that makes it gone. */
     private static final class Entity implements MolangValue.Reference {
+        private static int made;
+
         private final MolangEnvironment scope = new MolangEnvironment();
         private final String identifier;
+        private final int identity = made++;
         private boolean gone;
 
         Entity(String identifier) {
@@ -440,6 +442,11 @@ class MolangTest {
         @Override
         public MolangEnvironment scope() {
             return gone ? null : scope;
+        }
+
+        @Override
+        public long identity() {
+            return identity;
         }
 
         @Override
