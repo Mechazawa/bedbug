@@ -3020,6 +3020,13 @@ loads and runs the rest:
   block, or the expression does not load. Nothing in the Bedrock client's loop caps the passes;
   Mojang's documentation names 1024 and where that is enforced was not found, so `LOOP_LIMIT` is a
   guard of 65536 passes rather than Bedrock's number.
+- **The math functions** (`MolangMath`) follow the client: `round` rounds half away from zero, `sign`
+  answers 1 for 0, -0 and NaN, `acos` and `asin` take an input within 1.0005 of one as one, `clamp`
+  answers `hi` when x is above it and else `max(x, lo)`, `random_integer` sorts its bounds and
+  `die_roll` and `die_roll_integer` floor theirs (the second sums whole draws). `lerp`, `lerprotate`,
+  `inverse_lerp` (no guard for equal ends), `hermite_blend` and every easing leave their progress
+  unclamped; the circ easings guard the square root of a negative. Where the expo and elastic easings
+  meet their ends was not read, so they keep Penner's ends.
 
 ## Molang structs
 

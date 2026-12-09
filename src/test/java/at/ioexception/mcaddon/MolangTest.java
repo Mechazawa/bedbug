@@ -56,6 +56,52 @@ class MolangTest {
         assertEquals(expected, evaluate(source), 1e-6, source);
     }
 
+    /** The math functions as the Bedrock client computes them, none clamping its progress. */
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', value = {
+        "math.round(-2.5) | -3",
+        "math.round(2.5) | 3",
+        "math.round(-2.4) | -2",
+        "math.sign(0) | 1",
+        "math.sign(-0) | 1",
+        "v.z = 0; return math.sign(0 / v.z); | 1",
+        "math.sign(-0.5) | -1",
+        "math.acos(1.0004) | 0",
+        "math.asin(-1.0004) | -90",
+        "math.clamp(0, 3, 1) | 3",
+        "math.clamp(2, 3, 1) | 1",
+        "math.lerp(0, 10, 2) | 20",
+        "math.lerp(0, 10, -1) | -10",
+        "math.lerprotate(0, 90, 2) | 180",
+        "math.inverse_lerp(0, 10, 20) | 2",
+        "math.hermite_blend(2) | -4",
+        "math.ease_in_quad(0, 10, 2) | 40",
+        "math.ease_in_circ(0, 10, 2) | 10",
+        "math.die_roll(1, 1.5, 1.9) | 1",
+        "math.die_roll_integer(1, 3.7, 3.2) | 3",
+    })
+    void computesTheMathFunctionsAsBedrockDoes(String source, double expected) {
+        assertEquals(expected, evaluate(source), 1e-4, source);
+    }
+
+    @Test
+    void anInverseLerpBetweenEqualEndsIsNaN() {
+        assertTrue(Double.isNaN(evaluate("math.inverse_lerp(5, 5, 5)")));
+    }
+
+    /** Random whole numbers reach both bounds, whichever order they come in. */
+    @Test
+    void drawsWholeNumbersBetweenBothBounds() {
+        java.util.Set<Double> integers = new java.util.TreeSet<>();
+        java.util.Set<Double> rolls = new java.util.TreeSet<>();
+        for (int draw = 0; draw < 2000; draw++) {
+            integers.add(evaluate("math.random_integer(5, 1)"));
+            rolls.add(evaluate("math.die_roll_integer(1, 2, 4)"));
+        }
+        assertEquals(java.util.Set.of(1.0, 2.0, 3.0, 4.0, 5.0), integers);
+        assertEquals(java.util.Set.of(2.0, 3.0, 4.0), rolls);
+    }
+
     /** Bedrock measures angles in degrees, unlike every maths library the parser could borrow. */
     @ParameterizedTest
     @CsvSource({"'math.sin(90)', 1", "'math.cos(0)', 1", "'math.sin(0)', 0"})
