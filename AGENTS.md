@@ -6410,6 +6410,32 @@ in `shaders.properties`), which Iris looks up in the texture manager on every bi
 uploaded again is read on the next frame. `shaders/lib/state.glsl` decodes a slot with `texelFetch`
 and `uintBitsToFloat`. Slot 0 holds one bit per `VibrantVisuals` constant, in declaration order.
 
+**Java's light map is read between its texels.** The pack lights a pixel from Java's light map at the
+light coordinate its face's corners blend (`lightmapAt` in `lib/common.glsl`), interpolated by hand
+between the map's sixteen levels, as Java's own terrain shader reads it. Read at its nearest texel,
+the block share stepped a whole level at a time, and the steps followed the diamond contours of a
+light's spread: the rounded plateaus round the glow berries on the floor and ceiling of capture scene
+09 B. Bedrock's block term is the block light its G-buffer interpolates (FINDINGS-RE.md section 11),
+so it varies smoothly across a face. `CaveLightClientGameTest` reads a far wall lit by a light block:
+no pixel differs by more than 6 percent from the next, where the nearest read stepped 10 percent.
+
+**The frame reaches the colour grade in more than eight bits.** The pack lights a cave by Bedrock's
+fifth power of the sky level, so a cave's frame holds channel values of 5 to 30, and the grade's auto
+exposure then raises it by up to seven stops. Handed over as eight bits of sRGB, each step between two
+of those values became a step of up to 16 percent in the graded frame, in bands along the light's
+contours. Bedrock keeps its frame in floating point until it tone maps. So `colortex0` is `RGBA16F`,
+and while colour grading is on the pack's `final` writes the frame through `encodeFrame`
+(`transfer.glsl`): the colour times the power of two that lifts its brightest channel into the top
+half of eight bits, the power in alpha. `GradePass` copies the frame aside through
+`frame_decode.glsl` into sixteen bits a channel, read back with `decodeFrame`, before any of its
+passes reads it, and draws even a grade that leaves the frame alone, so the encoding never reaches
+the screen. `VibrantPack.encodesFrames` is slot 46 of the state the pack draws with now, set while
+the grade exposes the frame (colour grading on, or `VibrantPack.drawsBedrockLight`), and the pack in
+use is Bedbug Vibrant. 26.1.2 has no sixteen bit format to read
+it back into, so there slot 46 stays nothing and the bands stay. `CaveLightClientGameTest` reads a gray concrete floor down a
+graded dark cave: no pixel differs by more than 6 percent from the next, where the eight bit hand-over
+made steps of 16 percent.
+
 **One renderer at a time.** While any Iris shader pack draws the world
 (`VibrantPack.shaderPackInUse`), `VolumetricFogPass`, `SurfaceShading` and both water passes draw
 nothing (`WaterMedia.at` leaves `current` and `fromAbove` null, which `WaterPass` and
@@ -6450,7 +6476,7 @@ Decided where Mojang publishes nothing, read against `DeferredShading`, `Populat
   linear light mapping): `max(B 5.625 + Sky.rgb Sky.w mix(s^5, s^3, c), floor)` lux times
   `SURFACE_PER_LUX`, so a cave darkens fast away from its openings while the camera is in it and less
   fast while the camera stands in the open. The sky intensity, the eased camera sky light `c` and the
-  floor reach the pack as state slots 46 to 51 (`skyIntensity()`, `cameraSky()`, `ambientFloor()`).
+  floor reach the pack as state slots 47 to 52 (`skyIntensity()`, `cameraSky()`, `ambientFloor()`).
   `B` is Java's block light less the light Java's map holds where no light reaches (bluish, and far
   from black), so a place no light reaches falls to the floor. Removing it everywhere keeps the block
   share continuous where a light's reach ends. Bedrock takes 5.625 lux of a full block light, against

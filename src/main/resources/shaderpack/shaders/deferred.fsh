@@ -16,6 +16,7 @@
 #include "/lib/common.glsl"
 
 /*
+const int colortex0Format = RGBA16F;
 const int colortex1Format = RGBA8;
 const int colortex2Format = RGBA16;
 const int colortex3Format = RGBA16;
@@ -73,10 +74,10 @@ void main() {
     }
 
     const float NO_LIGHT = 0.5 / 16.0;
-    vec3 sky = decodeGamma(texture(javaLightmap, vec2(NO_LIGHT, surface.w)).rgb);
-    vec3 fullSky = decodeGamma(texture(javaLightmap, vec2(NO_LIGHT, 15.5 / 16.0)).rgb);
-    vec3 noLight = decodeGamma(texture(javaLightmap, vec2(NO_LIGHT)).rgb);
-    vec3 block = decodeGamma(texture(javaLightmap, vec2(surface.z, NO_LIGHT)).rgb);
+    vec3 sky = decodeGamma(lightmapAt(javaLightmap, vec2(NO_LIGHT, surface.w)));
+    vec3 fullSky = decodeGamma(lightmapAt(javaLightmap, vec2(NO_LIGHT, 15.5 / 16.0)));
+    vec3 noLight = decodeGamma(lightmapAt(javaLightmap, vec2(NO_LIGHT)));
+    vec3 block = decodeGamma(lightmapAt(javaLightmap, vec2(surface.z, NO_LIGHT)));
     vec3 linearAlbedo = decodeGamma(albedo.rgb);
     vec3 view = normalize(-viewPosition);
     // Under Sun Shadows the shadow map decides where the sun reaches, and it reaches there whole, as

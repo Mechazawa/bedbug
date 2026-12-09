@@ -48,6 +48,8 @@ public final class VibrantPack {
     private static final List<String> SHARED = List.of("transfer.glsl", "volume.glsl", "view_ray.glsl",
         "surface.glsl", "sky_reflection.glsl", "water_biomes.glsl", "water_light.glsl");
 
+    /** Slot 46 of the state the pack draws with now. */
+    private static boolean framesEncoded;
     private static Path causticsShown;
     private static int causticsFrames;
 
@@ -70,8 +72,20 @@ public final class VibrantPack {
      * Lights is on. Bedrock's light is measured for a frame its auto exposure lifts.
      */
     public static boolean drawsBedrockLight() {
-        return IRIS && IrisIntegration.drawsWith(NAME) && (VibrantVisuals.SUN_SHADOWS.on()
+        return IRIS && IrisIntegration.packInUse(NAME) && (VibrantVisuals.SUN_SHADOWS.on()
             || VibrantVisuals.PBR.on() || VibrantVisuals.POINT_LIGHTS.on());
+    }
+
+    /**
+     * Whether the frame in the main target is the pack's, written through `encodeFrame`. The pack does
+     * that while the colour grade exposes the frame (Colour Grading on, or {@link #drawsBedrockLight}),
+     * because the exposure lifts a dark frame by as much as seven stops, and eight bits of sRGB then
+     * show every step between two levels as a band. Bedrock holds the frame in floating point until it
+     * is tone mapped. 26.1.2 has no sixteen bit texture to read it back into, so there it is left as
+     * it was.
+     */
+    public static boolean encodesFrames() {
+        return framesEncoded && IRIS && IrisIntegration.packInUse(NAME);
     }
 
     /**
@@ -109,8 +123,9 @@ public final class VibrantPack {
      * at π times Java's sky light and the air's ambient light, as `VolumetricFogPass` lights it, the
      * water around the camera as `WaterPass` draws it, with its waves, the caustics, the water's asymmetry
      * and the width of `WaterBiomes`' map, by which the pack takes the water of the place a surface lies,
-     * the active packs' shadow style, and Bedrock's ambient terms: the whole-world lighting's sky
-     * intensity, the camera's eased sky light and the ambient floor's colour and lux.
+     * the active packs' shadow style, whether the frame goes to the colour grade encoded, and Bedrock's
+     * ambient terms: the whole-world lighting's sky intensity, the camera's eased sky light and the
+     * ambient floor's colour and lux.
      * `WaterLight` holds the light the water is lit by.
      */
     private static FloatBuffer state(Minecraft client) {
@@ -124,8 +139,11 @@ public final class VibrantPack {
         VibrantSettings settings = VibrantSettings.active();
         ShadowStyle shadows = settings.shadows();
         slots.put(44, new float[] {shadows.texelSize(), shadows.blocky() ? 1 : 0});
+        //? if >=26.2 {
+        slots.put(46, VibrantVisuals.COLOUR_GRADING.on() || drawsBedrockLight() ? 1 : 0);
+        //?}
         SurfaceLight.Ambient ambient = CameraSkyLight.ambient();
-        slots.put(46, new float[] {ambient.skyIntensity(), ambient.cameraSky(), ambient.floorColour().x,
+        slots.put(47, new float[] {ambient.skyIntensity(), ambient.cameraSky(), ambient.floorColour().x,
             ambient.floorColour().y, ambient.floorColour().z, ambient.floorLux()});
         if (client.level == null) return slots;
 
@@ -198,6 +216,7 @@ public final class VibrantPack {
         }
         for (int i = 0; i < SLOTS; i++) image.setPixelABGR(i, 0, Float.floatToRawIntBits(slots.get(i)));
         MadeImages.upload(STATE);
+        framesEncoded = slots.get(46) > 0.5;
         // Iris looks the caustics texture up when it builds the pipeline, so some image has to hold the id.
         if (MadeImages.pixels(CAUSTICS) == null) {
             MadeImages.register(CAUSTICS, new NativeImage(NativeImage.Format.RGBA, 1, 1, true));

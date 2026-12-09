@@ -29,10 +29,12 @@ import java.nio.ByteOrder;
  * Grades, exposes and tone maps the finished frame of the world, before the heads-up display is
  * drawn over it.
  *
- * The frame is copied aside and drawn back over itself through `colour_grade.glsl`, one triangle
- * covering the screen, as a pipeline of the game's own device. A grade that leaves every pixel alone
- * draws nothing. A grade naming a tone mapper first has `exposure.glsl` draw the frame's adapted
- * average into one texel, from the copy and the average it drew last, which the grade then reads.
+ * The frame is copied aside through `frame_decode.glsl`, which reads back the encoding the Bedbug
+ * Vibrant pack hands its frame in (VibrantPack.encodesFrames), and drawn back over itself through
+ * `colour_grade.glsl`, one triangle covering the screen, as a pipeline of the game's own device. A
+ * grade that leaves every pixel alone draws nothing, unless the frame has to be read back. A grade
+ * naming a tone mapper first has `exposure.glsl` draw the frame's adapted average into one texel,
+ * from the copy and the average it drew last, which the grade then reads.
  * Such a grade also draws what Bedrock's local exposure reads, which the grade lays over the scene
  * light before anything else: `local_grid.glsl` and `local_filter.glsl` build and filter the bilateral
  * grid of the log luminance, and `local_blur.glsl` blurs the log luminance at a sixteenth of the frame.
@@ -45,6 +47,8 @@ public final class GradePass {
 
     /** Four rows of four, in the std140 layout `exposure.glsl` declares. */
     private static final int EXPOSURE_BYTES = 4 * 4 * Float.BYTES;
+    /** One row of four, in the std140 layout `frame_decode.glsl` declares. */
+    private static final int DECODE_BYTES = 4 * Float.BYTES;
     /** Three rows of four, in the std140 layout `local_block.glsl` declares. */
     private static final int LOCAL_BYTES = 3 * 4 * Float.BYTES;
     /** The bilateral grid's slices of log luminance, as `local_exposure.glsl` lays them out. */
@@ -58,6 +62,7 @@ public final class GradePass {
 
     //? if >=26 {
     private static ScreenPipeline pipeline;
+    private static ScreenPipeline decodePipeline;
     private static ScreenPipeline exposurePipeline;
     private static ScreenPipeline gridPipeline;
     private static ScreenPipeline filterPipeline;
@@ -66,7 +71,9 @@ public final class GradePass {
     private static GpuBuffer uniforms;
     private static GpuBuffer exposureUniforms;
     private static GpuBuffer localUniforms;
-    private static final FrameCopy COPY = new FrameCopy(LABEL);
+    private static GpuBuffer decodeUniforms;
+    /** The frame as the grade's passes read it. */
+    private static Target frame;
     /** The adapted average this frame draws and the one the last frame drew, swapped every frame. */
     private static final Target[] AVERAGES = new Target[2];
     private static int latest;
@@ -78,14 +85,16 @@ public final class GradePass {
 
     /** A texture a pass draws into and a later one reads. */
     private record Target(GpuTexture texture, GpuTextureView view) {
-        static Target of(String label, int width, int height) {
+        /** 26.1.2 offers no sixteen bit format, so there the copy keeps eight bits a channel. */
+        static Target of(String label, int width, int height, boolean sixteenBits) {
             GpuDevice device = RenderSystem.getDevice();
             GpuTexture texture = device.createTexture(() -> label,
                 GpuTexture.USAGE_RENDER_ATTACHMENT | GpuTexture.USAGE_TEXTURE_BINDING,
                 //? if >=26.3 {
-                /*com.mojang.renderpearl.api.GpuFormat.RGBA8_UNORM,
+                /*sixteenBits ? com.mojang.renderpearl.api.GpuFormat.RGBA16_UNORM
+                    : com.mojang.renderpearl.api.GpuFormat.RGBA8_UNORM,
                 *///?} elif >=26.2 {
-                com.mojang.blaze3d.GpuFormat.RGBA8_UNORM,
+                sixteenBits ? com.mojang.blaze3d.GpuFormat.RGBA16_UNORM : com.mojang.blaze3d.GpuFormat.RGBA8_UNORM,
                 //?} else {
                 /*com.mojang.blaze3d.textures.TextureFormat.RGBA8,
                 *///?}
@@ -105,6 +114,7 @@ public final class GradePass {
 
     /** Builds the pass's pipelines. */
     public static void register() {
+        decodePipeline = ScreenPipeline.registerSixteenBits(LABEL, "frame_decode", "FrameDecode", "InSampler");
         pipeline = ScreenPipeline.register(LABEL, "colour_grade", false, "ColourGrade", "InSampler",
             "AverageSampler", "GridSampler", "BlurSampler");
         exposurePipeline = ScreenPipeline.register(EXPOSURE_LABEL, "exposure", false, "AutoExposure", "InSampler",
@@ -115,7 +125,8 @@ public final class GradePass {
     }
 
     public static void draw(RenderTarget target, GradeUniforms grade) {
-        if (grade.leavesFrameAlone()) {
+        boolean encoded = VibrantPack.encodesFrames();
+        if (grade.leavesFrameAlone() && !encoded) {
             lastExposed = 0;
             return;
         }
@@ -131,8 +142,10 @@ public final class GradePass {
                 GpuBuffer.USAGE_UNIFORM | GpuBuffer.USAGE_COPY_DST, EXPOSURE_BYTES);
             localUniforms = device.createBuffer(() -> LOCAL_LABEL,
                 GpuBuffer.USAGE_UNIFORM | GpuBuffer.USAGE_COPY_DST, LOCAL_BYTES);
+            decodeUniforms = device.createBuffer(() -> LABEL, GpuBuffer.USAGE_UNIFORM | GpuBuffer.USAGE_COPY_DST,
+                DECODE_BYTES);
             for (int index = 0; index < AVERAGES.length; index++) {
-                AVERAGES[index] = Target.of(EXPOSURE_LABEL, 1, 1);
+                AVERAGES[index] = Target.of(EXPOSURE_LABEL, 1, 1, false);
             }
         }
         int cellsAcross = Math.max(1, width / EngineValues.LOCAL_EXPOSURE_CELL);
@@ -144,12 +157,16 @@ public final class GradePass {
                 rawGrid.close();
                 grid.close();
             }
-            rawGrid = Target.of(LOCAL_LABEL, cellsAcross * SLICES, cellsDown);
-            grid = Target.of(LOCAL_LABEL, cellsAcross * SLICES, cellsDown);
+            rawGrid = Target.of(LOCAL_LABEL, cellsAcross * SLICES, cellsDown, false);
+            grid = Target.of(LOCAL_LABEL, cellsAcross * SLICES, cellsDown, false);
+        }
+        if (frame == null || !frame.fits(width, height)) {
+            if (frame != null) frame.close();
+            frame = Target.of(LABEL, width, height, true);
         }
         if (blur == null || !blur.fits(blurAcross, blurDown)) {
             if (blur != null) blur.close();
-            blur = Target.of(LOCAL_LABEL, blurAcross, blurDown);
+            blur = Target.of(LOCAL_LABEL, blurAcross, blurDown, false);
         }
 
         CommandEncoder encoder = device.createCommandEncoder();
@@ -157,7 +174,14 @@ public final class GradePass {
             encoder.writeToBuffer(uniforms.slice(), grade.write(stack.malloc(GradeUniforms.BYTES)));
         }
         // The exposure passes read the copy too, so it is taken before them.
-        GpuTextureView copied = COPY.of(encoder, colour);
+        try (MemoryStack stack = MemoryStack.stackPush()) {
+            ByteBuffer buffer = stack.malloc(DECODE_BYTES).order(ByteOrder.nativeOrder());
+            buffer.putFloat(encoded ? 1 : 0).putFloat(0).putFloat(0).putFloat(0);
+            encoder.writeToBuffer(decodeUniforms.slice(), buffer.flip());
+        }
+        decodePipeline.draw(encoder, frame.view(), decodeUniforms,
+            new ScreenPipeline.Bound("InSampler", target.getColorTextureView(), FilterMode.NEAREST));
+        GpuTextureView copied = frame.view();
         if (grade.toneMaps()) {
             expose(encoder, copied);
             exposeLocally(encoder, copied, cellsAcross, cellsDown, blurAcross, blurDown);

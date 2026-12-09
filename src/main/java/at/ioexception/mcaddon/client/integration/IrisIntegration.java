@@ -1,5 +1,6 @@
 package at.ioexception.mcaddon.client.integration;
 
+import net.irisshaders.iris.Iris;
 import net.irisshaders.iris.api.v0.IrisApi;
 
 /** The questions this mod asks Iris. Loaded only while Iris is installed. */
@@ -11,7 +12,7 @@ public final class IrisIntegration {
         return IrisApi.getInstance().isShaderPackInUse();
     }
 
-    public static boolean drawsWith(String pack) {
-        return shaderPackInUse() && pack.equals(net.irisshaders.iris.Iris.getCurrentPackName());
+    public static boolean packInUse(String name) {
+        return shaderPackInUse() && name.equals(Iris.getCurrentPackName());
     }
 }

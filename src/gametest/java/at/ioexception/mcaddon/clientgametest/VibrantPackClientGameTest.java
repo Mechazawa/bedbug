@@ -50,9 +50,9 @@ public final class VibrantPackClientGameTest implements FabricClientGameTest {
 
             // Slots 38 to 40 hold the air's ambient light in linear light and slot 43 the emissive
             // desaturation, which the test pack states as 0.15, so one slot written over the other shows in
-            // either. Slots 46 to 51 hold the ambient terms: the test pack's sky intensity of 0.8, the camera's
+            // either. Slots 47 to 52 hold the ambient terms: the test pack's sky intensity of 0.8, the camera's
             // eased sky light, and its white ambient floor at 0.03 lux.
-            int[] read = {38, 39, 40, 43, 46, 47, 48, 49, 50, 51};
+            int[] read = {38, 39, 40, 43, 47, 48, 49, 50, 51, 52};
             float[][] slots = context.computeOnClient(client -> {
                 int[] state = MadeImages.pixels(VibrantPack.STATE).getPixelsABGR();
                 Vector3f air = VolumetricFogPass.ambient(client.level, Platform.mainCamera(client), 1);
