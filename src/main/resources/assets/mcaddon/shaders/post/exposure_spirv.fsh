@@ -5,5 +5,6 @@ layout(location = 0) in vec2 texCoord;
 
 layout(location = 0) out vec4 fragColor;
 
+#include <mcaddon:transfer.glsl>
 #include <mcaddon:post_chain.glsl>
 #include <mcaddon:exposure.glsl>

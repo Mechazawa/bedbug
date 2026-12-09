@@ -1,5 +1,6 @@
 package at.ioexception.mcaddon.bedrock.grading;
 
+import at.ioexception.mcaddon.bedrock.Srgb;
 import at.ioexception.mcaddon.util.Json;
 import com.google.gson.JsonObject;
 import org.junit.jupiter.api.Test;
@@ -173,14 +174,14 @@ class ColourGradeTest {
     @Test
     void darkSurroundingsAreLiftedAQuarterOfTheirStopsTowardTheAverage() {
         float shown = 0.1f;
-        float own = AutoExposure.luminance(AutoExposure.scene(new float[] {decode(shown), decode(shown),
-            decode(shown)}));
+        float own = AutoExposure.luminance(AutoExposure.scene(new float[] {Srgb.decode(shown), Srgb.decode(shown),
+            Srgb.decode(shown)}));
         GradeUniforms generic = mapped("generic").uniforms();
         float apart = generic.grade(shown, shown, shown, AutoExposure.MAX_AVERAGE, AutoExposure.MAX_AVERAGE)[0];
         float alone = generic.grade(shown, shown, shown, AutoExposure.MAX_AVERAGE, own)[0];
 
         double lift = Math.pow(2, 0.25 * Math.log(AutoExposure.MAX_AVERAGE / own) / Math.log(2));
-        assertEquals(lift, decode(alone) / decode(apart), lift * 0.03);
+        assertEquals(lift, Srgb.decode(alone) / Srgb.decode(apart), lift * 0.03);
     }
 
     /**
@@ -191,20 +192,17 @@ class ColourGradeTest {
     @Test
     void aGradeChangingNothingLeavesJavasNoonSkyAlone() {
         float[] sky = {121 / 255f, 166 / 255f, 1};
-        float own = AutoExposure.luminance(AutoExposure.scene(new float[] {decode(sky[0]), decode(sky[1]),
-            decode(sky[2])}));
+        float own = AutoExposure.luminance(AutoExposure.scene(new float[] {Srgb.decode(sky[0]), Srgb.decode(sky[1]),
+            Srgb.decode(sky[2])}));
 
         assertArrayEquals(sky, mapped("generic").uniforms().grade(sky[0], sky[1], sky[2], own, own), 0.5f / 255);
     }
 
-    private static float decode(float value) {
-        return value <= 0.04045f ? value / 12.92f : (float) Math.pow((value + 0.055f) / 1.055f, 2.4);
-    }
 
     @Test
     void thePixelAtTheAverageShowsAsTheMiddleGrey() {
         float average = 0.25f;
-        float shown = encode(ToneMapper.GENERIC.map(
+        float shown = Srgb.encode(ToneMapper.GENERIC.map(
             new float[] {average * AutoExposure.REFERENCE, average * AutoExposure.REFERENCE,
                 average * AutoExposure.REFERENCE}, 1)[0]);
 
@@ -220,9 +218,6 @@ class ColourGradeTest {
             mapped("reinhard").uniforms("hable").value(GradeUniforms.TONE_MAPPER, 0));
     }
 
-    private static float encode(float linear) {
-        return linear <= 0.0031308f ? linear * 12.92f : 1.055f * (float) Math.pow(linear, 1 / 2.4) - 0.055f;
-    }
 
     private static ColourGrade mapped(String operator) {
         return ColourGrade.tryFrom((JsonObject) Json.parse("{\"tone_mapping\": {\"operator\": \"" + operator

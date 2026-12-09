@@ -7,9 +7,9 @@
 vec3 pointLightColour(int index) {
     const vec3 BEDROCK[6] = vec3[](vec3(0xEF, 0xE3, 0x9D), vec3(0xFF, 0x00, 0x00), vec3(0xFF, 0xFF, 0xFF),
         vec3(0xCE, 0x81, 0x33), vec3(0x00, 0xFF, 0xFF), vec3(0xB8, 0xEF, 0x8D));
-    if (index > 0) return surface_linear(BEDROCK[min(index, 6) - 1] / 255.0);
-    vec3 java = max(surface_linear(texture(javaLightmap, vec2(15.5, 0.5) / 16.0).rgb)
-        - surface_linear(texture(javaLightmap, vec2(0.5) / 16.0).rgb), 0.0);
+    if (index > 0) return decodeGamma(BEDROCK[min(index, 6) - 1] / 255.0);
+    vec3 java = max(decodeGamma(texture(javaLightmap, vec2(15.5, 0.5) / 16.0).rgb)
+        - decodeGamma(texture(javaLightmap, vec2(0.5) / 16.0).rgb), 0.0);
     return java / max(max(java.r, max(java.g, java.b)), 1e-4);
 }
 

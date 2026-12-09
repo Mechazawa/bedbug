@@ -1,8 +1,8 @@
 // What lies under a water surface the camera sees from the air, before the translucent layer is laid
 // over it, and the surface itself where the pass draws it. The shader including this declares
 // texCoord and fragColor first, in the form its version of the game compiles, and includes
-// water_optics.glsl, water_biomes.glsl, water_light.glsl and sky_reflection.glsl. With CLEAR_SURFACE defined it clears the translucent
-// layer's pixels the pass drew the surface of.
+// transfer.glsl, volume.glsl, view_ray.glsl, water_biomes.glsl, water_light.glsl and sky_reflection.glsl.
+// With CLEAR_SURFACE defined it clears the translucent layer's pixels the pass drew the surface of.
 
 uniform sampler2D InSampler;
 uniform sampler2D DepthSampler;
@@ -39,12 +39,6 @@ layout(std140) uniform WaterSurface {
     vec4 LightPlace;
 };
 
-// The point a depth shows, from the eye, in the view's own frame; w is 0 for a pixel nothing drew.
-vec4 viewAt(vec2 coordinate, float depth) {
-    float clip = Depth.x > 0.5 ? depth : depth * 2.0 - 1.0;
-    return InverseProjection * vec4(coordinate * 2.0 - 1.0, clip, 1.0);
-}
-
 // Whether a point, a hundredth of a block past it along the ray, lies in the top block of one of
 // the two highest runs of water of its column. `offset` is from the eye, in world axes.
 bool inWaterTop(vec3 offset) {
@@ -67,10 +61,11 @@ bool waterSurfaceAt(vec2 coordinate, out vec3 offset, out float distance, out Wa
     water = WaterHere(vec3(0.0), vec3(0.0), 0.0);
     offset = vec3(0.0);
     distance = Water.y;
-    vec4 surface = viewAt(coordinate, texture(SurfaceDepthSampler, coordinate)[int(Origin.w)]);
+    vec4 surface = viewAt(InverseProjection, Depth.x > 0.5, coordinate,
+        texture(SurfaceDepthSampler, coordinate)[int(Origin.w)]);
     if (abs(surface.w) < 1e-6) return false;
     vec3 top = surface.xyz / surface.w;
-    vec4 under = viewAt(coordinate, texture(DepthSampler, coordinate).r);
+    vec4 under = viewAt(InverseProjection, Depth.x > 0.5, coordinate, texture(DepthSampler, coordinate).r);
     if (abs(under.w) >= 1e-6) {
         vec3 floorPoint = under.xyz / under.w;
         if (length(top) >= length(floorPoint) - 1e-3) return false;
@@ -113,7 +108,7 @@ void main() {
     fragColor = frame;
     if (!waterSurfaceAt(texCoord, offset, distance, water)) return;
     vec3 place = LightPlace.xyz + offset;
-    vec3 seen = decode(frame.rgb) * exp(-water.extinction * distance)
+    vec3 seen = decodeSrgb(frame.rgb) * exp(-water.extinction * distance)
         + waterInScatter(LightSampler, LightmapSampler, place, offset, normalize(offset), distance, water.albedo,
             water.volumeExtinction, Water.x, Light.xyz, Scattered.rgb, waterJitter(gl_FragCoord.xy),
             waterLightLevels(LightSampler, place, vec2(1.0, 0.0)));
@@ -122,6 +117,6 @@ void main() {
         seen = seen * waterTransmittance(max(toEye.y, 0.0), false)
             + Sun.rgb * waterSunSpecular(vec3(0.0, 1.0, 0.0), toEye, Light.xyz) + waterSkyReflection(toEye);
     }
-    fragColor = vec4(mix(clamp(encode(seen), 0.0, 1.0), FogColor.rgb, javaFog(offset)), frame.a);
+    fragColor = vec4(mix(clamp(encodeSrgb(seen), 0.0, 1.0), FogColor.rgb, javaFog(offset)), frame.a);
 #endif
 }

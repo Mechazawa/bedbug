@@ -180,9 +180,9 @@ public record LightingDefinition(String identifier, Keyframes orbitalOffset, Key
 
     private static float[] linear(Keyframes colour, int tick) {
         List<Float> channels = colour == null ? WHITE : colour.at(tick);
-        return new float[] {AtmosphereDefinition.decoded(channels.get(0) / 255f),
-            AtmosphereDefinition.decoded(channels.get(1) / 255f),
-            AtmosphereDefinition.decoded(channels.get(2) / 255f)};
+        return new float[] {Srgb.decode(channels.get(0) / 255f),
+            Srgb.decode(channels.get(1) / 255f),
+            Srgb.decode(channels.get(2) / 255f)};
     }
 
     /**

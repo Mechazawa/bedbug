@@ -1,32 +1,19 @@
 package at.ioexception.mcaddon.client.render;
 
-import at.ioexception.mcaddon.McAddon;
 import at.ioexception.mcaddon.bedrock.pbr.SurfaceLight;
+import at.ioexception.mcaddon.platform.Platform;
 import com.mojang.blaze3d.pipeline.RenderTarget;
 //? if >=26.3 {
 /*import com.mojang.renderpearl.api.buffers.GpuBuffer;
 import com.mojang.renderpearl.api.commands.CommandEncoder;
-import com.mojang.renderpearl.api.commands.RenderPass;
-import com.mojang.renderpearl.api.device.GpuDevice;
 import com.mojang.renderpearl.api.textures.FilterMode;
-import com.mojang.renderpearl.api.textures.GpuTexture;
 import com.mojang.renderpearl.api.textures.GpuTextureView;
 *///?} else {
 import com.mojang.blaze3d.buffers.GpuBuffer;
-import com.mojang.blaze3d.pipeline.RenderPipeline;
 import com.mojang.blaze3d.systems.CommandEncoder;
-import com.mojang.blaze3d.systems.GpuDevice;
-import com.mojang.blaze3d.systems.RenderPass;
 import com.mojang.blaze3d.textures.FilterMode;
-import com.mojang.blaze3d.textures.GpuTexture;
 import com.mojang.blaze3d.textures.GpuTextureView;
 //?}
-//? if >=26.4 {
-/*import com.mojang.blaze3d.pipeline.RenderPipeline;
-*///?} elif >=26.3 {
-/*import com.mojang.renderpearl.api.pipeline.RenderPipeline;
-*///?}
-import at.ioexception.mcaddon.platform.Platform;
 import com.mojang.blaze3d.systems.RenderSystem;
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
@@ -41,6 +28,7 @@ import org.joml.Vector3f;
 import org.lwjgl.system.MemoryStack;
 
 import java.nio.ByteBuffer;
+import java.util.stream.Stream;
 
 /**
  * Draws what lies under a water surface the camera sees from the air, while Fabulous graphics keep
@@ -65,31 +53,23 @@ public final class WaterSurfacePass {
     private static final int BYTES = 2 * 16 * Float.BYTES + 11 * 4 * Float.BYTES;
 
     private static final Matrix4f PROJECTION = new Matrix4f();
-    private static RenderPipeline pipeline;
-    private static RenderPipeline clearing;
+    private static final FrameCopy COPY = new FrameCopy(LABEL);
+    private static ScreenPipeline pipeline;
+    private static ScreenPipeline clearing;
     private static FogData fog;
     private static GpuBuffer uniforms;
-    private static GpuTexture copy;
-    private static GpuTextureView copyView;
 
     private WaterSurfacePass() {
     }
 
-    /** Builds the pass's pipeline, as `GradePass.register` does. */
+    /** Builds the pass's pipelines; up to 26.2 also the one clearing the translucent layer's water. */
     public static void register() {
-        //? if >=26.3 {
-        /*pipeline = Platform.screenPipeline(McAddon.id("pipeline/water_surface"),
-            McAddon.id("post/water_surface_spirv"), "WaterSurface", "InSampler", "DepthSampler",
-            "SurfaceDepthSampler", "TopsSampler", "BiomesSampler", "WaterSampler", "LightSampler",
-            "LightmapSampler");
-        *///?} else {
-        pipeline = net.minecraft.client.renderer.RenderPipelines.register(Platform.screenPipeline(
-            McAddon.id("pipeline/water_surface"), McAddon.id("post/water_surface"), "WaterSurface", "InSampler",
+        pipeline = ScreenPipeline.register(LABEL, "water_surface", false, "WaterSurface", "InSampler",
             "DepthSampler", "SurfaceDepthSampler", "TopsSampler", "BiomesSampler", "WaterSampler", "LightSampler",
-            "LightmapSampler"));
-        clearing = net.minecraft.client.renderer.RenderPipelines.register(Platform.screenPipeline(
-            McAddon.id("pipeline/water_surface_clear"), McAddon.id("post/water_surface_clear"), "WaterSurface",
-            "DepthSampler", "SurfaceDepthSampler", "TopsSampler", "BiomesSampler", "WaterSampler"));
+            "LightmapSampler");
+        //? if <26.3 {
+        clearing = ScreenPipeline.register(LABEL, "water_surface_clear", false, "WaterSurface", "DepthSampler",
+            "SurfaceDepthSampler", "TopsSampler", "BiomesSampler", "WaterSampler");
         //?}
     }
 
@@ -131,24 +111,12 @@ public final class WaterSurfacePass {
         Vector3f sun = skyLevel > 0 ? Platform.skyLight(view, partialTicks).mul((float) Math.PI) : new Vector3f();
         Vector3f sky = Platform.skyColour(view, partialTicks);
 
-        GpuDevice device = RenderSystem.getDevice();
-        GpuTexture colour = main.getColorTexture();
-        int screenWidth = colour.getWidth(0);
-        int screenHeight = colour.getHeight(0);
-        if (copy == null || copy.getWidth(0) != screenWidth || copy.getHeight(0) != screenHeight) {
-            if (copy != null) {
-                copyView.close();
-                copy.close();
-            }
-            copy = device.createTexture(() -> LABEL, GpuTexture.USAGE_COPY_DST | GpuTexture.USAGE_TEXTURE_BINDING,
-                colour.getFormat(), screenWidth, screenHeight, 1, 1);
-            copyView = device.createTextureView(copy);
-        }
         if (uniforms == null) {
-            uniforms = device.createBuffer(() -> LABEL, GpuBuffer.USAGE_UNIFORM | GpuBuffer.USAGE_COPY_DST, BYTES);
+            uniforms = RenderSystem.getDevice().createBuffer(() -> LABEL,
+                GpuBuffer.USAGE_UNIFORM | GpuBuffer.USAGE_COPY_DST, BYTES);
         }
 
-        CommandEncoder encoder = device.createCommandEncoder();
+        CommandEncoder encoder = RenderSystem.getDevice().createCommandEncoder();
         try (MemoryStack stack = MemoryStack.stackPush()) {
             ByteBuffer buffer = stack.malloc(BYTES);
             new Matrix4f(PROJECTION).invert().get(buffer);
@@ -174,48 +142,20 @@ public final class WaterSurfacePass {
                 .putFloat(WaterLight.place(camera.pos.z)).putFloat(0);
             encoder.writeToBuffer(uniforms.slice(), buffer.flip());
         }
-        encoder.copyTextureToTexture(colour, copy, 0, 0, 0, 0, 0, screenWidth, screenHeight);
-        run(encoder, pipeline, main.getColorTextureView(), main, surface, tops);
-        if (translucent != null) run(encoder, clearing, translucent, main, surface, tops);
-    }
-
-    private static void run(CommandEncoder encoder, RenderPipeline drawn, GpuTextureView target, RenderTarget main,
-        GpuTextureView surface, GpuTextureView tops) {
-        try (RenderPass pass = Platform.screenPass(encoder, () -> LABEL, target)) {
-            //? if >=26.4 {
-            /*pass.setPipeline(RenderSystem.getCompiledPipeline(drawn, pass.activeSubpass()));
-            *///?} elif >=26.3 {
-            /*pass.setPipeline(RenderSystem.getCompiledPipeline(drawn));
-            *///?} else {
-            pass.setPipeline(drawn);
-            //?}
-            pass.setUniform("WaterSurface", uniforms);
-            var nearest = RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST);
-            //? if >=26.3 {
-            /*pass.setUniform("InSampler", copyView, nearest);
-            pass.setUniform("DepthSampler", main.getDepthTextureView(), nearest);
-            pass.setUniform("SurfaceDepthSampler", surface, nearest);
-            pass.setUniform("TopsSampler", tops, nearest);
-            pass.setUniform("BiomesSampler", made(WaterBiomes.MAP), nearest);
-            pass.setUniform("WaterSampler", made(WaterBiomes.TABLE), nearest);
-            pass.setUniform("LightSampler", WaterLight.view(), nearest);
-            pass.setUniform("LightmapSampler", Minecraft.getInstance().gameRenderer.levelLightmap(),
-                RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR));
-            *///?} else {
-            if (drawn != clearing) pass.bindTexture("InSampler", copyView, nearest);
-            pass.bindTexture("DepthSampler", main.getDepthTextureView(), nearest);
-            pass.bindTexture("SurfaceDepthSampler", surface, nearest);
-            pass.bindTexture("TopsSampler", tops, nearest);
-            pass.bindTexture("BiomesSampler", made(WaterBiomes.MAP), nearest);
-            pass.bindTexture("WaterSampler", made(WaterBiomes.TABLE), nearest);
-            if (drawn != clearing) {
-                pass.bindTexture("LightSampler", WaterLight.view(), nearest);
-                pass.bindTexture("LightmapSampler", Minecraft.getInstance().gameRenderer.levelLightmap(),
-                    RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR));
-            }
-            //?}
-            Platform.drawScreenTriangle(pass);
-        }
+        GpuTextureView copied = COPY.of(encoder, main.getColorTexture());
+        // What the clearing pipeline reads too.
+        ScreenPipeline.Bound[] read = {
+            new ScreenPipeline.Bound("DepthSampler", main.getDepthTextureView(), FilterMode.NEAREST),
+            new ScreenPipeline.Bound("SurfaceDepthSampler", surface, FilterMode.NEAREST),
+            new ScreenPipeline.Bound("TopsSampler", tops, FilterMode.NEAREST),
+            new ScreenPipeline.Bound("BiomesSampler", made(WaterBiomes.MAP), FilterMode.NEAREST),
+            new ScreenPipeline.Bound("WaterSampler", made(WaterBiomes.TABLE), FilterMode.NEAREST)};
+        pipeline.draw(encoder, main.getColorTextureView(), uniforms, Stream.concat(Stream.of(read), Stream.of(
+            new ScreenPipeline.Bound("InSampler", copied, FilterMode.NEAREST),
+            new ScreenPipeline.Bound("LightSampler", WaterLight.view(), FilterMode.NEAREST),
+            new ScreenPipeline.Bound("LightmapSampler", client.gameRenderer.levelLightmap(), FilterMode.LINEAR)))
+            .toArray(ScreenPipeline.Bound[]::new));
+        if (translucent != null) clearing.draw(encoder, translucent, uniforms, read);
     }
 
     private static GpuTextureView made(net.minecraft.resources.Identifier id) {

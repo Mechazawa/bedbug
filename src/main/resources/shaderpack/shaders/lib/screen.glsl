@@ -4,7 +4,7 @@ uniform mat4 gbufferProjectionInverse;
 uniform mat4 gbufferModelViewInverse;
 
 vec3 viewPositionAt(vec2 coord, float depth) {
-    vec4 view = gbufferProjectionInverse * vec4(vec3(coord, depth) * 2.0 - 1.0, 1.0);
+    vec4 view = viewAt(gbufferProjectionInverse, false, coord, depth);
     return view.xyz / view.w;
 }
 

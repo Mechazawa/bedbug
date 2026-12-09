@@ -1,5 +1,6 @@
 package at.ioexception.mcaddon.bedrock.grading;
 
+import at.ioexception.mcaddon.bedrock.Srgb;
 import java.nio.ByteBuffer;
 import java.nio.ByteOrder;
 import java.util.Arrays;
@@ -125,7 +126,7 @@ public final class GradeUniforms {
      *     grid and blurred log luminance mixed; only a tone mapped grade reads it
      */
     public float[] grade(float red, float green, float blue, float average, float surroundings) {
-        float[] shown = {decode(red), decode(green), decode(blue)};
+        float[] shown = {Srgb.decode(red), Srgb.decode(green), Srgb.decode(blue)};
         boolean mapped = toneMaps();
         float[] linear = mapped ? AutoExposure.scene(shown) : shown;
         if (mapped) {
@@ -189,7 +190,7 @@ public final class GradeUniforms {
         float[] gamma = band(GAMMA, luminance(colour), EngineValues.MIDDLE_GREY);
         for (int channel = 0; channel < 3; channel++) {
             colour[channel] = Math.min(Math.max(
-                (float) Math.pow(encode(colour[channel]), 2.2f / gamma[channel]), 0f), 1f);
+                (float) Math.pow(Srgb.encode(colour[channel]), 2.2f / gamma[channel]), 0f), 1f);
         }
         return colour;
     }
@@ -230,15 +231,4 @@ public final class GradeUniforms {
         return colour[0] * LUMA[0] + colour[1] * LUMA[1] + colour[2] * LUMA[2];
     }
 
-    /** sRGB to linear light, the inverse of {@link #encode}. */
-    private static float decode(float value) {
-        return value <= 0.04045f ? value / 12.92f
-            : (float) Math.pow((value + 0.055f) / 1.055f, 2.4f);
-    }
-
-    /** Linear light to sRGB, as Bedrock's shader writes it. */
-    private static float encode(float value) {
-        return value <= 0.0031308f ? value * 12.92f
-            : (float) (Math.pow(Math.abs(value), 1 / 2.4f) * 1.055f - 0.055f);
-    }
 }

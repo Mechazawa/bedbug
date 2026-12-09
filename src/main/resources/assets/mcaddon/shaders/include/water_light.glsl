@@ -4,6 +4,7 @@
 // light of the place (WaterLight) over 4 pi. The sun reaches a place the includer's
 // WATER_SUN_VISIBILITY(place, eyeOffset) lets it reach; waterSunTrace is the one without a shadow map.
 // A place is a position in blocks, taken modulo WaterLight's side or not.
+// Needs transfer.glsl and volume.glsl.
 
 const int WATER_LIGHT_SIDE = 80;
 const int WATER_LIGHT_TILES = 9;
@@ -41,9 +42,7 @@ vec2 waterLightLevels(sampler2D light, vec3 place, vec2 unknown) {
 
 // Java's light map at sky and block light from 0 to 1, in linear light, over 4 pi.
 vec3 waterAmbient(sampler2D lightmap, vec2 levels) {
-    vec3 encoded = texture(lightmap, (levels.yx * 15.0 + 0.5) / 16.0).rgb;
-    vec3 linear = mix(encoded / 12.92, pow((encoded + 0.055) / 1.055, vec3(2.4)), step(0.04045, encoded));
-    return linear / (4.0 * WATER_LIGHT_PI);
+    return decodeSrgb(texture(lightmap, (levels.yx * 15.0 + 0.5) / 16.0).rgb) / (4.0 * WATER_LIGHT_PI);
 }
 
 // Nothing where the block at a place has no sky light, which Bedrock's
@@ -81,13 +80,6 @@ float waterSunTrace(sampler2D light, vec3 place, vec3 toward) {
     return 0.0;
 }
 
-// Bedrock's Henyey-Greenstein phase, with its 1/(4 pi), at the cosine between the ray and the way
-// to the light.
-float waterPhase(float g, float cosine) {
-    float denominator = 1.0 + g * g - 2.0 * g * cosine;
-    return (1.0 - g * g) / (4.0 * WATER_LIGHT_PI * denominator * sqrt(denominator));
-}
-
 #ifndef WATER_SUN_VISIBILITY
 #define WATER_SUN_VISIBILITY(place, eyeOffset) waterSunTrace(waterLightSampler, place, waterToward)
 #endif
@@ -99,7 +91,7 @@ float waterPhase(float g, float cosine) {
 vec3 waterInScatter(sampler2D waterLightSampler, sampler2D lightmap, vec3 start, vec3 startOffset, vec3 direction,
     float distance, vec3 albedo, float volumeExtinction, float g, vec3 waterToward, vec3 sun, float jitter,
     vec2 unknown) {
-    vec3 directional = sun * waterPhase(g, dot(direction, waterToward));
+    vec3 directional = sun * henyeyGreenstein(g, dot(direction, waterToward));
     vec3 scattered = vec3(0.0);
     float transmittance = 1.0;
     float from = 0.0;

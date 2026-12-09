@@ -5,7 +5,9 @@ layout(location = 0) in vec2 texCoord;
 
 layout(location = 0) out vec4 fragColor;
 
-#include <mcaddon:water_optics.glsl>
+#include <mcaddon:transfer.glsl>
+#include <mcaddon:volume.glsl>
+#include <mcaddon:view_ray.glsl>
 #include <mcaddon:water_biomes.glsl>
 #include <mcaddon:water_light.glsl>
 #include <mcaddon:sky_reflection.glsl>

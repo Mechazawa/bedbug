@@ -1,5 +1,6 @@
 package at.ioexception.mcaddon.clientgametest;
 
+import at.ioexception.mcaddon.bedrock.Srgb;
 import at.ioexception.mcaddon.bedrock.grading.AutoExposure;
 import at.ioexception.mcaddon.bedrock.grading.GradeUniforms;
 import at.ioexception.mcaddon.bedrock.grading.LocalExposure;
@@ -116,7 +117,7 @@ public final class AutoExposureClientGameTest implements FabricClientGameTest {
                 float y = (row + 0.5f) / down * image.getHeight() - 0.5f;
                 float[] shown = new float[3];
                 for (int channel = 0; channel < 3; channel++) {
-                    shown[channel] = decode(filtered(image, x, y, 16 - channel * 8) / 255f);
+                    shown[channel] = Srgb.decode(filtered(image, x, y, 16 - channel * 8) / 255f);
                 }
                 luminances[row * across + column] = AutoExposure.luminance(AutoExposure.scene(shown));
             }
@@ -140,9 +141,6 @@ public final class AutoExposureClientGameTest implements FabricClientGameTest {
             >> shift & 0xFF;
     }
 
-    private static float decode(float value) {
-        return value <= 0.04045f ? value / 12.92f : (float) Math.pow((value + 0.055f) / 1.055f, 2.4);
-    }
 
     private static float red(int pixel) {
         return (pixel >> 16 & 0xFF) / 255f;

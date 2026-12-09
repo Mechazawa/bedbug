@@ -1,6 +1,7 @@
 package at.ioexception.mcaddon.clientgametest;
 
 import at.ioexception.mcaddon.bedrock.AtmosphereDefinition;
+import at.ioexception.mcaddon.bedrock.Srgb;
 import at.ioexception.mcaddon.client.render.SkyScattering;
 import at.ioexception.mcaddon.client.render.VibrantVisuals;
 import at.ioexception.mcaddon.platform.Platform;
@@ -219,7 +220,7 @@ public final class SkyScatteringClientGameTest implements FabricClientGameTest {
     }
 
     private static float linear(int channel) {
-        return AtmosphereDefinition.decoded(channel / 255f);
+        return Srgb.decode(channel / 255f);
     }
 
     private static boolean near(int found, int wanted) {

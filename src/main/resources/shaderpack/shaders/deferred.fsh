@@ -7,6 +7,9 @@
 // share of a lit pixel goes to colortex6 in linear light, for the caustics the composite pass lays under water.
 
 #include "/lib/state.glsl"
+#include "/lib/transfer.glsl"
+#include "/lib/volume.glsl"
+#include "/lib/view_ray.glsl"
 #include "/lib/screen.glsl"
 #include "/lib/shadow.glsl"
 #include "/lib/surface.glsl"
@@ -69,11 +72,11 @@ void main() {
     }
 
     const float NO_LIGHT = 0.5 / 16.0;
-    vec3 sky = surface_linear(texture(javaLightmap, vec2(NO_LIGHT, surface.w)).rgb);
-    vec3 fullSky = surface_linear(texture(javaLightmap, vec2(NO_LIGHT, 15.5 / 16.0)).rgb);
-    vec3 noLight = surface_linear(texture(javaLightmap, vec2(NO_LIGHT)).rgb);
-    vec3 block = surface_linear(texture(javaLightmap, vec2(surface.z, NO_LIGHT)).rgb);
-    vec3 linearAlbedo = surface_linear(albedo.rgb);
+    vec3 sky = decodeGamma(texture(javaLightmap, vec2(NO_LIGHT, surface.w)).rgb);
+    vec3 fullSky = decodeGamma(texture(javaLightmap, vec2(NO_LIGHT, 15.5 / 16.0)).rgb);
+    vec3 noLight = decodeGamma(texture(javaLightmap, vec2(NO_LIGHT)).rgb);
+    vec3 block = decodeGamma(texture(javaLightmap, vec2(surface.z, NO_LIGHT)).rgb);
+    vec3 linearAlbedo = decodeGamma(albedo.rgb);
     vec3 view = normalize(-viewPosition);
     // Under Sun Shadows the shadow map decides where the sun reaches, and it reaches there whole, as
     // Bedrock's sun does. Without it the sky light is all that says how open a place is.
@@ -100,5 +103,5 @@ void main() {
             -normalize(player), mer);
     }
 #endif
-    colour = vec4(surface_encoded(lit), colour.a);
+    colour = vec4(encodeGamma(lit), colour.a);
 }

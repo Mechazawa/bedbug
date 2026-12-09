@@ -2,6 +2,7 @@
 
 #moj_import <minecraft:fog.glsl>
 #moj_import <minecraft:dynamictransforms.glsl>
+#moj_import <mcaddon:transfer.glsl>
 #moj_import <mcaddon:surface.glsl>
 
 uniform sampler2D Sampler0;
@@ -36,10 +37,10 @@ void main() {
     vec3 light = normalize(TextureMat[0].xyz);
     // The block light stands in for the lights near the entity, so the light Java's map holds where no
     // light reaches, which a lighting file's ambient colour sets, is taken out of it.
-    vec3 block = max(surface_linear(blockLight) - surface_linear(noLight), 0.0);
-    vec3 lit = surface_light(surface_linear(color.rgb), normal, normalize(-surfacePosition), light,
-        texture(MerSampler, texCoord0).rgb, surface_linear(skyLight), block, 1.0, TextureMat[0].w);
-    color.rgb = surface_encoded(lit);
+    vec3 block = max(decodeGamma(blockLight) - decodeGamma(noLight), 0.0);
+    vec3 lit = surface_light(decodeGamma(color.rgb), normal, normalize(-surfacePosition), light,
+        texture(MerSampler, texCoord0).rgb, decodeGamma(skyLight), block, 1.0, TextureMat[0].w);
+    color.rgb = encodeGamma(lit);
 
     fragColor = apply_fog(color, sphericalVertexDistance, cylindricalVertexDistance, FogEnvironmentalStart, FogEnvironmentalEnd, FogRenderDistanceStart, FogRenderDistanceEnd, FogColor);
 }

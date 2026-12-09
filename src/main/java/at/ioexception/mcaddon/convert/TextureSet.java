@@ -1,6 +1,7 @@
 package at.ioexception.mcaddon.convert;
 
 import at.ioexception.mcaddon.McAddon;
+import at.ioexception.mcaddon.bedrock.Srgb;
 import at.ioexception.mcaddon.pack.BedrockPack;
 import at.ioexception.mcaddon.util.Json;
 import com.google.gson.JsonElement;
@@ -145,25 +146,17 @@ public record TextureSet(String colour, String normal, String heightmap, String 
     private static int desaturated(int argb, float desaturation) {
         if (desaturation <= 0) return argb;
 
-        double[] linear = {linear(argb >> 16 & 0xFF), linear(argb >> 8 & 0xFF), linear(argb & 0xFF)};
+        double[] linear = {Srgb.decode((argb >> 16 & 0xFF) / 255f), Srgb.decode((argb >> 8 & 0xFF) / 255f),
+            Srgb.decode((argb & 0xFF) / 255f)};
         double grey = 0.2126 * linear[0] + 0.7152 * linear[1] + 0.0722 * linear[2];
         int mixed = argb & 0xFF000000;
         for (int channel = 0; channel < 3; channel++) {
             double value = linear[channel] + (grey - linear[channel]) * desaturation;
-            mixed |= encoded(value) << (16 - channel * 8);
+            mixed |= Math.round(Math.clamp(Srgb.encode((float) value), 0f, 1f) * 255) << (16 - channel * 8);
         }
         return mixed;
     }
 
-    private static double linear(int channel) {
-        double value = channel / 255.0;
-        return value <= 0.04045 ? value / 12.92 : Math.pow((value + 0.055) / 1.055, 2.4);
-    }
-
-    private static int encoded(double value) {
-        double srgb = value <= 0.0031308 ? value * 12.92 : 1.055 * Math.pow(value, 1 / 2.4) - 0.055;
-        return (int) Math.round(Math.clamp(srgb, 0, 1) * 255);
-    }
 
     /**
      * The same surface written the way Iris and OptiFine shader packs read one.

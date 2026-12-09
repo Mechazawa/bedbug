@@ -1,32 +1,17 @@
 package at.ioexception.mcaddon.client.render;
 
-import at.ioexception.mcaddon.McAddon;
 import at.ioexception.mcaddon.bedrock.water.WaterFrame;
+import at.ioexception.mcaddon.platform.Platform;
 import com.mojang.blaze3d.pipeline.RenderTarget;
 //? if >=26.3 {
 /*import com.mojang.renderpearl.api.buffers.GpuBuffer;
 import com.mojang.renderpearl.api.commands.CommandEncoder;
-import com.mojang.renderpearl.api.commands.RenderPass;
-import com.mojang.renderpearl.api.device.GpuDevice;
 import com.mojang.renderpearl.api.textures.FilterMode;
-import com.mojang.renderpearl.api.textures.GpuTexture;
-import com.mojang.renderpearl.api.textures.GpuTextureView;
 *///?} else {
 import com.mojang.blaze3d.buffers.GpuBuffer;
-import com.mojang.blaze3d.pipeline.RenderPipeline;
 import com.mojang.blaze3d.systems.CommandEncoder;
-import com.mojang.blaze3d.systems.GpuDevice;
-import com.mojang.blaze3d.systems.RenderPass;
 import com.mojang.blaze3d.textures.FilterMode;
-import com.mojang.blaze3d.textures.GpuTexture;
-import com.mojang.blaze3d.textures.GpuTextureView;
 //?}
-//? if >=26.4 {
-/*import com.mojang.blaze3d.pipeline.RenderPipeline;
-*///?} elif >=26.3 {
-/*import com.mojang.renderpearl.api.pipeline.RenderPipeline;
-*///?}
-import at.ioexception.mcaddon.platform.Platform;
 import com.mojang.blaze3d.systems.RenderSystem;
 import net.minecraft.client.Minecraft;
 import net.minecraft.world.phys.Vec3;
@@ -55,25 +40,17 @@ public final class WaterPass {
     /** Two matrices, the frame's rows and the camera's place, in the std140 layout `water_medium.glsl` declares. */
     private static final int BYTES = 2 * 16 * Float.BYTES + WaterFrame.BYTES + 4 * Float.BYTES;
 
-    private static RenderPipeline pipeline;
+    private static final FrameCopy COPY = new FrameCopy(LABEL);
+    private static ScreenPipeline pipeline;
     private static GpuBuffer uniforms;
-    private static GpuTexture copy;
-    private static GpuTextureView copyView;
 
     private WaterPass() {
     }
 
-    /** Builds the pass's pipeline, as `GradePass.register` does. */
+    /** Builds the pass's pipeline. */
     public static void register() {
-        //? if >=26.3 {
-        /*pipeline = Platform.screenPipeline(McAddon.id("pipeline/water_medium"),
-            McAddon.id("post/water_medium_spirv"), "WaterMedium", "InSampler", "DepthSampler", "LightSampler",
-            "LightmapSampler");
-        *///?} else {
-        pipeline = net.minecraft.client.renderer.RenderPipelines.register(Platform.screenPipeline(
-            McAddon.id("pipeline/water_medium"), McAddon.id("post/water_medium"), "WaterMedium", "InSampler",
-            "DepthSampler", "LightSampler", "LightmapSampler"));
-        //?}
+        pipeline = ScreenPipeline.register(LABEL, "water_medium", false, "WaterMedium", "InSampler", "DepthSampler",
+            "LightSampler", "LightmapSampler");
     }
 
     /**
@@ -85,71 +62,26 @@ public final class WaterPass {
         WaterFrame frame) {
         if (frame == null) return;
 
-        GpuDevice device = RenderSystem.getDevice();
-        GpuTexture colour = target.getColorTexture();
-        int width = colour.getWidth(0);
-        int height = colour.getHeight(0);
-        if (copy == null || copy.getWidth(0) != width || copy.getHeight(0) != height) {
-            if (copy != null) {
-                copyView.close();
-                copy.close();
-            }
-            copy = device.createTexture(() -> LABEL, GpuTexture.USAGE_COPY_DST | GpuTexture.USAGE_TEXTURE_BINDING,
-                colour.getFormat(), width, height, 1, 1);
-            copyView = device.createTextureView(copy);
-        }
         if (uniforms == null) {
-            uniforms = device.createBuffer(() -> LABEL, GpuBuffer.USAGE_UNIFORM | GpuBuffer.USAGE_COPY_DST, BYTES);
+            uniforms = RenderSystem.getDevice().createBuffer(() -> LABEL,
+                GpuBuffer.USAGE_UNIFORM | GpuBuffer.USAGE_COPY_DST, BYTES);
         }
-
-        CommandEncoder encoder = device.createCommandEncoder();
+        CommandEncoder encoder = RenderSystem.getDevice().createCommandEncoder();
         try (MemoryStack stack = MemoryStack.stackPush()) {
             ByteBuffer buffer = stack.malloc(BYTES);
             new Matrix4f(projection).invert().get(buffer);
             new Matrix4f(viewRotation).invert().get(16 * Float.BYTES, buffer);
             buffer.position(2 * 16 * Float.BYTES);
-            frame.write(buffer, depthZeroToOne(device));
+            frame.write(buffer, Platform.depthZeroToOne());
             buffer.putFloat(WaterLight.place(camera.x)).putFloat(WaterLight.place(camera.y))
                 .putFloat(WaterLight.place(camera.z)).putFloat(0).flip();
             encoder.writeToBuffer(uniforms.slice(), buffer);
         }
-        encoder.copyTextureToTexture(colour, copy, 0, 0, 0, 0, 0, width, height);
-        try (RenderPass pass = Platform.screenPass(encoder, () -> LABEL, target.getColorTextureView())) {
-            //? if >=26.4 {
-            /*pass.setPipeline(RenderSystem.getCompiledPipeline(pipeline, pass.activeSubpass()));
-            *///?} elif >=26.3 {
-            /*pass.setPipeline(RenderSystem.getCompiledPipeline(pipeline));
-            *///?} else {
-            pass.setPipeline(pipeline);
-            //?}
-            pass.setUniform("WaterMedium", uniforms);
-            //? if >=26.3 {
-            /*pass.setUniform("InSampler", copyView, RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST));
-            pass.setUniform("DepthSampler", target.getDepthTextureView(),
-                RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST));
-            pass.setUniform("LightSampler", WaterLight.view(),
-                RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST));
-            pass.setUniform("LightmapSampler", Minecraft.getInstance().gameRenderer.levelLightmap(),
-                RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR));
-            *///?} else {
-            pass.bindTexture("InSampler", copyView, RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST));
-            pass.bindTexture("DepthSampler", target.getDepthTextureView(),
-                RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST));
-            pass.bindTexture("LightSampler", WaterLight.view(),
-                RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST));
-            pass.bindTexture("LightmapSampler", Minecraft.getInstance().gameRenderer.levelLightmap(),
-                RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR));
-            //?}
-            Platform.drawScreenTriangle(pass);
-        }
-    }
-
-    /** Whether a depth of nothing to one maps straight to the clip space depth, which 26.1.2 never does. */
-    private static boolean depthZeroToOne(GpuDevice device) {
-        //? if >=26.2 {
-        return device.getDeviceInfo().isZZeroToOne();
-        //?} else {
-        /*return false;
-        *///?}
+        pipeline.draw(encoder, target.getColorTextureView(), uniforms,
+            new ScreenPipeline.Bound("InSampler", COPY.of(encoder, target.getColorTexture()), FilterMode.NEAREST),
+            new ScreenPipeline.Bound("DepthSampler", target.getDepthTextureView(), FilterMode.NEAREST),
+            new ScreenPipeline.Bound("LightSampler", WaterLight.view(), FilterMode.NEAREST),
+            new ScreenPipeline.Bound("LightmapSampler", Minecraft.getInstance().gameRenderer.levelLightmap(),
+                FilterMode.LINEAR));
     }
 }
