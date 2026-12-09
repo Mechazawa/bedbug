@@ -157,9 +157,9 @@ public final class AbacusGameTests {
         }
 
         //? if >=26.2 {
-        helper.spawnWithNoFreeWill(net.minecraft.world.entity.EntityTypes.PIG, new net.minecraft.core.BlockPos(2, 2, 1));
+        helper.spawnWithNoFreeWill(net.minecraft.world.entity.EntityTypes.PIG, BESIDE);
         //?} else {
-        /*helper.spawnWithNoFreeWill(net.minecraft.world.entity.EntityType.PIG, new net.minecraft.core.BlockPos(2, 2, 1));
+        /*helper.spawnWithNoFreeWill(net.minecraft.world.entity.EntityType.PIG, BESIDE);
         *///?}
         raise(sensing, "tp:abacus_make_sensing");
         raise(watching, "tp:abacus_make_watching");
@@ -172,6 +172,8 @@ public final class AbacusGameTests {
             helper.succeed();
         });
     }
+
+    private static final net.minecraft.core.BlockPos BESIDE = new net.minecraft.core.BlockPos(2, 2, 1);
 
     /** Short of the abacus's count of ten, and long past a sensor pass every ten ticks. */
     private static final int EVERY_TICK_WINDOW = 7;
