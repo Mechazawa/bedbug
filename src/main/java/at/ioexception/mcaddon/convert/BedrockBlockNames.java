@@ -165,6 +165,17 @@ public final class BedrockBlockNames {
         .map(Pattern::compile)
         .toList();
 
+    /** The calcite, packed ice and snow brick families and the frozen blocks 26.4 ships. */
+    private static final List<Pattern> BEFORE_26_4 =
+        //? if >=26.4 {
+        /*List.of();
+        *///?} else {
+        Stream.of("brittle_ice", "ice_crystal", "icicle", "chiseled_packed_ice", "chiseled_soulshale",
+            "calcite_\\w+", "polished_calcite\\w*", "packed_ice_brick\\w*", "snow_brick\\w*")
+            .map(Pattern::compile)
+            .toList();
+        //?}
+
     private static final Pattern LIGHT_LEVEL = Pattern.compile("light_block_(\\d+)");
     private static final Pattern DOUBLE_SLAB = Pattern.compile("(\\w*?)_?double_(\\w*slab\\d?)");
 
@@ -201,7 +212,8 @@ public final class BedrockBlockNames {
     /** Whether Bedrock has this block and Java has nothing to stand in for it. */
     public static boolean bedrockOnly(String bedrock) {
         String name = bare(bedrock);
-        return name != null && BEDROCK_ONLY.stream().anyMatch(only -> only.matcher(name).matches());
+        return name != null && Stream.concat(BEDROCK_ONLY.stream(), BEFORE_26_4.stream())
+            .anyMatch(only -> only.matcher(name).matches());
     }
 
     /**

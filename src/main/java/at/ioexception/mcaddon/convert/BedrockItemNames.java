@@ -71,6 +71,14 @@ public final class BedrockItemNames {
 
     private static final Set<String> ITEMLESS = Set.of("frosted_ice", "spawn_egg");
 
+    /** Items of 26.4's frozen content that place no block. */
+    private static final Set<String> BEFORE_26_4 =
+        //? if >=26.4 {
+        /*Set.of();
+        *///?} else {
+        Set.of("ice_ball", "frostbite_spawn_egg", "music_disc_flurry");
+        //?}
+
     private static final Map<String, String> BEDROCK = RENAMED.entrySet().stream()
         .collect(Collectors.toMap(Map.Entry::getValue, Map.Entry::getKey));
 
@@ -124,7 +132,8 @@ public final class BedrockItemNames {
      */
     public static boolean bedrockOnly(String bedrock) {
         String name = DataValues.vanilla(bedrock);
-        return name != null && (ITEMLESS.contains(name.toLowerCase(Locale.ROOT))
+        String lower = name == null ? null : name.toLowerCase(Locale.ROOT);
+        return lower != null && (ITEMLESS.contains(lower) || BEFORE_26_4.contains(lower)
             || BedrockBlockNames.bedrockOnly(bedrock));
     }
 
