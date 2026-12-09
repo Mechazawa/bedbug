@@ -42,13 +42,23 @@ public record ScreenPipeline(String label, RenderPipeline pipeline, String block
      */
     public static ScreenPipeline register(String label, String shader, boolean blended, String block,
         String... samplers) {
+        return register(label, shader, blended, false, block, samplers);
+    }
+
+    /** Builds a pipeline as {@link #register} does, drawing into a target of sixteen bits a channel. */
+    public static ScreenPipeline registerSixteenBits(String label, String shader, String block, String... samplers) {
+        return register(label, shader, false, true, block, samplers);
+    }
+
+    private static ScreenPipeline register(String label, String shader, boolean blended, boolean sixteenBits,
+        String block, String... samplers) {
         //? if >=26.3 {
         /*return new ScreenPipeline(label, Platform.screenPipeline(McAddon.id("pipeline/" + shader),
-            McAddon.id("post/" + shader + "_spirv"), blended, block, samplers), block);
+            McAddon.id("post/" + shader + "_spirv"), blended, sixteenBits, block, samplers), block);
         *///?} else {
         return new ScreenPipeline(label, net.minecraft.client.renderer.RenderPipelines.register(
-            Platform.screenPipeline(McAddon.id("pipeline/" + shader), McAddon.id("post/" + shader), blended, block,
-                samplers)), block);
+            Platform.screenPipeline(McAddon.id("pipeline/" + shader), McAddon.id("post/" + shader), blended,
+                sixteenBits, block, samplers)), block);
         //?}
     }
 
