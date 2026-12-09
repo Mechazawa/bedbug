@@ -2,6 +2,7 @@ package at.ioexception.mcaddon.client.render;
 
 import at.ioexception.mcaddon.bedrock.animation.Vector3Expression;
 import at.ioexception.mcaddon.bedrock.molang.MolangEnvironment;
+import at.ioexception.mcaddon.bedrock.molang.MolangValue;
 import at.ioexception.mcaddon.bedrock.particle.EmitterDirection;
 import at.ioexception.mcaddon.bedrock.particle.EmitterShape;
 import at.ioexception.mcaddon.bedrock.particle.InitialSpeed;
@@ -48,6 +49,12 @@ public record AddonParticleProvider(String identifier, SpriteSet sprites)
 
         MolangEnvironment environment = AddonEmitters.birthScope();
         AddonEmitters.randomise(environment, "particle_random_");
+        // A curve a particle reads at its birth may ask its age and its lifetime.
+        environment.setVariable("particle_age", MolangValue.ZERO);
+        if (definition.particle().lifetime() != null) {
+            environment.setVariable("particle_lifetime",
+                MolangValue.of(definition.particle().lifetime().maxLifetime().asFloat(environment)));
+        }
         AddonEmitters.evaluateCurves(definition, environment);
 
         Vector3f offset = born(definition.emitter().shape(), environment, random);

@@ -75,8 +75,6 @@ public class AddonParticle extends SingleQuadParticle {
         *///?}
         this.definition = definition;
         this.environment = environment;
-        // A particle's own expressions may read its age from its first one on.
-        environment.setVariable("particle_age", MolangValue.ZERO);
 
         ParticleDefinition.Particle particle = definition.particle();
         this.maxLifetime = particle.lifetime() == null ? 1f
