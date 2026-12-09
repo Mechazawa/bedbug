@@ -49,7 +49,7 @@ vec2 waterLightLevels(sampler2D light, vec3 place, vec2 unknown) {
 
 // Java's light map at sky and block light from 0 to 1, in linear light, over 4 pi.
 vec3 waterAmbient(sampler2D lightmap, vec2 levels) {
-    return decodeSrgb(texture(lightmap, (levels.yx * 15.0 + 0.5) / 16.0).rgb) / (4.0 * WATER_LIGHT_PI);
+    return decodeSrgb(lightmapAt(lightmap, (levels.yx * 15.0 + 0.5) / 16.0)) / (4.0 * WATER_LIGHT_PI);
 }
 
 // Nothing where the block at a place has no sky light, which Bedrock's
