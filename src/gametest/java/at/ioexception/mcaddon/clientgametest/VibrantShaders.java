@@ -15,6 +15,7 @@ import java.util.Optional;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.stream.IntStream;
 
 /** Bedbug Vibrant chosen in Iris for the length of a test, and Iris's own choice put back after. */
 final class VibrantShaders implements AutoCloseable {
@@ -77,6 +78,21 @@ final class VibrantShaders implements AutoCloseable {
                     }
                 }
                 pixels.set(read);
+            }
+        }));
+        context.waitFor(client -> pixels.get() != null);
+        return pixels.get();
+    }
+
+    /** The pixels of a square `size` across in the middle of the frame drawn now, as ARGB, row by row. */
+    int[] middle(int size) {
+        AtomicReference<int[]> pixels = new AtomicReference<>();
+        context.runOnClient(client -> Screenshot.takeScreenshot(Platform.mainRenderTarget(client), image -> {
+            try (image) {
+                int left = (image.getWidth() - size) / 2;
+                int top = (image.getHeight() - size) / 2;
+                pixels.set(IntStream.range(0, size * size)
+                    .map(index -> image.getPixel(left + index % size, top + index / size)).toArray());
             }
         }));
         context.waitFor(client -> pixels.get() != null);

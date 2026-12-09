@@ -8,6 +8,8 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContex
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.phys.Vec3;
 
+import java.util.Arrays;
+import java.util.IntSummaryStatistics;
 import java.util.function.IntSupplier;
 import java.util.stream.IntStream;
 
@@ -28,9 +30,11 @@ public final class VibrantWaterClientGameTest implements FabricClientGameTest {
     /** The test pack's caustics go round once in 64 frames of 0.08 seconds, about 102 ticks. */
     private static final int CAUSTICS_FRAMES = 36;
     private static final int TICKS_APART = 3;
+    /** The side of the square of floor pixels read under the caustics, about two fifths of a block there. */
+    private static final int AROUND = 128;
     /**
      * How far the brightest and the darkest of the frames lie apart, in steps of eight bits. The
-     * caustics move the floor by seven and the waves the surface by eight.
+     * caustics move most of the floor by about eighteen and the waves the surface by eight.
      */
     private static final int MOVING = 4;
     /**
@@ -81,9 +85,8 @@ public final class VibrantWaterClientGameTest implements FabricClientGameTest {
             world.getServer().runCommand("tp @a 0.5 " + (floor - 2) + " -5.5");
             context.waitFor(client -> client.player.getZ() == -5.5);
             context.runOnClient(client -> VibrantVisuals.SUN_SHADOWS.option.set(true));
-            // A point of the floor that a line of the caustics crosses for part of their round.
             Vec3 bottom = new Vec3(2, floor - 3, -5.5);
-            int playing = spread(context, CAUSTICS_FRAMES, () -> shaders.pixelAt(bottom));
+            int playing = spreadAround(context, shaders, bottom);
             int[] across = IntStream.range(0, ACROSS * ACROSS).map(point -> (int) Math.round(VibrantShaders.luminance(
                 shaders.pixelAt(new Vec3(-2.3 + point % ACROSS * 0.33, floor - 3, -8.3 + point / ACROSS * 0.33)))))
                 .sorted().toArray();
@@ -109,6 +112,27 @@ public final class VibrantWaterClientGameTest implements FabricClientGameTest {
                 + " the caustics run from a darkest tenth of " + darkest + " through " + middle + " to " + brightest
                 + ".");
         }
+    }
+
+    /**
+     * How far apart the brightest and the darkest of the frames are at the pixels of the floor around
+     * `point`, with Water on: the least of the tenth that change most. The lines of the caustics are
+     * thin, and a client drawing on the CPU gets through few frames of their round, so one point can
+     * miss them all. A bubble drifting past changes a few pixels with no caustics at all.
+     */
+    private static int spreadAround(ClientGameTestContext context, VibrantShaders shaders, Vec3 point) {
+        context.runOnClient(client -> VibrantVisuals.WATER.option.set(true));
+        shaders.pixelAt(point);
+        int[][] frames = IntStream.range(0, CAUSTICS_FRAMES).mapToObj(frame -> {
+            context.waitTicks(TICKS_APART);
+            return shaders.middle(AROUND);
+        }).toArray(int[][]::new);
+        int[] spreads = IntStream.range(0, AROUND * AROUND).map(index -> {
+            IntSummaryStatistics seen = Arrays.stream(frames)
+                .mapToInt(frame -> (int) Math.round(VibrantShaders.luminance(frame[index]))).summaryStatistics();
+            return seen.getMax() - seen.getMin();
+        }).sorted().toArray();
+        return spreads[spreads.length * 9 / 10];
     }
 
     /** How far apart the brightest and the darkest of a few frames are, with Water on. */
