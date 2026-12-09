@@ -1,5 +1,6 @@
 package at.ioexception.mcaddon.clientgametest;
 
+import at.ioexception.mcaddon.clientgametest.mixin.LightmapExtractorAccessor;
 import at.ioexception.mcaddon.registry.AddonEntities;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
@@ -7,6 +8,7 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.TestServerContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.worldselection.WorldCreationUiState;
+import net.minecraft.client.renderer.state.LightmapRenderState;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.core.particles.ParticleTypes;
@@ -290,13 +292,24 @@ public final class PackBiomeClientGameTest implements FabricClientGameTest {
     }
 
     /**
-     * The overworld is lit with the ambient colour the pack's `minecraft:default_lighting` states,
-     * which reaches it as a timeline the overworld's own tag was given.
+     * The overworld is lit with the ambient light the pack's `minecraft:default_lighting` states,
+     * white at 0.03 lux, which reaches it as a timeline the overworld's own tag was given, weighed so
+     * Mojang's 0.02 lux is Java's own `#0a0a0a`. The lightmap's darkest texel is that light, so a
+     * white ambient written as the colour alone would draw every place as in full light.
      */
     private static void lighting(ClientGameTestContext context) {
         var ambient = context.computeOnClient(client -> client.level.environmentAttributes()
             .getValue(EnvironmentAttributes.AMBIENT_LIGHT_COLOR, client.player.blockPosition()));
-        colour(ambient, 0x2b3042, "ambient light in the overworld");
+        colour(ambient, 0x0f0f0f, "ambient light in the overworld");
+
+        float darkest = context.computeOnClient(client -> {
+            LightmapRenderState state = new LightmapRenderState();
+            var extractor = ((LightmapExtractorAccessor) client.gameRenderer).mcaddon$lightmapExtractor();
+            extractor.tick();
+            extractor.extract(state, 0f);
+            return Math.max(state.ambientColor.x(), Math.max(state.ambientColor.y(), state.ambientColor.z()));
+        });
+        Assert.that(darkest < 0.1f, "The lightmap lights a place no light reaches at " + darkest + ".");
     }
 
     /** What `biomes/soot_fields.client_biome.json` and the behaviour pack's tints paint. */

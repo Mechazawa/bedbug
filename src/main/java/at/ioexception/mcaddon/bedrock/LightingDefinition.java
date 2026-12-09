@@ -24,10 +24,13 @@ import java.util.Set;
  * folded into that one sky light, each measured against the brightest the file itself makes it, and
  * the moon's share is scaled to the fraction Java's own night runs at.
  *
- * What is left over is named against the pack. `ambient.illuminance` is a strength in lux and
- * `AMBIENT_LIGHT_COLOR` is a colour with no luminance beside it. `directional_lights.flash` is the
- * light the End's flashes throw, which the client reads on its own through {@link #flashes} and lays
- * over Java's own flash.
+ * The ambient term is a colour weighed by its lux, measured against Mojang's own default (white at
+ * 0.02 lux) standing for Java's own overworld floor, {@link #JAVA_AMBIENT}. Bedrock's auto exposure
+ * lifts that floor out of the dark and Java's frame has none, so the physical scale (a lightmap unit
+ * being about 125 lux) would draw a cave black where Java draws it dim.
+ *
+ * `directional_lights.flash` is the light the End's flashes throw, which the client reads on its own
+ * through {@link #flashes} and lays over Java's own flash.
  *
  * @param emissiveDesaturation how far toward grey a glowing pixel's light is, which the conversion
  *     writes into the glowing copy of a texture set
@@ -76,6 +79,12 @@ public record LightingDefinition(String identifier, Keyframes ambientColour, Key
 
     /** The settings collection Bedrock gives every biome that names no other. */
     public static final String WHOLE_WORLD = "minecraft:default_lighting";
+
+    /** Java's own overworld ambient light, `#0a0a0a`, as a share of full light. */
+    private static final float JAVA_AMBIENT = 10f / 255f;
+
+    /** The ambient illuminance Mojang's own lighting states, and a file stating none takes. */
+    private static final float DEFAULT_AMBIENT_LUX = 0.02f;
 
     /** What an unlit sky light is tinted with, which is no tint at all. */
     private static final List<Float> WHITE = List.of(255f, 255f, 255f);
@@ -145,12 +154,6 @@ public record LightingDefinition(String identifier, Keyframes ambientColour, Key
     private static void report(JsonObject body) {
         body.keySet().stream().filter(name -> !KNOWN.contains(name))
             .forEach(name -> GapReport.current().unsupported("lighting " + name));
-
-        JsonObject ambient = body.getAsJsonObject("ambient");
-        if (ambient != null && ambient.has("illuminance")) {
-            GapReport.current().unsupported("lighting ambient illuminance, which is a strength in lux "
-                + "beside a colour Java states on its own");
-        }
     }
 
     /** One file, or nothing where it carries no lighting settings collection. */
@@ -162,14 +165,13 @@ public record LightingDefinition(String identifier, Keyframes ambientColour, Key
         String identifier = description == null ? null : Json.text(description, "identifier", null);
         if (identifier == null) return null;
 
-        JsonObject ambient = body.getAsJsonObject("ambient");
         JsonObject orbital = orbital(body.getAsJsonObject("directional_lights"));
         JsonObject sun = orbital == null ? null : orbital.getAsJsonObject("sun");
         JsonObject moon = orbital == null ? null : orbital.getAsJsonObject("moon");
         JsonObject sky = body.getAsJsonObject("sky");
 
         return new LightingDefinition(identifier,
-            ambient == null ? null : Keyframes.tryFrom(ambient.get("color")),
+            ambient(body.getAsJsonObject("ambient")),
             sky == null ? null : Keyframes.tryFrom(sky.get("intensity")),
             orbital == null ? null : Keyframes.tryFrom(orbital.get("orbital_offset_degrees")),
             sun == null ? null : Keyframes.tryFrom(sun.get("illuminance")),
@@ -178,6 +180,28 @@ public record LightingDefinition(String identifier, Keyframes ambientColour, Key
             moon == null ? null : Keyframes.tryFrom(moon.get("color")),
             body.has("emissive") && body.get("emissive").isJsonObject()
                 ? (float) Json.number(body.getAsJsonObject("emissive"), "desaturation", 0) : 0);
+    }
+
+    /**
+     * The ambient colour weighed by its lux, capped at the colour as written so its hue stays.
+     *
+     * A colour stated without a lux takes Mojang's default 0.02, and a lux without a colour is white,
+     * which every Mojang file states.
+     */
+    private static Keyframes ambient(JsonObject ambient) {
+        if (ambient == null) return null;
+        Keyframes colour = Keyframes.tryFrom(ambient.get("color"));
+        Keyframes lux = Keyframes.tryFrom(ambient.get("illuminance"));
+        if (colour == null && lux == null) return null;
+
+        Keyframes stated = colour == null ? new Keyframes(List.of(new Keyframes.Stop(0, WHITE))) : colour;
+        List<Integer> ticks = new ArrayList<>(stated.times());
+        if (lux != null) ticks.addAll(lux.times());
+        return Keyframes.sampled(ticks, tick -> {
+            float illuminance = lux == null ? DEFAULT_AMBIENT_LUX : lux.at(tick).getFirst();
+            float weight = Math.clamp(illuminance / DEFAULT_AMBIENT_LUX * JAVA_AMBIENT, 0f, 1f);
+            return stated.at(tick).stream().map(channel -> channel * weight).toList();
+        });
     }
 
     /** Whether anything here but the End flash, which the client reads for any biome, was stated. */

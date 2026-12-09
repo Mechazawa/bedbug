@@ -182,11 +182,34 @@ class LightingTimelineTest {
             "minecraft:visual/moon_angle", "minecraft:gameplay/sky_light_level",
             "minecraft:visual/sky_light_color"), List.copyOf(tracks.keySet()));
 
-        assertEquals("#2b3042", value(tracks.get("minecraft:visual/ambient_light_color"), 0));
+        // 0.03 lux is one and a half times Mojang's default, which stands for Java's #0a0a0a.
+        assertEquals("#030304", value(tracks.get("minecraft:visual/ambient_light_color"), 0));
         assertEquals("multiply",
             tracks.get("minecraft:visual/sky_light_factor").get("modifier").getAsString());
         assertEquals("add", tracks.get("minecraft:visual/sun_angle").get("modifier").getAsString());
         assertEquals("add", tracks.get("minecraft:visual/moon_angle").get("modifier").getAsString());
+    }
+
+    /**
+     * Mojang's own ambient, white at 0.02 lux, stands for Java's own overworld floor. Written as
+     * the colour alone it lit every lightmap texel white.
+     */
+    @Test
+    void aWhiteAmbientIsWeighedByItsLux() {
+        assertEquals("#0a0a0a", ambient("{\"color\": \"#FFFFFF\", \"illuminance\": 0.02}"));
+        assertEquals("#0a0a0a", ambient("{\"color\": [255, 255, 255]}"));
+        assertEquals("#141414", ambient("{\"illuminance\": 0.04}"));
+        assertEquals("#ff8000", ambient("{\"color\": \"#ff8000\", \"illuminance\": 5}"));
+    }
+
+    private static String ambient(String body) {
+        LightingDefinition lighting = lighting("""
+            {"minecraft:lighting_settings": {
+              "description": {"identifier": "minecraft:default_lighting"},
+              "ambient": %s
+            }}
+            """.formatted(body));
+        return value(Timelines.tracks(lighting).get("minecraft:visual/ambient_light_color"), 0);
     }
 
     /** An override carries no modifier at all, which is what a stated value means. */
@@ -249,9 +272,9 @@ class LightingTimelineTest {
     /**
      * Every setting nothing draws is named, rather than dropped in silence.
      *
-     * A pack author whose ambient illuminance does nothing has no way to tell that from a pack that
-     * failed to load, which is what `/mcaddon entities` answers. The scattering terms are drawn by the
-     * client from 26, so they are not named.
+     * A pack author whose setting does nothing has no way to tell that from a pack that failed to
+     * load, which is what `/mcaddon entities` answers. The ambient illuminance weighs the ambient
+     * colour and the scattering terms are drawn by the client from 26, so neither is named.
      */
     @Test
     void whatNothingDrawsIsNamedAgainstThePack(@TempDir Path root) throws IOException {
@@ -260,7 +283,8 @@ class LightingTimelineTest {
         LightingDefinition.readAll(pack);
         AtmosphereDefinition.readAll(pack);
 
-        assertNamed(pack, "lighting ambient illuminance");
+        assertTrue(pack.gaps().gaps().stream().noneMatch(line -> line.trim().startsWith("lighting")),
+            "a lighting field that is read was named against the pack.");
         assertTrue(pack.gaps().gaps().stream()
                 .noneMatch(line -> line.trim().startsWith("atmospherics")),
             "a scattering term the client draws was named against the pack.");

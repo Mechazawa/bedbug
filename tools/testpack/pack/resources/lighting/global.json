@@ -40,7 +40,7 @@
       "desaturation": 0.15
     },
     "ambient": {
-      "color": "#2b3042",
+      "color": "#FFFFFF",
       "illuminance": 0.03
     },
     "sky": {
