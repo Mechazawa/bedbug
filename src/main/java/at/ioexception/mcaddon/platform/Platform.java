@@ -3299,8 +3299,8 @@ public final class Platform {
     /*/^*
      * A pipeline drawing one screen covering triangle from no vertices, reading textures and one
      * uniform block. 26.4 moved the pipeline back to `com.mojang.blaze3d.pipeline`, and a render
-     * pass names the layout of its attachments. What it draws is blended over
-     * the target by its alpha where `blended`, into sixteen bits a channel where `sixteenBits`.
+     * pass names the layout of its attachments, which is where the target's format is stated. What it
+     * draws is blended over the target by its alpha where `blended`.
      ^/
     public static com.mojang.blaze3d.pipeline.RenderPipeline screenPipeline(Identifier location,
         Identifier fragmentShader, boolean blended, boolean sixteenBits, String uniformBlock, String... samplers) {
@@ -3319,19 +3319,22 @@ public final class Platform {
             .withColorTargetState(blended
                 ? new com.mojang.renderpearl.api.pipeline.ColorTargetState(
                     com.mojang.renderpearl.api.pipeline.BlendFunction.TRANSLUCENT)
-                : sixteenBits ? new com.mojang.renderpearl.api.pipeline.ColorTargetState(java.util.Optional.empty(),
-                    com.mojang.renderpearl.api.GpuFormat.RGBA16_UNORM,
-                    com.mojang.renderpearl.api.pipeline.ColorTargetState.WRITE_ALL)
                 : com.mojang.renderpearl.api.pipeline.ColorTargetState.DEFAULT)
             .withPrimitiveTopology(com.mojang.renderpearl.api.pipeline.PrimitiveTopology.TRIANGLES)
             .build();
     }
 
+    private static final com.mojang.renderpearl.api.pipeline.RenderPassLayout SIXTEEN_BITS =
+        com.mojang.renderpearl.api.pipeline.RenderPassLayout.simple("mcaddon sixteen bits",
+            com.mojang.renderpearl.api.GpuFormat.RGBA16_UNORM);
+
     public static com.mojang.renderpearl.api.commands.RenderPass screenPass(
         com.mojang.renderpearl.api.commands.CommandEncoder encoder, java.util.function.Supplier<String> label,
         com.mojang.renderpearl.api.textures.GpuTextureView colour) {
-        return encoder.createRenderPass(label, net.minecraft.client.renderer.RenderPassLayouts.COLOR_ONLY, colour,
-            java.util.Optional.empty());
+        return encoder.createRenderPass(label,
+            colour.texture().getFormat() == com.mojang.renderpearl.api.GpuFormat.RGBA16_UNORM ? SIXTEEN_BITS
+                : net.minecraft.client.renderer.RenderPassLayouts.COLOR_ONLY,
+            colour, java.util.Optional.empty());
     }
 
     public static void drawScreenTriangle(com.mojang.renderpearl.api.commands.RenderPass pass) {
