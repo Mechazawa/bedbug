@@ -1,5 +1,6 @@
 package at.ioexception.mcaddon.bedrock.camera;
 
+import at.ioexception.mcaddon.util.Json;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -31,7 +32,7 @@ final class Vectors {
         if (!written.isJsonObject()) return null;
 
         JsonObject object = written.getAsJsonObject();
-        return new Vec3(number(object, "x"), number(object, "y"), number(object, "z"));
+        return new Vec3(Json.number(object, "x", 0), Json.number(object, "y", 0), Json.number(object, "z", 0));
     }
 
     /** A `[x, y]` pair, or null for anything else. */
@@ -49,11 +50,7 @@ final class Vectors {
     }
 
     private static double at(JsonArray array, int index) {
-        return index < array.size() && array.get(index).isJsonPrimitive() ? array.get(index).getAsDouble() : 0;
+        return index < array.size() ? Json.number(array.get(index), 0) : 0;
     }
 
-    private static double number(JsonObject object, String key) {
-        JsonElement value = object.get(key);
-        return value != null && value.isJsonPrimitive() ? value.getAsDouble() : 0;
-    }
 }

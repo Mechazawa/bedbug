@@ -3,7 +3,6 @@ package at.ioexception.mcaddon.entity;
 import at.ioexception.mcaddon.bedrock.behaviour.BedrockUnits;
 import at.ioexception.mcaddon.bedrock.behaviour.Descriptor;
 import at.ioexception.mcaddon.bedrock.behaviour.Filter;
-import at.ioexception.mcaddon.bedrock.behaviour.ServerEntityDefinition;
 import at.ioexception.mcaddon.util.Json;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
@@ -55,15 +54,6 @@ final class Goals {
             Math.cos(facing) * HOP_REACH * speed);
     }
 
-    /**
-     * A pack writes `true` where a number belongs and a number where a flag does, and Gson answers
-     * either with a thrown exception rather than a value, which costs the goal its whole read.
-     */
-    static double number(JsonObject component, String key, double fallback) {
-        return at.ioexception.mcaddon.bedrock.behaviour.ServerEntityDefinition
-            .number(component, key, fallback);
-    }
-
     static boolean flag(JsonObject component, String key, boolean fallback) {
         return at.ioexception.mcaddon.bedrock.behaviour.ServerEntityDefinition
             .flag(component, key, fallback);
@@ -74,7 +64,7 @@ final class Goals {
     }
 
     static int ticks(JsonObject component, String key, double seconds) {
-        return BedrockUnits.ticks(number(component, key, seconds));
+        return BedrockUnits.ticks(Json.number(component, key, seconds));
     }
 
     static int ticksLow(JsonObject component, String key, double seconds) {
@@ -115,18 +105,18 @@ final class Goals {
     private static double end(JsonObject component, String key, double fallback, int index, String named) {
         JsonElement value = component == null ? null : component.get(key);
         if (value == null) return fallback;
-        if (value.isJsonPrimitive()) return ServerEntityDefinition.number(value, fallback);
+        if (value.isJsonPrimitive()) return Json.number(value, fallback);
 
         if (value.isJsonArray()) {
             JsonArray pair = value.getAsJsonArray();
-            return pair.size() > index ? ServerEntityDefinition.number(pair.get(index), fallback) : fallback;
+            return pair.size() > index ? Json.number(pair.get(index), fallback) : fallback;
         }
         if (!value.isJsonObject()) return fallback;
 
         // Bedrock spells the two ends `min` and `max` in some components and `range_min` and
         // `range_max` in others.
         JsonObject ends = value.getAsJsonObject();
-        return number(ends, named, number(ends, "range_" + named, fallback));
+        return Json.number(ends, named, Json.number(ends, "range_" + named, fallback));
     }
 
     /**

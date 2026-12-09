@@ -383,7 +383,7 @@ def direct(text: str) -> set[str]:
     }
 
 
-def harvest(text: str, methods: dict[str, list[str]], seen: set[str], depth: int = 0,
+def harvest(text: str, methods: dict[str, list[str]], seen: dict[str, int], depth: int = 0,
             types: dict[str, set[str]] | None = None) -> set[str]:
     """The fields a piece of a reader asks for, following the helpers it calls to get them.
 
@@ -401,10 +401,12 @@ def harvest(text: str, methods: dict[str, list[str]], seen: set[str], depth: int
     if depth >= HELPER_DEPTH:
         return fields
 
+    # A helper is followed again when it is met nearer the reader than before, so what is counted
+    # does not hang on the order the calls are met in.
     for called in set(CALL.findall(text)) & set(methods):
-        if called in seen:
+        if seen.get(called, HELPER_DEPTH + 1) <= depth + 1:
             continue
-        seen.add(called)
+        seen[called] = depth + 1
         for body in methods[called]:
             fields.update(harvest(body, methods, seen, depth + 1))
     return fields
@@ -427,7 +429,7 @@ def reads(source: str, methods: dict[str, list[str]],
                 if not named:
                     continue
 
-                fields = harvest(text, methods, set(), 0, types)
+                fields = harvest(text, methods, {}, 0, types)
                 for component in named:
                     taken[component].update(fields)
     return taken
@@ -477,7 +479,10 @@ def main() -> int:
         for name, overloads in bodies(source).items():
             methods[name].extend(overloads)
 
-    types = {path.stem: direct(source) for path, source in java.items()}
+    # A class whose only constructor is private and empty holds helpers rather than one
+    # component's reading, so naming it credits nothing; its helpers are followed by name instead.
+    types = {path.stem: direct(source) for path, source in java.items()
+             if not re.search(r"private\s+" + path.stem + r"\(\)\s*\{\s*\}", source)}
     for source in java.values():
         for name, constants in ENUM.findall(source):
             ENUM_FIELDS[name].update(ENUM_KEY.findall(constants))

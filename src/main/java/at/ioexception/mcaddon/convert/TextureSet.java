@@ -69,7 +69,7 @@ public record TextureSet(String colour, String normal, String heightmap, String 
         int[] channels;
         if (value.isJsonArray()) {
             channels = new int[value.getAsJsonArray().size()];
-            for (int i = 0; i < channels.length; i++) channels[i] = value.getAsJsonArray().get(i).getAsInt();
+            for (int i = 0; i < channels.length; i++) channels[i] = (int) Json.number(value.getAsJsonArray().get(i), 0);
         } else if (value.isJsonPrimitive() && value.getAsString().startsWith("#")) {
             String hex = value.getAsString().substring(1);
             channels = new int[hex.length() / 2];

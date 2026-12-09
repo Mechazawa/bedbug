@@ -214,10 +214,10 @@ public record EntitySounds(Map<String, String> events, double volume, double[] p
     static double[] range(JsonElement value) {
         if (value == null) return null;
         if (value.isJsonPrimitive()) {
-            return new double[] {value.getAsDouble(), value.getAsDouble()};
+            return new double[] {Json.number(value, 0), Json.number(value, 0)};
         }
         if (!value.isJsonArray() || value.getAsJsonArray().size() < 2) return null;
-        return new double[] {value.getAsJsonArray().get(0).getAsDouble(),
-            value.getAsJsonArray().get(1).getAsDouble()};
+        return new double[] {Json.number(value.getAsJsonArray().get(0), 0),
+            Json.number(value.getAsJsonArray().get(1), 0)};
     }
 }

@@ -2101,7 +2101,12 @@ water, whose numbers differ from Java's, a second and a half after the camera we
   spread spread nowhere. A default a pack leaves out is the same kind of claim: Bedrock turns at
   thirty degrees a tick, breeds only what is tamed and avoids no damaging block unless told to.
 
-  **The census sees a method only by its modifier.** A reader written as a package-private method
+  **Naming a class credits its fields only when the class is built from a component.** A class
+whose one constructor is private and empty, such as `Goals`, holds helpers, and its helpers are
+followed by name instead. Credited by name, `Goals` once lent `control_flags` and the range ends to
+some 150 components that read none of them.
+
+**The census sees a method only by its modifier.** A reader written as a package-private method
   with no `public`, `private`, `static` or `final` in front of it is not found, so the fields it reads
   are credited to nothing and a field read there can fail `--strict`. Give such a method a modifier.
   A constructor with a modifier is a reader like any method. A field read by walking an enum's
@@ -2906,6 +2911,29 @@ is the item repairing another in an item's `repair_amount`, which `item.Repairab
 `BehaviourGameTests.anEntityReadsThePropertiesOfTheEntitiesNearItThroughAnArrow` has `tp:herald` add
 up `tp:settled` over two wisps through `->` inside `for_each` and count them through
 `combine_entities`; `MolangTest` runs Mojang's struct examples against stub entities.
+
+## Facts a filter and a query share
+
+A filter test and the Molang query of the same name ask one fact, so neither reader works it out
+itself. `bedrock.entity.EntityFacts` holds an entity and its properties (the server's on a server,
+the copy it sent on a client) and answers `is_moving`, `is_sitting`, `is_sleeping`, `is_baby`,
+`has_target` and every property read as a flag. A biome tag is `BiomeMatch.Tag.carriedBy`, which the
+worldgen scatter's `has_biome_tag` asks too, and the moon is `Platform.moonPhase`, Java's
+`MOON_PHASE` environment attribute from 26. The shared names that are one Java call on both sides
+(`is_riding`, `is_sneaking`, `is_sprinting`, `is_leashed`) call it directly, and `has_property`
+asks the property map. `EntityFactGameTests` reads each both ways. Mojang publishes one line per
+name, so these are decided here:
+
+- `is_moving` is a step of more than a thousandth of a block, in any direction, between the last
+  two times the level had the entity remember where it stood (`Travelled.mcaddon$lastStep`). Inside
+  a tick that is the tick before, and a teleported entity moves as a walking one does.
+- `is_sitting` is the sitting pose, a tamed animal's sitting flag, or a fox's or a panda's.
+  `is_sleeping` is lying in a bed or the sleeping pose a nap or a pet's rest puts the entity in.
+- `has_target` is the mob's target on a server. Java sends a client none, so `AddonEntity` publishes
+  `has_target` as it changes and as its groups settle, and a client reads that.
+- The world tags `overworld`, `nether` and `the_end` ask Java's `is_overworld`, `is_nether` and
+  `is_end` biome tags; a name Java spells a biome tag with asks that tag; the rest are read as a
+  biome filter reads them.
 
 ## Spawn rule conditions
 
@@ -4618,6 +4646,12 @@ textures) parses once anyway and keeps nothing. `AddonGameTests.aLoadCountsEachG
 of the test pack twice, converting and then cached, and registers it again, counting the
 `minecraft:connection` trait `tp:pillar` carries, which is reported.
 
+**Every number a pack writes is read through `Json.number`.** Bedrock reads a pack leniently: a
+numeric string and a boolean are numbers, and a list or a `range_min`/`range_max` object where one
+number is asked for gives its first entry or its middle. A value that is none of those falls back
+to the field's default and is named among the pack's answers, as Bedrock logs a content error and
+takes the default. Nothing keeps a copy of that reading of its own.
+
 **A unit is named where a number crosses.** Bedrock counts in seconds, blocks a second and whole
 blocks; Java counts in ticks, blocks a tick and, inside a model, sixteenths. Both sides of every one
 of those is a plain decimal, so a conversion that is missing or applied once too often costs no error
@@ -4900,6 +4934,10 @@ read live elsewhere. Mojang publishes nothing on what a group leaving does, so t
   a `DamageSource` whose `getLocalizedDeathMessage` answers the pack's key. Mojang publishes no
   arguments for the key, so it takes Bedrock's death message order: the victim, then the killer when
   the blow names one. `DeathMessageGameTests` reads the key off a pig's `CombatTracker`.
+- `minecraft:area_attack` `cause` is the damage type the blow is dealt as. Mojang's documentation
+  names `none` for a cause that is invalid, and is read here as `none` for a missing one too, since
+  every vanilla declaration states one. Whether the blow names the attacker is
+  `use_self_as_damage_source` alone, whatever the cause. `tp:scorcher` deals fire.
 
 ## Census reasons: nav
 

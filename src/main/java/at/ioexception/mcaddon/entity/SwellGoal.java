@@ -1,5 +1,6 @@
 package at.ioexception.mcaddon.entity;
 
+import at.ioexception.mcaddon.util.Json;
 import com.google.gson.JsonObject;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.goal.Goal;
@@ -26,8 +27,8 @@ public final class SwellGoal extends Goal {
 
     public SwellGoal(AddonEntity mob, JsonObject component) {
         this.mob = mob;
-        this.startDistance = Goals.number(component, "start_distance", 10);
-        this.stopDistance = Goals.number(component, "stop_distance", 2);
+        this.startDistance = Json.number(component, "start_distance", 10);
+        this.stopDistance = Json.number(component, "stop_distance", 2);
         setFlags(EnumSet.of(Goal.Flag.MOVE));
     }
 

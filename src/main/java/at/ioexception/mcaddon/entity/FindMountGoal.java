@@ -1,5 +1,6 @@
 package at.ioexception.mcaddon.entity;
 
+import at.ioexception.mcaddon.util.Json;
 import com.google.gson.JsonObject;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.ai.goal.Goal;
@@ -28,12 +29,12 @@ public final class FindMountGoal extends Goal {
 
     public FindMountGoal(AddonEntity mob, JsonObject component) {
         this.mob = mob;
-        this.withinRadius = Math.max(1, Goals.number(component, "within_radius", 16));
-        this.mountDistance = Goals.number(component, "mount_distance", -1);
+        this.withinRadius = Math.max(1, Json.number(component, "within_radius", 16));
+        this.mountDistance = Json.number(component, "mount_distance", -1);
         this.avoidWater = Goals.flag(component, "avoid_water", false);
         this.targetNeeded = Goals.flag(component, "target_needed", false);
         this.startDelay = Goals.ticks(component, "start_delay", 0);
-        this.maxAttempts = (int) Goals.number(component, "max_failed_attempts", 20);
+        this.maxAttempts = (int) Json.number(component, "max_failed_attempts", 20);
         setFlags(EnumSet.of(Goal.Flag.MOVE));
     }
 

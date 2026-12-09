@@ -1,6 +1,7 @@
 package at.ioexception.mcaddon.entity;
 
 import at.ioexception.mcaddon.bedrock.behaviour.TargetSelection;
+import at.ioexception.mcaddon.util.Json;
 import com.google.gson.JsonObject;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.goal.Goal;
@@ -24,7 +25,7 @@ final class PushedTargetGoal extends TargetGoal {
         super(pushed, false);
         this.pushed = pushed;
         this.selection = selection;
-        this.chance = Goals.number(goal, "percent_chance", 0) / 100;
+        this.chance = Json.number(goal, "percent_chance", 0) / 100;
         setFlags(EnumSet.of(Goal.Flag.TARGET));
     }
 

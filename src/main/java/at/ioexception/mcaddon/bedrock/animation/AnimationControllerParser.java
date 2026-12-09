@@ -1,6 +1,7 @@
 package at.ioexception.mcaddon.bedrock.animation;
 
 import at.ioexception.mcaddon.bedrock.molang.MolangParser;
+import at.ioexception.mcaddon.util.Json;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 
@@ -99,7 +100,7 @@ public final class AnimationControllerParser {
             TreeMap<Float, Float> curve = new TreeMap<>();
             if (body.has("remap_curve") && body.get("remap_curve").isJsonObject()) {
                 for (Map.Entry<String, JsonElement> point : body.getAsJsonObject("remap_curve").entrySet()) {
-                    curve.put(Float.parseFloat(point.getKey()), point.getValue().getAsFloat());
+                    curve.put(Float.parseFloat(point.getKey()), (float) Json.number(point.getValue(), 0));
                 }
             }
             float[] inputs = new float[curve.size()];
@@ -122,7 +123,7 @@ public final class AnimationControllerParser {
      */
     private static float readBlendTransition(JsonElement json) {
         if (json == null || json.isJsonNull()) return 0f;
-        if (json.isJsonPrimitive()) return json.getAsFloat();
+        if (json.isJsonPrimitive()) return (float) Json.number(json, 0);
 
         float longest = 0f;
         for (String moment : json.getAsJsonObject().keySet()) longest = Math.max(longest, Float.parseFloat(moment));

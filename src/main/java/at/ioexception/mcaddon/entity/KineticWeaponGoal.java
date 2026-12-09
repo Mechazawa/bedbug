@@ -1,6 +1,7 @@
 package at.ioexception.mcaddon.entity;
 
 import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.util.Json;
 import com.google.gson.JsonObject;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
@@ -41,17 +42,17 @@ public final class KineticWeaponGoal extends Goal {
 
     public KineticWeaponGoal(AddonEntity mob, JsonObject component, MeleeBase base) {
         this.mob = mob;
-        this.approachDistance = Goals.number(component, "approach_distance", 8);
+        this.approachDistance = Json.number(component, "approach_distance", 8);
         this.repositionLow = Goals.low(component, "reposition_distance", 8);
         this.repositionHigh = Goals.high(component, "reposition_distance", 8);
-        this.repositionSpeed = Goals.number(component, "reposition_speed_multiplier", 1);
+        this.repositionSpeed = Json.number(component, "reposition_speed_multiplier", 1);
         this.cooldownLow = Goals.low(component, "cooldown_distance", 8);
         this.cooldownHigh = Goals.high(component, "cooldown_distance", 8);
-        this.cooldownSpeed = Goals.number(component, "cooldown_speed_multiplier", 1);
+        this.cooldownSpeed = Json.number(component, "cooldown_speed_multiplier", 1);
         this.cooldownTicks = Goals.ticks(component, "cooldown_time", 1);
         this.base = base;
-        this.reachMultiplier = Goals.number(component, "weapon_reach_multiplier", 1);
-        this.minSpeed = Goals.number(component, "weapon_min_speed_multiplier", 0);
+        this.reachMultiplier = Json.number(component, "weapon_reach_multiplier", 1);
+        this.minSpeed = Json.number(component, "weapon_min_speed_multiplier", 0);
         this.movesTheMount = Goals.flag(component, "hijack_mount_navigation", false);
         setFlags(EnumSet.of(Goal.Flag.MOVE, Goal.Flag.LOOK));
     }

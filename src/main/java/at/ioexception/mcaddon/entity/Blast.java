@@ -2,6 +2,7 @@ package at.ioexception.mcaddon.entity;
 
 import at.ioexception.mcaddon.convert.BedrockSoundNames;
 import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.util.Json;
 import com.google.gson.JsonObject;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
@@ -48,14 +49,14 @@ final class Blast extends ExplosionDamageCalculator {
 
     Blast(AddonEntity source, JsonObject explode, ServerLevel level) {
         this.source = source;
-        this.power = (float) Goals.number(explode, "power", 3);
-        this.cap = (float) Goals.number(explode, "max_resistance", Float.MAX_VALUE);
+        this.power = (float) Json.number(explode, "power", 3);
+        this.cap = (float) Json.number(explode, "max_resistance", Float.MAX_VALUE);
         this.underwater = Goals.flag(explode, "allow_underwater", false);
-        this.damageScale = (float) Goals.number(explode, "damage_scaling", 1);
-        this.knockbackScale = (float) Goals.number(explode, "knockback_scaling", 1);
-        this.fire = Goals.number(explode, "causes_fire", 0) != 0
+        this.damageScale = (float) Json.number(explode, "damage_scaling", 1);
+        this.knockbackScale = (float) Json.number(explode, "knockback_scaling", 1);
+        this.fire = Json.number(explode, "causes_fire", 0) != 0
             && (!Goals.flag(explode, "fire_affected_by_griefing", false) || Platform.mobGriefing(level));
-        boolean breaks = Goals.number(explode, "breaks_blocks", 1) != 0;
+        boolean breaks = Json.number(explode, "breaks_blocks", 1) != 0;
         this.breaking = !breaks
             ? Goals.flag(explode, "toggles_blocks", false) ? Platform.toggling() : Level.ExplosionInteraction.NONE
             : Goals.flag(explode, "destroy_affected_by_griefing", false)

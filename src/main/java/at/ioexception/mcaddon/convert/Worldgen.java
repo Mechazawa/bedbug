@@ -428,11 +428,11 @@ public final class Worldgen {
         float min;
         float max;
         if (declared.isJsonPrimitive()) {
-            min = declared.getAsFloat();
+            min = (float) Json.number(declared, 0);
             max = min;
         } else if (declared.isJsonArray() && declared.getAsJsonArray().size() == 2) {
-            min = declared.getAsJsonArray().get(0).getAsFloat();
-            max = declared.getAsJsonArray().get(1).getAsFloat();
+            min = (float) Json.number(declared.getAsJsonArray().get(0), 0);
+            max = (float) Json.number(declared.getAsJsonArray().get(1), 0);
         } else if (declared.isJsonObject()) {
             min = (float) Json.number(declared.getAsJsonObject(), "range_min", 0);
             max = (float) Json.number(declared.getAsJsonObject(), "range_max", min);
@@ -530,7 +530,7 @@ public final class Worldgen {
             return range;
         }
         return new com.google.gson.JsonPrimitive(declared != null && declared.isJsonPrimitive()
-            ? declared.getAsInt() : fallback);
+            ? (int) Json.number(declared, 0) : fallback);
     }
 
     /**
@@ -576,7 +576,7 @@ public final class Worldgen {
                 boolean weighted = entry.isJsonArray() && entry.getAsJsonArray().size() == 2;
                 JsonObject height = height(weighted ? entry.getAsJsonArray().get(0) : entry);
                 if (height == null) return;
-                height.addProperty("weight", weighted ? entry.getAsJsonArray().get(1).getAsInt() : 1);
+                height.addProperty("weight", weighted ? (int) Json.number(entry.getAsJsonArray().get(1), 0) : 1);
                 heights.add(height);
             });
         }
@@ -603,8 +603,8 @@ public final class Worldgen {
             height.addProperty("min", min);
             height.addProperty("max", Math.max(min, (int) Json.number(declared.getAsJsonObject(), "range_max", min)));
         } else if (declared.isJsonPrimitive()) {
-            height.addProperty("min", declared.getAsInt());
-            height.addProperty("max", declared.getAsInt());
+            height.addProperty("min", (int) Json.number(declared, 0));
+            height.addProperty("max", (int) Json.number(declared, 0));
         } else {
             return null;
         }
@@ -622,7 +622,8 @@ public final class Worldgen {
             if (state == null) return;
             JsonObject choice = new JsonObject();
             choice.add("state", state.json());
-            choice.addProperty("weight", weighted ? Math.max(1, entry.getAsJsonArray().get(1).getAsInt()) : 1);
+            choice.addProperty("weight",
+                weighted ? Math.max(1, (int) Json.number(entry.getAsJsonArray().get(1), 0)) : 1);
             choices.add(choice);
         });
         return choices;
@@ -660,7 +661,7 @@ public final class Worldgen {
                 boolean pair = entry.isJsonArray() && entry.getAsJsonArray().size() == 2;
                 JsonObject height = height(pair ? entry.getAsJsonArray().get(0) : entry);
                 if (height == null) return;
-                height.addProperty("weight", pair ? entry.getAsJsonArray().get(1).getAsInt() : 1);
+                height.addProperty("weight", pair ? (int) Json.number(entry.getAsJsonArray().get(1), 0) : 1);
                 heights.add(height);
             });
         } else {
@@ -792,8 +793,8 @@ public final class Worldgen {
         JsonArray low = new JsonArray();
         JsonArray high = new JsonArray();
         for (int axis = 0; axis < 3; axis++) {
-            int one = (int) Math.floor(min.getAsJsonArray().get(axis).getAsDouble());
-            int other = (int) Math.floor(max.getAsJsonArray().get(axis).getAsDouble());
+            int one = (int) Math.floor(Json.number(min.getAsJsonArray().get(axis), 0));
+            int other = (int) Math.floor(Json.number(max.getAsJsonArray().get(axis), 0));
             low.add(Math.min(one, other));
             high.add(Math.max(one, other));
         }
@@ -1056,7 +1057,7 @@ public final class Worldgen {
 
     private static double weightOf(JsonElement entry) {
         return entry.isJsonArray() && entry.getAsJsonArray().size() == 2
-            ? Math.max(0, entry.getAsJsonArray().get(1).getAsDouble()) : 1;
+            ? Math.max(0, Json.number(entry.getAsJsonArray().get(1), 1)) : 1;
     }
 
     private static String featureOf(JsonElement entry, String namespace) {

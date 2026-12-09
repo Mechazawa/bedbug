@@ -1,6 +1,7 @@
 package at.ioexception.mcaddon.entity;
 
 import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.util.Json;
 import com.google.gson.JsonObject;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.PathfinderMob;
@@ -62,10 +63,10 @@ final class StrollGoal extends RandomStrollGoal {
 
     private StrollGoal(PathfinderMob mob, JsonObject goal, int interval, Medium medium, int shortest, int longest,
         boolean belowTheSurface) {
-        super(mob, Goals.number(goal, "speed_multiplier", 1), interval);
-        this.across = Math.max(1, (int) Goals.number(goal, "xz_dist", 10));
-        this.upDown = Math.max(1, (int) Goals.number(goal, "y_dist", 7));
-        this.offset = Goals.number(goal, "y_offset", 0);
+        super(mob, Json.number(goal, "speed_multiplier", 1), interval);
+        this.across = Math.max(1, (int) Json.number(goal, "xz_dist", 10));
+        this.upDown = Math.max(1, (int) Json.number(goal, "y_dist", 7));
+        this.offset = Json.number(goal, "y_offset", 0);
         this.medium = medium;
         this.lowest = Goals.low(goal, "hover_height", Double.NaN);
         this.highest = Goals.high(goal, "hover_height", Double.NaN);
@@ -93,11 +94,11 @@ final class StrollGoal extends RandomStrollGoal {
      * with nothing in the way for `look_ahead` blocks.
      */
     static StrollGoal wandering(PathfinderMob mob, JsonObject goal) {
-        double chance = Goals.number(goal, "interval", 0.00833);
+        double chance = Json.number(goal, "interval", 0.00833);
         int interval = chance <= 0 ? Integer.MAX_VALUE : (int) Math.max(1, Math.round(1 / chance));
         int longest = Goals.ticks(goal, "wander_time", 5);
         StrollGoal wander = new StrollGoal(mob, goal, interval, Medium.WATER, longest, longest, false);
-        wander.lookAhead = Goals.number(goal, "look_ahead", 5);
+        wander.lookAhead = Json.number(goal, "look_ahead", 5);
         return wander;
     }
 
@@ -120,7 +121,7 @@ final class StrollGoal extends RandomStrollGoal {
     }
 
     private static int oneIn(JsonObject goal) {
-        return Math.max(1, (int) Goals.number(goal, "interval", 120));
+        return Math.max(1, (int) Json.number(goal, "interval", 120));
     }
 
     @Override

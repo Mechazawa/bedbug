@@ -4,6 +4,7 @@ import at.ioexception.mcaddon.bedrock.behaviour.Filter;
 import at.ioexception.mcaddon.bedrock.behaviour.TradeTable;
 import at.ioexception.mcaddon.registry.AddonItems;
 import at.ioexception.mcaddon.server.ServerHooks;
+import at.ioexception.mcaddon.util.Json;
 import com.google.gson.JsonObject;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.ai.goal.Goal;
@@ -43,8 +44,8 @@ public final class TradeGoal extends Goal {
     private TradeGoal(AddonEntity mob, JsonObject component, boolean whileTrading) {
         this.mob = mob;
         this.whileTrading = whileTrading;
-        this.maxDistance = Goals.number(component, "max_distance_from_player", 8);
-        this.withinRadius = Math.max(1, Goals.number(component, "within_radius", 8));
+        this.maxDistance = Json.number(component, "max_distance_from_player", 8);
+        this.withinRadius = Math.max(1, Json.number(component, "within_radius", 8));
         this.interestTime = Goals.ticks(component, "interest_time", 45);
         this.cooldown = Goals.ticks(component, "cooldown", 2);
         this.switchTime = Math.max(1, Goals.ticks(component, "carried_item_switch_time", 2));

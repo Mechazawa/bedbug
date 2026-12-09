@@ -1,6 +1,7 @@
 package at.ioexception.mcaddon.entity;
 
 import at.ioexception.mcaddon.bedrock.behaviour.BedrockUnits;
+import at.ioexception.mcaddon.util.Json;
 import com.google.gson.JsonObject;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
@@ -52,20 +53,20 @@ public final class ExploreOutskirtsGoal extends Goal {
 
     public ExploreOutskirtsGoal(AddonEntity mob, JsonObject goal) {
         this.mob = mob;
-        this.speed = Goals.number(goal, "speed_multiplier", 1);
+        this.speed = Json.number(goal, "speed_multiplier", 1);
         this.boundary = BedrockUnits.blocks(goal.get("dist_from_boundary"), new Vec3(5, 0, 5));
-        this.exploreDistance = Goals.number(goal, "explore_dist", 5);
-        this.perimeter = Goals.number(goal, "min_perimeter", 1);
-        double near = Goals.number(goal, "min_dist_from_target", 2.25);
+        this.exploreDistance = Json.number(goal, "explore_dist", 5);
+        this.perimeter = Json.number(goal, "min_perimeter", 1);
+        double near = Json.number(goal, "min_dist_from_target", 2.25);
         this.arrived = near * near;
         this.travelTime = Goals.ticks(goal, "max_travel_time", 60);
         this.exploreTime = Goals.ticks(goal, "max_wait_time", 0);
         int least = Goals.ticks(goal, "min_wait_time", 3);
         this.shortestWait = Math.min(least, exploreTime);
         this.longestWait = Math.max(least, exploreTime);
-        this.ratio = Math.max(1, Goals.number(goal, "timer_ratio", 2));
-        this.nextAcross = Math.max(0, (int) Goals.number(goal, "next_xz", 5));
-        this.nextUp = Math.max(0, (int) Goals.number(goal, "next_y", 3));
+        this.ratio = Math.max(1, Json.number(goal, "timer_ratio", 2));
+        this.nextAcross = Math.max(0, (int) Json.number(goal, "next_xz", 5));
+        this.nextUp = Math.max(0, (int) Json.number(goal, "next_y", 3));
         setFlags(EnumSet.of(Goal.Flag.MOVE));
     }
 

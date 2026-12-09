@@ -102,6 +102,19 @@ public final class Platform {
         *///?}
     }
 
+    /**
+     * The moon over a place, numbered from the full moon as both editions number it. From 26 the
+     * phase is an environment attribute a data pack's timeline may move.
+     */
+    public static int moonPhase(Level level, net.minecraft.core.BlockPos pos) {
+        //? if >=26 {
+        return level.environmentAttributes()
+            .getValue(net.minecraft.world.attribute.EnvironmentAttributes.MOON_PHASE, pos).index();
+        //?} else {
+        /*return (int) Math.floorMod(Math.floorDiv(level.getDayTime(), 24000L), 8L);
+        *///?}
+    }
+
     public static void kill(Entity entity, ServerLevel level) {
         //? if >=1.21.2 {
         entity.kill(level);

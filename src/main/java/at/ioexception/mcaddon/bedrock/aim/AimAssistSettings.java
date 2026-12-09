@@ -63,8 +63,8 @@ public record AimAssistSettings(String presetId, TargetMode mode, float xAngle, 
         TargetMode mode = TargetMode.tryFrom(Json.text(aimAssist, "target_mode", ""));
         return new AimAssistSettings(namespaced(Json.text(aimAssist, "preset", DEFAULT_PRESET)),
             mode == null ? TargetMode.ANGLE : mode,
-            Math.clamp(angle.size() > 0 ? angle.get(0).getAsFloat() : DEFAULT_ANGLE, MIN_ANGLE, MAX_ANGLE),
-            Math.clamp(angle.size() > 1 ? angle.get(1).getAsFloat() : DEFAULT_ANGLE, MIN_ANGLE, MAX_ANGLE),
+            Math.clamp(angle.size() > 0 ? (float) Json.number(angle.get(0), 0) : DEFAULT_ANGLE, MIN_ANGLE, MAX_ANGLE),
+            Math.clamp(angle.size() > 1 ? (float) Json.number(angle.get(1), 0) : DEFAULT_ANGLE, MIN_ANGLE, MAX_ANGLE),
             Math.clamp((float) Json.number(aimAssist, "distance", DEFAULT_DISTANCE), MIN_DISTANCE, MAX_DISTANCE));
     }
 

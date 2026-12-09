@@ -1,6 +1,7 @@
 package at.ioexception.mcaddon.entity;
 
 import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.util.Json;
 import com.google.gson.JsonObject;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -52,17 +53,17 @@ final class FloatWanderGoal extends Goal {
 
     FloatWanderGoal(AddonEntity mob, JsonObject goal) {
         this.mob = mob;
-        this.across = Math.max(1, (int) Goals.number(goal, "xz_dist", 10));
-        this.upDown = Math.max(1, (int) Goals.number(goal, "y_dist", 7));
-        this.offset = Goals.number(goal, "y_offset", 0);
+        this.across = Math.max(1, (int) Json.number(goal, "xz_dist", 10));
+        this.upDown = Math.max(1, (int) Json.number(goal, "y_dist", 7));
+        this.offset = Json.number(goal, "y_offset", 0);
         this.shortest = Goals.ticksLow(goal, "float_duration", 0);
         this.longest = Goals.ticksHigh(goal, "float_duration", 0);
         this.reselects = Goals.flag(goal, "random_reselect", false);
         this.homeBound = Goals.flag(goal, "use_home_position_restriction", true);
         this.mustReach = Goals.flag(goal, "must_reach", false);
         this.aroundSurface = Goals.flag(goal, "navigate_around_surface", false);
-        this.surfaceAcross = (int) Goals.number(goal, "surface_xz_dist", 8);
-        this.surfaceUpDown = (int) Goals.number(goal, "surface_y_dist", 8);
+        this.surfaceAcross = (int) Json.number(goal, "surface_xz_dist", 8);
+        this.surfaceUpDown = (int) Json.number(goal, "surface_y_dist", 8);
         this.throughLiquids = Goals.flag(goal, "allow_navigating_through_liquids", false);
         this.buffered = Goals.flag(goal, "additional_collision_buffer", false);
         setFlags(Goals.flag(goal, "float_wander_has_move_control", true)

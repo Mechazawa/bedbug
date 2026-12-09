@@ -45,9 +45,9 @@ public final class FollowAnyMobGoal extends Goal {
 
     public FollowAnyMobGoal(PathfinderMob mob, JsonObject component) {
         this.mob = mob;
-        this.speed = Goals.number(component, "speed_multiplier", 1);
-        this.stop = Goals.number(component, "stop_distance", 2);
-        this.range = Goals.number(component, "search_range", 0);
+        this.speed = Json.number(component, "speed_multiplier", 1);
+        this.stop = Json.number(component, "stop_distance", 2);
+        this.range = Json.number(component, "search_range", 0);
         this.filters = Goals.filter(component, "filters");
         this.filtered = component.has("filters");
         String named = Json.text(component, "preferred_actor_type", null);

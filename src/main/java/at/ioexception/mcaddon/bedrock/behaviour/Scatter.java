@@ -5,7 +5,6 @@ import at.ioexception.mcaddon.bedrock.molang.MolangEnvironment;
 import at.ioexception.mcaddon.bedrock.molang.MolangExpression;
 import at.ioexception.mcaddon.bedrock.molang.MolangParser;
 import at.ioexception.mcaddon.bedrock.molang.MolangValue;
-import at.ioexception.mcaddon.platform.Platform;
 import at.ioexception.mcaddon.util.Json;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -13,8 +12,10 @@ import com.mojang.serialization.Codec;
 import com.mojang.serialization.Dynamic;
 import com.mojang.serialization.JsonOps;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.Holder;
 import net.minecraft.util.RandomSource;
 import net.minecraft.world.level.LevelReader;
+import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.levelgen.Heightmap;
 
 import java.util.ArrayList;
@@ -117,11 +118,11 @@ public record Scatter(JsonObject body, MolangExpression iterations, MolangExpres
                 && carries(biomeAt(level, environment, arguments.subList(1, arguments.size())),
                     arguments.get(0)));
             case "has_any_biome_tags" -> {
-                String biome = biomeAt(level, environment, List.of());
+                Holder<Biome> biome = biomeAt(level, environment, List.of());
                 yield MolangValue.of(arguments.stream().anyMatch(tag -> carries(biome, tag)));
             }
             case "has_all_biome_tags" -> {
-                String biome = biomeAt(level, environment, List.of());
+                Holder<Biome> biome = biomeAt(level, environment, List.of());
                 yield MolangValue.of(arguments.stream().allMatch(tag -> carries(biome, tag)));
             }
             default -> MolangValue.ZERO;
@@ -129,23 +130,21 @@ public record Scatter(JsonObject body, MolangExpression iterations, MolangExpres
     }
 
     /**
-     * The id of the biome at the place the arguments name: the scatter's own position with none, the
-     * surface of the column with two, and the block with three.
+     * The biome at the place the arguments name: the scatter's own position with none, the surface
+     * of the column with two, and the block with three.
      */
-    private static String biomeAt(LevelReader level, MolangEnvironment environment, List<MolangValue> place) {
+    private static Holder<Biome> biomeAt(LevelReader level, MolangEnvironment environment, List<MolangValue> place) {
         int x = (int) Math.floor((place.size() >= 2 ? place.get(0) : environment.variable("worldx")).number());
         int z = (int) Math.floor((place.size() >= 2 ? place.get(place.size() - 1)
             : environment.variable("worldz")).number());
         int y = place.size() >= 3 ? (int) Math.floor(place.get(1).number())
             : place.size() == 2 ? level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z)
             : (int) Math.floor(environment.variable("worldy").number());
-        return level.getBiome(new BlockPos(x, y, z)).unwrapKey()
-            .map(key -> Platform.idOf(key).toString()).orElse("");
+        return level.getBiome(new BlockPos(x, y, z));
     }
 
-    /** Whether the biome carries a Bedrock tag, read the way a feature rule's biome filter reads one. */
-    private static boolean carries(String biome, MolangValue tag) {
-        return tag.isText() && !biome.isEmpty() && new BiomeMatch.Tag(tag.text(), false).allows(biome, () -> true);
+    private static boolean carries(Holder<Biome> biome, MolangValue tag) {
+        return tag.isText() && new BiomeMatch.Tag(tag.text(), false).carriedBy(biome);
     }
 
     /** The chance as a percentage: a number or an expression stated as one, or a fraction of its own. */

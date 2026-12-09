@@ -36,7 +36,6 @@ import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.OwnableEntity;
 import net.minecraft.world.entity.Pose;
-import net.minecraft.world.entity.TamableAnimal;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.animal.allay.Allay;
 import net.minecraft.world.entity.animal.fox.Fox;
@@ -228,6 +227,7 @@ public final class EntityQueries implements MolangEnvironment.Queries {
     public MolangValue query(String name, List<MolangValue> arguments) {
         MolangEnvironment environment = player.environment();
         Map<String, Object> properties = this.properties.get();
+        EntityFacts facts = new EntityFacts(entity, properties);
 
         return switch (name) {
             case "anim_time" -> MolangValue.of(environment.animTime());
@@ -269,8 +269,7 @@ public final class EntityQueries implements MolangEnvironment.Queries {
                 .anyMatch(mob -> isAnyType(mob, arguments)));
 
             // Each of these is a pose in Java, which reaches the client the way every pose does.
-            case "is_sitting" -> MolangValue.of(entity.getPose() == Pose.SITTING
-                || (entity instanceof TamableAnimal tamed && tamed.isInSittingPose()));
+            case "is_sitting" -> MolangValue.of(facts.isSitting());
             case "is_croaking" -> MolangValue.of(entity.getPose() == Pose.CROAKING);
             case "is_roaring" -> MolangValue.of(entity.getPose() == Pose.ROARING);
             case "is_sniffing" -> MolangValue.of(entity.getPose() == Pose.SNIFFING);
@@ -312,7 +311,7 @@ public final class EntityQueries implements MolangEnvironment.Queries {
                 && warden.sonicBoomAnimationState.isStarted());
             case "is_interested" -> MolangValue.of((entity instanceof Wolf wolf && wolf.isInterested())
                 || (entity instanceof Fox fox && fox.isInterested())
-                || flag(properties, "is_interested"));
+                || facts.flag("is_interested"));
             case "roll_counter" -> MolangValue.of(entity instanceof Panda panda ? panda.rollCounter : 0);
             case "sneeze_counter" -> MolangValue.of(entity instanceof Panda panda
                 ? panda.getSneezeCounter() : 0);
@@ -336,15 +335,9 @@ public final class EntityQueries implements MolangEnvironment.Queries {
             case "is_local_player" -> MolangValue.of(entity == drawn.localPlayer());
             case "has_gravity" -> MolangValue.of(!entity.isNoGravity());
             case "is_leashed" -> MolangValue.of(entity instanceof Mob mob && mob.isLeashed());
-            case "is_moving" -> MolangValue.of(entity.position()
-                .distanceToSqr(entity.xOld, entity.yOld, entity.zOld) > 0);
-            case "is_sleeping" -> MolangValue.of(entity instanceof LivingEntity living
-                && (living.isSleeping() || living.getPose() == net.minecraft.world.entity.Pose.SLEEPING));
-            // A pack's own entity makes itself young through a component group, which only the
-            // server holds, so the answer travels as a property. Java's own mobs sync their age
-            // themselves and carry no such property.
-            case "is_baby" -> MolangValue.of(flag(properties, "is_baby")
-                || entity instanceof LivingEntity living && living.isBaby());
+            case "is_moving" -> MolangValue.of(facts.isMoving());
+            case "is_sleeping" -> MolangValue.of(facts.isSleeping());
+            case "is_baby" -> MolangValue.of(facts.isBaby());
             case "is_levitating" -> MolangValue.of(entity instanceof LivingEntity living
                 && living.hasEffect(MobEffects.LEVITATION));
             case "is_using_item" -> MolangValue.of(entity instanceof LivingEntity living && living.isUsingItem());
@@ -417,8 +410,9 @@ public final class EntityQueries implements MolangEnvironment.Queries {
             case "time_stamp" -> MolangValue.of(entity.level().getGameTime());
             case "time_of_day" -> MolangValue.of(timeOfDay());
             case "day" -> MolangValue.of(Math.floorDiv(Platform.dayTime(entity.level()), 24000L));
-            case "moon_phase" -> MolangValue.of(moonPhase());
-            case "moon_brightness" -> MolangValue.of(DimensionType.MOON_BRIGHTNESS_PER_PHASE[moonPhase()]);
+            case "moon_phase" -> MolangValue.of(Platform.moonPhase(entity.level(), entity.blockPosition()));
+            case "moon_brightness" -> MolangValue.of(DimensionType.MOON_BRIGHTNESS_PER_PHASE[
+                Platform.moonPhase(entity.level(), entity.blockPosition())]);
 
             // Bedrock keeps no history of earlier frames, so its average, maximum and minimum over
             // that history all come out as the time the previous frame took.
@@ -436,13 +430,13 @@ public final class EntityQueries implements MolangEnvironment.Queries {
             case "mark_variant" -> MolangValue.of(number(properties.get("mark_variant")));
             case "skin_id" -> MolangValue.of(number(properties.get("skin_id")));
 
-            case "is_sheared" -> MolangValue.of(flag(properties, "is_sheared"));
-            case "is_transforming" -> MolangValue.of(flag(properties, "is_transforming"));
+            case "is_sheared" -> MolangValue.of(facts.flag("is_sheared"));
+            case "is_transforming" -> MolangValue.of(facts.flag("is_transforming"));
             case "is_gliding" -> MolangValue.of(entity instanceof LivingEntity living && living.isFallFlying());
-            case "is_avoiding_mobs" -> MolangValue.of(flag(properties, "is_avoiding_mobs"));
-            case "is_avoiding_block" -> MolangValue.of(flag(properties, "is_avoiding_block"));
-            case "has_target" -> MolangValue.of(flag(properties, "has_target"));
-            case "last_hit_by_player" -> MolangValue.of(flag(properties, "last_hit_by_player"));
+            case "is_avoiding_mobs" -> MolangValue.of(facts.flag("is_avoiding_mobs"));
+            case "is_avoiding_block" -> MolangValue.of(facts.flag("is_avoiding_block"));
+            case "has_target" -> MolangValue.of(facts.hasTarget());
+            case "last_hit_by_player" -> MolangValue.of(facts.flag("last_hit_by_player"));
             case "trade_tier" -> MolangValue.of(BedrockVillager.tryFrom(entity) instanceof BedrockVillager villager
                 ? villager.tradeTier() : number(properties.get("trade_tier")));
             case "max_trade_tier" -> MolangValue.of(number(properties.get("max_trade_tier")));
@@ -453,15 +447,15 @@ public final class EntityQueries implements MolangEnvironment.Queries {
             // the property the server sent under that name is the state the component would carry.
             case "is_charged", "is_chested", "is_ignited", "is_illager_captain", "is_pregnant",
                 "is_saddled", "is_shaking", "is_stackable", "is_stunned", "is_tamed",
-                "can_climb", "can_fly", "can_power_jump" -> MolangValue.of(flag(properties, name));
+                "can_climb", "can_fly", "can_power_jump" -> MolangValue.of(facts.flag(name));
 
             // Which ways the entity can move, and whether standing against it hurts. Each is decided
             // by the components the behaviour pack declared, which the client does not have.
-            case "can_swim", "can_walk", "can_damage_nearby_mobs" -> MolangValue.of(flag(properties, name));
+            case "can_swim", "can_walk", "can_damage_nearby_mobs" -> MolangValue.of(facts.flag(name));
 
             // Bedrock publishes this one as answering whether `behavior.timer_flag_2` is running, and
             // that goal already sets the flag it names.
-            case "is_feeling_happy" -> MolangValue.of(flag(properties, "timer_flag_2"));
+            case "is_feeling_happy" -> MolangValue.of(facts.flag("timer_flag_2"));
 
             case "block_state", "block_property" -> MolangValue.of(number(properties.get(text(arguments, 0))));
             case "has_block_state", "has_block_property" -> MolangValue.of(!arguments.isEmpty()
@@ -490,7 +484,7 @@ public final class EntityQueries implements MolangEnvironment.Queries {
             case "in_range" -> MolangValue.of(arguments.size() >= 3
                 && arguments.get(0).number() >= arguments.get(1).number()
                 && arguments.get(0).number() <= arguments.get(2).number());
-            case "facing_target_to_range_attack" -> MolangValue.of(flag(properties, "has_target"));
+            case "facing_target_to_range_attack" -> MolangValue.of(facts.hasTarget());
             case "modified_distance_moved" -> MolangValue.of(walkedDistance() * 8);
             case "ride_body_y_rotation" -> MolangValue.of(entity.getVehicle() == null ? 0
                 : entity.getVehicle() instanceof LivingEntity riding ? riding.yBodyRot
@@ -509,7 +503,7 @@ public final class EntityQueries implements MolangEnvironment.Queries {
 
             case "item_slot" -> MolangValue.of(itemSlot);
             case "item_slot_to_bone_name" -> MolangValue.of(boneForSlot(text(arguments, 0)));
-            case "item_is_charged" -> MolangValue.of(flag(properties, "item_is_charged"));
+            case "item_is_charged" -> MolangValue.of(facts.flag("item_is_charged"));
             case "equipped_item_any_tag" -> equippedTags(arguments, false);
             case "equipped_item_all_tags" -> equippedTags(arguments, true);
             case "equipped_item_is_attachable" ->
@@ -568,14 +562,14 @@ public final class EntityQueries implements MolangEnvironment.Queries {
                 "is_charging", "is_eating_mob", "is_in_love", "is_laying_egg", "is_playing_dead",
                 "is_ram_attacking", "is_resting", "is_rising", "is_rolling", "is_scared",
                 "is_searching", "is_sneezing", "is_stalking", "timer_flag_1", "timer_flag_2",
-                "timer_flag_3" -> MolangValue.of(flag(properties, name));
+                "timer_flag_3" -> MolangValue.of(facts.flag(name));
             case "anger_level" -> MolangValue.of(number(properties.get("anger_level")));
 
             // Each of these is a component the server acts on and keeps the state of, published
             // under the name Bedrock gives the query that reads it back.
-            case "is_bribed", "out_of_control", "can_dash" -> MolangValue.of(flag(properties, name));
+            case "is_bribed", "out_of_control", "can_dash" -> MolangValue.of(facts.flag(name));
             case "has_dash_cooldown" ->
-                MolangValue.of(properties.containsKey("can_dash") && !flag(properties, "can_dash"));
+                MolangValue.of(properties.containsKey("can_dash") && !facts.flag("can_dash"));
             case "dash_cooldown_progress" ->
                 MolangValue.of(number(properties.get("dash_cooldown_progress")));
             case "time_since_last_vibration_detection" ->
@@ -611,10 +605,9 @@ public final class EntityQueries implements MolangEnvironment.Queries {
             case "sit_amount" -> MolangValue.of(entity.getPose() == Pose.SITTING ? 1 : 0);
             case "lie_amount" -> MolangValue.of(entity.getPose() == Pose.SLEEPING ? 1 : 0);
             case "standing_scale" -> MolangValue.of(entity.getPose() == Pose.STANDING ? 1 : 0);
-            case "is_idling" -> MolangValue.of(entity.getDeltaMovement().horizontalDistanceSqr() < 1e-4
-                && !flag(properties, "has_target"));
+            case "is_idling" -> MolangValue.of(!facts.isMoving() && !facts.hasTarget());
             case "is_wall_climbing" -> MolangValue.of(entity.horizontalCollision
-                && flag(properties, "can_climb"));
+                && facts.flag("can_climb"));
             case "is_critical" -> MolangValue.of(entity instanceof LivingEntity living
                 && living.fallDistance > 0 && !living.onGround());
 
@@ -899,11 +892,6 @@ public final class EntityQueries implements MolangEnvironment.Queries {
         return Math.max(-1, Math.min(1, -rising * 2));
     }
 
-    private static boolean flag(Map<String, Object> properties, String name) {
-        Object value = properties.get(name);
-        return value instanceof Boolean set ? set : number(value) != 0;
-    }
-
     private static String text(List<MolangValue> arguments, int at) {
         return arguments.size() > at && arguments.get(at).isText() ? arguments.get(at).text() : "";
     }
@@ -938,13 +926,8 @@ public final class EntityQueries implements MolangEnvironment.Queries {
         return tag.isText() && BedrockItemTags.has(stack, tag.text());
     }
 
-    /** A Bedrock tag read the way a biome filter reads one, or a Java biome tag named by its id. */
     private static boolean carriesTag(Holder<Biome> biome, MolangValue tag) {
-        TagKey<Biome> key = tagKey(Registries.BIOME, tag);
-        if (key != null && biome.is(key)) return true;
-
-        String id = biome.unwrapKey().map(named -> Platform.idOf(named).toString()).orElse("");
-        return tag.isText() && !id.isEmpty() && new BiomeMatch.Tag(tag.text(), false).allows(id, () -> true);
+        return tag.isText() && new BiomeMatch.Tag(tag.text(), false).carriedBy(biome);
     }
 
     /** Null when the argument is not a name a resource location accepts, which matches nothing. */
@@ -1249,10 +1232,6 @@ public final class EntityQueries implements MolangEnvironment.Queries {
     private double timeOfDay() {
         double sinceDawn = Math.floorMod(Platform.dayTime(entity.level()), 24000L);
         return (sinceDawn / 24000 + 0.25) % 1;
-    }
-
-    private int moonPhase() {
-        return (int) Math.floorMod(Math.floorDiv(Platform.dayTime(entity.level()), 24000L), 8L);
     }
 
     /** Bedrock's own facing numbers: Down=0, Up=1, North=2, South=3, West=4, East=5, Undefined=6. */

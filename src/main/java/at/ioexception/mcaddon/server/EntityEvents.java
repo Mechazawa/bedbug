@@ -10,6 +10,7 @@ import at.ioexception.mcaddon.pack.GapReport;
 import at.ioexception.mcaddon.platform.Platform;
 import at.ioexception.mcaddon.registry.AddonEntities;
 import at.ioexception.mcaddon.state.AddonState;
+import at.ioexception.mcaddon.util.Json;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import net.minecraft.server.level.ServerLevel;
@@ -164,7 +165,7 @@ public final class EntityEvents {
         switch (name) {
             case "minecraft:variant", "minecraft:mark_variant", "minecraft:skin_id" -> {
                 state.setProperty(entity.getUUID(), name.substring("minecraft:".length()),
-                    ServerEntityDefinition.number(values, "value", 0));
+                    Json.number(values, "value", 0));
                 EntityPropertySync.broadcast(entity, state);
             }
             case "minecraft:instant_despawn" -> {
@@ -183,9 +184,9 @@ public final class EntityEvents {
                 // `max` is the ceiling and `value` what the entity is at, so a group raising the
                 // ceiling alone heals the entity to it rather than leaving it where it was.
                 if (entity instanceof LivingEntity living && (values.has("value") || values.has("max"))) {
-                    double ceiling = ServerEntityDefinition.number(values, "max", living.getMaxHealth());
+                    double ceiling = Json.number(values, "max", living.getMaxHealth());
                     living.setHealth((float) Math.min(ceiling,
-                        ServerEntityDefinition.number(values, "value", ceiling)));
+                        Json.number(values, "value", ceiling)));
                 }
             }
             case "minecraft:hide" -> hide(entity);
@@ -239,8 +240,8 @@ public final class EntityEvents {
                 effect(at.ioexception.mcaddon.util.Json.text(added, "effect", null));
             if (id == null) continue;
 
-            Platform.addEffect(living, id, BedrockUnits.ticks(number(added, "duration", 1)),
-                (int) number(added, "amplifier", 0), false, true);
+            Platform.addEffect(living, id, BedrockUnits.ticks(Json.number(added, "duration", 1)),
+                (int) Json.number(added, "amplifier", 0), false, true);
         }
         for (JsonElement element : at.ioexception.mcaddon.util.Json.list(values, "remove_effects")) {
             if (!element.isJsonPrimitive()) continue;
@@ -255,12 +256,6 @@ public final class EntityEvents {
         return named == null ? null
             : net.minecraft.resources.Identifier.tryParse(named.contains(":") ? named : "minecraft:" + named);
     }
-
-    private static double number(JsonObject body, String key, double fallback) {
-        return at.ioexception.mcaddon.bedrock.behaviour.ServerEntityDefinition
-            .number(body, key, fallback);
-    }
-
 
     /**
      * `minecraft:hide` sends the entity to whatever it calls home and leaves it there.

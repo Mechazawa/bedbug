@@ -3,6 +3,7 @@ package at.ioexception.mcaddon.entity;
 import at.ioexception.mcaddon.bedrock.behaviour.ServerEntityDefinition;
 import at.ioexception.mcaddon.server.EntityEvents;
 import at.ioexception.mcaddon.server.ServerHooks;
+import at.ioexception.mcaddon.util.Json;
 import com.google.gson.JsonObject;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.Entity;
@@ -49,7 +50,7 @@ public final class Rails {
         BlockState rail = railAt(under);
         if (rail == null) rail = railAt(under.below());
 
-        if (movement != null) ride(rail, ServerEntityDefinition.number(movement, "max_speed", DEFAULT_MAX_SPEED));
+        if (movement != null) ride(rail, Json.number(movement, "max_speed", DEFAULT_MAX_SPEED));
         if (sensor != null) sense(rail, sensor);
     }
 

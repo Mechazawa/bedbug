@@ -3,6 +3,7 @@ package at.ioexception.mcaddon.entity;
 import at.ioexception.mcaddon.platform.Platform;
 import at.ioexception.mcaddon.registry.AddonBlocks;
 import at.ioexception.mcaddon.registry.AddonEntities;
+import at.ioexception.mcaddon.util.Json;
 import com.google.gson.JsonObject;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.Identifier;
@@ -68,19 +69,19 @@ public final class SearchAndDigGoal extends Goal {
 
     public SearchAndDigGoal(AddonEntity mob, JsonObject component) {
         this.mob = mob;
-        this.speed = Goals.number(component, "speed_multiplier", 1);
-        this.radius = Goals.number(component, "goal_radius", 1.5);
-        this.rangeXz = (int) Goals.number(component, "search_range_xz", 10);
-        this.rangeY = (int) Goals.number(component, "search_range_y", 7);
-        this.tries = (int) Goals.number(component, "find_valid_position_retries", 5);
+        this.speed = Json.number(component, "speed_multiplier", 1);
+        this.radius = Json.number(component, "goal_radius", 1.5);
+        this.rangeXz = (int) Json.number(component, "search_range_xz", 10);
+        this.rangeY = (int) Json.number(component, "search_range_y", 7);
+        this.tries = (int) Json.number(component, "find_valid_position_retries", 5);
         Set<Block> listed = Goals.blocks(component, "target_blocks");
         this.diggable = listed.isEmpty() ? DIGGABLE.stream().map(AddonBlocks::named)
             .filter(Objects::nonNull).collect(Collectors.toSet()) : listed;
         this.cooldown = Goals.span(component, "cooldown_range", 0, 0);
         this.digging = Goals.span(component, "digging_duration_range", 8, 10);
         this.itemAfter = Goals.ticks(component, "spawn_item_after_seconds", 0);
-        this.itemOffset = Goals.number(component, "spawn_item_pos_offset", 0);
-        this.digOffset = Goals.number(component, "target_dig_position_offset", 2.25);
+        this.itemOffset = Json.number(component, "spawn_item_pos_offset", 0);
+        this.digOffset = Json.number(component, "target_dig_position_offset", 2.25);
         this.itemTable = Goals.text(component, "item_table");
         this.onSearching = Goals.event(component, "on_searching_start");
         this.onSearchFailed = Goals.event(component, "on_fail_during_searching");

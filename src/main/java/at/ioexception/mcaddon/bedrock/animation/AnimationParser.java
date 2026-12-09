@@ -3,6 +3,7 @@ package at.ioexception.mcaddon.bedrock.animation;
 import at.ioexception.mcaddon.bedrock.molang.MolangExpression;
 import at.ioexception.mcaddon.bedrock.molang.MolangParser;
 import at.ioexception.mcaddon.pack.GapReport;
+import at.ioexception.mcaddon.util.Json;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -22,7 +23,7 @@ public final class AnimationParser {
 
     public static BedrockAnimation readAnimation(String name, JsonObject json) {
         // A negative limit stands for an animation that declared no length, so nothing is clamped.
-        float declared = json.has("animation_length") ? json.get("animation_length").getAsFloat() : -1f;
+        float declared = (float) Json.number(json, "animation_length", -1f);
 
         Map<String, BoneAnimation> bones = new HashMap<>();
         if (json.has("bones")) {

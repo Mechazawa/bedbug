@@ -434,6 +434,6 @@ public record RecipeDefinition(String identifier, Kind kind, List<String> patter
         if (!element.isJsonObject()) return 1;
 
         JsonObject body = element.getAsJsonObject();
-        return body.has("count") && body.get("count").isJsonPrimitive() ? body.get("count").getAsInt() : 1;
+        return (int) Json.number(body, "count", 1);
     }
 }

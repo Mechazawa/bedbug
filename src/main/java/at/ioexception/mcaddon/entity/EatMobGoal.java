@@ -2,6 +2,7 @@ package at.ioexception.mcaddon.entity;
 
 import at.ioexception.mcaddon.platform.Platform;
 import at.ioexception.mcaddon.registry.AddonEntities;
+import at.ioexception.mcaddon.util.Json;
 import com.google.gson.JsonObject;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
@@ -33,9 +34,9 @@ public final class EatMobGoal extends Goal {
 
     public EatMobGoal(AddonEntity mob, JsonObject component) {
         this.mob = mob;
-        this.runSpeed = Goals.number(component, "run_speed", 1);
-        this.reachDistance = Goals.number(component, "reach_mob_distance", 1);
-        this.pullInForce = Goals.number(component, "pull_in_force", 1);
+        this.runSpeed = Json.number(component, "run_speed", 1);
+        this.reachDistance = Json.number(component, "reach_mob_distance", 1);
+        this.pullInForce = Json.number(component, "pull_in_force", 1);
         this.eatTime = Goals.ticks(component, "eat_animation_time", 1);
         this.lootTable = Goals.text(component, "loot_table");
         this.eatSound = Goals.text(component, "eat_mob_sound");

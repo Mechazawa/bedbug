@@ -60,7 +60,7 @@ public record AimAssistCategory(String identifier, int entityDefault, int blockD
         Map<String, Integer> read = new LinkedHashMap<>();
         if (priorities.has(key) && priorities.get(key).isJsonObject()) {
             priorities.getAsJsonObject(key).entrySet()
-                .forEach(entry -> read.put(id.apply(entry.getKey()), entry.getValue().getAsInt()));
+                .forEach(entry -> read.put(id.apply(entry.getKey()), (int) Json.number(entry.getValue(), 0)));
         }
         return read;
     }

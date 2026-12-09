@@ -44,11 +44,11 @@ public final class AvoidBlockGoal extends Goal {
     public AvoidBlockGoal(AddonEntity mob, JsonObject component) {
         this.mob = mob;
         this.avoided = Goals.blocks(component, "target_blocks");
-        this.range = (int) Goals.number(component, "search_range", 0);
-        this.height = (int) Goals.number(component, "search_height", 0);
-        this.interval = Math.max(1, (int) Goals.number(component, "tick_interval", 1));
-        this.walkSpeed = Goals.number(component, "walk_speed_modifier", 1);
-        this.sprintSpeed = Goals.number(component, "sprint_speed_modifier", 1);
+        this.range = (int) Json.number(component, "search_range", 0);
+        this.height = (int) Json.number(component, "search_height", 0);
+        this.interval = Math.max(1, (int) Json.number(component, "tick_interval", 1));
+        this.walkSpeed = Json.number(component, "walk_speed_modifier", 1);
+        this.sprintSpeed = Json.number(component, "sprint_speed_modifier", 1);
         this.sound = Goals.text(component, "avoid_block_sound");
         this.soundLow = Goals.ticksLow(component, "sound_interval", DEFAULT_SOUND_LOW);
         this.soundHigh = Goals.ticksHigh(component, "sound_interval", DEFAULT_SOUND_HIGH);
