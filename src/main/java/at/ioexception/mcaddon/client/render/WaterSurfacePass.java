@@ -89,8 +89,7 @@ public final class WaterSurfacePass {
             "LightmapSampler"));
         clearing = net.minecraft.client.renderer.RenderPipelines.register(Platform.screenPipeline(
             McAddon.id("pipeline/water_surface_clear"), McAddon.id("post/water_surface_clear"), "WaterSurface",
-            "InSampler", "DepthSampler", "SurfaceDepthSampler", "TopsSampler", "BiomesSampler", "WaterSampler",
-            "LightSampler", "LightmapSampler"));
+            "DepthSampler", "SurfaceDepthSampler", "TopsSampler", "BiomesSampler", "WaterSampler"));
         //?}
     }
 
@@ -203,15 +202,17 @@ public final class WaterSurfacePass {
             pass.setUniform("LightmapSampler", Minecraft.getInstance().gameRenderer.levelLightmap(),
                 RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR));
             *///?} else {
-            pass.bindTexture("InSampler", copyView, nearest);
+            if (drawn != clearing) pass.bindTexture("InSampler", copyView, nearest);
             pass.bindTexture("DepthSampler", main.getDepthTextureView(), nearest);
             pass.bindTexture("SurfaceDepthSampler", surface, nearest);
             pass.bindTexture("TopsSampler", tops, nearest);
             pass.bindTexture("BiomesSampler", made(WaterBiomes.MAP), nearest);
             pass.bindTexture("WaterSampler", made(WaterBiomes.TABLE), nearest);
-            pass.bindTexture("LightSampler", WaterLight.view(), nearest);
-            pass.bindTexture("LightmapSampler", Minecraft.getInstance().gameRenderer.levelLightmap(),
-                RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR));
+            if (drawn != clearing) {
+                pass.bindTexture("LightSampler", WaterLight.view(), nearest);
+                pass.bindTexture("LightmapSampler", Minecraft.getInstance().gameRenderer.levelLightmap(),
+                    RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR));
+            }
             //?}
             Platform.drawScreenTriangle(pass);
         }

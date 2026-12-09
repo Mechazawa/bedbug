@@ -91,8 +91,8 @@ public record AddonManifest(String modVersion, List<Entry> entries) {
      */
     public Optional<String> refusal(String ownVersion, Set<String> held, long free) {
         if (!modVersion.equals(ownVersion)) {
-            return Optional.of("This server runs Bedrock Add-on Loader " + modVersion + " and you run " + ownVersion
-                + ". Install " + modVersion + " to join it.");
+            return Optional.of("This server runs Bedbug " + modVersion + " and you run Bedbug " + ownVersion
+                + ". Install Bedbug " + modVersion + " to join it. Get it at https://modrinth.com/mod/bedbug");
         }
         if (entries.size() > MAX_ARCHIVES) {
             return Optional.of("This server asks for " + entries.size() + " add-ons, more than the " + MAX_ARCHIVES

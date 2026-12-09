@@ -87,7 +87,8 @@ public final class AddonSyncLogin {
                         login.outgoing().ready(new Transfer.Ready(true, ""));
                     } else {
                         login.outgoing().ready(new Transfer.Ready(false, "This server uses Bedrock add-ons. "
-                            + "Install Bedrock Add-on Loader " + McAddon.VERSION + " to join it."));
+                            + "Install the Bedbug mod " + McAddon.VERSION
+                            + " to join it. Get it at https://modrinth.com/mod/bedbug"));
                     }
                     return;
                 }

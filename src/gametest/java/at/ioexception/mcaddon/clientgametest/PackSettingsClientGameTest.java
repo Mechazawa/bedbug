@@ -140,7 +140,7 @@ public final class PackSettingsClientGameTest implements FabricClientGameTest {
         Assert.that(behaviour >= 0 && text.indexOf(RESOURCE_DESCRIPTION) > behaviour,
             "Expected the behaviour pack's description and then the resource pack's, which says something else,"
                 + " and found " + listed);
-        Assert.that(listed.contains("By mcaddon-fabric")
+        Assert.that(listed.contains("By Bedbug")
                 && listed.contains("Behaviour pack: " + ADDON + " (active)")
                 && listed.contains("Resource pack: " + ADDON + " (active)")
                 && listed.contains("  Module: script 1.0.0")

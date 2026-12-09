@@ -20,7 +20,7 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent / "testpack"))
 
 from build import ROOT, main, pack_files, png  # noqa: E402
-from icons import ICONS  # noqa: E402
+from icons import ICONS, pack_icon  # noqa: E402
 from skins import SKINS  # noqa: E402
 
 PACK_DIRECTORIES = (("behaviour", "Bedbug Showcase BP"), ("resources", "Bedbug Showcase RP"))
@@ -32,7 +32,8 @@ def addon_contents() -> dict[str, bytes]:
               for name, body in pack_files(HERE / "pack" / source).items()}
     painted = {f"{PACK_DIRECTORIES[1][1]}/{name}": png(size, size, paint)
                for name, size, paint in ICONS + SKINS}
-    return packed | painted
+    behaviour_icon = {f"{PACK_DIRECTORIES[0][1]}/pack_icon.png": png(64, 64, pack_icon)}
+    return packed | painted | behaviour_icon
 
 
 if __name__ == "__main__":

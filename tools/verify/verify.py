@@ -79,6 +79,8 @@ FAILURES = (
     # not load is a hole the player walks into rather than anything the game complains about.
     ("model failed to load", r"Unable to load model"),
     ("model missing textures", r"Missing textures in model"),
+    ("texture used before it is registered", r"Missing resource mcaddon:"),
+    ("shader declares an unused sampler", r"mcaddon:pipeline/\S+ shader program does not use sampler"),
     ("crash report", r"[Cc]rash report (?:saved to|has been saved)"),
     ("exception cause", r"Caused by:"),
     ("error", r"/ERROR\]"),

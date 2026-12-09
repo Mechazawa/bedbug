@@ -3,6 +3,9 @@ package at.ioexception.mcaddon.client.render;
 import com.mojang.blaze3d.platform.NativeImage;
 import net.minecraft.client.Minecraft;
 import net.minecraft.resources.Identifier;
+
+import java.util.HashSet;
+import java.util.Set;
 //? if >=26.4 {
 /*import net.minecraft.client.renderer.texture.ExternalTextureProvider;
 import net.minecraft.client.renderer.texture.TextureResources;
@@ -27,10 +30,13 @@ public final class MadeImages {
     /*private static final Map<Identifier, MadeImage> MADE = new HashMap<>();
     *///?}
 
+    private static final Set<Identifier> REGISTERED = new HashSet<>();
+
     private MadeImages() {
     }
 
     public static void register(Identifier id, NativeImage image) {
+        REGISTERED.add(id);
         //? if >=26.4 {
         /*TextureResources texture = TextureResources.from2dImage(id::toString, image);
         Minecraft.getInstance().getTextureManager().registerProvider(id, new ExternalTextureProvider(texture));
@@ -44,6 +50,7 @@ public final class MadeImages {
 
     /** The pixels of an image handed over by that id, or null where the id names none. */
     public static NativeImage pixels(Identifier id) {
+        if (!REGISTERED.contains(id)) return null;
         //? if >=26.4 {
         /*return Optional.ofNullable(MADE.get(id)).map(MadeImage::pixels).orElse(null);
         *///?} else {
@@ -67,6 +74,7 @@ public final class MadeImages {
 
     /** Forgets an image handed over by that id, and frees it. */
     public static void release(Identifier id) {
+        REGISTERED.remove(id);
         Minecraft.getInstance().getTextureManager().release(id);
         //? if >=26.4 {
         /*Optional.ofNullable(MADE.remove(id)).ifPresent(MadeImage::close);

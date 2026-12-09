@@ -115,6 +115,7 @@ public final class PackConverter {
         List<RecipeDefinition> recipes = new ArrayList<>();
         List<LootTableDefinition> loot = new ArrayList<>();
         List<BlockDefinition> blocks = new ArrayList<>();
+        List<at.ioexception.mcaddon.bedrock.behaviour.ServerEntityDefinition> entities = new ArrayList<>();
         List<at.ioexception.mcaddon.bedrock.behaviour.BiomeDefinition> biomes = new ArrayList<>();
         List<at.ioexception.mcaddon.bedrock.behaviour.FeatureDefinition> features = new ArrayList<>();
         List<at.ioexception.mcaddon.bedrock.behaviour.FeatureRuleDefinition> featureRules =
@@ -126,6 +127,7 @@ public final class PackConverter {
             recipes.addAll(RecipeDefinition.readAll(behaviour));
             loot.addAll(LootTableDefinition.readAll(behaviour));
             blocks.addAll(BlockDefinition.readAll(behaviour));
+            entities.addAll(at.ioexception.mcaddon.bedrock.behaviour.ServerEntityDefinition.readAll(behaviour));
             biomes.addAll(at.ioexception.mcaddon.bedrock.behaviour.BiomeDefinition.readAll(behaviour));
             features.addAll(
                 at.ioexception.mcaddon.bedrock.behaviour.FeatureDefinition.readAll(behaviour));
@@ -162,7 +164,7 @@ public final class PackConverter {
 
             textures.convert(pack, out);
             sounds.addAll(new Sounds(namespace).convert(pack, out));
-            Set<String> locales = new Texts(namespace).convert(bundle, blocks, out);
+            Set<String> locales = new Texts(namespace).convert(bundle, items, blocks, entities, out);
             if (out.fresh()) writeMetadata(pack, bundle, locales, out);
             icons.putAll(new Icons(namespace).convert(pack, textures.paths()));
             if (out.fresh()) {
@@ -549,6 +551,9 @@ public final class PackConverter {
 
     /** Bedrock `.lang` files become Java lang JSON, one per locale the pack ships. */
     private static final class Texts {
+        /** The language Java shows a key from when the player's own language lacks it. */
+        private static final String FALLBACK_LOCALE = "en_us";
+
         private final String namespace;
 
         Texts(String namespace) {
@@ -562,7 +567,8 @@ public final class PackConverter {
          * rather than taken from the resource pack alone. The resource pack is read last, because
          * what a player sees is what it says.
          */
-        Set<String> convert(Bundle bundle, List<BlockDefinition> blocks, PackOutput out)
+        Set<String> convert(Bundle bundle, List<ItemDefinition> items, List<BlockDefinition> blocks,
+            List<at.ioexception.mcaddon.bedrock.behaviour.ServerEntityDefinition> entities, PackOutput out)
             throws IOException {
             if (!out.fresh()) return Set.of();
 
@@ -578,9 +584,14 @@ public final class PackConverter {
                 }
             }
 
+            Map<String, String> inEnglish = byLocale.computeIfAbsent(FALLBACK_LOCALE, name -> new LinkedHashMap<>());
+            FallbackNames fallbacks = new FallbackNames(items, blocks, entities, inEnglish);
+
             Set<String> written = new LinkedHashSet<>();
             for (Map.Entry<String, Map<String, String>> locale : byLocale.entrySet()) {
-                if (locale.getValue().isEmpty()) continue;
+                boolean fallbackNames = locale.getKey().equals(FALLBACK_LOCALE)
+                    && !fallbacks.missingFrom(locale.getValue().keySet()).isEmpty();
+                if (locale.getValue().isEmpty() && !fallbackNames) continue;
 
                 written.add(locale.getKey());
                 JsonObject json = new JsonObject();
@@ -590,6 +601,7 @@ public final class PackConverter {
                     if (java != null && !json.has(java)) json.addProperty(java, value);
                 });
                 blockNames(blocks, locale.getValue(), json);
+                if (fallbackNames) fallbacks.missingFrom(json.keySet()).forEach(json::addProperty);
 
                 out.asset(namespace, "lang/" + locale.getKey() + ".json", json);
             }

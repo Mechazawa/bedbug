@@ -78,6 +78,11 @@ public final class Functions {
      * `editor-allowlist` and `project` belong to Bedrock's editor and `sendshowstoreoffer` to its
      * marketplace, and Java has neither.
      */
+    /** Whether Bedrock has a command of this name that Java cannot say at all. */
+    public static boolean hasNoJavaForm(String name) {
+        return BEDROCK_ONLY.contains(name.toLowerCase(Locale.ROOT));
+    }
+
     private static final Set<String> BEDROCK_ONLY = Set.of(
         "editor-allowlist", "project", "sendshowstoreoffer");
 
