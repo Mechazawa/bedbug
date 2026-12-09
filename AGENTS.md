@@ -5741,12 +5741,17 @@ Decided where Mojang publishes nothing, read against `DeferredShading`, `Populat
   lets it through, as Bedrock's sun has one illuminance. With PBR alone it is the light map at the
   texel's sky light, the only measure of how open a place is without a shadow map.
 - **The ambient light keeps Java's shade of the face** (`javaShade`, in linear light): a pixel no sun
-  reaches is the albedo times the brighter of 0.2 of the sky light and the block light, times that
-  shade. Bedrock's ambient term carries no shade of the face, but Bedrock's sky ambient falls with
-  the fifth power of the sky light where Java's light map falls much less, and without the shade
-  every wall and ceiling of a closed room or a cave came out far brighter than Java draws it. With
-  the shade a room no sky light reaches is drawn exactly as Java draws it, and shaded ground under
-  a canopy and the underside of leaves keep their contrast.
+  reaches is the albedo times the sum of the sky share and the block share, at least the vanilla
+  lighting file's floor of 0.02 lux, times that shade. The sky share is Bedrock's (`DoDeferredShading`
+  with `CameraLightIntensity.y` 0): the light map at full sky light by 0.2 and by the fifth power of the
+  sky level over 15, so a cave darkens fast away from its openings and open ground keeps Java's colour.
+  The block share is Java's block light less the light Java's map holds where no light reaches (bluish,
+  and far from black), so a place no light reaches falls to the floor. Removing it everywhere keeps
+  the block share continuous where a light's reach ends; removing it only past that reach left a hard
+  edge round every lit place. A room lit only by blocks is therefore a little darker and warmer than
+  Java draws it. Bedrock's ambient term carries no shade of the face; with the shade, shaded ground
+  under a canopy and the underside of leaves keep their contrast. `CaveLightClientGameTest` reads a
+  wall at sky light 12 beside one at 15 at `(12/15)^5` of its brightness (0.59 with Java's light map).
 - **The shadow** is Iris's one map, 2048 texels over 128 blocks, distorted toward the camera, where
   Bedrock's ultra setting draws four cascades of 2048 over 21, 43, 64 and 128 blocks
   (`shadow_configuration.pc.ultra.json` in Bedrock's renderer). It is read as Bedrock reads its
@@ -5780,8 +5785,15 @@ Decided where Mojang publishes nothing, read against `DeferredShading`, `Populat
   the sample of each step placed by a four by four order so neighbouring pixels interleave. Each
   step applies `exp(-extinction ds)` and adds
   `albedo (directional phase visibility + ambient) (1 - exp(-extinction ds))`, the terms
-  `VolumetricFogPass` closes in one integral. The visibility is one shadow compare with Sun Shadows
-  on and 1 with it off, so light shafts need both options. Bedrock gathers up to nine by nine
+  `VolumetricFogPass` closes in one integral. The march runs in linear light, as Bedrock's volume does
+  before its tone mapper, on the frame decoded by the pack's 2.2 power and the air's ambient light
+  decoded the same way before it is averaged (`SurfaceLight::linear` on slot 38); Java's frame values,
+  which `VolumetricFogPass` keeps, add the same small light to a dark wall at a fraction of its
+  brightness, and a sunlit beam in a cave did not show. `CaveLightClientGameTest` reads the far wall of
+  a cave through the haze lit under a shaft at 13 times the wall beside it (1.8 on Java's frame
+  values), against the 4.3 of the beams over a dark cave in Bedrock's picture of light falling into a
+  lush cave. The visibility is one shadow compare with Sun Shadows on and 1 with it off, so light
+  shafts need both options. Bedrock gathers up to nine by nine
   compares per cell and floors the clouds' shadow at 0.6, which a march per pixel cannot afford, and
   Java's clouds are not in the shadow map. The directional radiance and the ambient
   light come from the state image (slots 10 and 38), so both passes light the air alike. The sky is

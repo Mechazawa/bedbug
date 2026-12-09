@@ -1,5 +1,6 @@
 package at.ioexception.mcaddon.clientgametest;
 
+import at.ioexception.mcaddon.bedrock.pbr.SurfaceLight;
 import at.ioexception.mcaddon.client.render.MadeImages;
 import at.ioexception.mcaddon.client.render.SkyScattering;
 import at.ioexception.mcaddon.client.render.VibrantPack;
@@ -46,11 +47,13 @@ public final class VibrantPackClientGameTest implements FabricClientGameTest {
             Assert.that(flags == 1 << VibrantVisuals.WATER.ordinal(),
                 () -> "the state image's options are " + Integer.toBinaryString(flags) + " with only Water on.");
 
-            // Slots 38 to 40 hold the air's ambient light and slot 43 the emissive desaturation, which the
-            // test pack states as 0.15, so one slot written over the other shows in either.
+            // Slots 38 to 40 hold the air's ambient light in linear light and slot 43 the emissive
+            // desaturation, which the test pack states as 0.15, so one slot written over the other shows in
+            // either.
             float[][] slots = context.computeOnClient(client -> {
                 int[] state = MadeImages.pixels(VibrantPack.STATE).getPixelsABGR();
-                Vector3f ambient = VolumetricFogPass.ambient(client.level, Platform.mainCamera(client), 1);
+                Vector3f ambient = VolumetricFogPass.ambient(client.level, Platform.mainCamera(client), 1,
+                    SurfaceLight::linear);
                 return new float[][] {
                     {Float.intBitsToFloat(state[38]), Float.intBitsToFloat(state[39]), Float.intBitsToFloat(state[40]),
                         Float.intBitsToFloat(state[43])},

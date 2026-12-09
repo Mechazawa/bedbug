@@ -47,7 +47,7 @@ vec3 directionalLight() {
     return stateVec3(10);
 }
 
-// The light the air takes from all around, VolumetricFogPass.ambient.
+// The light the air takes from all around, VolumetricFogPass.ambient in linear light.
 vec3 airAmbient() {
     return stateVec3(38);
 }

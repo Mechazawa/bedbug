@@ -70,24 +70,25 @@ void main() {
 
     const float NO_LIGHT = 0.5 / 16.0;
     vec3 sky = surface_linear(texture(javaLightmap, vec2(NO_LIGHT, surface.w)).rgb);
+    vec3 fullSky = surface_linear(texture(javaLightmap, vec2(NO_LIGHT, 15.5 / 16.0)).rgb);
+    vec3 noLight = surface_linear(texture(javaLightmap, vec2(NO_LIGHT)).rgb);
     vec3 block = surface_linear(texture(javaLightmap, vec2(surface.z, NO_LIGHT)).rgb);
     vec3 linearAlbedo = surface_linear(albedo.rgb);
     vec3 view = normalize(-viewPosition);
     // Under Sun Shadows the shadow map decides where the sun reaches, and it reaches there whole, as
     // Bedrock's sun does. Without it the sky light is all that says how open a place is.
-    vec3 sun = shadows ? surface_linear(texture(javaLightmap, vec2(NO_LIGHT, 15.5 / 16.0)).rgb) : sky;
+    vec3 sun = shadows ? fullSky : sky;
     vec3 direct = surface_direct(linearAlbedo, normal, view, light, mer, sun * SURFACE_DIRECT * sunlit);
     directOut = vec4(direct, 1.0);
-    // The ambient light keeps Java's shade of the face, so a pixel no sun reaches keeps Java's colour.
-    // Under Point Lights the lights themselves give what Java's block light gave, and the ambient light
-    // is Bedrock's: the block light at its ambient weight and the sky light, less the light Java's map
-    // holds where neither reaches, over the vanilla lighting file's ambient floor of 0.02 lux.
-    vec3 ambientLight = max(sky * SURFACE_AMBIENT, block);
-    if (points) {
-        vec3 noLight = surface_linear(texture(javaLightmap, vec2(NO_LIGHT)).rgb);
-        ambientLight = max((sky - noLight) * SURFACE_AMBIENT + (block - noLight) * SURFACE_BLOCK_AMBIENT,
-            vec3(0.02 * SURFACE_DIRECT / SURFACE_SUN_LUX));
-    }
+    // The ambient light keeps Java's shade of the face, over the vanilla lighting file's ambient floor of
+    // 0.02 lux. Its sky share is Bedrock's: the sky's light at full level by the fifth power of the level,
+    // so a cave darkens away from its openings as Bedrock's does. Its block share is Java's block light
+    // less the light Java's map holds where neither light reaches, so a place no light reaches is dark;
+    // under Point Lights, where the lights themselves give what Java's block light gave, it is Bedrock's
+    // ambient weight of that.
+    vec3 skyAmbient = fullSky * pow(min(floor(surface.w * 16.0) / 15.0, 1.0), 5.0) * SURFACE_AMBIENT;
+    vec3 ambientLight = max(skyAmbient + (block - noLight) * (points ? SURFACE_BLOCK_AMBIENT : 1.0),
+        vec3(0.02 * SURFACE_DIRECT / SURFACE_SUN_LUX));
     float shade = pow(javaShade(mat3(gbufferModelViewInverse) * face), 2.2);
     vec3 lit = direct + linearAlbedo * (1.0 - mer.r) * ambientLight * shade
         + surface_emission(linearAlbedo, mer.g, emissiveDesaturation());
