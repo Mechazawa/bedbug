@@ -267,6 +267,6 @@ public final class DropItemForGoal extends Goal {
         if (value == null || !value.isJsonArray() || value.getAsJsonArray().size() < 3) return fallback;
 
         JsonArray parts = value.getAsJsonArray();
-        return new Vec3(parts.get(0).getAsDouble(), parts.get(1).getAsDouble(), parts.get(2).getAsDouble());
+        return new Vec3(Json.number(parts.get(0), 0), Json.number(parts.get(1), 0), Json.number(parts.get(2), 0));
     }
 }

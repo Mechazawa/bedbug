@@ -101,12 +101,12 @@ public final class TakeFlowerGoal extends Goal {
     /** A vector written as an array of three, or a single number standing for all three. */
     private static double[] vector(JsonElement written, double[] fallback) {
         if (written != null && written.isJsonPrimitive()) {
-            double all = written.getAsDouble();
+            double all = Json.number(written, 0);
             return new double[] {all, all, all};
         }
         if (written == null || !written.isJsonArray() || written.getAsJsonArray().size() < 3) return fallback;
 
         JsonArray axes = written.getAsJsonArray();
-        return new double[] {axes.get(0).getAsDouble(), axes.get(1).getAsDouble(), axes.get(2).getAsDouble()};
+        return new double[] {Json.number(axes.get(0), 0), Json.number(axes.get(1), 0), Json.number(axes.get(2), 0)};
     }
 }

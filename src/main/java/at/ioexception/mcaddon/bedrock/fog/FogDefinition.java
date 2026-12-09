@@ -259,7 +259,7 @@ public record FogDefinition(String identifier, Medium air, Medium lava, Medium l
             if (channels.size() < 3) return new float[] {1f, 1f, 1f};
 
             float[] read = new float[3];
-            for (int i = 0; i < 3; i++) read[i] = channels.get(i).getAsFloat();
+            for (int i = 0; i < 3; i++) read[i] = (float) Json.number(channels.get(i), 0);
             boolean bytes = read[0] > 1f || read[1] > 1f || read[2] > 1f;
             for (int i = 0; i < 3; i++) read[i] = bytes ? read[i] / 255f : read[i];
             return read;

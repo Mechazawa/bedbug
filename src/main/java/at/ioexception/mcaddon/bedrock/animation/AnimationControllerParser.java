@@ -100,7 +100,7 @@ public final class AnimationControllerParser {
             TreeMap<Float, Float> curve = new TreeMap<>();
             if (body.has("remap_curve") && body.get("remap_curve").isJsonObject()) {
                 for (Map.Entry<String, JsonElement> point : body.getAsJsonObject("remap_curve").entrySet()) {
-                    curve.put(Float.parseFloat(point.getKey()), point.getValue().getAsFloat());
+                    curve.put(Float.parseFloat(point.getKey()), (float) Json.number(point.getValue(), 0));
                 }
             }
             float[] inputs = new float[curve.size()];

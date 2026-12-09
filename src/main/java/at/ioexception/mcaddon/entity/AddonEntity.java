@@ -2491,9 +2491,9 @@ public class AddonEntity extends PathfinderMob
         }
 
         com.google.gson.JsonArray axes = stated.getAsJsonArray();
-        double right = Math.clamp(axes.get(0).getAsDouble(), -16, 16);
-        int up = (int) Math.clamp(axes.get(1).getAsDouble(), -16, 16);
-        double forward = Math.clamp(axes.get(2).getAsDouble(), -16, 16);
+        double right = Math.clamp(Json.number(axes.get(0), 0), -16, 16);
+        int up = (int) Math.clamp(Json.number(axes.get(1), 0), -16, 16);
+        double forward = Math.clamp(Json.number(axes.get(2), 0), -16, 16);
         double yaw = Math.toRadians(yBodyRot);
         return new net.minecraft.core.Vec3i(
             (int) Math.round(-Math.sin(yaw) * forward - Math.cos(yaw) * right),
@@ -2751,10 +2751,9 @@ public class AddonEntity extends PathfinderMob
                 && preset.get("check_if_target_is_immersed_in_water").getAsBoolean();
             if (needsWater && !target.isInWater()) continue;
 
-            double flat = preset.has("horizontal_power") ? preset.get("horizontal_power").getAsDouble() : 0.4;
-            double up = preset.has("vertical_power") ? preset.get("vertical_power").getAsDouble() : 0.4;
-            double ceiling = preset.has("vertical_velocity_cap")
-                ? preset.get("vertical_velocity_cap").getAsDouble() : Double.MAX_VALUE;
+            double flat = Json.number(preset, "horizontal_power", 0.4);
+            double up = Json.number(preset, "vertical_power", 0.4);
+            double ceiling = Json.number(preset, "vertical_velocity_cap", Double.MAX_VALUE);
 
             net.minecraft.world.phys.Vec3 away =
                 target.position().subtract(position()).normalize();
@@ -3489,7 +3488,7 @@ public class AddonEntity extends PathfinderMob
                 equipmentSlot(at.ioexception.mcaddon.util.Json.text(entry, "slot", null));
             if (slot == null || !entry.has("drop_chance")) continue;
 
-            setDropChance(slot, entry.get("drop_chance").getAsFloat());
+            setDropChance(slot, (float) Json.number(entry.get("drop_chance"), 0));
         }
     }
 

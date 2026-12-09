@@ -60,7 +60,7 @@ public final class GeometryParser {
     private static BedrockBone readBone(JsonObject json) {
         // A cube's own mirror and inflate replace the bone's rather than adding to them.
         boolean mirror = json.has("mirror") && json.get("mirror").getAsBoolean();
-        float inflate = json.has("inflate") ? json.get("inflate").getAsFloat() : 0f;
+        float inflate = (float) Json.number(json, "inflate", 0f);
 
         List<BedrockCube> cubes = new ArrayList<>();
         if (json.has("cubes")) {
@@ -116,7 +116,7 @@ public final class GeometryParser {
         return new BedrockCube(
             optionalVector(json, "origin"),
             size,
-            json.has("inflate") ? json.get("inflate").getAsFloat() : boneInflate,
+            (float) Json.number(json, "inflate", boneInflate),
             json.has("mirror") ? json.get("mirror").getAsBoolean() : boneMirror,
             optionalVector(json, "pivot"),
             optionalVector(json, "rotation"),
@@ -128,7 +128,7 @@ public final class GeometryParser {
 
         if (json.isJsonArray()) {
             JsonArray array = json.getAsJsonArray();
-            return new CubeUv.Box(array.get(0).getAsFloat(), array.get(1).getAsFloat());
+            return new CubeUv.Box((float) Json.number(array.get(0), 0), (float) Json.number(array.get(1), 0));
         }
 
         Map<Direction, FaceUv> faces = new EnumMap<>(Direction.class);
@@ -142,9 +142,9 @@ public final class GeometryParser {
             // A face that declares no patch size maps the box as seen from that face.
             Vector2f fallback = faceSize(direction, cube);
             faces.put(direction, new FaceUv(
-                uv.get(0).getAsFloat(), uv.get(1).getAsFloat(),
-                size == null ? fallback.x : size.get(0).getAsFloat(),
-                size == null ? fallback.y : size.get(1).getAsFloat(),
+                (float) Json.number(uv.get(0), 0), (float) Json.number(uv.get(1), 0),
+                size == null ? fallback.x : (float) Json.number(size.get(0), 0),
+                size == null ? fallback.y : (float) Json.number(size.get(1), 0),
                 (int) Json.number(value, "uv_rotation", 0),
                 value.has("material_instance") ? value.get("material_instance").getAsString() : null));
         }
@@ -185,7 +185,8 @@ public final class GeometryParser {
     }
 
     private static Vector3f vector(JsonArray array) {
-        return new Vector3f(array.get(0).getAsFloat(), array.get(1).getAsFloat(), array.get(2).getAsFloat());
+        return new Vector3f((float) Json.number(array.get(0), 0), (float) Json.number(array.get(1), 0),
+            (float) Json.number(array.get(2), 0));
     }
 
 }

@@ -590,7 +590,7 @@ public record BlockComponents(VoxelShape collision, VoxelShape selection, int li
             for (int channel = 0; channel < 3; channel++) {
                 JsonElement value = channels.get(channel);
                 if (!value.isJsonPrimitive() || !value.getAsJsonPrimitive().isNumber()) return null;
-                packed = (packed << 8) | (value.getAsInt() & 0xFF);
+                packed = (packed << 8) | ((int) Json.number(value, 0) & 0xFF);
             }
             return packed;
         }
@@ -772,7 +772,7 @@ public record BlockComponents(VoxelShape collision, VoxelShape selection, int li
             JsonArray numbers = value.getAsJsonArray();
             if (numbers.size() < 3) return fallback;
             return new double[] {
-                numbers.get(0).getAsDouble(), numbers.get(1).getAsDouble(), numbers.get(2).getAsDouble()};
+                Json.number(numbers.get(0), 0), Json.number(numbers.get(1), 0), Json.number(numbers.get(2), 0)};
         }
         if (!value.isJsonObject()) return fallback;
 

@@ -230,7 +230,7 @@ public record ItemDefinition(String identifier, String iconKey, String displayNa
             .map(entry -> {
                 Descriptor block = Descriptor.tryFrom(entry.get("block"));
                 return block == null ? null
-                    : new DestroySpeed(block, entry.has("speed") ? entry.get("speed").getAsFloat() : 1f);
+                    : new DestroySpeed(block, (float) Json.number(entry, "speed", 1f));
             })
             .filter(java.util.Objects::nonNull)
             .toList();

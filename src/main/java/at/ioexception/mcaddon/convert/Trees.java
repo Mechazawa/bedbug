@@ -316,7 +316,7 @@ final class Trees {
         }
         int[] spread = new int[2];
         for (int i = 0; i < intervals.size(); i++) {
-            spread[i] = Math.max(0, intervals.get(i).getAsInt() - (inclusive ? 0 : 1));
+            spread[i] = Math.max(0, (int) Json.number(intervals.get(i), 0) - (inclusive ? 0 : 1));
         }
         return heights(type, (int) Json.number(heights, "base", 1), spread[0], spread[1]);
     }
@@ -640,7 +640,7 @@ final class Trees {
         weighted.getAsJsonArray().forEach(pair -> {
             if (!pair.isJsonArray() || pair.getAsJsonArray().size() < 2) return;
             Worldgen.BlockReference block = Worldgen.block(pair.getAsJsonArray().get(0));
-            int weight = Math.max(1, (int) Math.round(pair.getAsJsonArray().get(1).getAsDouble()));
+            int weight = Math.max(1, (int) Math.round(Json.number(pair.getAsJsonArray().get(1), 0)));
             if (block == null) return;
             JsonObject entry = new JsonObject();
             entry.add("data", block.json());

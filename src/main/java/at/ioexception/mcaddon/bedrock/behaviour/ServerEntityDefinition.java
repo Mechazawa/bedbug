@@ -279,8 +279,8 @@ public record ServerEntityDefinition(
             if (property.has("range") && property.get("range").isJsonArray()) {
                 var range = property.getAsJsonArray("range");
                 if (range.size() >= 2) {
-                    min = range.get(0).getAsDouble();
-                    max = range.get(1).getAsDouble();
+                    min = Json.number(range.get(0), 0);
+                    max = Json.number(range.get(1), 0);
                 }
             }
 

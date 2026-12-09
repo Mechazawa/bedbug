@@ -142,8 +142,8 @@ public record Volumetric(Map<String, Density> density, Map<String, Coefficients>
             if (value == null || !value.isJsonArray() || value.getAsJsonArray().size() < 3) return new Vector3f();
 
             JsonArray channels = value.getAsJsonArray();
-            return new Vector3f(channels.get(0).getAsFloat(), channels.get(1).getAsFloat(),
-                channels.get(2).getAsFloat());
+            return new Vector3f((float) Json.number(channels.get(0), 0), (float) Json.number(channels.get(1), 0),
+                (float) Json.number(channels.get(2), 0));
         }
     }
 
@@ -254,7 +254,7 @@ public record Volumetric(Map<String, Density> density, Map<String, Coefficients>
 
         Map<String, Float> phase = new LinkedHashMap<>();
         json.getAsJsonObject("henyey_greenstein_g").entrySet()
-            .forEach(entry -> phase.put(entry.getKey(), entry.getValue().getAsFloat()));
+            .forEach(entry -> phase.put(entry.getKey(), (float) Json.number(entry.getValue(), 0)));
         return new Volumetric(media(json.getAsJsonObject("density"), Density::decode),
             media(json.getAsJsonObject("media_coefficients"), Coefficients::decode), phase);
     }

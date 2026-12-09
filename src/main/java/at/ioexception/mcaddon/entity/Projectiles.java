@@ -86,8 +86,8 @@ public final class Projectiles {
         };
         java.util.List<JsonElement> offset = Json.list(body(), "offset");
         Vec3 shift = offset.size() < 3 ? Vec3.ZERO
-            : new Vec3(offset.get(0).getAsDouble(), offset.get(1).getAsDouble(),
-                offset.get(2).getAsDouble());
+            : new Vec3(Json.number(offset.get(0), 0), Json.number(offset.get(1), 0),
+                Json.number(offset.get(2), 0));
         return from.position().add(0, height, 0).add(shift);
     }
 

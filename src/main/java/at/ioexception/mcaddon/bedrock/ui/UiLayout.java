@@ -152,8 +152,9 @@ public final class UiLayout {
 
     private void grid(UiControl control, Frame frame, int[] box, int layer, List<UiPlaced> children) {
         JsonArray dimensions = control.array("grid_dimensions");
-        int columns = dimensions == null || dimensions.size() < 2 ? 1 : Math.max(1, dimensions.get(0).getAsInt());
-        int rows = dimensions == null || dimensions.size() < 2 ? 1 : Math.max(0, dimensions.get(1).getAsInt());
+        boolean sized = dimensions != null && dimensions.size() >= 2;
+        int columns = sized ? Math.max(1, (int) Json.number(dimensions.get(0), 0)) : 1;
+        int rows = sized ? Math.max(0, (int) Json.number(dimensions.get(1), 0)) : 1;
         String collection = control.text("collection_name", "");
         String rescaling = control.text("grid_rescaling_type", "none");
         if (!collection.isEmpty() && rescaling.equals("vertical") || dimensions == null) {

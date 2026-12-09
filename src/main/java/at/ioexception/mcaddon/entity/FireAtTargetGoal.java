@@ -146,7 +146,7 @@ public final class FireAtTargetGoal extends Goal {
     private static Vec3 offset(JsonObject component, String key) {
         java.util.List<com.google.gson.JsonElement> written = at.ioexception.mcaddon.util.Json.list(component, key);
         return written.size() < 3 ? Vec3.ZERO
-            : new Vec3(written.get(0).getAsDouble(), written.get(1).getAsDouble(), written.get(2).getAsDouble());
+            : new Vec3(Json.number(written.get(0), 0), Json.number(written.get(1), 0), Json.number(written.get(2), 0));
     }
 
 }

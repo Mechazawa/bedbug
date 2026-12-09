@@ -146,8 +146,8 @@ public final class MoveToMatchingBlockGoal extends MoveToBlockGoal {
             List<JsonElement> offset = Json.list(component, "target_offset");
             return new Visit((int) Json.number(component, "tick_interval", 20),
                 Json.number(component, "start_chance", 1),
-                offset.size() == 3 ? new Vec3i((int) Math.floor(offset.get(0).getAsDouble()),
-                    (int) Math.floor(offset.get(1).getAsDouble()), (int) Math.floor(offset.get(2).getAsDouble()))
+                offset.size() == 3 ? new Vec3i((int) Math.floor(Json.number(offset.get(0), 0)),
+                    (int) Math.floor(Json.number(offset.get(1), 0)), (int) Math.floor(Json.number(offset.get(2), 0)))
                     : Vec3i.ZERO,
                 Goals.event(component, "on_reach"), Math.max(1, (int) Json.number(component, "stay_duration", 0)),
                 Goals.event(component, "on_stay_completed"));

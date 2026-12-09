@@ -72,7 +72,7 @@ public final class JumpAroundGoal extends Goal {
         this.landFurthest = Goals.high(goal, "landing_distance_from_target", 8);
         this.spread = Json.number(goal, "landing_position_spread_degrees", 90);
         for (JsonElement angle : at.ioexception.mcaddon.util.Json.list(goal, "jump_angles")) {
-            angles.add(angle.getAsInt());
+            angles.add((int) Json.number(angle, 0));
         }
         if (angles.isEmpty()) angles.addAll(List.of(40, 55, 60, 75, 80));
         this.maxVelocity = Json.number(goal, "max_jump_velocity", 1.4);

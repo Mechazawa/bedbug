@@ -105,8 +105,8 @@ public record BlockDefinition(String identifier, Map<String, String> faceTexture
                 // A range is written as `{"values": {"min": 0, "max": 3}}`.
                 JsonObject range = object(entry.getValue().getAsJsonObject(), "values");
                 if (range.has("min") && range.has("max")) {
-                    for (int value = range.get("min").getAsInt(); value <= range.get("max").getAsInt();
-                        value++) {
+                    int highest = (int) Json.number(range, "max", 0);
+                    for (int value = (int) Json.number(range, "min", 0); value <= highest; value++) {
                         values.add(new com.google.gson.JsonPrimitive(value));
                     }
                 }
