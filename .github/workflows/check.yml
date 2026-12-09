@@ -96,6 +96,7 @@ jobs:
             versions/*/build/run/clientGameTest-*/hang-*.txt
             versions/*/build/run/clientGameTest-*/crash-reports/
             versions/*/build/run/clientGameTest-*/logs/
+            versions/*/build/run/*/hs_err_pid*.log
 
       - name: Save the download cache
         if: success() && github.event_name != 'pull_request'
