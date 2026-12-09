@@ -201,6 +201,34 @@ against the 26.3 build (`deps.sodium_compile`).
 before saying a change is done. Every census runs there with `--strict`, so a gap Mojang publishes
 fails the run until it is answered or named with the reason Java cannot answer it.
 
+**The suites run on the home cluster too, with no window on any desktop.** The Check workflow
+(`.github/workflows/check.yml`) runs on the `home-k8s` runner scale set: one pod per run on server4,
+12 CPUs and 20 GiB, a JDK, Xvfb and Mesa's software renderers, two runs at once at most. The cluster
+side is `gitops/infra/arc` in `homelab-gitops`, whose README holds the limits.
+
+```bash
+# Any commit: push it to a branch under ci/. That runs checkstyle, unit, server and client for 26.2.
+git push https://github.com/Mechazawa/bedbug.git HEAD:ci/<name>
+# Another version or a part of it (the workflow file must be on master for this form):
+gh workflow run check.yml -R Mechazawa/bedbug --ref <branch> -f version=26.3 -f suites="server client"
+gh run list -R Mechazawa/bedbug -w check.yml -L 3          # the run id
+gh run watch <id> -R Mechazawa/bedbug --exit-status       # waits; the run goes on without it
+gh run view <id> -R Mechazawa/bedbug --log-failed | tail -50
+gh run download <id> -R Mechazawa/bedbug -D scratchpad/<branch>/run-<id>   # reports and game logs
+```
+
+`suites` takes `checkstyle`, `unit`, `server`, `client` and `census`; `gradle-args` passes more,
+such as `-PclientShard=1/2`. The artifact holds `versions/*/build/reports`, the test results, the
+game test logs, both client shards' `output.log` and any `hang-*.txt` or crash report, also when the
+run failed. A second push to the same branch cancels the run before it. A run ends when the pod does:
+nothing is kept on the runner.
+
+What a run keeps between runs: `tools/ci/gradle-cache.sh` copies a snapshot of the Gradle home, the
+shared Loom caches and the census material off the runners' cache volume at the start and writes a
+new one when the build files changed or the last one is a week old. Task outputs go to a Gradle
+remote build cache in the cluster's Garage (`/opt/ci/s3-build-cache.init.gradle.kts` in the runner
+image, which changes nothing in the build itself).
+
 **Do not build while a game is running.** A dev client and a dev server read their classes out of
 `versions/<version>/build/`, and a build that replaces those underneath a running game gives it a
 `NoClassDefFoundError` the moment it next needs one of them. That reads as a failure of whatever was

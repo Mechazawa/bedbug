@@ -4,6 +4,9 @@ name: Check
 # renderers), so the client game tests open no window on anybody's desktop. Run it by hand with the
 # inputs below, or push a branch named ci/<anything> to run the default set on that commit.
 # AGENTS.md, under "Verifying a change", says how to start one and read it back.
+#
+# The runners sit in the owner's home cluster, so no trigger here may run code from a fork: no
+# pull_request or pull_request_target. Only people who can push to the repository start a run.
 on:
   push:
     branches: ["ci/**"]
