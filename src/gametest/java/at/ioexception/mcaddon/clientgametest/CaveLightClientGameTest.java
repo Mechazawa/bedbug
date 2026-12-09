@@ -64,13 +64,17 @@ public final class CaveLightClientGameTest implements FabricClientGameTest {
      * lush cave") shows its beams at 4.3 times the linear luminance of the dark cave beside them.
      */
     private static final double BEAM = 4;
-    /** A share of a pixel's brightness, past what the white concrete's texture and a smooth rise give. */
     /** How far toward the frame's edge the far wall is read: about three blocks, short of its corner. */
     private static final double WALL_SHARE = 0.2;
     private static final int SPREAD = 9;
+    /** A share of a pixel's brightness, past what the white concrete's texture and a smooth rise give. */
     private static final double STEEPEST_CHANGE = 0.06;
-    /** The least channel value a pixel compared down the column holds, under which a step means little. */
-    private static final int DARKEST_COMPARED = 16;
+    /**
+     * The least channel value a compared pixel holds. Below it one step of the final eight bit frame is over
+     * three percent of a channel, so two channels stepping together pass {@link #STEEPEST_CHANGE} without any
+     * band in the light.
+     */
+    private static final int DARKEST_COMPARED = 32;
     /** Seconds to adapt: Bedrock moves the average `1 - e^-t` of the way in `t` seconds. */
     private static final long ADAPTING_NANOS = 8_000_000_000L;
 
