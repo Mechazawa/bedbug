@@ -2209,11 +2209,10 @@ some 150 components that read none of them.
   measurement; the assertions are.
 
   ```bash
-  mkdir -p /tmp/molang && cp -r src/main/java/at/ioexception/mcaddon/bedrock/molang \
-    /tmp/molang/at/ioexception/mcaddon/bedrock/ 2>/dev/null
-  javac -d /tmp/molang/out $(find src/main/java/at/ioexception/mcaddon/bedrock/molang -name '*.java') \
+  gson=$(find ~/.gradle/caches -name 'gson-2*.jar' | head -1)   # the parser reads JSON expressions too
+  javac -cp "$gson" -d /tmp/molang/out $(find src/main/java/at/ioexception/mcaddon/bedrock/molang -name '*.java') \
     tools/molang/MolangCheck.java
-  java -cp /tmp/molang/out MolangCheck <expressions.txt>
+  java -cp "/tmp/molang/out:$gson" MolangCheck <expressions.txt>
   ```
 
 - **`tools/preview/render.py`** bakes a geometry with the same conversion the mod uses and paints a
