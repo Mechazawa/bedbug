@@ -54,7 +54,7 @@ public final class SkyScattering {
 
     /** The lighting of a biome whose collection no pack ships: a white sun and no moon. */
     private static final LightingDefinition UNLIT = new LightingDefinition(LightingDefinition.WHOLE_WORLD,
-        null, null, null, null, null, null, null, 0);
+        null, null, null, null, null, 0);
 
     private static Moment cached;
 

@@ -162,8 +162,7 @@ public final class PackConverter {
         Map<String, String> icons = new TreeMap<>();
         List<String> sounds = new ArrayList<>();
         BedrockAssets assets = BedrockAssets.read(pack);
-        Map<String, at.ioexception.mcaddon.bedrock.AtmosphereDefinition> atmospheres =
-            at.ioexception.mcaddon.bedrock.AtmosphereDefinition.readAll(pack);
+        at.ioexception.mcaddon.bedrock.AtmosphereDefinition.readAll(pack);
         at.ioexception.mcaddon.bedrock.water.WaterSettings.report(pack);
         at.ioexception.mcaddon.bedrock.grading.ColourGrade.readAll(pack).values()
             .forEach(at.ioexception.mcaddon.bedrock.grading.ColourGrade::report);
@@ -211,7 +210,6 @@ public final class PackConverter {
                 at.ioexception.mcaddon.bedrock.ClientBiomeDefinition.readAll(pack,
                     name -> BedrockSoundNames.java(name, namespace, sounds)),
                 features, featureRules, dimensions);
-            Timelines.write(root, fresh, namespace, lightings, atmospheres);
 
             if (fresh) {
                 Files.writeString(root.resolve(MARKER), stamp);

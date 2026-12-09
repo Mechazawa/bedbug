@@ -59,7 +59,8 @@ import java.util.stream.Collectors;
  * half crying obsidian and half obsidian, and every sprite it places has to stand on the first. The
  * rule names the monster population, which is the cap Java counts a sprite against.
  *
- * The pack's whole-world lighting is read in the overworld on the way.
+ * On the way, the overworld is asked whether the pack's lighting and atmospherics left Java's own
+ * light alone.
  */
 public final class PackBiomeClientGameTest implements FabricClientGameTest {
     private static final ResourceKey<Biome> SOOT = biome("tp:soot_fields");
@@ -100,7 +101,7 @@ public final class PackBiomeClientGameTest implements FabricClientGameTest {
             }).create()) {
             Worlds.waitForChunks(world);
             TestServerContext server = world.getServer();
-            lighting(context);
+            lighting(context, server);
             glade(context, server);
             String painted = server.computeOnServer(minecraft -> gladeSurfaces(minecraft.overworld()));
             Assert.that(painted.isEmpty(), "tp:glade is not podzol over coarse dirt, its surface builder's top"
@@ -292,15 +293,23 @@ public final class PackBiomeClientGameTest implements FabricClientGameTest {
     }
 
     /**
-     * The overworld is lit with the ambient light the pack's `minecraft:default_lighting` states,
-     * white at 0.03 lux, which reaches it as a timeline the overworld's own tag was given, weighed so
-     * Mojang's 0.02 lux is Java's own `#0a0a0a`. The lightmap's darkest texel is that light, so a
-     * white ambient written as the colour alone would draw every place as in full light.
+     * The overworld is lit as Java lights it, whatever the pack's lighting and atmospherics state.
+     *
+     * Bedrock reads both only under Vibrant Visuals, and every option is off here. The pack's
+     * afternoon sun is warmer than white, its ambient light is white at 0.03 lux and its sky
+     * intensity is 0.8, so a late afternoon shows each of them. A sky light tinted by Mojang's own
+     * sun draws white sand orange.
      */
-    private static void lighting(ClientGameTestContext context) {
-        var ambient = context.computeOnClient(client -> client.level.environmentAttributes()
-            .getValue(EnvironmentAttributes.AMBIENT_LIGHT_COLOR, client.player.blockPosition()));
-        colour(ambient, 0x0f0f0f, "ambient light in the overworld");
+    private static void lighting(ClientGameTestContext context, TestServerContext server) {
+        server.runCommand("time set 10600");
+        context.waitTicks(40);
+        BlockPos at = context.computeOnClient(client -> client.player.blockPosition());
+        colour(attribute(context, EnvironmentAttributes.SKY_LIGHT_COLOR, at), 0xffffff,
+            "sky light in the overworld's afternoon");
+        colour(attribute(context, EnvironmentAttributes.AMBIENT_LIGHT_COLOR, at), 0x0a0a0a,
+            "ambient light in the overworld");
+        Assert.near(attribute(context, EnvironmentAttributes.SKY_LIGHT_FACTOR, at), 1, 1.0e-6,
+            "the sky light factor in the overworld's afternoon");
 
         float darkest = context.computeOnClient(client -> {
             LightmapRenderState state = new LightmapRenderState();

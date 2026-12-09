@@ -1,0 +1,53 @@
+Running Stonecutter 0.9.8
+
+> Configure project :1.20.1
+Fabric Loom: 1.17.20
+
+> Configure project :1.21.1
+Fabric Loom: 1.17.20
+
+> Configure project :26.1.2
+Fabric Loom: 1.19.7
+
+> Configure project :26.2
+Fabric Loom: 1.19.7
+Failed to parse fabric.mod.json: /home/shodan/Projects/personal/worktrees/personal_mcaddon-fabric_orange-sand/src/main/resources/fabric.mod.json
+
+> Configure project :26.3
+Fabric Loom: 1.19.7
+
+> Configure project :26.4
+Fabric Loom: 1.19.7
+Failed to parse fabric.mod.json: /home/shodan/Projects/personal/worktrees/personal_mcaddon-fabric_orange-sand/src/main/resources/fabric.mod.json
+Failed to parse fabric.mod.json: /home/shodan/Projects/personal/worktrees/personal_mcaddon-fabric_orange-sand/src/main/resources/fabric.mod.json
+
+> Task :26.2:compileJava UP-TO-DATE
+> Task :26.2:processResources UP-TO-DATE
+> Task :26.2:classes UP-TO-DATE
+> Task :26.2:compileGametestJava UP-TO-DATE
+> Task :26.2:deleteGameTestRunDir
+> Task :26.2:acceptGameTestEula
+> Task :26.2:generateLog4jConfig UP-TO-DATE
+> Task :26.2:generateDLIConfig UP-TO-DATE
+> Task :26.2:configureLaunch
+> Task :26.2:downloadAssets UP-TO-DATE
+> Task :26.2:configureClientLaunch
+> Task :26.2:processGametestResources UP-TO-DATE
+> Task :26.2:gametestClasses UP-TO-DATE
+> Task :26.2:installClientTestPack
+> Task :26.2:installServedPack
+
+> Task :26.2:runClientGameTest
+Client game test shard 1/1: 3 classes, output in /home/shodan/Projects/personal/worktrees/personal_mcaddon-fabric_orange-sand/versions/26.2/build/run/clientGameTest-1/output.log
+Client game test shard 1/1 passed in 33s
+
+[Incubating] Problems report is available at: file:///home/shodan/Projects/personal/worktrees/personal_mcaddon-fabric_orange-sand/build/reports/problems/problems-report.html
+
+Deprecated Gradle features were used in this build, making it incompatible with Gradle 10.
+
+You can use '--warning-mode all' to show the individual deprecation warnings and determine if they come from your own scripts or plugins.
+
+For more on this, please refer to https://docs.gradle.org/9.8.2/userguide/command_line_interface.html#sec:command_line_warnings in the Gradle documentation.
+
+BUILD SUCCESSFUL in 35s
+12 actionable tasks: 5 executed, 7 up-to-date

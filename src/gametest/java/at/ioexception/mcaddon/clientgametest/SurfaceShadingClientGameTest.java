@@ -140,7 +140,7 @@ public final class SurfaceShadingClientGameTest implements FabricClientGameTest 
      */
     private static void glint(ClientGameTestContext context, TestSingleplayerContext world, double eye,
         Vector3f light, float sunAngle) {
-        world.getServer().runCommand("kill @e[type=tp:burnish]");
+        Entities.discardAll(context, world.getServer(), "tp:burnish");
         world.getServer().runCommand(String.format(java.util.Locale.ROOT,
             "summon tp:glint 0.5 %.4f 2.5 {NoAI:1b}", eye - 0.25));
         AddonEntity glint = Entities.waitForClient(context, "tp:glint");

@@ -1122,8 +1122,8 @@ These are the checks it runs, and what each one catches:
   from the client's copy of the biome and its environment attributes, and drives Java's natural
   spawner at an arena cut into the soot fields; a filter answering a pack's own tag against Java's
   biome ids, a sprite built as a creature, or a cinder wastes entry whose water half went missing
-  fails there. The same test reads the ambient light the pack's `minecraft:default_lighting` states
-  in the overworld, which is the lighting file reaching the world through the overworld's timelines.
+  fails there. The same test reads the overworld's sky light, ambient light and sky light factor at
+  a late afternoon and finds Java's own, whatever the pack's `minecraft:default_lighting` states.
 
   `structures/tp/hut.mcstructure` is written by `build.py` with `mcstructure.py`, the little endian
   NBT writer `build_gametests.py` uses too: a stone floor, the pack's lamp and four jack o'lanterns
@@ -3533,25 +3533,29 @@ ids `spawn_egg / N`). Decided here:
 
 `client/render/VanillaTextures` maps a Bedrock vanilla texture path a pack names without shipping (the signs) to the game's own. Bedrock's sign texture is 64 by 32 in the layout Java's `textures/entity/signs/<wood>.png` had up to 26.1.2. From 26.2 Java ships only `textures/block/<wood>_sign.png`, 32 by 32, which the block models `template_sign_rot_*` and `template_wall_sign` sample at two texels per model unit. `VanillaTextures.SIGN_FACES` copies each face out of it into a 64 by 32 `DynamicTexture`, `mcaddon:textures/vanilla/sign/<wood>`, made once per `AddonModels`; checked against 26.1.2's entity textures, every texel matches except the post's two ends, which the block model draws only at the bottom. A hanging sign still maps to the block texture. `tp:placard` and `RenderControllerClientGameTest.vanillaSignTexture` assert the board front and the post.
 
-## Ambient light
+## Lighting and atmospherics leave Java's light alone
 
-A `lighting/` file's `ambient` reaches the overworld as Java's `minecraft:visual/ambient_light_color`,
-the floor of every lightmap texel, weighed by its lux in `LightingDefinition.ambient`:
-`colour * min(1, illuminance / 0.02 * 10/255)`. Mojang's own default, white at 0.02 lux
-(`global.json`, and Microsoft Learn's default for a file stating none), is Java's own overworld
-floor, `#0a0a0a`, and other values scale linearly from it, capped at the colour as written so its
-hue stays. Written as the colour alone, an edited copy of Mojang's file lit every texel white and
-drew the whole world as in full light. Decided here, as Mojang publishes no mapping from lux to
-Java's light: the physical scale of the PBR calibration (a 100 lux sun at 0.8 of Java's full sky
-light, so a lightmap unit is about 125 lux) turns 0.02 lux into black, which Bedrock's auto exposure
-lifts and Java's frame cannot, so a cave would be darker than Java draws it. Mojang's End, 0.125 lux,
-comes out at 0.245 against Java's End floor of about 0.26; its Nether, 0.5 lux, does not fit any
-curve that keeps the other two, and only the whole-world collection is written. A colour stated
-with no lux takes 0.02, and a lux with no colour is white, as every Mojang file states.
-`LightingTimelineTest.aWhiteAmbientIsWeighedByItsLux` and `PackBiomeClientGameTest`'s lighting check
-(the test pack's white at 0.03 lux, `#0f0f0f`, and the lightmap's darkest texel) hold it. The Iris
-pack and the entity PBR pipeline take Java's floor out and put a fixed 0.02 lux back, so a pack's own
-ambient lux does not reach them.
+Microsoft Learn's lighting page calls `lighting/` one of the files that "define lighting in Vibrant
+Visuals", and the atmospherics are Vibrant Visuals' sky. Bedrock's classic renderer reads neither,
+and neither changes gameplay there. So nothing from either file reaches Java's environment
+attributes: no timeline is written for the overworld, Java's light map, sky colours, sun angle and
+`gameplay/sky_light_level` stay Java's, and a frame with every Vibrant Visuals option off is Java's
+own. The files reach only the Vibrant Visuals parts that read them directly (`SkyScattering`, the
+emissive desaturation) and the End flash.
+
+The sun's colour is not Java's sky light colour under Vibrant Visuals either. Bedrock's sun is the
+direct light beside a sky ambient its scattering works out, and Java's one sky light stands for both.
+Mojang's sun is [255, 173, 81] by 0.14 of the day, and written as Java's sky light colour it drew
+white sand as `sand * sun`, (230, 136, 45), at 10600 with every option off. Bedrock's own frame of a
+beach in late sun (`09-water-above-shallow-bedrock.png` of the capture rig's references) shows
+sunlit sand at (182, 169, 129) over Java's sand texture mean of (219, 207, 163): 0.83, 0.82 and 0.79
+of it, near neutral, and the shaded sand is blue-grey. The parts that draw the sun under Vibrant
+Visuals (volumetric air, water, PBR, Bedbug Vibrant) light with Java's sky light, as their own
+sections say. The `ambient` and `sky` blocks are reported: the PBR pipeline and Bedbug Vibrant use the
+vanilla file's 0.02 lux floor, and the sky intensity has nothing left to scale.
+`PackBiomeClientGameTest`'s lighting check (the test pack's orange afternoon sun, white 0.03 lux
+ambient and 0.8 sky intensity, read at 10600) and `PackGameTests.aPackSkyLeavesTheOverworldsDayAlone`
+hold it.
 
 ## The End flash and emissive desaturation
 
@@ -4235,7 +4239,7 @@ named under the answers of `/mcaddon entities`. A changed entry applies whole.
     are Mojang's for that biome. The fog file itself stays readable by `/fog`. A bare biome name in
     `biomes_client.json` is the game's own biome, as `collectionsNamed` already read it.
   - `lighting` and `atmospherics`: a file's whole settings body, by identifier. A copy is not read,
-    so it writes no overworld timeline and throws no End flash.
+    so it paints no sky scattering and throws no End flash.
 - **Tests** mark an entry written here as Mojang's with `MojangCopy.<kind>.markForTest`, because no
   test pack file may be Mojang's: `MojangCopyTest` (sounds, attachables, fog, lighting and
   atmospherics), `PlayerDefinitionTest.aFieldCopiedFromMojangsPlayerIsLeftToJava` and
@@ -5499,8 +5503,7 @@ sky and could draw no glow around the sun; Bedrock's deferred pass works the ter
 (`DoDeferredShading`, the sky's pixels at depth 1 take the fog term in full). A shader pack draws its
 own sky, so the pass draws nothing under one. `EnvironmentAttributeProbeMixin` also hands
 `SkyScattering` `SKY_COLOR`, `FOG_COLOR` and `SUNRISE_SUNSET_COLOR` as the client's attribute probe
-(the camera's, the only one there is) gives them out, so the server's timelines stay as they are and
-the option off changes nothing. The arithmetic is `AtmosphereDefinition.Sky.scatter`, Bedrock's
+(the camera's, the only one there is) gives them out, so the option off changes nothing. The arithmetic is `AtmosphereDefinition.Sky.scatter`, Bedrock's
 deferred shading sky term
 (`DoDeferredShading.Fragment.glsl` in veka0/mcbe-shader-codebase): the shader's `FogSkyBlend` is
 `horizon_blend_stops` in the order Mojang's doc module lists it (`min`, `start`, `mie_start`,
@@ -5694,9 +5697,8 @@ Decided where Mojang publishes nothing, and where Java has no counterpart:
   Java's own entity constants of 0.6 and 0.4 gave 1.75 and drew a mob under a low sun flat and bright.
   The ambient light is the brighter of that 0.2 and the light map at the texel's block light and no
   sky light, the block light standing in for the point lights this pipeline does not draw. The light
-  Java's map holds where no light reaches is taken out of the block light: a lighting file's
-  `ambient` sets that floor through the `ambient_light_color` timeline (see "Ambient light"), and as
-  block light it drew every mob flat and as bright as at noon, where Bedrock's ambient floor is the
+  Java's map holds where no light reaches is taken out of the block light: as block light it drew
+  every mob flat and as bright as at noon, where Bedrock's ambient floor is the vanilla lighting
   file's 0.02 lux. Bedrock's diffuse term
   carries `1/pi` and so does its GGX distribution; Java's light here lights a white face to the
   light map's brightness with no `1/pi`, so the specular term is multiplied by pi to keep Bedrock's
