@@ -57,7 +57,8 @@ public final class SurfaceLight {
      * @param view   toward the camera, unit length
      * @param light  toward the light, unit length
      * @param sky    Java's light map at the texel's sky light and no block light, linear
-     * @param block  Java's light map at the texel's block light and no sky light, linear
+     * @param block  Java's light map at the texel's block light and no sky light, less what it holds where no
+     *     light reaches, linear
      * @param desaturation the whole-world lighting's `emissive.desaturation`
      */
     public static Vector3f shade(Vector3f albedo, Vector3f normal, Vector3f view, Vector3f light,

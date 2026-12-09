@@ -5536,7 +5536,11 @@ Decided where Mojang publishes nothing, and where Java has no counterpart:
   texture, is 3.5 in linear light under a low sun: 0.8 and 0.2 give 3 at a sun 30 degrees up, where
   Java's own entity constants of 0.6 and 0.4 gave 1.75 and drew a mob under a low sun flat and bright.
   The ambient light is the brighter of that 0.2 and the light map at the texel's block light and no
-  sky light, the block light standing in for the point lights this pipeline does not draw. Bedrock's diffuse term
+  sky light, the block light standing in for the point lights this pipeline does not draw. The light
+  Java's map holds where no light reaches is taken out of the block light: a lighting file's
+  `ambient.color` sets that floor through the `ambient_light_color` timeline, Mojang's vanilla file
+  makes it white, and as block light it drew every mob flat and as bright as at noon, where Bedrock's
+  ambient floor is the file's 0.02 lux. Bedrock's diffuse term
   carries `1/pi` and so does its GGX distribution; Java's light here lights a white face to the
   light map's brightness with no `1/pi`, so the specular term is multiplied by pi to keep Bedrock's
   proportion between the two. No shadows: the sun lights a texel by its sky light alone.

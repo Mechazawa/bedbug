@@ -25,6 +25,7 @@ layout(location = 5) out vec3 surfacePosition;
 layout(location = 6) out vec3 surfaceNormal;
 layout(location = 7) out vec3 skyLight;
 layout(location = 8) out vec3 blockLight;
+layout(location = 9) out vec3 noLight;
 
 void main() {
     gl_Position = ProjMat * ModelViewMat * vec4(Position, 1.0);
@@ -38,4 +39,5 @@ void main() {
     surfaceNormal = Normal;
     skyLight = sample_lightmap(Sampler2, ivec2(0, UV2.y)).rgb;
     blockLight = sample_lightmap(Sampler2, ivec2(UV2.x, 0)).rgb;
+    noLight = sample_lightmap(Sampler2, ivec2(0)).rgb;
 }

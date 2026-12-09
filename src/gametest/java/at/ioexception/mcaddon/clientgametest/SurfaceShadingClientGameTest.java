@@ -95,6 +95,7 @@ public final class SurfaceShadingClientGameTest implements FabricClientGameTest 
             Assert.that(on[0] < off[0], "the flat half of tp:burnish takes only the ambient light with physically"
                 + " based shading on, and it is " + on[0] + " where Java's lighting gives " + off[0] + ".");
 
+            unlit(context, world, burnish, texture);
             glint(context, world, eye, light, sunAngle);
 
             context.runOnClient(client -> VibrantVisuals.PBR.option.set(false));
@@ -103,6 +104,30 @@ public final class SurfaceShadingClientGameTest implements FabricClientGameTest 
                 "with physically based shading off again tp:burnish is still drawn through the surface pipeline.");
             context.runOnClient(client -> Platform.hideHud(client, false));
         }
+    }
+
+    /**
+     * A closed box of black concrete takes every light away from `tp:burnish`. What Java's light map
+     * holds there is the floor a lighting file's ambient colour sets, which Bedrock's ambient light of
+     * a few hundredths of a lux does not reach, so with physically based shading on the burnish is no
+     * brighter than Java draws it.
+     */
+    private static void unlit(ClientGameTestContext context, TestSingleplayerContext world, AddonEntity burnish,
+        Identifier texture) {
+        String box = "fill -3 " + Stage.FLOOR + " -3 3 " + (Stage.FLOOR + 5) + " 5 ";
+        world.getServer().runCommand(box + "minecraft:black_concrete hollow");
+        context.waitTicks(10);
+        double[] on = halves(context, world);
+        context.runOnClient(client -> VibrantVisuals.PBR.option.set(false));
+        Frames.waitFor(context, burnish,
+            frame -> frame.geometry().get(0).renderType() == Platform.renderType(texture, false, false, false),
+            "with physically based shading off tp:burnish is still drawn through the surface pipeline.");
+        double[] off = halves(context, world);
+        context.runOnClient(client -> VibrantVisuals.PBR.option.set(true));
+        world.getServer().runCommand(box + "minecraft:air");
+        world.getServer().runCommand("fill -3 " + Stage.FLOOR + " -3 3 " + Stage.FLOOR + " 5 minecraft:stone");
+        Assert.that(on[0] <= off[0], "in a box no light reaches the flat half of tp:burnish is " + on[0]
+            + " with physically based shading on, against " + off[0] + " in Java's lighting.");
     }
 
     /**
