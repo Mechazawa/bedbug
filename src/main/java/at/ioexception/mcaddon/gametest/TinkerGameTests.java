@@ -8,6 +8,7 @@ import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.level.block.Blocks;
@@ -18,6 +19,9 @@ public final class TinkerGameTests {
     private static final String TINKER = "tp:tinker";
 
     private static final String EMPTY = "fabric-gametest-api-v1:empty";
+
+    /** A batch of its own, so moving the overworld's clock here reaches no other test. */
+    private static final String TIME_MARKER = "mcaddon:gametest/time_marker";
 
     /** A target in reach is hit, and one out of reach is neither hit nor walked to. */
     @GameTest(structure = EMPTY, maxTicks = 60)
@@ -186,6 +190,48 @@ public final class TinkerGameTests {
                 TINKER + " slowed by its reference distance turned " + turned + " degrees in eight ticks.");
             helper.succeed();
         });
+    }
+
+    /**
+     * Noon passed fires its event once, though two identical entries name it; midnight, named
+     * without a namespace, fires only once the clock passes it; and noon on the End's clock, which
+     * Java's time markers never name, fires nothing.
+     */
+    @GameTest(structure = EMPTY, maxTicks = 60, environment = TIME_MARKER)
+    public void aTimeMarkerFiresItsEventWhenTheClockPassesIt(GameTestHelper helper) {
+        floor(helper);
+        AddonEntity tinker = tinker(helper, "chiming", new BlockPos(1, 1, 1));
+        if (tinker == null) {
+            helper.succeed();
+            return;
+        }
+        helper.runAfterDelay(5, () -> addUntil(helper, 6005));
+        helper.runAfterDelay(10, () -> {
+            helper.assertTrue(count(tinker, "tp:chimes") == 1,
+                TINKER + " heard noon " + count(tinker, "tp:chimes") + " times passing it once.");
+            helper.assertTrue(count(tinker, "tp:tolls") == 0,
+                TINKER + " heard midnight or the End's noon before the clock reached midnight.");
+            addUntil(helper, 18005);
+        });
+        helper.runAfterDelay(15, () -> {
+            helper.assertTrue(count(tinker, "tp:tolls") == 1,
+                TINKER + " heard midnight " + count(tinker, "tp:tolls") + " times passing it once.");
+            helper.assertTrue(count(tinker, "tp:chimes") == 1,
+                TINKER + " heard noon again between noon and midnight.");
+            helper.succeed();
+        });
+    }
+
+    private static int count(AddonEntity tinker, String property) {
+        return tinker.value(property) instanceof Number held ? held.intValue() : 0;
+    }
+
+    /** Moves the overworld's clock forward to the given time of day. */
+    private static void addUntil(GameTestHelper helper, long timeOfDay) {
+        MinecraftServer server = helper.getLevel().getServer();
+        long now = Platform.dayTime(helper.getLevel()) % 24000;
+        long ahead = Math.floorMod(timeOfDay - now, 24000L);
+        server.getCommands().performPrefixedCommand(server.createCommandSourceStack(), "time add " + ahead);
     }
 
     private static void floor(GameTestHelper helper) {

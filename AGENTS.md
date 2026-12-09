@@ -6499,3 +6499,13 @@ one line for each of these, so these are decided here:
   point `reference_distance` measures from is the eyes. A pitch outside `pitch_limits` is cut to
   them while a look runs; with no look the head keeps its direction, where Java's control drops the
   pitch to level every tick.
+- `minecraft:time_marker_sensor` (`TimeMarkerSensor`) names a clock and a marker as Java names its
+  world clocks and the time markers its timelines declare, a bare name being in `minecraft:`.
+  Bedrock's command metadata lists only the clock `minecraft:overworld` and publishes no marker
+  names, so `minecraft:day`, `noon`, `night`, `midnight` and the rest are Java's. A marker fires when
+  `ClockTimeMarker.getRepetitionCount` of the clock's ticks goes up, asked every tick so none is
+  missed between sensor passes: ticking past it and a clock set forward over it both fire it, once
+  however many it passed, and a clock set back fires nothing. The count is taken first when the
+  entity starts carrying the trigger, so a marker passed while it was unloaded fires nothing. A
+  clock or marker the world lacks fires nothing and is named among the pack's answers. The test
+  runs in `mcaddon:gametest/time_marker`, a batch of its own, since it moves the overworld's clock.

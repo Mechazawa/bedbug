@@ -70,6 +70,7 @@ public class AddonEntity extends PathfinderMob
     private final Trader trader = new Trader(this);
     private final Seats seats = new Seats(this);
     private final Sensors sensors = new Sensors(this);
+    private final TimeMarkerSensor timeMarkers = new TimeMarkerSensor();
     private final Teleporting teleporting = new Teleporting(this);
     private final Home home = new Home(this);
     private final Stock stock = new Stock(this);
@@ -3528,6 +3529,8 @@ public class AddonEntity extends PathfinderMob
         breatheForRider();
         tickTheWorldAround();
         noticeEquipmentChanging();
+        // Every tick, so a marker is heard on the tick the clock passes it.
+        timeMarkers.tick(this, (net.minecraft.server.level.ServerLevel) level());
         beat();
         hover();
         noticeTheBlockItIsIn();
