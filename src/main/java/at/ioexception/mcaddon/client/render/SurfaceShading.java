@@ -2,6 +2,7 @@ package at.ioexception.mcaddon.client.render;
 
 import at.ioexception.mcaddon.McAddon;
 import at.ioexception.mcaddon.bedrock.pbr.SurfaceLight;
+import at.ioexception.mcaddon.platform.Platform;
 //? if >=26.4 {
 /*import com.mojang.blaze3d.pipeline.RenderPipeline;
 *///?} elif >=26.3 {
@@ -55,12 +56,14 @@ public final class SurfaceShading {
      */
     public static Matrix4f lightMatrix() {
         Vector3f direction = SurfaceLight.lightDirection(sunAngle());
-        int sky = atCamera(net.minecraft.world.attribute.EnvironmentAttributes.SKY_COLOR, 0);
+        Minecraft client = Minecraft.getInstance();
+        Vector3f sky = client.level == null ? new Vector3f()
+            : Platform.skyColour(Platform.mainCamera(client),
+                client.getDeltaTracker().getGameTimeDeltaPartialTick(false));
         SurfaceLight.Ambient ambient = CameraSkyLight.ambient();
         return new Matrix4f().setColumn(0,
             new Vector4f(direction, VibrantSettings.active().sky().wholeWorld().emissiveDesaturation()))
-            .setColumn(1, new Vector4f((sky >> 16 & 0xFF) / 255f, (sky >> 8 & 0xFF) / 255f, (sky & 0xFF) / 255f,
-                ambient.cameraSky()))
+            .setColumn(1, new Vector4f(sky, ambient.cameraSky()))
             .setColumn(2, new Vector4f(ambient.floorColour(), ambient.floorLux()))
             .setColumn(3, new Vector4f(ambient.skyIntensity(), 0, 0, 0));
     }
