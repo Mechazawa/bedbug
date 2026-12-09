@@ -4996,15 +4996,17 @@ script's claim and release reached it.
 
 ## Random look around
 
-`minecraft:behavior.random_look_around` is `entity/LookAroundGoal`, Java's `RandomLookAroundGoal`
-with the pack's fields. Mojang's two sources disagree on the defaults: the schema gives `look_time`
-20 to 40 and the angles -180 to 180, the doc module 2 to 4 seconds and -30 to 30. Both call
-`look_time` seconds. Decided here: `look_time` is in seconds, and a field left out takes the schema's
-numbers as Java holds them, so the defaults are Java's own goal: a chance of 0.02 a check, a look of
-1 to 2 seconds (Java's 20 to 39 ticks) and any bearing round the circle. The angles are measured from
-the body's facing as the look starts, positive to the right. The goal holds `move` and `look`, as
-Java's does. No vertical angle or `look_distance` is published: the look stays at eye height.
-`IdleGoalGameTests.aRandomLookKeepsToItsWindowForItsTime` reads `tp:idler_glancing` back.
+`minecraft:behavior.random_look_around` is `entity/LookAroundGoal`, read from the Bedrock client.
+Mojang's schema gives `look_time` 20 to 40 and the angles -180 to 180, its doc module 2 to 4 seconds
+and -30 to 30, and both call `look_time` seconds. The client takes the schema's defaults and reads
+`look_time` in ticks with no change of unit: the look lasts the low end plus a random whole number
+under the span, so 20 to 39 ticks with the defaults, and exactly the low end when the high end is not
+above it. The goal starts when a random number in 0 to 1 is below `probability` (0.02), the bearing
+is the body's facing as the look starts plus a share of the angle window, positive to the right, and
+the goal goes on while the time left is 0 or more. With the defaults that is Java's own goal. The goal
+holds `move` and `look`, as Java's does. The look stays at eye height.
+`IdleGoalGameTests.aRandomLookKeepsToItsWindowForItsTime` reads `tp:idler_glancing`, a look of 60
+ticks, back.
 
 ## Sleep, sit, mingle and avoid block goals
 
