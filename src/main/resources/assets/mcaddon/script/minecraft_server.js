@@ -3926,6 +3926,20 @@ function declaredComponents(entity) {
         .filter(name => DECLARED_COMPONENTS[name] !== undefined);
 }
 
+export class EntityIsTamedComponent extends EntityComponent {
+    static componentId = "minecraft:is_tamed";
+
+    get tamedToPlayerId() {
+        const owner = bridge.entityMembers.owner(this.entity.id);
+        return owner !== null && bridge.entityIsPlayer(owner) ? owner : undefined;
+    }
+
+    get tamedToPlayer() {
+        const owner = this.tamedToPlayerId;
+        return owner === undefined ? undefined : entityFor(owner, true);
+    }
+}
+
 /**
  * The component class each name is answered with.
  *
@@ -6283,19 +6297,6 @@ export class EntityIsShakingComponent {}
 export class EntityIsShearedComponent {}
 export class EntityIsStackableComponent {}
 export class EntityIsStunnedComponent {}
-export class EntityIsTamedComponent extends EntityComponent {
-    static componentId = "minecraft:is_tamed";
-
-    get tamedToPlayerId() {
-        const owner = bridge.entityMembers.owner(this.entity.id);
-        return owner !== null && bridge.entityIsPlayer(owner) ? owner : undefined;
-    }
-
-    get tamedToPlayer() {
-        const owner = this.tamedToPlayerId;
-        return owner === undefined ? undefined : entityFor(owner, true);
-    }
-}
 export class EntityItemDropAfterEvent {
     get entity() {
         return unsupported("EntityItemDropAfterEvent.entity");
