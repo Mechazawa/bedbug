@@ -3007,14 +3007,22 @@ loads and runs the rest:
   known then becomes a multiplication by its inverse, or by zero where it is under 1.1920929e-7, so
   `x / 0` is 0. A divisor worked out as the expression runs divides as floats do: `1 / v.zero` is an
   infinity and `0 / v.zero` is NaN, and both flow on. NaN is true in a condition.
+- **A variable that holds no value ends the evaluation.** Reading a `v.` or `t.` variable that was
+  never set stops the whole expression, which answers 0; what ran before the read keeps its
+  assignments and nothing after it runs. `MolangParser.reportMissingVariablesTo` hears the name, which
+  `McAddon` lists among the answers as Bedrock logs a content error. Inside the left side of `??` the
+  miss takes the right side instead. A read through `->` of a variable the other entity does not hold
+  or does not publish answers 0 and the evaluation goes on. A member missing from a variable that is
+  set still reads as zero, which the Bedrock client was not read for. A pack (the test pack included)
+  sets a counter in `scripts.initialize` or reads it through `??`.
 
 ## Molang structs
 
 A `MolangValue` is a number, a string or a struct of lowercase members, and it is never changed in
 place, so `v.a = v.b` copies the whole struct by sharing it. `v.x.t.x = 1` rebuilds `v.x` with the
 member set, making a struct of any step that held a number, which is how a pack declares one
-(`v.pose = 0; v.pose.t = 0; v.pose.t.x = 0;`). A missing member reads as zero and a struct read as a
-number is zero, as Mojang's Molang documentation says of errors. A query is asked by its own name and
+(`v.pose = 0; v.pose.t = 0; v.pose.t.x = 0;`). A missing member of a variable that is set reads as
+zero and a struct read as a number is zero, as Mojang's Molang documentation says of errors. A query is asked by its own name and
 answers a struct whole; the parser reads the member a pack names after the name or after the call
 off it, so `v.c = q.spellcolor; return v.c.r;` works.
 

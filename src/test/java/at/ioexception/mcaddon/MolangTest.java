@@ -153,6 +153,19 @@ class MolangTest {
         assertEquals(0, evaluate("{v.zero = 0; return v.zero ?? 5;}"), 1e-6);
     }
 
+    /**
+     * Reading a variable that holds no value ends the whole evaluation with zero. What ran before
+     * the read keeps its assignments, and nothing after it runs.
+     */
+    @Test
+    void stopsAtAVariableThatHoldsNoValue() {
+        assertEquals(0, evaluate("v.a = 1; v.b = v.never_set; v.c = 2; return 5;"), 1e-6);
+        assertTrue(environment.hasVariable("a"));
+        assertTrue(!environment.hasVariable("b") && !environment.hasVariable("c"));
+        assertEquals(0, evaluate("1 + t.never_set + 2"), 1e-6);
+        assertEquals(3, evaluate("(v.never_set + 1) ?? 3"), 1e-6);
+    }
+
     @Test
     void readsMemberNamesWithoutCase() {
         assertEquals(4, evaluate("{v.Mixed = 4; return v.mixed;}"), 1e-6);
@@ -205,7 +218,7 @@ class MolangTest {
 
     @Test
     void readsAMissingMemberAsZero() {
-        assertEquals(0, evaluate("v.a.x = 1; return v.a.y + v.a.x.z + v.never.x;"), 1e-6);
+        assertEquals(1, evaluate("v.a.x = 1; return v.a.y + v.a.x.z + v.a.x;"), 1e-6);
         assertEquals(5, evaluate("v.a.y ?? 5"), 1e-6);
         assertEquals(1, evaluate("v.a.x ?? 5"), 1e-6);
     }
@@ -275,6 +288,7 @@ class MolangTest {
         assertEquals(3, MolangParser.parse("c.owning_entity->v.attack_time")
             .asFloat(attachable), 1e-6);
         assertEquals(0, MolangParser.parse("c.owning_entity->v.secret").asFloat(attachable), 1e-6);
+        assertEquals(5, MolangParser.parse("2 + c.owning_entity->v.secret + 3").asFloat(attachable), 1e-6);
     }
 
     /** Mojang's own struct examples, each of which answers 1.23 after the same two statements. */

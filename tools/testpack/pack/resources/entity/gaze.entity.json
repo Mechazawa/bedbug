@@ -21,6 +21,7 @@
         "wake": "controller.animation.tp.gaze.wake"
       },
       "scripts": {
+        "initialize": ["v.woke = 0;", "v.stirred = 0;", "v.awake = 0;", "v.rung = 0;"],
         "pre_animation": [
           "v.ground_speed = q.ground_speed;",
           "v.distance_moved = q.modified_distance_moved;",

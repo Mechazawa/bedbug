@@ -6,6 +6,7 @@ import com.google.gson.JsonPrimitive;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.function.Consumer;
 
 /**
  * Turns a Molang source string into an expression tree.
@@ -71,9 +72,27 @@ public final class MolangParser {
         }
     }
 
+    /**
+     * A `v.` or `t.` variable read while it holds no value, which ends the whole evaluation with
+     * zero (read from the Bedrock client). Statements before the read keep what they did, `??` takes
+     * its right side instead, and a read through `->` answers zero and goes on.
+     */
+    private static final class Missing extends RuntimeException {
+        private static final long serialVersionUID = 1L;
+
+        private final String name;
+
+        Missing(String name) {
+            super(null, null, false, false);
+            this.name = name;
+        }
+    }
+
+    /** Hears each variable an evaluation stopped at, which Bedrock logs as a content error. */
+    private static volatile Consumer<String> missingVariables = name -> { };
+
     private final String source;
     private int at;
-    private boolean returnsFromBlock;
 
     /** How many loops the parser is inside, which is where `break` and `continue` may stand. */
     private int loops;
@@ -81,6 +100,10 @@ public final class MolangParser {
     private MolangParser(String source) {
         this.source = source;
         this.at = 0;
+    }
+
+    public static void reportMissingVariablesTo(Consumer<String> listener) {
+        missingVariables = listener;
     }
 
     /** Parses a whole Molang value, which may be a plain expression or a list of statements. */
@@ -168,14 +191,15 @@ public final class MolangParser {
                 return result;
             };
         }
-        if (!returnsFromBlock) return whole;
-
         MolangExpression body = whole;
         return environment -> {
             try {
                 return body.evaluate(environment);
             } catch (Returned returned) {
                 return returned.value;
+            } catch (Missing missing) {
+                missingVariables.accept(missing.name);
+                return MolangValue.ZERO;
             }
         };
     }
@@ -193,7 +217,6 @@ public final class MolangParser {
             boolean returns = word("return");
             MolangExpression statement = parseExpression();
             if (returns) {
-                returnsFromBlock = true;
                 statements.add(environment -> {
                     throw new Returned(statement.evaluate(environment));
                 });
@@ -242,9 +265,16 @@ public final class MolangParser {
 
         at += 2;
         MolangExpression right = parseNullCoalesce();
-        return environment -> left instanceof MolangExpression.Maybe maybe && !maybe.isPresent(environment)
-            ? right.evaluate(environment)
-            : left.evaluate(environment);
+        return environment -> {
+            MolangValue value;
+            try {
+                value = left instanceof MolangExpression.Maybe maybe && !maybe.isPresent(environment)
+                    ? null : left.evaluate(environment);
+            } catch (Missing missing) {
+                value = null;
+            }
+            return value != null ? value : right.evaluate(environment);
+        };
     }
 
     private MolangExpression parseOr() {
@@ -495,7 +525,12 @@ public final class MolangParser {
         MolangExpression right = parsePrimary();
         return environment -> {
             MolangEnvironment scope = left.evaluate(environment).scope();
-            return scope == null ? MolangValue.ZERO : right.evaluate(scope);
+            if (scope == null) return MolangValue.ZERO;
+            try {
+                return right.evaluate(scope);
+            } catch (Missing missing) {
+                return MolangValue.ZERO;
+            }
         };
     }
 
@@ -598,6 +633,9 @@ public final class MolangParser {
     /** A `v.` or `t.` variable, and the path of members into the struct it holds. */
     private record Variable(boolean temporary, String name, List<String> members) {
         MolangValue read(MolangEnvironment environment) {
+            if (!(temporary ? environment.hasTemporary(name) : environment.hasVariable(name))) {
+                throw new Missing((temporary ? "t." : "v.") + name);
+            }
             return (temporary ? environment.temporary(name) : environment.variable(name)).member(members);
         }
 

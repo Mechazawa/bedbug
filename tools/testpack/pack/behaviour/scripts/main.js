@@ -744,7 +744,7 @@ system.afterEvents.scriptEventReceive.subscribe(({ id }) => {
     for (const wisp of world.getDimension("overworld").getEntities({ type: "tp:wisp", tags: ["near"] })) {
         wisp.playAnimation("animation.tp.wisp.lift", { controller: "tp_scratch" });
         wisp.playAnimation("animation.tp.wisp.hover", { controller: "tp_scratch", blendOutTime: 0,
-            stopExpression: "v.tp_hovered = v.tp_hovered + 1; return v.tp_hovered > 60;", nextState: "animation.tp.wisp.lift" });
+            stopExpression: "v.tp_hovered = (v.tp_hovered ?? 0) + 1; return v.tp_hovered > 60;", nextState: "animation.tp.wisp.lift" });
     }
 });
 

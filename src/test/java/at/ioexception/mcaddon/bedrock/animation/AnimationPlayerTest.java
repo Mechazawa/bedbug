@@ -100,7 +100,7 @@ class AnimationPlayerTest {
     void firesATimelineEntryNearTheEndOfALoopOnEveryLoop() throws IOException {
         AnimationPlayer player = playing("""
             {"animations": {"animation.spin": {"loop": true, "animation_length": 1.0,
-              "timeline": {"0.97": "v.hits = v.hits + 1;"}}}}
+              "timeline": {"0.97": "v.hits = (v.hits ?? 0) + 1;"}}}}
             """);
 
         for (int tick = 0; tick < 25; tick++) player.tick(0.1f);
