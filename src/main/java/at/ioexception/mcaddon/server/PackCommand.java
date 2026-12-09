@@ -37,7 +37,23 @@ public final class PackCommand {
     private static final int KEPT = 2048;
 
     private static final DynamicCommandExceptionType UNTRANSLATABLE = new DynamicCommandExceptionType(
-        what -> Component.literal("This line cannot run here: " + what));
+        what -> Component.literal(refusal(what.toString())));
+
+    /**
+     * What a player reads for a line that cannot run, from the reason the translation gave.
+     *
+     * The reasons are written for the report of what a pack asked for, such as `command foo`.
+     * A server's text is a literal, because a client without this mod would show a translation key.
+     */
+    static String refusal(String reasons) {
+        if (reasons.matches("command \\S+")) {
+            String name = reasons.substring("command ".length());
+            return Functions.hasNoJavaForm(name)
+                ? "The Bedrock command " + name + " has no Java Edition counterpart."
+                : "Bedrock has no command named " + name + ".";
+        }
+        return "Java Edition cannot run this line: " + reasons + ".";
+    }
 
     private static final Map<String, PackCommand> TRANSLATED = new LinkedHashMap<>(64, 0.75f, true) {
         @Override
@@ -144,7 +160,7 @@ public final class PackCommand {
      */
     public Platform.ReadLine read(CommandSourceStack source, CommandReport report) throws CommandSyntaxException {
         untranslatable.forEach(report::untranslatable);
-        if (java == null) throw UNTRANSLATABLE.create(String.join("; ", untranslatable));
+        if (java == null) throw UNTRANSLATABLE.create(String.join(", ", untranslatable));
 
         SelectorTags tags;
         try {
