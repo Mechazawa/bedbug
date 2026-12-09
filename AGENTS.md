@@ -5709,12 +5709,16 @@ Decided where Mojang publishes nothing, read against `DeferredShading`, `Populat
   lets it through, as Bedrock's sun has one illuminance. With PBR alone it is the light map at the
   texel's sky light, the only measure of how open a place is without a shadow map.
 - **The ambient light keeps Java's shade of the face** (`javaShade`, in linear light): a pixel no sun
-  reaches is the albedo times the brighter of 0.2 of the sky light and the block light, times that
-  shade. Bedrock's ambient term carries no shade of the face, but Bedrock's sky ambient falls with
-  the fifth power of the sky light where Java's light map falls much less, and without the shade
-  every wall and ceiling of a closed room or a cave came out far brighter than Java draws it. With
-  the shade a room no sky light reaches is drawn exactly as Java draws it, and shaded ground under
-  a canopy and the underside of leaves keep their contrast.
+  reaches is the albedo times the brighter of the sky share and the block share, at least the vanilla
+  lighting file's floor of 0.02 lux, times that shade. The sky share is Bedrock's (`DoDeferredShading`
+  with `CameraLightIntensity.y` 0): the light map at full sky light, less what it holds where no light
+  reaches, by 0.2 and by the fifth power of the sky level over 15, so a cave darkens fast away from
+  its openings. The block share is Java's block light, whose light of nothing (Java's map is bluish
+  and far from black there) fades out over the first block light level, so a place no light reaches
+  falls to the floor. Bedrock's ambient term carries no shade of the face. With the shade a room lit
+  only by blocks is drawn exactly as Java draws it, and shaded ground under a canopy and the
+  underside of leaves keep their contrast. `CaveLightClientGameTest` reads a wall at sky light 12
+  beside one at 15 at `(12/15)^5` of its brightness (0.59 with Java's light map).
 - **The shadow** is Iris's one map, 2048 texels over 128 blocks, distorted toward the camera, where
   Bedrock's ultra setting draws four cascades of 2048 over 21, 43, 64 and 128 blocks
   (`shadow_configuration.pc.ultra.json` in Bedrock's renderer). It is read as Bedrock reads its
