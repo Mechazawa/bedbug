@@ -835,7 +835,7 @@ public final class BedrockCommandGameTests {
     }
 
     /** What whoever stands behind this source hears back from typing the command. */
-    private static List<String> typed(net.minecraft.commands.CommandSourceStack typist, String command) {
+    static List<String> typed(net.minecraft.commands.CommandSourceStack typist, String command) {
         List<String> heard = new ArrayList<>();
         CommandSource console = new CommandSource() {
             @Override

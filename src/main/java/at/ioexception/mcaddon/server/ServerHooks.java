@@ -1,6 +1,5 @@
 package at.ioexception.mcaddon.server;
 
-import at.ioexception.mcaddon.McAddon;
 import at.ioexception.mcaddon.entity.Sensors;
 import at.ioexception.mcaddon.pack.GapReport;
 import at.ioexception.mcaddon.bedrock.behaviour.PlayerDefinition;
@@ -28,7 +27,6 @@ import net.fabricmc.fabric.api.networking.v1.ServerPlayConnectionEvents;
 import net.minecraft.commands.CommandBuildContext;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
-import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
@@ -387,23 +385,7 @@ public final class ServerHooks {
         CommandBuildContext context, Commands.CommandSelection selection) {
         BedrockTree.register(dispatcher, context);
 
-        dispatcher.register(Commands.literal("mcaddon")
-            .requires(at.ioexception.mcaddon.platform.Platform.requiring(2))
-            .then(Commands.literal("packs").executes(command -> {
-                McAddon.packs().report().forEach(line ->
-                    command.getSource().sendSuccess(() -> Component.literal(line), false));
-                return 1;
-            }))
-            .then(Commands.literal("entities").executes(command -> {
-                entitiesReport().forEach(line ->
-                    command.getSource().sendSuccess(() -> Component.literal(line), false));
-                return 1;
-            }))
-            .then(Commands.literal("scripts").executes(command -> {
-                scriptsReport().forEach(line ->
-                    command.getSource().sendSuccess(() -> Component.literal(line), false));
-                return scripts == null ? 0 : 1;
-            })));
+        McAddonCommand.register(dispatcher);
     }
 
     /**
@@ -413,7 +395,7 @@ public final class ServerHooks {
     public static List<String> entitiesReport() {
         GapReport total = ActiveAddons.gaps();
         List<String> report = new java.util.ArrayList<>(total.gaps());
-        if (report.isEmpty()) report.add("Every entity component the packs used is implemented.");
+        if (report.isEmpty()) report.add("Everything the packs asked for is implemented.");
         report.addAll(total.answers());
         ActiveAddons.loaded().forEach(addon -> indented(report, addon.displayName() + ":", addon.gaps()));
         indented(report, "Not tied to one add-on:", GapReport.SHARED);

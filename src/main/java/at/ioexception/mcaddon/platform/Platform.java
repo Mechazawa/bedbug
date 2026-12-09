@@ -2060,6 +2060,22 @@ public final class Platform {
      * From 26.4 a node's requirement may only be a permission check, which the game can ask of the
      * source a line is parsed for before any command source exists.
      */
+    /** Chat text that runs `command` when clicked and shows `hover` under the pointer. */
+    public static net.minecraft.network.chat.MutableComponent clickable(
+        net.minecraft.network.chat.MutableComponent text, String command, Component hover) {
+        //? if >=26 {
+        return text.withStyle(style -> style
+            .withClickEvent(new net.minecraft.network.chat.ClickEvent.RunCommand(command))
+            .withHoverEvent(new net.minecraft.network.chat.HoverEvent.ShowText(hover)));
+        //?} else {
+        /*return text.withStyle(style -> style
+            .withClickEvent(new net.minecraft.network.chat.ClickEvent(
+                net.minecraft.network.chat.ClickEvent.Action.RUN_COMMAND, command))
+            .withHoverEvent(new net.minecraft.network.chat.HoverEvent(
+                net.minecraft.network.chat.HoverEvent.Action.SHOW_TEXT, hover)));
+        *///?}
+    }
+
     public static java.util.function.Predicate<CommandSourceStack> requiring(int bedrockLevel) {
         //? if >=26.4 {
         /*return net.minecraft.commands.Commands.hasPermission(bedrockLevel <= 0
