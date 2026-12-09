@@ -86,21 +86,21 @@ public final class ChargeAttackGoal extends Goal {
     public static ChargeAttackGoal ramming(AddonEntity mob, JsonObject component) {
         return new ChargeAttackGoal(mob, component, new int[] {Goals.ticksLow(component, "cooldown_range", 10),
                 Goals.ticksHigh(component, "cooldown_range", 20)},
-            Goals.number(component, "run_speed", 1), Goals.number(component, "ram_speed", 2) * 0.05,
-            Goals.number(component, "min_ram_distance", 4),
-            Goals.number(component, "ram_distance", 7),
-            Goals.number(component, "attack_reach", 0.2),
-            Goals.number(component, "knockback_force", 5) * 0.1,
-            Goals.number(component, "knockback_height", 0.1),
-            Goals.number(component, "baby_knockback_modifier", BABY_KNOCKBACK), 0, false);
+            Json.number(component, "run_speed", 1), Json.number(component, "ram_speed", 2) * 0.05,
+            Json.number(component, "min_ram_distance", 4),
+            Json.number(component, "ram_distance", 7),
+            Json.number(component, "attack_reach", 0.2),
+            Json.number(component, "knockback_force", 5) * 0.1,
+            Json.number(component, "knockback_height", 0.1),
+            Json.number(component, "baby_knockback_modifier", BABY_KNOCKBACK), 0, false);
     }
 
     /** `minecraft:behavior.swoop_attack`, which is the same run made from above. */
     public static ChargeAttackGoal swooping(AddonEntity mob, JsonObject component) {
         return new ChargeAttackGoal(mob, component, new int[] {Goals.ticksLow(component, "delay_range", 10),
                 Goals.ticksHigh(component, "delay_range", 20)},
-            0, Goals.number(component, "speed_multiplier", 1) * 0.08, 0, 32,
-            Goals.number(component, "damage_reach", 0.2), 0.3, 0.2, 1, 1, true);
+            0, Json.number(component, "speed_multiplier", 1) * 0.08, 0, 32,
+            Json.number(component, "damage_reach", 0.2), 0.3, 0.2, 1, 1, true);
     }
 
     /**
@@ -113,14 +113,14 @@ public final class ChargeAttackGoal extends Goal {
             new int[] {Goals.ticksLow(component, "charge_cooldown_time", 2),
                 Goals.ticksHigh(component, "charge_cooldown_time", 6)},
             0, component.has("charge_speed") || !component.has("charge_speed_multiplier")
-                ? Goals.number(component, "charge_speed", 0.06)
-                : Goals.number(component, "charge_speed_multiplier", 10)
+                ? Json.number(component, "charge_speed", 0.06)
+                : Json.number(component, "charge_speed_multiplier", 10)
                     * mob.getAttributeValue(Attributes.MOVEMENT_SPEED),
             0,
-            Goals.number(component, "max_charge_distance", 16),
-            Goals.number(component, "attack_reach", 0.05),
-            Goals.number(component, "knockback_force", 2) * 0.1, 0.1, 1,
-            Goals.number(component, "charge_overshoot_distance", 1.5), true);
+            Json.number(component, "max_charge_distance", 16),
+            Json.number(component, "attack_reach", 0.05),
+            Json.number(component, "knockback_force", 2) * 0.1, 0.1, 1,
+            Json.number(component, "charge_overshoot_distance", 1.5), true);
     }
 
     @Override

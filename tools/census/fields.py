@@ -479,7 +479,10 @@ def main() -> int:
         for name, overloads in bodies(source).items():
             methods[name].extend(overloads)
 
-    types = {path.stem: direct(source) for path, source in java.items()}
+    # A class whose only constructor is private and empty holds helpers rather than one
+    # component's reading, so naming it credits nothing; its helpers are followed by name instead.
+    types = {path.stem: direct(source) for path, source in java.items()
+             if not re.search(r"private\s+" + path.stem + r"\(\)\s*\{\s*\}", source)}
     for source in java.values():
         for name, constants in ENUM.findall(source):
             ENUM_FIELDS[name].update(ENUM_KEY.findall(constants))

@@ -1,5 +1,6 @@
 package at.ioexception.mcaddon.entity;
 
+import at.ioexception.mcaddon.util.Json;
 import com.google.gson.JsonObject;
 import net.minecraft.world.entity.ai.attributes.Attributes;
 import net.minecraft.world.entity.player.Player;
@@ -116,9 +117,9 @@ final class MountJump {
         Vec3 heading = "passenger".equals(Goals.text(dash, "direction"))
             ? rider.getLookAngle()
             : Vec3.directionFromRotation(0, mount.getYRot());
-        double speed = Goals.number(dash, "horizontal_momentum", 1)
+        double speed = Json.number(dash, "horizontal_momentum", 1)
             * mount.getAttributeValue(Attributes.MOVEMENT_SPEED);
-        return heading.scale(speed).add(0, Goals.number(dash, "vertical_momentum", 1), 0);
+        return heading.scale(speed).add(0, Json.number(dash, "vertical_momentum", 1), 0);
     }
 
     /** A power jump, as high as the charge takes the jump strength and pushed on if moving forward. */

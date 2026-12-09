@@ -1,5 +1,6 @@
 package at.ioexception.mcaddon.entity;
 
+import at.ioexception.mcaddon.util.Json;
 import com.google.gson.JsonObject;
 import net.minecraft.world.entity.ai.goal.Goal;
 import net.minecraft.world.entity.item.ItemEntity;
@@ -39,10 +40,10 @@ final class PickupItemsGoal extends Goal {
     PickupItemsGoal(AddonEntity mob, JsonObject component) {
         this.mob = mob;
         this.component = component;
-        this.speed = Goals.number(component, "speed_multiplier", 1);
-        this.reach = Goals.number(component, "max_dist", 1);
-        this.height = Goals.number(component, "search_height", 1);
-        this.goalRadius = Goals.number(component, "goal_radius", 0.5);
+        this.speed = Json.number(component, "speed_multiplier", 1);
+        this.reach = Json.number(component, "max_dist", 1);
+        this.height = Json.number(component, "search_height", 1);
+        this.goalRadius = Json.number(component, "goal_radius", 0.5);
         this.cooldownAfterHurt = Goals.ticks(component, "cooldown_after_being_attacked", 0);
         this.startEvent = Goals.event(component, "on_pickup_item_start");
         this.endEvent = Goals.event(component, "on_pickup_item_end");

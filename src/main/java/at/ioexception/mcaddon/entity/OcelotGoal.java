@@ -1,5 +1,6 @@
 package at.ioexception.mcaddon.entity;
 
+import at.ioexception.mcaddon.util.Json;
 import com.google.gson.JsonObject;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.goal.Goal;
@@ -31,16 +32,16 @@ public final class OcelotGoal extends Goal {
 
     public OcelotGoal(AddonEntity mob, JsonObject goal) {
         this.mob = mob;
-        this.reach = Goals.number(goal, "reach_multiplier", 2);
-        this.sprintRange = Goals.number(goal, "max_sprint_range", 4);
-        this.sneakRange = Goals.number(goal, "max_sneak_range", 15);
-        this.furthest = Goals.number(goal, "max_distance", 15);
-        this.walk = Goals.number(goal, "walk_speed_multiplier", 0.8);
-        this.sprint = Goals.number(goal, "sprint_speed_multiplier", 1.33);
-        this.sneak = Goals.number(goal, "sneak_speed_multiplier", 0.6);
+        this.reach = Json.number(goal, "reach_multiplier", 2);
+        this.sprintRange = Json.number(goal, "max_sprint_range", 4);
+        this.sneakRange = Json.number(goal, "max_sneak_range", 15);
+        this.furthest = Json.number(goal, "max_distance", 15);
+        this.walk = Json.number(goal, "walk_speed_multiplier", 0.8);
+        this.sprint = Json.number(goal, "sprint_speed_multiplier", 1.33);
+        this.sneak = Json.number(goal, "sneak_speed_multiplier", 0.6);
         this.cooldown = Goals.ticks(goal, "cooldown_time", 1);
-        this.turn = (float) Goals.number(goal, "x_max_rotation", 30);
-        this.headTurn = (float) Goals.number(goal, "y_max_head_rotation", 30);
+        this.turn = (float) Json.number(goal, "x_max_rotation", 30);
+        this.headTurn = (float) Json.number(goal, "y_max_head_rotation", 30);
         setFlags(EnumSet.of(Goal.Flag.MOVE, Goal.Flag.LOOK));
     }
 

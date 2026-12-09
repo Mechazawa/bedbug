@@ -1,5 +1,6 @@
 package at.ioexception.mcaddon.entity;
 
+import at.ioexception.mcaddon.util.Json;
 import com.google.gson.JsonObject;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
@@ -46,7 +47,7 @@ public final class HideGoal extends Goal {
 
     public HideGoal(AddonEntity mob, JsonObject goal) {
         this.mob = mob;
-        this.speed = Goals.number(goal, "speed_multiplier", 1);
+        this.speed = Json.number(goal, "speed_multiplier", 1);
         this.duration = Goals.ticks(goal, "duration", 1);
         this.cooldown = Goals.ticks(goal, "timeout_cooldown", 8);
         this.wanted = MoveToPoiGoal.kind(goal);

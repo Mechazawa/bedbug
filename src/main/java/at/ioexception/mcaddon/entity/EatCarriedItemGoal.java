@@ -1,6 +1,7 @@
 package at.ioexception.mcaddon.entity;
 
 import at.ioexception.mcaddon.bedrock.behaviour.BedrockUnits;
+import at.ioexception.mcaddon.util.Json;
 import com.google.gson.JsonObject;
 import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.Mob;
@@ -23,7 +24,7 @@ public final class EatCarriedItemGoal extends Goal {
 
     public EatCarriedItemGoal(Mob mob, JsonObject component) {
         this.mob = mob;
-        this.delay = BedrockUnits.ticks(number(component, "delay_before_eating", 3));
+        this.delay = BedrockUnits.ticks(Json.number(component, "delay_before_eating", 3));
         setFlags(EnumSet.of(Goal.Flag.MOVE));
     }
 
@@ -49,10 +50,5 @@ public final class EatCarriedItemGoal extends Goal {
         ItemStack food = mob.getMainHandItem();
         mob.setItemSlot(EquipmentSlot.MAINHAND, ItemStack.EMPTY);
         mob.heal(Math.max(1, food.getCount()));
-    }
-
-    private static double number(JsonObject component, String key, double fallback) {
-        return at.ioexception.mcaddon.bedrock.behaviour.ServerEntityDefinition
-            .number(component, key, fallback);
     }
 }

@@ -113,7 +113,7 @@ public record ParticleEvent(MolangExpression expression, String log, Visual part
             if (event == null) return;
 
             JsonObject json = node.getAsJsonObject();
-            read.add(new Chance(ParticleJson.number(json, "weight", 1f), event));
+            read.add(new Chance((float) Json.number(json, "weight", 1f), event));
         });
         return List.copyOf(read);
     }
@@ -154,7 +154,7 @@ public record ParticleEvent(MolangExpression expression, String log, Visual part
 
             JsonObject json = entry.getAsJsonObject();
             List<String> events = names(json.get("effects"));
-            float distance = ParticleJson.number(json, "distance", 0f);
+            float distance = (float) Json.number(json, "distance", 0f);
             if (!events.isEmpty() && distance > 0) read.add(new Travel(distance, events, true));
         });
         return List.copyOf(read);

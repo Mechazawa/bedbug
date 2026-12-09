@@ -1,5 +1,6 @@
 package at.ioexception.mcaddon.entity;
 
+import at.ioexception.mcaddon.util.Json;
 import com.google.gson.JsonObject;
 import net.minecraft.world.entity.PathfinderMob;
 import net.minecraft.world.entity.ai.goal.Goal;
@@ -31,9 +32,9 @@ public final class MoveToRandomBlockGoal extends Goal {
 
     public MoveToRandomBlockGoal(PathfinderMob mob, JsonObject component) {
         this.mob = mob;
-        this.speed = Goals.number(component, "speed_multiplier", 1);
-        this.distance = Goals.number(component, "block_distance", 16);
-        this.within = Goals.number(component, "within_radius", 0);
+        this.speed = Json.number(component, "speed_multiplier", 1);
+        this.distance = Json.number(component, "block_distance", 16);
+        this.within = Json.number(component, "within_radius", 0);
         setFlags(EnumSet.of(Goal.Flag.MOVE));
     }
 

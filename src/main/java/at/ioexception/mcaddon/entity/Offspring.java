@@ -1,6 +1,7 @@
 package at.ioexception.mcaddon.entity;
 
 import at.ioexception.mcaddon.server.ServerHooks;
+import at.ioexception.mcaddon.util.Json;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import net.minecraft.util.RandomSource;
@@ -75,16 +76,16 @@ public final class Offspring {
         this.combinesColours = Goals.flag(component, "combine_parent_colors", false);
 
         JsonObject mutation = Goals.object(component, "mutation_factor");
-        this.colourMutation = Goals.number(mutation, "color", 0);
+        this.colourMutation = Json.number(mutation, "color", 0);
         boolean random = "random".equals(Goals.text(component, "mutation_strategy"));
 
         JsonObject denial = Goals.object(component, "deny_parents_variant");
-        this.variant = new Trait("variant", Goals.number(mutation, "variant", 0),
+        this.variant = new Trait("variant", Json.number(mutation, "variant", 0),
             random ? interval(component, "random_variant_mutation_interval") : null,
-            Goals.number(denial, "chance", 0),
+            Json.number(denial, "chance", 0),
             denial == null ? null : new int[] {
-                (int) Goals.number(denial, "min_variant", 0), (int) Goals.number(denial, "max_variant", 0)});
-        this.markVariant = new Trait("mark_variant", Goals.number(mutation, "extra_variant", 0),
+                (int) Json.number(denial, "min_variant", 0), (int) Json.number(denial, "max_variant", 0)});
+        this.markVariant = new Trait("mark_variant", Json.number(mutation, "extra_variant", 0),
             random ? interval(component, "random_extra_variant_mutation_interval") : null, 0, null);
     }
 
@@ -126,8 +127,8 @@ public final class Offspring {
         if (own == null || fromFirst == null || fromSecond == null) return;
 
         JsonObject range = Goals.object(first.components().live(name), "value");
-        double low = Goals.number(range, "range_min", 0);
-        double high = Goals.number(range, "range_max", 0);
+        double low = Json.number(range, "range_min", 0);
+        double high = Json.number(range, "range_max", 0);
 
         double value = (fromFirst.getBaseValue() + fromSecond.getBaseValue()) / 2;
         if (high > low) {

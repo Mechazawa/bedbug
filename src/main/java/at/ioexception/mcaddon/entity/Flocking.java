@@ -1,5 +1,6 @@
 package at.ioexception.mcaddon.entity;
 
+import at.ioexception.mcaddon.util.Json;
 import com.google.gson.JsonObject;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -53,25 +54,25 @@ final class Flocking {
     private final double breach;
 
     private Flocking(JsonObject component) {
-        this.influence = Goals.number(component, "influence_radius", 0);
-        this.largest = (int) Goals.number(component, "high_flock_limit", 0);
-        this.smallest = (int) Goals.number(component, "low_flock_limit", 0);
+        this.influence = Json.number(component, "influence_radius", 0);
+        this.largest = (int) Json.number(component, "high_flock_limit", 0);
+        this.smallest = (int) Json.number(component, "low_flock_limit", 0);
         this.towardsTheMiddle = Goals.flag(component, "use_center_of_mass", false);
         this.matchesLooks = Goals.flag(component, "match_variants", false);
-        this.separationDistance = Goals.number(component, "separation_threshold", 2);
-        this.separationWeight = Goals.number(component, "separation_weight", 1);
-        this.cohesionDistance = Goals.number(component, "cohesion_threshold", 1);
+        this.separationDistance = Json.number(component, "separation_threshold", 2);
+        this.separationWeight = Json.number(component, "separation_weight", 1);
+        this.cohesionDistance = Json.number(component, "cohesion_threshold", 1);
         // Mojang's schema spells this with three n, and every published pack writes it that way.
-        this.innerCohesion = Goals.number(component, "innner_cohesion_threshold", 0);
-        this.cohesionWeight = Goals.number(component, "cohesion_weight", 1);
-        this.goalWeight = Goals.number(component, "goal_weight", 0);
-        this.lonerChance = Goals.number(component, "loner_chance", 0);
-        this.blockDistance = Goals.number(component, "block_distance", 0);
-        this.blockWeight = Goals.number(component, "block_weight", 0);
-        this.lowest = Goals.number(component, "min_height", 0);
-        this.highest = Goals.number(component, "max_height", 0);
+        this.innerCohesion = Json.number(component, "innner_cohesion_threshold", 0);
+        this.cohesionWeight = Json.number(component, "cohesion_weight", 1);
+        this.goalWeight = Json.number(component, "goal_weight", 0);
+        this.lonerChance = Json.number(component, "loner_chance", 0);
+        this.blockDistance = Json.number(component, "block_distance", 0);
+        this.blockWeight = Json.number(component, "block_weight", 0);
+        this.lowest = Json.number(component, "min_height", 0);
+        this.highest = Json.number(component, "max_height", 0);
         this.inWater = Goals.flag(component, "in_water", false);
-        this.breach = Goals.number(component, "breach_influence", 0);
+        this.breach = Json.number(component, "breach_influence", 0);
     }
 
     /** Null for an entity whose live components hold no flocking. */

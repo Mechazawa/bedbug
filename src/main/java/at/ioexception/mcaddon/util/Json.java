@@ -86,22 +86,22 @@ public final class Json {
 
     /** {@link #number(JsonObject, String, double)} for a value already in hand. */
     public static double number(JsonElement value, double fallback) {
-        if (value.isJsonNull()) return fallback;
-        Double read = numberOf(value);
+        if (value == null || value.isJsonNull()) return fallback;
+        Double read = number(value);
         if (read != null) return read;
 
         GapReport.current().malformed(value.toString());
         return fallback;
     }
 
-    private static Double numberOf(JsonElement value) {
+    private static Double number(JsonElement value) {
         if (value.isJsonArray()) {
-            return value.getAsJsonArray().isEmpty() ? null : numberOf(value.getAsJsonArray().get(0));
+            return value.getAsJsonArray().isEmpty() ? null : number(value.getAsJsonArray().get(0));
         }
         if (value.isJsonObject()) {
             JsonObject range = value.getAsJsonObject();
-            Double low = range.has("range_min") ? numberOf(range.get("range_min")) : null;
-            Double high = range.has("range_max") ? numberOf(range.get("range_max")) : null;
+            Double low = range.has("range_min") ? number(range.get("range_min")) : null;
+            Double high = range.has("range_max") ? number(range.get("range_max")) : null;
             return low == null || high == null ? null : (low + high) / 2;
         }
         if (!value.isJsonPrimitive()) return null;

@@ -95,7 +95,7 @@ public final class MoveToMatchingBlockGoal extends MoveToBlockGoal {
         Predicate<BlockState> wanted, BiConsumer<ServerLevel, BlockPos> arrival, String flag,
         Pose settled) {
         super(mob, speed(component), range(component), height(component));
-        this.radius = number(component, "goal_radius", 0.5);
+        this.radius = Json.number(component, "goal_radius", 0.5);
         this.range = range(component);
         this.height = height(component);
         this.wanted = wanted;
@@ -144,11 +144,12 @@ public final class MoveToMatchingBlockGoal extends MoveToBlockGoal {
     private record Visit(int interval, double chance, Vec3i offset, String onReach, int stay, String onStayed) {
         static Visit of(JsonObject component) {
             List<JsonElement> offset = Json.list(component, "target_offset");
-            return new Visit((int) number(component, "tick_interval", 20), number(component, "start_chance", 1),
+            return new Visit((int) Json.number(component, "tick_interval", 20),
+                Json.number(component, "start_chance", 1),
                 offset.size() == 3 ? new Vec3i((int) Math.floor(offset.get(0).getAsDouble()),
                     (int) Math.floor(offset.get(1).getAsDouble()), (int) Math.floor(offset.get(2).getAsDouble()))
                     : Vec3i.ZERO,
-                Goals.event(component, "on_reach"), Math.max(1, (int) number(component, "stay_duration", 0)),
+                Goals.event(component, "on_reach"), Math.max(1, (int) Json.number(component, "stay_duration", 0)),
                 Goals.event(component, "on_stay_completed"));
         }
     }
@@ -277,7 +278,7 @@ public final class MoveToMatchingBlockGoal extends MoveToBlockGoal {
     private boolean onLandOnly;
 
     private MoveToMatchingBlockGoal sampling(JsonObject component) {
-        samples = Math.max(0, (int) number(component, "search_count", DEFAULT_SAMPLES));
+        samples = Math.max(0, (int) Json.number(component, "search_count", DEFAULT_SAMPLES));
         return this;
     }
 
@@ -294,7 +295,7 @@ public final class MoveToMatchingBlockGoal extends MoveToBlockGoal {
         MoveToMatchingBlockGoal goal = new MoveToMatchingBlockGoal(mob, component,
             state -> state.is(net.minecraft.world.level.block.Blocks.BOOKSHELF)
                 || state.is(net.minecraft.world.level.block.Blocks.CHISELED_BOOKSHELF), null);
-        goal.scan = goal.new Scan((int) number(component, "search_count", 10),
+        goal.scan = goal.new Scan((int) Json.number(component, "search_count", 10),
             order(range(component), height(component), goal.verticalSearchStart));
         return goal;
     }
@@ -309,7 +310,7 @@ public final class MoveToMatchingBlockGoal extends MoveToBlockGoal {
         MoveToMatchingBlockGoal goal = new MoveToMatchingBlockGoal(mob, component, among(component, "blocks"),
             (level, at) -> level.destroyBlock(at, false, mob));
         goal.raid = new Raid(Goals.ticks(component, "initial_eat_delay", 0), Goals.ticks(component, "eat_delay", 2),
-            Goals.ticks(component, "full_delay", 100), (int) number(component, "max_to_eat", 6));
+            Goals.ticks(component, "full_delay", 100), (int) Json.number(component, "max_to_eat", 6));
         return goal;
     }
 
@@ -421,7 +422,7 @@ public final class MoveToMatchingBlockGoal extends MoveToBlockGoal {
             state -> state.getBlock() instanceof BonemealableBlock && !ripe(state),
             (level, at) -> bonemeal(level, at, mob));
         int cooldown = Goals.ticks(component, "search_cooldown_max_seconds", 8);
-        goal.farming = new Farming(0, cooldown, -1, (int) number(component, "max_fertilizer_usage", 1));
+        goal.farming = new Farming(0, cooldown, -1, (int) Json.number(component, "max_fertilizer_usage", 1));
         return goal;
     }
 
@@ -578,19 +579,14 @@ public final class MoveToMatchingBlockGoal extends MoveToBlockGoal {
     }
 
     private static double speed(JsonObject component) {
-        return number(component, "speed_multiplier", 1);
+        return Json.number(component, "speed_multiplier", 1);
     }
 
     private static int range(JsonObject component) {
-        return (int) number(component, "search_range", 16);
+        return (int) Json.number(component, "search_range", 16);
     }
 
     private static int height(JsonObject component) {
-        return (int) number(component, "search_height", 4);
-    }
-
-    private static double number(JsonObject component, String key, double fallback) {
-        return at.ioexception.mcaddon.bedrock.behaviour.ServerEntityDefinition
-            .number(component, key, fallback);
+        return (int) Json.number(component, "search_height", 4);
     }
 }

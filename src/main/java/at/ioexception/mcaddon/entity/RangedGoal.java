@@ -61,21 +61,21 @@ public final class RangedGoal extends Goal {
         this.slowest = Math.max(fastest, goal.has("attack_interval") ? Goals.ticksHigh(goal, "attack_interval", 1)
             : Goals.ticks(goal, "attack_interval_max", 1));
         this.reach = goal.has("attack_range") ? Goals.high(goal, "attack_range", 16)
-            : Goals.number(goal, "attack_radius", 16);
+            : Json.number(goal, "attack_radius", 16);
         this.closest = goal.has("attack_range") ? Goals.low(goal, "attack_range", 0)
-            : Goals.number(goal, "attack_radius_min", 0);
+            : Json.number(goal, "attack_radius_min", 0);
         this.sightNeeded = Goals.ticks(goal, "target_in_sight_time", 1);
         this.swing = Goals.flag(goal, "swing", false);
-        this.turn = (float) Goals.number(goal, "x_max_rotation", 30);
-        this.headTurn = (float) Goals.number(goal, "y_max_head_rotation", 30);
+        this.turn = (float) Json.number(goal, "x_max_rotation", 30);
+        this.headTurn = (float) Json.number(goal, "y_max_head_rotation", 30);
         this.persistsOnPlayers = Goals.flag(goal, "set_persistent", false);
-        this.halfFieldOfView = Goals.number(goal, "ranged_fov", 90) / 2;
+        this.halfFieldOfView = Json.number(goal, "ranged_fov", 90) / 2;
         this.followsTarget = "follow_target".equals(Json.text(goal, "in_range_movement_mode", "hold_position"));
 
         int shootTrigger = Goals.ticks(goal, "charge_shoot_trigger", 0);
         this.firesAt = 2 * shootTrigger;
         this.chargedAt = Goals.ticks(goal, "charge_charged_trigger", 0) + shootTrigger;
-        this.burstShots = Math.max(1, (int) Goals.number(goal, "burst_shots", 1));
+        this.burstShots = Math.max(1, (int) Json.number(goal, "burst_shots", 1));
         this.burstGap = Goals.ticks(goal, "burst_interval", 0);
         setFlags(EnumSet.of(Goal.Flag.MOVE, Goal.Flag.LOOK));
     }

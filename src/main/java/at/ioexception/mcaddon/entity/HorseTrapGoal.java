@@ -1,6 +1,7 @@
 package at.ioexception.mcaddon.entity;
 
 import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.util.Json;
 import com.google.gson.JsonObject;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
@@ -35,7 +36,7 @@ public final class HorseTrapGoal extends Goal {
 
     public HorseTrapGoal(AddonEntity mob, JsonObject component) {
         this.mob = mob;
-        this.withinRadius = Goals.number(component, "within_radius", 10);
+        this.withinRadius = Json.number(component, "within_radius", 10);
         this.lifetime = Goals.ticks(component, "duration", 900);
         setFlags(EnumSet.of(Goal.Flag.MOVE));
     }

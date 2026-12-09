@@ -159,9 +159,9 @@ public record SpawnRuleDefinition(String identifier, String category, List<Condi
             JsonElement biomes = source.get("minecraft:biome_filter");
 
             return new Condition(source,
-                weight == null ? 10 : integer(weight, "default", 10),
-                herd == null ? 1 : Math.max(1, integer(herd, "min_size", 1)),
-                herd == null ? 4 : Math.max(1, integer(herd, "max_size", 4)),
+                weight == null ? 10 : (int) Json.number(weight, "default", 10),
+                herd == null ? 1 : Math.max(1, (int) Json.number(herd, "min_size", 1)),
+                herd == null ? 4 : Math.max(1, (int) Json.number(herd, "max_size", 4)),
                 BiomeMatch.parse(biomes),
                 source.has("minecraft:spawns_lava") ? "nether" : BiomeMatch.world(biomes),
                 blocks(source.get("minecraft:spawns_on_block_filter")),
@@ -214,8 +214,8 @@ public record SpawnRuleDefinition(String identifier, String category, List<Condi
             JsonObject filter = source.getAsJsonObject("minecraft:player_in_village_filter");
             if (filter == null || !(level instanceof ServerLevel server)) return true;
 
-            int distance = integer(filter, "distance", 0);
-            int sections = 1 + Math.ceilDiv(integer(filter, "village_border_tolerance", 10), 16);
+            int distance = (int) Json.number(filter, "distance", 0);
+            int sections = 1 + Math.ceilDiv((int) Json.number(filter, "village_border_tolerance", 10), 16);
             return server.players().stream().noneMatch(player ->
                 player.distanceToSqr(net.minecraft.world.phys.Vec3.atCenterOf(pos)) < (double) distance * distance
                     && server.isCloseToVillage(player.blockPosition(), sections));
@@ -224,7 +224,8 @@ public record SpawnRuleDefinition(String identifier, String category, List<Condi
         private boolean height(BlockPos pos) {
             JsonObject filter = source.getAsJsonObject("minecraft:height_filter");
             return filter == null
-                || (pos.getY() >= integer(filter, "min", 24) && pos.getY() <= integer(filter, "max", 128));
+                || (pos.getY() >= (int) Json.number(filter, "min", 24)
+                    && pos.getY() <= (int) Json.number(filter, "max", 128));
         }
 
         private boolean difficulty(Level level) {
@@ -241,7 +242,8 @@ public record SpawnRuleDefinition(String identifier, String category, List<Condi
             if (filter == null) return true;
 
             long age = level.getGameTime();
-            return age >= integer(filter, "min", 0) && (!filter.has("max") || age <= integer(filter, "max", 0));
+            return age >= (int) Json.number(filter, "min", 0)
+                && (!filter.has("max") || age <= (int) Json.number(filter, "max", 0));
         }
 
         /**
@@ -275,7 +277,7 @@ public record SpawnRuleDefinition(String identifier, String category, List<Condi
             boolean weather = filter.has("adjust_for_weather")
                 && filter.get("adjust_for_weather").getAsBoolean();
             int light = weather ? level.getMaxLocalRawBrightness(pos) : level.getRawBrightness(pos, 0);
-            return light >= integer(filter, "min", 0) && light <= integer(filter, "max", 15);
+            return light >= (int) Json.number(filter, "min", 0) && light <= (int) Json.number(filter, "max", 15);
         }
 
         private boolean blocksUnder(Level level, BlockPos pos) {
@@ -285,7 +287,7 @@ public record SpawnRuleDefinition(String identifier, String category, List<Condi
             if (aboveBlocks.isEmpty()) return true;
 
             JsonObject filter = source.getAsJsonObject("minecraft:spawns_above_block_filter");
-            int reach = integer(filter, "distance", 1);
+            int reach = (int) Json.number(filter, "distance", 1);
             for (int i = 1; i <= reach; i++) {
                 if (standsOn(level, pos.below(i), aboveBlocks)) return true;
             }
@@ -309,7 +311,7 @@ public record SpawnRuleDefinition(String identifier, String category, List<Condi
             if (player == null) return false;
 
             double away = Math.sqrt(player.distanceToSqr(x, y, z));
-            return away >= integer(filter, "min", 24) && away <= integer(filter, "max", 128);
+            return away >= (int) Json.number(filter, "min", 24) && away <= (int) Json.number(filter, "max", 128);
         }
 
         /** Counting costs a box query, so it only runs for a rule that asked for a limit. */
@@ -317,7 +319,7 @@ public record SpawnRuleDefinition(String identifier, String category, List<Condi
             JsonObject filter = source.getAsJsonObject("minecraft:density_limit");
             if (filter == null) return true;
 
-            int cap = integer(filter, level.canSeeSky(pos) ? "surface" : "underground", -1);
+            int cap = (int) Json.number(filter, level.canSeeSky(pos) ? "surface" : "underground", -1);
             if (cap < 0) return true;
 
             AABB box = new AABB(pos).inflate(DENSITY_RADIUS);
@@ -335,7 +337,7 @@ public record SpawnRuleDefinition(String identifier, String category, List<Condi
             JsonObject filter = source.getAsJsonObject("minecraft:delay_filter");
             if (filter == null) return true;
 
-            if (ThreadLocalRandom.current().nextInt(100) >= integer(filter, "spawn_chance", 100)) {
+            if (ThreadLocalRandom.current().nextInt(100) >= (int) Json.number(filter, "spawn_chance", 100)) {
                 return false;
             }
 
@@ -343,8 +345,8 @@ public record SpawnRuleDefinition(String identifier, String category, List<Condi
             long now = level.getGameTime();
             if (now < DELAYS.getOrDefault(key, 0L)) return false;
 
-            int low = integer(filter, "min", 0);
-            int high = Math.max(low, integer(filter, "max", low));
+            int low = (int) Json.number(filter, "min", 0);
+            int high = Math.max(low, (int) Json.number(filter, "max", low));
             DELAYS.put(key, now + 20L * (low + ThreadLocalRandom.current().nextInt(high - low + 1)));
             return true;
         }
@@ -395,7 +397,7 @@ public record SpawnRuleDefinition(String identifier, String category, List<Condi
             String named = Json.text(entry, "entity_type", null);
             int opened = named == null ? -1 : named.indexOf('<');
             boolean withEvent = opened >= 0 && named.endsWith(">");
-            return new Permutation(Math.max(0, integer(entry, "weight", 0)),
+            return new Permutation(Math.max(0, (int) Json.number(entry, "weight", 0)),
                 withEvent ? named.substring(0, opened) : named,
                 withEvent ? named.substring(opened + 1, named.length() - 1) : null);
         }
@@ -425,10 +427,5 @@ public record SpawnRuleDefinition(String identifier, String category, List<Condi
         Block named = AddonBlocks.named(name);
         if (named == null) GapReport.current().unsupported("spawn rule block " + name);
         return named;
-    }
-
-    private static int integer(JsonObject json, String key, int fallback) {
-        JsonElement value = json.get(key);
-        return value == null || !value.isJsonPrimitive() ? fallback : value.getAsInt();
     }
 }

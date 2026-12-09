@@ -1,6 +1,7 @@
 package at.ioexception.mcaddon.bedrock.behaviour;
 
 import at.ioexception.mcaddon.server.ServerHooks;
+import at.ioexception.mcaddon.util.Json;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import net.minecraft.world.entity.Entity;
@@ -68,7 +69,7 @@ public record TargetSelection(Class<? extends LivingEntity> kind, double maxDist
             if (!element.isJsonObject()) continue;
             JsonObject entry = element.getAsJsonObject();
 
-            double reach = ServerEntityDefinition.number(entry, "max_dist", 0);
+            double reach = Json.number(entry, "max_dist", 0);
             distance = Math.max(distance, reach);
             families(entry.get("filters"), kinds);
             entries.add(new Entry(Filter.parse(entry.get("filters")), reach));

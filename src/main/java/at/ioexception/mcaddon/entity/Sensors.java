@@ -3,7 +3,6 @@ package at.ioexception.mcaddon.entity;
 import at.ioexception.mcaddon.bedrock.behaviour.BedrockUnits;
 import at.ioexception.mcaddon.bedrock.behaviour.DamageCause;
 import at.ioexception.mcaddon.bedrock.behaviour.Filter;
-import at.ioexception.mcaddon.bedrock.behaviour.ServerEntityDefinition;
 import at.ioexception.mcaddon.pack.GapReport;
 import at.ioexception.mcaddon.platform.Platform;
 import at.ioexception.mcaddon.registry.AddonBlocks;
@@ -41,7 +40,6 @@ import java.util.Set;
 import java.util.concurrent.ThreadLocalRandom;
 
 import static at.ioexception.mcaddon.bedrock.behaviour.ServerEntityDefinition.flag;
-import static at.ioexception.mcaddon.bedrock.behaviour.ServerEntityDefinition.number;
 
 /**
  * The components that watch for something and fire an event when it happens, and what each keeps
@@ -211,8 +209,8 @@ public final class Sensors {
         }
 
         if (calmAtTick < 0) {
-            double seconds = number(angry, "duration", 25);
-            double spread = number(angry, "duration_delta", 0);
+            double seconds = Json.number(angry, "duration", 25);
+            double spread = Json.number(angry, "duration_delta", 0);
             calmAtTick = owner.tickCount + BedrockUnits.ticks(seconds
                 + (spread > 0 ? ThreadLocalRandom.current().nextDouble(-spread, spread) : 0));
             return;
@@ -256,8 +254,8 @@ public final class Sensors {
      * averages out to the wait the pack asked for.
      */
     private static boolean due(JsonObject spawn) {
-        double minimum = number(spawn, "min_wait_time", 300);
-        double maximum = number(spawn, "max_wait_time", 600);
+        double minimum = Json.number(spawn, "min_wait_time", 300);
+        double maximum = Json.number(spawn, "max_wait_time", 600);
         double expected = BedrockUnits.ticks(Math.max(1, (minimum + maximum) / 2)) / (double) INTERVAL_TICKS;
         return ThreadLocalRandom.current().nextDouble() <= 1 / expected;
     }
@@ -266,7 +264,7 @@ public final class Sensors {
         String sound = Json.text(spawn, "spawn_sound", null);
         if (sound != null) play(level, sound);
 
-        int count = Math.max(1, (int) number(spawn, "num_to_spawn", 1));
+        int count = Math.max(1, (int) Json.number(spawn, "num_to_spawn", 1));
         String item = Json.text(spawn, "spawn_item", null);
         if (item != null) {
             drop(level, item, count, Json.text(spawn, "spawn_item_event", null), state);
@@ -325,7 +323,7 @@ public final class Sensors {
         JsonObject component = owner.components().live("minecraft:drying_out_timer");
         if (component == null) return;
 
-        int total = BedrockUnits.ticks(number(component, "total_time", 0));
+        int total = BedrockUnits.ticks(Json.number(component, "total_time", 0));
         if (owner.isInWaterOrRain()) {
             if (dryTicks <= 0) return;
 
@@ -387,8 +385,8 @@ public final class Sensors {
         JsonObject scheduler = owner.components().live("minecraft:scheduler");
         if (scheduler == null || owner.tickCount < schedulerDueTick) return;
 
-        int low = BedrockUnits.ticks(number(scheduler, "min_delay_secs", 0));
-        int high = BedrockUnits.ticks(number(scheduler, "max_delay_secs", 0));
+        int low = BedrockUnits.ticks(Json.number(scheduler, "min_delay_secs", 0));
+        int high = BedrockUnits.ticks(Json.number(scheduler, "max_delay_secs", 0));
         schedulerDueTick = owner.tickCount + low
             + (high > low ? ThreadLocalRandom.current().nextInt(high - low) : 0);
 
@@ -427,7 +425,7 @@ public final class Sensors {
             DamageCause cause = DamageCause.named(Json.text(condition, "cause", "none"));
             Platform.hurt(owner, level,
                 (cause == null ? DamageCause.NONE : cause).source(level.registryAccess(), null),
-                (float) number(condition, "damage_per_tick", 1));
+                (float) Json.number(condition, "damage_per_tick", 1));
         }
     }
 
@@ -472,11 +470,11 @@ public final class Sensors {
 
         JsonElement time = timer.get("time");
         if (time == null) return 20;
-        if (time.isJsonPrimitive()) return BedrockUnits.ticks(number(timer, "time", 1));
+        if (time.isJsonPrimitive()) return BedrockUnits.ticks(Json.number(timer, "time", 1));
         if (!time.isJsonArray() || time.getAsJsonArray().size() < 2) return 20;
 
-        double low = ServerEntityDefinition.number(time.getAsJsonArray().get(0), 1);
-        double high = ServerEntityDefinition.number(time.getAsJsonArray().get(1), low);
+        double low = Json.number(time.getAsJsonArray().get(0), 1);
+        double high = Json.number(time.getAsJsonArray().get(1), low);
         if (!flag(timer, "randomInterval", true)) return BedrockUnits.ticks(low);
         return BedrockUnits.ticks(low + ThreadLocalRandom.current().nextDouble() * (high - low));
     }
@@ -484,15 +482,15 @@ public final class Sensors {
     private static double weighted(List<JsonElement> choices) {
         double total = choices.stream()
             .filter(JsonElement::isJsonObject)
-            .mapToDouble(choice -> number(choice.getAsJsonObject(), "weight", 1))
+            .mapToDouble(choice -> Json.number(choice.getAsJsonObject(), "weight", 1))
             .sum();
         if (total <= 0) return 1;
 
         double roll = ThreadLocalRandom.current().nextDouble() * total;
         for (JsonElement choice : choices) {
             if (!choice.isJsonObject()) continue;
-            roll -= number(choice.getAsJsonObject(), "weight", 1);
-            if (roll <= 0) return number(choice.getAsJsonObject(), "value", 1);
+            roll -= Json.number(choice.getAsJsonObject(), "weight", 1);
+            if (roll <= 0) return Json.number(choice.getAsJsonObject(), "value", 1);
         }
         return 1;
     }
@@ -527,8 +525,8 @@ public final class Sensors {
 
         LivingEntity target = owner.getTarget();
         double distance = owner.distanceTo(target);
-        double inside = number(sensor, "inside_range", 1);
-        double outside = number(sensor, "outside_range", 5);
+        double inside = Json.number(sensor, "inside_range", 1);
+        double outside = Json.number(sensor, "outside_range", 5);
         boolean seen = !flag(sensor, "must_see", false) || owner.hasLineOfSight(target);
 
         String lost = Goals.event(sensor, "on_vision_lost_inside_range");
@@ -577,7 +575,7 @@ public final class Sensors {
 
             found(subsensor, playersOnly, relative, state).ifPresent(other -> {
                 if (subsensor.has("cooldown")) {
-                    readyAt.put(key, owner.tickCount + Math.max(1, (int) (number(subsensor, "cooldown", 0) * 20)));
+                    readyAt.put(key, owner.tickCount + Math.max(1, (int) (Json.number(subsensor, "cooldown", 0) * 20)));
                 }
                 EntityEvents.trigger(owner, event, other, state);
             });
@@ -600,15 +598,15 @@ public final class Sensors {
         }
 
         AABB box = owner.getBoundingBox().inflate(horizontal, vertical, horizontal)
-            .move(0, number(subsensor, "y_offset", 0), 0);
+            .move(0, Json.number(subsensor, "y_offset", 0), 0);
         Filter filter = Filter.parse(subsensor.get("event_filters"));
 
         List<? extends Entity> candidates = playersOnly
             ? owner.level().getEntitiesOfClass(Player.class, box)
             : owner.level().getEntities(owner, box);
 
-        int required = (int) number(subsensor, "minimum_count", 1);
-        int allowed = (int) number(subsensor, "maximum_count", Integer.MAX_VALUE);
+        int required = (int) Json.number(subsensor, "minimum_count", 1);
+        int allowed = (int) Json.number(subsensor, "maximum_count", Integer.MAX_VALUE);
         int found = 0;
         Entity first = null;
         for (Entity candidate : candidates) {
@@ -625,9 +623,9 @@ public final class Sensors {
     /** `range` is a number or a pair of horizontal and vertical reach. */
     private static double reach(JsonElement range, int part, double fallback) {
         if (range == null) return fallback;
-        if (!range.isJsonArray()) return ServerEntityDefinition.number(range, fallback);
+        if (!range.isJsonArray()) return Json.number(range, fallback);
         if (range.getAsJsonArray().size() <= part) return fallback;
-        return ServerEntityDefinition.number(range.getAsJsonArray().get(part), fallback);
+        return Json.number(range.getAsJsonArray().get(part), fallback);
     }
 
     /**
@@ -654,7 +652,7 @@ public final class Sensors {
         JsonObject sensor = owner.components().live("minecraft:block_sensor");
         if (sensor == null) return;
 
-        double radius = number(sensor, "sensor_radius", 16);
+        double radius = Json.number(sensor, "sensor_radius", 16);
         if (owner.distanceToSqr(pos.getX() + 0.5, pos.getY() + 0.5, pos.getZ() + 0.5) > radius * radius) return;
         if (!Filter.parse(sensor.get("sources")).matches(new Filter.Context(owner, breaker, null, state))) return;
 

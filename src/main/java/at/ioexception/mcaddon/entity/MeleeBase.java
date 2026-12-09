@@ -3,6 +3,7 @@ package at.ioexception.mcaddon.entity;
 import at.ioexception.mcaddon.registry.AddonEntities;
 import at.ioexception.mcaddon.server.EntityEvents;
 import at.ioexception.mcaddon.server.ServerHooks;
+import at.ioexception.mcaddon.util.Json;
 import com.google.gson.JsonObject;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.LivingEntity;
@@ -46,21 +47,21 @@ final class MeleeBase {
     private int untilPath;
 
     MeleeBase(JsonObject component, boolean tracksByDefault) {
-        this.speed = Goals.number(component, "speed_multiplier", 1);
+        this.speed = Json.number(component, "speed_multiplier", 1);
         this.tracksTarget = Goals.flag(component, "track_target", tracksByDefault);
         this.pathLow = Goals.ticks(component, "min_path_time", 0.2);
         this.pathHigh = Goals.ticks(component, "max_path_time", 0.55);
-        this.innerBoundary = Goals.number(component, "path_inner_boundary", 16);
-        this.outerBoundary = Goals.number(component, "path_outer_boundary", 32);
+        this.innerBoundary = Json.number(component, "path_inner_boundary", 16);
+        this.outerBoundary = Json.number(component, "path_outer_boundary", 32);
         this.innerIncrease = Goals.ticks(component, "inner_boundary_time_increase", 0.25);
         this.outerIncrease = Goals.ticks(component, "outer_boundary_time_increase", 0.5);
         this.failIncrease = Goals.ticks(component, "path_fail_time_increase", 0.75);
-        this.headTurn = (float) Goals.number(component, "y_max_head_rotation", 30);
-        this.pitchTurn = (float) Goals.number(component, "x_max_rotation", 30);
-        this.halfFieldOfView = Goals.number(component, "melee_fov", 90) / 2;
+        this.headTurn = (float) Json.number(component, "y_max_head_rotation", 30);
+        this.pitchTurn = (float) Json.number(component, "x_max_rotation", 30);
+        this.halfFieldOfView = Json.number(component, "melee_fov", 90) / 2;
         this.spreadsFire = Goals.flag(component, "can_spread_on_fire", false);
         this.completePath = Goals.flag(component, "require_complete_path", false);
-        this.stopChance = (int) Goals.number(component, "random_stop_interval", 0);
+        this.stopChance = (int) Json.number(component, "random_stop_interval", 0);
         this.once = Goals.flag(component, "attack_once", false);
         this.onAttack = Goals.event(component, "on_attack");
         this.onKill = Goals.event(component, "on_kill");

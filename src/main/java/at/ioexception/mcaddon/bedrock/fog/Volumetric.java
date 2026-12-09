@@ -39,9 +39,10 @@ public record Volumetric(Map<String, Density> density, Map<String, Coefficients>
             if (block == null) return null;
 
             boolean heights = block.has("zero_density_height") && block.has("max_density_height");
-            return new Density(number(block, "max_density", 0f),
+            return new Density((float) Json.number(block, "max_density", 0f),
                 !heights || block.has("uniform") && block.get("uniform").getAsBoolean(),
-                number(block, "zero_density_height", 0f), number(block, "max_density_height", 0f));
+                (float) Json.number(block, "zero_density_height", 0f),
+                (float) Json.number(block, "max_density_height", 0f));
         }
 
         /** The share of `max_density` at this height, from nothing to one. */
@@ -86,8 +87,9 @@ public record Volumetric(Map<String, Density> density, Map<String, Coefficients>
         }
 
         static Density decode(JsonObject json) {
-            return new Density(number(json, "max_density", 0f), json.get("uniform").getAsBoolean(),
-                number(json, "zero_density_height", 0f), number(json, "max_density_height", 0f));
+            return new Density((float) Json.number(json, "max_density", 0f), json.get("uniform").getAsBoolean(),
+                (float) Json.number(json, "zero_density_height", 0f),
+                (float) Json.number(json, "max_density_height", 0f));
         }
     }
 
@@ -209,7 +211,7 @@ public record Volumetric(Map<String, Density> density, Map<String, Coefficients>
             asymmetry.entrySet().forEach(entry -> {
                 JsonElement value = entry.getValue();
                 if (value.isJsonObject()) value = value.getAsJsonObject().get("henyey_greenstein_g");
-                if (value != null && value.isJsonPrimitive()) phase.put(entry.getKey(), value.getAsFloat());
+                if (value != null && !value.isJsonNull()) phase.put(entry.getKey(), (float) Json.number(value, 0));
             });
         }
         return new Volumetric(media(block.getAsJsonObject("density"), Density::tryFrom),
@@ -270,9 +272,5 @@ public record Volumetric(Map<String, Density> density, Map<String, Coefficients>
         block.entrySet().stream().filter(entry -> entry.getValue().isJsonObject())
             .forEach(entry -> media.put(entry.getKey(), reader.apply(entry.getValue().getAsJsonObject())));
         return media;
-    }
-
-    private static float number(JsonObject json, String key, float fallback) {
-        return (float) Json.number(json, key, fallback);
     }
 }

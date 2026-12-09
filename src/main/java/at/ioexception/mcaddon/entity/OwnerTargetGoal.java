@@ -3,6 +3,7 @@ package at.ioexception.mcaddon.entity;
 import at.ioexception.mcaddon.bedrock.behaviour.Filter;
 import at.ioexception.mcaddon.server.EntityEvents;
 import at.ioexception.mcaddon.server.ServerHooks;
+import at.ioexception.mcaddon.util.Json;
 import com.google.gson.JsonObject;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.goal.Goal;
@@ -44,7 +45,7 @@ public final class OwnerTargetGoal extends Goal {
         this.avenging = avenging;
         this.copying = copying;
         this.defending = defending;
-        this.withinRadius = defending ? Goals.number(component, "within_radius", 0) : 0;
+        this.withinRadius = defending ? Json.number(component, "within_radius", 0) : 0;
         this.mustSee = defending && Goals.flag(component, "must_see", false);
         this.startEvent = defending ? Goals.event(component, "on_defend_start") : null;
         this.aggroSound = defending ? Goals.text(component, "aggro_sound") : null;

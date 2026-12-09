@@ -2,6 +2,7 @@ package at.ioexception.mcaddon.entity;
 
 import at.ioexception.mcaddon.bedrock.behaviour.Filter;
 import at.ioexception.mcaddon.server.ServerHooks;
+import at.ioexception.mcaddon.util.Json;
 import com.google.gson.JsonObject;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.EquipmentSlot;
@@ -33,9 +34,9 @@ public final class ShareItemsGoal extends Goal {
 
     public ShareItemsGoal(AddonEntity mob, JsonObject component) {
         this.mob = mob;
-        this.searchRange = Goals.number(component, "max_dist", 3);
-        this.reach = Goals.number(component, "goal_radius", 2);
-        this.speed = Goals.number(component, "speed_multiplier", 1);
+        this.searchRange = Json.number(component, "max_dist", 3);
+        this.reach = Json.number(component, "goal_radius", 2);
+        this.speed = Json.number(component, "speed_multiplier", 1);
         this.wanted = component.has("entity_types") ? Filter.entityTypes(component.get("entity_types")) : null;
         setFlags(EnumSet.of(Goal.Flag.MOVE, Goal.Flag.LOOK));
     }

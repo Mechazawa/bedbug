@@ -2,6 +2,7 @@ package at.ioexception.mcaddon.entity;
 
 import at.ioexception.mcaddon.server.EntityEvents;
 import at.ioexception.mcaddon.server.ServerHooks;
+import at.ioexception.mcaddon.util.Json;
 import com.google.gson.JsonObject;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Pose;
@@ -28,10 +29,10 @@ public final class PetRestGoal extends Goal {
     private PetRestGoal(AddonEntity mob, JsonObject component, boolean besideOwner) {
         this.mob = mob;
         this.besideOwner = besideOwner;
-        this.speed = Goals.number(component, "speed_multiplier", 1);
-        this.searchRange = Goals.number(component, "search_range", 4);
-        this.searchHeight = Goals.number(component, "search_height", 1);
-        this.radius = Goals.number(component, "goal_radius", 0.5);
+        this.speed = Json.number(component, "speed_multiplier", 1);
+        this.searchRange = Json.number(component, "search_range", 4);
+        this.searchHeight = Json.number(component, "search_height", 1);
+        this.radius = Json.number(component, "goal_radius", 0.5);
         setFlags(EnumSet.of(Goal.Flag.MOVE, Goal.Flag.JUMP));
     }
 

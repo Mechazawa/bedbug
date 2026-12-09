@@ -1,6 +1,7 @@
 package at.ioexception.mcaddon.entity;
 
 import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.util.Json;
 import com.google.gson.JsonObject;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.sounds.SoundEvent;
@@ -65,8 +66,8 @@ public final class BeamAttackGoal extends Goal {
         this.knockbackFlat = knockbackFlat;
         this.knockbackRise = knockbackRise;
         this.knockbackCap = knockbackCap;
-        this.headTurn = (float) Goals.number(component, "y_max_head_rotation", 30);
-        this.pitchTurn = (float) Goals.number(component, "x_max_rotation", 30);
+        this.headTurn = (float) Json.number(component, "y_max_head_rotation", 30);
+        this.pitchTurn = (float) Json.number(component, "x_max_rotation", 30);
         this.windUpSound = windUpSound;
         this.hitSound = hitSound;
         this.windUpMoment = windUpMoment;
@@ -87,10 +88,10 @@ public final class BeamAttackGoal extends Goal {
     public static BeamAttackGoal beam(AddonEntity mob, JsonObject component) {
         return new BeamAttackGoal(mob, component, Goals.ticks(component, "sound_delay_time", 4),
             Goals.ticks(component, "sound_delay_time", 4) + 1, 20,
-            Goals.number(component, "magic_damage", 2),
-            Goals.number(component, "hard_mode_extra_magic_damage", 2),
-            Goals.number(component, "elder_extra_magic_damage", 2), true,
-            Goals.number(component, "min_distance", 3), 16, 16, 0, 0, 0,
+            Json.number(component, "magic_damage", 2),
+            Json.number(component, "hard_mode_extra_magic_damage", 2),
+            Json.number(component, "elder_extra_magic_damage", 2), true,
+            Json.number(component, "min_distance", 3), 16, 16, 0, 0, 0,
             SoundEvents.GUARDIAN_ATTACK, SoundEvents.GUARDIAN_HURT, null, null);
     }
 
@@ -104,12 +105,12 @@ public final class BeamAttackGoal extends Goal {
         return new BeamAttackGoal(mob, component,
             Goals.ticks(component, "duration_until_attack_sound", 1.7),
             Goals.ticks(component, "duration", 3), Goals.ticks(component, "attack_cooldown", 2),
-            Goals.number(component, "attack_damage", 10), 0, 0, false, 0,
-            Goals.number(component, "attack_range_horizontal", 15),
-            Goals.number(component, "attack_range_vertical", 20),
-            Goals.number(component, "knockback_horizontal_strength", 2.5),
-            Goals.number(component, "knockback_vertical_strength", 0.5),
-            Goals.number(component, "knockback_height_cap", 0.5),
+            Json.number(component, "attack_damage", 10), 0, 0, false, 0,
+            Json.number(component, "attack_range_horizontal", 15),
+            Json.number(component, "attack_range_vertical", 20),
+            Json.number(component, "knockback_horizontal_strength", 2.5),
+            Json.number(component, "knockback_vertical_strength", 0.5),
+            Json.number(component, "knockback_height_cap", 0.5),
             null, null, Goals.text(component, "charge_sound"), Goals.text(component, "attack_sound"));
     }
 

@@ -39,7 +39,7 @@ public final class SnackGoal extends Goal {
             .map(AddonItems::named)
             .filter(Objects::nonNull)
             .collect(Collectors.toSet());
-        this.stopChance = Goals.number(component, "snacking_stop_chance", 0.0017);
+        this.stopChance = Json.number(component, "snacking_stop_chance", 0.0017);
         this.cooldownLow = Goals.ticks(component, "snacking_cooldown_min", 0.5);
         this.cooldownHigh = Goals.ticks(component, "snacking_cooldown", 7.5);
         setFlags(EnumSet.of(Goal.Flag.MOVE, Goal.Flag.LOOK));
