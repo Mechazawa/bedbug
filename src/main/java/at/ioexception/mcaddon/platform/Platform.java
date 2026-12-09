@@ -102,6 +102,18 @@ public final class Platform {
         *///?}
     }
 
+    //? if >=26 {
+    /** The ticks a world clock has counted. 26.3 reads them off the clock's instance. */
+    public static long clockTicks(net.minecraft.server.level.ServerLevel level,
+        net.minecraft.core.Holder<net.minecraft.world.clock.WorldClock> clock) {
+        //? if >=26.3 {
+        /*return level.clockManager().getInstance(clock).totalTicks();
+        *///?} else {
+        return level.clockManager().getTotalTicks(clock);
+        //?}
+    }
+    //?}
+
     /**
      * The moon over a place, numbered from the full moon as both editions number it. From 26 the
      * phase is an environment attribute a data pack's timeline may move.

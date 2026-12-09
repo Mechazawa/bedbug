@@ -610,7 +610,9 @@ public final class AddonEntities {
         "minecraft:rail_sensor", "minecraft:behavior.dragondeath",
         "minecraft:memory_sensor.in_range_of_entity", "minecraft:memory_sensor.game_event",
         "minecraft:memory_behavior.follow_target", "minecraft:memory_behavior.flee_threat",
-        "minecraft:memory_behavior.move_to_position",
+        "minecraft:memory_behavior.move_to_position", "minecraft:memory_behavior.melee_attack",
+        "minecraft:can_stand_on_brittle_ice", "minecraft:entity_rotation_always_follows_head",
+        "minecraft:spherical_look_control", "minecraft:time_marker_sensor",
         "minecraft:player.hunger", "minecraft:player.saturation", "minecraft:player.exhaustion",
         "minecraft:player.level", "minecraft:player.experience", "minecraft:exhaustion_values");
 

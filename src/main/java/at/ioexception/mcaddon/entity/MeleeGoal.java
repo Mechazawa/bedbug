@@ -139,7 +139,12 @@ public final class MeleeGoal extends MeleeAttackGoal {
         if (boxReach != null) {
             return attacker.getBoundingBox().inflate(boxReach, 0, boxReach).intersects(target.getBoundingBox());
         }
-        double reach = attacker.getBbWidth() * reachMultiplier;
+        return reaches(attacker, target, reachMultiplier);
+    }
+
+    /** Whether `target` is within `multiplier` times the attacker's width, the reach of Java's old goal. */
+    static boolean reaches(net.minecraft.world.entity.Mob attacker, LivingEntity target, double multiplier) {
+        double reach = attacker.getBbWidth() * multiplier;
         return attacker.distanceToSqr(target) <= reach * reach + target.getBbWidth();
     }
 

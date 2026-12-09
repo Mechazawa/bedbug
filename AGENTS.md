@@ -6500,3 +6500,37 @@ publishes nothing:
   was in sight. A goal that ends clears the target, as Java's `TargetGoal.stop` does.
 - `defend_village_target` `persist_time` keeps the attack up that many seconds after the target
   left `within_radius` or was forgotten.
+
+## Tinker: components Mojang added in 1.26
+
+`tp:tinker` carries one group per component and `TinkerGameTests` reads each back. Mojang publishes
+one line for each of these, so these are decided here:
+
+- `minecraft:memory_behavior.melee_attack` (`MemoryMeleeGoal`) states only a priority and the
+  controls. It hits the entity's target once it stands in reach and never walks towards it, leaving
+  the walk to the goals that move the entity. The blow is `minecraft:behavior.melee_attack` with
+  every field at its default: twice the attacker's width, one blow a second, a target in sight
+  within 45 degrees either side of the head. Its controls are `control_flags`, none by default.
+- `minecraft:can_stand_on_brittle_ice` answers `BrittleIceBlock.shouldEntityIncreaseCracking`
+  (`BrittleIceBlockMixin`), which Java otherwise answers from the `does_not_break_brittle_ice`
+  entity type tag. Java has brittle ice from 26.4; below it the component does nothing.
+- `minecraft:entity_rotation_always_follows_head` sets the yaw to the head's at the end of
+  `AddonEntity.aiStep`, after the look control and the `max_turn` limit, so it overrides both. The
+  body is left to Java and to `minecraft:body_rotation_always_follows_head`.
+- `minecraft:spherical_look_control` is `SphericalLookControl`, installed while the live set
+  carries it, Java's own control coming back when it goes. The two speeds a look behaviour gives
+  Java's `setLookAt` are its yaw and pitch speeds, in degrees a tick, and the turn is their average
+  along the great circle from the way the head faces to the eyes' line to the point. The breathing
+  point `reference_distance` measures from is the eyes. A pitch outside `pitch_limits` is cut to
+  them while a look runs; with no look the head keeps its direction, where Java's control drops the
+  pitch to level every tick.
+- `minecraft:time_marker_sensor` (`TimeMarkerSensor`) names a clock and a marker as Java names its
+  world clocks and the time markers its timelines declare, a bare name being in `minecraft:`.
+  Bedrock's command metadata lists only the clock `minecraft:overworld` and publishes no marker
+  names, so `minecraft:day`, `noon`, `night`, `midnight` and the rest are Java's. A marker fires when
+  `ClockTimeMarker.getRepetitionCount` of the clock's ticks goes up, asked every tick so none is
+  missed between sensor passes: ticking past it and a clock set forward over it both fire it, once
+  however many it passed, and a clock set back fires nothing. The count is taken first when the
+  entity starts carrying the trigger, so a marker passed while it was unloaded fires nothing. A
+  clock or marker the world lacks fires nothing and is named among the pack's answers. The test
+  runs in `mcaddon:gametest/time_marker`, a batch of its own, since it moves the overworld's clock.
