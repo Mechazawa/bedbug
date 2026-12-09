@@ -138,26 +138,21 @@ From 26, a `dimensions/` file becomes a Java dimension.
 
 ## Sky lighting
 
-From 26, a `lighting/` file (ambient colour, sky intensity, sun and moon orbit offset, colour and
-strength per hour) and an `atmospherics/` file (zenith and horizon colour) become a timeline for the
-overworld.
+Bedrock reads `lighting/` and `atmospherics/` files only under Vibrant Visuals, so neither changes
+Java's own light, sky or day: the world looks and plays as in Java while every Vibrant Visuals option
+is off, and mobs spawn by Java's daylight.
 
-- The game's own day, moon and early game timelines stay.
-- Sun and moon light fold into Java's one sky light, each measured against the brightest the file
-  makes it.
-- Only the collection that Bedrock gives every biome with no other becomes the timeline. A lighting
-  collection that one biome names is reported. An atmospherics collection that one biome names is
-  drawn only by the Sky Scattering option below.
+- With the Sky Scattering video option on (a Vibrant Visuals option, off by default, 26 and later),
+  the client paints the overworld sky the way Bedrock scatters it: zenith and horizon colours, the
+  rayleigh and mie strengths, the glare shape and the horizon blend stops, lit by the sun and moon of
+  the lighting file. Each biome takes the atmospherics and lighting its client biome names, and the
+  sky blends between biomes as the player moves. The sky overhead, the horizon and the glow toward
+  the sun become Java's sky, fog and sunrise colours.
 - The End flash's `flash` light comes from the collection the camera's biome names, which is
   `minecraft:end_lighting` in the End. It raises Java's flash in proportion to its lux, Mojang's 3 lux
   being Java's own flash, and tints the sky light with its colour.
 - `emissive.desaturation` greys the glowing copy of a texture set's emissive pixels.
-- With the Sky Scattering video option on (a Vibrant Visuals option, off by default), the client
-  paints the overworld sky the way Bedrock scatters it: zenith and horizon colours, the rayleigh and
-  mie strengths, the glare shape and the horizon blend stops, lit by the sun and moon of the lighting
-  file. Each biome takes the atmospherics and lighting its client biome names, and the sky blends
-  between biomes as the player moves. The sky overhead, the horizon and the glow toward the sun
-  become Java's sky, fog and sunrise colours.
+- A lighting file's `ambient` and `sky` blocks are reported.
 
 ## What does not work
 

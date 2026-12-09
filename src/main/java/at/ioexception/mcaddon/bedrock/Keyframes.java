@@ -3,25 +3,20 @@ package at.ioexception.mcaddon.bedrock;
 import at.ioexception.mcaddon.util.Json;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
-import com.google.gson.JsonObject;
 
 import java.util.ArrayList;
-import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.function.IntFunction;
 
 /**
  * One value a Bedrock renderer settings file states across the day, in the ticks Java counts.
  *
  * Bedrock writes such a value three ways: a bare number, a colour, or a map from a time of day to
  * either of those. All three arrive here as a list of stops, so a field that turns out to be
- * constant and a field that sweeps the whole day are read by the same code and written as the same
- * `KeyframeTrack`.
+ * constant and a field that sweeps the whole day are read by the same code.
  *
- * A stop carries one channel for a number and three for a colour, which is what tells a written
- * track whether its values are numbers or `#rrggbb` strings.
+ * A stop carries one channel for a number and three for a colour.
  *
  * The two editions start the day in different places. Bedrock's time of day runs from nought to one
  * with noon at nought, which is what puts the vanilla sunset at 0.25 and the sunrise at 0.75. Java
@@ -34,7 +29,7 @@ public record Keyframes(List<Stop> stops) {
     public record Stop(int ticks, List<Float> channels) {
     }
 
-    /** How long Java's day is, which is the period a converted track repeats over. */
+    /** How long Java's day is. */
     public static final int DAY_TICKS = 24000;
 
     /** The tick Java is at noon, which is where Bedrock's time of day starts. */
@@ -97,75 +92,6 @@ public record Keyframes(List<Stop> stops) {
         int since = Math.floorMod(moment - before.ticks(), DAY_TICKS);
         float weight = span == 0 ? 0f : (float) since / span;
         return blend(before.channels(), after.channels(), weight);
-    }
-
-    /** Every tick a stop stands at, which is where a curve folded with another one is sampled. */
-    public List<Integer> times() {
-        return stops.stream().map(Stop::ticks).toList();
-    }
-
-    /**
-     * A curve worked out at each of these ticks, which is how two of them are folded into one.
-     *
-     * The ticks are the moments both curves being folded state something at, so the fold keeps every
-     * corner either of them has and adds none of its own.
-     */
-    public static Keyframes sampled(Collection<Integer> ticks,
-        IntFunction<List<Float>> value) {
-        List<Stop> stops = ticks.stream().distinct().sorted()
-            .map(tick -> new Stop(tick, value.apply(tick))).toList();
-        return stops.isEmpty() ? null : new Keyframes(stops);
-    }
-
-    /** The highest a single-channel curve reaches, which is what a fraction of it is measured on. */
-    public float peak() {
-        return (float) stops.stream().mapToDouble(stop -> stop.channels().getFirst()).max().orElse(0);
-    }
-
-    /** The same colours with an alpha in front, which is what an ARGB attribute is written with. */
-    public Keyframes withAlpha(float alpha) {
-        return new Keyframes(stops.stream().map(stop -> {
-            List<Float> channels = new ArrayList<>();
-            channels.add(alpha);
-            channels.addAll(stop.channels());
-            return new Stop(stop.ticks(), List.copyOf(channels));
-        }).toList());
-    }
-
-    /**
-     * The `AttributeTrack` a timeline holds these under.
-     *
-     * Bedrock interpolates between its stops, so the easing is linear. A modifier of null is the
-     * override a track carries when it names none, which is what a settings file stating the value
-     * outright means.
-     */
-    public JsonObject track(String modifier) {
-        JsonArray written = new JsonArray();
-        for (Stop stop : stops) {
-            JsonObject keyframe = new JsonObject();
-            keyframe.addProperty("ticks", stop.ticks());
-            if (stop.channels().size() == 1) {
-                keyframe.addProperty("value", stop.channels().getFirst());
-            } else {
-                keyframe.addProperty("value", hex(stop.channels()));
-            }
-            written.add(keyframe);
-        }
-
-        JsonObject track = new JsonObject();
-        track.addProperty("ease", "linear");
-        track.add("keyframes", written);
-        if (modifier != null) track.addProperty("modifier", modifier);
-        return track;
-    }
-
-    /** A colour as the `#rrggbb` or `#aarrggbb` string Java's attribute codecs read. */
-    private static String hex(List<Float> channels) {
-        StringBuilder written = new StringBuilder("#");
-        for (float channel : channels) {
-            written.append("%02x".formatted(Math.clamp(Math.round(channel), 0, 255)));
-        }
-        return written.toString();
     }
 
     private static List<Float> blend(List<Float> before, List<Float> after, float weight) {

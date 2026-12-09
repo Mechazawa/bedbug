@@ -21,11 +21,9 @@ import java.util.Set;
 /**
  * One `atmospherics/` file: the colours of Bedrock's sky and the terms it scatters light with.
  *
- * The conversion writes the two colours into the overworld's timeline, the zenith as `SKY_COLOR` and
- * the horizon as the band Java paints around the sun, because the horizon itself is the fog colour in
- * Java and that is what a pack's own `fogs/` files state. From 26 the client can draw the sky from
- * the whole scattering model instead ({@link #at}), which is the Vibrant Visuals sky scattering
- * option.
+ * Bedrock reads these files only under Vibrant Visuals, so they never reach Java's own sky. From 26
+ * the client draws the sky from the whole scattering model ({@link #at}) while the sky scattering
+ * option is on.
  *
  * The scattering is Bedrock's deferred shading sky term: a rayleigh term over the zenith colour
  * blended into the horizon colour below `horizon_blend_stops.start`, lit by each orbital light with
@@ -142,13 +140,7 @@ public record AtmosphereDefinition(String identifier, Keyframes zenithColour,
             Keyframes.tryFrom(body.get("sun_glare_shape")));
     }
 
-    /**
-     * Whether these settings paint the whole world's sky rather than one biome's.
-     *
-     * Bedrock hands a biome the collection its `minecraft:atmosphere_identifier` names and this one
-     * to every biome that names nothing, which is what makes this the only one the conversion writes:
-     * Java hangs a timeline off a `DimensionType` and a biome carries constants alone.
-     */
+    /** Whether these settings paint every biome whose `minecraft:atmosphere_identifier` names none. */
     public boolean wholeWorld() {
         return WHOLE_WORLD.equals(identifier);
     }
