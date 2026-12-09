@@ -9,7 +9,6 @@ import org.junit.jupiter.api.Test;
 import org.junit.jupiter.api.io.TempDir;
 import org.junit.jupiter.params.ParameterizedTest;
 import org.junit.jupiter.params.provider.CsvSource;
-import org.junit.jupiter.params.provider.MethodSource;
 import org.junit.jupiter.params.provider.ValueSource;
 
 import java.io.IOException;
@@ -526,22 +525,6 @@ class FunctionsTest {
     @Test
     void passesACommandAPackDeclaredThrough() throws IOException {
         assertEquals("tp:summon_guard @s 3", only("tp:summon_guard @s 3"));
-    }
-
-    /**
-     * A command this mod registers reaches the Bedrock tree unchanged.
-     *
-     * Java's own tree knows none of these names, so a line using one is only valid because
-     * `BedrockCommands` registered it. Dropping one here would cost a pack the line without saying so.
-     */
-    @ParameterizedTest
-    @MethodSource("registeredCommands")
-    void keepsACommandThisModRegisters(String name) throws IOException {
-        assertEquals(name + " @a", only(name + " @a"));
-    }
-
-    static Set<String> registeredCommands() {
-        return Functions.REGISTERED_WHOLE_LINE;
     }
 
     @Test

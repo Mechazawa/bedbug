@@ -61,25 +61,13 @@ public final class Functions {
         "tell", "tp", "w", "weather");
 
     /**
-     * Commands Bedrock has that this mod registers in the tree a Bedrock line is read against.
-     *
-     * Everything they need is already here: the entity events, the script bridge, the pack's own
-     * animations and particles, and the mob event rules.
-     */
-    private static final Set<String> REGISTERED_HERE = Set.of(
-        "playanimation", "event", "scriptevent", "music", "toggledownfall", "structure", "mobevent",
-        "particle", "gametest", "dialogue", "transfer", "camera", "camerashake", "fog",
-        "clearspawnpoint", "hud", "inputpermission", "ride", "summon", "tickingarea", "packstack",
-        "setmaxplayers", "permission", "ops", "controlscheme", "wsserver", "connect", "aimassist", "script",
-        "changesetting", "reloadpacketlimitconfig", "reloadconfig", "serveridentity");
-
-    /**
      * The registered commands whose Bedrock line the command built here reads as it stands.
      *
      * The others are rewritten, because a Bedrock form the command built here cannot read is a
-     * line the tree rejects.
+     * line the tree rejects. A game test holds this list and the rewrites against the commands the
+     * tree registers.
      */
-    static final Set<String> REGISTERED_WHOLE_LINE = Set.of("playanimation", "event",
+    public static final Set<String> REGISTERED_WHOLE_LINE = Set.of("playanimation", "event",
         "toggledownfall", "transfer", "camerashake", "fog", "clearspawnpoint", "inputpermission",
         "tickingarea", "packstack", "setmaxplayers", "music", "controlscheme", "wsserver", "connect",
         "aimassist", "script", "reloadpacketlimitconfig", "reloadconfig", "serveridentity");
