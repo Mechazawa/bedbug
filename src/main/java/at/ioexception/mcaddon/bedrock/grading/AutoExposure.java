@@ -11,13 +11,18 @@ package at.ioexception.mcaddon.bedrock.grading;
  *
  * Java's frame is light already in range. It is taken as what `generic` shows of a scene exposed at
  * {@link #REFERENCE}, the exposure of an average at the top clamp, so a frame whose brightest fifth
- * stands at or over the 0.139 `generic` makes of the middle grey keeps Java's brightness, as
+ * stands at or over the 0.117 `generic` makes of the middle grey keeps Java's brightness, as
  * Bedrock's daylight frames stand over the auto exposed ones in its screenshots, and a darker frame
  * is brought up toward it by up to the seven stops the clamps span.
  */
 public final class AutoExposure {
-    public static final float MIN_AVERAGE = (float) Math.pow(2, EngineValues.MIN_LOG_LUMINANCE);
-    public static final float MAX_AVERAGE = (float) Math.pow(2, EngineValues.MAX_LOG_LUMINANCE);
+    public static final float MIN_AVERAGE = EngineValues.EV_ZERO
+        * (float) Math.pow(2, EngineValues.MIN_LUMINANCE_EV);
+    public static final float MAX_AVERAGE = EngineValues.EV_ZERO
+        * (float) Math.pow(2, EngineValues.MAX_LUMINANCE_EV);
+    /** The white point the tone mappers but `generic` are given, before the exposure. */
+    public static final float WHITE_POINT = Math.max(EngineValues.MIDDLE_GREY
+        * (float) Math.pow(2, EngineValues.F_STOP), EngineValues.MIN_WHITE_POINT);
     public static final float COMPENSATION = (float) Math.pow(2, EngineValues.COMPENSATION_STOPS);
 
     /** The exposure Java's frame is taken to be shown at. */

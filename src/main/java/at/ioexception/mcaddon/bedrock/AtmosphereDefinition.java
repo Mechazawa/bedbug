@@ -61,13 +61,6 @@ public record AtmosphereDefinition(String identifier, Keyframes zenithColour,
      */
     private static final float[][] AVERAGED = {{0, 1, 0}, {0, 0, 1}, {0, 0, -1}, {1, 0, 0}, {-1, 0, 0}};
 
-    /**
-     * The compensation the sky is exposed with. The lighting file's lux have no published tie to
-     * the luminance Bedrock's clamps are in; six shows the noon sky Mojang's own files paint where
-     * Bedrock's screenshot of a noon sky stands on screen.
-     */
-    private static final float COMPENSATION = 6;
-
     /** The least average the exposure is taken from, so a sky lit by almost nothing stays dark. */
     private static final float LEAST_AVERAGE = 1;
 
@@ -227,7 +220,7 @@ public record AtmosphereDefinition(String identifier, Keyframes zenithColour,
             }
             float average = Math.clamp((float) Math.exp(logs / AVERAGED.length), LEAST_AVERAGE,
                 AutoExposure.MAX_AVERAGE);
-            return EngineValues.MIDDLE_GREY * COMPENSATION / average;
+            return EngineValues.MIDDLE_GREY * AutoExposure.COMPENSATION / average;
         }
 
         /** The uniform block `sky_scattering.glsl` declares, with the exposure and the share drawn. */

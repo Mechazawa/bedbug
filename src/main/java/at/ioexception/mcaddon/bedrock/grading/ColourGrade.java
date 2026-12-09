@@ -164,7 +164,7 @@ public record ColourGrade(Band shadows, Band midtones, Band highlights, float sh
         values[GradeUniforms.MISC * 4 + 3] = EngineValues.MIDDLE_GREY;
         ToneMapper mapper = ToneMapper.tryFrom(toneMapping == null ? wholeWorldOperator : toneMapping);
         put(values, GradeUniforms.TONE_MAPPER, new float[] {mapper == null ? -1 : mapper.ordinal(),
-            EngineValues.MIN_WHITE_POINT, AutoExposure.scene(new float[] {1, 1, 1})[0]}, false);
+            EngineValues.MIN_WHITE_POINT, AutoExposure.WHITE_POINT}, false);
         values[GradeUniforms.TONE_MAPPER * 4 + 3] = AutoExposure.COMPENSATION;
         put(values, GradeUniforms.CURVE, new float[] {EngineValues.GENERIC_CONTRAST, EngineValues.GENERIC_SCALE,
             EngineValues.GENERIC_OFFSET}, false);

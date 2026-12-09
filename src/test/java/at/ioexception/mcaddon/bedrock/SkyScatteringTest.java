@@ -10,11 +10,11 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
  *
  * Every case is the test pack's whole-world atmosphere: a zenith of `[84, 134, 198]`, a horizon of
  * `#b9c6d8`, blend stops of 0, 0.5, 0.5 and 0.25 and a rayleigh strength of 8, under a white sun of
- * 80 lux and no moon. The light is exposed by `0.18 * 6` over the log average of the luminance
- * straight up and at the four horizons, held between 1 and 16, and shown through `generic`, whose
- * curve over the brightest channel `x` is `x / (0.997265 x + 1.1152)`, the other channels keeping their
- * ratio to it, mixed toward white by the curve's output to the 25th power. At noon the average is the
- * zenith's luminance times the horizon's to the fourth, to the fifth root.
+ * 80 lux and no moon. The light is exposed by `0.18` over the log average of the luminance straight
+ * up and at the four horizons, held between 1 and Bedrock's top clamp of 2, and shown through
+ * `generic`, whose curve over the brightest channel `x` is `x / (0.997265 x + 1.36749)`, the other
+ * channels keeping their ratio to it, mixed toward white by the curve's output to the 25th power.
+ * At noon the average is the zenith's luminance times the horizon's to the fourth, to the fifth root.
  */
 class SkyScatteringTest {
     private static final float CHANNEL = 1 / 255f;
@@ -30,26 +30,27 @@ class SkyScatteringTest {
      * The zenith is (0.08866, 0.23840, 0.56471) in linear light, of luminance 0.23012, times
      * `8 * 80 / 4 pi`. Each horizon is half lit, at the phase 0.75 against 1.5 overhead, by a blend of
      * luminance 0.36282 (see {@link #theHorizonAcrossTheSunIsHalfLitAndPartlyHorizon}), so the average
-     * is 14.53383 and the exposure 0.074309. The curve makes the zenith sRGB (96.05, 152.02, 223.74): a
-     * deeper blue than the file writes, as Bedrock's noon sky is.
+     * is 14.53383, over the clamp, and the exposure 0.09. The curve makes the zenith sRGB
+     * (95.80, 151.78, 223.42): a deeper blue than the file writes, as Bedrock's noon sky is.
      */
     @Test
     void theZenithAtNoonIsTheFilesZenithExposed() {
         float[] shown = shown(atmosphere(0, 0), UP, 0);
 
-        assertColour(new float[] {96.05f, 152.02f, 223.74f}, shown);
+        assertColour(new float[] {95.80f, 151.78f, 223.42f}, shown);
     }
 
     /**
-     * A sky lit by a tenth of the sun is shown as bright as one lit by all of it, because Bedrock
-     * exposes its frame by its average, which a low sun lowers along with the sky.
+     * A sky lit by a tenth of the sun is exposed back up as far as its average allows: 1.45338, under
+     * the top clamp, gives an exposure of 0.123849, so the zenith is darker than at noon by the part of
+     * the tenth the clamp holds back.
      */
     @Test
-    void aDimmerSunIsExposedBackUp() {
+    void aDimmerSunIsExposedBackUpWithinTheClamp() {
         LightingDefinition dim = lighting(8);
         AtmosphereDefinition.Sky sky = atmosphere(0, 0).at(0, dim.sun(0, 0), dim.moon(0, 0));
 
-        assertColour(new float[] {96.05f, 152.02f, 223.74f},
+        assertColour(new float[] {59.28f, 96.67f, 144.53f},
             AtmosphereDefinition.displayed(sky.scatter(UP).total(), sky.exposure()));
     }
 
@@ -58,20 +59,20 @@ class SkyScatteringTest {
     void aSkyLitByAlmostNothingStaysDark() {
         LightingDefinition night = lighting(0.01f);
 
-        assertEquals(1.08f, atmosphere(0, 0).at(0, night.sun(0, 0), night.moon(0, 0)).exposure(), 1e-6f);
+        assertEquals(0.18f, atmosphere(0, 0).at(0, night.sun(0, 0), night.moon(0, 0)).exposure(), 1e-6f);
     }
 
     /**
-     * Light past the top of the curve keeps its hue: (4, 1, 0.5) is mapped by its red, 4 to 0.78366,
-     * and the other two keep their quarter and eighth of it, the white mixed in being 0.00226.
+     * Light past the top of the curve keeps its hue: (4, 1, 0.5) is mapped by its red, 4 to 0.74675,
+     * and the other two keep their quarter and eighth of it, the white mixed in being 0.00068.
      */
     @Test
     void lightBrighterThanTheScreenKeepsItsHue() {
         float[] shown = AtmosphereDefinition.displayed(new float[] {4, 1, 0.5f}, 1);
 
-        assertEquals(0.89810f, shown[0], 1e-4f);
-        assertEquals(0.48141f, shown[1], 1e-4f);
-        assertEquals(0.34835f, shown[2], 1e-4f);
+        assertEquals(0.87913f, shown[0], 1e-4f);
+        assertEquals(0.46949f, shown[1], 1e-4f);
+        assertEquals(0.33802f, shown[2], 1e-4f);
     }
 
     /**
@@ -81,13 +82,13 @@ class SkyScatteringTest {
      * by `(1 - smoothstep(-0.25, 0.5, 0))^3`: a third of the way along, smoothed to 7/27, leaves 20/27
      * cubed, 0.406442. In linear light the zenith is (0.08866, 0.23840, 0.56471) and the horizon
      * (0.48515, 0.56471, 0.68669), so half their mix is (0.12490, 0.18551, 0.30714) of the zenith's
-     * factor, which the exposure and the curve make sRGB (136.57, 163.55, 205.06).
+     * factor, which the exposure and the curve make sRGB (136.26, 163.19, 204.62).
      */
     @Test
     void theHorizonAcrossTheSunIsHalfLitAndPartlyHorizon() {
         float[] shown = shown(atmosphere(0, 0), SOUTH, 0);
 
-        assertColour(new float[] {136.57f, 163.55f, 205.06f}, shown);
+        assertColour(new float[] {136.26f, 163.19f, 204.62f}, shown);
     }
 
     /**
@@ -96,8 +97,8 @@ class SkyScatteringTest {
      * The lobe is `0.0361 / 0.01^1.5`, 36.1, and a glare shape of nothing gives it to every horizon.
      * It stands on the horizon colour under `(1 - smoothstep(-0.25, 0.25, 0))^3`, an eighth, and adds
      * `0.125 * 36.1 * 0.7 / 8`, 0.394844 of the horizon, to the rayleigh term. The log average is then
-     * 24.23016, over the top clamp of 16, so the exposure is 0.0675. Toward the sun that is sRGB
-     * (164.78, 190.12, 229.56), of whose luminance the lobe gives 0.28766.
+     * 24.23016, over the top clamp of 2, so the exposure is 0.09. Toward the sun that is sRGB
+     * (166.10, 191.64, 231.32), of whose luminance the lobe gives 0.28766.
      */
     @Test
     void theMieLobeBrightensTheHorizonBelowTheSun() {
@@ -106,7 +107,7 @@ class SkyScatteringTest {
         AtmosphereDefinition.Sky sky = atmosphere.at(0, sun, LIGHTING.moon(0, 0));
         AtmosphereDefinition.Scattered scattered = sky.scatter(EAST);
 
-        assertColour(new float[] {164.78f, 190.12f, 229.56f},
+        assertColour(new float[] {166.10f, 191.64f, 231.32f},
             AtmosphereDefinition.displayed(scattered.total(), sky.exposure()));
         assertEquals(0.28766f, scattered.mieShare(), 1e-4f);
     }

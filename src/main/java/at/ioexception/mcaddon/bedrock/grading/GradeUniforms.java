@@ -12,8 +12,8 @@ import java.util.Arrays;
  * whether its band is on, then the three columns of the white balance matrix, then the contrast pivot
  * as a factor of the average luminance, the highlights minimum, the shadows maximum and the average
  * luminance a frame with no tone mapper is graded about, then the number of the tone mapper in
- * {@link ToneMapper} (-1 for none), the least white point, the scene light of Java's white and the
- * exposure compensation, then `generic`'s contrast, scale, offset and crosstalk, and its cross
+ * {@link ToneMapper} (-1 for none), the least white point, the white point and the exposure
+ * compensation, then `generic`'s contrast, scale, offset and crosstalk, and its cross
  * saturation, the reference exposure of {@link AutoExposure} and the clamps on the average. Two grades
  * blend by blending their rows, which is how a frame between two biomes gets a grade between theirs. A
  * tone mapper does not blend, so the blend takes the one weighing most.

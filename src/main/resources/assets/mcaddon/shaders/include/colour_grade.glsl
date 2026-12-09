@@ -14,8 +14,8 @@ layout(std140) uniform ColourGrade {
     vec4 Gamma[3];
     vec4 Temperature[3];
     vec4 Misc;
-    // x: the tone mapper (-1 for none), y: the least white point, z: the scene light of Java's white,
-    // w: the exposure compensation
+    // x: the tone mapper (-1 for none), y: the least white point, z: the white point, w: the exposure
+    // compensation
     vec4 ToneMapping;
     vec4 Curve;
     // x: the curve's cross saturation, y: the reference exposure, z and w: the clamps on the average

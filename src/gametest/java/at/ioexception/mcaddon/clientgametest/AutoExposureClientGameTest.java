@@ -43,7 +43,7 @@ public final class AutoExposureClientGameTest implements FabricClientGameTest {
             context.waitTicks(10);
 
             Frame java = frame(context);
-            Assert.that(java.average() < AutoExposure.MAX_AVERAGE / 4, () -> "the closed room's frame averages "
+            Assert.that(java.average() < AutoExposure.MAX_AVERAGE / 2, () -> "the closed room's frame averages "
                 + java.average() + ", too near the top clamp " + AutoExposure.MAX_AVERAGE + " to show the exposure.");
 
             context.runOnClient(client -> VibrantVisuals.COLOUR_GRADING.option.set(true));

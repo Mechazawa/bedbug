@@ -2439,13 +2439,17 @@ it by `0.18 / clamp(average) * compensation`, tone map with a white point of
 so does `GradePass`: such a grade is applied to Java's linear light about the fixed 0.18, as before.
 
 Every number the engine sets and no pack states is in `bedrock.grading.EngineValues`, the one place
-to change them: `generic`'s five, the histogram (`average_luminance.json`: log2 luminance from -3
-across 20, the 80 to 100 percent quantiles, adaptation 1, 1 and 1 per second), the clamps on the
-average (`tone_mapping.json`'s `min_luminance` -3 and `max_luminance` 4, read as log2, so 0.125 to
-16), the compensation (`exposure_compensation` 0 of the constant mode, read as stops, so a factor of
-one), `min_white_point` 1, the contrast pivot and the band edges. `generic`'s values are in no file
-Mojang ships; the only public ones are the Escheridia shader pack's (1.0, 0.997265, 1.1152, 25 and a
-cross saturation of 1, MIT, no source named).
+to change them, read off the 1.26.65.1 client by static analysis (`scratchpad/bedrock-re/FINDINGS-RE.md`
+of the main checkout: the render settings constructor and the functions filling the post chain's
+uniforms). `generic` is Lottes's curve with a contrast of 1, a mid in of 0.3 shown at 0.18 and a top
+of 500, from which the engine works out `b` 0.997265 and `c` 1.36749, a crosstalk of 25 and a cross
+saturation of 8; the Escheridia shader pack's public guess had `c` 1.1152 and a cross saturation of 1.
+The histogram is `average_luminance.json`'s, plain log2 luminance from -3 across 20, the 80 to 100
+percent quantiles, adaptation 1, 1 and 1 per second, the light rate while the average rises and the
+dark one while it falls. `tone_mapping.json`'s `min_luminance` -3 and `max_luminance` 4 are stops
+over 0.125, so the average is held to 0.015625 and 2; `exposure_compensation` 0 is stops, a factor of
+one; `f_stop` 19 puts the white point the other operators read at `0.18 * 2^19`, floored by
+`min_white_point` 1. The contrast pivot and the band edges are the average itself.
 
 `GradePass` runs `exposure.glsl` first, into one texel of its own: 64 by 36 samples of the frame,
 each the scene light below, binned as Bedrock's `BuildHistogram` bins (no centre weight, which no file
@@ -2457,17 +2461,17 @@ afresh. `bedrock.grading.AutoExposure` is the same arithmetic in Java.
 **Java's frame is what `generic` shows of a scene exposed at Bedrock's top clamp.** Bedrock's frame
 holds scene light, and Java's holds light already in range. Decided here, the scene light of a pixel
 is `generic`'s inverse of its linear light over the exposure of an average of 16,
-`AutoExposure.REFERENCE` (0.01125). A frame whose brightest fifth shows at or over 0.139, what
+`AutoExposure.REFERENCE` (0.09). A frame whose brightest fifth shows at or over 0.116, what
 `generic` makes of the middle grey, has its average at the top clamp, so it is exposed back at the
 reference and keeps Java's brightness, the grade aside. A darker frame is brought up until its
-brightest fifth shows at 0.139, by up to the seven stops the clamps span. The evidence is Bedrock's
+brightest fifth shows at 0.116, by up to the seven stops the clamps span. The evidence is Bedrock's
 own screenshots (`vv-shots2/reference/` of the capture rig, the brightest fifth's log average shown on
 screen): its dim places stand at that level, 0.129 under water looking at Snell's window and 0.147 in
 a cave lit through a shaft, its daylight frames over it (0.30 to 0.75), and its darkest (a trial
 chamber at 0.056, an aquifer at 0.070) under it, as frames at the bottom clamp. A compensation that
 put the auto exposed level near the daylight frames (two and a half stops) would bring every dim Java
-frame up to 0.4 and more, past Bedrock's caves. The white point the other operators read is the scene
-light of Java's white, so `reinhard` and `hable` map a daylight frame differently from `generic`,
+frame up to 0.4 and more, past Bedrock's caves. The other operators map the same scene light against
+the `f_stop` white point, so `reinhard` and `hable` map a daylight frame differently from `generic`,
 which gives it back.
 
 **A collection naming no operator takes the whole world collection's.** Bedrock tone maps every
@@ -2477,8 +2481,8 @@ is untone mapped as before.
 
 `AutoExposureClientGameTest` stands the player in a closed room of smooth stone lit by a light block
 of level 5, in `tp:glade` (`generic`), and reads the middle pixel back as the glade's grade of Java's
-pixel at the average `AutoExposureClientGameTest.average` takes of Java's frame (3.46, two stops
-under the top clamp), which is brighter than the same grade at the reference. `ColourGradingClientGameTest`
+pixel at the average `AutoExposureClientGameTest.average` takes of Java's frame, under the top
+clamp, which is brighter than the same grade at the reference. `ColourGradingClientGameTest`
 reads the glade and `tp:soot_fields` (`hable`) at noon, where the frame's average is over the top
 clamp. A tone mapper does not blend: a frame between two biomes takes the one with the most weight.
 
@@ -5391,20 +5395,22 @@ works three directions through by hand. Decided where nothing is published:
 - **The sky is exposed by its own average, as Bedrock's auto exposure exposes the frame, and shown
   through `generic`.** Bedrock's frame darkens with the sky at dusk and its auto exposure brings it
   back up; Java's terrain keeps its own light, so the frame's exposure (see the colour grading
-  notes) leaves a dusk frame alone and the sky is exposed on its own: `0.18 * 6 / average`, the
-  average being the sky's log average luminance straight up and at the four horizons
-  (`AtmosphereDefinition.Sky.exposure`, of the blended settings at each moment), held to Bedrock's
-  top clamp of 16 and to no less than 1, so a sky lit by less (Mojang's sun sets through 1 lux and
-  its moon gives 0.4) darkens toward night as Java's does. Bedrock's bottom clamp is 0.125, but its
-  exposure lifts the whole frame; here the sky alone would light over dark ground. The compensation
-  of 6 is fitted: the lighting file's lux have no published tie to the luminance Bedrock's clamps
-  are in, and 6 shows Mojang's own noon sky (its log average 24, over the clamp) where Bedrock's
-  noon screenshot stands, about (124, 164, 224) at 35 degrees up after Mojang's default grade against
-  Bedrock's (128, 158, 226) low and (141, 165, 227) high. The exposed light goes through `generic`
-  with the numbers in `EngineValues`, so a glow far brighter than the sky keeps its hue and fades
-  into it over a wide band, where scaling it down whole cut it off near the sun. With the colour
-  grading option on the grade takes this light back through `generic`'s inverse, so it is mapped
-  once. File colours are read as sRGB and scattered in linear light.
+  notes) leaves a dusk frame alone and the sky is exposed on its own: `0.18 / average` times the
+  compensation, the average being the sky's log average luminance straight up and at the four
+  horizons (`AtmosphereDefinition.Sky.exposure`, of the blended settings at each moment), held to
+  Bedrock's top clamp of 2 and to no less than 1, so a sky lit by less (Mojang's sun sets through 1
+  lux and its moon gives 0.4) darkens toward night as Java's does. Bedrock's bottom clamp is 0.015625,
+  but its exposure lifts the whole frame; here the sky alone would light over dark ground. The
+  scattering's unit, a lux of the lighting file's sun times its terms, is taken as Bedrock's
+  luminance unit, and with the clamps the engine applies (`FINDINGS-RE.md`) that needs no factor of
+  its own: Mojang's noon sky (log average 24, over the clamp, so an exposure of 0.09) comes out at
+  (132, 165, 215) 35 degrees up before any grade, against Bedrock's noon screenshot at (128, 158, 226)
+  low and (141, 165, 227) high. A sky whose average is between 1 and 2 is brought up by at most a stop,
+  so a dusk sky stays darker than at noon. The exposed light goes through `generic` with the numbers
+  in `EngineValues`, so a glow far brighter than the sky keeps its hue and fades into it over a wide
+  band, where scaling it down whole cut it off near the sun. With the colour grading option on the
+  grade takes this light back through `generic`'s inverse, so it is mapped once. File colours are read
+  as sRGB and scattered in linear light.
 - **Which directions:** `SKY_COLOR` is straight up. `FOG_COLOR` is the horizon the camera faces
   (south when it looks straight up or down), the colour Bedrock's distance fog takes in the middle of
   the frame; the Iris pack fogs with it too. `SUNRISE_SUNSET_COLOR` is the horizon below the sun

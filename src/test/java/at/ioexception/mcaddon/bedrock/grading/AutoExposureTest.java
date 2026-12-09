@@ -9,10 +9,16 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 
 /** Bedrock's auto exposure and `generic` curve against numbers worked out by hand. */
 class AutoExposureTest {
-    /** `generic` shows the middle grey at `0.18 / (0.997265 * 0.18 + 1.1152)`. */
+    /**
+     * The engine works `b` and `c` out of a mid in of 0.3 shown at 0.18 and a top of 500 shown at one:
+     * `b = (0.3 - 500 * 0.18) / (0.3 * 0.18 - 500 * 0.18)`, 0.997265, and `c = 500 - 500 b`, 1.36749.
+     * The middle grey shows at `0.18 / (0.18 b + c)`, 0.116355.
+     */
     @Test
     void genericShowsTheMiddleGreyAtItsCurve() {
-        assertEquals(0.139028f, ToneMapper.GENERIC.map(new float[] {0.18f, 0.18f, 0.18f}, 1)[1], 1e-6f);
+        assertEquals(0.997265f, EngineValues.GENERIC_SCALE, 1e-6f);
+        assertEquals(1.36749f, EngineValues.GENERIC_OFFSET, 1e-4f);
+        assertEquals(0.116355f, ToneMapper.GENERIC.map(new float[] {0.18f, 0.18f, 0.18f}, 1)[1], 1e-5f);
     }
 
     /** Inverting `generic` gives back the light it mapped, a saturated colour included. */
@@ -44,11 +50,11 @@ class AutoExposureTest {
         assertEquals(2.40199f, AutoExposure.adapt(1, 4, 1), 1e-4f);
     }
 
-    /** The average is held to `2^-3` and `2^4` before it exposes the frame. */
+    /** The average is held to `0.125 * 2^-3` and `0.125 * 2^4`, 0.015625 and 2, before it exposes the frame. */
     @Test
     void theExposureStopsAtTheClamps() {
-        assertEquals(0.18f / 16, AutoExposure.exposure(100), 1e-7f);
-        assertEquals(0.18f * 8, AutoExposure.exposure(0.001f), 1e-6f);
-        assertEquals(0.09f, AutoExposure.exposure(2), 1e-7f);
+        assertEquals(0.09f, AutoExposure.exposure(100), 1e-7f);
+        assertEquals(11.52f, AutoExposure.exposure(0.001f), 1e-5f);
+        assertEquals(0.18f, AutoExposure.exposure(1), 1e-7f);
     }
 }

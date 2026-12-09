@@ -113,15 +113,15 @@ class ColourGradeTest {
     /**
      * At the exposure of a daylight frame `generic` gives Java's pixel back, and the other operators
      * map the scene light it stands for: `reinhard` per channel, so the darker channels of a bright
-     * pixel come up, and `hable` against the white of Java's brightest pixel.
+     * pixel come up, and `hable` against the white point of `f_stop` 19.
      */
     @Test
     void aNamedToneMapperMapsTheExposedSceneLight() {
         assertArrayEquals(new float[] {0.2f, 0.5f, 0.9f}, mapped("generic").uniforms().grade(0.2f, 0.5f, 0.9f,
             AutoExposure.MAX_AVERAGE), TOLERANCE);
-        assertArrayEquals(new float[] {0.40915f, 0.75140f, 0.90808f},
+        assertArrayEquals(new float[] {0.45251f, 0.78332f, 0.92302f},
             mapped("reinhard").uniforms().grade(0.2f, 0.5f, 0.9f, AutoExposure.MAX_AVERAGE), TOLERANCE);
-        assertArrayEquals(new float[] {0.18173f, 0.43388f, 0.18173f}, mapped("hable").uniforms().grade(0.2f, 0.5f, 0.2f,
+        assertArrayEquals(new float[] {0.20229f, 0.46971f, 0.20229f}, mapped("hable").uniforms().grade(0.2f, 0.5f, 0.2f,
             AutoExposure.MAX_AVERAGE), TOLERANCE);
         assertEquals(-1f, grade().uniforms().value(GradeUniforms.TONE_MAPPER, 0));
     }
@@ -129,22 +129,22 @@ class ColourGradeTest {
     /** A frame whose average is an eighth of the top clamp is exposed three stops up. */
     @Test
     void aDarkerFrameIsExposedUp() {
-        assertArrayEquals(new float[] {0.71440f, 0.79113f, 0.98652f},
+        assertArrayEquals(new float[] {0.49048f, 0.73087f, 0.98652f},
             mapped("generic").uniforms().grade(0.2f, 0.5f, 0.9f, AutoExposure.MAX_AVERAGE / 8), TOLERANCE);
     }
 
     /**
      * A pixel whose scene light is the frame's average comes out as `generic` shows the middle grey,
-     * 0.139028, which is sRGB 0.408672.
+     * 0.116355, which is sRGB 0.375522.
      */
     @Test
     void thePixelAtTheAverageShowsAsTheMiddleGrey() {
-        float average = 2;
+        float average = 0.25f;
         float shown = encode(ToneMapper.GENERIC.map(
             new float[] {average * AutoExposure.REFERENCE, average * AutoExposure.REFERENCE,
                 average * AutoExposure.REFERENCE}, 1)[0]);
 
-        assertArrayEquals(new float[] {0.408672f, 0.408672f, 0.408672f},
+        assertArrayEquals(new float[] {0.375522f, 0.375522f, 0.375522f},
             mapped("generic").uniforms().grade(shown, shown, shown, average), TOLERANCE);
     }
 
