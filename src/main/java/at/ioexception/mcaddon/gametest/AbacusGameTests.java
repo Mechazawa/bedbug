@@ -143,6 +143,41 @@ public final class AbacusGameTests {
         return dropped;
     }
 
+    /**
+     * An environment sensor and an entity sensor are asked on every tick, as the Bedrock client
+     * asks them, so each raises its counting event once a tick while what it watches for holds.
+     */
+    @GameTest(maxTicks = 40)
+    public void anEnvironmentSensorAndAnEntitySensorAreAskedEveryTick(GameTestHelper helper) {
+        AddonEntity sensing = BehaviourGameTests.spawn(helper, ABACUS);
+        AddonEntity watching = BehaviourGameTests.spawn(helper, ABACUS);
+        if (sensing == null || watching == null) {
+            helper.succeed();
+            return;
+        }
+
+        //? if >=26.2 {
+        helper.spawnWithNoFreeWill(net.minecraft.world.entity.EntityTypes.PIG, BESIDE);
+        //?} else {
+        /*helper.spawnWithNoFreeWill(net.minecraft.world.entity.EntityType.PIG, BESIDE);
+        *///?}
+        raise(sensing, "tp:abacus_make_sensing");
+        raise(watching, "tp:abacus_make_watching");
+        helper.runAfterDelay(EVERY_TICK_WINDOW, () -> {
+            for (AddonEntity abacus : java.util.List.of(sensing, watching)) {
+                Object counted = ServerHooks.state().property(abacus.getUUID(), "tp:count");
+                helper.assertTrue(counted instanceof Number number && number.intValue() >= EVERY_TICK_WINDOW - 2,
+                    "A sensor counted " + counted + " times in " + EVERY_TICK_WINDOW + " ticks.");
+            }
+            helper.succeed();
+        });
+    }
+
+    private static final net.minecraft.core.BlockPos BESIDE = new net.minecraft.core.BlockPos(2, 2, 1);
+
+    /** Short of the abacus's count of ten, and long past a sensor pass every ten ticks. */
+    private static final int EVERY_TICK_WINDOW = 7;
+
     private static void assertProperty(GameTestHelper helper, AddonEntity abacus, String name, Object expected) {
         Object held = ServerHooks.state().property(abacus.getUUID(), name);
         helper.assertTrue(expected.equals(held), name + " holds " + held + " where " + expected + " was due.");

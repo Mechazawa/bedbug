@@ -3,15 +3,6 @@
 
 const float WATER_PI = 3.14159265;
 
-vec3 srgbToLinear(vec3 encoded) {
-    return mix(encoded / 12.92, pow((encoded + 0.055) / 1.055, vec3(2.4)), step(0.04045, encoded));
-}
-
-vec3 linearToSrgb(vec3 linear) {
-    linear = clamp(linear, 0.0, 1.0);
-    return mix(linear * 12.92, 1.055 * pow(linear, vec3(1.0 / 2.4)) - 0.055, step(0.0031308, linear));
-}
-
 // The waves' normal of a water face, in world axes. A sum of sines over the world's x and z in
 // blocks, each octave turned 1.399 radians from the last, drawn into the larger ones by `pull`, with
 // the gradient worked out exactly per octave. A top face takes the whole wave and a side face none.

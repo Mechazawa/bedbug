@@ -1,6 +1,5 @@
 package at.ioexception.mcaddon.client.render;
 
-import at.ioexception.mcaddon.McAddon;
 import at.ioexception.mcaddon.bedrock.fog.Volumetric;
 import at.ioexception.mcaddon.bedrock.pbr.SurfaceLight;
 import at.ioexception.mcaddon.platform.Platform;
@@ -8,26 +7,12 @@ import com.mojang.blaze3d.pipeline.RenderTarget;
 //? if >=26.3 {
 /*import com.mojang.renderpearl.api.buffers.GpuBuffer;
 import com.mojang.renderpearl.api.commands.CommandEncoder;
-import com.mojang.renderpearl.api.commands.RenderPass;
-import com.mojang.renderpearl.api.device.GpuDevice;
 import com.mojang.renderpearl.api.textures.FilterMode;
-import com.mojang.renderpearl.api.textures.GpuTexture;
-import com.mojang.renderpearl.api.textures.GpuTextureView;
 *///?} else {
 import com.mojang.blaze3d.buffers.GpuBuffer;
-import com.mojang.blaze3d.pipeline.RenderPipeline;
 import com.mojang.blaze3d.systems.CommandEncoder;
-import com.mojang.blaze3d.systems.GpuDevice;
-import com.mojang.blaze3d.systems.RenderPass;
 import com.mojang.blaze3d.textures.FilterMode;
-import com.mojang.blaze3d.textures.GpuTexture;
-import com.mojang.blaze3d.textures.GpuTextureView;
 //?}
-//? if >=26.4 {
-/*import com.mojang.blaze3d.pipeline.RenderPipeline;
-*///?} elif >=26.3 {
-/*import com.mojang.renderpearl.api.pipeline.RenderPipeline;
-*///?}
 import com.mojang.blaze3d.systems.RenderSystem;
 import net.minecraft.client.Camera;
 import net.minecraft.client.multiplayer.ClientLevel;
@@ -58,10 +43,9 @@ public final class VolumetricFogPass {
     /** Two matrices and seven rows of four, in the std140 layout `volumetric_fog.glsl` declares. */
     private static final int BYTES = 2 * 16 * Float.BYTES + 7 * 4 * Float.BYTES;
 
-    private static RenderPipeline pipeline;
+    private static final FrameCopy COPY = new FrameCopy(LABEL);
+    private static ScreenPipeline pipeline;
     private static GpuBuffer uniforms;
-    private static GpuTexture copy;
-    private static GpuTextureView copyView;
     private static Frame last;
 
     private VolumetricFogPass() {
@@ -100,19 +84,10 @@ public final class VolumetricFogPass {
         }
     }
 
-    /**
-     * Builds the pass's pipeline. Before 26.3 it joins the game's own list, which the shader manager
-     * compiles as resources load; from 26.3 the game compiles a pipeline the first time it is used.
-     */
+    /** Builds the pass's pipeline. */
     public static void register() {
-        //? if >=26.3 {
-        /*pipeline = Platform.screenPipeline(McAddon.id("pipeline/volumetric_fog"),
-            McAddon.id("post/volumetric_fog_spirv"), "VolumetricFog", "InSampler", "DepthSampler");
-        *///?} else {
-        pipeline = net.minecraft.client.renderer.RenderPipelines.register(Platform.screenPipeline(
-            McAddon.id("pipeline/volumetric_fog"), McAddon.id("post/volumetric_fog"), "VolumetricFog", "InSampler",
-            "DepthSampler"));
-        //?}
+        pipeline = ScreenPipeline.register(LABEL, "volumetric_fog", false, "VolumetricFog", "InSampler",
+            "DepthSampler");
     }
 
     /** The air the last frame was drawn through, or null where the pass drew nothing. */
@@ -166,50 +141,17 @@ public final class VolumetricFogPass {
         last = frame;
         if (frame == null) return;
 
-        GpuDevice device = RenderSystem.getDevice();
-        GpuTexture colour = target.getColorTexture();
-        int width = colour.getWidth(0);
-        int height = colour.getHeight(0);
-        if (copy == null || copy.getWidth(0) != width || copy.getHeight(0) != height) {
-            if (copy != null) {
-                copyView.close();
-                copy.close();
-            }
-            copy = device.createTexture(() -> LABEL, GpuTexture.USAGE_COPY_DST | GpuTexture.USAGE_TEXTURE_BINDING,
-                colour.getFormat(), width, height, 1, 1);
-            copyView = device.createTextureView(copy);
-        }
         if (uniforms == null) {
-            uniforms = device.createBuffer(() -> LABEL, GpuBuffer.USAGE_UNIFORM | GpuBuffer.USAGE_COPY_DST, BYTES);
+            uniforms = RenderSystem.getDevice().createBuffer(() -> LABEL,
+                GpuBuffer.USAGE_UNIFORM | GpuBuffer.USAGE_COPY_DST, BYTES);
         }
-
-        CommandEncoder encoder = device.createCommandEncoder();
+        CommandEncoder encoder = RenderSystem.getDevice().createCommandEncoder();
         try (MemoryStack stack = MemoryStack.stackPush()) {
             encoder.writeToBuffer(uniforms.slice(), frame.write(stack.malloc(BYTES),
                 new Matrix4f(projection).invert(), new Matrix4f(viewRotation).invert()));
         }
-        encoder.copyTextureToTexture(colour, copy, 0, 0, 0, 0, 0, width, height);
-        try (RenderPass pass = Platform.screenPass(encoder, () -> LABEL, target.getColorTextureView())) {
-            //? if >=26.4 {
-            /*pass.setPipeline(RenderSystem.getCompiledPipeline(pipeline, pass.activeSubpass()));
-            *///?} elif >=26.3 {
-            /*pass.setPipeline(RenderSystem.getCompiledPipeline(pipeline));
-            *///?} else {
-            pass.setPipeline(pipeline);
-            //?}
-            pass.setUniform("VolumetricFog", uniforms);
-            //? if >=26.3 {
-            /*pass.setUniform("InSampler", copyView,
-                RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST));
-            pass.setUniform("DepthSampler", target.getDepthTextureView(),
-                RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST));
-            *///?} else {
-            pass.bindTexture("InSampler", copyView,
-                RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST));
-            pass.bindTexture("DepthSampler", target.getDepthTextureView(),
-                RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST));
-            //?}
-            Platform.drawScreenTriangle(pass);
-        }
+        pipeline.draw(encoder, target.getColorTextureView(), uniforms,
+            new ScreenPipeline.Bound("InSampler", COPY.of(encoder, target.getColorTexture()), FilterMode.NEAREST),
+            new ScreenPipeline.Bound("DepthSampler", target.getDepthTextureView(), FilterMode.NEAREST));
     }
 }

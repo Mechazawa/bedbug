@@ -155,6 +155,16 @@ public record Volumetric(Map<String, Density> density, Map<String, Coefficients>
      * the scattered light reaching the eye is that light times `1 - exp(-tau)`, whatever the density
      * does on the way. That is the closed form of Bedrock's `VolumeScattering` march.
      */
+    /**
+     * The Henyey-Greenstein phase function for light leaving at `cosine` to the way it came, per
+     * steradian, at the asymmetry `g`. Bedrock's `PopulateVolume` evaluates it with the view ray and
+     * the light's direction, for the air and the water alike (`volume.glsl`).
+     */
+    public static float henyeyGreenstein(float g, float cosine) {
+        float denominator = 1 + g * g - 2 * g * cosine;
+        return (float) ((1 - g * g) / (4 * Math.PI * denominator * Math.sqrt(denominator)));
+    }
+
     public record Volume(Density density, Coefficients coefficients, float henyeyGreensteinG) {
 
         /**
@@ -168,17 +178,6 @@ public record Volumetric(Map<String, Density> density, Map<String, Coefficients>
         /** The extinction summed along a path, which `exp(-tau)` turns into what is left of the light. */
         public float opticalDepth(float fromHeight, float toHeight, float length) {
             return coefficients.extinction() * density.along(fromHeight, toHeight, length);
-        }
-
-        /**
-         * The Henyey-Greenstein phase function for light leaving at `cosine` to the way it came, per
-         * steradian. Bedrock's `PopulateVolume` evaluates it with the view ray and the light's
-         * direction.
-         */
-        public float phase(float cosine) {
-            float g = henyeyGreensteinG;
-            float denominator = 1 + g * g - 2 * g * cosine;
-            return (float) ((1 - g * g) / (4 * Math.PI * denominator * Math.sqrt(denominator)));
         }
 
         /**
@@ -196,8 +195,8 @@ public record Volumetric(Map<String, Density> density, Map<String, Coefficients>
             float reach = viewDepth > REACH ? distance * REACH / viewDepth : distance;
             float transmittance = (float) Math.exp(-opticalDepth(eyeHeight, eyeHeight + directionHeight * reach,
                 reach));
-            Vector3f scattered = new Vector3f(directional).mul(phase(cosineToLight)).add(ambient)
-                .mul(coefficients.albedo()).mul(1 - transmittance);
+            Vector3f scattered = new Vector3f(directional).mul(henyeyGreenstein(henyeyGreensteinG, cosineToLight))
+                .add(ambient).mul(coefficients.albedo()).mul(1 - transmittance);
             return new Vector3f(surface).mul(transmittance).add(scattered);
         }
     }

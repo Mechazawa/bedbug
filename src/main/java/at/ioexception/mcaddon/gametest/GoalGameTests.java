@@ -177,6 +177,27 @@ public final class GoalGameTests {
             .thenSucceed();
     }
 
+    /**
+     * A blow from a living attacker starts a panic whatever its cause list says, unless the panic
+     * ignores mobs (read from the Bedrock client). The jumpy group lists only falling and ignores
+     * no mob, so a pig's blow sets it running.
+     */
+    @GameTest(structure = "fabric-gametest-api-v1:empty", maxTicks = GOAL_TICKS)
+    public void aLivingAttackersBlowStartsAPanicWhateverItsCausesList(GameTestHelper helper) {
+        AddonEntity brute = withGroup(helper, "tp:brute_jump");
+        if (brute == null) {
+            helper.succeed();
+            return;
+        }
+
+        Mob pig = pig(helper, STAND.east(3), BLOWS_TO_KILL);
+        Platform.hurt(brute, helper.getLevel(), brute.damageSources().mobAttack(pig), 1f);
+        helper.startSequence()
+            .thenWaitUntil(() -> helper.assertTrue(brute.getNavigation().isInProgress(),
+                BRUTE + " panics at falling alone and stood still under a living pig's blow."))
+            .thenSucceed();
+    }
+
     /** Long enough for a goal checked every other tick to have started had it been going to. */
     private static final int SETTLE_TICKS = 10;
 

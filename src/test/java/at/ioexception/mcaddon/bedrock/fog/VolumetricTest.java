@@ -96,8 +96,8 @@ class VolumetricTest {
     @Test
     void thePhaseIsHenyeyGreensteins() throws IOException {
         Volumetric.Volume air = read(AIR).volumetric().volume("air");
-        assertEquals(0.0427058f, air.phase(0), TOLERANCE);
-        assertEquals(0.4774648f, air.phase(1), TOLERANCE);
+        assertEquals(0.0427058f, Volumetric.henyeyGreenstein(air.henyeyGreensteinG(), 0), TOLERANCE);
+        assertEquals(0.4774648f, Volumetric.henyeyGreenstein(air.henyeyGreensteinG(), 1), TOLERANCE);
     }
 
     /**

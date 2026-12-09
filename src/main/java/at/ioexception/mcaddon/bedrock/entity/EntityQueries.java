@@ -95,15 +95,6 @@ public final class EntityQueries implements MolangEnvironment.Queries {
     public static final Set<String> CONTEXT = Set.of("owning_entity", "item_slot");
 
     /**
-     * Queries Bedrock shipped behind its experimental Molang toggle, which its query list leaves out.
-     *
-     * Mojang's own Molang documentation still writes `query.get_nearby_entities` in its examples of
-     * `->` and `for_each`, the only way a pack reaches an array of entities. `tools/census/components.py`
-     * reads this declaration as the names it answers on purpose without a published entry.
-     */
-    public static final Set<String> EXPERIMENTAL = Set.of("get_nearby_entities", "get_nearby_entities_except_self");
-
-    /**
      * What only somebody drawing the entity can answer.
      *
      * A posed bone, the camera, the player at the keyboard and the client's own settings all belong
@@ -373,15 +364,16 @@ public final class EntityQueries implements MolangEnvironment.Queries {
             case "rider_head_x_rotation" -> MolangValue.of(headPitch(rider(arguments)));
             case "rider_head_y_rotation" -> MolangValue.of(headYaw(rider(arguments)));
 
-            // The speed queries read how far the entity went in its last tick, because a client is
-            // sent no velocity for an entity the server only teleports, which is how a pack walks a
-            // model it draws over a vanilla mob. Bedrock states both speeds in blocks a second.
-            case "ground_speed" -> MolangValue.of(moved().horizontalDistance() * 20);
+            // The speed queries read how far the entity went in its last tick, all three axes, in
+            // blocks a second (read from the Bedrock client). A client is sent no velocity for an
+            // entity the server only teleports, which is how a pack walks a model it draws over a
+            // vanilla mob, so the step is the measure both sides hold.
+            case "ground_speed" -> MolangValue.of(moved().length() * 20);
             // `minecraft:walk_animation_speed` is a pack scaling how fast its own walk runs, and
             // this is the number that walk is played against.
-            case "modified_move_speed" -> MolangValue.of(Math.min(1, moved().horizontalDistance() / 0.22
+            case "modified_move_speed" -> MolangValue.of(walkSpeed(facts.isBaby())
                 * (properties.containsKey("walk_animation_speed")
-                    ? number(properties.get("walk_animation_speed")) : 1)));
+                    ? number(properties.get("walk_animation_speed")) : 1));
             case "vertical_speed" -> MolangValue.of(moved().y * 20);
             case "position" -> MolangValue.of(axis(entity.position(), arguments));
             case "position_delta" -> MolangValue.of(axis(moved(), arguments));
@@ -485,7 +477,8 @@ public final class EntityQueries implements MolangEnvironment.Queries {
                 && arguments.get(0).number() >= arguments.get(1).number()
                 && arguments.get(0).number() <= arguments.get(2).number());
             case "facing_target_to_range_attack" -> MolangValue.of(facts.hasTarget());
-            case "modified_distance_moved" -> MolangValue.of(walkedDistance() * 8);
+            case "modified_distance_moved" -> MolangValue.of(entity instanceof LivingEntity living
+                ? living.walkAnimation.position(partialTick) : 0);
             case "ride_body_y_rotation" -> MolangValue.of(entity.getVehicle() == null ? 0
                 : entity.getVehicle() instanceof LivingEntity riding ? riding.yBodyRot
                 : entity.getVehicle().getYRot());
@@ -652,8 +645,6 @@ public final class EntityQueries implements MolangEnvironment.Queries {
             case "approx_eq" -> approximatelyEqual(arguments);
             case "count" -> MolangValue.of(MolangValue.count(arguments));
             case "combine_entities" -> MolangValue.combined(arguments);
-            case "get_nearby_entities" -> nearby(arguments, true);
-            case "get_nearby_entities_except_self" -> nearby(arguments, false);
             case "get_actor_info_id" -> MolangValue.of(actorInfoId(arguments));
             case "log", "debug_output" -> logged(arguments);
 
@@ -701,6 +692,17 @@ public final class EntityQueries implements MolangEnvironment.Queries {
         //?} else {
         /*return living.getUseItem().getUseDuration();
         *///?}
+    }
+
+    /**
+     * The walk speed of the walk state the Bedrock client keeps per entity, which is Java's
+     * `WalkAnimationState`: the speed mixed by the partial tick, at most one, half as much again for
+     * a baby (read from the Bedrock client).
+     */
+    private double walkSpeed(boolean baby) {
+        if (!(entity instanceof LivingEntity living)) return 0;
+
+        return Math.min(1, living.walkAnimation.speed(partialTick)) * (baby ? 1.5 : 1);
     }
 
     /**
@@ -789,22 +791,6 @@ public final class EntityQueries implements MolangEnvironment.Queries {
     }
 
     /** Whether an entity is one of the types named, each spelled the way a behaviour pack spells it. */
-    /**
-     * The entities whose feet stand within the distance of this one's, of the type the second
-     * argument names where it names one.
-     */
-    private MolangValue nearby(List<MolangValue> arguments, boolean withSelf) {
-        double distance = arguments.isEmpty() ? 0 : arguments.get(0).number();
-        List<MolangValue> named = arguments.size() > 1 ? arguments.subList(1, 2) : List.of();
-        return MolangValue.of(entity.level().getEntities(withSelf ? null : entity,
-                entity.getBoundingBox().inflate(distance),
-                other -> other.position().distanceToSqr(entity.position()) <= distance * distance
-                    && (named.isEmpty() || isAnyType(other, named)))
-            .stream()
-            .map(EntityReference::new)
-            .toList());
-    }
-
     private static boolean isAnyType(Entity subject, List<MolangValue> arguments) {
         return arguments.stream().anyMatch(value -> value.isText()
             && subject.getType() == AddonEntities.typeOf(value.text()));

@@ -536,12 +536,15 @@ public sealed interface Filter {
          * Inside a damage sensor this asks about the damage on its way in. Anywhere else Java has
          * only the source of the last damage taken, so it answers for damage already dealt.
          *
-         * `fatal` asks whether the damage would kill, which only the damage on its way in can say.
+         * `fatal` asks whether the damage would kill, which only the damage on its way in can say. The
+         * Bedrock client weighs it in whole points: the health rounded up, and nothing at or below
+         * nothing, against the damage cut to a whole number.
          */
         private Boolean damageCause(Entity entity, Context context) {
             if (text().equals("fatal")) {
                 return context.damage() == null ? null
-                    : entity instanceof LivingEntity living && context.amount() >= living.getHealth();
+                    : entity instanceof LivingEntity living
+                        && (living.getHealth() <= 0 ? 0 : Math.ceil(living.getHealth())) <= (int) context.amount();
             }
             DamageCause cause = DamageCause.named(text());
             if (cause == null) return false;

@@ -719,6 +719,32 @@ public final class ComponentGameTests {
             .thenSucceed();
     }
 
+    /**
+     * A `within_radius` of nothing or less tempts from sixteen blocks (read from the Bedrock client),
+     * so wheat thirteen blocks across tempts the greedy group, where Java's own reach is ten.
+     */
+    @GameTest(structure = "fabric-gametest-api-v1:empty", maxTicks = AI_TEST_TICKS)
+    public void temptationWithNoStatedReachReachesSixteenBlocks(GameTestHelper helper) {
+        AddonEntity ember = BehaviourGameTests.spawn(helper, EMBER, MIDDLE);
+        if (ember == null) {
+            helper.succeed();
+            return;
+        }
+
+        net.minecraft.server.level.ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        player.setItemInHand(InteractionHand.MAIN_HAND, new ItemStack(Items.WHEAT));
+        EntityEvents.trigger(ember, "tp:ember_greed", null, ServerHooks.state());
+        ember.setNoAi(false);
+        ember.getAttribute(Attributes.MOVEMENT_SPEED).setBaseValue(0);
+        Platform.placeAt(player, ember.getX() + DEFAULT_TEMPT_TEST, ember.getY(), ember.getZ(), 0f, 0f);
+        helper.startSequence()
+            .thenWaitUntil(() -> helper.assertTrue(tempted(ember),
+                EMBER + " states no reach and ignored wheat " + DEFAULT_TEMPT_TEST + " blocks across."))
+            .thenSucceed();
+    }
+
+    private static final int DEFAULT_TEMPT_TEST = 13;
+
     private static boolean tempted(AddonEntity entity) {
         return entity.runningGoals().stream().anyMatch(goal -> goal.startsWith("TemptedGoal"));
     }

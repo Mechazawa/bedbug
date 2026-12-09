@@ -75,6 +75,33 @@
             }
           ]
         }
+      },
+      "tp:abacus_sensing": {
+        "minecraft:environment_sensor": {
+          "triggers": [
+            {
+              "event": "tp:abacus_count"
+            }
+          ]
+        }
+      },
+      "tp:abacus_watching": {
+        "minecraft:entity_sensor": {
+          "subsensors": [
+            {
+              "range": [
+                3,
+                3
+              ],
+              "event": "tp:abacus_count",
+              "event_filters": {
+                "test": "is_family",
+                "subject": "other",
+                "value": "pig"
+              }
+            }
+          ]
+        }
       }
     },
     "components": {
@@ -136,6 +163,20 @@
         "add": {
           "component_groups": [
             "tp:abacus_picky"
+          ]
+        }
+      },
+      "tp:abacus_make_sensing": {
+        "add": {
+          "component_groups": [
+            "tp:abacus_sensing"
+          ]
+        }
+      },
+      "tp:abacus_make_watching": {
+        "add": {
+          "component_groups": [
+            "tp:abacus_watching"
           ]
         }
       }

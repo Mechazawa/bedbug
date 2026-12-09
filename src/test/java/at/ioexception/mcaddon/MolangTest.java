@@ -45,6 +45,63 @@ class MolangTest {
         assertEquals(expected, evaluate(source), 1e-6, source);
     }
 
+    /** Bedrock evaluates Molang in 32-bit floats, so these hold there and not in doubles. */
+    @ParameterizedTest
+    @CsvSource({
+        "'0.1 + 0.2 == 0.3', 1",
+        "'16777216 + 1 == 16777216', 1",
+        "'v.n = 16777216; v.n = v.n + 1; return v.n == 16777216;', 1",
+    })
+    void evaluatesInFloats(String source, double expected) {
+        assertEquals(expected, evaluate(source), 1e-6, source);
+    }
+
+    /** The math functions as the Bedrock client computes them, none clamping its progress. */
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', value = {
+        "math.round(-2.5) | -3",
+        "math.round(2.5) | 3",
+        "math.round(-2.4) | -2",
+        "math.sign(0) | 1",
+        "math.sign(-0) | 1",
+        "v.z = 0; return math.sign(0 / v.z); | 1",
+        "math.sign(-0.5) | -1",
+        "math.acos(1.0004) | 0",
+        "math.asin(-1.0004) | -90",
+        "math.clamp(0, 3, 1) | 3",
+        "math.clamp(2, 3, 1) | 1",
+        "math.lerp(0, 10, 2) | 20",
+        "math.lerp(0, 10, -1) | -10",
+        "math.lerprotate(0, 90, 2) | 180",
+        "math.inverse_lerp(0, 10, 20) | 2",
+        "math.hermite_blend(2) | -4",
+        "math.ease_in_quad(0, 10, 2) | 40",
+        "math.ease_in_circ(0, 10, 2) | 10",
+        "math.die_roll(1, 1.5, 1.9) | 1",
+        "math.die_roll_integer(1, 3.7, 3.2) | 3",
+    })
+    void computesTheMathFunctionsAsBedrockDoes(String source, double expected) {
+        assertEquals(expected, evaluate(source), 1e-4, source);
+    }
+
+    @Test
+    void anInverseLerpBetweenEqualEndsIsNaN() {
+        assertTrue(Double.isNaN(evaluate("math.inverse_lerp(5, 5, 5)")));
+    }
+
+    /** Random whole numbers reach both bounds, whichever order they come in. */
+    @Test
+    void drawsWholeNumbersBetweenBothBounds() {
+        java.util.Set<Double> integers = new java.util.TreeSet<>();
+        java.util.Set<Double> rolls = new java.util.TreeSet<>();
+        for (int draw = 0; draw < 2000; draw++) {
+            integers.add(evaluate("math.random_integer(5, 1)"));
+            rolls.add(evaluate("math.die_roll_integer(1, 2, 4)"));
+        }
+        assertEquals(java.util.Set.of(1.0, 2.0, 3.0, 4.0, 5.0), integers);
+        assertEquals(java.util.Set.of(2.0, 3.0, 4.0), rolls);
+    }
+
     /** Bedrock measures angles in degrees, unlike every maths library the parser could borrow. */
     @ParameterizedTest
     @CsvSource({"'math.sin(90)', 1", "'math.cos(0)', 1", "'math.sin(0)', 0"})
@@ -77,11 +134,22 @@ class MolangTest {
         assertEquals(expected, evaluate(source), 1e-6, source);
     }
 
-    /** Dividing by zero is a zero rather than an error, which is what a pack relies on. */
+    /** Dividing by a zero known as the expression loads is a zero, which is what a pack relies on. */
     @ParameterizedTest
-    @CsvSource({"'1 / 0', 0", "'math.mod(7, 0)', 0", "'q.missing_query', 0", "'0 ? 1', 0"})
+    @CsvSource({"'1 / 0', 0", "'1 / (2 - 2)', 0", "'1 / 0.0000001', 0", "'math.mod(7, 0)', 0",
+        "'q.missing_query', 0", "'0 ? 1', 0"})
     void answersZeroRatherThanFailing(String source, double expected) {
         assertEquals(expected, evaluate(source), 1e-6, source);
+    }
+
+    /** A divisor worked out as the expression runs divides as floats do, and its NaN is true. */
+    @Test
+    void dividesByAZeroWorkedOutAtRunTimeAsFloatsDo() {
+        assertEquals(Double.POSITIVE_INFINITY, evaluate("v.z = 0; return 1 / v.z;"));
+        assertEquals(Double.NEGATIVE_INFINITY, evaluate("v.z = 0; return -1 / v.z;"));
+        assertTrue(Double.isNaN(evaluate("v.z = 0; return 0 / v.z;")));
+        assertEquals(1, evaluate("v.z = 0; return (0 / v.z) ? 1 : 2;"), 1e-6);
+        assertEquals(0.5, evaluate("v.h = 2; return 1 / v.h;"), 1e-6);
     }
 
     /**
@@ -129,6 +197,19 @@ class MolangTest {
     void nullCoalesceOnlyFallsThroughOnUnset() {
         assertEquals(5, evaluate("v.never_set ?? 5"), 1e-6);
         assertEquals(0, evaluate("{v.zero = 0; return v.zero ?? 5;}"), 1e-6);
+    }
+
+    /**
+     * Reading a variable that holds no value ends the whole evaluation with zero. What ran before
+     * the read keeps its assignments, and nothing after it runs.
+     */
+    @Test
+    void stopsAtAVariableThatHoldsNoValue() {
+        assertEquals(0, evaluate("v.a = 1; v.b = v.never_set; v.c = 2; return 5;"), 1e-6);
+        assertTrue(environment.hasVariable("a"));
+        assertTrue(!environment.hasVariable("b") && !environment.hasVariable("c"));
+        assertEquals(0, evaluate("1 + t.never_set + 2"), 1e-6);
+        assertEquals(3, evaluate("(v.never_set + 1) ?? 3"), 1e-6);
     }
 
     @Test
@@ -183,7 +264,7 @@ class MolangTest {
 
     @Test
     void readsAMissingMemberAsZero() {
-        assertEquals(0, evaluate("v.a.x = 1; return v.a.y + v.a.x.z + v.never.x;"), 1e-6);
+        assertEquals(1, evaluate("v.a.x = 1; return v.a.y + v.a.x.z + v.a.x;"), 1e-6);
         assertEquals(5, evaluate("v.a.y ?? 5"), 1e-6);
         assertEquals(1, evaluate("v.a.x ?? 5"), 1e-6);
     }
@@ -193,6 +274,19 @@ class MolangTest {
     void turnsANumberIntoAStructWhenAMemberIsSet() {
         assertEquals(3, evaluate("v.pose = 0; v.pose.t = 0; v.pose.t.x = 3; return v.pose.t.x;"), 1e-6);
         assertEquals(0, evaluate("v.pose"), 1e-6);
+    }
+
+    /** A loop runs while what is left of its count is above zero, and needs a brace block. */
+    @ParameterizedTest
+    @CsvSource(delimiter = '|', value = {
+        "v.n = 0; loop(2.5, {v.n = v.n + 1;}); return v.n; | 3",
+        "v.n = 0; loop(0.1, {v.n = v.n + 1;}); return v.n; | 1",
+        "v.n = 0; loop(-2, {v.n = v.n + 1;}); return v.n; | 0",
+        "v.z = 0; v.n = 0; loop(0 / v.z, {v.n = v.n + 1;}); return v.n; | 0",
+        "v.n = 7; loop(2, v.n = 1); return v.n; | 0",
+    })
+    void runsALoopForTheCeilingOfItsCount(String source, double expected) {
+        assertEquals(expected, evaluate(source), 1e-6, source);
     }
 
     @Test
@@ -231,7 +325,7 @@ class MolangTest {
     /** A loop that never ends has to stop anyway, because a pack's frame cannot wait for it. */
     @Test
     void stopsARunawayLoop() {
-        assertEquals(1024, evaluate("{v.n = 0; loop(100000, {v.n = v.n + 1;}); return v.n;}"), 1e-6);
+        assertEquals(65536, evaluate("{v.n = 0; loop(100000, {v.n = v.n + 1;}); return v.n;}"), 1e-6);
     }
 
     @Test
@@ -253,6 +347,7 @@ class MolangTest {
         assertEquals(3, MolangParser.parse("c.owning_entity->v.attack_time")
             .asFloat(attachable), 1e-6);
         assertEquals(0, MolangParser.parse("c.owning_entity->v.secret").asFloat(attachable), 1e-6);
+        assertEquals(5, MolangParser.parse("2 + c.owning_entity->v.secret + 3").asFloat(attachable), 1e-6);
     }
 
     /** Mojang's own struct examples, each of which answers 1.23 after the same two statements. */
@@ -296,7 +391,7 @@ class MolangTest {
         assertEquals(1.2, evaluate("v.pig ?? 1.2"), 1e-6);
     }
 
-    /** Mojang's own example: count the pigs near, and add up what each of them answers. */
+    /** Count the pigs an array holds, and add up what each of them answers. */
     @Test
     void runsABlockOncePerEntityOfAnArray() {
         List<Entity> pigs = List.of(new Entity("minecraft:pig"), new Entity("minecraft:pig"),
@@ -305,12 +400,10 @@ class MolangTest {
             double flammable = i == 1 ? 0 : 1;
             pigs.get(i).scope.setQueries((name, arguments) -> MolangValue.of(flammable));
         }
-        environment.setQueries((name, arguments) -> name.equals("get_nearby_entities")
-            ? MolangValue.of(pigs) : MolangValue.ZERO);
+        environment.setVariable("pigs", MolangValue.of(pigs));
 
-        assertEquals(3, evaluate("v.x = 0; for_each(t.pig, query.get_nearby_entities(4, 'minecraft:pig'), {"
-            + " v.x = v.x + 1; }); return v.x;"), 1e-6);
-        assertEquals(2, evaluate("v.x = 0; for_each(v.pig, query.get_nearby_entities(4, 'minecraft:pig'), {"
+        assertEquals(3, evaluate("v.x = 0; for_each(t.pig, v.pigs, { v.x = v.x + 1; }); return v.x;"), 1e-6);
+        assertEquals(2, evaluate("v.x = 0; for_each(v.pig, v.pigs, {"
             + " v.x = v.x + v.pig->query.get_relative_block_state(0, 1, 0, 'flammable'); }); return v.x;"), 1e-6);
     }
 
@@ -324,18 +417,22 @@ class MolangTest {
         environment.setVariable("both", MolangValue.of(List.of(cow, pig)));
         environment.setVariable("gone", MolangValue.of(gone));
 
-        List<MolangValue> combined = List.of(environment.variable("both"), environment.variable("cow"),
-            environment.variable("gone"));
+        List<MolangValue> combined = List.of(MolangValue.of(pig), environment.variable("both"),
+            environment.variable("cow"), environment.variable("gone"));
         MolangValue array = MolangValue.combined(combined);
         assertEquals(List.of(cow, pig), array.entities());
+        assertEquals(List.of(cow, pig), MolangValue.combined(List.of(MolangValue.of(List.of(pig, cow)))).entities());
         assertEquals(2, MolangValue.count(List.of(array)));
         assertEquals(4, MolangValue.count(List.of(array, MolangValue.of(7), MolangValue.of(cow))));
     }
 
     /** A stand-in for an entity: a scope of its own, and a switch that makes it gone. */
     private static final class Entity implements MolangValue.Reference {
+        private static int made;
+
         private final MolangEnvironment scope = new MolangEnvironment();
         private final String identifier;
+        private final int identity = made++;
         private boolean gone;
 
         Entity(String identifier) {
@@ -348,6 +445,11 @@ class MolangTest {
         }
 
         @Override
+        public long identity() {
+            return identity;
+        }
+
+        @Override
         public String toString() {
             return identifier;
         }
@@ -357,6 +459,9 @@ class MolangTest {
     void comparesStrings() {
         assertEquals(1, evaluate("'a' == 'a'"), 1e-6);
         assertEquals(0, evaluate("'a' == 1"), 1e-6);
+        assertEquals(1, evaluate("'a' != 'A'"), 1e-6);
+        assertEquals(0, evaluate("v.s.x = 0; v.t.x = 0; return v.s == v.t;"), 1e-6);
+        assertEquals(1, evaluate("v.s.x = 0; return v.s != 0;"), 1e-6);
     }
 
     @Test

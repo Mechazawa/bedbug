@@ -130,11 +130,3 @@ vec3 surface_to_world(vec3 normal, vec3 face, vec3 position, vec2 uv) {
     float scale = inversesqrt(max(max(dot(alongU, alongU), dot(alongV, alongV)), 1e-20));
     return normalize(mat3(alongU * scale, alongV * scale, face) * normal);
 }
-
-vec3 surface_linear(vec3 encoded) {
-    return pow(max(encoded, vec3(0.0)), vec3(2.2));
-}
-
-vec3 surface_encoded(vec3 linear) {
-    return pow(clamp(linear, 0.0, 1.0), vec3(1.0 / 2.2));
-}
