@@ -43,6 +43,21 @@ public final class EntityFactGameTests {
         });
     }
 
+    /** The speed filters read the last step in blocks a second: here 0.1 east and 0.05 up a tick. */
+    @GameTest(structure = "fabric-gametest-api-v1:empty", maxTicks = 40)
+    public void theSpeedFiltersReadTheLastStepInBlocksASecond(GameTestHelper helper) {
+        Mob climber = mob(helper, "pig", STAND);
+        climber.setNoGravity(true);
+        helper.onEachTick(() -> climber.setPos(climber.getX() + STEP, climber.getY() + STEP / 2, climber.getZ()));
+
+        helper.succeedWhen(() -> {
+            helper.assertTrue(climber.tickCount > 2, "The climber has not taken a step yet.");
+            speed(helper, climber, "speed", Math.hypot(2, 1));
+            speed(helper, climber, "horizontal_speed", 2);
+            speed(helper, climber, "vertical_speed", 1);
+        });
+    }
+
     @GameTest(structure = "fabric-gametest-api-v1:empty")
     public void anEntityInTheSittingOrSleepingPoseSitsOrSleepsBothWays(GameTestHelper helper) {
         Mob sitter = mob(helper, "pig", STAND);
@@ -54,6 +69,20 @@ public final class EntityFactGameTests {
         agree(helper, sitter, "is_sleeping", false);
         agree(helper, sleeper, "is_sleeping", true);
         agree(helper, sleeper, "is_sitting", false);
+        helper.succeed();
+    }
+
+    /** `q.is_laying` asks for a block lain on, which the sleeping pose alone does not give. */
+    @GameTest(structure = "fabric-gametest-api-v1:empty")
+    public void anEntityLyingInABedIsLayingAndOneOnlyInTheSleepingPoseIsNot(GameTestHelper helper) {
+        Mob bedded = mob(helper, "villager", STAND);
+        bedded.startSleeping(helper.absolutePos(STAND));
+        Mob posed = mob(helper, "villager", STAND.east(3));
+        posed.setPose(Pose.SLEEPING);
+
+        helper.assertTrue(query(bedded, "q.is_laying"), "A mob lying in its bed is not laying.");
+        helper.assertFalse(query(posed, "q.is_laying"), "A mob in the sleeping pose alone is laying.");
+        helper.assertTrue(query(posed, "q.is_laying_down"), "A mob in the sleeping pose is not laying down.");
         helper.succeed();
     }
 
@@ -138,6 +167,12 @@ public final class EntityFactGameTests {
         boolean byQuery = query(pig, "q.has_biome_tag('" + tag + "')");
         helper.assertTrue(byFilter == expected && byQuery == expected, "has_biome_tag " + tag + " in plains read "
             + byFilter + " as a filter and " + byQuery + " as a query, where Bedrock reads " + expected + ".");
+    }
+
+    private static void speed(GameTestHelper helper, Entity entity, String test, double expected) {
+        boolean above = filter(entity, Map.of("test", test, "operator", ">", "value", expected - 0.01));
+        boolean below = filter(entity, Map.of("test", test, "operator", "<", "value", expected + 0.01));
+        helper.assertTrue(above && below, test + " is not " + expected + " blocks a second.");
     }
 
     private static void agree(GameTestHelper helper, Entity entity, String fact, boolean expected) {

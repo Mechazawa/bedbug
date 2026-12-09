@@ -3052,8 +3052,14 @@ name, so these are decided here:
 - `is_moving` is a step of more than a thousandth of a block, in any direction, between the last
   two times the level had the entity remember where it stood (`Travelled.mcaddon$lastStep`). Inside
   a tick that is the tick before, and a teleported entity moves as a walking one does.
+- The filters `speed`, `horizontal_speed` and `vertical_speed` are that same last step, times twenty
+  ticks a second: its length, its length across the ground, and its height with its sign. Mojang
+  says only "in meters per second".
 - `is_sitting` is the sitting pose, a tamed animal's sitting flag, or a fox's or a panda's.
   `is_sleeping` is lying in a bed or the sleeping pose a nap or a pet's rest puts the entity in.
+- `q.is_laying` ("laying on a block", behind Bedrock's gametest experiment) is lying on the block
+  Java keeps as the sleeper's position (`LivingEntity.isSleeping`), which a client is sent too.
+  `q.is_laying_down` is the sleeping pose alone.
 - `has_target` is the mob's target on a server. Java sends a client none, so `AddonEntity` publishes
   `has_target` as it changes and as its groups settle, and a client reads that.
 - The world tags `overworld`, `nether` and `the_end` ask Java's `is_overworld`, `is_nether` and
