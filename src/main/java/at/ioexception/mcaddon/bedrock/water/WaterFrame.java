@@ -21,6 +21,13 @@ public record WaterFrame(float[] extinction, float[] albedo, float volumeExtinct
     public static final int BYTES = 5 * 4 * Float.BYTES;
 
     /**
+     * Bedrock's `water_extinction_distance_shift`, added to the distance the scene behind the water is
+     * dimmed over; its deferred lighting configuration sets 0 (`WATER_EXTINCTION_SHIFT` in
+     * `water_light.glsl`).
+     */
+    public static final float EXTINCTION_SHIFT = 0f;
+
+    /**
      * The sun or the moon the water is lit by.
      *
      * @param g the water's Henyey-Greenstein asymmetry
@@ -53,7 +60,8 @@ public record WaterFrame(float[] extinction, float[] albedo, float volumeExtinct
         float haze = 1 - (float) Math.exp(-volumeExtinction * travelled);
         float[] seen = new float[3];
         for (int channel = 0; channel < 3; channel++) {
-            float linear = Srgb.decode(colour[channel]) * (float) Math.exp(-extinction[channel] * travelled)
+            float linear = Srgb.decode(colour[channel])
+                * (float) Math.exp(-extinction[channel] * (travelled + EXTINCTION_SHIFT))
                 + albedo[channel] * source[channel] * haze;
             seen[channel] = Math.clamp(Srgb.encode(linear), 0f, 1f);
         }

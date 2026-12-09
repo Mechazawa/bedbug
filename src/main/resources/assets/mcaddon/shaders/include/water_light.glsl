@@ -11,6 +11,13 @@ const int WATER_LIGHT_TILES = 9;
 const float WATER_LIGHT_PI = 3.14159265;
 const int WATER_LIGHT_STEPS = 32;
 const int WATER_SUN_CELLS = 32;
+// Bedrock's water_extinction_distance_shift, which its deferred lighting configuration sets to 0.
+const float WATER_EXTINCTION_SHIFT = 0.0;
+
+// What lies `distance` blocks behind water of this extinction keeps of its light, per channel.
+vec3 waterTransmitted(vec3 extinction, float distance) {
+    return exp(-extinction * (distance + WATER_EXTINCTION_SHIFT));
+}
 
 vec4 waterLightCell(sampler2D light, ivec3 cell) {
     // GLSL leaves the integer remainder of a negative number undefined, so the cell wraps by the

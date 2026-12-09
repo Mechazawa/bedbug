@@ -91,7 +91,7 @@ vec3 throughWater(vec3 behind, vec3 offset, vec3 direction, float distance, Wate
     float travelled = min(distance, waterReach());
     vec3 place = mod(cameraPosition, float(WATER_LIGHT_SIDE)) + offset;
     vec3 towardLight = normalize(mat3(gbufferModelViewInverse) * shadowLightPosition);
-    return behind * exp(-water.extinction * travelled) + waterInScatter(waterLight, javaLightmap, place, offset,
+    return behind * waterTransmitted(water.extinction, travelled) + waterInScatter(waterLight, javaLightmap, place, offset,
         direction, travelled, water.albedo, water.volumeExtinction, waterPhaseG(), towardLight, directionalLight(),
         waterJitter(gl_FragCoord.xy), waterLightLevels(waterLight, place, vec2(1.0, 0.0)));
 }
@@ -203,7 +203,7 @@ void main() {
                 float behind = behindDepth < 1.0 ? length(behindPlayer) : reach;
                 WaterHere here;
                 waterAt(cameraPosition + player, here);
-                seen = throughWater(seen, player, direction, behind - distance, here);
+                seen = throughWater(seen, player, direction, min(behind, reach) - min(distance, reach), here);
                 float sunlit = partOn(PART_SUN_SHADOWS) ? airVisibility(player) : 1.0;
                 float skyLight = clamp((water.z * 16.0 - 0.5) / 15.0, 0.0, 1.0);
                 vec3 ambient;

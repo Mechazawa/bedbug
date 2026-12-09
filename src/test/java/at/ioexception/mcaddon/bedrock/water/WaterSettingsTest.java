@@ -43,7 +43,7 @@ class WaterSettingsTest {
         assertNamed(pack, "water biome_water_color_contribution", false);
         assertEquals("tp:lake", WaterSettings.wholeWorld(pack));
         WaterSettings.Waves waves = WaterSettings.Waves.DEFAULT;
-        assertEquals(new WaterSettings("tp:lake", 6, 1.4f, 0, 0.6f,
+        assertEquals(new WaterSettings("tp:lake", 6, 1.4f, 1, 0.6f,
             new WaterSettings.Waves(true, waves.depth(), 0.8f, waves.frequencyScaling(), waves.mix(), waves.octaves(),
                 waves.pull(), waves.shape(), waves.speed(), waves.speedScaling()),
             new WaterSettings.Caustics(true, 0.09f, 1, 1.5f, null)), WaterSettings.readAll(pack).get("tp:lake"));
