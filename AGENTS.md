@@ -225,8 +225,8 @@ it can fail on a name Mojang added after the copy in your `scratchpad/`.
 
 `suites` takes `checkstyle`, `unit`, `server`, `client` and `census`; `gradle-args` passes more,
 such as `-PclientShard=1/2`. The artifact holds `versions/*/build/reports`, the test results, the
-game test logs, both client shards' `output.log` and any `hang-*.txt` or crash report, also when the
-run failed. A second push to the same branch cancels the run before it. A run ends when the pod does:
+game test logs, both client shards' `output.log`, any `hang-*.txt`, crash report or JVM fatal error
+report (`hs_err_pid*.log`), also when the run failed. A second push to the same branch cancels the run before it. A run ends when the pod does:
 nothing is kept on the runner.
 
 What a run keeps between runs: `tools/ci/gradle-cache.sh` copies a snapshot of the Gradle home, the
@@ -456,7 +456,10 @@ These are the checks it runs, and what each one catches:
   own: it reads the command line off the task and starts one client per shard, each in
   `versions/<version>/build/run/clientGameTest-<k>/`, a copy of `run/clientGameTest/` made once the
   packs, `options.txt` and `config/c2me.toml` are in it, with its own `mcaddon.served` and its
-  output in `output.log` there. `-PclientShards=<n>` sets the count (2 by default, 1 for a single
+  output in `output.log` there. LWJGL unpacks its native libraries into `lwjgl/` there
+  (`org.lwjgl.system.SharedLibraryExtractPath`): in the one directory per user it uses otherwise, two
+  clients starting at once on a fresh machine rewrote a library the other was loading, and that client
+  died of SIGBUS within seconds. `-PclientShards=<n>` sets the count (2 by default, 1 for a single
   client) and `-PclientShard=<k>/<n>` runs the k-th of n alone, which is how half is run again.
   The build hands each client its classes by simple name in `mcaddon.clientTests`;
   `ClientGameTestRunnerMixin` filters Fabric's runner list by it through `TestShard`, which keeps

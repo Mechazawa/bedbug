@@ -349,12 +349,18 @@ fun clientCommand(run: JavaExec, properties: List<String>): List<String> {
     return waitForSlot + launch + properties + arguments
 }
 
-/** The line of a failed client's output that says why: a hang, or the first exception after `test` started. */
+/**
+ * The line of a failed client's output that says why: a hang, the signal that ended the JVM, or the
+ * exception the test framework reports, else the first exception after `test` started.
+ */
 fun clientFailure(output: File, test: String): String? {
     val lines = output.readLines()
+    val exception = Regex("^[\\w.$]+(Exception|Error)\\b")
+    val afterStart = lines.dropWhile { "Client game test started: $test" !in it }
     return lines.firstOrNull { "CLIENT GAME TEST HANG" in it }
-        ?: lines.dropWhile { "Client game test started: $test" !in it }
-            .firstOrNull { Regex("^[\\w.$]+(Exception|Error)\\b").containsMatchIn(it) }
+        ?: lines.firstOrNull { Regex("^#\\s+SIG[A-Z]+ \\(").containsMatchIn(it) }?.removePrefix("#")?.trim()
+        ?: afterStart.dropWhile { "Client gametests failed" !in it }.firstOrNull { exception.containsMatchIn(it) }
+        ?: afterStart.firstOrNull { exception.containsMatchIn(it) }
 }
 
 project.tasks.matching { it.name == "runClientGameTest" }.configureEach {
@@ -385,8 +391,11 @@ project.tasks.matching { it.name == "runClientGameTest" }.configureEach {
                 project.delete(directory)
                 baseDirectory.copyRecursively(directory)
                 val output = File(directory, "output.log")
+                // LWJGL unpacks its libraries into one directory per user unless told otherwise, and a
+                // client loading a library another is still writing there dies of SIGBUS.
                 val command = clientCommand(run, listOf("-Dmcaddon.served=${File(directory, "addons-served")}",
-                    "-Dmcaddon.clientTests=${share.joinToString(",")}"))
+                    "-Dmcaddon.clientTests=${share.joinToString(",")}",
+                    "-Dorg.lwjgl.system.SharedLibraryExtractPath=${File(directory, "lwjgl")}"))
                 logger.lifecycle("Client game test shard $label: ${share.size} classes, output in $output")
                 Client(label, output, ProcessBuilder(command).directory(directory)
                     .redirectErrorStream(true).redirectOutput(output).start())
