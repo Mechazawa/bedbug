@@ -167,9 +167,9 @@ packs in `bedrock-samples`, the script API type definitions and Microsoft Learn.
 publishes nothing, such as the numbers Vibrant Visuals draws with, the behaviour comes from a
 clean room:
 
-1. One person studies a legally owned Bedrock client and writes down how a feature behaves: its
-   formulas, constants, units and order of steps, in their own words.
-2. Another person, who never sees the client's code, shaders or files, builds Bedbug from that
+1. One AI agent studies a legally owned Bedrock client and writes down how a feature behaves: its
+   formulas, constants, units and order of steps, in its own words.
+2. Another AI agent, which never sees the client's code, shaders or files, builds Bedbug from that
    written description alone.
 
 No code, shader source or file from Bedrock is in this repository, and nothing in Bedbug bypasses
