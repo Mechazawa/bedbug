@@ -260,7 +260,7 @@ public final class AddonItems {
         }
         declared.addAll(registerSpawnEggs(set, types));
 
-        if (!declared.isEmpty()) McAddon.LOGGER.info("Registered {} items from add-ons.", declared.size());
+        if (!declared.isEmpty()) McAddon.LOGGER.debug("Registered {} items from add-ons.", declared.size());
         return declared;
     }
 

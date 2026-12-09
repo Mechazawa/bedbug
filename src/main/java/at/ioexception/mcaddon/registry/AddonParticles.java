@@ -49,7 +49,7 @@ public final class AddonParticles {
             });
         }
         if (!described.isEmpty()) {
-            McAddon.LOGGER.info("Registered {} particle effects from add-ons.", described.size());
+            McAddon.LOGGER.debug("Registered {} particle effects from add-ons.", described.size());
         }
     }
 

@@ -90,7 +90,7 @@ public final class AddonWorldgen {
         }
 
         if (biomes > 0 || rules > 0) {
-            McAddon.LOGGER.info("Added {} biomes and {} feature rules from add-ons.", biomes, rules);
+            McAddon.LOGGER.debug("Added {} biomes and {} feature rules from add-ons.", biomes, rules);
         }
     }
 

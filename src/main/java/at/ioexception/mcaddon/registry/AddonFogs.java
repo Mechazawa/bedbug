@@ -55,7 +55,7 @@ public final class AddonFogs {
             }));
         }
         if (!DEFINITIONS.isEmpty()) {
-            McAddon.LOGGER.info("Read {} fog settings from add-ons.", DEFINITIONS.size());
+            McAddon.LOGGER.debug("Read {} fog settings from add-ons.", DEFINITIONS.size());
         }
     }
 

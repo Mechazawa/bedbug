@@ -90,7 +90,7 @@ public final class Dialogues {
             });
         }
         if (!SCENES.isEmpty()) {
-            McAddon.LOGGER.info("Read {} NPC dialogue scenes.", SCENES.size());
+            McAddon.LOGGER.debug("Read {} NPC dialogue scenes.", SCENES.size());
         }
     }
 

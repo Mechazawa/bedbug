@@ -145,7 +145,7 @@ public final class AddonBlocks {
             .map(one -> one.pack().gaps().during(() -> register(one)))
             .filter(java.util.Objects::nonNull)
             .toList();
-        if (!declared.isEmpty()) McAddon.LOGGER.info("Registered {} blocks from add-ons.", declared.size());
+        if (!declared.isEmpty()) McAddon.LOGGER.debug("Registered {} blocks from add-ons.", declared.size());
         return declared;
     }
 

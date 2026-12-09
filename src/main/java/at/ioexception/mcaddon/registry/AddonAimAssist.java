@@ -55,7 +55,7 @@ public final class AddonAimAssist {
             }
         }
         if (PRESETS.size() > 1 || CATEGORIES.size() > 1) {
-            McAddon.LOGGER.info("Read {} aim assist presets and {} categories from add-ons.", PRESETS.size() - 1,
+            McAddon.LOGGER.debug("Read {} aim assist presets and {} categories from add-ons.", PRESETS.size() - 1,
                 CATEGORIES.size() - 1);
         }
     }

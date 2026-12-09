@@ -231,11 +231,10 @@ DIMENSION_REACHED = "MCADDON-DIMENSION"
 
 # Counts the mod reports, pulled back out of the log so they can be checked against the source pack.
 REPORTED = (
-    ("textures", r"Converted .*?: (\d+) textures"),
-    ("sound events", r"Converted .*?: \d+ textures, (\d+) sound events"),
-    ("entity types", r"Registered (\d+) entity types from add-ons"),
-    ("items", r"Registered (\d+) items from add-ons"),
-    ("blocks", r"Registered (\d+) blocks from add-ons"),
+    ("entity types", r"Registered from add-ons: (\d+) entity types"),
+    ("items", r"Registered from add-ons: \d+ entity types, (\d+) items"),
+    ("blocks", r"Registered from add-ons: \d+ entity types, \d+ items, (\d+) blocks"),
+    ("sound events", r"Registered from add-ons: .*?, (\d+) sound events"),
     ("script commands", r"Registered (\d+) commands a pack's script declared"),
 )
 

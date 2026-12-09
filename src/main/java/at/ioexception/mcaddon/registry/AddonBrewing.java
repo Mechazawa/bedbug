@@ -53,7 +53,7 @@ public final class AddonBrewing {
         int installed = ActiveAddons.installed().packs().withRole(PackRole.BEHAVIOUR).stream()
             .mapToInt(pack -> brewingOf(pack).size())
             .sum();
-        if (installed > 0) McAddon.LOGGER.info("Registered {} brewing recipes from add-ons.", installed);
+        if (installed > 0) McAddon.LOGGER.debug("Registered {} brewing recipes from add-ons.", installed);
         //? if >=1.21 && <26.3 {
         // The game builds its brewing once per server and once per client, so the recipes are
         // added as it does, from the add-ons active at that moment: a client builds its own as it

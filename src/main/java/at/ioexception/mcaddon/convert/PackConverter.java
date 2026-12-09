@@ -213,7 +213,7 @@ public final class PackConverter {
 
             if (fresh) {
                 Files.writeString(root.resolve(MARKER), stamp);
-                McAddon.LOGGER.info("Converted {}: {} textures, {} sound events.",
+                McAddon.LOGGER.debug("Converted {}: {} textures, {} sound events.",
                     pack.displayName(), textures.written(), sounds.size());
             }
         } catch (IOException error) {
@@ -529,7 +529,7 @@ public final class PackConverter {
                     Files.createDirectories(target.getParent());
                     Files.writeString(target, file.getValue().toString(), StandardCharsets.UTF_8);
                 }
-                if (repaired > 0) McAddon.LOGGER.info("Rewrote the page headers of {} Ogg files.", repaired);
+                if (repaired > 0) McAddon.LOGGER.debug("Rewrote the page headers of {} Ogg files.", repaired);
                 if (missing > 0) {
                     McAddon.LOGGER.warn("{} names {} sound files it does not ship; those play silent.",
                         pack.displayName(), missing);
