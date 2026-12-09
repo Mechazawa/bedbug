@@ -21,7 +21,7 @@ out vec2 uv;
 out vec4 tint;
 
 #ifdef IRIS_FEATURE_CUSTOM_IMAGES
-layout(rgba8) uniform writeonly image3D voxels;
+layout(r32ui) uniform uimage3D voxels;
 layout(r32ui) uniform uimage3D lightCells;
 layout(r32ui) uniform uimage3D lightSeen;
 
@@ -66,7 +66,7 @@ void main() {
             if (voxel) {
                 vec3 colour = textureLod(gtexture, mc_midTexCoord, 4.0).rgb * gl_Color.rgb;
                 float sky = clamp(((gl_TextureMatrix[1] * gl_MultiTexCoord1).y * 16.0 - 0.5) / 15.0, 0.0, 1.0);
-                imageStore(voxels, block, vec4(colour, 0.5 + 0.5 * sky));
+                imageAtomicMax(voxels, block, packVoxel(vec4(colour, 0.5 + 0.5 * sky)));
             }
             // Every vertex of the block gets here; the first to mark it files its light.
             if (emission > 0 && imageAtomicExchange(lightSeen, block, 1u) == 0u) fileLight(block, emission);

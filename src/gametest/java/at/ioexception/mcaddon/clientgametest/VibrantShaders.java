@@ -14,6 +14,7 @@ import java.io.UncheckedIOException;
 import java.util.Optional;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
+import java.util.concurrent.atomic.AtomicReference;
 
 /** Bedbug Vibrant chosen in Iris for the length of a test, and Iris's own choice put back after. */
 final class VibrantShaders implements AutoCloseable {
@@ -62,6 +63,24 @@ final class VibrantShaders implements AutoCloseable {
         }));
         context.waitFor(client -> read.get());
         return pixel.get();
+    }
+
+    /** Every pixel of the frame drawn now, read out of the main target as ARGB, row by row. */
+    int[] frame() {
+        AtomicReference<int[]> pixels = new AtomicReference<>();
+        context.runOnClient(client -> Screenshot.takeScreenshot(Platform.mainRenderTarget(client), image -> {
+            try (image) {
+                int[] read = new int[image.getWidth() * image.getHeight()];
+                for (int y = 0; y < image.getHeight(); y++) {
+                    for (int x = 0; x < image.getWidth(); x++) {
+                        read[y * image.getWidth() + x] = image.getPixel(x, y);
+                    }
+                }
+                pixels.set(read);
+            }
+        }));
+        context.waitFor(client -> pixels.get() != null);
+        return pixels.get();
     }
 
     static double luminance(int pixel) {
