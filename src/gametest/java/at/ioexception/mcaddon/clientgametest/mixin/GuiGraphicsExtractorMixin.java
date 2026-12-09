@@ -19,7 +19,7 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
  * Writes down every sprite the heads-up display asks to draw at its own size, which is the call the
  * crosshair, the hotbar, each heart, each piece of food and the experience bar are drawn with, and
  * tinted, which is the call a locator bar dot is drawn with. Also every image drawn from a texture of
- * its own with its size, every rectangle filled across the whole screen, every line of text and every
+ * its own with its size, every item icon, every rectangle filled across the whole screen, every line of text and every
  * mob drawn into the display.
  */
 @Mixin(GuiGraphicsExtractor.class)
@@ -79,6 +79,17 @@ public abstract class GuiGraphicsExtractorMixin {
         int width, int height, int textureWidth, int textureHeight, int colour, CallbackInfo info) {
     //?}
         Drawn.recordImage(texture, width, height);
+    }
+
+    @Inject(method = "blit(Lnet/minecraft/resources/Identifier;IIIIFFFF)V", at = @At("HEAD"))
+    private void mcaddon$recordStretchedImage(Identifier texture, int left, int top, int right, int bottom,
+        float u0, float u1, float v0, float v1, CallbackInfo info) {
+        Drawn.recordImage(texture, right - left, bottom - top);
+    }
+
+    @Inject(method = "item(Lnet/minecraft/world/item/ItemStack;II)V", at = @At("HEAD"))
+    private void mcaddon$recordItem(net.minecraft.world.item.ItemStack stack, int x, int y, CallbackInfo info) {
+        Drawn.record(Drawn.item(net.minecraft.core.registries.BuiltInRegistries.ITEM.getKey(stack.getItem())));
     }
 
     @Inject(method = "fill(IIIII)V", at = @At("HEAD"))

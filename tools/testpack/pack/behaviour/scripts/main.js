@@ -198,6 +198,19 @@ function openTiles(player, message) {
     tiles.show(player).then(response => { if (player.isValid) player.addTag("tp:tiles_" + response.selection); });
 }
 
+// An action form whose buttons name an icon each way a pack writes one: an image the resource pack
+// ships, a vanilla Bedrock item texture, a vanilla block texture and a web address. The last button
+// names none. `/scriptevent tp:icons` opens it; the tag names the button that answered.
+function openIcons(player) {
+    new ActionFormData().title("Icons").body("Pick a picture")
+        .button("Berry", "textures/items/berry")
+        .button("Apple", "textures/items/apple")
+        .button("Sponge", "textures/blocks/sponge")
+        .button("Far away", "https://example.com/icon.png")
+        .button("Plain")
+        .show(player).then(response => { if (player.isValid) player.addTag("tp:icons_" + response.selection); });
+}
+
 // Forms whose controls carry hover text, written in each generation: a 1.x ModalFormData with a
 // tooltip on every input, a two-button MessageFormData with one on each button, and a 2.x CustomForm
 // with a description on its inputs, a tooltip on a button and a description on each dropdown item.
@@ -456,6 +469,7 @@ system.afterEvents.scriptEventReceive.subscribe(event => {
         case "tp:ledger": openLedger(player); break;
         case "tp:tiles": openTiles(player, event.message); break;
         case "tp:hints": openHints(player, event.message); break;
+        case "tp:icons": openIcons(player); break;
         case "tp:commands": runBedrockCommands(player); break;
         // A pack handing out one of its own items unless the player already carries it.
         case "tp:stock_up":

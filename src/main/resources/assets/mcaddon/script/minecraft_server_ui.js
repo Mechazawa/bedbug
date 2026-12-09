@@ -300,12 +300,17 @@ class FormBuilder {
     /**
      * Both generations of a button, told apart by the second argument: a function there is the 2.x
      * handler the press calls with the form left open, anything else is the 1.x path to the icon
-     * beside the label, whose press answers the form.
+     * beside the label, whose press answers the form. The screen draws an icon an active add-on ships
+     * or one named after the game's own item or block; a web address it cannot fetch.
      */
     button(label, onClick, options) {
         const click = typeof onClick === "function" ? onClick : undefined;
         const icon = click === undefined ? text(onClick) : "";
-        if (icon !== "") unsupported(this.constructor.name + ".button icon");
+        if (/^https?:\/\//i.test(icon)) {
+            unsupported(this.constructor.name + ".button icon (a web address)");
+        } else if (icon !== "" && !bridge.formIconShown(icon)) {
+            unsupported(this.constructor.name + ".button icon (naming an image no add-on ships)");
+        }
         return this.#add("button", () => ({ text: text(label), icon }),
             { options, click });
     }
