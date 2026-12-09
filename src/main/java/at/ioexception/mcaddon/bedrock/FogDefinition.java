@@ -38,10 +38,7 @@ public record FogDefinition(Location air, Location water) {
     private static final List<String> CLIENT_DRAWN =
         List.of("lava", "lava_resistance", "powder_snow", "weather");
 
-    /**
-     * The volumetric media the client draws; the others are named once per medium a fog states. The
-     * water pass scatters evenly, so a water medium's `henyey_greenstein_g` is named.
-     */
+    /** The volumetric media the client draws; the others are named once per medium a fog states. */
     private static final Set<String> VOLUMETRIC_DRAWN = Set.of("air", "water");
 
     /**
@@ -101,10 +98,6 @@ public record FogDefinition(Location air, Location water) {
             .map(volumetric::getAsJsonObject).filter(java.util.Objects::nonNull)
             .flatMap(part -> part.keySet().stream()).distinct().filter(medium -> !VOLUMETRIC_DRAWN.contains(medium))
             .forEach(medium -> GapReport.current().unsupported("fog volumetric " + medium));
-        JsonObject phase = volumetric.getAsJsonObject("henyey_greenstein_g");
-        if (phase != null && phase.has("water")) {
-            GapReport.current().unsupported("fog volumetric henyey_greenstein_g water");
-        }
         //?} else {
         /*GapReport.current().unsupported("fog volumetric");
         *///?}

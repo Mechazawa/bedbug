@@ -61,7 +61,7 @@ vec3 waterExtinction() {
     return stateVec3(14);
 }
 
-vec3 waterScattered() {
+vec3 waterAlbedo() {
     return stateVec3(17);
 }
 
@@ -73,8 +73,8 @@ float waterReach() {
     return state(21);
 }
 
-// The brightness of the light water scatters, the camera's, from 0 to 1.
-float waterLight() {
+// The water's Henyey-Greenstein asymmetry.
+float waterPhaseG() {
     return state(41);
 }
 

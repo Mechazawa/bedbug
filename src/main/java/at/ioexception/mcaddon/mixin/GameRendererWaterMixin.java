@@ -10,6 +10,7 @@ import com.llamalad7.mixinextras.sugar.Local;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.GameRenderer;
 import net.minecraft.client.renderer.fog.FogData;
+import net.minecraft.client.renderer.state.level.CameraRenderState;
 import org.joml.Matrix4f;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
@@ -64,7 +65,9 @@ public abstract class GameRendererWaterMixin {
     /*@Inject(method = "renderLevel", at = @At(value = "INVOKE", shift = At.Shift.AFTER,
         target = "Lnet/minecraft/client/renderer/LevelRenderer;renderLevel"))
     *///?}
-    private void mcaddon$seeThroughWater(CallbackInfo info, @Local Matrix4f projection) {
-        WaterPass.draw(Platform.mainRenderTarget(Minecraft.getInstance()), projection, WaterMedia.current());
+    private void mcaddon$seeThroughWater(CallbackInfo info, @Local Matrix4f projection,
+        @Local CameraRenderState camera) {
+        WaterPass.draw(Platform.mainRenderTarget(Minecraft.getInstance()), projection, camera.viewRotationMatrix,
+            camera.pos, WaterMedia.current());
     }
 }

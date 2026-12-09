@@ -62,7 +62,7 @@ import java.nio.ByteBuffer;
 public final class WaterSurfacePass {
     private static final String LABEL = "mcaddon water surface";
     /** Two matrices and the rows of four after them, in the std140 layout `water_surface.glsl` declares. */
-    private static final int BYTES = 2 * 16 * Float.BYTES + 9 * 4 * Float.BYTES;
+    private static final int BYTES = 2 * 16 * Float.BYTES + 11 * 4 * Float.BYTES;
 
     private static final Matrix4f PROJECTION = new Matrix4f();
     private static RenderPipeline pipeline;
@@ -80,14 +80,17 @@ public final class WaterSurfacePass {
         //? if >=26.3 {
         /*pipeline = Platform.screenPipeline(McAddon.id("pipeline/water_surface"),
             McAddon.id("post/water_surface_spirv"), "WaterSurface", "InSampler", "DepthSampler",
-            "SurfaceDepthSampler", "TopsSampler", "BiomesSampler", "WaterSampler");
+            "SurfaceDepthSampler", "TopsSampler", "BiomesSampler", "WaterSampler", "LightSampler",
+            "LightmapSampler");
         *///?} else {
         pipeline = net.minecraft.client.renderer.RenderPipelines.register(Platform.screenPipeline(
             McAddon.id("pipeline/water_surface"), McAddon.id("post/water_surface"), "WaterSurface", "InSampler",
-            "DepthSampler", "SurfaceDepthSampler", "TopsSampler", "BiomesSampler", "WaterSampler"));
+            "DepthSampler", "SurfaceDepthSampler", "TopsSampler", "BiomesSampler", "WaterSampler", "LightSampler",
+            "LightmapSampler"));
         clearing = net.minecraft.client.renderer.RenderPipelines.register(Platform.screenPipeline(
             McAddon.id("pipeline/water_surface_clear"), McAddon.id("post/water_surface_clear"), "WaterSurface",
-            "InSampler", "DepthSampler", "SurfaceDepthSampler", "TopsSampler", "BiomesSampler", "WaterSampler"));
+            "InSampler", "DepthSampler", "SurfaceDepthSampler", "TopsSampler", "BiomesSampler", "WaterSampler",
+            "LightSampler", "LightmapSampler"));
         //?}
     }
 
@@ -151,7 +154,8 @@ public final class WaterSurfacePass {
             ByteBuffer buffer = stack.malloc(BYTES);
             new Matrix4f(PROJECTION).invert().get(buffer);
             buffer.position(16 * Float.BYTES);
-            buffer.putFloat(water.light()).putFloat(water.reach()).putFloat(WaterBiomes.cellsAcross()).putFloat(0);
+            buffer.putFloat(water.light().g()).putFloat(water.reach()).putFloat(WaterBiomes.cellsAcross())
+                .putFloat(0);
             buffer.putFloat(Platform.depthZeroToOne() ? 1 : 0).putFloat(0).putFloat(0).putFloat(0);
             new Matrix4f(camera.viewRotationMatrix).invert().get(buffer.position(), buffer);
             buffer.position(buffer.position() + 16 * Float.BYTES);
@@ -165,6 +169,10 @@ public final class WaterSurfacePass {
             buffer.putFloat(fog.color.x).putFloat(fog.color.y).putFloat(fog.color.z).putFloat(fog.color.w);
             buffer.putFloat(fog.environmentalStart).putFloat(fog.environmentalEnd).putFloat(fog.renderDistanceStart)
                 .putFloat(fog.renderDistanceEnd);
+            float[] radiance = water.light().radiance();
+            buffer.putFloat(radiance[0]).putFloat(radiance[1]).putFloat(radiance[2]).putFloat(0);
+            buffer.putFloat(WaterLight.place(camera.pos.x)).putFloat(WaterLight.place(camera.pos.y))
+                .putFloat(WaterLight.place(camera.pos.z)).putFloat(0);
             encoder.writeToBuffer(uniforms.slice(), buffer.flip());
         }
         encoder.copyTextureToTexture(colour, copy, 0, 0, 0, 0, 0, screenWidth, screenHeight);
@@ -191,6 +199,9 @@ public final class WaterSurfacePass {
             pass.setUniform("TopsSampler", tops, nearest);
             pass.setUniform("BiomesSampler", made(WaterBiomes.MAP), nearest);
             pass.setUniform("WaterSampler", made(WaterBiomes.TABLE), nearest);
+            pass.setUniform("LightSampler", WaterLight.view(), nearest);
+            pass.setUniform("LightmapSampler", Minecraft.getInstance().gameRenderer.levelLightmap(),
+                RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR));
             *///?} else {
             pass.bindTexture("InSampler", copyView, nearest);
             pass.bindTexture("DepthSampler", main.getDepthTextureView(), nearest);
@@ -198,6 +209,9 @@ public final class WaterSurfacePass {
             pass.bindTexture("TopsSampler", tops, nearest);
             pass.bindTexture("BiomesSampler", made(WaterBiomes.MAP), nearest);
             pass.bindTexture("WaterSampler", made(WaterBiomes.TABLE), nearest);
+            pass.bindTexture("LightSampler", WaterLight.view(), nearest);
+            pass.bindTexture("LightmapSampler", Minecraft.getInstance().gameRenderer.levelLightmap(),
+                RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR));
             //?}
             Platform.drawScreenTriangle(pass);
         }

@@ -40,6 +40,7 @@ uniform float frameTimeCounter;
 uniform int isEyeInWater;
 uniform vec3 cameraPosition;
 uniform vec3 shadowLightPosition;
+uniform sampler2D waterLight;
 
 #include "/lib/state.glsl"
 #include "/lib/screen.glsl"
@@ -49,6 +50,11 @@ uniform vec3 shadowLightPosition;
 #include "/lib/sky_reflection.glsl"
 #include "/lib/water_biomes.glsl"
 #include "/lib/water.glsl"
+// The sun reaches the water where the shadow map sees it, and with Sun Shadows off where
+// waterSunTrace finds it; nowhere a block of no sky light.
+#define WATER_SUN_VISIBILITY(place, eyeOffset) (waterSkyGate(waterLightSampler, place) \
+    * (partOn(PART_SUN_SHADOWS) ? airVisibility(eyeOffset) : waterSunTrace(waterLightSampler, place, waterToward)))
+#include "/lib/water_light.glsl"
 #include "/lib/reflections.glsl"
 #include "/lib/voxels.glsl"
 #include "/lib/light_cells.glsl"
@@ -87,6 +93,39 @@ float stepOffset(vec2 pixel) {
     const float order[16] = float[](0.0, 8.0, 2.0, 10.0, 12.0, 4.0, 14.0, 6.0, 3.0, 11.0, 1.0, 9.0, 15.0, 7.0,
         13.0, 5.0);
     return (order[cell.y * 4 + cell.x] + 0.5) / 16.0;
+}
+
+// The water the camera is in, from the eye along the unit world `direction` for `distance` blocks, as
+// WaterPass draws it: what lies beyond dimmed per channel and the light the water scatters on the way.
+// Linear light.
+vec3 throughWater(vec3 behind, vec3 direction, float distance) {
+    float travelled = min(distance, waterReach());
+    vec3 place = mod(cameraPosition, float(WATER_LIGHT_SIDE));
+    vec3 towardLight = normalize(mat3(gbufferModelViewInverse) * shadowLightPosition);
+    return behind * exp(-waterExtinction() * travelled) + waterInScatter(waterLight, javaLightmap, place, vec3(0.0),
+        direction, travelled, waterAlbedo(), waterVolumeExtinction(), waterPhaseG(), towardLight, directionalLight(),
+        waterJitter(gl_FragCoord.xy), waterLightLevels(waterLight, place, vec2(1.0, 0.0)));
+}
+
+// The same through the water of one place, from a surface `offset` from the eye on.
+vec3 throughWater(vec3 behind, vec3 offset, float distance, WaterHere water) {
+    float travelled = min(distance, waterReach());
+    vec3 place = mod(cameraPosition, float(WATER_LIGHT_SIDE)) + offset;
+    vec3 towardLight = normalize(mat3(gbufferModelViewInverse) * shadowLightPosition);
+    return behind * exp(-water.extinction * travelled) + waterInScatter(waterLight, javaLightmap, place, offset,
+        normalize(offset), travelled, water.albedo, water.volumeExtinction, waterPhaseG(), towardLight,
+        directionalLight(), waterJitter(gl_FragCoord.xy), waterLightLevels(waterLight, place, vec2(1.0, 0.0)));
+}
+
+// The light the water around the camera scatters toward the eye along `direction` once it fills the
+// whole view.
+vec3 waterGlow(vec3 direction) {
+    vec3 place = mod(cameraPosition, float(WATER_LIGHT_SIDE));
+    vec3 towardLight = normalize(mat3(gbufferModelViewInverse) * shadowLightPosition);
+    float sunlit = waterSkyGate(waterLight, place)
+        * (partOn(PART_SUN_SHADOWS) ? airVisibility(vec3(0.0)) : waterSunTrace(waterLight, place, towardLight));
+    return waterAlbedo() * (directionalLight() * waterPhase(waterPhaseG(), dot(direction, towardLight)) * sunlit
+        + waterAmbient(javaLightmap, waterLightLevels(waterLight, place, vec2(1.0, 0.0))));
 }
 
 // Bedrock's indirect specular of a surface: the sky probe by skyReflectionWeight, at least the
@@ -180,12 +219,12 @@ void main() {
             float facing = max(dot(normal, -direction), 0.0);
             if (underwater) {
                 float through = waterTransmittance(facing, true);
-                seen = seen * through + waterScattered() * (1.0 - through);
+                seen = seen * through + waterGlow(direction) * (1.0 - through);
             } else {
                 float behind = behindDepth < 1.0 ? length(behindPlayer) : reach;
                 WaterHere here;
                 waterAt(cameraPosition + player, here);
-                seen = throughWater(seen, behind - distance, here);
+                seen = throughWater(seen, player, behind - distance, here);
                 float sunlit = partOn(PART_SUN_SHADOWS) ? airVisibility(player) : 1.0;
                 float skyLight = clamp((water.z * 16.0 - 0.5) / 15.0, 0.0, 1.0);
                 vec3 ambient;
@@ -199,7 +238,7 @@ void main() {
                     + directionalLight() * waterSunSpecular(normal, -direction, towardLight) * sunlit + ambient;
             }
         }
-        if (underwater && cameraWater) seen = throughWater(seen, distance);
+        if (underwater && cameraWater) seen = throughWater(seen, direction, distance);
         colour.rgb = linearToSrgb(seen);
     }
 

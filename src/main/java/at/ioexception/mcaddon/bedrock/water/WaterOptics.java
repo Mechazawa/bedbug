@@ -65,15 +65,10 @@ public record WaterOptics(float[] extinction, float[] albedo, float volumeExtinc
     /**
      * The numbers one frame is drawn with.
      *
-     * @param light the brightness of the light the water scatters, from nothing to full
      * @param reach the farthest distance travelled in water, which is what the sky is
      */
-    public WaterFrame lit(float light, float reach) {
-        float[] scattered = new float[3];
-        for (int channel = 0; channel < 3; channel++) {
-            scattered[channel] = light * albedo[channel];
-        }
-        return new WaterFrame(extinction.clone(), scattered, volumeExtinction, reach);
+    public WaterFrame lit(WaterFrame.Light light, float reach) {
+        return new WaterFrame(extinction.clone(), albedo.clone(), volumeExtinction, reach, light);
     }
 
     /** The water of one cell four blocks a side, by its quarter chunk position across, or null for none. */

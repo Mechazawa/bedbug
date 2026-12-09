@@ -46,7 +46,8 @@ public final class VibrantPack {
     public static final int SLOTS = 64;
 
     private static final boolean IRIS = FabricLoader.getInstance().isModLoaded("iris");
-    private static final List<String> SHARED = List.of("surface.glsl", "sky_reflection.glsl", "water_biomes.glsl");
+    private static final List<String> SHARED = List.of("surface.glsl", "sky_reflection.glsl", "water_biomes.glsl",
+        "water_light.glsl");
 
     private static Path causticsShown;
     private static int causticsFrames;
@@ -98,10 +99,10 @@ public final class VibrantPack {
      * The slots as `state.glsl` reads them: the options, the volumetric air the camera is in (its
      * density ramp, albedo, phase and extinction, nothing where there is none), the directional light
      * at π times Java's sky light and the air's ambient light, as `VolumetricFogPass` lights it but in
-     * linear light, which the pack integrates the air in, the
-     * water around the camera as `WaterPass` draws it, with its waves, the caustics, and the light
-     * water scatters and the width of `WaterBiomes`' map, by which the pack takes the water of the
-     * place a surface lies, and the active packs' shadow style.
+     * linear light, which the pack integrates the air in, the water around the camera as `WaterPass`
+     * draws it, with its waves, the caustics, the water's asymmetry and the width of `WaterBiomes`' map,
+     * by which the pack takes the water of the place a surface lies, and the active packs' shadow style.
+     * `WaterLight` holds the light the water is lit by.
      */
     private static FloatBuffer state(Minecraft client) {
         FloatBuffer slots = FloatBuffer.allocate(SLOTS);
@@ -142,7 +143,7 @@ public final class VibrantPack {
             WaterFrame frame = water.frame();
             WaterSettings.Waves waves = water.waves();
             slots.put(13, new float[] {1, frame.extinction()[0], frame.extinction()[1], frame.extinction()[2],
-                frame.scattered()[0], frame.scattered()[1], frame.scattered()[2], frame.volumeExtinction(), reach,
+                frame.albedo()[0], frame.albedo()[1], frame.albedo()[2], frame.volumeExtinction(), reach,
                 waves.enabled() ? 1 : 0, waves.depth(), waves.frequency(), waves.frequencyScaling(), waves.mix(),
                 waves.octaves(), waves.pull(), waves.shape(), waves.speed(), waves.speedScaling()});
         }
@@ -150,7 +151,8 @@ public final class VibrantPack {
             BlockPos block = camera.blockPosition();
             WaterBiomes.around(client.level, block.getX() >> 4, block.getZ() >> 4,
                 client.options.getEffectiveRenderDistance());
-            slots.put(41, new float[] {WaterMedia.light(client.level, camera, 1), WaterBiomes.cellsAcross()});
+            WaterLight.around(client.level, block);
+            slots.put(41, new float[] {WaterMedia.light(client.level, camera, 1).g(), WaterBiomes.cellsAcross()});
         }
         WaterMedia.Caustics caustics = WaterMedia.caustics();
         showCaustics(caustics.image());

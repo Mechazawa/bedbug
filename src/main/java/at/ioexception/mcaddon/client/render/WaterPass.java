@@ -28,6 +28,8 @@ import com.mojang.blaze3d.textures.GpuTextureView;
 *///?}
 import at.ioexception.mcaddon.platform.Platform;
 import com.mojang.blaze3d.systems.RenderSystem;
+import net.minecraft.client.Minecraft;
+import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
 import org.joml.Matrix4fc;
 import org.lwjgl.system.MemoryStack;
@@ -50,7 +52,8 @@ import java.nio.ByteBuffer;
  */
 public final class WaterPass {
     private static final String LABEL = "mcaddon water medium";
-    private static final int BYTES = 16 * Float.BYTES + WaterFrame.BYTES;
+    /** Two matrices, the frame's rows and the camera's place, in the std140 layout `water_medium.glsl` declares. */
+    private static final int BYTES = 2 * 16 * Float.BYTES + WaterFrame.BYTES + 4 * Float.BYTES;
 
     private static RenderPipeline pipeline;
     private static GpuBuffer uniforms;
@@ -64,16 +67,22 @@ public final class WaterPass {
     public static void register() {
         //? if >=26.3 {
         /*pipeline = Platform.screenPipeline(McAddon.id("pipeline/water_medium"),
-            McAddon.id("post/water_medium_spirv"), "WaterMedium", "InSampler", "DepthSampler");
+            McAddon.id("post/water_medium_spirv"), "WaterMedium", "InSampler", "DepthSampler", "LightSampler",
+            "LightmapSampler");
         *///?} else {
         pipeline = net.minecraft.client.renderer.RenderPipelines.register(Platform.screenPipeline(
             McAddon.id("pipeline/water_medium"), McAddon.id("post/water_medium"), "WaterMedium", "InSampler",
-            "DepthSampler"));
+            "DepthSampler", "LightSampler", "LightmapSampler"));
         //?}
     }
 
-    /** @param projection the projection the level was drawn with */
-    public static void draw(RenderTarget target, Matrix4fc projection, WaterFrame frame) {
+    /**
+     * @param projection the projection the level was drawn with
+     * @param viewRotation the turn of the view the level was drawn with
+     * @param camera the camera's position in the world
+     */
+    public static void draw(RenderTarget target, Matrix4fc projection, Matrix4fc viewRotation, Vec3 camera,
+        WaterFrame frame) {
         if (frame == null) return;
 
         GpuDevice device = RenderSystem.getDevice();
@@ -97,8 +106,11 @@ public final class WaterPass {
         try (MemoryStack stack = MemoryStack.stackPush()) {
             ByteBuffer buffer = stack.malloc(BYTES);
             new Matrix4f(projection).invert().get(buffer);
-            buffer.position(16 * Float.BYTES);
-            frame.write(buffer, depthZeroToOne(device)).flip();
+            new Matrix4f(viewRotation).invert().get(16 * Float.BYTES, buffer);
+            buffer.position(2 * 16 * Float.BYTES);
+            frame.write(buffer, depthZeroToOne(device));
+            buffer.putFloat(WaterLight.place(camera.x)).putFloat(WaterLight.place(camera.y))
+                .putFloat(WaterLight.place(camera.z)).putFloat(0).flip();
             encoder.writeToBuffer(uniforms.slice(), buffer);
         }
         encoder.copyTextureToTexture(colour, copy, 0, 0, 0, 0, 0, width, height);
@@ -115,10 +127,18 @@ public final class WaterPass {
             /*pass.setUniform("InSampler", copyView, RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST));
             pass.setUniform("DepthSampler", target.getDepthTextureView(),
                 RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST));
+            pass.setUniform("LightSampler", WaterLight.view(),
+                RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST));
+            pass.setUniform("LightmapSampler", Minecraft.getInstance().gameRenderer.levelLightmap(),
+                RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR));
             *///?} else {
             pass.bindTexture("InSampler", copyView, RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST));
             pass.bindTexture("DepthSampler", target.getDepthTextureView(),
                 RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST));
+            pass.bindTexture("LightSampler", WaterLight.view(),
+                RenderSystem.getSamplerCache().getClampToEdge(FilterMode.NEAREST));
+            pass.bindTexture("LightmapSampler", Minecraft.getInstance().gameRenderer.levelLightmap(),
+                RenderSystem.getSamplerCache().getClampToEdge(FilterMode.LINEAR));
             //?}
             Platform.drawScreenTriangle(pass);
         }
