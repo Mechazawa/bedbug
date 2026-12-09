@@ -25,8 +25,12 @@ import org.joml.Vector3f;
  * side faces, seen at a grazing angle, reflect no sky, and are no brighter than the wall around it.
  */
 public final class BlockPbrClientGameTest implements FabricClientGameTest {
-    /** A face turned 70 degrees from a sun near the zenith keeps well under nine tenths of its light. */
-    private static final double TILTED = 0.9;
+    /**
+     * A face turned 70 degrees from a sun near the zenith keeps under this share of its light against
+     * flat concrete. Bedrock's sky ambient, at noon nearly as strong as the sun, lights it from all
+     * round, and the exposed frame keeps three quarters of the stops between the two.
+     */
+    private static final double TILTED = 0.95;
     /** The share a channel of the concrete may miss by in linear light: eight bit channels, a filtered lightmap. */
     private static final double PLAIN_TOLERANCE = 0.06;
 
@@ -56,8 +60,12 @@ public final class BlockPbrClientGameTest implements FabricClientGameTest {
             niche(context, world, shaders);
             world.getServer().runCommand("gamerule advance_time true");
 
-            Assert.that(tiltOn < tiltOff * TILTED, () -> "with PBR on tp:tilt's top face is " + tiltOn
-                + " bright against " + tiltOff + " in Java's colours, though its normal map turns it from the sun.");
+            // PBR exposes the frame, so the tilted face is weighed against the concrete beside it.
+            double tiltShare = tiltOn / VibrantShaders.luminance(plainOn);
+            double javaShare = tiltOff / VibrantShaders.luminance(plainOff);
+            Assert.that(tiltShare < javaShare * TILTED, () -> "with PBR on tp:tilt's top face is " + tiltShare
+                + " of the concrete's brightness against " + javaShare + " in Java's colours, though its normal"
+                + " map turns it from the sun.");
             Vector3f plainSeen = linear(plainOn);
             for (int channel = 0; channel < 3; channel++) {
                 int at = channel;
@@ -95,7 +103,9 @@ public final class BlockPbrClientGameTest implements FabricClientGameTest {
         Assert.near(seen.y / seen.x / (wanted.y / wanted.x), 1, 0.1, "the green over the red that tp:glow shows"
             + " over tp:dull under Bedbug Vibrant with PBR on, over the " + wanted.y / wanted.x + " SurfaceLight"
             + " works out with the emissive desaturation (" + plain.y / plain.x + " with none; seen " + seen + ")");
-        Assert.near(seen.x / wanted.x, 1, 0.1, "the red that tp:glow shows over tp:dull under Bedbug Vibrant"
+        // PBR exposes the frame, whose local term keeps three quarters of the stops between the glowing
+        // block and its surroundings, so the glow's strength is held to a fifth.
+        Assert.near(seen.x / wanted.x, 1, 0.2, "the red that tp:glow shows over tp:dull under Bedbug Vibrant"
             + " with PBR on (seen " + seen + ", wanted " + wanted + ")");
     }
 
