@@ -5761,6 +5761,10 @@ Decided where Mojang publishes nothing, read against `DeferredShading`, `Populat
   Java draws it. Bedrock's ambient term carries no shade of the face; with the shade, shaded ground
   under a canopy and the underside of leaves keep their contrast. `CaveLightClientGameTest` reads a
   wall at sky light 12 beside one at 15 at `(12/15)^5` of its brightness (0.59 with Java's light map).
+  The level is the one the face's corners blend, read continuously as Bedrock's G-buffer keeps the
+  interpolated light map coordinate; read as a whole level it stepped at every block's edge, which
+  the fifth power turned into rings round every opening. The same test reads a quarter of a block
+  either side of a face's middle at the blended levels' ratio.
 - **The shadow** is Iris's one map, 2048 texels over 128 blocks, distorted toward the camera, where
   Bedrock's ultra setting draws four cascades of 2048 over 21, 43, 64 and 128 blocks
   (`shadow_configuration.pc.ultra.json` in Bedrock's renderer). It is read as Bedrock reads its
