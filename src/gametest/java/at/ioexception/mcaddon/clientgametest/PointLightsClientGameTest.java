@@ -39,8 +39,11 @@ public final class PointLightsClientGameTest implements FabricClientGameTest {
     private static final double SHARPER = 1.3;
     /** The light the air round the torch scatters to a wall beyond it, in steps of the red channel. */
     private static final int SCATTERED = 4;
-    /** How many times as bright glowstone makes the floor beside it as the dark room leaves it. */
-    private static final double LIT = 4;
+    /**
+     * How many times as bright glowstone makes the floor beside it as the dark room leaves it, each
+     * read exposed: the exposure lifts the dark room by as much as seven stops, which leaves about 2.2.
+     */
+    private static final double LIT = 1.8;
 
     @Override
     public void runTest(ClientGameTestContext context) {
