@@ -5,7 +5,7 @@ import at.ioexception.mcaddon.util.Json;
 import com.google.gson.JsonObject;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.damagesource.DamageSource;
-import net.minecraft.world.entity.Mob;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.goal.PanicGoal;
 
 import java.util.EnumSet;
@@ -56,13 +56,19 @@ public final class PanickingGoal extends PanicGoal {
         this.soundHigh = Math.max(soundLow, Goals.ticks(interval, "range_max", 0));
     }
 
+    /**
+     * Whether the entity was hurt recently enough to panic, as the Bedrock client asks it: hurt in
+     * the last 40 ticks (Java forgets the last damage source after as long), and then either by a
+     * living attacker, which `ignore_mob_damage` refuses and the cause list is not asked about, or
+     * by a listed cause. `force` skips the question.
+     */
     @Override
     protected boolean shouldPanic() {
         if (forced) return true;
 
         DamageSource hurt = panicking.getLastDamageSource();
         if (hurt == null) return false;
-        if (ignoresMobs && hurt.getEntity() instanceof Mob) return false;
+        if (hurt.getEntity() instanceof LivingEntity attacker && attacker.isAlive()) return !ignoresMobs;
         return causes.stream().anyMatch(cause -> cause.matches(hurt));
     }
 
@@ -73,11 +79,14 @@ public final class PanickingGoal extends PanicGoal {
         return findRandomPosition();
     }
 
-    /** A forced panic runs on to somewhere new each time it arrives, until there is nowhere to go. */
+    /**
+     * A panic runs on to somewhere new each time it arrives while the entity still counts as hurt,
+     * and a forced one until there is nowhere to go.
+     */
     @Override
     public boolean canContinueToUse() {
         if (!panicking.getNavigation().isDone()) return true;
-        if (!forced || !findRandomPosition()) return false;
+        if (!shouldPanic() || !findRandomPosition()) return false;
 
         panicking.getNavigation().moveTo(posX, posY, posZ, speedModifier);
         return true;

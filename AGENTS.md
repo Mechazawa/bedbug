@@ -5724,6 +5724,17 @@ publishes nothing:
   the other names lose their underscores). `SleepGoal` and `WorkGoal` go
   to the claimed bed and job site first.
 
+## Panic
+
+`minecraft:behavior.panic` is `entity/PanickingGoal`, read from the Bedrock client. An empty
+`damage_sources` list is the client's own eighteen causes (`DEFAULT_CAUSES`). The goal starts when
+the entity was hurt in the last 40 ticks (Java forgets its last damage source after as long) and
+either a living attacker dealt the blow, which `ignore_mob_damage` refuses and the cause list is not
+asked about, or the blow's cause is listed. `force` skips that question. It goes on while the entity
+still counts as hurt or its path is not finished, picking a new spot each time it arrives.
+`GoalGameTests.aLivingAttackersBlowStartsAPanicWhateverItsCausesList` hits `tp:brute_jumpy`, which
+lists only falling, with a pig.
+
 ## Census reasons: goals
 
 `tp:rover` carries one group per field and `RoverGameTests` reads each back.
