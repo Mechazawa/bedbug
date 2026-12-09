@@ -5,13 +5,13 @@ import at.ioexception.mcaddon.bedrock.grading.ColourGrade;
 import at.ioexception.mcaddon.bedrock.grading.GradeUniforms;
 import at.ioexception.mcaddon.convert.ConvertedPack;
 import at.ioexception.mcaddon.platform.Platform;
-import at.ioexception.mcaddon.registry.ActiveAddons;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.Holder;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.phys.Vec3;
 
 import java.util.HashMap;
+import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.BiConsumer;
@@ -57,46 +57,55 @@ public final class ColourGrading {
     /** Java's fog colour blend weights, read across a lattice point by how far the camera is past it. */
     private static final float[] KERNEL = {0, 1, 4, 6, 4, 1, 0};
 
-    private static final Map<String, GradeUniforms> BY_BIOME = new HashMap<>();
-    /** The same, looked up once per biome a frame samples rather than once per sample. */
-    private static final Map<Holder<Biome>, GradeUniforms> BY_HOLDER = new java.util.IdentityHashMap<>();
-    private static GradeUniforms unnamed = GradeUniforms.NONE;
-    private static boolean graded;
     private static GradeUniforms current = GradeUniforms.NONE;
 
-    private ColourGrading() {
-    }
+    /** The grade each biome takes, read from a set of packs. */
+    public static final class Grades {
+        private final Map<String, GradeUniforms> byBiome;
+        /** The same, looked up once per biome a frame samples rather than once per sample. */
+        private final Map<Holder<Biome>, GradeUniforms> byHolder = new IdentityHashMap<>();
+        private final GradeUniforms unnamed;
+        private final boolean graded;
 
-    public static void load() {
-        Map<String, ColourGrade> grades = new HashMap<>();
-        Map<String, String> named = new HashMap<>();
-        VANILLA.forEach((grade, biomes) -> biomes.forEach(biome -> named.put("minecraft:" + biome, grade)));
-        String wholeWorld = null;
-
-        for (ConvertedPack converted : ActiveAddons.active().converted()) {
-            grades.putAll(ColourGrade.readAll(converted.pack()));
-            String packWide = ColourGrade.wholeWorld(converted.pack());
-            if (packWide != null) wholeWorld = packWide;
-            named.putAll(ClientBiomeDefinition.collectionsNamed(converted.pack(), converted.namespace(),
-                "color_grading_identifier"));
+        private Grades(Map<String, GradeUniforms> byBiome, GradeUniforms unnamed, boolean graded) {
+            this.byBiome = byBiome;
+            this.unnamed = unnamed;
+            this.graded = graded;
         }
 
-        graded = !grades.isEmpty();
-        BY_BIOME.clear();
-        BY_HOLDER.clear();
-        ColourGrade wholeWorldGrade = wholeWorld == null ? null : grades.get(wholeWorld);
-        String wholeWorldOperator = wholeWorldGrade == null ? null : wholeWorldGrade.toneMapping();
-        Map<String, GradeUniforms> uniforms = new HashMap<>();
-        grades.forEach((identifier, grade) -> uniforms.put(identifier, grade.uniforms(wholeWorldOperator)));
-        named.forEach((biome, grade) -> BY_BIOME.put(biome, uniforms.getOrDefault(grade, GradeUniforms.NONE)));
-        unnamed = wholeWorld == null ? GradeUniforms.NONE : uniforms.getOrDefault(wholeWorld, GradeUniforms.NONE);
+        static Grades read(List<ConvertedPack> packs) {
+            Map<String, ColourGrade> grades = new HashMap<>();
+            Map<String, String> named = new HashMap<>();
+            VANILLA.forEach((grade, biomes) -> biomes.forEach(biome -> named.put("minecraft:" + biome, grade)));
+            String wholeWorld = null;
+
+            for (ConvertedPack converted : packs) {
+                grades.putAll(ColourGrade.readAll(converted.pack()));
+                String packWide = ColourGrade.wholeWorld(converted.pack());
+                if (packWide != null) wholeWorld = packWide;
+                named.putAll(ClientBiomeDefinition.collectionsNamed(converted.pack(), converted.namespace(),
+                    "color_grading_identifier"));
+            }
+
+            ColourGrade wholeWorldGrade = wholeWorld == null ? null : grades.get(wholeWorld);
+            String wholeWorldOperator = wholeWorldGrade == null ? null : wholeWorldGrade.toneMapping();
+            Map<String, GradeUniforms> uniforms = new HashMap<>();
+            grades.forEach((identifier, grade) -> uniforms.put(identifier, grade.uniforms(wholeWorldOperator)));
+            Map<String, GradeUniforms> byBiome = new HashMap<>();
+            named.forEach((biome, grade) -> byBiome.put(biome, uniforms.getOrDefault(grade, GradeUniforms.NONE)));
+            return new Grades(byBiome, wholeWorld == null ? GradeUniforms.NONE
+                : uniforms.getOrDefault(wholeWorld, GradeUniforms.NONE), !grades.isEmpty());
+        }
+
+        /** The grade one biome takes on its own. */
+        public GradeUniforms of(Holder<Biome> biome) {
+            return byHolder.computeIfAbsent(biome, holder -> holder.unwrapKey()
+                .map(key -> byBiome.getOrDefault(Platform.idOf(key).toString(), unnamed))
+                .orElse(unnamed));
+        }
     }
 
-    /** The grade one biome takes on its own. */
-    public static GradeUniforms of(Holder<Biome> biome) {
-        return BY_HOLDER.computeIfAbsent(biome, holder -> holder.unwrapKey()
-            .map(key -> BY_BIOME.getOrDefault(Platform.idOf(key).toString(), unnamed))
-            .orElse(unnamed));
+    private ColourGrading() {
     }
 
     /** The grade the last frame was drawn with. */
@@ -106,13 +115,14 @@ public final class ColourGrading {
 
     /** Works out the grade for a frame seen from this point. */
     public static GradeUniforms at(ClientLevel level, Vec3 camera) {
-        if (!graded || !VibrantVisuals.COLOUR_GRADING.on()) {
+        Grades grades = VibrantSettings.active().grades();
+        if (!grades.graded || !VibrantVisuals.COLOUR_GRADING.on()) {
             current = GradeUniforms.NONE;
             return current;
         }
 
         GradeUniforms.Blend blend = new GradeUniforms.Blend();
-        weigh(level, camera, (biome, weight) -> blend.add(of(biome), weight));
+        weigh(level, camera, (biome, weight) -> blend.add(grades.of(biome), weight));
         current = blend.result();
         return current;
     }

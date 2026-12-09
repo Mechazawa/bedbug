@@ -5376,6 +5376,18 @@ through `tp:shirker`. Mojang publishes the fields and not how they meet the goal
   candidate. **`max_height`** below nothing leaves the height unbounded.
 - **`reevaluate_description`** ends a flight once what is fled stops answering the entry's filters.
 
+## Vibrant Visuals: the active set's settings
+
+The Vibrant Visuals passes read what the add-ons give them from `client/render/VibrantSettings`, an
+immutable record built once from the active set each time one becomes active
+(`ActiveAddons.onActivate` in `McAddonClient.follow`), and never from `ActiveAddons` itself. It holds
+the grade of each biome (`ColourGrading.Grades`), the water of each biome and the caustics
+(`WaterMedia.Waters`), the atmospherics and lighting collections (`SkyScattering.Atmospheres`), the End
+flashes (`EndFlash.Flashes`) and the shadow style (`bedrock.ShadowStyle`). Each part reads its files
+and answers its questions itself; a pass asks `VibrantSettings.active()` and reads one record for the
+whole frame. A new kind of Vibrant Visuals file is one more part there. The readers still go through
+`BedrockPack.parsed` and `MojangCopy`, so the gaps are counted once per pack as before.
+
 ## Vibrant Visuals: water
 
 `client/render/WaterPass` draws the water the camera is in, behind `VibrantVisuals.WATER`, from 26.
@@ -5795,7 +5807,7 @@ Decided where Mojang publishes nothing, and where Java has no counterpart:
 - **Emission** adds the albedo mixed toward its Rec. 709 luminance by `emissive.desaturation` of the
   whole-world lighting, times the emissive channel, in linear light: the emissive term of Bedrock's
   `DoDeferredShading` (veka0/mcbe-shader-codebase), whose multiplier is the
-  `emissive_brightness_multiplier` of 1 in Bedrock's `deferred_renderer.json`. `SkyScattering.emissiveDesaturation`
+  `emissive_brightness_multiplier` of 1 in Bedrock's `deferred_renderer.json`. `SkyScattering.Atmospheres.emissiveDesaturation`
   answers the value. The entity pipeline carries it as the fourth component of the first column of
   the render type's texture matrix, beside the light direction, and Bedbug Vibrant reads it from
   state slot 43 (`emissiveDesaturation()` in `state.glsl`). `surface_emission` and
@@ -6031,7 +6043,7 @@ water (`waterAt`, through `WaterBiomes`'s map and table, the pack's custom textu
   where Sun Shadows or PBR lights the world. Bedrock picks the pixels by render state; the Minecraft
   Wiki's rule is followed: past a water surface with the eye above water, and with the eye in water
   everywhere but past one. Bedrock reads caustics for the whole world, so they are those of the water
-  every unnamed biome takes, else of `minecraft:default_water` (`WaterMedia.caustics`). A pack's
+  every unnamed biome takes, else of `minecraft:default_water` (`WaterMedia.Waters.caustics`). A pack's
   `texture` is a strip of square frames, `VibrantPack.CAUSTICS`, shown `frame_length` seconds each.
   With none, Bedrock draws a texture of its own, 64 looping frames of 32 by 32 holding about five by
   five cells, which may not be shipped here, so `ownCaustics` in `water.glsl` draws a stand-in

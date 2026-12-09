@@ -52,7 +52,8 @@ public final class SurfaceShading {
      */
     public static Matrix4f lightMatrix() {
         Vector3f direction = SurfaceLight.lightDirection(sunAngle());
-        return new Matrix4f().setColumn(0, new Vector4f(direction, SkyScattering.emissiveDesaturation()));
+        return new Matrix4f().setColumn(0,
+            new Vector4f(direction, VibrantSettings.active().sky().emissiveDesaturation()));
     }
 
     /** Java's sun angle in degrees at the camera, which Java turns the sun by as it draws the sky. */

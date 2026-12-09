@@ -5,7 +5,6 @@ import at.ioexception.mcaddon.bedrock.ClientBiomeDefinition;
 import at.ioexception.mcaddon.bedrock.LightingDefinition;
 import at.ioexception.mcaddon.convert.ConvertedPack;
 import at.ioexception.mcaddon.platform.Platform;
-import at.ioexception.mcaddon.registry.ActiveAddons;
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
@@ -19,8 +18,10 @@ import net.minecraft.world.level.dimension.DimensionType;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Vector3fc;
 
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.IdentityHashMap;
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -46,11 +47,6 @@ public final class SkyScattering {
     private static final float[] OVERHEAD = {0, 1, 0};
     /** The horizon faced when the camera looks straight up or down. */
     private static final float[] SOUTH = {0, 0, 1};
-
-    private static final Map<String, AtmosphereDefinition> ATMOSPHERES = new HashMap<>();
-    private static final Map<String, LightingDefinition> LIGHTINGS = new HashMap<>();
-    private static final Map<String, String> ATMOSPHERE_NAMED = new HashMap<>();
-    private static final Map<String, String> LIGHTING_NAMED = new HashMap<>();
 
     /** The lighting of a biome whose collection no pack ships: a white sun and no moon. */
     private static final LightingDefinition UNLIT = new LightingDefinition(LightingDefinition.WHOLE_WORLD,
@@ -88,37 +84,67 @@ public final class SkyScattering {
     public record Seen(float[] zenith, float[] horizon, float[] sunward) {
     }
 
-    private record Moment(Level level, Vec3 position, int tick, float sunAngle, float moonAngle, Around around) {
-        boolean holds(Level otherLevel, Vec3 otherPosition, int otherTick, float otherSun, float otherMoon) {
-            return level == otherLevel && position.equals(otherPosition) && tick == otherTick
-                && sunAngle == otherSun && moonAngle == otherMoon;
+    private record Moment(Atmospheres settings, Level level, Vec3 position, int tick, float sunAngle,
+        float moonAngle, Around around) {
+        boolean holds(Atmospheres otherSettings, Level otherLevel, Vec3 otherPosition, int otherTick,
+            float otherSun, float otherMoon) {
+            return settings == otherSettings && level == otherLevel && position.equals(otherPosition)
+                && tick == otherTick && sunAngle == otherSun && moonAngle == otherMoon;
+        }
+    }
+
+    /**
+     * The coloured atmospherics and the lighting collections the packs ship, and the collections each
+     * biome names.
+     */
+    public record Atmospheres(Map<String, AtmosphereDefinition> atmospheres, Map<String, LightingDefinition> lightings,
+        Map<String, String> atmosphereNamed, Map<String, String> lightingNamed) {
+        static Atmospheres read(List<ConvertedPack> packs) {
+            Map<String, AtmosphereDefinition> atmospheres = new HashMap<>();
+            Map<String, LightingDefinition> lightings = new HashMap<>();
+            Map<String, String> atmosphereNamed = new HashMap<>();
+            Map<String, String> lightingNamed = new HashMap<>();
+            for (ConvertedPack converted : packs) {
+                AtmosphereDefinition.readAll(converted.pack()).forEach((identifier, atmosphere) -> {
+                    if (atmosphere.coloured()) atmospheres.put(identifier, atmosphere);
+                });
+                lightings.putAll(LightingDefinition.readAll(converted.pack()));
+                atmosphereNamed.putAll(ClientBiomeDefinition.collectionsNamed(converted.pack(),
+                    converted.namespace(), "atmosphere_identifier"));
+                lightingNamed.putAll(ClientBiomeDefinition.collectionsNamed(converted.pack(),
+                    converted.namespace(), "lighting_identifier"));
+            }
+            return new Atmospheres(Collections.unmodifiableMap(atmospheres),
+                Collections.unmodifiableMap(lightings), Collections.unmodifiableMap(atmosphereNamed),
+                Collections.unmodifiableMap(lightingNamed));
+        }
+
+        /** `emissive.desaturation` of the whole-world lighting, 0 where no pack states one. */
+        public float emissiveDesaturation() {
+            return lightings.getOrDefault(LightingDefinition.WHOLE_WORLD, UNLIT).emissiveDesaturation();
+        }
+
+        /**
+         * One biome's sky settings on their own, or nothing where no collection the packs ship paints it.
+         *
+         * @param sunAngle Java's `SUN_ANGLE`, in degrees
+         * @param moonAngle Java's `MOON_ANGLE`, in degrees
+         */
+        public AtmosphereDefinition.Sky of(Holder<Biome> biome, int tick, float sunAngle, float moonAngle) {
+            String name = biome.getRegisteredName();
+            AtmosphereDefinition atmosphere = atmospheres.get(
+                atmosphereNamed.getOrDefault(name, AtmosphereDefinition.WHOLE_WORLD));
+            if (atmosphere == null) return null;
+
+            LightingDefinition lighting = lightings.getOrDefault(
+                lightingNamed.getOrDefault(name, LightingDefinition.WHOLE_WORLD),
+                lightings.getOrDefault(LightingDefinition.WHOLE_WORLD, UNLIT));
+            return atmosphere.at(tick, lighting.sun(tick, (float) Math.toRadians(sunAngle)),
+                lighting.moon(tick, (float) Math.toRadians(moonAngle)));
         }
     }
 
     private SkyScattering() {
-    }
-
-    public static void load() {
-        ATMOSPHERES.clear();
-        LIGHTINGS.clear();
-        ATMOSPHERE_NAMED.clear();
-        LIGHTING_NAMED.clear();
-        cached = null;
-        for (ConvertedPack converted : ActiveAddons.active().converted()) {
-            AtmosphereDefinition.readAll(converted.pack()).forEach((identifier, atmosphere) -> {
-                if (atmosphere.coloured()) ATMOSPHERES.put(identifier, atmosphere);
-            });
-            LIGHTINGS.putAll(LightingDefinition.readAll(converted.pack()));
-            ATMOSPHERE_NAMED.putAll(ClientBiomeDefinition.collectionsNamed(converted.pack(),
-                converted.namespace(), "atmosphere_identifier"));
-            LIGHTING_NAMED.putAll(ClientBiomeDefinition.collectionsNamed(converted.pack(),
-                converted.namespace(), "lighting_identifier"));
-        }
-    }
-
-    /** `emissive.desaturation` of the whole-world lighting, 0 where no pack states one. */
-    public static float emissiveDesaturation() {
-        return LIGHTINGS.getOrDefault(LightingDefinition.WHOLE_WORLD, UNLIT).emissiveDesaturation();
     }
 
     /**
@@ -126,7 +152,9 @@ public final class SkyScattering {
      * it, or the dimension has no overworld sky.
      */
     public static Around around(Level level, Camera camera, float partialTicks) {
-        if (!VibrantVisuals.SKY_SCATTERING.on() || ATMOSPHERES.isEmpty()) return null;
+        if (!VibrantVisuals.SKY_SCATTERING.on() || VibrantSettings.active().sky().atmospheres().isEmpty()) {
+            return null;
+        }
         if (!(level instanceof ClientLevel client)
             || client.dimensionType().skybox() != DimensionType.Skybox.OVERWORLD) {
             return null;
@@ -148,7 +176,10 @@ public final class SkyScattering {
         boolean sky = attribute == EnvironmentAttributes.SKY_COLOR;
         boolean fog = attribute == EnvironmentAttributes.FOG_COLOR;
         boolean band = attribute == EnvironmentAttributes.SUNRISE_SUNSET_COLOR;
-        if (!sky && !fog && !band || !VibrantVisuals.SKY_SCATTERING.on() || ATMOSPHERES.isEmpty()) return java;
+        if (!sky && !fog && !band || !VibrantVisuals.SKY_SCATTERING.on()
+            || VibrantSettings.active().sky().atmospheres().isEmpty()) {
+            return java;
+        }
         if (!(level instanceof ClientLevel client) || position == null
             || client.dimensionType().skybox() != DimensionType.Skybox.OVERWORLD) {
             return java;
@@ -186,8 +217,11 @@ public final class SkyScattering {
      * @param moonAngle Java's `MOON_ANGLE`, in degrees
      */
     public static Around at(ClientLevel level, Vec3 position, int tick, float sunAngle, float moonAngle) {
+        Atmospheres settings = VibrantSettings.active().sky();
         Moment last = cached;
-        if (last != null && last.holds(level, position, tick, sunAngle, moonAngle)) return last.around();
+        if (last != null && last.holds(settings, level, position, tick, sunAngle, moonAngle)) {
+            return last.around();
+        }
 
         Map<Holder<Biome>, Float> weights = new IdentityHashMap<>();
         ColourGrading.weigh(level, position, (biome, weight) -> weights.merge(biome, weight, Float::sum));
@@ -196,34 +230,15 @@ public final class SkyScattering {
         AtmosphereDefinition.Sky.Blend blend = new AtmosphereDefinition.Sky.Blend();
         float painted = 0;
         for (Map.Entry<Holder<Biome>, Float> entry : weights.entrySet()) {
-            AtmosphereDefinition.Sky one = of(entry.getKey(), tick, sunAngle, moonAngle);
+            AtmosphereDefinition.Sky one = settings.of(entry.getKey(), tick, sunAngle, moonAngle);
             if (one == null) continue;
             blend.add(one, entry.getValue());
             painted += entry.getValue() / total;
         }
         AtmosphereDefinition.Sky sky = blend.result();
         Around around = new Around(sky, sky == null ? 0 : sky.exposure(), painted);
-        cached = new Moment(level, position, tick, sunAngle, moonAngle, around);
+        cached = new Moment(settings, level, position, tick, sunAngle, moonAngle, around);
         return around;
-    }
-
-    /**
-     * One biome's sky settings on their own, or nothing where no collection the packs ship paints it.
-     *
-     * @param sunAngle Java's `SUN_ANGLE`, in degrees
-     * @param moonAngle Java's `MOON_ANGLE`, in degrees
-     */
-    public static AtmosphereDefinition.Sky of(Holder<Biome> biome, int tick, float sunAngle, float moonAngle) {
-        String name = biome.getRegisteredName();
-        AtmosphereDefinition atmosphere = ATMOSPHERES.get(
-            ATMOSPHERE_NAMED.getOrDefault(name, AtmosphereDefinition.WHOLE_WORLD));
-        if (atmosphere == null) return null;
-
-        LightingDefinition lighting = LIGHTINGS.getOrDefault(
-            LIGHTING_NAMED.getOrDefault(name, LightingDefinition.WHOLE_WORLD),
-            LIGHTINGS.getOrDefault(LightingDefinition.WHOLE_WORLD, UNLIT));
-        return atmosphere.at(tick, lighting.sun(tick, (float) Math.toRadians(sunAngle)),
-            lighting.moon(tick, (float) Math.toRadians(moonAngle)));
     }
 
     /** A colour attribute's value as sRGB channels from 0 to 1, alpha last. */

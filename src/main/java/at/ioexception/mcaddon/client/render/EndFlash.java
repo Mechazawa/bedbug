@@ -3,12 +3,12 @@ package at.ioexception.mcaddon.client.render;
 import at.ioexception.mcaddon.bedrock.ClientBiomeDefinition;
 import at.ioexception.mcaddon.bedrock.LightingDefinition;
 import at.ioexception.mcaddon.convert.ConvertedPack;
-import at.ioexception.mcaddon.registry.ActiveAddons;
 import net.minecraft.client.renderer.state.LightmapRenderState;
 import net.minecraft.core.Holder;
 import net.minecraft.world.level.biome.Biome;
 import org.joml.Vector3f;
 
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Map;
@@ -31,22 +31,26 @@ public final class EndFlash {
     /** The lux of Mojang's own End flash, which Java's flash is taken to throw. */
     static final float JAVA_FLASH_LUX = 3f;
 
-    private static final Map<String, LightingDefinition.Flash> FLASHES = new HashMap<>();
-    private static final Map<String, String> NAMED = new HashMap<>();
+    /** The flash of each lighting collection, and the collection each biome names. */
+    public record Flashes(Map<String, LightingDefinition.Flash> flashes, Map<String, String> named) {
+        static Flashes read(List<ConvertedPack> packs) {
+            Map<String, LightingDefinition.Flash> flashes = new HashMap<>();
+            Map<String, String> named = new HashMap<>();
+            END.forEach(biome -> named.put("minecraft:" + biome, "minecraft:end_lighting"));
+            for (ConvertedPack converted : packs) {
+                flashes.putAll(LightingDefinition.flashes(converted.pack()));
+                named.putAll(ClientBiomeDefinition.collectionsNamed(converted.pack(), converted.namespace(),
+                    "lighting_identifier"));
+            }
+            return new Flashes(Collections.unmodifiableMap(flashes), Collections.unmodifiableMap(named));
+        }
 
-    private EndFlash() {
+        LightingDefinition.Flash of(Holder<Biome> biome) {
+            return flashes.get(named.getOrDefault(biome.getRegisteredName(), LightingDefinition.WHOLE_WORLD));
+        }
     }
 
-    public static void load() {
-        FLASHES.clear();
-        NAMED.clear();
-        END.forEach(biome -> NAMED.put("minecraft:" + biome, "minecraft:end_lighting"));
-
-        for (ConvertedPack converted : ActiveAddons.active().converted()) {
-            FLASHES.putAll(LightingDefinition.flashes(converted.pack()));
-            NAMED.putAll(ClientBiomeDefinition.collectionsNamed(converted.pack(), converted.namespace(),
-                "lighting_identifier"));
-        }
+    private EndFlash() {
     }
 
     /**
@@ -56,8 +60,7 @@ public final class EndFlash {
      * @param javaRaise what Java added to the sky light factor for this flash
      */
     public static void light(LightmapRenderState state, Holder<Biome> biome, float javaRaise) {
-        LightingDefinition.Flash flash = FLASHES.get(
-            NAMED.getOrDefault(biome.getRegisteredName(), LightingDefinition.WHOLE_WORLD));
+        LightingDefinition.Flash flash = VibrantSettings.active().flashes().of(biome);
         if (flash == null || javaRaise <= 0) return;
 
         float sky = state.skyFactor - javaRaise;
