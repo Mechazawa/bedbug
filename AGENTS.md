@@ -2503,7 +2503,11 @@ pre-exposed, so the pre-exposure Bedrock subtracts is nothing. `GradePass` draws
 `local_filter.glsl` and `local_blur.glsl` after the average, and `colour_grade.glsl` applies it.
 `bedrock.grading.LocalExposure` is the same arithmetic in Java, which `AutoExposureClientGameTest`
 and `ColourGradingClientGameTest` read the surroundings of the middle pixel through. A dark cave
-under a bright shaft keeps a quarter of its stops below the average less.
+under a bright shaft keeps a quarter of its stops below the average less. Measured on the capture
+rig's lush cave lit through a shaft with every option on, the frame's mean went from (51, 46, 37) to
+(62, 56, 46), against (59, 55, 56) in Bedrock's picture of light falling into a lush cave (the
+Minecraft Wiki's "Light falling into lush cave"); the walls far from the shaft stay darker than
+Bedrock's, whose cave has wider openings.
 
 **A collection naming no operator takes the whole world collection's.** Bedrock tone maps every
 frame under Vibrant Visuals, and Mojang names an operator only in its `default_color_grading`; its
