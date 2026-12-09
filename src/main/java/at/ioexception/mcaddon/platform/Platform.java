@@ -3134,6 +3134,15 @@ public final class Platform {
         *///?}
     }
 
+    /** Opens a folder in the system's file manager. 26.3 moved this from `Util`'s platform to `Blaze3D`. */
+    public static void openFolder(java.nio.file.Path folder) {
+        //? if >=26.3 {
+        /*com.mojang.blaze3d.Blaze3D.openPath(folder);
+        *///?} else {
+        net.minecraft.util.Util.getPlatform().openPath(folder);
+        //?}
+    }
+
     /** Opens a screen, or closes whatever is open when given null. Renamed in 26. */
     public static void setScreen(net.minecraft.client.gui.screens.Screen screen) {
         //? if >=26 {

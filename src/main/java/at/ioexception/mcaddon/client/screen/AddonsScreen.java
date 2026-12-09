@@ -127,7 +127,7 @@ public final class AddonsScreen extends ColumnScreen {
             .toList();
         text(Component.translatable("mcaddon.addons.drop_hint").getString());
         widget(Button.builder(Component.translatable("mcaddon.addons.open_folder"),
-                button -> net.minecraft.util.Util.getPlatform().openPath(McAddonPaths.addons()))
+                button -> Platform.openFolder(McAddonPaths.addons()))
             .bounds(left(), 0, WIDTH, BUTTON_HEIGHT).build());
         nextRow();
         List<String> problems = ActiveAddons.installed().packs().problems();
