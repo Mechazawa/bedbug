@@ -14,28 +14,26 @@ import org.joml.Vector3f;
  * distribution both carry `1/pi`, and the diffuse term here carries none, so the specular term is
  * multiplied by pi to keep the two in Bedrock's proportion.
  *
- * The ambient terms are Bedrock's `ActorForwardPBR`'s, read from the Bedrock client 1.26.65.1. The
- * diffuse ambient is `albedo (1 - m) max(block + sky s^5, floor)`: the sky's share is {@link #AMBIENT}
- * of Java's full sky light at the fifth power of the sky level, Bedrock weighing its sky's ambient
- * light by 0.25 against a sun of one (`sky_light_indirect_contribution_multiplier` in its
- * `deferred_renderer.json`), so a face turned to the light under the open sky takes 0.8 of Java's sky
- * light from the sun and 0.2 from the sky. The floor is the vanilla lighting file's 0.02 lux. The
- * ambient specular is the sky probe, weighed by the sky light, or where brighter the floor mixed
- * toward the block light by its luminance times the metalness, times the split sum
- * `F0 A + B`. The probe stands in as Java's sky (`sky_reflection.glsl`).
+ * The ambient terms are Bedrock's `ActorForwardPBR`'s, read from the Bedrock client 1.26.65.1, in
+ * lux and then carried into this frame by {@link #PER_LUX}. See {@link Ambient}. The ambient specular
+ * is the sky probe, weighed by the sky light, or where brighter the floor mixed toward the block
+ * light's specular share by its luminance times the metalness, times the split sum `F0 A + B`. The
+ * probe stands in as Java's sky (`sky_reflection.glsl`).
  */
 public final class SurfaceLight {
-    /** The share of Java's sky light a face turned away from the sun takes. */
-    public static final float AMBIENT = 0.2f;
-    /** And the share more a face turned to the sun takes. */
+    /** The share of Java's sky light the sun gives a face turned to it. */
     public static final float DIRECT = 0.8f;
     /** The illuminance of Bedrock's vanilla sun at noon, which {@link #DIRECT} stands for. */
     private static final float SUN_LUX = 100;
+    /**
+     * The linear light here of one lux of Bedrock's ambient light. {@link #DIRECT} of Java's sky light
+     * stands for Bedrock's {@link #SUN_LUX} sun, whose diffuse term carries `1/pi` where the one here
+     * carries none, and Bedrock's ambient term carries no `1/pi` either.
+     */
+    public static final float PER_LUX = DIRECT * (float) Math.PI / SUN_LUX;
     /** The luminous flux of one unit of block light emission, Mojang's calibration of a torch. */
     private static final double LUMENS_PER_EMISSION = 90.190359;
 
-    /** The vanilla lighting file's 0.02 lux, in the units {@link #DIRECT} gives the sun's {@link #SUN_LUX}. */
-    private static final float AMBIENT_FLOOR = 0.02f * DIRECT / SUN_LUX;
     private static final int ENVIRONMENT_SAMPLES = 16;
     private static final float DIELECTRIC = 0.04f;
     private static final float MIN_ROUGHNESS = 0.05f;
@@ -68,12 +66,60 @@ public final class SurfaceLight {
      * @param skyColour Java's sky colour, sRGB, which the probe reflects
      * @param fogColour Java's fog colour, sRGB
      * @param reach   the render distance in blocks
+     * @param ambient the lighting file's ambient terms and the camera's sky light
      */
     public record Light(Vector3f sky, Vector3f fullSky, float skyLevel, Vector3f block, Vector3f skyColour,
-        Vector3f fogColour, float reach) {
-        /** Under a full sky with no block light and a sky and fog of `colour`. */
+        Vector3f fogColour, float reach, Ambient ambient) {
+        /** Under a full sky with no block light, a sky and fog of `colour` and Mojang's own lighting. */
         public static Light open(Vector3f fullSky, Vector3f colour) {
-            return new Light(fullSky, fullSky, 1, new Vector3f(), colour, colour, 128);
+            return new Light(fullSky, fullSky, 1, new Vector3f(), colour, colour, 128, Ambient.VANILLA);
+        }
+    }
+
+    /**
+     * Bedrock's diffuse ambient light, read from the Bedrock client 1.26.65.1:
+     * `max(B Bw + Sky.rgb Sky.w f(s), floor)` in lux. `B` is the block light, here Java's light map at
+     * the block light less what it holds where no light reaches, and `Bw` is 5.625, 0.05 times 112.5.
+     * `Sky.rgb` is an engine constant used as it stands, and `Sky.w` is 0.25 times the sky intensity
+     * times the directional light's lux plus the ambient lux. The directional light here follows
+     * Java's light map, so its lux is {@link #SUN_LUX} times the luminance of the light map at full sky
+     * light. `f(s)` is `mix(s^5, s^3, c)` at the sky level `s`, `c` being the camera's sky light as
+     * Bedrock eases it. The floor is the ambient colour, its bytes over 255, times its lux.
+     *
+     * @param skyIntensity the whole-world lighting's `sky.intensity`
+     * @param floorColour the whole-world lighting's ambient colour, bytes over 255
+     * @param floorLux    the whole-world lighting's ambient illuminance
+     * @param cameraSky   the camera's sky light from 0 to 1, as Bedrock eases it
+     */
+    public record Ambient(float skyIntensity, Vector3f floorColour, float floorLux, float cameraSky) {
+        /** Mojang's own lighting, with the camera under the open sky. */
+        public static final Ambient VANILLA = new Ambient(1, new Vector3f(1), 0.02f, 15 / 16f);
+
+        private static final Vector3f SKY = new Vector3f(0.473333f, 0.655911f, 1.0f);
+        private static final float SKY_SHARE = 0.25f;
+        private static final float BLOCK = 5.625f;
+        /** Bedrock's `BlockLightIndirectSpecularIntensity`. */
+        private static final float BLOCK_SPECULAR = 0.1f;
+
+        /** The diffuse ambient light here, at the texel's sky level and block light. */
+        public Vector3f diffuse(Vector3f fullSky, float skyLevel, Vector3f block) {
+            float strength = SKY_SHARE * skyIntensity * (SUN_LUX * luminance(fullSky) + floorLux);
+            float reach = (float) (Math.pow(skyLevel, 5) + (Math.pow(skyLevel, 3) - Math.pow(skyLevel, 5)) * cameraSky);
+            return new Vector3f(SKY).mul(strength * reach).add(new Vector3f(block).mul(BLOCK)).max(floor())
+                .mul(PER_LUX);
+        }
+
+        /**
+         * The light a metal throws back where no sky does, here: the floor mixed toward the block
+         * light's specular share by that share's luminance in lux, times the metalness.
+         */
+        public Vector3f local(Vector3f block, float metalness) {
+            Vector3f specular = new Vector3f(block).mul(BLOCK * BLOCK_SPECULAR);
+            return floor().lerp(specular, Math.clamp(luminance(specular), 0, 1)).mul(metalness * PER_LUX);
+        }
+
+        private Vector3f floor() {
+            return new Vector3f(floorColour).mul(floorLux);
         }
     }
 
@@ -111,13 +157,12 @@ public final class SurfaceLight {
             / (4 * facingLight * facingView + EPSILON) * facingLight);
         Vector3f direct = diffuse.add(specular).mul(sun);
 
-        Vector3f ambientLight = new Vector3f(around.fullSky()).mul(AMBIENT * (float) Math.pow(around.skyLevel(), 5))
-            .add(around.block()).max(new Vector3f(AMBIENT_FLOOR));
+        Vector3f ambientLight = around.ambient().diffuse(around.fullSky(), around.skyLevel(), around.block());
         Vector3f reflected = new Vector3f(view).negate().reflect(normal);
         Vector3f skyReflected = prefilteredSky(reflected, rough, around)
             .mul(skyReflectionWeight(around.skyLevel()));
         float[] split = splitSum(facingView, rough);
-        Vector3f ambientSpecular = environment(skyReflected, around.block(), metalness)
+        Vector3f ambientSpecular = environment(skyReflected, around.ambient().local(around.block(), metalness))
             .mul(new Vector3f(reflectance).mul(split[0]).add(split[1], split[1], split[1]));
         Vector3f ambient = diffuseColour.mul(ambientLight).add(ambientSpecular);
 
@@ -128,9 +173,8 @@ public final class SurfaceLight {
      * What the ambient specular reflects before the split sum, as `surface_environment` works it out:
      * the weighed sky probe, or the light a metal throws back where that is brighter.
      */
-    static Vector3f environment(Vector3f skyReflected, Vector3f block, float metalness) {
-        Vector3f local = new Vector3f(AMBIENT_FLOOR).lerp(block, Math.clamp(luminance(block), 0, 1)).mul(metalness);
-        return luminance(skyReflected) >= luminance(local) ? new Vector3f(skyReflected) : local;
+    static Vector3f environment(Vector3f skyReflected, Vector3f local) {
+        return luminance(skyReflected) >= luminance(local) ? new Vector3f(skyReflected) : new Vector3f(local);
     }
 
     /** How much of the sky a surface reflects at this sky light, as `skyReflectionWeight` weighs it. */

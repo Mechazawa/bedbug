@@ -3687,8 +3687,9 @@ beach in late sun (`09-water-above-shallow-bedrock.png` of the capture rig's ref
 sunlit sand at (182, 169, 129) over Java's sand texture mean of (219, 207, 163): 0.83, 0.82 and 0.79
 of it, near neutral, and the shaded sand is blue-grey. The parts that draw the sun under Vibrant
 Visuals (volumetric air, water, PBR, Bedbug Vibrant) light with Java's sky light, as their own
-sections say. The `ambient` and `sky` blocks are reported: the PBR pipeline and Bedbug Vibrant use the
-vanilla file's 0.02 lux floor, and the sky intensity has nothing left to scale.
+sections say. The whole-world collection's `ambient` and `sky` blocks set the ambient light of the PBR
+pipeline and Bedbug Vibrant ("Vibrant Visuals: PBR"), and nothing of Java's own light map; the same
+blocks in any other collection are reported.
 `PackBiomeClientGameTest`'s lighting check (the test pack's orange afternoon sun, white 0.03 lux
 ambient and 0.8 sky intensity, read at 10600) and `PackGameTests.aPackSkyLeavesTheOverworldsDayAlone`
 hold it.
@@ -6223,8 +6224,8 @@ adds the glow itself. Before 26 nothing changes.
 
 The pipeline has no uniform block of its own, because a render type binds only the game's default
 blocks. The direction of the light is the first column of the render type's texture matrix
-(`TextureTransform`, a supplier the game calls for every draw), and Java's sky colour at the camera
-its second; the shader reads nothing else from it.
+(`TextureTransform`, a supplier the game calls for every draw), Java's sky colour at the camera its
+second, and the ambient terms the rest (below); the shader reads nothing else from it.
 
 Decided where Mojang publishes nothing, and where Java has no counterpart:
 
@@ -6233,38 +6234,49 @@ Decided where Mojang publishes nothing, and where Java has no counterpart:
   a roughness of at least 0.05 squared into `a`, and a reflectance of 0.04 mixed toward the albedo by
   the metalness. Colours are decoded with a gamma of
   2.2, Bedrock's `pow` path, and encoded back after; there is no tone mapping.
-- **The light is Java's.** It comes from Java's sun angle at the camera (the `SUN_ANGLE` attribute)
+- **The sun is Java's.** It comes from Java's sun angle at the camera (the `SUN_ANGLE` attribute)
   the way Java draws the sun, `(-sin a, cos a, 0)`, and from the moon, opposite it, once the sun is
-  below the horizon. Its brightness is the light map at the texel's sky light and no block light.
-  Of that, 0.8 is the sun and 0.2 the ambient light, so a face turned to the light at noon is as
-  bright as Java draws it. Bedrock weighs its sky ambient by 0.25 against its sun
-  (`sky_light_indirect_contribution_multiplier` in `deferred_renderer.json`) and publishes the sky
-  ambient's own brightness nowhere, so it is read as the sun's: 1 to 0.25, scaled to add up to one.
-  Measured on the Minecraft Wiki's picture of Bedrock's sun shadows in a taiga (vv-research
-  `11-iris-sun-shadows-bedrock-sunlight.png`), sunlit podzol over shaded dirt, each over Java's
-  texture, is 3.5 in linear light under a low sun: 0.8 and 0.2 give 3 at a sun 30 degrees up, where
-  Java's own entity constants of 0.6 and 0.4 gave 1.75 and drew a mob under a low sun flat and bright.
-  The ambient terms are `ActorForwardPBR`'s, read from the Bedrock client 1.26.65.1. The diffuse
-  ambient is `albedo (1 - m) max(block + sky s^5, floor)`: the sky's share is 0.2 of Java's light
-  map at full sky light times the fifth power of the texel's sky level, the block light is the light
-  map at the texel's block light and no sky light, standing in for the point lights this pipeline
-  does not draw, and the floor is the vanilla lighting file's 0.02 lux. The light Java's map holds
-  where no light reaches is taken out of the block light: as block light it drew every mob flat and
-  as bright as at noon. Bedrock's diffuse term
-  carries `1/pi` and so does its GGX distribution; Java's light here lights a white face to the
-  light map's brightness with no `1/pi`, so the specular term is multiplied by pi to keep Bedrock's
-  proportion between the two. No shadows: the sun lights a texel by its sky light alone.
+  below the horizon. Its light is 0.8 (`SURFACE_DIRECT`) of the light map at the texel's sky light
+  and no block light, which stands for Bedrock's 100 lux noon sun (`SURFACE_SUN_LUX`). Bedrock's diffuse
+  term carries `1/pi` and so does its GGX distribution; the diffuse term here carries none, so the
+  specular term is multiplied by pi to keep Bedrock's proportion between the two. No shadows: the
+  sun lights a texel by its sky light alone.
+- **One lux of Bedrock's ambient light is `0.8 pi / 100` (`SURFACE_PER_LUX`, `SurfaceLight.PER_LUX`,
+  about 0.02513) here.** The sun's 100 lux give a face turned to it `100 / pi` times its albedo in
+  Bedrock and 0.8 of Java's light map here, and Bedrock's ambient term carries no `1/pi`. Since the sun
+  here follows Java's light map, the directional light's lux in the ambient terms is 100 times the
+  luminance of the light map at full sky light, so the sky ambient falls with Java's day and night as
+  the sun does. This keeps the ambient light in the same proportion to the sun as in Bedrock.
+- **The diffuse ambient is `ActorForwardPBR`'s, read from the Bedrock client 1.26.65.1**
+  (`surface_ambient`, `SurfaceLight.Ambient.diffuse`), in lux:
+  `albedo (1 - m) max(B 5.625 + Sky.rgb Sky.w mix(s^5, s^3, c), floor)`. `Sky.rgb` is the engine
+  constant (0.473333, 0.655911, 1.0), used as it stands. `Sky.w` is 0.25 times the whole-world
+  lighting's `sky.intensity` times the directional light's lux plus the ambient lux. `s` is the
+  texel's sky light from 0 to 1. `c` is the camera's sky light over 16 as Bedrock eases it,
+  `client/render/CameraSkyLight`, moved toward the level at the camera by `1 - exp(-t)` over `t`
+  seconds once per client tick, 15/16 under the open sky; it starts at the camera's level in each new
+  level, where Bedrock's start is not known. `B` is the light map at the texel's block light and no sky
+  light, less what it holds where no light reaches, and 5.625 is Bedrock's 0.05 times 112.5. The
+  floor is the whole-world lighting's `ambient` colour, its bytes over 255 and not decoded, times its
+  illuminance (Mojang's white at 0.02 lux). `LightingDefinition` reads `ambient` (keyframed like the
+  sun) and `sky.intensity` from `minecraft:default_lighting`, a file stating neither keeping
+  Mojang's, and names the two blocks in any other collection, since only the whole-world one sets
+  them here. Decided here, as Mojang's documentation states the ranges: the intensity is held to 0.1
+  to 1 and the illuminance to 0 to 5. `SurfaceShading` hands `c` to the shader as the fourth
+  component of the texture matrix's second column, the floor as its third column and the intensity
+  first in its fourth.
 - **The ambient specular** is `ActorForwardPBR`'s, read from the Bedrock client 1.26.65.1: the
   split sum `F0 A + B` (`splitSum`) times the sky probe at the reflected direction, blurred at the
   level `1 - (1 - r)^2` and weighed by `skyReflectionWeight`, or, where brighter, the light a metal
-  throws back: the floor mixed toward the block light by the block light's luminance, times the
-  metalness (`surface_environment`, which the Bedbug Vibrant pack's indirect specular takes too).
-  The probe is Java's sky colour fogged toward its fog colour, as the shader pack's is, until a sky
-  probe is drawn.
+  throws back: in lux the floor mixed toward the block light's specular share `B 5.625 0.1` by that
+  share's luminance, times the metalness (`surface_environment`, `SurfaceLight.Ambient.local`, which
+  the Bedbug Vibrant pack's indirect specular takes too). The probe is Java's sky colour fogged toward
+  its fog colour, as the shader pack's is, until a sky probe is drawn. Bedrock's documentation says
+  the sky intensity scales the sky's specular light as well; the probe here is not scaled by it.
 - **Emission** adds the albedo mixed toward its Rec. 709 luminance by `emissive.desaturation` of the
   whole-world lighting, times the emissive channel, in linear light: the emissive term of Bedrock's
   `DoDeferredShading` (veka0/mcbe-shader-codebase), whose multiplier is the
-  `emissive_brightness_multiplier` of 1 in Bedrock's `deferred_renderer.json`. `SkyScattering.Atmospheres.emissiveDesaturation`
+  `emissive_brightness_multiplier` of 1 in Bedrock's `deferred_renderer.json`. `SkyScattering.Atmospheres.wholeWorld`
   answers the value. The entity pipeline carries it as the fourth component of the first column of
   the render type's texture matrix, beside the light direction, and Bedbug Vibrant reads it from
   state slot 43 (`emissiveDesaturation()` in `state.glsl`). `surface_emission` and
@@ -6350,22 +6362,26 @@ Decided where Mojang publishes nothing, read against `DeferredShading`, `Populat
   rounded up. Under Sun Shadows the sun's light is the light map at full sky light wherever the shadow map
   lets it through, as Bedrock's sun has one illuminance. With PBR alone it is the light map at the
   texel's sky light, the only measure of how open a place is without a shadow map.
-- **The ambient light keeps Java's shade of the face** (`javaShade`, in linear light): a pixel no sun
-  reaches is the albedo times the sum of the sky share and the block share, at least the vanilla
-  lighting file's floor of 0.02 lux, times that shade. The sky share is Bedrock's (`DoDeferredShading`
-  with `CameraLightIntensity.y` 0): the light map at full sky light by 0.2 and by the fifth power of the
-  sky level over 15, so a cave darkens fast away from its openings and open ground keeps Java's colour.
-  The block share is Java's block light less the light Java's map holds where no light reaches (bluish,
-  and far from black), so a place no light reaches falls to the floor. Removing it everywhere keeps
-  the block share continuous where a light's reach ends; removing it only past that reach left a hard
-  edge round every lit place. A room lit only by blocks is therefore a little darker and warmer than
-  Java draws it. Bedrock's ambient term carries no shade of the face; with the shade, shaded ground
-  under a canopy and the underside of leaves keep their contrast. `CaveLightClientGameTest` reads a
-  wall at sky light 12 beside one at 15 at `(12/15)^5` of its brightness (0.59 with Java's light map).
-  The level is the one the face's corners blend, read continuously as Bedrock's G-buffer keeps the
-  interpolated light map coordinate; read as a whole level it stepped at every block's edge, which
-  the fifth power turned into rings round every opening. The same test reads a quarter of a block
-  either side of a face's middle at the blended levels' ratio.
+- **The ambient light is Bedrock's deferred one, read from the Bedrock client 1.26.65.1**, the same
+  `surface_ambient` the entity pipeline draws (see "Vibrant Visuals: PBR" for the terms and the lux to
+  linear light mapping): `max(B 5.625 + Sky.rgb Sky.w mix(s^5, s^3, c), floor)` lux times
+  `SURFACE_PER_LUX`, so a cave darkens fast away from its openings while the camera is in it and less
+  fast while the camera stands in the open. The sky intensity, the eased camera sky light `c` and the
+  floor reach the pack as state slots 46 to 51 (`skyIntensity()`, `cameraSky()`, `ambientFloor()`).
+  `B` is Java's block light less the light Java's map holds where no light reaches (bluish, and far
+  from black), so a place no light reaches falls to the floor. Removing it everywhere keeps the block
+  share continuous where a light's reach ends. Bedrock takes 5.625 lux of a full block light, against
+  the 25 its noon sky gives, so a room lit only by blocks is far darker than Java draws it, as
+  Bedrock draws it before its exposure lifts the frame; Bedrock on PC draws no point lights.
+- **The ambient light keeps Java's shade of the face** (`javaShade`, in linear light). Bedrock's
+  ambient term carries no shade of the face, and whether its mesher bakes one into the vertex colour
+  is not established; with the shade, shaded ground under a canopy and the underside of leaves keep
+  their contrast. `CaveLightClientGameTest` reads a wall at one sky light beside one at another, with
+  the camera in the cave, at the ratio `SurfaceLight.Ambient.diffuse` gives. The level is the one the
+  face's corners blend, read continuously as Bedrock's G-buffer keeps the interpolated light map
+  coordinate; read as a whole level it stepped at every block's edge, which the steep power turned
+  into rings round every opening. The same test reads a quarter of a block either side of a face's
+  middle at the blended levels' ratio.
 - **The shadow** is Iris's one map, 2048 texels over 128 blocks, distorted toward the camera, where
   Bedrock's ultra setting draws four cascades of 2048 over 21, 43, 64 and 128 blocks
   (`shadow_configuration.pc.ultra.json` in Bedrock's renderer). It is read as Bedrock reads its
@@ -6442,14 +6458,15 @@ Decided where Mojang publishes nothing, read against `DeferredShading`, `Populat
     lights) take Bedrock's colours from Mojang's lighting customisation page, by `block.properties`
     ids 10101 to 10106; any other takes Java's full block light colour less the light Java's map
     holds where none reaches, at a brightest channel of one.
-  - The block light keeps only Bedrock's ambient weight, 0.05 against the sky's 0.25 (0.04 of the
-    light map), and the light Java's map holds where neither light reaches is taken out of both,
-    over the 0.02 lux ambient floor of Bedrock's vanilla lighting file, so a room is dark between
-    its lights as Bedrock draws it before its exposure lifts the frame. An invisible light block
+  - The block light keeps only Bedrock's ambient weight of 5.625 lux (see the ambient light above),
+    and the light Java's map holds where neither light reaches is taken out of it, over the ambient
+    floor, so a room is dark between its lights as Bedrock draws it before its exposure lifts the
+    frame. An invisible light block
     draws nothing in the shadow pass and lights nothing.
   `PointLightsClientGameTest` reads a closed room with a torch: the floor four blocks off at no
-  more than 0.6 of Java's brightness, the floor beside the torch at least twice as bright against
-  it as Java draws, the haze round the torch scattering its light, and glowstone, which takes Java's
+  more than 0.6 of Java's brightness, the floor beside the torch at least 1.3 times as bright against
+  it as Java draws (Bedrock's block ambient, which falls as Java's block light does, is most of the
+  far floor's light), the haze round the torch scattering its light, and glowstone, which takes Java's
   light map colour, lighting the floor beside it (about 23 times the dark room's floor on 26.2).
   The copper bulbs stay on the light map path: Mojang's lighting customisation page lists them among
   no point lights, and the Minecraft Wiki's Vibrant Visuals history gives them only a static light
@@ -6588,9 +6605,11 @@ ground, with the shadow placed along the sun's angle, at no more than 0.8 of its
 ratio of shaded to sunlit ground in the Minecraft Wiki's picture of Bedrock's sun shadows in a
 forest, at a lower sun), and the platform's underside no brighter than Java draws it; a black wall
 through `tp:haze` with and without a ceiling over the air; and a closed room of white concrete lit by
-a light block, whose floor, wall and ceiling keep Java's colours and whose haze scatters no light
-from outside. `BlockPbrClientGameTest` reads `tp:tilt`, a cube whose normal map turns every texel 70
-degrees, against white concrete, and the side of a niche in a wall of `tp:gloss`, a smooth stone that
+a light block, whose floor, wall and ceiling keep 0.1414 (5.625 lux a unit of block light) of the
+light Java draws them with, in linear light, and whose haze scatters no light from outside.
+`BlockPbrClientGameTest` reads `tp:tilt`, a cube whose normal map turns every texel 70 degrees,
+against white concrete, which with PBR on is the rough dielectric `SurfaceLight.shade` lights at
+Java's albedo, and the side of a niche in a wall of `tp:gloss`, a smooth stone that
 is no metal, in a closed room, no brighter than the wall around it. `VibrantWaterClientGameTest` reads
 a pool's surface moving with its waves, a pool's floor moving with the caustics, with the clock
 stopped, and 49 points of that floor, the middle of which lies within a quarter of the way from the

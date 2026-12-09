@@ -18,7 +18,7 @@ import net.minecraft.world.phys.Vec3;
  * falls by a level a block, so the floor four blocks from the torch keeps most of the brightness of
  * the floor beside it. With Point Lights on, the torch lights the floor by the inverse square and the
  * block light keeps only Bedrock's ambient weight, so the floor four blocks off is far darker than
- * Java draws it, and far darker against the floor beside the torch.
+ * Java draws it, and darker against the floor beside the torch.
  *
  * Then `tp:haze` fills the room. With Volumetric Fog on and Point Lights off a closed room's air
  * scatters no light; with both on the air round the torch scatters its light toward the player.
@@ -31,8 +31,12 @@ public final class PointLightsClientGameTest implements FabricClientGameTest {
     private static final int PATIENCE = 100;
     /** Bedrock's inverse square leaves the far floor under this share of the brightness Java gives it. */
     private static final double DARK_BETWEEN = 0.6;
-    /** And makes the near floor at least this many times as bright against the far floor as Java does. */
-    private static final double SHARPER = 2;
+    /**
+     * And makes the near floor at least this many times as bright against the far floor as Java does.
+     * Bedrock's block ambient of 5.625 lux a unit of block light, which falls as Java's block light does,
+     * is most of the far floor's light, so the ratio is about one and a half.
+     */
+    private static final double SHARPER = 1.3;
     /** The light the air round the torch scatters to a wall beyond it, in steps of the red channel. */
     private static final int SCATTERED = 4;
     /** How many times as bright glowstone makes the floor beside it as the dark room leaves it. */

@@ -8,32 +8,37 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 /**
  * The light a texel reflects, against numbers worked out by hand.
  *
- * Every case but the last two looks straight at a surface under a full sky and no block light, with a
- * black sky so the ambient specular reflects nothing. There the GGX distribution of a fully rough
- * surface is `1 / pi`, Smith's shadowing is `(1 / 1.0001)^2`, so the specular term is
- * `F * 0.99980003 / 4.0001 = F * 0.24994376`, and the diffuse ambient light is 0.2.
+ * Most cases look straight at a surface under a full sky of one and no block light, with a black sky
+ * so the ambient specular reflects only the floor. There the GGX distribution of a fully rough surface
+ * is `1 / pi`, Smith's shadowing is `(1 / 1.0001)^2`, so the specular term is
+ * `F * 0.99980003 / 4.0001 = F * 0.24994376`. The diffuse ambient light is Bedrock's sky ambient
+ * colour (0.473333, 0.655911, 1) times 0.25 x (100 + 0.02) lux, times 0.8 pi / 100 = 0.025132741 per
+ * lux: (0.2974627, 0.4122035, 0.6284442).
  */
 class SurfaceLightTest {
     private static final float DELTA = 1e-5f;
     private static final Vector3f OUT = new Vector3f(0, 0, 1);
     private static final SurfaceLight.Light OPEN = SurfaceLight.Light.open(new Vector3f(1), new Vector3f());
 
-    /** Grey at half, lit head on: 0.8 x (0.96 x 0.5 + 0.04 x 0.24994376), plus 0.2 x 0.5. */
+    /** Grey at half, lit head on: 0.8 x (0.96 x 0.5 + 0.04 x 0.24994376), plus half the ambient light. */
     @Test
     void litHeadOnARoughDielectricTakesTheSunAndTheAmbientLight() {
-        assertGrey(0.4919982f, SurfaceLight.shade(new Vector3f(0.5f), OUT, OUT, OUT, 0, 0, 1, OPEN, 0));
+        assertColour(0.5407299f, 0.5980999f, 0.7062203f,
+            SurfaceLight.shade(new Vector3f(0.5f), OUT, OUT, OUT, 0, 0, 1, OPEN, 0));
     }
 
-    /** Lit edge on, the sun adds nothing, and 0.2 x 0.5 is left. */
+    /** Lit edge on, the sun adds nothing, and half the ambient light is left. */
     @Test
     void litEdgeOnASurfaceTakesOnlyTheAmbientLight() {
-        assertGrey(0.1f, SurfaceLight.shade(new Vector3f(0.5f), OUT, OUT, new Vector3f(1, 0, 0), 0, 0, 1, OPEN, 0));
+        assertColour(0.1487317f, 0.2061017f, 0.3142221f,
+            SurfaceLight.shade(new Vector3f(0.5f), OUT, OUT, new Vector3f(1, 0, 0), 0, 0, 1, OPEN, 0));
     }
 
     /** A glowing texel adds its whole albedo times the emissive channel. */
     @Test
     void anEmissiveTexelAddsItsAlbedo() {
-        assertGrey(0.4919982f + 0.5f, SurfaceLight.shade(new Vector3f(0.5f), OUT, OUT, OUT, 0, 1, 1, OPEN, 0));
+        assertColour(0.5407299f + 0.5f, 0.5980999f + 0.5f, 0.7062203f + 0.5f,
+            SurfaceLight.shade(new Vector3f(0.5f), OUT, OUT, OUT, 0, 1, 1, OPEN, 0));
     }
 
     /**
@@ -63,7 +68,8 @@ class SurfaceLightTest {
 
     /**
      * A metal has no diffuse term and reflects the sun in its own colour, 0.8 x 0.24994376 of it. With
-     * a black sky its ambient specular is only the 0.00016 of the floor, under 2e-4 in all.
+     * a black sky its ambient specular is only the floor's 0.02 lux, 0.00050265, times the split sum of
+     * about 0.337, under 2e-4 in all.
      */
     @Test
     void aMetalReflectsInItsOwnColour() {
@@ -74,27 +80,54 @@ class SurfaceLightTest {
     }
 
     /**
-     * Bedrock's diffuse ambient adds the block light to the sky's share, which falls with the fifth
-     * power of the sky level: at 0.8 the share is 0.2 x 0.32768 = 0.065536, and with a block light of
-     * 0.1 a grey of half takes 0.5 x 0.165536 lit edge on.
+     * Bedrock's diffuse ambient adds 5.625 lux of each unit of block light to the sky's share, which at
+     * a sky level of 0.8 falls to `mix(0.8^5, 0.8^3, c)` of 25.005 lux. Under the open sky (`c` of
+     * 15/16) that is 0.50048, and with a block light of 0.1 a grey of half lit edge on takes
+     * 0.5 x (sky colour x 25.005 x 0.50048 + 0.5625) x 0.025132741. With the camera deep underground
+     * (`c` of nothing) the share is the fifth power alone, 0.32768.
      */
     @Test
-    void theSkysAmbientShareFallsByTheFifthPowerOfTheLevelAndAddsToTheBlockLight() {
-        SurfaceLight.Light around = new SurfaceLight.Light(new Vector3f(0.5f), new Vector3f(1), 0.8f,
-            new Vector3f(0.1f), new Vector3f(), new Vector3f(), 128);
-        assertGrey(0.082768f, SurfaceLight.shade(new Vector3f(0.5f), OUT, OUT, new Vector3f(1, 0, 0), 0, 0, 1,
-            around, 0));
+    void theSkysAmbientShareFallsFromTheThirdToTheFifthPowerOfTheLevelAsTheCameraGoesUnderground() {
+        assertColour(0.0815058f, 0.1102184f, 0.1643305f, edgeOn(new SurfaceLight.Ambient(1, new Vector3f(1),
+            0.02f, 15 / 16f)));
+        assertColour(0.0558050f, 0.0746040f, 0.1100329f, edgeOn(new SurfaceLight.Ambient(1, new Vector3f(1),
+            0.02f, 0)));
     }
 
     /**
-     * A metal throws back the floor mixed toward its block light by the block light's luminance: at a
-     * block light of 0.5 that is 0.00016 + (0.5 - 0.00016) x 0.5 = 0.25008, brighter than a sky probe
-     * of 0.1, which a dielectric reflects instead.
+     * A lighting file's sky intensity scales the sky's share, and its ambient lux joins the sun's in it:
+     * at 0.6, with a light map of half at full sky and an ambient of 0.037 lux, the share is
+     * 0.25 x 0.6 x (50 + 0.037) = 7.505550 lux.
+     */
+    @Test
+    void theSkyIntensityAndTheAmbientLuxSetTheSkysShare() {
+        Vector3f found = new SurfaceLight.Ambient(0.6f, new Vector3f(1), 0.037f, 1)
+            .diffuse(new Vector3f(0.5f), 1, new Vector3f());
+        assertColour(0.0892872f, 0.1237278f, 0.1886350f, found);
+    }
+
+    /**
+     * Where neither the sky nor a block reaches, the floor is the ambient colour as its bytes over 255,
+     * not decoded, times its lux: (128, 64, 32) at 0.037 lux.
+     */
+    @Test
+    void theFloorIsTheAmbientColourAsWrittenTimesItsLux() {
+        Vector3f found = new SurfaceLight.Ambient(1, new Vector3f(128, 64, 32).div(255), 0.037f, 1)
+            .diffuse(new Vector3f(1), 0, new Vector3f());
+        assertColour(0.000466779f, 0.000233390f, 0.000116695f, found);
+    }
+
+    /**
+     * A metal throws back the floor mixed toward its block light's specular share, 0.5625 lux at a
+     * block light of one, by that share's luminance: 0.02 + (0.5625 - 0.02) x 0.5625 = 0.32515625 lux,
+     * 0.00817207 here, brighter than a sky probe of 0.005, which a dielectric reflects instead.
      */
     @Test
     void aMetalReflectsItsBlockLightWhereThatOutshinesTheSky() {
-        assertGrey(0.25008f, SurfaceLight.environment(new Vector3f(0.1f), new Vector3f(0.5f), 1));
-        assertGrey(0.1f, SurfaceLight.environment(new Vector3f(0.1f), new Vector3f(0.5f), 0));
+        Vector3f probe = new Vector3f(0.005f);
+        SurfaceLight.Ambient vanilla = SurfaceLight.Ambient.VANILLA;
+        assertGrey(0.00817207f, SurfaceLight.environment(probe, vanilla.local(new Vector3f(1), 1)));
+        assertGrey(0.005f, SurfaceLight.environment(probe, vanilla.local(new Vector3f(1), 0)));
     }
 
     /**
@@ -118,6 +151,18 @@ class SurfaceLightTest {
         assertDirection(-0.70710677f, 0.70710677f, 0, SurfaceLight.lightDirection(45));
         assertDirection(0, 1, 0, SurfaceLight.lightDirection(180));
         assertDirection(-0.70710677f, 0.70710677f, 0, SurfaceLight.lightDirection(225));
+    }
+
+    private static Vector3f edgeOn(SurfaceLight.Ambient ambient) {
+        SurfaceLight.Light around = new SurfaceLight.Light(new Vector3f(0.5f), new Vector3f(1), 0.8f,
+            new Vector3f(0.1f), new Vector3f(), new Vector3f(), 128, ambient);
+        return SurfaceLight.shade(new Vector3f(0.5f), OUT, OUT, new Vector3f(1, 0, 0), 0, 0, 1, around, 0);
+    }
+
+    private static void assertColour(float red, float green, float blue, Vector3f lit) {
+        assertEquals(red, lit.x, DELTA);
+        assertEquals(green, lit.y, DELTA);
+        assertEquals(blue, lit.z, DELTA);
     }
 
     private static void assertGrey(float expected, Vector3f lit) {
