@@ -1,6 +1,7 @@
 package at.ioexception.mcaddon.entity;
 
 import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.util.Json;
 import com.google.gson.JsonObject;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
@@ -34,13 +35,13 @@ public final class StompEggGoal extends RemoveBlockGoal {
     private int searchedAt;
 
     public StompEggGoal(PathfinderMob mob, JsonObject goal) {
-        super(Blocks.TURTLE_EGG, mob, Goals.number(goal, "speed_multiplier", 1),
-            (int) Goals.number(goal, "search_height", 1));
-        this.reach = 1.14 + Goals.number(goal, "goal_radius", 0.5);
-        this.interval = Math.max(1, (int) Goals.number(goal, "interval", 120));
-        this.searchRange = (int) Goals.number(goal, "search_range", 0);
-        this.searchHeight = (int) Goals.number(goal, "search_height", 1);
-        this.samples = Math.max(0, (int) Goals.number(goal, "search_count", 10));
+        super(Blocks.TURTLE_EGG, mob, Json.number(goal, "speed_multiplier", 1),
+            (int) Json.number(goal, "search_height", 1));
+        this.reach = 1.14 + Json.number(goal, "goal_radius", 0.5);
+        this.interval = Math.max(1, (int) Json.number(goal, "interval", 120));
+        this.searchRange = (int) Json.number(goal, "search_range", 0);
+        this.searchHeight = (int) Json.number(goal, "search_height", 1);
+        this.samples = Math.max(0, (int) Json.number(goal, "search_count", 10));
     }
 
     @Override

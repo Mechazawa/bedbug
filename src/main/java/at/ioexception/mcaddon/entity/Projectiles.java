@@ -79,7 +79,7 @@ public final class Projectiles {
 
     /** Where on the shooter the projectile starts, which Bedrock names by number. */
     public Vec3 muzzle(LivingEntity from) {
-        double height = switch ((int) ServerEntityDefinition.number(body(), "anchor", 0)) {
+        double height = switch ((int) Json.number(body(), "anchor", 0)) {
             case 1 -> from.getEyeHeight();
             case 2 -> from.getBbHeight() / 2;
             default -> 0;
@@ -108,11 +108,11 @@ public final class Projectiles {
      */
     public void launch(LivingEntity from, Vec3 aim, float difficulty) {
         shooter = from;
-        double spread = Math.max(0, ServerEntityDefinition.number(body(), "uncertainty_base", 0)
-            - difficulty * ServerEntityDefinition.number(body(), "uncertainty_multiplier", 0));
-        double tilt = Math.toRadians(ServerEntityDefinition.number(body(), "angle_offset", 0));
+        double spread = Math.max(0, Json.number(body(), "uncertainty_base", 0)
+            - difficulty * Json.number(body(), "uncertainty_multiplier", 0));
+        double tilt = Math.toRadians(Json.number(body(), "angle_offset", 0));
         Vec3 pointed = aim.normalize().add(0, Math.sin(tilt), 0).normalize()
-            .scale(ServerEntityDefinition.number(body(), "power", DEFAULT_POWER));
+            .scale(Json.number(body(), "power", DEFAULT_POWER));
         net.minecraft.util.RandomSource random = mob.getRandom();
         mob.setDeltaMovement(pointed.add(
             random.triangle(0, spread * 0.0075), random.triangle(0, spread * 0.0075),
@@ -149,10 +149,10 @@ public final class Projectiles {
             mob.move(net.minecraft.world.entity.MoverType.SELF, movement);
         }
         double inertia = mob.isInWater()
-            ? ServerEntityDefinition.number(body(), "liquid_inertia", DEFAULT_LIQUID_INERTIA)
-            : ServerEntityDefinition.number(body(), "inertia", DEFAULT_INERTIA);
+            ? Json.number(body(), "liquid_inertia", DEFAULT_LIQUID_INERTIA)
+            : Json.number(body(), "inertia", DEFAULT_INERTIA);
         mob.setDeltaMovement(movement.scale(inertia)
-            .subtract(0, ServerEntityDefinition.number(body(), "gravity", DEFAULT_GRAVITY), 0));
+            .subtract(0, Json.number(body(), "gravity", DEFAULT_GRAVITY), 0));
     }
 
     /**
@@ -202,7 +202,7 @@ public final class Projectiles {
     private boolean mayHit(Entity other) {
         if (other == mob || !other.isPickable() || struck.contains(other)) return false;
         if (other == shooter
-            && flownFor <= ServerEntityDefinition.number(body(), "owner_launch_immunity_ticks",
+            && flownFor <= Json.number(body(), "owner_launch_immunity_ticks",
                 DEFAULT_OWNER_IMMUNITY_TICKS)) {
             return false;
         }
@@ -242,7 +242,7 @@ public final class Projectiles {
 
         Entity attacker = source.getEntity();
         if (attacker == null || !ServerEntityDefinition.flag(live, "reflect_on_hurt", false)) return false;
-        if (flownFor < ServerEntityDefinition.number(live, "reflect_immunity", 0) * Goals.TICKS_PER_SECOND) {
+        if (flownFor < Json.number(live, "reflect_immunity", 0) * Goals.TICKS_PER_SECOND) {
             return false;
         }
 
@@ -269,7 +269,7 @@ public final class Projectiles {
         CloudOnHit cloud = CloudOnHit.tryFrom(onHit());
         if (cloud != null) {
             cloud.spawn(level, hit.getLocation(), shooter,
-                (int) ServerEntityDefinition.number(body(), "potion_effect", -1));
+                (int) Json.number(body(), "potion_effect", -1));
         }
         grantExperience(level, hit.getLocation());
         fireEvent(hit);
@@ -381,7 +381,7 @@ public final class Projectiles {
         double low = Goals.low(damage, "damage", 0);
         double high = Goals.high(damage, "damage", low);
         float dealt = (float) (low + mob.getRandom().nextDouble() * Math.max(0, high - low)
-            + ServerEntityDefinition.number(damage, "power_multiplier", 0) * mob.getDeltaMovement().length());
+            + Json.number(damage, "power_multiplier", 0) * mob.getDeltaMovement().length());
         if (!Platform.hurt(struck, (ServerLevel) mob.level(),
             mob.level().damageSources().mobProjectile(mob, shooter), dealt)) {
             return false;
@@ -396,7 +396,7 @@ public final class Projectiles {
     private void burn(LivingEntity struck, boolean alight) {
         if (!alight) return;
 
-        struck.setRemainingFireTicks((int) (ServerEntityDefinition.number(body(), "on_fire_time",
+        struck.setRemainingFireTicks((int) (Json.number(body(), "on_fire_time",
             DEFAULT_ON_FIRE_SECONDS)
             * Goals.TICKS_PER_SECOND));
     }
@@ -409,8 +409,8 @@ public final class Projectiles {
             named.contains(":") ? named : "minecraft:" + named);
         if (id == null) return;
 
-        Platform.addEffect(struck, id, (int) ServerEntityDefinition.number(effect, "durationnormal", 0),
-            (int) ServerEntityDefinition.number(effect, "amplifier", 0), false, true);
+        Platform.addEffect(struck, id, (int) Json.number(effect, "durationnormal", 0),
+            (int) Json.number(effect, "amplifier", 0), false, true);
     }
 
     /**
@@ -423,10 +423,10 @@ public final class Projectiles {
      */
     private void splash(ServerLevel level, HitResult hit) {
         net.minecraft.world.item.alchemy.Potion potion = at.ioexception.mcaddon.bedrock.behaviour
-            .BedrockPotions.numbered((int) ServerEntityDefinition.number(body(), "potion_effect", -1)).orElse(null);
+            .BedrockPotions.numbered((int) Json.number(body(), "potion_effect", -1)).orElse(null);
         if (potion == null) return;
 
-        double range = ServerEntityDefinition.number(body(), "splash_range", DEFAULT_SPLASH_RANGE);
+        double range = Json.number(body(), "splash_range", DEFAULT_SPLASH_RANGE);
         Vec3 at = hit.getLocation();
         Entity direct = hit instanceof EntityHitResult on ? on.getEntity() : null;
         for (LivingEntity target : level.getEntitiesOfClass(LivingEntity.class,
@@ -482,15 +482,15 @@ public final class Projectiles {
 
         Vec3 at = hit.getLocation();
         level.sendParticles(net.minecraft.core.particles.ParticleTypes.CRIT, at.x, at.y, at.z,
-            (int) ServerEntityDefinition.number(particles, "num_particles", 1), 0.1, 0.1, 0.1, 0);
+            (int) Json.number(particles, "num_particles", 1), 0.1, 0.1, 0.1, 0);
     }
 
     private void grantExperience(ServerLevel level, Vec3 at) {
         JsonObject experience = onHit().getAsJsonObject("grant_xp");
         if (experience == null) return;
 
-        int low = (int) ServerEntityDefinition.number(experience, "minXP", 0);
-        int high = (int) ServerEntityDefinition.number(experience, "maxXP", low);
+        int low = (int) Json.number(experience, "minXP", 0);
+        int high = (int) Json.number(experience, "maxXP", low);
         int amount = low + mob.getRandom().nextInt(Math.max(1, high - low + 1));
         if (amount > 0) ExperienceOrb.award(level, at, amount);
     }

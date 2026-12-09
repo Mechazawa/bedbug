@@ -43,17 +43,17 @@ public final class PlayGoal extends Goal {
 
     public PlayGoal(AddonEntity mob, JsonObject goal) {
         this.mob = mob;
-        this.speed = Goals.number(goal, "speed_multiplier", 1);
-        this.chance = Goals.number(goal, "chance_to_start", 0.0025);
+        this.speed = Json.number(goal, "speed_multiplier", 1);
+        this.chance = Json.number(goal, "chance_to_start", 0.0025);
         this.playTime = Goals.ticks(goal, "max_play_duration_seconds", 50);
-        this.followDistance = Goals.number(goal, "follow_distance", 2);
+        this.followDistance = Json.number(goal, "follow_distance", 2);
         this.searchArea = BedrockUnits.blocks(goal.get("friend_search_area"), new Vec3(6, 3, 6));
         this.friendTypes = Json.list(goal, "friend_types").stream()
             .filter(JsonElement::isJsonObject)
             .map(entry -> Filter.parse(entry.getAsJsonObject().get("filters")))
             .toList();
-        this.range = Math.max(1, (int) Goals.number(goal, "random_pos_search_range", 16));
-        this.height = Math.max(1, (int) Goals.number(goal, "random_pos_search_height", 3));
+        this.range = Math.max(1, (int) Json.number(goal, "random_pos_search_range", 16));
+        this.height = Math.max(1, (int) Json.number(goal, "random_pos_search_height", 3));
         setFlags(EnumSet.of(Goal.Flag.MOVE));
     }
 

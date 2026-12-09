@@ -35,10 +35,10 @@ public final class VexChargeGoal extends Goal {
 
     public VexChargeGoal(AddonEntity mob, JsonObject component) {
         this.mob = mob;
-        this.minDistance = Goals.number(component, "min_distance", 2);
-        this.maxDistance = Goals.number(component, "max_distance", 3);
-        this.speed = Goals.number(component, "speed_multiplier", 1);
-        this.chance = BedrockUnits.chanceOverTicks(Goals.number(component, "success_rate", 0.1428), ASKED_EVERY);
+        this.minDistance = Json.number(component, "min_distance", 2);
+        this.maxDistance = Json.number(component, "max_distance", 3);
+        this.speed = Json.number(component, "speed_multiplier", 1);
+        this.chance = BedrockUnits.chanceOverTicks(Json.number(component, "success_rate", 0.1428), ASKED_EVERY);
         this.sound = Json.text(component, "sound_event", "charge");
         setFlags(EnumSet.of(Goal.Flag.MOVE));
     }

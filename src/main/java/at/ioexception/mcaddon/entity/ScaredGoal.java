@@ -1,5 +1,6 @@
 package at.ioexception.mcaddon.entity;
 
+import at.ioexception.mcaddon.util.Json;
 import com.google.gson.JsonObject;
 import net.minecraft.sounds.SoundEvents;
 import net.minecraft.world.entity.ai.goal.Goal;
@@ -19,7 +20,7 @@ public final class ScaredGoal extends Goal {
 
     public ScaredGoal(AddonEntity mob, JsonObject component) {
         this.mob = mob;
-        this.soundDelay = Math.max(1, (int) Goals.number(component, "sound_delay", 20));
+        this.soundDelay = Math.max(1, (int) Json.number(component, "sound_delay", 20));
         setFlags(EnumSet.of(Goal.Flag.MOVE, Goal.Flag.JUMP));
     }
 

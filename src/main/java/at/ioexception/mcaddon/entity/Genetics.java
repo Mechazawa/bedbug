@@ -37,7 +37,7 @@ public final class Genetics {
     public static Genetics tryFrom(JsonObject component) {
         if (component == null) return null;
 
-        double mutation = Goals.number(component, "mutation_rate", 0.03);
+        double mutation = Json.number(component, "mutation_rate", 0.03);
         List<Gene> genes = new ArrayList<>();
         for (JsonElement element : Json.list(component, "genes")) {
             if (!element.isJsonObject()) continue;
@@ -49,7 +49,7 @@ public final class Genetics {
             genes.add(new Gene(name,
                 end(gene, "allele_range", "range_min", 0),
                 end(gene, "allele_range", "range_max", 1),
-                Goals.number(gene, "mutation_rate", mutation),
+                Json.number(gene, "mutation_rate", mutation),
                 variants(gene)));
         }
         return genes.isEmpty() ? null : new Genetics(genes);
@@ -86,11 +86,9 @@ public final class Genetics {
     private static int end(JsonObject body, String key, String bound, int fallback) {
         JsonElement value = body.get(key);
         if (value == null) return fallback;
-        if (value.isJsonPrimitive()) return value.getAsInt();
-        if (!value.isJsonObject()) return fallback;
+        if (!value.isJsonObject()) return (int) Json.number(value, fallback);
 
-        JsonObject range = value.getAsJsonObject();
-        return range.has(bound) ? range.get(bound).getAsInt() : fallback;
+        return (int) Json.number(value.getAsJsonObject(), bound, fallback);
     }
 
     /**

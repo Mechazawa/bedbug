@@ -1,5 +1,6 @@
 package at.ioexception.mcaddon.entity;
 
+import at.ioexception.mcaddon.util.Json;
 import com.google.gson.JsonObject;
 import net.minecraft.world.entity.ai.goal.Goal;
 import net.minecraft.world.entity.ai.util.LandRandomPos;
@@ -33,7 +34,7 @@ public final class BuckRiderGoal extends Goal {
 
     public BuckRiderGoal(AddonEntity mob, JsonObject component) {
         this.mob = mob;
-        this.speed = Goals.number(component, "speed_multiplier", 1.2);
+        this.speed = Json.number(component, "speed_multiplier", 1.2);
         setFlags(EnumSet.of(Goal.Flag.MOVE, Goal.Flag.JUMP));
     }
 

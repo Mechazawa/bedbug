@@ -3,6 +3,7 @@ package at.ioexception.mcaddon.entity;
 import at.ioexception.mcaddon.bedrock.behaviour.BedrockUnits;
 import at.ioexception.mcaddon.bedrock.behaviour.Filter;
 import at.ioexception.mcaddon.server.ServerHooks;
+import at.ioexception.mcaddon.util.Json;
 import com.google.gson.JsonObject;
 import net.minecraft.world.entity.ai.goal.Goal;
 import net.minecraft.world.entity.npc.villager.Villager;
@@ -36,12 +37,12 @@ final class OfferFlowerGoal extends Goal {
     OfferFlowerGoal(AddonEntity mob, JsonObject component) {
         this.mob = mob;
         this.filters = Goals.filter(component, "filters");
-        this.chance = BedrockUnits.chanceOverTicks(Goals.number(component, "chance_to_start", 0.000125),
+        this.chance = BedrockUnits.chanceOverTicks(Json.number(component, "chance_to_start", 0.000125),
             ASKED_EVERY);
         this.searchArea = BedrockUnits.blocks(component.get("search_area"), new Vec3(6, 2, 6));
         this.duration = Goals.ticks(component, "max_offer_flower_duration", 20);
-        this.maxYaw = (float) Goals.number(component, "max_head_rotation_y", 30);
-        this.maxPitch = (float) Goals.number(component, "max_rotation_x", 30);
+        this.maxYaw = (float) Json.number(component, "max_head_rotation_y", 30);
+        this.maxPitch = (float) Json.number(component, "max_rotation_x", 30);
         setFlags(EnumSet.of(Goal.Flag.MOVE, Goal.Flag.LOOK));
     }
 

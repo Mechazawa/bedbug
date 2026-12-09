@@ -1,5 +1,6 @@
 package at.ioexception.mcaddon.entity;
 
+import at.ioexception.mcaddon.util.Json;
 import com.google.gson.JsonObject;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.LivingEntity;
@@ -22,8 +23,8 @@ public final class ControlledByPlayerGoal extends Goal {
 
     public ControlledByPlayerGoal(AddonEntity mob, JsonObject component) {
         this.mob = mob;
-        this.fraction = Goals.number(component, "fractional_rotation", 0.5);
-        this.limit = Goals.number(component, "fractional_rotation_limit", 5);
+        this.fraction = Json.number(component, "fractional_rotation", 0.5);
+        this.limit = Json.number(component, "fractional_rotation_limit", 5);
         setFlags(EnumSet.of(Goal.Flag.MOVE, Goal.Flag.LOOK, Goal.Flag.JUMP));
     }
 

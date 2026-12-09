@@ -2,6 +2,7 @@ package at.ioexception.mcaddon.entity;
 
 import at.ioexception.mcaddon.server.EntityEvents;
 import at.ioexception.mcaddon.server.ServerHooks;
+import at.ioexception.mcaddon.util.Json;
 import com.google.gson.JsonObject;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.goal.Goal;
@@ -26,9 +27,9 @@ public final class HoldGroundGoal extends Goal {
 
     public HoldGroundGoal(AddonEntity mob, JsonObject component) {
         this.mob = mob;
-        this.minRadius = Goals.number(component, "min_radius", 10);
+        this.minRadius = Json.number(component, "min_radius", 10);
         this.broadcast = Goals.flag(component, "broadcast", false);
-        this.broadcastRange = Goals.number(component, "broadcast_range", 0);
+        this.broadcastRange = Json.number(component, "broadcast_range", 0);
         this.arrivalEvent = Goals.event(component, "within_radius_event");
         setFlags(EnumSet.of(Goal.Flag.MOVE, Goal.Flag.LOOK));
     }

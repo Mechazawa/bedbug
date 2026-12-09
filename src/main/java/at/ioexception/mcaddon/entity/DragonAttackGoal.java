@@ -72,22 +72,22 @@ public final class DragonAttackGoal extends Goal {
     private DragonAttackGoal(AddonEntity mob, JsonObject component, Kind kind) {
         this.mob = mob;
         this.kind = kind;
-        this.activeSpeed = Goals.number(component, "active_speed", 3);
-        this.flightSpeed = Goals.number(component, "flight_speed", 1);
-        this.turnSpeed = Goals.number(component, "turn_speed", 0.7);
+        this.activeSpeed = Json.number(component, "active_speed", 3);
+        this.flightSpeed = Json.number(component, "flight_speed", 1);
+        this.turnSpeed = Json.number(component, "turn_speed", 0.7);
         this.zoneLow = Goals.low(component, "target_zone", 10);
         this.zoneHigh = Goals.high(component, "target_zone", 150);
         this.chargeThreshold = Goals.ticks(component, "continue_charge_threshold_time", 0.5);
-        this.fireballRange = Goals.number(component, "fireball_range", 64);
-        this.viewAngle = Goals.number(component, "view_angle", 10);
-        this.switchChance = Goals.number(component, "switch_direction_probability", 0.5);
+        this.fireballRange = Json.number(component, "fireball_range", 64);
+        this.viewAngle = Json.number(component, "view_angle", 10);
+        this.switchChance = Json.number(component, "switch_direction_probability", 0.5);
         this.aimTicks = Goals.ticks(component, "target_in_range_and_in_view_time", 0.25);
         this.roarTicks = Goals.ticks(component, "roar_time", 2);
         this.flameTicks = Goals.ticks(component, "flame_time", 0.5);
         this.cooldownTicks = Goals.ticks(component, "cooldown_time", 10);
-        this.groundFlames = (int) Goals.number(component, "ground_flame_count", 4);
+        this.groundFlames = (int) Json.number(component, "ground_flame_count", 4);
         this.smokeColour = Json.colour(Json.text(component, "smoke_color", "#DC00EF"));
-        this.smokeRadius = (float) Goals.number(component, "smoke_radius", 5);
+        this.smokeRadius = (float) Json.number(component, "smoke_radius", 5);
         this.smokeTicks = Goals.ticks(component, "smoke_time", 10);
         setFlags(EnumSet.of(Goal.Flag.MOVE, Goal.Flag.LOOK));
     }

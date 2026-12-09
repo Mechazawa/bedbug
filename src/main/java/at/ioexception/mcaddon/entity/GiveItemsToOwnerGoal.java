@@ -35,10 +35,10 @@ public final class GiveItemsToOwnerGoal extends Goal {
 
     public GiveItemsToOwnerGoal(AddonEntity mob, JsonObject component) {
         this.mob = mob;
-        this.runSpeed = Goals.number(component, "run_speed", 1);
-        this.reachDistance = Goals.number(component, "reach_mob_distance", 3);
-        this.throwForce = Goals.number(component, "throw_force", 0.2);
-        this.verticalMultiplier = Goals.number(component, "vertical_throw_mul", 1.5);
+        this.runSpeed = Json.number(component, "run_speed", 1);
+        this.reachDistance = Json.number(component, "reach_mob_distance", 3);
+        this.throwForce = Json.number(component, "throw_force", 0.2);
+        this.verticalMultiplier = Json.number(component, "vertical_throw_mul", 1.5);
         String sound = Goals.text(component, "throw_sound");
         this.throwSound = sound == null ? "charge" : sound;
         for (JsonElement element : Json.list(component, "on_item_throw")) {

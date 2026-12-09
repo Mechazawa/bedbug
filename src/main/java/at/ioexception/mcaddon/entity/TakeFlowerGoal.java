@@ -4,6 +4,7 @@ import at.ioexception.mcaddon.bedrock.behaviour.Filter;
 import at.ioexception.mcaddon.platform.Platform;
 import at.ioexception.mcaddon.server.EntityEvents;
 import at.ioexception.mcaddon.server.ServerHooks;
+import at.ioexception.mcaddon.util.Json;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -44,10 +45,10 @@ public final class TakeFlowerGoal extends Goal {
         this.searchArea = vector(component.get("search_area"), new double[] {6, 2, 6});
         this.waitLow = Goals.ticks(component, "min_wait_time", 4);
         this.waitHigh = Goals.ticks(component, "max_wait_time", 20);
-        this.reach = Goals.number(component, "min_distance_to_target", 2);
-        this.speed = Goals.number(component, "speed_multiplier", 0.5);
-        this.maxYaw = (float) Goals.number(component, "max_head_rotation_y", 30);
-        this.maxPitch = (float) Goals.number(component, "max_rotation_x", 30);
+        this.reach = Json.number(component, "min_distance_to_target", 2);
+        this.speed = Json.number(component, "speed_multiplier", 0.5);
+        this.maxYaw = (float) Json.number(component, "max_head_rotation_y", 30);
+        this.maxPitch = (float) Json.number(component, "max_rotation_x", 30);
         this.takeEvent = Goals.event(component, "on_take_flower");
         setFlags(EnumSet.of(Goal.Flag.MOVE, Goal.Flag.LOOK));
     }

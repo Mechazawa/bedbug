@@ -1,5 +1,6 @@
 package at.ioexception.mcaddon.entity;
 
+import at.ioexception.mcaddon.util.Json;
 import com.google.gson.JsonObject;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.ai.goal.Goal;
@@ -24,9 +25,9 @@ public final class RiseToLiquidLevelGoal extends Goal {
 
     public RiseToLiquidLevelGoal(AddonEntity mob, JsonObject component) {
         this.mob = mob;
-        this.offset = Goals.number(component, "liquid_y_offset", 0);
-        this.rise = Goals.number(component, "rise_delta", 0.01);
-        this.sink = Goals.number(component, "sink_delta", 0.01);
+        this.offset = Json.number(component, "liquid_y_offset", 0);
+        this.rise = Json.number(component, "rise_delta", 0.01);
+        this.sink = Json.number(component, "sink_delta", 0.01);
         setFlags(EnumSet.of(Goal.Flag.JUMP));
     }
 

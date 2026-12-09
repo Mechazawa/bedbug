@@ -56,7 +56,7 @@ public final class CarryBlockGoal extends Goal {
         Filter conditions, String doneEvent, List<RandomBlock> randomBlocks) {
         this.mob = mob;
         this.taking = taking;
-        this.chance = Goals.number(component, "chance", 1);
+        this.chance = Json.number(component, "chance", 1);
         this.xzLow = (int) Goals.low(component, "xz_range", -2);
         this.xzHigh = (int) Goals.high(component, "xz_range", 2);
         this.yLow = (int) Goals.low(component, "y_range", 0);
@@ -221,7 +221,7 @@ public final class CarryBlockGoal extends Goal {
                 stated.entrySet().forEach(state -> states.put(state.getKey(), state.getValue().getAsString()));
             }
             BlockState state = AddonBlocks.stateOf(name, states, GapReport.current()::unsupported);
-            int weight = (int) Goals.number(entry, "weight", 1);
+            int weight = (int) Json.number(entry, "weight", 1);
             return state == null || weight <= 0 ? null : new RandomBlock(state, Goals.filter(entry, "filter"), weight);
         }
 

@@ -1,6 +1,7 @@
 package at.ioexception.mcaddon.entity;
 
 import at.ioexception.mcaddon.registry.AddonEntities;
+import at.ioexception.mcaddon.util.Json;
 import com.google.gson.JsonObject;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.goal.Goal;
@@ -33,8 +34,8 @@ public final class MingleGoal extends Goal {
         this.mob = mob;
         String named = Goals.text(component, "mingle_partner_type");
         this.partnerType = named == null || named.isEmpty() ? null : AddonEntities.identifierOf(named);
-        this.distance = Goals.number(component, "mingle_distance", 2);
-        this.speed = Goals.number(component, "speed_multiplier", 1);
+        this.distance = Json.number(component, "mingle_distance", 2);
+        this.speed = Json.number(component, "speed_multiplier", 1);
         this.duration = Goals.ticks(component, "duration", 1);
         this.cooldown = Goals.ticks(component, "cooldown_time", 0);
         setFlags(EnumSet.of(Goal.Flag.MOVE, Goal.Flag.LOOK));

@@ -30,7 +30,7 @@ public final class BegGoal extends Goal {
 
     public BegGoal(AddonEntity mob, JsonObject component) {
         this.mob = mob;
-        this.lookDistance = Goals.number(component, "look_distance", 8);
+        this.lookDistance = Json.number(component, "look_distance", 8);
         this.shortestLook = Goals.ticksLow(component, "look_time", 2);
         this.longestLook = Goals.ticksHigh(component, "look_time", 4);
         for (JsonElement element : Json.list(component, "items")) {

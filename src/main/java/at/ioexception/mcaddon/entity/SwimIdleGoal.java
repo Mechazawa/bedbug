@@ -1,5 +1,6 @@
 package at.ioexception.mcaddon.entity;
 
+import at.ioexception.mcaddon.util.Json;
 import com.google.gson.JsonObject;
 import net.minecraft.world.entity.ai.goal.Goal;
 
@@ -21,7 +22,7 @@ public final class SwimIdleGoal extends Goal {
     public SwimIdleGoal(AddonEntity mob, JsonObject component) {
         this.mob = mob;
         this.idleTime = Goals.ticks(component, "idle_time", 5);
-        this.successRate = Goals.number(component, "success_rate", 0.1);
+        this.successRate = Json.number(component, "success_rate", 0.1);
         setFlags(EnumSet.of(Goal.Flag.MOVE, Goal.Flag.JUMP));
     }
 

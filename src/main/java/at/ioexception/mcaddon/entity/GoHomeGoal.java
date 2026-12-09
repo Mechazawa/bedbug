@@ -38,10 +38,10 @@ public final class GoHomeGoal extends Goal {
 
     public GoHomeGoal(AddonEntity mob, JsonObject component) {
         this.mob = mob;
-        this.speed = Goals.number(component, "speed_multiplier", 1);
-        this.interval = Math.max(1, (int) Goals.number(component, "interval", 120));
-        this.radius = Goals.number(component, "goal_radius", 0.5);
-        this.replanWithin = Goals.number(component, "calculate_new_path_radius", 2);
+        this.speed = Json.number(component, "speed_multiplier", 1);
+        this.interval = Math.max(1, (int) Json.number(component, "interval", 120));
+        this.radius = Json.number(component, "goal_radius", 0.5);
+        this.replanWithin = Json.number(component, "calculate_new_path_radius", 2);
         this.onHome = Trigger.listed(component, "on_home");
         this.onFailed = Trigger.listed(component, "on_failed");
         setFlags(EnumSet.of(Goal.Flag.MOVE));

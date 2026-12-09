@@ -42,7 +42,7 @@ public final class PanickingGoal extends PanicGoal {
     private int nextSoundAt;
 
     public PanickingGoal(AddonEntity panicking, JsonObject component) {
-        super(panicking, Goals.number(component, "speed_multiplier", 1));
+        super(panicking, Json.number(component, "speed_multiplier", 1));
         this.panicking = panicking;
         this.causes = component.has("damage_sources")
             ? DamageCause.allNamed(Json.list(component, "damage_sources"))

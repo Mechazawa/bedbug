@@ -1,5 +1,6 @@
 package at.ioexception.mcaddon.entity;
 
+import at.ioexception.mcaddon.util.Json;
 import com.google.gson.JsonObject;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
@@ -42,13 +43,13 @@ public final class StrollTowardsVillageGoal extends Goal {
 
     public StrollTowardsVillageGoal(AddonEntity mob, JsonObject goal) {
         this.mob = mob;
-        this.speed = Goals.number(goal, "speed_multiplier", 1);
-        double radius = Goals.number(goal, "goal_radius", 1.5);
+        this.speed = Json.number(goal, "speed_multiplier", 1);
+        double radius = Json.number(goal, "goal_radius", 1.5);
         this.arrived = radius * radius;
-        int searched = (int) Goals.number(goal, "search_range", 0);
+        int searched = (int) Json.number(goal, "search_range", 0);
         this.range = searched > 0 ? searched : UNBOUNDED;
         this.cooldown = Goals.ticks(goal, "cooldown_time", 8);
-        this.chance = Goals.number(goal, "start_chance", 1);
+        this.chance = Json.number(goal, "start_chance", 1);
         setFlags(EnumSet.of(Goal.Flag.MOVE));
     }
 

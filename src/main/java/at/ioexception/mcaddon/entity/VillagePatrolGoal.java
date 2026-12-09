@@ -1,6 +1,7 @@
 package at.ioexception.mcaddon.entity;
 
 import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.util.Json;
 import com.google.gson.JsonObject;
 import net.minecraft.world.entity.PathfinderMob;
 import net.minecraft.world.entity.ai.goal.MoveThroughVillageGoal;
@@ -23,7 +24,7 @@ public final class VillagePatrolGoal extends MoveThroughVillageGoal {
     private final boolean onlyAtNight;
 
     public VillagePatrolGoal(PathfinderMob mob, JsonObject component) {
-        super(mob, Goals.number(component, "speed_multiplier", 1), false, DISTANCE_TO_POI, () -> false);
+        super(mob, Json.number(component, "speed_multiplier", 1), false, DISTANCE_TO_POI, () -> false);
         this.onlyAtNight = Goals.flag(component, "only_at_night", false);
     }
 

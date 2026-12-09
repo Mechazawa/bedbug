@@ -38,9 +38,9 @@ final class BreatheGoal extends Goal {
             case "any" -> fluid -> !fluid.isEmpty();
             default -> fluid -> fluid.is(FluidTags.WATER);
         };
-        this.height = (int) Goals.number(component, "search_height", 16);
-        this.radius = (int) Goals.number(component, "search_radius", 4);
-        this.speed = Goals.number(component, "speed_mod", 1.4);
+        this.height = (int) Json.number(component, "search_height", 16);
+        this.radius = (int) Json.number(component, "search_radius", 4);
+        this.speed = Json.number(component, "speed_mod", 1.4);
         setFlags(EnumSet.of(Goal.Flag.MOVE, Goal.Flag.LOOK));
     }
 

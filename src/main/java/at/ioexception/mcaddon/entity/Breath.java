@@ -1,5 +1,6 @@
 package at.ioexception.mcaddon.entity;
 
+import at.ioexception.mcaddon.util.Json;
 import com.google.gson.JsonObject;
 import net.minecraft.core.BlockPos;
 import net.minecraft.tags.FluidTags;
@@ -31,7 +32,7 @@ public final class Breath {
      * former, so either spelling states the supply.
      */
     private Breath(JsonObject component) {
-        double seconds = Goals.number(component, "totalSupply", 15);
+        double seconds = Json.number(component, "totalSupply", 15);
         this.supply = Math.max(0, Goals.ticks(component, "total_supply", seconds));
         this.inhale = Math.max(0, Goals.ticks(component, "inhale_time", 0));
         this.air = Goals.flag(component, "breathes_air", true);

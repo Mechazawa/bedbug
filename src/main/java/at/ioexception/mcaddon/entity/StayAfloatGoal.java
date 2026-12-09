@@ -1,5 +1,6 @@
 package at.ioexception.mcaddon.entity;
 
+import at.ioexception.mcaddon.util.Json;
 import com.google.gson.JsonObject;
 import net.minecraft.tags.FluidTags;
 import net.minecraft.world.entity.ai.goal.Goal;
@@ -18,7 +19,7 @@ final class StayAfloatGoal extends Goal {
 
     StayAfloatGoal(AddonEntity mob, JsonObject goal) {
         this.mob = mob;
-        this.chance = (float) Goals.number(goal, "chance_per_tick_to_float", 0.8);
+        this.chance = (float) Json.number(goal, "chance_per_tick_to_float", 0.8);
         this.sinksLaden = Goals.flag(goal, "sink_with_passengers", false);
         this.dismountAfter = Goals.ticks(goal, "time_under_water_to_dismount_passengers", 0);
         setFlags(Goals.controls(goal));

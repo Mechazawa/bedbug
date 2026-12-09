@@ -69,11 +69,11 @@ public final class AvoidMobsGoal extends AvoidEntityGoal<LivingEntity> {
         this.mob = mob;
         this.entries = entries;
         this.readyAt = new int[entries.size()];
-        this.sprintWithin = Goals.number(goal, "sprint_distance", 7);
-        this.fleeHorizontal = (int) Goals.number(goal, "avoid_target_xz", 16);
-        this.fleeVertical = (int) Goals.number(goal, "avoid_target_y", 7);
+        this.sprintWithin = Json.number(goal, "sprint_distance", 7);
+        this.fleeHorizontal = (int) Json.number(goal, "avoid_target_xz", 16);
+        this.fleeVertical = (int) Json.number(goal, "avoid_target_y", 7);
         this.dropsTarget = Goals.flag(goal, "remove_target", false);
-        this.chancePerStrength = Goals.number(goal, "probability_per_strength", 1);
+        this.chancePerStrength = Json.number(goal, "probability_per_strength", 1);
         this.sound = Goals.text(goal, "avoid_mob_sound");
         this.soundGap = Goals.span(goal, "sound_interval", DEFAULT_SOUND_LOW, DEFAULT_SOUND_HIGH);
         this.onEscape = Goals.object(goal, "on_escape_event");
@@ -119,7 +119,7 @@ public final class AvoidMobsGoal extends AvoidEntityGoal<LivingEntity> {
     private static Double strengthOf(LivingEntity candidate) {
         if (candidate instanceof AddonEntity addon) {
             JsonObject strength = addon.components().live("minecraft:strength");
-            return strength == null ? null : Goals.number(strength, "value", 1);
+            return strength == null ? null : Json.number(strength, "value", 1);
         }
         return candidate instanceof net.minecraft.world.entity.animal.equine.Llama llama
             ? (double) llama.getStrength() : null;
@@ -215,10 +215,10 @@ public final class AvoidMobsGoal extends AvoidEntityGoal<LivingEntity> {
         double sprint, boolean sight, boolean forgets, int forgetTicks, boolean outnumbered, int cooldownTicks,
         boolean reevaluates, int priority) {
         static List<Entry> all(JsonObject goal) {
-            double reach = Goals.number(goal, "max_dist", DEFAULT_REACH);
-            double fleeUntil = Goals.number(goal, "max_flee", 10);
-            double walk = Goals.number(goal, "walk_speed_multiplier", 1);
-            double sprint = Goals.number(goal, "sprint_speed_multiplier", 1);
+            double reach = Json.number(goal, "max_dist", DEFAULT_REACH);
+            double fleeUntil = Json.number(goal, "max_flee", 10);
+            double walk = Json.number(goal, "walk_speed_multiplier", 1);
+            double sprint = Json.number(goal, "sprint_speed_multiplier", 1);
             boolean throughWalls = Goals.flag(goal, "ignore_visibility", false);
 
             List<Entry> entries = new ArrayList<>();
@@ -227,18 +227,18 @@ public final class AvoidMobsGoal extends AvoidEntityGoal<LivingEntity> {
                 JsonObject entry = element.getAsJsonObject();
                 boolean mustSee = Goals.flag(entry, "must_see", false);
                 entries.add(new Entry(entries.size(), Goals.filter(entry, "filters"),
-                    Goals.number(entry, "max_dist", reach),
-                    Goals.number(entry, "max_height", -1),
-                    Goals.number(entry, "max_flee", fleeUntil),
-                    Goals.number(entry, "walk_speed_multiplier", walk),
-                    Goals.number(entry, "sprint_speed_multiplier", sprint),
+                    Json.number(entry, "max_dist", reach),
+                    Json.number(entry, "max_height", -1),
+                    Json.number(entry, "max_flee", fleeUntil),
+                    Json.number(entry, "walk_speed_multiplier", walk),
+                    Json.number(entry, "sprint_speed_multiplier", sprint),
                     entry.has("must_see") ? mustSee : !throughWalls,
                     mustSee,
                     Goals.ticks(entry, "must_see_forget_duration", 3),
                     Goals.flag(entry, "check_if_outnumbered", false),
                     Goals.ticks(entry, "cooldown", 0),
                     Goals.flag(entry, "reevaluate_description", false),
-                    (int) Goals.number(entry, "priority", 0)));
+                    (int) Json.number(entry, "priority", 0)));
             }
             return entries;
         }
