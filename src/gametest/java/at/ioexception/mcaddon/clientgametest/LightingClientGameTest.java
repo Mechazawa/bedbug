@@ -1,6 +1,8 @@
 package at.ioexception.mcaddon.clientgametest;
 
 import at.ioexception.mcaddon.bedrock.Srgb;
+import at.ioexception.mcaddon.bedrock.pbr.SurfaceLight;
+import at.ioexception.mcaddon.client.render.CameraSkyLight;
 import at.ioexception.mcaddon.client.render.PackTextures;
 import at.ioexception.mcaddon.clientgametest.mixin.EndFlashAccessor;
 import at.ioexception.mcaddon.clientgametest.mixin.LightmapExtractorAccessor;
@@ -12,9 +14,12 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.renderer.state.LightmapRenderState;
+import net.minecraft.core.BlockPos;
 import net.minecraft.resources.Identifier;
 import net.minecraft.world.attribute.EnvironmentAttributes;
+import net.minecraft.world.level.LightLayer;
 import net.minecraft.world.level.biome.Biomes;
+import org.joml.Vector3f;
 import org.joml.Vector3fc;
 
 /**
@@ -30,6 +35,10 @@ import org.joml.Vector3fc;
  * flash is set to half its brightest, the game extracts its lightmap, and the test reads back a sky
  * light raised by twice what Java's flash raises it by and coloured by the share of it the flash
  * gives. The test world holds its clocks still, so no flash would come by itself.
+ *
+ * First, the whole-world collection's `ambient` block (white at 0.03 lux) and `sky.intensity` (0.8)
+ * reach the ambient terms the PBR passes draw with, and the camera's sky light eases as Bedrock's
+ * does: shut in a box no sky light reaches, it falls by 1/e in a second.
  */
 public final class LightingClientGameTest implements FabricClientGameTest {
     private static final int PATIENCE = 200;
@@ -47,6 +56,7 @@ public final class LightingClientGameTest implements FabricClientGameTest {
     public void runTest(ClientGameTestContext context) {
         try (TestSingleplayerContext world = context.worldBuilder().create()) {
             Worlds.waitForChunks(world);
+            ambient(context, world);
             emissive(context);
             world.getServer().runCommand("gamemode creative @a");
             world.getServer().runCommand("execute in minecraft:the_end run forceload add 96 -16 112 16");
@@ -67,6 +77,29 @@ public final class LightingClientGameTest implements FabricClientGameTest {
                     "channel " + channel + " of the sky light colour during a flash coloured [80, 200, 120]");
             }
         }
+    }
+
+    private static void ambient(ClientGameTestContext context, TestSingleplayerContext world) {
+        Stage.build(context, world, "creative");
+        SurfaceLight.Ambient open = context.computeOnClient(client -> CameraSkyLight.ambient());
+        Assert.near(open.skyIntensity(), 0.8f, 1e-6f, "the test pack's sky intensity");
+        Assert.near(open.floorLux(), 0.03f, 1e-6f, "the test pack's ambient illuminance");
+        Assert.that(open.floorColour().equals(new Vector3f(1), 1e-6f), () -> "the test pack's white ambient colour"
+            + " reads as " + open.floorColour() + ".");
+        Assert.near(open.cameraSky(), 15 / 16f, 0.01f, "the camera's eased sky light under the open sky");
+
+        BlockPos feet = context.computeOnClient(client -> client.player.blockPosition());
+        world.getServer().runCommand("fill " + (feet.getX() - 2) + " " + (feet.getY() - 1) + " " + (feet.getZ() - 2)
+            + " " + (feet.getX() + 2) + " " + (feet.getY() + 3) + " " + (feet.getZ() + 2) + " minecraft:stone hollow");
+        Worlds.waitForClient(context, client -> client.level.getBrightness(LightLayer.SKY,
+            Platform.mainCamera(client).blockPosition()) == 0, PATIENCE, () -> "the box never shut the sky out.");
+        float before = context.computeOnClient(client -> CameraSkyLight.ambient().cameraSky());
+        context.waitTicks(20);
+        float after = context.computeOnClient(client -> CameraSkyLight.ambient().cameraSky());
+        Assert.near(after / before, (float) Math.exp(-1), 0.02f, "the camera's sky light eased toward nothing"
+            + " for a second, from " + before);
+        world.getServer().runCommand("fill " + (feet.getX() - 2) + " " + feet.getY() + " " + (feet.getZ() - 2)
+            + " " + (feet.getX() + 2) + " " + (feet.getY() + 3) + " " + (feet.getZ() + 2) + " minecraft:air");
     }
 
     private static void emissive(ClientGameTestContext context) {

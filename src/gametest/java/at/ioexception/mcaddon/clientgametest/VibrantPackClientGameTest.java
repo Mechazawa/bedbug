@@ -1,5 +1,7 @@
 package at.ioexception.mcaddon.clientgametest;
 
+import at.ioexception.mcaddon.bedrock.pbr.SurfaceLight;
+import at.ioexception.mcaddon.client.render.CameraSkyLight;
 import at.ioexception.mcaddon.client.render.MadeImages;
 import at.ioexception.mcaddon.client.render.VibrantSettings;
 import at.ioexception.mcaddon.client.render.VibrantPack;
@@ -48,19 +50,28 @@ public final class VibrantPackClientGameTest implements FabricClientGameTest {
 
             // Slots 38 to 40 hold the air's ambient light in linear light and slot 43 the emissive
             // desaturation, which the test pack states as 0.15, so one slot written over the other shows in
-            // either.
+            // either. Slots 46 to 51 hold the ambient terms: the test pack's sky intensity of 0.8, the camera's
+            // eased sky light, and its white ambient floor at 0.03 lux.
+            int[] read = {38, 39, 40, 43, 46, 47, 48, 49, 50, 51};
             float[][] slots = context.computeOnClient(client -> {
                 int[] state = MadeImages.pixels(VibrantPack.STATE).getPixelsABGR();
-                Vector3f ambient = VolumetricFogPass.ambient(client.level, Platform.mainCamera(client), 1);
-                return new float[][] {
-                    {Float.intBitsToFloat(state[38]), Float.intBitsToFloat(state[39]), Float.intBitsToFloat(state[40]),
-                        Float.intBitsToFloat(state[43])},
-                    {ambient.x, ambient.y, ambient.z, VibrantSettings.active().sky().emissiveDesaturation()}};
+                Vector3f air = VolumetricFogPass.ambient(client.level, Platform.mainCamera(client), 1);
+                SurfaceLight.Ambient ambient = CameraSkyLight.ambient();
+                float[] found = new float[read.length];
+                for (int index = 0; index < read.length; index++) {
+                    found[index] = Float.intBitsToFloat(state[read[index]]);
+                }
+                return new float[][] {found, {air.x, air.y, air.z,
+                    VibrantSettings.active().sky().wholeWorld().emissiveDesaturation(), ambient.skyIntensity(),
+                    ambient.cameraSky(), ambient.floorColour().x, ambient.floorColour().y, ambient.floorColour().z,
+                    ambient.floorLux()}};
             });
-            for (int slot = 0; slot < 4; slot++) {
-                Assert.near(slots[0][slot], slots[1][slot], 0.01f * Math.max(1, Math.abs(slots[1][slot])),
-                    "state slot " + (slot < 3 ? 38 + slot : 43) + " of the state image");
+            for (int index = 0; index < read.length; index++) {
+                Assert.near(slots[0][index], slots[1][index], 0.01f * Math.max(1, Math.abs(slots[1][index])),
+                    "state slot " + read[index] + " of the state image");
             }
+            Assert.near(slots[1][4], 0.8f, 1e-6f, "the test pack's sky intensity");
+            Assert.near(slots[1][9], 0.03f, 1e-6f, "the test pack's ambient illuminance");
 
             int pixel = centre(context);
             Assert.that((pixel & 0xFFFFFF) != 0, "the frame drawn through " + VibrantPack.NAME + " is black.");

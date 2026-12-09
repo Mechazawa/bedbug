@@ -3,6 +3,7 @@ package at.ioexception.mcaddon.client.render;
 import at.ioexception.mcaddon.McAddon;
 import at.ioexception.mcaddon.bedrock.ShadowStyle;
 import at.ioexception.mcaddon.bedrock.fog.Volumetric;
+import at.ioexception.mcaddon.bedrock.pbr.SurfaceLight;
 import at.ioexception.mcaddon.bedrock.water.WaterFrame;
 import at.ioexception.mcaddon.bedrock.water.WaterSettings;
 import at.ioexception.mcaddon.client.integration.IrisIntegration;
@@ -99,7 +100,8 @@ public final class VibrantPack {
      * at π times Java's sky light and the air's ambient light, as `VolumetricFogPass` lights it, the
      * water around the camera as `WaterPass` draws it, with its waves, the caustics, the water's asymmetry
      * and the width of `WaterBiomes`' map, by which the pack takes the water of the place a surface lies,
-     * and the active packs' shadow style.
+     * the active packs' shadow style, and Bedrock's ambient terms: the whole-world lighting's sky
+     * intensity, the camera's eased sky light and the ambient floor's colour and lux.
      * `WaterLight` holds the light the water is lit by.
      */
     private static FloatBuffer state(Minecraft client) {
@@ -113,6 +115,9 @@ public final class VibrantPack {
         VibrantSettings settings = VibrantSettings.active();
         ShadowStyle shadows = settings.shadows();
         slots.put(44, new float[] {shadows.texelSize(), shadows.blocky() ? 1 : 0});
+        SurfaceLight.Ambient ambient = CameraSkyLight.ambient();
+        slots.put(46, new float[] {ambient.skyIntensity(), ambient.cameraSky(), ambient.floorColour().x,
+            ambient.floorColour().y, ambient.floorColour().z, ambient.floorLux()});
         if (client.level == null) return slots;
 
         //? if >=26.2 {
@@ -132,9 +137,9 @@ public final class VibrantPack {
             Vector3f directional = Platform.skyLight(camera, 1).mul((float) Math.PI);
             slots.put(10, new float[] {directional.x, directional.y, directional.z});
         }
-        Vector3f ambient = VolumetricFogPass.ambient(client.level, camera, 1);
-        slots.put(38, new float[] {ambient.x, ambient.y, ambient.z});
-        slots.put(43, settings.sky().emissiveDesaturation());
+        Vector3f airAmbient = VolumetricFogPass.ambient(client.level, camera, 1);
+        slots.put(38, new float[] {airAmbient.x, airAmbient.y, airAmbient.z});
+        slots.put(43, settings.sky().wholeWorld().emissiveDesaturation());
 
         float reach = PlayerFog.renderDistanceBlocks();
         WaterMedia.Seen water = WaterMedia.around(client.level, camera, 1, reach);

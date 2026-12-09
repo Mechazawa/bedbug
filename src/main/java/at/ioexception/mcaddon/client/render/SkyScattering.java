@@ -50,7 +50,8 @@ public final class SkyScattering {
 
     /** The lighting of a biome whose collection no pack ships: a white sun and no moon. */
     private static final LightingDefinition UNLIT = new LightingDefinition(LightingDefinition.WHOLE_WORLD,
-        null, null, null, null, null, 0);
+        null, null, null, null, null, 0, null, null,
+        LightingDefinition.VANILLA_SKY_INTENSITY);
 
     private static Moment cached;
 
@@ -119,9 +120,12 @@ public final class SkyScattering {
                 Collections.unmodifiableMap(lightingNamed));
         }
 
-        /** `emissive.desaturation` of the whole-world lighting, 0 where no pack states one. */
-        public float emissiveDesaturation() {
-            return lightings.getOrDefault(LightingDefinition.WHOLE_WORLD, UNLIT).emissiveDesaturation();
+        /**
+         * The whole-world lighting, or where no pack states one Mojang's sky intensity and ambient
+         * floor with no emissive desaturation.
+         */
+        public LightingDefinition wholeWorld() {
+            return lightings.getOrDefault(LightingDefinition.WHOLE_WORLD, UNLIT);
         }
 
         /**

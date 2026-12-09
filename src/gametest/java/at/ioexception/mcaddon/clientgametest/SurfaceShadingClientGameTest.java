@@ -1,6 +1,7 @@
 package at.ioexception.mcaddon.clientgametest;
 
 import at.ioexception.mcaddon.bedrock.pbr.SurfaceLight;
+import at.ioexception.mcaddon.client.render.CameraSkyLight;
 import at.ioexception.mcaddon.client.render.PackTextures;
 import at.ioexception.mcaddon.client.render.SurfaceShading;
 import at.ioexception.mcaddon.client.render.Submitted;
@@ -30,8 +31,8 @@ import java.util.concurrent.atomic.AtomicReference;
  * both halves of the side facing the player alike. With it on, the pass binds the set's two maps,
  * the flat half takes only the ambient share of the sky light, and the tilted half takes the sun as
  * well, by exactly as much more as {@link SurfaceLight} works out for the two normals. The ambient
- * share is Bedrock's: its sky's ambient light weighs 0.25 against a sun of one, so a face no sun
- * reaches keeps 0.2 of the light of a face turned to it.
+ * light is Bedrock's, read from the Bedrock client 1.26.65.1: its sky ambient colour at 0.25 times the
+ * test pack's sky intensity of 0.8 times the sun's and the ambient floor's lux.
  */
 public final class SurfaceShadingClientGameTest implements FabricClientGameTest {
     /** How far above and below the middle of the frame the two halves are read, as a share of its height. */
@@ -39,8 +40,6 @@ public final class SurfaceShadingClientGameTest implements FabricClientGameTest 
     /** The share the ratio of the two halves may miss by: eight bit channels, a filtered lightmap. */
     private static final double RATIO_TOLERANCE = 0.12;
     private static final float GREY = 128 / 255f;
-    /** `sky_light_indirect_contribution_multiplier` in Bedrock's `deferred_renderer.json`, over a sun of one. */
-    private static final double BEDROCK_AMBIENT_SHARE = 0.25 / (1 + 0.25);
 
     @Override
     public void runTest(ClientGameTestContext context) {
@@ -94,8 +93,7 @@ public final class SurfaceShadingClientGameTest implements FabricClientGameTest 
             Vector3f flatAmbient = shade(flat, light, view, around);
             Assert.near(on[0] / luminance(flatAmbient), 1, RATIO_TOLERANCE, "the flat half of tp:burnish,"
                 + " which no sun reaches at noon, over the " + luminance(flatAmbient) + " SurfaceLight works out with"
-                + " Bedrock's diffuse share of " + BEDROCK_AMBIENT_SHARE + " of the light at full sky and its ambient"
-                + " specular (top " + on[0] + ")");
+                + " Bedrock's sky ambient and ambient specular (top " + on[0] + ")");
             Assert.that(on[0] < off[0], "the flat half of tp:burnish takes only the ambient light with physically"
                 + " based shading on, and it is " + on[0] + " where Java's lighting gives " + off[0] + ".");
 
@@ -183,7 +181,7 @@ public final class SurfaceShadingClientGameTest implements FabricClientGameTest 
      * The light map's texel, in linear light, at full sky light and no block light, which is
      * the light the surface pipeline reads, worked out as Java's `lightmap.fsh` works it out.
      */
-    private static Vector3f fullSky(ClientGameTestContext context) {
+    static Vector3f fullSky(ClientGameTestContext context) {
         return context.computeOnClient(client -> {
             LightmapRenderState state = new LightmapRenderState();
             var extractor = ((LightmapExtractorAccessor) client.gameRenderer).mcaddon$lightmapExtractor();
@@ -207,14 +205,15 @@ public final class SurfaceShadingClientGameTest implements FabricClientGameTest 
 
     /**
      * The light at the camera under the open sky with no block light: Java's light map at full sky,
-     * and Java's sky and fog colours, which the ambient specular reflects, over the render distance.
+     * Java's sky and fog colours, which the ambient specular reflects, over the render distance, and
+     * the whole-world lighting's ambient terms with the camera's eased sky light.
      */
-    private static SurfaceLight.Light around(ClientGameTestContext context) {
+    static SurfaceLight.Light around(ClientGameTestContext context) {
         Vector3f fullSky = fullSky(context);
         return context.computeOnClient(client -> new SurfaceLight.Light(fullSky, fullSky, 1, new Vector3f(),
             srgb(SurfaceShading.atCamera(net.minecraft.world.attribute.EnvironmentAttributes.SKY_COLOR, 0)),
             srgb(SurfaceShading.atCamera(net.minecraft.world.attribute.EnvironmentAttributes.FOG_COLOR, 0)),
-            client.options.getEffectiveRenderDistance() * 16f));
+            client.options.getEffectiveRenderDistance() * 16f, CameraSkyLight.ambient()));
     }
 
     private static Vector3f srgb(int rgb) {

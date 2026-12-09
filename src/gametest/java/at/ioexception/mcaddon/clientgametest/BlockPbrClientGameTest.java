@@ -1,6 +1,7 @@
 package at.ioexception.mcaddon.clientgametest;
 
 import at.ioexception.mcaddon.bedrock.pbr.SurfaceLight;
+import at.ioexception.mcaddon.client.render.SurfaceShading;
 import at.ioexception.mcaddon.client.render.VibrantVisuals;
 import at.ioexception.mcaddon.platform.Platform;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
@@ -15,7 +16,9 @@ import org.joml.Vector3f;
  *
  * `tp:tilt` is a grey cube whose normal map turns every texel 70 degrees from its face. Its top face
  * at noon faces the sun, so with PBR on the mapped normal takes most of the sunlight off it, where
- * Java's colours and a block of the game's own, which has no texture set, keep their brightness.
+ * Java's colours keep its brightness. A block of the game's own, white concrete, has no texture set,
+ * so with PBR on it is a rough dielectric lit by the sun and Bedrock's sky ambient, its albedo read
+ * off Java's colours, as {@link SurfaceLight} works it out.
  *
  * Then the player stands in a closed room in front of a wall of `tp:gloss`, a smooth stone that is no
  * metal, with a niche in it and a light block at its mouth. No sky light reaches the niche, so its
@@ -24,8 +27,8 @@ import org.joml.Vector3f;
 public final class BlockPbrClientGameTest implements FabricClientGameTest {
     /** A face turned 70 degrees from a sun near the zenith keeps well under nine tenths of its light. */
     private static final double TILTED = 0.9;
-    /** Four steps of an eight bit channel, for the specular term Java's colours have no share of. */
-    private static final int PLAIN_TOLERANCE = 4;
+    /** The share a channel of the concrete may miss by in linear light: eight bit channels, a filtered lightmap. */
+    private static final double PLAIN_TOLERANCE = 0.06;
 
     @Override
     public void runTest(ClientGameTestContext context) {
@@ -48,18 +51,20 @@ public final class BlockPbrClientGameTest implements FabricClientGameTest {
             context.runOnClient(client -> VibrantVisuals.PBR.option.set(true));
             double tiltOn = VibrantShaders.luminance(shaders.pixelAt(tilt));
             int plainOn = shaders.pixelAt(plain);
+            Vector3f plainWanted = litConcrete(context, plainOff, plain);
             glow(context, world, shaders);
             niche(context, world, shaders);
             world.getServer().runCommand("gamerule advance_time true");
 
             Assert.that(tiltOn < tiltOff * TILTED, () -> "with PBR on tp:tilt's top face is " + tiltOn
                 + " bright against " + tiltOff + " in Java's colours, though its normal map turns it from the sun.");
-            for (int shift = 0; shift <= 16; shift += 8) {
-                int channelOff = plainOff >> shift & 0xFF;
-                int channelOn = plainOn >> shift & 0xFF;
-                Assert.that(Math.abs(channelOn - channelOff) <= PLAIN_TOLERANCE, () -> "with PBR on white concrete,"
-                    + " which has no texture set, is " + Integer.toHexString(plainOn & 0xFFFFFF) + " against "
-                    + Integer.toHexString(plainOff & 0xFFFFFF) + " in Java's colours.");
+            Vector3f plainSeen = linear(plainOn);
+            for (int channel = 0; channel < 3; channel++) {
+                int at = channel;
+                Assert.near(plainSeen.get(at) / plainWanted.get(at), 1, PLAIN_TOLERANCE, "channel " + at + " of white"
+                    + " concrete, which has no texture set, with PBR on (" + Integer.toHexString(plainOn & 0xFFFFFF)
+                    + ", " + Integer.toHexString(plainOff & 0xFFFFFF) + " in Java's colours), over the " + plainWanted
+                    + " SurfaceLight works out");
             }
         }
     }
@@ -92,6 +97,20 @@ public final class BlockPbrClientGameTest implements FabricClientGameTest {
             + " works out with the emissive desaturation (" + plain.y / plain.x + " with none; seen " + seen + ")");
         Assert.near(seen.x / wanted.x, 1, 0.1, "the red that tp:glow shows over tp:dull under Bedbug Vibrant"
             + " with PBR on (seen " + seen + ", wanted " + wanted + ")");
+    }
+
+    /**
+     * What white concrete's top face at `point` shows with PBR on: a rough dielectric whose albedo is
+     * Java's colour over Java's light map at full sky, lit at noon under the open sky.
+     */
+    private static Vector3f litConcrete(ClientGameTestContext context, int javaPixel, Vec3 point) {
+        SurfaceLight.Light around = SurfaceShadingClientGameTest.around(context);
+        Vector3f albedo = linear(javaPixel).div(around.fullSky());
+        Vec3 eye = context.computeOnClient(client -> client.player.getEyePosition());
+        Vector3f view = new Vector3f((float) (eye.x - point.x), (float) (eye.y - point.y), (float) (eye.z - point.z))
+            .normalize();
+        Vector3f light = SurfaceLight.lightDirection(context.computeOnClient(client -> SurfaceShading.sunAngle()));
+        return SurfaceLight.shade(albedo, new Vector3f(0, 1, 0), view, light, 0, 0, 1, around, 0);
     }
 
     private static Vector3f linear(int pixel) {

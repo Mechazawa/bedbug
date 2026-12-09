@@ -48,15 +48,21 @@ public final class SurfaceShading {
 
     /**
      * The direction the light comes from now, in the frame an entity's vertices are drawn in, with
-     * the whole-world lighting's emissive desaturation as the fourth component, and Java's sky colour
-     * at the camera, sRGB, as the second column: what the ambient specular reflects.
+     * the whole-world lighting's emissive desaturation as the fourth component; Java's sky colour at
+     * the camera, sRGB, which the ambient specular reflects, with the camera's eased sky light as the
+     * second column; the ambient floor's colour and lux as the third; and the sky intensity first in
+     * the fourth.
      */
     public static Matrix4f lightMatrix() {
         Vector3f direction = SurfaceLight.lightDirection(sunAngle());
         int sky = atCamera(net.minecraft.world.attribute.EnvironmentAttributes.SKY_COLOR, 0);
+        SurfaceLight.Ambient ambient = CameraSkyLight.ambient();
         return new Matrix4f().setColumn(0,
-            new Vector4f(direction, VibrantSettings.active().sky().emissiveDesaturation()))
-            .setColumn(1, new Vector4f((sky >> 16 & 0xFF) / 255f, (sky >> 8 & 0xFF) / 255f, (sky & 0xFF) / 255f, 0));
+            new Vector4f(direction, VibrantSettings.active().sky().wholeWorld().emissiveDesaturation()))
+            .setColumn(1, new Vector4f((sky >> 16 & 0xFF) / 255f, (sky >> 8 & 0xFF) / 255f, (sky & 0xFF) / 255f,
+                ambient.cameraSky()))
+            .setColumn(2, new Vector4f(ambient.floorColour(), ambient.floorLux()))
+            .setColumn(3, new Vector4f(ambient.skyIntensity(), 0, 0, 0));
     }
 
     /** Java's sun angle in degrees at the camera, which Java turns the sun by as it draws the sky. */

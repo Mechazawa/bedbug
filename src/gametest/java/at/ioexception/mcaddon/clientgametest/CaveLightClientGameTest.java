@@ -1,6 +1,7 @@
 package at.ioexception.mcaddon.clientgametest;
 
 import at.ioexception.mcaddon.bedrock.pbr.SurfaceLight;
+import at.ioexception.mcaddon.client.render.CameraSkyLight;
 import at.ioexception.mcaddon.client.render.PlayerFog;
 import at.ioexception.mcaddon.client.render.SurfaceShading;
 import at.ioexception.mcaddon.client.render.VibrantVisuals;
@@ -11,6 +12,7 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContex
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.LightLayer;
 import net.minecraft.world.phys.Vec3;
+import org.joml.Vector3f;
 
 import java.util.Locale;
 
@@ -21,12 +23,14 @@ import java.util.Locale;
  * by three shaft in its roof over z = -11 to -9.
  *
  * First a short cave whose north wall stands under the shaft's edge. Bedrock's sky ambient falls with
- * the fifth power of the sky light, so with Sun Shadows on, a point of that wall four blocks along
- * from the light shining down the shaft keeps that power of its sky level's share of the brightness
- * the point in the light has. Neither faces the sun, so the ambient light is all either takes. Java's
- * light map falls far less, and lights a place no light reaches as well, which leaves a cave lit.
- * Across one face the level is the blend of its corners, so the wall darkens smoothly along it rather
- * than in a step at each block's edge.
+ * `mix(s^5, s^3, c)` of the sky light `s`, `c` being the camera's sky light as Bedrock eases it, so with
+ * Sun Shadows on, a point of that wall four blocks along from the light shining down the shaft keeps
+ * that share of the brightness the point in the light has, as {@link SurfaceLight.Ambient} works it
+ * out. The player stands in the cave, where `c` is neither nought nor one, and waits for it to settle.
+ * Neither point faces the sun, so the ambient light is all either takes. Java's light map falls far
+ * less, and lights a place no light reaches as well, which leaves a cave lit. Across one face the level
+ * is the blend of its corners, so the wall darkens smoothly along it rather than in a step at each
+ * block's edge.
  *
  * Then the cave runs from z = -24 to 9, with `tp:haze` pushed and Volumetric fog on. The player stands
  * at the south end, where no sky light reaches, and looks north through the air the sun lights below
@@ -39,7 +43,7 @@ public final class CaveLightClientGameTest implements FabricClientGameTest {
     private static final int SHAFT_NORTH = -11;
     private static final int SHAFT_SOUTH = -9;
     private static final int FAR_WALL = -24;
-    /** A fifth power read off an eight bit channel holds to a quarter either way. */
+    /** A steep power of the level read off an eight bit channel holds to a quarter either way. */
     private static final double FALLOFF_TOLERANCE = 0.25;
     private static final double QUARTER = 0.25;
     /**
@@ -79,17 +83,22 @@ public final class CaveLightClientGameTest implements FabricClientGameTest {
         world.getServer().runCommand("tp @a 0.5 " + (Stage.FLOOR + 1) + " -4.5 180 0");
         context.waitFor(client -> client.player.getZ() == -4.5);
         Worlds.waitForChunks(world);
-        context.waitTicks(10);
+        // Five seconds take the eased camera sky light to within a hundredth of the level it eases toward.
+        context.waitTicks(100);
         int height = Stage.FLOOR + 4;
         Vec3 inLight = new Vec3(0.5, height + 0.5, SHAFT_NORTH);
         Vec3 aside = new Vec3(-3.5, height + 0.5, SHAFT_NORTH);
         int lightLevel = skyLevel(context, BlockPos.containing(inLight.x, inLight.y, inLight.z + 0.5));
         int asideLevel = skyLevel(context, BlockPos.containing(aside.x, aside.y, aside.z + 0.5));
-        double expected = Math.pow(asideLevel / (double) lightLevel, 5);
+        SurfaceLight.Ambient ambient = context.computeOnClient(client -> CameraSkyLight.ambient());
+        Assert.that(ambient.cameraSky() > 0.05f && ambient.cameraSky() < 0.9f, () -> "the camera's eased sky"
+            + " light in the cave is " + ambient.cameraSky()
+            + ", which tells the third and fifth powers nothing apart.");
+        double expected = share(ambient, asideLevel) / share(ambient, lightLevel);
         double ratio = linear(shaders.pixelAt(aside)) / linear(shaders.pixelAt(inLight));
         Assert.that(Math.abs(ratio / expected - 1) <= FALLOFF_TOLERANCE, () -> "with Sun Shadows on a wall at sky"
             + " light " + asideLevel + " is " + ratio + " of the brightness of the wall at sky light " + lightLevel
-            + ", against Bedrock's " + expected + ".");
+            + ", against Bedrock's " + expected + " with the camera's sky light at " + ambient.cameraSky() + ".");
 
         // Across one face the level runs between its corners' blend of the levels around them, and
         // Bedrock keeps that blend: a quarter of a block either side of the face's middle, the levels a
@@ -97,7 +106,7 @@ public final class CaveLightClientGameTest implements FabricClientGameTest {
         int nearer = skyLevel(context, BlockPos.containing(aside.x + 1, aside.y, aside.z + 0.5));
         int farther = skyLevel(context, BlockPos.containing(aside.x - 1, aside.y, aside.z + 0.5));
         double slope = (nearer - farther) / 2.0;
-        double blended = Math.pow((asideLevel - QUARTER * slope) / (asideLevel + QUARTER * slope), 5);
+        double blended = share(ambient, asideLevel - QUARTER * slope) / share(ambient, asideLevel + QUARTER * slope);
         double across = linear(shaders.pixelAt(aside.add(-QUARTER, 0, 0)))
             / linear(shaders.pixelAt(aside.add(QUARTER, 0, 0)));
         Assert.that(across <= 1 - (1 - blended) / 2, () -> "across one face at sky light " + asideLevel
@@ -142,6 +151,12 @@ public final class CaveLightClientGameTest implements FabricClientGameTest {
             + " minecraft:white_concrete hollow");
         world.getServer().runCommand("fill -1 " + TOP + " " + SHAFT_NORTH + " 1 " + TOP + " " + SHAFT_SOUTH
             + " minecraft:air");
+    }
+
+    /** The luminance of Bedrock's diffuse ambient light at a sky level from 0 to 15 and no block light. */
+    private static double share(SurfaceLight.Ambient ambient, double level) {
+        Vector3f light = ambient.diffuse(new Vector3f(1), (float) level / 15, new Vector3f());
+        return 0.2126 * light.x + 0.7152 * light.y + 0.0722 * light.z;
     }
 
     private static int skyLevel(ClientGameTestContext context, BlockPos position) {
