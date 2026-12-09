@@ -1,6 +1,5 @@
 package at.ioexception.mcaddon.clientgametest;
 
-import at.ioexception.mcaddon.bedrock.pbr.SurfaceLight;
 import at.ioexception.mcaddon.client.render.MadeImages;
 import at.ioexception.mcaddon.client.render.SkyScattering;
 import at.ioexception.mcaddon.client.render.VibrantPack;
@@ -52,8 +51,7 @@ public final class VibrantPackClientGameTest implements FabricClientGameTest {
             // either.
             float[][] slots = context.computeOnClient(client -> {
                 int[] state = MadeImages.pixels(VibrantPack.STATE).getPixelsABGR();
-                Vector3f ambient = VolumetricFogPass.ambient(client.level, Platform.mainCamera(client), 1,
-                    SurfaceLight::linear);
+                Vector3f ambient = VolumetricFogPass.ambient(client.level, Platform.mainCamera(client), 1);
                 return new float[][] {
                     {Float.intBitsToFloat(state[38]), Float.intBitsToFloat(state[39]), Float.intBitsToFloat(state[40]),
                         Float.intBitsToFloat(state[43])},

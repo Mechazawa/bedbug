@@ -5604,8 +5604,11 @@ and `DeferredShading` shaders and Mojang's volumetric fog page:
   show in it. A pack's `lighting/` sun is in lux for an exposure Java's frame does not have, so it
   is not used. The phase is Henyey-Greenstein with Bedrock's `1/(4 pi)`, against the cosine between
   the view ray and the way to the light; a medium stating no `g` scatters evenly.
-- **The arithmetic runs on Java's frame values**, the way Java mixes its own fog, with no linear light
-  or tone mapping around it.
+- **The air is integrated in linear light**, as Bedrock's volume is before its tone mapper: the frame
+  is decoded by the 2.2 power the Bedbug Vibrant pack decodes by (`SurfaceLight.linear`), the
+  ambient light's two colours are decoded before they are averaged, and the sum is encoded again. On
+  Java's frame values a little light scattered over a dark wall added a fraction of what it adds in
+  Bedrock. `VolumetricFogClientGameTest` reads a black wall through `tp:haze` at the linear sum.
 - **No light shafts.** Bedrock multiplies the directional term by a cascaded shadow volume. Java has
   no shadow map of the sun, so every part of the fog is lit; the docs say so. Bedrock also scatters
   its clustered point lights in the volume when point light volumetrics are on
@@ -5793,8 +5796,8 @@ Decided where Mojang publishes nothing, read against `DeferredShading`, `Populat
   `albedo (directional phase visibility + ambient) (1 - exp(-extinction ds))`, the terms
   `VolumetricFogPass` closes in one integral. The march runs in linear light, as Bedrock's volume does
   before its tone mapper, on the frame decoded by the pack's 2.2 power and the air's ambient light
-  decoded the same way before it is averaged (`SurfaceLight::linear` on slot 38); Java's frame values,
-  which `VolumetricFogPass` keeps, add the same small light to a dark wall at a fraction of its
+  decoded the same way before it is averaged (slot 38, `VolumetricFogPass.ambient`), as the pass
+  without Iris does too; Java's frame values add the same small light to a dark wall at a fraction of its
   brightness, and a sunlit beam in a cave did not show. `CaveLightClientGameTest` reads the far wall of
   a cave through the haze lit under a shaft at 13 times the wall beside it (1.8 on Java's frame
   values), against the 4.3 of the beams over a dark cave in Bedrock's picture of light falling into a

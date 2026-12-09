@@ -4,4 +4,5 @@ in vec2 texCoord;
 
 out vec4 fragColor;
 
+#moj_import <mcaddon:surface.glsl>
 #moj_import <mcaddon:volumetric_fog.glsl>

@@ -1,5 +1,6 @@
 // Bedrock's volumetric air, over a frame Java has finished: Volumetric.Volume.shade is the same
-// arithmetic and documents it. The shader including this declares texCoord and fragColor first.
+// arithmetic and documents it. The shader including this declares texCoord and fragColor and includes
+// surface.glsl first.
 
 uniform sampler2D InSampler;
 uniform sampler2D DepthSampler;
@@ -79,5 +80,7 @@ void main() {
     float transmittance = exp(-Extinction.x * along(eye, eye + direction.y * reach, reach));
     vec3 scattered = (Directional.rgb * phase(dot(direction, TowardLight.xyz)) + Ambient.rgb)
         * AlbedoAndPhase.rgb * (1.0 - transmittance);
-    fragColor = vec4(colour.rgb * transmittance + scattered, colour.a);
+    // In linear light, as Bedrock's volume is integrated before its tone mapper, so the light a dark
+    // place scatters shows as much as it does in Bedrock's frame.
+    fragColor = vec4(surface_encoded(surface_linear(colour.rgb) * transmittance + scattered), colour.a);
 }
