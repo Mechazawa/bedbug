@@ -16,9 +16,6 @@ import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 
 import java.io.IOException;
-import java.nio.charset.StandardCharsets;
-import java.nio.file.Files;
-import java.nio.file.Path;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -61,7 +58,7 @@ public final class Worldgen {
      * A cached conversion has the files already. What it still needs is what building them names
      * against the pack, so the entries are built either way.
      */
-    public static void write(Path root, boolean fresh, String namespace, List<BiomeDefinition> biomes,
+    static void write(PackOutput out, String namespace, List<BiomeDefinition> biomes,
         Map<String, ClientBiomeDefinition> colours, List<FeatureDefinition> features,
         List<FeatureRuleDefinition> rules, List<DimensionDefinition> dimensions) throws IOException {
         // No biome is converted on 1.20.1, so the colours and the fog a resource pack paints one
@@ -81,16 +78,16 @@ public final class Worldgen {
             }
 
             Names.Identifier id = Names.split(dimension.identifier(), namespace);
-            write(fresh, path(root, id, "dimension_type"),
+            out.json(DataFolder.DIMENSION_TYPE, id,
                 Platform.dimensionType(dimension.minimumY(), dimension.height()));
-            write(fresh, path(root, id, "dimension"),
+            out.json(DataFolder.DIMENSION, id,
                 voidDimension(id.namespace() + ":" + id.path(), dimension.biome()));
         }
 
         Map<String, JsonArray> villages = new LinkedHashMap<>();
         for (BiomeDefinition biome : biomes) {
             Names.Identifier id = Names.split(biome.identifier(), namespace);
-            write(fresh, path(root, id, "worldgen/biome"),
+            out.json(DataFolder.BIOME, id,
                 biome(biome, colours.getOrDefault(biome.identifier(), ClientBiomeDefinition.NONE)));
             if (biome.villageTag() != null) {
                 villages.computeIfAbsent(biome.villageTag(), tag -> new JsonArray())
@@ -101,7 +98,7 @@ public final class Worldgen {
             JsonObject tag = new JsonObject();
             tag.addProperty("replace", false);
             tag.add("values", village.getValue());
-            write(fresh, path(root, new Names.Identifier("minecraft", village.getKey()), "tags/worldgen/biome"), tag);
+            out.json(DataFolder.BIOME_TAG, new Names.Identifier("minecraft", village.getKey()), tag);
         }
 
         Map<String, FeatureDefinition> byIdentifier = new LinkedHashMap<>();
@@ -130,21 +127,21 @@ public final class Worldgen {
             JsonObject configured = leaves.containsKey(id) ? leaves.get(id) : composites.get(id);
             Names.Identifier at = Names.split(id, namespace);
             if (configured != null) {
-                write(fresh, path(root, at, Platform.featureDirectory()), configured);
+                out.json(DataFolder.FEATURE, at, configured);
                 JsonObject replaceable = replaceableTag(feature);
-                if (replaceable != null) write(fresh, path(root, replaceableTagId(at), "tags/block"), replaceable);
-                write(fresh, path(root, at, "worldgen/placed_feature"), placed(id, new JsonArray()));
+                if (replaceable != null) out.json(DataFolder.BLOCK_TAG, replaceableTagId(at), replaceable);
+                out.json(DataFolder.PLACED_FEATURE, at, placed(id, new JsonArray()));
             } else {
                 JsonArray placement = new JsonArray();
                 String inner = unwrap(id, byIdentifier, placement, namespace);
-                write(fresh, path(root, at, "worldgen/placed_feature"), placed(inner, placement));
+                out.json(DataFolder.PLACED_FEATURE, at, placed(inner, placement));
             }
         }
 
         for (Map.Entry<String, JsonObject> carver : carvers.entrySet()) {
             Names.Identifier at = Names.split(carver.getKey(), namespace);
-            write(fresh, path(root, at, Platform.featureDirectory()), carver.getValue());
-            write(fresh, path(root, at, "worldgen/placed_feature"), placed(carver.getKey(), new JsonArray()));
+            out.json(DataFolder.FEATURE, at, carver.getValue());
+            out.json(DataFolder.PLACED_FEATURE, at, placed(carver.getKey(), new JsonArray()));
         }
 
         for (FeatureRuleDefinition rule : rules) {
@@ -172,7 +169,7 @@ public final class Worldgen {
             placement.add(scatter);
             String inner = unwrap(named, byIdentifier, placement, namespace);
 
-            write(fresh, path(root, Names.split(rule.identifier(), namespace), "worldgen/placed_feature"),
+            out.json(DataFolder.PLACED_FEATURE, Names.split(rule.identifier(), namespace),
                 placed(inner, placement));
         }
     }
@@ -1154,18 +1151,6 @@ public final class Worldgen {
         json.addProperty("feature", feature);
         json.add("placement", placement);
         return json;
-    }
-
-    private static Path path(Path root, Names.Identifier id, String directory) {
-        return root.resolve("data").resolve(id.namespace()).resolve(directory)
-            .resolve(id.path() + ".json");
-    }
-
-    private static void write(boolean fresh, Path file, JsonObject content) throws IOException {
-        if (!fresh) return;
-
-        Files.createDirectories(file.getParent());
-        Files.writeString(file, content.toString(), StandardCharsets.UTF_8);
     }
 
     /**

@@ -559,11 +559,9 @@ class FunctionsTest {
             "{\"values\": [\"greet\", \"never_converted\"]}");
 
         Path output = directory.resolve("out");
-        assertEquals(List.of("ns:greet"), Functions.convert(packAt(pack), output, "ns"));
+        convert(packAt(pack), output);
 
-        Path tag = output.resolve("data/minecraft")
-            .resolve(Platform.singularDataDirectories() ? "tags/function" : "tags/functions")
-            .resolve("tick.json");
+        Path tag = output.resolve("data/minecraft").resolve(DataFolder.FUNCTION_TAG.folder()).resolve("tick.json");
         assertEquals("{\"values\":[\"ns:greet\"]}", Files.readString(tag));
     }
 
@@ -584,12 +582,15 @@ class FunctionsTest {
 
     private List<String> converted(String... source) throws IOException {
         Path output = directory.resolve("out");
-        Functions.convert(packAt(writeFunction(source)), output, "ns");
+        convert(packAt(writeFunction(source)), output);
 
-        String written = Files.readString(output.resolve("data/ns")
-            .resolve(Platform.singularDataDirectories() ? "function" : "functions")
+        String written = Files.readString(output.resolve("data/ns").resolve(DataFolder.FUNCTION.folder())
             .resolve("greet.mcfunction"));
         return written.isEmpty() ? List.of() : List.of(written.split("\n", -1));
+    }
+
+    private static void convert(BedrockPack pack, Path output) throws IOException {
+        Functions.convert(pack, PackOutput.open(output, "test"), "ns", FunctionNames.of(Map.of("ns", List.of(pack))));
     }
 
     private Path writeFunction(String... source) throws IOException {
