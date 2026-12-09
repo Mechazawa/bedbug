@@ -7,7 +7,6 @@ import at.ioexception.mcaddon.bedrock.water.WaterFrame;
 import at.ioexception.mcaddon.bedrock.water.WaterSettings;
 import at.ioexception.mcaddon.client.integration.IrisIntegration;
 import at.ioexception.mcaddon.platform.Platform;
-import at.ioexception.mcaddon.registry.ActiveAddons;
 import com.mojang.blaze3d.platform.NativeImage;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.loader.api.FabricLoader;
@@ -111,7 +110,8 @@ public final class VibrantPack {
         }
         slots.put(0, flags);
         slots.put(37, Reflections.OPTION.get().ordinal());
-        ShadowStyle shadows = ShadowStyle.of(ActiveAddons.active().converted());
+        VibrantSettings settings = VibrantSettings.active();
+        ShadowStyle shadows = settings.shadows();
         slots.put(44, new float[] {shadows.texelSize(), shadows.blocky() ? 1 : 0});
         if (client.level == null) return slots;
 
@@ -134,7 +134,7 @@ public final class VibrantPack {
         }
         Vector3f ambient = VolumetricFogPass.ambient(client.level, camera, 1);
         slots.put(38, new float[] {ambient.x, ambient.y, ambient.z});
-        slots.put(43, SkyScattering.emissiveDesaturation());
+        slots.put(43, settings.sky().emissiveDesaturation());
 
         float reach = PlayerFog.renderDistanceBlocks();
         WaterMedia.Seen water = WaterMedia.around(client.level, camera, 1, reach);
@@ -153,7 +153,7 @@ public final class VibrantPack {
             WaterLight.around(client.level, block);
             slots.put(41, new float[] {WaterMedia.light(client.level, camera, 1).g(), WaterBiomes.cellsAcross()});
         }
-        WaterMedia.Caustics caustics = WaterMedia.caustics();
+        WaterMedia.Caustics caustics = settings.water().caustics();
         showCaustics(caustics.image());
         slots.put(32, new float[] {caustics.settings().enabled() ? 1 : 0, caustics.settings().frameLength(),
             caustics.settings().power(), caustics.settings().scale(), causticsFrames});

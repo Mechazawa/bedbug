@@ -1,7 +1,7 @@
 package at.ioexception.mcaddon.clientgametest;
 
 import at.ioexception.mcaddon.client.render.MadeImages;
-import at.ioexception.mcaddon.client.render.SkyScattering;
+import at.ioexception.mcaddon.client.render.VibrantSettings;
 import at.ioexception.mcaddon.client.render.VibrantPack;
 import at.ioexception.mcaddon.client.render.VibrantVisuals;
 import at.ioexception.mcaddon.client.render.VolumetricFogPass;
@@ -55,7 +55,7 @@ public final class VibrantPackClientGameTest implements FabricClientGameTest {
                 return new float[][] {
                     {Float.intBitsToFloat(state[38]), Float.intBitsToFloat(state[39]), Float.intBitsToFloat(state[40]),
                         Float.intBitsToFloat(state[43])},
-                    {ambient.x, ambient.y, ambient.z, SkyScattering.emissiveDesaturation()}};
+                    {ambient.x, ambient.y, ambient.z, VibrantSettings.active().sky().emissiveDesaturation()}};
             });
             for (int slot = 0; slot < 4; slot++) {
                 Assert.near(slots[0][slot], slots[1][slot], 0.01f * Math.max(1, Math.abs(slots[1][slot])),

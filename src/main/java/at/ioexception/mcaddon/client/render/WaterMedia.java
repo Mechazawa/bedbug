@@ -8,7 +8,6 @@ import at.ioexception.mcaddon.bedrock.fog.Volumetric;
 import at.ioexception.mcaddon.bedrock.pbr.SurfaceLight;
 import at.ioexception.mcaddon.convert.ConvertedPack;
 import at.ioexception.mcaddon.platform.Platform;
-import at.ioexception.mcaddon.registry.ActiveAddons;
 import net.minecraft.client.Camera;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
@@ -21,6 +20,7 @@ import org.joml.Vector3f;
 import java.nio.file.Path;
 import java.util.HashMap;
 import java.util.IdentityHashMap;
+import java.util.List;
 import java.util.Map;
 
 /**
@@ -76,61 +76,69 @@ public final class WaterMedia {
     public record Caustics(WaterSettings.Caustics settings, Path image) {
     }
 
-    private static final Map<String, Body> BY_BIOME = new HashMap<>();
-    private static final Map<Holder<Biome>, Body> BY_HOLDER = new IdentityHashMap<>();
-    private static Body unnamed;
-    private static Body vanilla;
-    private static Caustics caustics = new Caustics(WaterSettings.Caustics.DEFAULT, null);
+    /** The water each biome holds and the caustics, read from a set of packs. */
+    public static final class Waters {
+        private final Map<String, Body> byBiome;
+        private final Map<Holder<Biome>, Body> byHolder = new IdentityHashMap<>();
+        private final Body unnamed;
+        private final Body vanilla;
+        private final Caustics caustics;
+
+        private Waters(Map<String, Body> byBiome, Body unnamed, Body vanilla, Caustics caustics) {
+            this.byBiome = byBiome;
+            this.unnamed = unnamed;
+            this.vanilla = vanilla;
+            this.caustics = caustics;
+        }
+
+        static Waters read(List<ConvertedPack> packs) {
+            Map<String, WaterSettings> settings = new HashMap<>();
+            Map<String, ConvertedPack> from = new HashMap<>();
+            Map<String, String> named = new HashMap<>();
+            String wholeWorld = null;
+
+            for (ConvertedPack converted : packs) {
+                Map<String, WaterSettings> own = WaterSettings.readAll(converted.pack());
+                settings.putAll(own);
+                own.keySet().forEach(identifier -> from.put(identifier, converted));
+                String packWide = WaterSettings.wholeWorld(converted.pack());
+                if (packWide != null) wholeWorld = packWide;
+                named.putAll(ClientBiomeDefinition.collectionsNamed(converted.pack(), converted.namespace(),
+                    "water_identifier"));
+            }
+
+            WaterSettings whole = wholeWorld == null ? null : settings.get(wholeWorld);
+            WaterSettings ownDefault = settings.getOrDefault(VANILLA, whole);
+            Map<String, Body> byBiome = new HashMap<>();
+            named.forEach((biome, collection) -> byBiome.put(biome, Body.of(settings.containsKey(collection)
+                ? settings.get(collection) : biome.startsWith("minecraft:") ? ownDefault : whole)));
+
+            WaterSettings global = whole != null ? whole : ownDefault;
+            WaterSettings.Caustics stated = global == null ? WaterSettings.Caustics.DEFAULT : global.caustics();
+            return new Waters(byBiome, Body.of(whole), Body.of(ownDefault), new Caustics(stated,
+                stated.texture() == null ? null : from.get(global.identifier()).textureFile(stated.texture())));
+        }
+
+        public Caustics caustics() {
+            return caustics;
+        }
+
+        /** The water one biome holds, or null where no pack states any. */
+        Body of(Holder<Biome> biome) {
+            return byHolder.computeIfAbsent(biome, holder -> holder.unwrapKey()
+                .map(key -> {
+                    String name = Platform.idOf(key).toString();
+                    if (byBiome.containsKey(name)) return byBiome.get(name);
+                    return name.startsWith("minecraft:") ? vanilla : unnamed;
+                })
+                .orElse(unnamed));
+        }
+    }
+
     private static WaterFrame current;
     private static Above fromAbove;
 
     private WaterMedia() {
-    }
-
-    public static void load() {
-        Map<String, WaterSettings> settings = new HashMap<>();
-        Map<String, ConvertedPack> from = new HashMap<>();
-        Map<String, String> named = new HashMap<>();
-        String wholeWorld = null;
-
-        for (ConvertedPack converted : ActiveAddons.active().converted()) {
-            Map<String, WaterSettings> own = WaterSettings.readAll(converted.pack());
-            settings.putAll(own);
-            own.keySet().forEach(identifier -> from.put(identifier, converted));
-            String packWide = WaterSettings.wholeWorld(converted.pack());
-            if (packWide != null) wholeWorld = packWide;
-            named.putAll(ClientBiomeDefinition.collectionsNamed(converted.pack(), converted.namespace(),
-                "water_identifier"));
-        }
-
-        BY_BIOME.clear();
-        BY_HOLDER.clear();
-        WaterSettings whole = wholeWorld == null ? null : settings.get(wholeWorld);
-        unnamed = Body.of(whole);
-        WaterSettings ownDefault = settings.getOrDefault(VANILLA, whole);
-        named.forEach((biome, collection) -> BY_BIOME.put(biome, Body.of(settings.containsKey(collection)
-            ? settings.get(collection) : biome.startsWith("minecraft:") ? ownDefault : whole)));
-        vanilla = Body.of(ownDefault);
-
-        WaterSettings global = whole != null ? whole : ownDefault;
-        WaterSettings.Caustics stated = global == null ? WaterSettings.Caustics.DEFAULT : global.caustics();
-        caustics = new Caustics(stated, stated.texture() == null ? null
-            : from.get(global.identifier()).textureFile(stated.texture()));
-    }
-
-    public static Caustics caustics() {
-        return caustics;
-    }
-
-    /** The water one biome holds, or null where no pack states any. */
-    static Body of(Holder<Biome> biome) {
-        return BY_HOLDER.computeIfAbsent(biome, holder -> holder.unwrapKey()
-            .map(key -> {
-                String name = Platform.idOf(key).toString();
-                if (BY_BIOME.containsKey(name)) return BY_BIOME.get(name);
-                return name.startsWith("minecraft:") ? vanilla : unnamed;
-            })
-            .orElse(unnamed));
     }
 
     /** The water the last frame was seen through, or null for none. */
@@ -187,7 +195,7 @@ public final class WaterMedia {
             (quartX, quartZ) -> optics(ColourGrading.biomeOf(level, quartX, quartY, quartZ)));
         if (optics == null) return null;
 
-        Body own = of(level.getBiome(at));
+        Body own = VibrantSettings.active().water().of(level.getBiome(at));
         return new Seen(optics.lit(light(level, camera, partialTick), reach),
             own == null ? WaterSettings.Waves.DEFAULT : own.waves());
     }
@@ -213,7 +221,7 @@ public final class WaterMedia {
      */
     static WaterOptics optics(Holder<Biome> biome) {
         Volumetric.Volume volume = PlayerFog.volumetric(biome, "water");
-        Body body = of(biome);
+        Body body = VibrantSettings.active().water().of(biome);
         if (body == null && volume == null) return null;
         body = body == null ? new Body(WaterOptics.of(volume), 0, WaterSettings.Waves.DEFAULT) : body.with(volume);
         int colour = biome.value().getWaterColor();

@@ -4,6 +4,7 @@ import at.ioexception.mcaddon.bedrock.grading.AutoExposure;
 import at.ioexception.mcaddon.bedrock.grading.GradeUniforms;
 import at.ioexception.mcaddon.bedrock.grading.ToneMapper;
 import at.ioexception.mcaddon.client.render.ColourGrading;
+import at.ioexception.mcaddon.client.render.VibrantSettings;
 import at.ioexception.mcaddon.client.render.VibrantVisuals;
 import at.ioexception.mcaddon.platform.Platform;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
@@ -57,7 +58,8 @@ public final class ColourGradingClientGameTest implements FabricClientGameTest {
             context.runOnClient(client -> VibrantVisuals.COLOUR_GRADING.option.set(true));
             context.waitTicks(5);
 
-            GradeUniforms soot = context.computeOnClient(client -> ColourGrading.of(client.level.registryAccess()
+            GradeUniforms soot = context.computeOnClient(client -> VibrantSettings.active().grades()
+                .of(client.level.registryAccess()
                 .lookupOrThrow(Registries.BIOME).getOrThrow(ResourceKey.create(Registries.BIOME,
                     Platform.id("tp", "soot_fields")))));
             Assert.near(soot.value(GradeUniforms.CONTRAST + 1, 0), 1.2, 1e-4,
@@ -80,7 +82,7 @@ public final class ColourGradingClientGameTest implements FabricClientGameTest {
                     return "the player stands in tp:glade and the frame's midtone contrast is "
                         + midtoneContrast(ColourGrading.current()) + " where tp:glade_grade states 1.3. The client has "
                         + biome.getRegisteredName() + " there, which takes "
-                        + midtoneContrast(ColourGrading.of(biome)) + ".";
+                        + midtoneContrast(VibrantSettings.active().grades().of(biome)) + ".";
                 });
             assertGraded("tp:glade", plainFrame, frame(context, world).centre());
 

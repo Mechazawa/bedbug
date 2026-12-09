@@ -41,8 +41,8 @@ public final class McAddonClient implements ClientModInitializer {
         at.ioexception.mcaddon.client.render.SkyPass.register();
         at.ioexception.mcaddon.client.render.VibrantPack.register();
         at.ioexception.mcaddon.bedrock.entity.EntityReference.readOnClientWith(Animators::scopeOf);
-        follow();
-        ActiveAddons.onActivate(set -> follow());
+        follow(ActiveAddons.active());
+        ActiveAddons.onActivate(McAddonClient::follow);
         at.ioexception.mcaddon.client.screen.PackUi.read(ActiveAddons.active());
         ActiveAddons.onActivate(at.ioexception.mcaddon.client.screen.PackUi::read);
         AddonSession.register();
@@ -185,12 +185,9 @@ public final class McAddonClient implements ClientModInitializer {
      * what the game prepared for every item at startup for an item registered since, and creative
      * tabs built again the next time they are opened.
      */
-    private static void follow() {
-        AddonClientAssets.load();
-        at.ioexception.mcaddon.client.render.ColourGrading.load();
-        at.ioexception.mcaddon.client.render.WaterMedia.load();
-        at.ioexception.mcaddon.client.render.EndFlash.load();
-        at.ioexception.mcaddon.client.render.SkyScattering.load();
+    private static void follow(at.ioexception.mcaddon.resource.AddonSet set) {
+        AddonClientAssets.load(set);
+        at.ioexception.mcaddon.client.render.VibrantSettings.follow(set);
         AddonEntities.all().keySet().stream().filter(PREPARED::add)
             .forEach(type -> Platform.registerEntityRenderer(cast(type), AddonEntityRenderer::new));
         at.ioexception.mcaddon.registry.AddonParticles.all().keySet().stream()
