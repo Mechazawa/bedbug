@@ -176,6 +176,7 @@ public final class ScriptHost {
         if (refused != null) {
             McAddon.LOGGER.error("{} depends on {}, which the allowed_modules of its permissions.json leaves out,"
                 + " so its script is not loaded.", pack.displayName(), refused);
+            coverage.didNotStart(pack, "its permissions.json does not allow " + refused + ".");
             return;
         }
 
@@ -205,8 +206,10 @@ public final class ScriptHost {
         } catch (IOException error) {
             McAddon.LOGGER.error("{} declares {} as its script entry and it is not readable.",
                 pack.displayName(), entry, error);
+            coverage.didNotStart(pack, entry + " is not in the pack.");
         } catch (RuntimeException | Error error) {
             McAddon.LOGGER.error("{} failed while loading {}: {}", pack.displayName(), entry, error.toString());
+            coverage.didNotStart(pack, error.getMessage() == null ? error.toString() : error.getMessage());
         }
     }
 
@@ -230,8 +233,21 @@ public final class ScriptHost {
             return call.get();
         } catch (RuntimeException | Error error) {
             McAddon.LOGGER.error("A script failed {}: {}", what, error.toString());
+            coverage.failed(error.getMessage() == null ? error.toString() : error.getMessage(), guestStack(error));
             return fallback;
         }
+    }
+
+    /** The source paths of a guest error's frames, innermost first, or nothing for a host error. */
+    private static String guestStack(Throwable error) {
+        if (!(error instanceof PolyglotException guest)) return "";
+        StringBuilder paths = new StringBuilder();
+        guest.getPolyglotStackTrace().forEach(frame -> {
+            if (frame.getSourceLocation() != null && frame.getSourceLocation().getSource().getPath() != null) {
+                paths.append(frame.getSourceLocation().getSource().getPath()).append('\n');
+            }
+        });
+        return paths.toString();
     }
 
     public void tick(int tick) {

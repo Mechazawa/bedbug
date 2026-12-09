@@ -34,6 +34,10 @@ public record PackSet(List<BedrockPack> packs, List<String> problems) {
 
         if (!manifest.metadata().isEmpty()) lines.add("    " + credits(manifest.metadata()));
         if (pack.subpackName() != null) lines.add("    loaded as " + pack.subpackName());
+        if (manifest.newerThanKnown()) {
+            lines.add("    made for Bedrock " + manifest.minEngineVersion() + ", newer than the "
+                + PackManifest.KNOWN_ENGINE + " this mod follows");
+        }
 
         for (PackManifest.ModuleDependency dependency : manifest.moduleDependencies()) {
             lines.add("    script API " + dependency.moduleName() + " " + dependency.version());

@@ -157,9 +157,14 @@ public final class GapReport implements CommandReport {
     /** What the pack asked of its data that this mod does not implement, with a heading, or nothing. */
     public synchronized List<String> gaps() {
         List<String> lines = new ArrayList<>();
-        section(lines, "What the packs asked of their entities and this mod does not implement:",
+        section(lines, "What the packs asked for that this mod does not implement:",
             counted(unsupported));
         return lines;
+    }
+
+    /** Each name {@link #gaps} lists, without its count. */
+    public synchronized List<String> unsupportedNames() {
+        return List.copyOf(unsupported.keySet());
     }
 
     /** The gaps, then the answers. */

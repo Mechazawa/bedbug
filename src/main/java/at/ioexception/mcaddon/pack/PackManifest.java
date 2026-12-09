@@ -34,6 +34,18 @@ public record PackManifest(
     Metadata metadata,
     List<String> unread
 ) {
+    /** The newest Bedrock release whose published schemas and files this mod follows. */
+    public static final SemVer KNOWN_ENGINE = new SemVer(1, 26, 50);
+
+    /**
+     * Whether the pack is made for a Bedrock release newer than {@link #KNOWN_ENGINE}, whose additions
+     * this mod may lack. A hotfix of a known release, such as 1.26.51, is not newer.
+     */
+    public boolean newerThanKnown() {
+        return minEngineVersion != null && new SemVer(minEngineVersion.major(), minEngineVersion.minor(),
+            minEngineVersion.patch() / 10 * 10).compareTo(KNOWN_ENGINE) > 0;
+    }
+
     public enum ModuleType {
         RESOURCES, DATA, SCRIPT, CLIENT_DATA, INTERFACE, WORLD_TEMPLATE, SKIN_PACK, UNKNOWN;
 

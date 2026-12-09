@@ -166,6 +166,7 @@ public final class ScriptBridge {
     @HostAccess.Export
     public void reportError(String message) {
         McAddon.LOGGER.error("Script error: {}", message);
+        coverage.failed(message.lines().findFirst().orElse(message), message);
     }
 
     @HostAccess.Export

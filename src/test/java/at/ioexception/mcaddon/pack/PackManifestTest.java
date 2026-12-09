@@ -345,6 +345,21 @@ class PackManifestTest {
             manifest.metadata());
     }
 
+    @Test
+    void aPackForABedrockNewerThanTheOneFollowedIsToldApartFromAHotfix() throws IOException {
+        String header = """
+            {"header": {"uuid": "%s", "version": [1, 0, 0], "min_engine_version": %s}}
+            """;
+
+        assertTrue(manifest(header.formatted(SELF, "[1, 26, 60]")).newerThanKnown());
+        assertTrue(manifest(header.formatted(SELF, "[1, 27, 0]")).newerThanKnown());
+        assertFalse(manifest(header.formatted(SELF, "[1, 26, 51]")).newerThanKnown());
+        assertFalse(manifest(header.formatted(SELF, "[1, 21, 0]")).newerThanKnown());
+        assertFalse(manifest("""
+            {"header": {"uuid": "%s", "version": [1, 0, 0]}}
+            """.formatted(SELF)).newerThanKnown());
+    }
+
     private static PackManifest manifest(String json) throws IOException {
         return PackManifest.tryFrom(
             Json.parse(new ByteArrayInputStream(json.getBytes(StandardCharsets.UTF_8))).getAsJsonObject());
