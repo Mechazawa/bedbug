@@ -1,8 +1,6 @@
 package at.ioexception.mcaddon.bedrock.water;
 
-import at.ioexception.mcaddon.bedrock.fog.Volumetric;
 import at.ioexception.mcaddon.util.Json;
-import org.joml.Vector3f;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertArrayEquals;
@@ -10,8 +8,8 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 
 /**
- * The water a pack describes, as the coefficients the water pass draws with, against numbers
- * worked out by hand from the published measurements `WaterSettings` names.
+ * The water a pack describes, as the coefficients the water pass draws with, against numbers worked
+ * out by hand from the tables `WaterSettings` describes as read from the Bedrock client.
  */
 class WaterOpticsTest {
     private static final WaterFrame.Light NO_SUN = new WaterFrame.Light(0, new float[] {0, 1, 0},
@@ -20,26 +18,54 @@ class WaterOpticsTest {
     private static final float CLOSE = 1e-4f;
 
     @Test
-    void clearWaterIsPureWater() {
+    void clearWaterIsBedrocksPureWater() {
         WaterOptics optics = settings(0, 0, 0).optics();
 
-        // Pope and Fry's absorption plus 0.00288 (lambda / 500)^-4.32: 0.000927, 0.001908, 0.004540.
-        assertArrayEquals(new float[] {0.340927f, 0.058408f, 0.013760f}, optics.extinction(), CLOSE);
-        assertArrayEquals(new float[] {0.002720f, 0.032667f, 0.329946f}, optics.albedo(), CLOSE);
-        // 0.2126 * 0.340927 + 0.7152 * 0.058408 + 0.0722 * 0.013760
-        assertEquals(0.115248f, optics.volumeExtinction(), CLOSE);
+        // Absorption (0.3019707, 0.0455319, 0.003) plus scattering (0.00706993, 0.01553689, 0.0381471).
+        assertArrayEquals(new float[] {0.309041f, 0.061069f, 0.041147f}, optics.extinction(), CLOSE);
+        assertArrayEquals(new float[] {0.022877f, 0.254416f, 0.927091f}, optics.albedo(), CLOSE);
+        // 0.2126 * 0.309041 + 0.7152 * 0.061069 + 0.0722 * 0.041147
+        assertEquals(0.112349f, optics.volumeExtinction(), CLOSE);
     }
 
     @Test
-    void eachConcentrationAddsItsOwnAbsorptionAndScattering() {
-        WaterOptics optics = settings(1, 1.4f, 0.5f).optics();
+    void eachConcentrationIsReadOffItsTableAndSedimentScattersByTheChlorophyll() {
+        WaterOptics optics = settings(4.05f, 1.37f, 0.5f).optics();
 
-        // Blue: 0.00922 + 0.0479 * 1.4^0.6151 (0.058914) + 0.868 * exp(-0.14) (0.754604)
-        // + 0.025 * exp(-0.084) (0.022986) absorbs 0.845724; 0.004540 + 0.30 * 1.4^0.62 * 550 / 450
-        // (0.451722) + 0.255 * 555 / 450 (0.314500) scatters 0.770762.
-        assertArrayEquals(new float[] {0.932907f, 0.893969f, 1.616484f}, optics.extinction(), CLOSE);
-        assertArrayEquals(new float[] {0.569605f, 0.703399f, 0.476814f}, optics.albedo(), CLOSE);
-        assertEquals(0.954413f, optics.volumeExtinction(), CLOSE);
+        // Chlorophyll 1.37 lies 70 % of the way from the knot at 1.3 to the one at 1.4: 1.3^0.65 and
+        // 1.4^0.65 mix to 1.226909, 1.3^0.62 and 1.4^0.62 to 1.215371. CDOM 4.05 lies 45 % of the way
+        // from the first knot, worth nothing, to the second at 4.11, worth 0.11 - 0.0345, so 0.034318.
+        // Sediment's absorption reads 0.5, its scattering reads the chlorophyll, 1.37.
+        // Red absorbs 0.3019707 + 0.020961 * 1.226909 + 0.0308574 * 0.034318 + 0.00172998 * 0.5 = 0.329612
+        // and scatters 0.00706993 + 0.254873 * 1.215371 + 0.0179221 * 1.37 = 0.341388.
+        assertArrayEquals(new float[] {0.671000f, 0.516160f, 0.829358f}, optics.extinction(), CLOSE);
+        assertArrayEquals(new float[] {0.508775f, 0.813170f, 0.658225f}, optics.albedo(), CLOSE);
+        assertEquals(0.571692f, optics.volumeExtinction(), CLOSE);
+    }
+
+    @Test
+    void theColourContributionIsAGreyMediumOfAlbedoATenth() {
+        WaterSettings settings = new WaterSettings("tp:water", 0, 0, 0, 0.5f, WaterSettings.Waves.DEFAULT,
+            WaterSettings.Caustics.DEFAULT);
+        WaterOptics optics = settings.optics();
+
+        // Scattering gains 0.5 and absorption 0.5 (1 / 0.1 - 1) = 4.5 in every channel.
+        assertArrayEquals(new float[] {5.309041f, 5.061069f, 5.041147f}, optics.extinction(), CLOSE);
+        assertArrayEquals(new float[] {0.095511f, 0.101863f, 0.106751f}, optics.albedo(), CLOSE);
+        assertEquals(5.112349f, optics.volumeExtinction(), CLOSE);
+    }
+
+    @Test
+    void aConcentrationLeftOutTakesTheClientsDefault() {
+        WaterSettings settings = WaterSettings.tryFrom(Json.parse("""
+            {"description": {"identifier": "tp:plain"}, "particle_concentrations": {"cdom": 7}}
+            """).getAsJsonObject());
+
+        assertEquals(new WaterSettings("tp:plain", 7, 0.5f, 1, 0, WaterSettings.Waves.DEFAULT,
+            WaterSettings.Caustics.DEFAULT), settings);
+        assertEquals(0.5f, WaterSettings.tryFrom(Json.parse("""
+            {"description": {"identifier": "tp:bare"}}
+            """).getAsJsonObject()).cdom(), 0);
     }
 
     @Test
@@ -60,45 +86,18 @@ class WaterOpticsTest {
     }
 
     @Test
-    void aFogsWaterMediumIsItsDensityTimesItsCoefficientsWithTheAbsorptionInOneChannel() {
-        Volumetric.Volume volume = new Volumetric.Volume(new Volumetric.Density(0.25f, true, 0, 0),
-            new Volumetric.Coefficients(new Vector3f(0.01811f, 0.02126f, 0.027953f),
-                new Vector3f(0.2f, 0.07874f, 0.083465f)), 0);
-        WaterOptics optics = WaterOptics.of(volume);
-
-        // The absorption's luminance is 0.104861 and the scattering's 0.021074, so the extinction is
-        // 0.125934 on one channel. A quarter of the absorption, 0.026215, dims every channel.
-        assertArrayEquals(new float[] {0.030743f, 0.031530f, 0.033204f}, optics.extinction(), CLOSE);
-        assertArrayEquals(new float[] {0.143805f, 0.168818f, 0.221964f}, optics.albedo(), CLOSE);
-        assertEquals(0.031484f, optics.volumeExtinction(), CLOSE);
-    }
-
-    @Test
-    void theWaterFileDimsAndTheFogsMediumScatters() {
-        WaterOptics water = settings(0, 0, 0).optics();
-        WaterOptics fog = new WaterOptics(new float[] {1, 1, 1}, new float[] {0.5f, 0.25f, 0.125f}, 0.75f);
-        WaterOptics both = water.scatteringAs(fog);
-
-        assertArrayEquals(water.extinction(), both.extinction());
-        assertArrayEquals(fog.albedo(), both.albedo());
-        assertEquals(fog.volumeExtinction(), both.volumeExtinction());
-    }
-
-    @Test
     void aSurfaceSeenThroughWaterIsDimmedPerChannelAndTheWaterGlowsOverIt() {
         WaterOptics optics = new WaterOptics(new float[] {0.5f, 0.25f, 0.125f}, new float[] {0.5f, 0.5f, 0.5f},
             0.25f);
-        // A dye of pure red at half its contribution: (1 + (1 - 1) / 2, 1 - 1 / 2, 1 - 1 / 2) times
-        // the albedo, lit by a source of 0.8 all along the way.
-        WaterFrame frame = optics.dyed(new float[] {1, 0, 0}, 0.5f).lit(NO_SUN, 64);
-        assertArrayEquals(new float[] {0.5f, 0.25f, 0.25f}, frame.albedo(), CLOSE);
+        // Lit by a source of 0.8 all along the way.
+        WaterFrame frame = optics.lit(NO_SUN, 64);
 
         // sRGB 0.5 is 0.214041 linear. Over 2 blocks: red 0.214041 * exp(-1) + 0.4 * (1 - exp(-0.5))
         // = 0.078741 + 0.157388 = 0.236129, which is sRGB 0.523182.
         float[] seen = frame.seen(new float[] {0.5f, 0.5f, 0.5f}, 2, new float[] {0.8f, 0.8f, 0.8f});
         assertEquals(0.523182f, seen[0], CLOSE);
-        // Green: 0.214041 * exp(-0.5) + 0.2 * 0.393469 = 0.208516, sRGB 0.493985.
-        assertEquals(0.493985f, seen[1], CLOSE);
+        // Green: 0.214041 * exp(-0.5) + 0.4 * 0.393469 = 0.287210, sRGB 0.572339.
+        assertEquals(0.572339f, seen[1], CLOSE);
     }
 
     @Test

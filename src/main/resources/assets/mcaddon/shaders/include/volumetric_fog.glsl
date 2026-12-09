@@ -21,28 +21,20 @@ layout(std140) uniform VolumetricFog {
     vec4 Ambient;
 };
 
-float rampIntegral(float at, float zero, float full) {
-    if (zero == full) return min(at, zero);
-    float sign = 1.0;
-    if (full > zero) {
-        at = -at;
-        zero = -zero;
-        full = -full;
-        sign = -1.0;
-    }
-    if (at <= full) return sign * at;
-    float span = zero - full;
-    if (at >= zero) return sign * (full + span / 2.0);
+float rampIntegral(float at, float zero, float span) {
+    float full = zero - span;
+    if (at <= full) return at;
+    if (at >= zero) return full + span / 2.0;
     float above = zero - at;
-    return sign * (full + (span * span - above * above) / (2.0 * span));
+    return full + (span * span - above * above) / (2.0 * span);
 }
 
 float along(float from, float to, float length) {
     float rise = to - from;
     if (Density.w > 0.5 || abs(rise) < 1e-4) return Density.x * airShare(Density, (from + to) / 2.0) * length;
     float zero = Density.y - from;
-    float full = Density.z - from;
-    return Density.x * (rampIntegral(rise, zero, full) - rampIntegral(0.0, zero, full)) / rise * length;
+    float span = airSpan(Density);
+    return Density.x * (rampIntegral(rise, zero, span) - rampIntegral(0.0, zero, span)) / rise * length;
 }
 
 void main() {
