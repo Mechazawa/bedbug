@@ -4744,8 +4744,9 @@ the test pack's `blocks.js`.
 those tags for any block, so the game's wool answers as well. A block in neither tag has no such
 component. `Dimension.spawnXp` is Java's `ExperienceOrb.award`, which splits the amount into orbs
 the way a mob's reward is split, and an amount outside 1 to 12000 raises `ArgumentOutOfBoundsError`.
-`minecraft:is_tamed` is on a Java animal while it is tame and on an add-on entity while its live set
-carries it; `tamedToPlayer` names the player owner of a Java animal.
+`minecraft:is_tamed` is on a Java mob while it has an owner (`Platform.ownerOf`: a tame
+`TamableAnimal`, and from 26 any `OwnableEntity`, so a horse too) and on an add-on entity while its
+live set carries it. `tamedToPlayer` names that owner when it is a player.
 
 ## A block's store carried on an item
 

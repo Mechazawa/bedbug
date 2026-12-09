@@ -3568,6 +3568,21 @@ public final class Platform {
     }
 
     /**
+     * Who tamed an entity Java lets a player own, a horse as much as a wolf, or null. Before 26 the
+     * horses keep their owner under a spelling of their own, so only the tamable animals answer.
+     */
+    public static UUID ownerOf(Entity entity) {
+        //? if >=26 {
+        if (entity instanceof net.minecraft.world.entity.TamableAnimal animal && !animal.isTame()) return null;
+        return entity instanceof net.minecraft.world.entity.OwnableEntity ownable
+            && ownable.getOwnerReference() != null ? ownable.getOwnerReference().getUUID() : null;
+        //?} else {
+        /*return entity instanceof net.minecraft.world.entity.TamableAnimal animal && animal.isTame()
+            ? animal.getOwnerUUID() : null;
+        *///?}
+    }
+
+    /**
      * Whether a creaking still has the heart that put it there, and null where the game has neither.
      *
      * The creaking and its heart arrived in 1.21.4, so the two older versions have no entity this

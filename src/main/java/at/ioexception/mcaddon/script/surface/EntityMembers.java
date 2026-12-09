@@ -576,9 +576,8 @@ public final class EntityMembers extends Surface {
     /** Who a tamed animal belongs to, or null when nothing tamed it or it cannot be tamed at all. */
     @HostAccess.Export
     public String owner(String id) {
-        if (!(entity(id) instanceof TamableAnimal animal) || !animal.isTame()) return null;
-
-        UUID tamer = Platform.ownerOf(animal);
+        Entity found = entity(id);
+        UUID tamer = found == null ? null : Platform.ownerOf(found);
         return tamer == null ? null : tamer.toString();
     }
 

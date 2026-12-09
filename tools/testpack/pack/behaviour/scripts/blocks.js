@@ -117,4 +117,8 @@ export function readTheTamer(player) {
     const owned = tame?.getComponent("minecraft:is_tamed");
     player.addTag(`tp_tame_${owned?.tamedToPlayerId === player.id}_${owned?.tamedToPlayer?.id === player.id}`);
     player.addTag(`tp_wild_${wild?.hasComponent("minecraft:is_tamed")}_${wild?.getComponent("is_tamed") === undefined}`);
+    const horse = player.dimension.getEntities({ ...near, tags: ["tp_tame_horse"] })[0];
+    if (horse !== undefined) {
+        player.addTag(`tp_horse_${horse.getComponent("minecraft:is_tamed")?.tamedToPlayerId === player.id}`);
+    }
 }

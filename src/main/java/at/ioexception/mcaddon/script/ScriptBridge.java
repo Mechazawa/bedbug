@@ -732,10 +732,8 @@ public final class ScriptBridge {
             case "minecraft:type_family" -> true;
             case "minecraft:is_baby" -> entity instanceof LivingEntity living && living.isBaby();
             case "minecraft:item" -> entity instanceof ItemEntity;
-            case "minecraft:is_tamed" -> entity instanceof net.minecraft.world.entity.TamableAnimal animal
-                ? animal.isTame()
-                : entity instanceof at.ioexception.mcaddon.entity.AddonEntity addon
-                    && addon.components().has(component);
+            case "minecraft:is_tamed" -> entity instanceof at.ioexception.mcaddon.entity.AddonEntity addon
+                ? addon.components().has(component) : Platform.ownerOf(entity) != null;
             case "minecraft:variant", "minecraft:mark_variant", "minecraft:skin_id" ->
                 entityProperty(id, component.substring("minecraft:".length())) != null;
             default -> false;

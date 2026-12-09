@@ -194,7 +194,10 @@ public final class BlockScriptGameTests {
         }, helper::succeed);
     }
 
-    /** A tamed wolf names the player it is tamed to, and a wild one has no `minecraft:is_tamed`. */
+    /**
+     * A tamed wolf names the player it is tamed to, and a wild one has no `minecraft:is_tamed`. From
+     * 26 a tamed horse, which Java does not count as a tamable animal, names its player too.
+     */
     @GameTest(structure = "fabric-gametest-api-v1:empty")
     public void aTamedAnimalNamesThePlayerItIsTamedTo(GameTestHelper helper) {
         if (ServerHooks.scripts() == null) {
@@ -208,11 +211,21 @@ public final class BlockScriptGameTests {
         tame.tame(player);
         tame.addTag("tp_tame_wolf");
         wild.addTag("tp_wild_wolf");
+        //? if >=26 {
+        EntityType<?> horse = BuiltInRegistries.ENTITY_TYPE.getOptional(Platform.id("minecraft", "horse")).orElseThrow();
+        net.minecraft.world.entity.animal.equine.AbstractHorse ridden =
+            (net.minecraft.world.entity.animal.equine.AbstractHorse) helper.spawn(horse, TOTEM.west());
+        ridden.tameWithName(player);
+        ridden.addTag("tp_tame_horse");
+        //?}
         run(helper, player, "tp:tamed", "");
         helper.runAfterDelay(DELIVERED, () -> {
             helper.getLevel().getServer().getPlayerList().remove(player);
             expectTag(helper, player, "tp_tame_true_true");
             expectTag(helper, player, "tp_wild_false_true");
+            //? if >=26 {
+            expectTag(helper, player, "tp_horse_true");
+            //?}
             helper.succeed();
         });
     }
