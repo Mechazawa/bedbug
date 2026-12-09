@@ -2549,6 +2549,8 @@ public class AddonEntity extends PathfinderMob
                 goals.add(priority, MemoryGoal.fleeing(this));
             case "minecraft:memory_behavior.move_to_position" ->
                 goals.add(priority, MemoryGoal.movingToPosition(this));
+            case "minecraft:memory_behavior.melee_attack" ->
+                goals.add(priority, new MemoryMeleeGoal(this, goal));
 
             case "minecraft:behavior.tempt" -> goals.add(priority, new TemptedGoal(this, goal, tempting(goal)));
             case "minecraft:behavior.float_tempt" ->

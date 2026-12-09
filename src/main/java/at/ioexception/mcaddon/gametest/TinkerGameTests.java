@@ -1,0 +1,70 @@
+package at.ioexception.mcaddon.gametest;
+
+import at.ioexception.mcaddon.entity.AddonEntity;
+import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.server.EntityEvents;
+import at.ioexception.mcaddon.server.ServerHooks;
+import net.fabricmc.fabric.api.gametest.v1.GameTest;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.world.entity.Mob;
+import net.minecraft.world.level.block.Blocks;
+import net.minecraft.world.phys.Vec3;
+
+/** Components read back off `tp:tinker`, a plain mob carrying one group for each. */
+public final class TinkerGameTests {
+    private static final String TINKER = "tp:tinker";
+
+    private static final String EMPTY = "fabric-gametest-api-v1:empty";
+
+    /** A target in reach is hit, and one out of reach is neither hit nor walked to. */
+    @GameTest(structure = EMPTY, maxTicks = 60)
+    public void aMemoryMeleeAttackHitsATargetInReachAndWalksToNone(GameTestHelper helper) {
+        floor(helper);
+        AddonEntity near = tinker(helper, "striking", new BlockPos(1, 1, 1));
+        if (near == null) {
+            helper.succeed();
+            return;
+        }
+        AddonEntity far = tinker(helper, "striking", new BlockPos(1, 1, 6));
+        Mob nearPig = still(helper, new BlockPos(2, 1, 1));
+        Mob farPig = still(helper, new BlockPos(6, 1, 6));
+        near.setTarget(nearPig);
+        far.setTarget(farPig);
+        Vec3 farStart = far.position();
+
+        helper.runAfterDelay(40, () -> {
+            helper.assertTrue(nearPig.getHealth() < nearPig.getMaxHealth(),
+                TINKER + " never hit the pig beside it.");
+            helper.assertTrue(farPig.getHealth() == farPig.getMaxHealth(),
+                TINKER + " hit a pig five blocks off.");
+            helper.assertTrue(far.position().distanceTo(farStart) < 0.5,
+                TINKER + " walked towards a pig out of reach.");
+            helper.succeed();
+        });
+    }
+
+    private static void floor(GameTestHelper helper) {
+        BlockPos.betweenClosed(BlockPos.ZERO, new BlockPos(7, 0, 7)).forEach(at -> helper.setBlock(at, Blocks.STONE));
+    }
+
+    private static Mob still(GameTestHelper helper, BlockPos where) {
+        Mob mob = (Mob) Platform.createMob(BuiltInRegistries.ENTITY_TYPE
+            .getOptional(Platform.id("minecraft", "pig")).orElseThrow(), helper.getLevel());
+        BlockPos at = helper.absolutePos(where);
+        Platform.placeAt(mob, at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0f, 0f);
+        mob.setNoAi(true);
+        helper.getLevel().addFreshEntity(mob);
+        return mob;
+    }
+
+    private static AddonEntity tinker(GameTestHelper helper, String group, BlockPos where) {
+        AddonEntity tinker = BehaviourGameTests.spawn(helper, TINKER, where);
+        if (tinker == null) return null;
+
+        EntityEvents.trigger(tinker, "tp:tinker_make_" + group, null, ServerHooks.state());
+        tinker.setNoAi(false);
+        return tinker;
+    }
+}

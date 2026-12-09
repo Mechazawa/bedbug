@@ -83,6 +83,7 @@ entity.tp:spark.name=Test Spark
 entity.tp:steed.name=Test Steed
 entity.tp:striker.name=Test Striker
 entity.tp:tailor.name=Test Tailor
+entity.tp:tinker.name=Test Tinker
 entity.tp:townsfolk.name=Test Townsfolk
 entity.tp:trailer.name=Test Trailer
 entity.tp:vane.name=Test Vane

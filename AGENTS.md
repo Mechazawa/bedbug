@@ -6475,3 +6475,14 @@ publishes nothing:
   was in sight. A goal that ends clears the target, as Java's `TargetGoal.stop` does.
 - `defend_village_target` `persist_time` keeps the attack up that many seconds after the target
   left `within_radius` or was forgotten.
+
+## Tinker: components Mojang added in 1.26
+
+`tp:tinker` carries one group per component and `TinkerGameTests` reads each back. Mojang publishes
+one line for each of these, so these are decided here:
+
+- `minecraft:memory_behavior.melee_attack` (`MemoryMeleeGoal`) states only a priority and the
+  controls. It hits the entity's target once it stands in reach and never walks towards it, leaving
+  the walk to the goals that move the entity. The blow is `minecraft:behavior.melee_attack` with
+  every field at its default: twice the attacker's width, one blow a second, a target in sight
+  within 45 degrees either side of the head. Its controls are `control_flags`, none by default.
