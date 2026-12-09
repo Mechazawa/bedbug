@@ -1,5 +1,6 @@
 package at.ioexception.mcaddon.bedrock.fog;
 
+import at.ioexception.mcaddon.bedrock.water.WaterOptics;
 import at.ioexception.mcaddon.util.Json;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
@@ -27,11 +28,12 @@ public record Volumetric(Map<String, Density> density, Map<String, Coefficients>
     /**
      * How dense a medium is at a height.
      *
-     * The density is `max_density` at and past `max_density_height`, nothing at and past
-     * `zero_density_height`, and falls in a straight line between the two, which is Bedrock's
-     * `HeightFogScaleBias` ramp. Two equal heights make a step with the fog below it, which is what
-     * Mojang's own files mean by stating 320 for both. A medium stating `uniform`, or no height at
-     * all, is as dense everywhere.
+     * As read from the Bedrock client (`HeightFogScaleBias`), the share of `max_density` at height `y`
+     * is {@code clamp((zero - y) / max(1, zero - max), 0, 1)}, `zero` and `max` being
+     * `zero_density_height` and `max_density_height`: full at and below `max_density_height`, nothing
+     * at and above `zero_density_height`. Two equal heights, as Mojang's own files state 320 for both,
+     * or a `zero_density_height` under `max_density_height`, make a ramp one block tall just under
+     * `zero_density_height`. A medium stating `uniform`, or no height at all, is as dense everywhere.
      */
     public record Density(float maxDensity, boolean uniform, float zeroDensityHeight, float maxDensityHeight) {
 
@@ -48,8 +50,11 @@ public record Volumetric(Map<String, Density> density, Map<String, Coefficients>
         /** The share of `max_density` at this height, from nothing to one. */
         public float share(float height) {
             if (uniform) return 1f;
-            if (zeroDensityHeight == maxDensityHeight) return height <= zeroDensityHeight ? 1f : 0f;
-            return Math.clamp((zeroDensityHeight - height) / (zeroDensityHeight - maxDensityHeight), 0f, 1f);
+            return Math.clamp((zeroDensityHeight - height) / span(), 0f, 1f);
+        }
+
+        private float span() {
+            return Math.max(1f, zeroDensityHeight - maxDensityHeight);
         }
 
         /**
@@ -62,16 +67,14 @@ public record Volumetric(Map<String, Density> density, Map<String, Coefficients>
             if (uniform || Math.abs(rise) < 1e-4f) return maxDensity * share((from + to) / 2) * length;
 
             float zero = zeroDensityHeight - from;
-            float full = maxDensityHeight - from;
-            return maxDensity * (rampIntegral(rise, zero, full) - rampIntegral(0f, zero, full)) / rise * length;
+            float span = span();
+            return maxDensity * (rampIntegral(rise, zero, span) - rampIntegral(0f, zero, span)) / rise * length;
         }
 
-        /** An antiderivative of {@link #share} over the height `at`, with both heights taken from the same base. */
-        private static float rampIntegral(float at, float zero, float full) {
-            if (zero == full) return Math.min(at, zero);
-            if (full > zero) return -rampIntegral(-at, -zero, -full);
+        /** An antiderivative of {@link #share} over the height `at`, with `zero` taken from the same base. */
+        private static float rampIntegral(float at, float zero, float span) {
+            float full = zero - span;
             if (at <= full) return at;
-            float span = zero - full;
             if (at >= zero) return full + span / 2;
             float above = zero - at;
             return full + (span * span - above * above) / (2 * span);
@@ -96,10 +99,9 @@ public record Volumetric(Map<String, Density> density, Map<String, Coefficients>
     /**
      * How much light a medium scatters and absorbs per unit of density, per channel.
      *
-     * Mojang's page on volumetric fog says Vibrant Visuals absorbs on one channel, the luminance of
-     * `absorption`. The extinction is that single channel too: the luminance of both coefficients
-     * summed. The scattered colour is kept per channel as the albedo, the scattering over that
-     * extinction.
+     * As read from the Bedrock client: the volume's extinction is one channel, the Rec. 709 luminance
+     * of both coefficients summed, and the albedo is per channel, each channel's scattering over that
+     * channel's scattering and absorption, nothing where that sum is under `WaterOptics.LEAST`.
      */
     public record Coefficients(Vector3fc scattering, Vector3fc absorption) {
 
@@ -110,13 +112,23 @@ public record Volumetric(Map<String, Density> density, Map<String, Coefficients>
         }
 
         public float extinction() {
-            return scattering.dot(LUMA) + absorption.dot(LUMA);
+            return perChannel().dot(LUMA);
+        }
+
+        /** The scattering and absorption summed in each channel. */
+        public Vector3f perChannel() {
+            return new Vector3f(scattering).add(absorption);
         }
 
         /** The share of the light lost on the way that is scattered toward the eye, per channel. */
         public Vector3f albedo() {
-            float extinction = extinction();
-            return extinction <= 0 ? new Vector3f() : new Vector3f(scattering).div(extinction);
+            Vector3f sum = perChannel();
+            return new Vector3f(share(scattering.x(), sum.x), share(scattering.y(), sum.y),
+                share(scattering.z(), sum.z));
+        }
+
+        private static float share(float scattered, float lost) {
+            return lost < WaterOptics.LEAST ? 0 : scattered / lost;
         }
 
         JsonObject encode() {
@@ -157,10 +169,12 @@ public record Volumetric(Map<String, Density> density, Map<String, Coefficients>
      */
     /**
      * The Henyey-Greenstein phase function for light leaving at `cosine` to the way it came, per
-     * steradian, at the asymmetry `g`. Bedrock's `PopulateVolume` evaluates it with the view ray and
-     * the light's direction, for the air and the water alike (`volume.glsl`).
+     * steradian, at the asymmetry `g`, which Bedrock clamps to 0.99 either way for the air and the
+     * water alike. Bedrock's `PopulateVolume` evaluates it with the view ray and the light's
+     * direction (`volume.glsl`).
      */
-    public static float henyeyGreenstein(float g, float cosine) {
+    public static float henyeyGreenstein(float asymmetry, float cosine) {
+        float g = Math.clamp(asymmetry, -0.99f, 0.99f);
         float denominator = 1 + g * g - 2 * g * cosine;
         return (float) ((1 - g * g) / (4 * Math.PI * denominator * Math.sqrt(denominator)));
     }
