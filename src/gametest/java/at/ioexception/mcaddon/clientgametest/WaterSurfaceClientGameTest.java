@@ -170,7 +170,9 @@ public final class WaterSurfaceClientGameTest implements FabricClientGameTest {
                 Vec3 eye = context.computeOnClient(client -> client.player.getEyePosition());
                 int camera = floorThrough.apply(context.computeOnClient(client -> water.at(eye.x, eye.z)), brightest);
                 Assert.that(!within(camera, wanted), () -> "the water at the surface " + where
-                    + " is too like the water around the camera for the test to tell them apart.");
+                    + " is too like the water around the camera for the test to tell them apart: the floor would be "
+                    + Integer.toHexString(camera & 0xFFFFFF) + " through the camera's water and "
+                    + Integer.toHexString(wanted & 0xFFFFFF) + " through the surface's.");
             }
             //?}
         }
