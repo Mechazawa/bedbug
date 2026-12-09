@@ -92,6 +92,17 @@
         }
       ]
     },
+    "tp:hum": {
+      "category": "neutral",
+      "sounds": [
+        {
+          "name": "sounds/tp/hum",
+          "volume": 0.8,
+          "pitch": 1.0,
+          "weight": 1
+        }
+      ]
+    },
     "tp:ambient.glade.loop": {
       "category": "ambient",
       "sounds": [

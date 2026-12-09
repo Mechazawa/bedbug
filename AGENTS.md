@@ -632,7 +632,7 @@ These are the checks it runs, and what each one catches:
 
   Everything it ships is written in this repository rather than taken from anybody's pack: the JSON,
   the `.lang` files and the `.mcfunction` are under `tools/testpack/pack/`, the textures are painted
-  by the script, and the one sound is a sine tone. The archive is a build output, so it is the
+  by the script, and the two sounds are sine tones. The archive is a build output, so it is the
   sources and the script that are committed.
 
   It carries one of everything the mod has a reader for, so a reader that stops working shows up as
@@ -4548,10 +4548,11 @@ definitions to `world.soundDefinitionRegistry`. Decided where nothing is publish
 - **`soundCompleted` fires only for a length that ran out**, on the first script tick at or past it
   (`completeSounds`), as Microsoft's page for the event says ("a sound thats declared duration
   elapsed"). A stopped sound raises nothing and its `isActive` is false from the stop on.
-- **`stop` reaches the players the sound was sent to.** Each play hands back their ids, and the
-  instance sends each of them Java's stop packet for the event under `SoundSource.NEUTRAL`, which is
-  what a script's sounds play under. Java's client stops by name and source, so every copy of the
-  event on that client stops, also one another instance played.
+- **`stop` reaches the players the sound was sent to.** Each play hands back their ids. A client
+  running this mod stops that one sound (see "Sound instance controls"). Any other client is sent
+  Java's stop packet for the event under `SoundSource.NEUTRAL`, which is what a script's sounds play
+  under. Java's client stops by name and source, so every copy of the event on that client stops,
+  also one another instance played.
 - **A filter** (`getDefinitions`) asks every field it states. A list holds when one of its words is
   among the definition's, without case. A length bound refuses a definition stating no length.
 
@@ -4559,6 +4560,40 @@ definitions to `world.soundDefinitionRegistry`. Decided where nothing is publish
 `aStoppedSoundStopsOnItsClientsAndNeverCompletes` and `aBroadcastSoundCarriesOnlyAsFarAsItsDefinitionSays`
 read the test pack's three definitions back. `KeeperGoalGameTests.Listener` records the stop packets
 a player is sent.
+
+## Sound instance controls
+
+`SoundInstance.fade`, `pause`, `resume`, `seekTo`, `setPitch` and `setVolume` act on one playing
+sound. Java's sound packet names no instance, so `script.surface.Sounds` sends a client running this
+mod each script sound as a `script_sound` instruction carrying the instance's id, and each control
+as another instruction naming that id. `client.PlayerSounds` plays the sound as a `ScriptSound`, a
+tickable sound the engine reads the volume and pitch of every tick, and pauses, resumes and moves its
+OpenAL source on the sound thread through `SoundEngineAccessor`. A client without this mod gets
+Java's own sound packet and hears no control but a stop. Mojang publishes the bounds and nothing
+more, so these are decided here:
+
+- **A value outside a control's bounds throws `ArgumentOutOfBoundsError`**, with the bounds the
+  bindings state and the index of the argument. `seekTo` past a sound's declared duration names that
+  duration as its upper bound. `fade` has no upper bound on either argument.
+- **The multipliers apply to the variant's own volume and pitch**, drawn once as the variant is
+  picked. `playSound`'s `volume` and `pitch` are the first multipliers. Java's engine holds a gain at
+  full volume, so a volume over the variant's full loudness sounds no louder; the range is the one
+  the sound started with. The pitch is not held to Java's half to double (`SoundEngineMixin`).
+- **A fade is a straight line** of the volume multiplier from where it stands to the target, over
+  the seconds given, counted in client ticks, which a script pause does not stop. `setVolume` ends a
+  fade, and a later fade starts from where the last one reached.
+- **A pause holds the server clock** of a sound with a declared duration, so a paused sound cannot
+  raise `soundCompleted` until it resumes and runs out. `seekTo` moves that clock to the second
+  given. A control on a stopped sound sends nothing; a stopped sound stays stopped.
+- **A seek on the client** sets the source's `AL_SEC_OFFSET` once its buffer is attached. A second
+  past the end of the file stops the sound, as it has played out. A streamed sound
+  (`"stream": true`) does not seek, because its source holds only the next few seconds of the file.
+- **The end of a game pause** unpauses every sound, and the next client tick pauses again any sound
+  the script paused.
+
+`SoundInstanceGameTests` reads the bounds, the paused clock and the moved clock back through the
+test pack's `sounds.js`. `SoundInstanceClientGameTest` plays `tp:hum`, a four second tone, and reads
+the gain, the pitch, the state and the offset of its OpenAL source after each control.
 
 ## Script and entity details worth knowing
 

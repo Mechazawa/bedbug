@@ -90,6 +90,7 @@ public final class McAddonClient implements ClientModInitializer {
                 case at.ioexception.mcaddon.report.Compatibility.KIND -> Platform.setScreen(
                     new at.ioexception.mcaddon.client.screen.AddonReportScreen(null,
                         at.ioexception.mcaddon.report.Compatibility.decode(body)));
+                case at.ioexception.mcaddon.script.surface.Sounds.KIND -> PlayerSounds.accept(body);
                 case at.ioexception.mcaddon.bedrock.shape.ShownText.KIND ->
                     at.ioexception.mcaddon.client.render.PlayerShapes.accept(body);
                 default -> {
@@ -128,6 +129,7 @@ public final class McAddonClient implements ClientModInitializer {
                 at.ioexception.mcaddon.client.render.AddonEmitters.tick();
                 at.ioexception.mcaddon.client.render.PaperDoll.tick(client);
                 PlayerMusic.tick();
+                PlayerSounds.tick();
                 TrustedServers.tick(client);
                 if (client.level != null) Animators.tickOffscreen(client.level);
             });
@@ -167,6 +169,7 @@ public final class McAddonClient implements ClientModInitializer {
         PlayerControl.clear();
         PlayerAimAssist.clear();
         PlayerMusic.clear();
+        PlayerSounds.clear();
         TrustedServers.clear();
         PlayerPackSettings.clear();
         at.ioexception.mcaddon.client.render.PlayerFade.clear();

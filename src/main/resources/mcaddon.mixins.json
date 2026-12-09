@@ -132,6 +132,8 @@
     "ModelPartMixin",
     "SoundEngineMixin",
     "ChannelAccessor",
+    "SoundEngineAccessor",
+    "SoundManagerAccessor",
     "MusicManagerMixin",
     "FovMixin",
     "RecipeToastMixin",

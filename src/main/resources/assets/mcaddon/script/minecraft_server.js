@@ -7,7 +7,7 @@
 // Everything that touches the game goes through `bridge`, a Java object of primitives and handles.
 // An entity handle is its UUID string; a dimension handle is its id.
 
-import { PropertyOutOfBoundsError } from "@minecraft/common";
+import { ArgumentOutOfBoundsError, PropertyOutOfBoundsError } from "@minecraft/common";
 
 const bridge = globalThis.__mcaddon_bridge__;
 
@@ -2954,8 +2954,8 @@ export class Entity {
     }
 
     playSound(soundId, options) {
-        return new SoundInstance(soundIdOf(soundId), undefined, bridge.sounds.playAt(this.id,
-            soundIdOf(soundId), options?.volume ?? 1, options?.pitch ?? 1));
+        return new SoundInstance(soundIdOf(soundId), undefined, instance => bridge.sounds.playAt(instance,
+            this.id, soundIdOf(soundId), options?.volume ?? 1, options?.pitch ?? 1));
     }
 
     playAnimation(animation, options) {
@@ -3208,8 +3208,8 @@ export class Player extends Entity {
 
     playSound(soundId, options) {
         if (options?.location !== undefined) unsupported("PlayerSoundOptions.location");
-        return new SoundInstance(soundIdOf(soundId), this, bridge.sounds.playTo(this.id, soundIdOf(soundId),
-            options?.volume ?? 1, options?.pitch ?? 1));
+        return new SoundInstance(soundIdOf(soundId), this, instance => bridge.sounds.playTo(instance, this.id,
+            soundIdOf(soundId), options?.volume ?? 1, options?.pitch ?? 1));
     }
 
     // Java has no track queue, so a queued track starts now, which is what `/music queue` does too.
@@ -4282,8 +4282,9 @@ export class Dimension {
     }
 
     playSound(soundId, location, options) {
-        return new SoundInstance(soundIdOf(soundId), undefined, bridge.sounds.playAtLocation(this.id,
-            soundIdOf(soundId), location.x, location.y, location.z, options?.volume ?? 1, options?.pitch ?? 1));
+        return new SoundInstance(soundIdOf(soundId), undefined, instance => bridge.sounds.playAtLocation(instance,
+            this.id, soundIdOf(soundId), location.x, location.y, location.z, options?.volume ?? 1,
+            options?.pitch ?? 1));
     }
 
     runCommand(command) {
@@ -7668,7 +7669,8 @@ const primitiveShapesManager = new PrimitiveShapesManager();
  * A sound a script played, which is what `playSound` hands back.
  *
  * Bedrock follows a sound's lifetime on the server only when a server sound definition gives it a
- * duration, so only such an instance carries duration information.
+ * duration, so only such an instance carries duration information. Every change is sent to the
+ * clients the sound was played to, which apply it to that sound alone.
  */
 export class SoundInstance {
     #id;
@@ -7677,12 +7679,14 @@ export class SoundInstance {
     #heardBy;
     #clock;
     #durationInfo;
+    #stopped = false;
 
-    constructor(soundEventId, recipient, heardBy) {
+    /** `play` sends the sound under the id it is handed and answers the players it reached. */
+    constructor(soundEventId, recipient, play) {
         this.#id = String(++soundsPlayed);
         this.#soundEventId = soundEventId;
         this.#recipient = recipient;
-        this.#heardBy = [...(heardBy ?? [])];
+        this.#heardBy = [...(play(this.#id) ?? [])];
         const definition = soundDefinitions().find(known => known.soundEventId.toLowerCase()
             === String(soundEventId).toLowerCase());
         if (definition?.durationInfo !== undefined) {
@@ -7708,38 +7712,60 @@ export class SoundInstance {
         return this.#durationInfo;
     }
 
+    #change(change) {
+        if (!this.#stopped) bridge.sounds.change(this.#id, this.#heardBy, JSON.stringify(change));
+    }
+
+    /** A straight ramp of the volume multiplier, worked out by each client a tick at a time. */
+    fade(duration, targetVolume) {
+        checkArgument(duration, 0, Infinity, 0);
+        checkArgument(targetVolume, 0, Infinity, 1);
+        this.#change({ action: "fade", duration, volume: targetVolume });
+    }
+
+    /** A paused sound's declared duration stands still, so it cannot complete until it resumes. */
+    pause() {
+        this.#clock?.pause();
+        this.#change({ action: "pause" });
+    }
+
+    resume() {
+        this.#clock?.resume();
+        this.#change({ action: "resume" });
+    }
+
+    seekTo(seconds) {
+        checkArgument(seconds, 0, this.#clock?.seconds ?? 107374184, 0);
+        this.#clock?.seekTo(seconds);
+        this.#change({ action: "seek", seconds });
+    }
+
+    setPitch(pitch) {
+        checkArgument(pitch, 0.009999999776482582, 10, 0);
+        this.#change({ action: "pitch", pitch });
+    }
+
+    setVolume(volume) {
+        checkArgument(volume, 0, 10, 0);
+        this.#change({ action: "volume", volume });
+    }
+
     /**
      * Stops the sound on every client it was sent to. A stopped sound is no longer tracked, and it
      * raises no `soundCompleted`, whose sound is one whose declared duration elapsed.
      */
-    fade(duration, targetVolume) {
-        unsupported("SoundInstance.fade");
-    }
-
-    pause() {
-        unsupported("SoundInstance.pause");
-    }
-
-    resume() {
-        unsupported("SoundInstance.resume");
-    }
-
-    seekTo(seconds) {
-        unsupported("SoundInstance.seekTo");
-    }
-
-    setPitch(pitch) {
-        unsupported("SoundInstance.setPitch");
-    }
-
-    setVolume(volume) {
-        unsupported("SoundInstance.setVolume");
-    }
-
     stop() {
-        bridge.sounds.stop(this.#soundEventId, this.#heardBy);
+        bridge.sounds.stop(this.#id, this.#soundEventId, this.#heardBy);
+        this.#stopped = true;
         this.#clock?.end();
         runningSounds.delete(this.#id);
+    }
+}
+
+/** Throws Bedrock's error for a numeric argument outside the bounds its binding declares. */
+function checkArgument(value, minValue, maxValue, index) {
+    if (!(value >= minValue && value <= maxValue)) {
+        throw new ArgumentOutOfBoundsError(value, minValue, maxValue, index);
     }
 }
 
@@ -7762,12 +7788,13 @@ function completeSounds() {
  * How far into its declared length a played sound is.
  *
  * A length in game time counts the server's ticks, twenty to the second, so it stands still while
- * the server does. One in real time counts the wall clock.
+ * the server does. One in real time counts the wall clock. A pause holds the position where it is.
  */
 class SoundClock {
     #seconds;
     #realTime;
     #started;
+    #paused;
     #ended;
 
     constructor(seconds, realTime) {
@@ -7780,20 +7807,38 @@ class SoundClock {
         return this.#realTime ? Date.now() / 1000 : bridge.currentTick() / 20;
     }
 
+    #stood() {
+        return this.#ended ?? this.#paused ?? this.#now();
+    }
+
     get seconds() {
         return this.#seconds;
     }
 
     get position() {
-        return Math.min(this.#seconds, (this.#ended ?? this.#now()) - this.#started);
+        return Math.min(this.#seconds, this.#stood() - this.#started);
     }
 
     get running() {
         return this.#ended === undefined;
     }
 
+    pause() {
+        if (this.running) this.#paused ??= this.#now();
+    }
+
+    resume() {
+        if (!this.running || this.#paused === undefined) return;
+        this.#started += this.#now() - this.#paused;
+        this.#paused = undefined;
+    }
+
+    seekTo(seconds) {
+        if (this.running) this.#started = this.#stood() - seconds;
+    }
+
     end() {
-        this.#ended ??= this.#now();
+        this.#ended ??= this.#stood();
     }
 }
 
