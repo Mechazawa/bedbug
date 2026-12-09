@@ -5024,7 +5024,7 @@ modifier or an effect lifts the value. The three `BehaviourGameTests.a*CeilingHo
 
 `minecraft:health`, `minecraft:movement`, `minecraft:follow_range`, `minecraft:knockback_resistance`,
 `minecraft:luck`, `minecraft:flying_speed` and `minecraft:horse.jump_strength` set their attribute's
-base value from the live component, in `AddonEntity.refreshStatedAttributes`. Mojang writes
+base value from the live component, in `StatedAttributes.refresh`. Mojang writes
 `minecraft:health` into 15 groups, `minecraft:movement` into 38 and `minecraft:knockback_resistance`
 into 17 (a baby's speed, a tamed wolf's health). `minecraft:attack` and the three medium speeds are
 read live elsewhere. Mojang publishes nothing on what a group leaving does, so this is decided here:

@@ -10,6 +10,7 @@ import at.ioexception.mcaddon.bedrock.behaviour.TradeTable;
 import at.ioexception.mcaddon.convert.Names;
 import at.ioexception.mcaddon.entity.AddonEntity;
 import at.ioexception.mcaddon.entity.SiphonedEntity;
+import at.ioexception.mcaddon.entity.StatedAttributes;
 import at.ioexception.mcaddon.pack.BedrockPack;
 import at.ioexception.mcaddon.pack.GapReport;
 import at.ioexception.mcaddon.pack.PackRole;
@@ -296,7 +297,7 @@ public final class AddonEntities {
         if (namespace != null) NAMESPACES.put(type, namespace);
         if (noises != null) SOUNDS.put(type, noises);
         if (!trades.isEmpty()) TRADES.put(type, trades);
-        FabricDefaultAttributeRegistry.register(type, AddonEntity.attributes(definition));
+        FabricDefaultAttributeRegistry.register(type, StatedAttributes.forType(definition));
         registerBucket(definition, type, identifier(definition.identifier()));
     }
 
