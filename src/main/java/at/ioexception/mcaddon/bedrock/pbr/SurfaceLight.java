@@ -135,7 +135,7 @@ public final class SurfaceLight {
 
     /** How much of the sky a surface reflects at this sky light, as `skyReflectionWeight` weighs it. */
     static float skyReflectionWeight(float skyLevel) {
-        float fade = Math.clamp((skyLevel * 15 - 12) / 3, 0, 1);
+        float fade = Math.clamp((skyLevel * 16 - 12) / 3, 0, 1);
         return fade * fade * fade * 0.5f;
     }
 

@@ -131,4 +131,13 @@ class SurfaceLightTest {
         assertEquals(y, found.y, DELTA);
         assertEquals(z, found.z, DELTA);
     }
+
+    @Test
+    void theSkyProbeFadesAgainstSixteenTimesTheSkyLight() {
+        float[][] fadeByLevel = {{11, 0}, {12, 0.26667f}, {13, 0.62222f}, {14, 0.97778f}, {15, 1}};
+        for (float[] row : fadeByLevel) {
+            float fade = row[1];
+            assertEquals(fade * fade * fade * 0.5f, SurfaceLight.skyReflectionWeight(row[0] / 15), 1e-4f, "level " + row[0]);
+        }
+    }
 }

@@ -6543,8 +6543,9 @@ and `deferred_renderer.json` where they state one; the rest is decided here:
   `prefilteredSky` takes the same integral per pixel, 16 Hammersley samples at the roughness
   Bedrock looks a level up by, `1 - (1 - r)^2`. The split sum's `A` and `B` are Bedrock's BRDF table
   worked out per pixel the same way. The probe is weighted as Bedrock's `DoIndirectSpecularShading`
-  weighs it (`skyReflectionWeight` in `common.glsl`): the cube of `(sky light - 12) / 3`, whole at 15
-  and gone at 12 (`start_ibl_fade_light_level` and `end_ibl_fade_light_level`), times
+  weighs it (`skyReflectionWeight` in `sky_reflection.glsl`): the cube of `(16 s - 12) / 3`, `s` the
+  sky light over 15, so whole from level 14.06 and gone at 11.25 (`start_ibl_fade_light_level` 15 and
+  `end_ibl_fade_light_level` 12, which Bedrock reads against sixteen times its 0 to 1 sky light), times
   `ibl_indirect_contribution_multiplier` 0.5. Where it is brighter, a metal reflects the floor of
   0.02 lux mixed toward its block light (Java's light map less what it holds where no light reaches)
   by the block light's luminance, times its metalness (`surface_environment`; read from the Bedrock
