@@ -84,8 +84,8 @@ public final class AddonSyncTask implements ConfigurationTask {
             // with it is still told, so its own add-ons go dormant for the visit.
             if (!modded && manifest.entries().isEmpty()) return;
             if (!modded) {
-                handler.disconnect(Component.literal("This server uses Bedrock add-ons. Install Bedrock Add-on Loader "
-                    + McAddon.VERSION + " to join it."));
+                handler.disconnect(Component.literal("This server uses Bedrock add-ons. Install the Bedbug mod "
+                    + McAddon.VERSION + " to join it. Get it at https://modrinth.com/mod/bedbug"));
                 return;
             }
             AddonSyncTask task = new AddonSyncTask(handler, manifest);
