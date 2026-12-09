@@ -308,11 +308,11 @@ public final class CaptureClientGameTest implements FabricClientGameTest {
                         int radius = point == 16 ? 0 : reach;
                         int pointX = centreX + (int) (Math.cos(angle) * radius);
                         int pointZ = centreZ + (int) (Math.sin(angle) * radius);
-                        int pointY = level.getChunkSource().getGenerator().getBaseHeight(pointX, pointZ,
+                        int pointY = level.getChunkSource().getGenerator().getFirstFreeHeight(pointX, pointZ,
                             Heightmap.Types.WORLD_SURFACE_WG, level, level.getChunkSource().randomState());
                         lowest = Math.min(lowest, pointY);
                         highest = Math.max(highest, pointY);
-                        if (level.getNoiseBiome(pointX >> 2, pointY >> 2, pointZ >> 2).is(key)) {
+                        if (level.getBiome(new BlockPos(pointX, pointY, pointZ)).is(key)) {
                             hits++;
                         }
                     }
