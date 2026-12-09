@@ -178,8 +178,13 @@ From 26, a resource pack's colour grading is drawn over the world, before the HU
 - The grade blends between biomes as the camera moves.
 - `contrast`, `saturation`, `gain`, `offset` and `gamma` per tonal band, and the Kelvin
   `temperature`, use Bedrock's maths.
-- The tonemapping `operator` maps the graded frame, with Java's frame as the scene light. `generic`
-  is reported, because Mojang does not publish its curve.
+- A grade naming a tonemapping `operator` also exposes the frame as Bedrock does: an average over
+  the brightest fifth of the frame, adapting over time, and a local exposure that keeps dark places
+  near bright ones readable. All six operators work, `generic` included. The numbers Mojang does not
+  publish (the `generic` curve, the exposure limits and the local exposure settings) were read from
+  the Bedrock client.
+- A collection that names no operator takes the operator of the whole-world collection, as Bedrock
+  tone maps every frame under Vibrant Visuals.
 - It is off by default, as Bedrock grades only under Vibrant Visuals. Turn on **Vibrant Visuals
   Colour Grading**.
 
@@ -198,6 +203,9 @@ and Java's water surface is then laid over it as usual.
 - A fog's `volumetric` water medium sets the light the water scatters. When a biome has both, the
   water file sets the dimming and the fog sets the glow.
 - `biome_water_color_contribution` tints that glow with the biome's water colour.
+- The water is lit where the light is: by the sun where the sun reaches it, and by the light of each
+  place. Water under a hole in a roof glows and the water under the roof stays dark.
+- Water seen from above takes the water of the biome where it lies, and blends at biome edges.
 - Java's own underwater fog moves out to the render distance while this is drawn.
 - It is off by default, as Bedrock draws this only under Vibrant Visuals. Turn on **Vibrant
   Visuals Water**.
@@ -282,13 +290,10 @@ are active, so nothing in it needs to be set by hand.
   enabled; with the Bedbug Vibrant shader pack, the pack draws the water instead. Under a surface,
   only water whose surface is one of the two highest in its column is drawn, the surface has to be
   the nearest translucent thing in that pixel, and dropped items, particles and weather under the
-  surface are not dimmed. Water `waves` and `caustics` need the shader pack. The fog's water
-  `henyey_greenstein_g` is reported. The water is the camera biome's and does not
-  blend at biome edges. With improved transparency on 26.3 and later, the water surface seen from
+  surface are not dimmed. Water `waves` and `caustics` need the shader pack. With improved transparency on 26.3 and later, the water surface seen from
   below is not in the depth buffer, so the view through it counts as water up to the render
   distance.
 - Without the Bedbug Vibrant shader pack, volumetric fog has no light shafts and casts no shadows:
   Java has no shadow map of the sun, so every part of the fog is lit. A volumetric medium other than
   `air` and `water` is reported.
-- A colour grading's `generic` tonemapping operator is reported. Before 26, lighting, atmosphere and
-  colour grading files are reported.
+- Before 26, lighting, atmosphere and colour grading files are reported.
