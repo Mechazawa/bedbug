@@ -19,8 +19,6 @@
     "ModelDrawMixin",
     "ParticleEngineMixin",
     "ParticleMotionAccessor",
-    "SoundEngineAccessor",
-    "SoundManagerAccessor",
     "SoundManagerMixin"
   ]
 }

@@ -30,10 +30,19 @@ import {
     world,
 } from "@minecraft/server";
 import {
-    ActionFormData, CustomForm, MessageFormData, ModalFormData, ObservableBoolean, ObservableNumber, ObservableString,
+    ActionFormData, CustomForm, MessageBox, MessageFormData, ModalFormData, ObservableBoolean, ObservableNumber, ObservableString,
 } from "@minecraft/server-ui";
 import { register, SimulatedPlayer } from "@minecraft/server-gametest";
 import { weighTheProbe } from "./weigh.js";
+import { addPlaces, freeThePlaces, readThePlaces } from "./poi.js";
+import { brinkProbe, dialHeardProbe, dialProbe, tideProbe, worldProbe } from "./clock.js";
+import {
+    mixNamedTicks, readTheTamer, readVibrations, scheduleNamedTicks, scheduleOneNamedTick, spawnExperience,
+} from "./blocks.js";
+import "./craft.js";
+import {
+    changeTheHum, pauseTheChime, resumeTheChime, seekTheChime, tagThePosition, testTheBounds,
+} from "./sounds.js";
 import { dedicatedServer, deopPlayer, opPlayer, secrets, SecretString, variables } from "@minecraft/server-admin";
 
 const VILLAGER = "minecraft:villager_v2";
@@ -224,8 +233,9 @@ function openIcons(player) {
 
 // Forms whose controls carry hover text, written in each generation: a 1.x ModalFormData with a
 // tooltip on every input, a two-button MessageFormData with one on each button, and a 2.x CustomForm
-// with a description on its inputs, a tooltip on a button and a description on each dropdown item.
-// `/scriptevent tp:hints modal|message|custom` opens one.
+// with a description on its inputs, a tooltip on a button and a description on each dropdown item,
+// and a 2.x MessageBox naming three buttons with options. `/scriptevent tp:hints
+// modal|message|box|custom` opens one.
 function openHints(player, kind) {
     if (kind === "modal") {
         new ModalFormData().title("Modal hints")
@@ -238,6 +248,12 @@ function openHints(player, kind) {
         new MessageFormData().title("Message hints").body("Sure?")
             .button1("Yes", "Agrees").button2("No", "Declines")
             .show(player);
+    } else if (kind === "box") {
+        new MessageBox(player, "Box hints").body("Which?")
+            .button1WithOptions("Keep", { tooltip: "Keeps it" })
+            .button2WithOptions("Drop", { tooltip: "Drops it" })
+            .button3WithOptions("Later", { tooltip: { rawtext: [{ text: "Asks " }, { text: "again" }] } })
+            .show();
     } else {
         const choice = new ObservableNumber(0);
         new CustomForm(player, "Custom hints")
@@ -502,6 +518,9 @@ system.afterEvents.scriptEventReceive.subscribe(event => {
             break;
         case "tp:fog": stackFogs(player); break;
         case "tp:clone": cloneTheRow(player, event.message); break;
+        case "tp:poi_read": readThePlaces(player, event.message); break;
+        case "tp:poi_free": freeThePlaces(player, event.message); break;
+        case "tp:poi_add": addPlaces(player, event.message); break;
         case "tp:row": measureTheRow(player); break;
         case "tp:block": readTheBlock(player, event.message); break;
         case "tp:shake":
@@ -546,16 +565,34 @@ system.afterEvents.scriptEventReceive.subscribe(event => {
         case "tp:sound_check": checkTheChime(player); break;
         case "tp:sound_broadcast": broadcastTheHit(player); break;
         case "tp:sound_stop": stopTheChimes(player); break;
+        case "tp:sound_bounds": testTheBounds(player); break;
+        case "tp:sound_pause": pauseTheChime(player); break;
+        case "tp:sound_resume": resumeTheChime(player); break;
+        case "tp:sound_seek": seekTheChime(player); break;
+        case "tp:sound_position": tagThePosition(player); break;
+        case "tp:sound_hum": changeTheHum(player, event.message); break;
         case "tp:group_components": readGroupComponents(player); break;
+        case "tp:clock_tide": tideProbe(player, event.message); break;
+        case "tp:clock_dial": dialProbe(player); break;
+        case "tp:clock_dial_heard": dialHeardProbe(player); break;
+        case "tp:clock_brink": brinkProbe(player, event.message); break;
+        case "tp:clock_world": worldProbe(player, event.message); break;
+        case "tp:named_schedule": scheduleNamedTicks(player, event.message); break;
+        case "tp:named_mixed": mixNamedTicks(player, event.message); break;
+        case "tp:named_simple": scheduleOneNamedTick(player, event.message); break;
+        case "tp:vibration": readVibrations(player, event.message); break;
+        case "tp:spawn_xp": spawnExperience(player, event.message); break;
+        case "tp:tamed": readTheTamer(player); break;
         default: break;
     }
 });
 
 // The text primitives `/scriptevent tp:shapes <step>` adds, changes and removes, which the client
 // test reads back off the client. `add` puts up one label for the player alone, one for the
-// bystander alone, one that lasts a second and one riding on the player's head, and tags the player
-// with what the manager answered; `text` rewrites and moves the first; `remove` takes the first away;
-// `clear` takes away the rest.
+// bystander alone, one that lasts a second, one riding on the player's head, one both shown to and
+// hidden from the player, one shown to nobody by default and two lines spaced four font pixels apart,
+// and tags the player with what the manager answered; `text` rewrites and moves the first; `remove`
+// takes the first and the spaced one away; `clear` takes away the rest.
 const shapes = {};
 
 function drawShapes(player, step) {
@@ -591,6 +628,20 @@ function drawShapes(player, step) {
             shapes.worn.attachedTo = player;
             manager.addText(shapes.worn);
 
+            shapes.hidden = new TextPrimitive(at(-3, 2, 0), "tp shape hidden");
+            shapes.hidden.visibleTo = [player];
+            shapes.hidden.hiddenFrom = [player];
+            manager.addText(shapes.hidden);
+
+            shapes.quiet = new TextPrimitive(at(-3, 3, 0), "tp shape quiet");
+            shapes.quiet.defaultVisibleToAll = false;
+            manager.addText(shapes.quiet);
+
+            shapes.spaced = new TextPrimitive(at(0, 2, 5), "tp spaced one\ntp spaced two");
+            shapes.spaced.useRotation = true;
+            shapes.spaced.lineGapHeight = 4;
+            manager.addText(shapes.spaced);
+
             player.addTag(`tp:shapes_max_${manager.maxShapes}`);
             player.addTag(`tp:shapes_brief_total_${shapes.brief.totalTimeLeft}`);
             player.addTag(`tp:shapes_listed_${manager.getShapes().length}`);
@@ -602,7 +653,10 @@ function drawShapes(player, step) {
             shapes.mine.setText({ rawtext: [{ text: "tp shape " }, { text: "changed" }] });
             shapes.mine.setLocation(at(0, 3, 3));
             break;
-        case "remove": shapes.mine.remove(); break;
+        case "remove":
+            shapes.mine.remove();
+            shapes.spaced.remove();
+            break;
         case "clear": manager.removeAll(); break;
         default: break;
     }

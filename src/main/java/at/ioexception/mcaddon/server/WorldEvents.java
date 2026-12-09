@@ -942,7 +942,7 @@ public final class WorldEvents {
     }
 
     /** A block, as the object a pack reads a location and a dimension off. */
-    private static Map<String, Object> block(Level level, BlockPos position) {
+    static Map<String, Object> block(Level level, BlockPos position) {
         Map<String, Object> fields = new LinkedHashMap<>();
         fields.put("dimension", Platform.idOf(level.dimension()).toString());
         fields.put("x", position.getX());
@@ -952,7 +952,7 @@ public final class WorldEvents {
     }
 
     /** An item stack, in the shape the script rebuilds one from. An empty hand carries nothing. */
-    private static Map<String, Object> item(ItemStack stack) {
+    static Map<String, Object> item(ItemStack stack) {
         if (stack.isEmpty()) return null;
 
         Map<String, Object> fields = new LinkedHashMap<>();

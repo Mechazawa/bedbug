@@ -24,7 +24,9 @@ import java.util.List;
  * bystander's queue instead; the frame has to carry the label where the script put it, in its
  * colour, on its plate and tested against depth, and the worn label over the player's head. Then
  * the brief one runs out, `text` rewrites and moves the first, `remove` takes it away and `clear`
- * takes the rest, each of which the client has to follow.
+ * takes the rest, each of which the client has to follow. A label both shown to and hidden from the
+ * client, and one shown to nobody by default, reach neither player, and two lines with a gap of four
+ * font pixels are drawn that much further apart than two lines with none.
  */
 public final class ShapesClientGameTest implements FabricClientGameTest {
     private static final String MINE = "tp shape mine";
@@ -32,6 +34,9 @@ public final class ShapesClientGameTest implements FabricClientGameTest {
     private static final String BRIEF = "tp shape brief";
     private static final String WORN = "tp shape worn";
     private static final String CHANGED = "tp shape changed";
+    private static final String SPACED = "tp spaced one\ntp spaced two";
+    private static final List<String> UNSEEN = List.of("tp shape hidden", "tp shape quiet");
+    private static final double SPACED_LINES = (9 + 4) * 0.025;
     private static final int RED = 0xFFFF0000;
     private static final int BLUE = 0xFF0000FF;
     private static final int PATIENCE = 100;
@@ -47,8 +52,10 @@ public final class ShapesClientGameTest implements FabricClientGameTest {
             Vec3 feet = server.computeOnServer(minecraft -> client(minecraft).position());
 
             server.runCommand("bedrock execute as " + player + " run scriptevent tp:shapes add");
-            waitForHeld(context, List.of(MINE, WORN, BRIEF), "the client's own shapes");
+            waitForHeld(context, List.of(MINE, WORN, BRIEF, SPACED), "the client's own shapes");
             Assert.that(!held(context).contains(THEIRS), "Expected the bystander's shape to stay off the client.");
+            Assert.that(UNSEEN.stream().noneMatch(held(context)::contains),
+                () -> "Expected the hidden and the quiet shapes off the client and found " + held(context) + ".");
             answers(server);
             sentToBystander(server, bystander);
             drawn(context, feet);
@@ -79,7 +86,7 @@ public final class ShapesClientGameTest implements FabricClientGameTest {
     private static void answers(TestDedicatedServerContext server) {
         List<String> tags = server.computeOnServer(minecraft -> client(minecraft).entityTags().stream()
             .filter(tag -> tag.startsWith("tp:shapes_")).sorted().toList());
-        for (String wanted : List.of("tp:shapes_max_1000", "tp:shapes_brief_total_1", "tp:shapes_listed_4",
+        for (String wanted : List.of("tp:shapes_max_1000", "tp:shapes_brief_total_1", "tp:shapes_listed_7",
             "tp:shapes_again_PrimitiveShapeError", "tp:shapes_scale_PropertyOutOfBoundsError")) {
             Assert.that(tags.contains(wanted), () -> "Expected the tag " + wanted + " and found " + tags + ".");
         }
@@ -92,6 +99,8 @@ public final class ShapesClientGameTest implements FabricClientGameTest {
             () -> "Expected the bystander to be sent its own shape and found " + bodies + ".");
         Assert.that(bodies.stream().noneMatch(body -> body.contains(MINE)),
             () -> "Expected the client's shape to stay off the bystander and found " + bodies + ".");
+        Assert.that(bodies.stream().noneMatch(body -> UNSEEN.stream().anyMatch(body::contains)),
+            () -> "Expected the hidden and the quiet shapes off the bystander and found " + bodies + ".");
     }
 
     private static void drawn(ClientGameTestContext context, Vec3 feet) {
@@ -116,6 +125,10 @@ public final class ShapesClientGameTest implements FabricClientGameTest {
 
         Assert.that(frame.submitted().texts().stream().noneMatch(text -> text.text().equals(THEIRS)),
             "Expected the bystander's label left out of the client's frame.");
+
+        float first = text(frame.submitted(), "tp spaced one").lineStart().y();
+        float second = text(frame.submitted(), "tp spaced two").lineStart().y();
+        Assert.near(first - second, SPACED_LINES, 0.005, "the height between two lines four font pixels apart");
     }
 
     private static Submitted.Text text(Submitted submitted, String wanted) {

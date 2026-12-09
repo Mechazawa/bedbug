@@ -98,6 +98,9 @@ public final class ServerHooks {
             if (state != null) EntityPropertySync.sendTo(player, entity, state);
             if (entity instanceof at.ioexception.mcaddon.entity.AddonEntity mount) mount.seats().sendTo(player);
         });
+        net.fabricmc.fabric.api.event.lifecycle.v1.ServerChunkEvents.CHUNK_UNLOAD.register((level, chunk) -> {
+            if (scripts != null) scripts.bridge().pois.forgetChunk(level, chunk.getPos());
+        });
         ServerEntityEvents.ENTITY_UNLOAD.register((entity, level) -> {
             if (entity instanceof at.ioexception.mcaddon.entity.AddonEntity trader) trader.saveTrading();
             entityRemoved(entity);
@@ -315,6 +318,7 @@ public final class ServerHooks {
             scripts = null;
         }
         WorldEvents.forget();
+        at.ioexception.mcaddon.block.NeighbourChanges.forget();
         at.ioexception.mcaddon.structure.StructurePlacement.forget();
         Music.forget();
         WorldPackSettings.forget();

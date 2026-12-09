@@ -45,10 +45,17 @@ public final class Submitted {
         }
     }
 
-    /** A line of text with where it was put, measured from the camera in blocks. */
-    public record Text(String text, Font.DisplayMode mode, int colour, Matrix4f pose) {
+    /**
+     * A line of text with where it was put, measured from the camera in blocks. The pose is the
+     * shape's, and the line starts at `x` and `y` within it.
+     */
+    public record Text(String text, Font.DisplayMode mode, int colour, Matrix4f pose, float x, float y) {
         public org.joml.Vector3f position() {
             return pose.getTranslation(new org.joml.Vector3f());
+        }
+
+        public org.joml.Vector3f lineStart() {
+            return pose.transformPosition(x, y, 0, new org.joml.Vector3f());
         }
     }
 
@@ -235,7 +242,7 @@ public final class Submitted {
             return true;
         });
         texts.add(new Text(text.toString(), (Font.DisplayMode) arguments[5], (int) arguments[7],
-            new Matrix4f(((PoseStack) arguments[0]).last().pose())));
+            new Matrix4f(((PoseStack) arguments[0]).last().pose()), (float) arguments[1], (float) arguments[2]));
     }
 
     @SuppressWarnings("unchecked")

@@ -3,7 +3,7 @@
 
 Every file it ships is written here: the JSON, the `.lang` files and the `.mcfunction` live under
 `pack/`, and the textures are painted by this script rather than stored, so nothing in the
-repository comes from anybody's pack. The one binary in `pack/` is a sine tone.
+repository comes from anybody's pack. The two binaries in `pack/` are sine tones.
 
 The pack is deliberately wide instead of deep. It carries one of each thing the mod has a reader
 for, in the spelling that reader accepts, so a run that registers all of them says every reader

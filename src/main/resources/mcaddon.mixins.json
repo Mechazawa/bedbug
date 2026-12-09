@@ -5,6 +5,7 @@
   "compatibilityLevel": "JAVA_17",
   "mixins": [
     "PackRepositoryMixin",
+    "ServerClockManagerMixin",
     "TreeRoomMixin",
     "GolemSensorMixin",
     "CatSpawnerMixin",
@@ -76,6 +77,11 @@
     "ServerPlayerGameModeMixin",
     "ServerGamePacketListenerMixin",
     "ServerPlayerMixin",
+    "MenuClickMixin",
+    "CraftTakeMixin",
+    "CraftingMenuAccessor",
+    "StonecutterMenuAccessor",
+    "ItemCombinerMenuAccessor",
     "VisitorMenuMixin",
     "ServerLevelGameEventMixin",
     "FoodDataAccessor",
@@ -96,7 +102,8 @@
     "BundleCapacityMixin",
     "BundleItemMixin",
     "BorderCollisionMixin",
-    "BorderChunkMixin"
+    "BorderChunkMixin",
+    "NeighbourChangeMixin"
   ],
   "injectors": {
     "defaultRequire": 1
@@ -132,6 +139,8 @@
     "ModelPartMixin",
     "SoundEngineMixin",
     "ChannelAccessor",
+    "SoundEngineAccessor",
+    "SoundManagerAccessor",
     "MusicManagerMixin",
     "FovMixin",
     "RecipeToastMixin",

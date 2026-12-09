@@ -1,4 +1,4 @@
-package at.ioexception.mcaddon.clientgametest.mixin;
+package at.ioexception.mcaddon.mixin;
 
 import net.minecraft.client.resources.sounds.SoundInstance;
 import net.minecraft.client.sounds.ChannelAccess;
