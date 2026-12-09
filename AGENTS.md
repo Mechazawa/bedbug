@@ -2101,7 +2101,12 @@ water, whose numbers differ from Java's, a second and a half after the camera we
   spread spread nowhere. A default a pack leaves out is the same kind of claim: Bedrock turns at
   thirty degrees a tick, breeds only what is tamed and avoids no damaging block unless told to.
 
-  **The census sees a method only by its modifier.** A reader written as a package-private method
+  **Naming a class credits its fields only when the class is built from a component.** A class
+whose one constructor is private and empty, such as `Goals`, holds helpers, and its helpers are
+followed by name instead. Credited by name, `Goals` once lent `control_flags` and the range ends to
+some 150 components that read none of them.
+
+**The census sees a method only by its modifier.** A reader written as a package-private method
   with no `public`, `private`, `static` or `final` in front of it is not found, so the fields it reads
   are credited to nothing and a field read there can fail `--strict`. Give such a method a modifier.
   A constructor with a modifier is a reader like any method. A field read by walking an enum's
