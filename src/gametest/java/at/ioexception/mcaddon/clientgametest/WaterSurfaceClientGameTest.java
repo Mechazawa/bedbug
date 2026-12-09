@@ -22,7 +22,7 @@ import java.util.function.BiFunction;
  * describes, under Bedrock's water surface up to 26.2 and under Java's own on 26.3, and a pool past
  * Java's fog is the fog's colour. Each view takes the water of the place it meets the surface.
  *
- * The test pack's `water/water.json` is the water of plains. A spectator floats in a closed stone room over a pool four
+ * The test pack's `water/water.json` is the water of plains. A spectator floats in a closed stone room over a pool two
  * blocks deep whose lowest layer is light blocks, so the floor is lit the same dry and flooded and no sky reaches it.
  * The pool spans the corner of four chunks and is flooded once they have loaded, and the floor is read straight down
  * and at a slant into the chunk west and north of the camera's. Java lays its water surface over the floor as `floor (1
@@ -31,7 +31,7 @@ import java.util.function.BiFunction;
  * colour, and orange again with the option on. Up to 26.2 the last has to be the dry orange floor seen through the
  * water from the surface down, of which the surface lets `0.98 - 0.98 (1 - N.V)^5` through. No sky reaches the room, so
  * the surface reflects nothing and the sun reaches none of the water. The water is lit by Java's light map at the block
- * light of each place, which falls from 15 at the light blocks to 11 over the surface, so the floor has to lie between
+ * light of each place, which falls from 15 at the light blocks to 13 over the surface, so the floor has to lie between
  * the floor seen through water lit at those two. On 26.3 it has to be that floor under Java's surface. The tick is
  * frozen while the water is read, so the surface's animated texture stands still. The pool is read again with
  * `tp:glade`, whose water is the test pack's `tp:murk`, west of x 0: the slanted view meets the surface mostly over
@@ -45,7 +45,7 @@ public final class WaterSurfaceClientGameTest implements FabricClientGameTest {
     /** Two steps of an eight bit channel either way, and one more for the measured share. */
     private static final int CHANNEL_TOLERANCE = 3;
     /** From a still source's surface, eight ninths up its block, down to the floor's top face. */
-    private static final float DEPTH = 3 + 8 / 9f;
+    private static final float DEPTH = 1 + 8 / 9f;
     /** The height of the water's surface. */
     private static final double SURFACE = 114 + DEPTH;
     private static final String FLOOR = "-2 113 -2 2 113 2 ";
@@ -77,7 +77,7 @@ public final class WaterSurfaceClientGameTest implements FabricClientGameTest {
             // Glade west of x 0, whose water is the test pack's tp:murk: the slanted view's surface lies
             // mostly over glade cells, the camera mostly over plains ones.
             world.getServer().runCommand("fillbiome -12 108 -12 -1 136 12 tp:glade");
-            world.getServer().runCommand("fill -2 115 -2 2 117 2 minecraft:air");
+            world.getServer().runCommand("fill -2 115 -2 2 115 2 minecraft:air");
             world.getServer().runCommand("fill -2 114 -2 2 114 2 minecraft:light[level=15]");
             context.runOnClient(client -> VibrantVisuals.WATER.option.set(false));
             pool(context, world, true);
@@ -100,7 +100,7 @@ public final class WaterSurfaceClientGameTest implements FabricClientGameTest {
         int[] dryOrange = floor(context, world, "orange_concrete");
         int[] dryBlack = floor(context, world, "black_concrete");
 
-        world.getServer().runCommand("fill -2 115 -2 2 117 2 minecraft:water");
+        world.getServer().runCommand("fill -2 115 -2 2 115 2 minecraft:water");
         world.getServer().runCommand("fill -2 114 -2 2 114 2 minecraft:light[level=15,waterlogged=true]");
         context.waitTicks(40);
         world.getServer().runCommand("tick freeze");
@@ -139,7 +139,7 @@ public final class WaterSurfaceClientGameTest implements FabricClientGameTest {
             float transmitted = bedrockThrough(context, VIEWS[view]);
             //?}
             double travelled = path;
-            float[] dimmest = context.computeOnClient(client -> JavaLightmap.ambient(client, 0, 11));
+            float[] dimmest = context.computeOnClient(client -> JavaLightmap.ambient(client, 0, 13));
             float[] brightest = context.computeOnClient(client -> JavaLightmap.ambient(client, 0, 15));
             BiFunction<WaterFrame, float[], Integer> floorThrough = (seenThrough, ambient) -> {
                 float[] under = seenThrough.seen(dry, (float) travelled, ambient);
