@@ -2308,6 +2308,28 @@ public final class BehaviourGameTests {
     }
 
     /**
+     * A damage sensor calls a blow fatal when the health, rounded up, is no more than the damage cut
+     * to a whole number (read from the Bedrock client). At 3.5 health a blow of 3.9 is not fatal, so
+     * the mortal group's sensor lets it land, and it kills.
+     */
+    @GameTest()
+    public void aDamageSensorWeighsAFatalBlowInWholePoints(GameTestHelper helper) {
+        AddonEntity ember = spawn(helper, ENTITY);
+        if (ember == null) {
+            helper.succeed();
+            return;
+        }
+
+        EntityEvents.trigger(ember, "tp:ember_mortal_on", null, ServerHooks.state());
+        ember.setHealth(3.5f);
+        Platform.hurt(ember, helper.getLevel(), helper.getLevel().damageSources().generic(), 3.9f);
+        helper.assertTrue(!Boolean.TRUE.equals(ember.value("tp:spared")),
+            ENTITY + " took 3.9 of 3.5 health and its sensor called it fatal, where 3 is under 4.");
+        helper.assertTrue(!ember.isAlive(), ENTITY + " was dealt 3.9 of 3.5 health and lived.");
+        helper.succeed();
+    }
+
+    /**
      * A group carrying `minecraft:explode` names the fuse and goes off where the entity fell.
      *
      * Being primed is the state Bedrock describes with this, so the component arrives with the group

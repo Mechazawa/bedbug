@@ -751,7 +751,10 @@ These are the checks it runs, and what each one catches:
   a damage sensor refusing the blow and raising an event about it. The mortal group's sensor
   refuses only a blow `has_damage` calls `fatal`, which the sensor answers from the damage on its
   way in against the health left, and `aDamageSensorKnowsAFatalBlow` deals a scratch and then a
-  killing blow. The box is the one that proves a
+  killing blow. Read from the Bedrock client, a blow is fatal when the health rounded up (nothing at
+  or below nothing) is no more than the damage cut to a whole number, so 3.9 against 3.5 health is
+  not (`aDamageSensorWeighsAFatalBlowInWholePoints`). A trigger with `deals_damage` false still runs
+  its `on_damage` event. The box is the one that proves a
   group moves the width and the height apart from each other, which no scale can do, and the laden
   group's components are otherwise unrelated so that each assertion names one of them alone.
 
