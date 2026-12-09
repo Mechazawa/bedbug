@@ -1,6 +1,7 @@
 package at.ioexception.mcaddon.entity;
 
 import at.ioexception.mcaddon.bedrock.behaviour.TargetSelection;
+import at.ioexception.mcaddon.util.Json;
 import com.google.gson.JsonObject;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.goal.target.NearestAttackableTargetGoal;
@@ -27,8 +28,8 @@ final class HuntGoal extends NearestAttackableTargetGoal<LivingEntity> {
 
     HuntGoal(AddonEntity hunter, JsonObject goal, TargetSelection selection) {
         this(hunter, goal, selection.seenWith(new TargetSelection.Sight(
-                Goals.number(goal, "target_sneak_visibility_multiplier", SNEAKING_SHARE),
-                Goals.number(goal, "target_invisible_multiplier", INVISIBLE_SHARE))),
+                Json.number(goal, "target_sneak_visibility_multiplier", SNEAKING_SHARE),
+                Json.number(goal, "target_invisible_multiplier", INVISIBLE_SHARE))),
             !Goals.flag(goal, "attack_owner", false), Goals.flag(goal, "hurt_owner", false));
     }
 
@@ -45,8 +46,8 @@ final class HuntGoal extends NearestAttackableTargetGoal<LivingEntity> {
         *///?}
         this.hunter = hunter;
         this.selection = selection;
-        this.searchHeight = Goals.number(goal, "target_search_height", -1);
-        this.acceptance = Goals.number(goal, "target_acquisition_probability", 1);
+        this.searchHeight = Json.number(goal, "target_search_height", -1);
+        this.acceptance = Json.number(goal, "target_acquisition_probability", 1);
         this.reselects = Goals.flag(goal, "reselect_targets", false);
         this.persistsOnPlayers = Goals.flag(goal, "set_persistent", false);
         this.persistTicks = Goals.ticks(goal, "persist_time", 0);
@@ -78,7 +79,7 @@ final class HuntGoal extends NearestAttackableTargetGoal<LivingEntity> {
      */
     private static int interval(JsonObject goal) {
         int seconds = Goals.ticksHigh(goal, "attack_interval", 0);
-        return seconds > 0 ? seconds : (int) Goals.number(goal, "scan_interval", 10);
+        return seconds > 0 ? seconds : (int) Json.number(goal, "scan_interval", 10);
     }
 
     @Override

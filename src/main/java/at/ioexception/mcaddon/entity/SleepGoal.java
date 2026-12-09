@@ -1,6 +1,7 @@
 package at.ioexception.mcaddon.entity;
 
 import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.util.Json;
 import com.google.gson.JsonObject;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
@@ -50,7 +51,7 @@ public final class SleepGoal extends Goal {
     public SleepGoal(AddonEntity mob, JsonObject component) {
         this.mob = mob;
         this.sleepsRiding = Goals.flag(component, "can_sleep_while_riding", false);
-        this.speed = Goals.number(component, "speed_multiplier", 1);
+        this.speed = Json.number(component, "speed_multiplier", 1);
         this.cooldown = Goals.ticks(component, "cooldown_time", 0);
         this.timeoutCooldown = Goals.ticks(component, "timeout_cooldown", 8);
         setFlags(EnumSet.of(Goal.Flag.MOVE, Goal.Flag.LOOK));

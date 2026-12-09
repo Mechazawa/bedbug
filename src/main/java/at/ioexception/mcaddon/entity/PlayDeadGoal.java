@@ -38,8 +38,8 @@ public final class PlayDeadGoal extends Goal {
     public PlayDeadGoal(AddonEntity mob, JsonObject component) {
         this.mob = mob;
         this.duration = Goals.ticks(component, "duration", 1);
-        this.belowHealth = Goals.number(component, "force_below_health", 0);
-        this.startChance = Goals.number(component, "random_start_chance", 1);
+        this.belowHealth = Json.number(component, "force_below_health", 0);
+        this.startChance = Json.number(component, "random_start_chance", 1);
         this.randomByDamage = component.has("random_damage_range");
         this.damageLow = Goals.low(component, "random_damage_range", 0);
         this.damageHigh = Goals.high(component, "random_damage_range", 0);

@@ -1,5 +1,6 @@
 package at.ioexception.mcaddon.entity;
 
+import at.ioexception.mcaddon.util.Json;
 import com.google.gson.JsonObject;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
@@ -30,7 +31,7 @@ public final class MountPathingGoal extends Goal {
     public MountPathingGoal(AddonEntity mount, JsonObject component, double speed) {
         this.mount = mount;
         this.speed = speed;
-        this.keepAway = Goals.number(component, "target_dist", 0);
+        this.keepAway = Json.number(component, "target_dist", 0);
         this.tracking = Goals.flag(component, "track_target", false);
         setFlags(Goals.controls(component));
     }

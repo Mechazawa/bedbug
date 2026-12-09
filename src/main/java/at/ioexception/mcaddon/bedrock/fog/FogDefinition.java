@@ -52,8 +52,8 @@ public record FogDefinition(String identifier, Medium air, Medium lava, Medium l
             if (block == null) return null;
 
             float[] colour = colour(block.get("fog_color"));
-            return new Medium(colour[0], colour[1], colour[2], number(block, "fog_start", 0f),
-                number(block, "fog_end", 1f),
+            return new Medium(colour[0], colour[1], colour[2], (float) Json.number(block, "fog_start", 0f),
+                (float) Json.number(block, "fog_end", 1f),
                 !Json.text(block, "render_distance_type", "render").equals("fixed"));
         }
 
@@ -90,8 +90,9 @@ public record FogDefinition(String identifier, Medium air, Medium lava, Medium l
         static Medium decode(JsonObject json) {
             if (json == null) return null;
 
-            return new Medium(number(json, "red", 1f), number(json, "green", 1f),
-                number(json, "blue", 1f), number(json, "start", 0f), number(json, "end", 1f),
+            return new Medium((float) Json.number(json, "red", 1f), (float) Json.number(json, "green", 1f),
+                (float) Json.number(json, "blue", 1f), (float) Json.number(json, "start", 0f),
+                (float) Json.number(json, "end", 1f),
                 json.has("scaled") && json.get("scaled").getAsBoolean());
         }
 
@@ -117,9 +118,9 @@ public record FogDefinition(String identifier, Medium air, Medium lava, Medium l
             Medium initial = body == null ? null : Medium.tryFrom(body.getAsJsonObject("init_fog"));
             if (initial == null) return null;
 
-            return new Transition(initial, number(body, "min_percent", 0.25f),
-                number(body, "mid_seconds", 5f), number(body, "mid_percent", 0.6f),
-                number(body, "max_seconds", 30f));
+            return new Transition(initial, (float) Json.number(body, "min_percent", 0.25f),
+                (float) Json.number(body, "mid_seconds", 5f), (float) Json.number(body, "mid_percent", 0.6f),
+                (float) Json.number(body, "max_seconds", 30f));
         }
 
         public float progress(float seconds) {
@@ -148,8 +149,9 @@ public record FogDefinition(String identifier, Medium air, Medium lava, Medium l
         static Transition decode(JsonObject json) {
             if (json == null) return null;
 
-            return new Transition(Medium.decode(json.getAsJsonObject("initial")), number(json, "min", 0f),
-                number(json, "mid_seconds", 0f), number(json, "mid", 1f), number(json, "max_seconds", 0f));
+            return new Transition(Medium.decode(json.getAsJsonObject("initial")), (float) Json.number(json, "min", 0f),
+                (float) Json.number(json, "mid_seconds", 0f), (float) Json.number(json, "mid", 1f),
+                (float) Json.number(json, "max_seconds", 0f));
         }
     }
 
@@ -257,7 +259,7 @@ public record FogDefinition(String identifier, Medium air, Medium lava, Medium l
             if (channels.size() < 3) return new float[] {1f, 1f, 1f};
 
             float[] read = new float[3];
-            for (int i = 0; i < 3; i++) read[i] = channels.get(i).getAsFloat();
+            for (int i = 0; i < 3; i++) read[i] = (float) Json.number(channels.get(i), 0);
             boolean bytes = read[0] > 1f || read[1] > 1f || read[2] > 1f;
             for (int i = 0; i < 3; i++) read[i] = bytes ? read[i] / 255f : read[i];
             return read;
@@ -266,10 +268,5 @@ public record FogDefinition(String identifier, Medium air, Medium lava, Medium l
         int packed = Integer.parseInt(value.getAsString().replace("#", ""), 16);
         return new float[] {(packed >> 16 & 0xFF) / 255f, (packed >> 8 & 0xFF) / 255f,
             (packed & 0xFF) / 255f};
-    }
-
-    private static float number(JsonObject json, String key, float fallback) {
-        JsonElement value = json.get(key);
-        return value == null || !value.isJsonPrimitive() ? fallback : value.getAsFloat();
     }
 }

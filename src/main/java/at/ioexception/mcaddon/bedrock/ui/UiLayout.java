@@ -1,5 +1,6 @@
 package at.ioexception.mcaddon.bedrock.ui;
 
+import at.ioexception.mcaddon.util.Json;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -51,7 +52,7 @@ public final class UiLayout {
     private UiPlaced place(UiControl control, int[] parent, Frame above, List<UiPlaced> siblings, int parentLayer,
         int inheritedIndex, int[] slot) {
         int index = control.properties().has("collection_index")
-            ? (int) number(control.property("collection_index")) : inheritedIndex;
+            ? (int) Json.number(control.property("collection_index"), 0) : inheritedIndex;
         Map<String, Object> bound = bind(control, index, above, siblings);
         if (!visible(control, bound)) return null;
 
@@ -62,7 +63,7 @@ public final class UiLayout {
         int height = axis(control.property("size"), 1, area[3], label, false, width);
         boolean fitsChildren = dependsOnChildren(control.property("size"));
 
-        int layer = parentLayer + (int) number(control.property("layer"));
+        int layer = parentLayer + (int) Json.number(control.property("layer"), 0);
         List<UiPlaced> children = new ArrayList<>();
         int[] own = position(control, area, width, height);
         UiPlaced provisional = new UiPlaced(control, own[0], own[1], width, height, layer, index, bound, children);
@@ -151,8 +152,9 @@ public final class UiLayout {
 
     private void grid(UiControl control, Frame frame, int[] box, int layer, List<UiPlaced> children) {
         JsonArray dimensions = control.array("grid_dimensions");
-        int columns = dimensions == null || dimensions.size() < 2 ? 1 : Math.max(1, dimensions.get(0).getAsInt());
-        int rows = dimensions == null || dimensions.size() < 2 ? 1 : Math.max(0, dimensions.get(1).getAsInt());
+        boolean sized = dimensions != null && dimensions.size() >= 2;
+        int columns = sized ? Math.max(1, (int) Json.number(dimensions.get(0), 0)) : 1;
+        int rows = sized ? Math.max(0, (int) Json.number(dimensions.get(1), 0)) : 1;
         String collection = control.text("collection_name", "");
         String rescaling = control.text("grid_rescaling_type", "none");
         if (!collection.isEmpty() && rescaling.equals("vertical") || dimensions == null) {
@@ -160,7 +162,7 @@ public final class UiLayout {
         }
         int count = columns * rows;
         if (control.properties().has("maximum_grid_items")) {
-            count = Math.min(count, (int) number(control.property("maximum_grid_items")));
+            count = Math.min(count, (int) Json.number(control.property("maximum_grid_items"), 0));
         }
 
         String template = control.text("grid_item_template", "");
@@ -363,16 +365,6 @@ public final class UiLayout {
         return new UiPlaced(placed.control(), placed.x() + dx, placed.y() + dy, placed.width(), placed.height(),
             placed.layer(), placed.index(), placed.bound(),
             placed.children().stream().map(child -> shifted(child, dx, dy)).toList());
-    }
-
-    private static double number(JsonElement value) {
-        Object plain = UiControl.plain(value);
-        if (plain instanceof Double number) return number;
-        try {
-            return plain == null ? 0 : Double.parseDouble(plain.toString());
-        } catch (NumberFormatException notANumber) {
-            return 0;
-        }
     }
 
     private static String text(JsonObject json, String key, String fallback) {

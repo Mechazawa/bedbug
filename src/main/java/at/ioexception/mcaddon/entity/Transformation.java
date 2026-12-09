@@ -1,5 +1,6 @@
 package at.ioexception.mcaddon.entity;
 
+import at.ioexception.mcaddon.util.Json;
 import com.google.gson.JsonObject;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.block.Block;
@@ -25,17 +26,17 @@ public final class Transformation {
 
     private Transformation(JsonObject body, JsonObject delay, AddonEntity entity) {
         this.body = body;
-        this.assistChance = Goals.number(delay, "block_assist_chance", 0);
-        this.blockChance = Goals.number(delay, "block_chance", 0);
-        this.blockRadius = (int) Goals.number(delay, "block_radius", 0);
-        int stated = (int) Goals.number(delay, "block_max", 0);
+        this.assistChance = Json.number(delay, "block_assist_chance", 0);
+        this.blockChance = Json.number(delay, "block_chance", 0);
+        this.blockRadius = (int) Json.number(delay, "block_radius", 0);
+        int stated = (int) Json.number(delay, "block_max", 0);
         this.blockMax = stated > 0 ? stated : blockRadius;
         this.helpers = Goals.blocks(delay, "block_types");
 
-        double low = Goals.number(delay, "range_min", 0);
-        double high = Goals.number(delay, "range_max", 0);
+        double low = Json.number(delay, "range_min", 0);
+        double high = Json.number(delay, "range_max", 0);
         double extra = high > 0 ? low + entity.getRandom().nextDouble() * Math.max(0, high - low) : 0;
-        this.remaining = (int) ((Goals.number(delay, "value", 0) + extra) * Goals.TICKS_PER_SECOND);
+        this.remaining = (int) ((Json.number(delay, "value", 0) + extra) * Goals.TICKS_PER_SECOND);
     }
 
     /** Null for a transformation with no wait, which happens the moment it is asked for. */

@@ -197,7 +197,7 @@ public record ParticleDefinition(String identifier, String material, String text
                 JsonObject json = node.getAsJsonObject();
                 String event = Json.text(json, "event", null);
                 if (event != null) {
-                    impacts.add(new Impact(event, Math.max(2f, ParticleJson.number(json, "min_speed", 2f))));
+                    impacts.add(new Impact(event, Math.max(2f, (float) Json.number(json, "min_speed", 2f))));
                 }
             });
             return List.copyOf(impacts);

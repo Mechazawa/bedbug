@@ -2,6 +2,7 @@ package at.ioexception.mcaddon.entity;
 
 import com.google.gson.JsonObject;
 import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.util.Json;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.PathfinderMob;
 import net.minecraft.world.entity.ai.goal.Goal;
@@ -37,11 +38,11 @@ final class ShelterGoal extends Goal {
     private ShelterGoal(PathfinderMob mob, JsonObject component, boolean outdoors, double speed) {
         this.mob = mob;
         this.outdoors = outdoors;
-        this.speed = Goals.number(component, "speed_multiplier", speed);
-        this.across = Math.max(1, (int) Goals.number(component, "search_range", SEARCH_RANGE));
-        this.upDown = Math.max(1, (int) Goals.number(component, "search_height", SEARCH_HEIGHT));
-        this.tries = Math.max(1, (int) Goals.number(component, "search_count", SEARCH_COUNT));
-        this.arrived = Goals.number(component, "goal_radius", GOAL_RADIUS);
+        this.speed = Json.number(component, "speed_multiplier", speed);
+        this.across = Math.max(1, (int) Json.number(component, "search_range", SEARCH_RANGE));
+        this.upDown = Math.max(1, (int) Json.number(component, "search_height", SEARCH_HEIGHT));
+        this.tries = Math.max(1, (int) Json.number(component, "search_count", SEARCH_COUNT));
+        this.arrived = Json.number(component, "goal_radius", GOAL_RADIUS);
         this.cooldown = Goals.ticks(component, "timeout_cooldown", TIMEOUT_SECONDS);
         setFlags(EnumSet.of(Goal.Flag.MOVE));
     }

@@ -2,6 +2,7 @@ package at.ioexception.mcaddon.entity;
 
 import at.ioexception.mcaddon.bedrock.behaviour.Filter;
 import at.ioexception.mcaddon.server.ServerHooks;
+import at.ioexception.mcaddon.util.Json;
 import com.google.gson.JsonObject;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.goal.Goal;
@@ -39,13 +40,13 @@ public final class PounceGoal extends Goal {
 
     public PounceGoal(AddonEntity mob, JsonObject goal) {
         this.mob = mob;
-        this.stalkSpeed = Goals.number(goal, "stalk_speed", 1.2);
+        this.stalkSpeed = Json.number(goal, "stalk_speed", 1.2);
         this.persistsOnPlayers = Goals.flag(goal, "set_persistent", false);
-        this.stalkRange = Goals.number(goal, "max_stalk_dist", 10);
-        this.pounceRange = Goals.number(goal, "pounce_max_dist", 5);
-        this.strikeRange = Goals.number(goal, "strike_dist", 2);
-        this.leapReach = Goals.number(goal, "leap_dist", 0.8);
-        this.leapHeight = Goals.number(goal, "leap_height", 0.9);
+        this.stalkRange = Json.number(goal, "max_stalk_dist", 10);
+        this.pounceRange = Json.number(goal, "pounce_max_dist", 5);
+        this.strikeRange = Json.number(goal, "strike_dist", 2);
+        this.leapReach = Json.number(goal, "leap_dist", 0.8);
+        this.leapHeight = Json.number(goal, "leap_height", 0.9);
         this.interest = Goals.ticks(goal, "interest_time", 2);
         this.stuckFor = Goals.ticks(goal, "stuck_time", 2);
         this.sticky = goal.has("stuck_blocks") ? Goals.filter(goal, "stuck_blocks") : null;

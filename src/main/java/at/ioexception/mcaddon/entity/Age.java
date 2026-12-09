@@ -63,7 +63,7 @@ public final class Age {
         // drawn small says so with `minecraft:scale` in the group that makes it young, which is
         // what all forty-two of the vanilla entities that age at a different size do.
         return new Age(
-            BedrockUnits.ticks(number(ageable, "duration", 1200)),
+            BedrockUnits.ticks(Json.number(ageable, "duration", 1200)),
             items(ageable, "feed_items"),
             items(ageable, "pause_growth_items"),
             items(ageable, "reset_growth_items"),
@@ -73,8 +73,8 @@ public final class Age {
                 .filter(Objects::nonNull)
                 .toList(),
             growUp == null ? null : Json.text(growUp, "event", null),
-            (float) number(scaling, "start_scale", 1),
-            (float) number(scaling, "end_scale", 1));
+            (float) Json.number(scaling, "start_scale", 1),
+            (float) Json.number(scaling, "end_scale", 1));
     }
 
     /**
@@ -90,7 +90,7 @@ public final class Age {
                 items.put(element.getAsString(), 0.0);
             } else if (element.isJsonObject()) {
                 String item = Json.text(element.getAsJsonObject(), "item", null);
-                if (item != null) items.put(item, number(element.getAsJsonObject(), "growth", 0));
+                if (item != null) items.put(item, Json.number(element.getAsJsonObject(), "growth", 0));
             }
         }
         return items;
@@ -165,10 +165,5 @@ public final class Age {
     /** Whether a pack's item name, in either edition's spelling, is the item reported as `id`. */
     private static boolean names(String written, String id) {
         return AddonItems.identifierOf(written).equals(id);
-    }
-
-    private static double number(JsonObject body, String key, double fallback) {
-        return at.ioexception.mcaddon.bedrock.behaviour.ServerEntityDefinition
-            .number(body, key, fallback);
     }
 }

@@ -29,6 +29,7 @@
       "minecraft:area_attack": {
         "damage_range": 0.5,
         "damage_per_tick": 1,
+        "cause": "fire",
         "death_message_override": "tp.death.scorched",
         "entity_filter": {
           "test": "is_family",

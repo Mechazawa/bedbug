@@ -1,5 +1,6 @@
 package at.ioexception.mcaddon.entity;
 
+import at.ioexception.mcaddon.util.Json;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import net.minecraft.world.entity.Entity;
@@ -38,14 +39,14 @@ final class Buoyancy {
             .filter(JsonElement::isJsonPrimitive)
             .map(block -> block.getAsString().replace("minecraft:", "").replace("flowing_", ""))
             .toList();
-        this.lift = Goals.number(component, "base_buoyancy", 1) * LIFT;
+        this.lift = Json.number(component, "base_buoyancy", 1) * LIFT;
         this.appliesGravity = Goals.flag(component, "apply_gravity", true);
         this.stepsOut = Goals.flag(component, "can_auto_step_from_liquid", false);
         String type = Goals.text(component, "movement_type");
         this.movement = type == null ? "waves" : type;
-        this.bigWaveChance = Goals.number(component, "big_wave_probability", 0.03);
-        this.bigWaveSpeed = Goals.number(component, "big_wave_speed", 10);
-        this.dragOnRemoval = Goals.number(component, "drag_down_on_buoyancy_removed", 0);
+        this.bigWaveChance = Json.number(component, "big_wave_probability", 0.03);
+        this.bigWaveSpeed = Json.number(component, "big_wave_speed", 10);
+        this.dragOnRemoval = Json.number(component, "drag_down_on_buoyancy_removed", 0);
     }
 
     static Buoyancy tryFrom(JsonObject component) {

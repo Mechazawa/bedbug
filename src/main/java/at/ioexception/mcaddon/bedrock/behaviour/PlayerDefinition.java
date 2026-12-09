@@ -2,6 +2,7 @@ package at.ioexception.mcaddon.bedrock.behaviour;
 
 import at.ioexception.mcaddon.bedrock.MojangCopy;
 import at.ioexception.mcaddon.mixin.FoodDataAccessor;
+import at.ioexception.mcaddon.util.Json;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import net.minecraft.tags.FluidTags;
@@ -79,12 +80,8 @@ public final class PlayerDefinition {
     /** A `value` and a `max`, either of which the pack may leave to Java. */
     public record Attribute(Float value, Float max) {
         static Attribute of(JsonObject body) {
-            return new Attribute(number(body, "value"), number(body, "max"));
-        }
-
-        private static Float number(JsonObject body, String key) {
-            JsonElement declared = body == null ? null : body.get(key);
-            return declared != null && declared.isJsonPrimitive() ? declared.getAsFloat() : null;
+            return new Attribute(body != null && body.has("value") ? (float) Json.number(body, "value", 0) : null,
+                body != null && body.has("max") ? (float) Json.number(body, "max", 0) : null);
         }
     }
 
@@ -304,7 +301,7 @@ public final class PlayerDefinition {
 
         for (Action action : Action.values()) {
             JsonElement price = body.get(action.key());
-            if (price != null && price.isJsonPrimitive()) prices.put(action, price.getAsFloat());
+            if (price != null && !price.isJsonNull()) prices.put(action, (float) Json.number(price, 0));
         }
         return prices;
     }

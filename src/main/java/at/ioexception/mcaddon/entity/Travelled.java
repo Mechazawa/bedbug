@@ -6,4 +6,10 @@ package at.ioexception.mcaddon.entity;
  */
 public interface Travelled {
     float mcaddon$travelled();
+
+    /**
+     * How far, in blocks and in any direction, the entity went between the last two times the level
+     * had it remember where it stood. Inside a tick that is the step of the tick before.
+     */
+    double mcaddon$lastStep();
 }

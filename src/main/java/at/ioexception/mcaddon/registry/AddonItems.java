@@ -587,7 +587,7 @@ public final class AddonItems {
 
         JsonObject food = definition.components().get("minecraft:food");
         Item.Properties eaten = Platform.food(properties,
-            food.has("nutrition") ? food.get("nutrition").getAsInt() : 0,
+            (int) Json.number(food, "nutrition", 0),
             definition.saturation(),
             food.has("can_always_eat") && food.get("can_always_eat").getAsBoolean(),
             // A pack that says a hat takes 9999 seconds to eat means it is never eaten, and Java

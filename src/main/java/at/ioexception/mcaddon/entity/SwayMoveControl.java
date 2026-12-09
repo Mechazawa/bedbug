@@ -1,5 +1,6 @@
 package at.ioexception.mcaddon.entity;
 
+import at.ioexception.mcaddon.util.Json;
 import com.google.gson.JsonObject;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.ai.control.SmoothSwimmingMoveControl;
@@ -17,8 +18,8 @@ final class SwayMoveControl extends SmoothSwimmingMoveControl {
 
     SwayMoveControl(Mob mob, JsonObject component) {
         super(mob, 85, 10, 0.02f, 0.1f, true);
-        this.amplitude = Goals.number(component, "sway_amplitude", 0.05);
-        this.frequency = Goals.number(component, "sway_frequency", 0.5);
+        this.amplitude = Json.number(component, "sway_amplitude", 0.05);
+        this.frequency = Json.number(component, "sway_frequency", 0.5);
     }
 
     @Override

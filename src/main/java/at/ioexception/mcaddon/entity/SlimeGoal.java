@@ -1,6 +1,7 @@
 package at.ioexception.mcaddon.entity;
 
 import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.util.Json;
 import com.google.gson.JsonObject;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.Mth;
@@ -44,14 +45,14 @@ public final class SlimeGoal extends Goal {
     private SlimeGoal(AddonEntity mob, Kind kind, JsonObject component) {
         this.mob = mob;
         this.kind = kind;
-        this.speed = Goals.number(component, "speed_multiplier", 1);
+        this.speed = Json.number(component, "speed_multiplier", 1);
         this.turnAfter = Goals.ticks(component, "min_change_direction_time", 2);
-        this.turnSpread = (int) Goals.number(component, "add_random_time_range", 3);
-        this.turnRange = (float) Goals.number(component, "turn_range", 360);
+        this.turnSpread = (int) Json.number(component, "add_random_time_range", 3);
+        this.turnRange = (float) Json.number(component, "turn_range", 360);
         // Bedrock states the chance out of a hundred; a slime in a liquid hops most ticks.
-        this.jumpChance = Goals.number(component, "jump_chance_percentage", 80) / 100d;
-        this.headTurn = (float) Goals.number(component, "y_max_rotation", 10);
-        this.pitchTurn = (float) Goals.number(component, "x_max_rotation", 10);
+        this.jumpChance = Json.number(component, "jump_chance_percentage", 80) / 100d;
+        this.headTurn = (float) Json.number(component, "y_max_rotation", 10);
+        this.pitchTurn = (float) Json.number(component, "x_max_rotation", 10);
         this.persistsOnPlayers = Goals.flag(component, "set_persistent", false);
         // Only the kinds that decide where the entity faces take the look flag, so turning and
         // attacking do not silently stop every other goal from looking at anything.

@@ -40,11 +40,11 @@ public final class SneezeGoal extends Goal {
 
     public SneezeGoal(AddonEntity mob, JsonObject component) {
         this.mob = mob;
-        this.probability = Goals.number(component, "probability", 0.02);
+        this.probability = Json.number(component, "probability", 0.02);
         this.prepareTime = Goals.ticks(component, "prepare_time", 1);
         this.cooldown = Goals.ticks(component, "cooldown_time", 0);
-        this.dropChance = Goals.number(component, "drop_item_chance", 1);
-        this.withinRadius = Goals.number(component, "within_radius", 0);
+        this.dropChance = Json.number(component, "drop_item_chance", 1);
+        this.withinRadius = Json.number(component, "within_radius", 0);
         this.startled = TargetSelection.fromEntries(Json.list(component, "entity_types"), LivingEntity.class,
             withinRadius);
         this.lootTable = Goals.text(component, "loot_table");

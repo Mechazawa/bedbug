@@ -1,6 +1,7 @@
 package at.ioexception.mcaddon.entity;
 
 import at.ioexception.mcaddon.bedrock.behaviour.Descriptor;
+import at.ioexception.mcaddon.util.Json;
 import com.google.gson.JsonObject;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
@@ -80,7 +81,7 @@ public final class TransportItemsGoal extends Goal {
         this.mob = mob;
         this.sources = Goals.blocks(component, "source_container_types");
         this.destinations = Goals.blocks(component, "destination_container_types");
-        this.maxStackSize = (int) Math.clamp(Goals.number(component, "max_stack_size", 64), 1, 64);
+        this.maxStackSize = (int) Math.clamp(Json.number(component, "max_stack_size", 64), 1, 64);
         this.nearest = "nearest".equals(Goals.text(component, "search_strategy"));
         this.horizontalReach = (int) Goals.low(component, "search_distance", 64);
         this.verticalReach = (int) Goals.high(component, "search_distance", 32);
@@ -89,7 +90,7 @@ public final class TransportItemsGoal extends Goal {
             case "with_matching_or_empty" -> Placing.WITH_MATCHING_OR_EMPTY;
             default -> Placing.ANY;
         };
-        this.maxVisited = (int) Goals.number(component, "max_visited_containers", 16);
+        this.maxVisited = (int) Json.number(component, "max_visited_containers", 16);
         this.initialCooldown = Goals.ticks(component, "initial_cooldown", 0);
         this.idleCooldown = Goals.ticks(component, "idle_cooldown", 20);
         this.interactionTime = Goals.ticks(component, "interaction_time", 3);

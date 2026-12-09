@@ -58,9 +58,9 @@ public final class NoteblockGoal extends Goal {
         this.reach = reach;
         this.speed = speed;
         this.throwSound = throwSound;
-        this.listenTicks = (int) Goals.number(component, "listen_time", 600);
-        this.throwForce = Goals.number(component, "throw_force", 0.2);
-        this.throwRise = Goals.number(component, "vertical_throw_mul", 1.5);
+        this.listenTicks = (int) Json.number(component, "listen_time", 600);
+        this.throwForce = Json.number(component, "throw_force", 0.2);
+        this.throwRise = Json.number(component, "vertical_throw_mul", 1.5);
         for (JsonElement element : Json.list(component, "on_item_throw")) {
             String event = element.isJsonPrimitive() ? element.getAsString()
                 : element.isJsonObject() ? Json.text(element.getAsJsonObject(), "event", null) : null;
@@ -72,15 +72,15 @@ public final class NoteblockGoal extends Goal {
     /** `minecraft:behavior.stay_near_noteblock`, which keeps the entity within reach of one. */
     public static NoteblockGoal stayingNear(AddonEntity mob, JsonObject component) {
         return new NoteblockGoal(mob, component, false,
-            Goals.number(component, "start_distance", DEFAULT_RANGE),
-            Goals.number(component, "stop_distance", 4), Goals.number(component, "speed", 1), null);
+            Json.number(component, "start_distance", DEFAULT_RANGE),
+            Json.number(component, "stop_distance", 4), Json.number(component, "speed", 1), null);
     }
 
     /** `minecraft:behavior.go_and_give_items_to_noteblock`, which throws its items at one. */
     public static NoteblockGoal deliveringItems(AddonEntity mob, JsonObject component) {
         String sound = Goals.text(component, "throw_sound");
         return new NoteblockGoal(mob, component, true, DEFAULT_RANGE,
-            Goals.number(component, "reach_block_distance", 3), Goals.number(component, "run_speed", 1),
+            Json.number(component, "reach_block_distance", 3), Json.number(component, "run_speed", 1),
             sound == null ? "charge" : sound);
     }
 

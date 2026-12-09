@@ -4,6 +4,7 @@ import at.ioexception.mcaddon.bedrock.behaviour.Filter;
 import at.ioexception.mcaddon.platform.Platform;
 import at.ioexception.mcaddon.server.EntityEvents;
 import at.ioexception.mcaddon.server.ServerHooks;
+import at.ioexception.mcaddon.util.Json;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -44,10 +45,10 @@ public final class TakeFlowerGoal extends Goal {
         this.searchArea = vector(component.get("search_area"), new double[] {6, 2, 6});
         this.waitLow = Goals.ticks(component, "min_wait_time", 4);
         this.waitHigh = Goals.ticks(component, "max_wait_time", 20);
-        this.reach = Goals.number(component, "min_distance_to_target", 2);
-        this.speed = Goals.number(component, "speed_multiplier", 0.5);
-        this.maxYaw = (float) Goals.number(component, "max_head_rotation_y", 30);
-        this.maxPitch = (float) Goals.number(component, "max_rotation_x", 30);
+        this.reach = Json.number(component, "min_distance_to_target", 2);
+        this.speed = Json.number(component, "speed_multiplier", 0.5);
+        this.maxYaw = (float) Json.number(component, "max_head_rotation_y", 30);
+        this.maxPitch = (float) Json.number(component, "max_rotation_x", 30);
         this.takeEvent = Goals.event(component, "on_take_flower");
         setFlags(EnumSet.of(Goal.Flag.MOVE, Goal.Flag.LOOK));
     }
@@ -100,12 +101,12 @@ public final class TakeFlowerGoal extends Goal {
     /** A vector written as an array of three, or a single number standing for all three. */
     private static double[] vector(JsonElement written, double[] fallback) {
         if (written != null && written.isJsonPrimitive()) {
-            double all = written.getAsDouble();
+            double all = Json.number(written, 0);
             return new double[] {all, all, all};
         }
         if (written == null || !written.isJsonArray() || written.getAsJsonArray().size() < 3) return fallback;
 
         JsonArray axes = written.getAsJsonArray();
-        return new double[] {axes.get(0).getAsDouble(), axes.get(1).getAsDouble(), axes.get(2).getAsDouble()};
+        return new double[] {Json.number(axes.get(0), 0), Json.number(axes.get(1), 0), Json.number(axes.get(2), 0)};
     }
 }

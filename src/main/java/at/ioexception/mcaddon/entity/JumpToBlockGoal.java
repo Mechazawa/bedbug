@@ -1,5 +1,6 @@
 package at.ioexception.mcaddon.entity;
 
+import at.ioexception.mcaddon.util.Json;
 import com.google.gson.JsonObject;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.entity.Pose;
@@ -52,14 +53,14 @@ public final class JumpToBlockGoal extends Goal {
         this.mob = mob;
         this.cooldownLow = Goals.ticksLow(component, "cooldown_range", 10);
         this.cooldownHigh = Goals.ticksHigh(component, "cooldown_range", 20);
-        this.maxVelocity = Goals.number(component, "max_velocity", 1.5);
-        this.minimumDistance = (int) Goals.number(component, "minimum_distance", 2);
-        this.searchWidth = clamp(Goals.number(component, "search_width", 8));
-        this.searchHeight = clamp(Goals.number(component, "search_height", 10));
+        this.maxVelocity = Json.number(component, "max_velocity", 1.5);
+        this.minimumDistance = (int) Json.number(component, "minimum_distance", 2);
+        this.searchWidth = clamp(Json.number(component, "search_width", 8));
+        this.searchHeight = clamp(Json.number(component, "search_height", 10));
         this.preferred = Goals.blocks(component, "preferred_blocks");
         this.forbidden = Goals.blocks(component, "forbidden_blocks");
-        this.minimumPath = (int) Goals.number(component, "minimum_path_length", 5);
-        this.preferredChance = Goals.number(component, "preferred_blocks_chance", 1);
+        this.minimumPath = (int) Json.number(component, "minimum_path_length", 5);
+        this.preferredChance = Json.number(component, "preferred_blocks_chance", 1);
         setFlags(EnumSet.of(Goal.Flag.MOVE, Goal.Flag.JUMP));
     }
 

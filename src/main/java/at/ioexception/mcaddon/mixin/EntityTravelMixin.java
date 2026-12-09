@@ -10,8 +10,8 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
- * Counts how far an entity went across the ground, from where it stands against where it stood a
- * tick before.
+ * Counts how far an entity went across the ground, and how far it went in its last tick, from where
+ * it stands against where it stood a tick before.
  *
  * Java counts the same in `moveDist`, but only inside `Entity.move`, which neither an entity the
  * server teleports nor a client's copy of another entity ever runs. The level asks every entity to
@@ -32,6 +32,9 @@ public abstract class EntityTravelMixin implements Travelled {
     public double xOld;
 
     @Shadow
+    public double yOld;
+
+    @Shadow
     public double zOld;
 
     @Shadow
@@ -41,10 +44,16 @@ public abstract class EntityTravelMixin implements Travelled {
     public abstract double getX();
 
     @Shadow
+    public abstract double getY();
+
+    @Shadow
     public abstract double getZ();
 
     @Unique
     private float mcaddonTravelled;
+
+    @Unique
+    private double mcaddonLastStep;
 
     /**
      * Nothing is counted before the entity's first tick, because its old position is not a place it
@@ -56,10 +65,17 @@ public abstract class EntityTravelMixin implements Travelled {
     private void mcaddon$countStep(CallbackInfo info) {
         if (tickCount == 0) return;
         mcaddonTravelled += (float) Math.hypot(getX() - xOld, getZ() - zOld) * STRIDE;
+        mcaddonLastStep = Math.sqrt(Math.pow(getX() - xOld, 2) + Math.pow(getY() - yOld, 2)
+            + Math.pow(getZ() - zOld, 2));
     }
 
     @Override
     public float mcaddon$travelled() {
         return mcaddonTravelled;
+    }
+
+    @Override
+    public double mcaddon$lastStep() {
+        return mcaddonLastStep;
     }
 }

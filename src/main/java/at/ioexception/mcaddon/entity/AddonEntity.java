@@ -13,6 +13,7 @@ import at.ioexception.mcaddon.registry.AddonItems;
 import at.ioexception.mcaddon.registry.AddonSpawns;
 import at.ioexception.mcaddon.server.EntityEvents;
 import at.ioexception.mcaddon.server.ServerHooks;
+import at.ioexception.mcaddon.util.Json;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.entity.PathfinderMob;
 import net.minecraft.world.entity.ai.attributes.Attribute;
@@ -300,22 +301,10 @@ public class AddonEntity extends PathfinderMob
     private static double attackDamage(com.google.gson.JsonObject attack) {
         com.google.gson.JsonElement damage = attack.get("damage");
         if (damage != null && damage.isJsonArray() && damage.getAsJsonArray().size() >= 2) {
-            return (damage.getAsJsonArray().get(0).getAsDouble()
-                + damage.getAsJsonArray().get(1).getAsDouble()) / 2;
+            return (Json.number(damage.getAsJsonArray().get(0), 1)
+                + Json.number(damage.getAsJsonArray().get(1), 1)) / 2;
         }
-        return damage != null && damage.isJsonPrimitive() ? damage.getAsDouble() : 1;
-    }
-
-    /**
-     * The number one field of a component body holds, whichever of the shapes it was written in.
-     *
-     * Bedrock writes a field that is on or off as a boolean and a field that varies per entity as a
-     * range, and a caller comparing against zero wants an answer for all three. Asking Gson for the
-     * number behind `false` throws, so the two states are counted as one and nothing instead.
-     */
-    private static double number(com.google.gson.JsonObject body, String field, double fallback) {
-        return at.ioexception.mcaddon.bedrock.behaviour.ServerEntityDefinition
-            .number(body, field, fallback);
+        return Json.number(damage, 1);
     }
 
     /**
@@ -345,14 +334,14 @@ public class AddonEntity extends PathfinderMob
 
     /** The absorption `minecraft:absorption` grants, as the entity arrives or a group brings it. */
     public void absorb(com.google.gson.JsonObject absorption) {
-        if (absorption != null) setAbsorptionAmount((float) number(absorption, "value", 0));
+        if (absorption != null) setAbsorptionAmount((float) Json.number(absorption, "value", 0));
     }
 
     /** The way `minecraft:default_look_angle` faces, as the entity arrives or a group brings it. */
     public void lookTheDefaultWay(com.google.gson.JsonObject angle) {
         if (angle == null) return;
 
-        float facing = (float) number(angle, "value", 0);
+        float facing = (float) Json.number(angle, "value", 0);
         setYHeadRot(facing);
         setYBodyRot(facing);
     }
@@ -373,7 +362,7 @@ public class AddonEntity extends PathfinderMob
 
         com.google.gson.JsonElement chosen = skins.get(random.nextInt(skins.size()));
         double variant = chosen.isJsonObject()
-            ? Goals.number(chosen.getAsJsonObject(), "variant", 0) : 0;
+            ? Json.number(chosen.getAsJsonObject(), "variant", 0) : 0;
         setInitialValue("variant", variant);
     }
 
@@ -412,6 +401,9 @@ public class AddonEntity extends PathfinderMob
         // component groups live on the server, and Java syncs no age for an entity that is not one
         // of its own ageing mobs.
         setValue("is_baby", isBaby());
+        // Java sends a client no target either. A target is not saved, so the stored flag of an
+        // entity read back from storage is put right here.
+        setValue("has_target", getTarget() != null);
     }
 
     /**
@@ -536,12 +528,12 @@ public class AddonEntity extends PathfinderMob
             if (!apply || instance == null) continue;
             if (type == null) type = attributes(definition).build();
             double base = type.getBaseValue(stated.attribute());
-            double ceiling = number(live, stated.field(), number(live, "value", base));
+            double ceiling = Json.number(live, stated.field(), Json.number(live, "value", base));
             instance.setBaseValue(stated.attribute() == Attributes.MAX_HEALTH ? Math.max(1, ceiling) : ceiling);
 
             if (stated.attribute() != Attributes.MAX_HEALTH) continue;
             boolean broughtByGroup = live != null && live != components().topLevel(stated.component());
-            setHealth(broughtByGroup ? (float) Math.min(number(live, "value", ceiling), getMaxHealth())
+            setHealth(broughtByGroup ? (float) Math.min(Json.number(live, "value", ceiling), getMaxHealth())
                 : Math.min(getHealth(), getMaxHealth()));
         }
     }
@@ -736,11 +728,11 @@ public class AddonEntity extends PathfinderMob
             ? null : components().live("minecraft:behavior.sleep");
         if (sleep == null) return super.makeBoundingBox(at);
 
-        double half = Goals.number(sleep, "sleep_collider_width", 1) / 2;
+        double half = Json.number(sleep, "sleep_collider_width", 1) / 2;
         double bottom = getSleepingPos()
-            .map(bed -> bed.getY() + Goals.number(sleep, "sleep_y_offset", 1)).orElse(at.y);
+            .map(bed -> bed.getY() + Json.number(sleep, "sleep_y_offset", 1)).orElse(at.y);
         return new net.minecraft.world.phys.AABB(at.x - half, bottom, at.z - half,
-            at.x + half, bottom + Goals.number(sleep, "sleep_collider_height", 1), at.z + half);
+            at.x + half, bottom + Json.number(sleep, "sleep_collider_height", 1), at.z + half);
     }
 
     /** The value the home `minecraft:home` saves is kept under, which a chunk written out keeps. */
@@ -1007,11 +999,11 @@ public class AddonEntity extends PathfinderMob
         for (com.google.gson.JsonElement set : at.ioexception.mcaddon.util.Json.list(path, "preferred_path_blocks")) {
             if (!set.isJsonObject()) continue;
 
-            double cost = Goals.number(set.getAsJsonObject(), "cost", 0);
+            double cost = Json.number(set.getAsJsonObject(), "cost", 0);
             Goals.blocks(set.getAsJsonObject(), "blocks").forEach(block -> costs.putIfAbsent(block, cost));
         }
-        double otherwise = Goals.number(path, "default_block_cost", 0);
-        walking.price(state -> costs.getOrDefault(state.getBlock(), otherwise), Goals.number(path, "jump_cost", 0));
+        double otherwise = Json.number(path, "default_block_cost", 0);
+        walking.price(state -> costs.getOrDefault(state.getBlock(), otherwise), Json.number(path, "jump_cost", 0));
     }
 
     /**
@@ -1201,7 +1193,7 @@ public class AddonEntity extends PathfinderMob
     @Override
     public int getMaxFallDistance() {
         com.google.gson.JsonObject path = components().live("minecraft:preferred_path");
-        return path == null ? super.getMaxFallDistance() : (int) Goals.number(path, "max_fall_blocks", 3);
+        return path == null ? super.getMaxFallDistance() : (int) Json.number(path, "max_fall_blocks", 3);
     }
 
     /** A pack listing `family_types` is naming who may ride; listing none allows anyone. */
@@ -1471,8 +1463,8 @@ public class AddonEntity extends PathfinderMob
             .map(com.google.gson.JsonElement::getAsJsonObject)
             .filter(entry -> names(Goals.text(entry, "item"), id))
             .findFirst()
-            .map(entry -> (int) Goals.number(entry, "max_amount", -1))
-            .orElse((int) Goals.number(body, "all_items_max_amount", -1));
+            .map(entry -> (int) Json.number(entry, "max_amount", -1))
+            .orElse((int) Json.number(body, "all_items_max_amount", -1));
         if (cap < 0) return Integer.MAX_VALUE;
 
         int held = (carried == null ? 0 : carried.countItem(stack.getItem()))
@@ -1514,9 +1506,9 @@ public class AddonEntity extends PathfinderMob
             Math.max(1, Goals.ticks(body, "max_random_teleport_time", 20)));
 
         net.minecraft.world.entity.LivingEntity target = getTarget();
-        double reach = Goals.number(body, "target_distance", 16);
+        double reach = Json.number(body, "target_distance", 16);
         if (target != null && target.isAlive() && distanceTo(target) > reach) {
-            if (random.nextDouble() < Goals.number(body, "target_teleport_chance", 1)) {
+            if (random.nextDouble() < Json.number(body, "target_teleport_chance", 1)) {
                 net.minecraft.world.phys.Vec3 towards =
                     target.position().subtract(position()).normalize().scale(reach);
                 jumpTo(getX() + towards.x, getY() + towards.y, getZ() + towards.z);
@@ -1526,8 +1518,8 @@ public class AddonEntity extends PathfinderMob
 
         if (!Goals.flag(body, "random_teleports", true)) return;
         boolean lit = level().getMaxLocalRawBrightness(blockPosition()) > 7;
-        double chance = lit ? Goals.number(body, "light_teleport_chance", 0.01)
-            : Goals.number(body, "dark_teleport_chance", 0.01);
+        double chance = lit ? Json.number(body, "light_teleport_chance", 0.01)
+            : Json.number(body, "dark_teleport_chance", 0.01);
         if (random.nextDouble() <= chance) blink(body);
     }
 
@@ -1728,12 +1720,12 @@ public class AddonEntity extends PathfinderMob
 
             com.google.gson.JsonObject requirement = element.getAsJsonObject();
             java.util.Set<net.minecraft.world.level.block.Block> wanted = Goals.blocks(requirement, "blocks");
-            int radius = (int) Math.max(0, Math.min(BREEDING_SEARCH_LIMIT, Goals.number(requirement, "radius", 0)));
+            int radius = (int) Math.max(0, Math.min(BREEDING_SEARCH_LIMIT, Json.number(requirement, "radius", 0)));
             long found = net.minecraft.core.BlockPos.betweenClosedStream(
                     blockPosition().offset(-radius, -radius, -radius), blockPosition().offset(radius, radius, radius))
                 .filter(position -> wanted.contains(level().getBlockState(position).getBlock()))
                 .count();
-            if (found < Goals.number(requirement, "count", 1)) return false;
+            if (found < Json.number(requirement, "count", 1)) return false;
         }
         return true;
     }
@@ -1851,7 +1843,7 @@ public class AddonEntity extends PathfinderMob
         if (ticking == null || ServerEntityDefinition.flag(ticking, "never_despawn", true)) return false;
 
         double reach = Math.max(LEAST_DESPAWN_DISTANCE,
-            ServerEntityDefinition.number(ticking, "distance_to_players", LEAST_DESPAWN_DISTANCE));
+            Json.number(ticking, "distance_to_players", LEAST_DESPAWN_DISTANCE));
         return distanceSquared > reach * reach;
     }
 
@@ -2325,12 +2317,12 @@ public class AddonEntity extends PathfinderMob
     //? if >=26 {
     @Override
     public double leashSnapDistance() {
-        return definition == null ? super.leashSnapDistance() : Goals.number(leashPreset(), "max_distance", 12);
+        return definition == null ? super.leashSnapDistance() : Json.number(leashPreset(), "max_distance", 12);
     }
 
     @Override
     public double leashElasticDistance() {
-        return definition == null ? super.leashElasticDistance() : Goals.number(leashPreset(), "hard_distance", 7);
+        return definition == null ? super.leashElasticDistance() : Json.number(leashPreset(), "hard_distance", 7);
     }
 
     /** `quad_dampened` is four springs, one at each side, which is Java's quad lead. */
@@ -2342,7 +2334,7 @@ public class AddonEntity extends PathfinderMob
     /** `soft_distance` is how far off the holder the entity starts walking back towards it. */
     @Override
     public void closeRangeLeashBehaviour(net.minecraft.world.entity.Entity holder) {
-        if (definition == null || distanceTo(holder) > Goals.number(leashPreset(), "soft_distance", 4)) {
+        if (definition == null || distanceTo(holder) > Json.number(leashPreset(), "soft_distance", 4)) {
             super.closeRangeLeashBehaviour(holder);
         }
     }
@@ -2409,8 +2401,8 @@ public class AddonEntity extends PathfinderMob
             effect.contains(":") ? effect : "minecraft:" + effect);
         if (id == null) return;
 
-        double range = Goals.number(live, "effect_range", 0.2);
-        int seconds = (int) Goals.number(live, "effect_time", 10);
+        double range = Json.number(live, "effect_range", 0.2);
+        int seconds = (int) Json.number(live, "effect_time", 10);
         Filter filter = Goals.filter(live, "entity_filter");
         boolean ambient = Goals.flag(live, "ambient", false);
         long given = level().getEntitiesOfClass(net.minecraft.world.entity.LivingEntity.class,
@@ -2438,17 +2430,25 @@ public class AddonEntity extends PathfinderMob
         if (attack == null || tickCount < areaAttackReadyAt) return;
         if (!(level() instanceof net.minecraft.server.level.ServerLevel level)) return;
 
-        double range = Goals.number(attack, "damage_range", 0.2);
-        float damage = (float) Goals.number(attack, "damage_per_tick", 2);
+        double range = Json.number(attack, "damage_range", 0.2);
+        float damage = (float) Json.number(attack, "damage_per_tick", 2);
         Filter filter = Goals.filter(attack, "entity_filter");
         java.util.List<net.minecraft.world.entity.LivingEntity> struck = level.getEntitiesOfClass(
                 net.minecraft.world.entity.LivingEntity.class, getBoundingBox().inflate(range),
                 nearby -> nearby != this
                     && filter.matches(new Filter.Context(this, nearby, nearby, ServerHooks.state())));
-        net.minecraft.world.damagesource.DamageSource blow = damageSources().mobAttack(this);
+        // Mojang's documentation names `none` for a cause that is missing or not Bedrock's. Whether the
+        // blow names the entity is `use_self_as_damage_source`'s to say, whatever the cause.
+        at.ioexception.mcaddon.bedrock.behaviour.DamageCause cause =
+            at.ioexception.mcaddon.bedrock.behaviour.DamageCause.named(
+                at.ioexception.mcaddon.util.Json.text(attack, "cause", "none"));
+        net.minecraft.core.Holder<net.minecraft.world.damagesource.DamageType> type =
+            (cause == null ? at.ioexception.mcaddon.bedrock.behaviour.DamageCause.NONE : cause)
+                .source(level.registryAccess(), null).typeHolder();
         net.minecraft.world.damagesource.DamageSource dealt = WordedDamageSource.worded(
             Goals.flag(attack, "use_self_as_damage_source", true)
-                ? blow : new net.minecraft.world.damagesource.DamageSource(blow.typeHolder()),
+                ? new net.minecraft.world.damagesource.DamageSource(type, this, this)
+                : new net.minecraft.world.damagesource.DamageSource(type),
             Goals.text(attack, "death_message_override"));
         struck.forEach(nearby -> Platform.hurt(nearby, level, dealt, damage));
         if (!struck.isEmpty()) areaAttackReadyAt = tickCount + Goals.ticks(attack, "damage_cooldown", 0);
@@ -2491,9 +2491,9 @@ public class AddonEntity extends PathfinderMob
         }
 
         com.google.gson.JsonArray axes = stated.getAsJsonArray();
-        double right = Math.clamp(axes.get(0).getAsDouble(), -16, 16);
-        int up = (int) Math.clamp(axes.get(1).getAsDouble(), -16, 16);
-        double forward = Math.clamp(axes.get(2).getAsDouble(), -16, 16);
+        double right = Math.clamp(Json.number(axes.get(0), 0), -16, 16);
+        int up = (int) Math.clamp(Json.number(axes.get(1), 0), -16, 16);
+        double forward = Math.clamp(Json.number(axes.get(2), 0), -16, 16);
         double yaw = Math.toRadians(yBodyRot);
         return new net.minecraft.core.Vec3i(
             (int) Math.round(-Math.sin(yaw) * forward - Math.cos(yaw) * right),
@@ -2640,7 +2640,7 @@ public class AddonEntity extends PathfinderMob
             ? net.minecraft.world.effect.MobEffectInstance.INFINITE_DURATION
             : Goals.ticks(attack, "effect_duration", 0);
         if (ticks == 0) return;
-        Platform.addEffect(struck, effect, ticks, (int) Goals.number(attack, "effect_amplifier", 0), false, true);
+        Platform.addEffect(struck, effect, ticks, (int) Json.number(attack, "effect_amplifier", 0), false, true);
     }
 
     /**
@@ -2656,7 +2656,7 @@ public class AddonEntity extends PathfinderMob
         com.google.gson.JsonObject angry = components().live("minecraft:angry");
         if (angry == null || quarry == null || !quarry.isAlive()) return;
 
-        double range = Goals.number(angry, "broadcast_range", Goals.number(angry, "broadcastRange", 20));
+        double range = Json.number(angry, "broadcast_range", Json.number(angry, "broadcastRange", 20));
         java.util.Set<String> families = new java.util.HashSet<>();
         at.ioexception.mcaddon.util.Json.list(angry, "broadcast_targets").stream()
             .filter(com.google.gson.JsonElement::isJsonPrimitive)
@@ -2693,8 +2693,8 @@ public class AddonEntity extends PathfinderMob
         makeNoise(sound);
         com.google.gson.JsonObject interval = angry.has("sound_interval") && angry.get("sound_interval").isJsonObject()
             ? angry.getAsJsonObject("sound_interval") : null;
-        double low = Goals.number(interval, "range_min", 0);
-        double high = Math.max(low, Goals.number(interval, "range_max", 0));
+        double low = Json.number(interval, "range_min", 0);
+        double high = Math.max(low, Json.number(interval, "range_max", 0));
         nextAngrySoundAt = tickCount + (int) ((low + random.nextDouble() * (high - low))
             * at.ioexception.mcaddon.bedrock.behaviour.BedrockUnits.TICKS_PER_SECOND);
     }
@@ -2715,7 +2715,7 @@ public class AddonEntity extends PathfinderMob
         }
 
         com.google.gson.JsonObject body = components().live("minecraft:ravager_blocked");
-        double thrown = Goals.number(body, "knockback_strength", 3);
+        double thrown = Json.number(body, "knockback_strength", 3);
         net.minecraft.world.phys.Vec3 away = position().subtract(target.position()).normalize();
         setDeltaMovement(getDeltaMovement().add(away.x * thrown * BLOCKED_KNOCKBACK, 0,
             away.z * thrown * BLOCKED_KNOCKBACK));
@@ -2724,11 +2724,11 @@ public class AddonEntity extends PathfinderMob
             at.ioexception.mcaddon.util.Json.list(body, "reaction_choices");
         double roll = random.nextDouble() * choices.stream()
             .filter(com.google.gson.JsonElement::isJsonObject)
-            .mapToDouble(choice -> Goals.number(choice.getAsJsonObject(), "weight", 1)).sum();
+            .mapToDouble(choice -> Json.number(choice.getAsJsonObject(), "weight", 1)).sum();
         for (com.google.gson.JsonElement element : choices) {
             if (!element.isJsonObject()) continue;
 
-            roll -= Goals.number(element.getAsJsonObject(), "weight", 1);
+            roll -= Json.number(element.getAsJsonObject(), "weight", 1);
             if (roll > 0) continue;
 
             fire(Goals.event(element.getAsJsonObject(), "value"));
@@ -2751,10 +2751,9 @@ public class AddonEntity extends PathfinderMob
                 && preset.get("check_if_target_is_immersed_in_water").getAsBoolean();
             if (needsWater && !target.isInWater()) continue;
 
-            double flat = preset.has("horizontal_power") ? preset.get("horizontal_power").getAsDouble() : 0.4;
-            double up = preset.has("vertical_power") ? preset.get("vertical_power").getAsDouble() : 0.4;
-            double ceiling = preset.has("vertical_velocity_cap")
-                ? preset.get("vertical_velocity_cap").getAsDouble() : Double.MAX_VALUE;
+            double flat = Json.number(preset, "horizontal_power", 0.4);
+            double up = Json.number(preset, "vertical_power", 0.4);
+            double ceiling = Json.number(preset, "vertical_velocity_cap", Double.MAX_VALUE);
 
             net.minecraft.world.phys.Vec3 away =
                 target.position().subtract(position()).normalize();
@@ -2813,7 +2812,7 @@ public class AddonEntity extends PathfinderMob
         // the potion's time, in both editions.
         if (projectile instanceof Arrow arrow) {
             at.ioexception.mcaddon.bedrock.behaviour.BedrockPotions.numbered(
-                    (int) Goals.number(chosen, "aux_val", -1) - 1)
+                    (int) Json.number(chosen, "aux_val", -1) - 1)
                 .ifPresent(potion -> potion.getEffects().forEach(effect -> arrow.addEffect(
                     new net.minecraft.world.effect.MobEffectInstance(effect.getEffect(),
                         Math.max(1, effect.getDuration() / 8), effect.getAmplifier(),
@@ -2987,13 +2986,13 @@ public class AddonEntity extends PathfinderMob
      * A behaviour written in two groups is two goals, each with the settings its own group gave it.
      */
     private int addBehaviour(String behaviour, com.google.gson.JsonObject goal, int order, String group) {
-        int priority = (int) Goals.number(goal, "priority", order);
+        int priority = (int) Json.number(goal, "priority", order);
         goalPriorities.add(priority);
         Selector goals = (at, added) -> goalSelector.addGoal(at,
             group == null ? added : new GroupGoal(this, group, added));
         Selector targets = (at, added) -> targetSelector.addGoal(at,
             group == null ? added : new GroupGoal(this, group, added));
-        double speed = Goals.number(goal, "speed_multiplier", 1);
+        double speed = Json.number(goal, "speed_multiplier", 1);
 
         switch (behaviour) {
             case "minecraft:behavior.float" -> goals.add(priority, new StayAfloatGoal(this, goal));
@@ -3057,7 +3056,7 @@ public class AddonEntity extends PathfinderMob
             // golem states the same 32 Mojang's iron golem does.
             case "minecraft:behavior.move_towards_target" ->
                 goals.add(priority, new MoveTowardsTargetGoal(this, speed,
-                    (float) Goals.number(goal, "within_radius", 0)));
+                    (float) Json.number(goal, "within_radius", 0)));
 
             case "minecraft:behavior.random_hover", "minecraft:behavior.hover" ->
                 goals.add(priority, StrollGoal.flying(this, goal));
@@ -3133,7 +3132,7 @@ public class AddonEntity extends PathfinderMob
             case "minecraft:behavior.nearest_attackable_target",
                  "minecraft:behavior.nearest_prioritized_attackable_target" ->
                 targets.add(priority, new HuntGoal(this, goal, TargetSelection.from(goal, Player.class,
-                    Goals.number(goal, "within_radius", 0))));
+                    Json.number(goal, "within_radius", 0))));
             case "minecraft:behavior.hurt_by_target" ->
                 targets.add(priority, new RetaliateGoal(this, goal,
                     TargetSelection.from(goal, net.minecraft.world.entity.LivingEntity.class, 0)));
@@ -3489,7 +3488,7 @@ public class AddonEntity extends PathfinderMob
                 equipmentSlot(at.ioexception.mcaddon.util.Json.text(entry, "slot", null));
             if (slot == null || !entry.has("drop_chance")) continue;
 
-            setDropChance(slot, entry.get("drop_chance").getAsFloat());
+            setDropChance(slot, (float) Json.number(entry.get("drop_chance"), 0));
         }
     }
 
@@ -3530,7 +3529,7 @@ public class AddonEntity extends PathfinderMob
             "minecraft:movement.skip", "minecraft:movement.dolphin", "minecraft:movement.fly",
             "minecraft:movement.glide", "minecraft:movement.hover")) {
             com.google.gson.JsonObject live = components().live(component);
-            if (live != null) return (float) Goals.number(live, "max_turn", DEFAULT_MAX_TURN);
+            if (live != null) return (float) Json.number(live, "max_turn", DEFAULT_MAX_TURN);
         }
         return -1;
     }
@@ -4190,7 +4189,7 @@ public class AddonEntity extends PathfinderMob
         com.google.gson.JsonObject hunt = killer.components().live("minecraft:celebrate_hunt");
         if (!Goals.flag(hunt, "broadcast", true)) return;
 
-        double radius = Goals.number(hunt, "radius", 16);
+        double radius = Json.number(hunt, "radius", 16);
         quarry.level().getEntitiesOfClass(AddonEntity.class, killer.getBoundingBox().inflate(radius),
                 hunter -> hunter != killer && hunter.distanceToSqr(killer) <= radius * radius)
             .forEach(hunter -> hunter.celebrateTheHunt(quarry));
@@ -4495,7 +4494,7 @@ public class AddonEntity extends PathfinderMob
         // at unless the pack says otherwise.
         com.google.gson.JsonObject jump = components().live("minecraft:jump.static");
         if (jump == null || !jump.has("jump_power")) return super.getJumpPower();
-        return (float) Goals.number(jump, "jump_power", JAVA_JUMP) * getBlockJumpFactor() + getJumpBoostPower();
+        return (float) Json.number(jump, "jump_power", JAVA_JUMP) * getBlockJumpFactor() + getJumpBoostPower();
     }
 
     /** The speed in blocks a tick Java starts every ordinary mob's jump at. */
@@ -4569,8 +4568,8 @@ public class AddonEntity extends PathfinderMob
 
         com.google.gson.JsonObject data = speed > 1
             ? dynamic.getAsJsonObject("fast_skip_data") : dynamic.getAsJsonObject("regular_skip_data");
-        Goals.hop(this, speed * Goals.number(data, "distance_scale", 1),
-            Goals.HOP_HEIGHT * Goals.number(data, "height", BEDROCK_HOP_HEIGHT) / BEDROCK_HOP_HEIGHT);
+        Goals.hop(this, speed * Json.number(data, "distance_scale", 1),
+            Goals.HOP_HEIGHT * Json.number(data, "height", BEDROCK_HOP_HEIGHT) / BEDROCK_HOP_HEIGHT);
     }
 
     /** The height Bedrock gives a skip that says nothing about its own, which a pack scales from. */
@@ -4807,7 +4806,7 @@ public class AddonEntity extends PathfinderMob
             com.google.gson.JsonObject food = element.getAsJsonObject();
             if (!names(at.ioexception.mcaddon.util.Json.text(food, "item", null), id)) continue;
 
-            heal((float) ServerEntityDefinition.number(food, "heal_amount", 1));
+            heal((float) Json.number(food, "heal_amount", 1));
             if (!player.getAbilities().instabuild) held.shrink(1);
             return true;
         }
@@ -4830,7 +4829,7 @@ public class AddonEntity extends PathfinderMob
         com.google.gson.JsonObject tameable = components().live("minecraft:tameable");
         if (foodOf(tameable, "tame_items", id)) {
             if (!player.getAbilities().instabuild) held.shrink(1);
-            if (random.nextDouble() < Goals.number(tameable, "probability", 1)) {
+            if (random.nextDouble() < Json.number(tameable, "probability", 1)) {
                 tame(player, Goals.event(tameable, "tame_event"));
             }
             return true;
@@ -4839,7 +4838,7 @@ public class AddonEntity extends PathfinderMob
         com.google.gson.JsonObject trusting = components().live("minecraft:trusting");
         if (foodOf(trusting, "trust_items", id)) {
             if (!player.getAbilities().instabuild) held.shrink(1);
-            if (random.nextDouble() < Goals.number(trusting, "probability", 1)) {
+            if (random.nextDouble() < Json.number(trusting, "probability", 1)) {
                 ServerHooks.state().setProperty(getUUID(), "is_tamed", true);
                 setOwner(player);
                 fire(Goals.event(trusting, "trust_event"));
@@ -4873,7 +4872,7 @@ public class AddonEntity extends PathfinderMob
         if (food == null) return false;
 
         if (!player.getAbilities().instabuild) held.shrink(1);
-        setTemper(temper() + (int) Goals.number(food, "temper_mod", 0));
+        setTemper(temper() + (int) Json.number(food, "temper_mod", 0));
         return true;
     }
 
@@ -4886,12 +4885,12 @@ public class AddonEntity extends PathfinderMob
         com.google.gson.JsonObject mount = components().live("minecraft:tamemount");
         if (mount == null || ownerUuid() != null) return false;
 
-        int ceiling = (int) Goals.number(mount, "max_temper", 100);
+        int ceiling = (int) Json.number(mount, "max_temper", 100);
         if (ceiling > 0 && random.nextInt(ceiling) < temper()) {
             tame(rider, Goals.event(mount, "tame_event"));
             return true;
         }
-        setTemper(temper() + (int) Goals.number(mount, "attempt_temper_mod", 5));
+        setTemper(temper() + (int) Json.number(mount, "attempt_temper_mod", 5));
         return false;
     }
 
@@ -4904,8 +4903,8 @@ public class AddonEntity extends PathfinderMob
         if (kept instanceof Number number) return number.intValue();
 
         com.google.gson.JsonObject mount = components().live("minecraft:tamemount");
-        int low = (int) Goals.number(mount, "min_temper", 0);
-        int starting = Goals.between(random, low, Math.max(low, (int) Goals.number(mount, "max_temper", 100)));
+        int low = (int) Json.number(mount, "min_temper", 0);
+        int starting = Goals.between(random, low, Math.max(low, (int) Json.number(mount, "max_temper", 100)));
         setTemper(starting);
         return starting;
     }
@@ -5323,7 +5322,7 @@ public class AddonEntity extends PathfinderMob
         int low = (int) Goals.low(spawning, "additional_spawn_range", 0);
         int high = (int) Goals.high(spawning, "additional_spawn_range", low);
         int extra = low + getRandom().nextInt(Math.max(1, high - low + 1));
-        int amount = (int) ServerEntityDefinition.number(spawning, "spawn_amount", 1) + extra;
+        int amount = (int) Json.number(spawning, "spawn_amount", 1) + extra;
         boolean born = "born".equals(at.ioexception.mcaddon.util.Json.text(spawning, "spawn_method", "spawned"));
         boolean inheritsName = ServerEntityDefinition.flag(spawning, "inherit_parent_name", true) && hasCustomName();
         for (int i = 0; i < amount; i++) {
@@ -5371,6 +5370,7 @@ public class AddonEntity extends PathfinderMob
         if (definition == null || !(level() instanceof net.minecraft.server.level.ServerLevel)) return;
         if (had == target) return;
 
+        if ((had == null) != (target == null)) setValue("has_target", target != null);
         if (target == null && had != null) startAttackCooldown();
 
         String event = target != null
@@ -5468,8 +5468,8 @@ public class AddonEntity extends PathfinderMob
         if (box == null) return null;
 
         return net.minecraft.world.entity.EntityDimensions.scalable(
-            (float) number(box, "width", definition.width()) * definition.scale(),
-            (float) number(box, "height", definition.height()) * definition.scale());
+            (float) Json.number(box, "width", definition.width()) * definition.scale(),
+            (float) Json.number(box, "height", definition.height()) * definition.scale());
     }
 
     /**
@@ -5496,11 +5496,11 @@ public class AddonEntity extends PathfinderMob
             java.util.List<com.google.gson.JsonElement> pivot = at.ioexception.mcaddon.util.Json.list(box, "pivot");
             double[] centre = {0, 1, 0};
             for (int i = 0; i < Math.min(3, pivot.size()); i++) {
-                centre[i] = ServerEntityDefinition.number(pivot.get(i), centre[i]);
+                centre[i] = Json.number(pivot.get(i), centre[i]);
             }
 
-            double half = ServerEntityDefinition.number(box, "width", 1) / 2;
-            double height = ServerEntityDefinition.number(box, "height", 1);
+            double half = Json.number(box, "width", 1) / 2;
+            double height = Json.number(box, "height", 1);
             reach = Math.max(reach, Math.max(
                 Math.max(Math.abs(centre[0]), Math.abs(centre[2])) + half - getBbWidth() / 2,
                 Math.max(centre[1] + height / 2 - getBbHeight(), -(centre[1] - height / 2))));
@@ -5565,8 +5565,8 @@ public class AddonEntity extends PathfinderMob
 
         // `value` is the shortest gap in seconds and `range` the most Bedrock adds to it at random,
         // and Java asks for the gap again each time the entity has spoken.
-        double seconds = Goals.number(interval, "value", 8)
-            + random.nextDouble() * Goals.number(interval, "range", 16);
+        double seconds = Json.number(interval, "value", 8)
+            + random.nextDouble() * Json.number(interval, "range", 16);
         return (int) (seconds * at.ioexception.mcaddon.bedrock.behaviour.BedrockUnits.TICKS_PER_SECOND);
     }
 
@@ -5984,8 +5984,8 @@ public class AddonEntity extends PathfinderMob
         double dx = other.getX() - getX();
         double dz = other.getZ() - getZ();
         double apart = Math.sqrt(dx * dx + dz * dz);
-        if (apart < Goals.number(preset, "min_distance", 0.01)
-            || apart > Goals.number(preset, "max_distance", Double.MAX_VALUE)) {
+        if (apart < Json.number(preset, "min_distance", 0.01)
+            || apart > Json.number(preset, "max_distance", Double.MAX_VALUE)) {
             return;
         }
         if (mode.equals("ball")) {
@@ -5993,11 +5993,11 @@ public class AddonEntity extends PathfinderMob
             return;
         }
 
-        double strength = Goals.number(preset, "strength_multiplier", 0.05) / Math.max(1, apart);
+        double strength = Json.number(preset, "strength_multiplier", 0.05) / Math.max(1, apart);
         double xa = dx / Math.max(apart, 0.01) * strength;
         double za = dz / Math.max(apart, 0.01) * strength;
-        double self = Goals.number(preset, "push_scale_self", 1);
-        double back = Goals.number(preset, "push_scale_other", 1);
+        double self = Json.number(preset, "push_scale_self", 1);
+        double back = Json.number(preset, "push_scale_other", 1);
         if (!isVehicle() && isPushable()) push(-xa * self, 0, -za * self);
         if (!other.isVehicle() && other.isPushable()) other.push(xa * back, 0, za * back);
     }
@@ -6016,15 +6016,15 @@ public class AddonEntity extends PathfinderMob
         if (going.lengthSqr() < 1.0e-6) going = position().subtract(other.position()).multiply(1, 0, 1);
         if (going.lengthSqr() < 1.0e-6) return;
 
-        double speed = Math.max(Goals.number(preset, "min_kick_speed", 0),
-            Math.min(Goals.number(preset, "max_kick_speed", 0.5),
-                other.getDeltaMovement().horizontalDistance() * Goals.number(preset, "kick_speed_scale", 2)))
-            * Goals.number(preset, "push_scale_self", 1);
+        double speed = Math.max(Json.number(preset, "min_kick_speed", 0),
+            Math.min(Json.number(preset, "max_kick_speed", 0.5),
+                other.getDeltaMovement().horizontalDistance() * Json.number(preset, "kick_speed_scale", 2)))
+            * Json.number(preset, "push_scale_self", 1);
         net.minecraft.world.phys.Vec3 kick = going.normalize().scale(speed);
-        double lift = onGround() ? speed * Goals.number(preset, "vertical_kick_multiplier", 0.3) : 0;
+        double lift = onGround() ? speed * Json.number(preset, "vertical_kick_multiplier", 0.3) : 0;
         push(kick.x, lift, kick.z);
         if (Goals.flag(preset, "play_sound", false) && tickCount >= nextPushSoundAt
-            && speed >= Goals.number(preset, "play_sound_impulse_threshold", 0.2)) {
+            && speed >= Json.number(preset, "play_sound_impulse_threshold", 0.2)) {
             makeNoise("pushed_by_player");
             nextPushSoundAt = tickCount + Goals.ticks(preset, "play_sound_cooldown_in_seconds", 0.2);
         }
@@ -6124,13 +6124,13 @@ public class AddonEntity extends PathfinderMob
 
             GapReport.current().unsupportedFields("minecraft:interact", interaction, INTERACT_UNREAD);
             ItemStack held = player.getItemInHand(hand);
-            double cooldown = Goals.number(interaction, "cooldown", 0);
+            double cooldown = Json.number(interaction, "cooldown", 0);
             if (cooldown > 0) interactReadyAt = tickCount + (long) (cooldown * 20);
             if (Goals.flag(interaction, "swing", false)) Platform.swing(player, hand, false);
             soundsOf(interaction.get("play_sounds")).forEach(sound -> playSound(sound, 1f, 1f));
             if (!player.getAbilities().instabuild) {
                 if (Goals.flag(interaction, "use_item", false)) held.shrink(1);
-                int damage = (int) Goals.number(interaction, "hurt_item", 0);
+                int damage = (int) Json.number(interaction, "hurt_item", 0);
                 if (damage > 0) {
                     held.hurtAndBreak(damage, player, hand == InteractionHand.MAIN_HAND
                         ? net.minecraft.world.entity.EquipmentSlot.MAINHAND

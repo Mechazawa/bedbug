@@ -100,7 +100,7 @@ public record EntityEvent(String name, List<Action> actions) {
             for (JsonElement option : body.getAsJsonArray("randomize")) {
                 if (!option.isJsonObject()) continue;
                 JsonObject outcome = option.getAsJsonObject();
-                double weight = outcome.has("weight") ? outcome.get("weight").getAsDouble() : 1;
+                double weight = Json.number(outcome, "weight", 1);
                 options.add(new Randomise.Weighted(weight, read(name, outcome)));
             }
             if (!options.isEmpty()) actions.add(new Randomise(condition, options));

@@ -80,7 +80,7 @@ public record ItemDefinition(String identifier, String iconKey, String displayNa
 
         JsonElement value = declared.get(field);
         if (value == null) value = declared.get("value");
-        return value != null && value.isJsonPrimitive() ? value.getAsFloat() : fallback;
+        return value == null ? fallback : (float) Json.number(value, fallback);
     }
 
     /** How many ticks the item burns in a furnace, zero for no fuel. Bedrock states it in seconds. */
@@ -230,7 +230,7 @@ public record ItemDefinition(String identifier, String iconKey, String displayNa
             .map(entry -> {
                 Descriptor block = Descriptor.tryFrom(entry.get("block"));
                 return block == null ? null
-                    : new DestroySpeed(block, entry.has("speed") ? entry.get("speed").getAsFloat() : 1f);
+                    : new DestroySpeed(block, (float) Json.number(entry, "speed", 1f));
             })
             .filter(java.util.Objects::nonNull)
             .toList();
@@ -292,7 +292,7 @@ public record ItemDefinition(String identifier, String iconKey, String displayNa
         if (range == null || !range.isJsonObject()) return fallback;
 
         JsonElement value = range.getAsJsonObject().get(side);
-        return value != null && value.isJsonPrimitive() ? value.getAsFloat() : fallback;
+        return value == null ? fallback : (float) Json.number(value, fallback);
     }
 
     /** What has to hold before one effect of a kinetic weapon applies. */
@@ -311,13 +311,8 @@ public record ItemDefinition(String identifier, String iconKey, String displayNa
         if (declared == null || !declared.isJsonObject()) return null;
 
         JsonObject condition = declared.getAsJsonObject();
-        return new KineticCondition((int) field(condition, "max_duration", -1f),
-            field(condition, "min_speed", 0f), field(condition, "min_relative_speed", 0f));
-    }
-
-    private static float field(JsonObject json, String name, float fallback) {
-        JsonElement value = json.get(name);
-        return value != null && value.isJsonPrimitive() ? value.getAsFloat() : fallback;
+        return new KineticCondition((int) Json.number(condition, "max_duration", -1),
+            (float) Json.number(condition, "min_speed", 0f), (float) Json.number(condition, "min_relative_speed", 0f));
     }
 
     /** The causes `minecraft:damage_absorption` takes for whoever wears this. */
@@ -359,10 +354,7 @@ public record ItemDefinition(String identifier, String iconKey, String displayNa
     /** A Bedrock component is written either as the bare value or as an object wrapping it. */
     private static int stackSize(JsonObject components) {
         JsonElement value = components == null ? null : components.get("minecraft:max_stack_size");
-        if (value == null) return 64;
-        if (value.isJsonPrimitive()) return value.getAsInt();
-
-        JsonElement inner = value.isJsonObject() ? value.getAsJsonObject().get("value") : null;
-        return inner != null && inner.isJsonPrimitive() ? inner.getAsInt() : 64;
+        JsonElement inner = value != null && value.isJsonObject() ? value.getAsJsonObject().get("value") : value;
+        return (int) Json.number(inner, 64);
     }
 }

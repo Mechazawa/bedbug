@@ -176,9 +176,9 @@ public final class SpellGoal extends Goal {
         private final List<Step> steps = new ArrayList<>();
 
         private Spell(JsonObject choice) {
-            this.weight = Goals.number(choice, "weight", 0);
-            this.minRange = Goals.number(choice, "min_activation_range", 1);
-            this.maxRange = Goals.number(choice, "max_activation_range", 32);
+            this.weight = Json.number(choice, "weight", 0);
+            this.minRange = Json.number(choice, "min_activation_range", 1);
+            this.maxRange = Json.number(choice, "max_activation_range", 32);
             this.cooldown = Goals.ticks(choice, "cooldown_time", 0);
             this.startSound = Goals.text(choice, "start_sound_event");
             this.conditions = Goals.filter(choice, "filters");
@@ -213,12 +213,12 @@ public final class SpellGoal extends Goal {
             this.sound = Goals.text(step, "sound_event");
             this.entityType = Json.text(step, "entity_type", null);
             this.target = Json.text(step, "target", "self");
-            this.count = (int) Goals.number(step, "num_entities_spawned", 1);
-            this.size = Goals.number(step, "size", 1);
+            this.count = (int) Json.number(step, "num_entities_spawned", 1);
+            this.size = Json.number(step, "size", 1);
             this.circle = "circle".equals(Json.text(step, "shape", "line"));
-            this.lifespan = (int) (Goals.number(step, "entity_lifespan", -1) * Goals.TICKS_PER_SECOND);
-            this.cap = (int) Goals.number(step, "summon_cap", 0);
-            this.capRadius = Goals.number(step, "summon_cap_radius", 0);
+            this.lifespan = (int) (Json.number(step, "entity_lifespan", -1) * Goals.TICKS_PER_SECOND);
+            this.cap = (int) Json.number(step, "summon_cap", 0);
+            this.capRadius = Json.number(step, "summon_cap_radius", 0);
         }
 
         /** The tick of the spell the step's last entity appears on. */

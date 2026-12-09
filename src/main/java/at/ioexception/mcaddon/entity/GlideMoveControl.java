@@ -1,5 +1,6 @@
 package at.ioexception.mcaddon.entity;
 
+import at.ioexception.mcaddon.util.Json;
 import com.google.gson.JsonObject;
 import net.minecraft.util.Mth;
 import net.minecraft.world.entity.ai.attributes.Attributes;
@@ -34,9 +35,9 @@ final class GlideMoveControl extends MoveControl {
 
     GlideMoveControl(AddonEntity mob, JsonObject glide) {
         super(mob);
-        this.startSpeed = (float) Goals.number(glide, "start_speed", 0.1);
-        this.turningSpeed = (float) Goals.number(glide, "speed_when_turning", 0.2);
-        this.maxTurn = (float) Goals.number(glide, "max_turn", 30);
+        this.startSpeed = (float) Json.number(glide, "start_speed", 0.1);
+        this.turningSpeed = (float) Json.number(glide, "speed_when_turning", 0.2);
+        this.maxTurn = (float) Json.number(glide, "max_turn", 30);
         this.speed = startSpeed;
     }
 

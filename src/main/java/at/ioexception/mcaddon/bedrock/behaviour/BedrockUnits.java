@@ -1,5 +1,6 @@
 package at.ioexception.mcaddon.bedrock.behaviour;
 
+import at.ioexception.mcaddon.util.Json;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import net.minecraft.world.phys.Vec3;
@@ -71,7 +72,7 @@ public final class BedrockUnits {
         JsonArray members = vector.getAsJsonArray();
         if (members.size() < 3) return fallback;
 
-        return new Vec3(members.get(0).getAsDouble(), members.get(1).getAsDouble(),
-            members.get(2).getAsDouble());
+        return new Vec3(Json.number(members.get(0), 0), Json.number(members.get(1), 0),
+            Json.number(members.get(2), 0));
     }
 }

@@ -1,5 +1,6 @@
 package at.ioexception.mcaddon.bedrock;
 
+import at.ioexception.mcaddon.util.Json;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -191,7 +192,7 @@ public record Keyframes(List<Stop> stops) {
 
             List<Float> channels = new ArrayList<>(COLOUR_CHANNELS);
             for (int index = 0; index < COLOUR_CHANNELS; index++) {
-                channels.add(components.get(index).getAsFloat());
+                channels.add((float) Json.number(components.get(index), 0));
             }
             return List.copyOf(channels);
         }
@@ -205,7 +206,7 @@ public record Keyframes(List<Stop> stops) {
             return List.of((float) (packed >> 16 & 0xFF), (float) (packed >> 8 & 0xFF),
                 (float) (packed & 0xFF));
         }
-        return List.of(declared.getAsFloat());
+        return List.of((float) Json.number(declared, 0));
     }
 
     private static Float fraction(String key) {

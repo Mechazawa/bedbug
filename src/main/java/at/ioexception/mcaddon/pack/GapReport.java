@@ -30,6 +30,7 @@ public final class GapReport implements CommandReport {
     private final Map<String, Integer> unknownBones = new TreeMap<>();
     private final Set<String> unloaded = new TreeSet<>();
     private final Set<String> mojangCopies = new TreeSet<>();
+    private final Map<String, Integer> malformed = new TreeMap<>();
 
     /** The report of the pack this thread is working for, or {@link #SHARED}. */
     public static GapReport current() {
@@ -100,6 +101,11 @@ public final class GapReport implements CommandReport {
         unloaded.add(file);
     }
 
+    /** A value a pack wrote where a number belongs that reads as none, as JSON. */
+    public synchronized void malformed(String value) {
+        malformed.merge(value, 1, Integer::sum);
+    }
+
     /** An entry a pack copied unchanged out of one of Mojang's own files, which the game answers itself. */
     public synchronized void mojangCopy(String entry) {
         mojangCopies.add(entry);
@@ -137,6 +143,7 @@ public final class GapReport implements CommandReport {
                 report.unknownBones.forEach((name, uses) -> sum.unknownBones.merge(name, uses, Integer::sum));
                 sum.unloaded.addAll(report.unloaded);
                 sum.mojangCopies.addAll(report.mojangCopies);
+                report.malformed.forEach((value, uses) -> sum.malformed.merge(value, uses, Integer::sum));
             }
         });
         return sum;
@@ -144,7 +151,7 @@ public final class GapReport implements CommandReport {
 
     public synchronized boolean isEmpty() {
         return unsupported.isEmpty() && declined.isEmpty() && undeclared.isEmpty() && unknownBones.isEmpty()
-            && unloaded.isEmpty() && mojangCopies.isEmpty();
+            && unloaded.isEmpty() && mojangCopies.isEmpty() && malformed.isEmpty();
     }
 
     /** What the pack asked of its data that this mod does not implement, with a heading, or nothing. */
@@ -174,6 +181,8 @@ public final class GapReport implements CommandReport {
         section(lines, "Files the packs ship that Bedrock does not load either:", List.copyOf(unloaded));
         section(lines, "Entries the packs copy unchanged from Mojang's own files. Each matches Mojang's own,"
             + " so it is left to Java:", List.copyOf(mojangCopies));
+        section(lines, "Values the packs wrote where a number belongs that are not one, which Bedrock reads as"
+            + " the field's default too:", counted(malformed));
         return lines;
     }
 

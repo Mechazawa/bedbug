@@ -1,6 +1,7 @@
 package at.ioexception.mcaddon.entity;
 
 import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.util.Json;
 import com.google.gson.JsonObject;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Pose;
@@ -42,12 +43,12 @@ final class FollowOwnerGoal extends Goal {
 
     FollowOwnerGoal(AddonEntity mob, JsonObject component) {
         this.mob = mob;
-        this.speed = Goals.number(component, "speed_multiplier", 1);
-        this.startDistance = Goals.number(component, "start_distance", 10);
-        this.stopDistance = Goals.number(component, "stop_distance", 2);
+        this.speed = Json.number(component, "speed_multiplier", 1);
+        this.startDistance = Json.number(component, "start_distance", 10);
+        this.stopDistance = Json.number(component, "stop_distance", 2);
         this.canTeleport = Goals.flag(component, "can_teleport", true);
-        this.maxDistance = Goals.number(component, "max_distance", 60);
-        this.postTeleportDistance = Goals.number(component, "post_teleport_distance", stopDistance + 1);
+        this.maxDistance = Json.number(component, "max_distance", 60);
+        this.postTeleportDistance = Json.number(component, "post_teleport_distance", stopDistance + 1);
         this.minds = !Goals.flag(component, "ignore_vibration", true);
         setFlags(EnumSet.of(Goal.Flag.MOVE, Goal.Flag.LOOK));
     }

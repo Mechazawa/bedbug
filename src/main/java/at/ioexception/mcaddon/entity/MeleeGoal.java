@@ -47,12 +47,12 @@ public final class MeleeGoal extends MeleeAttackGoal {
         this.cooldown = kind == Kind.DELAYED ? Goals.ticks(component, "attack_duration", 0.75)
             : Goals.ticks(component, "cooldown_time", 1);
         this.hitDelay = kind == Kind.DELAYED
-            ? (int) Math.round(cooldown * Goals.number(component, "hit_delay_pct", 0.5)) : 0;
+            ? (int) Math.round(cooldown * Json.number(component, "hit_delay_pct", 0.5)) : 0;
         this.swingSound = kind == Kind.DELAYED ? Json.text(component, "sound_event", "attack.strong") : null;
-        this.stompMultiplier = Goals.number(component, "stomp_range_multiplier", 2);
-        this.missMultiplier = Goals.number(component, "no_damage_range_multiplier", 2);
-        this.boxReach = kind == Kind.BOX ? Goals.number(component, "horizontal_reach", DEFAULT_BOX_REACH) : null;
-        this.reachMultiplier = Goals.number(component, "reach_multiplier", 2);
+        this.stompMultiplier = Json.number(component, "stomp_range_multiplier", 2);
+        this.missMultiplier = Json.number(component, "no_damage_range_multiplier", 2);
+        this.boxReach = kind == Kind.BOX ? Json.number(component, "horizontal_reach", DEFAULT_BOX_REACH) : null;
+        this.reachMultiplier = Json.number(component, "reach_multiplier", 2);
     }
 
     /** Bedrock's default sideways growth of the attacker's box, as its schema states it. */

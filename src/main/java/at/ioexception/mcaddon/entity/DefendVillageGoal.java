@@ -2,6 +2,7 @@ package at.ioexception.mcaddon.entity;
 
 import at.ioexception.mcaddon.bedrock.behaviour.Filter;
 import at.ioexception.mcaddon.server.ServerHooks;
+import at.ioexception.mcaddon.util.Json;
 import com.google.gson.JsonObject;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.ai.attributes.Attributes;
@@ -40,9 +41,9 @@ public final class DefendVillageGoal extends Goal {
 
     public DefendVillageGoal(AddonEntity mob, JsonObject component) {
         this.mob = mob;
-        this.withinRadius = Goals.number(component, "within_radius",
+        this.withinRadius = Json.number(component, "within_radius",
             mob.getAttributeValue(Attributes.FOLLOW_RANGE));
-        this.chance = Goals.number(component, "attack_chance", 1);
+        this.chance = Json.number(component, "attack_chance", 1);
         this.mustSee = Goals.flag(component, "must_see", false);
         this.mustReach = Goals.flag(component, "must_reach", false);
         this.attacksOwner = Goals.flag(component, "attack_owner", false);

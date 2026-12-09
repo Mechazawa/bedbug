@@ -52,11 +52,11 @@ public final class LayEggGoal extends Goal {
 
     public LayEggGoal(AddonEntity mob, JsonObject component) {
         this.mob = mob;
-        this.speed = Goals.number(component, "speed_multiplier", 1);
-        this.searchRange = (int) Math.max(1, Goals.number(component, "search_range", 8));
-        this.searchHeight = (int) Math.max(1, Goals.number(component, "search_height", 1));
+        this.speed = Json.number(component, "speed_multiplier", 1);
+        this.searchRange = (int) Math.max(1, Json.number(component, "search_range", 8));
+        this.searchHeight = (int) Math.max(1, Json.number(component, "search_height", 1));
         this.laySeconds = Goals.ticks(component, "lay_seconds", 10);
-        this.goalRadius = Goals.number(component, "goal_radius", 0.5);
+        this.goalRadius = Json.number(component, "goal_radius", 0.5);
         this.ground = Goals.blocks(component, "target_blocks");
         this.roomAbove = roomAbove(component);
         this.egg = named(Goals.text(component, "egg_type"));

@@ -2,6 +2,7 @@ package at.ioexception.mcaddon.entity;
 
 import at.ioexception.mcaddon.bedrock.behaviour.Filter;
 import at.ioexception.mcaddon.server.ServerHooks;
+import at.ioexception.mcaddon.util.Json;
 import com.google.gson.JsonObject;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Pose;
@@ -31,8 +32,8 @@ public final class NapGoal extends Goal {
         this.mob = mob;
         this.conditions = Goals.filter(component, "can_nap_filters");
         this.exceptions = component.has("wake_mob_exceptions") ? Goals.filter(component, "wake_mob_exceptions") : null;
-        this.detectDistance = Goals.number(component, "mob_detect_dist", 6);
-        this.detectHeight = Goals.number(component, "mob_detect_height", 6);
+        this.detectDistance = Json.number(component, "mob_detect_dist", 6);
+        this.detectHeight = Json.number(component, "mob_detect_height", 6);
         this.cooldownLow = Goals.ticks(component, "cooldown_min", 0);
         this.cooldownHigh = Goals.ticks(component, "cooldown_max", 0);
         setFlags(EnumSet.of(Goal.Flag.MOVE, Goal.Flag.JUMP));

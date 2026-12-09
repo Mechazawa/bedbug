@@ -1,5 +1,6 @@
 package at.ioexception.mcaddon.entity;
 
+import at.ioexception.mcaddon.util.Json;
 import com.google.gson.JsonObject;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.ai.goal.Goal;
@@ -26,10 +27,10 @@ public final class LookAroundGoal extends Goal {
 
     public LookAroundGoal(Mob mob, JsonObject component) {
         this.mob = mob;
-        this.probability = Goals.number(component, "probability", 0.02);
+        this.probability = Json.number(component, "probability", 0.02);
         this.time = Goals.span(component, "look_time", 1, 2);
-        this.angleLow = Goals.number(component, "min_angle_of_view_horizontal", -180);
-        this.angleHigh = Goals.number(component, "max_angle_of_view_horizontal", 180);
+        this.angleLow = Json.number(component, "min_angle_of_view_horizontal", -180);
+        this.angleHigh = Json.number(component, "max_angle_of_view_horizontal", 180);
         setFlags(EnumSet.of(Goal.Flag.MOVE, Goal.Flag.LOOK));
     }
 

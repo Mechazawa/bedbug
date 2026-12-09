@@ -1,6 +1,7 @@
 package at.ioexception.mcaddon.entity;
 
 import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.util.Json;
 import com.google.gson.JsonObject;
 import net.minecraft.world.entity.ai.goal.Goal;
 import net.minecraft.world.entity.player.Player;
@@ -63,11 +64,11 @@ final class TemptedGoal extends Goal {
         this.mob = mob;
         this.pointToPoint = pointToPoint;
         this.items = items;
-        this.speed = Goals.number(goal, "speed_multiplier", 1);
-        double stated = Goals.number(goal, "within_radius", 0);
+        this.speed = Json.number(goal, "speed_multiplier", 1);
+        double stated = Json.number(goal, "within_radius", 0);
         this.reach = stated > 0 ? stated : JAVA_REACH;
         this.vertical = Goals.flag(goal, "can_tempt_vertically", false);
-        this.stopDistance = Goals.number(goal, "stop_distance", 1.5);
+        this.stopDistance = Json.number(goal, "stop_distance", 1.5);
         this.scares = Goals.flag(goal, "can_get_scared", false);
         this.whileRidden = Goals.flag(goal, "can_tempt_while_ridden", false);
         this.startEvent = Goals.event(goal, "on_tempt_start");

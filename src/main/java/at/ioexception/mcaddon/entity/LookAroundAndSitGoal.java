@@ -1,5 +1,6 @@
 package at.ioexception.mcaddon.entity;
 
+import at.ioexception.mcaddon.util.Json;
 import com.google.gson.JsonObject;
 import net.minecraft.world.entity.Pose;
 import net.minecraft.world.entity.ai.goal.Goal;
@@ -39,13 +40,13 @@ public final class LookAroundAndSitGoal extends Goal {
 
     public LookAroundAndSitGoal(AddonEntity mob, JsonObject component) {
         this.mob = mob;
-        this.probability = Goals.number(component, "probability", 0.02);
-        this.looksLow = (int) Goals.number(component, "min_look_count", 1);
-        this.looksHigh = (int) Goals.number(component, "max_look_count", 2);
-        this.timeLow = (int) Goals.number(component, "min_look_time", 20);
-        this.timeHigh = (int) Goals.number(component, "max_look_time", 40);
-        this.angleLow = Goals.number(component, "min_angle_of_view_horizontal", -180);
-        this.angleHigh = Goals.number(component, "max_angle_of_view_horizontal", 180);
+        this.probability = Json.number(component, "probability", 0.02);
+        this.looksLow = (int) Json.number(component, "min_look_count", 1);
+        this.looksHigh = (int) Json.number(component, "max_look_count", 2);
+        this.timeLow = (int) Json.number(component, "min_look_time", 20);
+        this.timeHigh = (int) Json.number(component, "max_look_time", 40);
+        this.angleLow = Json.number(component, "min_angle_of_view_horizontal", -180);
+        this.angleHigh = Json.number(component, "max_angle_of_view_horizontal", 180);
         this.cooldown = Goals.ticks(component, "random_look_around_cooldown", 0);
         this.continuesLeashed = Goals.flag(component, "continue_if_leashed", false);
         this.continuesOnReload = Goals.flag(component, "continue_sitting_on_reload", false);

@@ -469,7 +469,7 @@ public record TradeTable(List<Offer> offers, List<Integer> tierExperience, Borro
     /** A quantity or a level is a number or a range the trade picks from when it is offered. */
     private static double between(JsonElement value) {
         if (value == null) return 1;
-        if (value.isJsonPrimitive()) return value.getAsDouble();
+        if (value.isJsonPrimitive()) return Json.number(value, 1);
         if (!value.isJsonObject()) return 1;
 
         JsonObject range = value.getAsJsonObject();

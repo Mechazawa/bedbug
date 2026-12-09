@@ -4,6 +4,7 @@ import at.ioexception.mcaddon.bedrock.behaviour.Filter;
 import at.ioexception.mcaddon.platform.Platform;
 import at.ioexception.mcaddon.registry.AddonEntities;
 import at.ioexception.mcaddon.server.ServerHooks;
+import at.ioexception.mcaddon.util.Json;
 import com.google.gson.JsonObject;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.world.entity.Entity;
@@ -55,13 +56,13 @@ public final class FireAtTargetGoal extends Goal {
         this.rangeHigh = Goals.high(component, "attack_range", 16);
         this.conditions = Goals.filter(component, "filters");
         this.projectile = Goals.text(component, "projectile_def");
-        this.ownerAnchor = (int) Goals.number(component, "owner_anchor", 2);
+        this.ownerAnchor = (int) Json.number(component, "owner_anchor", 2);
         this.ownerOffset = offset(component, "owner_offset");
-        this.targetAnchor = (int) Goals.number(component, "target_anchor", 2);
+        this.targetAnchor = (int) Json.number(component, "target_anchor", 2);
         this.targetOffset = offset(component, "target_offset");
-        this.halfFieldOfView = Goals.number(component, "ranged_fov", 90) / 2;
-        this.headTurn = (float) Goals.number(component, "max_head_rotation_y", 30);
-        this.pitchTurn = (float) Goals.number(component, "max_head_rotation_x", 30);
+        this.halfFieldOfView = Json.number(component, "ranged_fov", 90) / 2;
+        this.headTurn = (float) Json.number(component, "max_head_rotation_y", 30);
+        this.pitchTurn = (float) Json.number(component, "max_head_rotation_x", 30);
         setFlags(EnumSet.of(Goal.Flag.LOOK));
     }
 
@@ -145,7 +146,7 @@ public final class FireAtTargetGoal extends Goal {
     private static Vec3 offset(JsonObject component, String key) {
         java.util.List<com.google.gson.JsonElement> written = at.ioexception.mcaddon.util.Json.list(component, key);
         return written.size() < 3 ? Vec3.ZERO
-            : new Vec3(written.get(0).getAsDouble(), written.get(1).getAsDouble(), written.get(2).getAsDouble());
+            : new Vec3(Json.number(written.get(0), 0), Json.number(written.get(1), 0), Json.number(written.get(2), 0));
     }
 
 }

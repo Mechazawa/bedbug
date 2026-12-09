@@ -1,6 +1,7 @@
 package at.ioexception.mcaddon.entity;
 
 import at.ioexception.mcaddon.state.PropertyVector;
+import at.ioexception.mcaddon.util.Json;
 import com.google.gson.JsonObject;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
@@ -71,8 +72,8 @@ public final class Dwelling {
         this.findsPoi = Goals.flag(component, "can_find_poi", false);
         String role = Goals.text(component, "dweller_role");
         this.role = Role.named(role == null ? Goals.text(component, "dwelling_role") : role);
-        this.base = (int) Goals.number(component, "update_interval_base", BASE);
-        this.variant = (int) Goals.number(component, "update_interval_variant", VARIANT);
+        this.base = (int) Json.number(component, "update_interval_base", BASE);
+        this.variant = (int) Json.number(component, "update_interval_variant", VARIANT);
         this.jobSite = profession(Goals.text(component, "preferred_profession"));
     }
 
