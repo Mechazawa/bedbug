@@ -13,6 +13,7 @@ import at.ioexception.mcaddon.registry.AddonEntities;
 import at.ioexception.mcaddon.registry.AddonItems;
 import at.ioexception.mcaddon.script.surface.Admin;
 import at.ioexception.mcaddon.script.surface.Blocks;
+import at.ioexception.mcaddon.script.surface.Clocks;
 import at.ioexception.mcaddon.script.surface.Containers;
 import at.ioexception.mcaddon.script.surface.EntityMembers;
 import at.ioexception.mcaddon.script.surface.GameTests;
@@ -134,6 +135,9 @@ public final class ScriptBridge {
     @HostAccess.Export
     public final SimulatedPlayers simulatedPlayers;
 
+    @HostAccess.Export
+    public final Clocks clocks;
+
     ScriptBridge(MinecraftServer server, AddonState state, ScriptCoverage coverage, ScriptConfig config,
         String namespace, Map<String, ServerSoundDefinition> soundDefinitions) {
         this.server = server;
@@ -155,6 +159,7 @@ public final class ScriptBridge {
         this.waypoints = new Waypoints(server, coverage);
         this.sounds = new Sounds(server, coverage, namespace, soundDefinitions);
         this.simulatedPlayers = new SimulatedPlayers(server, coverage);
+        this.clocks = new Clocks(server, coverage, state);
     }
 
     void beginTick(long budgetNanos) {

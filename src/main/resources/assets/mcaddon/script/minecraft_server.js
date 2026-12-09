@@ -4351,6 +4351,8 @@ class Subscription {
         if (this.#types !== undefined && !this.#types.includes(subject?.typeId)) return false;
         if (options.entityFilter !== undefined && !(subject?.matches?.(options.entityFilter) ?? false)) return false;
         if (options.eventTypes !== undefined && !options.eventTypes.includes(event.eventId)) return false;
+        if (options.clock !== undefined && clockName(options.clock) !== event.clock?.name) return false;
+        if (options.timeMarker !== undefined && options.timeMarker !== event.timeMarker?.name) return false;
         if (options.allowedDamageCauses !== undefined
             && !options.allowedDamageCauses.includes(event.damageSource?.cause)) return false;
         if (options.allowedHealCauses !== undefined
@@ -4386,6 +4388,11 @@ const EVENT_SUBJECTS = {
     entityItemDrop: event => event.entity,
     entityItemPickup: event => event.entity,
     entityRemove: event => event.removedEntity ?? { id: event.removedEntityId, typeId: event.typeId },
+    worldClockOnPaused: event => event.clock,
+    worldClockOnResumed: event => event.clock,
+    worldClockOnRestart: event => event.clock,
+    worldClockOnTimeMarker: event => event.clock,
+    worldClockOnTimeModified: event => event.clock,
 };
 
 class EventSignal {
@@ -4638,9 +4645,14 @@ function payloadsFor(group) {
         entityTamed: EntityTamedAfterEvent,
         packSettingChange: PackSettingChangeAfterEvent,
         soundCompleted: SoundCompletedAfterEvent,
+        worldClockOnPaused: WorldClockOnPausedAfterEvent,
+        worldClockOnResumed: WorldClockOnResumedAfterEvent,
+        worldClockOnTimeMarker: WorldClockOnTimeMarkerAfterEvent,
+        worldClockOnTimeModified: WorldClockOnTimeModifiedAfterEvent,
     },
     worldBefore: {
         entityTamed: EntityTamedBeforeEvent,
+        worldClockOnRestart: WorldClockOnRestartBeforeEvent,
         entityHurt: EntityHurtBeforeEvent, entityRemove: EntityRemoveBeforeEvent,
         itemUse: ItemUseBeforeEvent, playerBreakBlock: PlayerBreakBlockBeforeEvent,
         playerInteractWithBlock: PlayerInteractWithBlockBeforeEvent,
@@ -4678,14 +4690,8 @@ function unraisedFor(group) {
         playerCraftRecipe: PlayerCraftRecipeAfterEventSignal,
         playerCursorItemGrab: PlayerCursorItemGrabAfterEventSignal,
         playerCursorItemRelease: PlayerCursorItemReleaseAfterEventSignal,
-        worldClockOnPaused: WorldClockOnPausedAfterEventSignal,
-        worldClockOnResumed: WorldClockOnResumedAfterEventSignal,
-        worldClockOnTimeMarker: WorldClockOnTimeMarkerAfterEventSignal,
-        worldClockOnTimeModified: WorldClockOnTimeModifiedAfterEventSignal,
     },
-    worldBefore: {
-        worldClockOnRestart: WorldClockOnRestartBeforeEventSignal,
-    },
+    worldBefore: {},
     systemAfter: {},
     systemBefore: {},
 };
@@ -4796,6 +4802,11 @@ export class EntityTamedAfterEventSignal extends EventSignal {}
 export class PackSettingChangeAfterEventSignal extends EventSignal {}
 export class SoundCompletedAfterEventSignal extends EventSignal {}
 export class EntityTamedBeforeEventSignal extends EventSignal {}
+export class WorldClockOnPausedAfterEventSignal extends EventSignal {}
+export class WorldClockOnResumedAfterEventSignal extends EventSignal {}
+export class WorldClockOnTimeModifiedAfterEventSignal extends EventSignal {}
+export class WorldClockOnTimeMarkerAfterEventSignal extends EventSignal {}
+export class WorldClockOnRestartBeforeEventSignal extends EventSignal {}
 
 const RAISED = {
     worldAfter: {
@@ -4846,9 +4857,14 @@ const RAISED = {
         entityTamed: EntityTamedAfterEventSignal,
         packSettingChange: PackSettingChangeAfterEventSignal,
         soundCompleted: SoundCompletedAfterEventSignal,
+        worldClockOnPaused: WorldClockOnPausedAfterEventSignal,
+        worldClockOnResumed: WorldClockOnResumedAfterEventSignal,
+        worldClockOnTimeMarker: WorldClockOnTimeMarkerAfterEventSignal,
+        worldClockOnTimeModified: WorldClockOnTimeModifiedAfterEventSignal,
     },
     worldBefore: {
         entityTamed: EntityTamedBeforeEventSignal,
+        worldClockOnRestart: WorldClockOnRestartBeforeEventSignal,
         entityHurt: EntityHurtBeforeEventSignal, entityRemove: EntityRemoveBeforeEventSignal,
         itemUse: ItemUseBeforeEventSignal, playerBreakBlock: PlayerBreakBlockBeforeEventSignal,
         playerInteractWithBlock: PlayerInteractWithBlockBeforeEventSignal,
@@ -4953,7 +4969,12 @@ export class World {
     }
 
     getClock(name) {
-        return unsupported("World.getClock");
+        if (!clocksAvailable("World.getClock")) return undefined;
+        const clock = clockName(name);
+        if (!bridge.clocks.exists(clock)) {
+            throw new WorldClockNotFoundError("There is no world clock named " + name + ".");
+        }
+        return new WorldClock(clock);
     }
 
     getDimension(id) {
@@ -5616,6 +5637,7 @@ globalThis.__mcaddon_runtime__ = {
     tick(tick) {
         system.pump(tick);
         completeSounds();
+        tickClocks();
         // Only a pack importing `@minecraft/server-gametest` installs this, so its absence means no
         // pack ships tests and there is nothing to advance.
         globalThis.__mcaddon_gametests__?.pump(tick);
@@ -8369,70 +8391,173 @@ export const LocatorBarErrorReason = Object.freeze({
     WaypointNotFound: "WaypointNotFound",
 });
 
-/** A named moment on a world clock, as `WorldClock.timeMarkers` hands it out. */
+/**
+ * The name a pack gives a clock, as the clocks are kept. A bare name is one of Java's, so
+ * `overworld` names `minecraft:overworld`.
+ */
+function clockName(name) {
+    return String(name).includes(":") ? String(name) : "minecraft:" + name;
+}
+
+/** The marker a call names, written either as its name or as the marker itself. */
+function markerName(timeMarker) {
+    return timeMarker instanceof TimeMarker ? timeMarker.name : String(timeMarker);
+}
+
+/** Whether this version has world clocks; before 26 every clock member is reported instead. */
+function clocksAvailable(member) {
+    if (bridge.clocks.available()) return true;
+    bridge.unsupported(member);
+    return false;
+}
+
+/**
+ * A named moment on a world clock, as `WorldClock.timeMarkers` hands it out.
+ *
+ * It reads the clock each time, so a marker the clock no longer has throws rather than answering
+ * with what it was.
+ */
 export class TimeMarker {
+    #clock;
+    #name;
+
+    constructor(clock, name) {
+        this.#clock = clock;
+        this.#name = name;
+    }
+
     get name() {
-        return unsupported("TimeMarker.name");
+        return this.#name;
     }
 
     get period() {
-        return unsupported("TimeMarker.period");
+        return this.#fields().period;
     }
 
     get time() {
-        return unsupported("TimeMarker.time");
+        return this.#fields().time;
+    }
+
+    #fields() {
+        const fields = bridge.clocks.marker(this.#clock, this.#name);
+        if (fields === null || fields === undefined) {
+            throw new WorldClockInvalidTimeMarkerError("The time marker " + this.#name + " is no longer on "
+                + this.#clock + ".");
+        }
+        return JSON.parse(fields);
     }
 }
 
+/** One of the world's clocks: Java's own, or one a pack registered at startup. */
 export class WorldClock {
+    #name;
+
+    constructor(name) {
+        this.#name = name;
+    }
+
     get isPaused() {
-        return unsupported("WorldClock.isPaused", false);
+        return bridge.clocks.paused(this.#name);
     }
 
     set isPaused(paused) {
-        unsupported("WorldClock.isPaused");
+        bridge.clocks.setPaused(this.#name, paused === true);
     }
 
     get name() {
-        return unsupported("WorldClock.name");
+        return this.#name;
     }
 
     get time() {
-        return unsupported("WorldClock.time", 0);
+        return bridge.clocks.time(this.#name);
     }
 
     set time(ticks) {
-        unsupported("WorldClock.time");
+        if (!Number.isInteger(ticks) || ticks < 0 || ticks > CLOCK_MAX_TIME) {
+            throw new PropertyOutOfBoundsError(ticks, 0, CLOCK_MAX_TIME);
+        }
+        bridge.clocks.setTime(this.#name, ticks);
     }
 
     get timeMarkers() {
-        return unsupported("WorldClock.timeMarkers", []);
+        return JSON.parse(bridge.clocks.markers(this.#name)).map(marker => new TimeMarker(this.#name, marker.name));
     }
 
     addTimeMarker(timeMarkerOptions) {
-        unsupported("WorldClock.addTimeMarker");
+        const refused = bridge.clocks.addMarker(this.#name, JSON.stringify(timeMarkerOptions ?? {}));
+        if (refused !== null && refused !== undefined) throw new WorldClockAddTimeMarkerError(refused);
     }
 
     removeTimeMarker(timeMarker) {
-        unsupported("WorldClock.removeTimeMarker");
+        const name = markerName(timeMarker);
+        const refused = bridge.clocks.removeMarker(this.#name, name);
+        if (refused === "Minecraft") {
+            throw new WorldClockRemoveMinecraftTimeMarkerError("The time marker " + name
+                + " belongs to the game and cannot be removed.");
+        }
+        if (refused === "NotFound") this.#notFound(name);
     }
 
     rewindTo(timeMarker) {
-        unsupported("WorldClock.rewindTo");
+        this.#moveTo(timeMarker, "rewind");
     }
 
     set(timeMarker) {
-        unsupported("WorldClock.set");
+        this.#moveTo(timeMarker, "set");
     }
 
     skipTo(timeMarker) {
-        unsupported("WorldClock.skipTo");
+        this.#moveTo(timeMarker, "skip");
+    }
+
+    #moveTo(timeMarker, how) {
+        const name = markerName(timeMarker);
+        const refused = bridge.clocks.moveTo(this.#name, name, how);
+        if (refused === "NotFound") this.#notFound(name);
+        if (refused === "Rewind") {
+            throw new WorldClockRewindError("The world clock " + this.#name + " has not reached " + name + " yet.");
+        }
+    }
+
+    #notFound(name) {
+        throw new WorldClockTimeMarkerNotFoundError("The world clock " + this.#name + " has no time marker "
+            + name + ".");
     }
 }
 
+/** A clock's time is a signed 32 bit count, and the clock restarts once it reaches the top. */
+const CLOCK_MAX_TIME = 2147483647;
+
 export class WorldClockRegistry {
     registerClock(name, registrationOptions) {
-        unsupported("WorldClockRegistry.registerClock");
+        if (!clocksAvailable("WorldClockRegistry.registerClock")) return;
+        if (!commandRegistryOpen) {
+            throw new WorldClockInvalidRegistryError("World clocks can only be registered during the startup event.");
+        }
+        const refused = bridge.clocks.register(String(name), JSON.stringify(registrationOptions?.timeMarkers ?? []));
+        if (refused !== null && refused !== undefined) throw new WorldClockRegistrationError(refused);
+    }
+}
+
+/**
+ * Moves every clock on by a tick and raises what that and the scripts' own changes did.
+ *
+ * A clock at the end of its range asks the restart listeners first. A listener calling the restart
+ * off holds the clock at the top for this tick, and the clock asks again on the next one.
+ */
+function tickClocks() {
+    if (!bridge.clocks.available()) return;
+    for (const name of list(bridge.clocks.advance())) {
+        const event = { clock: new WorldClock(name), cancel: false, newTime: 0 };
+        world.beforeEvents.worldClockOnRestart.emit(event);
+        const newTime = Math.trunc(Number(event.newTime));
+        bridge.clocks.restart(name, event.cancel === true,
+            Number.isFinite(newTime) ? Math.min(Math.max(newTime, 0), CLOCK_MAX_TIME) : 0);
+    }
+    for (const happened of JSON.parse(bridge.clocks.drain())) {
+        const event = { clock: new WorldClock(happened.clock) };
+        if (happened.marker !== undefined) event.timeMarker = new TimeMarker(happened.clock, happened.marker);
+        world.afterEvents[happened.event].emit(event);
     }
 }
 
@@ -8473,11 +8598,6 @@ export class WorldClockOnRestartBeforeEvent {
         unsupported("WorldClockOnRestartBeforeEvent.newTime");
     }
 }
-export class WorldClockOnPausedAfterEventSignal extends EventSignal {}
-export class WorldClockOnResumedAfterEventSignal extends EventSignal {}
-export class WorldClockOnTimeModifiedAfterEventSignal extends EventSignal {}
-export class WorldClockOnTimeMarkerAfterEventSignal extends EventSignal {}
-export class WorldClockOnRestartBeforeEventSignal extends EventSignal {}
 
 export const PoiBlockOccupancyFilter = Object.freeze({ Any: "Any", Full: "Full", HasVacancy: "HasVacancy" });
 

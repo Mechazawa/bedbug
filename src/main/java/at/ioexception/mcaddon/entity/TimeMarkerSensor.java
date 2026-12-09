@@ -80,7 +80,8 @@ final class TimeMarkerSensor {
             }));
         net.minecraft.world.clock.ClockTimeMarker named = found.get();
         return named == null ? null
-            : named.getRepetitionCount(at.ioexception.mcaddon.platform.Platform.clockTicks(level, named.clock()));
+            : named.getRepetitionCount(
+                at.ioexception.mcaddon.platform.Platform.clockTicks(level.clockManager(), named.clock()));
         //?} else {
         /*return null;
         *///?}

@@ -35,6 +35,7 @@ import {
 import { register, SimulatedPlayer } from "@minecraft/server-gametest";
 import { weighTheProbe } from "./weigh.js";
 import { addPlaces, freeThePlaces, readThePlaces } from "./poi.js";
+import { brinkProbe, dialHeardProbe, dialProbe, tideProbe, worldProbe } from "./clock.js";
 import { dedicatedServer, deopPlayer, opPlayer, secrets, SecretString, variables } from "@minecraft/server-admin";
 
 const VILLAGER = "minecraft:villager_v2";
@@ -558,6 +559,11 @@ system.afterEvents.scriptEventReceive.subscribe(event => {
         case "tp:sound_broadcast": broadcastTheHit(player); break;
         case "tp:sound_stop": stopTheChimes(player); break;
         case "tp:group_components": readGroupComponents(player); break;
+        case "tp:clock_tide": tideProbe(player, event.message); break;
+        case "tp:clock_dial": dialProbe(player); break;
+        case "tp:clock_dial_heard": dialHeardProbe(player); break;
+        case "tp:clock_brink": brinkProbe(player, event.message); break;
+        case "tp:clock_world": worldProbe(player, event.message); break;
         default: break;
     }
 });
