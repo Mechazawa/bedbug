@@ -286,6 +286,60 @@ fun clientTestShares(count: Int): List<List<String>> {
  * client first waits for one of the slots of its `minecraft-client` pool and holds it until it ends.
  * `-PclientSlots=<n>` changes the count from four, and without `cpu-lock` nothing waits.
  */
+/** Writes the settings every client game test client starts with into the run directory it is copied from. */
+fun prepareClientRun(baseDirectory: File) {
+    // The multiplayer tests start a dedicated server inside the client's own process. C2ME ends
+    // the whole process once a dedicated server has shut down, unless its configuration says
+    // otherwise, which would end the run after the first of them.
+    File(baseDirectory, "config").mkdirs()
+    File(baseDirectory, "config/c2me.toml")
+        .writeText("version = 3\n\n[fixes]\n\tdisableLoggingShutdownHook = false\n")
+    // The integrated server reads its simulation distance from the client's options. Fabric
+    // forces the render distance to 5 and puts both options back to what it saw at startup
+    // whenever a test world opens, so this file is the one place the simulation distance sticks.
+    // 5 is the lowest value the game accepts; a lower one is dropped for the default of 12.
+    // Vsync is off because a compositor that stops sending frame callbacks to a window it thinks
+    // hidden (GNOME on Wayland) holds a vsynced buffer swap forever, which ends the run through
+    // the server watchdog; the frame rate is capped instead so the windows do not take the CPU
+    // from the game threads.
+    File(baseDirectory, "options.txt").writeText("simulationDistance:5\nenableVsync:false\nmaxFps:60\n")
+}
+
+/**
+ * The command starting a client the way Loom's launch of `run` would, with `properties` added to its
+ * JVM arguments, behind a wait for a `minecraft-client` slot where `cpu-lock` is installed.
+ */
+fun clientCommand(run: JavaExec, properties: List<String>): List<String> {
+    val jvm = run.allJvmArgs
+    // Loom names an argument file among the JVM arguments and writes it only as its own launch
+    // runs, which this replaces.
+    if (jvm.any { it.startsWith("@") }) {
+        generateSequence<Class<*>>(run.javaClass) { it.superclass }
+            .flatMap { it.declaredMethods.asSequence() }
+            .first { it.name == "writeArgFile" && it.parameterCount == 0 }
+            .apply { isAccessible = true }.invoke(run)
+    }
+    val classpath = if (jvm.any { it.startsWith("@") }) listOf() else listOf("-cp", run.classpath.asPath)
+    val launch = listOf(run.javaLauncher.get().executablePath.asFile.absolutePath) + jvm + classpath
+    val arguments = listOf(run.mainClass.get()) + run.args + run.argumentProviders.flatMap { it.asArguments() }
+    val slots = project.findProperty("clientSlots")?.toString() ?: "4"
+    val lock = File(System.getProperty("user.home"), ".claude/bin/cpu-lock")
+    val waitForSlot = if (lock.canExecute()) {
+        listOf(lock.path, "--pool", "minecraft-client", "--slots", slots, "--")
+    } else {
+        listOf()
+    }
+    return waitForSlot + launch + properties + arguments
+}
+
+/** The line of a failed client's output that says why: a hang, or the first exception after `test` started. */
+fun clientFailure(output: File, test: String): String? {
+    val lines = output.readLines()
+    return lines.firstOrNull { "CLIENT GAME TEST HANG" in it }
+        ?: lines.dropWhile { "Client game test started: $test" !in it }
+            .firstOrNull { Regex("^[\\w.$]+(Exception|Error)\\b").containsMatchIn(it) }
+}
+
 project.tasks.matching { it.name == "runClientGameTest" }.configureEach {
     dependsOn(installClientTestPack, installServedPack)
     val run = this as JavaExec
@@ -297,44 +351,10 @@ project.tasks.matching { it.name == "runClientGameTest" }.configureEach {
     val count = single?.substringAfter('/')?.toInt()
         ?: project.findProperty("clientShards")?.toString()?.toInt() ?: 2
     val only = single?.substringBefore('/')?.toInt()
-    val slots = project.findProperty("clientSlots")?.toString() ?: "4"
-    val lock = File(System.getProperty("user.home"), ".claude/bin/cpu-lock")
     actions.clear()
     doLast {
         val baseDirectory = base.get().asFile
-        // The multiplayer tests start a dedicated server inside the client's own process. C2ME ends
-        // the whole process once a dedicated server has shut down, unless its configuration says
-        // otherwise, which would end the run after the first of them.
-        File(baseDirectory, "config").mkdirs()
-        File(baseDirectory, "config/c2me.toml")
-            .writeText("version = 3\n\n[fixes]\n\tdisableLoggingShutdownHook = false\n")
-        // The integrated server reads its simulation distance from the client's options. Fabric
-        // forces the render distance to 5 and puts both options back to what it saw at startup
-        // whenever a test world opens, so this file is the one place the simulation distance sticks.
-        // 5 is the lowest value the game accepts; a lower one is dropped for the default of 12.
-        // Vsync is off because a compositor that stops sending frame callbacks to a window it thinks
-        // hidden (GNOME on Wayland) holds a vsynced buffer swap forever, which ends the run through
-        // the server watchdog; the frame rate is capped instead so the windows do not take the CPU
-        // from the game threads.
-        File(baseDirectory, "options.txt").writeText("simulationDistance:5\nenableVsync:false\nmaxFps:60\n")
-
-        val jvm = run.allJvmArgs
-        // Loom names an argument file among the JVM arguments and writes it only as its own launch
-        // runs, which this replaces.
-        if (jvm.any { it.startsWith("@") }) {
-            generateSequence<Class<*>>(run.javaClass) { it.superclass }
-                .flatMap { it.declaredMethods.asSequence() }
-                .first { it.name == "writeArgFile" && it.parameterCount == 0 }
-                .apply { isAccessible = true }.invoke(run)
-        }
-        val classpath = if (jvm.any { it.startsWith("@") }) listOf() else listOf("-cp", run.classpath.asPath)
-        val launch = listOf(run.javaLauncher.get().executablePath.asFile.absolutePath) + jvm + classpath
-        val arguments = listOf(run.mainClass.get()) + run.args + run.argumentProviders.flatMap { it.asArguments() }
-        val waitForSlot = if (lock.canExecute()) {
-            listOf(lock.path, "--pool", "minecraft-client", "--slots", slots, "--")
-        } else {
-            listOf()
-        }
+        prepareClientRun(baseDirectory)
 
         class Client(val label: String, val output: File, val process: Process) {
             val started = System.nanoTime()
@@ -348,9 +368,8 @@ project.tasks.matching { it.name == "runClientGameTest" }.configureEach {
                 project.delete(directory)
                 baseDirectory.copyRecursively(directory)
                 val output = File(directory, "output.log")
-                val command = waitForSlot + launch +
-                    listOf("-Dmcaddon.served=${File(directory, "addons-served")}",
-                        "-Dmcaddon.clientTests=${share.joinToString(",")}") + arguments
+                val command = clientCommand(run, listOf("-Dmcaddon.served=${File(directory, "addons-served")}",
+                    "-Dmcaddon.clientTests=${share.joinToString(",")}"))
                 logger.lifecycle("Client game test shard $label: ${share.size} classes, output in $output")
                 Client(label, output, ProcessBuilder(command).directory(directory)
                     .redirectErrorStream(true).redirectOutput(output).start())
@@ -363,14 +382,10 @@ project.tasks.matching { it.name == "runClientGameTest" }.configureEach {
                     logger.lifecycle("Client game test shard ${client.label} passed in ${seconds}s")
                     return@mapNotNull null
                 }
-                val lines = client.output.readLines()
-                val test = lines.lastOrNull { "Client game test started: " in it }
+                val test = client.output.readLines().lastOrNull { "Client game test started: " in it }
                     ?.substringAfter("Client game test started: ") ?: "no test had started"
-                val cause = lines.firstOrNull { "CLIENT GAME TEST HANG" in it }
-                    ?: lines.dropWhile { "Client game test started: $test" !in it }
-                        .firstOrNull { Regex("^[\\w.$]+(Exception|Error)\\b").containsMatchIn(it) }
                 logger.error("Client game test shard ${client.label} failed with exit code $exit after " +
-                    "${seconds}s during $test: ${cause ?: "see ${client.output}"}")
+                    "${seconds}s during $test: ${clientFailure(client.output, test) ?: "see ${client.output}"}")
                 "${client.label} ($test)"
             }
             if (failures.isNotEmpty()) {
@@ -379,6 +394,61 @@ project.tasks.matching { it.name == "runClientGameTest" }.configureEach {
         } finally {
             // A build that is stopped ends its clients too, rather than leaving them holding windows and slots.
             clients.map { it.process }.filter { it.isAlive }.forEach { process ->
+                process.descendants().forEach { it.destroy() }
+                process.destroy()
+            }
+        }
+    }
+}
+
+/**
+ * The Vibrant Visuals capture, which `tools/capture/capture.py` prepares and starts: one client in
+ * `run/capture` running `CaptureClientGameTest` alone. `-PcaptureWork=<dir>` names what the script
+ * prepared there: `addons/` takes the place of the test pack and `mod/` is loaded as a mod of its own,
+ * which names the capture class as its client game test, so the client game test suite never runs it.
+ * `-PcaptureOut`, `-PcaptureScenes`, `-PcaptureOnly` and `-PcaptureSeed` reach the class as
+ * `mcaddon.capture.*` properties.
+ */
+project.afterEvaluate {
+    val run = project.tasks.findByName("runClientGameTest") as JavaExec? ?: return@afterEvaluate
+    project.tasks.register("runCapture") {
+        group = "verification"
+        description = "Photograph the Vibrant Visuals scenes tools/capture/capture.py prepared."
+        dependsOn(run.taskDependencies)
+        val base = project.layout.buildDirectory.dir("run/clientGameTest")
+        val directory = project.layout.buildDirectory.dir("run/capture")
+        val work = project.findProperty("captureWork")?.toString()?.let { File(it) }
+        doLast {
+            if (work == null) {
+                throw GradleException("runCapture is started by tools/capture/capture.py, which passes -PcaptureWork.")
+            }
+            val baseDirectory = base.get().asFile
+            prepareClientRun(baseDirectory)
+            val target = directory.get().asFile
+            project.delete(target)
+            baseDirectory.copyRecursively(target)
+            val addons = File(target, "addons")
+            project.delete(addons)
+            File(work, "addons").copyRecursively(addons)
+            val properties = mapOf("out" to "captureOut", "scenes" to "captureScenes", "only" to "captureOnly",
+                "seed" to "captureSeed")
+                .mapNotNull { (name, property) ->
+                    project.findProperty(property)?.let { "-Dmcaddon.capture.$name=$it" }
+                }
+            val output = File(target, "output.log")
+            val command = clientCommand(run, properties + listOf(
+                "-Dfabric.addMods=${File(work, "mod").absolutePath}",
+                "-Dmcaddon.clientTests=CaptureClientGameTest"))
+            logger.lifecycle("Capture client: output in $output")
+            val process = ProcessBuilder(command).directory(target)
+                .redirectErrorStream(true).redirectOutput(output).start()
+            try {
+                val exit = process.waitFor()
+                if (exit != 0) {
+                    throw GradleException("The capture client failed with exit code $exit: " +
+                        (clientFailure(output, "CaptureClientGameTest") ?: "see $output"))
+                }
+            } finally {
                 process.descendants().forEach { it.destroy() }
                 process.destroy()
             }
