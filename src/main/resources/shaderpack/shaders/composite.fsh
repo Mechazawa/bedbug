@@ -99,7 +99,7 @@ vec3 throughWater(vec3 behind, vec3 offset, vec3 direction, float distance, Wate
         : waterTransmitted(water.extinction, travelled);
     return behind * dimmed + waterInScatter(waterLight, place, offset,
         direction, travelled, water.albedo, water.volumeExtinction, waterPhaseG(), towardLight,
-        SURFACE_DIRECT * directionalLight(), waterJitter(gl_FragCoord.xy), waterAmbientStrength());
+        SURFACE_DIRECT * directionalLight(), waterJitter(gl_FragCoord.xy), waterAmbient());
 }
 
 // The light the water around the camera scatters toward the eye along `direction` once it fills the
@@ -110,7 +110,7 @@ vec3 waterGlow(vec3 direction) {
     float sunlit = waterSkyGate(waterLight, place)
         * (partOn(PART_SUN_SHADOWS) ? airVisibility(vec3(0.0)) : waterSunTrace(waterLight, place, towardLight));
     return waterAlbedo() * (SURFACE_DIRECT * directionalLight() * henyeyGreenstein(waterPhaseG(),
-        dot(direction, towardLight)) * sunlit + WATER_SKY_COLOUR * waterAmbientStrength());
+        dot(direction, towardLight)) * sunlit + waterAmbient());
 }
 
 // Bedrock's indirect specular of a surface: the sky probe by skyReflectionWeight, or the light a
@@ -120,7 +120,7 @@ vec3 indirectSpecular(vec3 view, vec3 normal, vec3 reflectance, float roughness,
     vec3 block, float metalness) {
     vec3 toEye = -normalize(view);
     vec3 reflected = mat3(gbufferModelViewInverse) * reflect(-toEye, normal);
-    SurfaceAmbient ambient = SurfaceAmbient(skyIntensity(), ambientFloor(), cameraSky());
+    SurfaceAmbient ambient = SurfaceAmbient(skyIntensity(), ambientFloor(), cameraSky(), skyAmbientColour());
     vec3 environment = surface_environment(storedSky(colortex7, reflected, roughness, skyColor, fogColor, far)
         * skyReflectionWeight(skyLevel), ambient, block, metalness);
     if (reflections() == REFLECTIONS_SCREEN_SPACE) {
@@ -194,22 +194,11 @@ void main() {
         // Caustics multiply the directional light of a lit surface seen through a water surface from
         // above, or seen through no water surface from below one.
         vec3 direct = texture(colortex6, texcoord).rgb;
-        vec3 worldNormal = mat3(gbufferModelViewInverse) * fromOctahedral(texture(colortex2, texcoord).xy);
         if (behindDepth < 1.0 && surface != underwater && any(greaterThan(direct, vec3(0.0)))) {
-            float multiplier = causticsMultiplier(cameraPosition + behindPlayer, worldNormal, frameTimeCounter,
-                caustics());
+            vec3 normal = fromOctahedral(texture(colortex2, texcoord).xy);
+            float multiplier = causticsMultiplier(cameraPosition + behindPlayer,
+                mat3(gbufferModelViewInverse) * normal, frameTimeCounter, caustics());
             colour.rgb = encodeGamma(decodeGamma(colour.rgb) + direct * (multiplier - 1.0));
-            direct *= multiplier;
-        }
-        // The light from the sky around reaches a lit surface under water through the water above
-        // it, dimmed per channel on the way down; the sun's light keeps its colour, as Bedrock's
-        // caustic lines keep their red on a floor under water.
-        float waterAbove = waterDepthAt(waterLight, cameraPosition + behindPlayer + worldNormal * 0.5);
-        WaterHere above;
-        if (behindDepth < 1.0 && surfaceAlbedo.a > 0.5 && waterAbove > 0.0
-            && waterAt(cameraPosition + behindPlayer, above)) {
-            vec3 lit = decodeGamma(colour.rgb);
-            colour.rgb = encodeGamma(direct + max(lit - direct, 0.0) * waterTransmitted(above.extinction, waterAbove));
         }
 
         vec3 seen = decodeSrgb(colour.rgb);

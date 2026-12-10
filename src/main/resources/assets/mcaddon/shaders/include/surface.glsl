@@ -15,22 +15,23 @@ const float SURFACE_PI = 3.14159265;
 const float SURFACE_PER_LUX = SURFACE_DIRECT * SURFACE_PI / SURFACE_SUN_LUX;
 const vec3 SURFACE_LUMA = vec3(0.2126, 0.7152, 0.0722);
 
-// The whole-world lighting's sky intensity and ambient floor (colour as bytes over 255, then lux), and
-// the camera's sky light from 0 to 1 as Bedrock eases it.
+// The whole-world lighting's sky intensity and ambient floor (colour as bytes over 255, then lux), the
+// camera's sky light from 0 to 1 as Bedrock eases it, and Bedrock's Sky.rgb of the moment, which the
+// camera in water changes (SurfaceLight.Ambient).
 struct SurfaceAmbient {
     float skyIntensity;
     vec4 floorLight;
     float cameraSky;
+    vec3 skyColour;
 };
 
 // Bedrock's diffuse ambient light, SurfaceLight.Ambient.diffuse: in lux
 // max(block 5.625 + Sky.rgb 0.25 intensity (sun lux + floor lux) mix(s^5, s^3, camera), floor), the sun's
 // lux being SURFACE_SUN_LUX times the luminance of Java's light map at full sky light.
 vec3 surface_ambient(SurfaceAmbient ambient, vec3 fullSky, float skyLevel, vec3 block) {
-    const vec3 SKY = vec3(0.473333, 0.655911, 1.0);
     float strength = 0.25 * ambient.skyIntensity * (SURFACE_SUN_LUX * dot(fullSky, SURFACE_LUMA) + ambient.floorLight.a);
     float reach = mix(pow(skyLevel, 5.0), pow(skyLevel, 3.0), ambient.cameraSky);
-    return max(block * 5.625 + SKY * strength * reach, ambient.floorLight.rgb * ambient.floorLight.a) * SURFACE_PER_LUX;
+    return max(block * 5.625 + ambient.skyColour * strength * reach, ambient.floorLight.rgb * ambient.floorLight.a) * SURFACE_PER_LUX;
 }
 
 vec3 surface_schlick(vec3 at, vec3 grazing, float cosine) {

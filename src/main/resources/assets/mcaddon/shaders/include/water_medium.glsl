@@ -15,10 +15,12 @@ layout(std140) uniform WaterMedium {
     vec4 Albedo;
     // 1 where the depth buffer runs from nothing to one, and the water's asymmetry.
     vec4 Depth;
-    // The way to the sun or the moon in world axes, and the strength of the sky's light from all around.
+    // The way to the sun or the moon in world axes.
     vec4 Toward;
     // Its radiance.
     vec4 Sun;
+    // The sky's light from all around, per channel.
+    vec4 Ambient;
     // The camera's place, modulo WaterLight's side.
     vec4 Camera;
 };
@@ -38,7 +40,7 @@ void main() {
     vec4 near = viewAt(InverseProjection, Depth.x > 0.5, texCoord, 0.5);
     vec3 direction = normalize((InverseViewRotation * vec4(near.xyz / near.w, 0.0)).xyz);
     vec3 scattered = waterInScatter(LightSampler, Camera.xyz, vec3(0.0), direction, distance, Albedo.rgb, Albedo.w,
-        Depth.y, Toward.xyz, Sun.rgb, waterJitter(gl_FragCoord.xy), Toward.w);
+        Depth.y, Toward.xyz, Sun.rgb, waterJitter(gl_FragCoord.xy), Ambient.rgb);
     vec3 seen = decodeSrgb(frame.rgb) * waterTransmittedWithin(Albedo.w, distance) + scattered;
     fragColor = vec4(clamp(encodeSrgb(seen), 0.0, 1.0), frame.a);
 }

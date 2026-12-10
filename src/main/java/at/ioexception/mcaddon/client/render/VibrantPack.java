@@ -188,6 +188,7 @@ public final class VibrantPack {
         SurfaceLight.Ambient ambient = CameraSkyLight.ambient();
         slots.put(47, new float[] {ambient.skyIntensity(), ambient.cameraSky(), ambient.floorColour().x,
             ambient.floorColour().y, ambient.floorColour().z, ambient.floorLux()});
+        slots.put(66, new float[] {ambient.skyColour().x, ambient.skyColour().y, ambient.skyColour().z});
         if (client.level == null) return slots;
 
         //? if >=26.2 {

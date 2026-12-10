@@ -33,8 +33,7 @@ import java.util.Arrays;
  * world position modulo that side, so the image never moves with the camera. Each layer of one
  * height is a tile of the image, {@link #TILES} tiles across. A texel's red is the sky light of the
  * block (`UnderwaterLight.sky`, raised to the light above its run of water) and its green the block
- * light, each times 17; its blue is 255 where the block stops the sun's light, and in a block of water
- * eight times the blocks of water from it up to the top of its run, at most 15; its alpha is 255 where
+ * light, each times 17; its blue is 255 where the block stops the sun's light, and its alpha 255 where
  * the block is known. A section is read again when it comes into reach and when the client marks it
  * for meshing again, which it does when a block or the light in it changes.
  */
@@ -44,7 +43,6 @@ public final class WaterLight {
     static final int TILES = 9;
     private static final int SECTIONS = SIDE / 16;
     private static final long NONE = Long.MAX_VALUE;
-    private static final int MOST_WATER_ABOVE = 15;
     private static final LongSet CHANGED = new LongOpenHashSet();
     /** The section each place of the image holds, by its packed position. */
     private static final long[] HELD = new long[SECTIONS * SECTIONS * SECTIONS];
@@ -111,16 +109,6 @@ public final class WaterLight {
         //?}
     }
 
-    /** The blocks of water from `pos` up, at most {@link #MOST_WATER_ABOVE}. */
-    private static int waterAbove(BlockPos.MutableBlockPos pos) {
-        int run = 0;
-        while (run < MOST_WATER_ABOVE && level.getFluidState(pos).is(FluidTags.WATER)) {
-            run++;
-            pos.move(0, 1, 0);
-        }
-        return run;
-    }
-
     private static int place(int sectionX, int sectionY, int sectionZ) {
         return Math.floorMod(sectionX, SECTIONS) + SECTIONS * (Math.floorMod(sectionY, SECTIONS)
             + SECTIONS * Math.floorMod(sectionZ, SECTIONS));
@@ -141,7 +129,6 @@ public final class WaterLight {
                 int worldZ = sectionZ * 16 + z;
                 int top = sectionY * 16 + 15;
                 int above = section == null ? 0 : UnderwaterLight.sky(level, pos.set(worldX, top + 1, worldZ));
-                int run = section == null ? 0 : waterAbove(pos.set(worldX, top + 1, worldZ));
                 for (int y = 15; y >= 0; y--) {
                     int worldY = sectionY * 16 + y;
                     int texel = 0;
@@ -155,9 +142,8 @@ public final class WaterLight {
                         boolean water = state.getFluidState().is(FluidTags.WATER);
                         int lifted = water ? Math.max(sky, above) : sky;
                         if (!water) above = sky;
-                        run = water ? Math.min(run + 1, MOST_WATER_ABOVE) : 0;
                         boolean blocks = state.getLightDampening() >= 15;
-                        texel = 0xFF000000 | (blocks ? 0xFF : run * 8) << 16
+                        texel = 0xFF000000 | (blocks ? 0xFF0000 : 0)
                             | block * 17 << 8 | lifted * 17;
                     }
                     int layer = Math.floorMod(worldY, SIDE);

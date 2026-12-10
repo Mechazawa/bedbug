@@ -89,7 +89,7 @@ void main() {
     // light is Java's less the light Java's map holds where neither light reaches.
     // The level as the face's corners blend it, as Bedrock's G-buffer keeps the interpolated level.
     float skyLevel = clamp((surface.w * 16.0 - 0.5) / 15.0, 0.0, 1.0);
-    SurfaceAmbient ambient = SurfaceAmbient(skyIntensity(), ambientFloor(), cameraSky());
+    SurfaceAmbient ambient = SurfaceAmbient(skyIntensity(), ambientFloor(), cameraSky(), skyAmbientColour());
     vec3 ambientLight = surface_ambient(ambient, fullSky, skyLevel, max(block - noLight, 0.0));
     float shade = pow(javaShade(mat3(gbufferModelViewInverse) * face), 2.2);
     vec3 lit = direct + linearAlbedo * (1.0 - mer.r) * ambientLight * shade

@@ -97,9 +97,9 @@ class SurfaceLightTest {
     @Test
     void theSkysAmbientShareFallsFromTheThirdToTheFifthPowerOfTheLevelAsTheCameraGoesUnderground() {
         assertColour(0.0815058f, 0.1102184f, 0.1643305f, edgeOn(new SurfaceLight.Ambient(1, new Vector3f(1),
-            0.02f, 15 / 16f)));
+            0.02f, 15 / 16f, SurfaceLight.Ambient.SKY)));
         assertColour(0.0558050f, 0.0746040f, 0.1100329f, edgeOn(new SurfaceLight.Ambient(1, new Vector3f(1),
-            0.02f, 0)));
+            0.02f, 0, SurfaceLight.Ambient.SKY)));
     }
 
     /**
@@ -109,7 +109,7 @@ class SurfaceLightTest {
      */
     @Test
     void theSkyIntensityAndTheAmbientLuxSetTheSkysShare() {
-        Vector3f found = new SurfaceLight.Ambient(0.6f, new Vector3f(1), 0.037f, 1)
+        Vector3f found = new SurfaceLight.Ambient(0.6f, new Vector3f(1), 0.037f, 1, SurfaceLight.Ambient.SKY)
             .diffuse(new Vector3f(0.5f), 1, new Vector3f());
         assertColour(0.0892872f, 0.1237278f, 0.1886350f, found);
     }
@@ -135,7 +135,8 @@ class SurfaceLightTest {
      */
     @Test
     void theFloorIsTheAmbientColourAsWrittenTimesItsLux() {
-        Vector3f found = new SurfaceLight.Ambient(1, new Vector3f(128, 64, 32).div(255), 0.037f, 1)
+        Vector3f found = new SurfaceLight.Ambient(1, new Vector3f(128, 64, 32).div(255), 0.037f, 1,
+            SurfaceLight.Ambient.SKY)
             .diffuse(new Vector3f(1), 0, new Vector3f());
         assertColour(0.000466779f, 0.000233390f, 0.000116695f, found);
     }

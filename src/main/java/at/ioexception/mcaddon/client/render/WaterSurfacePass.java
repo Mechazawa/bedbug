@@ -122,7 +122,9 @@ public final class WaterSurfacePass {
             buffer.position(16 * Float.BYTES);
             buffer.putFloat(water.light().g()).putFloat(water.reach()).putFloat(WaterBiomes.cellsAcross())
                 .putFloat(0);
-            buffer.putFloat(Platform.depthZeroToOne() ? 1 : 0).putFloat(0).putFloat(0).putFloat(0);
+            float[] ambient = water.light().ambient();
+            buffer.putFloat(Platform.depthZeroToOne() ? 1 : 0).putFloat(ambient[0]).putFloat(ambient[1])
+                .putFloat(ambient[2]);
             new Matrix4f(camera.viewRotationMatrix).invert().get(buffer.position(), buffer);
             buffer.position(buffer.position() + 16 * Float.BYTES);
             buffer.putFloat((float) (camera.pos.x - block.getX())).putFloat((float) camera.pos.y)
@@ -136,7 +138,7 @@ public final class WaterSurfacePass {
             buffer.putFloat(fog.environmentalStart).putFloat(fog.environmentalEnd).putFloat(fog.renderDistanceStart)
                 .putFloat(fog.renderDistanceEnd);
             float[] radiance = water.light().radiance();
-            buffer.putFloat(radiance[0]).putFloat(radiance[1]).putFloat(radiance[2]).putFloat(water.light().ambient());
+            buffer.putFloat(radiance[0]).putFloat(radiance[1]).putFloat(radiance[2]).putFloat(0);
             buffer.putFloat(WaterLight.place(camera.pos.x)).putFloat(WaterLight.place(camera.pos.y))
                 .putFloat(WaterLight.place(camera.pos.z)).putFloat(0);
             encoder.writeToBuffer(uniforms.slice(), buffer.flip());

@@ -16,6 +16,8 @@ layout(std140) uniform WaterSurface {
     mat4 InverseProjection;
     // The water's asymmetry, the reach, and the biome map's width in cells.
     vec4 Water;
+    // 1 where the depth buffer runs from nothing to one, and the sky's light from all around the
+    // water scatters, per channel.
     vec4 Depth;
     mat4 InverseView;
     // The camera's place within its block on x and z, its height, and the width of the tops texture.
@@ -32,8 +34,8 @@ layout(std140) uniform WaterSurface {
     vec4 FogColor;
     // Java's environmental fog start and end and its render distance fog start and end.
     vec4 FogDistances;
-    // The radiance of the sun or the moon the water scatters and the strength of the sky's light from
-    // all around, and the camera's place modulo WaterLight's side.
+    // The radiance of the sun or the moon the water scatters, and the camera's place modulo
+    // WaterLight's side.
     vec4 Scattered;
     vec4 LightPlace;
 };
@@ -111,7 +113,7 @@ void main() {
     vec3 place = LightPlace.xyz + offset;
     vec3 seen = decodeSrgb(frame.rgb) * waterTransmitted(water.extinction, distance)
         + waterInScatter(LightSampler, place, offset, normalize(offset), distance, water.albedo,
-            water.volumeExtinction, Water.x, Light.xyz, Scattered.rgb, waterJitter(gl_FragCoord.xy), Scattered.w);
+            water.volumeExtinction, Water.x, Light.xyz, Scattered.rgb, waterJitter(gl_FragCoord.xy), Depth.yzw);
     if (Sun.w > 0.5) {
         vec3 toEye = -normalize(offset);
         seen = seen * waterTransmittance(max(toEye.y, 0.0), false)

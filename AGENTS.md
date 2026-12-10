@@ -6097,16 +6097,6 @@ Decided where Mojang publishes nothing:
   (`waterTransmittedWithin`, `WaterFrame.seenFromWithin`) and takes its colour from the light the
   volume scatters. Through a water surface from the air the per-channel extinction stays
   (`waterTransmitted`, `WaterFrame.seenThroughSurface`).
-- **The sky's light reaches a surface under water through the water above it** (Bedbug Vibrant's
-  `composite`). Decided here from scene 06n: Bedrock's floor between the caustic lines is teal,
-  (60, 129, 147) where Java's sand lit by the sky's grey-blue ambient light came out lavender
-  (94, 109, 138), while the lines keep their cream. So a lit surface's light other than the sun's
-  (the ambient, emission and reflections) is dimmed per channel by `exp(-a d)`, `d` the depth of
-  water above the point (`waterDepthAt`, from the blue channel `WaterLight` writes), and the sun's
-  light, caustics included, keeps its colour. Mojang publishes nothing on it and the Bedrock client
-  has not been read for it, so this is a model fitted to that one picture: it gives the teal hue,
-  and the floor between the lines comes out about a quarter darker than Bedrock's. The pass without Iris draws Java's terrain light
-  and does not do this.
 - **The water is lit where the light is** (`water_light.glsl`, `WaterFrame.Light`), as Bedrock's
   `PopulateVolume` lights each cell of its volume and `VolumeScattering` walks a ray through the
   cells (sections 2 and 4 of `engine-lighting/volumetrics/volumetrics.md` in `scratchpad/vv-research/`
@@ -6117,22 +6107,24 @@ Decided where Mojang publishes nothing:
   (`SurfaceLight.lightDirection`), at `SurfaceLight.DIRECT` of pi times Java's sky light colour and
   factor, the radiance a sun of Bedrock's lux stands for here (`WaterMedia.light`), with the
   Henyey-Greenstein phase of the fog's water `henyey_greenstein_g`, clamped to 0.99 either way as the
-  client clamps it (even where no fog states one; Mojang's own fogs state none). The ambient light is
+  client clamps it, and 0.6 where no fog states one, as Mojang's own fogs do not (read from the
+  Bedrock client 1.26.65.1, FINDINGS-RE section 21.9: the engine's water lane of `HenyeyGreensteinG`;
+  a fog's water medium sets it whether or not it states a density, `PlayerFog.asymmetry`). The
+  ambient light is
   Bedrock's, read from the Bedrock client 1.26.65.1 (FINDINGS-RE section 18.1): `Sky.rgb Sky.w s /
   (4 pi)` lux, the engine's blue sky ambient colour (0.473, 0.656, 1) at the strength the deferred
   pass takes, `s` the camera's own sky light over 16, linearly, and no block light, which Bedrock on PC
-  gives its volume none of (`SurfaceLight.Ambient.volume`, a strength in `WaterFrame.Light.ambient`,
-  slot 62 of the pack's state). In the open at noon that is (0.022, 0.031, 0.047) here, against the
+  gives its volume none of (`SurfaceLight.Ambient.volume` times the colour, `WaterFrame.Light.ambient`,
+  slots 62 to 64 of the pack's state). The colour is that of the moment, which the camera in water
+  changes (below). In the open at noon that is (0.022, 0.031, 0.047) here, against the
   0.2 of the sun's phase, so lit water scatters mostly the sun's light. It once took Java's light map
   at each place, a grey light three times as strong, which turned open water a deep saturated blue
   against Bedrock's paired pictures.
   `client/render/WaterLight` holds Java's light in every block of five sections a side around the
   camera, an image `mcaddon:dynamic/water_light` addressed by world position modulo 80 with each
   layer of one height a tile: the sky light raised as `UnderwaterLight.sky` raises it, the block
-  light, whether the block stops light (`getLightDampening` 15) and, in a block of water, how many
-  blocks of water lie from it up to the top of its run (at most 15). It says where the sun reaches
-  and how deep a surface lies under water. A section is read again when it comes into reach and
-  when the client marks it for meshing again (`ClientLevelWaterMixin`, on
+  light, and whether the block stops light (`getLightDampening` 15). It says where the sun reaches. A section is read again when it
+  comes into reach and when the client marks it for meshing again (`ClientLevelWaterMixin`, on
   `setSectionDirtyWithNeighbors` and `setSectionRangeDirty`), which it does when a block or the light
   in it changes.
   Decided here, since Java has no shadow map: **the sun reaches a place found by walking the blocks
@@ -6508,7 +6500,15 @@ Decided where Mojang publishes nothing, and where Java has no counterpart:
 - **The diffuse ambient is `ActorForwardPBR`'s, read from the Bedrock client 1.26.65.1**
   (`surface_ambient`, `SurfaceLight.Ambient.diffuse`), in lux:
   `albedo (1 - m) max(B 5.625 + Sky.rgb Sky.w mix(s^5, s^3, c), floor)`. `Sky.rgb` is the engine
-  constant (0.473333, 0.655911, 1.0), used as it stands. `Sky.w` is 0.25 times the whole-world
+  constant (0.473333, 0.655911, 1.0), used as it stands, except while the camera is in water.
+  **Under water Bedrock puts one other colour in `Sky.rgb`'s place for the whole frame**, which every
+  surface's ambient and the water's volume take (read from the Bedrock client 1.26.65.1, FINDINGS-RE
+  sections 21.8 and 21.9). It tints the floor of a pool teal: the light between the caustic lines,
+  which has no sun, is this colour. It was (0.0831, 0.4939, 0.8606) with the camera at scene 06n's
+  spot, and the same hue at 0.49 of that elsewhere in the pool; the rule behind it is not known, so
+  that one reading, `SurfaceLight.Ambient.UNDER_WATER`, stands for every place under water
+  (`CameraSkyLight.ambient`, while the Water part is on; slots 66 to 68, `skyAmbientColour()`, and
+  the fourth column of `SurfaceShading`'s matrix). `Sky.w` is 0.25 times the whole-world
   lighting's `sky.intensity` times the directional light's lux plus the ambient lux. `s` is the
   texel's sky light from 0 to 1. `c` is the camera's sky light over 16 as Bedrock eases it,
   `client/render/CameraSkyLight`, moved toward the level at the camera by `1 - exp(-t)` over `t`
@@ -6872,14 +6872,12 @@ water (`waterAt`, through `WaterBiomes`'s map and table, the pack's custom textu
   `textures/misc/caustics.png`), made by `tools/caustics/build.py` the physical way: a wave height
   field that tiles a two block square and loops over the 64 frames bends sunlight coming straight
   down, and the light is counted where each ray lands on a floor below it, which gathers it into
-  branching lines over dim gaps. The light is gathered at four times the texture's size, blurred by
-  a quarter of a texel and averaged down, so a line stays one texel wide and unbroken, and the
-  counts are mapped through a curve that
+  branching lines over dim gaps. The counts are blurred a little and mapped through a curve that
   saturates, fitted to the spread of Bedrock's own texture (read from the 1.26.23.1 renderer's
   `caustics.png`, FINDINGS-RE section 19.4: mean 0.0706, median 0.031, 8.8 % of texels over 0.2,
   2.4 % over 0.4); the script prints the spread it reached. Sixteen waves with headings spread
-  evenly round the half circle, so no direction runs in streaks, put three and a half to six crests
-  across a tile, which lays cells of 7 to 9 texels, as counted in Bedrock's picture of scene 06n.
+  evenly round the half circle, so no direction runs in streaks, put four to eight crests across a
+  tile, which lays cells of about half a block, as in Bedrock's picture of scene 06n.
   Decided from those pictures: a strip is read at the texel a point lies in (`texelFetch`), so at
   Bedrock's scale of 0.5 a 32 texel frame lays 16 texels a block and the lines step across the floor
   a texel at a time, as Bedrock's do. Mojang publishes nothing on the sampler. A point of the floor

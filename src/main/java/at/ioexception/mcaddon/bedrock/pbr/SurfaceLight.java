@@ -84,19 +84,30 @@ public final class SurfaceLight {
      * times the directional light's lux plus the ambient lux. The directional light here follows
      * Java's light map, so its lux is {@link #SUN_LUX} times the luminance of the light map at full sky
      * light. `f(s)` is `mix(s^5, s^3, c)` at the sky level `s`, `c` being the camera's sky light as
-     * Bedrock eases it. The floor is the ambient colour, its bytes over 255, times its lux.
+     * Bedrock eases it. The floor is the ambient colour, its bytes over 255, times its lux. While the
+     * camera is in water Bedrock puts another colour in `Sky.rgb`'s place for the whole frame, which
+     * every surface and the water's volume take (FINDINGS-RE section 21.9).
      *
      * @param skyIntensity the whole-world lighting's `sky.intensity`
      * @param floorColour the whole-world lighting's ambient colour, bytes over 255
      * @param floorLux    the whole-world lighting's ambient illuminance
      * @param cameraSky   the camera's sky light from 0 to 1, as Bedrock eases it
+     * @param skyColour   `Sky.rgb`: {@link #SKY}, or {@link #UNDER_WATER} while the camera is in water
      */
-    public record Ambient(float skyIntensity, Vector3f floorColour, float floorLux, float cameraSky) {
-        /** Mojang's own lighting, with the camera under the open sky. */
-        public static final Ambient VANILLA = new Ambient(1, new Vector3f(1), 0.02f, 15 / 16f);
-
+    public record Ambient(float skyIntensity, Vector3f floorColour, float floorLux, float cameraSky,
+        Vector3f skyColour) {
         /** Bedrock's `Sky.rgb`, an engine constant used as it stands. */
         public static final Vector3f SKY = new Vector3f(0.473333f, 0.655911f, 1.0f);
+        /**
+         * `Sky.rgb` while the camera is in water, read from the Bedrock client 1.26.65.1 at one spot:
+         * scene 06n of the pair rig, camera at 0.5 123.5 7.5 under four blocks of default water.
+         * Elsewhere in that pool it was the same hue at 0.49 of the brightness, and the rule behind it
+         * is not known, so this one reading stands for every place under water.
+         */
+        public static final Vector3f UNDER_WATER = new Vector3f(0.083125f, 0.49386f, 0.860588f);
+
+        /** Mojang's own lighting, with the camera under the open sky. */
+        public static final Ambient VANILLA = new Ambient(1, new Vector3f(1), 0.02f, 15 / 16f, SKY);
         private static final float SKY_SHARE = 0.25f;
         private static final float BLOCK = 5.625f;
         /** Bedrock's `BlockLightIndirectSpecularIntensity`. */
@@ -106,13 +117,13 @@ public final class SurfaceLight {
         public Vector3f diffuse(Vector3f fullSky, float skyLevel, Vector3f block) {
             float strength = skyStrength(fullSky);
             float reach = (float) (Math.pow(skyLevel, 5) + (Math.pow(skyLevel, 3) - Math.pow(skyLevel, 5)) * cameraSky);
-            return new Vector3f(SKY).mul(strength * reach).add(new Vector3f(block).mul(BLOCK)).max(floor())
+            return new Vector3f(skyColour).mul(strength * reach).add(new Vector3f(block).mul(BLOCK)).max(floor())
                 .mul(PER_LUX);
         }
 
         /**
          * The strength of the light a volume of water takes from all around, per unit of solid angle,
-         * in {@link #SKY}'s colour, at the camera's sky light `skyLevel` from 0 to 1. Bedrock's
+         * in {@link #skyColour}, at the camera's sky light `skyLevel` from 0 to 1. Bedrock's
          * `PopulateVolume` takes `Sky.rgb Sky.w s / (4 pi)`, `s` the camera's own sky level over 16
          * taken linearly, with no block light on PC (read from the Bedrock client 1.26.65.1).
          */
@@ -129,7 +140,7 @@ public final class SurfaceLight {
          * Bedrock's noon sun alone is one: a lux is `pi / SUN_LUX` of it.
          */
         public Vector3f scattered(Vector3f fullSky, float cameraSkyLevel) {
-            return new Vector3f(SKY).mul(skyStrength(fullSky) * cameraSkyLevel / (4 * SUN_LUX));
+            return new Vector3f(skyColour).mul(skyStrength(fullSky) * cameraSkyLevel / (4 * SUN_LUX));
         }
 
         private float skyStrength(Vector3f fullSky) {

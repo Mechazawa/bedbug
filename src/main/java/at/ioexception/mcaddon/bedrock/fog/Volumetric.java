@@ -256,6 +256,11 @@ public record Volumetric(Map<String, Density> density, Map<String, Coefficients>
         return new Volume(stated, light, henyeyGreensteinG.getOrDefault(medium, 0f));
     }
 
+    /** The `henyey_greenstein_g` stated for a medium, or null where none is, density or not. */
+    public Float statedAsymmetry(String medium) {
+        return henyeyGreensteinG.get(medium);
+    }
+
     /** Every medium any of the three parts names. */
     public Set<String> media() {
         Set<String> named = new LinkedHashSet<>(density.keySet());

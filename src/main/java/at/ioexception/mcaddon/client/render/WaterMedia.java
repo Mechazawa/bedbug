@@ -4,7 +4,6 @@ import at.ioexception.mcaddon.bedrock.ClientBiomeDefinition;
 import at.ioexception.mcaddon.bedrock.water.WaterFrame;
 import at.ioexception.mcaddon.bedrock.water.WaterOptics;
 import at.ioexception.mcaddon.bedrock.water.WaterSettings;
-import at.ioexception.mcaddon.bedrock.fog.Volumetric;
 import at.ioexception.mcaddon.bedrock.pbr.SurfaceLight;
 import at.ioexception.mcaddon.convert.ConvertedPack;
 import at.ioexception.mcaddon.platform.Platform;
@@ -43,6 +42,8 @@ import java.util.Map;
 public final class WaterMedia {
     /** Bedrock's naming of the water every one of its own biomes holds. */
     static final String VANILLA = "minecraft:default_water";
+    /** Bedrock's water asymmetry where no fog states one (read from the Bedrock client 1.26.65.1). */
+    private static final float WATER_G = 0.6f;
 
     /** The water around the camera as the Bedbug Vibrant shader pack draws it. */
     public record Seen(WaterFrame frame, WaterSettings.Waves waves) {
@@ -194,9 +195,9 @@ public final class WaterMedia {
      * The light the water is lit by, as Bedrock's `PopulateVolume` lights its volume (FINDINGS-RE
      * section 18.1): the sun or the moon at {@link SurfaceLight#DIRECT} of pi times Java's sky light
      * colour, the radiance a lux of Bedrock's light stands for here, and the sky's light from all
-     * around at the camera's own sky level, raised under water as `UnderwaterLight` raises it. The
-     * asymmetry is that of the water medium of the fog in force at the camera, which scatters evenly
-     * where no fog states one.
+     * around at the camera's own sky level, raised under water as `UnderwaterLight` raises it, in the
+     * sky's colour of the moment (`CameraSkyLight.ambient`). The asymmetry is that of the water medium
+     * of the fog in force at the camera, else Bedrock's 0.6 (read from the Bedrock client 1.26.65.1).
      */
     public static WaterFrame.Light light(ClientLevel level, Camera camera, float partialTick) {
         Vector3f toward = SurfaceLight.lightDirection(camera.attributeProbe().getValue(EnvironmentAttributes.SUN_ANGLE,
@@ -204,11 +205,13 @@ public final class WaterMedia {
         Vector3f sky = level.dimensionType().hasSkyLight()
             ? CameraSkyLight.directional(camera, partialTick) : new Vector3f();
         Vector3f radiance = new Vector3f(sky).mul(SurfaceLight.DIRECT);
-        float ambient = CameraSkyLight.ambient().volume(sky.div((float) Math.PI),
+        SurfaceLight.Ambient around = CameraSkyLight.ambient();
+        float ambient = around.volume(sky.div((float) Math.PI),
             UnderwaterLight.sky(level, camera.blockPosition()) / 16f);
-        Volumetric.Volume volume = PlayerFog.volumetric(level.getBiome(camera.blockPosition()), "water");
-        return new WaterFrame.Light(volume == null ? 0 : volume.henyeyGreensteinG(),
-            new float[] {toward.x, toward.y, toward.z}, new float[] {radiance.x, radiance.y, radiance.z}, ambient);
+        Vector3f colour = around.skyColour();
+        return new WaterFrame.Light(PlayerFog.asymmetry(level.getBiome(camera.blockPosition()), "water", WATER_G),
+            new float[] {toward.x, toward.y, toward.z}, new float[] {radiance.x, radiance.y, radiance.z},
+            new float[] {colour.x * ambient, colour.y * ambient, colour.z * ambient});
     }
 
     /**

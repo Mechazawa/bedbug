@@ -47,7 +47,7 @@ void main() {
     float roughness = max(mer.b, SURFACE_MIN_ROUGHNESS);
     vec3 skyReflected = prefilteredSky(reflect(-view, normal), roughness, TextureMat[1].xyz, FogColor.rgb,
         FogRenderDistanceEnd) * skyReflectionWeight(skyLevel);
-    SurfaceAmbient ambient = SurfaceAmbient(TextureMat[3].x, TextureMat[2], TextureMat[1].w);
+    SurfaceAmbient ambient = SurfaceAmbient(TextureMat[3].x, TextureMat[2], TextureMat[1].w, TextureMat[3].yzw);
     vec3 lit = surface_light(decodeGamma(color.rgb), normal, view, light, mer, decodeGamma(skyLight),
         decodeGamma(fullSky), skyLevel, block, ambient, skyReflected,
         splitSum(max(dot(normal, view), 0.0), roughness), 1.0, TextureMat[0].w);

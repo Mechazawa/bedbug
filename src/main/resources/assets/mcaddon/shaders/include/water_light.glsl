@@ -11,8 +11,6 @@ const int WATER_LIGHT_SIDE = 80;
 const int WATER_LIGHT_TILES = 9;
 const int WATER_LIGHT_STEPS = 32;
 const int WATER_SUN_CELLS = 32;
-// Bedrock's Sky.rgb, the colour of the sky's light from all around (SurfaceLight.Ambient.SKY).
-const vec3 WATER_SKY_COLOUR = vec3(0.473333, 0.655911, 1.0);
 // Bedrock's water_extinction_distance_shift, which its deferred lighting configuration sets to 0.
 const float WATER_EXTINCTION_SHIFT = 0.0;
 
@@ -36,14 +34,6 @@ vec4 waterLightCell(sampler2D light, ivec3 cell) {
     ivec3 wrapped = ivec3(mod(vec3(cell), float(WATER_LIGHT_SIDE)));
     ivec2 tile = ivec2(wrapped.y % WATER_LIGHT_TILES, wrapped.y / WATER_LIGHT_TILES);
     return texelFetch(light, tile * WATER_LIGHT_SIDE + wrapped.xz, 0);
-}
-
-// How far a place lies under the top of the run of water it is in, up to 15 blocks, or a negative
-// number where it is in no water or its block is not known.
-float waterDepthAt(sampler2D light, vec3 place) {
-    vec4 cell = waterLightCell(light, ivec3(floor(place)));
-    float run = cell.b > 0.5 ? 0.0 : floor(cell.b * 255.0 / 8.0 + 0.5);
-    return cell.a > 0.5 && run > 0.0 ? floor(place.y) + run - place.y : -1.0;
 }
 
 // Nothing where the block at a place has no sky light, which Bedrock's
@@ -88,10 +78,10 @@ float waterSunTrace(sampler2D light, vec3 place, vec3 toward) {
 // The light scattered toward the eye over `distance` blocks of water from `start` (a place) along the
 // unit `direction`, starting `startOffset` from the eye, walked in steps spaced as Bedrock spaces its
 // depth slices and placed within each step by `jitter`. `sun` is the radiance of the sun or the moon
-// and `ambient` the strength of the sky's light from all around. Linear light.
+// and `ambient` the sky's light from all around, per channel. Linear light.
 vec3 waterInScatter(sampler2D waterLightSampler, vec3 start, vec3 startOffset, vec3 direction,
     float distance, vec3 albedo, float volumeExtinction, float g, vec3 waterToward, vec3 sun, float jitter,
-    float ambient) {
+    vec3 ambient) {
     vec3 directional = sun * henyeyGreenstein(g, dot(direction, waterToward));
     vec3 scattered = vec3(0.0);
     float transmittance = 1.0;
@@ -101,7 +91,7 @@ vec3 waterInScatter(sampler2D waterLightSampler, vec3 start, vec3 startOffset, v
         float along = mix(from, to, jitter);
         vec3 place = start + direction * along;
         vec3 eyeOffset = startOffset + direction * along;
-        vec3 source = directional * WATER_SUN_VISIBILITY(place, eyeOffset) + WATER_SKY_COLOUR * ambient;
+        vec3 source = directional * WATER_SUN_VISIBILITY(place, eyeOffset) + ambient;
         float stepTransmittance = exp(-volumeExtinction * (to - from));
         scattered += transmittance * albedo * source * (1.0 - stepTransmittance);
         transmittance *= stepTransmittance;
