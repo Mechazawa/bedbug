@@ -6600,10 +6600,13 @@ Decided where Mojang publishes nothing, read against `DeferredShading`, `Populat
   before its tone mapper, on the frame decoded by the pack's 2.2 power and with the Java pass's ambient
   light (slot 38, `VolumetricFogPass.ambient`), each step a view depth apart, as the pass
   without Iris does too; Java's frame values add the same small light to a dark wall at a fraction of its
-  brightness, and a sunlit beam in a cave did not show. `CaveLightClientGameTest` reads the far wall of
-  a cave through the haze lit under a shaft at 13 times the wall beside it (1.8 on Java's frame
-  values), against the 4.3 of the beams over a dark cave in Bedrock's picture of light falling into a
-  lush cave. The visibility is one shadow compare with Sun Shadows on and 1 with it off, so light
+  brightness, and a sunlit beam in a cave did not show. The air takes no sun while the camera has no
+  sky light (`eyeBrightness`), as in Bedrock, so a beam shows only to a camera some sky light reaches.
+  `CaveLightClientGameTest` reads the far wall of a cave through the haze under a shaft from a camera
+  at sky light nought (no beam) and from the same place under a hole in the roof behind it (a beam
+  about 1.35 times the wall beside it, seen from the side through `tp:haze` with Bedrock's sky ambient
+  filling the air). Bedrock's picture of light falling into a lush cave, looking toward the sun, shows
+  its beams at 4.3 times the dark cave beside them. The visibility is one shadow compare with Sun Shadows on and 1 with it off, so light
   shafts need both options. Bedrock gathers up to nine by nine
   compares per cell and floors the clouds' shadow at 0.6, which a march per pixel cannot afford, and
   Java's clouds are not in the shadow map. The directional radiance and the ambient

@@ -38,9 +38,12 @@ import java.util.stream.IntStream;
  * block's edge.
  *
  * Then the cave runs from z = -24 to 9, with `tp:haze` pushed and Volumetric fog on. The player stands
- * at the south end, where no sky light reaches, and looks north through the air the sun lights below
- * the shaft at the far wall, which no light reaches. That point of the wall is at least {@link #BEAM}
- * times as bright, in linear light, as a point beside it seen past the sunlit air.
+ * at the south end, where no sky light reaches, and looks north through the air under the shaft at the
+ * far wall, which no light reaches. Bedrock's air takes no sun while the camera has no sky light, so
+ * that point of the wall is under {@link #NO_BEAM} times as bright, in linear light, as a point beside
+ * it. A hole is then cut in the roof just behind the player, which gives the player sky light while
+ * the sun it lets in stays out of view, and the same point seen through the sunlit air is at least
+ * {@link #BEAM} times as bright as the point beside it.
  *
  * Then the long cave is closed and lit by a light block of level 15 three blocks from its far wall.
  * Along the middle row of the frame the wall darkens away from the light, its block light falling a
@@ -66,12 +69,15 @@ public final class CaveLightClientGameTest implements FabricClientGameTest {
     private static final double FALLOFF_TOLERANCE = 0.25;
     private static final double QUARTER = 0.25;
     /**
-     * Bedrock's picture of sunlight falling into a lush cave (the Minecraft Wiki's "Light falling into
-     * lush cave") shows its beams at 4.3 times the linear luminance of the dark cave beside them. Here
-     * the exposed frame shows the beam at about 3.1 times the wall beside it, in a cave closed but for
-     * one shaft, so the bound is 3.
+     * Seen from the side under a noon sun, `tp:haze` (g 0.5) scatters the sun at a phase of 0.043 a
+     * steradian, and Bedrock's sky ambient lights the air the whole way to the wall, so the exposed
+     * frame shows the beam at about 1.35 times the wall beside it.
      */
-    private static final double BEAM = 3;
+    private static final double BEAM = 1.25;
+    /** With no sun in the air the two points differ by about 1.08, the shaft's floor seen in the haze. */
+    private static final double NO_BEAM = 1.2;
+    private static final double STAND = 8.5;
+    private static final int BEHIND = 9;
     /** How far toward the frame's edge the far wall is read: about three blocks, short of its corner. */
     private static final double WALL_SHARE = 0.2;
     private static final int SPREAD = 9;
@@ -165,25 +171,39 @@ public final class CaveLightClientGameTest implements FabricClientGameTest {
         // height that far east of the shaft.
         double sunAngle = Math.toRadians(context.computeOnClient(client -> SurfaceShading.sunAngle()));
         double beamX = 0.5 + (TOP - eye) * Math.tan(sunAngle);
-        world.getServer().runCommand(String.format(Locale.ROOT, "tp @a %.4f %d 8.5 180 0", beamX,
-            Stage.FLOOR + 1));
-        context.waitFor(client -> client.player.getZ() == 8.5);
-        Worlds.waitForChunks(world);
         world.getServer().runCommand("bedrock fog @a push tp:haze haze");
         Worlds.waitForClient(context, client -> PlayerFog.active() != null, PATIENCE,
             () -> "the pushed tp:haze never reached the client.");
         context.runOnClient(client -> VibrantVisuals.VOLUMETRIC_FOG.option.set(true));
-        context.waitTicks(10);
-        int cameraLevel = skyLevel(context, BlockPos.containing(beamX, eye, 8.5));
-        Assert.that(cameraLevel == 0, () -> "the player stands at sky light " + cameraLevel + " in the cave.");
 
+        double dark = wallRatio(context, world, shaders, beamX, eye, false);
+        Assert.that(dark < NO_BEAM, () -> "from sky light nought the far wall seen through the air under the "
+            + "shaft is " + dark + " times as bright as beside it, as if the air took the sun.");
+        world.getServer().runCommand("setblock " + (int) Math.floor(beamX) + " " + TOP + " " + BEHIND
+            + " minecraft:air");
+        double lit = wallRatio(context, world, shaders, beamX, eye, true);
+        world.getServer().runCommand("bedrock fog @a pop haze");
+        Assert.that(lit >= BEAM, () -> "under a hole in the roof behind the player the far wall seen "
+            + "through the sunlit air under the shaft is " + lit + " times as bright as beside it.");
+    }
+
+    /**
+     * How much brighter, in linear light, the far wall is seen through the air under the shaft than
+     * beside it, from the player standing at the south end on the beam's line.
+     */
+    private static double wallRatio(ClientGameTestContext context, TestSingleplayerContext world,
+        VibrantShaders shaders, double beamX, double eye, boolean skyLit) {
+        world.getServer().runCommand(String.format(Locale.ROOT, "tp @a %.4f %d %.1f 180 0", beamX,
+            Stage.FLOOR + 1, STAND));
+        context.waitFor(client -> client.player.getZ() == STAND);
+        Worlds.waitForChunks(world);
+        context.waitTicks(10);
+        int cameraLevel = skyLevel(context, BlockPos.containing(beamX, eye, STAND));
+        Assert.that(cameraLevel > 0 == skyLit, () -> "the player stands at sky light " + cameraLevel
+            + " in the cave.");
         int through = shaders.pixelAt(new Vec3(beamX, eye, FAR_WALL));
         int beside = shaders.pixelAt(new Vec3(beamX - 6, eye, FAR_WALL));
-        world.getServer().runCommand("bedrock fog @a pop haze");
-        double ratio = linear(through) / linear(beside);
-        Assert.that(ratio >= BEAM, () -> "the far wall seen through the sunlit air under the shaft is "
-            + Integer.toHexString(through & 0xFFFFFF) + ", " + ratio + " times the brightness of "
-            + Integer.toHexString(beside & 0xFFFFFF) + " beside it.");
+        return linear(through) / linear(beside);
     }
 
     private static void blockLitWallFallsSmoothly(ClientGameTestContext context, TestSingleplayerContext world,
