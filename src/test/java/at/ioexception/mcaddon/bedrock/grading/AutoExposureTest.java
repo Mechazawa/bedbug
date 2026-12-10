@@ -35,17 +35,40 @@ class AutoExposureTest {
     }
 
     /**
-     * The average is that of the brightest fifth of the frame: 80 pixels at 0.01 and 20 at 4 average
-     * to the bin 4 falls in, `int((2 + 3) / 20 * 254 + 1)`, 64, which stands for `2^(63 * 20 / 254 - 3)`,
-     * 3.89232.
+     * The average is that of the brightest fifth of the histogram's weight: in a frame of 10 by 10 whose
+     * two middle rows are at 4 and the rest at 0.01, those 20 pixels hold over half the weight, so the
+     * fifth is all theirs and averages to the bin 4 falls in, `int((2 + 3) / 20 * 254 + 1)`, 64, which
+     * stands for `2^(63 * 20 / 254 - 3)`, 3.89232.
      */
     @Test
     void theAverageIsOfTheBrightestFifth() {
         float[] frame = new float[100];
-        Arrays.fill(frame, 0, 80, 0.01f);
-        Arrays.fill(frame, 80, 100, 4f);
+        Arrays.fill(frame, 0.01f);
+        Arrays.fill(frame, 40, 60, 4f);
 
-        assertEquals(3.89232f, AutoExposure.average(frame), 1e-4f);
+        assertEquals(3.89232f, AutoExposure.average(frame, 10), 1e-4f);
+    }
+
+    /**
+     * A pixel counts `floor(256 exp(-25 d^2)) / 256` of a pixel at the middle, `d` its distance from the
+     * middle with each axis running 0 to 1, so one over 0.471 away counts nothing. In a frame of 10 by
+     * 10 at 0.01, four pixels at 4 in a corner count nothing and leave the average at the histogram's
+     * floor, 2^-3, where the same four at the middle hold more than a fifth of the weight and take it.
+     */
+    @Test
+    void aPixelCountsLessTheFurtherItLiesFromTheMiddle() {
+        assertEquals(0.125f, AutoExposure.average(litAt(0, 0), 10), 1e-4f);
+        assertEquals(3.89232f, AutoExposure.average(litAt(4, 4), 10), 1e-4f);
+    }
+
+    /** A frame of 10 by 10 at 0.01 with a block of 2 by 2 at 4 from this row and column. */
+    private static float[] litAt(int row, int column) {
+        float[] frame = new float[100];
+        Arrays.fill(frame, 0.01f);
+        for (int down = 0; down < 2; down++) {
+            Arrays.fill(frame, (row + down) * 10 + column, (row + down) * 10 + column + 2, 4f);
+        }
+        return frame;
     }
 
     /** A second at a rate of one moves the average `1 - 1/e` of the way, in stops: from 1 toward 4, 2.40199. */

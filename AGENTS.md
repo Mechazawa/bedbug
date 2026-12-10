@@ -2656,8 +2656,11 @@ one; `f_stop` 19 puts the white point the other operators read at `0.18 * 2^19`,
 `min_white_point` 1. The contrast pivot and the band edges are the average itself.
 
 `GradePass` runs `exposure.glsl` first, into one texel of its own: 64 by 36 samples of the frame,
-each the scene light below, binned as Bedrock's `BuildHistogram` bins (no centre weight, which no file
-states), averaged over the brightest fifth as `CalculateAverage` does, and moved from the last
+each the scene light below, binned as Bedrock's `BuildHistogram` bins, sky pixels included and a
+luminance under 0.00095 left out, each counting `floor(256 exp(-25 d^2)) / 256`, `d` its distance from
+the middle with each axis running 0 to 1, so nothing past 0.471 from the middle counts (`CenterWeight`
+25, read from the Bedrock client 1.26.65.1, `EngineValues.HISTOGRAM_CENTRE_WEIGHT`), averaged over the
+brightest fifth of the weight as `CalculateAverage` does, and moved from the last
 frame's average toward it in stops by `1 - exp(-seconds)`. The average is stored as sixteen bits of
 its log2 (`post_chain.glsl`), two texels swapped every frame, and a pause of over a second starts it
 afresh. `bedrock.grading.AutoExposure` is the same arithmetic in Java.

@@ -33,6 +33,13 @@ public final class EngineValues {
     /** The histogram's 256 bins span log2 luminance from this across {@link #HISTOGRAM_RANGE}. */
     public static final float HISTOGRAM_MIN_LOG = -3f;
     public static final float HISTOGRAM_RANGE = 20f;
+    /**
+     * How fast a pixel's weight in the histogram falls away from the middle of the frame: it counts
+     * `floor(256 exp(-25 d^2)) / 256`, `d` its distance from the middle with each axis running 0 to 1,
+     * so a pixel over 0.471 from the middle counts nothing (`CenterWeight`, read from the Bedrock
+     * client 1.26.65.1).
+     */
+    public static final float HISTOGRAM_CENTRE_WEIGHT = 25f;
     /** The share of the histogram's weight below the part averaged, and below its top. */
     public static final float QUANTILE_LOW = 0.8f;
     public static final float QUANTILE_HIGH = 1f;
