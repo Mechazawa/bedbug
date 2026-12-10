@@ -90,6 +90,7 @@ public final class BedrockCommands {
         // A script event id carries the namespace of the pack that declared it, and Brigadier reads
         // a colon only inside quotes, which is how the translated form of the command writes it.
         dispatcher.register(Commands.literal("scriptevent")
+            .requires(Platform.requiring(1))
             .then(BedrockTree.argument("id", StringArgumentType.string())
                 .then(BedrockTree.argument("message", StringArgumentType.greedyString())
                     .executes(command -> ServerHooks.scriptEvent(command.getSource(),
@@ -123,7 +124,7 @@ public final class BedrockCommands {
         // packet rather than as a command. The port a line leaves out is the edition's own default,
         // which is Java's rather than Bedrock's: a Java client sent to 19132 reaches nothing.
         dispatcher.register(Commands.literal("transfer")
-            .requires(Platform.requiring(3))
+            .requires(Platform.requiring(4))
             .then(BedrockTree.argument("targets", EntityArgument.players())
                 .then(BedrockTree.argument("server", StringArgumentType.string())
                     .executes(command -> transfer(command, DEFAULT_JAVA_PORT))
