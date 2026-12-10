@@ -31,6 +31,11 @@ import java.util.stream.IntStream;
  * colour from Java's light map, and with Point Lights on it lights the floor beside it far above the
  * same floor in the dark room.
  *
+ * Then a wall of concrete splits the room beside the glowstone. Bedbug draws no point light shadows,
+ * and Java's block light reaches nothing past the wall, so the floor behind it is no brighter with
+ * Point Lights on than off: a point light that reached through walls lit the walls of a cave from the
+ * blocks shedding light in the rock round it.
+ *
  * Last, the room is raised so its ceiling's lower face lies on the top of the grid the point lights are
  * filed in, with glowstone hung under it. Each pixel of the ceiling takes its lights from the cell on
  * its own side of that boundary, so across a window round a point a block from the glowstone no row's
@@ -40,14 +45,19 @@ import java.util.stream.IntStream;
  */
 public final class PointLightsClientGameTest implements FabricClientGameTest {
     private static final int PATIENCE = 100;
-    /** Bedrock's inverse square leaves the far floor under this share of the brightness Java gives it. */
-    private static final double DARK_BETWEEN = 0.6;
+    /**
+     * Bedrock's inverse square and its block ambient leave the far floor under this share of the
+     * brightness Java gives it. The exposure lifts the room's frame toward Java's, which leaves about
+     * three quarters, where Java's light map would keep all of it.
+     */
+    private static final double DARK_BETWEEN = 0.85;
     /**
      * And makes the near floor at least this many times as bright against the far floor as Java does.
-     * Bedrock's block ambient of 5.625 lux a unit of block light, which falls as Java's block light does,
-     * is most of the far floor's light, so the ratio is about one and a half.
+     * Bedrock's block ambient, which falls with the square of the block level, is most of the far
+     * floor's light, and the view centred on each floor keeps three quarters of the stops between them
+     * through the local exposure, so the ratio is about 1.3.
      */
-    private static final double SHARPER = 1.3;
+    private static final double SHARPER = 1.2;
     /** The light the air round the torch scatters to a wall beyond it, in steps of the red channel. */
     private static final int SCATTERED = 4;
     /**
@@ -55,6 +65,8 @@ public final class PointLightsClientGameTest implements FabricClientGameTest {
      * read exposed: the exposure lifts the dark room by as much as seven stops, which leaves about 2.2.
      */
     private static final double LIT = 1.8;
+    /** The floor behind the wall with Point Lights on against off; a light through it doubles it. */
+    private static final double WALLED = 1.1;
     /**
      * The window's brightest row against its darkest. The concrete's texture and the light's fall across
      * the window keep it under 1.2, and a row that took no point light is about half as bright as one that did.
@@ -106,6 +118,7 @@ public final class PointLightsClientGameTest implements FabricClientGameTest {
 
             hazeScatters(context, world, shaders, wall, javaWall, pointWall);
             glowstoneLights(context, world, shaders, floor, near);
+            wallStopsLight(context, world, shaders, floor);
             ceilingOnTheGridsTop(context, world, shaders, floor);
 
             world.getServer().runCommand("fill -6 " + floor + " -6 6 " + (floor + GRID_ABOVE + 2) + " 6 minecraft:air");
@@ -133,6 +146,34 @@ public final class PointLightsClientGameTest implements FabricClientGameTest {
         Assert.that(gain >= LIT, () -> "with Point Lights on glowstone makes the floor beside it " + gain
             + " times as bright as the dark room (" + Integer.toHexString(lit & 0xFFFFFF) + " against "
             + Integer.toHexString(dark & 0xFFFFFF) + ").");
+    }
+
+    private static void wallStopsLight(ClientGameTestContext context, TestSingleplayerContext world,
+        VibrantShaders shaders, int floor) {
+        world.getServer().runCommand("fill 2 " + floor + " -6 2 " + (floor + 6) + " 6 minecraft:white_concrete");
+        world.getServer().runCommand("tp @a 4.5 " + (floor + 1) + " 4.5");
+        context.waitFor(client -> client.player.getX() == 4.5 && client.player.getZ() == 4.5);
+        Vec3 behind = new Vec3(4.5, floor + 1, -1.5);
+        Worlds.waitForClient(context, client -> client.level.getBrightness(LightLayer.BLOCK,
+            BlockPos.containing(behind)) == 0, PATIENCE, () -> "the wall never shut the glowstone's light out.");
+        Worlds.waitForChunks(world);
+        // Sun Shadows keeps the frame exposed either way, so only the point lights differ.
+        context.runOnClient(client -> VibrantParts.set(VibrantVisuals.SUN_SHADOWS, true));
+        int off = shaders.pixelAt(behind);
+        context.runOnClient(client -> VibrantParts.set(VibrantVisuals.POINT_LIGHTS, true));
+        int on = shaders.pixelAt(behind);
+        context.runOnClient(client -> {
+            VibrantParts.set(VibrantVisuals.POINT_LIGHTS, false);
+            VibrantParts.set(VibrantVisuals.SUN_SHADOWS, false);
+        });
+        world.getServer().runCommand("fill 2 " + floor + " -5 2 " + (floor + 5) + " 5 minecraft:air");
+        world.getServer().runCommand("tp @a 0.5 " + (floor + 1) + " 4.5");
+        context.waitFor(client -> client.player.getX() == 0.5);
+
+        double gain = VibrantShaders.luminance(on) / Math.max(VibrantShaders.luminance(off), 1e-3);
+        Assert.that(gain <= WALLED, () -> "with Point Lights on the glowstone lights the floor behind a wall "
+            + gain + " times as bright as with them off (" + Integer.toHexString(on & 0xFFFFFF) + " against "
+            + Integer.toHexString(off & 0xFFFFFF) + ").");
     }
 
     private static void ceilingOnTheGridsTop(ClientGameTestContext context, TestSingleplayerContext world,

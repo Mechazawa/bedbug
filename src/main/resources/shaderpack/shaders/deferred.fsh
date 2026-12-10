@@ -97,7 +97,7 @@ void main() {
 #ifdef IRIS_FEATURE_CUSTOM_IMAGES
     if (points) {
         lit += pointLit(cameraPosition + player - vec3(voxelOrigin(cameraPosition)), linearAlbedo, toWorld * normal,
-            -normalize(player), mer);
+            -normalize(player), mer, surface.z * 16.0 - 0.5);
     }
 #endif
     colour = vec4(encodeSrgb(clamp(lit, 0.0, 1.0)), colour.a);

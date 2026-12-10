@@ -6752,7 +6752,15 @@ Decided where Mojang publishes nothing, read against `DeferredShading`, `Populat
   adds each light of the pixel's cell by `surface.glsl`'s `surface_direct`, the sun's BRDF, and
   `composite` adds each light of a step's cell to the volumetric air by the air's phase, as
   Bedrock's `Populate` does under `PointLightVolumetricsEnabled`. Point light shadows are not drawn,
-  as Bedrock's Windows presets ship `point_light_shadows` off, so a light reaches through a wall.
+  as Bedrock's Windows presets ship `point_light_shadows` off. Decided here, so that a light in the
+  rock does not light a cave's walls through it: Java's block light decides whether a light reaches a
+  surface (`pointLit`). Java's light falls a level a block along the shortest open way, so a light of
+  level L a Manhattan distance d from the block in front of a face gives it L - d where nothing stands
+  between them and at most L - d - 2 round a wall. A face whose block light, as its corners blend it,
+  stays more than a level and a half under `max(L - d, 2)` takes nothing of that light, so a face no
+  block light reaches takes no point light. The air's point lights are not gated, as the air has no
+  block light of its own. In the cave of the Bedrock pairs' scene 09, the walls the rock's lights lit
+  now stay as dark as Bedrock draws them.
   Decided where Mojang publishes nothing:
   - A light of emission L sheds `90.190359 L` lumens (GDC 2026, "Modernizing the Rendering of
     Minecraft": a torch's 14 units are 1262.665 lumens) spread over the sphere from the block's

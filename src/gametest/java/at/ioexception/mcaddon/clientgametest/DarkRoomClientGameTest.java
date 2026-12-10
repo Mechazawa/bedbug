@@ -1,6 +1,5 @@
 package at.ioexception.mcaddon.clientgametest;
 
-import at.ioexception.mcaddon.bedrock.Srgb;
 import at.ioexception.mcaddon.client.render.VibrantVisuals;
 import at.ioexception.mcaddon.platform.Platform;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
@@ -19,16 +18,19 @@ import net.minecraft.world.phys.Vec3;
  * dark twelvefold before the exposure, and the floor showed at 47; and once handed on its linear light
  * as it stood, which the grade read as 0.4 of Bedrock's lux, and the floor showed at 7.
  *
- * The floor six blocks off is no brighter than the floor at the player's feet: Bedrock lays no fog
- * that near, and Java's environmental fog at its defaults, a hundredth of the fog colour every ten
- * blocks, once showed there as a blue haze the exposure lifted.
+ * The floor six blocks off is no bluer than the floor at the player's feet and at most
+ * {@link #FARTHER} as bright in linear light, which the local exposure of a view centred on it allows:
+ * Bedrock lays no fog that near, and Java's environmental fog at its defaults, a hundredth of the fog
+ * colour every ten blocks, once showed there as a blue haze the exposure lifted.
  */
 public final class DarkRoomClientGameTest implements FabricClientGameTest {
-    private static final float BEDROCK_FLOOR = Srgb.decode(28 / 255f);
+    /** Bedrock's frame leaves with the plain 2.2 power, as a tone mapped frame here does. */
+    private static final double BEDROCK_FLOOR = Math.pow(28 / 255.0, 2.2);
     private static final float LEAST = 0.33f;
-    private static final float MOST = 1.6f;
+    private static final float MOST = 2f;
     /** Two steps of an eight bit channel, for rounding and the texture's own grain. */
     private static final int CHANNEL_TOLERANCE = 2;
+    private static final double FARTHER = 1.3;
 
     @Override
     public void runTest(ClientGameTestContext context) {
@@ -60,23 +62,17 @@ public final class DarkRoomClientGameTest implements FabricClientGameTest {
             world.getServer().runCommand("fill -6 " + floor + " -6 6 " + (floor + 7) + " 6 minecraft:air");
             world.getServer().runCommand("gamerule advance_time true");
 
-            float share = luminance(near) / BEDROCK_FLOOR;
+            double share = VibrantShaders.linearLuminance(near, true) / BEDROCK_FLOOR;
             Assert.that(share >= LEAST && share <= MOST, () -> "a closed room's floor lit by the ambient floor"
                 + " alone is "
                 + Integer.toHexString(near & 0xFFFFFF) + ", " + share + " of Bedrock's in linear light.");
-            for (int shift = 0; shift <= 16; shift += 8) {
-                int nearChannel = near >> shift & 0xFF;
-                int farChannel = far >> shift & 0xFF;
-                Assert.that(farChannel <= nearChannel + CHANNEL_TOLERANCE, () -> "a closed room's floor six blocks"
-                    + " off is "
-                    + Integer.toHexString(far & 0xFFFFFF) + " against " + Integer.toHexString(near & 0xFFFFFF)
-                    + " at the player's feet: a haze lies over it.");
-            }
+            int nearBlue = (near & 0xFF) - (near >> 16 & 0xFF);
+            int farBlue = (far & 0xFF) - (far >> 16 & 0xFF);
+            double brighter = VibrantShaders.linearLuminance(far, true) / VibrantShaders.linearLuminance(near, true);
+            Assert.that(farBlue <= nearBlue + CHANNEL_TOLERANCE && brighter <= FARTHER, () -> "a closed room's"
+                + " floor six blocks off is " + Integer.toHexString(far & 0xFFFFFF) + " against "
+                + Integer.toHexString(near & 0xFFFFFF) + " at the player's feet: a haze lies over it.");
         }
     }
 
-    private static float luminance(int pixel) {
-        return 0.2126f * Srgb.decode((pixel >> 16 & 0xFF) / 255f) + 0.7152f * Srgb.decode((pixel >> 8 & 0xFF) / 255f)
-            + 0.0722f * Srgb.decode((pixel & 0xFF) / 255f);
-    }
 }

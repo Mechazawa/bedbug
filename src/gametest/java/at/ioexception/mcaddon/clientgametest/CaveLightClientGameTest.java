@@ -1,6 +1,5 @@
 package at.ioexception.mcaddon.clientgametest;
 
-import at.ioexception.mcaddon.bedrock.Srgb;
 import at.ioexception.mcaddon.bedrock.grading.EngineValues;
 import at.ioexception.mcaddon.bedrock.pbr.SurfaceLight;
 import at.ioexception.mcaddon.client.render.CameraSkyLight;
@@ -152,11 +151,13 @@ public final class CaveLightClientGameTest implements FabricClientGameTest {
 
         // Across one face the level runs between its corners' blend of the levels around them, and
         // Bedrock keeps that blend: a quarter of a block either side of the face's middle, the levels a
-        // quarter of the way to each neighbour's.
+        // quarter of the way to each neighbour's. Each is read from a view centred on it, which keeps
+        // LOCAL_BASE_CONTRAST of the stops between them.
         int nearer = skyLevel(context, BlockPos.containing(aside.x + 1, aside.y, aside.z + 0.5));
         int farther = skyLevel(context, BlockPos.containing(aside.x - 1, aside.y, aside.z + 0.5));
         double slope = (nearer - farther) / 2.0;
-        double blended = share(ambient, asideLevel - QUARTER * slope) / share(ambient, asideLevel + QUARTER * slope);
+        double blended = Math.pow(share(ambient, asideLevel - QUARTER * slope)
+            / share(ambient, asideLevel + QUARTER * slope), EngineValues.LOCAL_BASE_CONTRAST);
         double across = linear(shaders.pixelAt(aside.add(-QUARTER, 0, 0)))
             / linear(shaders.pixelAt(aside.add(QUARTER, 0, 0)));
         Assert.that(across <= 1 - (1 - blended) / 2, () -> "across one face at sky light " + asideLevel
@@ -178,12 +179,13 @@ public final class CaveLightClientGameTest implements FabricClientGameTest {
         context.runOnClient(client -> VibrantParts.set(VibrantVisuals.VOLUMETRIC_FOG, true));
 
         double dark = wallRatio(context, world, shaders, beamX, eye, false);
-        Assert.that(dark < NO_BEAM, () -> "from sky light nought the far wall seen through the air under the "
-            + "shaft is " + dark + " times as bright as beside it, as if the air took the sun.");
         world.getServer().runCommand("setblock " + (int) Math.floor(beamX) + " " + TOP + " " + BEHIND
             + " minecraft:air");
         double lit = wallRatio(context, world, shaders, beamX, eye, true);
         world.getServer().runCommand("bedrock fog @a pop haze");
+        Assert.that(dark < NO_BEAM, () -> "from sky light nought the far wall seen through the air under the "
+            + "shaft is " + dark + " times as bright as beside it, as if the air took the sun (" + lit
+            + " with sky light).");
         Assert.that(lit >= BEAM, () -> "under a hole in the roof behind the player the far wall seen "
             + "through the sunlit air under the shaft is " + lit + " times as bright as beside it.");
     }
@@ -310,8 +312,6 @@ public final class CaveLightClientGameTest implements FabricClientGameTest {
 
     /** The luminance in linear light, each channel decoded as the sRGB the frame is. */
     private static double linear(int pixel) {
-        return 0.2126 * Srgb.decode((pixel >> 16 & 0xFF) / 255f)
-            + 0.7152 * Srgb.decode((pixel >> 8 & 0xFF) / 255f)
-            + 0.0722 * Srgb.decode((pixel & 0xFF) / 255f);
+        return VibrantShaders.linearLuminance(pixel, true);
     }
 }

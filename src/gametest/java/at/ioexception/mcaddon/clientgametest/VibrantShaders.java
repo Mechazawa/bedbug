@@ -1,5 +1,6 @@
 package at.ioexception.mcaddon.clientgametest;
 
+import at.ioexception.mcaddon.bedrock.Srgb;
 import at.ioexception.mcaddon.client.render.ColourGrading;
 import at.ioexception.mcaddon.client.render.VibrantPack;
 import at.ioexception.mcaddon.platform.Platform;
@@ -121,6 +122,18 @@ final class VibrantShaders implements AutoCloseable {
 
     static double luminance(int pixel) {
         return 0.2126 * (pixel >> 16 & 0xFF) + 0.7152 * (pixel >> 8 & 0xFF) + 0.0722 * (pixel & 0xFF);
+    }
+
+    /**
+     * The linear luminance of a pixel. A frame the colour grade tone maps leaves with the plain 2.2
+     * power, as Bedrock's does, and any other with the sRGB curve.
+     */
+    static double linearLuminance(int pixel, boolean toneMapped) {
+        double[] channels = {(pixel >> 16 & 0xFF) / 255.0, (pixel >> 8 & 0xFF) / 255.0, (pixel & 0xFF) / 255.0};
+        for (int index = 0; index < channels.length; index++) {
+            channels[index] = toneMapped ? Math.pow(channels[index], 2.2) : Srgb.decode((float) channels[index]);
+        }
+        return 0.2126 * channels[0] + 0.7152 * channels[1] + 0.0722 * channels[2];
     }
 
     private void choose(String pack, boolean enabled) {
