@@ -1,5 +1,6 @@
 package at.ioexception.mcaddon.clientgametest;
 
+import at.ioexception.mcaddon.bedrock.Srgb;
 import at.ioexception.mcaddon.bedrock.fog.Volumetric;
 import at.ioexception.mcaddon.bedrock.pbr.SurfaceLight;
 import at.ioexception.mcaddon.client.render.CameraSkyLight;
@@ -64,7 +65,7 @@ public final class PackAirClientGameTest implements FabricClientGameTest {
                 float sunAngle = camera.attributeProbe().getValue(EnvironmentAttributes.SUN_ANGLE, 1);
                 Vector3f directional = CameraSkyLight.directional(camera, 1).mul(SurfaceLight.DIRECT);
                 Vector3f ambient = VolumetricFogPass.ambient(client.level, camera, 1).mul(SurfaceLight.DIRECT);
-                Vector3f surface = SurfaceLight.linear(new Vector3f(clear[0], clear[1], clear[2]));
+                Vector3f surface = new Vector3f(Srgb.decode(clear[0]), Srgb.decode(clear[1]), Srgb.decode(clear[2]));
                 return air.shade(surface, eye, 0, distance, distance, SurfaceLight.lightDirection(sunAngle).z,
                     directional, ambient);
             });
@@ -74,8 +75,8 @@ public final class PackAirClientGameTest implements FabricClientGameTest {
 
             float[] wantedChannels = {wanted.x, wanted.y, wanted.z};
             for (int channel = 0; channel < 3; channel++) {
-                float before = SurfaceLight.linear(clear[channel]);
-                float added = SurfaceLight.linear(hazy[channel]) - before;
+                float before = Srgb.decode(clear[channel]);
+                float added = Srgb.decode(hazy[channel]) - before;
                 float expected = wantedChannels[channel] - before;
                 int index = channel;
                 Assert.that(Math.abs(added - expected) <= SHARE_TOLERANCE * Math.abs(expected), () -> "channel "

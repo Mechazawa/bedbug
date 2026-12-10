@@ -6734,7 +6734,7 @@ Decided where Mojang publishes nothing, read against `DeferredShading`, `Populat
   step applies `exp(-extinction ds)` and adds
   `albedo (directional phase visibility + ambient) (1 - exp(-extinction ds))`, the terms
   `VolumetricFogPass` closes in one integral. The march runs in linear light, as Bedrock's volume does
-  before its tone mapper, on the frame decoded by the pack's 2.2 power and with the Java pass's ambient
+  before its tone mapper, on the frame decoded by the sRGB transfer and with the Java pass's ambient
   light (slot 38, `VolumetricFogPass.ambient`), each step a view depth apart, as the pass
   without Iris does too; Java's frame values add the same small light to a dark wall at a fraction of its
   brightness, and a sunlit beam in a cave did not show. The air takes no sun while the camera has no
