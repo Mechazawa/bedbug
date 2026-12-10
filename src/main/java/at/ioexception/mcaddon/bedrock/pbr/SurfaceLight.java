@@ -261,11 +261,20 @@ public final class SurfaceLight {
     }
 
     /**
+     * The squared distance nearer than which a point light gives no more. Bedrock's shader holds it at
+     * 0.1, which a torch standing on a floor, half a block from the floor under it, turns into a hot spot
+     * four times as bright as a block off. Bedrock on PC draws no point lights, so here the floor is the
+     * light a block off, decided here.
+     */
+    public static final float NEAREST_SQUARED = 1;
+
+    /**
      * The light a block shedding `emission` gives a point `distance` blocks from its middle, as a
      * share of Java's light map, as `surface_point_light` works it out: Bedrock's point light, its
      * flux spread evenly over the sphere and falling by the inverse square, with the window
      * `(1 - (d / r)^4)^2` that takes it to nothing at a radius of `emission` blocks, in lux over
-     * the {@link #SUN_LUX} that {@link #DIRECT} stands for.
+     * the {@link #SUN_LUX} that {@link #DIRECT} stands for. Nearer than {@link #NEAREST_SQUARED} the light
+     * is held at what it gives there.
      */
     public static float pointLight(float emission, float distance) {
         float distanceSquared = distance * distance;
@@ -274,7 +283,7 @@ public final class SurfaceLight {
         float reach = distanceSquared / (radiusSquared + EPSILON);
         float window = Math.clamp(1 - reach * reach, 0, 1);
         double candela = LUMENS_PER_EMISSION * emission / (4 * Math.PI);
-        return (float) (candela * window * window / Math.max(distanceSquared, 0.1)) * DIRECT / SUN_LUX;
+        return (float) (candela * window * window / Math.max(distanceSquared, NEAREST_SQUARED)) * DIRECT / SUN_LUX;
     }
 
     /**

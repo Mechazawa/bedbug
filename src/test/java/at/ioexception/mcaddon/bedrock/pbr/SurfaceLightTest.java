@@ -143,11 +143,13 @@ class SurfaceLightTest {
      * is 100.47970 lux times the window `(1 - (1 / 196.0001)^2)^2 = 0.99994794`, which over the
      * 100 lux of the sun the 0.8 of Java's sky light stands for is 0.80379567. Four blocks off the
      * window is `(1 - (16 / 196.0001)^2)^2 = 0.98671664` and the light a sixteenth of that over 1:
-     * 0.04957249. At its radius it gives nothing.
+     * 0.04957249. At its radius it gives nothing. Half a block off, where a torch on a floor meets the
+     * floor under it, it gives what it gives a block off, not four times that.
      */
     @Test
     void aPointLightFallsOffByTheInverseSquareToNothingAtItsRadius() {
         assertEquals(0.80379567f, SurfaceLight.pointLight(14, 1), DELTA);
+        assertEquals(0.8038f, SurfaceLight.pointLight(14, 0.5f), 1e-4f);
         assertEquals(0.04957249f, SurfaceLight.pointLight(14, 4), DELTA);
         assertEquals(0, SurfaceLight.pointLight(14, 14), DELTA);
         assertEquals(0, SurfaceLight.pointLight(0, 1), DELTA);
