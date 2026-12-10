@@ -2180,7 +2180,7 @@ water, whose numbers differ from Java's, a second and a half after the camera we
   python3 tools/capture/bedrock_pair.py prepare             # Bedrock's world and options.txt
   ~/Games/bedrock/BedrockOnLinux-3.0.0-x86_64.AppImage play --hidden &
   ~/Games/bedrock/BedrockOnLinux-3.0.0-x86_64.AppImage inject --wait ~/.local/share/bedrock-mcp/bedrock_mcp.dll
-  python3 tools/capture/bedrock_pair.py shoot --only 04 --menu-keys enter,wait:4000,tab,tab,tab,tab,tab,tab,enter
+  python3 tools/capture/bedrock_pair.py shoot --only 04   # opens the newest world (--menu), then shoots
   ~/Games/bedrock/BedrockOnLinux-3.0.0-x86_64.AppImage instances close <id from instances list>
   python3 tools/capture/bedrock_pair.py restore
   python3 tools/capture/bedrock_pair.py compare             # means.md and side/<scene>.png
@@ -2196,14 +2196,18 @@ water, whose numbers differ from Java's, a second and a half after the camera we
   those are the forms the owner allowed. `prepare` refuses to run beside a running Bedrock, writes
   the world `minecraftWorlds/bedbug-pairs` from another world's `level.dat` with the seed, creative,
   cheats and a still world, and sets Vibrant Visuals (`pairs.BEDROCK_VIBRANT`) and the camera
-  settings in `options.txt`, keeping the original for `restore`. The DLL presses keys and reads
-  pictures from the Direct3D 12 back buffer without the window having the focus. The world opens
-  with the keys above on 1.26.65 (the new world is listed first). A line typed into the chat runs
+  settings in `options.txt`, keeping the original for `restore`. The DLL presses keys, clicks and
+  reads pictures from the Direct3D 12 back buffer without the window having the focus; a click
+  registers only through its `feed` method. `shoot` opens the world with `--menu` (`MENU`): escape,
+  then a click on Play and one on the first world card's name, at points of the 1060 by 689 window;
+  on 1.26.65 the tab key sequence runs into the People panel instead. `--menu ""` shoots a world
+  already open. A line typed into the chat runs
   as a command only when it starts with `/`, and a command closes the chat screen; a plain message
   leaves the screen open, and no key the DLL sends closes it then, so `chat` clears the key that
   opened the field before typing. Long setups lose a line now and then (scene 06 lost three of its
   coloured pillars once), so look at each Bedrock picture. `drive picture <file>`,
-  `drive key <name>` and `drive chat <line>` act on the running game one step at a time. The hidden
+  `drive key <name>`, `drive click <x> <y>` and `drive chat <line>` act on the running game one
+  step at a time. The hidden
   window is 1060 by 689, so `compare` cuts Bedrock's picture to Java's 16:9 about its middle. Tell
   the owner before a Bedrock run: it loads the GPU and plays on the owner's account.
   `java --java-dir <name>` and `compare --java-dir <name>` keep a second Java build's pictures
