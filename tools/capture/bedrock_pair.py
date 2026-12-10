@@ -187,7 +187,16 @@ class BedrockMcp:
         return result
 
     def chat(self, line: str) -> None:
-        self.call("chat", message=line, method="post")
+        """Opens the chat, clears the key that opened it from the field, types the line and sends it.
+
+        A command closes the chat screen once it runs; a plain message leaves the screen open.
+        """
+        self.key("chat")
+        time.sleep(0.8)
+        self.key("backspace")
+        self.call("type", text=line, method="post")
+        time.sleep(0.4)
+        self.key("enter")
         time.sleep(0.8)
 
     def key(self, name: str) -> None:
@@ -347,20 +356,18 @@ def java(arguments, out: Path, chosen: list[pairs.Pair]) -> None:
         sys.exit("pairs: the Java capture failed")
 
 
-def pillar_fov(image: Image.Image) -> float | None:
-    """The vertical field of view from scene 00: two white pillars 10 blocks either side, 20 ahead."""
-    gray = image.convert("L")
-    width, height = gray.size
-    pixels = gray.tobytes()
-    band = range(int(height * 0.3), int(height * 0.7))
-    columns = [x for x in range(width) if sum(pixels[y * width + x] > 235 for y in band) > len(band) * 0.6]
-    left = [x for x in columns if x < width / 2]
-    right = [x for x in columns if x > width / 2]
-    if not left or not right:
+def bar_fov(image: Image.Image) -> float | None:
+    """The horizontal field of view from scene 00, whose red bar reaches 10.5 blocks either side of the
+    view's line at 19.5 blocks ahead."""
+    rgb = image.convert("RGB")
+    width, height = rgb.size
+    pixels = rgb.tobytes()
+    red = [x for x in range(width) for y in [height // 2 + offset for offset in range(-height // 4, height // 4, 4)]
+           if pixels[3 * (y * width + x)] > pixels[3 * (y * width + x) + 1] + 40]
+    if not red:
         return None
-    spacing = sum(right) / len(right) - sum(left) / len(left)
-    half_horizontal = math.atan(width * 0.5 / spacing)
-    return math.degrees(2 * math.atan(math.tan(half_horizontal) * height / width))
+    span = max(red) - min(red) + 1
+    return math.degrees(2 * math.atan(width * (10.5 / 19.5) / span))
 
 
 def matched(bedrock: Image.Image, size: tuple[int, int]) -> Image.Image:
@@ -402,8 +409,8 @@ def compare(out: Path, chosen: list[pairs.Pair]) -> None:
         label.text((width + 8, 6), f"Bedrock  {pair.name}", fill="white")
         both.save(side / f"{pair.name}.png")
         if pair.tag == "00":
-            fovs = {half: pillar_fov(image) for half, image in (("Java", java_image), ("Bedrock", bedrock_image))}
-            notes.append("00-fov: vertical field of view measured from the pillars: " + ", ".join(
+            fovs = {half: bar_fov(image) for half, image in (("Java", java_image), ("Bedrock", bedrock_image))}
+            notes.append("00-fov: horizontal field of view measured from the red bar: " + ", ".join(
                 f"{half} {value:.1f} degrees" if value else f"{half} not found" for half, value in fovs.items()))
     text = ("Mean R/G/B of the whole frame and of its top 30, middle 30 to 65 and low 65 to 100 percent of rows. "
             "Bedrock's picture is cut to Java's shape and scaled to its size first.\n\n")

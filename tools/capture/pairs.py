@@ -24,10 +24,10 @@ SEED = "12345"
 BEDROCK_VIBRANT = {"graphics_mode": "2", "shadow_quality": "3", "cloud_quality": "3", "block_light_quality": "0",
                    "volumetric_fog_quality": "2", "reflections_quality": "3", "bloom_strength": "1"}
 
-# What Bedbug draws in each Java picture: every Vibrant Visuals part Bedrock on PC draws, through the
-# Bedbug Vibrant shader pack. Bedrock on PC draws no point lights, so they stay off.
-JAVA_VIBRANT = ("colour_grading", "sky_scattering", "volumetric_fog", "water", "pbr", "sun_shadows",
-                "reflections:screen_space")
+# What Bedbug draws in each Java picture: the way the owner plays, through the Bedbug Vibrant shader
+# pack with every Vibrant Visuals part on and ray traced reflections, at Java's default gamma of 0.5.
+JAVA_VIBRANT = ("colour_grading", "sky_scattering", "volumetric_fog", "water", "pbr", "sun_shadows", "point_lights",
+                "reflections:ray_traced")
 
 # Both editions draw the same render distance, which decides where the fog closes the view.
 RENDER = 16
@@ -105,6 +105,12 @@ cave = box(-14, -26, -14, 14, -10, 14, "minecraft:stone") + box(-12, -24, -12, 1
     f"fill {at(-3, -24, -10)} {at(-1, -24, -8)} minecraft:water",
 ]
 
+# A stone room high in the air, closed on every side: no sky light and no block light reach it.
+sealed = box(-6, -1, -6, 6, 6, 6, "minecraft:stone") + box(-5, 0, -5, 5, 5, 5, "minecraft:air") + [
+    f"fill {at(-2, 0, -5)} {at(2, 2, -5)} minecraft:white_concrete",
+    f"fill {at(3, 0, -4)} {at(4, 1, -3)} minecraft:cobblestone",
+]
+
 PAIRS = [
     Pair("00", "fov", (0, 200, 0), (0.5, 200, 0.5, 180, 0), 6000, tuple(fov_pillars),
          notes="Calibration: the pillars stand 20 blocks either side of the view, 20 ahead."),
@@ -114,6 +120,8 @@ PAIRS = [
          notes="Desert, looking west into the setting sun."),
     Pair("04", "forest-fog", (384, 111, -448), (384, 121, -448, 30, 5), 2500,
          notes="Old growth pine taiga in the morning, Mojang's own fog over it."),
+    Pair("04b", "forest-fog-high", (384, 111, -448), (384, 136, -448, 30, 8), 2500,
+         notes="Scene 04 from over the canopy, where the trees of the two editions block less."),
     Pair("05", "night", (796, 71, -1468), (796, 99, -1468, 180, 15), 18000,
          notes="Forest at midnight under the moon."),
     Pair("06", "water-inside", (7000, 120, 7000), (7000.5, 123.5, 7007.5, 180, 10), 4000, tuple(aquarium),
@@ -122,6 +130,11 @@ PAIRS = [
          notes="A shallow sea seen from five blocks up."),
     Pair("09", "cave-shaft", (17968, 64, 6224), (17968.5, 43.5, 6234.5, 180, -5), 5000, tuple(cave),
          notes="A cave lit through a shaft from the surface."),
+    Pair("10", "sealed-room", (8000, 150, 8000), (8000.5, 150, 8004.5, 180, 10), 6000, tuple(sealed),
+         notes="A closed stone room with no light at all."),
+    Pair("11", "torch-room", (8000, 150, 8000), (8000.5, 150, 8004.5, 180, 10), 6000,
+         tuple(sealed + [f"setblock {at(-3, 0, -3)} minecraft:torch"]),
+         notes="The closed room of scene 10 lit by one torch on its floor."),
 ]
 
 
