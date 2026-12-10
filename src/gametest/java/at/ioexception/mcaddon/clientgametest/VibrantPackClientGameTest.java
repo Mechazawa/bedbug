@@ -51,7 +51,7 @@ public final class VibrantPackClientGameTest implements FabricClientGameTest {
 
             // Slots 38 to 40 hold the air's ambient light in linear light and slot 43 the emissive
             // desaturation, which the test pack states as 0.15, so one slot written over the other shows in
-            // either. Slots 47 to 52 hold the ambient terms: the test pack's sky intensity of 0.8, the camera's
+            // either. Slots 47 to 52 hold the ambient terms: the sky ambient's strength, the camera's
             // eased sky light, and its white ambient floor at 0.03 lux.
             int[] read = {38, 39, 40, 43, 47, 48, 49, 50, 51, 52};
             float[][] slots = context.computeOnClient(client -> {
@@ -63,7 +63,7 @@ public final class VibrantPackClientGameTest implements FabricClientGameTest {
                     found[index] = Float.intBitsToFloat(state[read[index]]);
                 }
                 return new float[][] {found, {air.x, air.y, air.z,
-                    VibrantSettings.active().sky().wholeWorld().emissiveDesaturation(), ambient.skyIntensity(),
+                    VibrantSettings.active().sky().wholeWorld().emissiveDesaturation(), ambient.skyStrength(),
                     ambient.cameraSky(), ambient.floorColour().x, ambient.floorColour().y, ambient.floorColour().z,
                     ambient.floorLux()}};
             });
@@ -71,7 +71,6 @@ public final class VibrantPackClientGameTest implements FabricClientGameTest {
                 Assert.near(slots[0][index], slots[1][index], 0.01f * Math.max(1, Math.abs(slots[1][index])),
                     "state slot " + read[index] + " of the state image");
             }
-            Assert.near(slots[1][4], 0.8f, 1e-6f, "the test pack's sky intensity");
             Assert.near(slots[1][9], 0.03f, 1e-6f, "the test pack's ambient illuminance");
 
             // Slot 44 holds the test pack's texel size of 32, and the player's Shadow Texels per Block

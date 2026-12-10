@@ -2,9 +2,13 @@
 
 // Java's clouds lit as Bedrock's CloudsForwardPBR lights its own (cloud_light.glsl) while Sun Shadows
 // or PBR lights the world. A face takes Bedrock's cloud colour and the shade Bedrock's mesh gives it
-// in place of Java's vertex colour, which carries Java's own shade, and Bedrock's alpha. The face's
+// in place of Java's vertex colour, which carries Java's own shade, and an alpha of one, as Bedrock
+// draws its clouds with blending off, so a lit cloud hides the sky behind it whole. The face's
 // way is worked out from the screen, so it holds whatever Java hands the vertex. Bedrock's image
-// based light is about a fiftieth of an underside and left out. Otherwise the clouds keep Java's colour.
+// based light is about a fiftieth of an underside and left out. The light is not held to one, so the
+// composite pass hands a bright underside to the grade at its own lux. colortex1's alpha marks the
+// pixel a cloud, which the composite pass fogs as Bedrock fogs a cloud. Otherwise the clouds keep
+// Java's colour.
 
 #include "/lib/state.glsl"
 #include "/lib/transfer.glsl"
@@ -25,13 +29,15 @@ in vec3 viewNormal;
 in vec3 worldNormal;
 in vec3 viewPosition;
 
-/* RENDERTARGETS: 0 */
+/* RENDERTARGETS: 0,1 */
 layout(location = 0) out vec4 colour;
+layout(location = 1) out vec4 mark;
 
 void main() {
     vec4 java = texture(gtexture, uv) * tint;
     if (java.a < alphaTestRef) discard;
     colour = java;
+    mark = vec4(0.0);
     if (!partOn(PART_SUN_SHADOWS) && !partOn(PART_PBR)) return;
 
     mat3 toWorld = mat3(gbufferModelViewInverse);
@@ -45,11 +51,13 @@ void main() {
     float lightDepth = cloudThroughSlab(world + way * thickness * 0.5, light);
 
     const float NO_LIGHT = 0.5 / 16.0;
-    vec3 fullSky = directionalHue(decodeGamma(lightmapAt(javaLightmap, vec2(NO_LIGHT, 15.5 / 16.0))));
+    vec3 javaSky = decodeGamma(lightmapAt(javaLightmap, vec2(NO_LIGHT, 15.5 / 16.0)));
+    vec3 fullSky = directionalHue(javaSky, javaSky);
     vec3 face = cloudColour() * cloudShade(normal);
-    SurfaceAmbient ambient = SurfaceAmbient(skyIntensity(), ambientFloor(), cameraSky());
+    SurfaceAmbient ambient = SurfaceAmbient(skyAmbient(), ambientFloor(), cameraSky());
     // The directional light in lux, Java's full sky light standing for SURFACE_SUN_LUX.
     vec3 direct = cloudDirect(face, normal, -way, light, fullSky * SURFACE_SUN_LUX, thickness, lightDepth);
-    vec3 lit = face * surface_ambient(ambient, fullSky, 1.0, vec3(0.0)) + direct * SURFACE_PER_LUX;
-    colour = vec4(encodeGamma(lit), CLOUD_ALPHA);
+    vec3 lit = face * surface_ambient(ambient, 1.0, vec3(0.0)) + direct * SURFACE_PER_LUX;
+    colour = vec4(encodeSrgb(max(lit, 0.0)), 1.0);
+    mark = vec4(0.0, 0.0, 0.0, CLOUD_MARK);
 }

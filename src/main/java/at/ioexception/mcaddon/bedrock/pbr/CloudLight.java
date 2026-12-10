@@ -12,10 +12,10 @@ import at.ioexception.mcaddon.bedrock.Keyframes;
  * forward through the cloud by Henyey-Greenstein at {@link #PHASE_G}, dimmed by {@link #EXTINCTION} a
  * block toward the light and fading over 16 blocks of half the view's thickness. The scattered part
  * does not take the face's colour. The cloud layer is a slab from {@link #BOTTOM} to {@link #TOP}.
+ * Bedrock draws a cloud with blending off, so it hides the sky behind it whole, whatever the cloud
+ * colour's alpha of 0.9.
  */
 public final class CloudLight {
-    /** The cloud colour's alpha, which Bedrock blends with. */
-    public static final float ALPHA = 0.9f;
     public static final float BOTTOM = 192.33f;
     static final float TOP = 196.33f;
     static final float REACH = 16;
@@ -29,7 +29,23 @@ public final class CloudLight {
     private static final float THUNDER_GREY = 30 / 255f;
     private static final float THUNDER_SHARE = 0.95f;
 
+    /** Bedrock's cloud reach (`DistanceControl.x`) in clear weather, in rain and in thunder. */
+    private static final float CLEAR_REACH = 960;
+    private static final float RAIN_REACH = 512.7f;
+    private static final float THUNDER_REACH = 331.6f;
+
     private CloudLight() {
+    }
+
+    /**
+     * The distance a cloud starts to fog toward the sky at 0.9 of, fogging over the next whole of it,
+     * read from the Bedrock client at 960 blocks in clear weather, 512.7 in rain and 331.6 in thunder.
+     * Between them it is mixed by the rain and then the thunder level, which is decided here: the
+     * client was read only at those three.
+     */
+    public static float fogReach(float rain, float thunder) {
+        float rained = CLEAR_REACH + (RAIN_REACH - CLEAR_REACH) * rain;
+        return rained + (THUNDER_REACH - rained) * thunder;
     }
 
     /**

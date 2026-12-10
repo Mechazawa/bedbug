@@ -7,7 +7,6 @@ const float CLOUD_REACH = 16.0;
 const float CLOUD_PHASE_G = 0.5;
 const float CLOUD_EXTINCTION = 0.0625;
 const float CLOUD_WRAP = 0.307;
-const float CLOUD_ALPHA = 0.9;
 const float CLOUD_PI = 3.14159265;
 
 float cloudShade(vec3 normal) {
@@ -34,3 +33,6 @@ vec3 cloudDirect(vec3 face, vec3 normal, vec3 toEye, vec3 light, vec3 sun, float
         * (1.0 - smoothstep(0.0, CLOUD_REACH, thickness))) / CLOUD_PI;
     return sun * (scattered + face * lambert);
 }
+
+// colortex1's alpha on a cloud pixel in the Bedbug Vibrant pack, apart from a lit pixel's 1.
+const float CLOUD_MARK = 0.25;

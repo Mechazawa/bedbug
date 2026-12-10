@@ -1,6 +1,5 @@
 package at.ioexception.mcaddon.clientgametest;
 
-import at.ioexception.mcaddon.bedrock.pbr.SurfaceLight;
 import at.ioexception.mcaddon.client.render.PlayerFog;
 import at.ioexception.mcaddon.client.render.ShadowTexels;
 import at.ioexception.mcaddon.client.render.SurfaceShading;
@@ -21,8 +20,8 @@ import java.util.List;
  * Sun Shadows on the ground there keeps only the ambient share of Bedrock's lighting, so its
  * brightness against sunlit ground falls far below what Java's own colours give it, where only the
  * sky light under the platform is a little lower. The platform's underside, which no sun reaches,
- * keeps Java's shade of a face turned down and is at most {@link #UNDERSIDE_LIFT} brighter than Java
- * draws it, which is what the exposure's local term lifts a shaded face by. Across the edge of
+ * keeps Java's shade of a face turned down, so it is darker than the shaded ground under it by at
+ * least {@link #UNDERSIDE_SHADE}, where the two take much the same sky ambient. Across the edge of
  * the shadow the ground steps a cell at a time, as Bedrock lights each cell of a face at its middle,
  * the cells being the 32 a block the test pack's blocky `shadows/global.json` states, or the player's
  * Shadow Texels per Block of 16 once it overrides the pack's. Two points of one 32nd of a block are
@@ -53,10 +52,10 @@ public final class SunShadowsClientGameTest implements FabricClientGameTest {
      */
     private static final double BEDROCK_SHADED = 0.8;
     /**
-     * How much brighter than Java the platform's underside may be. The exposed frame keeps a quarter of
-     * a pixel's stops below its surroundings' average less, which lifts a face in shade a little.
+     * The underside against the shaded ground. Java's shade of a face turned down, 0.5, is 0.22 in
+     * linear light, which the exposed and encoded frame shows at about half the ground's brightness.
      */
-    private static final double UNDERSIDE_LIFT = 1.1;
+    private static final double UNDERSIDE_SHADE = 0.8;
     /** Two steps of an eight bit channel, for rounding and the ordered steps of the march. */
     private static final int CHANNEL_TOLERANCE = 2;
     /**
@@ -121,19 +120,18 @@ public final class SunShadowsClientGameTest implements FabricClientGameTest {
         context.runOnClient(client -> VibrantParts.set(VibrantVisuals.SUN_SHADOWS, false));
         double javaRatio = VibrantShaders.luminance(shaders.pixelAt(shaded))
             / VibrantShaders.luminance(shaders.pixelAt(sunlit));
-        double javaUnderside = VibrantShaders.luminance(shaders.pixelAt(underside));
         context.runOnClient(client -> VibrantParts.set(VibrantVisuals.SUN_SHADOWS, true));
-        double shadowRatio = VibrantShaders.luminance(shaders.pixelAt(shaded))
-            / VibrantShaders.luminance(shaders.pixelAt(sunlit));
+        double shadedGround = VibrantShaders.luminance(shaders.pixelAt(shaded));
+        double shadowRatio = shadedGround / VibrantShaders.luminance(shaders.pixelAt(sunlit));
         double shadowUnderside = VibrantShaders.luminance(shaders.pixelAt(underside));
 
         Assert.that(shadowRatio < javaRatio * SHADED, () -> "with Sun Shadows on the ground under the platform is "
             + shadowRatio + " of the sunlit ground's brightness, against " + javaRatio + " in Java's colours.");
         Assert.that(shadowRatio <= BEDROCK_SHADED, () -> "with Sun Shadows on the ground under the platform is "
             + shadowRatio + " of the sunlit ground's brightness.");
-        Assert.that(shadowUnderside <= javaUnderside * UNDERSIDE_LIFT, () -> "with Sun Shadows on the"
-            + " platform's underside is " + shadowUnderside + " bright against " + javaUnderside
-            + " in Java's colours.");
+        Assert.that(shadowUnderside <= shadedGround * UNDERSIDE_SHADE, () -> "with Sun Shadows on the"
+            + " platform's underside is " + shadowUnderside + " bright against " + shadedGround
+            + " for the shaded ground under it.");
         world.getServer().runCommand("fill -1 " + top + " -1 1 " + top + " 1 minecraft:air");
         edgeStepsByTexel(context, world, shaders, false, 32);
         edgeStepsByTexel(context, world, shaders, true, 16);
@@ -247,11 +245,6 @@ public final class SunShadowsClientGameTest implements FabricClientGameTest {
             + openWithout + " to " + roofedWithout + ".");
     }
 
-    private static double linearLuminance(int pixel) {
-        return 0.2126 * SurfaceLight.linear((pixel >> 16 & 0xFF) / 255f)
-            + 0.7152 * SurfaceLight.linear((pixel >> 8 & 0xFF) / 255f)
-            + 0.0722 * SurfaceLight.linear((pixel & 0xFF) / 255f);
-    }
 
     private static void closedRoom(ClientGameTestContext context, TestSingleplayerContext world,
         VibrantShaders shaders) {
@@ -285,7 +278,8 @@ public final class SunShadowsClientGameTest implements FabricClientGameTest {
         for (int face = 0; face < faces.size(); face++) {
             int javaPixel = java.get(face);
             int shadowPixel = shadowed.get(face);
-            double kept = linearLuminance(shadowPixel) / linearLuminance(javaPixel);
+            double kept = VibrantShaders.linearLuminance(shadowPixel, true)
+                / VibrantShaders.linearLuminance(javaPixel, false);
             Assert.that(kept >= ROOM_KEPT, () -> "with Sun Shadows on and Colour Grading off a closed room's"
                 + " face is " + Integer.toHexString(shadowPixel & 0xFFFFFF) + " against "
                 + Integer.toHexString(javaPixel & 0xFFFFFF) + " in Java's colours, " + kept + " of it in linear"

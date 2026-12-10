@@ -211,7 +211,7 @@ public final class GradePass {
             buffer.putFloat(EngineValues.HISTOGRAM_MIN_LOG).putFloat(EngineValues.HISTOGRAM_RANGE)
                 .putFloat(EngineValues.QUANTILE_LOW).putFloat(EngineValues.QUANTILE_HIGH);
             buffer.putFloat(EngineValues.LIGHT_ADAPTATION).putFloat(EngineValues.DARK_ADAPTATION)
-                .putFloat(0).putFloat(0);
+                .putFloat(EngineValues.HISTOGRAM_CENTRE_WEIGHT).putFloat(0);
             encoder.writeToBuffer(exposureUniforms.slice(), buffer.flip());
         }
         exposurePipeline.draw(encoder, AVERAGES[latest].view(), exposureUniforms,
