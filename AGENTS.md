@@ -6503,12 +6503,19 @@ Decided where Mojang publishes nothing, and where Java has no counterpart:
   constant (0.473333, 0.655911, 1.0), used as it stands, except while the camera is in water.
   **Under water Bedrock puts one other colour in `Sky.rgb`'s place for the whole frame**, which every
   surface's ambient and the water's volume take (read from the Bedrock client 1.26.65.1, FINDINGS-RE
-  sections 21.8 and 21.9). It tints the floor of a pool teal: the light between the caustic lines,
-  which has no sun, is this colour. It was (0.0831, 0.4939, 0.8606) with the camera at scene 06n's
-  spot, and the same hue at 0.49 of that elsewhere in the pool; the rule behind it is not known, so
-  that one reading, `SurfaceLight.Ambient.UNDER_WATER`, stands for every place under water
-  (`CameraSkyLight.ambient`, while the Water part is on; slots 107 to 109, `skyAmbientColour()`, and
-  the fourth column of `SurfaceShading`'s matrix). `Sky.w` is 0.25 times the whole-world
+  sections 21.8 to 21.10). It tints the floor of a pool teal: the light between the caustic lines,
+  which has no sun, is this colour. It does not depend on the eye's place in the water. It is the
+  air's colour seen through `UNDER_WATER_DEPTH` (6) blocks of the camera's water, `exp(-a 6)` per
+  channel, raised by `UNDER_WATER_LEVEL` (1.1015): (0.0831, 0.4939, 0.8606) at noon in Mojang's
+  default water. Not settled: whether the 6 is the depth of the water column (the readings came from
+  a pool 6 blocks deep) or a constant, and the rule that moves the level through the day (0.603 at a
+  time of 13500), so noon's level stands for every time. It is eased (`UnderwaterSky`): as the eye
+  goes under, the colour takes the water's hue at once at 0.17 of its level, rises by 4.7 % a second
+  to 95 %, then settles with a time constant of 10.5 seconds, and is put at the whole after 30
+  seconds. That is not Mojang's water fog transition, which would be at 0.6 after 5 seconds where
+  Bedrock is at 0.4. Out of the water the colour is the air's at once (`CameraSkyLight.ambient`,
+  while the Water part is on; slots 107 to 109, `skyAmbientColour()`, and the fourth column of
+  `SurfaceShading`'s matrix). `Sky.w` is 0.25 times the whole-world
   lighting's `sky.intensity` times the directional light's lux plus the ambient lux. `s` is the
   texel's sky light from 0 to 1. `c` is the camera's sky light over 16 as Bedrock eases it,
   `client/render/CameraSkyLight`, moved toward the level at the camera by `1 - exp(-t)` over `t`
@@ -6845,19 +6852,25 @@ water (`waterAt`, through `WaterBiomes`'s map and table, the pack's custom textu
   same of the angle Snell's law bends it to, nothing past Snell's window. The transmittance and the
   unbent view are Bedrock's (`FINDINGS.md` and `engine-lighting/ssr-water.md` in
   `scratchpad/vv-research/` of the main checkout). Mojang's blend state is in neither the shaders nor
-  the `DeferredWater` material, which leaves it to the engine; decided here, the reflected light is added to what comes through (premultiplied):
+  the `DeferredWater` material, which leaves it to the engine; decided here, the reflected light is
+  added to what comes through (premultiplied):
   the sun or the moon by GGX with Schlick's term from 0.02, at the mean roughness of Mojang's
   `water_still_grey` set, which Bedrock draws water with (0.085, as no set is Java's), shadowed under
   Sun Shadows, and the ambient share
   `0.02 + 0.98 (1 - N.V)^5` of Java's sky colour times the surface's sky light. Bedrock does not bend
-  what is behind the surface, and neither does this. Under water, what lies past the surface takes
-  the water's scattered light in the share that does not come through.
+  what is behind the surface, and neither does this. **Seen from below**, the surface keeps only
+  the share of what lies past it that Snell's window lets through, and the water's light between the
+  eye and the surface is added over it, so past the window the surface shows that light alone (read
+  from the Bedrock client 1.26.65.1, FINDINGS-RE section 21.11: no reflection, no sky probe and no
+  water glow there). Bedrock adds the surface's own light from below as well, its sun specular and an
+  ambient reflection its image based lighting fades out; in scene 06n that is under 0.1 scene units
+  against an in-scatter of 1.8, and it is not drawn.
 - **The water's volume** is `WaterFrame`'s arithmetic, between the surface and what is behind it
   (`depthtex0` and `depthtex1`), or from the eye to the first surface under water, capped at the
   render distance, walked through `water_light.glsl` (copied into the pack's `lib/`) as the Java pass
   walks it, with `WaterLight`'s image as the custom texture `waterLight`. With Sun Shadows on the sun reaches a place where the shadow map sees it
   (`airVisibility`), which casts light shafts in the water; with it off, where `waterSunTrace` finds
-  it. Past Snell's window the water's light at the camera fills in (`waterGlow`). Java's water fog is
+  it. Java's water fog is
   not drawn under water while this is.
 - **Caustics** multiply the directional light of a lit pixel by `pow(2 r N.y, power) (power + 1)`,
   `r` the red of the pattern projected straight down at `scale` repeats a block. `deferred` writes

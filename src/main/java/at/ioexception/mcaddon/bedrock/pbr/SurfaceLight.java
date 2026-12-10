@@ -92,19 +92,36 @@ public final class SurfaceLight {
      * @param floorColour the whole-world lighting's ambient colour, bytes over 255
      * @param floorLux    the whole-world lighting's ambient illuminance
      * @param cameraSky   the camera's sky light from 0 to 1, as Bedrock eases it
-     * @param skyColour   `Sky.rgb`: {@link #SKY}, or {@link #UNDER_WATER} while the camera is in water
+     * @param skyColour   `Sky.rgb`: {@link #SKY}, or {@link #underWater} of it while the camera is in water
      */
     public record Ambient(float skyIntensity, Vector3f floorColour, float floorLux, float cameraSky,
         Vector3f skyColour) {
         /** Bedrock's `Sky.rgb`, an engine constant used as it stands. */
         public static final Vector3f SKY = new Vector3f(0.473333f, 0.655911f, 1.0f);
         /**
-         * `Sky.rgb` while the camera is in water, read from the Bedrock client 1.26.65.1 at one spot:
-         * scene 06n of the pair rig, camera at 0.5 123.5 7.5 under four blocks of default water.
-         * Elsewhere in that pool it was the same hue at 0.49 of the brightness, and the rule behind it
-         * is not known, so this one reading stands for every place under water.
+         * The blocks of water the sky's colour is seen through while the camera is in water. 6 fits the
+         * readings in a pool whose water is 6 blocks deep, whatever the eye's depth in it; whether it is
+         * that pool's depth or a constant is not settled.
          */
-        public static final Vector3f UNDER_WATER = new Vector3f(0.083125f, 0.49386f, 0.860588f);
+        public static final float UNDER_WATER_DEPTH = 6;
+        /**
+         * The level the sky's colour under water is raised by past that dimming. It was 1.1015 at noon
+         * and 0.603 at a time of 13500, and the rule that moves it through the day was not found, so
+         * noon's stands for every time.
+         */
+        public static final float UNDER_WATER_LEVEL = 1.1015f;
+
+        /**
+         * `Sky.rgb` while the camera is in water of this extinction per block, from the colour in the
+         * air: one colour for the whole frame, whatever the eye's place in the water (read from the
+         * Bedrock client 1.26.65.1, FINDINGS-RE section 21.10).
+         */
+        public static Vector3f underWater(Vector3f air, float[] extinction) {
+            return new Vector3f(air).mul(
+                (float) Math.exp(-extinction[0] * UNDER_WATER_DEPTH),
+                (float) Math.exp(-extinction[1] * UNDER_WATER_DEPTH),
+                (float) Math.exp(-extinction[2] * UNDER_WATER_DEPTH)).mul(UNDER_WATER_LEVEL);
+        }
 
         /** Mojang's own lighting, with the camera under the open sky. */
         public static final Ambient VANILLA = new Ambient(1, new Vector3f(1), 0.02f, 15 / 16f, SKY);

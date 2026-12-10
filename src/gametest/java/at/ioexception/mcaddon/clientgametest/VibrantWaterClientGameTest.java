@@ -1,12 +1,16 @@
 package at.ioexception.mcaddon.clientgametest;
 
+import at.ioexception.mcaddon.bedrock.pbr.SurfaceLight;
+import at.ioexception.mcaddon.client.render.CameraSkyLight;
 import at.ioexception.mcaddon.client.render.VibrantVisuals;
+import at.ioexception.mcaddon.client.render.WaterMedia;
 import at.ioexception.mcaddon.platform.Platform;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.phys.Vec3;
+import org.joml.Vector3f;
 
 import java.util.Arrays;
 import java.util.IntSummaryStatistics;
@@ -56,6 +60,8 @@ public final class VibrantWaterClientGameTest implements FabricClientGameTest {
      * together.
      */
     private static final int OTHER_WATER = 20;
+    /** Ticks for the sky's colour under water to settle once the eyes are under (`UnderwaterSky`). */
+    private static final int UNDER_WATER_SETTLED = 30 * 20 + 20;
 
     @Override
     public void runTest(ClientGameTestContext context) {
@@ -89,12 +95,19 @@ public final class VibrantWaterClientGameTest implements FabricClientGameTest {
 
             world.getServer().runCommand("tp @a 0.5 " + (floor - 2) + " -5.5");
             context.waitFor(client -> client.player.getZ() == -5.5);
+            context.waitTicks(2);
+            Vector3f entered = context.computeOnClient(client -> CameraSkyLight.ambient().skyColour());
             context.runOnClient(client -> VibrantParts.set(VibrantVisuals.SUN_SHADOWS, true));
             Vec3 bottom = new Vec3(2, floor - 3, -5.5);
             int playing = spreadAround(context, shaders, bottom);
             int[] across = IntStream.range(0, ACROSS * ACROSS).map(point -> (int) Math.round(VibrantShaders.luminance(
                 shaders.pixelAt(new Vec3(-2.3 + point % ACROSS * 0.33, floor - 3, -8.3 + point / ACROSS * 0.33)))))
                 .sorted().toArray();
+            context.waitTicks(UNDER_WATER_SETTLED);
+            Vector3f settled = context.computeOnClient(client -> CameraSkyLight.ambient().skyColour());
+            Vector3f expected = context.computeOnClient(client -> SurfaceLight.Ambient.underWater(
+                SurfaceLight.Ambient.SKY, WaterMedia.opticsAround(client.level, Platform.mainCamera(client))
+                    .extinction()));
 
             context.runOnClient(client -> {
                 VibrantParts.set(VibrantVisuals.SUN_SHADOWS, false);
@@ -118,6 +131,13 @@ public final class VibrantWaterClientGameTest implements FabricClientGameTest {
             Assert.that(middle - darkest <= (brightest - darkest) * THIN_LINES, () -> "across the floor under water"
                 + " the caustics run from a darkest tenth of " + darkest + " through " + middle + " to " + brightest
                 + ".");
+            Assert.that(settled.distance(expected) < 1e-5f,
+                () -> "half a minute under water the sky's colour is " + settled + ", where Bedrock's is the air's"
+                    + " seen through six blocks of the water, " + expected + ".");
+            Assert.that(entered.z < expected.z / 2, () -> "as the eyes go under the sky's colour is already "
+                + entered + ", where Bedrock's starts at 0.17 of " + expected + ".");
+            Assert.that(expected.distance(SurfaceLight.Ambient.SKY) > 0.5f, () -> "the pool's water leaves the sky's"
+                + " colour at " + expected + ", too near the air's to tell the two apart.");
         }
     }
 
@@ -142,7 +162,6 @@ public final class VibrantWaterClientGameTest implements FabricClientGameTest {
         return spreads[spreads.length * 9 / 10];
     }
 
-    /** How far apart the brightest and the darkest of a few frames are, with Water on. */
     /** The pixel's colour averaged per channel over {@link #FRAMES} frames {@link #TICKS_APART} ticks apart. */
     private static int average(ClientGameTestContext context, IntSupplier pixel) {
         int[] sums = new int[3];

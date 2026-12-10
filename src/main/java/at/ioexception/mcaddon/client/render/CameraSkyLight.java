@@ -9,7 +9,6 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.world.attribute.EnvironmentAttributes;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LightLayer;
-import net.minecraft.world.level.material.FogType;
 import org.joml.Vector3f;
 
 /**
@@ -34,6 +33,7 @@ public final class CameraSkyLight {
     }
 
     private static void tick(Minecraft client) {
+        UnderwaterSky.tick(client);
         if (client.level == null) {
             easedIn = null;
             return;
@@ -67,15 +67,6 @@ public final class CameraSkyLight {
         LightingDefinition.Ambient floor = lighting.ambient(tick);
         return new SurfaceLight.Ambient(lighting.skyIntensity(),
             new Vector3f(floor.red(), floor.green(), floor.blue()), floor.illuminance(), eased,
-            underWater(client) ? SurfaceLight.Ambient.UNDER_WATER : SurfaceLight.Ambient.SKY);
-    }
-
-    private static boolean underWater(Minecraft client) {
-        if (client.level == null || !VibrantVisuals.WATER.on()) return false;
-        //? if >=26.4 {
-        /*return Platform.mainCamera(client).getFogType() == FogType.WATER;
-        *///?} else {
-        return Platform.mainCamera(client).getFluidInCamera() == FogType.WATER;
-        //?}
+            UnderwaterSky.colour(SurfaceLight.Ambient.SKY));
     }
 }

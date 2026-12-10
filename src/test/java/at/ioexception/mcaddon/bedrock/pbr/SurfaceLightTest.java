@@ -177,6 +177,20 @@ class SurfaceLightTest {
         assertDirection(-0.70710677f, 0.70710677f, 0, SurfaceLight.lightDirection(225));
     }
 
+    /**
+     * Under water Bedrock's sky colour is the air's seen through six blocks of water, raised by noon's
+     * level: with the air's (0.485016, 0.645495, 1) at scene 06n and Mojang's default water, (0.0831,
+     * 0.4939, 0.8606) at noon, as read from the Bedrock client.
+     */
+    @Test
+    void underWaterTheSkysColourIsTheAirsSeenThroughSixBlocksOfWater() {
+        Vector3f found = SurfaceLight.Ambient.underWater(new Vector3f(0.485016f, 0.645495f, 1),
+            new float[] {0.309041f, 0.0610688f, 0.0411471f});
+        assertEquals(0.083125f, found.x, 1e-3f);
+        assertEquals(0.49386f, found.y, 1e-3f);
+        assertEquals(0.860588f, found.z, 1e-3f);
+    }
+
     private static Vector3f edgeOn(SurfaceLight.Ambient ambient) {
         SurfaceLight.Light around = new SurfaceLight.Light(new Vector3f(0.5f), new Vector3f(1), 0.8f,
             new Vector3f(0.1f), new Vector3f(), new Vector3f(), 128, ambient);

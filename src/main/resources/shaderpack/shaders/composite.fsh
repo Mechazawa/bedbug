@@ -102,17 +102,6 @@ vec3 throughWater(vec3 behind, vec3 offset, vec3 direction, float distance, Wate
         SURFACE_DIRECT * directionalLight(), waterJitter(gl_FragCoord.xy), waterAmbient());
 }
 
-// The light the water around the camera scatters toward the eye along `direction` once it fills the
-// whole view.
-vec3 waterGlow(vec3 direction) {
-    vec3 place = mod(cameraPosition, float(WATER_LIGHT_SIDE));
-    vec3 towardLight = normalize(mat3(gbufferModelViewInverse) * shadowLightPosition);
-    float sunlit = waterSkyGate(waterLight, place)
-        * (partOn(PART_SUN_SHADOWS) ? airVisibility(vec3(0.0)) : waterSunTrace(waterLight, place, towardLight));
-    return waterAlbedo() * (SURFACE_DIRECT * directionalLight() * henyeyGreenstein(waterPhaseG(),
-        dot(direction, towardLight)) * sunlit + waterAmbient());
-}
-
 // Bedrock's indirect specular of a surface: the sky probe by skyReflectionWeight, or the light a
 // metal throws back where that is brighter (surface_environment), with what the screen shows laid
 // over it by the march's confidence, all by the split sum. Linear light.
@@ -206,8 +195,9 @@ void main() {
             vec3 normal = fromOctahedral(water.xy);
             float facing = max(dot(normal, -direction), 0.0);
             if (underwater) {
-                float through = waterTransmittance(facing, true);
-                seen = seen * through + waterGlow(direction) * (1.0 - through);
+                // Bedrock's surface from below: only what Snell's window lets through, the volume's
+                // light between the eye and the surface added after; past the window nothing.
+                seen *= waterTransmittance(facing, true);
             } else {
                 float behind = behindDepth < 1.0 ? length(behindPlayer) : reach;
                 WaterHere here;

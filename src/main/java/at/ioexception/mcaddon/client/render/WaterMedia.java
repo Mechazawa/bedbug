@@ -181,14 +181,19 @@ public final class WaterMedia {
      */
     public static Seen around(ClientLevel level, Camera camera, float partialTick, float reach) {
         BlockPos at = camera.blockPosition();
-        int quartY = at.getY() >> 2;
-        WaterOptics optics = WaterOptics.around(camera.position().x, camera.position().z,
-            (quartX, quartZ) -> optics(ColourGrading.biomeOf(level, quartX, quartY, quartZ)));
+        WaterOptics optics = opticsAround(level, camera);
         if (optics == null) return null;
 
         WaterSettings own = VibrantSettings.active().water().of(level.getBiome(at));
         return new Seen(optics.lit(light(level, camera, partialTick), reach),
             own == null ? WaterSettings.Waves.DEFAULT : own.waves());
+    }
+
+    /** The water's optics blended across the cells around the camera, or null where no pack states any. */
+    public static WaterOptics opticsAround(ClientLevel level, Camera camera) {
+        int quartY = camera.blockPosition().getY() >> 2;
+        return WaterOptics.around(camera.position().x, camera.position().z,
+            (quartX, quartZ) -> optics(ColourGrading.biomeOf(level, quartX, quartY, quartZ)));
     }
 
     /**
