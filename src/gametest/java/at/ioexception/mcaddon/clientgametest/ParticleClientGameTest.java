@@ -379,8 +379,14 @@ public final class ParticleClientGameTest implements FabricClientGameTest {
      * starts `tp:wake_child` as it is created through an `emitter_bound` event, which binds the child to
      * the same locator. `tp:fling` takes on the rising locator's velocity, and `tp:tether`'s particles
      * move in the flare's space, so they follow it when it is moved.
+     *
+     * The flare is drawn at thirty frames a second, the rate Java falls to after a minute with no
+     * input, so the last frame before each tick lands at a different moment of it from one tick to
+     * the next.
      */
     private static void flare(ClientGameTestContext context, TestSingleplayerContext world) {
+        int framerate = context.computeOnClient(client -> client.options.framerateLimit().get());
+        context.runOnClient(client -> client.options.framerateLimit().set(30));
         context.runOnClient(client -> Born.clear());
         world.getServer().runCommand("execute as @p at @s run summon tp:flare ~ ~ ~3");
         Worlds.waitForClient(context, client -> Born.of("tp:puff").size() >= 3, PATIENCE,
@@ -400,10 +406,12 @@ public final class ParticleClientGameTest implements FabricClientGameTest {
         Assert.that(childRise > 1.5, "tp:wake_child is started by tp:wake as emitter_bound, so it follows the"
             + " same locator as the clip lifts it two blocks, and its particles were born " + childRise
             + " blocks apart in height.");
-        double flung = context.computeOnClient(client -> Born.of("tp:fling").stream()
-            .mapToDouble(born -> born.velocity().y).max().orElse(0));
-        Assert.that(flung > 0.05, "tp:fling takes on its emitter's velocity as the clip lifts the tip two blocks a"
-            + " second, and its fastest particle rose at " + flung * 20 + " blocks a second.");
+        List<Double> rising = context.computeOnClient(client -> Born.of("tp:fling").stream()
+            .map(born -> born.velocity().y).filter(speed -> speed > 0.01).sorted().toList());
+        context.runOnClient(client -> client.options.framerateLimit().set(framerate));
+        double flung = rising.isEmpty() ? 0 : rising.get(rising.size() / 2);
+        Assert.that(Math.abs(flung - 0.1) < 0.01, "tp:fling takes on its emitter's velocity as the clip lifts the tip"
+            + " two blocks a second, and its particles rose at a median of " + flung * 20 + " blocks a second.");
 
         AddonEntity flare = Entities.waitForClient(context, "tp:flare");
         double from = context.computeOnClient(client -> flare.getX());

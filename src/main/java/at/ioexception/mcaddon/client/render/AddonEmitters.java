@@ -69,6 +69,34 @@ public final class AddonEmitters {
         }
     }
 
+    /**
+     * Where an emitter stands: the place it is bound to, the offset of the locator it hangs off, and
+     * the moment of the entity's pose that offset was read from, in ticks of the entity's life.
+     *
+     * The place moves once a tick. The locator moves with the pose, which is drawn at whatever
+     * moment the last frame landed on, so the ticks between two poses vary with the frame rate.
+     */
+    public record Anchor(Vec3 place, Vec3 offset, float posedAt) {
+        public static Anchor at(Vec3 place) {
+            return new Anchor(place, Vec3.ZERO, 0f);
+        }
+
+        public Vec3 position() {
+            return place.add(offset);
+        }
+
+        /**
+         * How far the emitter moved since `before`, in blocks a tick: the place's own step and the
+         * locator's movement spread over the ticks between the two poses. A locator whose pose did
+         * not move counts its offset's change as one tick's.
+         */
+        Vec3 velocitySince(Anchor before) {
+            float ticks = posedAt - before.posedAt;
+            Vec3 swung = offset.subtract(before.offset).scale(ticks > 0 ? 1 / ticks : 1);
+            return place.subtract(before.place).add(swung);
+        }
+    }
+
     /** One effect in flight, at a place or following something. */
     private static final class Running {
         private final ParticleDefinition definition;
@@ -82,7 +110,7 @@ public final class AddonEmitters {
         private final Space space;
 
         /** Where the emitter stands at this moment, which moves with the entity or locator it is bound to. */
-        private final Supplier<Vec3> anchor;
+        private final Supplier<Anchor> anchor;
         private final int depth;
 
         /** Seconds since the emitter started, and since its current loop started. */
@@ -102,7 +130,7 @@ public final class AddonEmitters {
 
         /** How far the emitter has moved since it started, which its travel events count in. */
         private float travelled;
-        private Vec3 was;
+        private Anchor was;
 
         /** How far the emitter moved in its last tick, in blocks a tick. */
         private Vec3 velocity = Vec3.ZERO;
@@ -111,7 +139,7 @@ public final class AddonEmitters {
         private boolean ended;
 
         private Running(ParticleDefinition definition, SimpleParticleType type, Entity following,
-            Supplier<Vec3> anchor, int depth, MolangEnvironment.Queries queries,
+            Supplier<Anchor> anchor, int depth, MolangEnvironment.Queries queries,
             List<MolangExpression> preEffectScript) {
             this.definition = definition;
             this.type = type;
@@ -121,7 +149,7 @@ public final class AddonEmitters {
 
             ParticleDefinition.Emitter.LocalSpace local = definition.emitter().localSpace();
             this.space = local == null || !local.position() || following == null ? null
-                : new Space(anchor, following, local.rotation());
+                : new Space(() -> anchor.get().position(), following, local.rotation());
 
             environment.setQueries((name, arguments) -> switch (name) {
                 case "effect_emitter_count" -> MolangValue.of(emitters(definition));
@@ -174,13 +202,14 @@ public final class AddonEmitters {
         }
 
         private Vec3 where() {
-            return anchor.get();
+            return anchor.get().position();
         }
     }
 
     /** Starts an effect standing at a point. */
     public static void start(String identifier, Vec3 at) {
-        start(identifier, null, () -> at, 0, null, List.of());
+        Anchor anchor = Anchor.at(at);
+        start(identifier, null, () -> anchor, 0, null, List.of());
     }
 
     /**
@@ -189,12 +218,12 @@ public final class AddonEmitters {
      * starts. An effect not bound to the entity is given no entity to follow. What comes back ends
      * the emitter; the particles it made live out their lives.
      */
-    public static Runnable start(String identifier, Entity following, Supplier<Vec3> anchor,
+    public static Runnable start(String identifier, Entity following, Supplier<Anchor> anchor,
         MolangEnvironment.Queries queries, List<MolangExpression> preEffectScript) {
         return start(identifier, following, anchor, 0, queries, preEffectScript);
     }
 
-    private static Runnable start(String identifier, Entity following, Supplier<Vec3> anchor, int depth,
+    private static Runnable start(String identifier, Entity following, Supplier<Anchor> anchor, int depth,
         MolangEnvironment.Queries queries, List<MolangExpression> preEffectScript) {
         SimpleParticleType type = AddonParticles.typeOf(identifier);
         ParticleDefinition definition = AddonParticles.definitionOf(identifier);
@@ -342,10 +371,10 @@ public final class AddonEmitters {
      * distances behind it is what says whether this tick crossed another one.
      */
     private static void travelled(Running effect) {
-        Vec3 here = effect.where();
+        Anchor here = effect.anchor.get();
         float before = effect.travelled;
         if (effect.was != null) {
-            effect.velocity = here.subtract(effect.was);
+            effect.velocity = here.velocitySince(effect.was);
             effect.travelled += (float) effect.velocity.length();
         }
         effect.was = here;
@@ -491,7 +520,8 @@ public final class AddonEmitters {
         if (bound) {
             start(visual.effect(), source.following, source.anchor, depth + 1, null, List.of());
         } else {
-            start(visual.effect(), null, () -> at, depth + 1, null, List.of());
+            Anchor anchor = Anchor.at(at);
+            start(visual.effect(), null, () -> anchor, depth + 1, null, List.of());
         }
     }
 

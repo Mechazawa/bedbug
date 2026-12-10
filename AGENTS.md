@@ -5111,6 +5111,15 @@ first standing place; 0, the default, checks every place in one tick and picks t
   new particle's velocity. Mojang calls `rotation` without `position` invalid, so it is ignored. The
   turn read is the body's yaw, which the model is drawn with; a locator's own orientation and the
   emitter's shape are not turned with the bone, since Mojang publishes no rule for either.
+- **An emitter's velocity spreads a locator's movement over the ticks between two poses**
+  (`AddonEmitters.Anchor.velocitySince`). A locator is read off the pose the last frame drew, at
+  `EntityAnimator.posedAt`, and that frame lands at a different moment of each tick unless the frame
+  rate is a multiple of 20. Java falls to 30 frames a second after a minute with no input
+  (`FramerateLimitTracker`), where the last frames before two ticks lie a third and two thirds of a
+  tick apart in turn, and an emitter making a particle every second tick handed every one of them a
+  third of the locator's speed. The entity's own step counts once a tick, and a tick with no new pose
+  counts the offset's change as one tick's. `ParticleClientGameTest`'s flare draws at 30 frames a
+  second for that reason.
 - A controller state's `particle_effects` end as the state is left, as Mojang's particle
   documentation says: `EffectSink.particle` hands back what ends the emitter and the controller's
   `ControllerState` runs it on the transition. Mojang does not say what an ended emitter does, so it
