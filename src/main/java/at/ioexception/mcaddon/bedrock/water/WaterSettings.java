@@ -71,7 +71,7 @@ public record WaterSettings(String identifier, float cdom, float chlorophyll, fl
     /**
      * The light the surface throws on what lies under it. A field left out takes the Minecraft Wiki's
      * default. `texture` names a vertical strip of square frames in the pack; with none, Bedrock
-     * draws a texture of its own, which this mod does not ship.
+     * draws a texture of its own, which is not shipped here, and Bedbug draws its own in its place.
      */
     public record Caustics(boolean enabled, float frameLength, float power, float scale, String texture) {
 
