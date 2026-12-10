@@ -20,6 +20,8 @@ import org.joml.Vector3f;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
+import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
 import java.nio.FloatBuffer;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -49,11 +51,16 @@ public final class VibrantPack {
     private static final Path OWN_CAUSTICS = FabricLoader.getInstance().getModContainer(McAddon.MOD_ID)
         .flatMap(mod -> mod.findPath("assets/mcaddon/textures/misc/caustics.png")).orElse(null);
     /** The texels of {@link #STATE}; `state.glsl` names each one. */
-    public static final int SLOTS = 64;
+    public static final int SLOTS = 104;
+
+    /** Where the sky's rows start, and how many floats they take. */
+    private static final int SKY_SLOT = 64;
+    private static final int SKY_ROWS = 40;
 
     private static final boolean IRIS = FabricLoader.getInstance().isModLoaded("iris");
     private static final List<String> SHARED = List.of("transfer.glsl", "volume.glsl", "view_ray.glsl",
-        "surface.glsl", "sky_reflection.glsl", "water_biomes.glsl", "water_light.glsl");
+        "surface.glsl", "sky_reflection.glsl", "water_biomes.glsl", "water_light.glsl", "post_chain.glsl",
+        "sky_scattering.glsl");
 
     /** Slot 46 of the state the pack draws with now. */
     private static boolean framesEncoded;
@@ -153,9 +160,10 @@ public final class VibrantPack {
      * which the pack takes the water of the place a surface lies,
      * the active packs' shadow style, whether the frame goes to the colour grade encoded, and Bedrock's
      * ambient terms: the whole-world lighting's sky intensity, the camera's eased sky light and the
-     * ambient floor's colour and lux, the moon's hue while the moon is the directional light, and the
+     * ambient floor's colour and lux, the directional light's hue, the
      * numbers of the quality settings: the shadow filter's taps across, the air's depth slices, the
-     * block light quality, and the reflections' march steps, halvings and sky probe samples.
+     * block light quality, and the reflections' march steps, halvings and sky probe samples, and the
+     * sky {@link SkyScattering} paints, as the rows of `sky_scattering.glsl`'s `Atmosphere`.
      * `WaterLight` holds the light the water is lit by.
      */
     private static FloatBuffer state(Minecraft client) {
@@ -198,8 +206,14 @@ public final class VibrantPack {
         if (client.level.dimensionType().hasSkyLight()) {
             Vector3f directional = CameraSkyLight.directional(camera, 1);
             slots.put(10, new float[] {directional.x, directional.y, directional.z});
-            slots.put(53, settings.sky().wholeWorld().moonHue((int) Math.floorMod(Platform.dayTime(client.level),
+            slots.put(53, settings.sky().wholeWorld().hue((int) Math.floorMod(Platform.dayTime(client.level),
                 24000L), (float) Math.toRadians(camera.attributeProbe().getValue(EnvironmentAttributes.SUN_ANGLE, 1))));
+        }
+        SkyScattering.Around sky = SkyScattering.around(client.level, camera, 1);
+        if (sky != null) {
+            ByteBuffer rows = ByteBuffer.allocate(SKY_ROWS * Float.BYTES).order(ByteOrder.nativeOrder());
+            sky.sky().write(rows, sky.exposure(), sky.painted() * (1 - client.level.getRainLevel(1))).flip();
+            for (int index = 0; index < SKY_ROWS; index++) slots.put(SKY_SLOT + index, rows.getFloat());
         }
         Vector3f airAmbient = VolumetricFogPass.ambient(client.level, camera, 1);
         slots.put(38, new float[] {airAmbient.x, airAmbient.y, airAmbient.z});

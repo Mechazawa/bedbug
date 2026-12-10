@@ -149,5 +149,5 @@ def java_lines(pairs: list[Pair]) -> list[str]:
         lines += [f"scene {pair.tag} {pair.label}", f"anchor fixedy {x} {y} {z}"]
         lines += [f"setup {command}" for command in pair.setup]
         lines += [f"view {pair.camera()}", f"time {pair.time}", "toggle none", "also " + " ".join(pair.java),
-                  f"weather {pair.weather}", "iris", f"render {RENDER}", f"settle {pair.settle}", f"fov {pair.fov}", ""]
+                  f"weather {pair.weather}", "iris", f"render {RENDER}", f"settle {pair.settle}", f"fov {pair.fov}", "clouds fancy", ""]
     return lines

@@ -104,7 +104,7 @@ public final class SurfaceLight {
 
         /** The diffuse ambient light here, at the texel's sky level and block light. */
         public Vector3f diffuse(Vector3f fullSky, float skyLevel, Vector3f block) {
-            float strength = SKY_SHARE * skyIntensity * (SUN_LUX * luminance(fullSky) + floorLux);
+            float strength = skyStrength(fullSky);
             float reach = (float) (Math.pow(skyLevel, 5) + (Math.pow(skyLevel, 3) - Math.pow(skyLevel, 5)) * cameraSky);
             return new Vector3f(SKY).mul(strength * reach).add(new Vector3f(block).mul(BLOCK)).max(floor())
                 .mul(PER_LUX);
@@ -117,12 +117,27 @@ public final class SurfaceLight {
          * taken linearly, with no block light on PC (read from the Bedrock client 1.26.65.1).
          */
         public float volume(Vector3f fullSky, float skyLevel) {
-            float strength = SKY_SHARE * skyIntensity * (SUN_LUX * luminance(fullSky) + floorLux);
-            return strength * skyLevel * PER_LUX / (4 * (float) Math.PI);
+            return skyStrength(fullSky) * skyLevel * PER_LUX / (4 * (float) Math.PI);
         }
 
         /**
-         * The light a metal throws back where no sky does, here:the floor mixed toward the block
+         * The light a volume of air scatters evenly toward the eye per unit of its albedo, as Bedrock's
+         * `PopulateVolume` takes it on PC, with no sky samples of its own: `Sky.rgb Sky.w` times the
+         * camera's sky light over 16 for every cell, times the isotropic phase `1/(4 pi)`. Bedrock's
+         * block light share needs those samples and its floor, `volumetric_fog_min_ambient_value`, is
+         * nothing. The unit is the one the air's directional term is in, where a white surface lit by
+         * Bedrock's noon sun alone is one: a lux is `pi / SUN_LUX` of it.
+         */
+        public Vector3f scattered(Vector3f fullSky, float cameraSkyLevel) {
+            return new Vector3f(SKY).mul(skyStrength(fullSky) * cameraSkyLevel / (4 * SUN_LUX));
+        }
+
+        private float skyStrength(Vector3f fullSky) {
+            return SKY_SHARE * skyIntensity * (SUN_LUX * luminance(fullSky) + floorLux);
+        }
+
+        /**
+         * The light a metal throws back where no sky does, here: the floor mixed toward the block
          * light's specular share by that share's luminance in lux, times the metalness.
          */
         public Vector3f local(Vector3f block, float metalness) {

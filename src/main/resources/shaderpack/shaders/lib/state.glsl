@@ -185,7 +185,7 @@ vec4 ambientFloor() {
 }
 
 // Java's sky light standing for Bedrock's directional light, as LightingDefinition.directional gives
-// it: as it is while the sun is up, and at its own luminance in the moon's hue once the moon is the light.
+// it: at its own luminance in the hue of the sun or the moon, whichever is the light.
 vec3 directionalHue(vec3 light) {
     const vec3 LUMA = vec3(0.2126, 0.7152, 0.0722);
     vec3 hue = stateVec3(53);

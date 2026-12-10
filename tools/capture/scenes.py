@@ -17,6 +17,7 @@ Each scene is a block of lines:
     iris                    drawn by the Bedbug Vibrant shader pack
     fabulous                Fabulous graphics
     render, settle, fov     render distance, ticks to settle, field of view
+    clouds <status>         `off` (the default), `fast` or `fancy`
 
 Every option name is a `VibrantVisuals` constant in lower case. Colour grading is on in every scene
 that does not toggle it, because a release is judged with it on. Scene B of a feature is framed to
