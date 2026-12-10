@@ -78,9 +78,10 @@ vec2 splitSum(float facingView, float roughness) {
         float facingLight = clamp(light.z, 0.0, 1.0);
         float viewHalf = clamp(dot(view, halfway), 0.0, 1.0);
         if (facingLight <= 0.0) continue;
-        float shadowing = facingView / (facingView * (1.0 - k) + k + 1e-4)
-            * facingLight / (facingLight * (1.0 - k) + k + 1e-4);
-        float visible = shadowing * viewHalf / (clamp(halfway.z, 0.0, 1.0) * facingView);
+        // The shadowing's view term over the facing it is divided by, so a surface seen edge on or
+        // from behind takes the table's value at nought rather than nought over nought.
+        float visible = facingLight / (facingLight * (1.0 - k) + k + 1e-4) * viewHalf
+            / (clamp(halfway.z, 0.0, 1.0) * (facingView * (1.0 - k) + k + 1e-4));
         float fresnel = pow(1.0 - viewHalf, 5.0);
         sum += vec2(1.0 - fresnel, fresnel) * visible;
     }

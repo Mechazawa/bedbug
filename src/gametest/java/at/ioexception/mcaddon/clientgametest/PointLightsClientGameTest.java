@@ -7,8 +7,12 @@ import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.minecraft.core.BlockPos;
+import net.minecraft.util.Mth;
 import net.minecraft.world.level.LightLayer;
 import net.minecraft.world.phys.Vec3;
+
+import java.util.Arrays;
+import java.util.stream.IntStream;
 
 /**
  * Bedbug Vibrant lights a room from the blocks that shed light in it the way Bedrock's point lights
@@ -23,9 +27,16 @@ import net.minecraft.world.phys.Vec3;
  * Then `tp:haze` fills the room. With Volumetric Fog on and Point Lights off a closed room's air
  * scatters no light; with both on the air round the torch scatters its light toward the player.
  *
- * Last, glowstone stands where the torch stood. It is no point light of Bedrock's own, so it takes its
+ * Then glowstone stands where the torch stood. It is no point light of Bedrock's own, so it takes its
  * colour from Java's light map, and with Point Lights on it lights the floor beside it far above the
  * same floor in the dark room.
+ *
+ * Last, the room is raised so its ceiling's lower face lies on the top of the grid the point lights are
+ * filed in, with glowstone hung under it. Each pixel of the ceiling takes its lights from the cell on
+ * its own side of that boundary, so across a window round a point a block from the glowstone no row's
+ * mean brightness strays from another's by more than {@link #ROWS_AGREE}. A pixel that took the cell
+ * past the grid by the rounding of its depth drew no point light, which left the ceiling streaked
+ * along the rows.
  */
 public final class PointLightsClientGameTest implements FabricClientGameTest {
     private static final int PATIENCE = 100;
@@ -44,6 +55,14 @@ public final class PointLightsClientGameTest implements FabricClientGameTest {
      * read exposed: the exposure lifts the dark room by as much as seven stops, which leaves about 2.2.
      */
     private static final double LIT = 1.8;
+    /**
+     * The window's brightest row against its darkest. The concrete's texture and the light's fall across
+     * the window keep it under 1.2, and a row that took no point light is about half as bright as one that did.
+     */
+    private static final double ROWS_AGREE = 1.4;
+    private static final int WINDOW = 15;
+    /** How far the grid reaches above the block holding the camera's eye, as voxels.glsl centres it. */
+    private static final int GRID_ABOVE = 32;
 
     @Override
     public void runTest(ClientGameTestContext context) {
@@ -87,8 +106,9 @@ public final class PointLightsClientGameTest implements FabricClientGameTest {
 
             hazeScatters(context, world, shaders, wall, javaWall, pointWall);
             glowstoneLights(context, world, shaders, floor, near);
+            ceilingOnTheGridsTop(context, world, shaders, floor);
 
-            world.getServer().runCommand("fill -6 " + floor + " -6 6 " + (floor + 6) + " 6 minecraft:air");
+            world.getServer().runCommand("fill -6 " + floor + " -6 6 " + (floor + GRID_ABOVE + 2) + " 6 minecraft:air");
             context.runOnClient(client -> Platform.hideHud(client, false));
             world.getServer().runCommand("gamerule advance_time true");
         }
@@ -113,6 +133,29 @@ public final class PointLightsClientGameTest implements FabricClientGameTest {
         Assert.that(gain >= LIT, () -> "with Point Lights on glowstone makes the floor beside it " + gain
             + " times as bright as the dark room (" + Integer.toHexString(lit & 0xFFFFFF) + " against "
             + Integer.toHexString(dark & 0xFFFFFF) + ").");
+    }
+
+    private static void ceilingOnTheGridsTop(ClientGameTestContext context, TestSingleplayerContext world,
+        VibrantShaders shaders, int floor) {
+        world.getServer().runCommand("fill -6 " + floor + " -6 6 " + (floor + 6) + " 6 minecraft:air");
+        world.getServer().runCommand("tp @a 0.5 " + (floor + 1) + " 0.5");
+        context.waitFor(client -> client.player.getZ() == 0.5 && client.player.getY() == floor + 1);
+        int ceiling = context.computeOnClient(client -> Mth.floor(client.player.getEyeY())) + GRID_ABOVE;
+        world.getServer().runCommand("fill -6 " + floor + " -6 6 " + ceiling + " 6 minecraft:white_concrete hollow");
+        world.getServer().runCommand("setblock 0 " + (ceiling - 1) + " 4 minecraft:glowstone");
+        Worlds.waitForChunks(world);
+        context.runOnClient(client -> VibrantVisuals.POINT_LIGHTS.option.set(true));
+        Stage.lookAt(context, new Vec3(1.5, ceiling, 4.5));
+        context.waitTicks(10);
+        int[] window = shaders.middle(WINDOW);
+        context.runOnClient(client -> VibrantVisuals.POINT_LIGHTS.option.set(false));
+
+        double[] rows = IntStream.range(0, WINDOW).mapToDouble(row -> IntStream.range(0, WINDOW)
+            .mapToDouble(column -> VibrantShaders.luminance(window[row * WINDOW + column])).average().orElseThrow())
+            .toArray();
+        double spread = Arrays.stream(rows).max().orElseThrow() / Math.max(Arrays.stream(rows).min().orElseThrow(), 1);
+        Assert.that(spread <= ROWS_AGREE, () -> "with Point Lights on the ceiling on the grid's top beside the"
+            + " glowstone has rows " + spread + " times as bright as others: " + Arrays.toString(rows) + ".");
     }
 
     private static void hazeScatters(ClientGameTestContext context, TestSingleplayerContext world,

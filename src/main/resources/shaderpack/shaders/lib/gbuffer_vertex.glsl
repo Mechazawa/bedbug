@@ -13,7 +13,12 @@ void main() {
     uv = (gl_TextureMatrix[0] * gl_MultiTexCoord0).xy;
     lightCoord = (gl_TextureMatrix[1] * gl_MultiTexCoord1).xy;
     tint = gl_Color;
+#ifdef FACING_CAMERA
+    // A particle carries no normal of its own. It faces the camera, as Bedrock's particle quads do.
+    viewNormal = vec3(0.0, 0.0, 1.0);
+#else
     viewNormal = gl_NormalMatrix * gl_Normal;
+#endif
     worldNormal = mat3(gbufferModelViewInverse) * viewNormal;
     viewPosition = (gl_ModelViewMatrix * gl_Vertex).xyz;
 }

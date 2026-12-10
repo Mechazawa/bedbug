@@ -5,6 +5,7 @@ import at.ioexception.mcaddon.pack.BedrockPack;
 import at.ioexception.mcaddon.pack.GapReport;
 import at.ioexception.mcaddon.util.Json;
 import com.google.gson.JsonObject;
+import org.joml.Vector3f;
 
 import java.io.IOException;
 import java.nio.file.Path;
@@ -76,6 +77,8 @@ public record LightingDefinition(String identifier, Keyframes orbitalOffset, Key
 
     /** What a light stating no colour is tinted with, which is no tint at all. */
     private static final List<Float> WHITE = List.of(255f, 255f, 255f);
+    /** The moon's colour in Mojang's `minecraft:default_lighting`, which Bedrock keeps where no file states one. */
+    private static final List<Float> VANILLA_MOON = List.of(163f, 182f, 255f);
 
     /** Every field a lighting file may carry, whether this converts it or names it. */
     private static final Set<String> KNOWN = Set.of("format_version", "description",
@@ -210,6 +213,36 @@ public record LightingDefinition(String identifier, Keyframes orbitalOffset, Key
     public Orbital moon(int tick, float angle) {
         return new Orbital(orbit(tick, angle), linear(moonColour, tick),
             moonIlluminance == null ? 0 : moonIlluminance.at(tick).getFirst());
+    }
+
+    /**
+     * The colour the moon lights with while the sun is below the horizon, as the file's bytes over 255,
+     * which Bedrock does not decode, and nothing while the sun is up. A file stating no moon colour
+     * keeps Mojang's.
+     *
+     * @param sunAngle Java's `SUN_ANGLE`, in radians
+     */
+    public float[] moonHue(int tick, float sunAngle) {
+        if (Math.cos(sunAngle) >= 0) return new float[3];
+        List<Float> bytes = moonColour == null ? VANILLA_MOON : moonColour.at(tick);
+        return new float[] {bytes.get(0) / 255f, bytes.get(1) / 255f, bytes.get(2) / 255f};
+    }
+
+    /**
+     * Java's sky light standing for Bedrock's directional light: as it is while the sun is up, and at its
+     * own luminance in {@link #moonHue} once the moon is the light. Java has no moon of its own, and its
+     * night sky light is a violet with as much red as green, where Bedrock's moon is a paler blue.
+     */
+    public Vector3f directional(Vector3f skyLight, int tick, float sunAngle) {
+        float[] hue = moonHue(tick, sunAngle);
+        float hueLuminance = luminance(hue[0], hue[1], hue[2]);
+        if (hueLuminance <= 0) return skyLight;
+        return new Vector3f(hue[0], hue[1], hue[2])
+            .mul(luminance(skyLight.x, skyLight.y, skyLight.z) / hueLuminance);
+    }
+
+    private static float luminance(float red, float green, float blue) {
+        return 0.2126f * red + 0.7152f * green + 0.0722f * blue;
     }
 
     private float[] orbit(int tick, float angle) {

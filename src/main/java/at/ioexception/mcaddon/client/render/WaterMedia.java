@@ -199,7 +199,7 @@ public final class WaterMedia {
         Vector3f toward = SurfaceLight.lightDirection(camera.attributeProbe().getValue(EnvironmentAttributes.SUN_ANGLE,
             partialTick));
         Vector3f radiance = level.dimensionType().hasSkyLight()
-            ? Platform.skyLight(camera, partialTick).mul((float) Math.PI) : new Vector3f();
+            ? CameraSkyLight.directional(camera, partialTick) : new Vector3f();
         Volumetric.Volume volume = PlayerFog.volumetric(level.getBiome(camera.blockPosition()), "water");
         return new WaterFrame.Light(volume == null ? 0 : volume.henyeyGreensteinG(),
             new float[] {toward.x, toward.y, toward.z}, new float[] {radiance.x, radiance.y, radiance.z});

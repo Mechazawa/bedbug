@@ -4,7 +4,9 @@ import at.ioexception.mcaddon.bedrock.LightingDefinition;
 import at.ioexception.mcaddon.bedrock.pbr.SurfaceLight;
 import at.ioexception.mcaddon.platform.Platform;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
+import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
+import net.minecraft.world.attribute.EnvironmentAttributes;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LightLayer;
 import org.joml.Vector3f;
@@ -38,6 +40,19 @@ public final class CameraSkyLight {
         float target = client.level.getBrightness(LightLayer.SKY, Platform.mainCamera(client).blockPosition()) / 16f;
         eased = easedIn == client.level ? eased + (target - eased) * PER_TICK : target;
         easedIn = client.level;
+    }
+
+    /**
+     * The sun's or the moon's radiance at the camera, π times Java's sky light colour and factor, in the
+     * moon's hue while the moon is the light ({@link LightingDefinition#directional}).
+     */
+    public static Vector3f directional(Camera camera, float partialTicks) {
+        Level level = Minecraft.getInstance().level;
+        int tick = level == null ? 0 : (int) Math.floorMod(Platform.dayTime(level), 24000L);
+        float sunAngle = (float) Math.toRadians(camera.attributeProbe().getValue(EnvironmentAttributes.SUN_ANGLE,
+            partialTicks));
+        return VibrantSettings.active().sky().wholeWorld()
+            .directional(Platform.skyLight(camera, partialTicks), tick, sunAngle).mul((float) Math.PI);
     }
 
     /** Bedrock's ambient terms now: the whole-world lighting's at this time of day and the eased sky light. */

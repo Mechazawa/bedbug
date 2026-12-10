@@ -3,7 +3,7 @@
 // Java. A program the deferred pass lights (LIT) also writes the albedo, which marks the pixel as
 // lit, the normal and light levels the pass lights it with, and the surface its texture set states
 // through Iris's labPBR maps, which Bedbug writes from the set as `_n` and `_s`. Geometry with no
-// normal, such as a particle, is left to Java's colour.
+// normal is left to Java's colour.
 uniform sampler2D gtexture;
 uniform sampler2D lightmap;
 uniform float alphaTestRef;

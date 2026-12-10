@@ -5143,6 +5143,15 @@ first standing place; 0, the default, checks every place in one tick and picks t
   new particle's velocity. Mojang calls `rotation` without `position` invalid, so it is ignored. The
   turn read is the body's yaw, which the model is drawn with; a locator's own orientation and the
   emitter's shape are not turned with the bone, since Mojang publishes no rule for either.
+- **An emitter's velocity spreads a locator's movement over the ticks between two poses**
+  (`AddonEmitters.Anchor.velocitySince`). A locator is read off the pose the last frame drew, at
+  `EntityAnimator.posedAt`, and that frame lands at a different moment of each tick unless the frame
+  rate is a multiple of 20. Java falls to 30 frames a second after a minute with no input
+  (`FramerateLimitTracker`), where the last frames before two ticks lie a third and two thirds of a
+  tick apart in turn, and an emitter making a particle every second tick handed every one of them a
+  third of the locator's speed. The entity's own step counts once a tick, and a tick with no new pose
+  counts the offset's change as one tick's. `ParticleClientGameTest`'s flare draws at 30 frames a
+  second for that reason.
 - A controller state's `particle_effects` end as the state is left, as Mojang's particle
   documentation says: `EffectSink.particle` hands back what ends the emitter and the controller's
   `ControllerState` runs it on the transition. Mojang does not say what an ended emitter does, so it
@@ -6613,11 +6622,18 @@ Decided where Mojang publishes nothing, read against `DeferredShading`, `Populat
     floor, so a room is dark between its lights as Bedrock draws it before its exposure lifts the
     frame. An invisible light block
     draws nothing in the shadow pass and lights nothing.
+  - A surface takes its lights from the cell a sixteenth of a block off it along its normal. A face
+    on a cell's boundary, as a cave ceiling is at one height in eight, otherwise takes either cell from
+    one pixel to the next as its depth rounds, and where the two cells hold different lists (a cell
+    past the grid holds none, a full cell keeps the first 24 it met) the face is streaked along the
+    rows of the screen.
   `PointLightsClientGameTest` reads a closed room with a torch: the floor four blocks off at no
   more than 0.6 of Java's brightness, the floor beside the torch at least 1.3 times as bright against
   it as Java draws (Bedrock's block ambient, which falls as Java's block light does, is most of the
   far floor's light), the haze round the torch scattering its light, and glowstone, which takes Java's
-  light map colour, lighting the floor beside it (about 23 times the dark room's floor on 26.2).
+  light map colour, lighting the floor beside it (about 23 times the dark room's floor on 26.2), and
+  a ceiling on the grid's top beside glowstone, whose rows agree within 1.4 (about 1.9 when rows
+  missed the cell's lights).
   The copper bulbs stay on the light map path: Mojang's lighting customisation page lists them among
   no point lights, and the Minecraft Wiki's Vibrant Visuals history gives them only a static light
   colour (`#f3dfc5` before Preview 26.0.23), Bedrock's coloured block light, which Bedbug does not
@@ -6632,6 +6648,29 @@ Decided where Mojang publishes nothing, read against `DeferredShading`, `Populat
   texture with no sidecar gets Iris's defaults, which decode to a flat rough dielectric, the same
   surface Sun Shadows lights. A heightmap in the block atlas reads the next sprite's height at a
   sprite's border. PBR on alone lights by the maps with no shadow.
+- **A face seen from behind is lit by its own normal**, as Bedrock's `ActorPrepass` writes it (only
+  banners and items in hand flip a normal by `gl_FrontFacing`). A box of no height, such as a bee's or
+  a pack moth's wing, draws its two faces in one plane, and the one drawn last is seen from behind
+  from one side. The split sum is read there at a facing of nought, with the shadowing's view term
+  divided out. Nought over nought is not a number, which draws the pixel black.
+- **A particle faces the camera** (`gbuffers_particles`). Java hands a particle no normal and Iris
+  then gives it world +Z, which lights it from behind whenever the camera looks south. Bedrock's
+  `ParticlePrepass` lights a particle by the normal its quad carries, and its quads face the camera.
+  `LitFromBehindClientGameTest` reads a particle from the north and the south and a bee's wings
+  from below.
+- **Java's night sky light takes the moon's hue** (`LightingDefinition.directional`, slot 53 and
+  `directionalHue` in `state.glsl`). Java has no moon of its own: its night sky light is its day
+  light at #7a7aff, as much red as green, which decoded to linear light lights every surface violet
+  and a pink cherry leaf purple. Bedrock lights the night by its moon, #a3b6ff in Mojang's
+  `minecraft:default_lighting` (`MoonColor` and the directional light uniform hold the file's bytes
+  over 255 undecoded, `FINDINGS-RE.md` section 14.1). Decided here: once the sun is below the
+  horizon the directional light keeps Java's luminance and takes the whole-world lighting's moon
+  colour as it stands, or Mojang's where no file states one. The luminance stays Java's, about 7
+  lux at midnight against Bedrock's 0.4, so the night keeps Java's dusk without a step at sunset;
+  the exposure lifts either frame, and the sky ambient keeps Bedrock's own colour. The air, the
+  water and the Iris pack's direct light all take it. The entity PBR pipeline without Iris still
+  lights by Java's colour. `MidnightClientGameTest` reads white concrete under the midnight moon
+  at a hue of about 219, where Java's light gave 235, and the midnight sky near its zenith colour's.
 
 **Water** (with Water on and a pack stating the water around the camera, from `WaterMedia.around`,
 which `WaterMedia.at` gates for the Java pass) is read off `WaterPrepass`, `DeferredWater` and the

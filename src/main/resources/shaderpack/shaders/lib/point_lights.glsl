@@ -37,10 +37,12 @@ vec3 pointLightAt(ivec3 cell, int slot, vec3 at, out vec3 toward) {
 }
 
 // What every point light reaching `at` gives a surface there, by the BRDF the sun's light takes.
-// The normal and the view are in world axes.
+// The normal and the view are in world axes. The cell is the one a sixteenth of a block off the
+// surface along its normal: a face lying on the boundary of two cells, or of the grid, otherwise takes
+// either cell from one pixel to the next, as the depth it was read back from rounds.
 vec3 pointLit(vec3 at, vec3 albedo, vec3 normal, vec3 view, vec3 mer) {
     ivec3 cell;
-    int count = lightsAround(at, cell);
+    int count = lightsAround(at + normal / 16.0, cell);
     vec3 lit = vec3(0.0);
     for (int i = 0; i < count; i++) {
         vec3 toward;
