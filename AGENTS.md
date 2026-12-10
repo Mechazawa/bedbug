@@ -6598,7 +6598,19 @@ light coordinates in `colortex2`, the normal its texture set maps and the metaln
 copies into `shaders/lib/` with the other shared includes (`VibrantPack.SHARED`) so there is one
 source, and an ambient term of its own (below).
 `composite` lays Java's fog over everything (Iris leaves fog to the pack: the environmental distances
-spherical, the render distance cylindrical, as `fog.glsl`), then the volumetric air. The sky is Java's
+spherical, the render distance cylindrical, as `fog.glsl`), then the volumetric air. The environmental
+fog at Java's defaults, 0 to 1024 blocks, which every biome no pack fogs gets, is left out: Bedrock
+fogs such a biome from 0.92 of the render distance (Mojang's `default_fog_setting`), which the render
+fog covers, and Java's added a hundredth of the daytime fog colour every ten blocks, which the exposure
+lifted into a blue haze over every closed room and cave (`DarkRoomClientGameTest` reads a stone room's
+floor near and six blocks off).
+
+**The lit frame is handed on in sRGB.** The deferred and composite passes and the clouds write
+`encodeSrgb` of their linear light, and read the frame back with `decodeSrgb`, because the colour
+grade, the water code and the screen read the frame as sRGB. A texture's albedo is still decoded by
+the 2.2 power, Bedrock's `pow` path. Handed on with the 2.2 power, a pixel lit at 0.0001 was read back
+as 0.0012, where the sRGB curve is a straight line near black, and the Bedrock pairs' closed stone room
+(scene 10) was drawn at twice Bedrock's brightness. The sky is Java's
 colour fogged toward the horizon by distance (`gbuffers_skybasic`).
 
 Decided where Mojang publishes nothing, read against `DeferredShading`, `PopulateVolume` and
@@ -6768,11 +6780,17 @@ Decided where Mojang publishes nothing, read against `DeferredShading`, `Populat
   and a pink cherry leaf purple. Bedrock lights the night by its moon, #a3b6ff in Mojang's
   `minecraft:default_lighting` (`MoonColor` and the directional light uniform hold the file's bytes
   over 255 undecoded, `FINDINGS-RE.md` section 14.1). Decided here: once the sun is below the
-  horizon the directional light keeps Java's luminance and takes the whole-world lighting's moon
-  colour as it stands, or Mojang's where no file states one. The luminance stays Java's, about 7
-  lux at midnight against Bedrock's 0.4, so the night keeps Java's dusk without a step at sunset;
-  the exposure lifts either frame, and the sky ambient keeps Bedrock's own colour. The air, the
-  water and the Iris pack's direct light all take it. The entity PBR pipeline without Iris still
+  horizon the directional light takes the whole-world lighting's moon colour as it stands, or
+  Mojang's where no file states one. **Its luminance is the moon's lux**: Bedrock's moon gives 0.4
+  lux against its 100 lux noon sun, where Java's night sky light is about seven of those lux, and the
+  Bedrock pairs of a forest at midnight (scene 05) showed Java's land far brighter. Decided here,
+  since Java's day light stands for Bedrock's 100 lux sun: once the sun is a tenth below the horizon
+  (the sine of its depth) the light takes the moon's lux over 100 of Java's own luminance, Mojang's
+  0.4 where the file states no moon illuminance, and between the horizon and that depth it goes in a
+  straight line from Java's luminance to the moon's, so dusk has no step
+  (`LightingDefinition.share`, slot 62, which `directionalHue` multiplies in). The sky ambient,
+  whose strength is the directional light's lux, falls with it, as Bedrock's does. The air, the
+  water, the clouds and the Iris pack's direct light all take it. The entity PBR pipeline without Iris still
   lights by Java's colour. `MidnightClientGameTest` reads white concrete under the midnight moon
   at a hue of about 219, where Java's light gave 235, and the midnight sky near its zenith colour's.
   While the sun is up the light keeps Java's luminance in the whole-world lighting's sun colour the
