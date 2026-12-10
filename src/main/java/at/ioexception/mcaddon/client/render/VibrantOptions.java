@@ -82,10 +82,10 @@ public final class VibrantOptions {
     public static void addTo(OptionsList list) {
         list.addHeader(Component.translatable(TITLE));
         if (VibrantPack.irisLoaded() && !VibrantPack.chosen()) {
-            list.addBig(Button.builder(Component.translatable(USE_PACK), button -> {
+            list.addSmall(List.of(Button.builder(Component.translatable(USE_PACK), button -> {
                 IrisPackSwitch.use();
                 button.active = !VibrantPack.chosen();
-            }).build());
+            }).build()));
         }
         list.addSmall(rows().map(Row::option).toArray(OptionInstance<?>[]::new));
     }
