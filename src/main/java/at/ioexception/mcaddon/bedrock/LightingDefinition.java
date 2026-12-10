@@ -1,6 +1,7 @@
 package at.ioexception.mcaddon.bedrock;
 
 import at.ioexception.mcaddon.McAddon;
+import at.ioexception.mcaddon.bedrock.pbr.SurfaceLight;
 import at.ioexception.mcaddon.pack.BedrockPack;
 import at.ioexception.mcaddon.pack.GapReport;
 import at.ioexception.mcaddon.util.Json;
@@ -79,6 +80,9 @@ public record LightingDefinition(String identifier, Keyframes orbitalOffset, Key
     private static final List<Float> WHITE = List.of(255f, 255f, 255f);
     /** The moon's colour in Mojang's `minecraft:default_lighting`, which Bedrock keeps where no file states one. */
     private static final List<Float> VANILLA_MOON = List.of(163f, 182f, 255f);
+    /** The moon's illuminance in Mojang's `minecraft:default_lighting` through the night. */
+    private static final float VANILLA_MOON_LUX = 0.4f;
+    private static final float TWILIGHT = 0.1f;
 
     /** Every field a lighting file may carry, whether this converts it or names it. */
     private static final Set<String> KNOWN = Set.of("format_version", "description",
@@ -234,17 +238,35 @@ public record LightingDefinition(String identifier, Keyframes orbitalOffset, Key
     }
 
     /**
-     * Java's sky light standing for Bedrock's directional light: at its own luminance in {@link #hue}.
-     * Java's day light is near white where Bedrock's sun turns orange toward sunset, and Java has no
-     * moon of its own, its night sky light being a violet with as much red as green where Bedrock's
-     * moon is a paler blue.
+     * Java's sky light standing for Bedrock's directional light: in {@link #hue}, at its own luminance
+     * times {@link #share}. Java's day light is near white where Bedrock's sun turns orange toward
+     * sunset, and Java has no moon of its own, its night sky light being a violet with as much red as
+     * green where Bedrock's moon is a paler blue.
      */
     public Vector3f directional(Vector3f skyLight, int tick, float sunAngle) {
         float[] hue = hue(tick, sunAngle);
         float hueLuminance = luminance(hue[0], hue[1], hue[2]);
-        if (hueLuminance <= 0) return skyLight;
+        float share = share(skyLight, tick, sunAngle);
+        if (hueLuminance <= 0) return new Vector3f(skyLight).mul(share);
         return new Vector3f(hue[0], hue[1], hue[2])
-            .mul(luminance(skyLight.x, skyLight.y, skyLight.z) / hueLuminance);
+            .mul(luminance(skyLight.x, skyLight.y, skyLight.z) * share / hueLuminance);
+    }
+
+    /**
+     * How much of Java's sky light stands for Bedrock's directional light. While the
+     * sun is up all of it, as Bedrock's 100 lux noon sun stands for Java's whole light. Once the sun is
+     * {@link #TWILIGHT} below the horizon (the sine of its depth), the moon's lux over 100 (Mojang's 0.4 where
+     * the file states none): Bedrock's moon gives 0.4 lux, where Java's night sky light is about seven of Bedrock's lux. Between the two
+     * the luminance goes in a straight line, so the light has no step at sunset.
+     */
+    public float share(Vector3f skyLight, int tick, float sunAngle) {
+        float skyLuminance = luminance(skyLight.x, skyLight.y, skyLight.z);
+        float depth = (float) -Math.cos(sunAngle);
+        if (depth <= 0 || skyLuminance <= 0) return 1;
+        float moonLux = moonIlluminance == null ? VANILLA_MOON_LUX : moonIlluminance.at(tick).getFirst();
+        float moonLight = moonLux / SurfaceLight.SUN_LUX;
+        float night = Math.min(depth / TWILIGHT, 1);
+        return (skyLuminance + (moonLight - skyLuminance) * night) / skyLuminance;
     }
 
     private static float luminance(float red, float green, float blue) {

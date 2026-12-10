@@ -24,7 +24,7 @@ public final class SurfaceLight {
     /** The share of Java's sky light the sun gives a face turned to it. */
     public static final float DIRECT = 0.8f;
     /** The illuminance of Bedrock's vanilla sun at noon, which {@link #DIRECT} stands for. */
-    private static final float SUN_LUX = 100;
+    public static final float SUN_LUX = 100;
     /**
      * The linear light here of one lux of Bedrock's ambient light. {@link #DIRECT} of Java's sky light
      * stands for Bedrock's {@link #SUN_LUX} sun, whose diffuse term carries `1/pi` where the one here

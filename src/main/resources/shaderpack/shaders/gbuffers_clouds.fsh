@@ -77,5 +77,5 @@ void main() {
     SurfaceAmbient ambient = SurfaceAmbient(skyIntensity(), ambientFloor(), cameraSky());
     vec3 lit = cloud.rgb * surface_ambient(ambient, fullSky, 1.0, vec3(0.0))
         + (scattered + lambert) * SURFACE_PER_LUX;
-    colour = vec4(encodeGamma(lit), cloud.a);
+    colour = vec4(encodeSrgb(clamp(lit, 0.0, 1.0)), cloud.a);
 }

@@ -1,6 +1,7 @@
 package at.ioexception.mcaddon.client.render;
 
 import at.ioexception.mcaddon.McAddon;
+import at.ioexception.mcaddon.bedrock.LightingDefinition;
 import at.ioexception.mcaddon.bedrock.ShadowStyle;
 import at.ioexception.mcaddon.bedrock.fog.Volumetric;
 import at.ioexception.mcaddon.bedrock.pbr.SurfaceLight;
@@ -153,7 +154,7 @@ public final class VibrantPack {
      * and the width of `WaterBiomes`' map, by which the pack takes the water of the place a surface lies,
      * the active packs' shadow style, whether the frame goes to the colour grade encoded, and Bedrock's
      * ambient terms: the whole-world lighting's sky intensity, the camera's eased sky light and the
-     * ambient floor's colour and lux, the directional light's hue, the
+     * ambient floor's colour and lux, the directional light's hue and its share of Java's sky light, the
      * numbers of the quality settings: the shadow filter's taps across, the air's depth slices, the
      * block light quality, and the reflections' march steps, halvings and sky probe samples, and the
      * sky {@link SkyScattering} paints, as the rows of `sky_scattering.glsl`'s `Atmosphere`.
@@ -199,8 +200,11 @@ public final class VibrantPack {
         if (client.level.dimensionType().hasSkyLight()) {
             Vector3f directional = CameraSkyLight.directional(camera, 1);
             slots.put(10, new float[] {directional.x, directional.y, directional.z});
-            slots.put(53, settings.sky().wholeWorld().hue((int) Math.floorMod(Platform.dayTime(client.level),
-                24000L), (float) Math.toRadians(camera.attributeProbe().getValue(EnvironmentAttributes.SUN_ANGLE, 1))));
+            int tick = (int) Math.floorMod(Platform.dayTime(client.level), 24000L);
+            float sunAngle = (float) Math.toRadians(camera.attributeProbe().getValue(EnvironmentAttributes.SUN_ANGLE, 1));
+            LightingDefinition lighting = settings.sky().wholeWorld();
+            slots.put(53, lighting.hue(tick, sunAngle));
+            slots.put(62, lighting.share(Platform.skyLight(camera, 1), tick, sunAngle));
         }
         SkyScattering.Around sky = SkyScattering.around(client.level, camera, 1);
         if (sky != null) {
