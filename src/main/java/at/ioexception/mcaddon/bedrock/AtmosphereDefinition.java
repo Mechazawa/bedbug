@@ -215,7 +215,7 @@ public record AtmosphereDefinition(String identifier, Keyframes zenithColour,
             return EngineValues.MIDDLE_GREY * AutoExposure.COMPENSATION / average;
         }
 
-        /** The uniform block `sky_scattering.glsl` declares, with the exposure and the share drawn. */
+        /** The rows of `sky_scattering.glsl`'s `Atmosphere`, with the exposure and the share drawn. */
         public ByteBuffer write(ByteBuffer buffer, float exposure, float drawn) {
             row(buffer, zenith, exposure);
             row(buffer, horizon, drawn);

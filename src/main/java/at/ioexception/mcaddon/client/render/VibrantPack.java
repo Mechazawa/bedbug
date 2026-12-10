@@ -20,6 +20,8 @@ import org.joml.Vector3f;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
+import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
 import java.nio.FloatBuffer;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -43,11 +45,16 @@ public final class VibrantPack {
     /** The caustics texture the active water names, a vertical strip of square frames. */
     public static final Identifier CAUSTICS = McAddon.id("dynamic/vibrant_caustics");
     /** The texels of {@link #STATE}; `state.glsl` names each one. */
-    public static final int SLOTS = 64;
+    public static final int SLOTS = 96;
+
+    /** Where the sky's rows start, and how many floats they take. */
+    private static final int SKY_SLOT = 56;
+    private static final int SKY_ROWS = 40;
 
     private static final boolean IRIS = FabricLoader.getInstance().isModLoaded("iris");
     private static final List<String> SHARED = List.of("transfer.glsl", "volume.glsl", "view_ray.glsl",
-        "surface.glsl", "sky_reflection.glsl", "water_biomes.glsl", "water_light.glsl");
+        "surface.glsl", "sky_reflection.glsl", "water_biomes.glsl", "water_light.glsl", "post_chain.glsl",
+        "sky_scattering.glsl");
 
     /** Slot 46 of the state the pack draws with now. */
     private static boolean framesEncoded;
@@ -126,7 +133,8 @@ public final class VibrantPack {
      * and the width of `WaterBiomes`' map, by which the pack takes the water of the place a surface lies,
      * the active packs' shadow style, whether the frame goes to the colour grade encoded, and Bedrock's
      * ambient terms: the whole-world lighting's sky intensity, the camera's eased sky light and the
-     * ambient floor's colour and lux, and the moon's hue while the moon is the directional light.
+     * ambient floor's colour and lux, the moon's hue while the moon is the directional light, and the
+     * sky {@link SkyScattering} paints, as the rows of `sky_scattering.glsl`'s `Atmosphere`.
      * `WaterLight` holds the light the water is lit by.
      */
     private static FloatBuffer state(Minecraft client) {
@@ -167,6 +175,12 @@ public final class VibrantPack {
             slots.put(10, new float[] {directional.x, directional.y, directional.z});
             slots.put(53, settings.sky().wholeWorld().moonHue((int) Math.floorMod(Platform.dayTime(client.level),
                 24000L), (float) Math.toRadians(camera.attributeProbe().getValue(EnvironmentAttributes.SUN_ANGLE, 1))));
+        }
+        SkyScattering.Around sky = SkyScattering.around(client.level, camera, 1);
+        if (sky != null) {
+            ByteBuffer rows = ByteBuffer.allocate(SKY_ROWS * Float.BYTES).order(ByteOrder.nativeOrder());
+            sky.sky().write(rows, sky.exposure(), sky.painted() * (1 - client.level.getRainLevel(1))).flip();
+            for (int index = 0; index < SKY_ROWS; index++) slots.put(SKY_SLOT + index, rows.getFloat());
         }
         Vector3f airAmbient = VolumetricFogPass.ambient(client.level, camera, 1);
         slots.put(38, new float[] {airAmbient.x, airAmbient.y, airAmbient.z});
