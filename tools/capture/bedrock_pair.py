@@ -1,0 +1,423 @@
+#!/usr/bin/env python3
+"""Photographs the same scenes in Bedrock with Vibrant Visuals and in Java with Bedbug, side by side.
+
+`capture.py` compares Bedbug's frames with Minecraft Wiki pictures of Bedrock, which never show the
+same place, time or camera. This takes both pictures of one place instead: the scenes in `pairs.py`
+stand at fixed coordinates in a world made from one seed, and both editions shape their land from
+the seed the same way.
+
+    python3 tools/capture/bedrock_pair.py java                # Bedbug's half, through capture.py
+    python3 tools/capture/bedrock_pair.py bedrock             # Bedrock's half, through BedrockOnLinux
+    python3 tools/capture/bedrock_pair.py compare             # means.md and the side by side pictures
+    python3 tools/capture/bedrock_pair.py all --only 04,06    # all three, for some scenes
+
+Everything lands in `scratchpad/pairs/<date>/`: `java/` and `bedrock/` hold `<tag>-<label>.png`,
+`side/` the two side by side (Java left), and `means.md` each region's mean in both and the
+difference. Bedrock's pictures are Mojang's game output and stay in the scratchpad, which git
+ignores.
+
+The Bedrock half drives the owner's BedrockOnLinux install. It writes a world with the seed into the
+game's `minecraftWorlds/`, sets Vibrant Visuals and the camera settings in `options.txt` for the run
+(and puts the file back afterwards), starts the game with its window kept off the screen
+(`play --hidden`) and injects BedrockMCP (`~/.local/share/bedrock-mcp/bedrock_mcp.dll`), which takes
+key presses without the window having the focus and reads each picture from the Direct3D 12 back
+buffer. It opens the world with the key presses `--menu-keys` names, saving a picture after each
+step as `bedrock/menu-<n>.png`, then types each scene's commands into the chat and takes its
+picture. It refuses to start while a Bedrock game is already running.
+"""
+
+from __future__ import annotations
+
+import argparse
+import base64
+import datetime
+import io
+import json
+import math
+import shutil
+import struct
+import subprocess
+import sys
+import time
+import urllib.request
+from dataclasses import dataclass
+from pathlib import Path
+
+from PIL import Image, ImageDraw
+
+HERE = Path(__file__).resolve().parent
+ROOT = HERE.parents[1]
+sys.path.insert(0, str(HERE))
+
+import pairs
+from capture import Means, table
+
+LAUNCHER = Path.home() / "Games" / "bedrock" / "BedrockOnLinux-3.0.0-x86_64.AppImage"
+BEDROCK_DATA = Path.home() / ".local" / "share" / "bedrock-on-linux"
+MCP_DLL = Path.home() / ".local" / "share" / "bedrock-mcp" / "bedrock_mcp.dll"
+WORLD_FOLDER = "bedbug-pairs"
+
+# The settings every Bedrock run takes beside the Vibrant Visuals ones: no pause screen when the
+# hidden window has no focus, no HUD, hand or view bobbing, and the render distance Java uses.
+BEDROCK_CAMERA = {"pause_menu_on_focus_lost": "0", "gfx_hidehud": "1", "gfx_hidehand": "1", "gfx_viewbobbing": "0",
+                  "deferred_viewdistance": str(pairs.RENDER), "content_log_gui": "0"}
+
+
+# Little endian NBT, as Bedrock's level.dat holds it: each tag is kept as (type, value) so a file
+# read and written again comes out the same.
+class Nbt:
+    END, BYTE, SHORT, INT, LONG, FLOAT, DOUBLE, BYTES, STRING, LIST, COMPOUND, INTS, LONGS = range(13)
+    SCALARS = {BYTE: "<b", SHORT: "<h", INT: "<i", LONG: "<q", FLOAT: "<f", DOUBLE: "<d"}
+    ARRAYS = {BYTES: "<b", INTS: "<i", LONGS: "<q"}
+
+    def __init__(self, data: bytes):
+        self.data = data
+        self.at = 0
+
+    def take(self, layout: str):
+        values = struct.unpack_from(layout, self.data, self.at)
+        self.at += struct.calcsize(layout)
+        return values[0]
+
+    def payload(self, kind: int):
+        if kind in self.SCALARS:
+            return self.take(self.SCALARS[kind])
+        if kind in self.ARRAYS:
+            return [self.take(self.ARRAYS[kind]) for _ in range(self.take("<i"))]
+        if kind == self.STRING:
+            length = self.take("<H")
+            self.at += length
+            return self.data[self.at - length:self.at].decode("utf-8")
+        if kind == self.LIST:
+            element = self.take("<b")
+            return element, [self.payload(element) for _ in range(self.take("<i"))]
+        if kind == self.COMPOUND:
+            entries = {}
+            while (child := self.take("<b")) != self.END:
+                name = self.payload(self.STRING)
+                entries[name] = (child, self.payload(child))
+            return entries
+        raise ValueError(f"unknown NBT tag {kind}")
+
+    @classmethod
+    def read(cls, data: bytes) -> dict:
+        reader = cls(data)
+        kind = reader.take("<b")
+        reader.payload(cls.STRING)
+        return reader.payload(kind)
+
+    @classmethod
+    def encode(cls, kind: int, value) -> bytes:
+        if kind in cls.SCALARS:
+            return struct.pack(cls.SCALARS[kind], value)
+        if kind in cls.ARRAYS:
+            return struct.pack("<i", len(value)) + b"".join(struct.pack(cls.ARRAYS[kind], item) for item in value)
+        if kind == cls.STRING:
+            encoded = value.encode("utf-8")
+            return struct.pack("<H", len(encoded)) + encoded
+        if kind == cls.LIST:
+            element, items = value
+            return struct.pack("<bi", element, len(items)) + b"".join(cls.encode(element, item) for item in items)
+        if kind == cls.COMPOUND:
+            return b"".join(struct.pack("<b", child) + cls.encode(cls.STRING, name) + cls.encode(child, inner)
+                            for name, (child, inner) in value.items()) + b"\x00"
+        raise ValueError(f"unknown NBT tag {kind}")
+
+    @classmethod
+    def write(cls, root: dict) -> bytes:
+        return struct.pack("<b", cls.COMPOUND) + cls.encode(cls.STRING, "") + cls.encode(cls.COMPOUND, root)
+
+
+class BedrockMcp:
+    """The MCP server BedrockMCP serves from inside the game, over streamable HTTP."""
+
+    def __init__(self, port: int, token: str):
+        self.url = f"http://127.0.0.1:{port}/mcp"
+        self.token = token
+        self.session = None
+        self.sequence = 0
+
+    @classmethod
+    def from_config(cls) -> BedrockMcp:
+        config = json.loads((MCP_DLL.parent / "config.json").read_text())
+        return cls(config.get("port", 18080), config.get("auth_token", ""))
+
+    def request(self, method: str, params: dict, timeout: float = 60):
+        self.sequence += 1
+        body = json.dumps({"jsonrpc": "2.0", "id": self.sequence, "method": method, "params": params}).encode()
+        headers = {"Content-Type": "application/json", "Accept": "application/json, text/event-stream"}
+        if self.token:
+            headers["Authorization"] = "Bearer " + self.token
+        if self.session:
+            headers["Mcp-Session-Id"] = self.session
+        with urllib.request.urlopen(urllib.request.Request(self.url, body, headers), timeout=timeout) as response:
+            self.session = response.headers.get("Mcp-Session-Id") or self.session
+            text = response.read().decode()
+        # A streamed answer carries the JSON in its `data:` lines.
+        if not text.lstrip().startswith("{"):
+            text = "".join(line[5:] for line in text.splitlines() if line.startswith("data:"))
+        answer = json.loads(text)
+        if "error" in answer:
+            raise RuntimeError(f"{method}: {answer['error']}")
+        return answer["result"]
+
+    def connect(self, deadline_seconds: float) -> None:
+        stop = time.monotonic() + deadline_seconds
+        while True:
+            try:
+                self.request("initialize", {"protocolVersion": "2025-03-26", "capabilities": {},
+                                            "clientInfo": {"name": "bedbug-pairs", "version": "1"}}, timeout=5)
+                return
+            except OSError:
+                if time.monotonic() > stop:
+                    raise
+                time.sleep(2)
+
+    def call(self, tool: str, **arguments) -> dict:
+        result = self.request("tools/call", {"name": tool, "arguments": arguments})
+        if result.get("isError"):
+            raise RuntimeError(f"{tool}: {result['content']}")
+        return result
+
+    def chat(self, line: str) -> None:
+        self.call("chat", message=line, method="post")
+        time.sleep(0.8)
+
+    def key(self, name: str) -> None:
+        self.call("key", key=name, method="post")
+
+    def picture(self, width: int, height: int) -> Image.Image:
+        content = self.call("screenshot", width=width, height=height)["content"]
+        data = next(part["data"] for part in content if part["type"] == "image")
+        return Image.open(io.BytesIO(base64.b64decode(data))).convert("RGB")
+
+
+@dataclass(frozen=True)
+class BedrockInstall:
+    """The game folder of the owner's Bedrock: options.txt and minecraftWorlds/."""
+    root: Path
+
+    @classmethod
+    def find(cls) -> BedrockInstall:
+        users = BEDROCK_DATA / "compatdata" / "pfx" / "drive_c" / "users" / "steamuser" / "AppData" / "Roaming" / \
+            "Minecraft Bedrock" / "Users"
+        found = [path.parent.parent for path in users.glob("*/games/com.mojang/minecraftpe/options.txt")]
+        if not found:
+            sys.exit(f"pairs: no Bedrock options.txt under {users}")
+        return cls(found[0])
+
+    @property
+    def options(self) -> Path:
+        return self.root / "minecraftpe" / "options.txt"
+
+    @property
+    def worlds(self) -> Path:
+        return self.root / "minecraftWorlds"
+
+    def set_options(self, settings: dict[str, str]) -> None:
+        lines = self.options.read_text().splitlines()
+        written = {line.split(":", 1)[0] for line in lines}
+        lines = [f"{key}:{settings[key]}" if key in settings else line
+                 for line in lines for key in [line.split(":", 1)[0]]]
+        lines += [f"{key}:{value}" for key, value in settings.items() if key not in written]
+        self.options.write_text("\n".join(lines) + "\n")
+
+    def write_world(self, seed: str) -> Path:
+        """A world with the seed, in creative with cheats, listed first, its land made as it is visited.
+
+        Its level.dat starts from another world's, which carries every field this Bedrock version expects.
+        """
+        template = next((path for path in sorted(self.worlds.glob("*/level.dat"))
+                         if path.parent.name != WORLD_FOLDER), None)
+        if template is None:
+            sys.exit(f"pairs: no world in {self.worlds} to take a level.dat from; make one in the game first")
+        folder = self.worlds / WORLD_FOLDER
+        shutil.rmtree(folder, ignore_errors=True)
+        (folder / "db").mkdir(parents=True)
+        raw = template.read_bytes()
+        storage = struct.unpack_from("<i", raw)[0]
+        level = Nbt.read(raw[8:])
+        name = f"Bedbug pairs {seed}"
+        level.update({"RandomSeed": (Nbt.LONG, int(seed)), "LevelName": (Nbt.STRING, name),
+                      "GameType": (Nbt.INT, 1), "commandsEnabled": (Nbt.BYTE, 1), "hasBeenLoadedInCreative": (Nbt.BYTE, 1),
+                      "Generator": (Nbt.INT, 1), "LastPlayed": (Nbt.LONG, int(time.time())),
+                      "Difficulty": (Nbt.INT, 0)})
+        for key in ("SpawnX", "SpawnZ"):
+            level[key] = (Nbt.INT, 0)
+        level["cheatsEnabled"] = (Nbt.BYTE, 1)
+        # A world standing still, as the Java capture holds its own.
+        for rule in ("dodaylightcycle", "doweathercycle", "domobspawning", "randomtickspeed", "sendcommandfeedback"):
+            if rule in level:
+                level[rule] = (level[rule][0], 0)
+        body = Nbt.write(level)
+        (folder / "level.dat").write_bytes(struct.pack("<ii", storage, len(body)) + body)
+        (folder / "levelname.txt").write_text(name)
+        return folder
+
+
+def launcher(*arguments: str, log: Path) -> subprocess.Popen:
+    return subprocess.Popen([str(LAUNCHER), *arguments], stdout=log.open("a"), stderr=subprocess.STDOUT)
+
+
+def bedrock_running() -> bool:
+    return subprocess.run(["pgrep", "-f", "content/Minecraft.Windows.exe"], capture_output=True).returncode == 0
+
+
+def bedrock(arguments, out: Path, chosen: list[pairs.Pair]) -> None:
+    if not MCP_DLL.exists():
+        sys.exit(f"pairs: {MCP_DLL} is missing; see AGENTS.md, Bedrock pairs")
+    if bedrock_running():
+        sys.exit("pairs: a Bedrock game is already running; close it first")
+    install = BedrockInstall.find()
+    pictures = out / "bedrock"
+    pictures.mkdir(parents=True, exist_ok=True)
+    log = out / "bedrock.log"
+    original = install.options.read_text()
+    (out / "options.txt.before").write_text(original)
+    install.write_world(arguments.seed)
+    install.set_options({**pairs.BEDROCK_VIBRANT, **BEDROCK_CAMERA, "gfx_field_of_view": str(arguments.bedrock_fov)})
+    print(f"pairs: starting Bedrock with its window hidden, log in {log}")
+    game = launcher("play", "--hidden", log=log)
+    try:
+        launcher("inject", "--wait", str(MCP_DLL), log=log).wait(timeout=300)
+        mcp = BedrockMcp.from_config()
+        mcp.connect(120)
+        for step, key in enumerate(arguments.menu_keys.split(",")):
+            if key.startswith("wait:"):
+                time.sleep(int(key[5:]) / 1000)
+            else:
+                mcp.key(key)
+                time.sleep(1.5)
+            mcp.picture(640, 360).save(pictures / f"menu-{step}.png")
+        time.sleep(arguments.load_seconds)
+        for rule in ("gamemode spectator", "gamerule dodaylightcycle false", "gamerule doweathercycle false",
+                     "gamerule domobspawning false", "gamerule randomtickspeed 0", "gamerule sendcommandfeedback false",
+                     "gamerule showcoordinates false"):
+            mcp.chat("/" + rule)
+        for pair in chosen:
+            mcp.chat(f"/tp @s {pair.camera()}")
+            time.sleep(arguments.chunk_seconds)
+            for command in pair.bedrock_commands():
+                mcp.chat("/" + command)
+            time.sleep(arguments.settle_seconds)
+            mcp.picture(*arguments.size).save(pictures / f"{pair.name}.png")
+            print(f"pairs: Bedrock {pair.name}")
+    finally:
+        subprocess.run([str(LAUNCHER), "instances", "close"], stdout=log.open("a"), stderr=subprocess.STDOUT)
+        game.wait(timeout=120)
+        install.options.write_text(original)
+        print("pairs: Bedrock closed and options.txt put back")
+
+
+def java(arguments, out: Path, chosen: list[pairs.Pair]) -> None:
+    scene_file = out / "java-scenes.txt"
+    scene_file.write_text("\n".join(pairs.java_lines(chosen)))
+    command = [sys.executable, str(HERE / "capture.py"), "--version", arguments.version, "--seed", arguments.seed,
+               "--scene-file", str(scene_file), "--out", str(out / "java")]
+    if arguments.world:
+        command += ["--world", arguments.world]
+    if subprocess.run(command, cwd=ROOT).returncode != 0:
+        sys.exit("pairs: the Java capture failed")
+
+
+def pillar_fov(image: Image.Image) -> float | None:
+    """The vertical field of view from scene 00: two white pillars 10 blocks either side, 20 ahead."""
+    gray = image.convert("L")
+    width, height = gray.size
+    band = range(int(height * 0.3), int(height * 0.7))
+    columns = [x for x in range(width) if sum(gray.getpixel((x, y)) > 235 for y in band) > len(band) * 0.6]
+    left = [x for x in columns if x < width / 2]
+    right = [x for x in columns if x > width / 2]
+    if not left or not right:
+        return None
+    spacing = sum(right) / len(right) - sum(left) / len(left)
+    half_horizontal = math.atan(width * 0.5 / spacing)
+    return math.degrees(2 * math.atan(math.tan(half_horizontal) * height / width))
+
+
+def matched(bedrock: Image.Image, size: tuple[int, int]) -> Image.Image:
+    """The Bedrock picture cut to the Java picture's shape about its middle and scaled to its size."""
+    width, height = bedrock.size
+    wanted = size[0] / size[1]
+    if width / height > wanted:
+        cut = round(height * wanted)
+        bedrock = bedrock.crop(((width - cut) // 2, 0, (width + cut) // 2, height))
+    else:
+        cut = round(width / wanted)
+        bedrock = bedrock.crop((0, (height - cut) // 2, width, (height + cut) // 2))
+    return bedrock.resize(size, Image.LANCZOS)
+
+
+def compare(out: Path, chosen: list[pairs.Pair]) -> None:
+    side = out / "side"
+    side.mkdir(exist_ok=True)
+    rows, moves, notes = [], [], []
+    for pair in chosen:
+        java_file, bedrock_file = out / "java" / f"{pair.name}.png", out / "bedrock" / f"{pair.name}.png"
+        if not (java_file.exists() and bedrock_file.exists()):
+            notes.append(f"{pair.name}: " + ", ".join(f"no {half} picture" for half, file in
+                                                       (("Java", java_file), ("Bedrock", bedrock_file))
+                                                       if not file.exists()))
+            continue
+        java_image = Image.open(java_file).convert("RGB")
+        bedrock_image = matched(Image.open(bedrock_file).convert("RGB"), java_image.size)
+        bedrock_image.save(side / f"{pair.name}-bedrock-matched.png")
+        java_means, bedrock_means = Means.of(java_file), Means.of(side / f"{pair.name}-bedrock-matched.png")
+        rows += [[pair.name, "Java"] + java_means.row(), [pair.name, "Bedrock"] + bedrock_means.row()]
+        moves.append([pair.name, str(java_means.largest_move(bedrock_means))] + java_means.moves(bedrock_means))
+        width, height = java_image.size
+        both = Image.new("RGB", (width * 2, height + 24), "black")
+        both.paste(java_image, (0, 24))
+        both.paste(bedrock_image, (width, 24))
+        label = ImageDraw.Draw(both)
+        label.text((8, 6), f"Java + Bedbug  {pair.name}", fill="white")
+        label.text((width + 8, 6), f"Bedrock  {pair.name}", fill="white")
+        both.save(side / f"{pair.name}.png")
+        if pair.tag == "00":
+            fovs = {half: pillar_fov(image) for half, image in (("Java", java_image), ("Bedrock", bedrock_image))}
+            notes.append("00-fov: vertical field of view measured from the pillars: " + ", ".join(
+                f"{half} {value:.1f} degrees" if value else f"{half} not found" for half, value in fovs.items()))
+    text = ("Mean R/G/B of the whole frame and of its top 30, middle 30 to 65 and low 65 to 100 percent of rows. "
+            "Bedrock's picture is cut to Java's shape and scaled to its size first.\n\n")
+    text += table(["scene", "edition", "all", "top", "mid", "low"], rows)
+    text += "\n## Java less Bedrock\n\n" + table(["scene", "largest", "all", "top", "mid", "low"], moves)
+    if notes:
+        text += "\n" + "\n".join(f"- {note}" for note in notes) + "\n"
+    (out / "means.md").write_text(text)
+    print(text)
+
+
+def main() -> int:
+    parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0],
+                                     formatter_class=argparse.RawDescriptionHelpFormatter, epilog=__doc__)
+    parser.add_argument("step", choices=("java", "bedrock", "compare", "all"))
+    parser.add_argument("--out", type=Path, help="default scratchpad/pairs/<today>")
+    parser.add_argument("--only", help="scene tags, comma separated, such as 04,06")
+    parser.add_argument("--seed", default=pairs.SEED)
+    parser.add_argument("--version", default="26.2", help="the Java version (default 26.2)")
+    parser.add_argument("--world", help="a Java world an earlier capture kept, so its trees stand where they stood")
+    parser.add_argument("--bedrock-fov", type=int, default=70,
+                        help="Bedrock's field of view setting; scene 00 measures both editions' (default 70)")
+    parser.add_argument("--menu-keys", default="enter,wait:4000,enter,wait:2000,enter",
+                        help="the keys that open the newest world from the title screen, `wait:<ms>` between")
+    parser.add_argument("--load-seconds", type=int, default=40, help="the wait for the world to open")
+    parser.add_argument("--chunk-seconds", type=int, default=15, help="the wait after each teleport for its land")
+    parser.add_argument("--settle-seconds", type=int, default=15, help="the wait after a scene's commands")
+    parser.add_argument("--size", type=int, nargs=2, default=(1280, 720), help="Bedrock's picture size")
+    arguments = parser.parse_args()
+
+    out = (arguments.out or ROOT / "scratchpad" / "pairs" / datetime.date.today().isoformat()).resolve()
+    out.mkdir(parents=True, exist_ok=True)
+    wanted = arguments.only.split(",") if arguments.only else None
+    chosen = [pair for pair in pairs.PAIRS if wanted is None or pair.tag in wanted]
+    if arguments.step in ("java", "all"):
+        java(arguments, out, chosen)
+    if arguments.step in ("bedrock", "all"):
+        bedrock(arguments, out, chosen)
+    if arguments.step in ("compare", "all"):
+        compare(out, chosen)
+    return 0
+
+
+if __name__ == "__main__":
+    sys.exit(main())

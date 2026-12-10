@@ -11,7 +11,8 @@ Each scene is a block of lines:
     time <ticks>            the clock while the pictures are taken
     toggle <option>         the option shot off and on, `reflections` for its three modes, or
                             `none` for one picture
-    also <options>          options on in both pictures
+    also <options>          options on in both pictures; `reflections:<mode>` picks a reflections mode
+    weather <kind>          `clear` (the default), `rain` or `thunder`
     push <fog>              a fog pushed onto the player's stack
     iris                    drawn by the Bedbug Vibrant shader pack
     fabulous                Fabulous graphics
