@@ -62,7 +62,8 @@ void main() {
     float lightDepth = throughSlab(world + way * thickness * 0.5, light);
 
     const float NO_LIGHT = 0.5 / 16.0;
-    vec3 fullSky = directionalHue(decodeGamma(lightmapAt(javaLightmap, vec2(NO_LIGHT, 15.5 / 16.0))));
+    vec3 javaSky = decodeGamma(lightmapAt(javaLightmap, vec2(NO_LIGHT, 15.5 / 16.0)));
+    vec3 fullSky = directionalHue(javaSky, javaSky);
     // The directional light in lux, Java's full sky light standing for SURFACE_SUN_LUX.
     vec3 sun = fullSky * SURFACE_SUN_LUX;
     float g2 = CLOUD_PHASE_G * CLOUD_PHASE_G;
@@ -74,8 +75,8 @@ void main() {
     float wrapped = (1.0 + CLOUD_WRAP) * (1.0 + CLOUD_WRAP);
     vec3 lambert = sun * cloud.rgb / SURFACE_PI * (max((facing + CLOUD_WRAP) / wrapped, 0.0)
         + max((-facing + CLOUD_WRAP) / wrapped, 0.0) * (1.0 - smoothstep(0.0, CLOUD_REACH, thickness)));
-    SurfaceAmbient ambient = SurfaceAmbient(skyIntensity(), ambientFloor(), cameraSky());
-    vec3 lit = cloud.rgb * surface_ambient(ambient, fullSky, 1.0, vec3(0.0))
+    SurfaceAmbient ambient = SurfaceAmbient(skyAmbient(), ambientFloor(), cameraSky());
+    vec3 lit = cloud.rgb * surface_ambient(ambient, 1.0, vec3(0.0))
         + (scattered + lambert) * SURFACE_PER_LUX;
-    colour = vec4(encodeGamma(lit), cloud.a);
+    colour = vec4(encodeSrgb(clamp(lit, 0.0, 1.0)), cloud.a);
 }

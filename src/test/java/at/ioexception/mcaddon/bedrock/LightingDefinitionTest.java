@@ -187,27 +187,65 @@ class LightingDefinitionTest {
     }
 
     /**
-     * Java's sky light stands for the directional light at its own luminance in the hue of the light:
-     * the sun's colour while the sun is up, the moon's once it is below the horizon, each the file's
-     * bytes over 255, and Mojang's #a3b6ff for a moon the file states no colour for. A file stating no
-     * sun colour leaves Java's day light as it is.
+     * The directional light takes the hue of the light: the sun's colour while the sun is up, the
+     * moon's once it is below the horizon, each the file's bytes over 255, and Mojang's #a3b6ff for a
+     * moon the file states no colour for; a file stating no sun colour keeps Java's day light's hue. Its
+     * luminance is the light's lux over 100, Java's whole noon light standing for Bedrock's 100 lux sun:
+     * the sun's 60 by day, the moon's 0.35 at night (Mojang's 0.4 for a file stating none), and
+     * halfway between the two halfway into the tenth below the horizon. A file stating no sun
+     * illuminance keeps Java's luminance by day.
      */
     @Test
-    void javasSkyLightTakesTheHueOfTheSunOrTheMoon() {
+    void theDirectionalLightTakesTheHueAndTheLuxOfTheSunOrTheMoon() {
         Vector3f violet = new Vector3f(0.478f, 0.478f, 1).mul(0.24f);
         LightingDefinition stated = lighting(FLAT_LIGHTING);
-        assertHued(violet, 238 / 255f, 196 / 255f, stated.directional(new Vector3f(violet), 6000, 0));
-        assertHued(violet, 176 / 150f, 255 / 150f, stated.directional(new Vector3f(violet), 18000, (float) Math.PI));
+        assertHued(0.6f, 238 / 255f, 196 / 255f, stated.directional(new Vector3f(violet), 6000, 0, 0));
+        assertHued(0.0035f, 176 / 150f, 255 / 150f,
+            stated.directional(new Vector3f(violet), 18000, (float) Math.PI, 0));
+        float dusk = (float) Math.acos(-0.05);
+        assertHued((0.6f + 0.0035f) / 2, 176 / 150f, 255 / 150f,
+            stated.directional(new Vector3f(violet), 12900, dusk, 0));
 
-        LightingDefinition plain = lighting(FLAT_LIGHTING.replace(", \"color\": [255, 238, 196]", "").replace(
-            ",\n      \"moon\": {\"illuminance\": 0.35, \"color\": [150, 176, 255]}", ""));
-        assertEquals(violet, plain.directional(new Vector3f(violet), 6000, 0));
-        assertHued(violet, 182 / 163f, 255 / 163f, plain.directional(new Vector3f(violet), 18000, (float) Math.PI));
+        LightingDefinition plain = lighting(FLAT_LIGHTING
+            .replace("\"illuminance\": 60.0, \"color\": [255, 238, 196]", "\"illuminance\": 60.0")
+            .replace(",\n      \"moon\": {\"illuminance\": 0.35, \"color\": [150, 176, 255]}", ""));
+        assertHued(0.6f, 1, 1 / 0.478f, plain.directional(new Vector3f(violet), 6000, 0, 0));
+        assertHued(0.004f, 182 / 163f, 255 / 163f, plain.directional(new Vector3f(violet), 18000, (float) Math.PI, 0));
+
+        LightingDefinition unlit = lighting(FLAT_LIGHTING.replace("\"illuminance\": 60.0, ", ""));
+        assertHued(luminance(violet), 238 / 255f, 196 / 255f, unlit.directional(new Vector3f(violet), 6000, 0, 0));
     }
 
-    private static void assertHued(Vector3f java, float green, float blue, Vector3f hued) {
-        assertEquals(0.2126f * java.x + 0.7152f * java.y + 0.0722f * java.z,
-            0.2126f * hued.x + 0.7152f * hued.y + 0.0722f * hued.z, 1e-6f);
+    /** Rain takes the stated sun to nothing by its level: at half rain the noon sun gives half its 60 lux. */
+    @Test
+    void rainTakesTheDirectionalLightToNothing() {
+        LightingDefinition stated = lighting(FLAT_LIGHTING);
+        Vector3f violet = new Vector3f(0.478f, 0.478f, 1).mul(0.24f);
+        assertEquals(0.3f, stated.brightness(violet, 6000, 0, 0.5f), 1e-6f);
+        assertEquals(0, stated.brightness(violet, 6000, 0, 1), 1e-6f);
+    }
+
+    /**
+     * The sky ambient's strength takes the sun's and the moon's lux as the file states them, whichever
+     * the directional light is: with the moon the light, as at 13000 in Bedrock, a sun stated at 9.262
+     * and a moon at 0.4 with Mojang's 0.02 ambient give 0.25 x (9.262 + 0.4 + 0.02) = 2.4205 lux, and rain
+     * leaves it alone.
+     */
+    @Test
+    void theSkyAmbientsStrengthTakesTheSunAndTheMoonAsStated() {
+        LightingDefinition stated = lighting(FLAT_LIGHTING.replace("\"illuminance\": 60.0", "\"illuminance\": 9.262")
+            .replace("\"illuminance\": 0.35", "\"illuminance\": 0.4"));
+        Vector3f violet = new Vector3f(0.478f, 0.478f, 1).mul(0.24f);
+        assertEquals(2.4205f, stated.skyStrength(violet, 13000, (float) Math.PI), 1e-5f);
+        assertEquals(0.004f, stated.brightness(violet, 13000, (float) Math.PI, 0), 1e-6f);
+    }
+
+    private static float luminance(Vector3f colour) {
+        return 0.2126f * colour.x + 0.7152f * colour.y + 0.0722f * colour.z;
+    }
+
+    private static void assertHued(float luminance, float green, float blue, Vector3f hued) {
+        assertEquals(luminance, luminance(hued), 1e-6f);
         assertEquals(green, hued.y / hued.x, 1e-5f);
         assertEquals(blue, hued.z / hued.x, 1e-5f);
     }

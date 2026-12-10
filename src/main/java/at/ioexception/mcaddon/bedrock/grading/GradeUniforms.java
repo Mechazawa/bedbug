@@ -189,8 +189,9 @@ public final class GradeUniforms {
 
         float[] gamma = band(GAMMA, luminance(colour), EngineValues.MIDDLE_GREY);
         for (int channel = 0; channel < 3; channel++) {
-            colour[channel] = Math.min(Math.max(
-                (float) Math.pow(Srgb.encode(colour[channel]), 2.2f / gamma[channel]), 0f), 1f);
+            double encoded = mapped ? Math.pow(Math.max(colour[channel], 0), 1 / gamma[channel])
+                : Math.pow(Srgb.encode(colour[channel]), 2.2f / gamma[channel]);
+            colour[channel] = Math.min(Math.max((float) encoded, 0f), 1f);
         }
         return colour;
     }

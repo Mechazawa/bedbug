@@ -37,13 +37,15 @@ import java.util.stream.IntStream;
  * is the blend of its corners, so the wall darkens smoothly along it rather than in a step at each
  * block's edge.
  *
- * Then the cave runs from z = -24 to 9, with `tp:haze` pushed and Volumetric fog on. The player stands
- * at the south end, where no sky light reaches, and looks north through the air under the shaft at the
- * far wall, which no light reaches. Bedrock's air takes no sun while the camera has no sky light, so
- * that point of the wall is under {@link #NO_BEAM} times as bright, in linear light, as a point beside
+ * Then the cave runs from z = -24 to 9, with `tp:haze` pushed. The player stands at the south end,
+ * where no sky light reaches, and looks north through the air under the shaft at the far wall. What
+ * the air adds is the pixel with Volumetric fog on less the same pixel with it off. Bedrock's air takes
+ * neither the sun nor the sky's ambient light while the camera has no sky light, so it adds nothing:
+ * the pixel grows by no more than {@link #CHANNEL_TOLERANCE} steps, and the air's extinction may dim
  * it. A hole is then cut in the roof just behind the player, which gives the player sky light while
- * the sun it lets in stays out of view, and the same point seen through the sunlit air is at least
- * {@link #BEAM} times as bright as the point beside it.
+ * the sun it lets in stays out of view. The air under the shaft then also scatters the sun, so it
+ * adds at least {@link #BEAM} times what the air beside the shaft adds from the sky's ambient light
+ * alone.
  *
  * Then the long cave is closed and lit by a light block of level 15 three blocks from its far wall.
  * Along the middle row of the frame the wall darkens away from the light, its block light falling a
@@ -69,13 +71,14 @@ public final class CaveLightClientGameTest implements FabricClientGameTest {
     private static final double FALLOFF_TOLERANCE = 0.25;
     private static final double QUARTER = 0.25;
     /**
-     * Seen from the side under a noon sun, `tp:haze` (g 0.5) scatters the sun at a phase of 0.043 a
-     * steradian, and Bedrock's sky ambient lights the air the whole way to the wall, so the exposed
-     * frame shows the beam at about 1.35 times the wall beside it.
+     * Bedrock's air scatters the sky ambient's 25 lux at the camera's sky level, about 14 of 16, by
+     * 1/(4 pi), 1.7 a block of air, along the whole 32.5 blocks to the wall. Seen from the side,
+     * `tp:haze` (g 0.5) scatters the noon sun's 100 lux at a phase of 0.043, 4.3 a block, across the
+     * shaft's 3 blocks. So the air under the shaft adds about 1.23 times what the air beside it adds.
      */
-    private static final double BEAM = 1.25;
-    /** With no sun in the air the two points differ by about 1.08, the shaft's floor seen in the haze. */
-    private static final double NO_BEAM = 1.2;
+    private static final double BEAM = 1.15;
+    /** Two steps of an eight bit channel, for rounding and the ordered steps of the march. */
+    private static final int CHANNEL_TOLERANCE = 2;
     private static final double STAND = 8.5;
     private static final int BEHIND = 9;
     /** How far toward the frame's edge the far wall is read: about three blocks, short of its corner. */
@@ -151,11 +154,13 @@ public final class CaveLightClientGameTest implements FabricClientGameTest {
 
         // Across one face the level runs between its corners' blend of the levels around them, and
         // Bedrock keeps that blend: a quarter of a block either side of the face's middle, the levels a
-        // quarter of the way to each neighbour's.
+        // quarter of the way to each neighbour's. Each is read from a view centred on it, which keeps
+        // LOCAL_BASE_CONTRAST of the stops between them.
         int nearer = skyLevel(context, BlockPos.containing(aside.x + 1, aside.y, aside.z + 0.5));
         int farther = skyLevel(context, BlockPos.containing(aside.x - 1, aside.y, aside.z + 0.5));
         double slope = (nearer - farther) / 2.0;
-        double blended = share(ambient, asideLevel - QUARTER * slope) / share(ambient, asideLevel + QUARTER * slope);
+        double blended = Math.pow(share(ambient, asideLevel - QUARTER * slope)
+            / share(ambient, asideLevel + QUARTER * slope), EngineValues.LOCAL_BASE_CONTRAST);
         double across = linear(shaders.pixelAt(aside.add(-QUARTER, 0, 0)))
             / linear(shaders.pixelAt(aside.add(QUARTER, 0, 0)));
         Assert.that(across <= 1 - (1 - blended) / 2, () -> "across one face at sky light " + asideLevel
@@ -174,25 +179,35 @@ public final class CaveLightClientGameTest implements FabricClientGameTest {
         world.getServer().runCommand("bedrock fog @a push tp:haze haze");
         Worlds.waitForClient(context, client -> PlayerFog.active() != null, PATIENCE,
             () -> "the pushed tp:haze never reached the client.");
-        context.runOnClient(client -> VibrantParts.set(VibrantVisuals.VOLUMETRIC_FOG, true));
+        Vec3 through = new Vec3(beamX, eye, FAR_WALL);
+        Vec3 beside = new Vec3(beamX - 6, eye, FAR_WALL);
 
-        double dark = wallRatio(context, world, shaders, beamX, eye, false);
-        Assert.that(dark < NO_BEAM, () -> "from sky light nought the far wall seen through the air under the "
-            + "shaft is " + dark + " times as bright as beside it, as if the air took the sun.");
+        standOnTheBeam(context, world, beamX, eye, false);
+        int clear = shaders.pixelAt(through);
+        context.runOnClient(client -> VibrantParts.set(VibrantVisuals.VOLUMETRIC_FOG, true));
+        int hazy = shaders.pixelAt(through);
+        context.runOnClient(client -> VibrantParts.set(VibrantVisuals.VOLUMETRIC_FOG, false));
+        for (int shift = 0; shift <= 16; shift += 8) {
+            int clearChannel = clear >> shift & 0xFF;
+            int hazyChannel = hazy >> shift & 0xFF;
+            Assert.that(hazyChannel <= clearChannel + CHANNEL_TOLERANCE, () -> "from sky light nought"
+                + " the air under the shaft turned the far wall from " + Integer.toHexString(clear & 0xFFFFFF)
+                + " to " + Integer.toHexString(hazy & 0xFFFFFF) + ", as if it took the sun or the sky.");
+        }
+
         world.getServer().runCommand("setblock " + (int) Math.floor(beamX) + " " + TOP + " " + BEHIND
             + " minecraft:air");
-        double lit = wallRatio(context, world, shaders, beamX, eye, true);
+        standOnTheBeam(context, world, beamX, eye, true);
+        double beam = airAdds(context, shaders, through);
+        double ambient = airAdds(context, shaders, beside);
         world.getServer().runCommand("bedrock fog @a pop haze");
-        Assert.that(lit >= BEAM, () -> "under a hole in the roof behind the player the far wall seen "
-            + "through the sunlit air under the shaft is " + lit + " times as bright as beside it.");
+        Assert.that(ambient > 0 && beam >= ambient * BEAM, () -> "under a hole in the roof behind the player the"
+            + " sunlit air under the shaft adds " + beam + " to the far wall in linear light, against " + ambient
+            + " beside it.");
     }
 
-    /**
-     * How much brighter, in linear light, the far wall is seen through the air under the shaft than
-     * beside it, from the player standing at the south end on the beam's line.
-     */
-    private static double wallRatio(ClientGameTestContext context, TestSingleplayerContext world,
-        VibrantShaders shaders, double beamX, double eye, boolean skyLit) {
+    private static void standOnTheBeam(ClientGameTestContext context, TestSingleplayerContext world,
+        double beamX, double eye, boolean skyLit) {
         world.getServer().runCommand(String.format(Locale.ROOT, "tp @a %.4f %d %.1f 180 0", beamX,
             Stage.FLOOR + 1, STAND));
         context.waitFor(client -> client.player.getZ() == STAND);
@@ -201,9 +216,15 @@ public final class CaveLightClientGameTest implements FabricClientGameTest {
         int cameraLevel = skyLevel(context, BlockPos.containing(beamX, eye, STAND));
         Assert.that(cameraLevel > 0 == skyLit, () -> "the player stands at sky light " + cameraLevel
             + " in the cave.");
-        int through = shaders.pixelAt(new Vec3(beamX, eye, FAR_WALL));
-        int beside = shaders.pixelAt(new Vec3(beamX - 6, eye, FAR_WALL));
-        return linear(through) / linear(beside);
+    }
+
+    /** What the air adds to the pixel at `point` in linear light: Volumetric fog on less off. */
+    private static double airAdds(ClientGameTestContext context, VibrantShaders shaders, Vec3 point) {
+        int clear = shaders.pixelAt(point);
+        context.runOnClient(client -> VibrantParts.set(VibrantVisuals.VOLUMETRIC_FOG, true));
+        int hazy = shaders.pixelAt(point);
+        context.runOnClient(client -> VibrantParts.set(VibrantVisuals.VOLUMETRIC_FOG, false));
+        return linear(hazy) - linear(clear);
     }
 
     private static void blockLitWallFallsSmoothly(ClientGameTestContext context, TestSingleplayerContext world,
@@ -299,7 +320,7 @@ public final class CaveLightClientGameTest implements FabricClientGameTest {
 
     /** The luminance of Bedrock's diffuse ambient light at a sky level from 0 to 15 and no block light. */
     private static double share(SurfaceLight.Ambient ambient, double level) {
-        Vector3f light = ambient.diffuse(new Vector3f(1), (float) level / 15, new Vector3f());
+        Vector3f light = ambient.diffuse((float) level / 15, new Vector3f());
         return 0.2126 * light.x + 0.7152 * light.y + 0.0722 * light.z;
     }
 
@@ -307,10 +328,8 @@ public final class CaveLightClientGameTest implements FabricClientGameTest {
         return context.computeOnClient(client -> client.level.getBrightness(LightLayer.SKY, position));
     }
 
-    /** The luminance in linear light, each channel decoded with the pack's 2.2 power. */
+    /** The luminance in linear light, each channel decoded as the sRGB the frame is. */
     private static double linear(int pixel) {
-        return 0.2126 * SurfaceLight.linear((pixel >> 16 & 0xFF) / 255f)
-            + 0.7152 * SurfaceLight.linear((pixel >> 8 & 0xFF) / 255f)
-            + 0.0722 * SurfaceLight.linear((pixel & 0xFF) / 255f);
+        return VibrantShaders.linearLuminance(pixel, true);
     }
 }
