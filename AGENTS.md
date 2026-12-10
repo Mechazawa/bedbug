@@ -6116,8 +6116,8 @@ Decided where Mojang publishes nothing:
   against Bedrock's paired pictures.
   `client/render/WaterLight` holds Java's light in every block of five sections a side around the
   camera, an image `mcaddon:dynamic/water_light` addressed by world position modulo 80 with each
-  layer of one height a tile: the sky light, the block light, and whether the block stops light
-  (`getLightDampening` 15). It says where the sun reaches. A section is read again when it
+  layer of one height a tile: the sky light raised as `UnderwaterLight.sky` raises it, the block
+  light, and whether the block stops light (`getLightDampening` 15). It says where the sun reaches. A section is read again when it
   comes into reach and when the client marks it for meshing again (`ClientLevelWaterMixin`, on
   `setSectionDirtyWithNeighbors` and `setSectionRangeDirty`), which it does when a block or the light
   in it changes.
@@ -6178,7 +6178,8 @@ Decided where Mojang publishes nothing:
   Java spreads it, and water under a roof or in a sealed cave takes the roof's light. Switching the
   option meshes every section again. The Bedbug Vibrant pack reads the same vertex light. Decided
   here: the lift applies whether or not a pack states any water and under any shader pack.
-  `WaterLight` keeps Java's own levels, which only say where the sun reaches.
+  `WaterLight` holds the raised levels too, which say where the sun reaches, and the camera's own
+  sky level the volume's ambient light is taken at is raised the same way.
   `WaterMediumClientGameTest.deepFloor` reads the water over a floor fifteen blocks down.
 - **Not taken from the client yet:** the lighting uniforms (the block and sky ambient intensities
   and the units of a lighting file's lux) and the point lights' radius, intensity and attenuation
