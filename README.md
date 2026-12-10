@@ -20,7 +20,8 @@ Use it in any modpack, video or server. Bedbug is under the MIT licence.
 
 ## Install
 
-You need Fabric Loader and Fabric API.
+You need Fabric Loader and Fabric API. [Iris](https://modrinth.com/mod/iris) is recommended: Vibrant
+Visuals uses it for shadows, lights, water and reflections.
 
 1. Put the Bedbug jar in `mods/`.
 2. Start the game.
