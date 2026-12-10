@@ -8,6 +8,7 @@ import com.mojang.brigadier.CommandDispatcher;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
+import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
@@ -18,6 +19,8 @@ import net.minecraft.server.level.ServerPlayer;
  * player who ran it with what it was given.
  */
 public final class ScriptCommandGameTests {
+    private static final BlockPos STAND = new BlockPos(3, 2, 3);
+
     @GameTest(maxTicks = 40)
     public void aPlayerTypesAScriptsCommandAtItsOwnLevel(GameTestHelper helper) {
         MinecraftServer server = helper.getLevel().getServer();
@@ -25,13 +28,13 @@ public final class ScriptCommandGameTests {
             helper.succeed();
             return;
         }
-        ServerPlayer player = helper.makeMockServerPlayerInLevel();
-        CommandSourceStack typed = player.createCommandSourceStack().withSuppressedOutput();
-        helper.assertFalse(Platform.allowedAt(typed, 1), "the mock player is an operator.");
+        KeeperGoalGameTests.Listener listener = KeeperGoalGameTests.Listener.join(helper, STAND);
+        ServerPlayer player = listener.player();
+        helper.assertFalse(Platform.allowedAt(player.createCommandSourceStack(), 1), "the player is an operator.");
 
-        server.getCommands().performPrefixedCommand(typed, "/tp:greet");
-        server.getCommands().performPrefixedCommand(typed, "/tp:greet hello 3");
-        server.getCommands().performPrefixedCommand(typed, "/tp:direct away");
+        typed(player, "/tp:greet");
+        typed(player, "/tp:greet hello 3");
+        typed(player, "/tp:direct away");
 
         helper.runAfterDelay(10, () -> {
             try {
@@ -43,7 +46,7 @@ public final class ScriptCommandGameTests {
                     "a player who is no operator ran /tp:direct.");
                 helper.succeed();
             } finally {
-                server.getPlayerList().remove(player);
+                listener.leave();
             }
         });
     }
@@ -55,16 +58,18 @@ public final class ScriptCommandGameTests {
             helper.succeed();
             return;
         }
-        ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        KeeperGoalGameTests.Listener listener = KeeperGoalGameTests.Listener.join(helper, STAND);
+        ServerPlayer player = listener.player();
         //? if >=26 {
-        CommandSourceStack typed = player.createCommandSourceStack()
-            .withPermission(net.minecraft.server.permissions.LevelBasedPermissionSet.GAMEMASTER).withSuppressedOutput();
+        server.getPlayerList().op(player.nameAndId(),
+            java.util.Optional.of(net.minecraft.server.permissions.LevelBasedPermissionSet.OWNER),
+            java.util.Optional.empty());
         //?} else {
-        /*CommandSourceStack typed = player.createCommandSourceStack().withPermission(2).withSuppressedOutput();
+        /*Platform.setOperator(server, player, true);
         *///?}
 
-        server.getCommands().performPrefixedCommand(typed, "/tp:greet hi");
-        server.getCommands().performPrefixedCommand(typed, "/tp:direct away");
+        typed(player, "/tp:greet hi");
+        typed(player, "/tp:direct away");
 
         helper.runAfterDelay(10, () -> {
             try {
@@ -74,7 +79,8 @@ public final class ScriptCommandGameTests {
                     "an operator's /tp:direct away ran nothing: " + Platform.tagsOf(player));
                 helper.succeed();
             } finally {
-                server.getPlayerList().remove(player);
+                Platform.setOperator(server, player, false);
+                listener.leave();
             }
         });
     }
@@ -102,6 +108,11 @@ public final class ScriptCommandGameTests {
                 .anyMatch(gap -> gap.startsWith("command tp:greet ")),
             "the clash is not among the gaps: " + ActiveAddons.gaps().unsupportedNames());
         helper.succeed();
+    }
+
+    private static void typed(ServerPlayer player, String line) {
+        player.level().getServer().getCommands()
+            .performPrefixedCommand(player.createCommandSourceStack().withSuppressedOutput(), line);
     }
 
     private static boolean declared(MinecraftServer server) {
