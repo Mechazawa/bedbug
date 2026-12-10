@@ -36,11 +36,9 @@ const float CLOUD_PHASE_G = 0.5;
 const float CLOUD_EXTINCTION = 0.0625;
 const float CLOUD_WRAP = 0.307;
 
-// Bedrock's cloud colour and the colour its mesh gives each face are not known, so the colour Java
-// draws its cloud with stands for both.
-vec4 cloudColour(vec4 java) {
-    return java;
-}
+// Bedrock's `CloudColor`, white at an alpha of 0.9 by day, read from the Bedrock client 1.26.65.1.
+// The colour its mesh gives each face is not known and is taken as white.
+const vec4 CLOUD_COLOUR = vec4(1.0, 1.0, 1.0, 0.9);
 
 // How far a ray from `from` along `way` runs inside the cloud slab, at most CLOUD_REACH.
 float throughSlab(vec3 from, vec3 way) {
@@ -55,7 +53,7 @@ void main() {
     colour = java;
     if (!partOn(PART_SUN_SHADOWS) && !partOn(PART_PBR)) return;
 
-    vec4 cloud = cloudColour(java);
+    vec4 cloud = CLOUD_COLOUR;
     mat3 toWorld = mat3(gbufferModelViewInverse);
     vec3 world = toWorld * viewPosition + gbufferModelViewInverse[3].xyz + cameraPosition;
     vec3 way = normalize(toWorld * viewPosition);

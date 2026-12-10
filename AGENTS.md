@@ -6787,9 +6787,9 @@ Decided where Mojang publishes nothing, read against `DeferredShading`, `Populat
   faces, its back half faded over the view's thickness. Bedrock's image based term (five times the
   probe) is left out. Decided here: the slab is 192.33 to 196.33, Java's and Bedrock's cloud height,
   and both thicknesses are measured through the slab alone, capped at 16, since Java hands a shader no
-  cells of its clouds to walk; and Bedrock's `CloudColor` and the colours its mesh gives each face were
-  not read, so the colour Java draws a cloud with stands for both (`cloudColour`, the one place to
-  change). The pair rig draws clouds (`clouds fancy` in the scene file), since Fabric's client game
+  cells of its clouds to walk. The cloud's colour is Bedrock's `CloudColor`, white at an alpha of 0.9,
+  read from the Bedrock client at ticks 9000 and 11700 (`CLOUD_COLOUR`); its value at night and in
+  rain and the colours Bedrock's mesh gives each face were not read, so the faces are taken as white. The pair rig draws clouds (`clouds fancy` in the scene file), since Fabric's client game
   tests start with them off; the capture's scenes leave them off.
 
 **Water** (with Water on and a pack stating the water around the camera, from `WaterMedia.around`,
