@@ -50,6 +50,9 @@ public record AtmosphereDefinition(String identifier, Keyframes zenithColour,
         "sky_zenith_color", "sky_horizon_color", "horizon_blend_stops", "rayleigh_strength",
         "sun_mie_strength", "moon_mie_strength", "sun_glare_shape");
 
+    /** The power Bedrock decodes a sky colour's bytes with. */
+    private static final double GAMMA = 2.2;
+
     /** The `1 / 4 pi` both of Bedrock's scattering terms are divided by. */
     private static final float INVERSE_FOUR_PI = (float) (1 / (4 * Math.PI));
 
@@ -215,7 +218,7 @@ public record AtmosphereDefinition(String identifier, Keyframes zenithColour,
             return EngineValues.MIDDLE_GREY * AutoExposure.COMPENSATION / average;
         }
 
-        /** The uniform block `sky_scattering.glsl` declares, with the exposure and the share drawn. */
+        /** The rows of `sky_scattering.glsl`'s `Atmosphere`, with the exposure and the share drawn. */
         public ByteBuffer write(ByteBuffer buffer, float exposure, float drawn) {
             row(buffer, zenith, exposure);
             row(buffer, horizon, drawn);
@@ -328,10 +331,11 @@ public record AtmosphereDefinition(String identifier, Keyframes zenithColour,
         return value * value * value;
     }
 
+    /** A colour as Bedrock uploads a sky colour: the file's bytes over 255 to the power 2.2. */
     private static float[] linear(Keyframes colour, int ticks) {
         List<Float> channels = colour.at(ticks);
-        return new float[] {Srgb.decode(channels.get(0) / 255f), Srgb.decode(channels.get(1) / 255f),
-            Srgb.decode(channels.get(2) / 255f)};
+        return new float[] {(float) Math.pow(channels.get(0) / 255f, GAMMA),
+            (float) Math.pow(channels.get(1) / 255f, GAMMA), (float) Math.pow(channels.get(2) / 255f, GAMMA)};
     }
 
     static float luminance(float[] light) {

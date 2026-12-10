@@ -3834,17 +3834,12 @@ attributes: no timeline is written for the overworld, Java's light map, sky colo
 own. The files reach only the Vibrant Visuals parts that read them directly (`SkyScattering`, the
 emissive desaturation) and the End flash.
 
-The sun's colour is not Java's sky light colour under Vibrant Visuals either. Bedrock's sun is the
-direct light beside a sky ambient its scattering works out, and Java's one sky light stands for both.
-Mojang's sun is [255, 173, 81] by 0.14 of the day, and written as Java's sky light colour it drew
-white sand as `sand * sun`, (230, 136, 45), at 10600 with every option off. Bedrock's own frame of a
-beach in late sun (`09-water-above-shallow-bedrock.png` of the capture rig's references) shows
-sunlit sand at (182, 169, 129) over Java's sand texture mean of (219, 207, 163): 0.83, 0.82 and 0.79
-of it, near neutral, and the shaded sand is blue-grey. The parts that draw the sun under Vibrant
-Visuals (volumetric air, water, PBR, Bedbug Vibrant) light with Java's sky light, as their own
-sections say. The whole-world collection's `ambient` and `sky` blocks set the ambient light of the PBR
-pipeline and Bedbug Vibrant ("Vibrant Visuals: PBR"), and nothing of Java's own light map; the same
-blocks in any other collection are reported.
+The sun's colour reaches only the directional light of the Vibrant Visuals parts, never Java's sky
+light colour. Those parts (volumetric air, water, Bedbug Vibrant) light with Java's sky light at its
+own luminance in the hue of the lighting file's sun, or its moon at night (see "Java's sky light
+takes the hue of the sun or the moon" under Bedbug Vibrant). The whole-world collection's `ambient`
+and `sky` blocks set the ambient light of the PBR pipeline and Bedbug Vibrant ("Vibrant Visuals:
+PBR"), and nothing of Java's own light map; the same blocks in any other collection are reported.
 `PackBiomeClientGameTest`'s lighting check (the test pack's orange afternoon sun, white 0.03 lux
 ambient and 0.8 sky intensity, read at 10600) and `PackGameTests.aPackSkyLeavesTheOverworldsDayAlone`
 hold it.
@@ -6269,7 +6264,9 @@ the sun, moon and stars. `GameRendererSkyMixin` hands it the frame's projection 
 Java's disc is one colour fogged toward one fog colour, which put the fog colour over the whole low
 sky and could draw no glow around the sun; Bedrock's deferred pass works the term out per pixel
 (`DoDeferredShading`, the sky's pixels at depth 1 take the fog term in full). A shader pack draws its
-own sky, so the pass draws nothing under one. `EnvironmentAttributeProbeMixin` also hands
+own sky, so the pass draws nothing under one; the Bedbug Vibrant pack draws the same term in
+`gbuffers_skybasic` from the rows `VibrantPack` writes into its state image from slot 64 on, through
+the one function both include (`skyShown` in `sky_scattering.glsl`). `EnvironmentAttributeProbeMixin` also hands
 `SkyScattering` `SKY_COLOR`, `FOG_COLOR` and `SUNRISE_SUNSET_COLOR` as the client's attribute probe
 (the camera's, the only one there is) gives them out, so the option off changes nothing. The arithmetic is `AtmosphereDefinition.Sky.scatter`, Bedrock's
 deferred shading sky term
@@ -6300,14 +6297,22 @@ works three directions through by hand. Decided where nothing is published:
   so a dusk sky stays darker than at noon. The exposed light goes through `generic` with the numbers
   in `EngineValues`, so a glow far brighter than the sky keeps its hue and fades into it over a wide
   band, where scaling it down whole cut it off near the sun. With the colour grading option on the
-  grade takes this light back through `generic`'s inverse, so it is mapped once. File colours are read
-  as sRGB and scattered in linear light.
+  grade takes this light back through `generic`'s inverse, so it is mapped once.
+- **The colours as Bedrock uploads them**, read from the Bedrock client 1.26.65.1: a sky colour
+  (`sky_zenith_color`, `sky_horizon_color`) is its bytes over 255 to the power 2.2, and the sun's and
+  the moon's colour are their bytes over 255, not decoded.
+- **The keys are read at the sun's turn** (`Keyframes.at`), read from the Bedrock client 1.26.65.1:
+  a renderer file's time of day is the fraction of a turn the sun has made since noon, the clock's
+  fraction eased toward a cosine by a third, the angle the sun is placed at, not the clock. At tick
+  11700 that is 0.2026, not 0.2375, so Mojang's desert sun gives 35 lux, not 20, its zenith is still
+  the day's teal and its mie glow is small.
 - **Which directions:** `SKY_COLOR` is straight up. `FOG_COLOR` is the horizon the camera faces
   (south when it looks straight up or down), the colour Bedrock's distance fog takes in the middle of
   the frame; the Iris pack fogs with it too. `SUNRISE_SUNSET_COLOR` is the horizon below the sun
   along Java's east-west line, at an alpha of the mie lobe's share of its luminance. While `SkyPass`
   draws, that alpha is nothing, since the pass draws the glow and Java's band would lay it a second
-  time; under a shader pack Java's band stands for the glow. With no mie term there is no band.
+  time; under the Bedbug Vibrant pack Java's band fades by the share the term paints, and under
+  another shader pack it stands for the glow. With no mie term there is no band.
 - **Defaults** for a field a file leaves out (`AtmosphereDefinition.DEFAULTS`): stops 0, 0.5, 0.75
   and 0.25, rayleigh 10, both mie strengths and the glare shape 0. Neither Learn, the doc module nor
   the renderer files state a default. A collection with neither colour
@@ -6334,26 +6339,26 @@ works three directions through by hand. Decided where nothing is published:
   what the wiki describes for a `start` or `mie_start` under `min`.
 
 `SkyScatteringClientGameTest` reads the probe's colours back at noon in plains and in `tp:glade`, the
-noon zenith's brightness and a low sun's zenith and glow at 11000 against Bedrock's, and the sky
+noon zenith's brightness and a low sun's zenith and glow at 11850 against Bedrock's, and the sky
 overhead off the frame in the morning with the option on and off (off, the disc is fogged toward the
 frame's fog colour by 16 blocks over the sky's fog end, as `sky.fsh` does). It reads the frame twelve
-degrees over the northern horizon at noon and two degrees up toward and away from the sun at 11000
+degrees over the northern horizon at noon and two degrees up toward and away from the sun at 11850
 and asks each pixel to be the scattering in that direction: Java's disc drew the low noon sky in the
 fog colour, (121, 154, 202) where the scattering paints (82, 125, 182).
 
-Measured with Mojang's own atmospherics, lighting and colour grading (scenes 02 B and 03 B of the
-capture rig, the sky option and the colour grading option both on, frame region means before and
-after the exposure, `generic` and the engine values above): the cherry grove at noon, looking 12
-degrees up, went at the top of the frame from (107, 132, 186) to (129, 160, 223) and in the middle from
-(109, 119, 144) to (135, 145, 178), against Bedrock's (141, 165, 227) and (128, 158, 226). The desert
-at 11700, looking west, went from (173, 149, 103) over the whole frame to (147, 121, 81), against
-Bedrock's (139, 126, 99): the glow under the sun is now an orange band across the lower sky, (132, 95,
-59) in the middle of the frame against Bedrock's (155, 125, 92), where it was a pink wedge round the
-sun. Its sky above is darker than Bedrock's, (83, 95, 90) against (135, 138, 126): at 11700 Mojang's sun
-gives 20 lux, the sky's average stays near the top clamp, and Bedrock's own frame is no brighter by
-these rules, so the time of Bedrock's picture, which is not known, is the likeliest difference. The
-low noon sky is still greyer than Bedrock's: Mojang's noon horizon colour is grey (183, 189, 198)
-and the rayleigh phase halves the light across the sun, so the scattering itself paints it so.
+Measured against real Bedrock pairs of the same seed, place, time and camera
+(`tools/capture/bedrock_pair.py`, Bedrock 1.26.65.1 with Vibrant Visuals against Bedbug Vibrant with
+every part on, Mojang's lighting, atmospherics and grading files), Java less Bedrock by region
+(top, middle and low thirds): the cherry grove at noon went from -38/-16/+5, -7/+1/+7 and -13/-10/-7
+to +19/+24/+15, +11/+13/+9 and -4/-2/-1. Its clear sky matches within about 5; the rest is the clouds,
+which the pair rig draws now and which come out brighter and whiter than Bedrock's lavender (192, 212,
+255) against (172, 183, 235) under the noon sun, with the image based term, the clouds' own distance
+fog and the colours of the cloud mesh's faces still left out. The desert at 11700 went from
+-59/-66/-59, -28/-42/-37 and -13/-14/+0 to +0/-3/-3, -8/-10/-5 and +2/-9/-5: its sky is now Bedrock's
+bright teal over a small glow, its clouds peach and its sand warm. The forest seen over the canopy
+at 2500 went from -14/-2/+14, +9/+17/+34 and +2/+6/+21 to -1/+2/+8, +6/+7/+10 and -2/-2/-2, the air
+included. Two captures of one commit with clouds on match exactly. Bedrock blooms the sun, which
+Java does not, so the sun's surroundings stay paler in Bedrock.
 
 ## Vibrant Visuals: volumetric fog
 
@@ -6761,7 +6766,7 @@ Decided where Mojang publishes nothing, read against `DeferredShading`, `Populat
   `ParticlePrepass` lights a particle by the normal its quad carries, and its quads face the camera.
   `LitFromBehindClientGameTest` reads a particle from the north and the south and a bee's wings
   from below.
-- **Java's night sky light takes the moon's hue** (`LightingDefinition.directional`, slot 53 and
+- **Java's sky light takes the hue of the sun or the moon** (`LightingDefinition.directional`, slot 53 and
   `directionalHue` in `state.glsl`). Java has no moon of its own: its night sky light is its day
   light at #7a7aff, as much red as green, which decoded to linear light lights every surface violet
   and a pink cherry leaf purple. Bedrock lights the night by its moon, #a3b6ff in Mojang's
@@ -6774,6 +6779,22 @@ Decided where Mojang publishes nothing, read against `DeferredShading`, `Populat
   water and the Iris pack's direct light all take it. The entity PBR pipeline without Iris still
   lights by Java's colour. `MidnightClientGameTest` reads white concrete under the midnight moon
   at a hue of about 219, where Java's light gave 235, and the midnight sky near its zenith colour's.
+  While the sun is up the light keeps Java's luminance in the whole-world lighting's sun colour the
+  same way, which Bedrock's pairs show: the desert's sand at 11700 is warm yellow under Mojang's
+  (255, 158, 82) sun, and was neutral under Java's near white day light. A file stating no sun colour
+  leaves Java's day light as it is.
+- **Clouds are lit as Bedrock's `CloudsForwardPBR` lights them** (`gbuffers_clouds`), while Sun
+  Shadows or PBR is on, read from the Bedrock client 1.26.65.1 (`FINDINGS-RE.md` section 20): the
+  sky's ambient light times the cloud's colour, the directional light scattered through the slab by
+  Henyey-Greenstein at g 0.5, dimmed by 0.0625 a block toward the light and faded over 16 blocks of
+  half the view's thickness, not times the cloud's colour, and a Lambert term wrapped by 0.307 on both
+  faces, its back half faded over the view's thickness. Bedrock's image based term (five times the
+  probe) is left out. Decided here: the slab is 192.33 to 196.33, Java's and Bedrock's cloud height,
+  and both thicknesses are measured through the slab alone, capped at 16, since Java hands a shader no
+  cells of its clouds to walk. The cloud's colour is Bedrock's `CloudColor`, white at an alpha of 0.9,
+  read from the Bedrock client at ticks 9000 and 11700 (`CLOUD_COLOUR`); its value at night and in
+  rain and the colours Bedrock's mesh gives each face were not read, so the faces are taken as white. The pair rig draws clouds (`clouds fancy` in the scene file), since Fabric's client game
+  tests start with them off; the capture's scenes leave them off.
 
 **Water** (with Water on and a pack stating the water around the camera, from `WaterMedia.around`,
 which `WaterMedia.at` gates for the Java pass) is read off `WaterPrepass`, `DeferredWater` and the

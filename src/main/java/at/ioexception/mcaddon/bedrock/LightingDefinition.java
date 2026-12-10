@@ -62,7 +62,7 @@ public record LightingDefinition(String identifier, Keyframes orbitalOffset, Key
      * One orbital light as the sky scatters it.
      *
      * @param direction where the light stands, of length one
-     * @param colour its colour in linear light
+     * @param colour its colour as the file's bytes over 255, which Bedrock scatters without decoding
      * @param intensity its illuminance in the lux the file states
      */
     public record Orbital(float[] direction, float[] colour, float intensity) {
@@ -206,35 +206,41 @@ public record LightingDefinition(String identifier, Keyframes orbitalOffset, Key
         float[] direction = orbit(tick, angle);
         float intensity = sunIlluminance == null ? Math.clamp((direction[1] + 0.1f) / 0.2f, 0f, 1f)
             : sunIlluminance.at(tick).getFirst();
-        return new Orbital(direction, linear(sunColour, tick), intensity);
+        return new Orbital(direction, bytes(sunColour, tick), intensity);
     }
 
     /** The moon at one moment, which gives no light where the file states none. */
     public Orbital moon(int tick, float angle) {
-        return new Orbital(orbit(tick, angle), linear(moonColour, tick),
+        return new Orbital(orbit(tick, angle), bytes(moonColour, tick),
             moonIlluminance == null ? 0 : moonIlluminance.at(tick).getFirst());
     }
 
     /**
-     * The colour the moon lights with while the sun is below the horizon, as the file's bytes over 255,
-     * which Bedrock does not decode, and nothing while the sun is up. A file stating no moon colour
-     * keeps Mojang's.
+     * The colour the directional light shines with, as the file's bytes over 255, which Bedrock does not
+     * decode: the sun's while the sun is up and the moon's once it is below the horizon. A file stating
+     * no moon colour keeps Mojang's, and one stating no sun colour gives nothing while the sun is up.
      *
      * @param sunAngle Java's `SUN_ANGLE`, in radians
      */
-    public float[] moonHue(int tick, float sunAngle) {
-        if (Math.cos(sunAngle) >= 0) return new float[3];
-        List<Float> bytes = moonColour == null ? VANILLA_MOON : moonColour.at(tick);
+    public float[] hue(int tick, float sunAngle) {
+        List<Float> bytes;
+        if (Math.cos(sunAngle) >= 0) {
+            if (sunColour == null) return new float[3];
+            bytes = sunColour.at(tick);
+        } else {
+            bytes = moonColour == null ? VANILLA_MOON : moonColour.at(tick);
+        }
         return new float[] {bytes.get(0) / 255f, bytes.get(1) / 255f, bytes.get(2) / 255f};
     }
 
     /**
-     * Java's sky light standing for Bedrock's directional light: as it is while the sun is up, and at its
-     * own luminance in {@link #moonHue} once the moon is the light. Java has no moon of its own, and its
-     * night sky light is a violet with as much red as green, where Bedrock's moon is a paler blue.
+     * Java's sky light standing for Bedrock's directional light: at its own luminance in {@link #hue}.
+     * Java's day light is near white where Bedrock's sun turns orange toward sunset, and Java has no
+     * moon of its own, its night sky light being a violet with as much red as green where Bedrock's
+     * moon is a paler blue.
      */
     public Vector3f directional(Vector3f skyLight, int tick, float sunAngle) {
-        float[] hue = moonHue(tick, sunAngle);
+        float[] hue = hue(tick, sunAngle);
         float hueLuminance = luminance(hue[0], hue[1], hue[2]);
         if (hueLuminance <= 0) return skyLight;
         return new Vector3f(hue[0], hue[1], hue[2])
@@ -252,11 +258,9 @@ public record LightingDefinition(String identifier, Keyframes orbitalOffset, Key
             (float) (height * Math.sin(tilt))};
     }
 
-    private static float[] linear(Keyframes colour, int tick) {
+    private static float[] bytes(Keyframes colour, int tick) {
         List<Float> channels = colour == null ? WHITE : colour.at(tick);
-        return new float[] {Srgb.decode(channels.get(0) / 255f),
-            Srgb.decode(channels.get(1) / 255f),
-            Srgb.decode(channels.get(2) / 255f)};
+        return new float[] {channels.get(0) / 255f, channels.get(1) / 255f, channels.get(2) / 255f};
     }
 
     /**
