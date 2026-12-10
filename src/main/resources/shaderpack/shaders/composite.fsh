@@ -194,11 +194,22 @@ void main() {
         // Caustics multiply the directional light of a lit surface seen through a water surface from
         // above, or seen through no water surface from below one.
         vec3 direct = texture(colortex6, texcoord).rgb;
+        vec3 worldNormal = mat3(gbufferModelViewInverse) * fromOctahedral(texture(colortex2, texcoord).xy);
         if (behindDepth < 1.0 && surface != underwater && any(greaterThan(direct, vec3(0.0)))) {
-            vec3 normal = fromOctahedral(texture(colortex2, texcoord).xy);
-            float multiplier = causticsMultiplier(cameraPosition + behindPlayer,
-                mat3(gbufferModelViewInverse) * normal, frameTimeCounter, caustics());
+            float multiplier = causticsMultiplier(cameraPosition + behindPlayer, worldNormal, frameTimeCounter,
+                caustics());
             colour.rgb = encodeGamma(decodeGamma(colour.rgb) + direct * (multiplier - 1.0));
+            direct *= multiplier;
+        }
+        // The light from the sky around reaches a lit surface under water through the water above
+        // it, dimmed per channel on the way down; the sun's light keeps its colour, as Bedrock's
+        // caustic lines keep their red on a floor under water.
+        float waterAbove = waterDepthAt(waterLight, cameraPosition + behindPlayer + worldNormal * 0.5);
+        WaterHere above;
+        if (behindDepth < 1.0 && surfaceAlbedo.a > 0.5 && waterAbove > 0.0
+            && waterAt(cameraPosition + behindPlayer, above)) {
+            vec3 lit = decodeGamma(colour.rgb);
+            colour.rgb = encodeGamma(direct + max(lit - direct, 0.0) * waterTransmitted(above.extinction, waterAbove));
         }
 
         vec3 seen = decodeSrgb(colour.rgb);

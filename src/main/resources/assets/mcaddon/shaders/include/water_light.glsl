@@ -38,6 +38,14 @@ vec4 waterLightCell(sampler2D light, ivec3 cell) {
     return texelFetch(light, tile * WATER_LIGHT_SIDE + wrapped.xz, 0);
 }
 
+// How far a place lies under the top of the run of water it is in, up to 15 blocks, or a negative
+// number where it is in no water or its block is not known.
+float waterDepthAt(sampler2D light, vec3 place) {
+    vec4 cell = waterLightCell(light, ivec3(floor(place)));
+    float run = cell.b > 0.5 ? 0.0 : floor(cell.b * 255.0 / 8.0 + 0.5);
+    return cell.a > 0.5 && run > 0.0 ? floor(place.y) + run - place.y : -1.0;
+}
+
 // Nothing where the block at a place has no sky light, which Bedrock's
 // DirectionalLightSkyLightHeuristicToggles keeps the sun out of, else everything.
 float waterSkyGate(sampler2D light, vec3 place) {

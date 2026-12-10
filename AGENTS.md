@@ -6097,6 +6097,15 @@ Decided where Mojang publishes nothing:
   (`waterTransmittedWithin`, `WaterFrame.seenFromWithin`) and takes its colour from the light the
   volume scatters. Through a water surface from the air the per-channel extinction stays
   (`waterTransmitted`, `WaterFrame.seenThroughSurface`).
+- **The sky's light reaches a surface under water through the water above it** (Bedbug Vibrant's
+  `composite`). Decided here from scene 06n: Bedrock's floor between the caustic lines is teal,
+  (60, 129, 147) where Java's sand lit by the sky's grey-blue ambient light came out lavender
+  (94, 109, 138), while the lines keep their cream. So a lit surface's light other than the sun's
+  (the ambient, emission and reflections) is dimmed per channel by `exp(-a d)`, `d` the depth of
+  water above the point (`waterDepthAt`, from the blue channel `WaterLight` writes), and the sun's
+  light, caustics included, keeps its colour. Mojang publishes nothing on it; the hue follows the
+  physics of skylight coming down through water. The pass without Iris draws Java's terrain light
+  and does not do this.
 - **The water is lit where the light is** (`water_light.glsl`, `WaterFrame.Light`), as Bedrock's
   `PopulateVolume` lights each cell of its volume and `VolumeScattering` walks a ray through the
   cells (sections 2 and 4 of `engine-lighting/volumetrics/volumetrics.md` in `scratchpad/vv-research/`
@@ -6119,8 +6128,10 @@ Decided where Mojang publishes nothing:
   `client/render/WaterLight` holds Java's light in every block of five sections a side around the
   camera, an image `mcaddon:dynamic/water_light` addressed by world position modulo 80 with each
   layer of one height a tile: the sky light raised as `UnderwaterLight.sky` raises it, the block
-  light, and whether the block stops light (`getLightDampening` 15). It says where the sun reaches. A section is read again when it
-  comes into reach and when the client marks it for meshing again (`ClientLevelWaterMixin`, on
+  light, whether the block stops light (`getLightDampening` 15) and, in a block of water, how many
+  blocks of water lie from it up to the top of its run (at most 15). It says where the sun reaches
+  and how deep a surface lies under water. A section is read again when it comes into reach and
+  when the client marks it for meshing again (`ClientLevelWaterMixin`, on
   `setSectionDirtyWithNeighbors` and `setSectionRangeDirty`), which it does when a block or the light
   in it changes.
   Decided here, since Java has no shadow map: **the sun reaches a place found by walking the blocks
@@ -6860,12 +6871,14 @@ water (`waterAt`, through `WaterBiomes`'s map and table, the pack's custom textu
   `textures/misc/caustics.png`), made by `tools/caustics/build.py` the physical way: a wave height
   field that tiles a two block square and loops over the 64 frames bends sunlight coming straight
   down, and the light is counted where each ray lands on a floor below it, which gathers it into
-  branching lines over dim gaps. The counts are blurred a little and mapped through a curve that
+  branching lines over dim gaps. The light is gathered at four times the texture's size, blurred by
+  a quarter of a texel and averaged down, so a line stays one texel wide and unbroken, and the
+  counts are mapped through a curve that
   saturates, fitted to the spread of Bedrock's own texture (read from the 1.26.23.1 renderer's
   `caustics.png`, FINDINGS-RE section 19.4: mean 0.0706, median 0.031, 8.8 % of texels over 0.2,
   2.4 % over 0.4); the script prints the spread it reached. Sixteen waves with headings spread
-  evenly round the half circle, so no direction runs in streaks, put four to eight crests across a
-  tile, which lays cells of about half a block, as in Bedrock's picture of scene 06n.
+  evenly round the half circle, so no direction runs in streaks, put three and a half to six crests
+  across a tile, which lays cells of 7 to 9 texels, as counted in Bedrock's picture of scene 06n.
   Decided from those pictures: a strip is read at the texel a point lies in (`texelFetch`), so at
   Bedrock's scale of 0.5 a 32 texel frame lays 16 texels a block and the lines step across the floor
   a texel at a time, as Bedrock's do. Mojang publishes nothing on the sampler. A point of the floor
