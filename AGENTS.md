@@ -2106,6 +2106,10 @@ water, whose numbers differ from Java's, a second and a half after the camera we
   pictures, which `--fetch-references` downloads from the Minecraft Wiki into
   `scratchpad/capture-references/`. The scenes are `tools/capture/scenes.py`; scene B of each
   feature is framed to match the Bedrock picture `REFERENCES` in `capture.py` names for its tag.
+  `--references <dir>` reads them from a directory instead, by the wiki file name or as
+  `<nn>-<feature>-bedrock[-<variant>].<ext>`, whatever the number, the way the capture rig's
+  `reference/` names them. `means.md` then lists each scene B picture less its Bedrock picture,
+  region by region.
 
   The pictures are taken by `CaptureClientGameTest` in the `gametest` source set, which is in no
   entry point list of the test mod. `./gradlew :<version>:runCapture`, which the script starts,
@@ -2119,8 +2123,46 @@ water, whose numbers differ from Java's, a second and a half after the camera we
 
   The pictures and `means.md` (the mean colour of the whole frame and of its top, middle and low
   rows) land in `build/capture/<version>/`; `--against` writes `against.md` with each region's
-  change and marks a channel moving more than `--threshold` (12). A move is a question, not a
+  change and marks a channel moving more than `--threshold` (3). A move is a question, not a
   failure: read the picture. The run takes one `minecraft-client` slot and about twenty minutes.
+
+  **Two captures of one commit match within 3 per channel in every region, except the lit water and
+  cave scenes.** Measured over three captures of one commit in one world, 72 of 89 pictures match
+  within 1 and every picture but those below within 3. The pictures in `TWO_LOOKS` in `capture.py`
+  (06 B, 16 B, 26, 36, 09 B and 09g with the option on, 09p) come out in one of two looks per run,
+  up to 10 apart, and `against.md` marks a move within that as `two looks` rather than `MOVED`. All
+  of a run's copies of such a scene take the same look, with the scene's blocks, the client's sky
+  and block light, the game and day time, the sun angle, the camera, every environment attribute,
+  the lightmap's inputs, the fog the frame is drawn with, the block atlas layout and Sodium's
+  translucency sorting all measured the same in both looks, and with colour grading off, mipmaps
+  off or the sections rebuilt before the picture. The cause is not found.
+
+  The test holds still everything else that moved between runs:
+
+  - **The world is saved.** Java does not place a world's features in the same order on every run,
+    so two worlds made from one seed differ in their trees. The first capture makes the world, stands
+    at every scene until the client holds each chunk in view, and keeps an untouched copy as `world/`
+    beside the pictures. `--against` takes that capture's world and `--world <dir>` names one, so a
+    release is compared in the world of the capture it is compared with.
+  - **The client is told its render distance** (`Options.broadcastOptions`). The server sends a
+    player the chunks of the distance the client last sent, and Fabric starts the client at 5, so
+    without it a scene saw five chunks whatever it asked for.
+  - **Nothing in the world moves.** Random ticks and every spawner are off, every entity the setup
+    did not summon is discarded before the clock stops, and `place` runs with the overworld's random
+    seeded from the command line, so a `place feature` grows the same tree.
+  - **Every clock is set.** Once the clock stops, the game time moves forward to a multiple of the
+    clouds' round, more than a round ahead: the clouds stand in one place, and a pack's water fog,
+    whose `transition_fog` counts game time from the moment the camera went under, has finished
+    clearing. A jump back once left a scene drawn in the fog's first, densest stage. The test mod's
+    `IrisTimerMixin` holds Iris's `frameTimeCounter` at 10 seconds (the shader pack's waves and
+    caustics), Java's water vision is full (its water fog), and the test mod's `LightmapFlickerMixin`
+    holds the random walk Java's block light flickers by at nothing.
+  - **The light settles.** After the setup the test waits until neither the server's nor the
+    client's light engine has had work for two seconds, then draws 200 frames before the first
+    picture, which the shader pack's shadow map fills over.
+  - **The exposure starts afresh.** `GradePass` adapts by wall clock time and starts its average
+    again after a pause of over a second, so the test thread waits 1.2 seconds, while the client draws
+    nothing, before the frame it photographs. Particles are minimal and cleared first.
 
 - **`tools/census/script.py`** says how much of the published script API this mod offers, which is
   the one measurement `/mcaddon scripts` cannot make. That report names what a *loaded pack* asked

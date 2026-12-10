@@ -2,19 +2,26 @@ package at.ioexception.mcaddon.clientgametest;
 
 import at.ioexception.mcaddon.client.render.Reflections;
 import at.ioexception.mcaddon.client.render.VibrantVisuals;
+import at.ioexception.mcaddon.clientgametest.mixin.LocalPlayerAccessor;
 import at.ioexception.mcaddon.platform.Platform;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
+import net.fabricmc.fabric.api.client.gametest.v1.world.TestWorldSave;
+import net.fabricmc.fabric.impl.client.gametest.world.TestWorldSaveImpl;
 import net.minecraft.client.Screenshot;
 import net.minecraft.client.gui.screens.worldselection.WorldCreationUiState;
 import net.minecraft.core.BlockPos;
+import net.minecraft.core.SectionPos;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.resources.ResourceKey;
 import net.minecraft.server.MinecraftServer;
+import net.minecraft.server.level.ParticleStatus;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.tags.BiomeTags;
+import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.levelgen.Heightmap;
 
@@ -22,13 +29,19 @@ import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashMap;
 import java.util.List;
 import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
+import java.util.UUID;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.stream.Collectors;
+import java.util.stream.Stream;
+import java.util.stream.StreamSupport;
 
 /**
  * The Vibrant Visuals capture: an off and an on picture of every scene `mcaddon.capture.scenes`
@@ -38,6 +51,39 @@ import java.util.regex.Pattern;
  */
 public final class CaptureClientGameTest implements FabricClientGameTest {
     private static final Pattern OFFSET = Pattern.compile("\\$\\{([xyz])([+-][0-9.]+)?}");
+    /**
+     * A whole number of the clouds' rounds, for every cloud texture width up to 1024: a picture is taken
+     * at a game time that is a multiple of it, so the clouds stand in one place.
+     */
+    private static final long CLOUD_ROUND = 1024 * 400;
+    /** What the shader pack's `frameTimeCounter` reads during the capture, which places waves and caustics. */
+    private static final float IRIS_SECONDS = 10;
+    /** Longer than `GradePass` adapts across, so the first frame after it exposes afresh. */
+    private static final long EXPOSURE_PAUSE_MILLIS = 1200;
+
+    /** A world standing still: nothing spawns, grows or changes the weather, and the player only looks. */
+    private static final List<String> RULES = List.of("gamemode spectator @a", "gamerule advance_time false",
+        "gamerule advance_weather false", "gamerule spawn_mobs false", "gamerule random_tick_speed 0",
+        "gamerule spawn_wandering_traders false", "gamerule spawn_patrols false", "gamerule spawn_phantoms false",
+        "difficulty peaceful");
+
+    /** The ticks under water after which Java's water fog reaches as far as it ever does. */
+    private static final int FULL_WATER_VISION = 600;
+
+    /** Frames drawn before the first picture of a scene, which the shader pack's shadow map fills over. */
+    private static final int SETTLE_FRAMES = 200;
+
+    /** Ticks with no light work in a row after which the light counts as settled. */
+    private static final int QUIET_TICKS = 40;
+
+    /** How long the chunks in view may take to be generated, lit and sent. */
+    private static final int CHUNK_TICKS = 6000;
+
+    /** Read by `LightmapFlickerMixin`, which holds block light still while it is true. */
+    public static volatile boolean steadyLight;
+
+    /** Read by `IrisTimerMixin`; NaN leaves Iris's own clock alone. */
+    public static volatile float irisSeconds = Float.NaN;
 
     @Override
     public void runTest(ClientGameTestContext context) {
@@ -58,21 +104,18 @@ public final class CaptureClientGameTest implements FabricClientGameTest {
         Assert.that(!anyIris || VibrantShaders.available(),
             "Scenes drawn by the shader pack were asked for and Iris is not installed.");
 
-        try (TestSingleplayerContext world = context.worldBuilder().setUseConsistentSettings(false)
-            .adjustSettings(ui -> {
-                ui.setWorldType(ui.getNormalPresetList().get(0));
-                ui.setSeed(System.getProperty("mcaddon.capture.seed", "12345"));
-                ui.setGameMode(WorldCreationUiState.SelectedGameMode.CREATIVE);
-            }).create()) {
-            Worlds.waitForChunks(world);
-            context.getInput().resizeWindow(1280, 720);
-            run(world, "gamemode spectator @a");
-            run(world, "gamerule advance_time false");
-            run(world, "gamerule advance_weather false");
-            run(world, "gamerule spawn_mobs false");
-            run(world, "difficulty peaceful");
-            context.runOnClient(client -> Platform.hideHud(client, true));
-            Map<String, double[]> anchors = new HashMap<>();
+        context.getInput().resizeWindow(1280, 720);
+        steadyLight = true;
+        context.runOnClient(client -> {
+            Platform.hideHud(client, true);
+            client.options.particles().set(ParticleStatus.MINIMAL);
+        });
+        Map<String, double[]> anchors = new HashMap<>();
+        TestWorldSave save = worldSave(context, scenes, anchors, out);
+        irisSeconds = IRIS_SECONDS;
+        try (TestSingleplayerContext world = save.open()) {
+            RULES.forEach(command -> run(world, command));
+            waitForChunks(context);
             scenes.stream().filter(scene -> !scene.iris).forEach(scene -> scene.shoot(context, world, anchors, out));
             if (anyIris) {
                 Worlds.fabulous(context, false);
@@ -86,6 +129,64 @@ public final class CaptureClientGameTest implements FabricClientGameTest {
                 Platform.hideHud(client, false);
             });
             Worlds.fabulous(context, false);
+        } finally {
+            irisSeconds = Float.NaN;
+            steadyLight = false;
+        }
+    }
+
+    /**
+     * The world the pictures are taken in. Java does not place a world's features in the same order on
+     * every run, so trees differ between two worlds made from one seed. A capture therefore takes the
+     * world `mcaddon.capture.world` names, or makes one, visits every scene so each chunk in view is
+     * generated, and keeps an untouched copy of it as `world` beside the pictures for the next capture.
+     */
+    private static TestWorldSave worldSave(ClientGameTestContext context, List<Scene> scenes,
+        Map<String, double[]> anchors, Path out) {
+        String given = System.getProperty("mcaddon.capture.world", "");
+        if (!given.isEmpty()) {
+            Path target = context.computeOnClient(client -> client.getLevelSource().getBaseDir()).resolve("capture");
+            copy(Path.of(given), target);
+            return new TestWorldSaveImpl(context, target);
+        }
+        TestWorldSave save;
+        try (TestSingleplayerContext world = context.worldBuilder().setUseConsistentSettings(false)
+            .adjustSettings(ui -> {
+                ui.setWorldType(ui.getNormalPresetList().get(0));
+                ui.setSeed(System.getProperty("mcaddon.capture.seed", "12345"));
+                ui.setGameMode(WorldCreationUiState.SelectedGameMode.CREATIVE);
+            }).create()) {
+            Worlds.waitForChunks(world);
+            RULES.forEach(command -> run(world, command));
+            scenes.forEach(scene -> scene.visit(context, world, anchors));
+            save = world.getWorldSave();
+        }
+        copy(save.getSaveDirectory(), out.resolve("world"));
+        return save;
+    }
+
+    /** Copies a world directory, leaving out the lock a running game holds. */
+    private static void copy(Path from, Path to) {
+        try {
+            if (Files.exists(to)) {
+                try (Stream<Path> old = Files.walk(to)) {
+                    for (Path path : old.sorted(Comparator.reverseOrder()).toList()) {
+                        Files.delete(path);
+                    }
+                }
+            }
+            try (Stream<Path> paths = Files.walk(from)) {
+                for (Path path : paths.filter(path -> !path.getFileName().toString().equals("session.lock")).toList()) {
+                    Path target = to.resolve(from.relativize(path).toString());
+                    if (Files.isDirectory(path)) {
+                        Files.createDirectories(target);
+                    } else {
+                        Files.copy(path, target);
+                    }
+                }
+            }
+        } catch (IOException failure) {
+            throw new AssertionError(failure);
         }
     }
 
@@ -101,7 +202,95 @@ public final class CaptureClientGameTest implements FabricClientGameTest {
         world.getServer().runCommand(command);
     }
 
+    /**
+     * Runs a command with the overworld's random seeded from the command, so a `place feature` grows
+     * the same tree on every run.
+     */
+    private static void runSeeded(TestSingleplayerContext world, String command) {
+        world.getServer().runOnServer(server -> {
+            server.overworld().getRandom().setSeed(command.hashCode());
+            server.getCommands().performPrefixedCommand(server.createCommandSourceStack(), command);
+        });
+    }
+
+    /**
+     * Waits until the client holds every chunk within a circle of its render distance less two, which
+     * the server sends only once they are generated and lit. `CompleteFrames` then has Sodium build
+     * each of them before the next frame.
+     */
+    private static void waitForChunks(ClientGameTestContext context) {
+        for (int waited = 0; ; waited += 20) {
+            int missing = context.computeOnClient(client -> {
+                int centreX = SectionPos.blockToSectionCoord(client.player.getBlockX());
+                int centreZ = SectionPos.blockToSectionCoord(client.player.getBlockZ());
+                int reach = client.options.getEffectiveRenderDistance() - 2;
+                int count = 0;
+                for (int x = -reach; x <= reach; x++) {
+                    for (int z = -reach; z <= reach; z++) {
+                        if (x * x + z * z <= reach * reach
+                            && !client.level.getChunkSource().hasChunk(centreX + x, centreZ + z)) {
+                            count++;
+                        }
+                    }
+                }
+                return count;
+            });
+            if (missing == 0) {
+                break;
+            }
+            Assert.that(waited < CHUNK_TICKS, missing + " chunks in view never arrived.");
+            if (waited % 400 == 0) {
+                System.out.println("CAPTURE waiting for " + missing + " chunks");
+            }
+            context.waitTicks(20);
+        }
+        context.waitTicks(20);
+    }
+
+    /**
+     * Waits until neither the server's nor the client's light engine has had work for `QUIET_TICKS`
+     * ticks running, so every light change the setup caused has reached the client.
+     */
+    private static void waitForLight(ClientGameTestContext context, TestSingleplayerContext world) {
+        int quiet = 0;
+        for (int waited = 0; quiet < QUIET_TICKS; waited++) {
+            Assert.that(waited < CHUNK_TICKS, "The light never settled.");
+            boolean busy = world.getServer().computeOnServer(
+                server -> server.overworld().getChunkSource().getLightEngine().hasLightWork())
+                || context.computeOnClient(client -> client.level.getChunkSource().getLightEngine().hasLightWork());
+            quiet = busy ? 0 : quiet + 1;
+            context.waitTick();
+        }
+    }
+
+    private static Stream<Entity> entities(MinecraftServer server) {
+        return StreamSupport.stream(server.overworld().getAllEntities().spliterator(), false)
+            .filter(entity -> !(entity instanceof Player));
+    }
+
+    /** Takes away every entity but players and those kept: the mobs the world made and dropped items. */
+    private static void discardEntitiesBut(TestSingleplayerContext world, Set<UUID> kept) {
+        world.getServer().runOnServer(server -> entities(server).filter(entity -> !kept.contains(entity.getUUID()))
+            .toList().forEach(Entity::discard));
+    }
+
+    /**
+     * Takes the picture of a frame drawn with no particles, with Java's water fog as far out as it goes,
+     * and with its exposure worked out afresh: the client draws nothing while the test thread waits, so
+     * the first frame after the pause starts the average again from that frame alone.
+     */
     private static void shot(ClientGameTestContext context, Path file) {
+        context.runOnClient(client -> {
+            client.particleEngine.clearParticles();
+            ((LocalPlayerAccessor) client.player).mcaddon$setWaterVisionTime(FULL_WATER_VISION);
+        });
+        try {
+            Thread.sleep(EXPOSURE_PAUSE_MILLIS);
+        } catch (InterruptedException interrupted) {
+            Thread.currentThread().interrupt();
+            throw new AssertionError(interrupted);
+        }
+        context.waitTicks(1);
         AtomicBoolean written = new AtomicBoolean();
         context.runOnClient(client -> Screenshot.takeScreenshot(Platform.mainRenderTarget(client), image -> {
             try (image) {
@@ -176,15 +365,42 @@ public final class CaptureClientGameTest implements FabricClientGameTest {
             return name.split(" ")[0];
         }
 
-        void shoot(ClientGameTestContext context, TestSingleplayerContext world, Map<String, double[]> anchors,
-            Path out) {
-            double[] origin = anchors.computeIfAbsent(anchor,
-                key -> world.getServer().computeOnServer(server -> anchorOf(server, key)));
+        /** Stands where the pictures are taken, and where the setup moves to, until every chunk in view is there. */
+        void visit(ClientGameTestContext context, TestSingleplayerContext world, Map<String, double[]> anchors) {
+            double[] origin = origin(world, anchors);
+            look(context);
+            run(world, "tp @a " + fill(view, origin));
+            waitForChunks(context);
+            for (String command : setup) {
+                if (command.startsWith("tp ")) {
+                    run(world, fill(command, origin));
+                    waitForChunks(context);
+                }
+            }
+        }
+
+        private double[] origin(TestSingleplayerContext world, Map<String, double[]> anchors) {
+            return anchors.computeIfAbsent(anchor, key -> {
+                double[] found = world.getServer().computeOnServer(server -> anchorOf(server, key));
+                System.out.println("CAPTURE anchor " + key + " is " + found[0] + " " + found[1] + " " + found[2]);
+                return found;
+            });
+        }
+
+        private void look(ClientGameTestContext context) {
             context.runOnClient(client -> {
                 client.options.fov().set(fov);
                 client.options.renderDistance().set(render);
                 client.options.simulationDistance().set(Math.min(render, 12));
+                // The server sends a player the chunks of the distance its client last told it.
+                client.options.broadcastOptions();
             });
+        }
+
+        void shoot(ClientGameTestContext context, TestSingleplayerContext world, Map<String, double[]> anchors,
+            Path out) {
+            double[] origin = origin(world, anchors);
+            look(context);
             if (!iris) {
                 Worlds.fabulous(context, fabulous);
             }
@@ -192,6 +408,8 @@ public final class CaptureClientGameTest implements FabricClientGameTest {
             run(world, "weather " + weather + " 1000000");
             run(world, "tp @a " + fill(view, origin));
             context.waitTicks(260);
+            waitForChunks(context);
+            discardEntitiesBut(world, Set.of());
             for (String command : setup) {
                 if (command.equals("!reload")) {
                     context.waitTicks(settle);
@@ -200,17 +418,28 @@ public final class CaptureClientGameTest implements FabricClientGameTest {
                 } else if (command.startsWith("!wait ")) {
                     context.waitTicks(Integer.parseInt(command.substring("!wait ".length())));
                 } else {
-                    run(world, fill(command, origin));
+                    runSeeded(world, fill(command, origin));
                 }
             }
+            Set<UUID> placed = world.getServer().computeOnServer(server -> entities(server)
+                .map(Entity::getUUID).collect(Collectors.toSet()));
             if (push != null) {
                 run(world, "bedrock fog @a push " + push + " capture");
             }
             run(world, "time set " + time);
             run(world, "tp @a " + fill(view, origin));
             context.waitTicks(settle + 120);
+            discardEntitiesBut(world, placed);
             run(world, "tick freeze");
+            // Forward by more than a round, so a pack's water fog has long finished clearing.
+            world.getServer().runOnServer(server -> {
+                long now = server.overworld().getGameTime();
+                server.getWorldData().overworldData().setGameTime((now / CLOUD_ROUND + 2) * CLOUD_ROUND);
+                server.forceGameTimeSynchronization();
+            });
+            waitForLight(context, world);
             context.runOnClient(client -> setOptions(also));
+            context.waitTicks(SETTLE_FRAMES);
 
             String base = name.replace(' ', '-');
             if (toggle.equals("none")) {
