@@ -80,6 +80,7 @@ administration.
 - `/mcaddon` gives one line per add-on in chat, such as `My Add-On 1.0.4: works, 2 notes`, with a
   **[Details]** link to its Compatibility screen. It needs operator permission (level 2).
 - Bedrock commands run through `/bedrock`, for example `/bedrock camera @s set minecraft:free`.
+  A command an add-on's script registers is typed by its own name, such as `/vn:menu`.
   See [Commands](docs/commands.md).
 - Bedbug's own options, such as the **Paper Doll**, are under **Options > Video Settings**, on the
   **Bedrock Add-ons** page of Sodium's video settings, and on the Mod Menu screen. See
