@@ -61,6 +61,6 @@ void main() {
         + Ambient.rgb)
         * AlbedoAndPhase.rgb * (1.0 - transmittance);
     // In linear light, as Bedrock's volume is integrated before its tone mapper, so the light a dark
-    // place scatters shows as much as it does in Bedrock's frame.
-    fragColor = vec4(encodeGamma(decodeGamma(colour.rgb) * transmittance + scattered), colour.a);
+    // place scatters shows as much as it does in Bedrock's frame. Java's frame is sRGB.
+    fragColor = vec4(encodeSrgb(clamp(decodeSrgb(colour.rgb) * transmittance + scattered, 0.0, 1.0)), colour.a);
 }

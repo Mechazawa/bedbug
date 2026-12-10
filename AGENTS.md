@@ -6423,12 +6423,12 @@ and `DeferredShading` shaders and Mojang's volumetric fog page:
   Bedrock's `1/(4 pi)`, against the cosine between the view ray and the way to the light; a medium
   stating no `g` scatters evenly.
 - **The air is integrated in linear light**, as Bedrock's volume is before its tone mapper: the frame
-  is decoded by the 2.2 power the Bedbug Vibrant pack decodes by (`SurfaceLight.linear`), and the
-  sum is encoded again. On
-  Java's frame values a little light scattered over a dark wall added a fraction of what it adds in
-  Bedrock. `VolumetricFogClientGameTest` reads a black wall through `tp:haze` at the linear sum, and
-  a grey wall 8.5 blocks off through `tp:thin`, air as thin as Mojang's mega taiga's, within three
-  steps a channel of the same wall in clear air.
+  is Java's sRGB frame, decoded and encoded again by the sRGB transfer (`decodeSrgb` and `encodeSrgb`,
+  `bedrock.Srgb`). On Java's frame values a little light scattered over a dark wall added a fraction
+  of what it adds in Bedrock, and decoded by the 2.2 power Bedrock decodes a texture by, a nearly
+  black wall read several steps too bright. `VolumetricFogClientGameTest` reads a black wall through
+  `tp:haze` and through `tp:thin` at the linear sum, and a grey wall 8.5 blocks off through `tp:thin`,
+  air as thin as Mojang's mega taiga's, within three steps a channel of the same wall in clear air.
 - **No light shafts.** Bedrock multiplies the directional term by a cascaded shadow volume. Java has
   no shadow map of the sun, so every part of the fog is lit; the docs say so. Bedrock also scatters
   its clustered point lights in the volume when point light volumetrics are on
@@ -6457,8 +6457,9 @@ Decided where Mojang publishes nothing, and where Java has no counterpart:
 - **The terms are Bedrock's**, read off `ActorForwardPBR`'s directional light, the same BRDF its
   deferred and point light shading use: GGX, Smith-Schlick with `k = a / 2`, Schlick's Fresnel term,
   a roughness of at least 0.05 squared into `a`, and a reflectance of 0.04 mixed toward the albedo by
-  the metalness. Colours are decoded with a gamma of
-  2.2, Bedrock's `pow` path, and encoded back after; there is no tone mapping.
+  the metalness. A texture is decoded with a gamma of 2.2, Bedrock's `pow` path, and the light is
+  written into Java's frame by the sRGB transfer, which is how Java's screen and the colour grade
+  read it; there is no tone mapping.
 - **The sun is Java's.** It comes from Java's sun angle at the camera (the `SUN_ANGLE` attribute)
   the way Java draws the sun, `(-sin a, cos a, 0)`, and from the moon, opposite it, once the sun is
   below the horizon. Its light is 0.8 (`SURFACE_DIRECT`) of the light map at the texel's sky light

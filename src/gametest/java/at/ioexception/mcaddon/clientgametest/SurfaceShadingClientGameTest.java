@@ -1,5 +1,6 @@
 package at.ioexception.mcaddon.clientgametest;
 
+import at.ioexception.mcaddon.bedrock.Srgb;
 import at.ioexception.mcaddon.bedrock.pbr.SurfaceLight;
 import at.ioexception.mcaddon.client.render.CameraSkyLight;
 import at.ioexception.mcaddon.client.render.PackTextures;
@@ -158,8 +159,8 @@ public final class SurfaceShadingClientGameTest implements FabricClientGameTest 
         }));
         context.waitFor(client -> read.get() != null);
         int pixel = read.get();
-        Vector3f seen = new Vector3f(SurfaceLight.linear((pixel >> 16 & 0xFF) / 255f),
-            SurfaceLight.linear((pixel >> 8 & 0xFF) / 255f), SurfaceLight.linear((pixel & 0xFF) / 255f));
+        Vector3f seen = new Vector3f(Srgb.decode((pixel >> 16 & 0xFF) / 255f),
+            Srgb.decode((pixel >> 8 & 0xFF) / 255f), Srgb.decode((pixel & 0xFF) / 255f));
 
         Vector3f albedo = new Vector3f(SurfaceLight.linear(120 / 255f), SurfaceLight.linear(60 / 255f),
             SurfaceLight.linear(20 / 255f));
@@ -244,7 +245,7 @@ public final class SurfaceShadingClientGameTest implements FabricClientGameTest 
     }
 
     private static double linearLuminance(int argb) {
-        return luminance(new Vector3f(SurfaceLight.linear((argb >> 16 & 0xFF) / 255f),
-            SurfaceLight.linear((argb >> 8 & 0xFF) / 255f), SurfaceLight.linear((argb & 0xFF) / 255f)));
+        return luminance(new Vector3f(Srgb.decode((argb >> 16 & 0xFF) / 255f),
+            Srgb.decode((argb >> 8 & 0xFF) / 255f), Srgb.decode((argb & 0xFF) / 255f)));
     }
 }

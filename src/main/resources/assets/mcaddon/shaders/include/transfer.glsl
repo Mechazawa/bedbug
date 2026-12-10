@@ -1,7 +1,7 @@
-// The two ways a colour of Java's frame is taken into linear light and back: the sRGB transfer
-// (bedrock.Srgb), and the 2.2 power Bedrock decodes a colour texture with (SurfaceLight.linear), which
-// the surface shading, the volumetric air and the Bedbug Vibrant pack use; and how Java's light map is
-// read at a light coordinate. The Bedbug Vibrant shader pack carries a copy of this file.
+// The two ways a colour is taken into linear light and back: the sRGB transfer of Java's frame
+// (bedrock.Srgb), and the 2.2 power Bedrock decodes a colour texture with (SurfaceLight.linear); and how
+// Java's light map is read at a light coordinate. The Bedbug Vibrant shader pack carries a copy of this
+// file.
 
 vec3 decodeSrgb(vec3 value) {
     return mix(pow((value + 0.055) / 1.055, vec3(2.4)), value / 12.92, lessThanEqual(value, vec3(0.04045)));

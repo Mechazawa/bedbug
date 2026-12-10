@@ -1,6 +1,6 @@
 package at.ioexception.mcaddon.clientgametest;
 
-import at.ioexception.mcaddon.bedrock.pbr.SurfaceLight;
+import at.ioexception.mcaddon.bedrock.Srgb;
 import at.ioexception.mcaddon.client.render.PlayerFog;
 import at.ioexception.mcaddon.client.render.VibrantVisuals;
 import at.ioexception.mcaddon.client.render.VolumetricFogPass;
@@ -22,9 +22,11 @@ import java.util.concurrent.atomic.AtomicInteger;
  * concrete 29.5 blocks off, level with their eyes at 121.62. The middle pixel with the option on has
  * to be the same pixel with it off, dimmed by that much air and lit by what it scatters, added in
  * linear light as Bedrock's volume is integrated before its tone mapper, which is what the pass and
- * `Volumetric.Volume.shade` both have to get right. The same holds with Fabulous
+ * `Volumetric.Volume.shade` both have to get right. Java's frame is sRGB, so the pixels are decoded
+ * and encoded by the sRGB transfer. The same holds with Fabulous
  * graphics, which draw the translucent layers into targets of their own and compose them into the
- * main one before the pass runs.
+ * main one before the pass runs. It holds again through `tp:thin`, which adds so little light to the
+ * nearly black wall that the frame decoded by the 2.2 power read it about four steps too bright.
  *
  * Then the player pushes `tp:thin`, air as thin and grey as Mojang's old growth taiga fog (0.05 dense,
  * scattering 0.04 in every channel), and looks at a wall of grey concrete 8.5 blocks off. Bedrock's air
@@ -53,14 +55,20 @@ public final class VolumetricFogClientGameTest implements FabricClientGameTest {
                 () -> "the pushed tp:haze never reached the client.");
             Worlds.waitForChunks(world);
 
-            seenThroughTheAir(context, world, "the default graphics");
+            seenThroughTheAir(context, world, "tp:haze with the default graphics", true);
             Worlds.fabulous(context, true);
             context.waitTicks(10);
             Worlds.waitForChunks(world);
-            seenThroughTheAir(context, world, "Fabulous graphics");
+            seenThroughTheAir(context, world, "tp:haze with Fabulous graphics", false);
             Worlds.fabulous(context, false);
 
             world.getServer().runCommand("bedrock fog @a pop haze");
+            world.getServer().runCommand("bedrock fog @a push tp:thin thin");
+            Worlds.waitForClient(context, client -> PlayerFog.active() != null
+                && "tp:thin".equals(PlayerFog.active().identifier()), PATIENCE,
+                () -> "the pushed tp:thin never reached the client.");
+            seenThroughTheAir(context, world, "tp:thin", false);
+            world.getServer().runCommand("bedrock fog @a pop thin");
             world.getServer().runCommand("fill -6 112 " + NEAR_WALL + " 6 132 " + NEAR_WALL
                 + " minecraft:gray_concrete");
             world.getServer().runCommand("bedrock fog @a push tp:thin thin");
@@ -75,7 +83,7 @@ public final class VolumetricFogClientGameTest implements FabricClientGameTest {
     }
 
     private static void seenThroughTheAir(ClientGameTestContext context, TestSingleplayerContext world,
-        String graphics) {
+        String seen, boolean haze) {
         context.runOnClient(client -> VibrantParts.set(VibrantVisuals.VOLUMETRIC_FOG, false));
         Worlds.waitForClient(context, client -> VolumetricFogPass.last() == null, PATIENCE,
             () -> "with the option off the pass still draws.");
@@ -93,22 +101,24 @@ public final class VolumetricFogClientGameTest implements FabricClientGameTest {
         context.runOnClient(client -> VibrantParts.set(VibrantVisuals.VOLUMETRIC_FOG, false));
 
         Assert.near(frame.eyeHeight(), Stage.FLOOR + 1 + 1.62, 1e-3, "the eye height the pass reads");
-        // tp:haze scatters (0.2, 0.1, 0.05) and absorbs 0.05 grey: each channel's scattering over its sum.
-        Vector3f albedo = frame.volume().coefficients().albedo();
-        Assert.near(albedo.x, 0.8, 1e-4, "the haze's red albedo");
-        Assert.near(albedo.y, 2 / 3.0, 1e-4, "the haze's green albedo");
-        Assert.near(albedo.z, 0.5, 1e-4, "the haze's blue albedo");
-        Vector3f clear = SurfaceLight.linear(new Vector3f((off >> 16 & 0xFF) / 255f, (off >> 8 & 0xFF) / 255f,
-            (off & 0xFF) / 255f));
+        if (haze) {
+            // tp:haze scatters (0.2, 0.1, 0.05) and absorbs 0.05 grey: each channel's scattering over its sum.
+            Vector3f albedo = frame.volume().coefficients().albedo();
+            Assert.near(albedo.x, 0.8, 1e-4, "the haze's red albedo");
+            Assert.near(albedo.y, 2 / 3.0, 1e-4, "the haze's green albedo");
+            Assert.near(albedo.z, 0.5, 1e-4, "the haze's blue albedo");
+        }
+        Vector3f clear = new Vector3f(Srgb.decode((off >> 16 & 0xFF) / 255f),
+            Srgb.decode((off >> 8 & 0xFF) / 255f), Srgb.decode((off & 0xFF) / 255f));
         Vector3f wanted = frame.volume().shade(clear, frame.eyeHeight(), 0, distance, distance,
             frame.towardLight().z(), frame.directional(), frame.ambient());
         int[] found = {on >> 16 & 0xFF, on >> 8 & 0xFF, on & 0xFF};
         float[] expected = {wanted.x, wanted.y, wanted.z};
         for (int channel = 0; channel < 3; channel++) {
-            int target = Math.round(SurfaceLight.encoded(expected[channel]) * 255);
+            int target = Math.round(Srgb.encode(Math.clamp(expected[channel], 0, 1)) * 255);
             int channelIndex = channel;
-            Assert.that(Math.abs(found[channel] - target) <= CHANNEL_TOLERANCE, () -> "with " + graphics
-                + " channel " + channelIndex + " of the wall " + distance + " blocks off through tp:haze is "
+            Assert.that(Math.abs(found[channel] - target) <= CHANNEL_TOLERANCE, () -> "through " + seen
+                + " channel " + channelIndex + " of the wall " + distance + " blocks off is "
                 + found[channelIndex] + " where the air makes " + target + " of the clear " + Integer.toHexString(
                 off & 0xFFFFFF) + ", and the frame is " + Integer.toHexString(on & 0xFFFFFF) + ".");
         }
