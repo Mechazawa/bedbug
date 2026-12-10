@@ -2639,7 +2639,12 @@ extended curve on the luminance), `hable` 3, `aces` 4 and `generic` 5, Lottes's 
 brightest channel with the other channels kept in ratio to it and run toward white near the top.
 Bedrock's order (`ColorPostProcess`): grade the scene light about the frame's adapted average, expose
 it by `0.18 / clamp(average) * compensation`, tone map with a white point of
-`max(white, min_white_point)`, then gamma. With no tone mapper the shader skips the exposure too, and
+`max(white, min_white_point)`, then gamma. **A tone mapped frame leaves with the plain power of the
+gamma**, `pow(c, 1 / 2.2)`, where a frame with no tone mapper takes the sRGB curve: `ColorPostProcess`
+hands out `pow(c, 1 / (gamma Misc.w))` while `ColorGrading_Misc2.x` is set, which the engine sets to 1
+(read from the Bedrock client 1.26.65.1). It lifts the darkest pixels over the sRGB curve, and the
+Bedrock pairs show it: the closed stone room's darkest pixels stand at 9 where the sRGB curve gave 2.
+With no tone mapper the shader skips the exposure too, and
 so does `GradePass`: such a grade is applied to Java's linear light about the fixed 0.18, as before.
 
 Every number the engine sets and no pack states is in `bedrock.grading.EngineValues`, the one place

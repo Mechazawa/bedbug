@@ -78,5 +78,8 @@ void main() {
     }
 
     vec3 gamma = band(Gamma[0], Gamma[1], Gamma[2], dot(colour, LUMA), 0.18);
-    fragColor = vec4(clamp(pow(encodeSrgb(colour), 2.2 / gamma), 0.0, 1.0), frame.a);
+    // A tone mapped frame leaves as Bedrock's post chain hands it to the screen, with the plain power of
+    // the gamma (ColorGrading_Misc2.x set), which lifts the darkest pixels over the sRGB curve.
+    vec3 encoded = mapper >= 0 ? pow(max(colour, 0.0), 1.0 / gamma) : pow(encodeSrgb(colour), 2.2 / gamma);
+    fragColor = vec4(clamp(encoded, 0.0, 1.0), frame.a);
 }
