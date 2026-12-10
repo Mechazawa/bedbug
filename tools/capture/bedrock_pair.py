@@ -7,23 +7,28 @@ stand at fixed coordinates in a world made from one seed, and both editions shap
 the seed the same way.
 
     python3 tools/capture/bedrock_pair.py java                # Bedbug's half, through capture.py
-    python3 tools/capture/bedrock_pair.py bedrock             # Bedrock's half, through BedrockOnLinux
+    python3 tools/capture/bedrock_pair.py prepare             # Bedrock's world and options.txt
+    ~/Games/bedrock/BedrockOnLinux-3.0.0-x86_64.AppImage play --hidden &
+    ~/Games/bedrock/BedrockOnLinux-3.0.0-x86_64.AppImage inject --wait ~/.local/share/bedrock-mcp/bedrock_mcp.dll
+    python3 tools/capture/bedrock_pair.py shoot --menu-keys enter,wait:4000,tab,tab,tab,tab,tab,tab,enter
+    ~/Games/bedrock/BedrockOnLinux-3.0.0-x86_64.AppImage instances close <id from instances list>
+    python3 tools/capture/bedrock_pair.py restore             # options.txt as it was
     python3 tools/capture/bedrock_pair.py compare             # means.md and the side by side pictures
-    python3 tools/capture/bedrock_pair.py all --only 04,06    # all three, for some scenes
+    python3 tools/capture/bedrock_pair.py drive picture /tmp/now.png   # or: key <name>, chat <line>
 
 Everything lands in `scratchpad/pairs/<date>/`: `java/` and `bedrock/` hold `<tag>-<label>.png`,
 `side/` the two side by side (Java left), and `means.md` each region's mean in both and the
 difference. Bedrock's pictures are Mojang's game output and stay in the scratchpad, which git
 ignores.
 
-The Bedrock half drives the owner's BedrockOnLinux install. It writes a world with the seed into the
-game's `minecraftWorlds/`, sets Vibrant Visuals and the camera settings in `options.txt` for the run
-(and puts the file back afterwards), starts the game with its window kept off the screen
-(`play --hidden`) and injects BedrockMCP (`~/.local/share/bedrock-mcp/bedrock_mcp.dll`), which takes
-key presses without the window having the focus and reads each picture from the Direct3D 12 back
-buffer. It opens the world with the key presses `--menu-keys` names, saving a picture after each
-step as `bedrock/menu-<n>.png`, then types each scene's commands into the chat and takes its
-picture. It refuses to start while a Bedrock game is already running.
+The Bedrock half drives the owner's BedrockOnLinux install, whose launcher commands are run by hand
+so each one is a command the owner allowed. `prepare` writes a world with the seed into the game's
+`minecraftWorlds/` and sets Vibrant Visuals and the camera settings in `options.txt`, keeping the
+original for `restore`. The game runs with its window off the screen (`play --hidden`), and
+BedrockMCP (`~/.local/share/bedrock-mcp/bedrock_mcp.dll`) takes key presses without the window
+having the focus and reads each picture from the Direct3D 12 back buffer. `shoot` opens the world
+with `--menu-keys`, saving `bedrock/menu-<n>.png` after each key, types each scene's commands into
+the chat and takes its picture.
 """
 
 from __future__ import annotations
@@ -52,7 +57,6 @@ sys.path.insert(0, str(HERE))
 import pairs
 from capture import Means, table
 
-LAUNCHER = Path.home() / "Games" / "bedrock" / "BedrockOnLinux-3.0.0-x86_64.AppImage"
 BEDROCK_DATA = Path.home() / ".local" / "share" / "bedrock-on-linux"
 MCP_DLL = Path.home() / ".local" / "share" / "bedrock-mcp" / "bedrock_mcp.dll"
 WORLD_FOLDER = "bedbug-pairs"
@@ -104,7 +108,10 @@ class Nbt:
         reader = cls(data)
         kind = reader.take("<b")
         reader.payload(cls.STRING)
-        return reader.payload(kind)
+        root = reader.payload(kind)
+        if not isinstance(root, dict):
+            raise ValueError("the NBT root is no compound")
+        return root
 
     @classmethod
     def encode(cls, kind: int, value) -> bytes:
@@ -255,58 +262,78 @@ class BedrockInstall:
         return folder
 
 
-def launcher(*arguments: str, log: Path) -> subprocess.Popen:
-    return subprocess.Popen([str(LAUNCHER), *arguments], stdout=log.open("a"), stderr=subprocess.STDOUT)
-
-
 def bedrock_running() -> bool:
     return subprocess.run(["pgrep", "-f", "content/Minecraft.Windows.exe"], capture_output=True).returncode == 0
 
 
-def bedrock(arguments, out: Path, chosen: list[pairs.Pair]) -> None:
-    if not MCP_DLL.exists():
-        sys.exit(f"pairs: {MCP_DLL} is missing; see AGENTS.md, Bedrock pairs")
+def prepare(arguments, out: Path) -> None:
+    """The world and the settings for a Bedrock run, with options.txt kept to be put back."""
     if bedrock_running():
         sys.exit("pairs: a Bedrock game is already running; close it first")
     install = BedrockInstall.find()
-    pictures = out / "bedrock"
-    pictures.mkdir(parents=True, exist_ok=True)
-    log = out / "bedrock.log"
-    original = install.options.read_text()
-    (out / "options.txt.before").write_text(original)
+    kept = out / "options.txt.before"
+    if not kept.exists():
+        kept.write_text(install.options.read_text())
     install.write_world(arguments.seed)
     install.set_options({**pairs.BEDROCK_VIBRANT, **BEDROCK_CAMERA, "gfx_field_of_view": str(arguments.bedrock_fov)})
-    print(f"pairs: starting Bedrock with its window hidden, log in {log}")
-    game = launcher("play", "--hidden", log=log)
-    try:
-        launcher("inject", "--wait", str(MCP_DLL), log=log).wait(timeout=300)
-        mcp = BedrockMcp.from_config()
-        mcp.connect(120)
-        for step, key in enumerate(arguments.menu_keys.split(",")):
-            if key.startswith("wait:"):
-                time.sleep(int(key[5:]) / 1000)
-            else:
-                mcp.key(key)
-                time.sleep(1.5)
-            mcp.picture(640, 360).save(pictures / f"menu-{step}.png")
-        time.sleep(arguments.load_seconds)
-        for rule in ("gamemode spectator", "gamerule dodaylightcycle false", "gamerule doweathercycle false",
-                     "gamerule domobspawning false", "gamerule randomtickspeed 0", "gamerule sendcommandfeedback false",
-                     "gamerule showcoordinates false"):
-            mcp.chat("/" + rule)
-        for pair in chosen:
-            mcp.chat(f"/tp @s {pair.camera()}")
-            time.sleep(arguments.chunk_seconds)
-            for command in pair.bedrock_commands():
-                mcp.chat("/" + command)
-            time.sleep(arguments.settle_seconds)
-            mcp.picture(*arguments.size).save(pictures / f"{pair.name}.png")
-            print(f"pairs: Bedrock {pair.name}")
-    finally:
-        subprocess.run([str(LAUNCHER), "instances", "close"], stdout=log.open("a"), stderr=subprocess.STDOUT)
-        game.wait(timeout=120)
-        install.options.write_text(original)
-        print("pairs: Bedrock closed and options.txt put back")
+    print(f"pairs: world {WORLD_FOLDER} written and options.txt set; the original is in {kept}")
+
+
+def restore(out: Path) -> None:
+    kept = out / "options.txt.before"
+    BedrockInstall.find().options.write_text(kept.read_text())
+    kept.unlink()
+    print("pairs: options.txt put back")
+
+
+def open_world(arguments, mcp: BedrockMcp, pictures: Path) -> None:
+    """Presses `--menu-keys` from the title screen, saving a picture after each key."""
+    for step, key in enumerate(arguments.menu_keys.split(",")):
+        if key.startswith("wait:"):
+            time.sleep(int(key[5:]) / 1000)
+        else:
+            mcp.key(key)
+            time.sleep(1.5)
+        mcp.picture(640, 360).save(pictures / f"menu-{step}.png")
+    time.sleep(arguments.load_seconds)
+
+
+def shoot(arguments, out: Path, chosen: list[pairs.Pair]) -> None:
+    """Takes each scene's picture in the open world."""
+    pictures = out / "bedrock"
+    pictures.mkdir(parents=True, exist_ok=True)
+    mcp = BedrockMcp.from_config()
+    mcp.connect(120)
+    if arguments.menu_keys:
+        open_world(arguments, mcp, pictures)
+    for rule in ("gamemode spectator", "gamerule dodaylightcycle false", "gamerule doweathercycle false",
+                 "gamerule domobspawning false", "gamerule randomtickspeed 0", "gamerule sendcommandfeedback false",
+                 "gamerule showcoordinates false"):
+        mcp.chat("/" + rule)
+    for pair in chosen:
+        mcp.chat(f"/tp @s {pair.camera()}")
+        time.sleep(arguments.chunk_seconds)
+        for command in pair.bedrock_commands():
+            mcp.chat("/" + command)
+        time.sleep(arguments.settle_seconds)
+        mcp.picture(*arguments.size).save(pictures / f"{pair.name}.png")
+        print(f"pairs: Bedrock {pair.name}")
+
+
+def drive(arguments) -> None:
+    """One action on the running game: `key <name>`, `chat <line>` or `picture <file>`."""
+    mcp = BedrockMcp.from_config()
+    mcp.connect(30)
+    action, *words = arguments.action
+    value = " ".join(words)
+    if action == "key":
+        mcp.key(value)
+    elif action == "chat":
+        mcp.chat(value)
+    elif action == "picture":
+        mcp.picture(*arguments.size).save(value)
+    else:
+        sys.exit(f"pairs: unknown action {action}")
 
 
 def java(arguments, out: Path, chosen: list[pairs.Pair]) -> None:
@@ -324,8 +351,9 @@ def pillar_fov(image: Image.Image) -> float | None:
     """The vertical field of view from scene 00: two white pillars 10 blocks either side, 20 ahead."""
     gray = image.convert("L")
     width, height = gray.size
+    pixels = gray.tobytes()
     band = range(int(height * 0.3), int(height * 0.7))
-    columns = [x for x in range(width) if sum(gray.getpixel((x, y)) > 235 for y in band) > len(band) * 0.6]
+    columns = [x for x in range(width) if sum(pixels[y * width + x] > 235 for y in band) > len(band) * 0.6]
     left = [x for x in columns if x < width / 2]
     right = [x for x in columns if x > width / 2]
     if not left or not right:
@@ -345,7 +373,7 @@ def matched(bedrock: Image.Image, size: tuple[int, int]) -> Image.Image:
     else:
         cut = round(width / wanted)
         bedrock = bedrock.crop((0, (height - cut) // 2, width, (height + cut) // 2))
-    return bedrock.resize(size, Image.LANCZOS)
+    return bedrock.resize(size, Image.Resampling.LANCZOS)
 
 
 def compare(out: Path, chosen: list[pairs.Pair]) -> None:
@@ -388,9 +416,11 @@ def compare(out: Path, chosen: list[pairs.Pair]) -> None:
 
 
 def main() -> int:
-    parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0],
-                                     formatter_class=argparse.RawDescriptionHelpFormatter, epilog=__doc__)
-    parser.add_argument("step", choices=("java", "bedrock", "compare", "all"))
+    usage = __doc__ or ""
+    parser = argparse.ArgumentParser(description=usage.split("\n\n")[0],
+                                     formatter_class=argparse.RawDescriptionHelpFormatter, epilog=usage)
+    parser.add_argument("step", choices=("java", "prepare", "shoot", "restore", "compare", "drive"))
+    parser.add_argument("action", nargs="*", help="for drive: key <name>, chat <line> or picture <file>")
     parser.add_argument("--out", type=Path, help="default scratchpad/pairs/<today>")
     parser.add_argument("--only", help="scene tags, comma separated, such as 04,06")
     parser.add_argument("--seed", default=pairs.SEED)
@@ -398,8 +428,9 @@ def main() -> int:
     parser.add_argument("--world", help="a Java world an earlier capture kept, so its trees stand where they stood")
     parser.add_argument("--bedrock-fov", type=int, default=70,
                         help="Bedrock's field of view setting; scene 00 measures both editions' (default 70)")
-    parser.add_argument("--menu-keys", default="enter,wait:4000,enter,wait:2000,enter",
-                        help="the keys that open the newest world from the title screen, `wait:<ms>` between")
+    parser.add_argument("--menu-keys", default="",
+                        help="keys that open the newest world from the title screen before shooting; on 1.26.65 "
+                        "that is enter,wait:4000,tab,tab,tab,tab,tab,tab,enter. Empty when the world is open")
     parser.add_argument("--load-seconds", type=int, default=40, help="the wait for the world to open")
     parser.add_argument("--chunk-seconds", type=int, default=15, help="the wait after each teleport for its land")
     parser.add_argument("--settle-seconds", type=int, default=15, help="the wait after a scene's commands")
@@ -410,12 +441,10 @@ def main() -> int:
     out.mkdir(parents=True, exist_ok=True)
     wanted = arguments.only.split(",") if arguments.only else None
     chosen = [pair for pair in pairs.PAIRS if wanted is None or pair.tag in wanted]
-    if arguments.step in ("java", "all"):
-        java(arguments, out, chosen)
-    if arguments.step in ("bedrock", "all"):
-        bedrock(arguments, out, chosen)
-    if arguments.step in ("compare", "all"):
-        compare(out, chosen)
+    steps = {"java": lambda: java(arguments, out, chosen), "prepare": lambda: prepare(arguments, out),
+             "shoot": lambda: shoot(arguments, out, chosen), "restore": lambda: restore(out),
+             "compare": lambda: compare(out, chosen), "drive": lambda: drive(arguments)}
+    steps[arguments.step]()
     return 0
 
 

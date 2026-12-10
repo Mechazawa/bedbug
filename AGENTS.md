@@ -2167,6 +2167,41 @@ water, whose numbers differ from Java's, a second and a half after the camera we
     again after a pause of over a second, so the test thread waits 1.2 seconds, while the client draws
     nothing, before the frame it photographs. Particles are minimal and cleared first.
 
+- **`tools/capture/bedrock_pair.py`** takes the same scene in Bedrock with Vibrant Visuals and in
+  Java with Bedbug, so the drawing can be tuned against a real pair rather than a wiki picture. The
+  scenes are `tools/capture/pairs.py`: fixed coordinates in a world made from one seed (since 1.18
+  both editions shape the land from a seed alike; trees and grass are placed apart and differ), a
+  camera given as a spectator's feet, a time, a weather, and setup commands both editions spell
+  alike. Scene 00 stands two white pillars 20 blocks apart and 20 ahead, and `compare` reads each
+  edition's vertical field of view off them, which is what `--bedrock-fov` is set from.
+
+  ```bash
+  python3 tools/capture/bedrock_pair.py java --only 04      # capture.py with --scene-file, seed 12345
+  python3 tools/capture/bedrock_pair.py prepare             # Bedrock's world and options.txt
+  ~/Games/bedrock/BedrockOnLinux-3.0.0-x86_64.AppImage play --hidden &
+  ~/Games/bedrock/BedrockOnLinux-3.0.0-x86_64.AppImage inject --wait ~/.local/share/bedrock-mcp/bedrock_mcp.dll
+  python3 tools/capture/bedrock_pair.py shoot --only 04 --menu-keys enter,wait:4000,tab,tab,tab,tab,tab,tab,enter
+  ~/Games/bedrock/BedrockOnLinux-3.0.0-x86_64.AppImage instances close <id from instances list>
+  python3 tools/capture/bedrock_pair.py restore
+  python3 tools/capture/bedrock_pair.py compare             # means.md and side/<scene>.png
+  ```
+
+  Output goes to `scratchpad/pairs/<date>/`: `java/`, `bedrock/`, `side/` (Java left) and
+  `means.md` (each region's mean in both editions and Java less Bedrock). **Bedrock's pictures are
+  Mojang's game output and stay in the scratchpad; never commit one.** The Java half is
+  `capture.py --scene-file`, so it needs what a capture needs. The Bedrock half needs the owner's
+  BedrockOnLinux install and BedrockMCP v0.0.2 (`~/.local/share/bedrock-mcp/bedrock_mcp.dll`,
+  SHA-256 `6c786fe3c62593890e3383579bfa64b4da3a64dfa0b7aaf42caf188b7a7a5cb8`, with a `config.json`
+  holding an `auth_token`). The launcher commands are typed by hand, in the form above, because
+  those are the forms the owner allowed. `prepare` refuses to run beside a running Bedrock, writes
+  the world `minecraftWorlds/bedbug-pairs` from another world's `level.dat` with the seed, creative,
+  cheats and a still world, and sets Vibrant Visuals (`pairs.BEDROCK_VIBRANT`) and the camera
+  settings in `options.txt`, keeping the original for `restore`. The DLL presses keys and reads
+  pictures from the Direct3D 12 back buffer without the window having the focus. The world opens
+  with the keys above on 1.26.65 (the new world is listed first); `drive picture <file>`,
+  `drive key <name>` and `drive chat <line>` act on the running game one step at a time. The hidden
+  window is 1060 by 689, so `compare` cuts Bedrock's picture to Java's 16:9 about its middle. Tell
+  the owner before a Bedrock run: it loads the GPU and plays on the owner's account.
 - **`tools/census/script.py`** says how much of the published script API this mod offers, which is
   the one measurement `/mcaddon scripts` cannot make. That report names what a *loaded pack* asked
   for and did not get, so a pack that never opens a form says nothing about forms, and a surface no
@@ -4611,6 +4646,8 @@ A pushed `v*` tag runs `.github/workflows/release.yml`, which builds the jars, m
 tagged only after a capture.** Run `tools/capture/capture.py --against <the last release's capture>
 --fetch-references` on 26.2, look at every picture, read the moves `against.md` marks, and tag only
 when they look right. Keep the capture directory of each such release to compare the next one with.
+Where the owner's Bedrock is at hand, also take the pairs with `tools/capture/bedrock_pair.py` (see its entry above) and look at
+`side/`: a move toward Bedrock in `means.md` is what a rendering change is for.
 The repository secret `MODRINTH_TOKEN` must hold a Modrinth token with the read-project, read-version, create-version and write-version scopes. The read scopes are needed while the project is a draft. `--dry-run` prints the requests without a token.
 
 ## Primitive shapes
@@ -5546,6 +5583,7 @@ tools/census/script.py       How much of the published script API this mod offer
 tools/scene/scene.py         Scenes run inside the game, with nobody at the keyboard
 tools/scene/zoom.py          One piece of a scene's picture, scaled up to look at
 tools/capture/capture.py     Vibrant Visuals pictures before a rendering release, and what moved
+tools/capture/bedrock_pair.py  The same scenes in Bedrock and in Java, side by side
 tools/mojang/fingerprints.py The fingerprints of Mojang's own entries a pack may copy unchanged
 
 src/main/java/at/ioexception/mcaddon/
