@@ -89,7 +89,7 @@ public final class VibrantWaterClientGameTest implements FabricClientGameTest {
 
             world.getServer().runCommand("tp @a 0.5 " + (floor - 2) + " -5.5");
             context.waitFor(client -> client.player.getZ() == -5.5);
-            context.runOnClient(client -> VibrantVisuals.SUN_SHADOWS.option.set(true));
+            context.runOnClient(client -> VibrantParts.set(VibrantVisuals.SUN_SHADOWS, true));
             Vec3 bottom = new Vec3(2, floor - 3, -5.5);
             int playing = spreadAround(context, shaders, bottom);
             int[] across = IntStream.range(0, ACROSS * ACROSS).map(point -> (int) Math.round(VibrantShaders.luminance(
@@ -97,8 +97,8 @@ public final class VibrantWaterClientGameTest implements FabricClientGameTest {
                 .sorted().toArray();
 
             context.runOnClient(client -> {
-                VibrantVisuals.SUN_SHADOWS.option.set(false);
-                VibrantVisuals.WATER.option.set(false);
+                VibrantParts.set(VibrantVisuals.SUN_SHADOWS, false);
+                VibrantParts.set(VibrantVisuals.WATER, false);
                 Platform.hideHud(client, false);
             });
             world.getServer().runCommand("gamerule advance_time true");
@@ -128,7 +128,7 @@ public final class VibrantWaterClientGameTest implements FabricClientGameTest {
      * miss them all. A bubble drifting past changes a few pixels with no caustics at all.
      */
     private static int spreadAround(ClientGameTestContext context, VibrantShaders shaders, Vec3 point) {
-        context.runOnClient(client -> VibrantVisuals.WATER.option.set(true));
+        context.runOnClient(client -> VibrantParts.set(VibrantVisuals.WATER, true));
         shaders.pixelAt(point);
         int[][] frames = IntStream.range(0, CAUSTICS_FRAMES).mapToObj(frame -> {
             context.waitTicks(TICKS_APART);
@@ -156,7 +156,7 @@ public final class VibrantWaterClientGameTest implements FabricClientGameTest {
     }
 
     private static int spread(ClientGameTestContext context, int frames, IntSupplier pixel) {
-        context.runOnClient(client -> VibrantVisuals.WATER.option.set(true));
+        context.runOnClient(client -> VibrantParts.set(VibrantVisuals.WATER, true));
         context.waitTicks(2);
         int[] seen = IntStream.range(0, frames).map(frame -> {
             context.waitTicks(TICKS_APART);

@@ -2,9 +2,6 @@ package at.ioexception.mcaddon.client.render;
 
 import net.minecraft.client.OptionInstance;
 import net.minecraft.network.chat.Component;
-import net.minecraft.util.StringRepresentable;
-
-import java.util.List;
 
 /**
  * The cells a block's face is cut into along each side for the sun's shadows, which the Bedbug Vibrant
@@ -12,7 +9,7 @@ import java.util.List;
  * as Bedrock's own. {@link #OVERRIDE} has it replace a pack's `texel_size` too. The pack's
  * `shadow_style` still decides whether shadows are blocky.
  */
-public enum ShadowTexels implements StringRepresentable {
+public enum ShadowTexels implements OptionChoice {
     FOUR(4),
     EIGHT(8),
     SIXTEEN(16),
@@ -20,15 +17,12 @@ public enum ShadowTexels implements StringRepresentable {
     SIXTY_FOUR(64);
 
     public static final String KEY = "options.mcaddon.shadowTexels";
-    public static final OptionInstance<ShadowTexels> OPTION = new OptionInstance<>(KEY,
-        OptionInstance.cachedConstantTooltip(Component.translatable(KEY + ".tooltip")),
-        (caption, value) -> value.label(),
-        new OptionInstance.Enum<>(List.of(values()), StringRepresentable.fromEnum(ShadowTexels::values)), SIXTEEN,
-        value -> { });
+    public static final OptionInstance<ShadowTexels> OPTION = OptionChoice.option(KEY,
+        PackNeed.VIBRANT_PACK.tooltip(KEY), values(), SIXTEEN, value -> { });
 
     public static final String OVERRIDE_KEY = "options.mcaddon.overrideShadowTexels";
     public static final OptionInstance<Boolean> OVERRIDE = OptionInstance.createBoolean(OVERRIDE_KEY,
-        OptionInstance.cachedConstantTooltip(Component.translatable(OVERRIDE_KEY + ".tooltip")), false);
+        PackNeed.VIBRANT_PACK.tooltip(OVERRIDE_KEY), false);
 
     public final int texels;
 
@@ -41,6 +35,7 @@ public enum ShadowTexels implements StringRepresentable {
         return String.valueOf(texels);
     }
 
+    @Override
     public Component label() {
         return Component.literal(String.valueOf(texels));
     }

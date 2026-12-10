@@ -49,10 +49,10 @@ public final class BlockPbrClientGameTest implements FabricClientGameTest {
             Vec3 tilt = new Vec3(0.5, Stage.FLOOR + 2, 2.5);
             Vec3 plain = new Vec3(2.5, Stage.FLOOR + 2, 2.5);
 
-            context.runOnClient(client -> VibrantVisuals.PBR.option.set(false));
+            context.runOnClient(client -> VibrantParts.set(VibrantVisuals.PBR, false));
             double tiltOff = VibrantShaders.luminance(shaders.pixelAt(tilt));
             int plainOff = shaders.pixelAt(plain);
-            context.runOnClient(client -> VibrantVisuals.PBR.option.set(true));
+            context.runOnClient(client -> VibrantParts.set(VibrantVisuals.PBR, true));
             double tiltOn = VibrantShaders.luminance(shaders.pixelAt(tilt));
             int plainOn = shaders.pixelAt(plain);
             Vector3f plainWanted = litConcrete(context, plainOff, plain);
@@ -87,10 +87,10 @@ public final class BlockPbrClientGameTest implements FabricClientGameTest {
         world.getServer().runCommand("setblock 4 " + (Stage.FLOOR + 1) + " 2 tp:glow");
         world.getServer().runCommand("setblock 6 " + (Stage.FLOOR + 1) + " 2 tp:dull");
         Worlds.waitForChunks(world);
-        context.runOnClient(client -> VibrantVisuals.PBR.option.set(true));
+        context.runOnClient(client -> VibrantParts.set(VibrantVisuals.PBR, true));
         Vector3f lit = linear(shaders.pixelAt(new Vec3(4.5, Stage.FLOOR + 2, 2.5)));
         Vector3f unlit = linear(shaders.pixelAt(new Vec3(6.5, Stage.FLOOR + 2, 2.5)));
-        context.runOnClient(client -> VibrantVisuals.PBR.option.set(false));
+        context.runOnClient(client -> VibrantParts.set(VibrantVisuals.PBR, false));
 
         Vector3f albedo = new Vector3f(SurfaceLight.linear(160 / 255f), SurfaceLight.linear(80 / 255f),
             SurfaceLight.linear(20 / 255f));
@@ -140,11 +140,11 @@ public final class BlockPbrClientGameTest implements FabricClientGameTest {
         Vec3 inner = new Vec3(0.01, floor + 2.5, -4.6);
         Vec3 outer = new Vec3(1.5, floor + 2.5, -4);
 
-        context.runOnClient(client -> VibrantVisuals.PBR.option.set(true));
+        context.runOnClient(client -> VibrantParts.set(VibrantVisuals.PBR, true));
         double innerOn = VibrantShaders.luminance(shaders.pixelAt(inner));
         double outerOn = VibrantShaders.luminance(shaders.pixelAt(outer));
         context.runOnClient(client -> {
-            VibrantVisuals.PBR.option.set(false);
+            VibrantParts.set(VibrantVisuals.PBR, false);
             Platform.hideHud(client, false);
         });
         world.getServer().runCommand("fill -4 " + floor + " -7 4 " + (floor + 6) + " 3 minecraft:air");

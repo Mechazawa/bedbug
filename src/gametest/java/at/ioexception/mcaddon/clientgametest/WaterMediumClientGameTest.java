@@ -47,7 +47,7 @@ public final class WaterMediumClientGameTest implements FabricClientGameTest {
             world.getServer().runCommand("fill -2 120 -1 2 125 3 minecraft:air");
             world.getServer().runCommand("fill -2 120 4 2 124 4 minecraft:orange_concrete");
             context.runOnClient(client -> Platform.hideHud(client, true));
-            context.runOnClient(client -> VibrantVisuals.WATER.option.set(true));
+            context.runOnClient(client -> VibrantParts.set(VibrantVisuals.WATER, true));
             context.waitTicks(20);
             Assert.that(context.computeOnClient(client -> WaterMedia.current() == null),
                 () -> "the camera stands in air and the frame is seen through water.");
@@ -77,7 +77,7 @@ public final class WaterMediumClientGameTest implements FabricClientGameTest {
                 + " seen through " + DISTANCE + " blocks of it is " + Integer.toHexString(expected & 0xFFFFFF) + ".");
             border(context, world, frame, dry);
 
-            context.runOnClient(client -> VibrantVisuals.WATER.option.set(false));
+            context.runOnClient(client -> VibrantParts.set(VibrantVisuals.WATER, false));
             Worlds.waitForClient(context, client -> WaterMedia.current() == null, PATIENCE,
                 () -> "the water option is off and the frame is still seen through the pack's water.");
             int off = centre(context, world);
@@ -86,7 +86,7 @@ public final class WaterMediumClientGameTest implements FabricClientGameTest {
 
             deepFloor(context, world);
             context.runOnClient(client -> {
-                VibrantVisuals.WATER.option.set(false);
+                VibrantParts.set(VibrantVisuals.WATER, false);
                 Platform.hideHud(client, false);
             });
         }
@@ -158,7 +158,7 @@ public final class WaterMediumClientGameTest implements FabricClientGameTest {
         world.getServer().runCommand("fill 21 141 -3 27 155 3 minecraft:air");
         world.getServer().runCommand("tp @a 24.5 " + (DEEP_EYE.y - 1.62) + " " + DEEP_EYE.z);
         context.waitFor(client -> client.player.getEyePosition().distanceTo(DEEP_EYE) < 1e-3);
-        context.runOnClient(client -> VibrantVisuals.WATER.option.set(true));
+        context.runOnClient(client -> VibrantParts.set(VibrantVisuals.WATER, true));
         int dry = settled(context, world);
 
         world.getServer().runCommand("fill 21 141 -3 27 155 3 minecraft:water");

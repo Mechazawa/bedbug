@@ -70,7 +70,7 @@ public final class WaterSurfaceClientGameTest implements FabricClientGameTest {
             context.waitFor(client -> client.player.getY() == 121 && client.player.getXRot() == 90);
             context.runOnClient(client -> {
                 Platform.hideHud(client, true);
-                VibrantVisuals.WATER.option.set(false);
+                VibrantParts.set(VibrantVisuals.WATER, false);
             });
             Worlds.fabulous(context, true);
 
@@ -80,12 +80,12 @@ public final class WaterSurfaceClientGameTest implements FabricClientGameTest {
             world.getServer().runCommand("fillbiome -12 108 -12 -1 136 12 tp:glade");
             world.getServer().runCommand("fill -2 115 -2 2 117 2 minecraft:air");
             world.getServer().runCommand("fill -2 114 -2 2 114 2 minecraft:light[level=15]");
-            context.runOnClient(client -> VibrantVisuals.WATER.option.set(false));
+            context.runOnClient(client -> VibrantParts.set(VibrantVisuals.WATER, false));
             pool(context, world, true);
 
             farPool(context, world);
             context.runOnClient(client -> {
-                VibrantVisuals.WATER.option.set(false);
+                VibrantParts.set(VibrantVisuals.WATER, false);
                 Platform.hideHud(client, false);
             });
             Worlds.fabulous(context, false);
@@ -108,7 +108,7 @@ public final class WaterSurfaceClientGameTest implements FabricClientGameTest {
         int[] wetBlack = floor(context, world, "black_concrete");
         int[] wetOrange = floor(context, world, "orange_concrete");
 
-        context.runOnClient(client -> VibrantVisuals.WATER.option.set(true));
+        context.runOnClient(client -> VibrantParts.set(VibrantVisuals.WATER, true));
         Worlds.waitForClient(context, client -> WaterMedia.fromAbove() != null, 100,
             () -> "the camera stands in air over a pool whose water the test pack states, and no water is"
                 + " seen under the surface.");
@@ -204,13 +204,13 @@ public final class WaterSurfaceClientGameTest implements FabricClientGameTest {
         int renderDistance = context.computeOnClient(client -> client.options.renderDistance().get());
         context.runOnClient(client -> {
             client.options.renderDistance().set(2);
-            VibrantVisuals.WATER.option.set(false);
+            VibrantParts.set(VibrantVisuals.WATER, false);
         });
         context.waitTicks(40);
         world.getServer().runCommand("tick freeze");
         Vec3 pool = new Vec3(26.5, 105, 0.5);
         int java = settled(context, pool);
-        context.runOnClient(client -> VibrantVisuals.WATER.option.set(true));
+        context.runOnClient(client -> VibrantParts.set(VibrantVisuals.WATER, true));
         Worlds.waitForClient(context, client -> WaterMedia.fromAbove() != null, 100,
             () -> "the camera stands in the open air over a pool, and no water is seen under its surface.");
         int seen = settled(context, pool);

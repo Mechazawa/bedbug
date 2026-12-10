@@ -3,8 +3,8 @@
 #extension GL_ARB_shader_image_load_store : require
 #endif
 
-#include "/lib/shadow.glsl"
 #include "/lib/state.glsl"
+#include "/lib/shadow.glsl"
 #include "/lib/voxels.glsl"
 #include "/lib/light_cells.glsl"
 

@@ -102,7 +102,7 @@ public final class CaveLightClientGameTest implements FabricClientGameTest {
             world.getServer().runCommand("gamerule advance_time false");
             context.runOnClient(client -> {
                 Platform.hideHud(client, true);
-                VibrantVisuals.SUN_SHADOWS.option.set(true);
+                VibrantParts.set(VibrantVisuals.SUN_SHADOWS, true);
             });
 
             skyAmbientFalls(context, world, shaders);
@@ -113,9 +113,9 @@ public final class CaveLightClientGameTest implements FabricClientGameTest {
             //?}
 
             context.runOnClient(client -> {
-                VibrantVisuals.SUN_SHADOWS.option.set(false);
-                VibrantVisuals.VOLUMETRIC_FOG.option.set(false);
-                VibrantVisuals.COLOUR_GRADING.option.set(false);
+                VibrantParts.set(VibrantVisuals.SUN_SHADOWS, false);
+                VibrantParts.set(VibrantVisuals.VOLUMETRIC_FOG, false);
+                VibrantParts.set(VibrantVisuals.COLOUR_GRADING, false);
                 Platform.hideHud(client, false);
             });
             world.getServer().runCommand("gamerule advance_time true");
@@ -174,7 +174,7 @@ public final class CaveLightClientGameTest implements FabricClientGameTest {
         world.getServer().runCommand("bedrock fog @a push tp:haze haze");
         Worlds.waitForClient(context, client -> PlayerFog.active() != null, PATIENCE,
             () -> "the pushed tp:haze never reached the client.");
-        context.runOnClient(client -> VibrantVisuals.VOLUMETRIC_FOG.option.set(true));
+        context.runOnClient(client -> VibrantParts.set(VibrantVisuals.VOLUMETRIC_FOG, true));
 
         double dark = wallRatio(context, world, shaders, beamX, eye, false);
         Assert.that(dark < NO_BEAM, () -> "from sky light nought the far wall seen through the air under the "
@@ -216,7 +216,7 @@ public final class CaveLightClientGameTest implements FabricClientGameTest {
         world.getServer().runCommand("tp @a 0.5 " + (Stage.FLOOR + 1) + " -12.5 180 0");
         context.waitFor(client -> client.player.getZ() == -12.5);
         Worlds.waitForChunks(world);
-        context.runOnClient(client -> VibrantVisuals.VOLUMETRIC_FOG.option.set(false));
+        context.runOnClient(client -> VibrantParts.set(VibrantVisuals.VOLUMETRIC_FOG, false));
         Stage.lookAt(context, new Vec3(0.5, Stage.FLOOR + 5.5, FAR_WALL));
         context.waitTicks(10);
         Change change = steepestChange(context, shaders, 1, 0, WALL_SHARE);
@@ -269,8 +269,8 @@ public final class CaveLightClientGameTest implements FabricClientGameTest {
         context.waitFor(client -> client.player.getZ() == -6.5);
         Worlds.waitForChunks(world);
         context.runOnClient(client -> {
-            VibrantVisuals.VOLUMETRIC_FOG.option.set(false);
-            VibrantVisuals.COLOUR_GRADING.option.set(true);
+            VibrantParts.set(VibrantVisuals.VOLUMETRIC_FOG, false);
+            VibrantParts.set(VibrantVisuals.COLOUR_GRADING, true);
         });
         Stage.lookAt(context, new Vec3(0.5, Stage.FLOOR + 1, 3));
         Worlds.waitForClient(context, client -> ColourGrading.current().toneMaps(), PATIENCE,

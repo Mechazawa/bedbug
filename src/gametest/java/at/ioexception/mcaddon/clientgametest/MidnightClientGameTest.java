@@ -42,16 +42,16 @@ public final class MidnightClientGameTest implements FabricClientGameTest {
                 + " minecraft:white_concrete");
             context.waitTicks(10);
 
-            context.runOnClient(client -> VibrantVisuals.SUN_SHADOWS.option.set(true));
+            context.runOnClient(client -> VibrantParts.set(VibrantVisuals.SUN_SHADOWS, true));
             int face = shaders.pixelAt(new Vec3(0.5, floor, 3.5));
-            context.runOnClient(client -> VibrantVisuals.SUN_SHADOWS.option.set(false));
+            context.runOnClient(client -> VibrantParts.set(VibrantVisuals.SUN_SHADOWS, false));
             float faceHue = hue(face >> 16 & 0xFF, face >> 8 & 0xFF, face & 0xFF);
             Assert.that(faceHue >= LEAST_HUE && faceHue <= MOST_HUE, () -> "with Sun Shadows on white concrete under"
                 + " the midnight moon is " + Integer.toHexString(face & 0xFFFFFF) + ", a hue of " + faceHue + ".");
 
-            context.runOnClient(client -> VibrantVisuals.SKY_SCATTERING.option.set(true));
+            context.runOnClient(client -> VibrantParts.set(VibrantVisuals.SKY_SCATTERING, true));
             int sky = shaders.pixelAt(new Vec3(0.5, floor + 100, 0.5));
-            context.runOnClient(client -> VibrantVisuals.SKY_SCATTERING.option.set(false));
+            context.runOnClient(client -> VibrantParts.set(VibrantVisuals.SKY_SCATTERING, false));
             float skyHue = hue(sky >> 16 & 0xFF, sky >> 8 & 0xFF, sky & 0xFF);
             Assert.that(Math.abs(skyHue - ZENITH_HUE) <= SKY_HUE_SPREAD, () -> "with Sky Scattering on the midnight"
                 + " sky overhead is " + Integer.toHexString(sky & 0xFFFFFF) + ", a hue of " + skyHue + " against the"
