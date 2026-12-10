@@ -1,6 +1,7 @@
 package at.ioexception.mcaddon.clientgametest;
 
 import at.ioexception.mcaddon.client.render.PlayerRules;
+import at.ioexception.mcaddon.platform.Platform;
 import at.ioexception.mcaddon.server.BedrockRules;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
@@ -65,6 +66,6 @@ public final class BedrockRulesClientGameTest implements FabricClientGameTest {
     }
 
     private static RecipeToast recipeToast(net.minecraft.client.Minecraft client) {
-        return Worlds.toasts(client).getToast(RecipeToast.class, Toast.NO_TOKEN);
+        return Platform.toasts(client).getToast(RecipeToast.class, Toast.NO_TOKEN);
     }
 }

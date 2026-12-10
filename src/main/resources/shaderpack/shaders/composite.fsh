@@ -6,8 +6,8 @@
 // Everything after the opaque world is lit, in the order Bedrock lays it on:
 //
 // - The reflections, while the player has them on and the deferred pass lit the pixel: Bedrock's
-//   indirect specular, the sky probe and, under Screen space, what the screen shows, or under Ray
-//   traced the blocks around the camera, by the split sum.
+//   indirect specular, the sky probe prepare.fsh blurred and, under Medium to Ultra, what the screen
+//   shows, or under Ray Traced the blocks around the camera, by the split sum.
 // - The water, while the player has Water on and a pack states it: the caustics on what lies under
 //   it, the water between the eye and what is seen through it, dimmed and lit as WaterPass draws
 //   it, and the surface, which lets Bedrock's share of the light through and reflects the sun or
@@ -17,7 +17,8 @@
 // - The volumetric air the camera is in, as Bedrock's volume scattering integrates it: a march along
 //   each pixel's ray through the density ramp, lit by the directional light where the shadow map
 //   sees it (with Sun Shadows on, which casts light shafts), by the sky's ambient light at the
-//   camera from all around, and under Point Lights by every block shedding light near each step.
+//   camera from all around, and under Volumetric Lights or Point Lights by every block shedding light
+//   near each step.
 //   VolumetricFogPass draws the same air in closed form when nothing casts a shadow.
 
 uniform sampler2D colortex0;
@@ -27,6 +28,7 @@ uniform sampler2D colortex3;
 uniform sampler2D colortex4;
 uniform sampler2D colortex5;
 uniform sampler2D colortex6;
+uniform sampler2D colortex7;
 uniform sampler2D depthtex1;
 uniform sampler2D javaLightmap;
 uniform mat4 gbufferModelView;
@@ -51,6 +53,7 @@ uniform sampler2D waterLight;
 #include "/lib/surface.glsl"
 #include "/lib/common.glsl"
 #include "/lib/sky_reflection.glsl"
+#include "/lib/probe.glsl"
 #include "/lib/water_biomes.glsl"
 #include "/lib/water.glsl"
 // The sun reaches the water where the shadow map sees it, and with Sun Shadows off where
@@ -68,9 +71,8 @@ in vec2 texcoord;
 /* RENDERTARGETS: 0 */
 layout(location = 0) out vec4 colour;
 
-// Bedrock's volume has 96 slices (airSliceDepth). A pixel past the centre of the last slice sees the
-// air to there, as Volumetric.Volume.REACH.
-const int AIR_SLICES = 96;
+// Bedrock's volume has as many slices as Volumetric Fog Quality names (airSliceDepth), 96 at Ultra. A
+// pixel past the centre of the last slice sees the air to there, as Volumetric.Volume.REACH at Ultra.
 
 float linearFog(float distance, float start, float end) {
     return clamp((distance - start) / max(end - start, 1e-4), 0.0, 1.0);
@@ -115,7 +117,7 @@ vec3 indirectSpecular(vec3 view, vec3 normal, vec3 reflectance, float roughness,
     vec3 toEye = -normalize(view);
     vec3 reflected = mat3(gbufferModelViewInverse) * reflect(-toEye, normal);
     SurfaceAmbient ambient = SurfaceAmbient(skyIntensity(), ambientFloor(), cameraSky());
-    vec3 environment = surface_environment(prefilteredSky(reflected, roughness, skyColor, fogColor, far)
+    vec3 environment = surface_environment(storedSky(colortex7, reflected, roughness, skyColor, fogColor, far)
         * skyReflectionWeight(skyLevel), ambient, block, metalness);
     if (reflections() == REFLECTIONS_SCREEN_SPACE) {
         vec3 hit = screenSpaceReflection(depthtex1, colortex2, view, normal, roughness,
@@ -244,7 +246,8 @@ void main() {
     float extinction = airExtinction() * density.x;
     float viewDepth = -viewPositionAt(texcoord, depth).z;
     float alongRay = distance / max(viewDepth, 1e-4);
-    float end = min(viewDepth, airSliceDepth((float(AIR_SLICES) - 0.5) / float(AIR_SLICES)));
+    int slices = max(airSlices(), 1);
+    float end = min(viewDepth, airSliceDepth((float(slices) - 0.5) / float(slices)));
     float offset = stepOffset(gl_FragCoord.xy);
     bool points = partOn(PART_POINT_LIGHTS);
     vec3 gridCorner = cameraPosition - vec3(voxelOrigin(cameraPosition));
@@ -254,8 +257,8 @@ void main() {
     float transmittance = 1.0;
     vec3 scattered = vec3(0.0);
     float from = 0.0;
-    for (int k = 0; k < AIR_SLICES && from < end; k++) {
-        float to = min(airSliceDepth((float(k) + 0.5) / float(AIR_SLICES)), end);
+    for (int k = 0; k < slices && from < end; k++) {
+        float to = min(airSliceDepth((float(k) + 0.5) / float(slices)), end);
         float stepLength = (to - from) * alongRay;
         vec3 point = direction * (mix(from, to, offset) * alongRay);
         float stepTransmittance = exp(-extinction * airShare(density, cameraPosition.y + point.y) * stepLength);

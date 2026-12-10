@@ -193,7 +193,7 @@ public final class CaptureClientGameTest implements FabricClientGameTest {
     /** Every Vibrant Visuals option off but those named, and reflections off unless `reflections:<mode>` is named. */
     private static void setOptions(List<String> on) {
         for (VibrantVisuals visual : VibrantVisuals.values()) {
-            visual.option.set(on.contains(visual.name().toLowerCase(Locale.ROOT)));
+            VibrantParts.set(visual, on.contains(visual.name().toLowerCase(Locale.ROOT)));
         }
         Reflections.OPTION.set(Stream.of(Reflections.values())
             .filter(mode -> on.contains("reflections:" + mode.getSerializedName()))
@@ -455,10 +455,10 @@ public final class CaptureClientGameTest implements FabricClientGameTest {
                 }
             } else {
                 VibrantVisuals visual = VibrantVisuals.valueOf(toggle.toUpperCase(Locale.ROOT));
-                context.runOnClient(client -> visual.option.set(false));
+                context.runOnClient(client -> VibrantParts.set(visual, false));
                 context.waitTicks(30);
                 shot(context, out.resolve(base + "-off.png"));
-                context.runOnClient(client -> visual.option.set(true));
+                context.runOnClient(client -> VibrantParts.set(visual, true));
                 context.waitTicks(30);
                 shot(context, out.resolve(base + "-on.png"));
             }

@@ -179,6 +179,7 @@
       "at.ioexception.mcaddon.clientgametest.AimAssistClientGameTest",
       "at.ioexception.mcaddon.clientgametest.PacketLimitClientGameTest",
       "at.ioexception.mcaddon.clientgametest.SettingsClientGameTest",
+      "at.ioexception.mcaddon.clientgametest.ShaderPackSwitchClientGameTest",
       "at.ioexception.mcaddon.clientgametest.PackSelectionClientGameTest"
     ]
   },

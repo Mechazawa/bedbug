@@ -49,7 +49,7 @@ public final class AutoExposureClientGameTest implements FabricClientGameTest {
             Assert.that(java.average() < AutoExposure.MAX_AVERAGE / 2, () -> "the closed room's frame averages "
                 + java.average() + ", too near the top clamp " + AutoExposure.MAX_AVERAGE + " to show the exposure.");
 
-            context.runOnClient(client -> VibrantVisuals.COLOUR_GRADING.option.set(true));
+            context.runOnClient(client -> VibrantParts.set(VibrantVisuals.COLOUR_GRADING, true));
             Worlds.waitForClient(context, client -> ColourGrading.current().toneMaps(), PATIENCE,
                 () -> "the player stands in tp:glade and the frame is not tone mapped.");
             long start = System.nanoTime();
@@ -68,7 +68,7 @@ public final class AutoExposureClientGameTest implements FabricClientGameTest {
                 + Integer.toHexString(exposed) + ", hardly brighter than the daylight exposure's "
                 + Integer.toHexString(daylight) + ".");
 
-            context.runOnClient(client -> VibrantVisuals.COLOUR_GRADING.option.set(false));
+            context.runOnClient(client -> VibrantParts.set(VibrantVisuals.COLOUR_GRADING, false));
             context.runOnClient(client -> Platform.hideHud(client, false));
         }
     }

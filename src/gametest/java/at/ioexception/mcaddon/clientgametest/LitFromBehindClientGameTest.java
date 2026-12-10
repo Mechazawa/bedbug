@@ -66,9 +66,9 @@ public final class LitFromBehindClientGameTest implements FabricClientGameTest {
             world.getServer().runCommand("tp @a 0.5 " + floor + " " + (marker.z + side * 4));
             context.waitFor(client -> client.player.getZ() == marker.z + side * 4);
             int java = shaders.pixelAt(marker);
-            context.runOnClient(client -> VibrantVisuals.SUN_SHADOWS.option.set(true));
+            context.runOnClient(client -> VibrantParts.set(VibrantVisuals.SUN_SHADOWS, true));
             int lit = shaders.pixelAt(marker);
-            context.runOnClient(client -> VibrantVisuals.SUN_SHADOWS.option.set(false));
+            context.runOnClient(client -> VibrantParts.set(VibrantVisuals.SUN_SHADOWS, false));
             double share = VibrantShaders.luminance(lit) / VibrantShaders.luminance(java);
             Assert.that(share >= PARTICLE_SHARE, () -> "with Sun Shadows on the particle seen from z = "
                 + (marker.z + side * 4) + " is " + Integer.toHexString(lit & 0xFFFFFF) + ", " + share
@@ -89,10 +89,10 @@ public final class LitFromBehindClientGameTest implements FabricClientGameTest {
         world.getServer().runCommand("tick freeze");
         context.waitTicks(10);
         int[] java = shaders.frame();
-        context.runOnClient(client -> VibrantVisuals.SUN_SHADOWS.option.set(true));
+        context.runOnClient(client -> VibrantParts.set(VibrantVisuals.SUN_SHADOWS, true));
         context.waitTicks(3);
         int[] lit = shaders.frame();
-        context.runOnClient(client -> VibrantVisuals.SUN_SHADOWS.option.set(false));
+        context.runOnClient(client -> VibrantParts.set(VibrantVisuals.SUN_SHADOWS, false));
         world.getServer().runCommand("tick unfreeze");
         world.getServer().runCommand("kill @e[type=minecraft:bee]");
 

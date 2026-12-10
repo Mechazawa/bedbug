@@ -64,7 +64,7 @@ public final class SurfaceShadingClientGameTest implements FabricClientGameTest 
             Assert.near(off[1] / off[0], 1, RATIO_TOLERANCE,
                 "the bottom half of tp:burnish over its top half with physically based shading off");
 
-            context.runOnClient(client -> VibrantVisuals.PBR.option.set(true));
+            context.runOnClient(client -> VibrantParts.set(VibrantVisuals.PBR, true));
             Submitted shaded = Frames.waitFor(context, burnish,
                 frame -> !frame.geometry().isEmpty()
                     && frame.geometry().get(0).renderType().toString().startsWith("RenderType[mcaddon_surface:"),
@@ -100,7 +100,7 @@ public final class SurfaceShadingClientGameTest implements FabricClientGameTest 
             unlit(context, world, burnish, texture);
             glint(context, world, eye, light, sunAngle);
 
-            context.runOnClient(client -> VibrantVisuals.PBR.option.set(false));
+            context.runOnClient(client -> VibrantParts.set(VibrantVisuals.PBR, false));
             Frames.waitFor(context, burnish,
                 frame -> frame.geometry().get(0).renderType() == Platform.renderType(texture, false, false, false),
                 "with physically based shading off again tp:burnish is still drawn through the surface pipeline.");
@@ -120,12 +120,12 @@ public final class SurfaceShadingClientGameTest implements FabricClientGameTest 
         world.getServer().runCommand(box + "minecraft:black_concrete hollow");
         context.waitTicks(10);
         double[] on = halves(context, world);
-        context.runOnClient(client -> VibrantVisuals.PBR.option.set(false));
+        context.runOnClient(client -> VibrantParts.set(VibrantVisuals.PBR, false));
         Frames.waitFor(context, burnish,
             frame -> frame.geometry().get(0).renderType() == Platform.renderType(texture, false, false, false),
             "with physically based shading off tp:burnish is still drawn through the surface pipeline.");
         double[] off = halves(context, world);
-        context.runOnClient(client -> VibrantVisuals.PBR.option.set(true));
+        context.runOnClient(client -> VibrantParts.set(VibrantVisuals.PBR, true));
         world.getServer().runCommand(box + "minecraft:air");
         world.getServer().runCommand("fill -3 " + Stage.FLOOR + " -3 3 " + Stage.FLOOR + " 5 minecraft:stone");
         Assert.that(on[0] <= off[0], "in a box no light reaches the flat half of tp:burnish is " + on[0]

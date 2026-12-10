@@ -1,0 +1,48 @@
+package at.ioexception.mcaddon.client.render;
+
+import net.minecraft.client.OptionInstance;
+import net.minecraft.client.gui.components.Tooltip;
+import net.minecraft.network.chat.Component;
+
+/**
+ * Bedrock's graphics mode, as far as Java draws it: Classic draws none of Vibrant Visuals, Vibrant
+ * Visuals draws what its quality settings and its advanced parts turn on. Classic by default. Choosing
+ * Vibrant Visuals has Iris draw with the Bedbug Vibrant shader pack where Iris is installed.
+ */
+public enum GraphicsMode implements OptionChoice {
+    CLASSIC("classic"),
+    VIBRANT_VISUALS("vibrant_visuals");
+
+    public static final String KEY = "options.mcaddon.graphicsMode";
+    public static final OptionInstance<GraphicsMode> OPTION = OptionChoice.option(KEY,
+        value -> Tooltip.create(describe()), values(), CLASSIC, GraphicsMode::chosen);
+
+    private final String name;
+
+    GraphicsMode(String name) {
+        this.name = name;
+    }
+
+    public static boolean vibrant() {
+        return OPTION.get() == VIBRANT_VISUALS;
+    }
+
+    /** The tooltip, which without Iris says what is drawn without it and what Iris adds. */
+    public static Component describe() {
+        return Component.translatable(VibrantPack.irisLoaded() ? KEY + ".tooltip" : KEY + ".tooltip.withoutIris");
+    }
+
+    private void chosen() {
+        UnderwaterLight.relight();
+        if (this == VIBRANT_VISUALS) {
+            IrisPackSwitch.offer();
+        } else {
+            IrisPackSwitch.giveBack();
+        }
+    }
+
+    @Override
+    public String getSerializedName() {
+        return name;
+    }
+}

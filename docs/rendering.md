@@ -4,9 +4,9 @@
 
 - PNG and Targa.
 - A `pbr` pack's texture sets become labPBR sidecars, which Iris and OptiFine shader packs read.
-  Without a shader pack they cost nothing unless the PBR option below is on.
+  Without a shader pack they cost nothing unless Vibrant Visuals PBR, below, is on.
 - The emissive channel glows with or without a shader pack.
-- With the PBR option in Video Settings on and no shader pack in use, add-on entities and what they
+- With **Graphics Mode** on **Vibrant Visuals**, **Advanced > PBR Shading** on and no shader pack in use, add-on entities and what they
   wear are lit by their texture sets: the normal map or heightmap, metalness, roughness and
   emission, by Java's sun and Java's light levels. It approximates Vibrant Visuals: no shadows, no
   reflections of the sky, no subsurface scattering, and blended or glowing materials stay as Java
@@ -185,8 +185,8 @@ From 26, a resource pack's colour grading is drawn over the world, before the HU
   the Bedrock client.
 - A collection that names no operator takes the operator of the whole-world collection, as Bedrock
   tone maps every frame under Vibrant Visuals.
-- It is off by default, as Bedrock grades only under Vibrant Visuals. Turn on **Vibrant Visuals
-  Colour Grading**.
+- It is drawn while **Graphics Mode** is **Vibrant Visuals**, as Bedrock grades only in that mode.
+  **Advanced > Colour Grading** turns it off.
 
 ## Water
 
@@ -208,8 +208,8 @@ and Java's water surface is then laid over it as usual.
   place. Water under a hole in a roof glows and the water under the roof stays dark.
 - Water seen from above takes the water of the biome where it lies, and blends at biome edges.
 - Java's own underwater fog moves out to the render distance while this is drawn.
-- It is off by default, as Bedrock draws this only under Vibrant Visuals. Turn on **Vibrant
-  Visuals Water**.
+- It is drawn while **Graphics Mode** is **Vibrant Visuals**, as Bedrock draws this only in that
+  mode. **Advanced > Water** turns it off.
 
 ## Volumetric fog
 
@@ -228,44 +228,55 @@ and the colour grade.
   the same way in all directions.
 - The light is Java's: the sun, or the moon at night, at the strength of Java's sky light, and the
   colour Java fogs the frame with from all around. A dimension with no sky light has no sun or moon.
-- It is off by default, as Bedrock draws it only under Vibrant Visuals. Turn on **Vibrant Visuals
-  Volumetric Fog**.
+- It is drawn while **Graphics Mode** is **Vibrant Visuals**, as Bedrock draws it only in that mode.
+  **Volumetric Fog Quality** Off turns it off. Its levels change only how finely the Bedbug Vibrant
+  shader pack draws it.
 
 ## Bedbug Vibrant shader pack (Iris)
 
 Some parts of Vibrant Visuals need a shadow map of the sun or a new terrain shader, which Java's
 renderer does not have. With [Iris](https://modrinth.com/mod/iris) installed, Bedbug puts a shader
-pack named **Bedbug Vibrant** in Iris's `shaderpacks` folder each time the game starts. Choose it in
-Iris's shader pack screen (**Options > Video Settings > Shader Packs**). It reads the add-ons that
-are active, so nothing in it needs to be set by hand.
+pack named **Bedbug Vibrant** in Iris's `shaderpacks` folder each time the game starts. Setting
+**Graphics Mode** to **Vibrant Visuals** has Iris use it. If Iris already uses another pack, Bedbug
+asks before it switches, and setting **Graphics Mode** back to **Classic** puts that pack back. The
+settings that need Bedbug Vibrant are greyed out while Iris uses another pack or none, and **Use
+Bedbug Vibrant** on the settings page switches to it. If Iris uses another pack while Vibrant
+Visuals is chosen, a message says so once each time the game starts. The pack reads the add-ons
+that are active, so nothing in it needs to be set by hand.
 
-- With every Vibrant Visuals option off, it draws the world in Java's own colours.
-- **Sun Shadows** lights the world the way Bedrock does under Vibrant Visuals, with the shadows of
-  the sun and the moon. As in Bedrock, the edge of a shadow steps across a block a texture pixel at
-  a time. A pack's `shadows/global.json` sets the size of those steps (`texel_size`) and can ask
-  for hard `blocky_shadows`. Where no pack sets a size, the **Shadow Texels per Block** option does:
-  4, 8, 16, 32 or 64 to a block, 16 by default, as in Bedrock. **Override Add-on Shadow Texel Size**
-  makes the option win over a pack's size too. Places the sky does not reach, such as caves and closed rooms, keep Java's
-  own light. With **Volumetric Fog** on too, the fog has light shafts: the air in shadow does not
-  glow, and fog in a cave takes no light from the sky.
+- With Vibrant Visuals off, it draws the world in Java's own colours.
+- **Shadow Quality** lights the world the way Bedrock does under Vibrant Visuals, with the shadows of
+  the sun and the moon. Low, Medium, High and Ultra soften a shadow's edge as Bedrock's levels do,
+  and Off draws no shadows. As in Bedrock, the edge of a shadow steps across a block a texture pixel
+  at a time. A pack's `shadows/global.json` sets the size of those steps (`texel_size`) and can ask
+  for hard `blocky_shadows`. Where no pack sets a size, **Advanced > Shadow Texels per Block**
+  does: 4, 8, 16, 32 or 64 to a block, 16 by default, as in Bedrock. **Override Add-on Shadow Texel
+  Size** makes the option win over a pack's size too. Places the sky does not reach, such as caves
+  and closed rooms, keep Java's own light. With volumetric fog on too, the fog has light shafts: the
+  air in shadow does not glow, and fog in a cave takes no light from the sky.
 - **PBR** also lights blocks by their texture sets: normal maps, heightmaps, metalness, roughness
   and emissive maps.
-- **Point Lights** light the world from every block that sheds light, such as torches, lanterns and
-  copper bulbs, the way Bedrock's point lights do: bright and shiny near the light and dark between
-  lights. Torches, lanterns, candles and the other blocks Bedrock lists take Bedrock's colours. With
-  **Volumetric Fog** on too, the fog glows around each light. Lights reach 64 blocks across and 32 up
-  or down from you, and go through walls, as in Bedrock's default settings.
-- **Reflections** set what a surface reflects when Sun Shadows or PBR lights it. **Off** reflects
-  the light around it. **Screen space** reflects the sky and what is on screen, the way Bedrock
-  does under Vibrant Visuals: smooth, shiny surfaces and water show the blocks in front of them.
-  **Ray traced** also reflects blocks that are not on screen, up to 64 blocks across and 32 up or
+- **Block Light Quality** **Point Lights** lights the world from every block that sheds light, such
+  as torches, lanterns and copper bulbs, the way Bedrock's point lights do: bright and shiny near the
+  light and dark between lights. Torches, lanterns, candles and the other blocks Bedrock lists take
+  Bedrock's colours. With volumetric fog on too, the fog glows around each light. **Volumetric
+  Lights** lets the fog glow around each light and leaves surfaces lit by Java's block light.
+  **Standard** draws neither. Lights reach 64 blocks across and 32 up or down from you, and go
+  through walls, as in Bedrock's default settings.
+- **Reflections** set what a surface reflects when sun shadows or PBR light it. **Off** reflects the
+  light around it, and water reflects only the sky's colour. **Low** reflects the sky, as Bedrock's
+  Low does. **Medium**, **High** and **Ultra** also reflect what is on screen, the way Bedrock does
+  under Vibrant Visuals: smooth, shiny surfaces and water show the blocks in front of them. Each
+  level searches the screen further and blurs the sky with more samples, with Bedrock's numbers.
+  **Ray Traced** also reflects blocks that are not on screen, up to 64 blocks across and 32 up or
   down from you, the way Bedrock's ray tracing mode does. It reflects blocks as plain cubes in the
   average colour of their texture, and no mobs. Clouds, the sun, the moon and stars are not in the
   reflected sky.
-- **Volumetric Fog** is drawn by the pack while it is in use.
+- Volumetric fog is drawn by the pack while it is in use, with as many steps as **Volumetric Fog
+  Quality** names.
 - **Water** draws the water as Bedrock does, from above and from below: how it dims and tints what
   is seen through it, its surface, which reflects the sun, the moon and the sky, and its `waves`. Its
-  `caustics` play on what lies under water when Sun Shadows or PBR is on too. A pack that names no
+  `caustics` play on what lies under water when sun shadows or PBR are on too. A pack that names no
   caustics `texture` gets a pattern of Bedbug's own, because Bedrock's own texture is not available.
 - While any Iris shader pack is in use, Bedbug's own volumetric fog, water (from inside and from
   above) and entity PBR are not drawn, because the shader pack draws the world. Colour grading and sky scattering still apply.

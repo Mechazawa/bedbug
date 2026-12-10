@@ -83,12 +83,45 @@ float waterCellsAcross() {
     return state(42);
 }
 
+// Reflections.Mode, by its ordinal.
 const int REFLECTIONS_OFF = 0;
-const int REFLECTIONS_SCREEN_SPACE = 1;
-const int REFLECTIONS_RAY_TRACED = 2;
+const int REFLECTIONS_PROBE = 1;
+const int REFLECTIONS_SCREEN_SPACE = 2;
+const int REFLECTIONS_RAY_TRACED = 3;
 
 int reflections() {
     return int(state(37) + 0.5);
+}
+
+// The numbers of the quality settings, from slot 56: the shadow filter's taps across, the air's depth
+// slices, the block light quality, and the reflections' march steps, halvings and sky probe samples.
+int shadowTaps() {
+    return int(state(56) + 0.5);
+}
+
+int airSlices() {
+    return int(state(57) + 0.5);
+}
+
+// BlockLightQuality, by its ordinal.
+const int BLOCK_LIGHT_STANDARD = 0;
+const int BLOCK_LIGHT_VOLUMETRIC = 1;
+const int BLOCK_LIGHT_POINT = 2;
+
+int blockLightQuality() {
+    return int(state(58) + 0.5);
+}
+
+int marchSteps() {
+    return int(state(59) + 0.5);
+}
+
+int marchHalvings() {
+    return int(state(60) + 0.5);
+}
+
+int probeSamples() {
+    return int(state(61) + 0.5);
 }
 
 struct Waves {
