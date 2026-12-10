@@ -26,7 +26,8 @@ import java.util.concurrent.atomic.AtomicInteger;
  * and encoded by the sRGB transfer. The same holds with Fabulous
  * graphics, which draw the translucent layers into targets of their own and compose them into the
  * main one before the pass runs. It holds again through `tp:thin`, which adds so little light to the
- * nearly black wall that the frame decoded by the 2.2 power read it about four steps too bright.
+ * nearly black wall that the frame decoded by the 2.2 power read it two steps too bright, against
+ * the {@link #THIN_TOLERANCE} the sRGB transfer meets.
  *
  * Then the player pushes `tp:thin`, air as thin and grey as Mojang's old growth taiga fog (0.05 dense,
  * scattering 0.04 in every channel), and looks at a wall of grey concrete 8.5 blocks off. Bedrock's air
@@ -37,6 +38,8 @@ public final class VolumetricFogClientGameTest implements FabricClientGameTest {
     private static final int PATIENCE = 100;
     /** Two steps of an eight bit channel either way, for the rounding on each side of the pass. */
     private static final int CHANNEL_TOLERANCE = 2;
+    /** One step of an eight bit channel, for the light `tp:thin` adds to the black wall. */
+    private static final int THIN_TOLERANCE = 1;
     private static final int WALL = 30;
     private static final int NEAR_WALL = 9;
     /** How far a channel of the near wall may move through `tp:thin`, in eight bit steps. */
@@ -55,11 +58,11 @@ public final class VolumetricFogClientGameTest implements FabricClientGameTest {
                 () -> "the pushed tp:haze never reached the client.");
             Worlds.waitForChunks(world);
 
-            seenThroughTheAir(context, world, "tp:haze with the default graphics", true);
+            seenThroughTheAir(context, world, "tp:haze with the default graphics", true, CHANNEL_TOLERANCE);
             Worlds.fabulous(context, true);
             context.waitTicks(10);
             Worlds.waitForChunks(world);
-            seenThroughTheAir(context, world, "tp:haze with Fabulous graphics", false);
+            seenThroughTheAir(context, world, "tp:haze with Fabulous graphics", false, CHANNEL_TOLERANCE);
             Worlds.fabulous(context, false);
 
             world.getServer().runCommand("bedrock fog @a pop haze");
@@ -67,7 +70,7 @@ public final class VolumetricFogClientGameTest implements FabricClientGameTest {
             Worlds.waitForClient(context, client -> PlayerFog.active() != null
                 && "tp:thin".equals(PlayerFog.active().identifier()), PATIENCE,
                 () -> "the pushed tp:thin never reached the client.");
-            seenThroughTheAir(context, world, "tp:thin", false);
+            seenThroughTheAir(context, world, "tp:thin", false, THIN_TOLERANCE);
             world.getServer().runCommand("bedrock fog @a pop thin");
             world.getServer().runCommand("fill -6 112 " + NEAR_WALL + " 6 132 " + NEAR_WALL
                 + " minecraft:gray_concrete");
@@ -83,7 +86,7 @@ public final class VolumetricFogClientGameTest implements FabricClientGameTest {
     }
 
     private static void seenThroughTheAir(ClientGameTestContext context, TestSingleplayerContext world,
-        String seen, boolean haze) {
+        String seen, boolean haze, int tolerance) {
         context.runOnClient(client -> VibrantParts.set(VibrantVisuals.VOLUMETRIC_FOG, false));
         Worlds.waitForClient(context, client -> VolumetricFogPass.last() == null, PATIENCE,
             () -> "with the option off the pass still draws.");
@@ -117,7 +120,7 @@ public final class VolumetricFogClientGameTest implements FabricClientGameTest {
         for (int channel = 0; channel < 3; channel++) {
             int target = Math.round(Srgb.encode(Math.clamp(expected[channel], 0, 1)) * 255);
             int channelIndex = channel;
-            Assert.that(Math.abs(found[channel] - target) <= CHANNEL_TOLERANCE, () -> "through " + seen
+            Assert.that(Math.abs(found[channel] - target) <= tolerance, () -> "through " + seen
                 + " channel " + channelIndex + " of the wall " + distance + " blocks off is "
                 + found[channelIndex] + " where the air makes " + target + " of the clear " + Integer.toHexString(
                 off & 0xFFFFFF) + ", and the frame is " + Integer.toHexString(on & 0xFFFFFF) + ".");

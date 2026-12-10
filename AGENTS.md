@@ -6426,7 +6426,7 @@ and `DeferredShading` shaders and Mojang's volumetric fog page:
   is Java's sRGB frame, decoded and encoded again by the sRGB transfer (`decodeSrgb` and `encodeSrgb`,
   `bedrock.Srgb`). On Java's frame values a little light scattered over a dark wall added a fraction
   of what it adds in Bedrock, and decoded by the 2.2 power Bedrock decodes a texture by, a nearly
-  black wall read several steps too bright. `VolumetricFogClientGameTest` reads a black wall through
+  black wall read two steps too bright. `VolumetricFogClientGameTest` reads a black wall through
   `tp:haze` and through `tp:thin` at the linear sum, and a grey wall 8.5 blocks off through `tp:thin`,
   air as thin as Mojang's mega taiga's, within three steps a channel of the same wall in clear air.
 - **No light shafts.** Bedrock multiplies the directional term by a cascaded shadow volume. Java has
