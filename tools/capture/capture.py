@@ -24,7 +24,8 @@ the mean colour of the whole frame and of its top 30, middle 30 to 65 and low 65
 rows. `--against` prints each region's change from an earlier capture and flags any channel moving
 more than `--threshold`. The Bedrock pictures are Minecraft Wiki files and are downloaded at run time
 into `scratchpad/capture-references/`, never committed; `--references <dir>` reads them from a
-directory instead.
+directory instead, by the wiki name or as `<nn>-<feature>-bedrock[-<variant>].<ext>`. With either,
+`means.md` also lists each scene B picture less its Bedrock picture, region by region.
 
 The pictures are taken in a saved world, because Java does not place a world's features in the same
 order on every run and two worlds made from one seed differ in their trees. The first capture makes
@@ -40,6 +41,7 @@ from __future__ import annotations
 import argparse
 import json
 import os
+import re
 import shutil
 import subprocess
 import sys
@@ -72,21 +74,38 @@ BIOMES = {
 }
 
 # The Bedrock picture each scene B is framed to match, by scene tag: Minecraft Wiki file names.
+@dataclass(frozen=True)
+class Reference:
+    """The Bedrock picture a scene B is framed to match: its Minecraft Wiki file, and the name a local
+    copy may carry instead, `<nn>-<feature>-bedrock[-<variant>].<ext>` with any number."""
+    wiki: str
+    feature: str
+    variant: str = ""
+
+    def find(self, directory: Path) -> Path | None:
+        """The wiki file in the directory, else the local copy named for the feature and variant."""
+        if (directory / self.wiki).exists():
+            return directory / self.wiki
+        wanted = self.feature + "-bedrock" + ("-" + self.variant if self.variant else "")
+        return next((path for path in sorted(directory.iterdir())
+                     if re.sub(r"^\d+[a-z]?-", "", path.stem) == wanted), None)
+
+
 REFERENCES = {
-    "01": "Cold_vibrant_comparison.jpg",
-    "02": "Vibrant_Visuals_temperate_biomes_sky.png",
-    "03": "Desert_sunset_VV.png",
-    "04": "Shadows_on_trees_VV.png",
-    "05": "Ari_leads_mobs.jpeg",
-    "06": "Vibrant_Visuals_aquifer.png",
-    "07": "VV_beach.png",
-    "08": "Dappled_Forest_Vibrant_Visuals.png",
-    "09": "Light_falling_into_lush_cave.png",
-    "10": "Trial_Chambers_Vibrant_Visuals.png",
-    "11": "VV_beach.png",
-    "12": "Vibrant_Visuals_reflections_ultra.png",
-    "13": "Trial_Chambers_Vibrant_Visuals.png",
-    "16": "Vibrant_Visuals_aquifer.png",
+    "01": Reference("Cold_vibrant_comparison.jpg", "colour-grading", "cold"),
+    "02": Reference("Vibrant_Visuals_temperate_biomes_sky.png", "sky-scattering-noon"),
+    "03": Reference("Desert_sunset_VV.png", "sky-scattering-sunset"),
+    "04": Reference("Shadows_on_trees_VV.png", "volumetric-fog"),
+    "05": Reference("Ari_leads_mobs.jpeg", "pbr"),
+    "06": Reference("Vibrant_Visuals_aquifer.png", "water-inside"),
+    "07": Reference("VV_beach.png", "water-above-shallow"),
+    "08": Reference("Dappled_Forest_Vibrant_Visuals.png", "iris-sun-shadows"),
+    "09": Reference("Light_falling_into_lush_cave.png", "iris-light-shafts"),
+    "10": Reference("Trial_Chambers_Vibrant_Visuals.png", "iris-block-pbr"),
+    "11": Reference("VV_beach.png", "water-above-shallow"),
+    "12": Reference("Vibrant_Visuals_reflections_ultra.png", "iris-reflections"),
+    "13": Reference("Trial_Chambers_Vibrant_Visuals.png", "iris-block-pbr"),
+    "16": Reference("Vibrant_Visuals_aquifer.png", "water-inside"),
 }
 
 REGIONS = (("all", 0.0, 1.0), ("top", 0.0, 0.3), ("mid", 0.3, 0.65), ("low", 0.65, 1.0))
@@ -275,7 +294,7 @@ def references(arguments) -> Path | None:
     ignore = REFERENCE_CACHE.parent / ".gitignore"
     if not ignore.exists():
         ignore.write_text("*\n")
-    for name in sorted(set(REFERENCES.values())):
+    for name in sorted({reference.wiki for reference in REFERENCES.values()}):
         target = REFERENCE_CACHE / name
         if target.exists():
             continue
@@ -300,13 +319,17 @@ def report(arguments, out: Path) -> int:
 
     reference_directory = references(arguments)
     if reference_directory:
-        rows = []
-        for tag, name in sorted(REFERENCES.items()):
-            path = reference_directory / name
-            if path.exists():
-                rows.append([tag, name] + Means.of(path).row())
+        found = {tag: reference.find(reference_directory) for tag, reference in sorted(REFERENCES.items())}
+        found = {tag: Means.of(path) for tag, path in found.items() if path}
+        names = {tag: REFERENCES[tag].find(reference_directory).name for tag in found}
         text += "\n## Bedrock pictures\n\nEach scene B is framed to match the picture of its tag.\n\n"
-        text += table(["tag", "Bedrock picture", "all", "top", "mid", "low"], rows)
+        text += table(["tag", "Bedrock picture", "all", "top", "mid", "low"],
+                      [[tag, names[tag]] + value.row() for tag, value in found.items()])
+        rows = [[name[:-4], names[name[:2]]] + value.moves(found[name[:2]])
+                for name, value in means.items() if name[:2] in found and "-B" in name]
+        text += ("\n## Scene B against its Bedrock picture\n\nEach region's mean in the capture less the same "
+                 "region's mean in the Bedrock picture.\n\n")
+        text += table(["picture", "Bedrock picture", "all", "top", "mid", "low"], rows)
     (out / "means.md").write_text(text)
     print(text)
 
@@ -343,7 +366,8 @@ def main() -> int:
     parser.add_argument("--out", type=Path, help="where the pictures go (default build/capture/<version>)")
     parser.add_argument("--against", help="an earlier capture directory to compare with")
     parser.add_argument("--threshold", type=int, default=12, help="a channel move that is flagged (default 12)")
-    parser.add_argument("--references", help="a directory holding the Bedrock pictures by their wiki file name")
+    parser.add_argument("--references", help="a directory holding the Bedrock pictures, by their wiki file name or as "
+                        "<nn>-<feature>-bedrock.<ext>")
     parser.add_argument("--fetch-references", action="store_true", help="download the Bedrock pictures")
     parser.add_argument("--seed", default="12345", help="the world seed (default 12345)")
     parser.add_argument("--world", help="a world an earlier capture kept (default: the --against capture's, "

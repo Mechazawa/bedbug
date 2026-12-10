@@ -2106,6 +2106,10 @@ water, whose numbers differ from Java's, a second and a half after the camera we
   pictures, which `--fetch-references` downloads from the Minecraft Wiki into
   `scratchpad/capture-references/`. The scenes are `tools/capture/scenes.py`; scene B of each
   feature is framed to match the Bedrock picture `REFERENCES` in `capture.py` names for its tag.
+  `--references <dir>` reads them from a directory instead, by the wiki file name or as
+  `<nn>-<feature>-bedrock[-<variant>].<ext>`, whatever the number, the way the capture rig's
+  `reference/` names them. `means.md` then lists each scene B picture less its Bedrock picture,
+  region by region.
 
   The pictures are taken by `CaptureClientGameTest` in the `gametest` source set, which is in no
   entry point list of the test mod. `./gradlew :<version>:runCapture`, which the script starts,
