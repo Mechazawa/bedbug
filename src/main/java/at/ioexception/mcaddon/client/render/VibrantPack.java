@@ -142,8 +142,9 @@ public final class VibrantPack {
      * The slots as `state.glsl` reads them: the options, the volumetric air the camera is in (its
      * density ramp, albedo, phase and extinction, nothing where there is none), the directional light
      * at π times Java's sky light and the air's ambient light, as `VolumetricFogPass` lights it, the
-     * water around the camera as `WaterPass` draws it, with its waves, the caustics, the water's asymmetry
-     * and the width of `WaterBiomes`' map, by which the pack takes the water of the place a surface lies,
+     * water around the camera as `WaterPass` draws it, with its waves, the caustics, the water's
+     * asymmetry, the strength of the sky's light it scatters and the width of `WaterBiomes`' map, by
+     * which the pack takes the water of the place a surface lies,
      * the active packs' shadow style, whether the frame goes to the colour grade encoded, and Bedrock's
      * ambient terms: the whole-world lighting's sky intensity, the camera's eased sky light and the
      * ambient floor's colour and lux, the moon's hue while the moon is the directional light, and the
@@ -213,7 +214,9 @@ public final class VibrantPack {
             WaterBiomes.around(client.level, block.getX() >> 4, block.getZ() >> 4,
                 client.options.getEffectiveRenderDistance());
             WaterLight.around(client.level, block);
-            slots.put(41, new float[] {WaterMedia.light(client.level, camera, 1).g(), WaterBiomes.cellsAcross()});
+            WaterFrame.Light light = WaterMedia.light(client.level, camera, 1);
+            slots.put(41, new float[] {light.g(), WaterBiomes.cellsAcross()});
+            slots.put(62, light.ambient());
         }
         WaterMedia.Caustics caustics = settings.water().caustics();
         showCaustics(caustics.image());

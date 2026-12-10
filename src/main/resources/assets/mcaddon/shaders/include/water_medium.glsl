@@ -5,7 +5,6 @@
 uniform sampler2D InSampler;
 uniform sampler2D DepthSampler;
 uniform sampler2D LightSampler;
-uniform sampler2D LightmapSampler;
 
 layout(std140) uniform WaterMedium {
     mat4 InverseProjection;
@@ -16,7 +15,7 @@ layout(std140) uniform WaterMedium {
     vec4 Albedo;
     // 1 where the depth buffer runs from nothing to one, and the water's asymmetry.
     vec4 Depth;
-    // The way to the sun or the moon in world axes.
+    // The way to the sun or the moon in world axes, and the strength of the sky's light from all around.
     vec4 Toward;
     // Its radiance.
     vec4 Sun;
@@ -38,9 +37,8 @@ void main() {
     float distance = travelled(texCoord);
     vec4 near = viewAt(InverseProjection, Depth.x > 0.5, texCoord, 0.5);
     vec3 direction = normalize((InverseViewRotation * vec4(near.xyz / near.w, 0.0)).xyz);
-    vec2 here = waterLightLevels(LightSampler, Camera.xyz, vec2(1.0, 0.0));
-    vec3 scattered = waterInScatter(LightSampler, LightmapSampler, Camera.xyz, vec3(0.0), direction, distance,
-        Albedo.rgb, Albedo.w, Depth.y, Toward.xyz, Sun.rgb, waterJitter(gl_FragCoord.xy), here);
+    vec3 scattered = waterInScatter(LightSampler, Camera.xyz, vec3(0.0), direction, distance, Albedo.rgb, Albedo.w,
+        Depth.y, Toward.xyz, Sun.rgb, waterJitter(gl_FragCoord.xy), Toward.w);
     vec3 seen = decodeSrgb(frame.rgb) * waterTransmitted(Extinction.rgb, distance) + scattered;
     fragColor = vec4(clamp(encodeSrgb(seen), 0.0, 1.0), frame.a);
 }

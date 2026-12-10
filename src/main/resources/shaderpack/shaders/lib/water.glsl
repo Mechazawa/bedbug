@@ -42,9 +42,10 @@ vec2 causticsPoint(vec2 cell, float cells, float cycle) {
 }
 
 // The pattern this mod draws where a pack names no caustics texture, since Bedrock's own is not
-// shipped: soft lines along the edges of five by five drifting cells over a faint floor, repeating
-// every unit and going round once in `cycle`. The cell count, the floor and the mean of 0.07 are
-// those of Bedrock's own texture, 64 frames of 32 by 32.
+// shipped: lines along the edges of five by five drifting cells, falling off exponentially into a
+// faint floor, repeating every unit and going round once in `cycle`. The floor, the peak and the
+// falloff give the spread of Bedrock's own texture, 64 frames of 32 by 32 (read from the 1.26.23.1
+// renderer's file): a mean of 0.07, a median of 0.03, 9 % over 0.2 and 2.4 % over 0.4.
 float ownCaustics(vec2 at, float cycle) {
     const float CELLS = 5.0;
     vec2 position = at * CELLS;
@@ -71,8 +72,7 @@ float ownCaustics(vec2 at, float cycle) {
             }
         }
     }
-    float width = edge / 0.035;
-    return 0.02 + 0.45 * exp(-width * width);
+    return 0.029 + 0.5 * exp(-edge / 0.022);
 }
 
 uniform sampler2D causticsTexture;

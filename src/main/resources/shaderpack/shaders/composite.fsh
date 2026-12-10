@@ -93,9 +93,9 @@ vec3 throughWater(vec3 behind, vec3 offset, vec3 direction, float distance, Wate
     float travelled = min(distance, waterReach());
     vec3 place = mod(cameraPosition, float(WATER_LIGHT_SIDE)) + offset;
     vec3 towardLight = normalize(mat3(gbufferModelViewInverse) * shadowLightPosition);
-    return behind * waterTransmitted(water.extinction, travelled) + waterInScatter(waterLight, javaLightmap, place, offset,
-        direction, travelled, water.albedo, water.volumeExtinction, waterPhaseG(), towardLight, directionalLight(),
-        waterJitter(gl_FragCoord.xy), waterLightLevels(waterLight, place, vec2(1.0, 0.0)));
+    return behind * waterTransmitted(water.extinction, travelled) + waterInScatter(waterLight, place, offset,
+        direction, travelled, water.albedo, water.volumeExtinction, waterPhaseG(), towardLight,
+        SURFACE_DIRECT * directionalLight(), waterJitter(gl_FragCoord.xy), waterAmbientStrength());
 }
 
 // The light the water around the camera scatters toward the eye along `direction` once it fills the
@@ -105,8 +105,8 @@ vec3 waterGlow(vec3 direction) {
     vec3 towardLight = normalize(mat3(gbufferModelViewInverse) * shadowLightPosition);
     float sunlit = waterSkyGate(waterLight, place)
         * (partOn(PART_SUN_SHADOWS) ? airVisibility(vec3(0.0)) : waterSunTrace(waterLight, place, towardLight));
-    return waterAlbedo() * (directionalLight() * henyeyGreenstein(waterPhaseG(), dot(direction, towardLight)) * sunlit
-        + waterAmbient(javaLightmap, waterLightLevels(waterLight, place, vec2(1.0, 0.0))));
+    return waterAlbedo() * (SURFACE_DIRECT * directionalLight() * henyeyGreenstein(waterPhaseG(),
+        dot(direction, towardLight)) * sunlit + WATER_SKY_COLOUR * waterAmbientStrength());
 }
 
 // Bedrock's indirect specular of a surface: the sky probe by skyReflectionWeight, or the light a

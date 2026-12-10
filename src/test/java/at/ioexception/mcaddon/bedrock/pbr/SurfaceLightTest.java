@@ -115,6 +115,21 @@ class SurfaceLightTest {
     }
 
     /**
+     * Bedrock's volume takes `Sky.w s / (4 pi)` lux of the sky ambient per unit of solid angle, the
+     * camera's level taken linearly: at noon in the open with Mojang's lighting, 25.005 x 0.9375 /
+     * (4 pi) = 1.865520 lux, which is 0.046885 here. In the colour of `Sky.rgb` that is the 0.0277 in
+     * red a sun's Lambert term takes in Bedrock, times 0.8.
+     */
+    @Test
+    void theWatersVolumeTakesTheSkysLightAtTheCamerasLevelLinearly() {
+        SurfaceLight.Ambient vanilla = SurfaceLight.Ambient.VANILLA;
+        assertEquals(0.046885f, vanilla.volume(new Vector3f(1), 15 / 16f), 1e-5f);
+        assertEquals(0.0277f * SurfaceLight.DIRECT, vanilla.volume(new Vector3f(1), 15 / 16f)
+            * SurfaceLight.Ambient.SKY.x, 1e-4f);
+        assertEquals(vanilla.volume(new Vector3f(1), 15 / 16f) / 2, vanilla.volume(new Vector3f(1), 15 / 32f), 1e-6f);
+    }
+
+    /**
      * Where neither the sky nor a block reaches, the floor is the ambient colour as its bytes over 255,
      * not decoded, times its lux: (128, 64, 32) at 0.037 lux.
      */

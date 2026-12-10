@@ -22,10 +22,9 @@ import java.util.concurrent.atomic.AtomicInteger;
  * wall of orange concrete. The wall's pixel is read with the room dry, and again with the room full
  * of water: the second has to be the first seen through that water over three and a half blocks, by
  * the frame's own numbers. Every block of the water is open to the sky straight above, so all of it
- * takes the sun and Java's light map at a sky light of 15, and Bedrock's lighting of what lies under
- * water by the sun lights the wall as in air. With half the room turned into `tp:glade`, whose water is another,
- * the water is the blend of the two by where the camera stands. With the option off the pixel is
- * Java's own fogged wall.
+ * takes the sun, and the sky's light from all around is that at the camera's sky level. With half
+ * the room turned into `tp:glade`, whose water is another, the water is the blend of the two by
+ * where the camera stands. With the option off the pixel is Java's own fogged wall.
  */
 public final class WaterMediumClientGameTest implements FabricClientGameTest {
     private static final int PATIENCE = 100;
@@ -146,10 +145,10 @@ public final class WaterMediumClientGameTest implements FabricClientGameTest {
     }
 
     /**
-     * A sand floor fifteen blocks down in a pool open to the sky, seen from under water, is the dry
-     * floor in full daylight seen through the water, with no darkening of Java's own: Java takes a
-     * level of sky light off per block of water, and Bedrock lights the floor by the sun. The water
-     * takes the sun and the daylight above the pool all the way down.
+     * The water over a sand floor fifteen blocks down in a pool open to the sky, seen from just over the
+     * floor, is lit by the sun where it reaches and by the sky's light from all around at the camera's
+     * own sky level, which falls a level a block of water in Bedrock as in Java. The test pack's water
+     * is murky, so the floor itself shows through it at no more than a step of a channel.
      */
     private static void deepFloor(ClientGameTestContext context, TestSingleplayerContext world) {
         world.getServer().runCommand("fillbiome 16 136 -8 32 160 8 minecraft:plains");
@@ -189,14 +188,12 @@ public final class WaterMediumClientGameTest implements FabricClientGameTest {
 
     /**
      * A pixel of the colour `colour` seen `distance` blocks through the frame's water, looking the way
-     * the camera looks, where every block of the water is open to the sky: the sun reaches all of it
-     * and the light map's light at a sky light of 15 lights it.
+     * the camera looks, where the sun reaches every block of the water.
      */
     private static int seen(ClientGameTestContext context, WaterFrame frame, int colour, float distance) {
         float[] source = context.computeOnClient(client -> {
             Vec3 look = client.player.getLookAngle();
-            return frame.light().source(new float[] {(float) look.x, (float) look.y, (float) look.z}, 1,
-                JavaLightmap.ambient(client, 15, 0));
+            return frame.light().source(new float[] {(float) look.x, (float) look.y, (float) look.z}, 1);
         });
         float[] seen = frame.seen(new float[] {(colour >> 16 & 0xFF) / 255f, (colour >> 8 & 0xFF) / 255f,
             (colour & 0xFF) / 255f}, distance, source);

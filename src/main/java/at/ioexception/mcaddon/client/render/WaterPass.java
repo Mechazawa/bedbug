@@ -13,7 +13,6 @@ import com.mojang.blaze3d.systems.CommandEncoder;
 import com.mojang.blaze3d.textures.FilterMode;
 //?}
 import com.mojang.blaze3d.systems.RenderSystem;
-import net.minecraft.client.Minecraft;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Matrix4f;
 import org.joml.Matrix4fc;
@@ -50,7 +49,7 @@ public final class WaterPass {
     /** Builds the pass's pipeline. */
     public static void register() {
         pipeline = ScreenPipeline.register(LABEL, "water_medium", false, "WaterMedium", "InSampler", "DepthSampler",
-            "LightSampler", "LightmapSampler");
+            "LightSampler");
     }
 
     /**
@@ -80,8 +79,6 @@ public final class WaterPass {
         pipeline.draw(encoder, target.getColorTextureView(), uniforms,
             new ScreenPipeline.Bound("InSampler", COPY.of(encoder, target.getColorTexture()), FilterMode.NEAREST),
             new ScreenPipeline.Bound("DepthSampler", target.getDepthTextureView(), FilterMode.NEAREST),
-            new ScreenPipeline.Bound("LightSampler", WaterLight.view(), FilterMode.NEAREST),
-            new ScreenPipeline.Bound("LightmapSampler", Minecraft.getInstance().gameRenderer.levelLightmap(),
-                FilterMode.LINEAR));
+            new ScreenPipeline.Bound("LightSampler", WaterLight.view(), FilterMode.NEAREST));
     }
 }

@@ -95,7 +95,8 @@ public final class SurfaceLight {
         /** Mojang's own lighting, with the camera under the open sky. */
         public static final Ambient VANILLA = new Ambient(1, new Vector3f(1), 0.02f, 15 / 16f);
 
-        private static final Vector3f SKY = new Vector3f(0.473333f, 0.655911f, 1.0f);
+        /** Bedrock's `Sky.rgb`, an engine constant used as it stands. */
+        public static final Vector3f SKY = new Vector3f(0.473333f, 0.655911f, 1.0f);
         private static final float SKY_SHARE = 0.25f;
         private static final float BLOCK = 5.625f;
         /** Bedrock's `BlockLightIndirectSpecularIntensity`. */
@@ -110,7 +111,18 @@ public final class SurfaceLight {
         }
 
         /**
-         * The light a metal throws back where no sky does, here: the floor mixed toward the block
+         * The strength of the light a volume of water takes from all around, per unit of solid angle,
+         * in {@link #SKY}'s colour, at the camera's sky light `skyLevel` from 0 to 1. Bedrock's
+         * `PopulateVolume` takes `Sky.rgb Sky.w s / (4 pi)`, `s` the camera's own sky level over 16
+         * taken linearly, with no block light on PC (read from the Bedrock client 1.26.65.1).
+         */
+        public float volume(Vector3f fullSky, float skyLevel) {
+            float strength = SKY_SHARE * skyIntensity * (SUN_LUX * luminance(fullSky) + floorLux);
+            return strength * skyLevel * PER_LUX / (4 * (float) Math.PI);
+        }
+
+        /**
+         * The light a metal throws back where no sky does, here:the floor mixed toward the block
          * light's specular share by that share's luminance in lux, times the metalness.
          */
         public Vector3f local(Vector3f block, float metalness) {

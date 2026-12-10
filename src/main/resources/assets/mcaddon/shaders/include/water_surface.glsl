@@ -11,7 +11,6 @@ uniform sampler2D TopsSampler;
 uniform sampler2D BiomesSampler;
 uniform sampler2D WaterSampler;
 uniform sampler2D LightSampler;
-uniform sampler2D LightmapSampler;
 
 layout(std140) uniform WaterSurface {
     mat4 InverseProjection;
@@ -33,8 +32,8 @@ layout(std140) uniform WaterSurface {
     vec4 FogColor;
     // Java's environmental fog start and end and its render distance fog start and end.
     vec4 FogDistances;
-    // The radiance of the sun or the moon the water scatters, and the camera's place modulo
-    // WaterLight's side.
+    // The radiance of the sun or the moon the water scatters and the strength of the sky's light from
+    // all around, and the camera's place modulo WaterLight's side.
     vec4 Scattered;
     vec4 LightPlace;
 };
@@ -111,9 +110,8 @@ void main() {
     if (!waterSurfaceAt(texCoord, offset, distance, water)) return;
     vec3 place = LightPlace.xyz + offset;
     vec3 seen = decodeSrgb(frame.rgb) * waterTransmitted(water.extinction, distance)
-        + waterInScatter(LightSampler, LightmapSampler, place, offset, normalize(offset), distance, water.albedo,
-            water.volumeExtinction, Water.x, Light.xyz, Scattered.rgb, waterJitter(gl_FragCoord.xy),
-            waterLightLevels(LightSampler, place, vec2(1.0, 0.0)));
+        + waterInScatter(LightSampler, place, offset, normalize(offset), distance, water.albedo,
+            water.volumeExtinction, Water.x, Light.xyz, Scattered.rgb, waterJitter(gl_FragCoord.xy), Scattered.w);
     if (Sun.w > 0.5) {
         vec3 toEye = -normalize(offset);
         seen = seen * waterTransmittance(max(toEye.y, 0.0), false)

@@ -13,7 +13,7 @@ import static org.junit.jupiter.api.Assertions.assertNull;
  */
 class WaterOpticsTest {
     private static final WaterFrame.Light NO_SUN = new WaterFrame.Light(0, new float[] {0, 1, 0},
-        new float[] {0, 0, 0});
+        new float[] {0, 0, 0}, 0);
 
     private static final float CLOSE = 1e-4f;
 
@@ -142,20 +142,20 @@ class WaterOpticsTest {
     }
 
     @Test
-    void theSunIsScatteredByTheWatersPhaseWhereItReachesAndTheAmbientLightEverywhere() {
+    void theSunIsScatteredByTheWatersPhaseWhereItReachesAndTheSkysLightEverywhere() {
         float[] up = {0, 1, 0};
         float[] down = {0, -1, 0};
-        float[] ambient = {0.01f, 0.02f, 0.03f};
-        WaterFrame.Light even = new WaterFrame.Light(0, up, new float[] {1, 1, 1});
-        // An even phase is 1 / (4 pi) = 0.079577 whichever way the eye looks.
-        assertArrayEquals(new float[] {0.089577f, 0.099577f, 0.109577f}, even.source(down, 1, ambient), CLOSE);
-        assertArrayEquals(ambient, even.source(down, 0, ambient), CLOSE);
+        WaterFrame.Light even = new WaterFrame.Light(0, up, new float[] {1, 1, 1}, 0.1f);
+        // An even phase is 1 / (4 pi) = 0.079577 whichever way the eye looks, and the sky's light is
+        // Bedrock's sky ambient colour (0.473333, 0.655911, 1) at the strength given.
+        assertArrayEquals(new float[] {0.126910f, 0.145168f, 0.179577f}, even.source(down, 1), CLOSE);
+        assertArrayEquals(new float[] {0.0473333f, 0.0655911f, 0.1f}, even.source(down, 0), CLOSE);
 
         // Henyey-Greenstein at g 0.5: (1 - 0.25) / (4 pi (1.25 - cos)^1.5), toward the sun 0.477465,
         // away from it 0.017684.
-        WaterFrame.Light forward = new WaterFrame.Light(0.5f, up, new float[] {1, 1, 1});
-        assertEquals(0.477465f, forward.source(up, 1, new float[3])[0], CLOSE);
-        assertEquals(0.017684f, forward.source(down, 1, new float[3])[0], CLOSE);
+        WaterFrame.Light forward = new WaterFrame.Light(0.5f, up, new float[] {1, 1, 1}, 0);
+        assertEquals(0.477465f, forward.source(up, 1)[0], CLOSE);
+        assertEquals(0.017684f, forward.source(down, 1)[0], CLOSE);
     }
 
     @Test

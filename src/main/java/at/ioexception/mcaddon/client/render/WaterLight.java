@@ -14,7 +14,6 @@ import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.SectionPos;
 import net.minecraft.resources.Identifier;
-import net.minecraft.tags.FluidTags;
 import net.minecraft.world.level.LightLayer;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.level.chunk.DataLayer;
@@ -25,17 +24,17 @@ import net.minecraft.world.level.chunk.status.ChunkStatus;
 import java.util.Arrays;
 
 /**
- * Java's light in every block around the camera, which the water's volume is lit by
- * (`water_light.glsl`), as Bedrock's `PopulateVolume` lights each cell of its volume by the light
- * there.
+ * Java's light in every block around the camera, which says where the sun reaches the water's volume
+ * (`water_light.glsl`): nowhere a block of no sky light, as Bedrock's `PopulateVolume` keeps the sun
+ * out of a cell of none, and where the walk toward the sun meets no block that stops its light.
  *
  * {@link #IMAGE} holds {@link #SIDE} blocks a side in all three axes, five sections, at each block's
  * world position modulo that side, so the image never moves with the camera. Each layer of one
  * height is a tile of the image, {@link #TILES} tiles across. A texel's red is the sky light of the
- * block (`UnderwaterLight.sky`, raised to the light above its run of water) and its green the block
- * light, each times 17; its blue is 255 where the block stops the sun's light, and its alpha 255 where
- * the block is known. A section is read again when it comes into reach and when the client marks it
- * for meshing again, which it does when a block or the light in it changes.
+ * block and its green the block light, each times 17; its blue is 255 where the block stops the sun's
+ * light, and its alpha 255 where the block is known. A section is read again when it comes into
+ * reach and when the client marks it for meshing again, which it does when a block or the light in it
+ * changes.
  */
 public final class WaterLight {
     public static final Identifier IMAGE = McAddon.id("dynamic/water_light");
@@ -127,8 +126,6 @@ public final class WaterLight {
             for (int z = 0; z < 16; z++) {
                 int worldX = sectionX * 16 + x;
                 int worldZ = sectionZ * 16 + z;
-                int top = sectionY * 16 + 15;
-                int above = section == null ? 0 : UnderwaterLight.sky(level, pos.set(worldX, top + 1, worldZ));
                 for (int y = 15; y >= 0; y--) {
                     int worldY = sectionY * 16 + y;
                     int texel = 0;
@@ -139,12 +136,9 @@ public final class WaterLight {
                         int sky = skyLayer == null ? level.getBrightness(LightLayer.SKY, pos) : skyLayer.get(x, y, z);
                         int block = blockLayer == null ? level.getBrightness(LightLayer.BLOCK, pos)
                             : blockLayer.get(x, y, z);
-                        boolean water = state.getFluidState().is(FluidTags.WATER);
-                        int lifted = water ? Math.max(sky, above) : sky;
-                        if (!water) above = sky;
                         boolean blocks = state.getLightDampening() >= 15;
                         texel = 0xFF000000 | (blocks ? 0xFF0000 : 0)
-                            | block * 17 << 8 | lifted * 17;
+                            | block * 17 << 8 | sky * 17;
                     }
                     int layer = Math.floorMod(worldY, SIDE);
                     image.setPixelABGR(layer % TILES * SIDE + Math.floorMod(worldX, SIDE),

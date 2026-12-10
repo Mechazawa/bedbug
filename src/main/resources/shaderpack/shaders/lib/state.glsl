@@ -78,6 +78,11 @@ float waterPhaseG() {
     return state(41);
 }
 
+// The strength of the sky's light the water scatters, in the colour WATER_SKY_COLOUR.
+float waterAmbientStrength() {
+    return state(62);
+}
+
 // The width of WaterBiomes' map, in cells four blocks a side.
 float waterCellsAcross() {
     return state(42);

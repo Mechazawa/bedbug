@@ -65,8 +65,7 @@ public final class WaterSurfacePass {
     /** Builds the pass's pipelines; up to 26.2 also the one clearing the translucent layer's water. */
     public static void register() {
         pipeline = ScreenPipeline.register(LABEL, "water_surface", false, "WaterSurface", "InSampler",
-            "DepthSampler", "SurfaceDepthSampler", "TopsSampler", "BiomesSampler", "WaterSampler", "LightSampler",
-            "LightmapSampler");
+            "DepthSampler", "SurfaceDepthSampler", "TopsSampler", "BiomesSampler", "WaterSampler", "LightSampler");
         //? if <26.3 {
         clearing = ScreenPipeline.register(LABEL, "water_surface_clear", false, "WaterSurface", "DepthSampler",
             "SurfaceDepthSampler", "TopsSampler", "BiomesSampler", "WaterSampler");
@@ -137,7 +136,7 @@ public final class WaterSurfacePass {
             buffer.putFloat(fog.environmentalStart).putFloat(fog.environmentalEnd).putFloat(fog.renderDistanceStart)
                 .putFloat(fog.renderDistanceEnd);
             float[] radiance = water.light().radiance();
-            buffer.putFloat(radiance[0]).putFloat(radiance[1]).putFloat(radiance[2]).putFloat(0);
+            buffer.putFloat(radiance[0]).putFloat(radiance[1]).putFloat(radiance[2]).putFloat(water.light().ambient());
             buffer.putFloat(WaterLight.place(camera.pos.x)).putFloat(WaterLight.place(camera.pos.y))
                 .putFloat(WaterLight.place(camera.pos.z)).putFloat(0);
             encoder.writeToBuffer(uniforms.slice(), buffer.flip());
@@ -152,8 +151,7 @@ public final class WaterSurfacePass {
             new ScreenPipeline.Bound("WaterSampler", made(WaterBiomes.TABLE), FilterMode.NEAREST)};
         pipeline.draw(encoder, main.getColorTextureView(), uniforms, Stream.concat(Stream.of(read), Stream.of(
             new ScreenPipeline.Bound("InSampler", copied, FilterMode.NEAREST),
-            new ScreenPipeline.Bound("LightSampler", WaterLight.view(), FilterMode.NEAREST),
-            new ScreenPipeline.Bound("LightmapSampler", client.gameRenderer.levelLightmap(), FilterMode.LINEAR)))
+            new ScreenPipeline.Bound("LightSampler", WaterLight.view(), FilterMode.NEAREST)))
             .toArray(ScreenPipeline.Bound[]::new));
         if (translucent != null) clearing.draw(encoder, translucent, uniforms, read);
     }

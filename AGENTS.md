@@ -6098,23 +6098,25 @@ Decided where Mojang publishes nothing:
   times `1 - exp(-volumeExtinction ds)`, dimmed by the water before it. The ray is walked in 32 steps
   spaced as Bedrock spaces its depth slices (`exp(4t)`) over the distance in water, each sample placed
   by a four by four ordered offset. The sun is the sun, or the moon while the sun is down
-  (`SurfaceLight.lightDirection`), at pi times Java's sky light colour and factor, as the volumetric
-  air takes it, with the Henyey-Greenstein phase of the fog's water `henyey_greenstein_g`, clamped to
-  0.99 either way as the client clamps it (even where no fog states one; Mojang's own fogs state none). The ambient light is Java's light map at the sky
-  and block light of the place, in linear light, over 4 pi: Bedrock's volume takes
-  `BlockAmbient * block + SkyAmbient * sky` times `1/(4 pi)` where a surface takes the same light
-  whole, and Java's light map is what Java lights a surface at that place with. So water in full
-  daylight scatters a quarter of the sun plus a twelfth of the daylight, where the camera's light whole
-  once lit it, which drew open water a bright even blue.
+  (`SurfaceLight.lightDirection`), at `SurfaceLight.DIRECT` of pi times Java's sky light colour and
+  factor, the radiance a sun of Bedrock's lux stands for here (`WaterMedia.light`), with the
+  Henyey-Greenstein phase of the fog's water `henyey_greenstein_g`, clamped to 0.99 either way as the
+  client clamps it (even where no fog states one; Mojang's own fogs state none). The ambient light is
+  Bedrock's, read from the Bedrock client 1.26.65.1 (FINDINGS-RE section 18.1): `Sky.rgb Sky.w s /
+  (4 pi)` lux, the engine's blue sky ambient colour (0.473, 0.656, 1) at the strength the deferred
+  pass takes, `s` the camera's own sky light over 16, linearly, and no block light, which Bedrock on PC
+  gives its volume none of (`SurfaceLight.Ambient.volume`, a strength in `WaterFrame.Light.ambient`,
+  slot 62 of the pack's state). In the open at noon that is (0.022, 0.031, 0.047) here, against the
+  0.2 of the sun's phase, so lit water scatters mostly the sun's light. It once took Java's light map
+  at each place, a grey light three times as strong, which turned open water a deep saturated blue
+  against Bedrock's paired pictures.
   `client/render/WaterLight` holds Java's light in every block of five sections a side around the
   camera, an image `mcaddon:dynamic/water_light` addressed by world position modulo 80 with each
-  layer of one height a tile: the sky light raised as `UnderwaterLight.sky` raises it, the block
-  light, and whether the block stops light (`getLightDampening` 15). A section is read again when it
+  layer of one height a tile: the sky light, the block light, and whether the block stops light
+  (`getLightDampening` 15). It says where the sun reaches. A section is read again when it
   comes into reach and when the client marks it for meshing again (`ClientLevelWaterMixin`, on
   `setSectionDirtyWithNeighbors` and `setSectionRangeDirty`), which it does when a block or the light
-  in it changes. A place takes the light of the eight blocks around it, those that let light through
-  and are known, so a wall does not darken the water beside it; a place none of them holds takes the
-  camera's.
+  in it changes.
   Decided here, since Java has no shadow map: **the sun reaches a place found by walking the blocks
   toward the sun** (`waterSunTrace`), up to 32 blocks: a block that stops light shades it, a block
   whose sky light is 15, which Java gives only a block open to the sky straight above, lights it, and
@@ -6156,22 +6158,13 @@ Decided where Mojang publishes nothing:
   sends its biomes again (`ChunkBiomesWaterMixin`, for `/fillbiome`). The table is written again for
   every frame the pass draws and every tick the pack draws, since a pushed fog changes every biome's
   water. Under water the view runs through many places, so it keeps the camera's water, and the
-  waves stay the camera's. The light it scatters is that of each place (below).
-- **What lies under water is lit by the sky above its run of water** (`UnderwaterLight`), while the
-  option is on. Java takes a level of sky light off for every block of water light passes down
-  through, so a floor fifteen blocks down has none left before the passes dim it again by the
-  water's extinction, and deep water came out darker than Bedrock's, which lights the floor with the
-  sun and lets the water alone dim it. Every block and fluid face Java and Sodium mesh takes its
-  light through `LightCoordsUtil.getLightCoords` (`LevelRenderer` on 26.1.2); `UnderwaterLightMixin`
-  raises the sky light of a position in water there to that of the first block above its run of
-  water, and `UnderwaterEntityLightMixin` does the same for an entity in water. The run is walked in
-  the client level, because Sodium's copy of a section reaches only two blocks past it. Block light
-  stays as Java spreads it, and water under a roof or in a sealed cave takes the roof's light.
-  Switching the option meshes every section again. The Bedbug Vibrant pack reads the same vertex
-  light, so it is lit the same way. Decided here: the lift applies whether or not a pack states any
-  water and under any shader pack, as it is the option's choice of Bedrock's light under water.
-  `WaterMediumClientGameTest.deepFloor` reads a sand floor fifteen blocks down against the dry floor
-  in daylight seen through the water.
+  waves stay the camera's. The sun reaches each place as the shadow map or `waterSunTrace` finds.
+- **What lies under water keeps Java's sky light.** Bedrock takes a level of sky light off per block
+  of water as Java does, since 1.21.130 ("Light absorption in water has been changed from 2 to 1
+  units, to match Java Edition", the Minecraft Wiki's water history), so a floor deep under water
+  takes the fifth to third power of its low sky level as ambient light and the sun only where its
+  sky light is above nothing. `WaterMediumClientGameTest.deepFloor` reads the water over a floor
+  fifteen blocks down.
 - **Not taken from the client yet:** the lighting uniforms (the block and sky ambient intensities
   and the units of a lighting file's lux) and the point lights' radius, intensity and attenuation
   window are set on the client's CPU and were not traced, so the lighting and point light numbers
@@ -6188,7 +6181,7 @@ Decided where Mojang publishes nothing:
 
 `client/render/WaterSurfacePass` draws the water under a surface seen from the air, with the option
 and Fabulous graphics on, while the camera's `FogType` is `NONE` (`WaterMedia.fromAbove`: each surface
-takes the water of its own place, `WaterBiomes`, lit by the light of each place, as under water). It runs where the opaque layer is in
+takes the water of its own place, `WaterBiomes`, lit as under water). It runs where the opaque layer is in
 the main target and the nearest translucent depth is known apart from it, before Java lays the
 translucent layer over the main target: up to 26.2 a frame pass of its own after `addMainPass`
 reading the translucent target's depth (`LevelRendererWaterMixin`), on 26.3 inside `executeOit`
@@ -6786,16 +6779,16 @@ water (`waterAt`, through `WaterBiomes`'s map and table, the pack's custom textu
   unbent view are Bedrock's (`FINDINGS.md` and `engine-lighting/ssr-water.md` in
   `scratchpad/vv-research/` of the main checkout). Mojang's blend state is in neither the shaders nor
   the `DeferredWater` material, which leaves it to the engine; decided here, the reflected light is added to what comes through (premultiplied):
-  the sun or the moon by GGX with Schlick's term from 0.02, at the roughness of Mojang's `water_still`
-  set (0.19, as no set is Java's), shadowed under Sun Shadows, and the ambient share
+  the sun or the moon by GGX with Schlick's term from 0.02, at the mean roughness of Mojang's
+  `water_still_grey` set, which Bedrock draws water with (0.085, as no set is Java's), shadowed under
+  Sun Shadows, and the ambient share
   `0.02 + 0.98 (1 - N.V)^5` of Java's sky colour times the surface's sky light. Bedrock does not bend
   what is behind the surface, and neither does this. Under water, what lies past the surface takes
   the water's scattered light in the share that does not come through.
 - **The water's volume** is `WaterFrame`'s arithmetic, between the surface and what is behind it
   (`depthtex0` and `depthtex1`), or from the eye to the first surface under water, capped at the
   render distance, walked through `water_light.glsl` (copied into the pack's `lib/`) as the Java pass
-  walks it, with `WaterLight`'s image as the custom texture `waterLight` and Java's light map as
-  `javaLightmap`. With Sun Shadows on the sun reaches a place where the shadow map sees it
+  walks it, with `WaterLight`'s image as the custom texture `waterLight`. With Sun Shadows on the sun reaches a place where the shadow map sees it
   (`airVisibility`), which casts light shafts in the water; with it off, where `waterSunTrace` finds
   it. Past Snell's window the water's light at the camera fills in (`waterGlow`). Java's water fog is
   not drawn under water while this is.
@@ -6807,10 +6800,12 @@ water (`waterAt`, through `WaterBiomes`'s map and table, the pack's custom textu
   everywhere but past one. Bedrock reads caustics for the whole world, so they are those of the water
   every unnamed biome takes, else of `minecraft:default_water` (`WaterMedia.Waters.caustics`). A pack's
   `texture` is a strip of square frames, `VibrantPack.CAUSTICS`, shown `frame_length` seconds each.
-  With none, Bedrock draws a texture of its own, 64 looping frames of 32 by 32 holding about five by
-  five cells, which may not be shipped here, so `ownCaustics` in `water.glsl` draws a stand-in
-  matched to it: a faint floor of 0.02 and soft lines along the true edges of five by five drifting
-  cells, peaking at 0.47, so a mean of about 0.07 as in Bedrock's texture, going round once in 64
+  With none, Bedrock draws a texture of its own, 64 looping frames of 32 by 32, which may not be
+  shipped here, so `ownCaustics` in `water.glsl` draws a stand-in matched to its spread (read from
+  the 1.26.23.1 renderer's `caustics.png`, FINDINGS-RE section 19.4: mean 0.0706, median 0.031, 8.8 %
+  of texels over 0.2, 2.4 % over 0.4, 99th percentile 0.522): lines along the true edges of five by
+  five drifting cells, `0.029 + 0.5 exp(-d / 0.022)` at a distance `d` from an edge in cells, which
+  gives a mean of 0.070, a median of 0.030, 8.9 % over 0.2 and 2.5 % over 0.4, going round once in 64
   frames. A point of the floor under water is therefore mostly dimmed and lit up only where a line
   crosses it. `VibrantWaterClientGameTest` reads the floor at 196 points a third of a block apart,
   about one in seven of them on a line, on 26.2 and 26.3 alike. At 49 points 0.77 apart it met one or
