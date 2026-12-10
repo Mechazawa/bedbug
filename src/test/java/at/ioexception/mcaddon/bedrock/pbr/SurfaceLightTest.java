@@ -17,6 +17,7 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  * lux: (0.2974627, 0.4122035, 0.6284442).
  */
 class SurfaceLightTest {
+    private static final Vector3f PLAINS = SurfaceLight.Ambient.skyColour(0.8f);
     private static final float DELTA = 1e-5f;
     private static final Vector3f OUT = new Vector3f(0, 0, 1);
     private static final SurfaceLight.Light OPEN = SurfaceLight.Light.open(new Vector3f(1), new Vector3f());
@@ -96,21 +97,17 @@ class SurfaceLightTest {
      */
     @Test
     void theSkysAmbientShareFallsFromTheThirdToTheFifthPowerOfTheLevelAsTheCameraGoesUnderground() {
-        assertColour(0.0815058f, 0.1102184f, 0.1643305f, edgeOn(new SurfaceLight.Ambient(1, new Vector3f(1),
-            0.02f, 15 / 16f)));
-        assertColour(0.0558050f, 0.0746040f, 0.1100329f, edgeOn(new SurfaceLight.Ambient(1, new Vector3f(1),
-            0.02f, 0)));
+        assertColour(0.0815058f, 0.1102184f, 0.1643305f, edgeOn(new SurfaceLight.Ambient(PLAINS, 25.005f,
+            new Vector3f(1), 0.02f, 15 / 16f)));
+        assertColour(0.0558050f, 0.0746040f, 0.1100329f, edgeOn(new SurfaceLight.Ambient(PLAINS, 25.005f,
+            new Vector3f(1), 0.02f, 0)));
     }
 
-    /**
-     * A lighting file's sky intensity scales the sky's share, and its ambient lux joins the sun's in it:
-     * at 0.6, with a light map of half at full sky and an ambient of 0.037 lux, the share is
-     * 0.25 x 0.6 x (50 + 0.037) = 7.505550 lux.
-     */
+    /** The sky's share at full sky light is its colour times its strength: 7.505550 lux. */
     @Test
-    void theSkyIntensityAndTheAmbientLuxSetTheSkysShare() {
-        Vector3f found = new SurfaceLight.Ambient(0.6f, new Vector3f(1), 0.037f, 1)
-            .diffuse(new Vector3f(0.5f), 1, new Vector3f());
+    void theSkysShareIsItsColourTimesItsStrength() {
+        Vector3f found = new SurfaceLight.Ambient(PLAINS, 7.50555f, new Vector3f(1), 0.037f, 1)
+            .diffuse(1, new Vector3f());
         assertColour(0.0892872f, 0.1237278f, 0.1886350f, found);
     }
 
@@ -120,8 +117,8 @@ class SurfaceLightTest {
      */
     @Test
     void theFloorIsTheAmbientColourAsWrittenTimesItsLux() {
-        Vector3f found = new SurfaceLight.Ambient(1, new Vector3f(128, 64, 32).div(255), 0.037f, 1)
-            .diffuse(new Vector3f(1), 0, new Vector3f());
+        Vector3f found = new SurfaceLight.Ambient(PLAINS, 25.005f, new Vector3f(128, 64, 32).div(255), 0.037f, 1)
+            .diffuse(0, new Vector3f());
         assertColour(0.000466779f, 0.000233390f, 0.000116695f, found);
     }
 
@@ -161,6 +158,17 @@ class SurfaceLightTest {
         assertDirection(-0.70710677f, 0.70710677f, 0, SurfaceLight.lightDirection(45));
         assertDirection(0, 1, 0, SurfaceLight.lightDirection(180));
         assertDirection(-0.70710677f, 0.70710677f, 0, SurfaceLight.lightDirection(225));
+    }
+
+    /**
+     * The sky ambient's colour is the classic sky colour of the camera biome's temperature, as the
+     * Bedrock client 1.26.65.1 uploads it: plains at 0.8 give (0.473333, 0.655918, 1), and 0.17 gives
+     * (0.494339, 0.63777, 1).
+     */
+    @Test
+    void theSkyAmbientIsTheSkyColourOfTheTemperature() {
+        assertColour(0.473333f, 0.655918f, 1, PLAINS);
+        assertColour(0.494339f, 0.637781f, 1, SurfaceLight.Ambient.skyColour(0.17f));
     }
 
     private static Vector3f edgeOn(SurfaceLight.Ambient ambient) {

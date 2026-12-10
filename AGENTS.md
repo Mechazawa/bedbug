@@ -6498,14 +6498,22 @@ Decided where Mojang publishes nothing, and where Java has no counterpart:
   the sun does. This keeps the ambient light in the same proportion to the sun as in Bedrock.
 - **The diffuse ambient is `ActorForwardPBR`'s, read from the Bedrock client 1.26.65.1**
   (`surface_ambient`, `SurfaceLight.Ambient.diffuse`), in lux:
-  `albedo (1 - m) max(B 5.625 + Sky.rgb Sky.w mix(s^5, s^3, c), floor)`. `Sky.rgb` is the engine
-  constant (0.473333, 0.655911, 1.0), used as it stands. `Sky.w` is 0.25 times the whole-world
-  lighting's `sky.intensity` times the directional light's lux plus the ambient lux. `s` is the
+  `albedo (1 - m) max(B 5.625 + Sky.rgb Sky.w mix(s^5, s^3, c), floor)`. `Sky.rgb` is the classic sky colour of the biome temperature `T` at the camera
+  (`SurfaceLight.Ambient.skyColour`): `k = clamp(T / 3, -1, 1)` and the colour of hue `0.62222 - 0.05 k`,
+  saturation `0.5 + 0.1 k` and full value, (0.473333, 0.655918, 1) in the plains. Whether Bedrock lowers
+  `T` with height or blends it across biomes is not known, so the camera biome's own temperature is
+  taken. `Sky.w` is 0.25 times the whole-world lighting's `sky.intensity` times the sun's, the moon's
+  and the ambient lux the file states at the time (`LightingDefinition.skyStrength`), whatever the
+  directional light is and in rain alike: at 13000 the sun's 9.262 lux still counts while the moon is
+  the light. Both were read from the Bedrock client 1.26.65.1. `s` is the
   texel's sky light from 0 to 1. `c` is the camera's sky light over 16 as Bedrock eases it,
   `client/render/CameraSkyLight`, moved toward the level at the camera by `1 - exp(-t)` over `t`
   seconds once per client tick, 15/16 under the open sky; it starts at the camera's level in each new
-  level, where Bedrock's start is not known. `B` is the light map at the texel's block light and no sky
-  light, less what it holds where no light reaches, and 5.625 is Bedrock's 0.05 times 112.5. The
+  level, where Bedrock's start is not known. `B` is, in the Bedbug Vibrant pack, Bedrock's curve of the block level `u`
+  the face's corners blend (`surface_block_light`, read live from the Bedrock client 1.26.65.1):
+  `b = u^2` and `(b, b (0.64 + 0.36 b), b (0.6 b^2 + 0.4))`, white at full light and orange at low
+  levels; the entity pipeline without Iris still takes Java's light map less what it holds where no
+  light reaches. 5.625 is Bedrock's 0.05 times 112.5. The
   floor is the whole-world lighting's `ambient` colour, its bytes over 255 and not decoded, times its
   illuminance (Mojang's white at 0.02 lux). `LightingDefinition` reads `ambient` (keyframed like the
   sun) and `sky.intensity` from `minecraft:default_lighting`, a file stating neither keeping

@@ -1,9 +1,11 @@
 package at.ioexception.mcaddon.clientgametest;
 
+import at.ioexception.mcaddon.bedrock.LightingDefinition;
 import at.ioexception.mcaddon.bedrock.Srgb;
 import at.ioexception.mcaddon.bedrock.pbr.SurfaceLight;
 import at.ioexception.mcaddon.client.render.CameraSkyLight;
 import at.ioexception.mcaddon.client.render.PackTextures;
+import at.ioexception.mcaddon.client.render.VibrantSettings;
 import at.ioexception.mcaddon.clientgametest.mixin.EndFlashAccessor;
 import at.ioexception.mcaddon.clientgametest.mixin.LightmapExtractorAccessor;
 import at.ioexception.mcaddon.convert.ConvertedPack;
@@ -82,7 +84,8 @@ public final class LightingClientGameTest implements FabricClientGameTest {
     private static void ambient(ClientGameTestContext context, TestSingleplayerContext world) {
         Stage.build(context, world, "creative");
         SurfaceLight.Ambient open = context.computeOnClient(client -> CameraSkyLight.ambient());
-        Assert.near(open.skyIntensity(), 0.8f, 1e-6f, "the test pack's sky intensity");
+        LightingDefinition lighting = context.computeOnClient(client -> VibrantSettings.active().sky().wholeWorld());
+        Assert.near(lighting.skyIntensity(), 0.8f, 1e-6f, "the test pack's sky intensity");
         Assert.near(open.floorLux(), 0.03f, 1e-6f, "the test pack's ambient illuminance");
         Assert.that(open.floorColour().equals(new Vector3f(1), 1e-6f), () -> "the test pack's white ambient colour"
             + " reads as " + open.floorColour() + ".");

@@ -89,8 +89,8 @@ void main() {
     // The ambient light is Bedrock's (surface_ambient) and keeps Java's shade of the face. The sky
     // level is as the face's corners blend it, as Bedrock's G-buffer keeps the interpolated level.
     float skyLevel = clamp((surface.w * 16.0 - 0.5) / 15.0, 0.0, 1.0);
-    SurfaceAmbient ambient = SurfaceAmbient(skyIntensity(), ambientFloor(), cameraSky());
-    vec3 ambientLight = surface_ambient(ambient, fullSky, skyLevel, block);
+    SurfaceAmbient ambient = SurfaceAmbient(skyAmbient(), ambientFloor(), cameraSky());
+    vec3 ambientLight = surface_ambient(ambient, skyLevel, block);
     float shade = pow(javaShade(mat3(gbufferModelViewInverse) * face), 2.2);
     vec3 lit = direct + linearAlbedo * (1.0 - mer.r) * ambientLight * shade
         + surface_emission(linearAlbedo, mer.g, emissiveDesaturation());

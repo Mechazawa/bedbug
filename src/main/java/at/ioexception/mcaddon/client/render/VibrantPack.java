@@ -48,7 +48,7 @@ public final class VibrantPack {
     /** The caustics texture the active water names, a vertical strip of square frames. */
     public static final Identifier CAUSTICS = McAddon.id("dynamic/vibrant_caustics");
     /** The texels of {@link #STATE}; `state.glsl` names each one. */
-    public static final int SLOTS = 111;
+    public static final int SLOTS = 114;
 
     /** Where the sky's rows start, and how many floats they take. */
     private static final int SKY_SLOT = 64;
@@ -155,13 +155,13 @@ public final class VibrantPack {
      * water around the camera as `WaterPass` draws it, with its waves, the caustics, the water's asymmetry
      * and the width of `WaterBiomes`' map, by which the pack takes the water of the place a surface lies,
      * the active packs' shadow style, whether the frame goes to the colour grade encoded, and Bedrock's
-     * ambient terms: the whole-world lighting's sky intensity, the camera's eased sky light and the
+     * ambient terms: the sky ambient's strength, the camera's eased sky light and the
      * ambient floor's colour and lux, the directional light's hue and its luminance, the
      * numbers of the quality settings: the shadow filter's taps across, the air's depth slices, the
      * block light quality, and the reflections' march steps, halvings and sky probe samples, the
      * sky {@link SkyScattering} paints, as the rows of `sky_scattering.glsl`'s `Atmosphere`, and
      * whether the colour grade reads the frame as a scene, with the `generic` curve and the reference
-     * exposure it reads it through.
+     * exposure it reads it through, and the sky ambient's colour.
      * `WaterLight` holds the light the water is lit by.
      */
     private static FloatBuffer state(Minecraft client) {
@@ -184,7 +184,7 @@ public final class VibrantPack {
         slots.put(46, VibrantVisuals.COLOUR_GRADING.on() || drawsBedrockLight() ? 1 : 0);
         //?}
         SurfaceLight.Ambient ambient = CameraSkyLight.ambient();
-        slots.put(47, new float[] {ambient.skyIntensity(), ambient.cameraSky(), ambient.floorColour().x,
+        slots.put(47, new float[] {ambient.skyStrength(), ambient.cameraSky(), ambient.floorColour().x,
             ambient.floorColour().y, ambient.floorColour().z, ambient.floorLux()});
         if (client.level == null) return slots;
 
@@ -208,7 +208,7 @@ public final class VibrantPack {
             float sunAngle = (float) Math.toRadians(camera.attributeProbe().getValue(EnvironmentAttributes.SUN_ANGLE, 1));
             LightingDefinition lighting = settings.sky().wholeWorld();
             slots.put(53, lighting.hue(tick, sunAngle));
-            slots.put(62, lighting.brightness(Platform.skyLight(camera, 1), tick, sunAngle));
+            slots.put(62, lighting.brightness(Platform.skyLight(camera, 1), tick, sunAngle, client.level.getRainLevel(1)));
         }
         SkyScattering.Around sky = SkyScattering.around(client.level, camera, 1);
         if (sky != null) {
@@ -222,6 +222,7 @@ public final class VibrantPack {
         slots.put(104, new float[] {ColourGrading.current().toneMaps() ? 1 : 0, EngineValues.GENERIC_CONTRAST,
             EngineValues.GENERIC_SCALE, EngineValues.GENERIC_OFFSET, EngineValues.GENERIC_CROSSTALK,
             EngineValues.GENERIC_CROSS_SATURATION, AutoExposure.REFERENCE});
+        slots.put(111, new float[] {ambient.skyColour().x, ambient.skyColour().y, ambient.skyColour().z});
 
         float reach = PlayerFog.renderDistanceBlocks();
         WaterMedia.Seen water = WaterMedia.around(client.level, camera, 1, reach);

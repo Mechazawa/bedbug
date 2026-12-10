@@ -83,6 +83,8 @@ public record LightingDefinition(String identifier, Keyframes orbitalOffset, Key
     /** The moon's illuminance in Mojang's `minecraft:default_lighting` through the night. */
     private static final float VANILLA_MOON_LUX = 0.4f;
     private static final float TWILIGHT = 0.1f;
+    /** `sky_light_indirect_contribution_multiplier`, the share of the light the sky ambient takes. */
+    private static final float SKY_SHARE = 0.25f;
 
     /** Every field a lighting file may carry, whether this converts it or names it. */
     private static final Set<String> KNOWN = Set.of("format_version", "description",
@@ -243,10 +245,10 @@ public record LightingDefinition(String identifier, Keyframes orbitalOffset, Key
      * no moon of its own, its night sky light being a violet with as much red as green where Bedrock's
      * moon is a paler blue.
      */
-    public Vector3f directional(Vector3f skyLight, int tick, float sunAngle) {
+    public Vector3f directional(Vector3f skyLight, int tick, float sunAngle, float rainLevel) {
         float[] hue = hue(tick, sunAngle);
         float hueLuminance = luminance(hue[0], hue[1], hue[2]);
-        float brightness = brightness(skyLight, tick, sunAngle);
+        float brightness = brightness(skyLight, tick, sunAngle, rainLevel);
         if (hueLuminance <= 0) return new Vector3f(skyLight).mul(brightness / Math.max(luminance(skyLight), 1e-6f));
         return new Vector3f(hue[0], hue[1], hue[2]).mul(brightness / hueLuminance);
     }
@@ -256,15 +258,37 @@ public record LightingDefinition(String identifier, Keyframes orbitalOffset, Key
      * of Bedrock's noon sun. While the sun is up it is the sun's lux over 100, or Java's own sky light
      * where the file states no sun illuminance. Once the sun is {@link #TWILIGHT} below the horizon (the
      * sine of its depth) it is the moon's lux over 100, Mojang's 0.4 where the file states none; between
-     * the two it goes in a straight line, so the light has no step at sunset.
+     * the two it goes in a straight line, so the light has no step at sunset. Rain takes a stated light
+     * to nothing by the rain level, as Bedrock's directional light falls to 0 lux in rain (read from the
+     * Bedrock client 1.26.65.1); thunder was not read and counts as the rain it falls in. Java's own
+     * light, where the file states no sun, already dims in rain.
      */
-    public float brightness(Vector3f skyLight, int tick, float sunAngle) {
-        float day = sunIlluminance == null ? luminance(skyLight) : sunIlluminance.at(tick).getFirst() / SurfaceLight.SUN_LUX;
+    public float brightness(Vector3f skyLight, int tick, float sunAngle, float rainLevel) {
+        float clear = 1 - Math.clamp(rainLevel, 0f, 1f);
+        float day = sunIlluminance == null ? luminance(skyLight)
+            : sunIlluminance.at(tick).getFirst() / SurfaceLight.SUN_LUX * clear;
         float depth = (float) -Math.cos(sunAngle);
         if (depth <= 0) return day;
-        float moonLux = moonIlluminance == null ? VANILLA_MOON_LUX : moonIlluminance.at(tick).getFirst();
         float night = Math.min(depth / TWILIGHT, 1);
-        return day + (moonLux / SurfaceLight.SUN_LUX - day) * night;
+        return day + (moonLux(tick, sunAngle) / SurfaceLight.SUN_LUX * clear - day) * night;
+    }
+
+    /**
+     * Bedrock's sky ambient strength, `SkyAmbient.w`, in lux: 0.25 times the sky intensity times the
+     * sun's, the moon's and the ambient illuminance the file states at the time, whatever the
+     * directional light is and in rain alike (read from the Bedrock client 1.26.65.1). A file stating no
+     * sun takes Java's whole sky light as the 100 lux sun.
+     */
+    public float skyStrength(Vector3f skyLight, int tick, float sunAngle) {
+        float sunLux = sunIlluminance == null ? luminance(skyLight) * SurfaceLight.SUN_LUX
+            : sunIlluminance.at(tick).getFirst();
+        return SKY_SHARE * skyIntensity() * (sunLux + moonLux(tick, sunAngle) + ambient(tick).illuminance());
+    }
+
+    /** The moon's lux the file states, or Mojang's 0.4 while the sun is below the horizon. */
+    private float moonLux(int tick, float sunAngle) {
+        if (moonIlluminance != null) return moonIlluminance.at(tick).getFirst();
+        return Math.cos(sunAngle) < 0 ? VANILLA_MOON_LUX : 0;
     }
 
     private static float luminance(Vector3f colour) {

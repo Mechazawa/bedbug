@@ -15,22 +15,20 @@ const float SURFACE_PI = 3.14159265;
 const float SURFACE_PER_LUX = SURFACE_DIRECT * SURFACE_PI / SURFACE_SUN_LUX;
 const vec3 SURFACE_LUMA = vec3(0.2126, 0.7152, 0.0722);
 
-// The whole-world lighting's sky intensity and ambient floor (colour as bytes over 255, then lux), and
-// the camera's sky light from 0 to 1 as Bedrock eases it.
+// The sky ambient's colour and strength in lux and the ambient floor (colour as bytes over 255, then
+// lux), as SurfaceLight.Ambient holds them, and the camera's sky light from 0 to 1 as Bedrock eases it.
 struct SurfaceAmbient {
-    float skyIntensity;
+    vec4 sky;
     vec4 floorLight;
     float cameraSky;
 };
 
 // Bedrock's diffuse ambient light, SurfaceLight.Ambient.diffuse: in lux
-// max(block 5.625 + Sky.rgb 0.25 intensity (sun lux + floor lux) mix(s^5, s^3, camera), floor), the sun's
-// lux being SURFACE_SUN_LUX times the luminance of Java's light map at full sky light.
-vec3 surface_ambient(SurfaceAmbient ambient, vec3 fullSky, float skyLevel, vec3 block) {
-    const vec3 SKY = vec3(0.473333, 0.655911, 1.0);
-    float strength = 0.25 * ambient.skyIntensity * (SURFACE_SUN_LUX * dot(fullSky, SURFACE_LUMA) + ambient.floorLight.a);
+// max(block 5.625 + Sky.rgb Sky.w mix(s^5, s^3, camera), floor).
+vec3 surface_ambient(SurfaceAmbient ambient, float skyLevel, vec3 block) {
     float reach = mix(pow(skyLevel, 5.0), pow(skyLevel, 3.0), ambient.cameraSky);
-    return max(block * 5.625 + SKY * strength * reach, ambient.floorLight.rgb * ambient.floorLight.a) * SURFACE_PER_LUX;
+    return max(block * 5.625 + ambient.sky.rgb * ambient.sky.a * reach, ambient.floorLight.rgb * ambient.floorLight.a)
+        * SURFACE_PER_LUX;
 }
 
 // Bedrock's block light where a vertex carries no light colour, from the block level `b` from 0 to 1:
@@ -97,7 +95,7 @@ vec3 surface_light(vec3 albedo, vec3 normal, vec3 view, vec3 light, vec3 mer, ve
     float skyLevel, vec3 block, SurfaceAmbient ambient, vec3 skyReflected, vec2 split, float sunlit,
     float desaturation) {
     vec3 direct = surface_direct(albedo, normal, view, light, mer, sky * SURFACE_DIRECT * sunlit);
-    vec3 ambientLight = surface_ambient(ambient, fullSky, skyLevel, block);
+    vec3 ambientLight = surface_ambient(ambient, skyLevel, block);
     vec3 reflectance = mix(vec3(SURFACE_DIELECTRIC), albedo, mer.r);
     vec3 specular = surface_environment(skyReflected, ambient, block, mer.r) * (reflectance * split.x + split.y);
     return direct + albedo * (1.0 - mer.r) * ambientLight + specular + surface_emission(albedo, mer.g, desaturation);

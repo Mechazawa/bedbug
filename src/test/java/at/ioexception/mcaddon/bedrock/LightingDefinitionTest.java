@@ -199,18 +199,42 @@ class LightingDefinitionTest {
     void theDirectionalLightTakesTheHueAndTheLuxOfTheSunOrTheMoon() {
         Vector3f violet = new Vector3f(0.478f, 0.478f, 1).mul(0.24f);
         LightingDefinition stated = lighting(FLAT_LIGHTING);
-        assertHued(0.6f, 238 / 255f, 196 / 255f, stated.directional(new Vector3f(violet), 6000, 0));
-        assertHued(0.0035f, 176 / 150f, 255 / 150f, stated.directional(new Vector3f(violet), 18000, (float) Math.PI));
+        assertHued(0.6f, 238 / 255f, 196 / 255f, stated.directional(new Vector3f(violet), 6000, 0, 0));
+        assertHued(0.0035f, 176 / 150f, 255 / 150f, stated.directional(new Vector3f(violet), 18000, (float) Math.PI, 0));
         float dusk = (float) Math.acos(-0.05);
-        assertHued((0.6f + 0.0035f) / 2, 176 / 150f, 255 / 150f, stated.directional(new Vector3f(violet), 12900, dusk));
+        assertHued((0.6f + 0.0035f) / 2, 176 / 150f, 255 / 150f, stated.directional(new Vector3f(violet), 12900, dusk, 0));
 
         LightingDefinition plain = lighting(FLAT_LIGHTING.replace("\"illuminance\": 60.0, \"color\": [255, 238, 196]",
             "\"illuminance\": 60.0").replace(",\n      \"moon\": {\"illuminance\": 0.35, \"color\": [150, 176, 255]}", ""));
-        assertHued(0.6f, 1, 1 / 0.478f, plain.directional(new Vector3f(violet), 6000, 0));
-        assertHued(0.004f, 182 / 163f, 255 / 163f, plain.directional(new Vector3f(violet), 18000, (float) Math.PI));
+        assertHued(0.6f, 1, 1 / 0.478f, plain.directional(new Vector3f(violet), 6000, 0, 0));
+        assertHued(0.004f, 182 / 163f, 255 / 163f, plain.directional(new Vector3f(violet), 18000, (float) Math.PI, 0));
 
         LightingDefinition unlit = lighting(FLAT_LIGHTING.replace("\"illuminance\": 60.0, ", ""));
-        assertHued(luminance(violet), 238 / 255f, 196 / 255f, unlit.directional(new Vector3f(violet), 6000, 0));
+        assertHued(luminance(violet), 238 / 255f, 196 / 255f, unlit.directional(new Vector3f(violet), 6000, 0, 0));
+    }
+
+    /** Rain takes the stated sun to nothing by its level: at half rain the noon sun gives half its 60 lux. */
+    @Test
+    void rainTakesTheDirectionalLightToNothing() {
+        LightingDefinition stated = lighting(FLAT_LIGHTING);
+        Vector3f violet = new Vector3f(0.478f, 0.478f, 1).mul(0.24f);
+        assertEquals(0.3f, stated.brightness(violet, 6000, 0, 0.5f), 1e-6f);
+        assertEquals(0, stated.brightness(violet, 6000, 0, 1), 1e-6f);
+    }
+
+    /**
+     * The sky ambient's strength takes the sun's and the moon's lux as the file states them, whichever
+     * the directional light is: with the moon the light, as at 13000 in Bedrock, a sun stated at 9.262
+     * and a moon at 0.4 with Mojang's 0.02 ambient give 0.25 x (9.262 + 0.4 + 0.02) = 2.4205 lux, and rain
+     * leaves it alone.
+     */
+    @Test
+    void theSkyAmbientsStrengthTakesTheSunAndTheMoonAsStated() {
+        LightingDefinition stated = lighting(FLAT_LIGHTING.replace("\"illuminance\": 60.0", "\"illuminance\": 9.262")
+            .replace("\"illuminance\": 0.35", "\"illuminance\": 0.4"));
+        Vector3f violet = new Vector3f(0.478f, 0.478f, 1).mul(0.24f);
+        assertEquals(2.4205f, stated.skyStrength(violet, 13000, (float) Math.PI), 1e-5f);
+        assertEquals(0.004f, stated.brightness(violet, 13000, (float) Math.PI, 0), 1e-6f);
     }
 
     private static float luminance(Vector3f colour) {

@@ -300,7 +300,7 @@ public final class CaveLightClientGameTest implements FabricClientGameTest {
 
     /** The luminance of Bedrock's diffuse ambient light at a sky level from 0 to 15 and no block light. */
     private static double share(SurfaceLight.Ambient ambient, double level) {
-        Vector3f light = ambient.diffuse(new Vector3f(1), (float) level / 15, new Vector3f());
+        Vector3f light = ambient.diffuse((float) level / 15, new Vector3f());
         return 0.2126 * light.x + 0.7152 * light.y + 0.0722 * light.z;
     }
 

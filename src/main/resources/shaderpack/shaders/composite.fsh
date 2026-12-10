@@ -118,7 +118,7 @@ vec3 indirectSpecular(vec3 view, vec3 normal, vec3 reflectance, float roughness,
     vec3 block, float metalness) {
     vec3 toEye = -normalize(view);
     vec3 reflected = mat3(gbufferModelViewInverse) * reflect(-toEye, normal);
-    SurfaceAmbient ambient = SurfaceAmbient(skyIntensity(), ambientFloor(), cameraSky());
+    SurfaceAmbient ambient = SurfaceAmbient(skyAmbient(), ambientFloor(), cameraSky());
     vec3 environment = surface_environment(storedSky(colortex7, reflected, roughness, skyColor, fogColor, far)
         * skyReflectionWeight(skyLevel), ambient, block, metalness);
     if (reflections() == REFLECTIONS_SCREEN_SPACE) {
@@ -145,7 +145,7 @@ vec3 indirectSpecular(vec3 view, vec3 normal, vec3 reflectance, float roughness,
             vec3 light = normalize(mat3(gbufferModelViewInverse) * shadowLightPosition);
             float lit = max(dot(entered, light), 0.0) * airVisibility(point);
             vec3 radiance = decodeGamma(block.rgb)
-                * (sky * SURFACE_DIRECT * lit + surface_ambient(ambient, fullSky, skyLevel, vec3(0.0)));
+                * (sky * SURFACE_DIRECT * lit + surface_ambient(ambient, skyLevel, vec3(0.0)));
             float fade = 1.0 - (max(roughness, SSR_ROUGHNESS_FADE_START) - SSR_ROUGHNESS_FADE_START)
                 / (SSR_ROUGHNESS_CUTOFF - SSR_ROUGHNESS_FADE_START);
             environment = mix(environment, radiance, fade);

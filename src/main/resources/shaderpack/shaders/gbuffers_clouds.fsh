@@ -75,8 +75,8 @@ void main() {
     float wrapped = (1.0 + CLOUD_WRAP) * (1.0 + CLOUD_WRAP);
     vec3 lambert = sun * cloud.rgb / SURFACE_PI * (max((facing + CLOUD_WRAP) / wrapped, 0.0)
         + max((-facing + CLOUD_WRAP) / wrapped, 0.0) * (1.0 - smoothstep(0.0, CLOUD_REACH, thickness)));
-    SurfaceAmbient ambient = SurfaceAmbient(skyIntensity(), ambientFloor(), cameraSky());
-    vec3 lit = cloud.rgb * surface_ambient(ambient, fullSky, 1.0, vec3(0.0))
+    SurfaceAmbient ambient = SurfaceAmbient(skyAmbient(), ambientFloor(), cameraSky());
+    vec3 lit = cloud.rgb * surface_ambient(ambient, 1.0, vec3(0.0))
         + (scattered + lambert) * SURFACE_PER_LUX;
     colour = vec4(encodeSrgb(clamp(lit, 0.0, 1.0)), cloud.a);
 }
