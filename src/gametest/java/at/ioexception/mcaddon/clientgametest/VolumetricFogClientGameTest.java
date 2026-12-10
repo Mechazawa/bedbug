@@ -60,7 +60,7 @@ public final class VolumetricFogClientGameTest implements FabricClientGameTest {
 
     private static void seenThroughTheAir(ClientGameTestContext context, TestSingleplayerContext world,
         String graphics) {
-        context.runOnClient(client -> VibrantVisuals.VOLUMETRIC_FOG.option.set(false));
+        context.runOnClient(client -> VibrantParts.set(VibrantVisuals.VOLUMETRIC_FOG, false));
         Worlds.waitForClient(context, client -> VolumetricFogPass.last() == null, PATIENCE,
             () -> "with the option off the pass still draws.");
         // A loaded chunk is not yet a drawn one, and a busy client reads the sky behind the wall.
@@ -68,13 +68,13 @@ public final class VolumetricFogClientGameTest implements FabricClientGameTest {
             () -> "the world around the wall is never all drawn.");
         int off = centre(context, world);
 
-        context.runOnClient(client -> VibrantVisuals.VOLUMETRIC_FOG.option.set(true));
+        context.runOnClient(client -> VibrantParts.set(VibrantVisuals.VOLUMETRIC_FOG, true));
         Worlds.waitForClient(context, client -> VolumetricFogPass.last() != null, PATIENCE,
             () -> "with the option on and tp:haze pushed the pass draws nothing.");
         int on = centre(context, world);
         VolumetricFogPass.Frame frame = context.computeOnClient(client -> VolumetricFogPass.last());
         float distance = context.computeOnClient(client -> WALL - (float) Platform.cameraPosition().z);
-        context.runOnClient(client -> VibrantVisuals.VOLUMETRIC_FOG.option.set(false));
+        context.runOnClient(client -> VibrantParts.set(VibrantVisuals.VOLUMETRIC_FOG, false));
 
         Assert.near(frame.eyeHeight(), Stage.FLOOR + 1 + 1.62, 1e-3, "the eye height the pass reads");
         // tp:haze scatters (0.2, 0.1, 0.05) and absorbs 0.05 grey: each channel's scattering over its sum.

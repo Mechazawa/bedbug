@@ -7,7 +7,8 @@ Behaviour pack scripts run against a Java implementation of `@minecraft/server`.
 - A script sees its own pack's files and nothing else on disk.
 - The world, system, entity, dimension, block, scoreboard, game rule and structure APIs are answered
   by the game.
-- Commands a script registers at startup run through `/bedrock`.
+- Commands a script registers at startup are typed by their own name, such as `/vn:menu`, and
+  through `/bedrock vn:menu`.
 - Other modules: `@minecraft/server-ui`, `@minecraft/server-gametest`, `@minecraft/server-admin`
   (see [Servers](servers.md#script-configuration)), `@minecraft/math`, `@minecraft/common` and
   `@minecraft/vanilla-data`. The vanilla data tables come from the running game's registries.

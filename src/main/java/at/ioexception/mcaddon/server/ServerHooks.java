@@ -316,6 +316,7 @@ public final class ServerHooks {
             scripts.bridge().gametests.clearAll();
             scripts.stop();
             scripts = null;
+            CustomCommands.forget();
         }
         WorldEvents.forget();
         at.ioexception.mcaddon.block.NeighbourChanges.forget();
@@ -382,12 +383,12 @@ public final class ServerHooks {
     }
 
     /**
-     * Java's tree gains `/bedrock`, which every Bedrock command is reached through, and `/mcaddon`,
-     * which reports what the packs asked for.
+     * Java's tree gains `/bedrock`, which every Bedrock command is reached through, `/mcaddon`,
+     * which reports what the packs asked for, and each command a pack's script declared.
      */
     private static void registerCommands(CommandDispatcher<CommandSourceStack> dispatcher,
         CommandBuildContext context, Commands.CommandSelection selection) {
-        BedrockTree.register(dispatcher, context);
+        CustomCommands.rebuilt(dispatcher, BedrockTree.register(dispatcher, context));
 
         McAddonCommand.register(dispatcher);
     }

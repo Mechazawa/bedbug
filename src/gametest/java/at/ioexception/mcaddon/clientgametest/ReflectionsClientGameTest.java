@@ -54,7 +54,7 @@ public final class ReflectionsClientGameTest implements FabricClientGameTest {
             String wall = "fill -6 " + (floor + 1) + " 12 6 " + (floor + 6) + " 12 ";
             world.getServer().runCommand(wall + "minecraft:red_concrete");
             context.runOnClient(client -> {
-                VibrantVisuals.PBR.option.set(true);
+                VibrantParts.set(VibrantVisuals.PBR, true);
                 Platform.hideHud(client, true);
             });
             Worlds.waitForChunks(world);
@@ -64,7 +64,7 @@ public final class ReflectionsClientGameTest implements FabricClientGameTest {
             context.runOnClient(client -> Reflections.OPTION.set(Reflections.OFF));
             int ambient = shaders.pixelAt(mirror);
             int ambientBelow = shaders.pixelAt(below);
-            context.runOnClient(client -> Reflections.OPTION.set(Reflections.SCREEN_SPACE));
+            context.runOnClient(client -> Reflections.OPTION.set(Reflections.ULTRA));
             int wallSeen = shaders.pixelAt(mirror);
             int skySeen = shaders.pixelAt(below);
             world.getServer().runCommand(wall + "minecraft:air");
@@ -88,7 +88,7 @@ public final class ReflectionsClientGameTest implements FabricClientGameTest {
 
             context.runOnClient(client -> {
                 Reflections.OPTION.set(Reflections.OFF);
-                VibrantVisuals.PBR.option.set(false);
+                VibrantParts.set(VibrantVisuals.PBR, false);
                 Platform.hideHud(client, false);
             });
             world.getServer().runCommand("gamerule advance_time true");

@@ -68,7 +68,7 @@ public final class SkyScatteringClientGameTest implements FabricClientGameTest {
             context.waitTicks(5);
 
             int javaFog = attribute(context, EnvironmentAttributes.FOG_COLOR);
-            context.runOnClient(client -> VibrantVisuals.SKY_SCATTERING.option.set(true));
+            context.runOnClient(client -> VibrantParts.set(VibrantVisuals.SKY_SCATTERING, true));
             waitFor(context, EnvironmentAttributes.FOG_COLOR, 0x89a4ce, "the southern horizon at noon");
             waitFor(context, EnvironmentAttributes.SKY_COLOR, 0x6097df, "the zenith at noon");
             Assert.that(!near(javaFog, 0x89a4ce), () -> "Java's own fog colour "
@@ -114,7 +114,7 @@ public final class SkyScatteringClientGameTest implements FabricClientGameTest {
             context.waitTicks(3);
             int scatteredSky = attribute(context, EnvironmentAttributes.SKY_COLOR);
             int scatteredPixel = centre(context);
-            context.runOnClient(client -> VibrantVisuals.SKY_SCATTERING.option.set(false));
+            context.runOnClient(client -> VibrantParts.set(VibrantVisuals.SKY_SCATTERING, false));
             context.waitTicks(3);
             int javaSky = attribute(context, EnvironmentAttributes.SKY_COLOR);
             int javaOverhead = context.computeOnClient(client -> overhead(client, javaSky));
@@ -128,13 +128,13 @@ public final class SkyScatteringClientGameTest implements FabricClientGameTest {
                 + Integer.toHexString(javaPixel) + " where Java's sky colour is " + Integer.toHexString(javaSky)
                 + ", fogged to " + Integer.toHexString(javaOverhead) + ".");
 
-            context.runOnClient(client -> VibrantVisuals.SKY_SCATTERING.option.set(true));
+            context.runOnClient(client -> VibrantParts.set(VibrantVisuals.SKY_SCATTERING, true));
             world.getServer().runCommand("time set noon");
             world.getServer().runCommand("fillbiome -12 108 -12 12 136 12 tp:glade");
             waitFor(context, EnvironmentAttributes.SKY_COLOR, 0x70a4e0, "the zenith of tp:glade at noon");
 
             context.runOnClient(client -> {
-                VibrantVisuals.SKY_SCATTERING.option.set(false);
+                VibrantParts.set(VibrantVisuals.SKY_SCATTERING, false);
                 client.options.cloudStatus().set(clouds);
                 Platform.hideHud(client, false);
             });

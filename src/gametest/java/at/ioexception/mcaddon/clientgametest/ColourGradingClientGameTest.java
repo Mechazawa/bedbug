@@ -55,7 +55,7 @@ public final class ColourGradingClientGameTest implements FabricClientGameTest {
             // The box covers every quarter chunk the camera's blend weighs and stays under fillbiome's limit.
             world.getServer().runCommand("fillbiome -12 108 -12 12 136 12 minecraft:plains");
             context.runOnClient(client -> Platform.hideHud(client, true));
-            context.runOnClient(client -> VibrantVisuals.COLOUR_GRADING.option.set(true));
+            context.runOnClient(client -> VibrantParts.set(VibrantVisuals.COLOUR_GRADING, true));
             context.waitTicks(5);
 
             GradeUniforms soot = context.computeOnClient(client -> VibrantSettings.active().grades()
@@ -92,7 +92,7 @@ public final class ColourGradingClientGameTest implements FabricClientGameTest {
                 () -> "the player stands in tp:soot_fields and the frame is not tone mapped with hable.");
             assertGraded("tp:soot_fields", plainFrame, frame(context, world).centre());
 
-            context.runOnClient(client -> VibrantVisuals.COLOUR_GRADING.option.set(false));
+            context.runOnClient(client -> VibrantParts.set(VibrantVisuals.COLOUR_GRADING, false));
             Worlds.waitForClient(context, client -> ColourGrading.current().leavesFrameAlone(), PATIENCE,
                 () -> "the grading option is off and the frame is still graded.");
             int off = frame(context, world).centre();
@@ -116,7 +116,7 @@ public final class ColourGradingClientGameTest implements FabricClientGameTest {
         context.waitTicks(10);
         AutoExposureClientGameTest.Frame plainSky = frame(context, world);
 
-        context.runOnClient(client -> VibrantVisuals.COLOUR_GRADING.option.set(true));
+        context.runOnClient(client -> VibrantParts.set(VibrantVisuals.COLOUR_GRADING, true));
         Worlds.waitForClient(context, client -> Math.abs(midtoneContrast(ColourGrading.current()) - 1.2f) < 1e-4
             && ColourGrading.current().value(GradeUniforms.TONE_MAPPER, 0) == ToneMapper.GENERIC.ordinal(),
             PATIENCE, () -> "the grading option is on in a desert and the frame does not take the test pack's "

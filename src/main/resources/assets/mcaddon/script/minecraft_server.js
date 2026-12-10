@@ -5904,6 +5904,7 @@ globalThis.__mcaddon_runtime__ = {
 
         return JSON.stringify(customCommands.map(entry => ({
             name: entry.spec?.name ?? "",
+            pack: entry.pack,
             description: entry.spec?.description ?? "",
             permissionLevel: entry.spec?.permissionLevel ?? 0,
             cheatsRequired: entry.spec?.cheatsRequired !== false,
@@ -6291,7 +6292,7 @@ export class CustomCommandRegistry {
             throw new CustomCommandError("The command " + spec.name + " names the enum " + missing.name
                 + ", which is not registered.", CustomCommandErrorReason.EnumDependencyMissing);
         }
-        customCommands.push({ spec, callback });
+        customCommands.push({ spec, callback, pack: callingPack() });
     }
 
     registerEnum(name, values) {
