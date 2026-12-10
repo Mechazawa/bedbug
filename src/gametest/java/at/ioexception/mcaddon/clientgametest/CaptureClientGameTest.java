@@ -2,6 +2,8 @@ package at.ioexception.mcaddon.clientgametest;
 
 import at.ioexception.mcaddon.client.render.Reflections;
 import at.ioexception.mcaddon.client.render.VibrantVisuals;
+import at.ioexception.mcaddon.clientgametest.mixin.LightmapExtractorAccessor;
+import at.ioexception.mcaddon.clientgametest.mixin.LightmapFlickerAccessor;
 import at.ioexception.mcaddon.clientgametest.mixin.LocalPlayerAccessor;
 import at.ioexception.mcaddon.platform.Platform;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
@@ -67,11 +69,17 @@ public final class CaptureClientGameTest implements FabricClientGameTest {
         "gamerule spawn_wandering_traders false", "gamerule spawn_patrols false", "gamerule spawn_phantoms false",
         "difficulty peaceful");
 
+    /** The seed the block light's flicker draws from before every picture. */
+    private static final long FLICKER_SEED = 1;
+
     /** The ticks under water after which Java's water fog reaches as far as it ever does. */
     private static final int FULL_WATER_VISION = 600;
 
     /** Frames drawn before the first picture of a scene, which the shader pack's shadow map fills over. */
-    private static final int SETTLE_FRAMES = 60;
+    private static final int SETTLE_FRAMES = 200;
+
+    /** Ticks with no light work in a row after which the light counts as settled. */
+    private static final int QUIET_TICKS = 40;
 
     /** How long the chunks in view may take to be generated, lit and sent. */
     private static final int CHUNK_TICKS = 6000;
@@ -239,6 +247,22 @@ public final class CaptureClientGameTest implements FabricClientGameTest {
         context.waitTicks(20);
     }
 
+    /**
+     * Waits until neither the server's nor the client's light engine has had work for `QUIET_TICKS`
+     * ticks running, so every light change the setup caused has reached the client.
+     */
+    private static void waitForLight(ClientGameTestContext context, TestSingleplayerContext world) {
+        int quiet = 0;
+        for (int waited = 0; quiet < QUIET_TICKS; waited++) {
+            Assert.that(waited < CHUNK_TICKS, "The light never settled.");
+            boolean busy = world.getServer().computeOnServer(
+                server -> server.overworld().getChunkSource().getLightEngine().hasLightWork())
+                || context.computeOnClient(client -> client.level.getChunkSource().getLightEngine().hasLightWork());
+            quiet = busy ? 0 : quiet + 1;
+            context.waitTick();
+        }
+    }
+
     private static Stream<Entity> entities(MinecraftServer server) {
         return StreamSupport.stream(server.overworld().getAllEntities().spliterator(), false)
             .filter(entity -> !(entity instanceof Player));
@@ -252,13 +276,18 @@ public final class CaptureClientGameTest implements FabricClientGameTest {
 
     /**
      * Takes the picture of a frame drawn with no particles, with Java's water fog as far out as it goes,
-     * and with its exposure worked out afresh: the client draws nothing while the test thread waits, so
-     * the first frame after the pause starts the average again from that frame alone.
+     * with the block light's flicker drawn from one seed, and with its exposure worked out afresh: the
+     * client draws nothing while the test thread waits, so the first frame after the pause starts the
+     * average again from that frame alone.
      */
     private static void shot(ClientGameTestContext context, Path file) {
         context.runOnClient(client -> {
             client.particleEngine.clearParticles();
             ((LocalPlayerAccessor) client.player).mcaddon$setWaterVisionTime(FULL_WATER_VISION);
+            LightmapFlickerAccessor flicker = (LightmapFlickerAccessor)
+                ((LightmapExtractorAccessor) client.gameRenderer).mcaddon$lightmapExtractor();
+            flicker.mcaddon$setFlicker(0);
+            flicker.mcaddon$random().setSeed(FLICKER_SEED);
         });
         try {
             Thread.sleep(EXPOSURE_PAUSE_MILLIS);
@@ -413,9 +442,7 @@ public final class CaptureClientGameTest implements FabricClientGameTest {
                 server.getWorldData().overworldData().setGameTime((now / CLOUD_ROUND + 2) * CLOUD_ROUND);
                 server.forceGameTimeSynchronization();
             });
-            Worlds.waitForServer(context, world.getServer(),
-                server -> !server.overworld().getChunkSource().getLightEngine().hasLightWork(), CHUNK_TICKS,
-                "The light never settled.");
+            waitForLight(context, world);
             context.runOnClient(client -> setOptions(also));
             context.waitTicks(SETTLE_FRAMES);
 

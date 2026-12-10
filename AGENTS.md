@@ -2141,7 +2141,12 @@ water, whose numbers differ from Java's, a second and a half after the camera we
     whose `transition_fog` counts game time from the moment the camera went under, has finished
     clearing. A jump back once left a scene drawn in the fog's first, densest stage. The test mod's
     `IrisTimerMixin` holds Iris's `frameTimeCounter` at 10 seconds (the shader pack's waves and
-    caustics), and Java's water vision is full (its water fog).
+    caustics), Java's water vision is full (its water fog), and the random walk Java's block light
+    flickers by starts at nothing from one seed before every picture. Left to run, it moved the lit
+    water and cave scenes by up to 12 between captures.
+  - **The light settles.** After the setup the test waits until neither the server's nor the
+    client's light engine has had work for two seconds, then draws 200 frames before the first
+    picture, which the shader pack's shadow map fills over.
   - **The exposure starts afresh.** `GradePass` adapts by wall clock time and starts its average
     again after a pause of over a second, so the test thread waits 1.2 seconds, while the client draws
     nothing, before the frame it photographs. Particles are minimal and cleared first.
