@@ -33,6 +33,7 @@ public enum GraphicsMode implements OptionChoice {
     }
 
     private void chosen() {
+        UnderwaterLight.relight();
         if (this == VIBRANT_VISUALS) {
             IrisPackSwitch.offer();
         } else {

@@ -10,15 +10,20 @@ import net.minecraft.client.OptionInstance;
 public enum VibrantPart {
     COLOUR_GRADING("colourGrading"),
     SKY_SCATTERING("skyScattering"),
-    WATER("water"),
+    WATER("water", UnderwaterLight::relight),
     PBR("pbr");
 
     public final String optionName;
     public final OptionInstance<Boolean> option;
 
     VibrantPart(String optionName) {
+        this(optionName, () -> { });
+    }
+
+    VibrantPart(String optionName, Runnable changed) {
         this.optionName = optionName;
-        this.option = OptionInstance.createBoolean(key(), PackNeed.NONE.tooltip(key()), true);
+        this.option = OptionInstance.createBoolean(key(), PackNeed.NONE.tooltip(key()), true,
+            value -> changed.run());
     }
 
     public String key() {

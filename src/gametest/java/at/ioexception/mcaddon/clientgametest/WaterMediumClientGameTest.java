@@ -147,8 +147,8 @@ public final class WaterMediumClientGameTest implements FabricClientGameTest {
     /**
      * The water over a sand floor fifteen blocks down in a pool open to the sky, seen from just over the
      * floor, is lit by the sun where it reaches and by the sky's light from all around at the camera's
-     * own sky level, which falls a level a block of water in Bedrock as in Java. The test pack's water
-     * is murky, so the floor itself shows through it at no more than a step of a channel.
+     * own sky level, which Java's light engine gives fourteen blocks down. The test pack's water is
+     * murky, so the floor itself shows through it at no more than a step of a channel.
      */
     private static void deepFloor(ClientGameTestContext context, TestSingleplayerContext world) {
         world.getServer().runCommand("fillbiome 16 136 -8 32 160 8 minecraft:plains");

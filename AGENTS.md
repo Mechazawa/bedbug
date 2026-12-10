@@ -6163,12 +6163,23 @@ Decided where Mojang publishes nothing:
   every frame the pass draws and every tick the pack draws, since a pushed fog changes every biome's
   water. Under water the view runs through many places, so it keeps the camera's water, and the
   waves stay the camera's. The sun reaches each place as the shadow map or `waterSunTrace` finds.
-- **What lies under water keeps Java's sky light.** Bedrock takes a level of sky light off per block
-  of water as Java does, since 1.21.130 ("Light absorption in water has been changed from 2 to 1
-  units, to match Java Edition", the Minecraft Wiki's water history), so a floor deep under water
-  takes the fifth to third power of its low sky level as ambient light and the sun only where its
-  sky light is above nothing. `WaterMediumClientGameTest.deepFloor` reads the water over a floor
-  fifteen blocks down.
+- **What lies under water is lit by the sky above its run of water** (`UnderwaterLight`), while the
+  option is on. Java takes a level of sky light off for every block of water light passes down
+  through, as Bedrock's light engine does since 1.21.130 (the Minecraft Wiki's water history), but
+  Bedrock's frame does not show it: in the paired pictures of scene 06n, a sand floor six blocks
+  under open water is (98, 144, 150), which the deferred ambient term gives only at a sky level of
+  15 (sand times the water's transmittance under 25 lux of sky ambient and the sun through its
+  caustics comes to (68, 138, 150) before the grade at 15, and less than half that at the 9 Java
+  leaves). Every block and fluid face Java and Sodium mesh takes its light through
+  `LightCoordsUtil.getLightCoords` (`LevelRenderer` on 26.1.2); `UnderwaterLightMixin` raises the
+  sky light of a position in water there to that of the first block above its run of water, and
+  `UnderwaterEntityLightMixin` does the same for an entity in water. The run is walked in the client
+  level, because Sodium's copy of a section reaches only two blocks past it. Block light stays as
+  Java spreads it, and water under a roof or in a sealed cave takes the roof's light. Switching the
+  option meshes every section again. The Bedbug Vibrant pack reads the same vertex light. Decided
+  here: the lift applies whether or not a pack states any water and under any shader pack.
+  `WaterLight` keeps Java's own levels, which only say where the sun reaches.
+  `WaterMediumClientGameTest.deepFloor` reads the water over a floor fifteen blocks down.
 - **Not taken from the client yet:** the lighting uniforms (the block and sky ambient intensities
   and the units of a lighting file's lux) and the point lights' radius, intensity and attenuation
   window are set on the client's CPU and were not traced, so the lighting and point light numbers
