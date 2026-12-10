@@ -3,6 +3,7 @@ package at.ioexception.mcaddon.client.render;
 import at.ioexception.mcaddon.bedrock.ClientBiomeDefinition;
 import at.ioexception.mcaddon.bedrock.grading.ColourGrade;
 import at.ioexception.mcaddon.bedrock.grading.GradeUniforms;
+import at.ioexception.mcaddon.bedrock.grading.ToneMapper;
 import at.ioexception.mcaddon.convert.ConvertedPack;
 import at.ioexception.mcaddon.platform.Platform;
 import net.minecraft.client.multiplayer.ClientLevel;
@@ -29,6 +30,11 @@ import java.util.function.BiConsumer;
  * Bedrock blends the grade by where the camera is, so a frame near the edge of a biome is graded
  * partly by its neighbour. The blend here weighs the biomes on a six by six by six lattice of quarter
  * chunks around the camera with the same falling weights Java blends its fog colour with.
+ *
+ * A frame Bedbug Vibrant lights with Bedrock's light is always exposed and tone mapped, as Bedrock
+ * exposes every frame under Vibrant Visuals: a block lit room is measured for that exposure and is
+ * near black without it. With the Colour Grading option off, or no grade shipped, that frame takes
+ * {@link #EXPOSED}, and a pack's grade naming no operator takes `generic`.
  */
 public final class ColourGrading {
     /** Bedrock's naming of its own biomes' grades, by the Java biome each one is. */
@@ -59,6 +65,9 @@ public final class ColourGrading {
 
     private static GradeUniforms current = GradeUniforms.NONE;
 
+    /** No grade, `generic` and Bedrock's auto exposure. */
+    static final GradeUniforms EXPOSED = ColourGrade.NONE.uniforms(ToneMapper.GENERIC.bedrockName());
+
     /** The grade each biome takes, read from a set of packs. */
     public static final class Grades {
         private final Map<String, GradeUniforms> byBiome;
@@ -66,11 +75,18 @@ public final class ColourGrading {
         private final Map<Holder<Biome>, GradeUniforms> byHolder = new IdentityHashMap<>();
         private final GradeUniforms unnamed;
         private final boolean graded;
+        /**
+         * The grades a frame lit with Bedrock's light takes: a grade naming no operator maps with
+         * `generic`, and a biome with no grade takes {@link #EXPOSED}.
+         */
+        private final Grades exposed;
 
-        private Grades(Map<String, GradeUniforms> byBiome, GradeUniforms unnamed, boolean graded) {
+        private Grades(Map<String, GradeUniforms> byBiome, GradeUniforms unnamed, boolean graded,
+            Grades exposed) {
             this.byBiome = byBiome;
             this.unnamed = unnamed;
             this.graded = graded;
+            this.exposed = exposed == null ? this : exposed;
         }
 
         static Grades read(List<ConvertedPack> packs) {
@@ -89,12 +105,19 @@ public final class ColourGrading {
 
             ColourGrade wholeWorldGrade = wholeWorld == null ? null : grades.get(wholeWorld);
             String wholeWorldOperator = wholeWorldGrade == null ? null : wholeWorldGrade.toneMapping();
+            Grades exposed = build(grades, named, wholeWorld,
+                wholeWorldOperator == null ? ToneMapper.GENERIC.bedrockName() : wholeWorldOperator, EXPOSED, null);
+            return build(grades, named, wholeWorld, wholeWorldOperator, GradeUniforms.NONE, exposed);
+        }
+
+        private static Grades build(Map<String, ColourGrade> grades, Map<String, String> named, String wholeWorld,
+            String wholeWorldOperator, GradeUniforms ungraded, Grades exposed) {
             Map<String, GradeUniforms> uniforms = new HashMap<>();
             grades.forEach((identifier, grade) -> uniforms.put(identifier, grade.uniforms(wholeWorldOperator)));
             Map<String, GradeUniforms> byBiome = new HashMap<>();
-            named.forEach((biome, grade) -> byBiome.put(biome, uniforms.getOrDefault(grade, GradeUniforms.NONE)));
-            return new Grades(byBiome, wholeWorld == null ? GradeUniforms.NONE
-                : uniforms.getOrDefault(wholeWorld, GradeUniforms.NONE), !grades.isEmpty());
+            named.forEach((biome, grade) -> byBiome.put(biome, uniforms.getOrDefault(grade, ungraded)));
+            return new Grades(byBiome, wholeWorld == null ? ungraded : uniforms.getOrDefault(wholeWorld, ungraded),
+                !grades.isEmpty(), exposed);
         }
 
         /** The grade one biome takes on its own. */
@@ -115,11 +138,13 @@ public final class ColourGrading {
 
     /** Works out the grade for a frame seen from this point. */
     public static GradeUniforms at(ClientLevel level, Vec3 camera) {
-        Grades grades = VibrantSettings.active().grades();
-        if (!grades.graded || !VibrantVisuals.COLOUR_GRADING.on()) {
-            current = GradeUniforms.NONE;
+        Grades read = VibrantSettings.active().grades();
+        boolean lit = VibrantPack.drawsBedrockLight();
+        if (!read.graded || !VibrantVisuals.COLOUR_GRADING.on()) {
+            current = lit ? EXPOSED : GradeUniforms.NONE;
             return current;
         }
+        Grades grades = lit ? read.exposed : read;
 
         GradeUniforms.Blend blend = new GradeUniforms.Blend();
         weigh(level, camera, (biome, weight) -> blend.add(grades.of(biome), weight));

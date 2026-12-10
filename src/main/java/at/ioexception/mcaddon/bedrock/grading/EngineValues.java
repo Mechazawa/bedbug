@@ -20,12 +20,15 @@ public final class EngineValues {
     /** The exponent a colour's ratio to its brightest channel is mixed toward white in. */
     public static final float GENERIC_CROSS_SATURATION = 8f;
 
-    private static final double CURVED_MID_IN = Math.pow(GENERIC_MID_IN, GENERIC_CONTRAST);
-    private static final double CURVED_HDR_MAX = Math.pow(GENERIC_HDR_MAX, GENERIC_CONTRAST);
-    /** The curve's `b` and `c`, worked out from the four as the engine works them out. */
-    public static final float GENERIC_SCALE = (float) ((CURVED_MID_IN - CURVED_HDR_MAX * GENERIC_MID_OUT)
-        / (CURVED_MID_IN * GENERIC_MID_OUT - CURVED_HDR_MAX * GENERIC_MID_OUT));
-    public static final float GENERIC_OFFSET = (float) (CURVED_HDR_MAX - CURVED_HDR_MAX * GENERIC_SCALE);
+    private static final float CURVED_MID_IN = (float) Math.pow(GENERIC_MID_IN, GENERIC_CONTRAST);
+    private static final float CURVED_HDR_MAX = (float) Math.pow(GENERIC_HDR_MAX, GENERIC_CONTRAST);
+    /**
+     * The curve's `b` and `c`, worked out from the four as the engine works them out, in single
+     * precision: `c` comes out 1.3675232 where double precision gives 1.3674872.
+     */
+    public static final float GENERIC_SCALE = (CURVED_MID_IN - CURVED_HDR_MAX * GENERIC_MID_OUT)
+        / (CURVED_MID_IN * GENERIC_MID_OUT - CURVED_HDR_MAX * GENERIC_MID_OUT);
+    public static final float GENERIC_OFFSET = CURVED_HDR_MAX - CURVED_HDR_MAX * GENERIC_SCALE;
 
     /** The histogram's 256 bins span log2 luminance from this across {@link #HISTOGRAM_RANGE}. */
     public static final float HISTOGRAM_MIN_LOG = -3f;

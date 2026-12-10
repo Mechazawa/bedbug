@@ -12,7 +12,7 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
  * `#b9c6d8`, blend stops of 0, 0.5, 0.5 and 0.25 and a rayleigh strength of 8, under a white sun of
  * 80 lux and no moon. The light is exposed by `0.18` over the log average of the luminance straight
  * up and at the four horizons, held between 1 and Bedrock's top clamp of 2, and shown through
- * `generic`, whose curve over the brightest channel `x` is `x / (0.997265 x + 1.36749)`, the other
+ * `generic`, whose curve over the brightest channel `x` is `x / (0.997265 x + 1.36752)`, the other
  * channels keeping their ratio to it, mixed toward white by the curve's output to the 25th power.
  * At noon the average is the zenith's luminance times the horizon's to the fourth, to the fifth root.
  */

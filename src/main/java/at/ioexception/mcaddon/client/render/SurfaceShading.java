@@ -2,6 +2,7 @@ package at.ioexception.mcaddon.client.render;
 
 import at.ioexception.mcaddon.McAddon;
 import at.ioexception.mcaddon.bedrock.pbr.SurfaceLight;
+import at.ioexception.mcaddon.platform.Platform;
 //? if >=26.4 {
 /*import com.mojang.blaze3d.pipeline.RenderPipeline;
 *///?} elif >=26.3 {
@@ -48,26 +49,40 @@ public final class SurfaceShading {
 
     /**
      * The direction the light comes from now, in the frame an entity's vertices are drawn in, with
-     * the whole-world lighting's emissive desaturation as the fourth component.
+     * the whole-world lighting's emissive desaturation as the fourth component; Java's sky colour at
+     * the camera, sRGB, which the ambient specular reflects, with the camera's eased sky light as the
+     * second column; the ambient floor's colour and lux as the third; and the sky intensity first in
+     * the fourth.
      */
     public static Matrix4f lightMatrix() {
         Vector3f direction = SurfaceLight.lightDirection(sunAngle());
+        Minecraft client = Minecraft.getInstance();
+        Vector3f sky = client.level == null ? new Vector3f()
+            : Platform.skyColour(Platform.mainCamera(client),
+                client.getDeltaTracker().getGameTimeDeltaPartialTick(false));
+        SurfaceLight.Ambient ambient = CameraSkyLight.ambient();
         return new Matrix4f().setColumn(0,
-            new Vector4f(direction, VibrantSettings.active().sky().emissiveDesaturation()));
+            new Vector4f(direction, VibrantSettings.active().sky().wholeWorld().emissiveDesaturation()))
+            .setColumn(1, new Vector4f(sky, ambient.cameraSky()))
+            .setColumn(2, new Vector4f(ambient.floorColour(), ambient.floorLux()))
+            .setColumn(3, new Vector4f(ambient.skyIntensity(), 0, 0, 0));
     }
 
     /** Java's sun angle in degrees at the camera, which Java turns the sun by as it draws the sky. */
     public static float sunAngle() {
+        return atCamera(net.minecraft.world.attribute.EnvironmentAttributes.SUN_ANGLE, 0f);
+    }
+
+    /** An environment attribute at the camera, or `outside` with no level. */
+    public static <T> T atCamera(net.minecraft.world.attribute.EnvironmentAttribute<T> attribute, T outside) {
         Minecraft client = Minecraft.getInstance();
-        if (client.level == null) return 0;
+        if (client.level == null) return outside;
         //? if >=26.2 {
         net.minecraft.client.Camera camera = client.gameRenderer.mainCamera();
         //?} else {
         /*net.minecraft.client.Camera camera = client.gameRenderer.getMainCamera();
         *///?}
-        return camera.attributeProbe().getValue(
-            net.minecraft.world.attribute.EnvironmentAttributes.SUN_ANGLE,
-            client.getDeltaTracker().getGameTimeDeltaPartialTick(false));
+        return camera.attributeProbe().getValue(attribute, client.getDeltaTracker().getGameTimeDeltaPartialTick(false));
     }
 
     private static final Map<String, RenderType> TYPES = new ConcurrentHashMap<>();

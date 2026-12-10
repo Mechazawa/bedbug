@@ -3,6 +3,7 @@ package at.ioexception.mcaddon.clientgametest;
 import at.ioexception.mcaddon.client.integration.SodiumIntegration;
 import at.ioexception.mcaddon.client.render.PaperDoll;
 import at.ioexception.mcaddon.client.render.Reflections;
+import at.ioexception.mcaddon.client.render.ShadowTexels;
 import at.ioexception.mcaddon.client.render.VibrantVisuals;
 import com.terraformersmc.modmenu.api.ModMenuApi;
 import net.caffeinemc.mods.sodium.client.config.ConfigManager;
@@ -63,10 +64,21 @@ public final class SettingsClientGameTest implements FabricClientGameTest {
         press(context, reflections);
         Assert.that(Reflections.OPTION.get() == Reflections.SCREEN_SPACE,
             "Pressing the Reflections button did not choose Screen space.");
+        String texels = context.computeOnClient(client -> I18n.get(ShadowTexels.KEY)) + ": 16";
+        Assert.that(labels.contains(texels), "The Mod Menu screen has no " + texels + " button: " + labels);
+        press(context, texels);
+        Assert.that(ShadowTexels.OPTION.get() == ShadowTexels.THIRTY_TWO,
+            "Pressing the Shadow Texels per Block button did not choose 32.");
+        String override = context.computeOnClient(client -> I18n.get(ShadowTexels.OVERRIDE_KEY)) + ": OFF";
+        Assert.that(labels.contains(override), "The Mod Menu screen has no " + override + " button: " + labels);
+        press(context, override);
+        Assert.that(ShadowTexels.OVERRIDE.get(), "Pressing the " + override + " button left the option off.");
         saved(context);
 
         context.runOnClient(client -> {
             Reflections.OPTION.set(Reflections.OFF);
+            ShadowTexels.OPTION.set(ShadowTexels.SIXTEEN);
+            ShadowTexels.OVERRIDE.set(false);
             PaperDoll.OPTION.set(false);
             for (VibrantVisuals part : VibrantVisuals.values()) part.option.set(false);
         });
@@ -82,13 +94,19 @@ public final class SettingsClientGameTest implements FabricClientGameTest {
                 Assert.that(java.nio.file.Files.readAllLines(file).stream()
                     .anyMatch(line -> line.startsWith("mcaddon.reflections:") && line.contains("screen_space")),
                     "options.txt does not hold mcaddon.reflections as screen_space.");
+                Assert.that(java.nio.file.Files.readAllLines(file).stream()
+                    .anyMatch(line -> line.startsWith("mcaddon.shadowTexels:") && line.contains("32")),
+                    "options.txt does not hold mcaddon.shadowTexels as 32.");
             } catch (java.io.IOException unreadable) {
                 throw new AssertionError(unreadable);
             }
             Reflections.OPTION.set(Reflections.OFF);
+            ShadowTexels.OPTION.set(ShadowTexels.SIXTEEN);
             client.options.load();
             Assert.that(Reflections.OPTION.get() == Reflections.SCREEN_SPACE,
                 "Loading options.txt did not read mcaddon.reflections back.");
+            Assert.that(ShadowTexels.OPTION.get() == ShadowTexels.THIRTY_TWO,
+                "Loading options.txt did not read mcaddon.shadowTexels back.");
         });
     }
 
@@ -119,6 +137,11 @@ public final class SettingsClientGameTest implements FabricClientGameTest {
             Assert.that(config.getOption(SodiumIntegration.REFLECTIONS) != null, "Sodium lists no Reflections option.");
             Assert.that(config.readEnumOption(SodiumIntegration.REFLECTIONS, Reflections.class)
                 == Reflections.OPTION.get(), "Sodium reads another Reflections value than the game.");
+            Assert.that(config.readEnumOption(SodiumIntegration.SHADOW_TEXELS, ShadowTexels.class)
+                == ShadowTexels.OPTION.get(), "Sodium reads another Shadow Texels per Block value than the game.");
+            Assert.that(config.readBooleanOption(SodiumIntegration.OVERRIDE_SHADOW_TEXELS)
+                == ShadowTexels.OVERRIDE.get(),
+                "Sodium reads another Override Add-on Shadow Texel Size value than the game.");
         });
     }
 

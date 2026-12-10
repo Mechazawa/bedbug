@@ -39,6 +39,7 @@ public final class McAddonClient implements ClientModInitializer {
         at.ioexception.mcaddon.client.render.WaterSurfacePass.register();
         at.ioexception.mcaddon.client.render.VolumetricFogPass.register();
         at.ioexception.mcaddon.client.render.SkyPass.register();
+        at.ioexception.mcaddon.client.render.CameraSkyLight.register();
         at.ioexception.mcaddon.client.render.VibrantPack.register();
         at.ioexception.mcaddon.bedrock.entity.EntityReference.readOnClientWith(Animators::scopeOf);
         follow(ActiveAddons.active());

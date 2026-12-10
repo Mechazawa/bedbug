@@ -188,12 +188,9 @@ public record ColourGrade(Band shadows, Band midtones, Band highlights, float sh
      * temperature and the D65 white, and comes back through the inverse. The Planckian white is
      * Krystek's rational approximation in the CIE 1960 UCS.
      *
-     * The shader holds both ratios and picks one by a number no published file maps to a type name.
-     * Mojang's 1.21.90 notes say a lower `color_temperature` looks redder and a lower `white_balance`
-     * bluer, and the vanilla pack grades its hot biomes at 4000 K and its cold ones at 10000 K and
-     * more under `color_temperature`; Microsoft Learn and the doc module say the opposite. So
-     * `color_temperature` tints the frame the colour of a light at that temperature, and
-     * `white_balance` corrects for such a light, the way a camera's setting does.
+     * The shader holds both ratios and picks one by the type, read from the Bedrock client 1.26.65.1:
+     * `white_balance` is 0 and takes D65 over the temperature's white, so a higher temperature warms,
+     * and `color_temperature` is 1 and takes the reverse, so a higher temperature cools.
      */
     float[][] temperatureMatrix() {
         if (!temperatureOn) return new float[][] {{1, 0, 0}, {0, 1, 0}, {0, 0, 1}};

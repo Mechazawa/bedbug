@@ -25,6 +25,8 @@ out vec3 surfaceNormal;
 out vec3 skyLight;
 out vec3 blockLight;
 out vec3 noLight;
+out vec3 fullSky;
+out float skyLevel;
 
 void main() {
     gl_Position = ProjMat * ModelViewMat * vec4(Position, 1.0);
@@ -39,4 +41,6 @@ void main() {
     skyLight = sample_lightmap(Sampler2, ivec2(0, UV2.y)).rgb;
     blockLight = sample_lightmap(Sampler2, ivec2(UV2.x, 0)).rgb;
     noLight = sample_lightmap(Sampler2, ivec2(0)).rgb;
+    fullSky = sample_lightmap(Sampler2, ivec2(0, 240)).rgb;
+    skyLevel = clamp(float(UV2.y) / 240.0, 0.0, 1.0);
 }

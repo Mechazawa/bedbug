@@ -11,14 +11,15 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 class AutoExposureTest {
     /**
      * The engine works `b` and `c` out of a mid in of 0.3 shown at 0.18 and a top of 500 shown at one:
-     * `b = (0.3 - 500 * 0.18) / (0.3 * 0.18 - 500 * 0.18)`, 0.997265, and `c = 500 - 500 b`, 1.36749.
-     * The middle grey shows at `0.18 / (0.18 b + c)`, 0.116355.
+     * `b = (0.3 - 500 * 0.18) / (0.3 * 0.18 - 500 * 0.18)`, 0.997265, and `c = 500 - 500 b`, 1.3675232
+     * in the single precision the engine works in. The middle grey shows at `0.18 / (0.18 b + c)`,
+     * 0.116352.
      */
     @Test
     void genericShowsTheMiddleGreyAtItsCurve() {
         assertEquals(0.997265f, EngineValues.GENERIC_SCALE, 1e-6f);
-        assertEquals(1.36749f, EngineValues.GENERIC_OFFSET, 1e-4f);
-        assertEquals(0.116355f, ToneMapper.GENERIC.map(new float[] {0.18f, 0.18f, 0.18f}, 1)[1], 1e-5f);
+        assertEquals(1.3675232f, EngineValues.GENERIC_OFFSET, 1e-6f);
+        assertEquals(0.116352f, ToneMapper.GENERIC.map(new float[] {0.18f, 0.18f, 0.18f}, 1)[1], 1e-5f);
     }
 
     /**

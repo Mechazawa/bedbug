@@ -23,16 +23,26 @@ class ShadowStyleTest {
             """)));
     }
 
-    /** Mojang's page: soft shadows when no style is stated, and a texel size of 16 when none is. */
+    /** Mojang's page: soft shadows when no style is stated; the size is left to the player's option. */
     @Test
-    void aStyleLeftOutIsSoftAtSixteenTexels(@TempDir Path root) throws IOException {
-        assertEquals(Optional.of(ShadowStyle.DEFAULT),
+    void aStyleLeftOutIsSoft(@TempDir Path root) throws IOException {
+        assertEquals(Optional.of(new ShadowStyle(false, null)),
             ShadowStyle.of(packHolding(root, "{\"minecraft:shadow_settings\": {}}")));
     }
 
+    /** With no file in any pack Bedrock draws blocky shadows. */
     @Test
-    void aPackWithNoShadowsFileStatesNothing(@TempDir Path root) throws IOException {
-        assertEquals(Optional.empty(), ShadowStyle.of(packHolding(root, null)));
+    void aPackWithNoShadowsFileStatesNothingAndBedrocksOwnStyleIsBlocky(@TempDir Path root) throws IOException {
+        BedrockPack pack = packHolding(root, null);
+        assertEquals(Optional.empty(), ShadowStyle.of(pack));
+        assertEquals(new ShadowStyle(true, null), ShadowStyle.of(java.util.List.of()));
+    }
+
+    @Test
+    void aPacksTexelSizeHoldsUnlessItStatesNoneOrThePlayerOverridesIt() {
+        assertEquals(32, new ShadowStyle(true, 32).texels(16, false));
+        assertEquals(64, new ShadowStyle(true, 32).texels(64, true));
+        assertEquals(16, new ShadowStyle(true, null).texels(16, false));
     }
 
     private static BedrockPack packHolding(Path root, String shadows) throws IOException {

@@ -107,16 +107,16 @@ vec3 waterGlow(vec3 direction) {
         + waterAmbient(javaLightmap, waterLightLevels(waterLight, place, vec2(1.0, 0.0))));
 }
 
-// Bedrock's indirect specular of a surface: the sky probe by skyReflectionWeight, at least the
-// block light a metal throws back, with what the screen shows laid over it by the march's
-// confidence, all by the split sum. Linear light.
+// Bedrock's indirect specular of a surface: the sky probe by skyReflectionWeight, or the light a
+// metal throws back where that is brighter (surface_environment), with what the screen shows laid
+// over it by the march's confidence, all by the split sum. Linear light.
 vec3 indirectSpecular(vec3 view, vec3 normal, vec3 reflectance, float roughness, float skyLevel,
-    vec3 metalFloor) {
+    vec3 block, float metalness) {
     vec3 toEye = -normalize(view);
     vec3 reflected = mat3(gbufferModelViewInverse) * reflect(-toEye, normal);
-    vec3 environment = prefilteredSky(reflected, roughness, skyColor, fogColor, far) * skyReflectionWeight(skyLevel);
-    const vec3 LUMA = vec3(0.2126, 0.7152, 0.0722);
-    if (dot(environment, LUMA) < dot(metalFloor, LUMA)) environment = metalFloor;
+    SurfaceAmbient ambient = SurfaceAmbient(skyIntensity(), ambientFloor(), cameraSky());
+    vec3 environment = surface_environment(prefilteredSky(reflected, roughness, skyColor, fogColor, far)
+        * skyReflectionWeight(skyLevel), ambient, block, metalness);
     if (reflections() == REFLECTIONS_SCREEN_SPACE) {
         vec3 hit = screenSpaceReflection(depthtex1, colortex2, view, normal, roughness,
             vec2(viewWidth, viewHeight));
@@ -134,10 +134,12 @@ vec3 indirectSpecular(vec3 view, vec3 normal, vec3 reflectance, float roughness,
             const float NO_LIGHT = 0.5 / 16.0;
             float skyLevel = (block.a - 0.5) * 2.0;
             vec3 sky = decodeGamma(lightmapAt(javaLightmap, vec2(NO_LIGHT, (skyLevel * 15.0 + 0.5) / 16.0)));
+            vec3 fullSky = decodeGamma(lightmapAt(javaLightmap, vec2(NO_LIGHT, 15.5 / 16.0)));
             vec3 point = start + reflected * travelled + entered * 0.05;
             vec3 light = normalize(mat3(gbufferModelViewInverse) * shadowLightPosition);
             float lit = max(dot(entered, light), 0.0) * airVisibility(point);
-            vec3 radiance = decodeGamma(block.rgb) * sky * (SURFACE_DIRECT * lit + SURFACE_AMBIENT);
+            vec3 radiance = decodeGamma(block.rgb)
+                * (sky * SURFACE_DIRECT * lit + surface_ambient(ambient, fullSky, skyLevel, vec3(0.0)));
             float fade = 1.0 - (max(roughness, SSR_ROUGHNESS_FADE_START) - SSR_ROUGHNESS_FADE_START)
                 / (SSR_ROUGHNESS_CUTOFF - SSR_ROUGHNESS_FADE_START);
             environment = mix(environment, radiance, fade);
@@ -171,11 +173,11 @@ void main() {
         vec4 material = partOn(PART_PBR) ? texture(colortex3, texcoord) : vec4(surface.xy, 0.0, 1.0);
         vec3 linearAlbedo = decodeGamma(surfaceAlbedo.rgb);
         // The block light alone: Java's light map is not black where neither light reaches.
-        vec3 metalFloor = max(decodeGamma(lightmapAt(javaLightmap, vec2(surface.z, NO_LIGHT)))
-            - decodeGamma(lightmapAt(javaLightmap, vec2(NO_LIGHT))), 0.0) * material.z;
+        vec3 block = max(decodeGamma(lightmapAt(javaLightmap, vec2(surface.z, NO_LIGHT)))
+            - decodeGamma(lightmapAt(javaLightmap, vec2(NO_LIGHT))), 0.0);
         float skyLevel = clamp((surface.w * 16.0 - 0.5) / 15.0, 0.0, 1.0);
         vec3 specular = indirectSpecular(viewPositionAt(texcoord, behindDepth), fromOctahedral(material.xy),
-            mix(vec3(0.04), linearAlbedo, material.z), material.w, skyLevel, metalFloor);
+            mix(vec3(0.04), linearAlbedo, material.z), material.w, skyLevel, block, material.z);
         colour.rgb = encodeGamma(decodeGamma(colour.rgb) + specular);
     }
 
@@ -209,7 +211,7 @@ void main() {
                 vec3 ambient;
                 if (reflecting) {
                     ambient = indirectSpecular(viewPositionAt(texcoord, depth), mat3(gbufferModelView) * normal,
-                        vec3(0.02), WATER_ROUGHNESS, skyLight, vec3(0.0));
+                        vec3(0.02), WATER_ROUGHNESS, skyLight, vec3(0.0), 0.0);
                 } else {
                     ambient = decodeSrgb(skyColor) * skyLight * (0.02 + 0.98 * pow(1.0 - facing, 5.0));
                 }

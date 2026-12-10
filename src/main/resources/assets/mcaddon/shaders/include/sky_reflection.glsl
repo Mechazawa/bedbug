@@ -11,10 +11,11 @@ const int ENVIRONMENT_SAMPLES = 16;
 const float WATER_ROUGHNESS = 0.19;
 
 // How much of the sky a surface reflects by its sky light from 0 to 1, as Bedrock weighs its sky
-// probe: whole at sky light 15, nothing at 12 and below, the cube of the way between, times its
+// probe: Bedrock reads its fade levels 15 and 12 against sixteen times the sky light, so the fade is
+// whole from level 14.06 and nothing at 11.25 and below. The cube of the way between, times its
 // indirect light multiplier of 0.5.
 float skyReflectionWeight(float skyLevel) {
-    float fade = clamp((skyLevel * 15.0 - 12.0) / 3.0, 0.0, 1.0);
+    float fade = clamp((skyLevel * 16.0 - 12.0) / 3.0, 0.0, 1.0);
     return fade * fade * fade * 0.5;
 }
 
