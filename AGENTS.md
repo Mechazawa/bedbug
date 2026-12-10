@@ -6103,8 +6103,9 @@ Decided where Mojang publishes nothing:
   (94, 109, 138), while the lines keep their cream. So a lit surface's light other than the sun's
   (the ambient, emission and reflections) is dimmed per channel by `exp(-a d)`, `d` the depth of
   water above the point (`waterDepthAt`, from the blue channel `WaterLight` writes), and the sun's
-  light, caustics included, keeps its colour. Mojang publishes nothing on it; the hue follows the
-  physics of skylight coming down through water. The pass without Iris draws Java's terrain light
+  light, caustics included, keeps its colour. Mojang publishes nothing on it and the Bedrock client
+  has not been read for it, so this is a model fitted to that one picture: it gives the teal hue,
+  and the floor between the lines comes out about a quarter darker than Bedrock's. The pass without Iris draws Java's terrain light
   and does not do this.
 - **The water is lit where the light is** (`water_light.glsl`, `WaterFrame.Light`), as Bedrock's
   `PopulateVolume` lights each cell of its volume and `VolumeScattering` walks a ray through the
