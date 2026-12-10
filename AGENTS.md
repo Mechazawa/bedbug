@@ -6339,10 +6339,10 @@ works three directions through by hand. Decided where nothing is published:
   what the wiki describes for a `start` or `mie_start` under `min`.
 
 `SkyScatteringClientGameTest` reads the probe's colours back at noon in plains and in `tp:glade`, the
-noon zenith's brightness and a low sun's zenith and glow at 11000 against Bedrock's, and the sky
+noon zenith's brightness and a low sun's zenith and glow at 11850 against Bedrock's, and the sky
 overhead off the frame in the morning with the option on and off (off, the disc is fogged toward the
 frame's fog colour by 16 blocks over the sky's fog end, as `sky.fsh` does). It reads the frame twelve
-degrees over the northern horizon at noon and two degrees up toward and away from the sun at 11000
+degrees over the northern horizon at noon and two degrees up toward and away from the sun at 11850
 and asks each pixel to be the scattering in that direction: Java's disc drew the low noon sky in the
 fog colour, (121, 154, 202) where the scattering paints (82, 125, 182).
 

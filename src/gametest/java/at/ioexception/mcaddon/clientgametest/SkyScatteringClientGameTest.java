@@ -35,8 +35,9 @@ import java.util.concurrent.atomic.AtomicInteger;
  * noon sky overhead is (112, 165, 224).
  *
  * Bedrock's own noon sky stands at a luminance of 0.33 on its screen, and its sky over a low sun keeps
- * an orange glow below the sun, (183, 120, 83) in its desert sunset, of a luminance of 0.24. At 11000
- * the test pack's sun is down to 13 of its 80 lux, and the horizon below it has to be orange and lit.
+ * an orange glow below the sun, (183, 120, 83) in its desert sunset, of a luminance of 0.24. At 11850,
+ * where the sun has made 0.208 of its turn from noon and the keys are read, the test pack's sun is
+ * down to 13 of its 80 lux, and the horizon below it has to be orange and lit.
  *
  * Early in the morning the sky straight up is read off the frame, with the option on and off, and
  * has to be the sky colour the camera reads in each case.
@@ -44,7 +45,7 @@ import java.util.concurrent.atomic.AtomicInteger;
  * The frame draws the scattering in every direction it looks. At noon the sky twelve degrees over
  * the northern horizon has to be the scattering's own colour there, a clear blue: Bedrock keeps its
  * low sky over the hills at (150, 169, 224), a blue at least 60 over the red, where Java's sky disc
- * fogs everything that low to its one fog colour. Over the low sun at 11000 the sky two degrees up,
+ * fogs everything that low to its one fog colour. Over the low sun at 11850 the sky two degrees up,
  * fifteen degrees round from the sun, has to be the scattering's mie glow there, and warmer than the
  * same height on the far side. The test pack's mie lobe ends about eight degrees up. Under the Bedbug
  * Vibrant shader pack the sky toward the low sun is the scattering there as well.
@@ -92,7 +93,7 @@ public final class SkyScatteringClientGameTest implements FabricClientGameTest {
             Assert.that((lowSky & 0xFF) - (lowSky >> 16 & 0xFF) >= 60, () -> "the noon sky twelve degrees over the "
                 + "north is " + Integer.toHexString(lowSky & 0xFFFFFF) + ", greyer than Bedrock's low sky.");
 
-            world.getServer().runCommand("time set 11000");
+            world.getServer().runCommand("time set 11850");
             context.waitTicks(3);
             float[] sunward = direction(105, 2);
             float[] away = direction(-75, 2);
