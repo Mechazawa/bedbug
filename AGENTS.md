@@ -6840,18 +6840,31 @@ Decided where Mojang publishes nothing, read against `DeferredShading`, `Populat
   same way, which Bedrock's pairs show: the desert's sand at 11700 is warm yellow under Mojang's
   (255, 158, 82) sun, and was neutral under Java's near white day light. A file stating no sun colour
   leaves Java's day light as it is.
-- **Clouds are lit as Bedrock's `CloudsForwardPBR` lights them** (`gbuffers_clouds`), while Sun
-  Shadows or PBR is on, read from the Bedrock client 1.26.65.1 (`FINDINGS-RE.md` section 20): the
-  sky's ambient light times the cloud's colour, the directional light scattered through the slab by
-  Henyey-Greenstein at g 0.5, dimmed by 0.0625 a block toward the light and faded over 16 blocks of
-  half the view's thickness, not times the cloud's colour, and a Lambert term wrapped by 0.307 on both
-  faces, its back half faded over the view's thickness. Bedrock's image based term (five times the
-  probe) is left out. Decided here: the slab is 192.33 to 196.33, Java's and Bedrock's cloud height,
-  and both thicknesses are measured through the slab alone, capped at 16, since Java hands a shader no
-  cells of its clouds to walk. The cloud's colour is Bedrock's `CloudColor`, white at an alpha of 0.9,
-  read from the Bedrock client at ticks 9000 and 11700 (`CLOUD_COLOUR`); its value at night and in
-  rain and the colours Bedrock's mesh gives each face were not read, so the faces are taken as white. The pair rig draws clouds (`clouds fancy` in the scene file), since Fabric's client game
-  tests start with them off; the capture's scenes leave them off.
+- **Clouds are lit as Bedrock's `CloudsForwardPBR` lights them** (`gbuffers_clouds` over
+  `cloud_light.glsl`, `bedrock.pbr.CloudLight` in Java), while Sun Shadows or PBR is on, read from the
+  Bedrock client 1.26.65.1 (`FINDINGS-RE.md` sections 20 and 20.8): the sky's ambient light times the
+  face's colour, the directional light scattered through the slab by Henyey-Greenstein at g 0.5,
+  dimmed by 0.0625 a block toward the light and faded over 16 blocks of half the view's thickness, not
+  times the face's colour, and a Lambert term wrapped by 0.307 on both faces, its back half faded over
+  the view's thickness, all in lux. A face's colour is Bedrock's `CloudColor` times the shade its mesh
+  gives the face, 1 up, 0.749 down, 1 north and south and 0.922 east and west, in place of Java's
+  vertex colour and its own shade; the face's way comes from the screen. `CloudColor` is
+  `(0.1 + 0.9 f, 0.1 + 0.9 f, 0.15 + 0.85 f)`, `f = clamp(2 cos(2 pi key) + 0.5, 0, 1)` at the sun's
+  turn, mixed toward 191/255 by 0.95 of the rain level and toward 30/255 by 0.95 of the thunder level
+  (`CloudLight.colour`, slots 114 to 116). Bedrock draws its clouds with blending off, so a lit cloud
+  is drawn at an alpha of one and hides the sky behind it. Its light is not held to one: a cloud marks
+  colortex1 (alpha 0.25, blending off for that target) and the composite pass hands it to the grade at
+  its own lux like any lit pixel, passes Java's render fog by and fogs it toward the sky the frame
+  draws there from 0.9 of 960 blocks in clear weather, 512.7 in rain and 331.6 in thunder, over the
+  next whole of that distance (`CloudLight.fogReach`, slot 117; between the three the reach is mixed
+  by the rain and then the thunder level, decided here). Bedrock's image based term is about a
+  fiftieth of an underside and left out. Decided here: the slab is 192.33 to 196.33, Java's and
+  Bedrock's cloud height, and both thicknesses are measured through the slab alone, capped at 16,
+  since Java hands a shader no cells of its clouds to walk. `CloudLightTest` holds the colours, the
+  shades, the reach and a noon underside 35 degrees up at Bedrock's measured (27.3, 28.5, 33.8) lux;
+  `CloudClientGameTest` reads an underside 75 degrees up at noon, away from the sun, at the green and
+  blue over red `CloudLight` gives. The pair rig draws clouds (`clouds fancy` in the scene file), since
+  Fabric's client game tests start with them off; the capture's scenes leave them off.
 
 **Water** (with Water on and a pack stating the water around the camera, from `WaterMedia.around`,
 which `WaterMedia.at` gates for the Java pass) is read off `WaterPrepass`, `DeferredWater` and the
