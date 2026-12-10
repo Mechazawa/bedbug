@@ -108,6 +108,13 @@ REFERENCES = {
     "16": Reference("Vibrant_Visuals_aquifer.png", "water-inside"),
 }
 
+# The pictures that come out in one of two looks per run, up to TWO_LOOKS_SPREAD apart in a channel:
+# lit water and cave scenes, the cause not yet found. A move within the spread is marked as that.
+TWO_LOOKS = ("06-water-inside-B", "16-iris-water-inside-B", "16g-iris-water-inside-B",
+             "16p-iris-water-inside-B", "26-water-", "36-iris-water-shaft-B", "09-iris-light-shafts-B-on",
+             "09g-iris-light-shafts-B", "09p-iris-light-shafts-B")
+TWO_LOOKS_SPREAD = 10
+
 REGIONS = (("all", 0.0, 1.0), ("top", 0.0, 0.3), ("mid", 0.3, 0.65), ("low", 0.65, 1.0))
 
 
@@ -341,9 +348,12 @@ def report(arguments, out: Path) -> int:
         rows = []
         for largest, name in moved:
             mark = "MOVED" if largest > arguments.threshold else ""
-            flagged += bool(mark)
+            if mark and name.startswith(TWO_LOOKS) and largest <= TWO_LOOKS_SPREAD:
+                mark = "two looks"
+            flagged += mark == "MOVED"
             rows.append([name[:-4], str(largest), mark] + means[name].moves(Means.of(earlier / name)))
-        comparison = f"Change from {earlier}, largest channel move first; MOVED is over {arguments.threshold}.\n\n"
+        comparison = (f"Change from {earlier}, largest channel move first; MOVED is over {arguments.threshold}, and "
+                      f"two looks is a picture known to come out one of two ways, within {TWO_LOOKS_SPREAD}.\n\n")
         comparison += table(["picture", "largest", "", "all", "top", "mid", "low"], rows)
         missing = sorted(set(path.name for path in earlier.glob("*.png")) - set(means))
         added = sorted(set(means) - set(path.name for path in earlier.glob("*.png")))
@@ -365,7 +375,8 @@ def main() -> int:
     parser.add_argument("--only", help="scene tags to capture, comma separated, such as 02,09")
     parser.add_argument("--out", type=Path, help="where the pictures go (default build/capture/<version>)")
     parser.add_argument("--against", help="an earlier capture directory to compare with")
-    parser.add_argument("--threshold", type=int, default=12, help="a channel move that is flagged (default 12)")
+    parser.add_argument("--threshold", type=int, default=3,
+                        help="a channel move that is flagged (default 3, the noise between two captures)")
     parser.add_argument("--references", help="a directory holding the Bedrock pictures, by their wiki file name or as "
                         "<nn>-<feature>-bedrock.<ext>")
     parser.add_argument("--fetch-references", action="store_true", help="download the Bedrock pictures")

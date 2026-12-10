@@ -2123,11 +2123,21 @@ water, whose numbers differ from Java's, a second and a half after the camera we
 
   The pictures and `means.md` (the mean colour of the whole frame and of its top, middle and low
   rows) land in `build/capture/<version>/`; `--against` writes `against.md` with each region's
-  change and marks a channel moving more than `--threshold` (THRESHOLD). A move is a question, not a
+  change and marks a channel moving more than `--threshold` (3). A move is a question, not a
   failure: read the picture. The run takes one `minecraft-client` slot and about twenty minutes.
 
-  **Two captures of one commit match within NOISE per channel in every region**, measured over
-  three captures in one world. The test holds still everything that moved between runs:
+  **Two captures of one commit match within 3 per channel in every region, except the lit water and
+  cave scenes.** Measured over three captures of one commit in one world, 72 of 89 pictures match
+  within 1 and every picture but those below within 3. The pictures in `TWO_LOOKS` in `capture.py`
+  (06 B, 16 B, 26, 36, 09 B and 09g with the option on, 09p) come out in one of two looks per run,
+  up to 10 apart, and `against.md` marks a move within that as `two looks` rather than `MOVED`. All
+  of a run's copies of such a scene take the same look, with the scene's blocks, the client's sky
+  and block light, the game and day time, the sun angle, the camera, every environment attribute,
+  the lightmap's inputs, the fog the frame is drawn with, the block atlas layout and Sodium's
+  translucency sorting all measured the same in both looks, and with colour grading off, mipmaps
+  off or the sections rebuilt before the picture. The cause is not found.
+
+  The test holds still everything else that moved between runs:
 
   - **The world is saved.** Java does not place a world's features in the same order on every run,
     so two worlds made from one seed differ in their trees. The first capture makes the world, stands
