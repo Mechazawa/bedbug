@@ -186,3 +186,8 @@ vec3 directionalHue(vec3 light) {
     float hueLuminance = dot(hue, LUMA);
     return hueLuminance > 0.0 ? hue * (dot(light, LUMA) / hueLuminance) : light;
 }
+
+// Bedrock's cloud colour at this moment and in this weather (CloudLight.colour).
+vec3 cloudColour() {
+    return stateVec3(104);
+}

@@ -3,6 +3,7 @@ package at.ioexception.mcaddon.client.render;
 import at.ioexception.mcaddon.McAddon;
 import at.ioexception.mcaddon.bedrock.ShadowStyle;
 import at.ioexception.mcaddon.bedrock.fog.Volumetric;
+import at.ioexception.mcaddon.bedrock.pbr.CloudLight;
 import at.ioexception.mcaddon.bedrock.pbr.SurfaceLight;
 import at.ioexception.mcaddon.bedrock.water.WaterFrame;
 import at.ioexception.mcaddon.bedrock.water.WaterSettings;
@@ -45,16 +46,18 @@ public final class VibrantPack {
     /** The caustics texture the active water names, a vertical strip of square frames. */
     public static final Identifier CAUSTICS = McAddon.id("dynamic/vibrant_caustics");
     /** The texels of {@link #STATE}; `state.glsl` names each one. */
-    public static final int SLOTS = 104;
+    public static final int SLOTS = 108;
 
     /** Where the sky's rows start, and how many floats they take. */
     private static final int SKY_SLOT = 64;
     private static final int SKY_ROWS = 40;
+    /** Where the cloud colour stands. */
+    private static final int CLOUD_SLOT = 104;
 
     private static final boolean IRIS = FabricLoader.getInstance().isModLoaded("iris");
     private static final List<String> SHARED = List.of("transfer.glsl", "volume.glsl", "view_ray.glsl",
         "surface.glsl", "sky_reflection.glsl", "water_biomes.glsl", "water_light.glsl", "post_chain.glsl",
-        "sky_scattering.glsl");
+        "sky_scattering.glsl", "cloud_light.glsl");
 
     /** Slot 46 of the state the pack draws with now. */
     private static boolean framesEncoded;
@@ -156,7 +159,8 @@ public final class VibrantPack {
      * ambient floor's colour and lux, the directional light's hue, the
      * numbers of the quality settings: the shadow filter's taps across, the air's depth slices, the
      * block light quality, and the reflections' march steps, halvings and sky probe samples, and the
-     * sky {@link SkyScattering} paints, as the rows of `sky_scattering.glsl`'s `Atmosphere`.
+     * sky {@link SkyScattering} paints, as the rows of `sky_scattering.glsl`'s `Atmosphere`, and the cloud
+     * colour ({@link CloudLight#colour}).
      * `WaterLight` holds the light the water is lit by.
      */
     private static FloatBuffer state(Minecraft client) {
@@ -201,6 +205,8 @@ public final class VibrantPack {
             slots.put(10, new float[] {directional.x, directional.y, directional.z});
             slots.put(53, settings.sky().wholeWorld().hue((int) Math.floorMod(Platform.dayTime(client.level),
                 24000L), (float) Math.toRadians(camera.attributeProbe().getValue(EnvironmentAttributes.SUN_ANGLE, 1))));
+            slots.put(CLOUD_SLOT, CloudLight.colour((int) Math.floorMod(Platform.dayTime(client.level), 24000L),
+                client.level.getRainLevel(1), client.level.getThunderLevel(1)));
         }
         SkyScattering.Around sky = SkyScattering.around(client.level, camera, 1);
         if (sky != null) {
