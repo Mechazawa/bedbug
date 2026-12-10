@@ -181,9 +181,7 @@ void shade() {
         vec4 surface = texture(colortex2, texcoord);
         vec4 material = partOn(PART_PBR) ? texture(colortex3, texcoord) : vec4(surface.xy, 0.0, 1.0);
         vec3 linearAlbedo = decodeGamma(surfaceAlbedo.rgb);
-        // The block light alone: Java's light map is not black where neither light reaches.
-        vec3 block = max(decodeGamma(lightmapAt(javaLightmap, vec2(surface.z, NO_LIGHT)))
-            - decodeGamma(lightmapAt(javaLightmap, vec2(NO_LIGHT))), 0.0);
+        vec3 block = surface_block_light(clamp((surface.z * 16.0 - 0.5) / 15.0, 0.0, 1.0));
         float skyLevel = clamp((surface.w * 16.0 - 0.5) / 15.0, 0.0, 1.0);
         vec3 specular = indirectSpecular(viewPositionAt(texcoord, behindDepth), fromOctahedral(material.xy),
             mix(vec3(0.04), linearAlbedo, material.z), material.w, skyLevel, block, material.z);

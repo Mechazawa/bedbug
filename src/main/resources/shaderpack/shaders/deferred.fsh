@@ -77,8 +77,8 @@ void main() {
     vec3 javaSky = decodeGamma(lightmapAt(javaLightmap, vec2(NO_LIGHT, 15.5 / 16.0)));
     vec3 sky = directionalHue(decodeGamma(lightmapAt(javaLightmap, vec2(NO_LIGHT, surface.w))), javaSky);
     vec3 fullSky = directionalHue(javaSky, javaSky);
-    vec3 noLight = decodeGamma(lightmapAt(javaLightmap, vec2(NO_LIGHT)));
-    vec3 block = decodeGamma(lightmapAt(javaLightmap, vec2(surface.z, NO_LIGHT)));
+    // The block level as the face's corners blend it, read into Bedrock's own block light.
+    vec3 block = surface_block_light(clamp((surface.z * 16.0 - 0.5) / 15.0, 0.0, 1.0));
     vec3 linearAlbedo = decodeGamma(albedo.rgb);
     vec3 view = normalize(-viewPosition);
     // Under Sun Shadows the shadow map decides where the sun reaches, and it reaches there whole, as
@@ -86,12 +86,11 @@ void main() {
     vec3 sun = shadows ? fullSky : sky;
     vec3 direct = surface_direct(linearAlbedo, normal, view, light, mer, sun * SURFACE_DIRECT * sunlit);
     directOut = vec4(direct, 1.0);
-    // The ambient light is Bedrock's (surface_ambient) and keeps Java's shade of the face. Its block
-    // light is Java's less the light Java's map holds where neither light reaches.
-    // The level as the face's corners blend it, as Bedrock's G-buffer keeps the interpolated level.
+    // The ambient light is Bedrock's (surface_ambient) and keeps Java's shade of the face. The sky
+    // level is as the face's corners blend it, as Bedrock's G-buffer keeps the interpolated level.
     float skyLevel = clamp((surface.w * 16.0 - 0.5) / 15.0, 0.0, 1.0);
     SurfaceAmbient ambient = SurfaceAmbient(skyIntensity(), ambientFloor(), cameraSky());
-    vec3 ambientLight = surface_ambient(ambient, fullSky, skyLevel, max(block - noLight, 0.0));
+    vec3 ambientLight = surface_ambient(ambient, fullSky, skyLevel, block);
     float shade = pow(javaShade(mat3(gbufferModelViewInverse) * face), 2.2);
     vec3 lit = direct + linearAlbedo * (1.0 - mer.r) * ambientLight * shade
         + surface_emission(linearAlbedo, mer.g, emissiveDesaturation());

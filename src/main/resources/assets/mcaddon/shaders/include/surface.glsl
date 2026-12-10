@@ -33,6 +33,13 @@ vec3 surface_ambient(SurfaceAmbient ambient, vec3 fullSky, float skyLevel, vec3 
     return max(block * 5.625 + SKY * strength * reach, ambient.floorLight.rgb * ambient.floorLight.a) * SURFACE_PER_LUX;
 }
 
+// Bedrock's block light where a vertex carries no light colour, from the block level `b` from 0 to 1:
+// a warm curve whose red is b^2 (FINDINGS-RE section 11, read from the Bedrock client 1.26.65.1).
+vec3 surface_block_light(float b) {
+    float squared = b * b;
+    return squared * vec3(1.0, 0.6 * (0.6 * squared + 0.4) + 0.4, 0.6 * squared * squared + 0.4);
+}
+
 vec3 surface_schlick(vec3 at, vec3 grazing, float cosine) {
     return at + (grazing - at) * pow(1.0 - cosine, 5.0);
 }
@@ -99,13 +106,14 @@ vec3 surface_light(vec3 albedo, vec3 normal, vec3 view, vec3 light, vec3 mer, ve
 // The light a block shedding `emission` gives a point `distanceSquared` blocks from its middle, as a
 // share of the light map, as Bedrock's point lights fall off: 90.190359 lumens a unit of emission
 // spread over the sphere, by the inverse square with Bedrock's window to nothing at `emission` blocks.
+// Nearer than a block the light is held at what it gives a block off (SurfaceLight.NEAREST_SQUARED).
 float surface_point_light(float emission, float distanceSquared) {
     float radiusSquared = emission * emission;
     if (distanceSquared >= radiusSquared) return 0.0;
     float reach = distanceSquared / (radiusSquared + SURFACE_EPSILON);
     float window = clamp(1.0 - reach * reach, 0.0, 1.0);
     float candela = 90.190359 * emission / (4.0 * SURFACE_PI);
-    return candela * window * window / max(distanceSquared, 0.1) * SURFACE_DIRECT / SURFACE_SUN_LUX;
+    return candela * window * window / max(distanceSquared, 1.0) * SURFACE_DIRECT / SURFACE_SUN_LUX;
 }
 
 float surface_height(sampler2D normals, ivec2 texel) {
