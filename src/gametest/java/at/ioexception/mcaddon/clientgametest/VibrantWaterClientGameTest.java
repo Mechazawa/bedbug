@@ -105,9 +105,10 @@ public final class VibrantWaterClientGameTest implements FabricClientGameTest {
                 .sorted().toArray();
             context.waitTicks(UNDER_WATER_SETTLED);
             Vector3f settled = context.computeOnClient(client -> CameraSkyLight.ambient().skyColour());
-            Vector3f expected = context.computeOnClient(client -> SurfaceLight.Ambient.underWater(
-                SurfaceLight.Ambient.SKY, WaterMedia.opticsAround(client.level, Platform.mainCamera(client))
-                    .extinction()));
+            Vector3f air = context.computeOnClient(client -> SurfaceLight.Ambient.skyColour(
+                client.level.getBiome(Platform.mainCamera(client).blockPosition()).value().getBaseTemperature()));
+            Vector3f expected = context.computeOnClient(client -> SurfaceLight.Ambient.underWater(air,
+                WaterMedia.opticsAround(client.level, Platform.mainCamera(client)).extinction()));
 
             context.runOnClient(client -> {
                 VibrantParts.set(VibrantVisuals.SUN_SHADOWS, false);
@@ -136,7 +137,7 @@ public final class VibrantWaterClientGameTest implements FabricClientGameTest {
                     + " seen through six blocks of the water, " + expected + ".");
             Assert.that(entered.z < expected.z / 2, () -> "as the eyes go under the sky's colour is already "
                 + entered + ", where Bedrock's starts at 0.17 of " + expected + ".");
-            Assert.that(expected.distance(SurfaceLight.Ambient.SKY) > 0.5f, () -> "the pool's water leaves the sky's"
+            Assert.that(expected.distance(air) > 0.5f, () -> "the pool's water leaves the sky's"
                 + " colour at " + expected + ", too near the air's to tell the two apart.");
         }
     }

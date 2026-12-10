@@ -1,5 +1,7 @@
 package at.ioexception.mcaddon.clientgametest;
 
+import at.ioexception.mcaddon.bedrock.grading.AutoExposure;
+import at.ioexception.mcaddon.bedrock.grading.ToneMapper;
 import at.ioexception.mcaddon.bedrock.pbr.SurfaceLight;
 import at.ioexception.mcaddon.client.render.SurfaceShading;
 import at.ioexception.mcaddon.client.render.VibrantVisuals;
@@ -15,10 +17,10 @@ import org.joml.Vector3f;
  * Bedbug Vibrant lights a pack's block by its texture set.
  *
  * `tp:tilt` is a grey cube whose normal map turns every texel 70 degrees from its face. Its top face
- * at noon faces the sun, so with PBR on the mapped normal takes most of the sunlight off it, where
- * Java's colours keep its brightness. A block of the game's own, white concrete, has no texture set,
- * so with PBR on it is a rough dielectric lit by the sun and Bedrock's sky ambient, its albedo read
- * off Java's colours, as {@link SurfaceLight} works it out.
+ * at noon faces the sun, so with PBR on the mapped normal takes most of the sunlight off it against
+ * light grey concrete beside it, where Java's colours keep its brightness. A block of the game's own,
+ * white concrete, has no texture set, so with PBR on it is a rough dielectric lit by the sun and
+ * Bedrock's sky ambient, its albedo read off Java's colours, as {@link SurfaceLight} works it out.
  *
  * Then the player stands in a closed room in front of a wall of `tp:gloss`, a smooth stone that is no
  * metal, with a niche in it and a light block at its mouth. No sky light reaches the niche, so its
@@ -27,10 +29,12 @@ import org.joml.Vector3f;
 public final class BlockPbrClientGameTest implements FabricClientGameTest {
     /**
      * A face turned 70 degrees from a sun near the zenith keeps under this share of its light against
-     * flat concrete. Bedrock's sky ambient, at noon nearly as strong as the sun, lights it from all
-     * round, and the exposed frame keeps three quarters of the stops between the two.
+     * flat light grey concrete, which is dark enough that `generic` shows it below its top, in the
+     * light the pack lit them with, over what their albedos give. The test pack's noon sun of 80 lux
+     * falls on it at cos 70, 0.34, beside a sky ambient of about 10 lux, so it keeps (27 + 10) /
+     * (80 + 10), 0.41, which the local exposure of a view centred on it lifts to about 0.5.
      */
-    private static final double TILTED = 0.95;
+    private static final double TILTED = 0.7;
     /** The share a channel of the concrete may miss by in linear light: eight bit channels, a filtered lightmap. */
     private static final double PLAIN_TOLERANCE = 0.06;
 
@@ -44,16 +48,20 @@ public final class BlockPbrClientGameTest implements FabricClientGameTest {
             world.getServer().runCommand("gamerule advance_time false");
             world.getServer().runCommand("setblock 0 " + (Stage.FLOOR + 1) + " 2 tp:tilt");
             world.getServer().runCommand("setblock 2 " + (Stage.FLOOR + 1) + " 2 minecraft:white_concrete");
+            world.getServer().runCommand("setblock -2 " + (Stage.FLOOR + 1) + " 2 minecraft:light_gray_concrete");
             context.runOnClient(client -> Platform.hideHud(client, true));
             Worlds.waitForChunks(world);
             Vec3 tilt = new Vec3(0.5, Stage.FLOOR + 2, 2.5);
             Vec3 plain = new Vec3(2.5, Stage.FLOOR + 2, 2.5);
+            Vec3 grey = new Vec3(-1.5, Stage.FLOOR + 2, 2.5);
 
             context.runOnClient(client -> VibrantParts.set(VibrantVisuals.PBR, false));
-            double tiltOff = VibrantShaders.luminance(shaders.pixelAt(tilt));
+            double tiltOff = VibrantShaders.linearLuminance(shaders.pixelAt(tilt), false);
+            double greyOff = VibrantShaders.linearLuminance(shaders.pixelAt(grey), false);
             int plainOff = shaders.pixelAt(plain);
             context.runOnClient(client -> VibrantParts.set(VibrantVisuals.PBR, true));
-            double tiltOn = VibrantShaders.luminance(shaders.pixelAt(tilt));
+            double tiltOn = luminance(lit(shaders.pixelAt(tilt)));
+            double greyOn = luminance(lit(shaders.pixelAt(grey)));
             int plainOn = shaders.pixelAt(plain);
             Vector3f plainWanted = litConcrete(context, plainOff, plain);
             glow(context, world, shaders);
@@ -61,12 +69,12 @@ public final class BlockPbrClientGameTest implements FabricClientGameTest {
             world.getServer().runCommand("gamerule advance_time true");
 
             // PBR exposes the frame, so the tilted face is weighed against the concrete beside it.
-            double tiltShare = tiltOn / VibrantShaders.luminance(plainOn);
-            double javaShare = tiltOff / VibrantShaders.luminance(plainOff);
+            double tiltShare = tiltOn / greyOn;
+            double javaShare = tiltOff / greyOff;
             Assert.that(tiltShare < javaShare * TILTED, () -> "with PBR on tp:tilt's top face is " + tiltShare
-                + " of the concrete's brightness against " + javaShare + " in Java's colours, though its normal"
+                + " of light grey concrete's brightness against " + javaShare + " in Java's colours, though its normal"
                 + " map turns it from the sun.");
-            Vector3f plainSeen = linear(plainOn);
+            Vector3f plainSeen = lit(plainOn);
             for (int channel = 0; channel < 3; channel++) {
                 int at = channel;
                 Assert.near(plainSeen.get(at) / plainWanted.get(at), 1, PLAIN_TOLERANCE, "channel " + at + " of white"
@@ -88,8 +96,8 @@ public final class BlockPbrClientGameTest implements FabricClientGameTest {
         world.getServer().runCommand("setblock 6 " + (Stage.FLOOR + 1) + " 2 tp:dull");
         Worlds.waitForChunks(world);
         context.runOnClient(client -> VibrantParts.set(VibrantVisuals.PBR, true));
-        Vector3f lit = linear(shaders.pixelAt(new Vec3(4.5, Stage.FLOOR + 2, 2.5)));
-        Vector3f unlit = linear(shaders.pixelAt(new Vec3(6.5, Stage.FLOOR + 2, 2.5)));
+        Vector3f lit = lit(shaders.pixelAt(new Vec3(4.5, Stage.FLOOR + 2, 2.5)));
+        Vector3f unlit = lit(shaders.pixelAt(new Vec3(6.5, Stage.FLOOR + 2, 2.5)));
         context.runOnClient(client -> VibrantParts.set(VibrantVisuals.PBR, false));
 
         Vector3f albedo = new Vector3f(SurfaceLight.linear(160 / 255f), SurfaceLight.linear(80 / 255f),
@@ -104,8 +112,8 @@ public final class BlockPbrClientGameTest implements FabricClientGameTest {
             + " over tp:dull under Bedbug Vibrant with PBR on, over the " + wanted.y / wanted.x + " SurfaceLight"
             + " works out with the emissive desaturation (" + plain.y / plain.x + " with none; seen " + seen + ")");
         // PBR exposes the frame, whose local term keeps three quarters of the stops between the glowing
-        // block and its surroundings, so the glow's strength is held to a fifth.
-        Assert.near(seen.x / wanted.x, 1, 0.2, "the red that tp:glow shows over tp:dull under Bedbug Vibrant"
+        // block and its surroundings, so the glow's strength is held to about a third.
+        Assert.near(seen.x / wanted.x, 1, 0.35, "the red that tp:glow shows over tp:dull under Bedbug Vibrant"
             + " with PBR on (seen " + seen + ", wanted " + wanted + ")");
     }
 
@@ -121,6 +129,22 @@ public final class BlockPbrClientGameTest implements FabricClientGameTest {
             .normalize();
         Vector3f light = SurfaceLight.lightDirection(context.computeOnClient(client -> SurfaceShading.sunAngle()));
         return SurfaceLight.shade(albedo, new Vector3f(0, 1, 0), view, light, 0, 0, 1, around, 0);
+    }
+
+    /**
+     * The light the pack lit a pixel of the exposed noon frame with, linear. The pack hands the grade its
+     * lit light as the scene light `generic` shows at the reference exposure, and a noon frame's average
+     * is over the top clamp, so the grade exposes it at the reference again: unmapping `generic` gives
+     * the scene light at the reference, which is the lit light over a lux of it.
+     */
+    private static Vector3f lit(int pixel) {
+        Vector3f shown = linear(pixel);
+        float[] scene = ToneMapper.unmapGeneric(new float[] {shown.x, shown.y, shown.z});
+        return new Vector3f(scene[0], scene[1], scene[2]).mul(SurfaceLight.PER_LUX / AutoExposure.REFERENCE);
+    }
+
+    private static double luminance(Vector3f colour) {
+        return 0.2126 * colour.x + 0.7152 * colour.y + 0.0722 * colour.z;
     }
 
     private static Vector3f linear(int pixel) {

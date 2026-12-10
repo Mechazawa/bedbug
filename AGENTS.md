@@ -2643,8 +2643,22 @@ extended curve on the luminance), `hable` 3, `aces` 4 and `generic` 5, Lottes's 
 brightest channel with the other channels kept in ratio to it and run toward white near the top.
 Bedrock's order (`ColorPostProcess`): grade the scene light about the frame's adapted average, expose
 it by `0.18 / clamp(average) * compensation`, tone map with a white point of
-`max(white, min_white_point)`, then gamma. With no tone mapper the shader skips the exposure too, and
+`max(white, min_white_point)`, then gamma. **A tone mapped frame leaves with the plain power of the
+gamma**, `pow(c, 1 / 2.2)`, where a frame with no tone mapper takes the sRGB curve: `ColorPostProcess`
+hands out `pow(c, 1 / (gamma Misc.w))` while `ColorGrading_Misc2.x` is set, which the engine sets to 1
+(read from the Bedrock client 1.26.65.1). It lifts the darkest pixels over the sRGB curve, and the
+Bedrock pairs show it: the closed stone room's darkest pixels stand at 9 where the sRGB curve gave 2.
+With no tone mapper the shader skips the exposure too, and
 so does `GradePass`: such a grade is applied to Java's linear light about the fixed 0.18, as before.
+
+**A tone mapped grade blooms the scene light first**, as Bedrock's `BloomBlend` does before its colour
+post processing: `bloom_down.glsl` takes the scene light to a quarter of the frame, `bloom_blur.glsl`
+blurs it, and the grade adds `EngineValues.BLOOM_INTENSITY` of it, 0.02, before the local exposure.
+Read from the Bedrock client 1.26.65.1: that share, a threshold of nothing (every pixel feeds it), and
+a pyramid of a half and a quarter of the frame. Decided here, since the blur's own width is not
+published: a Gaussian of sigma 6 quarter texels, 24 pixels. The blur is kept as `x / (1 + x)` in
+sixteen bits a channel. At 2 % it lends a bright patch's colour to its surroundings and moves the
+Bedrock pairs' scenes by a unit or less.
 
 Every number the engine sets and no pack states is in `bedrock.grading.EngineValues`, the one place
 to change them, read off the 1.26.65.1 client by static analysis (`scratchpad/bedrock-re/FINDINGS-RE.md`
@@ -2660,8 +2674,11 @@ one; `f_stop` 19 puts the white point the other operators read at `0.18 * 2^19`,
 `min_white_point` 1. The contrast pivot and the band edges are the average itself.
 
 `GradePass` runs `exposure.glsl` first, into one texel of its own: 64 by 36 samples of the frame,
-each the scene light below, binned as Bedrock's `BuildHistogram` bins (no centre weight, which no file
-states), averaged over the brightest fifth as `CalculateAverage` does, and moved from the last
+each the scene light below, binned as Bedrock's `BuildHistogram` bins, sky pixels included and a
+luminance under 0.00095 left out, each counting `floor(256 exp(-25 d^2)) / 256`, `d` its distance from
+the middle with each axis running 0 to 1, so nothing past 0.471 from the middle counts (`CenterWeight`
+25, read from the Bedrock client 1.26.65.1, `EngineValues.HISTOGRAM_CENTRE_WEIGHT`), averaged over the
+brightest fifth of the weight as `CalculateAverage` does, and moved from the last
 frame's average toward it in stops by `1 - exp(-seconds)`. The average is stored as sixteen bits of
 its log2 (`post_chain.glsl`), two texels swapped every frame, and a pause of over a second starts it
 afresh. `bedrock.grading.AutoExposure` is the same arithmetic in Java.
@@ -2683,6 +2700,21 @@ Shadows and PBR with Iris (a closed room lit by five copper bulbs), the frame we
 (25, 30, 31) over the whole frame, against Bedrock's trial chambers screenshot at (32, 37, 31). The other operators map the same scene light against
 the `f_stop` white point, so `reinhard` and `hable` map a daylight frame differently from `generic`,
 which gives it back.
+
+**What Bedbug Vibrant lit is handed to the grade as Bedrock's lux.** The pack lights in linear light
+where a lux is `SURFACE_PER_LUX` (0.0251), and read back through `generic`'s inverse at the reference
+that light came out at about 0.4 of Bedrock's lux in a dark frame. Where Bedrock's average sits at the
+histogram's floor of 2^-3 (a closed room lit by the ambient floor, a forest at midnight) nothing
+exposes that back, and the Bedrock pairs' closed room (scene 10) showed at 7 against Bedrock's 23.
+So while the grade reads the frame as a scene (state slot 104, `ColourGrading.current().toneMaps()`)
+`composite.fsh` hands every pixel with geometry on as `generic` of its light over `SURFACE_PER_LUX`
+times the reference exposure (slots 105 to 110), which the grade's inverse reads back as exactly
+that light in lux. The sky stays Java's colour, and a pixel Java's fog took is mixed back toward its
+unscaled colour by the fog's share, so the fog meets the sky as before. With the scene in lux the
+directional light is the lighting file's lux too (`LightingDefinition.brightness`): by day the sun's
+lux over 100 of Java's whole noon light, Java's own luminance where the file states no sun
+illuminance. Measured against the pairs (Java less Bedrock, whole frame): scene 10 went from -16 to
+-7, 05 from -14 to -9, 02 stayed within 3, 03 within 5, and 04b went from -3 to +8.
 
 **Java's frame is read at most as bright as 0.8 in linear light, and a pixel `generic` cannot show
 keeps its own colour.** Java draws its daytime sky with blue at full (`#79a6ff` in a forest). There
@@ -3894,7 +3926,7 @@ does with `emissive_brightness_multiplier` at the 1 that `deferred_renderer.json
 | Reflections (`Reflections`) | Off, Low, Medium, High, Ultra, Ray Traced | Low the probe alone; Medium to Ultra the screen space march at 300/15, 400/20, 800/40 steps and halvings; probe samples 16, 32, 64, 64 (slots 37, 59 to 61) | `reflection_configuration.pc.*.json`; Ray Traced is Bedbug's own, with Ultra's numbers; `ssr_scale` left out |
 | Advanced (`VibrantPart`, `ShadowTexels`) | Colour Grading, Sky Scattering, Water, PBR Shading (on by default); Shadow Texels per Block, Override Add-on Shadow Texel Size | what Bedrock always draws in the mode, each one Bedbug lets a player turn off | Bedbug's own |
 
-Left out, as Bedbug cannot honour them: Cloud range (Bedbug draws no clouds of its own), Bloom intensity (no bloom pass), Upscaling mode and Resolution (no upscaler), and Display brightness, Framerate Limit and Render Distance, which Java's own options cover.
+Left out, as Bedbug cannot honour them: Cloud range (Bedbug draws no clouds of its own), Bloom intensity (the bloom pass is Bedrock's at its PC strength of 1), Upscaling mode and Resolution (no upscaler), and Display brightness, Framerate Limit and Render Distance, which Java's own options cover.
 
 **Greyed out where it shows nothing.** `PackNeed.VIBRANT_PACK` marks what only the Bedbug Vibrant shader pack draws (Shadow Quality, Block Light Quality, Reflections and the two shadow texel options). While Iris draws with another pack or none, its button is inactive on every Java options screen (`OptionButtonMixin`, at the return of `OptionInstance.createButton`) and on Sodium's page (an enabled provider depending on `ConfigState.UPDATE_ON_REBUILD`, which Sodium asks again each time its screen opens), and its tooltip starts with what is missing: Iris, or choosing Bedbug Vibrant. Volumetric Fog Quality works without the pack and stays enabled. Without Iris, Graphics Mode's tooltip says what works without it.
 
@@ -6115,7 +6147,7 @@ Decided where Mojang publishes nothing:
   (4 pi)` lux, the engine's blue sky ambient colour (0.473, 0.656, 1) at the strength the deferred
   pass takes, `s` the camera's own sky light over 16, linearly, and no block light, which Bedrock on PC
   gives its volume none of (`SurfaceLight.Ambient.volume` times the colour, `WaterFrame.Light.ambient`,
-  slots 104 to 106 of the pack's state). The colour is that of the moment, which the camera in water
+  slots 114 to 116 of the pack's state). The colour is that of the moment, which the camera in water
   changes (below). In the open at noon that is (0.022, 0.031, 0.047) here, against the
   0.2 of the sun's phase, so lit water scatters mostly the sun's light. It once took Java's light map
   at each place, a grey light three times as strong, which turned open water a deep saturated blue
@@ -6499,8 +6531,14 @@ Decided where Mojang publishes nothing, and where Java has no counterpart:
   the sun does. This keeps the ambient light in the same proportion to the sun as in Bedrock.
 - **The diffuse ambient is `ActorForwardPBR`'s, read from the Bedrock client 1.26.65.1**
   (`surface_ambient`, `SurfaceLight.Ambient.diffuse`), in lux:
-  `albedo (1 - m) max(B 5.625 + Sky.rgb Sky.w mix(s^5, s^3, c), floor)`. `Sky.rgb` is the engine
-  constant (0.473333, 0.655911, 1.0), used as it stands, except while the camera is in water.
+  `albedo (1 - m) max(B 5.625 + Sky.rgb Sky.w mix(s^5, s^3, c), floor)`. `Sky.rgb` is the classic sky colour of the biome temperature `T` at the camera
+  (`SurfaceLight.Ambient.skyColour`): `k = clamp(T / 3, -1, 1)` and the colour of hue `0.62222 - 0.05 k`,
+  saturation `0.5 + 0.1 k` and full value, (0.473333, 0.655918, 1) in the plains. Whether Bedrock lowers
+  `T` with height or blends it across biomes is not known, so the camera biome's own temperature is
+  taken. `Sky.w` is 0.25 times the whole-world lighting's `sky.intensity` times the sun's, the moon's
+  and the ambient lux the file states at the time (`LightingDefinition.skyStrength`), whatever the
+  directional light is and in rain alike: at 13000 the sun's 9.262 lux still counts while the moon is
+  the light. Both were read from the Bedrock client 1.26.65.1.
   **Under water Bedrock puts one other colour in `Sky.rgb`'s place for the whole frame**, which every
   surface's ambient and the water's volume take (read from the Bedrock client 1.26.65.1, FINDINGS-RE
   sections 21.8 to 21.10). It tints the floor of a pool teal: the light between the caustic lines,
@@ -6514,14 +6552,15 @@ Decided where Mojang publishes nothing, and where Java has no counterpart:
   to 95 %, then settles with a time constant of 10.5 seconds, and is put at the whole after 30
   seconds. That is not Mojang's water fog transition, which would be at 0.6 after 5 seconds where
   Bedrock is at 0.4. Out of the water the colour is the air's at once (`CameraSkyLight.ambient`,
-  while the Water part is on; slots 107 to 109, `skyAmbientColour()`, and the fourth column of
-  `SurfaceShading`'s matrix). `Sky.w` is 0.25 times the whole-world
-  lighting's `sky.intensity` times the directional light's lux plus the ambient lux. `s` is the
+  while the Water part is on). `s` is the
   texel's sky light from 0 to 1. `c` is the camera's sky light over 16 as Bedrock eases it,
   `client/render/CameraSkyLight`, moved toward the level at the camera by `1 - exp(-t)` over `t`
   seconds once per client tick, 15/16 under the open sky; it starts at the camera's level in each new
-  level, where Bedrock's start is not known. `B` is the light map at the texel's block light and no sky
-  light, less what it holds where no light reaches, and 5.625 is Bedrock's 0.05 times 112.5. The
+  level, where Bedrock's start is not known. `B` is, in the Bedbug Vibrant pack, Bedrock's curve of the block level `u`
+  the face's corners blend (`surface_block_light`, read live from the Bedrock client 1.26.65.1):
+  `b = u^2` and `(b, b (0.64 + 0.36 b), b (0.6 b^2 + 0.4))`, white at full light and orange at low
+  levels; the entity pipeline without Iris still takes Java's light map less what it holds where no
+  light reaches. 5.625 is Bedrock's 0.05 times 112.5. The
   floor is the whole-world lighting's `ambient` colour, its bytes over 255 and not decoded, times its
   illuminance (Mojang's white at 0.02 lux). `LightingDefinition` reads `ambient` (keyframed like the
   sun) and `sky.intensity` from `minecraft:default_lighting`, a file stating neither keeping
@@ -6637,7 +6676,19 @@ light coordinates in `colortex2`, the normal its texture set maps and the metaln
 copies into `shaders/lib/` with the other shared includes (`VibrantPack.SHARED`) so there is one
 source, and an ambient term of its own (below).
 `composite` lays Java's fog over everything (Iris leaves fog to the pack: the environmental distances
-spherical, the render distance cylindrical, as `fog.glsl`), then the volumetric air. The sky is Java's
+spherical, the render distance cylindrical, as `fog.glsl`), then the volumetric air. The environmental
+fog at Java's defaults, 0 to 1024 blocks, which every biome no pack fogs gets, is left out: Bedrock
+fogs such a biome from 0.92 of the render distance (Mojang's `default_fog_setting`), which the render
+fog covers, and Java's added a hundredth of the daytime fog colour every ten blocks, which the exposure
+lifted into a blue haze over every closed room and cave (`DarkRoomClientGameTest` reads a stone room's
+floor near and six blocks off).
+
+**The lit frame is handed on in sRGB.** The deferred and composite passes and the clouds write
+`encodeSrgb` of their linear light, and read the frame back with `decodeSrgb`, because the colour
+grade, the water code and the screen read the frame as sRGB. A texture's albedo is still decoded by
+the 2.2 power, Bedrock's `pow` path. Handed on with the 2.2 power, a pixel lit at 0.0001 was read back
+as 0.0012, where the sRGB curve is a straight line near black, and the Bedrock pairs' closed stone room
+(scene 10) was drawn at twice Bedrock's brightness. The sky is Java's
 colour fogged toward the horizon by distance (`gbuffers_skybasic`).
 
 Decided where Mojang publishes nothing, read against `DeferredShading`, `PopulateVolume` and
@@ -6744,7 +6795,15 @@ Decided where Mojang publishes nothing, read against `DeferredShading`, `Populat
   adds each light of the pixel's cell by `surface.glsl`'s `surface_direct`, the sun's BRDF, and
   `composite` adds each light of a step's cell to the volumetric air by the air's phase, as
   Bedrock's `Populate` does under `PointLightVolumetricsEnabled`. Point light shadows are not drawn,
-  as Bedrock's Windows presets ship `point_light_shadows` off, so a light reaches through a wall.
+  as Bedrock's Windows presets ship `point_light_shadows` off. Decided here, so that a light in the
+  rock does not light a cave's walls through it: Java's block light decides whether a light reaches a
+  surface (`pointLit`). Java's light falls a level a block along the shortest open way, so a light of
+  level L a Manhattan distance d from the block in front of a face gives it L - d where nothing stands
+  between them and at most L - d - 2 round a wall. A face whose block light, as its corners blend it,
+  stays more than a level and a half under `max(L - d, 2)` takes nothing of that light, so a face no
+  block light reaches takes no point light. The air's point lights are not gated, as the air has no
+  block light of its own. In the cave of the Bedrock pairs' scene 09, the walls the rock's lights lit
+  now stay as dark as Bedrock draws them.
   Decided where Mojang publishes nothing:
   - A light of emission L sheds `90.190359 L` lumens (GDC 2026, "Modernizing the Rendering of
     Minecraft": a torch's 14 units are 1262.665 lumens) spread over the sphere from the block's
@@ -6807,11 +6866,17 @@ Decided where Mojang publishes nothing, read against `DeferredShading`, `Populat
   and a pink cherry leaf purple. Bedrock lights the night by its moon, #a3b6ff in Mojang's
   `minecraft:default_lighting` (`MoonColor` and the directional light uniform hold the file's bytes
   over 255 undecoded, `FINDINGS-RE.md` section 14.1). Decided here: once the sun is below the
-  horizon the directional light keeps Java's luminance and takes the whole-world lighting's moon
-  colour as it stands, or Mojang's where no file states one. The luminance stays Java's, about 7
-  lux at midnight against Bedrock's 0.4, so the night keeps Java's dusk without a step at sunset;
-  the exposure lifts either frame, and the sky ambient keeps Bedrock's own colour. The air, the
-  water and the Iris pack's direct light all take it. The entity PBR pipeline without Iris still
+  horizon the directional light takes the whole-world lighting's moon colour as it stands, or
+  Mojang's where no file states one. **Its luminance is the moon's lux**: Bedrock's moon gives 0.4
+  lux against its 100 lux noon sun, where Java's night sky light is about seven of those lux, and the
+  Bedrock pairs of a forest at midnight (scene 05) showed Java's land far brighter. Decided here,
+  since Java's day light stands for Bedrock's 100 lux sun: once the sun is a tenth below the horizon
+  (the sine of its depth) the light takes the moon's lux over 100 of Java's whole noon light,
+  Mojang's 0.4 where the file states no moon illuminance, and between the horizon and that depth it
+  goes in a straight line from the sun's lux to the moon's, so dusk has no step
+  (`LightingDefinition.brightness`, slot 62, which `directionalHue` scales Java's light map light to). The sky ambient,
+  whose strength is the directional light's lux, falls with it, as Bedrock's does. The air, the
+  water, the clouds and the Iris pack's direct light all take it. The entity PBR pipeline without Iris still
   lights by Java's colour. `MidnightClientGameTest` reads white concrete under the midnight moon
   at a hue of about 219, where Java's light gave 235, and the midnight sky near its zenith colour's.
   While the sun is up the light keeps Java's luminance in the whole-world lighting's sun colour the

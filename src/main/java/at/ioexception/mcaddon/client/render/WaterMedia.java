@@ -211,12 +211,11 @@ public final class WaterMedia {
             ? CameraSkyLight.directional(camera, partialTick) : new Vector3f();
         Vector3f radiance = new Vector3f(sky).mul(SurfaceLight.DIRECT);
         SurfaceLight.Ambient around = CameraSkyLight.ambient();
-        float ambient = around.volume(sky.div((float) Math.PI),
-            UnderwaterLight.sky(level, camera.blockPosition()) / 16f);
-        Vector3f colour = around.skyColour();
+        Vector3f ambient = around.scattered(UnderwaterLight.sky(level, camera.blockPosition()) / 16f)
+            .mul(SurfaceLight.DIRECT);
         return new WaterFrame.Light(PlayerFog.asymmetry(level.getBiome(camera.blockPosition()), "water", WATER_G),
             new float[] {toward.x, toward.y, toward.z}, new float[] {radiance.x, radiance.y, radiance.z},
-            new float[] {colour.x * ambient, colour.y * ambient, colour.z * ambient});
+            new float[] {ambient.x, ambient.y, ambient.z});
     }
 
     /**

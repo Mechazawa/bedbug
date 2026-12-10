@@ -51,8 +51,8 @@ public final class SurfaceShading {
      * The direction the light comes from now, in the frame an entity's vertices are drawn in, with
      * the whole-world lighting's emissive desaturation as the fourth component; Java's sky colour at
      * the camera, sRGB, which the ambient specular reflects, with the camera's eased sky light as the
-     * second column; the ambient floor's colour and lux as the third; and the sky intensity and
-     * Bedrock's sky ambient colour of the moment as the fourth.
+     * second column; the ambient floor's colour and lux as the third; and the sky ambient's colour and
+     * strength in lux as the fourth.
      */
     public static Matrix4f lightMatrix() {
         Vector3f direction = SurfaceLight.lightDirection(sunAngle());
@@ -65,8 +65,7 @@ public final class SurfaceShading {
             new Vector4f(direction, VibrantSettings.active().sky().wholeWorld().emissiveDesaturation()))
             .setColumn(1, new Vector4f(sky, ambient.cameraSky()))
             .setColumn(2, new Vector4f(ambient.floorColour(), ambient.floorLux()))
-            .setColumn(3, new Vector4f(ambient.skyIntensity(), ambient.skyColour().x, ambient.skyColour().y,
-                ambient.skyColour().z));
+            .setColumn(3, new Vector4f(ambient.skyColour(), ambient.skyStrength()));
     }
 
     /** Java's sun angle in degrees at the camera, which Java turns the sun by as it draws the sky. */

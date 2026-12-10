@@ -24,7 +24,7 @@ public final class SurfaceLight {
     /** The share of Java's sky light the sun gives a face turned to it. */
     public static final float DIRECT = 0.8f;
     /** The illuminance of Bedrock's vanilla sun at noon, which {@link #DIRECT} stands for. */
-    private static final float SUN_LUX = 100;
+    public static final float SUN_LUX = 100;
     /**
      * The linear light here of one lux of Bedrock's ambient light. {@link #DIRECT} of Java's sky light
      * stands for Bedrock's {@link #SUN_LUX} sun, whose diffuse term carries `1/pi` where the one here
@@ -78,26 +78,27 @@ public final class SurfaceLight {
 
     /**
      * Bedrock's diffuse ambient light, read from the Bedrock client 1.26.65.1:
-     * `max(B Bw + Sky.rgb Sky.w f(s), floor)` in lux. `B` is the block light, here Java's light map at
-     * the block light less what it holds where no light reaches, and `Bw` is 5.625, 0.05 times 112.5.
-     * `Sky.rgb` is an engine constant used as it stands, and `Sky.w` is 0.25 times the sky intensity
-     * times the directional light's lux plus the ambient lux. The directional light here follows
-     * Java's light map, so its lux is {@link #SUN_LUX} times the luminance of the light map at full sky
-     * light. `f(s)` is `mix(s^5, s^3, c)` at the sky level `s`, `c` being the camera's sky light as
-     * Bedrock eases it. The floor is the ambient colour, its bytes over 255, times its lux. While the
-     * camera is in water Bedrock puts another colour in `Sky.rgb`'s place for the whole frame, which
-     * every surface and the water's volume take (FINDINGS-RE section 21.9).
+     * `max(B Bw + Sky.rgb Sky.w f(s), floor)` in lux. `B` is the block light and `Bw` is 5.625, 0.05
+     * times 112.5. `Sky.rgb` is the classic sky colour of the biome temperature at the camera
+     * ({@link #skyColour}) and `Sky.w` is 0.25 times the sky intensity times the sun's, the moon's and
+     * the ambient lux the lighting file states at the time. `f(s)` is `mix(s^5, s^3, c)` at the sky
+     * level `s`, `c` being the camera's sky light as Bedrock eases it. The floor is the ambient colour,
+     * its bytes over 255, times its lux. While the camera is in water Bedrock puts the colour
+     * {@link #underWater} gives in `Sky.rgb`'s place for the whole frame, which every surface and the
+     * water's volume take.
      *
-     * @param skyIntensity the whole-world lighting's `sky.intensity`
+     * @param skyColour   `Sky.rgb`: the temperature's colour ({@link #skyColour}), or {@link #underWater}
+     *                    of it while the camera is in water
+     * @param skyStrength `Sky.w`, in lux
      * @param floorColour the whole-world lighting's ambient colour, bytes over 255
      * @param floorLux    the whole-world lighting's ambient illuminance
      * @param cameraSky   the camera's sky light from 0 to 1, as Bedrock eases it
-     * @param skyColour   `Sky.rgb`: {@link #SKY}, or {@link #underWater} of it while the camera is in water
      */
-    public record Ambient(float skyIntensity, Vector3f floorColour, float floorLux, float cameraSky,
-        Vector3f skyColour) {
-        /** Bedrock's `Sky.rgb`, an engine constant used as it stands. */
-        public static final Vector3f SKY = new Vector3f(0.473333f, 0.655911f, 1.0f);
+    public record Ambient(Vector3f skyColour, float skyStrength, Vector3f floorColour, float floorLux,
+        float cameraSky) {
+        /** Mojang's own lighting at noon in the plains, with the camera under the open sky. */
+        public static final Ambient VANILLA = new Ambient(skyColour(0.8f), 25.005f, new Vector3f(1), 0.02f, 15 / 16f);
+
         /**
          * The blocks of water the sky's colour is seen through while the camera is in water. 6 fits the
          * readings in a pool whose water is 6 blocks deep, whatever the eye's depth in it; whether it is
@@ -123,29 +124,40 @@ public final class SurfaceLight {
                 (float) Math.exp(-extinction[2] * UNDER_WATER_DEPTH)).mul(UNDER_WATER_LEVEL);
         }
 
-        /** Mojang's own lighting, with the camera under the open sky. */
-        public static final Ambient VANILLA = new Ambient(1, new Vector3f(1), 0.02f, 15 / 16f, SKY);
-        private static final float SKY_SHARE = 0.25f;
         private static final float BLOCK = 5.625f;
         /** Bedrock's `BlockLightIndirectSpecularIntensity`. */
         private static final float BLOCK_SPECULAR = 0.1f;
 
-        /** The diffuse ambient light here, at the texel's sky level and block light. */
-        public Vector3f diffuse(Vector3f fullSky, float skyLevel, Vector3f block) {
-            float strength = skyStrength(fullSky);
-            float reach = (float) (Math.pow(skyLevel, 5) + (Math.pow(skyLevel, 3) - Math.pow(skyLevel, 5)) * cameraSky);
-            return new Vector3f(skyColour).mul(strength * reach).add(new Vector3f(block).mul(BLOCK)).max(floor())
-                .mul(PER_LUX);
+        /**
+         * The classic sky colour of a biome temperature, which Bedrock's sky ambient takes from the
+         * biome at the camera (read from the Bedrock client 1.26.65.1) and Java once took for its own
+         * biomes' skies: with `k` the temperature over 3, held to -1 and 1, the colour of hue
+         * `0.62222 - 0.05 k`, saturation `0.5 + 0.1 k` and full value.
+         */
+        public static Vector3f skyColour(float temperature) {
+            float k = Math.clamp(temperature / 3, -1f, 1f);
+            float hue = (0.62222f - 0.05f * k) * 6;
+            float saturation = 0.5f + 0.1f * k;
+            int sector = (int) Math.floor(hue) % 6;
+            float within = hue - (float) Math.floor(hue);
+            float low = 1 - saturation;
+            float falling = 1 - saturation * within;
+            float rising = 1 - saturation * (1 - within);
+            return switch (sector) {
+                case 0 -> new Vector3f(1, rising, low);
+                case 1 -> new Vector3f(falling, 1, low);
+                case 2 -> new Vector3f(low, 1, rising);
+                case 3 -> new Vector3f(low, falling, 1);
+                case 4 -> new Vector3f(rising, low, 1);
+                default -> new Vector3f(1, low, falling);
+            };
         }
 
-        /**
-         * The strength of the light a volume of water takes from all around, per unit of solid angle,
-         * in {@link #skyColour}, at the camera's sky light `skyLevel` from 0 to 1. Bedrock's
-         * `PopulateVolume` takes `Sky.rgb Sky.w s / (4 pi)`, `s` the camera's own sky level over 16
-         * taken linearly, with no block light on PC (read from the Bedrock client 1.26.65.1).
-         */
-        public float volume(Vector3f fullSky, float skyLevel) {
-            return skyStrength(fullSky) * skyLevel * PER_LUX / (4 * (float) Math.PI);
+        /** The diffuse ambient light here, at the texel's sky level and block light. */
+        public Vector3f diffuse(float skyLevel, Vector3f block) {
+            float reach = (float) (Math.pow(skyLevel, 5) + (Math.pow(skyLevel, 3) - Math.pow(skyLevel, 5)) * cameraSky);
+            return new Vector3f(skyColour).mul(skyStrength * reach).add(new Vector3f(block).mul(BLOCK)).max(floor())
+                .mul(PER_LUX);
         }
 
         /**
@@ -156,12 +168,8 @@ public final class SurfaceLight {
          * nothing. The unit is the one the air's directional term is in, where a white surface lit by
          * Bedrock's noon sun alone is one: a lux is `pi / SUN_LUX` of it.
          */
-        public Vector3f scattered(Vector3f fullSky, float cameraSkyLevel) {
-            return new Vector3f(skyColour).mul(skyStrength(fullSky) * cameraSkyLevel / (4 * SUN_LUX));
-        }
-
-        private float skyStrength(Vector3f fullSky) {
-            return SKY_SHARE * skyIntensity * (SUN_LUX * luminance(fullSky) + floorLux);
+        public Vector3f scattered(float cameraSkyLevel) {
+            return new Vector3f(skyColour).mul(skyStrength * cameraSkyLevel / (4 * SUN_LUX));
         }
 
         /**
@@ -212,7 +220,7 @@ public final class SurfaceLight {
             / (4 * facingLight * facingView + EPSILON) * facingLight);
         Vector3f direct = diffuse.add(specular).mul(sun);
 
-        Vector3f ambientLight = around.ambient().diffuse(around.fullSky(), around.skyLevel(), around.block());
+        Vector3f ambientLight = around.ambient().diffuse(around.skyLevel(), around.block());
         Vector3f reflected = new Vector3f(view).negate().reflect(normal);
         Vector3f skyReflected = prefilteredSky(reflected, rough, around)
             .mul(skyReflectionWeight(around.skyLevel()));
@@ -300,11 +308,20 @@ public final class SurfaceLight {
     }
 
     /**
+     * The squared distance nearer than which a point light gives no more. Bedrock's shader holds it at
+     * 0.1, which a torch standing on a floor, half a block from the floor under it, turns into a hot spot
+     * four times as bright as a block off. Bedrock on PC draws no point lights, so here the floor is the
+     * light a block off, decided here.
+     */
+    public static final float NEAREST_SQUARED = 1;
+
+    /**
      * The light a block shedding `emission` gives a point `distance` blocks from its middle, as a
      * share of Java's light map, as `surface_point_light` works it out: Bedrock's point light, its
      * flux spread evenly over the sphere and falling by the inverse square, with the window
      * `(1 - (d / r)^4)^2` that takes it to nothing at a radius of `emission` blocks, in lux over
-     * the {@link #SUN_LUX} that {@link #DIRECT} stands for.
+     * the {@link #SUN_LUX} that {@link #DIRECT} stands for. Nearer than {@link #NEAREST_SQUARED} the light
+     * is held at what it gives there.
      */
     public static float pointLight(float emission, float distance) {
         float distanceSquared = distance * distance;
@@ -313,7 +330,7 @@ public final class SurfaceLight {
         float reach = distanceSquared / (radiusSquared + EPSILON);
         float window = Math.clamp(1 - reach * reach, 0, 1);
         double candela = LUMENS_PER_EMISSION * emission / (4 * Math.PI);
-        return (float) (candela * window * window / Math.max(distanceSquared, 0.1)) * DIRECT / SUN_LUX;
+        return (float) (candela * window * window / Math.max(distanceSquared, NEAREST_SQUARED)) * DIRECT / SUN_LUX;
     }
 
     /**
