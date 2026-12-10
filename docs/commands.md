@@ -16,12 +16,15 @@ bedrock playanimation @e[type=minecraft:villager] animation.wave
 ```
 
 - `/mcaddon` needs permission level 2, as Java's other commands about the server do.
-- Bedbug adds only `/bedrock` and `/mcaddon` to Java's command tree. Java's own commands keep Java's
-  arguments, and Java's `@e[...]` knows only Java's selector options.
-- Bedrock commands that Java does not have, and commands a pack's script registers, are available
-  only through `/bedrock`.
-- `/bedrock` needs the level at which Java runs a function. Each command in the line needs its own
-  level in addition.
+- Bedbug adds `/bedrock`, `/mcaddon` and the commands a pack's script registers to Java's command
+  tree. Java's own commands keep Java's arguments, and Java's `@e[...]` knows only Java's selector
+  options.
+- A command a pack's script registers is typed by its own name, as in Bedrock: `/vn:menu`, or
+  `/bedrock vn:menu`. It needs the permission level and obeys the `allow-cheats` rule the script
+  gave it. If another mod already has a command of that name, the script's command is reached only
+  through `/bedrock`, and the add-on's Compatibility screen says so.
+- Other Bedrock commands that Java does not have are available only through `/bedrock`.
+- Every player may type `/bedrock`. Each command in the line needs its own level.
 
 ## Functions
 

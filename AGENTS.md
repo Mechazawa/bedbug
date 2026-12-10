@@ -5404,9 +5404,19 @@ check when reading a component for the first time:
   type per field, which is what to read it against.
 
 **Java's command tree stays Java's, and every Bedrock line goes through `/bedrock`.** The only
-commands this mod adds to Java's tree are `/bedrock` and `/mcaddon`; it adds no option to Java's
-selector and changes no command Java has, so a Java data pack's line means what it means without
-this mod. A Bedrock command Java has not got is registered in the tree `server.BedrockTree` builds,
+commands this mod adds to Java's tree are `/bedrock`, `/mcaddon` and the commands a pack's script
+declares; it adds no option to Java's selector and changes no command Java has, so a Java data
+pack's line means what it means without this mod. A script's command is the one exception to
+`/bedrock` being the way in, because Bedrock's players type it as `/vn:menu`: `script.CustomCommands`
+puts it into Java's tree under its namespaced name, which no command of Java's has, at the level
+`Platform.requiring` maps its `permissionLevel` to and under the same `allow-cheats` rule
+(`Cheats.declare`). A name another mod's command already holds stays that mod's, and the script's
+command is named among its pack's gaps and reached through `/bedrock` alone. The commands live as
+long as the scripts that declared them: `CustomCommands.rebuilt` puts them into each command set the
+game builds again on a data pack reload (the Bedrock tree too), and `forget` drops them as the server
+stops. From 26.4 the command set already built when the scripts start holds no dispatcher, so the
+command is converted alone through `ParseBox.fromFullTree` and `SuggestionBox.fromFullTree` and its
+node hung under the root of each (`CommandBoxAccessor`), and every player is sent the new tree. A Bedrock command Java has not got is registered in the tree `server.BedrockTree` builds,
 which holds Java's own commands beside them and an `execute` whose `run` looks there too, and
 `/bedrock <line>` is the one way in, for an operator and for a Java data pack's function alike.
 
