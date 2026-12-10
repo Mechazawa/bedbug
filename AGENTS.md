@@ -2198,10 +2198,17 @@ water, whose numbers differ from Java's, a second and a half after the camera we
   cheats and a still world, and sets Vibrant Visuals (`pairs.BEDROCK_VIBRANT`) and the camera
   settings in `options.txt`, keeping the original for `restore`. The DLL presses keys and reads
   pictures from the Direct3D 12 back buffer without the window having the focus. The world opens
-  with the keys above on 1.26.65 (the new world is listed first); `drive picture <file>`,
+  with the keys above on 1.26.65 (the new world is listed first). A line typed into the chat runs
+  as a command only when it starts with `/`, and a command closes the chat screen; a plain message
+  leaves the screen open, and no key the DLL sends closes it then, so `chat` clears the key that
+  opened the field before typing. Long setups lose a line now and then (scene 06 lost three of its
+  coloured pillars once), so look at each Bedrock picture. `drive picture <file>`,
   `drive key <name>` and `drive chat <line>` act on the running game one step at a time. The hidden
   window is 1060 by 689, so `compare` cuts Bedrock's picture to Java's 16:9 about its middle. Tell
   the owner before a Bedrock run: it loads the GPU and plays on the owner's account.
+  `java --java-dir <name>` and `compare --java-dir <name>` keep a second Java build's pictures
+  apart (`side-<name>/`, `means-<name>.md`); run `java` from that build's worktree, with
+  `--out` naming the same folder and `--world` a copy of the first run's world, so the trees match.
 - **`tools/census/script.py`** says how much of the published script API this mod offers, which is
   the one measurement `/mcaddon scripts` cannot make. That report names what a *loaded pack* asked
   for and did not get, so a pack that never opens a form says nothing about forms, and a surface no
