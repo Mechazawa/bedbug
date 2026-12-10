@@ -1,5 +1,6 @@
 package at.ioexception.mcaddon.clientgametest;
 
+import at.ioexception.mcaddon.client.render.ColourGrading;
 import at.ioexception.mcaddon.client.render.VibrantPack;
 import at.ioexception.mcaddon.platform.Platform;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
@@ -19,6 +20,9 @@ import java.util.stream.IntStream;
 
 /** Bedbug Vibrant chosen in Iris for the length of a test, and Iris's own choice put back after. */
 final class VibrantShaders implements AutoCloseable {
+    private static final int SETTLING_TICKS = 5;
+    private static final int SETTLING_READS = 40;
+
     private final ClientGameTestContext context;
     private final Optional<String> previousPack;
     private final boolean previouslyEnabled;
@@ -54,6 +58,22 @@ final class VibrantShaders implements AutoCloseable {
     int pixelAt(Vec3 point) {
         Stage.lookAt(context, point);
         context.waitTicks(3);
+        int pixel = middlePixel();
+        if (!context.computeOnClient(client -> ColourGrading.current().toneMaps())) return pixel;
+        // An exposed frame adapts to the new view over seconds, so the pixel is read once it holds still.
+        for (int tries = 0; tries < SETTLING_READS; tries++) {
+            context.waitTicks(SETTLING_TICKS);
+            int last = pixel;
+            int next = middlePixel();
+            boolean still = IntStream.of(0, 8, 16).allMatch(shift -> Math.abs((next >> shift & 0xFF)
+                - (last >> shift & 0xFF)) <= 1);
+            pixel = next;
+            if (still) break;
+        }
+        return pixel;
+    }
+
+    private int middlePixel() {
         AtomicInteger pixel = new AtomicInteger();
         AtomicBoolean read = new AtomicBoolean();
         context.runOnClient(client -> Screenshot.takeScreenshot(Platform.mainRenderTarget(client), image -> {

@@ -3,6 +3,7 @@ package at.ioexception.mcaddon.client.render;
 import at.ioexception.mcaddon.McAddon;
 import at.ioexception.mcaddon.bedrock.ShadowStyle;
 import at.ioexception.mcaddon.bedrock.fog.Volumetric;
+import at.ioexception.mcaddon.bedrock.pbr.SurfaceLight;
 import at.ioexception.mcaddon.bedrock.water.WaterFrame;
 import at.ioexception.mcaddon.bedrock.water.WaterSettings;
 import at.ioexception.mcaddon.client.integration.IrisIntegration;
@@ -67,11 +68,21 @@ public final class VibrantPack {
     }
 
     /**
+     * Whether this pack lights the world with Bedrock's light: it draws, and Sun Shadows, PBR or Point
+     * Lights is on. Bedrock's light is measured for a frame its auto exposure lifts.
+     */
+    public static boolean drawsBedrockLight() {
+        return IRIS && IrisIntegration.packInUse(NAME) && (VibrantVisuals.SUN_SHADOWS.on()
+            || VibrantVisuals.PBR.on() || VibrantVisuals.POINT_LIGHTS.on());
+    }
+
+    /**
      * Whether the frame in the main target is the pack's, written through `encodeFrame`. The pack does
-     * that while colour grading is on, because the grade exposes a dark frame up by as much as seven
-     * stops, and eight bits of sRGB then show every step between two levels as a band. Bedrock holds
-     * the frame in floating point until it is tone mapped. 26.1.2 has no sixteen bit texture to read
-     * it back into, so there it is left as it was.
+     * that while the colour grade exposes the frame (Colour Grading on, or {@link #drawsBedrockLight}),
+     * because the exposure lifts a dark frame by as much as seven stops, and eight bits of sRGB then
+     * show every step between two levels as a band. Bedrock holds the frame in floating point until it
+     * is tone mapped. 26.1.2 has no sixteen bit texture to read it back into, so there it is left as
+     * it was.
      */
     public static boolean encodesFrames() {
         return framesEncoded && IRIS && IrisIntegration.packInUse(NAME);
@@ -112,7 +123,9 @@ public final class VibrantPack {
      * at π times Java's sky light and the air's ambient light, as `VolumetricFogPass` lights it, the
      * water around the camera as `WaterPass` draws it, with its waves, the caustics, the water's asymmetry
      * and the width of `WaterBiomes`' map, by which the pack takes the water of the place a surface lies,
-     * the active packs' shadow style, and whether the frame goes to the colour grade encoded.
+     * the active packs' shadow style, whether the frame goes to the colour grade encoded, and Bedrock's
+     * ambient terms: the whole-world lighting's sky intensity, the camera's eased sky light and the
+     * ambient floor's colour and lux.
      * `WaterLight` holds the light the water is lit by.
      */
     private static FloatBuffer state(Minecraft client) {
@@ -125,10 +138,14 @@ public final class VibrantPack {
         slots.put(37, Reflections.OPTION.get().ordinal());
         VibrantSettings settings = VibrantSettings.active();
         ShadowStyle shadows = settings.shadows();
-        slots.put(44, new float[] {shadows.texelSize(), shadows.blocky() ? 1 : 0});
+        slots.put(44, new float[] {shadows.texels(ShadowTexels.OPTION.get().texels, ShadowTexels.OVERRIDE.get()),
+            shadows.blocky() ? 1 : 0});
         //? if >=26.2 {
-        slots.put(46, VibrantVisuals.COLOUR_GRADING.on() ? 1 : 0);
+        slots.put(46, VibrantVisuals.COLOUR_GRADING.on() || drawsBedrockLight() ? 1 : 0);
         //?}
+        SurfaceLight.Ambient ambient = CameraSkyLight.ambient();
+        slots.put(47, new float[] {ambient.skyIntensity(), ambient.cameraSky(), ambient.floorColour().x,
+            ambient.floorColour().y, ambient.floorColour().z, ambient.floorLux()});
         if (client.level == null) return slots;
 
         //? if >=26.2 {
@@ -148,9 +165,9 @@ public final class VibrantPack {
             Vector3f directional = Platform.skyLight(camera, 1).mul((float) Math.PI);
             slots.put(10, new float[] {directional.x, directional.y, directional.z});
         }
-        Vector3f ambient = VolumetricFogPass.ambient(client.level, camera, 1);
-        slots.put(38, new float[] {ambient.x, ambient.y, ambient.z});
-        slots.put(43, settings.sky().emissiveDesaturation());
+        Vector3f airAmbient = VolumetricFogPass.ambient(client.level, camera, 1);
+        slots.put(38, new float[] {airAmbient.x, airAmbient.y, airAmbient.z});
+        slots.put(43, settings.sky().wholeWorld().emissiveDesaturation());
 
         float reach = PlayerFog.renderDistanceBlocks();
         WaterMedia.Seen water = WaterMedia.around(client.level, camera, 1, reach);

@@ -138,24 +138,59 @@ class LightingDefinitionTest {
     }
 
     /**
-     * The ambient and sky blocks are named against the pack, and nothing the client draws is.
-     *
-     * Java's light map stays Java's own, so the ambient light and the sky intensity reach nothing.
-     * The orbital lights and the scattering terms are drawn by the client from 26.
+     * Nothing a lighting file carries is named against the pack: the client draws all of it from 26.
+     * The ambient and sky blocks light a physically based surface, the orbital lights and the
+     * scattering terms the sky.
      */
     @Test
-    void whatNothingDrawsIsNamedAgainstThePack(@TempDir Path root) throws IOException {
+    void nothingTheClientDrawsIsNamedAgainstThePack(@TempDir Path root) throws IOException {
         BedrockPack pack = packHolding(root, Map.of("lighting/global.json", LIGHTING,
             "atmospherics/atmospherics.json", ATMOSPHERE));
         LightingDefinition.readAll(pack);
         AtmosphereDefinition.readAll(pack);
 
-        assertEquals(List.of("lighting ambient", "lighting sky"), pack.gaps().gaps().stream()
+        assertTrue(pack.gaps().gaps().stream()
+                .noneMatch(line -> line.trim().startsWith("lighting") || line.trim().startsWith("atmospherics")),
+            "a lighting field or scattering term the client draws was named against the pack.");
+    }
+
+    /**
+     * The ambient block is the floor of the ambient light, its colour kept as the file's bytes over
+     * 255, and the sky block scales the sky's share. A file stating neither keeps Mojang's own white at
+     * 0.02 lux and an intensity of one.
+     */
+    @Test
+    void theAmbientFloorAndTheSkyIntensityAreRead() {
+        LightingDefinition stated = lighting(LIGHTING);
+        assertEquals(new LightingDefinition.Ambient(43 / 255f, 48 / 255f, 66 / 255f, 0.03f), stated.ambient(6000));
+        assertEquals(0.8f, stated.skyIntensity(), 1e-6f);
+
+        LightingDefinition bare = lighting(FLAT_LIGHTING);
+        assertEquals(LightingDefinition.Ambient.VANILLA, bare.ambient(6000));
+        assertEquals(1f, bare.skyIntensity(), 1e-6f);
+    }
+
+    /** The ambient floor may sweep the day like the sun does. */
+    @Test
+    void theAmbientFloorFollowsItsCurve() {
+        LightingDefinition swept = lighting(LIGHTING.replace("\"illuminance\": 0.03",
+            "\"illuminance\": {\"0.0\": 0.01, \"0.5\": 0.05}"));
+        assertEquals(0.01f, swept.ambient(6000).illuminance(), 1e-6f);
+        assertEquals(0.03f, swept.ambient(12000).illuminance(), 1e-6f);
+        assertEquals(0.05f, swept.ambient(18000).illuminance(), 1e-6f);
+    }
+
+    /** A biome's own collection keeps no ambient or sky block of its own, so the pack is told. */
+    @Test
+    void aBiomesAmbientAndSkyBlocksAreNamed(@TempDir Path root) throws IOException {
+        BedrockPack pack = packHolding(root, Map.of("lighting/glade.json", LIGHTING.replace(
+            "minecraft:default_lighting", "tp:glade_lighting")));
+        LightingDefinition.readAll(pack);
+
+        assertEquals(List.of("lighting ambient, read only from minecraft:default_lighting",
+                "lighting sky, read only from minecraft:default_lighting"), pack.gaps().gaps().stream()
             .map(String::trim).filter(line -> line.startsWith("lighting"))
             .map(line -> line.split(" x")[0]).sorted().toList());
-        assertTrue(pack.gaps().gaps().stream()
-                .noneMatch(line -> line.trim().startsWith("atmospherics")),
-            "a scattering term the client draws was named against the pack.");
     }
 
     /** The End flash and the emissive desaturation are read for the client and the conversion. */

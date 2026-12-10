@@ -130,3 +130,17 @@ bool blockyShadows() {
 bool frameEncoded() {
     return state(46) > 0.5;
 }
+
+// Bedrock's ambient terms: the whole-world lighting's sky intensity, the camera's sky light as Bedrock
+// eases it, and the ambient floor's colour (bytes over 255) and lux.
+float skyIntensity() {
+    return state(47);
+}
+
+float cameraSky() {
+    return state(48);
+}
+
+vec4 ambientFloor() {
+    return vec4(stateVec3(49), state(52));
+}

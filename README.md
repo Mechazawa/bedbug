@@ -72,8 +72,9 @@ administration.
     maps without a shader pack. With [Iris](https://modrinth.com/mod/iris), Bedbug installs the
     **Bedbug Vibrant** shader pack, which also draws **Sun Shadows** with light shafts, **Point
     Lights** from the blocks that shed light, water seen
-    from above with its waves and caustics, PBR on blocks, and **Reflections** (Off, Screen space,
-    Ray traced). See [Rendering](docs/rendering.md).
+    from above with its waves and caustics, PBR on blocks, **Reflections** (Off, Screen space,
+    Ray traced) and **Shadow Texels per Block** (4 to 64, 16 by default, for add-ons that state no
+    size, or for all with **Override Add-on Shadow Texel Size**). See [Rendering](docs/rendering.md).
 - `/mcaddon` gives one line per add-on in chat, such as `Villager News 1.0.4: works, 2 notes`, with a
   **[Details]** link that opens its Compatibility screen. It needs operator permission (level 2).
 - `/mcaddon packs full`, `/mcaddon entities full` and `/mcaddon scripts full` (or the same commands on

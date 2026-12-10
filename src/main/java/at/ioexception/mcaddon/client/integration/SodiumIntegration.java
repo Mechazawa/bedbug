@@ -3,6 +3,7 @@ package at.ioexception.mcaddon.client.integration;
 //? if >=26 {
 import at.ioexception.mcaddon.client.render.PaperDoll;
 import at.ioexception.mcaddon.client.render.Reflections;
+import at.ioexception.mcaddon.client.render.ShadowTexels;
 import at.ioexception.mcaddon.client.render.VibrantVisuals;
 import net.caffeinemc.mods.sodium.api.config.ConfigEntryPoint;
 import net.caffeinemc.mods.sodium.api.config.structure.BooleanOptionBuilder;
@@ -16,6 +17,9 @@ import net.minecraft.resources.Identifier;
 public final class SodiumIntegration implements ConfigEntryPoint {
     public static final Identifier PAPER_DOLL = Identifier.fromNamespaceAndPath("mcaddon", "paper_doll");
     public static final Identifier REFLECTIONS = Identifier.fromNamespaceAndPath("mcaddon", "reflections");
+    public static final Identifier SHADOW_TEXELS = Identifier.fromNamespaceAndPath("mcaddon", "shadow_texels");
+    public static final Identifier OVERRIDE_SHADOW_TEXELS =
+        Identifier.fromNamespaceAndPath("mcaddon", "override_shadow_texels");
 
     @Override
     public void registerConfigLate(ConfigBuilder builder) {
@@ -31,6 +35,15 @@ public final class SodiumIntegration implements ConfigEntryPoint {
             .setElementNameProvider(Reflections::label)
             .setBinding(Reflections.OPTION::set, Reflections.OPTION::get)
             .setStorageHandler(() -> Minecraft.getInstance().options.save()));
+        group.addOption(builder.createEnumOption(SHADOW_TEXELS, ShadowTexels.class)
+            .setName(Component.translatable(ShadowTexels.KEY))
+            .setTooltip(Component.translatable(ShadowTexels.KEY + ".tooltip"))
+            .setDefaultValue(ShadowTexels.SIXTEEN)
+            .setElementNameProvider(ShadowTexels::label)
+            .setBinding(ShadowTexels.OPTION::set, ShadowTexels.OPTION::get)
+            .setStorageHandler(() -> Minecraft.getInstance().options.save()));
+        group.addOption(option(builder, OVERRIDE_SHADOW_TEXELS, ShadowTexels.OVERRIDE_KEY, ShadowTexels.OVERRIDE,
+            false));
         builder.registerOwnModOptions()
             .addPage(builder.createOptionPage()
                 .setName(Component.translatable("options.mcaddon.title"))

@@ -66,7 +66,8 @@ void main() {
     // (L + 0.5) / 16, so the floor of sixteen times it is the level whatever the target's rounding.
     float sunlit = floor(surface.w * 16.0) > 0.0 ? 1.0 : 0.0;
     mat3 toWorld = mat3(gbufferModelViewInverse);
-    vec3 player = texelCentre(playerPositionOf(viewPosition), toWorld * face, cameraPosition, 1.0 / shadowTexels());
+    vec3 player = playerPositionOf(viewPosition);
+    if (blockyShadows()) player = texelCentre(player, toWorld * face, cameraPosition, 1.0 / shadowTexels());
     if (shadows && sunlit > 0.0) {
         sunlit = facingLight > 0.0 ? sunVisibility(player, toWorld * normal, toWorld * light,
             max(dot(normal, light), 0.0), -viewPosition.z, blockyShadows()) : 0.0;
@@ -84,17 +85,12 @@ void main() {
     vec3 sun = shadows ? fullSky : sky;
     vec3 direct = surface_direct(linearAlbedo, normal, view, light, mer, sun * SURFACE_DIRECT * sunlit);
     directOut = vec4(direct, 1.0);
-    // The ambient light keeps Java's shade of the face, over the vanilla lighting file's ambient floor of
-    // 0.02 lux. Its sky share is Bedrock's: the sky's light at full level by the fifth power of the level,
-    // so a cave darkens away from its openings as Bedrock's does. Its block share is Java's block light
-    // less the light Java's map holds where neither light reaches, so a place no light reaches is dark;
-    // under Point Lights, where the lights themselves give what Java's block light gave, it is Bedrock's
-    // ambient weight of that.
+    // The ambient light is Bedrock's (surface_ambient) and keeps Java's shade of the face. Its block
+    // light is Java's less the light Java's map holds where neither light reaches.
     // The level as the face's corners blend it, as Bedrock's G-buffer keeps the interpolated level.
     float skyLevel = clamp((surface.w * 16.0 - 0.5) / 15.0, 0.0, 1.0);
-    vec3 skyAmbient = fullSky * pow(skyLevel, 5.0) * SURFACE_AMBIENT;
-    vec3 ambientLight = max(skyAmbient + (block - noLight) * (points ? SURFACE_BLOCK_AMBIENT : 1.0),
-        vec3(0.02 * SURFACE_DIRECT / SURFACE_SUN_LUX));
+    SurfaceAmbient ambient = SurfaceAmbient(skyIntensity(), ambientFloor(), cameraSky());
+    vec3 ambientLight = surface_ambient(ambient, fullSky, skyLevel, max(block - noLight, 0.0));
     float shade = pow(javaShade(mat3(gbufferModelViewInverse) * face), 2.2);
     vec3 lit = direct + linearAlbedo * (1.0 - mer.r) * ambientLight * shade
         + surface_emission(linearAlbedo, mer.g, emissiveDesaturation());

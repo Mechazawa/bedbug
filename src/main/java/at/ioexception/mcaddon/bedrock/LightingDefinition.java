@@ -17,17 +17,31 @@ import java.util.Set;
 /**
  * One `lighting/` file, as much of it as the Vibrant Visuals parts read.
  *
- * Bedrock reads these files only under Vibrant Visuals, and its sun colour lights a surface beside
- * a sky ambient Java's one sky light already stands for, so nothing here reaches Java's own light
+ * Bedrock reads these files only under Vibrant Visuals, so nothing here reaches Java's own light
  * map, sky or day. The sun and the moon light the sky scattering, the End flash is laid over Java's
- * own flash, and the emissive desaturation goes into the glowing copy of a texture set. The
- * `ambient` and `sky` blocks are named against the pack.
+ * own flash, the emissive desaturation goes into the glowing copy of a texture set, and the
+ * whole-world collection's `ambient` and `sky` blocks set the ambient light of a physically based
+ * surface.
  *
  * @param emissiveDesaturation how far toward grey a glowing pixel's light is, which the conversion
  *     writes into the glowing copy of a texture set
+ * @param skyIntensity the share of the sky's light in the ambient light, from 0.1 to 1
  */
 public record LightingDefinition(String identifier, Keyframes orbitalOffset, Keyframes sunIlluminance,
-    Keyframes sunColour, Keyframes moonIlluminance, Keyframes moonColour, float emissiveDesaturation) {
+    Keyframes sunColour, Keyframes moonIlluminance, Keyframes moonColour, float emissiveDesaturation,
+    Keyframes ambientColour, Keyframes ambientIlluminance, float skyIntensity) {
+
+    /**
+     * The floor of the ambient light at one moment: a colour as the file's bytes over 255, which
+     * Bedrock does not decode, and an illuminance in lux.
+     */
+    public record Ambient(float red, float green, float blue, float illuminance) {
+        /** Mojang's own `minecraft:default_lighting`: white at 0.02 lux. */
+        public static final Ambient VANILLA = new Ambient(1, 1, 1, 0.02f);
+    }
+
+    /** Mojang's own sky intensity, which a file stating no `sky` block keeps. */
+    public static final float VANILLA_SKY_INTENSITY = 1;
 
     /** The light the End's flashes throw: a strength in lux and a colour, each channel from 0 to 255. */
     public record Flash(float illuminance, float red, float green, float blue) {
@@ -65,7 +79,10 @@ public record LightingDefinition(String identifier, Keyframes orbitalOffset, Key
 
     /** Every field a lighting file may carry, whether this converts it or names it. */
     private static final Set<String> KNOWN = Set.of("format_version", "description",
-        "directional_lights", "emissive");
+        "directional_lights", "emissive", "ambient", "sky");
+
+    /** The blocks only the whole-world collection's are read of. */
+    private static final List<String> WHOLE_WORLD_ONLY = List.of("ambient", "sky");
 
     /** Every lighting settings collection the resource pack ships, by identifier. */
     public static Map<String, LightingDefinition> readAll(BedrockPack pack) {
@@ -78,7 +95,7 @@ public record LightingDefinition(String identifier, Keyframes orbitalOffset, Key
                     if (copiesMojang(root)) continue;
                     LightingDefinition lighting = tryFrom(root);
                     if (lighting == null) continue;
-                    report(root.getAsJsonObject("minecraft:lighting_settings"));
+                    report(lighting.identifier(), root.getAsJsonObject("minecraft:lighting_settings"));
                     found.put(lighting.identifier(), lighting);
                 } catch (IOException | RuntimeException error) {
                     McAddon.LOGGER.warn("Could not read {}: {}", file.getFileName(), error.toString());
@@ -120,10 +137,16 @@ public record LightingDefinition(String identifier, Keyframes orbitalOffset, Key
         return identifier != null && MojangCopy.LIGHTING.leftToJava(identifier, body);
     }
 
-    /** Names what the file states that nothing draws. */
-    private static void report(JsonObject body) {
+    /**
+     * Names what the file states that nothing draws: a field no reader knows, and the ambient and sky
+     * blocks of any collection but the whole-world one, which alone sets the ambient light.
+     */
+    private static void report(String identifier, JsonObject body) {
         body.keySet().stream().filter(name -> !KNOWN.contains(name))
             .forEach(name -> GapReport.current().unsupported("lighting " + name));
+        if (identifier.equals(WHOLE_WORLD)) return;
+        WHOLE_WORLD_ONLY.stream().filter(body::has)
+            .forEach(name -> GapReport.current().unsupported("lighting " + name + ", read only from " + WHOLE_WORLD));
     }
 
     /** One file, or nothing where it carries no lighting settings collection. */
@@ -138,6 +161,9 @@ public record LightingDefinition(String identifier, Keyframes orbitalOffset, Key
         JsonObject orbital = orbital(body.getAsJsonObject("directional_lights"));
         JsonObject sun = orbital == null ? null : orbital.getAsJsonObject("sun");
         JsonObject moon = orbital == null ? null : orbital.getAsJsonObject("moon");
+        JsonObject ambient = body.has("ambient") && body.get("ambient").isJsonObject()
+            ? body.getAsJsonObject("ambient") : null;
+        JsonObject sky = body.has("sky") && body.get("sky").isJsonObject() ? body.getAsJsonObject("sky") : null;
 
         return new LightingDefinition(identifier,
             orbital == null ? null : Keyframes.tryFrom(orbital.get("orbital_offset_degrees")),
@@ -146,7 +172,22 @@ public record LightingDefinition(String identifier, Keyframes orbitalOffset, Key
             moon == null ? null : Keyframes.tryFrom(moon.get("illuminance")),
             moon == null ? null : Keyframes.tryFrom(moon.get("color")),
             body.has("emissive") && body.get("emissive").isJsonObject()
-                ? (float) Json.number(body.getAsJsonObject("emissive"), "desaturation", 0) : 0);
+                ? (float) Json.number(body.getAsJsonObject("emissive"), "desaturation", 0) : 0,
+            ambient == null ? null : Keyframes.tryFrom(ambient.get("color")),
+            ambient == null ? null : Keyframes.tryFrom(ambient.get("illuminance")),
+            sky == null ? VANILLA_SKY_INTENSITY
+                : Math.clamp((float) Json.number(sky, "intensity", VANILLA_SKY_INTENSITY), 0.1f, 1f));
+    }
+
+    /**
+     * The ambient light's floor at one moment. A file stating no `ambient` block keeps Mojang's, and
+     * one stating only a colour or only an illuminance keeps Mojang's for the other.
+     */
+    public Ambient ambient(int tick) {
+        List<Float> colour = ambientColour == null ? WHITE : ambientColour.at(tick);
+        float illuminance = ambientIlluminance == null ? Ambient.VANILLA.illuminance()
+            : Math.clamp(ambientIlluminance.at(tick).getFirst(), 0f, 5f);
+        return new Ambient(colour.get(0) / 255f, colour.get(1) / 255f, colour.get(2) / 255f, illuminance);
     }
 
     /**
