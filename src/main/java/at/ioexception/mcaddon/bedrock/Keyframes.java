@@ -22,6 +22,10 @@ import java.util.Map;
  * with noon at nought, which is what puts the vanilla sunset at 0.25 and the sunrise at 0.75. Java
  * counts ticks from sunrise with noon at 6000, so a Bedrock time reaches Java a quarter of a day
  * later.
+ *
+ * Bedrock reads the keys at the sun's place in its orbit rather than at the clock: the fraction of a
+ * turn the sun has made since noon, which runs ahead of the clock in the afternoon and behind it in
+ * the morning by the same easing Java places its sun with.
  */
 public record Keyframes(List<Stop> stops) {
 
@@ -79,9 +83,9 @@ public record Keyframes(List<Stop> stops) {
      * across the join rather than off the end.
      */
     public List<Float> at(int ticks) {
-        int moment = Math.floorMod(ticks, DAY_TICKS);
         if (stops.size() == 1) return stops.getFirst().channels();
 
+        double moment = (sunTurn(ticks) * DAY_TICKS + NOON) % DAY_TICKS;
         int next = 0;
         while (next < stops.size() && stops.get(next).ticks() <= moment) next++;
 
@@ -89,9 +93,19 @@ public record Keyframes(List<Stop> stops) {
         Stop after = stops.get(next % stops.size());
 
         int span = Math.floorMod(after.ticks() - before.ticks(), DAY_TICKS);
-        int since = Math.floorMod(moment - before.ticks(), DAY_TICKS);
-        float weight = span == 0 ? 0f : (float) since / span;
+        double since = (moment - before.ticks() + DAY_TICKS) % DAY_TICKS;
+        float weight = span == 0 ? 0f : (float) (since / span);
         return blend(before.channels(), after.channels(), weight);
+    }
+
+    /**
+     * The fraction of a turn the sun has made since noon at this tick of Java's clock, from nought to
+     * one: the clock's own fraction eased toward a cosine by a third.
+     */
+    static double sunTurn(int ticks) {
+        double clock = Math.floorMod(ticks - NOON, DAY_TICKS) / (double) DAY_TICKS;
+        double eased = 1 - (Math.cos(clock * Math.PI) + 1) / 2;
+        return clock + (eased - clock) / 3;
     }
 
     private static List<Float> blend(List<Float> before, List<Float> after, float weight) {

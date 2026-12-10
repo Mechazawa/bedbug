@@ -62,7 +62,7 @@ public record LightingDefinition(String identifier, Keyframes orbitalOffset, Key
      * One orbital light as the sky scatters it.
      *
      * @param direction where the light stands, of length one
-     * @param colour its colour in linear light
+     * @param colour its colour as the file's bytes over 255, which Bedrock scatters without decoding
      * @param intensity its illuminance in the lux the file states
      */
     public record Orbital(float[] direction, float[] colour, float intensity) {
@@ -206,12 +206,12 @@ public record LightingDefinition(String identifier, Keyframes orbitalOffset, Key
         float[] direction = orbit(tick, angle);
         float intensity = sunIlluminance == null ? Math.clamp((direction[1] + 0.1f) / 0.2f, 0f, 1f)
             : sunIlluminance.at(tick).getFirst();
-        return new Orbital(direction, linear(sunColour, tick), intensity);
+        return new Orbital(direction, bytes(sunColour, tick), intensity);
     }
 
     /** The moon at one moment, which gives no light where the file states none. */
     public Orbital moon(int tick, float angle) {
-        return new Orbital(orbit(tick, angle), linear(moonColour, tick),
+        return new Orbital(orbit(tick, angle), bytes(moonColour, tick),
             moonIlluminance == null ? 0 : moonIlluminance.at(tick).getFirst());
     }
 
@@ -252,11 +252,9 @@ public record LightingDefinition(String identifier, Keyframes orbitalOffset, Key
             (float) (height * Math.sin(tilt))};
     }
 
-    private static float[] linear(Keyframes colour, int tick) {
+    private static float[] bytes(Keyframes colour, int tick) {
         List<Float> channels = colour == null ? WHITE : colour.at(tick);
-        return new float[] {Srgb.decode(channels.get(0) / 255f),
-            Srgb.decode(channels.get(1) / 255f),
-            Srgb.decode(channels.get(2) / 255f)};
+        return new float[] {channels.get(0) / 255f, channels.get(1) / 255f, channels.get(2) / 255f};
     }
 
     /**

@@ -118,15 +118,20 @@ class LightingDefinitionTest {
         assertEquals(List.of(0.8f), flat.at(17000));
     }
 
-    /** Between two stops a curve is straight, and the last stop runs into the first across midnight. */
+    /**
+     * Between two stops a curve is straight, and the last stop runs into the first across midnight. It
+     * is read at the sun's turn since noon, the clock's fraction eased by a third toward a cosine: at
+     * tick 12000 the sun has turned 0.21548 of the way round, at 0 it has turned 0.78452 and at 21000
+     * 0.64711.
+     */
     @Test
-    void aCurveIsStraightBetweenItsStopsAndLoops() {
-        // Stops at ticks 6000 and 18000.
+    void aCurveIsStraightBetweenItsStopsReadAtTheSunsTurn() {
         Keyframes curve = Keyframes.tryFrom(Json.parse("{\"0.0\": 0.0, \"0.5\": 12.0}"));
 
-        assertEquals(6f, curve.at(12000).getFirst(), 1e-4);
-        assertEquals(6f, curve.at(0).getFirst(), 1e-4);
-        assertEquals(9f, curve.at(21000).getFirst(), 1e-4);
+        assertEquals(12f, curve.at(18000).getFirst(), 1e-4);
+        assertEquals(5.17157f, curve.at(12000).getFirst(), 1e-3);
+        assertEquals(5.17157f, curve.at(0).getFirst(), 1e-3);
+        assertEquals(8.46927f, curve.at(21000).getFirst(), 1e-3);
     }
 
     /** A pack that puts the sun and moon straight under `directional_lights` is read the same. */
@@ -177,7 +182,7 @@ class LightingDefinitionTest {
         LightingDefinition swept = lighting(LIGHTING.replace("\"illuminance\": 0.03",
             "\"illuminance\": {\"0.0\": 0.01, \"0.5\": 0.05}"));
         assertEquals(0.01f, swept.ambient(6000).illuminance(), 1e-6f);
-        assertEquals(0.03f, swept.ambient(12000).illuminance(), 1e-6f);
+        assertEquals(0.02724f, swept.ambient(12000).illuminance(), 1e-5f);
         assertEquals(0.05f, swept.ambient(18000).illuminance(), 1e-6f);
     }
 
