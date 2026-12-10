@@ -51,7 +51,7 @@ void main() {
     vec4 albedo = texture(colortex1, texcoord);
     bool shadows = partOn(PART_SUN_SHADOWS);
     bool pbr = partOn(PART_PBR);
-    bool points = partOn(PART_POINT_LIGHTS);
+    bool points = partOn(PART_POINT_LIGHTS) && blockLightQuality() == BLOCK_LIGHT_POINT;
     if (albedo.a < 0.5 || !shadows && !pbr && !points) return;
 
     vec4 surface = texture(colortex2, texcoord);

@@ -96,8 +96,8 @@ public final class SunShadowsClientGameTest implements FabricClientGameTest {
             closedRoom(context, world, shaders);
 
             context.runOnClient(client -> {
-                VibrantVisuals.SUN_SHADOWS.option.set(false);
-                VibrantVisuals.VOLUMETRIC_FOG.option.set(false);
+                VibrantParts.set(VibrantVisuals.SUN_SHADOWS, false);
+                VibrantParts.set(VibrantVisuals.VOLUMETRIC_FOG, false);
                 Platform.hideHud(client, false);
             });
             world.getServer().runCommand("gamerule advance_time true");
@@ -118,11 +118,11 @@ public final class SunShadowsClientGameTest implements FabricClientGameTest {
         Vec3 sunlit = new Vec3(0.5, Stage.FLOOR + 1, -5.5);
         Vec3 underside = new Vec3(0.5, top, 0.5);
 
-        context.runOnClient(client -> VibrantVisuals.SUN_SHADOWS.option.set(false));
+        context.runOnClient(client -> VibrantParts.set(VibrantVisuals.SUN_SHADOWS, false));
         double javaRatio = VibrantShaders.luminance(shaders.pixelAt(shaded))
             / VibrantShaders.luminance(shaders.pixelAt(sunlit));
         double javaUnderside = VibrantShaders.luminance(shaders.pixelAt(underside));
-        context.runOnClient(client -> VibrantVisuals.SUN_SHADOWS.option.set(true));
+        context.runOnClient(client -> VibrantParts.set(VibrantVisuals.SUN_SHADOWS, true));
         double shadowRatio = VibrantShaders.luminance(shaders.pixelAt(shaded))
             / VibrantShaders.luminance(shaders.pixelAt(sunlit));
         double shadowUnderside = VibrantShaders.luminance(shaders.pixelAt(underside));
@@ -223,18 +223,18 @@ public final class SunShadowsClientGameTest implements FabricClientGameTest {
         world.getServer().runCommand("bedrock fog @a push tp:haze haze");
         Worlds.waitForClient(context, client -> PlayerFog.active() != null, PATIENCE,
             () -> "the pushed tp:haze never reached the client.");
-        context.runOnClient(client -> VibrantVisuals.VOLUMETRIC_FOG.option.set(true));
+        context.runOnClient(client -> VibrantParts.set(VibrantVisuals.VOLUMETRIC_FOG, true));
         Worlds.waitForChunks(world);
         Vec3 wall = new Vec3(0.5, Stage.FLOOR + 2.62, WALL);
         String ceiling = "fill -12 " + (Stage.FLOOR + 5) + " -4 12 " + (Stage.FLOOR + 5) + " " + (WALL - 4) + " ";
 
-        context.runOnClient(client -> VibrantVisuals.SUN_SHADOWS.option.set(false));
+        context.runOnClient(client -> VibrantParts.set(VibrantVisuals.SUN_SHADOWS, false));
         int openWithout = shaders.pixelAt(wall) >> 16 & 0xFF;
         world.getServer().runCommand(ceiling + "minecraft:stone");
         context.waitTicks(10);
         int roofedWithout = shaders.pixelAt(wall) >> 16 & 0xFF;
 
-        context.runOnClient(client -> VibrantVisuals.SUN_SHADOWS.option.set(true));
+        context.runOnClient(client -> VibrantParts.set(VibrantVisuals.SUN_SHADOWS, true));
         int roofedWith = shaders.pixelAt(wall) >> 16 & 0xFF;
         world.getServer().runCommand(ceiling + "minecraft:air");
         context.waitTicks(10);
@@ -266,18 +266,18 @@ public final class SunShadowsClientGameTest implements FabricClientGameTest {
             new Vec3(2.5, floor + 6, -2.5));
 
         context.runOnClient(client -> {
-            VibrantVisuals.SUN_SHADOWS.option.set(false);
-            VibrantVisuals.VOLUMETRIC_FOG.option.set(false);
-            VibrantVisuals.COLOUR_GRADING.option.set(false);
+            VibrantParts.set(VibrantVisuals.SUN_SHADOWS, false);
+            VibrantParts.set(VibrantVisuals.VOLUMETRIC_FOG, false);
+            VibrantParts.set(VibrantVisuals.COLOUR_GRADING, false);
         });
         List<Integer> java = faces.stream().map(shaders::pixelAt).toList();
-        context.runOnClient(client -> VibrantVisuals.SUN_SHADOWS.option.set(true));
+        context.runOnClient(client -> VibrantParts.set(VibrantVisuals.SUN_SHADOWS, true));
         List<Integer> shadowed = faces.stream().map(shaders::pixelAt).toList();
         world.getServer().runCommand("bedrock fog @a push tp:haze haze");
         Worlds.waitForClient(context, client -> PlayerFog.active() != null, PATIENCE,
             () -> "the pushed tp:haze never reached the client.");
         int clear = shaders.pixelAt(faces.get(1));
-        context.runOnClient(client -> VibrantVisuals.VOLUMETRIC_FOG.option.set(true));
+        context.runOnClient(client -> VibrantParts.set(VibrantVisuals.VOLUMETRIC_FOG, true));
         int hazy = shaders.pixelAt(faces.get(1));
         world.getServer().runCommand("bedrock fog @a pop haze");
         world.getServer().runCommand("fill -6 " + floor + " -6 6 " + (floor + 6) + " 6 minecraft:air");

@@ -45,10 +45,10 @@ public final class VibrantPack {
     /** The caustics texture the active water names, a vertical strip of square frames. */
     public static final Identifier CAUSTICS = McAddon.id("dynamic/vibrant_caustics");
     /** The texels of {@link #STATE}; `state.glsl` names each one. */
-    public static final int SLOTS = 96;
+    public static final int SLOTS = 104;
 
     /** Where the sky's rows start, and how many floats they take. */
-    private static final int SKY_SLOT = 56;
+    private static final int SKY_SLOT = 64;
     private static final int SKY_ROWS = 40;
 
     private static final boolean IRIS = FabricLoader.getInstance().isModLoaded("iris");
@@ -67,7 +67,27 @@ public final class VibrantPack {
     public static void register() {
         if (!IRIS) return;
         install(FabricLoader.getInstance().getGameDir().resolve("shaderpacks").resolve(NAME));
-        ClientTickEvents.END_CLIENT_TICK.register(client -> write(state(client)));
+        ClientTickEvents.END_CLIENT_TICK.register(client -> {
+            write(state(client));
+            IrisPackSwitch.remind(client);
+        });
+    }
+
+    public static boolean irisLoaded() {
+        return IRIS;
+    }
+
+    /** Whether Iris draws the world with this pack. */
+    public static boolean drawing() {
+        return IRIS && IrisIntegration.packInUse(NAME);
+    }
+
+    /**
+     * Whether this pack is the one Iris's config draws with. Iris builds no pipeline outside a world,
+     * so a screen outside one asks this rather than {@link #drawing}.
+     */
+    public static boolean chosen() {
+        return IRIS && IrisIntegration.chosen(NAME);
     }
 
     /** Whether an Iris shader pack draws the world, which then takes the place of this mod's passes. */
@@ -80,7 +100,7 @@ public final class VibrantPack {
      * Lights is on. Bedrock's light is measured for a frame its auto exposure lifts.
      */
     public static boolean drawsBedrockLight() {
-        return IRIS && IrisIntegration.packInUse(NAME) && (VibrantVisuals.SUN_SHADOWS.on()
+        return drawing() && (VibrantVisuals.SUN_SHADOWS.on()
             || VibrantVisuals.PBR.on() || VibrantVisuals.POINT_LIGHTS.on());
     }
 
@@ -93,7 +113,7 @@ public final class VibrantPack {
      * it was.
      */
     public static boolean encodesFrames() {
-        return framesEncoded && IRIS && IrisIntegration.packInUse(NAME);
+        return framesEncoded && drawing();
     }
 
     /**
@@ -133,7 +153,9 @@ public final class VibrantPack {
      * and the width of `WaterBiomes`' map, by which the pack takes the water of the place a surface lies,
      * the active packs' shadow style, whether the frame goes to the colour grade encoded, and Bedrock's
      * ambient terms: the whole-world lighting's sky intensity, the camera's eased sky light and the
-     * ambient floor's colour and lux, the moon's hue while the moon is the directional light, and the
+     * ambient floor's colour and lux, the moon's hue while the moon is the directional light, the
+     * numbers of the quality settings: the shadow filter's taps across, the air's depth slices, the
+     * block light quality, and the reflections' march steps, halvings and sky probe samples, and the
      * sky {@link SkyScattering} paints, as the rows of `sky_scattering.glsl`'s `Atmosphere`.
      * `WaterLight` holds the light the water is lit by.
      */
@@ -144,7 +166,11 @@ public final class VibrantPack {
             if (part.on()) flags |= 1 << part.ordinal();
         }
         slots.put(0, flags);
-        slots.put(37, Reflections.OPTION.get().ordinal());
+        Reflections reflections = Reflections.OPTION.get();
+        slots.put(37, reflections.mode.ordinal());
+        slots.put(56, new float[] {ShadowQuality.OPTION.get().taps, VolumetricFogQuality.OPTION.get().slices,
+            BlockLightQuality.OPTION.get().ordinal(), reflections.marchSteps, reflections.marchHalvings,
+            reflections.probeSamples});
         VibrantSettings settings = VibrantSettings.active();
         ShadowStyle shadows = settings.shadows();
         slots.put(44, new float[] {shadows.texels(ShadowTexels.OPTION.get().texels, ShadowTexels.OVERRIDE.get()),

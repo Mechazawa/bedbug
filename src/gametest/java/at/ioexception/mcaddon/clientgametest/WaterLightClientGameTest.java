@@ -44,7 +44,7 @@ public final class WaterLightClientGameTest implements FabricClientGameTest {
             context.waitFor(client -> client.player.getEyePosition().distanceTo(EYE) < 1e-3);
             context.runOnClient(client -> {
                 Platform.hideHud(client, true);
-                VibrantVisuals.WATER.option.set(true);
+                VibrantParts.set(VibrantVisuals.WATER, true);
             });
             Worlds.waitForChunks(world);
             context.waitTicks(20);
@@ -52,14 +52,14 @@ public final class WaterLightClientGameTest implements FabricClientGameTest {
             compare(context, world, "without a shader pack");
             if (VibrantShaders.available()) {
                 try (VibrantShaders shaders = VibrantShaders.choose(context)) {
-                    context.runOnClient(client -> VibrantVisuals.SUN_SHADOWS.option.set(true));
+                    context.runOnClient(client -> VibrantParts.set(VibrantVisuals.SUN_SHADOWS, true));
                     context.waitTicks(20);
                     compare(context, world, "with Bedbug Vibrant and Sun Shadows");
-                    context.runOnClient(client -> VibrantVisuals.SUN_SHADOWS.option.set(false));
+                    context.runOnClient(client -> VibrantParts.set(VibrantVisuals.SUN_SHADOWS, false));
                 }
             }
             context.runOnClient(client -> {
-                VibrantVisuals.WATER.option.set(false);
+                VibrantParts.set(VibrantVisuals.WATER, false);
                 Platform.hideHud(client, false);
             });
             world.getServer().runCommand("gamerule advance_time true");

@@ -66,6 +66,9 @@ operator levels like this:
 | Host | 4 | `setmaxplayers` |
 | Owner | 4 | `save`, `changesetting`, `reloadconfig`, `reloadpacketlimitconfig`, `serveridentity`, `transfer` |
 
+A command a pack's script registers, such as `/vn:menu`, is typed without `/bedrock` and needs the
+Java level its declared Bedrock level maps to in the table above.
+
 A pack's function runs at Java's level 2, so it may run every GameDirectors command and nothing
 above. A Java command typed after `/bedrock` keeps the level Java gives it. When `allow-cheats` is
 off, a player cannot type a command Bedrock marks as a cheat, whatever the level.

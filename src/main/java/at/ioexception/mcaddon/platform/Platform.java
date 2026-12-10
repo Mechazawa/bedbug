@@ -3240,6 +3240,16 @@ public final class Platform {
         *///?}
     }
 
+    /** The toasts the client is showing, which 26.2 moved onto its heads-up display. */
+    public static net.minecraft.client.gui.components.toasts.ToastManager toasts(
+        net.minecraft.client.Minecraft client) {
+        //? if >=26.2 {
+        return client.gui.toastManager();
+        //?} else {
+        /*return client.getToastManager();
+        *///?}
+    }
+
     /**
      * Where the player is looking from.
      *
@@ -3329,15 +3339,18 @@ public final class Platform {
             .build();
     }
 
-    private static final com.mojang.renderpearl.api.pipeline.RenderPassLayout SIXTEEN_BITS =
-        com.mojang.renderpearl.api.pipeline.RenderPassLayout.simple("mcaddon sixteen bits",
-            com.mojang.renderpearl.api.GpuFormat.RGBA16_UNORM);
+    /^* A holder of its own, so a dedicated server never loads the client class it names. ^/
+    private static final class SixteenBits {
+        private static final com.mojang.renderpearl.api.pipeline.RenderPassLayout LAYOUT =
+            com.mojang.renderpearl.api.pipeline.RenderPassLayout.simple("mcaddon sixteen bits",
+                com.mojang.renderpearl.api.GpuFormat.RGBA16_UNORM);
+    }
 
     public static com.mojang.renderpearl.api.commands.RenderPass screenPass(
         com.mojang.renderpearl.api.commands.CommandEncoder encoder, java.util.function.Supplier<String> label,
         com.mojang.renderpearl.api.textures.GpuTextureView colour) {
         return encoder.createRenderPass(label,
-            colour.texture().getFormat() == com.mojang.renderpearl.api.GpuFormat.RGBA16_UNORM ? SIXTEEN_BITS
+            colour.texture().getFormat() == com.mojang.renderpearl.api.GpuFormat.RGBA16_UNORM ? SixteenBits.LAYOUT
                 : net.minecraft.client.renderer.RenderPassLayouts.COLOR_ONLY,
             colour, java.util.Optional.empty());
     }

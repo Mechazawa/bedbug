@@ -142,7 +142,7 @@ Bedrock reads `lighting/` and `atmospherics/` files only under Vibrant Visuals, 
 Java's own light, sky or day: the world looks and plays as in Java while every Vibrant Visuals option
 is off, and mobs spawn by Java's daylight.
 
-- With the Sky Scattering video option on (a Vibrant Visuals option, off by default, 26 and later),
+- With Vibrant Visuals chosen as the graphics mode and its Sky Scattering on (off by default, 26 and later),
   the client paints the overworld sky the way Bedrock scatters it: zenith and horizon colours, the
   rayleigh and mie strengths, the glare shape and the horizon blend stops, lit by the sun and moon of
   the lighting file. Each biome takes the atmospherics and lighting its client biome names, and the
@@ -180,7 +180,7 @@ is off, and mobs spawn by Java's daylight.
   [Rendering](rendering.md#water)). The lava, lava resistance, powder snow and weather parts, the water
   part's `transition_fog`, and a distance as a fraction of the render distance, are drawn by the
   client in biomes the pack paints. A fog id no pack defines (Bedrock's `minecraft:fog_*`) keeps Java's fog.
-- **Sky**: without the Sky Scattering option, the scattering fields of `atmospherics` do nothing.
+- **Sky**: without Vibrant Visuals Sky Scattering, the scattering fields of `atmospherics` do nothing.
   With it on, the sky still turns to Java's own colours in rain. Before 26, `water/` files are
   reported. From 26 their waves and caustics are reported (see [Rendering](rendering.md#water)).
 - **Music**: the volume multiplier and the underwater track need 26.
