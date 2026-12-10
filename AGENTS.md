@@ -6357,7 +6357,8 @@ fog and the colours of the cloud mesh's faces still left out. The desert at 1170
 -59/-66/-59, -28/-42/-37 and -13/-14/+0 to +0/-3/-3, -8/-10/-5 and +2/-9/-5: its sky is now Bedrock's
 bright teal over a small glow, its clouds peach and its sand warm. The forest seen over the canopy
 at 2500 went from -14/-2/+14, +9/+17/+34 and +2/+6/+21 to -1/+2/+8, +6/+7/+10 and -2/-2/-2, the air
-included. Two captures of one commit with clouds on match exactly. Bedrock blooms the sun, which Java does not, so the sun's surroundings stay paler in Bedrock.
+included. Two captures of one commit with clouds on match exactly. Bedrock blooms the sun, which
+Java does not, so the sun's surroundings stay paler in Bedrock.
 
 ## Vibrant Visuals: volumetric fog
 
