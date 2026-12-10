@@ -6581,11 +6581,18 @@ Decided where Mojang publishes nothing, read against `DeferredShading`, `Populat
     floor, so a room is dark between its lights as Bedrock draws it before its exposure lifts the
     frame. An invisible light block
     draws nothing in the shadow pass and lights nothing.
+  - A surface takes its lights from the cell a sixteenth of a block off it along its normal. A face
+    on a cell's boundary, as a cave ceiling is at one height in eight, otherwise takes either cell from
+    one pixel to the next as its depth rounds, and where the two cells hold different lists (a cell
+    past the grid holds none, a full cell keeps the first 24 it met) the face is streaked along the
+    rows of the screen.
   `PointLightsClientGameTest` reads a closed room with a torch: the floor four blocks off at no
   more than 0.6 of Java's brightness, the floor beside the torch at least 1.3 times as bright against
   it as Java draws (Bedrock's block ambient, which falls as Java's block light does, is most of the
   far floor's light), the haze round the torch scattering its light, and glowstone, which takes Java's
-  light map colour, lighting the floor beside it (about 23 times the dark room's floor on 26.2).
+  light map colour, lighting the floor beside it (about 23 times the dark room's floor on 26.2), and
+  a ceiling on the grid's top beside glowstone, whose rows agree within 1.4 (about 1.9 when rows
+  missed the cell's lights).
   The copper bulbs stay on the light map path: Mojang's lighting customisation page lists them among
   no point lights, and the Minecraft Wiki's Vibrant Visuals history gives them only a static light
   colour (`#f3dfc5` before Preview 26.0.23), Bedrock's coloured block light, which Bedbug does not
