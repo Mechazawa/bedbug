@@ -6420,8 +6420,9 @@ and `DeferredShading` shaders and Mojang's volumetric fog page:
   samples Bedrock on PC does not take, and `volumetric_fog_min_ambient_value` is nothing. Read as the
   sky's whole radiance, the ambient was about sixteen times this and as blue as the sky, and laid a
   blue veil over a forest a few blocks off (capture scene 04 B). The phase is Henyey-Greenstein with
-  Bedrock's `1/(4 pi)`, against the cosine between the view ray and the way to the light; a medium
-  stating no `g` scatters evenly.
+  Bedrock's `1/(4 pi)`, against the cosine between the view ray and the way to the light. Air stating
+  no `g` takes 0.75 (`Volumetric.AIR_G`), which Bedrock's `HenyeyGreensteinG` holds for air in every
+  log read from the client, a dry world included (FINDINGS-RE 21.9); the pack reads the same value.
 - **The air is integrated in linear light**, as Bedrock's volume is before its tone mapper: the frame
   is Java's sRGB frame, decoded and encoded again by the sRGB transfer (`decodeSrgb` and `encodeSrgb`,
   `bedrock.Srgb`). On Java's frame values a little light scattered over a dark wall added a fraction
