@@ -2086,12 +2086,6 @@ public final class Platform {
     }
     //?}
 
-    /**
-     * A command node's requirement of a Bedrock permission level.
-     *
-     * From 26.4 a node's requirement may only be a permission check, which the game can ask of the
-     * source a line is parsed for before any command source exists.
-     */
     /** Chat text that runs `command` when clicked and shows `hover` under the pointer. */
     public static net.minecraft.network.chat.MutableComponent clickable(
         net.minecraft.network.chat.MutableComponent text, String command, Component hover) {
@@ -2108,6 +2102,16 @@ public final class Platform {
         *///?}
     }
 
+    /**
+     * A command node's requirement of a Bedrock permission level.
+     *
+     * Bedrock's `Any` is Java's level 0, `GameDirectors` (1) is Java's gamemaster level 2, `Admin` (2)
+     * is 3, and `Host` (3) and `Owner` (4) are both 4. A function runs at Java's level 2, so it may
+     * run every `GameDirectors` command and none above.
+     *
+     * From 26.4 a node's requirement may only be a permission check, which the game can ask of the
+     * source a line is parsed for before any command source exists.
+     */
     public static java.util.function.Predicate<CommandSourceStack> requiring(int bedrockLevel) {
         //? if >=26.4 {
         /*return net.minecraft.commands.Commands.hasPermission(bedrockLevel <= 0

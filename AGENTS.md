@@ -287,7 +287,7 @@ These are the checks it runs, and what each one catches:
   on it, so a failing one fails `./gradlew build`, and it is gated to the checked-out version like
   everything else. What it covers is the half a unit test cannot reach: that `/bedrock playanimation`
   and `/bedrock event entity` still parse and run, that Java's own tree reads none of Bedrock's
-  commands or selector arguments and lets nobody below an operator run `/bedrock`, that an entity
+  commands or selector arguments and lets a player with no operator level run only what Bedrock allows every player through `/bedrock` (`PlayerCommandGameTests`), that an entity
   event no pack declares is answered instead of thrown, that delivering a tick's data-driven triggers ends, that a script failing inside the
   tick costs the tick rather than the server, and that a converted dimension and its dimension type
   decode through this version's own codecs, whose field lists differ on each of the four.
@@ -1412,7 +1412,10 @@ These are the checks it runs, and what each one catches:
   it as an unknown command.** `PackCommand.run` lowers its source to the level Java runs a function
   at, and the Bedrock tree asks each command for its Bedrock level plus one, so `place featurerule`,
   Bedrock's words after a jigsaw's position, `save`, `setmaxplayers` and `permission` parse only for
-  an operator typing `/bedrock`. Java's own `place` forms keep the level Java asks for them. A test of one of
+  an operator typing `/bedrock`. `/bedrock` itself needs no level, so every command registered into
+  the Bedrock tree states its own `Platform.requiring` (Any 0, GameDirectors 1, Admin 2, Host 3,
+  Owner 4, from Bedrock's command metadata), and a node with no `requires` is open to every player.
+  Java's commands held in the tree keep their own requirements. `/mcaddon` asks GameDirectors. Java's own `place` forms keep the level Java asks for them. A test of one of
   those types it through Java's own tree instead of through `BedrockLines`.
 
   **`allow-cheats` refuses only what a player types.** `server.Cheats` holds the switch for the
