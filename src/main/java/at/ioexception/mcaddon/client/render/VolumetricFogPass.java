@@ -110,25 +110,18 @@ public final class VolumetricFogPass {
         if (toward.y < 0) {
             toward = celestial(camera.attributeProbe().getValue(EnvironmentAttributes.MOON_ANGLE, partialTicks));
         }
+        // Bedrock's air takes no sun while the camera has no sky light.
         Vector3f directional = level.dimensionType().hasSkyLight()
+            && level.getBrightness(LightLayer.SKY, camera.blockPosition()) > 0
             ? CameraSkyLight.directional(camera, partialTicks) : new Vector3f();
         return new Frame(volume, (float) state.pos.y, toward, directional, ambient(level, camera, partialTicks));
     }
 
-    /**
-     * The light the air takes from all around, as Bedrock's `PopulateVolume` adds it with no sky light
-     * samples of its own: the sky's light summed over the whole sphere, by the camera's sky light level,
-     * times 1/(4 pi), which is the sky's mean radiance. Java's sky colour overhead and its fog colour at
-     * the horizon stand for the sky, so dense air in daylight takes the sky's own colour. Bedrock's block
-     * light share is a fifth of its sky light share (`block_light_indirect_contribution_multiplier` 0.05
-     * against 0.25) and is left out. The two colours are averaged in linear light, which the air is
-     * integrated in.
-     */
+    /** The light the air takes from all around ({@link SurfaceLight.Ambient#scattered}), linear. */
     public static Vector3f ambient(ClientLevel level, Camera camera, float partialTicks) {
         if (!level.dimensionType().hasSkyLight()) return new Vector3f();
-        float skyLevel = level.getBrightness(LightLayer.SKY, camera.blockPosition()) / 15f;
-        return SurfaceLight.linear(Platform.skyColour(camera, partialTicks))
-            .add(SurfaceLight.linear(Platform.fogColour(camera, partialTicks))).mul(skyLevel / 2);
+        return CameraSkyLight.ambient().scattered(Platform.skyLight(camera, partialTicks),
+            level.getBrightness(LightLayer.SKY, camera.blockPosition()) / 16f);
     }
 
     /** The way to a body of the sky at this angle, in degrees, as `SkyRenderer` turns it into place. */

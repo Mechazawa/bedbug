@@ -50,11 +50,13 @@ void main() {
     float distance = length(position);
     vec3 direction = (InverseViewRotation * vec4(position / distance, 0.0)).xyz;
     float eye = DepthAndEye.z;
-    // Volumetric.Volume.REACH: a pixel past the centre of the last slice sees the air to there.
-    float volumeReach = airSliceDepth(95.5 / 96.0);
-    float reach = -position.z > volumeReach ? distance * volumeReach / -position.z : distance;
+    // Volumetric.Volume.shade: the air reaches to the centre of the last slice, and is counted by
+    // view depth from the centre of a slice half a slice before the first.
+    float depthReach = min(-position.z, airSliceDepth(95.5 / 96.0));
+    float reach = distance * depthReach / -position.z;
 
-    float transmittance = exp(-Extinction.x * along(eye, eye + direction.y * reach, reach));
+    float transmittance = exp(-Extinction.x * along(eye, eye + direction.y * reach,
+        depthReach - airSliceDepth(-0.5 / 96.0)));
     vec3 scattered = (Directional.rgb * henyeyGreenstein(AlbedoAndPhase.w, dot(direction, TowardLight.xyz))
         + Ambient.rgb)
         * AlbedoAndPhase.rgb * (1.0 - transmittance);
