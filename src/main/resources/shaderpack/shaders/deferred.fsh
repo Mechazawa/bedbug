@@ -100,5 +100,5 @@ void main() {
             -normalize(player), mer);
     }
 #endif
-    colour = vec4(encodeGamma(lit), colour.a);
+    colour = vec4(encodeSrgb(clamp(lit, 0.0, 1.0)), colour.a);
 }

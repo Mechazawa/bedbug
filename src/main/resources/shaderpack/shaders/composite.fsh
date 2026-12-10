@@ -122,7 +122,7 @@ vec3 indirectSpecular(vec3 view, vec3 normal, vec3 reflectance, float roughness,
     if (reflections() == REFLECTIONS_SCREEN_SPACE) {
         vec3 hit = screenSpaceReflection(depthtex1, colortex2, view, normal, roughness,
             vec2(viewWidth, viewHeight));
-        if (hit.z > 0.0) environment = mix(environment, decodeGamma(texture(colortex0, hit.xy).rgb), hit.z);
+        if (hit.z > 0.0) environment = mix(environment, decodeSrgb(texture(colortex0, hit.xy).rgb), hit.z);
     }
 #ifdef IRIS_FEATURE_CUSTOM_IMAGES
     if (reflections() == REFLECTIONS_RAY_TRACED && roughness <= SSR_ROUGHNESS_CUTOFF) {
@@ -181,7 +181,7 @@ void main() {
         float skyLevel = clamp((surface.w * 16.0 - 0.5) / 15.0, 0.0, 1.0);
         vec3 specular = indirectSpecular(viewPositionAt(texcoord, behindDepth), fromOctahedral(material.xy),
             mix(vec3(0.04), linearAlbedo, material.z), material.w, skyLevel, block, material.z);
-        colour.rgb = encodeGamma(decodeGamma(colour.rgb) + specular);
+        colour.rgb = encodeSrgb(clamp(decodeSrgb(colour.rgb) + specular, 0.0, 1.0));
     }
 
     if (cameraWater || surface) {
@@ -194,7 +194,7 @@ void main() {
             vec3 normal = fromOctahedral(texture(colortex2, texcoord).xy);
             float multiplier = causticsMultiplier(cameraPosition + behindPlayer,
                 mat3(gbufferModelViewInverse) * normal, frameTimeCounter, caustics());
-            colour.rgb = encodeGamma(decodeGamma(colour.rgb) + direct * (multiplier - 1.0));
+            colour.rgb = encodeSrgb(clamp(decodeSrgb(colour.rgb) + direct * (multiplier - 1.0), 0.0, 1.0));
         }
 
         vec3 seen = decodeSrgb(colour.rgb);
@@ -271,5 +271,5 @@ void main() {
         transmittance *= stepTransmittance;
         from = to;
     }
-    colour.rgb = encodeGamma(decodeGamma(colour.rgb) * transmittance + scattered);
+    colour.rgb = encodeSrgb(clamp(decodeSrgb(colour.rgb) * transmittance + scattered, 0.0, 1.0));
 }
