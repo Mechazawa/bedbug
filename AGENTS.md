@@ -6350,11 +6350,14 @@ Measured against real Bedrock pairs of the same seed, place, time and camera
 (`tools/capture/bedrock_pair.py`, Bedrock 1.26.65.1 with Vibrant Visuals against Bedbug Vibrant with
 every part on, Mojang's lighting, atmospherics and grading files), Java less Bedrock by region
 (top, middle and low thirds): the cherry grove at noon went from -38/-16/+5, -7/+1/+7 and -13/-10/-7
-to -9/+1/+7, +3/+6/+4 and -6/-4/-4, the clear sky itself matching within about 5 and the rest being
-the clouds, which the pair rig drew for the first time; the desert at 11700 went from
--59/-66/-59, -28/-42/-37 and -13/-14/+0 to -8/-5/-3, -10/-12/-7 and -1/-11/-7 (before the clouds were
-lit), its sky now Bedrock's bright teal over a small glow and its sand warm. Bedrock blooms the sun,
-which Java does not, so the sun's surroundings stay paler in Bedrock.
+to +19/+24/+15, +11/+13/+9 and -4/-2/-1. Its clear sky matches within about 5; the rest is the clouds,
+which the pair rig draws now and which come out brighter and whiter than Bedrock's lavender (192, 212,
+255) against (172, 183, 235) under the noon sun, with the image based term, the clouds' own distance
+fog and the colours of the cloud mesh's faces still left out. The desert at 11700 went from
+-59/-66/-59, -28/-42/-37 and -13/-14/+0 to +0/-3/-3, -8/-10/-5 and +2/-9/-5: its sky is now Bedrock's
+bright teal over a small glow, its clouds peach and its sand warm. The forest seen over the canopy
+at 2500 went from -14/-2/+14, +9/+17/+34 and +2/+6/+21 to -1/+2/+8, +6/+7/+10 and -2/-2/-2, the air
+included. Two captures of one commit with clouds on match exactly. Bedrock blooms the sun, which Java does not, so the sun's surroundings stay paler in Bedrock.
 
 ## Vibrant Visuals: volumetric fog
 
