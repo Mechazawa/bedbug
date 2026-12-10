@@ -3,6 +3,7 @@ package at.ioexception.mcaddon.clientgametest;
 import at.ioexception.mcaddon.bedrock.AtmosphereDefinition;
 import at.ioexception.mcaddon.bedrock.Srgb;
 import at.ioexception.mcaddon.client.render.SkyScattering;
+import at.ioexception.mcaddon.client.render.VibrantPack;
 import at.ioexception.mcaddon.client.render.VibrantVisuals;
 import at.ioexception.mcaddon.platform.Platform;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
@@ -28,10 +29,10 @@ import java.util.concurrent.atomic.AtomicInteger;
  * the horizon to the north and south at plus and minus sin 12, so the rayleigh phase is
  * `(1 + cos^2 12) / 2`, 0.97839, of its peak overhead and `(1 + sin^2 12) / 2`, 0.52161, across.
  * Exposed by the middle grey over the log average of the sky straight up and at the four horizons,
- * held to Bedrock's top clamp, and shown through `generic`, that is sRGB (96, 151, 223) overhead and
- * (137, 164, 206) at the southern horizon the camera starts facing, which is the fog colour.
+ * held to Bedrock's top clamp, and shown through `generic`, that is sRGB (94, 152, 223) overhead and
+ * (137, 165, 207) at the southern horizon the camera starts facing, which is the fog colour.
  * `tp:glade` names `tp:glade_atmospherics` and `tp:glade_lighting`, whose orbit is not tilted, so its
- * noon sky overhead is (112, 164, 224).
+ * noon sky overhead is (112, 165, 224).
  *
  * Bedrock's own noon sky stands at a luminance of 0.33 on its screen, and its sky over a low sun keeps
  * an orange glow below the sun, (183, 120, 83) in its desert sunset, of a luminance of 0.24. At 11000
@@ -45,7 +46,8 @@ import java.util.concurrent.atomic.AtomicInteger;
  * low sky over the hills at (150, 169, 224), a blue at least 60 over the red, where Java's sky disc
  * fogs everything that low to its one fog colour. Over the low sun at 11000 the sky two degrees up,
  * fifteen degrees round from the sun, has to be the scattering's mie glow there, and warmer than the
- * same height on the far side. The test pack's mie lobe ends about eight degrees up.
+ * same height on the far side. The test pack's mie lobe ends about eight degrees up. Under the Bedbug
+ * Vibrant shader pack the sky toward the low sun is the scattering there as well.
  */
 public final class SkyScatteringClientGameTest implements FabricClientGameTest {
     private static final int PATIENCE = 100;
@@ -69,9 +71,9 @@ public final class SkyScatteringClientGameTest implements FabricClientGameTest {
 
             int javaFog = attribute(context, EnvironmentAttributes.FOG_COLOR);
             context.runOnClient(client -> VibrantParts.set(VibrantVisuals.SKY_SCATTERING, true));
-            waitFor(context, EnvironmentAttributes.FOG_COLOR, 0x89a4ce, "the southern horizon at noon");
-            waitFor(context, EnvironmentAttributes.SKY_COLOR, 0x6097df, "the zenith at noon");
-            Assert.that(!near(javaFog, 0x89a4ce), () -> "Java's own fog colour "
+            waitFor(context, EnvironmentAttributes.FOG_COLOR, 0x89a5cf, "the southern horizon at noon");
+            waitFor(context, EnvironmentAttributes.SKY_COLOR, 0x5e98df, "the zenith at noon");
+            Assert.that(!near(javaFog, 0x89a5cf), () -> "Java's own fog colour "
                 + Integer.toHexString(javaFog) + " is already the scattered horizon.");
             int noon = attribute(context, EnvironmentAttributes.SKY_COLOR);
             Assert.that(luminance(noon) >= 0.27f && luminance(noon) <= 0.42f
@@ -103,6 +105,9 @@ public final class SkyScatteringClientGameTest implements FabricClientGameTest {
             Assert.that(warmth(glowPixel) - warmth(awayPixel) >= 5, () -> "the sky two degrees up toward the low "
                 + "sun is " + Integer.toHexString(glowPixel & 0xFFFFFF) + " and away from it "
                 + Integer.toHexString(awayPixel & 0xFFFFFF) + ": the sun has no glow around it.");
+            if (VibrantShaders.available()) {
+                packedSky(context, eye, sunward, glowScattered);
+            }
             int glow = attribute(context, EnvironmentAttributes.SUNRISE_SUNSET_COLOR);
             Assert.that(luminance(glow) >= 0.15f && (glow >> 16 & 0xFF) > (glow >> 8 & 0xFF)
                 && (glow >> 8 & 0xFF) > (glow & 0xFF), () -> "the horizon below a low sun is "
@@ -131,7 +136,7 @@ public final class SkyScatteringClientGameTest implements FabricClientGameTest {
             context.runOnClient(client -> VibrantParts.set(VibrantVisuals.SKY_SCATTERING, true));
             world.getServer().runCommand("time set noon");
             world.getServer().runCommand("fillbiome -12 108 -12 12 136 12 tp:glade");
-            waitFor(context, EnvironmentAttributes.SKY_COLOR, 0x70a4e0, "the zenith of tp:glade at noon");
+            waitFor(context, EnvironmentAttributes.SKY_COLOR, 0x70a5e0, "the zenith of tp:glade at noon");
 
             context.runOnClient(client -> {
                 VibrantParts.set(VibrantVisuals.SKY_SCATTERING, false);
@@ -139,6 +144,19 @@ public final class SkyScatteringClientGameTest implements FabricClientGameTest {
                 Platform.hideHud(client, false);
             });
             world.getServer().runCommand("tick unfreeze");
+        }
+    }
+
+    /**
+     * The sky the Bedbug Vibrant pack draws toward the low sun, which has to be the scattering in that
+     * direction too: Java's sky colour fogged toward the horizon, with Java's band over it, is not.
+     */
+    private static void packedSky(ClientGameTestContext context, Vec3 eye, float[] direction, int scattered) {
+        try (VibrantShaders shaders = VibrantShaders.choose(context)) {
+            int pixel = shaders.pixelAt(eye.add(new Vec3(direction[0], direction[1], direction[2]).scale(50)));
+            Assert.that(near(pixel, scattered), () -> "under " + VibrantPack.NAME
+                + " the sky two degrees up toward the low sun is drawn " + Integer.toHexString(pixel & 0xFFFFFF)
+                + " where the scattering paints " + Integer.toHexString(scattered) + ".");
         }
     }
 
