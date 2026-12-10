@@ -24,14 +24,21 @@ import java.util.concurrent.atomic.AtomicInteger;
  * linear light as Bedrock's volume is integrated before its tone mapper, which is what the pass and
  * `Volumetric.Volume.shade` both have to get right. The same holds with Fabulous
  * graphics, which draw the translucent layers into targets of their own and compose them into the
- * main one before the pass runs. In the open at noon the air takes about the sky's own brightness from
- * all around, so dense air in daylight is pale.
+ * main one before the pass runs.
+ *
+ * Then the player pushes `tp:thin`, air as thin and grey as Mojang's old growth taiga fog (0.05 dense,
+ * scattering 0.04 in every channel), and looks at a wall of grey concrete 8.5 blocks off. Bedrock's air
+ * takes a quarter of the sun's lux from the sky, spread over the sphere, so air that thin leaves a near
+ * wall as it is. Lit by the sky's whole radiance, the wall took a blue veil.
  */
 public final class VolumetricFogClientGameTest implements FabricClientGameTest {
     private static final int PATIENCE = 100;
     /** Two steps of an eight bit channel either way, for the rounding on each side of the pass. */
     private static final int CHANNEL_TOLERANCE = 2;
     private static final int WALL = 30;
+    private static final int NEAR_WALL = 9;
+    /** How far a channel of the near wall may move through `tp:thin`, in eight bit steps. */
+    private static final int NEAR_TOLERANCE = 3;
 
     @Override
     public void runTest(ClientGameTestContext context) {
@@ -54,6 +61,15 @@ public final class VolumetricFogClientGameTest implements FabricClientGameTest {
             Worlds.fabulous(context, false);
 
             world.getServer().runCommand("bedrock fog @a pop haze");
+            world.getServer().runCommand("fill -6 112 " + NEAR_WALL + " 6 132 " + NEAR_WALL
+                + " minecraft:gray_concrete");
+            world.getServer().runCommand("bedrock fog @a push tp:thin thin");
+            Worlds.waitForClient(context, client -> PlayerFog.active() != null
+                && "tp:thin".equals(PlayerFog.active().identifier()), PATIENCE,
+                () -> "the pushed tp:thin never reached the client.");
+            Worlds.waitForChunks(world);
+            aNearWallKeepsItsColour(context, world);
+            world.getServer().runCommand("bedrock fog @a pop thin");
             context.runOnClient(client -> Platform.hideHud(client, false));
         }
     }
@@ -82,10 +98,6 @@ public final class VolumetricFogClientGameTest implements FabricClientGameTest {
         Assert.near(albedo.x, 0.8, 1e-4, "the haze's red albedo");
         Assert.near(albedo.y, 2 / 3.0, 1e-4, "the haze's green albedo");
         Assert.near(albedo.z, 0.5, 1e-4, "the haze's blue albedo");
-        Vector3f horizon = context.computeOnClient(client -> Platform.fogColour(Platform.mainCamera(client), 1));
-        float sky = luminance(SurfaceLight.linear(new Vector3f(horizon)));
-        Assert.that(luminance(new Vector3f(frame.ambient())) >= sky / 2, () -> "under the noon sky the air takes "
-            + frame.ambient() + " from all around, under half the brightness of the horizon " + horizon + ".");
         Vector3f clear = SurfaceLight.linear(new Vector3f((off >> 16 & 0xFF) / 255f, (off >> 8 & 0xFF) / 255f,
             (off & 0xFF) / 255f));
         Vector3f wanted = frame.volume().shade(clear, frame.eyeHeight(), 0, distance, distance,
@@ -102,8 +114,26 @@ public final class VolumetricFogClientGameTest implements FabricClientGameTest {
         }
     }
 
-    private static float luminance(Vector3f colour) {
-        return 0.2126f * colour.x + 0.7152f * colour.y + 0.0722f * colour.z;
+    private static void aNearWallKeepsItsColour(ClientGameTestContext context, TestSingleplayerContext world) {
+        context.runOnClient(client -> VibrantVisuals.VOLUMETRIC_FOG.option.set(false));
+        Worlds.waitForClient(context, client -> VolumetricFogPass.last() == null, PATIENCE,
+            () -> "with the option off the pass still draws.");
+        Worlds.waitForClient(context, client -> client.levelRenderer.hasRenderedAllSections(), PATIENCE,
+            () -> "the world around the near wall is never all drawn.");
+        int off = centre(context, world);
+        context.runOnClient(client -> VibrantVisuals.VOLUMETRIC_FOG.option.set(true));
+        Worlds.waitForClient(context, client -> VolumetricFogPass.last() != null, PATIENCE,
+            () -> "with the option on and tp:thin pushed the pass draws nothing.");
+        int on = centre(context, world);
+        context.runOnClient(client -> VibrantVisuals.VOLUMETRIC_FOG.option.set(false));
+
+        for (int shift = 16; shift >= 0; shift -= 8) {
+            int channel = shift;
+            Assert.that(Math.abs((on >> shift & 0xFF) - (off >> shift & 0xFF)) <= NEAR_TOLERANCE, () -> "the grey "
+                + "wall 8.5 blocks off is " + Integer.toHexString(off & 0xFFFFFF) + " in clear air and "
+                + Integer.toHexString(on & 0xFFFFFF) + " through tp:thin, channel " + (2 - channel / 8)
+                + " moved more than " + NEAR_TOLERANCE + " steps.");
+        }
     }
 
     /**

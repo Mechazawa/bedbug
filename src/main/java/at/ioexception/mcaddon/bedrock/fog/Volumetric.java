@@ -187,7 +187,17 @@ public record Volumetric(Map<String, Density> density, Map<String, Coefficients>
          * `depth_slices` of its renderer's `volumetric_fog_configuration.pc.ultra.json`), and a pixel past
          * the centre of the last slice reads that slice (`DeferredShading`).
          */
-        public static final float REACH = (float) (0.025 + (250 - 0.025) * Math.expm1(4 * 95.5 / 96) / Math.expm1(4));
+        public static final float REACH = sliceDepth(95.5f / 96);
+        /**
+         * Where Bedrock's `VolumeScattering` starts counting the air, the centre of a slice half a slice
+         * before the first, a little behind the eye. Each step is the view depth between two slice
+         * centres, whatever the angle of the ray.
+         */
+        public static final float START = sliceDepth(-0.5f / 96);
+
+        private static float sliceDepth(float share) {
+            return (float) (0.025 + (250 - 0.025) * Math.expm1(4 * share) / Math.expm1(4));
+        }
 
         /** The extinction summed along a path, which `exp(-tau)` turns into what is left of the light. */
         public float opticalDepth(float fromHeight, float toHeight, float length) {
@@ -201,14 +211,16 @@ public record Volumetric(Map<String, Density> density, Map<String, Coefficients>
          * which any phase function scatters whole.
          *
          * @param directionHeight the rise of the view ray per block
-         * @param viewDepth how far the surface lies along the view axis, which {@link #REACH} bounds
+         * @param viewDepth how far the surface lies along the view axis, which {@link #REACH} bounds and
+         *     which measures the air the path crosses
          * @param cosineToLight the cosine between the view ray and the way to the light
          */
         public Vector3f shade(Vector3fc surface, float eyeHeight, float directionHeight, float distance,
             float viewDepth, float cosineToLight, Vector3fc directional, Vector3fc ambient) {
-            float reach = viewDepth > REACH ? distance * REACH / viewDepth : distance;
+            float depthReach = Math.min(viewDepth, REACH);
+            float reach = distance * depthReach / viewDepth;
             float transmittance = (float) Math.exp(-opticalDepth(eyeHeight, eyeHeight + directionHeight * reach,
-                reach));
+                depthReach - START));
             Vector3f scattered = new Vector3f(directional).mul(henyeyGreenstein(henyeyGreensteinG, cosineToLight))
                 .add(ambient).mul(coefficients.albedo()).mul(1 - transmittance);
             return new Vector3f(surface).mul(transmittance).add(scattered);
