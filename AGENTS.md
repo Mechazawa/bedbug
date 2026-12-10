@@ -6600,6 +6600,12 @@ Decided where Mojang publishes nothing, read against `DeferredShading`, `Populat
   texture with no sidecar gets Iris's defaults, which decode to a flat rough dielectric, the same
   surface Sun Shadows lights. A heightmap in the block atlas reads the next sprite's height at a
   sprite's border. PBR on alone lights by the maps with no shadow.
+- **A face seen from behind is lit by its own normal**, as Bedrock's `ActorPrepass` writes it (only
+  banners and items in hand flip a normal by `gl_FrontFacing`). A box of no height, such as a bee's or
+  a pack moth's wing, draws its two faces in one plane, and the one drawn last is seen from behind
+  from one side. The split sum is read there at a facing of nought, with the shadowing's view term
+  divided out. Nought over nought is not a number, which draws the pixel black.
+  `LitFromBehindClientGameTest` reads a bee's wings from below.
 
 **Water** (with Water on and a pack stating the water around the camera, from `WaterMedia.around`,
 which `WaterMedia.at` gates for the Java pass) is read off `WaterPrepass`, `DeferredWater` and the
