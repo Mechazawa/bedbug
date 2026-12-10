@@ -126,6 +126,9 @@ PAIRS = [
          notes="Forest at midnight under the moon."),
     Pair("06", "water-inside", (7000, 120, 7000), (7000.5, 123.5, 7007.5, 180, 10), 4000, tuple(aquarium),
          notes="Inside a flooded box of stone bricks, coloured pillars at the far end."),
+    Pair("06n", "water-inside-neutral", (0, 120, 0), (0.5, 123.5, 7.5, 180, 10), 4000, tuple(aquarium),
+         notes="Scene 06 over the ocean at the world's middle, whose grade is Mojang's default (6500 K), so "
+               "the cold grade of 06's windswept hills is out of the comparison."),
     Pair("07", "water-above", (72, 63, -38), (72.5, 68, -37.5, 0, 50), 6000,
          notes="A shallow sea seen from five blocks up."),
     Pair("09", "cave-shaft", (17968, 64, 6224), (17968.5, 43.5, 6234.5, 180, -5), 5000, tuple(cave),
