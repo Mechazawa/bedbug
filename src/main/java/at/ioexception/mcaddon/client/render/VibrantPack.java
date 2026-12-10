@@ -42,6 +42,12 @@ public final class VibrantPack {
     public static final Identifier STATE = McAddon.id("dynamic/vibrant_state");
     /** The caustics texture the active water names, a vertical strip of square frames. */
     public static final Identifier CAUSTICS = McAddon.id("dynamic/vibrant_caustics");
+    /**
+     * The caustics drawn where no pack names a texture of its own, as Bedrock draws its own: light
+     * refracted by moving waves onto a floor, made by `tools/caustics/build.py`.
+     */
+    private static final Path OWN_CAUSTICS = FabricLoader.getInstance().getModContainer(McAddon.MOD_ID)
+        .flatMap(mod -> mod.findPath("assets/mcaddon/textures/misc/caustics.png")).orElse(null);
     /** The texels of {@link #STATE}; `state.glsl` names each one. */
     public static final int SLOTS = 64;
 
@@ -219,13 +225,13 @@ public final class VibrantPack {
             slots.put(62, light.ambient());
         }
         WaterMedia.Caustics caustics = settings.water().caustics();
-        showCaustics(caustics.image());
+        showCaustics(caustics.image() != null ? caustics.image() : OWN_CAUSTICS);
         slots.put(32, new float[] {caustics.settings().enabled() ? 1 : 0, caustics.settings().frameLength(),
             caustics.settings().power(), caustics.settings().scale(), causticsFrames});
         return slots;
     }
 
-    /** Hands the texture at `image` to the pack, or none, counting its frames; nothing where it is shown already. */
+    /** Hands the texture at `image` to the pack, counting its frames; nothing where it is shown already. */
     private static void showCaustics(Path image) {
         if (java.util.Objects.equals(image, causticsShown)) return;
         causticsShown = image;

@@ -1,8 +1,6 @@
 // Bedrock's water, read off WaterPrepass, DeferredWater and the caustics passes of its Vibrant
 // Visuals shaders. Needs state.glsl and water_biomes.glsl.
 
-const float WATER_PI = 3.14159265;
-
 // The waves' normal of a water face, in world axes. A sum of sines over the world's x and z in
 // blocks, each octave turned 1.399 radians from the last, drawn into the larger ones by `pull`, with
 // the gradient worked out exactly per octave. A top face takes the whole wave and a side face none.
@@ -33,62 +31,19 @@ vec3 waveNormal(vec3 worldPosition, vec3 face, float seconds, Waves settings) {
     return normalize(mix(face, normalize(vec3(slope.x, 1.0, slope.y)), face.y));
 }
 
-vec2 causticsHash(vec2 cell) {
-    return fract(sin(vec2(dot(cell, vec2(127.1, 311.7)), dot(cell, vec2(269.5, 183.3)))) * 43758.5453);
-}
-
-vec2 causticsPoint(vec2 cell, float cells, float cycle) {
-    return cell + 0.5 + 0.4 * sin(2.0 * WATER_PI * (causticsHash(mod(cell, cells)) + cycle));
-}
-
-// The pattern this mod draws where a pack names no caustics texture, since Bedrock's own is not
-// shipped: lines along the edges of five by five drifting cells, falling off exponentially into a
-// faint floor, repeating every unit and going round once in `cycle`. The floor, the peak and the
-// falloff give the spread of Bedrock's own texture, 64 frames of 32 by 32 (read from the 1.26.23.1
-// renderer's file): a mean of 0.07, a median of 0.03, 9 % over 0.2 and 2.4 % over 0.4.
-float ownCaustics(vec2 at, float cycle) {
-    const float CELLS = 5.0;
-    vec2 position = at * CELLS;
-    vec2 cell = floor(position);
-    vec2 owner = vec2(0.0);
-    float nearest = 8.0;
-    for (int y = -1; y <= 1; y++) {
-        for (int x = -1; x <= 1; x++) {
-            vec2 point = causticsPoint(cell + vec2(x, y), CELLS, cycle);
-            float distance = length(position - point);
-            if (distance < nearest) {
-                nearest = distance;
-                owner = point;
-            }
-        }
-    }
-    float edge = 8.0;
-    for (int y = -2; y <= 2; y++) {
-        for (int x = -2; x <= 2; x++) {
-            vec2 point = causticsPoint(cell + vec2(x, y), CELLS, cycle);
-            vec2 across = point - owner;
-            if (dot(across, across) > 1e-8) {
-                edge = min(edge, abs(dot(position - (point + owner) * 0.5, normalize(across))));
-            }
-        }
-    }
-    return 0.029 + 0.5 * exp(-edge / 0.022);
-}
-
 uniform sampler2D causticsTexture;
 
 // What the sun's light is multiplied by on a surface facing `normal` at `worldPosition` under water:
-// the pattern projected straight down, `pow(2 r N.y, power) (power + 1)`.
+// the pattern projected straight down, `pow(2 r N.y, power) (power + 1)`. The pattern is the frame of
+// the caustics strip shown now, read at the texel a point lies in, so its lines step across a face a
+// texel at a time as Bedrock's do: a 32 texel frame at Bedrock's scale of 0.5 is 16 texels a block.
+// The strip is a pack's own or Bedbug's (`tools/caustics/build.py`); with none read, nothing changes.
 float causticsMultiplier(vec3 worldPosition, vec3 normal, float seconds, Caustics settings) {
-    if (!settings.enabled) return 1.0;
-    vec2 at = fract(worldPosition.xz * settings.scale);
-    float pattern;
-    if (settings.frames > 0.0) {
-        float frame = mod(floor(seconds / settings.frameLength), settings.frames);
-        pattern = texture(causticsTexture, vec2(at.x, (frame + at.y) / settings.frames)).r;
-    } else {
-        pattern = ownCaustics(at, fract(seconds / (64.0 * settings.frameLength)));
-    }
+    if (!settings.enabled || settings.frames <= 0.0) return 1.0;
+    int side = textureSize(causticsTexture, 0).x;
+    int frame = int(mod(floor(seconds / settings.frameLength), settings.frames));
+    ivec2 texel = ivec2(floor(fract(worldPosition.xz * settings.scale) * float(side))) % side;
+    float pattern = texelFetch(causticsTexture, ivec2(texel.x, frame * side + texel.y), 0).r;
     return pow(pattern * 2.0 * clamp(normal.y, 0.0, 1.0), settings.power) * (settings.power + 1.0);
 }
 
