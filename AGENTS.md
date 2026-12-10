@@ -6605,7 +6605,11 @@ Decided where Mojang publishes nothing, read against `DeferredShading`, `Populat
   a pack moth's wing, draws its two faces in one plane, and the one drawn last is seen from behind
   from one side. The split sum is read there at a facing of nought, with the shadowing's view term
   divided out. Nought over nought is not a number, which draws the pixel black.
-  `LitFromBehindClientGameTest` reads a bee's wings from below.
+- **A particle faces the camera** (`gbuffers_particles`). Java hands a particle no normal and Iris
+  then gives it world +Z, which lights it from behind whenever the camera looks south. Bedrock's
+  `ParticlePrepass` lights a particle by the normal its quad carries, and its quads face the camera.
+  `LitFromBehindClientGameTest` reads a particle from the north and the south and a bee's wings
+  from below.
 
 **Water** (with Water on and a pack stating the water around the camera, from `WaterMedia.around`,
 which `WaterMedia.at` gates for the Java pass) is read off `WaterPrepass`, `DeferredWater` and the
