@@ -51,7 +51,7 @@ public final class VibrantPack {
     private static final Path OWN_CAUSTICS = FabricLoader.getInstance().getModContainer(McAddon.MOD_ID)
         .flatMap(mod -> mod.findPath("assets/mcaddon/textures/misc/caustics.png")).orElse(null);
     /** The texels of {@link #STATE}; `state.glsl` names each one. */
-    public static final int SLOTS = 104;
+    public static final int SLOTS = 110;
 
     /** Where the sky's rows start, and how many floats they take. */
     private static final int SKY_SLOT = 64;
@@ -188,7 +188,7 @@ public final class VibrantPack {
         SurfaceLight.Ambient ambient = CameraSkyLight.ambient();
         slots.put(47, new float[] {ambient.skyIntensity(), ambient.cameraSky(), ambient.floorColour().x,
             ambient.floorColour().y, ambient.floorColour().z, ambient.floorLux()});
-        slots.put(66, new float[] {ambient.skyColour().x, ambient.skyColour().y, ambient.skyColour().z});
+        slots.put(107, new float[] {ambient.skyColour().x, ambient.skyColour().y, ambient.skyColour().z});
         if (client.level == null) return slots;
 
         //? if >=26.2 {
@@ -237,7 +237,7 @@ public final class VibrantPack {
             WaterLight.around(client.level, block);
             WaterFrame.Light light = WaterMedia.light(client.level, camera, 1);
             slots.put(41, new float[] {light.g(), WaterBiomes.cellsAcross()});
-            slots.put(62, light.ambient());
+            slots.put(104, light.ambient());
         }
         WaterMedia.Caustics caustics = settings.water().caustics();
         showCaustics(caustics.image() != null ? caustics.image() : OWN_CAUSTICS);

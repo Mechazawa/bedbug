@@ -80,12 +80,12 @@ float waterPhaseG() {
 
 // The sky's light from all around the water scatters, per channel (WaterFrame.Light).
 vec3 waterAmbient() {
-    return vec3(state(62), state(63), state(64));
+    return vec3(state(104), state(105), state(106));
 }
 
 // Bedrock's Sky.rgb of the moment, which the camera in water changes (SurfaceLight.Ambient).
 vec3 skyAmbientColour() {
-    return vec3(state(66), state(67), state(68));
+    return vec3(state(107), state(108), state(109));
 }
 
 // The width of WaterBiomes' map, in cells four blocks a side.

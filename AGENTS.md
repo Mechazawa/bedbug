@@ -6115,7 +6115,7 @@ Decided where Mojang publishes nothing:
   (4 pi)` lux, the engine's blue sky ambient colour (0.473, 0.656, 1) at the strength the deferred
   pass takes, `s` the camera's own sky light over 16, linearly, and no block light, which Bedrock on PC
   gives its volume none of (`SurfaceLight.Ambient.volume` times the colour, `WaterFrame.Light.ambient`,
-  slots 62 to 64 of the pack's state). The colour is that of the moment, which the camera in water
+  slots 104 to 106 of the pack's state). The colour is that of the moment, which the camera in water
   changes (below). In the open at noon that is (0.022, 0.031, 0.047) here, against the
   0.2 of the sun's phase, so lit water scatters mostly the sun's light. It once took Java's light map
   at each place, a grey light three times as strong, which turned open water a deep saturated blue
@@ -6507,7 +6507,7 @@ Decided where Mojang publishes nothing, and where Java has no counterpart:
   which has no sun, is this colour. It was (0.0831, 0.4939, 0.8606) with the camera at scene 06n's
   spot, and the same hue at 0.49 of that elsewhere in the pool; the rule behind it is not known, so
   that one reading, `SurfaceLight.Ambient.UNDER_WATER`, stands for every place under water
-  (`CameraSkyLight.ambient`, while the Water part is on; slots 66 to 68, `skyAmbientColour()`, and
+  (`CameraSkyLight.ambient`, while the Water part is on; slots 107 to 109, `skyAmbientColour()`, and
   the fourth column of `SurfaceShading`'s matrix). `Sky.w` is 0.25 times the whole-world
   lighting's `sky.intensity` times the directional light's lux plus the ambient lux. `s` is the
   texel's sky light from 0 to 1. `c` is the camera's sky light over 16 as Bedrock eases it,
