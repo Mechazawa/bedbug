@@ -205,10 +205,12 @@ public final class VibrantPack {
             Vector3f directional = CameraSkyLight.directional(camera, 1);
             slots.put(10, new float[] {directional.x, directional.y, directional.z});
             int tick = (int) Math.floorMod(Platform.dayTime(client.level), 24000L);
-            float sunAngle = (float) Math.toRadians(camera.attributeProbe().getValue(EnvironmentAttributes.SUN_ANGLE, 1));
+            float sunAngle = (float) Math.toRadians(
+                camera.attributeProbe().getValue(EnvironmentAttributes.SUN_ANGLE, 1));
             LightingDefinition lighting = settings.sky().wholeWorld();
             slots.put(53, lighting.hue(tick, sunAngle));
-            slots.put(62, lighting.brightness(Platform.skyLight(camera, 1), tick, sunAngle, client.level.getRainLevel(1)));
+            slots.put(62, lighting.brightness(Platform.skyLight(camera, 1), tick, sunAngle,
+                client.level.getRainLevel(1)));
         }
         SkyScattering.Around sky = SkyScattering.around(client.level, camera, 1);
         if (sky != null) {

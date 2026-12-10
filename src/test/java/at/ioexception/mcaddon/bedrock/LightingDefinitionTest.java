@@ -200,12 +200,15 @@ class LightingDefinitionTest {
         Vector3f violet = new Vector3f(0.478f, 0.478f, 1).mul(0.24f);
         LightingDefinition stated = lighting(FLAT_LIGHTING);
         assertHued(0.6f, 238 / 255f, 196 / 255f, stated.directional(new Vector3f(violet), 6000, 0, 0));
-        assertHued(0.0035f, 176 / 150f, 255 / 150f, stated.directional(new Vector3f(violet), 18000, (float) Math.PI, 0));
+        assertHued(0.0035f, 176 / 150f, 255 / 150f,
+            stated.directional(new Vector3f(violet), 18000, (float) Math.PI, 0));
         float dusk = (float) Math.acos(-0.05);
-        assertHued((0.6f + 0.0035f) / 2, 176 / 150f, 255 / 150f, stated.directional(new Vector3f(violet), 12900, dusk, 0));
+        assertHued((0.6f + 0.0035f) / 2, 176 / 150f, 255 / 150f,
+            stated.directional(new Vector3f(violet), 12900, dusk, 0));
 
-        LightingDefinition plain = lighting(FLAT_LIGHTING.replace("\"illuminance\": 60.0, \"color\": [255, 238, 196]",
-            "\"illuminance\": 60.0").replace(",\n      \"moon\": {\"illuminance\": 0.35, \"color\": [150, 176, 255]}", ""));
+        LightingDefinition plain = lighting(FLAT_LIGHTING
+            .replace("\"illuminance\": 60.0, \"color\": [255, 238, 196]", "\"illuminance\": 60.0")
+            .replace(",\n      \"moon\": {\"illuminance\": 0.35, \"color\": [150, 176, 255]}", ""));
         assertHued(0.6f, 1, 1 / 0.478f, plain.directional(new Vector3f(violet), 6000, 0, 0));
         assertHued(0.004f, 182 / 163f, 255 / 163f, plain.directional(new Vector3f(violet), 18000, (float) Math.PI, 0));
 

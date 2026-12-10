@@ -145,7 +145,8 @@ class ColourGradeTest {
      */
     @Test
     void aNamedToneMapperMapsTheExposedSceneLight() {
-        assertArrayEquals(new float[] {0.21243f, 0.49623f, 0.89706f}, mapped("generic").uniforms().grade(0.2f, 0.5f, 0.9f,
+        assertArrayEquals(new float[] {0.21243f, 0.49623f, 0.89706f},
+            mapped("generic").uniforms().grade(0.2f, 0.5f, 0.9f,
             AutoExposure.MAX_AVERAGE, AutoExposure.MAX_AVERAGE), TOLERANCE);
         assertArrayEquals(new float[] {0.45009f, 0.77818f, 0.92067f},
             mapped("reinhard").uniforms().grade(0.2f, 0.5f, 0.9f, AutoExposure.MAX_AVERAGE,

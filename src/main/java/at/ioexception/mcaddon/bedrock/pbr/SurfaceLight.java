@@ -91,7 +91,8 @@ public final class SurfaceLight {
      * @param floorLux    the whole-world lighting's ambient illuminance
      * @param cameraSky   the camera's sky light from 0 to 1, as Bedrock eases it
      */
-    public record Ambient(Vector3f skyColour, float skyStrength, Vector3f floorColour, float floorLux, float cameraSky) {
+    public record Ambient(Vector3f skyColour, float skyStrength, Vector3f floorColour, float floorLux,
+        float cameraSky) {
         /** Mojang's own lighting at noon in the plains, with the camera under the open sky. */
         public static final Ambient VANILLA = new Ambient(skyColour(0.8f), 25.005f, new Vector3f(1), 0.02f, 15 / 16f);
 

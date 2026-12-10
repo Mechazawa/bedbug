@@ -61,12 +61,14 @@ public final class DarkRoomClientGameTest implements FabricClientGameTest {
             world.getServer().runCommand("gamerule advance_time true");
 
             float share = luminance(near) / BEDROCK_FLOOR;
-            Assert.that(share >= LEAST && share <= MOST, () -> "a closed room's floor lit by the ambient floor alone is "
+            Assert.that(share >= LEAST && share <= MOST, () -> "a closed room's floor lit by the ambient floor"
+                + " alone is "
                 + Integer.toHexString(near & 0xFFFFFF) + ", " + share + " of Bedrock's in linear light.");
             for (int shift = 0; shift <= 16; shift += 8) {
                 int nearChannel = near >> shift & 0xFF;
                 int farChannel = far >> shift & 0xFF;
-                Assert.that(farChannel <= nearChannel + CHANNEL_TOLERANCE, () -> "a closed room's floor six blocks off is "
+                Assert.that(farChannel <= nearChannel + CHANNEL_TOLERANCE, () -> "a closed room's floor six blocks"
+                    + " off is "
                     + Integer.toHexString(far & 0xFFFFFF) + " against " + Integer.toHexString(near & 0xFFFFFF)
                     + " at the player's feet: a haze lies over it.");
             }
