@@ -2522,7 +2522,7 @@ nothing added (`villager_v2`, `wandering_trader` and the rest), read off the sam
 copies, so a pass naming one drops faint texels as `entity_alphatest` does.
 
 **A `color_grading/` file grades the frame through a pass of this mod's own, from 26, and only when
-the player turns on `VibrantVisuals.COLOUR_GRADING`.** The option is off by default because Bedrock
+the player turns on `VibrantVisuals.COLOUR_GRADING`.** That is the graphics mode Vibrant Visuals with Colour Grading on, Classic by default because Bedrock
 grades only under Vibrant Visuals. With it off `ColourGrading.at` returns no grade, so `GradePass` skips the
 copy and the draw, unless Bedbug Vibrant lights the world (below).
 
@@ -3836,7 +3836,29 @@ does with `emissive_brightness_multiplier` at the 1 that `deferred_renderer.json
 
 ## Client options
 
-`PaperDoll.OPTION` and the options of `client/render/VibrantVisuals` are reachable three ways from 26, and only the first on 1.20.1 and 1.21.1. `VibrantVisuals` holds one option per part of a pack Bedrock draws only under Vibrant Visuals, each off by default and saved by `OptionsMixin` as `mcaddon.<optionName>`; a new part is one more constant there and two lines in `en_us.json`. `client/render/Reflections` is the one choice of three (Off, Screen space, Ray traced) beside them, saved as `mcaddon.reflections` and written to slot 37 of `VibrantPack`'s state image; `client/render/ShadowTexels` (4, 8, 16, 32 or 64, 16 by default) is saved as `mcaddon.shadowTexels`, with its boolean `OVERRIDE` as `mcaddon.overrideShadowTexels`, and the texel size they give is written to slot 44. Sodium shows both choices as enum options. `VideoSettingsScreenMixin` lists them in Java's Video Settings. `client/integration/ModMenuIntegration` opens `client/screen/AddonOptionsScreen` from Mod Menu. `client/integration/SodiumIntegration` adds a "Bedrock Add-ons" page to Sodium's video settings, which replace Java's screen. Sodium reads that class from a `sodium:config_api_user` key under `entrypoints` (not under `custom`) in `fabric.mod.json`. Both entrypoints are written by the `settings_entrypoints` token in `gradle/mod.gradle.kts` for 26 and later only, and both classes are wrapped in a `//? if >=26` block. Sodium and Mod Menu are `compileOnly`, so the jar does not need either. `SettingsClientGameTest` presses the Mod Menu screen's buttons and asks Sodium's `ConfigManager.CONFIG` for every option; it fails when either `fabric.mod.json` key is missing.
+`PaperDoll.OPTION` and the Vibrant Visuals options are reachable three ways from 26, and only the paper doll on 1.20.1 and 1.21.1: Java's Video Settings (`VideoSettingsScreenMixin`, the paper doll among the preferences and the Vibrant Visuals options under a heading of their own), the Mod Menu screen (`client/integration/ModMenuIntegration` opens `client/screen/AddonOptionsScreen`) and two pages of Sodium's video settings, which replace Java's screen (`client/integration/SodiumIntegration`: "Bedrock Add-ons" with the paper doll, "Vibrant Visuals" with the rest). Sodium reads that class from a `sodium:config_api_user` key under `entrypoints` (not under `custom`) in `fabric.mod.json`. Both entrypoints are written by the `settings_entrypoints` token in `gradle/mod.gradle.kts` for 26 and later only, and both classes are wrapped in a `//? if >=26` block. Sodium and Mod Menu are `compileOnly`, so the jar does not need either.
+
+**The Vibrant Visuals options are Bedrock's own video settings**, read off the Minecraft Wiki's Settings page (a copy is `scratchpad/vv-settings/wiki-settings.wikitext` of the main checkout) and Bedrock's renderer preset files (`scratchpad/vv-research/engine-lighting/sources/renderer-1.26.23.1/`). `client/render/VibrantOptions.GROUPS` lists them in order, each a `Row` naming its option, its saved name (`mcaddon.<name>` in `options.txt`, through `OptionsMixin`), its default and its `PackNeed`; the three screens and the save all walk that list, so a new option is one more row and two lines in `en_us.json`. A choice option is an enum implementing `OptionChoice`, whose values are labelled by `options.mcaddon.choice.<name>`.
+
+| Setting | Values | What it changes in Bedbug | Source |
+| --- | --- | --- | --- |
+| Graphics Mode (`GraphicsMode`) | Classic, Vibrant Visuals | Classic draws nothing of Vibrant Visuals; `VibrantVisuals.on()` asks it first | Bedrock's graphics mode; Simple and Fancy are Classic, Ray Traced is left out |
+| Preferences (`VibrantPreferences`) | Performance, Visuals, Custom | Performance sets shadows, fog and reflections to High, Visuals to Ultra; a quality set to anything else makes it Custom, and one set back onto a preset's values makes it that preset (`follow`) | `platform_configuration.json` PC tier 4, the one tier whose two presets differ; Bedrock ranks the device, which Java cannot |
+| Shadow Quality (`ShadowQuality`) | Off, Low, Medium, High, Ultra | the sun shadow's filter taps across: 2, 8, 8, 9 (slot 56) | first cascade `cascade_pcf_width` 2, 8, 8, 16 of `shadow_configuration.pc.*.json`, capped at 9 as Bedrock's shader is; Off is Bedbug's own |
+| Block Light Quality (`BlockLightQuality`) | Standard, Volumetric Lights, Point Lights | point lights in the air only, or in the air and on surfaces (slot 58) | the wiki's Block Light Quality; Point Lights+ and ++ add only point light shadows, not drawn |
+| Volumetric Fog Quality (`VolumetricFogQuality`) | Off, Low, Medium, High, Ultra | Off draws no air; under the pack the march's depth slices 32, 64, 48, 96 (slot 57) | `depth_slices` of `volumetric_fog_configuration.pc.*.json`; tile size and `shadow_pcf_scale` left out |
+| Reflections (`Reflections`) | Off, Low, Medium, High, Ultra, Ray Traced | Low the probe alone; Medium to Ultra the screen space march at 300/15, 400/20, 800/40 steps and halvings; probe samples 16, 32, 64, 64 (slots 37, 59 to 61) | `reflection_configuration.pc.*.json`; Ray Traced is Bedbug's own, with Ultra's numbers; `ssr_scale` left out |
+| Advanced (`VibrantPart`, `ShadowTexels`) | Colour Grading, Sky Scattering, Water, PBR Shading (on by default); Shadow Texels per Block, Override Add-on Shadow Texel Size | what Bedrock always draws in the mode, each one Bedbug lets a player turn off | Bedbug's own |
+
+Left out, as Bedbug cannot honour them: Cloud range (Bedbug draws no clouds of its own), Bloom intensity (no bloom pass), Upscaling mode and Resolution (no upscaler), and Display brightness, Framerate Limit and Render Distance, which Java's own options cover.
+
+**Greyed out where it shows nothing.** `PackNeed.VIBRANT_PACK` marks what only the Bedbug Vibrant shader pack draws (Shadow Quality, Block Light Quality, Reflections and the two shadow texel options). While Iris draws with another pack or none, its button is inactive on every Java options screen (`OptionButtonMixin`, at the return of `OptionInstance.createButton`) and on Sodium's page (an enabled provider depending on `ConfigState.UPDATE_ON_REBUILD`, which Sodium asks again each time its screen opens), and its tooltip starts with what is missing: Iris, or choosing Bedbug Vibrant. Volumetric Fog Quality works without the pack and stays enabled. Without Iris, Graphics Mode's tooltip says what works without it.
+
+**Choosing Vibrant Visuals chooses the pack** (`IrisPackSwitch`, through `IrisIntegration`, the only class naming Iris). With Iris drawing no pack it switches at once; with another pack it asks on a `ConfirmScreen` (Switch, Keep). What Iris drew with before is kept in `config/mcaddon-shader-pack.txt`, and Classic puts it back while Iris still draws with Bedbug Vibrant. The options screens offer **Use Bedbug Vibrant** while Iris draws with another pack or none, and once a game a toast says so in a world while Vibrant Visuals is chosen. `ShaderPackSwitchClientGameTest` drives all of it with an empty pack of its own.
+
+**Old `options.txt` files** held one switch per part (`mcaddon.sunShadows`, `mcaddon.volumetricFog`, `mcaddon.pointLights`, and `mcaddon.reflections` as `screen_space`). `LegacyVibrantOptions.migrate`, at the return of `Options.dataFix`, turns them into today's settings: a part that was on chooses Vibrant Visuals, Sun Shadows, Volumetric Fog and Screen space become Ultra (what they drew at), and a file that turned no part on stays Classic with its four advanced parts back at their default of on.
+
+**The client game tests start in Vibrant Visuals with every part off**, from the `options.txt` `prepareClientRun` writes, because choosing the mode in game switches Iris to the pack. A test turns one part on through `VibrantParts.set`, which sets the quality options to Ultra. `SettingsClientGameTest` presses the Mod Menu screen's buttons, reads which are greyed out, and asks Sodium's `ConfigManager.CONFIG` for every option and its enabled state; it fails when either `fabric.mod.json` key is missing.
 
 ## Add-ons handed over at join
 
@@ -6549,8 +6571,9 @@ Decided where Mojang publishes nothing, read against `DeferredShading`, `Populat
   Bedrock's ultra setting draws four cascades of 2048 over 21, 43, 64 and 128 blocks
   (`shadow_configuration.pc.ultra.json` in Bedrock's renderer). It is read as Bedrock reads its
   first cascade: the point moved off its surface along the normal its maps give it by
-  `0.065 (1 - N.L)` blocks (`normal_offset_strength`), then nine by nine bilinear compares a texel
-  apart laid out as Bedrock lays them (`cascade_pcf_width` 16, which its shader caps at 9), fading
+  `0.065 (1 - N.L)` blocks (`normal_offset_strength`), then as many bilinear compares a texel
+  apart across and down as Shadow Quality names, laid out as Bedrock lays them (the first cascade's
+  `cascade_pcf_width`, which its shader caps at 9), fading
   to lit over the last eight blocks of the map's reach. Bedrock's depth bias is a depth in the units
   of a cascade box whose size no file gives, so the point moves 0.03 blocks toward the light in its
   place. The normal offset of 0.065 and the map of 2048 texels over 128 blocks are the values the
@@ -6577,10 +6600,10 @@ Decided where Mojang publishes nothing, read against `DeferredShading`, `Populat
   (`shadow_water` draws nothing). The light is Iris's `shadowLightPosition`, which follows Java's
   `SUN_ANGLE`, so at a clock of 6000 it stands 12 degrees off the zenith; `sunPathRotation` is a
   constant of the pack and stays 0, so a lighting file's `orbital_offset_degrees` is not followed.
-- **The volumetric air** is marched along each pixel's ray through Bedrock's depth slices: 96 of
-  them from 0.025 to 250 blocks of view depth spaced by `exp(4t)`, a step running from one slice
-  centre to the next and the last ending at the surface or at the centre of the last slice
-  (`volumetric_fog_configuration.pc.ultra.json`, `VolumeScattering`). Bedrock keeps the slices per 8
+- **The volumetric air** is marched along each pixel's ray through Bedrock's depth slices: as many as
+  Volumetric Fog Quality names (96 at Ultra) from 0.025 to 250 blocks of view depth spaced by
+  `exp(4t)`, a step running from one slice centre to the next and the last ending at the surface or
+  at the centre of the last slice (`volumetric_fog_configuration.pc.*.json`, `VolumeScattering`). Bedrock keeps the slices per 8
   by 8 pixel cell and jitters each cell's shadow sample over frames; here each pixel marches its own,
   the sample of each step placed by a four by four order so neighbouring pixels interleave. Each
   step applies `exp(-extinction ds)` and adds
@@ -6598,7 +6621,8 @@ Decided where Mojang publishes nothing, read against `DeferredShading`, `Populat
   Java's clouds are not in the shadow map. The directional radiance and the ambient
   light come from the state image (slots 10 and 38), so both passes light the air alike. The sky is
   left alone, as in the Java pass.
-- **Point Lights** (`VibrantVisuals.POINT_LIGHTS`, slot 0 bit 6, off by default). Bedrock 1.26.65.1
+- **Point Lights** (Block Light Quality, `VibrantVisuals.POINT_LIGHTS`, slot 0 bit 6, Standard by
+  default; Volumetric Lights adds them to the air alone, slot 58). Bedrock 1.26.65.1
   on PC draws no point lights: its platform configuration sets `block_lights` off in every preset,
   its video settings offer no such option, and a running game kept the light list empty with
   torches placed. With the option on, Bedbug lights a pixel from every block
@@ -6749,15 +6773,20 @@ Schlick's term. A metal under a roof, at sky light 12 or less with no block ligh
 and is near black, as in Bedrock, whose only other light there is its lighting file's ambient
 floor of 0.02 lux against a sun of 100. A surface no sky reaches
 reflects no sky: a smooth stone in a closed room near a lamp once turned white at a grazing angle.
-The numbers are Bedrock's ultra settings in its renderer's `reflection_configuration.pc.ultra.json`
+The numbers are the Reflections quality's preset in its renderer's `reflection_configuration.pc.*.json`
 and `deferred_renderer.json` where they state one; the rest is decided here:
 
 - **The probe** is Java's sky as `gbuffers_skybasic` paints it: the sky colour, fogged toward the fog
   colour by the distance to the sky plane 16 blocks up over the render distance, the fog colour
   below the horizon. Bedrock's probe also holds the sun, the moon, stars and clouds; this one does
-  not. Bedrock stores levels prefiltered by GGX; the sky here is a smooth function, so
-  `prefilteredSky` takes the same integral per pixel, 16 Hammersley samples at the roughness
-  Bedrock looks a level up by, `1 - (1 - r)^2`. The split sum's `A` and `B` are Bedrock's BRDF table
+  not. Bedrock stores levels prefiltered by GGX, and so does the pack: `prepare.fsh` blurs five
+  octahedral levels of 32 texels a side into `colortex7` (`size.buffer.colortex7`) once a frame, at
+  lookups 0, 0.25, 0.5, 0.75 and 1, each with the quality's `ibl.num_samples` Hammersley samples
+  (`convolvedSky`), and `storedSky` (`lib/probe.glsl`) reads the two levels the lookup
+  `1 - (1 - r)^2` lies between; a lookup under 0.02 reads the sky itself. The level size is the
+  pack's own, since the sky is smooth; Bedrock's `dimension` is 128 to 512. The mod's own passes
+  (entity PBR, the water surface without Iris) still take the integral per pixel with 16 samples
+  (`prefilteredSky`). The split sum's `A` and `B` are Bedrock's BRDF table
   worked out per pixel the same way. The probe is weighted as Bedrock's `DoIndirectSpecularShading`
   weighs it (`skyReflectionWeight` in `sky_reflection.glsl`): the cube of `(16 s - 12) / 3`, `s` the
   sky light over 15, so whole from level 14.06 and gone at 11.25 (`start_ibl_fade_light_level` 15 and
@@ -6766,9 +6795,10 @@ and `deferred_renderer.json` where they state one; the rest is decided here:
   0.02 lux mixed toward its block light (Java's light map less what it holds where no light reaches)
   by the block light's luminance, times its metalness (`surface_environment`; read from the Bedrock
   client 1.26.65.1).
-- **The march** is Bedrock's linear one on `depthtex1`: 1 pixel a step, at most 800 steps, a hit
-  where the scene is in front of the ray and the last step no further behind than 2.5 % of the
-  scene's depth (`thickness` 0.025), 40 halvings, the origin 0.01 blocks off the face (no file states
+- **The march** is Bedrock's linear one on `depthtex1`: 1 pixel a step, at most the quality's
+  `linear_search_step_count` steps, a hit where the scene is in front of the ray and the last step
+  no further behind than 2.5 % of the scene's depth (`thickness` 0.025), its
+  `binary_search_step_count` halvings, the origin 0.01 blocks off the face (no file states
   it). The confidence is the least of the edge fade (exponent 8, times the aspect ratio across, no
   file states it), the fade over the last quarter of the steps (`fading_distance` 0.75), the hit's
   back face, and roughness, which fades screen space reflections out from 0.3 to 0.4
@@ -6780,7 +6810,7 @@ and `deferred_renderer.json` where they state one; the rest is decided here:
 Visuals. `shadow.vsh` writes every terrain vertex's block (`at_midBlock`) into `voxels`, an Iris
 custom image of 128 by 64 by 128 blocks centred on the camera's block (`lib/voxels.glsl`), as the mean
 colour of its texture (`mc_midTexCoord` at mip 4) times its tint and, in alpha, a half plus half its
-sky light, only while Ray traced is chosen. Each vertex brings the tint and sky light of its own
+sky light, only while Ray Traced is chosen. Each vertex brings the tint and sky light of its own
 corner, ambient occlusion included, and the vertices run in no fixed order, so a texel is one
 integer with the alpha in its top byte and keeps the largest any vertex wrote (`imageAtomicMax`).
 A plain store kept whichever vertex came last, which changed from frame to frame and made every
