@@ -6680,6 +6680,14 @@ Decided where Mojang publishes nothing, read against `DeferredShading`, `Populat
   without Iris does too; Java's frame values add the same small light to a dark wall at a fraction of its
   brightness, and a sunlit beam in a cave did not show. The air takes no sun while the camera has no
   sky light (`eyeBrightness`), as in Bedrock, so a beam shows only to a camera some sky light reaches.
+  While `deferred` relights the surfaces with Bedrock's light (`bedrockLight()` in `state.glsl`: Sun
+  Shadows, PBR or point lights), their sun is `SURFACE_DIRECT` of Java's sky light, and the air's sun
+  and ambient terms take the same share, so the air keeps Bedrock's ratio to the surfaces behind it.
+  The Java pass and the pack with no relighting draw over Java's own surfaces and keep the whole
+  light. `PackAirClientGameTest` reads a black wall through `tp:haze` under PBR before the colour
+  grade exposes the frame (`UngradedFrame`, through `UngradedFrameMixin` at the head of
+  `GradePass.draw`) and asks for `Volume.shade` with both lights at that share; at the whole light
+  the air added a quarter more.
   `CaveLightClientGameTest` reads the far wall of a cave through the haze under a shaft from a camera
   at sky light nought (no beam) and from the same place under a hole in the roof behind it (a beam
   about 1.35 times the wall beside it, seen from the side through `tp:haze` with Bedrock's sky ambient
