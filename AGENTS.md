@@ -6617,6 +6617,19 @@ Decided where Mojang publishes nothing, read against `DeferredShading`, `Populat
   `ParticlePrepass` lights a particle by the normal its quad carries, and its quads face the camera.
   `LitFromBehindClientGameTest` reads a particle from the north and the south and a bee's wings
   from below.
+- **Java's night sky light takes the moon's hue** (`LightingDefinition.directional`, slot 53 and
+  `directionalHue` in `state.glsl`). Java has no moon of its own: its night sky light is its day
+  light at #7a7aff, as much red as green, which decoded to linear light lights every surface violet
+  and a pink cherry leaf purple. Bedrock lights the night by its moon, #a3b6ff in Mojang's
+  `minecraft:default_lighting` (`MoonColor` and the directional light uniform hold the file's bytes
+  over 255 undecoded, `FINDINGS-RE.md` section 14.1). Decided here: once the sun is below the
+  horizon the directional light keeps Java's luminance and takes the whole-world lighting's moon
+  colour as it stands, or Mojang's where no file states one. The luminance stays Java's, about 7
+  lux at midnight against Bedrock's 0.4, so the night keeps Java's dusk without a step at sunset;
+  the exposure lifts either frame, and the sky ambient keeps Bedrock's own colour. The air, the
+  water and the Iris pack's direct light all take it. The entity PBR pipeline without Iris still
+  lights by Java's colour. `MidnightClientGameTest` reads white concrete under the midnight moon
+  at a hue of about 219, where Java's light gave 235, and the midnight sky near its zenith colour's.
 
 **Water** (with Water on and a pack stating the water around the camera, from `WaterMedia.around`,
 which `WaterMedia.at` gates for the Java pass) is read off `WaterPrepass`, `DeferredWater` and the

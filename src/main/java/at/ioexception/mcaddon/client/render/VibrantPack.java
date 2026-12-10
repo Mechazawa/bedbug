@@ -15,6 +15,7 @@ import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.Identifier;
+import net.minecraft.world.attribute.EnvironmentAttributes;
 import org.joml.Vector3f;
 
 import java.io.IOException;
@@ -125,7 +126,7 @@ public final class VibrantPack {
      * and the width of `WaterBiomes`' map, by which the pack takes the water of the place a surface lies,
      * the active packs' shadow style, whether the frame goes to the colour grade encoded, and Bedrock's
      * ambient terms: the whole-world lighting's sky intensity, the camera's eased sky light and the
-     * ambient floor's colour and lux.
+     * ambient floor's colour and lux, and the moon's hue while the moon is the directional light.
      * `WaterLight` holds the light the water is lit by.
      */
     private static FloatBuffer state(Minecraft client) {
@@ -162,8 +163,10 @@ public final class VibrantPack {
                 air.coefficients().extinction()});
         }
         if (client.level.dimensionType().hasSkyLight()) {
-            Vector3f directional = Platform.skyLight(camera, 1).mul((float) Math.PI);
+            Vector3f directional = CameraSkyLight.directional(camera, 1);
             slots.put(10, new float[] {directional.x, directional.y, directional.z});
+            slots.put(53, settings.sky().wholeWorld().moonHue((int) Math.floorMod(Platform.dayTime(client.level),
+                24000L), (float) Math.toRadians(camera.attributeProbe().getValue(EnvironmentAttributes.SUN_ANGLE, 1))));
         }
         Vector3f airAmbient = VolumetricFogPass.ambient(client.level, camera, 1);
         slots.put(38, new float[] {airAmbient.x, airAmbient.y, airAmbient.z});

@@ -156,6 +156,7 @@
       "at.ioexception.mcaddon.clientgametest.CaveLightClientGameTest",
       "at.ioexception.mcaddon.clientgametest.PointLightsClientGameTest",
       "at.ioexception.mcaddon.clientgametest.LitFromBehindClientGameTest",
+      "at.ioexception.mcaddon.clientgametest.MidnightClientGameTest",
       "at.ioexception.mcaddon.clientgametest.BlockPbrClientGameTest",
       "at.ioexception.mcaddon.clientgametest.VibrantWaterClientGameTest",
       "at.ioexception.mcaddon.clientgametest.ReflectionsClientGameTest",
