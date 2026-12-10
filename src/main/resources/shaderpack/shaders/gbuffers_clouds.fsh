@@ -62,7 +62,8 @@ void main() {
     float lightDepth = throughSlab(world + way * thickness * 0.5, light);
 
     const float NO_LIGHT = 0.5 / 16.0;
-    vec3 fullSky = directionalHue(decodeGamma(lightmapAt(javaLightmap, vec2(NO_LIGHT, 15.5 / 16.0))));
+    vec3 javaSky = decodeGamma(lightmapAt(javaLightmap, vec2(NO_LIGHT, 15.5 / 16.0)));
+    vec3 fullSky = directionalHue(javaSky, javaSky);
     // The directional light in lux, Java's full sky light standing for SURFACE_SUN_LUX.
     vec3 sun = fullSky * SURFACE_SUN_LUX;
     float g2 = CLOUD_PHASE_G * CLOUD_PHASE_G;

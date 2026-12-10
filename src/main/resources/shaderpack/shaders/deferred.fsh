@@ -74,8 +74,9 @@ void main() {
     }
 
     const float NO_LIGHT = 0.5 / 16.0;
-    vec3 sky = directionalHue(decodeGamma(lightmapAt(javaLightmap, vec2(NO_LIGHT, surface.w))));
-    vec3 fullSky = directionalHue(decodeGamma(lightmapAt(javaLightmap, vec2(NO_LIGHT, 15.5 / 16.0))));
+    vec3 javaSky = decodeGamma(lightmapAt(javaLightmap, vec2(NO_LIGHT, 15.5 / 16.0)));
+    vec3 sky = directionalHue(decodeGamma(lightmapAt(javaLightmap, vec2(NO_LIGHT, surface.w))), javaSky);
+    vec3 fullSky = directionalHue(javaSky, javaSky);
     vec3 noLight = decodeGamma(lightmapAt(javaLightmap, vec2(NO_LIGHT)));
     vec3 block = decodeGamma(lightmapAt(javaLightmap, vec2(surface.z, NO_LIGHT)));
     vec3 linearAlbedo = decodeGamma(albedo.rgb);

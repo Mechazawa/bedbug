@@ -1,6 +1,6 @@
 package at.ioexception.mcaddon.clientgametest;
 
-import at.ioexception.mcaddon.bedrock.pbr.SurfaceLight;
+import at.ioexception.mcaddon.bedrock.Srgb;
 import at.ioexception.mcaddon.client.render.PlayerFog;
 import at.ioexception.mcaddon.client.render.ShadowTexels;
 import at.ioexception.mcaddon.client.render.SurfaceShading;
@@ -248,9 +248,9 @@ public final class SunShadowsClientGameTest implements FabricClientGameTest {
     }
 
     private static double linearLuminance(int pixel) {
-        return 0.2126 * SurfaceLight.linear((pixel >> 16 & 0xFF) / 255f)
-            + 0.7152 * SurfaceLight.linear((pixel >> 8 & 0xFF) / 255f)
-            + 0.0722 * SurfaceLight.linear((pixel & 0xFF) / 255f);
+        return 0.2126 * Srgb.decode((pixel >> 16 & 0xFF) / 255f)
+            + 0.7152 * Srgb.decode((pixel >> 8 & 0xFF) / 255f)
+            + 0.0722 * Srgb.decode((pixel & 0xFF) / 255f);
     }
 
     private static void closedRoom(ClientGameTestContext context, TestSingleplayerContext world,

@@ -178,13 +178,34 @@ vec4 ambientFloor() {
     return vec4(stateVec3(49), state(52));
 }
 
-// Java's sky light standing for Bedrock's directional light, as LightingDefinition.directional gives
-// it: in the hue of the sun or the moon, whichever is the light, at its own luminance times the share
-// of it the light takes (slot 62), which is the moon's lux at night.
-vec3 directionalHue(vec3 light) {
+// Bedrock's directional light in Java's terms, as LightingDefinition.directional gives it: the hue of
+// the sun or the moon, whichever is the light, at the luminance of slot 62, where Java's whole sky light
+// at noon is Bedrock's 100 lux sun. `light` is Java's sky light at a level and `full` its whole sky
+// light now, so a place Java's sky light reaches less takes less of it.
+vec3 directionalHue(vec3 light, vec3 full) {
     const vec3 LUMA = vec3(0.2126, 0.7152, 0.0722);
     vec3 hue = stateVec3(53);
     float hueLuminance = dot(hue, LUMA);
-    vec3 tinted = hueLuminance > 0.0 ? hue * (dot(light, LUMA) / hueLuminance) : light;
-    return tinted * state(62);
+    float fullLuminance = max(dot(full, LUMA), 1e-6);
+    vec3 tint = hueLuminance > 0.0 ? hue / hueLuminance : full / fullLuminance;
+    return tint * state(62) * (dot(light, LUMA) / fullLuminance);
+}
+
+// Whether the colour grade reads the frame as the scene light `generic` shows at the reference exposure
+// (AutoExposure.REFERENCE), and that curve (post_chain.glsl's contrast, scale, offset, crosstalk), its
+// cross saturation and the reference exposure.
+bool gradeReadsScene() {
+    return state(104) > 0.5;
+}
+
+vec4 genericCurveNumbers() {
+    return vec4(state(105), state(106), state(107), state(108));
+}
+
+float genericCrossSaturation() {
+    return state(109);
+}
+
+float referenceExposure() {
+    return state(110);
 }

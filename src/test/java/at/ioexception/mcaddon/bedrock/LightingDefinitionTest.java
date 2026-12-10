@@ -187,28 +187,30 @@ class LightingDefinitionTest {
     }
 
     /**
-     * Java's sky light stands for the directional light in the hue of the light: the sun's colour while
-     * the sun is up, the moon's once it is below the horizon, each the file's bytes over 255, and
-     * Mojang's #a3b6ff for a moon the file states no colour for. A file stating no sun colour leaves
-     * Java's day light as it is. By day the light keeps Java's luminance; at night it takes the moon's lux
-     * over Bedrock's 100 lux sun (Mojang's 0.4 for a file stating none), and halfway into the tenth below
-     * the horizon it is halfway between the two.
+     * The directional light takes the hue of the light: the sun's colour while the sun is up, the
+     * moon's once it is below the horizon, each the file's bytes over 255, and Mojang's #a3b6ff for a
+     * moon the file states no colour for; a file stating no sun colour keeps Java's day light's hue. Its
+     * luminance is the light's lux over 100, Java's whole noon light standing for Bedrock's 100 lux sun:
+     * the sun's 60 by day, the moon's 0.35 at night (Mojang's 0.4 for a file stating none), and
+     * halfway between the two halfway into the tenth below the horizon. A file stating no sun
+     * illuminance keeps Java's luminance by day.
      */
     @Test
-    void javasSkyLightTakesTheHueOfTheSunOrTheMoonAndTheMoonsLux() {
+    void theDirectionalLightTakesTheHueAndTheLuxOfTheSunOrTheMoon() {
         Vector3f violet = new Vector3f(0.478f, 0.478f, 1).mul(0.24f);
-        float javaLuminance = luminance(violet);
         LightingDefinition stated = lighting(FLAT_LIGHTING);
-        assertHued(javaLuminance, 238 / 255f, 196 / 255f, stated.directional(new Vector3f(violet), 6000, 0));
+        assertHued(0.6f, 238 / 255f, 196 / 255f, stated.directional(new Vector3f(violet), 6000, 0));
         assertHued(0.0035f, 176 / 150f, 255 / 150f, stated.directional(new Vector3f(violet), 18000, (float) Math.PI));
         float dusk = (float) Math.acos(-0.05);
-        assertHued((javaLuminance + 0.0035f) / 2, 176 / 150f, 255 / 150f,
-            stated.directional(new Vector3f(violet), 12900, dusk));
+        assertHued((0.6f + 0.0035f) / 2, 176 / 150f, 255 / 150f, stated.directional(new Vector3f(violet), 12900, dusk));
 
-        LightingDefinition plain = lighting(FLAT_LIGHTING.replace(", \"color\": [255, 238, 196]", "").replace(
-            ",\n      \"moon\": {\"illuminance\": 0.35, \"color\": [150, 176, 255]}", ""));
-        assertEquals(violet, plain.directional(new Vector3f(violet), 6000, 0));
+        LightingDefinition plain = lighting(FLAT_LIGHTING.replace("\"illuminance\": 60.0, \"color\": [255, 238, 196]",
+            "\"illuminance\": 60.0").replace(",\n      \"moon\": {\"illuminance\": 0.35, \"color\": [150, 176, 255]}", ""));
+        assertHued(0.6f, 1, 1 / 0.478f, plain.directional(new Vector3f(violet), 6000, 0));
         assertHued(0.004f, 182 / 163f, 255 / 163f, plain.directional(new Vector3f(violet), 18000, (float) Math.PI));
+
+        LightingDefinition unlit = lighting(FLAT_LIGHTING.replace("\"illuminance\": 60.0, ", ""));
+        assertHued(luminance(violet), 238 / 255f, 196 / 255f, unlit.directional(new Vector3f(violet), 6000, 0));
     }
 
     private static float luminance(Vector3f colour) {

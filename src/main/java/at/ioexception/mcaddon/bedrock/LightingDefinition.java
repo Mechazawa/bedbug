@@ -238,35 +238,37 @@ public record LightingDefinition(String identifier, Keyframes orbitalOffset, Key
     }
 
     /**
-     * Java's sky light standing for Bedrock's directional light: in {@link #hue}, at its own luminance
-     * times {@link #share}. Java's day light is near white where Bedrock's sun turns orange toward
-     * sunset, and Java has no moon of its own, its night sky light being a violet with as much red as
-     * green where Bedrock's moon is a paler blue.
+     * Bedrock's directional light in Java's terms: {@link #hue} at the luminance {@link #brightness}
+     * gives. Java's day light is near white where Bedrock's sun turns orange toward sunset, and Java has
+     * no moon of its own, its night sky light being a violet with as much red as green where Bedrock's
+     * moon is a paler blue.
      */
     public Vector3f directional(Vector3f skyLight, int tick, float sunAngle) {
         float[] hue = hue(tick, sunAngle);
         float hueLuminance = luminance(hue[0], hue[1], hue[2]);
-        float share = share(skyLight, tick, sunAngle);
-        if (hueLuminance <= 0) return new Vector3f(skyLight).mul(share);
-        return new Vector3f(hue[0], hue[1], hue[2])
-            .mul(luminance(skyLight.x, skyLight.y, skyLight.z) * share / hueLuminance);
+        float brightness = brightness(skyLight, tick, sunAngle);
+        if (hueLuminance <= 0) return new Vector3f(skyLight).mul(brightness / Math.max(luminance(skyLight), 1e-6f));
+        return new Vector3f(hue[0], hue[1], hue[2]).mul(brightness / hueLuminance);
     }
 
     /**
-     * How much of Java's sky light stands for Bedrock's directional light. While the
-     * sun is up all of it, as Bedrock's 100 lux noon sun stands for Java's whole light. Once the sun is
-     * {@link #TWILIGHT} below the horizon (the sine of its depth), the moon's lux over 100 (Mojang's 0.4 where
-     * the file states none): Bedrock's moon gives 0.4 lux, where Java's night sky light is about seven of Bedrock's lux. Between the two
-     * the luminance goes in a straight line, so the light has no step at sunset.
+     * The luminance of Bedrock's directional light, Java's whole sky light at noon being the 100 lux
+     * of Bedrock's noon sun. While the sun is up it is the sun's lux over 100, or Java's own sky light
+     * where the file states no sun illuminance. Once the sun is {@link #TWILIGHT} below the horizon (the
+     * sine of its depth) it is the moon's lux over 100, Mojang's 0.4 where the file states none; between
+     * the two it goes in a straight line, so the light has no step at sunset.
      */
-    public float share(Vector3f skyLight, int tick, float sunAngle) {
-        float skyLuminance = luminance(skyLight.x, skyLight.y, skyLight.z);
+    public float brightness(Vector3f skyLight, int tick, float sunAngle) {
+        float day = sunIlluminance == null ? luminance(skyLight) : sunIlluminance.at(tick).getFirst() / SurfaceLight.SUN_LUX;
         float depth = (float) -Math.cos(sunAngle);
-        if (depth <= 0 || skyLuminance <= 0) return 1;
+        if (depth <= 0) return day;
         float moonLux = moonIlluminance == null ? VANILLA_MOON_LUX : moonIlluminance.at(tick).getFirst();
-        float moonLight = moonLux / SurfaceLight.SUN_LUX;
         float night = Math.min(depth / TWILIGHT, 1);
-        return (skyLuminance + (moonLight - skyLuminance) * night) / skyLuminance;
+        return day + (moonLux / SurfaceLight.SUN_LUX - day) * night;
+    }
+
+    private static float luminance(Vector3f colour) {
+        return luminance(colour.x, colour.y, colour.z);
     }
 
     private static float luminance(float red, float green, float blue) {

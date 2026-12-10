@@ -4,6 +4,8 @@ import at.ioexception.mcaddon.McAddon;
 import at.ioexception.mcaddon.bedrock.LightingDefinition;
 import at.ioexception.mcaddon.bedrock.ShadowStyle;
 import at.ioexception.mcaddon.bedrock.fog.Volumetric;
+import at.ioexception.mcaddon.bedrock.grading.AutoExposure;
+import at.ioexception.mcaddon.bedrock.grading.EngineValues;
 import at.ioexception.mcaddon.bedrock.pbr.SurfaceLight;
 import at.ioexception.mcaddon.bedrock.water.WaterFrame;
 import at.ioexception.mcaddon.bedrock.water.WaterSettings;
@@ -46,7 +48,7 @@ public final class VibrantPack {
     /** The caustics texture the active water names, a vertical strip of square frames. */
     public static final Identifier CAUSTICS = McAddon.id("dynamic/vibrant_caustics");
     /** The texels of {@link #STATE}; `state.glsl` names each one. */
-    public static final int SLOTS = 104;
+    public static final int SLOTS = 111;
 
     /** Where the sky's rows start, and how many floats they take. */
     private static final int SKY_SLOT = 64;
@@ -154,10 +156,12 @@ public final class VibrantPack {
      * and the width of `WaterBiomes`' map, by which the pack takes the water of the place a surface lies,
      * the active packs' shadow style, whether the frame goes to the colour grade encoded, and Bedrock's
      * ambient terms: the whole-world lighting's sky intensity, the camera's eased sky light and the
-     * ambient floor's colour and lux, the directional light's hue and its share of Java's sky light, the
+     * ambient floor's colour and lux, the directional light's hue and its luminance, the
      * numbers of the quality settings: the shadow filter's taps across, the air's depth slices, the
-     * block light quality, and the reflections' march steps, halvings and sky probe samples, and the
-     * sky {@link SkyScattering} paints, as the rows of `sky_scattering.glsl`'s `Atmosphere`.
+     * block light quality, and the reflections' march steps, halvings and sky probe samples, the
+     * sky {@link SkyScattering} paints, as the rows of `sky_scattering.glsl`'s `Atmosphere`, and
+     * whether the colour grade reads the frame as a scene, with the `generic` curve and the reference
+     * exposure it reads it through.
      * `WaterLight` holds the light the water is lit by.
      */
     private static FloatBuffer state(Minecraft client) {
@@ -204,7 +208,7 @@ public final class VibrantPack {
             float sunAngle = (float) Math.toRadians(camera.attributeProbe().getValue(EnvironmentAttributes.SUN_ANGLE, 1));
             LightingDefinition lighting = settings.sky().wholeWorld();
             slots.put(53, lighting.hue(tick, sunAngle));
-            slots.put(62, lighting.share(Platform.skyLight(camera, 1), tick, sunAngle));
+            slots.put(62, lighting.brightness(Platform.skyLight(camera, 1), tick, sunAngle));
         }
         SkyScattering.Around sky = SkyScattering.around(client.level, camera, 1);
         if (sky != null) {
@@ -215,6 +219,9 @@ public final class VibrantPack {
         Vector3f airAmbient = VolumetricFogPass.ambient(client.level, camera, 1);
         slots.put(38, new float[] {airAmbient.x, airAmbient.y, airAmbient.z});
         slots.put(43, settings.sky().wholeWorld().emissiveDesaturation());
+        slots.put(104, new float[] {ColourGrading.current().toneMaps() ? 1 : 0, EngineValues.GENERIC_CONTRAST,
+            EngineValues.GENERIC_SCALE, EngineValues.GENERIC_OFFSET, EngineValues.GENERIC_CROSSTALK,
+            EngineValues.GENERIC_CROSS_SATURATION, AutoExposure.REFERENCE});
 
         float reach = PlayerFog.renderDistanceBlocks();
         WaterMedia.Seen water = WaterMedia.around(client.level, camera, 1, reach);

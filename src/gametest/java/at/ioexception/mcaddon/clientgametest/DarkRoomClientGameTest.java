@@ -16,7 +16,8 @@ import net.minecraft.world.phys.Vec3;
  * Bedrock's does. Bedrock 1.26.65.1 shows the floor of such a room at about 28 in each channel; the
  * floor here shows between {@link #LEAST} and {@link #MOST} of that in linear light. The pack once
  * handed its lit frame on with a 2.2 power that the exposure read as sRGB, which raised a pixel this
- * dark twelvefold before the exposure, and the floor showed at 47.
+ * dark twelvefold before the exposure, and the floor showed at 47; and once handed on its linear light
+ * as it stood, which the grade read as 0.4 of Bedrock's lux, and the floor showed at 7.
  *
  * The floor six blocks off is no brighter than the floor at the player's feet: Bedrock lays no fog
  * that near, and Java's environmental fog at its defaults, a hundredth of the fog colour every ten

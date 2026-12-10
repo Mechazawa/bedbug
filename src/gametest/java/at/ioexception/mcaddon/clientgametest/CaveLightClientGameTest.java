@@ -1,5 +1,6 @@
 package at.ioexception.mcaddon.clientgametest;
 
+import at.ioexception.mcaddon.bedrock.Srgb;
 import at.ioexception.mcaddon.bedrock.grading.EngineValues;
 import at.ioexception.mcaddon.bedrock.pbr.SurfaceLight;
 import at.ioexception.mcaddon.client.render.CameraSkyLight;
@@ -307,10 +308,10 @@ public final class CaveLightClientGameTest implements FabricClientGameTest {
         return context.computeOnClient(client -> client.level.getBrightness(LightLayer.SKY, position));
     }
 
-    /** The luminance in linear light, each channel decoded with the pack's 2.2 power. */
+    /** The luminance in linear light, each channel decoded as the sRGB the frame is. */
     private static double linear(int pixel) {
-        return 0.2126 * SurfaceLight.linear((pixel >> 16 & 0xFF) / 255f)
-            + 0.7152 * SurfaceLight.linear((pixel >> 8 & 0xFF) / 255f)
-            + 0.0722 * SurfaceLight.linear((pixel & 0xFF) / 255f);
+        return 0.2126 * Srgb.decode((pixel >> 16 & 0xFF) / 255f)
+            + 0.7152 * Srgb.decode((pixel >> 8 & 0xFF) / 255f)
+            + 0.0722 * Srgb.decode((pixel & 0xFF) / 255f);
     }
 }

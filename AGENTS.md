@@ -2680,6 +2680,21 @@ Shadows and PBR with Iris (a closed room lit by five copper bulbs), the frame we
 the `f_stop` white point, so `reinhard` and `hable` map a daylight frame differently from `generic`,
 which gives it back.
 
+**What Bedbug Vibrant lit is handed to the grade as Bedrock's lux.** The pack lights in linear light
+where a lux is `SURFACE_PER_LUX` (0.0251), and read back through `generic`'s inverse at the reference
+that light came out at about 0.4 of Bedrock's lux in a dark frame. Where Bedrock's average sits at the
+histogram's floor of 2^-3 (a closed room lit by the ambient floor, a forest at midnight) nothing
+exposes that back, and the Bedrock pairs' closed room (scene 10) showed at 7 against Bedrock's 23.
+So while the grade reads the frame as a scene (state slot 104, `ColourGrading.current().toneMaps()`)
+`composite.fsh` hands every pixel with geometry on as `generic` of its light over `SURFACE_PER_LUX`
+times the reference exposure (slots 105 to 110), which the grade's inverse reads back as exactly
+that light in lux. The sky stays Java's colour, and a pixel Java's fog took is mixed back toward its
+unscaled colour by the fog's share, so the fog meets the sky as before. With the scene in lux the
+directional light is the lighting file's lux too (`LightingDefinition.brightness`): by day the sun's
+lux over 100 of Java's whole noon light, Java's own luminance where the file states no sun
+illuminance. Measured against the pairs (Java less Bedrock, whole frame): scene 10 went from -16 to
+-7, 05 from -14 to -9, 02 stayed within 3, 03 within 5, and 04b went from -3 to +8.
+
 **Java's frame is read at most as bright as 0.8 in linear light, and a pixel `generic` cannot show
 keeps its own colour.** Java draws its daytime sky with blue at full (`#79a6ff` in a forest). There
 `generic` is so flat that the inverse read the sky as about 230 times the middle grey, and its crosstalk
@@ -6785,10 +6800,10 @@ Decided where Mojang publishes nothing, read against `DeferredShading`, `Populat
   lux against its 100 lux noon sun, where Java's night sky light is about seven of those lux, and the
   Bedrock pairs of a forest at midnight (scene 05) showed Java's land far brighter. Decided here,
   since Java's day light stands for Bedrock's 100 lux sun: once the sun is a tenth below the horizon
-  (the sine of its depth) the light takes the moon's lux over 100 of Java's own luminance, Mojang's
-  0.4 where the file states no moon illuminance, and between the horizon and that depth it goes in a
-  straight line from Java's luminance to the moon's, so dusk has no step
-  (`LightingDefinition.share`, slot 62, which `directionalHue` multiplies in). The sky ambient,
+  (the sine of its depth) the light takes the moon's lux over 100 of Java's whole noon light,
+  Mojang's 0.4 where the file states no moon illuminance, and between the horizon and that depth it
+  goes in a straight line from the sun's lux to the moon's, so dusk has no step
+  (`LightingDefinition.brightness`, slot 62, which `directionalHue` scales Java's light map light to). The sky ambient,
   whose strength is the directional light's lux, falls with it, as Bedrock's does. The air, the
   water, the clouds and the Iris pack's direct light all take it. The entity PBR pipeline without Iris still
   lights by Java's colour. `MidnightClientGameTest` reads white concrete under the midnight moon
