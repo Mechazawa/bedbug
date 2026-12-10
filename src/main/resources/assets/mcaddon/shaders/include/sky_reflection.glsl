@@ -36,8 +36,8 @@ float radicalInverse(uint bits) {
     return float(bits) * 2.3283064365386963e-10;
 }
 
-vec3 ggxHalfway(int index, float alpha, vec3 normal) {
-    vec2 xi = vec2(float(index) / float(ENVIRONMENT_SAMPLES), radicalInverse(uint(index)));
+vec3 ggxHalfway(int index, int count, float alpha, vec3 normal) {
+    vec2 xi = vec2(float(index) / float(count), radicalInverse(uint(index)));
     float phi = 2.0 * REFLECT_PI * xi.x;
     float cosTheta = sqrt((1.0 - xi.y) / (1.0 + (alpha * alpha - 1.0) * xi.y));
     float sinTheta = sqrt(1.0 - cosTheta * cosTheta);
@@ -47,23 +47,32 @@ vec3 ggxHalfway(int index, float alpha, vec3 normal) {
     return tangent * (cos(phi) * sinTheta) + bitangent * (sin(phi) * sinTheta) + normal * cosTheta;
 }
 
-// The probe toward `reflected` blurred by GGX, as Bedrock's convolution blurs each level, at the
-// roughness Bedrock looks the level up by, `1 - (1 - r)^2`. The sky is a smooth function, so the
-// integral is taken here rather than stored by level.
-vec3 prefilteredSky(vec3 reflected, float roughness, vec3 sky, vec3 fog, float reach) {
-    float lookup = 1.0 - (1.0 - roughness) * (1.0 - roughness);
+// The level of the probe Bedrock looks a roughness up at, `1 - (1 - r)^2`, from 0 to 1.
+float probeLookup(float roughness) {
+    return 1.0 - (1.0 - roughness) * (1.0 - roughness);
+}
+
+// The probe toward `reflected` blurred by GGX with `samples` samples, as Bedrock's convolution blurs
+// the level a lookup of `lookup` reads.
+vec3 convolvedSky(vec3 reflected, float lookup, vec3 sky, vec3 fog, float reach, int samples) {
     if (lookup < 0.02) return skyProbe(reflected, sky, fog, reach);
     float alpha = lookup * lookup;
     vec3 sum = vec3(0.0);
     float weights = 0.0;
-    for (int i = 0; i < ENVIRONMENT_SAMPLES; i++) {
-        vec3 halfway = ggxHalfway(i, alpha, reflected);
+    for (int i = 0; i < samples; i++) {
+        vec3 halfway = ggxHalfway(i, samples, alpha, reflected);
         vec3 toward = normalize(2.0 * dot(reflected, halfway) * halfway - reflected);
         float facing = max(dot(reflected, toward), 0.0);
         sum += skyProbe(toward, sky, fog, reach) * facing;
         weights += facing;
     }
     return sum / max(weights, 0.001);
+}
+
+// The probe toward `reflected` at `roughness`. The sky is a smooth function, so the convolution is
+// taken per pixel here, with 16 samples.
+vec3 prefilteredSky(vec3 reflected, float roughness, vec3 sky, vec3 fog, float reach) {
+    return convolvedSky(reflected, probeLookup(roughness), sky, fog, reach, ENVIRONMENT_SAMPLES);
 }
 
 // The split sum's `A` and `B`, Bedrock's BRDF table worked out for one pixel.
@@ -73,7 +82,7 @@ vec2 splitSum(float facingView, float roughness) {
     float k = alpha * 0.5;
     vec2 sum = vec2(0.0);
     for (int i = 0; i < ENVIRONMENT_SAMPLES; i++) {
-        vec3 halfway = ggxHalfway(i, alpha, vec3(0.0, 0.0, 1.0));
+        vec3 halfway = ggxHalfway(i, ENVIRONMENT_SAMPLES, alpha, vec3(0.0, 0.0, 1.0));
         vec3 light = 2.0 * dot(view, halfway) * halfway - view;
         float facingLight = clamp(light.z, 0.0, 1.0);
         float viewHalf = clamp(dot(view, halfway), 0.0, 1.0);

@@ -319,7 +319,12 @@ fun prepareClientRun(baseDirectory: File) {
     // hidden (GNOME on Wayland) holds a vsynced buffer swap forever, which ends the run through
     // the server watchdog; the frame rate is capped instead so the windows do not take the CPU
     // from the game threads.
-    File(baseDirectory, "options.txt").writeText("simulationDistance:5\nenableVsync:false\nmaxFps:60\n")
+    // Vibrant Visuals starts chosen with every part of it off, so a test turns on only the part it
+    // reads. Choosing the mode in game would have Iris switch to the Bedbug Vibrant shader pack.
+    File(baseDirectory, "options.txt").writeText("simulationDistance:5\nenableVsync:false\nmaxFps:60\n"
+        + "mcaddon.graphicsMode:\"vibrant_visuals\"\nmcaddon.preferences:\"custom\"\n"
+        + "mcaddon.shadowQuality:\"off\"\nmcaddon.volumetricFogQuality:\"off\"\nmcaddon.reflections:\"off\"\n"
+        + "mcaddon.colourGrading:false\nmcaddon.skyScattering:false\nmcaddon.water:false\nmcaddon.pbr:false\n")
 }
 
 /**

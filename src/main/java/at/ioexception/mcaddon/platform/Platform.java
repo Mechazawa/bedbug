@@ -3235,6 +3235,16 @@ public final class Platform {
         *///?}
     }
 
+    /** The toasts the client is showing, which 26.2 moved onto its heads-up display. */
+    public static net.minecraft.client.gui.components.toasts.ToastManager toasts(
+        net.minecraft.client.Minecraft client) {
+        //? if >=26.2 {
+        return client.gui.toastManager();
+        //?} else {
+        /*return client.getToastManager();
+        *///?}
+    }
+
     /**
      * Where the player is looking from.
      *

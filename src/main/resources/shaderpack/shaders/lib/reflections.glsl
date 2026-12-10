@@ -1,19 +1,17 @@
 // Bedrock's reflections under Vibrant Visuals, read off DeferredIndirectSpecular,
 // ScreenSpaceReflections and SpecularConvolution: image based lighting from a probe of the sky,
-// with screen space reflections laid over it where they find something. Needs screen.glsl,
-// common.glsl and sky_reflection.glsl, and the including pass's `fogColor` and `far`.
+// with screen space reflections laid over it where they find something. Needs state.glsl,
+// screen.glsl, common.glsl and sky_reflection.glsl, and the including pass's `fogColor` and `far`.
 //
-// The march's steps, refinements, thickness, distance fade and roughness fade are Bedrock's ultra
-// settings in its renderer's reflection configuration. The edge fade, the ray's origin offset and the
-// probe's sample count are this pack's own, as no file states them.
+// The march's steps and refinements are the Reflections quality's (Bedrock's PC presets), and its
+// thickness, distance fade and roughness fade are the settings all of Bedrock's presets share. The
+// edge fade and the ray's origin offset are this pack's own, as no file states them.
 
 uniform vec3 skyColor;
 uniform float near;
 uniform mat4 gbufferProjection;
 
-const int SSR_STEPS = 800;
 const float SSR_STEP_PIXELS = 1.0;
-const int SSR_REFINEMENTS = 40;
 const float SSR_THICKNESS = 0.025;
 const float SSR_ORIGIN_OFFSET = 0.01;
 const float SSR_EDGE_EXPONENT = 8.0;
@@ -52,7 +50,7 @@ vec3 screenSpaceReflection(sampler2D depths, sampler2D faces, vec3 view, vec3 no
     vec3 toHigh = (1.0 - start) / stride;
     vec3 limit = vec3(stride.x < 0.0 ? toLow.x : toHigh.x, stride.y < 0.0 ? toLow.y : toHigh.y,
         stride.z < 0.0 ? toLow.z : toHigh.z);
-    int steps = min(int(min(min(limit.x, limit.y), limit.z)), SSR_STEPS);
+    int steps = min(int(min(min(limit.x, limit.y), limit.z)), marchSteps());
 
     float previous = linearDepth01(start.z);
     int hitStep = -1;
@@ -73,7 +71,7 @@ vec3 screenSpaceReflection(sampler2D depths, sampler2D faces, vec3 view, vec3 no
     float low = float(hitStep - 1);
     float high = float(hitStep);
     float travelled = high;
-    for (int i = 0; i < SSR_REFINEMENTS; i++) {
+    for (int i = 0; i < marchHalvings(); i++) {
         float middle = (low + high) * 0.5;
         vec3 point = start + stride * middle;
         if (linearDepth01(point.z) > linearDepth01(texture(depths, point.xy).r)) {

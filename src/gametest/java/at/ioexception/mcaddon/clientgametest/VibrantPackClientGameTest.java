@@ -41,11 +41,11 @@ public final class VibrantPackClientGameTest implements FabricClientGameTest {
             Stage.build(context, world, "creative");
             context.runOnClient(client -> Platform.hideHud(client, true));
 
-            context.runOnClient(client -> VibrantVisuals.WATER.option.set(true));
+            context.runOnClient(client -> VibrantParts.set(VibrantVisuals.WATER, true));
             context.waitTicks(2);
             int flags = context.computeOnClient(client ->
                 (int) Float.intBitsToFloat(MadeImages.pixels(VibrantPack.STATE).getPixelsABGR()[0]));
-            context.runOnClient(client -> VibrantVisuals.WATER.option.set(false));
+            context.runOnClient(client -> VibrantParts.set(VibrantVisuals.WATER, false));
             Assert.that(flags == 1 << VibrantVisuals.WATER.ordinal(),
                 () -> "the state image's options are " + Integer.toBinaryString(flags) + " with only Water on.");
 

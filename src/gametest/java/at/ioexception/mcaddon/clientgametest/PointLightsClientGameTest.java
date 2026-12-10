@@ -89,11 +89,11 @@ public final class PointLightsClientGameTest implements FabricClientGameTest {
             int javaNear = shaders.pixelAt(near);
             int javaFar = shaders.pixelAt(far);
             int javaWall = shaders.pixelAt(wall);
-            context.runOnClient(client -> VibrantVisuals.POINT_LIGHTS.option.set(true));
+            context.runOnClient(client -> VibrantParts.set(VibrantVisuals.POINT_LIGHTS, true));
             int pointNear = shaders.pixelAt(near);
             int pointFar = shaders.pixelAt(far);
             int pointWall = shaders.pixelAt(wall);
-            context.runOnClient(client -> VibrantVisuals.POINT_LIGHTS.option.set(false));
+            context.runOnClient(client -> VibrantParts.set(VibrantVisuals.POINT_LIGHTS, false));
             double farShare = VibrantShaders.luminance(pointFar) / VibrantShaders.luminance(javaFar);
             Assert.that(farShare <= DARK_BETWEEN, () -> "with Point Lights on the floor four blocks from the torch"
                 + " keeps " + farShare + " of the brightness Java gives it (" + Integer.toHexString(pointFar & 0xFFFFFF)
@@ -116,7 +116,7 @@ public final class PointLightsClientGameTest implements FabricClientGameTest {
 
     private static void glowstoneLights(ClientGameTestContext context, TestSingleplayerContext world,
         VibrantShaders shaders, int floor, Vec3 near) {
-        context.runOnClient(client -> VibrantVisuals.POINT_LIGHTS.option.set(true));
+        context.runOnClient(client -> VibrantParts.set(VibrantVisuals.POINT_LIGHTS, true));
         world.getServer().runCommand("setblock 0 " + (floor + 1) + " 0 minecraft:air");
         Worlds.waitForClient(context, client -> client.level.getBrightness(LightLayer.BLOCK,
             BlockPos.containing(near)) == 0, PATIENCE, () -> "the room never went dark.");
@@ -127,7 +127,7 @@ public final class PointLightsClientGameTest implements FabricClientGameTest {
             BlockPos.containing(near)) > 0, PATIENCE, () -> "the glowstone never lit the room.");
         Worlds.waitForChunks(world);
         int lit = shaders.pixelAt(near);
-        context.runOnClient(client -> VibrantVisuals.POINT_LIGHTS.option.set(false));
+        context.runOnClient(client -> VibrantParts.set(VibrantVisuals.POINT_LIGHTS, false));
 
         double gain = VibrantShaders.luminance(lit) / Math.max(VibrantShaders.luminance(dark), 1e-3);
         Assert.that(gain >= LIT, () -> "with Point Lights on glowstone makes the floor beside it " + gain
@@ -144,11 +144,11 @@ public final class PointLightsClientGameTest implements FabricClientGameTest {
         world.getServer().runCommand("fill -6 " + floor + " -6 6 " + ceiling + " 6 minecraft:white_concrete hollow");
         world.getServer().runCommand("setblock 0 " + (ceiling - 1) + " 4 minecraft:glowstone");
         Worlds.waitForChunks(world);
-        context.runOnClient(client -> VibrantVisuals.POINT_LIGHTS.option.set(true));
+        context.runOnClient(client -> VibrantParts.set(VibrantVisuals.POINT_LIGHTS, true));
         Stage.lookAt(context, new Vec3(1.5, ceiling, 4.5));
         context.waitTicks(10);
         int[] window = shaders.middle(WINDOW);
-        context.runOnClient(client -> VibrantVisuals.POINT_LIGHTS.option.set(false));
+        context.runOnClient(client -> VibrantParts.set(VibrantVisuals.POINT_LIGHTS, false));
 
         double[] rows = IntStream.range(0, WINDOW).mapToDouble(row -> IntStream.range(0, WINDOW)
             .mapToDouble(column -> VibrantShaders.luminance(window[row * WINDOW + column])).average().orElseThrow())
@@ -163,13 +163,13 @@ public final class PointLightsClientGameTest implements FabricClientGameTest {
         world.getServer().runCommand("bedrock fog @a push tp:haze haze");
         Worlds.waitForClient(context, client -> PlayerFog.active() != null, PATIENCE,
             () -> "the pushed tp:haze never reached the client.");
-        context.runOnClient(client -> VibrantVisuals.VOLUMETRIC_FOG.option.set(true));
+        context.runOnClient(client -> VibrantParts.set(VibrantVisuals.VOLUMETRIC_FOG, true));
         int hazyWithout = shaders.pixelAt(wall);
-        context.runOnClient(client -> VibrantVisuals.POINT_LIGHTS.option.set(true));
+        context.runOnClient(client -> VibrantParts.set(VibrantVisuals.POINT_LIGHTS, true));
         int hazyWith = shaders.pixelAt(wall);
         context.runOnClient(client -> {
-            VibrantVisuals.POINT_LIGHTS.option.set(false);
-            VibrantVisuals.VOLUMETRIC_FOG.option.set(false);
+            VibrantParts.set(VibrantVisuals.POINT_LIGHTS, false);
+            VibrantParts.set(VibrantVisuals.VOLUMETRIC_FOG, false);
         });
         world.getServer().runCommand("bedrock fog @a pop haze");
 

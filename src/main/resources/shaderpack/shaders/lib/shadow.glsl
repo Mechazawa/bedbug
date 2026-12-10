@@ -27,14 +27,14 @@ vec3 texelCentre(vec3 playerPosition, vec3 worldFace, vec3 camera, float cell) {
 }
 
 // How much of the directional light reaches a point, as Bedrock's deferred shading reads its first
-// cascade: the point moved off its surface along the normal by 0.065 (1 - N.L) blocks, then nine by
-// nine bilinear compares a texel apart, laid out as Bedrock lays them. The shadow fades out over the
+// cascade: the point moved off its surface along the normal by 0.065 (1 - N.L) blocks, then as many
+// bilinear compares a texel apart across and down as Shadow Quality names, laid out as Bedrock lays
+// them. The shadow fades out over the
 // last eight blocks of its reach. Bedrock's depth bias is in depth units of a cascade box no file
 // gives the size of, so the point is moved a fixed SHADOW_DEPTH_BIAS toward the light in its place.
 // Blocky shadows take one compare of the nearest texel instead, as Bedrock's do.
 const float SHADOW_NORMAL_OFFSET = 0.065;
 const float SHADOW_DEPTH_BIAS = 0.03;
-const int SHADOW_TAPS = 9;
 
 float sunVisibility(vec3 playerPosition, vec3 worldNormal, vec3 towardLight, float facingLight, float viewDepth,
     bool blocky) {
@@ -47,14 +47,15 @@ float sunVisibility(vec3 playerPosition, vec3 worldNormal, vec3 towardLight, flo
         vec2 texel = (floor(point.xy * float(shadowMapResolution)) + 0.5) / float(shadowMapResolution);
         return mix(texture(shadowtex0, vec3(texel, point.z)), 1.0, fade);
     }
+    int taps = max(shadowTaps(), 1);
     float lit = 0.0;
-    for (int y = 0; y < SHADOW_TAPS; y++) {
-        for (int x = 0; x < SHADOW_TAPS; x++) {
-            vec2 offset = vec2(x, y) - float(SHADOW_TAPS / 2) + 0.5;
+    for (int y = 0; y < taps; y++) {
+        for (int x = 0; x < taps; x++) {
+            vec2 offset = vec2(x, y) - float(taps / 2) + 0.5;
             lit += texture(shadowtex0, point + vec3(offset / float(shadowMapResolution), 0.0));
         }
     }
-    return mix(lit / float(SHADOW_TAPS * SHADOW_TAPS), 1.0, fade);
+    return mix(lit / float(taps * taps), 1.0, fade);
 }
 
 // The same for a point in the air, which has no surface to leave: one compare.

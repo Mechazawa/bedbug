@@ -1,0 +1,29 @@
+#version 330 compatibility
+
+// The sky probe's levels for the frame, as lib/probe.glsl lays them out.
+
+uniform vec3 skyColor;
+uniform vec3 fogColor;
+uniform float far;
+
+#include "/lib/state.glsl"
+#include "/lib/transfer.glsl"
+#include "/lib/common.glsl"
+#include "/lib/sky_reflection.glsl"
+#include "/lib/probe.glsl"
+
+/*
+const int colortex7Format = RGBA16F;
+*/
+
+/* RENDERTARGETS: 7 */
+layout(location = 0) out vec4 probe;
+
+void main() {
+    ivec2 texel = ivec2(gl_FragCoord.xy);
+    int level = texel.x / PROBE_SIZE;
+    if (level >= PROBE_LEVELS || texel.y >= PROBE_SIZE) discard;
+    vec2 within = (vec2(texel.x - level * PROBE_SIZE, texel.y) + 0.5) / float(PROBE_SIZE);
+    float lookup = float(level) / float(PROBE_LEVELS - 1);
+    probe = vec4(convolvedSky(fromOctahedral(within), lookup, skyColor, fogColor, far, probeSamples()), 1.0);
+}

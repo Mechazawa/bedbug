@@ -109,6 +109,8 @@
     "defaultRequire": 1
   },
   "client": [
+    "OptionButtonMixin",
+    "OptionsSubScreenAccessor",
     "AimAssistPickMixin",
     "CameraMixin",
     "ClientTickMixin",
