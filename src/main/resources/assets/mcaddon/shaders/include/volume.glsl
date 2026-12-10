@@ -2,8 +2,10 @@
 // the air's depth slices and density ramp. Volumetric holds the same arithmetic in Java. The Bedbug
 // Vibrant shader pack carries a copy of this file.
 
-// Henyey-Greenstein with Bedrock's 1/(4 pi), at the cosine between the ray and the way to the light.
-float henyeyGreenstein(float g, float cosine) {
+// Henyey-Greenstein with Bedrock's 1/(4 pi), at the cosine between the ray and the way to the light, the
+// asymmetry clamped to 0.99 either way as Bedrock clamps it.
+float henyeyGreenstein(float asymmetry, float cosine) {
+    float g = clamp(asymmetry, -0.99, 0.99);
     float denominator = 1.0 + g * g - 2.0 * g * cosine;
     return (1.0 - g * g) / (4.0 * 3.14159265 * denominator * sqrt(denominator));
 }
@@ -15,9 +17,12 @@ float airSliceDepth(float t) {
 }
 
 // The share of the air's density at `height`. `density` holds x: the max density, y: the zero density
-// height, z: the max density height, w: 1 where it is uniform.
+// height, z: the max density height, w: 1 where it is uniform. The ramp is at least one block tall.
+float airSpan(vec4 density) {
+    return max(1.0, density.y - density.z);
+}
+
 float airShare(vec4 density, float height) {
     if (density.w > 0.5) return 1.0;
-    if (density.y == density.z) return height <= density.y ? 1.0 : 0.0;
-    return clamp((density.y - height) / (density.y - density.z), 0.0, 1.0);
+    return clamp((density.y - height) / airSpan(density), 0.0, 1.0);
 }

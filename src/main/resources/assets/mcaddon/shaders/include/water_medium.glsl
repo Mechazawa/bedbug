@@ -41,6 +41,6 @@ void main() {
     vec2 here = waterLightLevels(LightSampler, Camera.xyz, vec2(1.0, 0.0));
     vec3 scattered = waterInScatter(LightSampler, LightmapSampler, Camera.xyz, vec3(0.0), direction, distance,
         Albedo.rgb, Albedo.w, Depth.y, Toward.xyz, Sun.rgb, waterJitter(gl_FragCoord.xy), here);
-    vec3 seen = decodeSrgb(frame.rgb) * exp(-Extinction.rgb * distance) + scattered;
+    vec3 seen = decodeSrgb(frame.rgb) * waterTransmitted(Extinction.rgb, distance) + scattered;
     fragColor = vec4(clamp(encodeSrgb(seen), 0.0, 1.0), frame.a);
 }

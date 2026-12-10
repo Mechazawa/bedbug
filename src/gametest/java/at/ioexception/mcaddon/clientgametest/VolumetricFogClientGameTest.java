@@ -77,6 +77,11 @@ public final class VolumetricFogClientGameTest implements FabricClientGameTest {
         context.runOnClient(client -> VibrantVisuals.VOLUMETRIC_FOG.option.set(false));
 
         Assert.near(frame.eyeHeight(), Stage.FLOOR + 1 + 1.62, 1e-3, "the eye height the pass reads");
+        // tp:haze scatters (0.2, 0.1, 0.05) and absorbs 0.05 grey: each channel's scattering over its sum.
+        Vector3f albedo = frame.volume().coefficients().albedo();
+        Assert.near(albedo.x, 0.8, 1e-4, "the haze's red albedo");
+        Assert.near(albedo.y, 2 / 3.0, 1e-4, "the haze's green albedo");
+        Assert.near(albedo.z, 0.5, 1e-4, "the haze's blue albedo");
         Vector3f horizon = context.computeOnClient(client -> Platform.fogColour(Platform.mainCamera(client), 1));
         float sky = luminance(SurfaceLight.linear(new Vector3f(horizon)));
         Assert.that(luminance(new Vector3f(frame.ambient())) >= sky / 2, () -> "under the noon sky the air takes "

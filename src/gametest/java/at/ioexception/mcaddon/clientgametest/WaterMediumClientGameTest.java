@@ -60,6 +60,17 @@ public final class WaterMediumClientGameTest implements FabricClientGameTest {
             context.waitTicks(20);
             int wet = centre(context, world);
             WaterFrame frame = context.computeOnClient(client -> WaterMedia.current());
+            // The test pack's default water read off Bedrock's tables (WaterSettings): chlorophyll 1.4,
+            // CDOM 1 (under 4, nothing), sediment 0.5 and a colour contribution of 0.02.
+            float[] extinction = {0.87508f, 0.71831f, 1.02604f};
+            float[] albedo = {0.41843f, 0.62026f, 0.55874f};
+            for (int channel = 0; channel < 3; channel++) {
+                Assert.near(frame.extinction()[channel], extinction[channel], 1e-4f,
+                    "the default water's extinction in channel " + channel);
+                Assert.near(frame.albedo()[channel], albedo[channel], 1e-4f,
+                    "the default water's albedo in channel " + channel);
+            }
+            Assert.near(frame.volumeExtinction(), 0.77386f, 1e-4f, "the default water's volume extinction");
             int expected = seen(context, frame, dry, DISTANCE);
             Assert.that(within(wet, expected), () -> "the wall seen through the water is "
                 + Integer.toHexString(wet & 0xFFFFFF) + " where the dry wall " + Integer.toHexString(dry & 0xFFFFFF)

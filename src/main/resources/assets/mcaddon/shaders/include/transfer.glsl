@@ -1,7 +1,7 @@
 // The two ways a colour of Java's frame is taken into linear light and back: the sRGB transfer
 // (bedrock.Srgb), and the 2.2 power Bedrock decodes a colour texture with (SurfaceLight.linear), which
-// the surface shading, the volumetric air and the Bedbug Vibrant pack use. The Bedbug Vibrant shader
-// pack carries a copy of this file.
+// the surface shading, the volumetric air and the Bedbug Vibrant pack use; and how Java's light map is
+// read at a light coordinate. The Bedbug Vibrant shader pack carries a copy of this file.
 
 vec3 decodeSrgb(vec3 value) {
     return mix(pow((value + 0.055) / 1.055, vec3(2.4)), value / 12.92, lessThanEqual(value, vec3(0.04045)));
@@ -33,4 +33,17 @@ vec4 encodeFrame(vec3 frame) {
 
 vec3 decodeFrame(vec4 stored) {
     return stored.rgb * exp2(floor(stored.a * 255.0 + 0.5) + FRAME_LOWEST_POWER);
+}
+
+// Java's light map at a light coordinate, as it stores it. The coordinate runs between the levels across
+// a face, and the light map is read between its texels as Java's own terrain shader reads it: a read of
+// the nearest texel would light a face in steps of one level, whose edges follow the level's contours.
+vec3 lightmapAt(sampler2D lightmap, vec2 coord) {
+    vec2 texel = clamp(coord * 16.0 - 0.5, 0.0, 15.0);
+    ivec2 low = ivec2(floor(texel));
+    ivec2 high = min(low + 1, ivec2(15));
+    vec2 along = texel - vec2(low);
+    vec3 lower = mix(texelFetch(lightmap, low, 0).rgb, texelFetch(lightmap, ivec2(high.x, low.y), 0).rgb, along.x);
+    vec3 upper = mix(texelFetch(lightmap, ivec2(low.x, high.y), 0).rgb, texelFetch(lightmap, high, 0).rgb, along.x);
+    return mix(lower, upper, along.y);
 }

@@ -22,8 +22,8 @@ import java.util.stream.IntStream;
  * lit the way Bedrock lights it, the caustics play over the floor. Bedbug Vibrant draws no Java
  * water fog there, whose clearing as the eyes get used to the water would move the picture too. The
  * caustics are thin lines over a dim floor, as Bedrock's are, so across the floor most points lie
- * near the darkest. The pool seen from plains looks other once its own place is `tp:glade`, whose
- * water is another.
+ * near the darkest. The pool seen from plains looks other, averaged over a few frames, once its own
+ * place is `tp:glade`, whose water is another.
  */
 public final class VibrantWaterClientGameTest implements FabricClientGameTest {
     private static final int FRAMES = 8;
@@ -50,11 +50,12 @@ public final class VibrantWaterClientGameTest implements FabricClientGameTest {
      */
     private static final int ACROSS = 14;
     /**
-     * How far one channel of the pool's colour moves between the two waters, well past the waves' own
-     * change of up to eighteen, in steps of eight bits. The two waters are a blue and a grey whose
-     * luminance can lie close together.
+     * How far one channel of the pool's colour, averaged over {@link #FRAMES} frames so the waves'
+     * own change of up to eighteen in one frame mostly cancels, moves between the two waters, in
+     * steps of eight bits. The two waters are a blue and a bright green whose luminance can lie close
+     * together.
      */
-    private static final int OTHER_WATER = 40;
+    private static final int OTHER_WATER = 20;
 
     @Override
     public void runTest(ClientGameTestContext context) {
@@ -75,7 +76,7 @@ public final class VibrantWaterClientGameTest implements FabricClientGameTest {
 
             Vec3 surface = new Vec3(0.5, floor + 0.9, 7.5);
             int waved = spread(context, FRAMES, () -> shaders.pixelAt(surface));
-            int plains = shaders.pixelAt(surface);
+            int plains = average(context, () -> shaders.pixelAt(surface));
             // Every cell around the pool turns glade, whose water is the test pack's tp:murk, and every
             // cell around the camera stays plains.
             world.getServer().runCommand("fillbiome -12 100 4 12 136 12 tp:glade");
@@ -83,7 +84,7 @@ public final class VibrantWaterClientGameTest implements FabricClientGameTest {
             BlockPos pool = BlockPos.containing(surface);
             context.waitFor(client -> client.level.getBiome(pool).getRegisteredName().equals("tp:glade"));
             context.waitTicks(10);
-            int glade = shaders.pixelAt(surface);
+            int glade = average(context, () -> shaders.pixelAt(surface));
             world.getServer().runCommand("fillbiome -12 100 4 12 136 12 minecraft:plains");
 
             world.getServer().runCommand("tp @a 0.5 " + (floor - 2) + " -5.5");
@@ -142,6 +143,18 @@ public final class VibrantWaterClientGameTest implements FabricClientGameTest {
     }
 
     /** How far apart the brightest and the darkest of a few frames are, with Water on. */
+    /** The pixel's colour averaged per channel over {@link #FRAMES} frames {@link #TICKS_APART} ticks apart. */
+    private static int average(ClientGameTestContext context, IntSupplier pixel) {
+        int[] sums = new int[3];
+        for (int frame = 0; frame < FRAMES; frame++) {
+            context.waitTicks(TICKS_APART);
+            int colour = pixel.getAsInt();
+            for (int channel = 0; channel < 3; channel++) sums[channel] += colour >> 16 - 8 * channel & 0xFF;
+        }
+        return Math.round(sums[0] / (float) FRAMES) << 16 | Math.round(sums[1] / (float) FRAMES) << 8
+            | Math.round(sums[2] / (float) FRAMES);
+    }
+
     private static int spread(ClientGameTestContext context, int frames, IntSupplier pixel) {
         context.runOnClient(client -> VibrantVisuals.WATER.option.set(true));
         context.waitTicks(2);

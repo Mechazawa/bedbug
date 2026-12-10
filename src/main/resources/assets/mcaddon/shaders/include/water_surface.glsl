@@ -60,16 +60,18 @@ bool inWaterTop(vec3 offset) {
 bool waterSurfaceAt(vec2 coordinate, out vec3 offset, out float distance, out WaterHere water) {
     water = WaterHere(vec3(0.0), vec3(0.0), 0.0);
     offset = vec3(0.0);
-    distance = Water.y;
+    distance = 0.0;
     vec4 surface = viewAt(InverseProjection, Depth.x > 0.5, coordinate,
         texture(SurfaceDepthSampler, coordinate)[int(Origin.w)]);
     if (abs(surface.w) < 1e-6) return false;
     vec3 top = surface.xyz / surface.w;
+    // Both ends are held to the reach, as Bedrock's WaterExtinction holds them.
+    distance = Water.y - min(length(top), Water.y);
     vec4 under = viewAt(InverseProjection, Depth.x > 0.5, coordinate, texture(DepthSampler, coordinate).r);
     if (abs(under.w) >= 1e-6) {
         vec3 floorPoint = under.xyz / under.w;
         if (length(top) >= length(floorPoint) - 1e-3) return false;
-        distance = min(length(floorPoint - top), Water.y);
+        distance = min(length(floorPoint), Water.y) - min(length(top), Water.y);
     }
     offset = (InverseView * vec4(top, 0.0)).xyz;
     return inWaterTop(offset)
@@ -108,7 +110,7 @@ void main() {
     fragColor = frame;
     if (!waterSurfaceAt(texCoord, offset, distance, water)) return;
     vec3 place = LightPlace.xyz + offset;
-    vec3 seen = decodeSrgb(frame.rgb) * exp(-water.extinction * distance)
+    vec3 seen = decodeSrgb(frame.rgb) * waterTransmitted(water.extinction, distance)
         + waterInScatter(LightSampler, LightmapSampler, place, offset, normalize(offset), distance, water.albedo,
             water.volumeExtinction, Water.x, Light.xyz, Scattered.rgb, waterJitter(gl_FragCoord.xy),
             waterLightLevels(LightSampler, place, vec2(1.0, 0.0)));

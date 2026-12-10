@@ -196,13 +196,14 @@ the floor of a pool or a lake is dimmed and tinted by the water between the surf
 and Java's water surface is then laid over it as usual.
 
 - A biome uses the water its client biome names with `minecraft:water_identifier`. A vanilla biome
-  uses `minecraft:default_water`. Other biomes use `water/water.json`.
+  uses `minecraft:default_water`. Other biomes use `water/water.json`, else `minecraft:default_water`.
 - `particle_concentrations` set how the water dims and tints what you see through it. CDOM makes it
-  yellow-brown, chlorophyll green, and sediment murky. The look is worked out from published
-  measurements of natural water, because Mojang does not publish its own.
-- A fog's `volumetric` water medium sets the light the water scatters. When a biome has both, the
-  water file sets the dimming and the fog sets the glow.
-- `biome_water_color_contribution` tints that glow with the biome's water colour.
+  yellow-brown, chlorophyll green, and sediment murky. The numbers are those the Bedrock game uses.
+  As in Bedrock, sediment absorbs light but does not make the water scatter more.
+- A fog's `volumetric` water medium only sets how much light the water throws forward
+  (`henyey_greenstein_g`). The water file sets everything else, as in Bedrock.
+- `biome_water_color_contribution` adds a grey haze to the water, as in Bedrock. It does not take the
+  biome's water colour.
 - The water is lit where the light is: by the sun where the sun reaches it, and by the light of each
   place. Water under a hole in a roof glows and the water under the roof stays dark.
 - Water seen from above takes the water of the biome where it lies, and blends at biome edges.
@@ -219,11 +220,11 @@ and the colour grade.
   with no volumetric air leaves the biome's in force.
 - Only `air` is drawn, and only while the camera is in air. The sky is left as it is.
 - `max_density` is per block. Between `max_density_height` and `zero_density_height` the density
-  falls in a straight line. Equal heights put the whole density below that height. `uniform`, or no
-  heights, makes it the same everywhere.
-- `scattering` and `absorption` work on one channel, their luminance, as Mojang's page says.
-  `scattering` still sets the colour of the scattered light.
-- `henyey_greenstein_g` sets how much light the fog throws forward. A fog that states none scatters
+  falls in a straight line. Equal heights put the whole density below that height, with a fade over
+  the last block. `uniform`, or no heights, makes it the same everywhere.
+- `scattering` and `absorption` dim on one channel, their luminance, as Mojang's page says. The
+  colour of the scattered light is each channel's scattering against its scattering and absorption.
+- `henyey_greenstein_g` sets how much light the fog throws forward, from -0.99 to 0.99. A fog that states none scatters
   the same way in all directions.
 - The light is Java's: the sun, or the moon at night, at the strength of Java's sky light, and the
   colour Java fogs the frame with from all around. A dimension with no sky light has no sun or moon.
