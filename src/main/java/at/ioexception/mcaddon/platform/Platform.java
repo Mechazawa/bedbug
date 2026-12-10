@@ -185,16 +185,17 @@ public final class Platform {
     }
 
     /**
-     * The source with at least the authority Java runs a function with.
+     * The source with exactly the authority Java runs a function with (level 2).
      *
      * A command a pack's entity, block, dialogue or script runs is one the pack wrote, the way a
-     * function is, and a mob carries no authority of its own.
+     * function is, so it runs at that level whatever the player or mob behind it holds: raised from
+     * none, lowered from an operator's.
      */
     public static CommandSourceStack withFunctionPermission(CommandSourceStack source) {
         //? if >=26 {
-        return source.withMaximumPermission(net.minecraft.server.permissions.LevelBasedPermissionSet.GAMEMASTER);
+        return source.withPermission(net.minecraft.server.permissions.LevelBasedPermissionSet.GAMEMASTER);
         //?} else {
-        /*return source.withMaximumPermission(2);
+        /*return source.withPermission(2);
         *///?}
     }
 
