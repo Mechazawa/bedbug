@@ -71,6 +71,9 @@ BIOMES = {
     "birch_forest": "birch_forest", "meadow": "meadow", "ocean": "ocean", "jungle": "jungle",
     "dark_forest": "roofed_forest", "sunflower_plains": "sunflower_plains", "river": "river",
     "savanna": "savanna", "frozen_river": "frozen_river", "snowy_plains": "ice_plains",
+    "deep_ocean": "deep_ocean", "lukewarm_ocean": "lukewarm_ocean", "deep_lukewarm_ocean": "deep_lukewarm_ocean",
+    "warm_ocean": "warm_ocean", "cold_ocean": "cold_ocean", "deep_cold_ocean": "deep_cold_ocean",
+    "stony_shore": "stone_beach", "windswept_hills": "extreme_hills", "flower_forest": "flower_forest",
 }
 
 # The Bedrock picture each scene B is framed to match, by scene tag: Minecraft Wiki file names.
@@ -261,7 +264,10 @@ def capture(arguments, out: Path) -> None:
     build_pack(work)
     build_mod(work)
     scene_file = work / "scenes.txt"
-    scene_file.write_text("\n".join(scenes.lines()))
+    if arguments.scene_file:
+        shutil.copyfile(arguments.scene_file, scene_file)
+    else:
+        scene_file.write_text("\n".join(scenes.lines()))
 
     log = out / "gradle.log"
     command = ["./gradlew", f":{arguments.version}:runCapture", f"-PcaptureWork={work}",
@@ -381,6 +387,8 @@ def main() -> int:
                         "<nn>-<feature>-bedrock.<ext>")
     parser.add_argument("--fetch-references", action="store_true", help="download the Bedrock pictures")
     parser.add_argument("--seed", default="12345", help="the world seed (default 12345)")
+    parser.add_argument("--scene-file", type=Path, help="a scene file to photograph in place of scenes.py's "
+                        "(bedrock_pair.py writes one from pairs.py)")
     parser.add_argument("--world", help="a world an earlier capture kept (default: the --against capture's, "
                         "else a new one, kept as world/ beside the pictures)")
     parser.add_argument("--client-slots", default="3", help="cpu-lock minecraft-client slots (default 3)")
