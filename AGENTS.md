@@ -6398,29 +6398,37 @@ and `DeferredShading` shaders and Mojang's volumetric fog page:
   0.025 to 250 blocks of view depth (`near_plane`, `far_plane` and `depth_slices` of its renderer's
   `volumetric_fog_configuration.pc.ultra.json`), and a pixel past the centre of the last slice reads
   that slice, so the air reaches 244.75 blocks along the view axis (`Volumetric.Volume.REACH`).
-  `VolumetricTest.theAirEndsAtTheLastDepthSliceOfBedrocksVolume` holds it. The sky is left alone, as
-  Bedrock's deferred pass shades geometry only.
+  `VolumetricTest.theAirEndsAtTheLastDepthSliceOfBedrocksVolume` holds it. As read from the Bedrock
+  client 1.26.65.1, `VolumeScattering` steps by view depth rather than by the length of the ray, from
+  the centre of a slice half a slice before the first, about 0.07 blocks behind the eye
+  (`Volumetric.Volume.START`), so the air a pixel looks through is counted the same way here. Nothing
+  else keeps near objects clear: there is no near fade. The sky is left alone, as Bedrock's deferred
+  pass shades geometry only.
 - **The light is Java's.** The directional light is the sun, or the moon while the sun is below the
   horizon, placed as `SkyRenderer` places it from `SUN_ANGLE` and `MOON_ANGLE`, at a radiance of pi
   times Java's sky light colour and factor: a white surface facing it is then lit to the sky light's
-  own brightness. A dimension with no sky light has none. The ambient light is Bedrock's
-  (`PopulateVolume`): the sky's light summed over the whole sphere, by the sky light level at the
-  camera over 15, times `1/(4 pi)`, which is the sky's mean radiance. Java's sky colour overhead and
-  its fog colour at the horizon, averaged, stand for that radiance (`VolumetricFogPass.ambient`), so
-  dense air in daylight takes the colour of the sky behind it, as Mojang's pale garden picture shows.
-  Bedrock reads the level per froxel and falls back to the camera's without sky samples; the camera's
-  is what Java has. Bedrock's block light share is a fifth of its sky light share
-  (`block_light_indirect_contribution_multiplier` 0.05 against 0.25 in its renderer's
-  `deferred_renderer.json`) and is left out. So air in a cave takes no light from outside, and toward
-  the sun the forward lobe of the phase outweighs the ambient light, which is what lets a shadow
-  show in it. A pack's `lighting/` sun is in lux for an exposure Java's frame does not have, so it
-  is not used. The phase is Henyey-Greenstein with Bedrock's `1/(4 pi)`, against the cosine between
-  the view ray and the way to the light; a medium stating no `g` scatters evenly.
+  own brightness. A dimension with no sky light has none, and the air takes no sun while the camera
+  has no sky light, as the client's `DirectionalLightSkyLightHeuristicToggles` decides. The ambient
+  light is the client's `PopulateVolume` term on PC, read from the Bedrock client 1.26.65.1
+  (`SurfaceLight.Ambient.scattered`): the engine's sky ambient colour (0.4733, 0.6559, 1) times
+  `0.25 x sky.intensity x (directional lux + ambient lux)`, times the camera's sky light over 16 for
+  every cell, times `1/(4 pi)`. In units where a white surface lit by the 100 lux noon sun alone is
+  one, the unit of the directional term, that is (0.0277, 0.0384, 0.0586) at noon in the open: a
+  faint blue beside the sun's phase term, which outweighs it 3.6 to 1 in red and 1.5 to 1 in blue
+  looking level under a noon sun through Mojang's mega taiga air. The directional lux follows Java's
+  sky light, `SUN_LUX` times its luminance, as the sun here does. The block light share needs sky
+  samples Bedrock on PC does not take, and `volumetric_fog_min_ambient_value` is nothing. Read as the
+  sky's whole radiance, the ambient was about sixteen times this and as blue as the sky, and laid a
+  blue veil over a forest a few blocks off (capture scene 04 B). The phase is Henyey-Greenstein with
+  Bedrock's `1/(4 pi)`, against the cosine between the view ray and the way to the light; a medium
+  stating no `g` scatters evenly.
 - **The air is integrated in linear light**, as Bedrock's volume is before its tone mapper: the frame
-  is decoded by the 2.2 power the Bedbug Vibrant pack decodes by (`SurfaceLight.linear`), the
-  ambient light's two colours are decoded before they are averaged, and the sum is encoded again. On
+  is decoded by the 2.2 power the Bedbug Vibrant pack decodes by (`SurfaceLight.linear`), and the
+  sum is encoded again. On
   Java's frame values a little light scattered over a dark wall added a fraction of what it adds in
-  Bedrock. `VolumetricFogClientGameTest` reads a black wall through `tp:haze` at the linear sum.
+  Bedrock. `VolumetricFogClientGameTest` reads a black wall through `tp:haze` at the linear sum, and
+  a grey wall 8.5 blocks off through `tp:thin`, air as thin as Mojang's mega taiga's, within three
+  steps a channel of the same wall in clear air.
 - **No light shafts.** Bedrock multiplies the directional term by a cascaded shadow volume. Java has
   no shadow map of the sun, so every part of the fog is lit; the docs say so. Bedrock also scatters
   its clustered point lights in the volume when point light volumetrics are on
@@ -6667,13 +6675,16 @@ Decided where Mojang publishes nothing, read against `DeferredShading`, `Populat
   step applies `exp(-extinction ds)` and adds
   `albedo (directional phase visibility + ambient) (1 - exp(-extinction ds))`, the terms
   `VolumetricFogPass` closes in one integral. The march runs in linear light, as Bedrock's volume does
-  before its tone mapper, on the frame decoded by the pack's 2.2 power and the air's ambient light
-  decoded the same way before it is averaged (slot 38, `VolumetricFogPass.ambient`), as the pass
+  before its tone mapper, on the frame decoded by the pack's 2.2 power and with the Java pass's ambient
+  light (slot 38, `VolumetricFogPass.ambient`), each step a view depth apart, as the pass
   without Iris does too; Java's frame values add the same small light to a dark wall at a fraction of its
-  brightness, and a sunlit beam in a cave did not show. `CaveLightClientGameTest` reads the far wall of
-  a cave through the haze lit under a shaft at 13 times the wall beside it (1.8 on Java's frame
-  values), against the 4.3 of the beams over a dark cave in Bedrock's picture of light falling into a
-  lush cave. The visibility is one shadow compare with Sun Shadows on and 1 with it off, so light
+  brightness, and a sunlit beam in a cave did not show. The air takes no sun while the camera has no
+  sky light (`eyeBrightness`), as in Bedrock, so a beam shows only to a camera some sky light reaches.
+  `CaveLightClientGameTest` reads the far wall of a cave through the haze under a shaft from a camera
+  at sky light nought (no beam) and from the same place under a hole in the roof behind it (a beam
+  about 1.35 times the wall beside it, seen from the side through `tp:haze` with Bedrock's sky ambient
+  filling the air). Bedrock's picture of light falling into a lush cave, looking toward the sun, shows
+  its beams at 4.3 times the dark cave beside them. The visibility is one shadow compare with Sun Shadows on and 1 with it off, so light
   shafts need both options. Bedrock gathers up to nine by nine
   compares per cell and floors the clouds' shadow at 0.6, which a march per pixel cannot afford, and
   Java's clouds are not in the shadow map. The directional radiance and the ambient

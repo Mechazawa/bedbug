@@ -40,6 +40,7 @@ uniform float fogEnd;
 uniform float far;
 uniform float frameTimeCounter;
 uniform int isEyeInWater;
+uniform ivec2 eyeBrightness;
 uniform vec3 cameraPosition;
 uniform vec3 shadowLightPosition;
 uniform sampler2D waterLight;
@@ -240,7 +241,9 @@ void main() {
     if (!partOn(PART_VOLUMETRIC_FOG) || isEyeInWater != 0 || density.x <= 0.0 || depth >= 1.0) return;
 
     bool shafts = partOn(PART_SUN_SHADOWS);
-    vec3 directional = directionalLight() * henyeyGreenstein(airPhaseG(), dot(direction, towardLight));
+    // Bedrock's air takes no sun while the camera has no sky light.
+    vec3 directional = eyeBrightness.y > 0
+        ? directionalLight() * henyeyGreenstein(airPhaseG(), dot(direction, towardLight)) : vec3(0.0);
     vec3 albedo = airAlbedo();
     vec3 ambient = airAmbient();
     float extinction = airExtinction() * density.x;
@@ -256,10 +259,12 @@ void main() {
     // in a dark place shows as much as it does in Bedrock's frame.
     float transmittance = 1.0;
     vec3 scattered = vec3(0.0);
-    float from = 0.0;
+    // Counted by view depth, from the centre of a slice half a slice before the first, as Bedrock's
+    // VolumeScattering steps.
+    float from = airSliceDepth(-0.5 / float(slices));
     for (int k = 0; k < slices && from < end; k++) {
         float to = min(airSliceDepth((float(k) + 0.5) / float(slices)), end);
-        float stepLength = (to - from) * alongRay;
+        float stepLength = to - from;
         vec3 point = direction * (mix(from, to, offset) * alongRay);
         float stepTransmittance = exp(-extinction * airShare(density, cameraPosition.y + point.y) * stepLength);
         float seen = shafts ? airVisibility(point) : 1.0;

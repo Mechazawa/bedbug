@@ -138,17 +138,18 @@ class VolumetricTest {
     /**
      * At height 190 the air is a tenth as dense, so its extinction is 0.0033530 a block. A wall 400
      * blocks off along the view axis sees the air only to the centre of Bedrock's last depth slice,
-     * 0.025 + 249.975 (e^(4 * 95.5 / 96) - 1) / (e^4 - 1) = 244.7499 blocks, which keeps
-     * e^-0.820647 = 0.440147 of it: red is 0.4 * 0.440147 + 0.8 * 0.559853 = 0.623941. A ray 500
-     * blocks long to a wall 400 deep is cut in the same proportion, to 305.9374 blocks.
+     * 0.025 + 249.975 (e^(4 * 95.5 / 96) - 1) / (e^4 - 1) = 244.7499 blocks, counted from the centre
+     * of the slice half a slice before the first, -0.071159: 244.8211 blocks, which keeps
+     * e^-0.820885 = 0.440042 of it: red is 0.4 * 0.440042 + 0.8 * 0.559958 = 0.623983. Bedrock counts
+     * the air by view depth, so a ray 500 blocks long to a wall 400 deep takes the same.
      */
     @Test
     void theAirEndsAtTheLastDepthSliceOfBedrocksVolume() throws IOException {
         Volumetric.Volume air = read(AIR).volumetric().volume("air");
         Vector3f straight = air.shade(new Vector3f(0.4f), 190, 0, 400, 400, 0, new Vector3f(), new Vector3f(1));
-        assertEquals(0.623941f, straight.x, TOLERANCE);
+        assertEquals(0.623983f, straight.x, TOLERANCE);
         Vector3f slanted = air.shade(new Vector3f(0.4f), 190, 0, 500, 400, 0, new Vector3f(), new Vector3f(1));
-        assertEquals(0.656597f, slanted.x, TOLERANCE);
+        assertEquals(0.623983f, slanted.x, TOLERANCE);
     }
 
     private FogDefinition read(String json) throws IOException {
