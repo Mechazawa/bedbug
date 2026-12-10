@@ -234,7 +234,12 @@ void main() {
 
     float renderStart = far - clamp(far / 10.0, 4.0, 64.0);
     float renderFog = linearFog(max(length(player.xz), abs(player.y)), renderStart, far);
-    float fog = cameraWater && underwater ? renderFog : max(linearFog(distance, fogStart, fogEnd), renderFog);
+    // Java's environmental fog at its defaults, 0 to 1024 blocks, is what a biome no pack fogs gets.
+    // Bedrock fogs such a biome from 0.92 of the render distance (Mojang's default_fog_setting), which
+    // the render fog covers. Left in, it adds a hundredth of the fog colour every ten blocks, which the
+    // exposure lifts into a haze over every dark place.
+    float environmentalFog = fogStart <= 0.0 && fogEnd >= 1024.0 ? 0.0 : linearFog(distance, fogStart, fogEnd);
+    float fog = cameraWater && underwater ? renderFog : max(environmentalFog, renderFog);
     if (depth < 1.0) colour.rgb = mix(colour.rgb, fogColor, fog);
 
     vec4 density = airDensity();
