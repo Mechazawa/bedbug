@@ -6,7 +6,8 @@ package at.ioexception.mcaddon.bedrock.grading;
  * Bedrock builds a histogram of the frame's log2 luminance (`BuildHistogram`), averages the bins
  * between two quantiles of its weight (`CalculateAverage`), moves the last frame's average toward
  * that in log2 at a rate per second, and exposes the frame by the middle grey over the average,
- * clamped, times the compensation (`ColorPostProcess`), before it tone maps. `exposure.glsl` and
+ * clamped, times the compensation (`ColorPostProcess`), before it tone maps. A pixel counts in the
+ * histogram less the further it lies from the middle of the frame. `exposure.glsl` and
  * `colour_grade.glsl` are the same arithmetic on the frame.
  *
  * Java's frame is light already in range. It is taken as what `generic` shows of a scene exposed at
@@ -47,11 +48,18 @@ public final class AutoExposure {
         return colour[0] * LUMA[0] + colour[1] * LUMA[1] + colour[2] * LUMA[2];
     }
 
-    /** The average of a frame of these scene luminances, each weighing the same. */
-    public static float average(float[] luminances) {
+    /**
+     * The average of a frame of these scene luminances, `across` of them a row, each weighing what
+     * {@link EngineValues#HISTOGRAM_CENTRE_WEIGHT} gives the middle of its cell.
+     */
+    public static float average(float[] luminances, int across) {
+        int down = luminances.length / across;
         float[] counts = new float[BINS];
-        for (float luminance : luminances) {
-            counts[bin(luminance)] += 1;
+        for (int index = 0; index < luminances.length; index++) {
+            float x = (index % across + 0.5f) / across - 0.5f;
+            float y = (index / across + 0.5f) / down - 0.5f;
+            counts[bin(luminances[index])] += (float) Math.floor(256
+                * Math.exp(-EngineValues.HISTOGRAM_CENTRE_WEIGHT * (x * x + y * y))) / 256;
         }
         float total = 0;
         for (int bin = 1; bin < BINS; bin++) {

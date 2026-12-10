@@ -25,14 +25,14 @@ import java.nio.ByteBuffer;
  * before its sun, moon and stars, while {@link SkyScattering} paints the sky and no shader pack draws
  * it.
  *
- * One triangle covers the screen and `sky_scattering.glsl` works each pixel's direction out of the
+ * One triangle covers the screen and `sky_pass.glsl` works each pixel's direction out of the
  * frame's projection and view rotation. It is laid over Java's disc at the share of the sky the
  * scattering paints, so the rain and a biome no collection paints bring Java's own sky back.
  */
 public final class SkyPass {
     private static final String LABEL = "mcaddon sky scattering";
 
-    /** Two matrices and ten rows of four, in the std140 layout `sky_scattering.glsl` declares. */
+    /** Two matrices and ten rows of four, in the std140 layout `sky_pass.glsl` declares. */
     private static final int BYTES = 2 * 16 * Float.BYTES + 10 * 4 * Float.BYTES;
 
     private static ScreenPipeline pipeline;

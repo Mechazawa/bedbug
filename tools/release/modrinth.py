@@ -13,6 +13,7 @@ from pathlib import Path
 API = "https://api.modrinth.com"
 SLUG = "bedbug"
 FABRIC_API = "P7dR8mSH"
+IRIS = "YL57xq9U"
 USER_AGENT = "Mechazawa/bedbug release"
 JAR_PATH = re.compile(r"versions/([^/]+)/build/libs/[^/]+\.jar$")
 
@@ -114,7 +115,10 @@ def main():
             "name": number,
             "version_number": number,
             "changelog": changelog,
-            "dependencies": [{"project_id": FABRIC_API, "dependency_type": "required"}],
+            "dependencies": [
+                {"project_id": FABRIC_API, "dependency_type": "required"},
+                {"project_id": IRIS, "dependency_type": "optional"},
+            ],
             "game_versions": [minecraft],
             "version_type": release_type(args.version),
             "loaders": ["fabric"],

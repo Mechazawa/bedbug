@@ -139,16 +139,19 @@ class ColourGradeTest {
     /**
      * At the exposure of a daylight frame `generic` gives Java's pixel back, and the other operators
      * map the scene light it stands for: `reinhard` per channel, so the darker channels of a bright
-     * pixel come up, and `hable` against the white point of `f_stop` 19.
+     * pixel come up, and `hable` against the white point of `f_stop` 19. A tone mapped frame leaves
+     * with the plain 2.2 power Bedrock's post chain hands the screen, so Java's sRGB pixel 0.2 comes back
+     * at 0.21243.
      */
     @Test
     void aNamedToneMapperMapsTheExposedSceneLight() {
-        assertArrayEquals(new float[] {0.2f, 0.5f, 0.9f}, mapped("generic").uniforms().grade(0.2f, 0.5f, 0.9f,
+        assertArrayEquals(new float[] {0.21243f, 0.49623f, 0.89706f},
+            mapped("generic").uniforms().grade(0.2f, 0.5f, 0.9f,
             AutoExposure.MAX_AVERAGE, AutoExposure.MAX_AVERAGE), TOLERANCE);
-        assertArrayEquals(new float[] {0.45251f, 0.78332f, 0.92302f},
+        assertArrayEquals(new float[] {0.45009f, 0.77818f, 0.92067f},
             mapped("reinhard").uniforms().grade(0.2f, 0.5f, 0.9f, AutoExposure.MAX_AVERAGE,
                 AutoExposure.MAX_AVERAGE), TOLERANCE);
-        assertArrayEquals(new float[] {0.20229f, 0.46971f, 0.20229f}, mapped("hable").uniforms().grade(0.2f, 0.5f, 0.2f,
+        assertArrayEquals(new float[] {0.21452f, 0.46676f, 0.21452f}, mapped("hable").uniforms().grade(0.2f, 0.5f, 0.2f,
             AutoExposure.MAX_AVERAGE, AutoExposure.MAX_AVERAGE), TOLERANCE);
         assertEquals(-1f, grade().uniforms().value(GradeUniforms.TONE_MAPPER, 0));
     }
@@ -156,14 +159,14 @@ class ColourGradeTest {
     /** A frame whose average is an eighth of the top clamp is exposed three stops up. */
     @Test
     void aDarkerFrameIsExposedUp() {
-        assertArrayEquals(new float[] {0.49048f, 0.73087f, 0.98652f},
+        assertArrayEquals(new float[] {0.48695f, 0.72522f, 0.98607f},
             mapped("generic").uniforms().grade(0.2f, 0.5f, 0.9f, AutoExposure.MAX_AVERAGE / 8,
                 AutoExposure.MAX_AVERAGE / 8), TOLERANCE);
     }
 
     /**
      * A pixel whose scene light is the frame's average comes out as `generic` shows the middle grey,
-     * 0.116355, which is sRGB 0.375522.
+     * 0.116355, which the plain 2.2 power hands on as 0.376146.
      */
     /**
      * A dark pixel in surroundings as dark as itself, in a frame whose average is bright, keeps a
@@ -181,13 +184,14 @@ class ColourGradeTest {
         float alone = generic.grade(shown, shown, shown, AutoExposure.MAX_AVERAGE, own)[0];
 
         double lift = Math.pow(2, 0.25 * Math.log(AutoExposure.MAX_AVERAGE / own) / Math.log(2));
-        assertEquals(lift, Srgb.decode(alone) / Srgb.decode(apart), lift * 0.03);
+        assertEquals(lift, Math.pow(alone, 2.2) / Math.pow(apart, 2.2), lift * 0.03);
     }
 
     /**
      * Java's noon sky, sRGB (121, 166, 255), is brighter and more saturated than anything `generic`
      * shows, since near its top the curve runs every channel toward the brightest. A tone mapped grade
-     * that changes nothing else leaves it as Java drew it.
+     * that changes nothing else leaves its linear light as Java drew it, handed on with the plain 2.2
+     * power.
      */
     @Test
     void aGradeChangingNothingLeavesJavasNoonSkyAlone() {
@@ -195,7 +199,11 @@ class ColourGradeTest {
         float own = AutoExposure.luminance(AutoExposure.scene(new float[] {Srgb.decode(sky[0]), Srgb.decode(sky[1]),
             Srgb.decode(sky[2])}));
 
-        assertArrayEquals(sky, mapped("generic").uniforms().grade(sky[0], sky[1], sky[2], own, own), 0.5f / 255);
+        float[] handedOn = new float[3];
+        for (int channel = 0; channel < 3; channel++) {
+            handedOn[channel] = (float) Math.pow(Srgb.decode(sky[channel]), 1 / 2.2);
+        }
+        assertArrayEquals(handedOn, mapped("generic").uniforms().grade(sky[0], sky[1], sky[2], own, own), 0.5f / 255);
     }
 
 
@@ -206,7 +214,7 @@ class ColourGradeTest {
             new float[] {average * AutoExposure.REFERENCE, average * AutoExposure.REFERENCE,
                 average * AutoExposure.REFERENCE}, 1)[0]);
 
-        assertArrayEquals(new float[] {0.375522f, 0.375522f, 0.375522f},
+        assertArrayEquals(new float[] {0.376146f, 0.376146f, 0.376146f},
             mapped("generic").uniforms().grade(shown, shown, shown, average, average), TOLERANCE);
     }
 

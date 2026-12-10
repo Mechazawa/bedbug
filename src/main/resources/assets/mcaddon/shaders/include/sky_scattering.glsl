@@ -1,62 +1,57 @@
-// Bedrock's deferred shading sky term in the direction of each pixel: AtmosphereDefinition.Sky.scatter
-// and AtmosphereDefinition.displayed are the same arithmetic and document it. The shader including
-// this declares texCoord and fragColor and includes transfer.glsl, view_ray.glsl and post_chain.glsl
-// first.
+// Bedrock's deferred shading sky term in one direction, exposed and shown through `generic`:
+// AtmosphereDefinition.Sky.scatter and AtmosphereDefinition.displayed are the same arithmetic and
+// document it. The rows are the ones AtmosphereDefinition.Sky.write lays out. Needs transfer.glsl and
+// post_chain.glsl. The Bedbug Vibrant shader pack carries a copy of this file.
 
-layout(std140) uniform SkyScattering {
-    mat4 InverseProjection;
-    mat4 InverseViewRotation;
+struct Atmosphere {
     // rgb: the zenith colour in linear light, w: what the light is exposed by
-    vec4 Zenith;
+    vec4 zenith;
     // rgb: the horizon colour in linear light, w: the share of Java's sky this sky is drawn over
-    vec4 Horizon;
+    vec4 horizon;
     // min, start, mie_start, max
-    vec4 Stops;
+    vec4 stops;
     // rayleigh, sun mie, moon mie, glare shape
-    vec4 Terms;
+    vec4 terms;
     // xyz: the way to the light, w: its illuminance
-    vec4 SunDirection;
-    vec4 SunColour;
-    vec4 MoonDirection;
-    vec4 MoonColour;
-    vec4 Curve;
+    vec4 sunDirection;
+    vec4 sunColour;
+    vec4 moonDirection;
+    vec4 moonColour;
+    vec4 curve;
     // x: the curve's cross saturation
-    vec4 CurveSaturation;
+    vec4 curveSaturation;
 };
 
-const float INVERSE_FOUR_PI = 0.0795774715;
-
 // GLSL's smoothstep, written out because edges given the wrong way round are undefined in GLSL.
-float blend(float from, float to, float value) {
+float skyBlend(float from, float to, float value) {
     if (from == to) return value < from ? 0.0 : 1.0;
     float place = clamp((value - from) / (to - from), 0.0, 1.0);
     return place * place * (3.0 - 2.0 * place);
 }
 
-float lobe(float cosine) {
+float skyLobe(float cosine, float shape) {
     float base = max(cosine, 0.0);
-    float glare = clamp(base == 0.0 && Terms.w == 0.0 ? 1.0 : pow(base, Terms.w), 0.0, 1.0);
+    float glare = clamp(base == 0.0 && shape == 0.0 ? 1.0 : pow(base, shape), 0.0, 1.0);
     float spread = 1.81 - glare * 1.8;
     return glare * 0.0361 / (spread * sqrt(spread));
 }
 
-void main() {
-    vec4 view = viewAt(InverseProjection, true, texCoord, 0.5);
-    vec3 direction = normalize((InverseViewRotation * vec4(view.xyz / view.w, 0.0)).xyz);
-
-    float rayleighHeight = 1.0 - blend(Stops.x - Stops.w, Stops.y, direction.y);
-    float mieHeight = 1.0 - blend(Stops.x - Stops.w, Stops.z - Stops.w, direction.y);
+// The sky seen in a direction of length one, as sRGB, its alpha the share drawn.
+vec4 skyShown(vec3 direction, Atmosphere sky) {
+    const float INVERSE_FOUR_PI = 0.0795774715;
+    float rayleighHeight = 1.0 - skyBlend(sky.stops.x - sky.stops.w, sky.stops.y, direction.y);
+    float mieHeight = 1.0 - skyBlend(sky.stops.x - sky.stops.w, sky.stops.z - sky.stops.w, direction.y);
     rayleighHeight *= rayleighHeight * rayleighHeight;
     mieHeight *= mieHeight * mieHeight;
-    float sunCosine = dot(direction, SunDirection.xyz);
-    float moonCosine = dot(direction, MoonDirection.xyz);
-    float phase = SunDirection.w * 0.75 * (1.0 + sunCosine * sunCosine)
-        + MoonDirection.w * 0.75 * (1.0 + moonCosine * moonCosine);
-    vec3 rayleigh = mix(Zenith.rgb, Horizon.rgb, rayleighHeight) * Terms.x * INVERSE_FOUR_PI * phase;
-    vec3 mie = Horizon.rgb * mieHeight * INVERSE_FOUR_PI
-        * (SunColour.rgb * lobe(sunCosine) * SunDirection.w * Terms.y
-        + MoonColour.rgb * lobe(moonCosine) * MoonDirection.w * Terms.z);
+    float sunCosine = dot(direction, sky.sunDirection.xyz);
+    float moonCosine = dot(direction, sky.moonDirection.xyz);
+    float phase = sky.sunDirection.w * 0.75 * (1.0 + sunCosine * sunCosine)
+        + sky.moonDirection.w * 0.75 * (1.0 + moonCosine * moonCosine);
+    vec3 rayleigh = mix(sky.zenith.rgb, sky.horizon.rgb, rayleighHeight) * sky.terms.x * INVERSE_FOUR_PI * phase;
+    vec3 mie = sky.horizon.rgb * mieHeight * INVERSE_FOUR_PI
+        * (sky.sunColour.rgb * skyLobe(sunCosine, sky.terms.w) * sky.sunDirection.w * sky.terms.y
+        + sky.moonColour.rgb * skyLobe(moonCosine, sky.terms.w) * sky.moonDirection.w * sky.terms.z);
 
-    vec3 light = max(rayleigh + mie, vec3(0.0)) * Zenith.w;
-    fragColor = vec4(encodeSrgb(genericCurve(light, Curve, CurveSaturation.x)), Horizon.w);
+    vec3 light = max(rayleigh + mie, vec3(0.0)) * sky.zenith.w;
+    return vec4(encodeSrgb(genericCurve(light, sky.curve, sky.curveSaturation.x)), sky.horizon.w);
 }

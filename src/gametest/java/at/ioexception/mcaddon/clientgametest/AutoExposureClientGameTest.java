@@ -105,7 +105,8 @@ public final class AutoExposureClientGameTest implements FabricClientGameTest {
 
     /**
      * The average `exposure.glsl` takes of a frame: 64 by 36 samples at the middles of as many cells,
-     * each filtered between its four nearest pixels as the eight bit frame stores them.
+     * each filtered between its four nearest pixels as the eight bit frame stores them and weighed by
+     * its distance from the middle.
      */
     static float average(NativeImage image) {
         int across = 64;
@@ -122,7 +123,7 @@ public final class AutoExposureClientGameTest implements FabricClientGameTest {
                 luminances[row * across + column] = AutoExposure.luminance(AutoExposure.scene(shown));
             }
         }
-        return AutoExposure.average(luminances);
+        return AutoExposure.average(luminances, across);
     }
 
     private static float filtered(NativeImage image, float x, float y, int shift) {

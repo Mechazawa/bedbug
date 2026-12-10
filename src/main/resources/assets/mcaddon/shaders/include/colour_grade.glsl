@@ -2,11 +2,13 @@
 // GradeUniforms.grade, AutoExposure and ToneMapper are the same arithmetic and document the block, and
 // local_exposure.glsl lays Bedrock's local exposure over the scene light first. The shader including
 // this declares texCoord and fragColor and includes post_chain.glsl, local_exposure.glsl,
-// grade_block.glsl and local_exposure_apply.glsl first.
+// grade_block.glsl, local_exposure_apply.glsl and bloom.glsl first.
 
 uniform sampler2D InSampler;
 // The adapted average exposure.glsl wrote, encoded as post_chain.glsl says.
 uniform sampler2D AverageSampler;
+// The blurred scene light bloom_blur.glsl wrote, packed as bloom.glsl says.
+uniform sampler2D BloomSampler;
 
 vec3 band(vec4 shadows, vec4 midtones, vec4 highlights, float luminance, float average) {
     float shadowsEdge = average * Misc.z;
@@ -54,7 +56,8 @@ void main() {
     float average = Misc.w;
     if (mapper >= 0) {
         float adapted = decodeAverage(texelFetch(AverageSampler, ivec2(0), 0));
-        linear = locallyExposed(sceneLight(frame.rgb), texCoord, adapted);
+        vec3 bloomed = sceneLight(frame.rgb) + BLOOM_INTENSITY * unpackBloom(texture(BloomSampler, texCoord));
+        linear = locallyExposed(bloomed, texCoord, adapted);
         average = clamp(adapted, Exposure.z, Exposure.w);
     }
     float luminance = dot(linear, LUMA);
@@ -78,5 +81,8 @@ void main() {
     }
 
     vec3 gamma = band(Gamma[0], Gamma[1], Gamma[2], dot(colour, LUMA), 0.18);
-    fragColor = vec4(clamp(pow(encodeSrgb(colour), 2.2 / gamma), 0.0, 1.0), frame.a);
+    // A tone mapped frame leaves as Bedrock's post chain hands it to the screen, with the plain power of
+    // the gamma (ColorGrading_Misc2.x set), which lifts the darkest pixels over the sRGB curve.
+    vec3 encoded = mapper >= 0 ? pow(max(colour, 0.0), 1.0 / gamma) : pow(encodeSrgb(colour), 2.2 / gamma);
+    fragColor = vec4(clamp(encoded, 0.0, 1.0), frame.a);
 }

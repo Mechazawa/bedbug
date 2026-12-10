@@ -118,15 +118,20 @@ class LightingDefinitionTest {
         assertEquals(List.of(0.8f), flat.at(17000));
     }
 
-    /** Between two stops a curve is straight, and the last stop runs into the first across midnight. */
+    /**
+     * Between two stops a curve is straight, and the last stop runs into the first across midnight. It
+     * is read at the sun's turn since noon, the clock's fraction eased by a third toward a cosine: at
+     * tick 12000 the sun has turned 0.21548 of the way round, at 0 it has turned 0.78452 and at 21000
+     * 0.64711.
+     */
     @Test
-    void aCurveIsStraightBetweenItsStopsAndLoops() {
-        // Stops at ticks 6000 and 18000.
+    void aCurveIsStraightBetweenItsStopsReadAtTheSunsTurn() {
         Keyframes curve = Keyframes.tryFrom(Json.parse("{\"0.0\": 0.0, \"0.5\": 12.0}"));
 
-        assertEquals(6f, curve.at(12000).getFirst(), 1e-4);
-        assertEquals(6f, curve.at(0).getFirst(), 1e-4);
-        assertEquals(9f, curve.at(21000).getFirst(), 1e-4);
+        assertEquals(12f, curve.at(18000).getFirst(), 1e-4);
+        assertEquals(5.17157f, curve.at(12000).getFirst(), 1e-3);
+        assertEquals(5.17157f, curve.at(0).getFirst(), 1e-3);
+        assertEquals(8.46927f, curve.at(21000).getFirst(), 1e-3);
     }
 
     /** A pack that puts the sun and moon straight under `directional_lights` is read the same. */
@@ -177,33 +182,72 @@ class LightingDefinitionTest {
         LightingDefinition swept = lighting(LIGHTING.replace("\"illuminance\": 0.03",
             "\"illuminance\": {\"0.0\": 0.01, \"0.5\": 0.05}"));
         assertEquals(0.01f, swept.ambient(6000).illuminance(), 1e-6f);
-        assertEquals(0.03f, swept.ambient(12000).illuminance(), 1e-6f);
+        assertEquals(0.02724f, swept.ambient(12000).illuminance(), 1e-5f);
         assertEquals(0.05f, swept.ambient(18000).illuminance(), 1e-6f);
     }
 
     /**
-     * Once the sun is below the horizon Java's sky light stands for the moon, at its own luminance in
-     * the moon's hue, the file's bytes over 255 or Mojang's #a3b6ff where it states none. While the sun
-     * is up the light is Java's.
+     * The directional light takes the hue of the light: the sun's colour while the sun is up, the
+     * moon's once it is below the horizon, each the file's bytes over 255, and Mojang's #a3b6ff for a
+     * moon the file states no colour for; a file stating no sun colour keeps Java's day light's hue. Its
+     * luminance is the light's lux over 100, Java's whole noon light standing for Bedrock's 100 lux sun:
+     * the sun's 60 by day, the moon's 0.35 at night (Mojang's 0.4 for a file stating none), and
+     * halfway between the two halfway into the tenth below the horizon. A file stating no sun
+     * illuminance keeps Java's luminance by day.
      */
     @Test
-    void javasNightSkyLightTakesTheMoonsHue() {
+    void theDirectionalLightTakesTheHueAndTheLuxOfTheSunOrTheMoon() {
         Vector3f violet = new Vector3f(0.478f, 0.478f, 1).mul(0.24f);
         LightingDefinition stated = lighting(FLAT_LIGHTING);
-        assertEquals(violet, stated.directional(new Vector3f(violet), 6000, 0));
-        assertMoonlit(violet, 176 / 150f, 255 / 150f, stated.directional(new Vector3f(violet), 18000, (float) Math.PI));
+        assertHued(0.6f, 238 / 255f, 196 / 255f, stated.directional(new Vector3f(violet), 6000, 0, 0));
+        assertHued(0.0035f, 176 / 150f, 255 / 150f,
+            stated.directional(new Vector3f(violet), 18000, (float) Math.PI, 0));
+        float dusk = (float) Math.acos(-0.05);
+        assertHued((0.6f + 0.0035f) / 2, 176 / 150f, 255 / 150f,
+            stated.directional(new Vector3f(violet), 12900, dusk, 0));
 
-        LightingDefinition moonless = lighting(FLAT_LIGHTING.replace(
-            ",\n      \"moon\": {\"illuminance\": 0.35, \"color\": [150, 176, 255]}", ""));
-        assertMoonlit(violet, 182 / 163f, 255 / 163f,
-            moonless.directional(new Vector3f(violet), 18000, (float) Math.PI));
+        LightingDefinition plain = lighting(FLAT_LIGHTING
+            .replace("\"illuminance\": 60.0, \"color\": [255, 238, 196]", "\"illuminance\": 60.0")
+            .replace(",\n      \"moon\": {\"illuminance\": 0.35, \"color\": [150, 176, 255]}", ""));
+        assertHued(0.6f, 1, 1 / 0.478f, plain.directional(new Vector3f(violet), 6000, 0, 0));
+        assertHued(0.004f, 182 / 163f, 255 / 163f, plain.directional(new Vector3f(violet), 18000, (float) Math.PI, 0));
+
+        LightingDefinition unlit = lighting(FLAT_LIGHTING.replace("\"illuminance\": 60.0, ", ""));
+        assertHued(luminance(violet), 238 / 255f, 196 / 255f, unlit.directional(new Vector3f(violet), 6000, 0, 0));
     }
 
-    private static void assertMoonlit(Vector3f java, float green, float blue, Vector3f moonlit) {
-        assertEquals(0.2126f * java.x + 0.7152f * java.y + 0.0722f * java.z,
-            0.2126f * moonlit.x + 0.7152f * moonlit.y + 0.0722f * moonlit.z, 1e-6f);
-        assertEquals(green, moonlit.y / moonlit.x, 1e-5f);
-        assertEquals(blue, moonlit.z / moonlit.x, 1e-5f);
+    /** Rain takes the stated sun to nothing by its level: at half rain the noon sun gives half its 60 lux. */
+    @Test
+    void rainTakesTheDirectionalLightToNothing() {
+        LightingDefinition stated = lighting(FLAT_LIGHTING);
+        Vector3f violet = new Vector3f(0.478f, 0.478f, 1).mul(0.24f);
+        assertEquals(0.3f, stated.brightness(violet, 6000, 0, 0.5f), 1e-6f);
+        assertEquals(0, stated.brightness(violet, 6000, 0, 1), 1e-6f);
+    }
+
+    /**
+     * The sky ambient's strength takes the sun's and the moon's lux as the file states them, whichever
+     * the directional light is: with the moon the light, as at 13000 in Bedrock, a sun stated at 9.262
+     * and a moon at 0.4 with Mojang's 0.02 ambient give 0.25 x (9.262 + 0.4 + 0.02) = 2.4205 lux, and rain
+     * leaves it alone.
+     */
+    @Test
+    void theSkyAmbientsStrengthTakesTheSunAndTheMoonAsStated() {
+        LightingDefinition stated = lighting(FLAT_LIGHTING.replace("\"illuminance\": 60.0", "\"illuminance\": 9.262")
+            .replace("\"illuminance\": 0.35", "\"illuminance\": 0.4"));
+        Vector3f violet = new Vector3f(0.478f, 0.478f, 1).mul(0.24f);
+        assertEquals(2.4205f, stated.skyStrength(violet, 13000, (float) Math.PI), 1e-5f);
+        assertEquals(0.004f, stated.brightness(violet, 13000, (float) Math.PI, 0), 1e-6f);
+    }
+
+    private static float luminance(Vector3f colour) {
+        return 0.2126f * colour.x + 0.7152f * colour.y + 0.0722f * colour.z;
+    }
+
+    private static void assertHued(float luminance, float green, float blue, Vector3f hued) {
+        assertEquals(luminance, luminance(hued), 1e-6f);
+        assertEquals(green, hued.y / hued.x, 1e-5f);
+        assertEquals(blue, hued.z / hued.x, 1e-5f);
     }
 
     /** A biome's own collection keeps no ambient or sky block of its own, so the pack is told. */

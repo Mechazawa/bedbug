@@ -14,7 +14,7 @@ layout(std140) uniform AutoExposure {
     vec4 Frame;
     // x: the least log2 luminance, y: the span of log2 luminance, z and w: the quantiles averaged
     vec4 Histogram;
-    // x: the light adaptation, y: the dark adaptation
+    // x: the light adaptation, y: the dark adaptation, z: the centre weight
     vec4 Adaptation;
 };
 
@@ -35,7 +35,8 @@ void main() {
             if (luminance >= DARKEST) {
                 bin = int(clamp((log2(luminance) - Histogram.x) / Histogram.y, 0.0, 1.0) * 254.0 + 1.0);
             }
-            counts[bin] += 1.0;
+            vec2 fromMiddle = (vec2(x, y) + 0.5) / vec2(ACROSS, DOWN) - 0.5;
+            counts[bin] += floor(256.0 * exp(-Adaptation.z * dot(fromMiddle, fromMiddle))) / 256.0;
         }
     }
 

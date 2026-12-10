@@ -1,8 +1,11 @@
 package at.ioexception.mcaddon.client.render;
 
 import at.ioexception.mcaddon.McAddon;
+import at.ioexception.mcaddon.bedrock.LightingDefinition;
 import at.ioexception.mcaddon.bedrock.ShadowStyle;
 import at.ioexception.mcaddon.bedrock.fog.Volumetric;
+import at.ioexception.mcaddon.bedrock.grading.AutoExposure;
+import at.ioexception.mcaddon.bedrock.grading.EngineValues;
 import at.ioexception.mcaddon.bedrock.pbr.SurfaceLight;
 import at.ioexception.mcaddon.bedrock.water.WaterFrame;
 import at.ioexception.mcaddon.bedrock.water.WaterSettings;
@@ -20,6 +23,8 @@ import org.joml.Vector3f;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
+import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
 import java.nio.FloatBuffer;
 import java.nio.file.Files;
 import java.nio.file.Path;
@@ -43,11 +48,16 @@ public final class VibrantPack {
     /** The caustics texture the active water names, a vertical strip of square frames. */
     public static final Identifier CAUSTICS = McAddon.id("dynamic/vibrant_caustics");
     /** The texels of {@link #STATE}; `state.glsl` names each one. */
-    public static final int SLOTS = 64;
+    public static final int SLOTS = 114;
+
+    /** Where the sky's rows start, and how many floats they take. */
+    private static final int SKY_SLOT = 64;
+    private static final int SKY_ROWS = 40;
 
     private static final boolean IRIS = FabricLoader.getInstance().isModLoaded("iris");
     private static final List<String> SHARED = List.of("transfer.glsl", "volume.glsl", "view_ray.glsl",
-        "surface.glsl", "sky_reflection.glsl", "water_biomes.glsl", "water_light.glsl");
+        "surface.glsl", "sky_reflection.glsl", "water_biomes.glsl", "water_light.glsl", "post_chain.glsl",
+        "sky_scattering.glsl");
 
     /** Slot 46 of the state the pack draws with now. */
     private static boolean framesEncoded;
@@ -145,10 +155,13 @@ public final class VibrantPack {
      * water around the camera as `WaterPass` draws it, with its waves, the caustics, the water's asymmetry
      * and the width of `WaterBiomes`' map, by which the pack takes the water of the place a surface lies,
      * the active packs' shadow style, whether the frame goes to the colour grade encoded, and Bedrock's
-     * ambient terms: the whole-world lighting's sky intensity, the camera's eased sky light and the
-     * ambient floor's colour and lux, the moon's hue while the moon is the directional light, and the
+     * ambient terms: the sky ambient's strength, the camera's eased sky light and the
+     * ambient floor's colour and lux, the directional light's hue and its luminance, the
      * numbers of the quality settings: the shadow filter's taps across, the air's depth slices, the
-     * block light quality, and the reflections' march steps, halvings and sky probe samples.
+     * block light quality, and the reflections' march steps, halvings and sky probe samples, the
+     * sky {@link SkyScattering} paints, as the rows of `sky_scattering.glsl`'s `Atmosphere`, and
+     * whether the colour grade reads the frame as a scene, with the `generic` curve and the reference
+     * exposure it reads it through, and the sky ambient's colour.
      * `WaterLight` holds the light the water is lit by.
      */
     private static FloatBuffer state(Minecraft client) {
@@ -171,7 +184,7 @@ public final class VibrantPack {
         slots.put(46, VibrantVisuals.COLOUR_GRADING.on() || drawsBedrockLight() ? 1 : 0);
         //?}
         SurfaceLight.Ambient ambient = CameraSkyLight.ambient();
-        slots.put(47, new float[] {ambient.skyIntensity(), ambient.cameraSky(), ambient.floorColour().x,
+        slots.put(47, new float[] {ambient.skyStrength(), ambient.cameraSky(), ambient.floorColour().x,
             ambient.floorColour().y, ambient.floorColour().z, ambient.floorLux()});
         if (client.level == null) return slots;
 
@@ -191,12 +204,27 @@ public final class VibrantPack {
         if (client.level.dimensionType().hasSkyLight()) {
             Vector3f directional = CameraSkyLight.directional(camera, 1);
             slots.put(10, new float[] {directional.x, directional.y, directional.z});
-            slots.put(53, settings.sky().wholeWorld().moonHue((int) Math.floorMod(Platform.dayTime(client.level),
-                24000L), (float) Math.toRadians(camera.attributeProbe().getValue(EnvironmentAttributes.SUN_ANGLE, 1))));
+            int tick = (int) Math.floorMod(Platform.dayTime(client.level), 24000L);
+            float sunAngle = (float) Math.toRadians(
+                camera.attributeProbe().getValue(EnvironmentAttributes.SUN_ANGLE, 1));
+            LightingDefinition lighting = settings.sky().wholeWorld();
+            slots.put(53, lighting.hue(tick, sunAngle));
+            slots.put(62, lighting.brightness(Platform.skyLight(camera, 1), tick, sunAngle,
+                client.level.getRainLevel(1)));
+        }
+        SkyScattering.Around sky = SkyScattering.around(client.level, camera, 1);
+        if (sky != null) {
+            ByteBuffer rows = ByteBuffer.allocate(SKY_ROWS * Float.BYTES).order(ByteOrder.nativeOrder());
+            sky.sky().write(rows, sky.exposure(), sky.painted() * (1 - client.level.getRainLevel(1))).flip();
+            for (int index = 0; index < SKY_ROWS; index++) slots.put(SKY_SLOT + index, rows.getFloat());
         }
         Vector3f airAmbient = VolumetricFogPass.ambient(client.level, camera, 1);
         slots.put(38, new float[] {airAmbient.x, airAmbient.y, airAmbient.z});
         slots.put(43, settings.sky().wholeWorld().emissiveDesaturation());
+        slots.put(104, new float[] {ColourGrading.current().toneMaps() ? 1 : 0, EngineValues.GENERIC_CONTRAST,
+            EngineValues.GENERIC_SCALE, EngineValues.GENERIC_OFFSET, EngineValues.GENERIC_CROSSTALK,
+            EngineValues.GENERIC_CROSS_SATURATION, AutoExposure.REFERENCE});
+        slots.put(111, new float[] {ambient.skyColour().x, ambient.skyColour().y, ambient.skyColour().z});
 
         float reach = PlayerFog.renderDistanceBlocks();
         WaterMedia.Seen water = WaterMedia.around(client.level, camera, 1, reach);

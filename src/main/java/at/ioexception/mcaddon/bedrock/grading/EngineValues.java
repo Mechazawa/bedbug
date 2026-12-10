@@ -33,6 +33,13 @@ public final class EngineValues {
     /** The histogram's 256 bins span log2 luminance from this across {@link #HISTOGRAM_RANGE}. */
     public static final float HISTOGRAM_MIN_LOG = -3f;
     public static final float HISTOGRAM_RANGE = 20f;
+    /**
+     * How fast a pixel's weight in the histogram falls away from the middle of the frame: it counts
+     * `floor(256 exp(-25 d^2)) / 256`, `d` its distance from the middle with each axis running 0 to 1,
+     * so a pixel over 0.471 from the middle counts nothing (`CenterWeight`, read from the Bedrock
+     * client 1.26.65.1).
+     */
+    public static final float HISTOGRAM_CENTRE_WEIGHT = 25f;
     /** The share of the histogram's weight below the part averaged, and below its top. */
     public static final float QUANTILE_LOW = 0.8f;
     public static final float QUANTILE_HIGH = 1f;
@@ -95,6 +102,13 @@ public final class EngineValues {
     public static final int LOCAL_EXPOSURE_CELL = 4 * 32;
     /** How many times smaller than the frame the blurred log luminance is: the blur pyramid's fourth level. */
     public static final int LOCAL_EXPOSURE_BLUR_SCALE = 16;
+    /**
+     * Bedrock's bloom on PC: the share of the blurred scene light added back (`BloomParams.x`), with a
+     * threshold of nothing, and how many times smaller than the frame its pyramid's last level is. Read
+     * from the Bedrock client 1.26.65.1. `bloom.glsl` holds the same share.
+     */
+    public static final float BLOOM_INTENSITY = 0.02f;
+    public static final int BLOOM_SCALE = 4;
 
     private EngineValues() {
     }

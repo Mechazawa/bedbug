@@ -121,8 +121,7 @@ public final class VolumetricFogPass {
     /** The light the air takes from all around ({@link SurfaceLight.Ambient#scattered}), linear. */
     public static Vector3f ambient(ClientLevel level, Camera camera, float partialTicks) {
         if (!level.dimensionType().hasSkyLight()) return new Vector3f();
-        return CameraSkyLight.ambient().scattered(Platform.skyLight(camera, partialTicks),
-            level.getBrightness(LightLayer.SKY, camera.blockPosition()) / 16f);
+        return CameraSkyLight.ambient().scattered(level.getBrightness(LightLayer.SKY, camera.blockPosition()) / 16f);
     }
 
     /** The way to a body of the sky at this angle, in degrees, as `SkyRenderer` turns it into place. */

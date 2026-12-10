@@ -47,6 +47,7 @@ uniform sampler2D waterLight;
 
 #include "/lib/state.glsl"
 #include "/lib/transfer.glsl"
+#include "/lib/post_chain.glsl"
 #include "/lib/volume.glsl"
 #include "/lib/view_ray.glsl"
 #include "/lib/screen.glsl"
@@ -117,13 +118,13 @@ vec3 indirectSpecular(vec3 view, vec3 normal, vec3 reflectance, float roughness,
     vec3 block, float metalness) {
     vec3 toEye = -normalize(view);
     vec3 reflected = mat3(gbufferModelViewInverse) * reflect(-toEye, normal);
-    SurfaceAmbient ambient = SurfaceAmbient(skyIntensity(), ambientFloor(), cameraSky());
+    SurfaceAmbient ambient = SurfaceAmbient(skyAmbient(), ambientFloor(), cameraSky());
     vec3 environment = surface_environment(storedSky(colortex7, reflected, roughness, skyColor, fogColor, far)
         * skyReflectionWeight(skyLevel), ambient, block, metalness);
     if (reflections() == REFLECTIONS_SCREEN_SPACE) {
         vec3 hit = screenSpaceReflection(depthtex1, colortex2, view, normal, roughness,
             vec2(viewWidth, viewHeight));
-        if (hit.z > 0.0) environment = mix(environment, decodeGamma(texture(colortex0, hit.xy).rgb), hit.z);
+        if (hit.z > 0.0) environment = mix(environment, decodeSrgb(texture(colortex0, hit.xy).rgb), hit.z);
     }
 #ifdef IRIS_FEATURE_CUSTOM_IMAGES
     if (reflections() == REFLECTIONS_RAY_TRACED && roughness <= SSR_ROUGHNESS_CUTOFF) {
@@ -136,14 +137,15 @@ vec3 indirectSpecular(vec3 view, vec3 normal, vec3 reflectance, float roughness,
         if (block.a > 0.25) {
             const float NO_LIGHT = 0.5 / 16.0;
             float skyLevel = (block.a - 0.5) * 2.0;
+            vec3 javaSky = decodeGamma(lightmapAt(javaLightmap, vec2(NO_LIGHT, 15.5 / 16.0)));
             vec3 sky = directionalHue(decodeGamma(lightmapAt(javaLightmap, vec2(NO_LIGHT,
-                (skyLevel * 15.0 + 0.5) / 16.0))));
-            vec3 fullSky = directionalHue(decodeGamma(lightmapAt(javaLightmap, vec2(NO_LIGHT, 15.5 / 16.0))));
+                (skyLevel * 15.0 + 0.5) / 16.0))), javaSky);
+            vec3 fullSky = directionalHue(javaSky, javaSky);
             vec3 point = start + reflected * travelled + entered * 0.05;
             vec3 light = normalize(mat3(gbufferModelViewInverse) * shadowLightPosition);
             float lit = max(dot(entered, light), 0.0) * airVisibility(point);
             vec3 radiance = decodeGamma(block.rgb)
-                * (sky * SURFACE_DIRECT * lit + surface_ambient(ambient, fullSky, skyLevel, vec3(0.0)));
+                * (sky * SURFACE_DIRECT * lit + surface_ambient(ambient, skyLevel, vec3(0.0)));
             float fade = 1.0 - (max(roughness, SSR_ROUGHNESS_FADE_START) - SSR_ROUGHNESS_FADE_START)
                 / (SSR_ROUGHNESS_CUTOFF - SSR_ROUGHNESS_FADE_START);
             environment = mix(environment, radiance, fade);
@@ -154,7 +156,10 @@ vec3 indirectSpecular(vec3 view, vec3 normal, vec3 reflectance, float roughness,
     return environment * (reflectance * scale.x + scale.y);
 }
 
-void main() {
+// The share of Java's fog the pixel took, which shade() sets.
+float fogShare = 0.0;
+
+void shade() {
     colour = texture(colortex0, texcoord);
     float depth = texture(depthtex0, texcoord).r;
     float behindDepth = texture(depthtex1, texcoord).r;
@@ -176,13 +181,11 @@ void main() {
         vec4 surface = texture(colortex2, texcoord);
         vec4 material = partOn(PART_PBR) ? texture(colortex3, texcoord) : vec4(surface.xy, 0.0, 1.0);
         vec3 linearAlbedo = decodeGamma(surfaceAlbedo.rgb);
-        // The block light alone: Java's light map is not black where neither light reaches.
-        vec3 block = max(decodeGamma(lightmapAt(javaLightmap, vec2(surface.z, NO_LIGHT)))
-            - decodeGamma(lightmapAt(javaLightmap, vec2(NO_LIGHT))), 0.0);
+        vec3 block = surface_block_light(clamp((surface.z * 16.0 - 0.5) / 15.0, 0.0, 1.0));
         float skyLevel = clamp((surface.w * 16.0 - 0.5) / 15.0, 0.0, 1.0);
         vec3 specular = indirectSpecular(viewPositionAt(texcoord, behindDepth), fromOctahedral(material.xy),
             mix(vec3(0.04), linearAlbedo, material.z), material.w, skyLevel, block, material.z);
-        colour.rgb = encodeGamma(decodeGamma(colour.rgb) + specular);
+        colour.rgb = encodeSrgb(clamp(decodeSrgb(colour.rgb) + specular, 0.0, 1.0));
     }
 
     if (cameraWater || surface) {
@@ -195,7 +198,7 @@ void main() {
             vec3 normal = fromOctahedral(texture(colortex2, texcoord).xy);
             float multiplier = causticsMultiplier(cameraPosition + behindPlayer,
                 mat3(gbufferModelViewInverse) * normal, frameTimeCounter, caustics());
-            colour.rgb = encodeGamma(decodeGamma(colour.rgb) + direct * (multiplier - 1.0));
+            colour.rgb = encodeSrgb(clamp(decodeSrgb(colour.rgb) + direct * (multiplier - 1.0), 0.0, 1.0));
         }
 
         vec3 seen = decodeSrgb(colour.rgb);
@@ -234,7 +237,13 @@ void main() {
 
     float renderStart = far - clamp(far / 10.0, 4.0, 64.0);
     float renderFog = linearFog(max(length(player.xz), abs(player.y)), renderStart, far);
-    float fog = cameraWater && underwater ? renderFog : max(linearFog(distance, fogStart, fogEnd), renderFog);
+    // Java's environmental fog at its defaults, 0 to 1024 blocks, is what a biome no pack fogs gets.
+    // Bedrock fogs such a biome from 0.92 of the render distance (Mojang's default_fog_setting), which
+    // the render fog covers. Left in, it adds a hundredth of the fog colour every ten blocks, which the
+    // exposure lifts into a haze over every dark place.
+    float environmentalFog = fogStart <= 0.0 && fogEnd >= 1024.0 ? 0.0 : linearFog(distance, fogStart, fogEnd);
+    float fog = cameraWater && underwater ? renderFog : max(environmentalFog, renderFog);
+    fogShare = depth < 1.0 ? fog : 0.0;
     if (depth < 1.0) colour.rgb = mix(colour.rgb, fogColor, fog);
 
     vec4 density = airDensity();
@@ -278,5 +287,21 @@ void main() {
         transmittance *= stepTransmittance;
         from = to;
     }
-    colour.rgb = encodeGamma(decodeGamma(colour.rgb) * transmittance + scattered);
+    colour.rgb = encodeSrgb(clamp(decodeSrgb(colour.rgb) * transmittance + scattered, 0.0, 1.0));
+}
+
+// The lit scene in Bedrock's lux, as the frame the colour grade reads: GradePass takes a pixel as the
+// scene light `generic` shows at the reference exposure (AutoExposure.REFERENCE), so the pack hands it
+// on that way, a lux being SURFACE_PER_LUX of its linear light. The sky is Java's colour and stays so,
+// and a pixel the fog took is laid over it by the same share, so the fog meets the sky as it did.
+vec3 sceneShown(vec3 shown) {
+    vec3 lux = decodeSrgb(shown) / SURFACE_PER_LUX;
+    return encodeSrgb(genericCurve(lux * referenceExposure(), genericCurveNumbers(), genericCrossSaturation()));
+}
+
+void main() {
+    shade();
+    if (gradeReadsScene() && texture(depthtex0, texcoord).r < 1.0) {
+        colour.rgb = mix(sceneShown(colour.rgb), colour.rgb, fogShare);
+    }
 }

@@ -44,24 +44,34 @@ public final class CameraSkyLight {
 
     /**
      * The sun's or the moon's radiance at the camera, π times Java's sky light colour and factor, in the
-     * moon's hue while the moon is the light ({@link LightingDefinition#directional}).
+     * hue of the sun or the moon ({@link LightingDefinition#directional}).
      */
     public static Vector3f directional(Camera camera, float partialTicks) {
         Level level = Minecraft.getInstance().level;
         int tick = level == null ? 0 : (int) Math.floorMod(Platform.dayTime(level), 24000L);
         float sunAngle = (float) Math.toRadians(camera.attributeProbe().getValue(EnvironmentAttributes.SUN_ANGLE,
             partialTicks));
+        float rain = level == null ? 0 : level.getRainLevel(partialTicks);
         return VibrantSettings.active().sky().wholeWorld()
-            .directional(Platform.skyLight(camera, partialTicks), tick, sunAngle).mul((float) Math.PI);
+            .directional(Platform.skyLight(camera, partialTicks), tick, sunAngle, rain).mul((float) Math.PI);
     }
 
-    /** Bedrock's ambient terms now: the whole-world lighting's at this time of day and the eased sky light. */
+    /**
+     * Bedrock's ambient terms now: the sky colour of the camera biome's own temperature (whether Bedrock
+     * lowers it with height or blends it across biomes is not known), the whole-world lighting's sky
+     * strength and floor at this time of day, and the eased sky light.
+     */
     public static SurfaceLight.Ambient ambient() {
         Minecraft client = Minecraft.getInstance();
         LightingDefinition lighting = VibrantSettings.active().sky().wholeWorld();
-        int tick = client.level == null ? 0 : (int) Math.floorMod(Platform.dayTime(client.level), 24000L);
+        if (client.level == null) return SurfaceLight.Ambient.VANILLA;
+        Camera camera = Platform.mainCamera(client);
+        int tick = (int) Math.floorMod(Platform.dayTime(client.level), 24000L);
+        float sunAngle = (float) Math.toRadians(camera.attributeProbe().getValue(EnvironmentAttributes.SUN_ANGLE, 1));
+        float temperature = client.level.getBiome(camera.blockPosition()).value().getBaseTemperature();
         LightingDefinition.Ambient floor = lighting.ambient(tick);
-        return new SurfaceLight.Ambient(lighting.skyIntensity(),
+        return new SurfaceLight.Ambient(SurfaceLight.Ambient.skyColour(temperature),
+            lighting.skyStrength(Platform.skyLight(camera, 1), tick, sunAngle),
             new Vector3f(floor.red(), floor.green(), floor.blue()), floor.illuminance(), eased);
     }
 }
