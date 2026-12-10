@@ -38,12 +38,15 @@ import java.nio.ByteOrder;
  * Such a grade also draws what Bedrock's local exposure reads, which the grade lays over the scene
  * light before anything else: `local_grid.glsl` and `local_filter.glsl` build and filter the bilateral
  * grid of the log luminance, and `local_blur.glsl` blurs the log luminance at a sixteenth of the frame.
+ * Beside those, Bedrock's bloom: `bloom_down.glsl` takes the scene light to a quarter of the frame and
+ * `bloom_blur.glsl` blurs it, and the grade adds a share of it to the scene light.
  * Before 26 nothing is drawn.
  */
 public final class GradePass {
     private static final String LABEL = "mcaddon colour grade";
     private static final String EXPOSURE_LABEL = "mcaddon auto exposure";
     private static final String LOCAL_LABEL = "mcaddon local exposure";
+    private static final String BLOOM_LABEL = "mcaddon bloom";
 
     /** Four rows of four, in the std140 layout `exposure.glsl` declares. */
     private static final int EXPOSURE_BYTES = 4 * 4 * Float.BYTES;
@@ -67,6 +70,8 @@ public final class GradePass {
     private static ScreenPipeline gridPipeline;
     private static ScreenPipeline filterPipeline;
     private static ScreenPipeline blurPipeline;
+    private static ScreenPipeline bloomDownPipeline;
+    private static ScreenPipeline bloomBlurPipeline;
 
     private static GpuBuffer uniforms;
     private static GpuBuffer exposureUniforms;
@@ -82,6 +87,9 @@ public final class GradePass {
     private static Target rawGrid;
     private static Target grid;
     private static Target blur;
+    /** The scene light at a quarter of the frame, and the same blurred: Bedrock's bloom. */
+    private static Target bloomDown;
+    private static Target bloom;
 
     /** A texture a pass draws into and a later one reads. */
     private record Target(GpuTexture texture, GpuTextureView view) {
@@ -116,12 +124,16 @@ public final class GradePass {
     public static void register() {
         decodePipeline = ScreenPipeline.registerSixteenBits(LABEL, "frame_decode", "FrameDecode", "InSampler");
         pipeline = ScreenPipeline.register(LABEL, "colour_grade", false, "ColourGrade", "InSampler",
-            "AverageSampler", "GridSampler", "BlurSampler");
+            "AverageSampler", "GridSampler", "BlurSampler", "BloomSampler");
         exposurePipeline = ScreenPipeline.register(EXPOSURE_LABEL, "exposure", false, "AutoExposure", "InSampler",
             "LastSampler");
         gridPipeline = ScreenPipeline.register(LOCAL_LABEL, "local_grid", false, "LocalExposure", "InSampler");
         filterPipeline = ScreenPipeline.register(LOCAL_LABEL, "local_filter", false, "LocalExposure", "InSampler");
         blurPipeline = ScreenPipeline.register(LOCAL_LABEL, "local_blur", false, "LocalExposure", "InSampler");
+        bloomDownPipeline = ScreenPipeline.registerSixteenBits(BLOOM_LABEL, "bloom_down", "LocalExposure",
+            "InSampler");
+        bloomBlurPipeline = ScreenPipeline.registerSixteenBits(BLOOM_LABEL, "bloom_blur", "LocalExposure",
+            "InSampler");
     }
 
     public static void draw(RenderTarget target, GradeUniforms grade) {
@@ -168,6 +180,16 @@ public final class GradePass {
             if (blur != null) blur.close();
             blur = Target.of(LOCAL_LABEL, blurAcross, blurDown, false);
         }
+        int bloomAcross = Math.max(1, width / EngineValues.BLOOM_SCALE);
+        int bloomTall = Math.max(1, height / EngineValues.BLOOM_SCALE);
+        if (bloom == null || !bloom.fits(bloomAcross, bloomTall)) {
+            if (bloom != null) {
+                bloomDown.close();
+                bloom.close();
+            }
+            bloomDown = Target.of(BLOOM_LABEL, bloomAcross, bloomTall, true);
+            bloom = Target.of(BLOOM_LABEL, bloomAcross, bloomTall, true);
+        }
 
         CommandEncoder encoder = device.createCommandEncoder();
         try (MemoryStack stack = MemoryStack.stackPush()) {
@@ -185,12 +207,17 @@ public final class GradePass {
         if (grade.toneMaps()) {
             expose(encoder, copied);
             exposeLocally(encoder, copied, cellsAcross, cellsDown, blurAcross, blurDown);
+            bloomDownPipeline.draw(encoder, bloomDown.view(), localUniforms,
+                new ScreenPipeline.Bound("InSampler", copied, FilterMode.LINEAR));
+            bloomBlurPipeline.draw(encoder, bloom.view(), localUniforms,
+                new ScreenPipeline.Bound("InSampler", bloomDown.view(), FilterMode.NEAREST));
         }
         pipeline.draw(encoder, target.getColorTextureView(), uniforms,
             new ScreenPipeline.Bound("InSampler", copied, FilterMode.NEAREST),
             new ScreenPipeline.Bound("AverageSampler", AVERAGES[latest].view(), FilterMode.NEAREST),
             new ScreenPipeline.Bound("GridSampler", grid.view(), FilterMode.NEAREST),
-            new ScreenPipeline.Bound("BlurSampler", blur.view(), FilterMode.LINEAR));
+            new ScreenPipeline.Bound("BlurSampler", blur.view(), FilterMode.LINEAR),
+            new ScreenPipeline.Bound("BloomSampler", bloom.view(), FilterMode.LINEAR));
     }
 
     /** Draws this frame's adapted average from the copy of the frame and the last average. */

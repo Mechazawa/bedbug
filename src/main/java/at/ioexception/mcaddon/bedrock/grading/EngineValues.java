@@ -102,6 +102,13 @@ public final class EngineValues {
     public static final int LOCAL_EXPOSURE_CELL = 4 * 32;
     /** How many times smaller than the frame the blurred log luminance is: the blur pyramid's fourth level. */
     public static final int LOCAL_EXPOSURE_BLUR_SCALE = 16;
+    /**
+     * Bedrock's bloom on PC: the share of the blurred scene light added back (`BloomParams.x`), with a
+     * threshold of nothing, and how many times smaller than the frame its pyramid's last level is. Read
+     * from the Bedrock client 1.26.65.1. `bloom.glsl` holds the same share.
+     */
+    public static final float BLOOM_INTENSITY = 0.02f;
+    public static final int BLOOM_SCALE = 4;
 
     private EngineValues() {
     }

@@ -2,11 +2,13 @@
 // GradeUniforms.grade, AutoExposure and ToneMapper are the same arithmetic and document the block, and
 // local_exposure.glsl lays Bedrock's local exposure over the scene light first. The shader including
 // this declares texCoord and fragColor and includes post_chain.glsl, local_exposure.glsl,
-// grade_block.glsl and local_exposure_apply.glsl first.
+// grade_block.glsl, local_exposure_apply.glsl and bloom.glsl first.
 
 uniform sampler2D InSampler;
 // The adapted average exposure.glsl wrote, encoded as post_chain.glsl says.
 uniform sampler2D AverageSampler;
+// The blurred scene light bloom_blur.glsl wrote, packed as bloom.glsl says.
+uniform sampler2D BloomSampler;
 
 vec3 band(vec4 shadows, vec4 midtones, vec4 highlights, float luminance, float average) {
     float shadowsEdge = average * Misc.z;
@@ -54,7 +56,8 @@ void main() {
     float average = Misc.w;
     if (mapper >= 0) {
         float adapted = decodeAverage(texelFetch(AverageSampler, ivec2(0), 0));
-        linear = locallyExposed(sceneLight(frame.rgb), texCoord, adapted);
+        vec3 bloomed = sceneLight(frame.rgb) + BLOOM_INTENSITY * unpackBloom(texture(BloomSampler, texCoord));
+        linear = locallyExposed(bloomed, texCoord, adapted);
         average = clamp(adapted, Exposure.z, Exposure.w);
     }
     float luminance = dot(linear, LUMA);

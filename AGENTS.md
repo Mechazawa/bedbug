@@ -2647,6 +2647,15 @@ Bedrock pairs show it: the closed stone room's darkest pixels stand at 9 where t
 With no tone mapper the shader skips the exposure too, and
 so does `GradePass`: such a grade is applied to Java's linear light about the fixed 0.18, as before.
 
+**A tone mapped grade blooms the scene light first**, as Bedrock's `BloomBlend` does before its colour
+post processing: `bloom_down.glsl` takes the scene light to a quarter of the frame, `bloom_blur.glsl`
+blurs it, and the grade adds `EngineValues.BLOOM_INTENSITY` of it, 0.02, before the local exposure.
+Read from the Bedrock client 1.26.65.1: that share, a threshold of nothing (every pixel feeds it), and
+a pyramid of a half and a quarter of the frame. Decided here, since the blur's own width is not
+published: a Gaussian of sigma 6 quarter texels, 24 pixels. The blur is kept as `x / (1 + x)` in
+sixteen bits a channel. At 2 % it lends a bright patch's colour to its surroundings and moves the
+Bedrock pairs' scenes by a unit or less.
+
 Every number the engine sets and no pack states is in `bedrock.grading.EngineValues`, the one place
 to change them, read off the 1.26.65.1 client by static analysis (`scratchpad/bedrock-re/FINDINGS-RE.md`
 of the main checkout: the render settings constructor and the functions filling the post chain's
@@ -3913,7 +3922,7 @@ does with `emissive_brightness_multiplier` at the 1 that `deferred_renderer.json
 | Reflections (`Reflections`) | Off, Low, Medium, High, Ultra, Ray Traced | Low the probe alone; Medium to Ultra the screen space march at 300/15, 400/20, 800/40 steps and halvings; probe samples 16, 32, 64, 64 (slots 37, 59 to 61) | `reflection_configuration.pc.*.json`; Ray Traced is Bedbug's own, with Ultra's numbers; `ssr_scale` left out |
 | Advanced (`VibrantPart`, `ShadowTexels`) | Colour Grading, Sky Scattering, Water, PBR Shading (on by default); Shadow Texels per Block, Override Add-on Shadow Texel Size | what Bedrock always draws in the mode, each one Bedbug lets a player turn off | Bedbug's own |
 
-Left out, as Bedbug cannot honour them: Cloud range (Bedbug draws no clouds of its own), Bloom intensity (no bloom pass), Upscaling mode and Resolution (no upscaler), and Display brightness, Framerate Limit and Render Distance, which Java's own options cover.
+Left out, as Bedbug cannot honour them: Cloud range (Bedbug draws no clouds of its own), Bloom intensity (the bloom pass is Bedrock's at its PC strength of 1), Upscaling mode and Resolution (no upscaler), and Display brightness, Framerate Limit and Render Distance, which Java's own options cover.
 
 **Greyed out where it shows nothing.** `PackNeed.VIBRANT_PACK` marks what only the Bedbug Vibrant shader pack draws (Shadow Quality, Block Light Quality, Reflections and the two shadow texel options). While Iris draws with another pack or none, its button is inactive on every Java options screen (`OptionButtonMixin`, at the return of `OptionInstance.createButton`) and on Sodium's page (an enabled provider depending on `ConfigState.UPDATE_ON_REBUILD`, which Sodium asks again each time its screen opens), and its tooltip starts with what is missing: Iris, or choosing Bedbug Vibrant. Volumetric Fog Quality works without the pack and stays enabled. Without Iris, Graphics Mode's tooltip says what works without it.
 

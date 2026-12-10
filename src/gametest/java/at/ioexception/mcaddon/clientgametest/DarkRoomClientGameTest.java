@@ -12,8 +12,12 @@ import net.minecraft.world.phys.Vec3;
  *
  * The player stands in a closed room of stone at noon with Sun Shadows and PBR on. Only the ambient
  * floor of 0.02 lux lights it, and the frame's exposure lifts it from the histogram's floor, as
- * Bedrock's does. Bedrock 1.26.65.1 shows the floor of such a room at about 28 in each channel; the
- * floor here shows between {@link #LEAST} and {@link #MOST} of that in linear light. The pack once
+ * Bedrock's does. Bedrock 1.26.65.1 shows the floor of such a room at about 28 in each channel under
+ * Mojang's own colour grading, and so does Bedbug in the same room of the Bedrock pairs. Here no grade
+ * is drawn, only the exposure and `generic`, which shows the room's floor brighter, about 42, so the
+ * floor here shows within a stop and a half of Bedrock's in linear light, between {@link #LEAST} and
+ * {@link #MOST} of it. The exposure climbs toward a dark frame a stop a second, so the floor is read
+ * once it has climbed, which a read within a few seconds misses by half. The pack once
  * handed its lit frame on with a 2.2 power that the exposure read as sRGB, which raised a pixel this
  * dark twelvefold before the exposure, and the floor showed at 47; and once handed on its linear light
  * as it stood, which the grade read as 0.4 of Bedrock's lux, and the floor showed at 7.
@@ -26,11 +30,12 @@ import net.minecraft.world.phys.Vec3;
 public final class DarkRoomClientGameTest implements FabricClientGameTest {
     /** Bedrock's frame leaves with the plain 2.2 power, as a tone mapped frame here does. */
     private static final double BEDROCK_FLOOR = Math.pow(28 / 255.0, 2.2);
-    private static final float LEAST = 0.33f;
-    private static final float MOST = 2f;
+    private static final float LEAST = 0.35f;
+    private static final float MOST = 2.83f;
     /** Two steps of an eight bit channel, for rounding and the texture's own grain. */
     private static final int CHANNEL_TOLERANCE = 2;
     private static final double FARTHER = 1.3;
+    private static final int EXPOSURE_TICKS = 240;
 
     @Override
     public void runTest(ClientGameTestContext context) {
@@ -51,6 +56,10 @@ public final class DarkRoomClientGameTest implements FabricClientGameTest {
                 VibrantParts.set(VibrantVisuals.SUN_SHADOWS, true);
                 VibrantParts.set(VibrantVisuals.PBR, true);
             });
+            // Bedrock's exposure climbs a stop a second toward a dark frame, and this frame sits seven stops
+            // under the top clamp, so the reads wait until it has climbed all the way.
+            Stage.lookAt(context, new Vec3(0.5, floor + 1, 2.5));
+            context.waitTicks(EXPOSURE_TICKS);
 
             int near = shaders.pixelAt(new Vec3(0.5, floor + 1, 2.5));
             int far = shaders.pixelAt(new Vec3(0.5, floor + 1, -3.5));
