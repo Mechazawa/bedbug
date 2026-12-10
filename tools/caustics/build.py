@@ -41,18 +41,22 @@ TOP = 0.7
 
 def waves(seed: int) -> list[tuple[int, int, float, int, float]]:
     """Each wave as (kx, ky, amplitude, turns over the loop, phase): whole numbers of periods across
-    the tile so it tiles, and whole turns over the frames so it loops. Four to eight crests across a
-    tile, two blocks of the floor at Bedrock's default scale, which lays cells of about half a block as
-    Bedrock's pictures show."""
+    the tile so it tiles, and whole turns over the frames so it loops. Their headings are spread
+    evenly round the half circle, so no direction runs in streaks, and four to eight crests cross a
+    tile, two blocks of the floor at Bedrock's default scale, which lays cells of about half a block,
+    as Bedrock's pictures of scene 06n show."""
     random = np.random.default_rng(seed)
-    chosen = []
-    while len(chosen) < 12:
-        kx, ky = (int(value) for value in random.integers(-8, 9, size=2))
-        length = math.hypot(kx, ky)
-        if not 4 <= length <= 8 or (kx, ky) in [(c[0], c[1]) for c in chosen]:
-            continue
+    chosen: list[tuple[int, int, float, int, float]] = []
+    count = 16
+    for index in range(count):
+        heading = math.pi * (index + random.uniform(0.2, 0.8)) / count
+        for _ in range(100):
+            length = random.uniform(4, 8)
+            kx, ky = round(length * math.cos(heading)), round(length * math.sin(heading))
+            if (kx, ky) not in [(c[0], c[1]) for c in chosen] and (-kx, -ky) not in [(c[0], c[1]) for c in chosen]:
+                break
         turns = int(random.choice([-2, -1, 1, 2]))
-        chosen.append((kx, ky, 1 / length ** 1.6, turns, float(random.uniform(0, 2 * math.pi))))
+        chosen.append((kx, ky, 1 / math.hypot(kx, ky) ** 1.6, turns, float(random.uniform(0, 2 * math.pi))))
     return chosen
 
 

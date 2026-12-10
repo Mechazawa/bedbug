@@ -6831,9 +6831,9 @@ water (`waterAt`, through `WaterBiomes`'s map and table, the pack's custom textu
   branching lines over dim gaps. The counts are blurred a little and mapped through a curve that
   saturates, fitted to the spread of Bedrock's own texture (read from the 1.26.23.1 renderer's
   `caustics.png`, FINDINGS-RE section 19.4: mean 0.0706, median 0.031, 8.8 % of texels over 0.2,
-  2.4 % over 0.4); the script prints the spread it reached (mean 0.0706, median 0.031, 9.7 % and
-  1.7 %). Four to eight wave crests cross a tile, which lays cells of about half a block, as in
-  Bedrock's pictures.
+  2.4 % over 0.4); the script prints the spread it reached. Sixteen waves with headings spread
+  evenly round the half circle, so no direction runs in streaks, put four to eight crests across a
+  tile, which lays cells of about half a block, as in Bedrock's picture of scene 06n.
   Decided from those pictures: a strip is read at the texel a point lies in (`texelFetch`), so at
   Bedrock's scale of 0.5 a 32 texel frame lays 16 texels a block and the lines step across the floor
   a texel at a time, as Bedrock's do. Mojang publishes nothing on the sampler. A point of the floor
