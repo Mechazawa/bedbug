@@ -4,6 +4,7 @@ import org.joml.Vector3f;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
+import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
  * The light a texel reflects, against numbers worked out by hand.
@@ -32,6 +33,13 @@ class SurfaceLightTest {
     void litEdgeOnASurfaceTakesOnlyTheAmbientLight() {
         assertColour(0.1487317f, 0.2061017f, 0.3142221f,
             SurfaceLight.shade(new Vector3f(0.5f), OUT, OUT, new Vector3f(1, 0, 0), 0, 0, 1, OPEN, 0));
+    }
+
+    /** Seen from behind, the ambient specular reads the split sum at a facing of nought, a number. */
+    @Test
+    void seenFromBehindASurfaceStillTakesItsLight() {
+        Vector3f lit = SurfaceLight.shade(new Vector3f(0.5f), OUT, new Vector3f(0.6f, 0, -0.8f), OUT, 0, 0, 1, OPEN, 0);
+        assertTrue(lit.isFinite() && lit.x > 0, () -> "seen from behind the surface is lit " + lit);
     }
 
     /** A glowing texel adds its whole albedo times the emissive channel. */

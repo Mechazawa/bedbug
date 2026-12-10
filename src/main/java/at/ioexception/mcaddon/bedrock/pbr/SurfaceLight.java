@@ -219,9 +219,8 @@ public final class SurfaceLight {
             float facingLight = Math.clamp(light.z, 0, 1);
             float viewHalf = Math.clamp(view.dot(halfway), 0, 1);
             if (facingLight <= 0) continue;
-            float shadowing = facingView / (facingView * (1 - k) + k + EPSILON)
-                * facingLight / (facingLight * (1 - k) + k + EPSILON);
-            float visible = shadowing * viewHalf / (Math.clamp(halfway.z, 0, 1) * facingView);
+            float visible = facingLight / (facingLight * (1 - k) + k + EPSILON) * viewHalf
+                / (Math.clamp(halfway.z, 0, 1) * (facingView * (1 - k) + k + EPSILON));
             float fresnel = (float) Math.pow(1 - viewHalf, 5);
             scale += (1 - fresnel) * visible;
             bias += fresnel * visible;

@@ -108,7 +108,7 @@ public final class WaterSurfacePass {
         float skyLevel = client.level.getBrightness(LightLayer.SKY, block) / 15f;
         Vector3f toward = SurfaceLight.lightDirection(SurfaceShading.sunAngle());
         // Bedrock's sun reaches no surface whose sky light is nothing; the camera's stands for it here.
-        Vector3f sun = skyLevel > 0 ? Platform.skyLight(view, partialTicks).mul((float) Math.PI) : new Vector3f();
+        Vector3f sun = skyLevel > 0 ? CameraSkyLight.directional(view, partialTicks) : new Vector3f();
         Vector3f sky = Platform.skyColour(view, partialTicks);
 
         if (uniforms == null) {

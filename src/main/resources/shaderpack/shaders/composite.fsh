@@ -133,8 +133,9 @@ vec3 indirectSpecular(vec3 view, vec3 normal, vec3 reflectance, float roughness,
         if (block.a > 0.25) {
             const float NO_LIGHT = 0.5 / 16.0;
             float skyLevel = (block.a - 0.5) * 2.0;
-            vec3 sky = decodeGamma(lightmapAt(javaLightmap, vec2(NO_LIGHT, (skyLevel * 15.0 + 0.5) / 16.0)));
-            vec3 fullSky = decodeGamma(lightmapAt(javaLightmap, vec2(NO_LIGHT, 15.5 / 16.0)));
+            vec3 sky = directionalHue(decodeGamma(lightmapAt(javaLightmap, vec2(NO_LIGHT,
+                (skyLevel * 15.0 + 0.5) / 16.0))));
+            vec3 fullSky = directionalHue(decodeGamma(lightmapAt(javaLightmap, vec2(NO_LIGHT, 15.5 / 16.0))));
             vec3 point = start + reflected * travelled + entered * 0.05;
             vec3 light = normalize(mat3(gbufferModelViewInverse) * shadowLightPosition);
             float lit = max(dot(entered, light), 0.0) * airVisibility(point);

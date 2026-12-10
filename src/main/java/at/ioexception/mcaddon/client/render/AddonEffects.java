@@ -79,10 +79,11 @@ public final class AddonEffects {
         String locator, List<MolangExpression> preEffectScript, boolean bound) {
         if (particleId == null || entity.level() == null) return AddonEmitters.NOTHING;
 
-        Vec3 at = anchor(entity, animator, models, locator);
+        Vec3 at = anchor(entity, animator, models, locator).position();
         if (AddonParticles.definitionOf(particleId) != null) {
+            AddonEmitters.Anchor left = AddonEmitters.Anchor.at(at);
             return AddonEmitters.start(particleId, bound ? entity : null,
-                bound ? () -> anchor(entity, animator, models, locator) : () -> at,
+                bound ? () -> anchor(entity, animator, models, locator) : () -> left,
                 animator.environment()::query, preEffectScript);
         }
 
@@ -109,18 +110,19 @@ public final class AddonEffects {
      * then through the space the renderer draws the model in, which turns it with the body and
      * scales it with the entity, so the point lands where the drawn model shows it.
      */
-    private static Vec3 anchor(Entity entity, EntityAnimator animator, AddonModels models, String locator) {
+    private static AddonEmitters.Anchor anchor(Entity entity, EntityAnimator animator, AddonModels models,
+        String locator) {
         Vec3 feet = entity.position();
         List<AddonModels.Pass> passes = locator == null ? List.of() : models.resolve(animator);
         Vector3f placed = passes.isEmpty() ? null
             : BedrockModelRenderer.locatorOf(passes.get(0).geometry(), animator, locator);
-        if (placed == null) return feet;
+        if (placed == null) return AddonEmitters.Anchor.at(feet);
 
         PoseStack modelSpace = new PoseStack();
         AddonEntityRenderer.applyModelSpace(modelSpace,
             entity instanceof LivingEntity living ? living.yBodyRot : entity.getYRot(),
             entity instanceof AddonEntity addon ? AddonEntityRenderer.drawnScale(addon, animator) : animator.scale());
         Vector3f moved = modelSpace.last().pose().transformPosition(placed);
-        return feet.add(moved.x(), moved.y(), moved.z());
+        return new AddonEmitters.Anchor(feet, new Vec3(moved.x(), moved.y(), moved.z()), animator.posedAt() * 20f);
     }
 }

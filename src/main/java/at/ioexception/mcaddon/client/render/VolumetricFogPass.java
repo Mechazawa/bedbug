@@ -111,7 +111,7 @@ public final class VolumetricFogPass {
             toward = celestial(camera.attributeProbe().getValue(EnvironmentAttributes.MOON_ANGLE, partialTicks));
         }
         Vector3f directional = level.dimensionType().hasSkyLight()
-            ? Platform.skyLight(camera, partialTicks).mul((float) Math.PI) : new Vector3f();
+            ? CameraSkyLight.directional(camera, partialTicks) : new Vector3f();
         return new Frame(volume, (float) state.pos.y, toward, directional, ambient(level, camera, partialTicks));
     }
 

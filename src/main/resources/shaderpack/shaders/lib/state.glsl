@@ -144,3 +144,12 @@ float cameraSky() {
 vec4 ambientFloor() {
     return vec4(stateVec3(49), state(52));
 }
+
+// Java's sky light standing for Bedrock's directional light, as LightingDefinition.directional gives
+// it: as it is while the sun is up, and at its own luminance in the moon's hue once the moon is the light.
+vec3 directionalHue(vec3 light) {
+    const vec3 LUMA = vec3(0.2126, 0.7152, 0.0722);
+    vec3 hue = stateVec3(53);
+    float hueLuminance = dot(hue, LUMA);
+    return hueLuminance > 0.0 ? hue * (dot(light, LUMA) / hueLuminance) : light;
+}
