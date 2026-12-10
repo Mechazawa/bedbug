@@ -9,6 +9,7 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.fabricmc.fabric.api.client.gametest.v1.world.TestWorldSave;
 import net.fabricmc.fabric.impl.client.gametest.world.TestWorldSaveImpl;
+import net.minecraft.client.CloudStatus;
 import net.minecraft.client.Screenshot;
 import net.minecraft.client.gui.screens.worldselection.WorldCreationUiState;
 import net.minecraft.core.BlockPos;
@@ -320,6 +321,7 @@ public final class CaptureClientGameTest implements FabricClientGameTest {
         private boolean fabulous;
         private int render = 12;
         private int fov = 70;
+        private CloudStatus clouds = CloudStatus.OFF;
         private int settle = 100;
         private String weather = "clear";
 
@@ -355,6 +357,7 @@ public final class CaptureClientGameTest implements FabricClientGameTest {
                     case "fabulous" -> scene.fabulous = true;
                     case "render" -> scene.render = Integer.parseInt(rest);
                     case "fov" -> scene.fov = Integer.parseInt(rest);
+                    case "clouds" -> scene.clouds = CloudStatus.valueOf(rest.toUpperCase(Locale.ROOT));
                     case "settle" -> scene.settle = Integer.parseInt(rest);
                     case "weather" -> scene.weather = rest;
                     default -> throw new AssertionError("Unknown scene line: " + line);
@@ -392,6 +395,7 @@ public final class CaptureClientGameTest implements FabricClientGameTest {
         private void look(ClientGameTestContext context) {
             context.runOnClient(client -> {
                 client.options.fov().set(fov);
+                client.options.cloudStatus().set(clouds);
                 client.options.renderDistance().set(render);
                 client.options.simulationDistance().set(Math.min(render, 12));
                 // The server sends a player the chunks of the distance its client last told it.
