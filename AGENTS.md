@@ -6095,6 +6095,13 @@ Decided where Mojang publishes nothing:
   configuration (`WaterFrame.EXTINCTION_SHIFT`, `WATER_EXTINCTION_SHIFT` in `water_light.glsl`). The
   volume's albedo is `b / (a + b)` per channel, nothing where that sum is under 1.19e-7, and its one
   channel extinction is the Rec. 709 luminance of `a + b`.
+- **With the eye in water nothing is dimmed per channel.** Read from the Bedrock client 1.26.65.1
+  (FINDINGS-RE section 21.5): the WaterExtinction pass runs, but a floor's caustic lines keep their
+  red over the sand from near to fifteen blocks off, where `exp(-0.309 d)` would leave a hundredth of
+  it. So what is seen from within the water is dimmed by the volume's grey transmittance
+  (`waterTransmittedWithin`, `WaterFrame.seenFromWithin`) and takes its colour from the light the
+  volume scatters. Through a water surface from the air the per-channel extinction stays
+  (`waterTransmitted`, `WaterFrame.seenThroughSurface`).
 - **The water is lit where the light is** (`water_light.glsl`, `WaterFrame.Light`), as Bedrock's
   `PopulateVolume` lights each cell of its volume and `VolumeScattering` walks a ray through the
   cells (sections 2 and 4 of `engine-lighting/volumetrics/volumetrics.md` in `scratchpad/vv-research/`
@@ -6817,16 +6824,23 @@ water (`waterAt`, through `WaterBiomes`'s map and table, the pack's custom textu
   every unnamed biome takes, else of `minecraft:default_water` (`WaterMedia.Waters.caustics`). A pack's
   `texture` is a strip of square frames, `VibrantPack.CAUSTICS`, shown `frame_length` seconds each.
   With none, Bedrock draws a texture of its own, 64 looping frames of 32 by 32, which may not be
-  shipped here, so `ownCaustics` in `water.glsl` draws a stand-in matched to its spread (read from
-  the 1.26.23.1 renderer's `caustics.png`, FINDINGS-RE section 19.4: mean 0.0706, median 0.031, 8.8 %
-  of texels over 0.2, 2.4 % over 0.4, 99th percentile 0.522): lines along the true edges of five by
-  five drifting cells, `0.029 + 0.5 exp(-d / 0.022)` at a distance `d` from an edge in cells, which
-  gives a mean of 0.070, a median of 0.030, 8.9 % over 0.2 and 2.5 % over 0.4, going round once in 64
-  frames. A point of the floor under water is therefore mostly dimmed and lit up only where a line
-  crosses it. `VibrantWaterClientGameTest` reads the floor at 196 points a third of a block apart,
-  about one in seven of them on a line, on 26.2 and 26.3 alike. At 49 points 0.77 apart it met one or
-  two lines a run and sometimes none, which read as caustics missing on 26.3. It measures the dim floor
-  by the darkest tenth of the points, since one frame in a loaded run read a single point darker.
+  shipped here, so Bedbug draws one of its own in the same shape (`OWN_CAUSTICS`,
+  `textures/misc/caustics.png`), made by `tools/caustics/build.py` the physical way: a wave height
+  field that tiles a two block square and loops over the 64 frames bends sunlight coming straight
+  down, and the light is counted where each ray lands on a floor below it, which gathers it into
+  branching lines over dim gaps. The counts are blurred a little and mapped through a curve that
+  saturates, fitted to the spread of Bedrock's own texture (read from the 1.26.23.1 renderer's
+  `caustics.png`, FINDINGS-RE section 19.4: mean 0.0706, median 0.031, 8.8 % of texels over 0.2,
+  2.4 % over 0.4); the script prints the spread it reached (mean 0.0706, median 0.031, 9.7 % and
+  1.7 %). Four to eight wave crests cross a tile, which lays cells of about half a block, as in
+  Bedrock's pictures.
+  Decided from those pictures: a strip is read at the texel a point lies in (`texelFetch`), so at
+  Bedrock's scale of 0.5 a 32 texel frame lays 16 texels a block and the lines step across the floor
+  a texel at a time, as Bedrock's do. Mojang publishes nothing on the sampler. A point of the floor
+  under water is mostly dimmed and lit up only where a line crosses it. `VibrantWaterClientGameTest`
+  reads the floor at 196 points a third of a block apart on 26.2 and 26.3 alike. It measures the dim
+  floor by the darkest tenth of the points, since one frame in a loaded run read a single point
+  darker.
 
 **Reflections** (`client/render/Reflections`, slot 37) are Bedrock's indirect specular, read off
 `DeferredIndirectSpecular`, `ScreenSpaceReflections` and `SpecularConvolution`; Bedrock does draw

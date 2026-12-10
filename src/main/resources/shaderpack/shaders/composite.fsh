@@ -87,13 +87,16 @@ float stepOffset(vec2 pixel) {
 }
 
 // `water` from `offset` from the eye on, along the unit world `direction` for `distance` blocks, as the
-// water passes draw it: what lies beyond dimmed per channel and the light the water scatters on the
-// way. Linear light.
-vec3 throughWater(vec3 behind, vec3 offset, vec3 direction, float distance, WaterHere water) {
+// water passes draw it: what lies beyond dimmed and the light the water scatters on the way. Seen
+// through a surface it is dimmed per channel; seen from within the water, by the volume's grey
+// transmittance alone (waterTransmittedWithin). Linear light.
+vec3 throughWater(vec3 behind, vec3 offset, vec3 direction, float distance, WaterHere water, bool within) {
     float travelled = min(distance, waterReach());
     vec3 place = mod(cameraPosition, float(WATER_LIGHT_SIDE)) + offset;
     vec3 towardLight = normalize(mat3(gbufferModelViewInverse) * shadowLightPosition);
-    return behind * waterTransmitted(water.extinction, travelled) + waterInScatter(waterLight, place, offset,
+    vec3 dimmed = within ? waterTransmittedWithin(water.volumeExtinction, travelled)
+        : waterTransmitted(water.extinction, travelled);
+    return behind * dimmed + waterInScatter(waterLight, place, offset,
         direction, travelled, water.albedo, water.volumeExtinction, waterPhaseG(), towardLight,
         SURFACE_DIRECT * directionalLight(), waterJitter(gl_FragCoord.xy), waterAmbientStrength());
 }
@@ -208,7 +211,7 @@ void main() {
                 float behind = behindDepth < 1.0 ? length(behindPlayer) : reach;
                 WaterHere here;
                 waterAt(cameraPosition + player, here);
-                seen = throughWater(seen, player, direction, min(behind, reach) - min(distance, reach), here);
+                seen = throughWater(seen, player, direction, min(behind, reach) - min(distance, reach), here, false);
                 float sunlit = partOn(PART_SUN_SHADOWS) ? airVisibility(player) : 1.0;
                 float skyLight = clamp((water.z * 16.0 - 0.5) / 15.0, 0.0, 1.0);
                 vec3 ambient;
@@ -224,7 +227,7 @@ void main() {
         }
         if (underwater && cameraWater) {
             seen = throughWater(seen, vec3(0.0), direction, distance,
-                WaterHere(waterExtinction(), waterAlbedo(), waterVolumeExtinction()));
+                WaterHere(waterExtinction(), waterAlbedo(), waterVolumeExtinction()), true);
         }
         colour.rgb = encodeSrgb(clamp(seen, 0.0, 1.0));
     }

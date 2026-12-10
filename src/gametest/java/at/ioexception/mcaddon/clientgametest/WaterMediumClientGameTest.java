@@ -195,7 +195,7 @@ public final class WaterMediumClientGameTest implements FabricClientGameTest {
             Vec3 look = client.player.getLookAngle();
             return frame.light().source(new float[] {(float) look.x, (float) look.y, (float) look.z}, 1);
         });
-        float[] seen = frame.seen(new float[] {(colour >> 16 & 0xFF) / 255f, (colour >> 8 & 0xFF) / 255f,
+        float[] seen = frame.seenFromWithin(new float[] {(colour >> 16 & 0xFF) / 255f, (colour >> 8 & 0xFF) / 255f,
             (colour & 0xFF) / 255f}, distance, source);
         return Math.round(seen[0] * 255) << 16 | Math.round(seen[1] * 255) << 8 | Math.round(seen[2] * 255);
     }

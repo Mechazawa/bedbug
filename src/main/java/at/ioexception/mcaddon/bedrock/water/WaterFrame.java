@@ -8,9 +8,10 @@ import java.nio.ByteBuffer;
 /**
  * The water a frame is seen through, as the water passes read it.
  *
- * A pixel's colour, taken from sRGB into linear light, is dimmed by `exp(-extinction * d)` per
- * channel over the distance `d` from the eye to the surface the pixel shows, and the light the water
- * scatters toward the eye on the way is added, before it is taken back to sRGB. That light is
+ * A pixel's colour, taken from sRGB into linear light, is dimmed over the distance `d` the light
+ * runs in the water, by `exp(-extinction * d)` per channel seen through a water surface and by the
+ * volume's grey `exp(-volumeExtinction * d)` seen from within, and the light the water scatters
+ * toward the eye on the way is added, before it is taken back to sRGB. That light is
  * Bedrock's: each stretch of water scatters `albedo * source` times the share of the volume's one
  * channel extinction it takes, and is dimmed by the water before it on the way to the eye. The
  * source is the sun's radiance times the phase where the sun reaches, and the sky's light from all
@@ -55,17 +56,35 @@ public record WaterFrame(float[] extinction, float[] albedo, float volumeExtinct
     }
 
     /**
-     * The colour, in sRGB from nothing to one, of a surface `distance` blocks away through this water,
-     * where every stretch of the way scatters the same `source` (`Light.source`).
+     * The colour, in sRGB from nothing to one, of a surface `distance` blocks away seen from within this
+     * water, where every stretch of the way scatters the same `source` (`Light.source`). With the eye
+     * in water Bedrock's per-channel extinction leaves the scene alone (read from the Bedrock client
+     * 1.26.65.1), so what lies beyond is dimmed only by the volume's grey transmittance.
      */
-    public float[] seen(float[] colour, float distance, float[] source) {
+    public float[] seenFromWithin(float[] colour, float distance, float[] source) {
         float travelled = Math.min(distance, reach);
+        float kept = (float) Math.exp(-volumeExtinction * travelled);
+        return seen(colour, new float[] {kept, kept, kept}, travelled, source);
+    }
+
+    /**
+     * The colour, in sRGB from nothing to one, of a surface `distance` blocks under a water surface,
+     * as far as the light goes in the water, dimmed per channel by the water's extinction.
+     */
+    public float[] seenThroughSurface(float[] colour, float distance, float[] source) {
+        float travelled = Math.min(distance, reach);
+        float[] kept = new float[3];
+        for (int channel = 0; channel < 3; channel++) {
+            kept[channel] = (float) Math.exp(-extinction[channel] * (travelled + EXTINCTION_SHIFT));
+        }
+        return seen(colour, kept, travelled, source);
+    }
+
+    private float[] seen(float[] colour, float[] kept, float travelled, float[] source) {
         float haze = 1 - (float) Math.exp(-volumeExtinction * travelled);
         float[] seen = new float[3];
         for (int channel = 0; channel < 3; channel++) {
-            float linear = Srgb.decode(colour[channel])
-                * (float) Math.exp(-extinction[channel] * (travelled + EXTINCTION_SHIFT))
-                + albedo[channel] * source[channel] * haze;
+            float linear = Srgb.decode(colour[channel]) * kept[channel] + albedo[channel] * source[channel] * haze;
             seen[channel] = Math.clamp(Srgb.encode(linear), 0f, 1f);
         }
         return seen;

@@ -145,7 +145,7 @@ public final class WaterSurfaceClientGameTest implements FabricClientGameTest {
             //?}
             double travelled = path;
             Function<WaterFrame, Integer> floorThrough = seenThrough -> {
-                float[] under = seenThrough.seen(dry, (float) travelled,
+                float[] under = seenThrough.seenThroughSurface(dry, (float) travelled,
                     seenThrough.light().source(new float[] {0, -1, 0}, 0));
                 int expected = 0;
                 for (int channel = 0; channel < 3; channel++) {

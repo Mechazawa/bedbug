@@ -94,9 +94,23 @@ class WaterOpticsTest {
 
         // sRGB 0.5 is 0.214041 linear. Over 2 blocks: red 0.214041 * exp(-1) + 0.4 * (1 - exp(-0.5))
         // = 0.078741 + 0.157388 = 0.236129, which is sRGB 0.523182.
-        float[] seen = frame.seen(new float[] {0.5f, 0.5f, 0.5f}, 2, new float[] {0.8f, 0.8f, 0.8f});
+        float[] seen = frame.seenThroughSurface(new float[] {0.5f, 0.5f, 0.5f}, 2,
+            new float[] {0.8f, 0.8f, 0.8f});
         assertEquals(0.523182f, seen[0], CLOSE);
         // Green: 0.214041 * exp(-0.5) + 0.4 * 0.393469 = 0.287210, sRGB 0.572339.
+        assertEquals(0.572339f, seen[1], CLOSE);
+    }
+
+    @Test
+    void aSurfaceSeenFromWithinTheWaterIsDimmedOnlyByTheVolumesGreyTransmittance() {
+        WaterOptics optics = new WaterOptics(new float[] {0.5f, 0.25f, 0.125f}, new float[] {0.5f, 0.5f, 0.5f},
+            0.25f);
+        WaterFrame frame = optics.lit(NO_SUN, 64);
+
+        // Over 2 blocks every channel keeps exp(-0.5) = 0.606531: 0.214041 * 0.606531 + 0.4 * 0.393469
+        // = 0.287210, sRGB 0.572339, in red as in green.
+        float[] seen = frame.seenFromWithin(new float[] {0.5f, 0.5f, 0.5f}, 2, new float[] {0.8f, 0.8f, 0.8f});
+        assertEquals(0.572339f, seen[0], CLOSE);
         assertEquals(0.572339f, seen[1], CLOSE);
     }
 
@@ -163,7 +177,8 @@ class WaterOpticsTest {
         WaterFrame frame = new WaterFrame(new float[] {1, 1, 1}, new float[] {0.5f, 0.5f, 0.5f}, 1, 3, NO_SUN);
         float[] source = {1, 1, 1};
 
-        assertArrayEquals(frame.seen(new float[] {1, 1, 1}, 3, source), frame.seen(new float[] {1, 1, 1}, 300, source),
+        assertArrayEquals(frame.seenThroughSurface(new float[] {1, 1, 1}, 3, source),
+            frame.seenThroughSurface(new float[] {1, 1, 1}, 300, source),
             0);
     }
 

@@ -16,9 +16,18 @@ const vec3 WATER_SKY_COLOUR = vec3(0.473333, 0.655911, 1.0);
 // Bedrock's water_extinction_distance_shift, which its deferred lighting configuration sets to 0.
 const float WATER_EXTINCTION_SHIFT = 0.0;
 
-// What lies `distance` blocks behind water of this extinction keeps of its light, per channel.
+// What lies `distance` blocks behind water of this extinction keeps of its light, per channel, seen
+// through a water surface: Bedrock's WaterExtinction pass.
 vec3 waterTransmitted(vec3 extinction, float distance) {
     return exp(-extinction * (distance + WATER_EXTINCTION_SHIFT));
+}
+
+// What lies `distance` blocks off keeps of its light seen from within the water: the volume's grey
+// transmittance alone. With the eye in water Bedrock's WaterExtinction pass leaves the scene alone
+// (read from the Bedrock client 1.26.65.1, FINDINGS-RE section 21.5), so the water's colour there is
+// the light its volume scatters.
+vec3 waterTransmittedWithin(float volumeExtinction, float distance) {
+    return vec3(exp(-volumeExtinction * distance));
 }
 
 vec4 waterLightCell(sampler2D light, ivec3 cell) {
