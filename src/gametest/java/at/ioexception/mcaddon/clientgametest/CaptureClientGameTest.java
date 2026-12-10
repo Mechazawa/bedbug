@@ -2,8 +2,6 @@ package at.ioexception.mcaddon.clientgametest;
 
 import at.ioexception.mcaddon.client.render.Reflections;
 import at.ioexception.mcaddon.client.render.VibrantVisuals;
-import at.ioexception.mcaddon.clientgametest.mixin.LightmapExtractorAccessor;
-import at.ioexception.mcaddon.clientgametest.mixin.LightmapFlickerAccessor;
 import at.ioexception.mcaddon.clientgametest.mixin.LocalPlayerAccessor;
 import at.ioexception.mcaddon.platform.Platform;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
@@ -69,9 +67,6 @@ public final class CaptureClientGameTest implements FabricClientGameTest {
         "gamerule spawn_wandering_traders false", "gamerule spawn_patrols false", "gamerule spawn_phantoms false",
         "difficulty peaceful");
 
-    /** The seed the block light's flicker draws from before every picture. */
-    private static final long FLICKER_SEED = 1;
-
     /** The ticks under water after which Java's water fog reaches as far as it ever does. */
     private static final int FULL_WATER_VISION = 600;
 
@@ -83,6 +78,9 @@ public final class CaptureClientGameTest implements FabricClientGameTest {
 
     /** How long the chunks in view may take to be generated, lit and sent. */
     private static final int CHUNK_TICKS = 6000;
+
+    /** Read by `LightmapFlickerMixin`, which holds block light still while it is true. */
+    public static volatile boolean steadyLight;
 
     /** Read by `IrisTimerMixin`; NaN leaves Iris's own clock alone. */
     public static volatile float irisSeconds = Float.NaN;
@@ -107,6 +105,7 @@ public final class CaptureClientGameTest implements FabricClientGameTest {
             "Scenes drawn by the shader pack were asked for and Iris is not installed.");
 
         context.getInput().resizeWindow(1280, 720);
+        steadyLight = true;
         context.runOnClient(client -> {
             Platform.hideHud(client, true);
             client.options.particles().set(ParticleStatus.MINIMAL);
@@ -132,6 +131,7 @@ public final class CaptureClientGameTest implements FabricClientGameTest {
             Worlds.fabulous(context, false);
         } finally {
             irisSeconds = Float.NaN;
+            steadyLight = false;
         }
     }
 
@@ -276,18 +276,13 @@ public final class CaptureClientGameTest implements FabricClientGameTest {
 
     /**
      * Takes the picture of a frame drawn with no particles, with Java's water fog as far out as it goes,
-     * with the block light's flicker drawn from one seed, and with its exposure worked out afresh: the
-     * client draws nothing while the test thread waits, so the first frame after the pause starts the
-     * average again from that frame alone.
+     * and with its exposure worked out afresh: the client draws nothing while the test thread waits, so
+     * the first frame after the pause starts the average again from that frame alone.
      */
     private static void shot(ClientGameTestContext context, Path file) {
         context.runOnClient(client -> {
             client.particleEngine.clearParticles();
             ((LocalPlayerAccessor) client.player).mcaddon$setWaterVisionTime(FULL_WATER_VISION);
-            LightmapFlickerAccessor flicker = (LightmapFlickerAccessor)
-                ((LightmapExtractorAccessor) client.gameRenderer).mcaddon$lightmapExtractor();
-            flicker.mcaddon$setFlicker(0);
-            flicker.mcaddon$random().setSeed(FLICKER_SEED);
         });
         try {
             Thread.sleep(EXPOSURE_PAUSE_MILLIS);

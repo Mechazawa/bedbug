@@ -17,7 +17,7 @@
     "IntegratedServerHaltMixin",
     "IrisTimerMixin",
     "LightmapExtractorAccessor",
-    "LightmapFlickerAccessor",
+    "LightmapFlickerMixin",
     "LocalPlayerAccessor",
     "ModelDrawMixin",
     "ParticleEngineMixin",
