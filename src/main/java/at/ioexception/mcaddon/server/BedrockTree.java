@@ -104,10 +104,9 @@ public final class BedrockTree {
         //?}
         tree.bedrock.getRoot().getChildren().forEach(command -> tree.registered.add(command.getName()));
 
-        // Two is the level Java runs a function at, so a data pack's function may run a Bedrock
-        // line, and each command the line names asks for its own level on top of that.
+        // Anybody may type `/bedrock`: the command the line names decides who may run it, so the
+        // commands Bedrock allows every player (`list`, `tell`, `packstack`) work for one.
         java.register(Commands.literal("bedrock")
-            .requires(Platform.requiring(1))
             //? if >=26.4 {
             /*.then(Commands.argument("line", StringArgument.greedyString())
                 .suggests(((ServerOnlyCustomSuggestion) (server, command, builder) ->

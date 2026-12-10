@@ -1,17 +1,36 @@
 # Bedbug
 
-Play Bedrock add-ons in Minecraft Java Edition. Drop a `.mcaddon` onto the game window, or into
-`addons/`, and Bedbug loads its entities, items, blocks, scripts and world generation.
+**Bedrock add-ons, in Java Edition. Drop one in and play.**
+
+![Bedbugs and lumen moths from the Bedbug Showcase add-on on a quilt under cherry trees at sunset](docs/images/hero.jpg)
+
+Bedbug is a Fabric mod that plays Bedrock Edition add-ons in Minecraft Java Edition. Drag a
+`.mcaddon` onto the game window and press **Install**. The add-on's mobs, items, blocks, scripts
+and world generation are then in your game. You do not convert the pack and you do not restart.
+
+- Mobs think with Bedrock's AI goals, scripts run against `@minecraft/server`, forms and NPC
+  dialogue open, and biomes, features and structures generate.
+- A server gives its add-ons to each player who joins.
+- Each world has its own add-on list, as in Bedrock.
+- Each add-on has a Compatibility screen that says first whether it works.
+- Bedrock's Vibrant Visuals are there as options, each off by default.
+
+Use it in any modpack, video or server. Bedbug is under the MIT licence.
 
 ## Install
 
 You need Fabric Loader and Fabric API.
 
 1. Put the Bedbug jar in `mods/`.
-2. Put your add-ons in `addons/`. `.mcaddon`, `.mcpack` and unpacked pack folders all work.
-   You can also drag them onto the game window on the title screen, the world list or an
-   **Add-Ons** screen. Bedbug asks first, then installs them without a restart. See
+2. Start the game.
+3. Drag your add-ons onto the game window on the title screen, the world list or an **Add-Ons**
+   screen. Bedbug shows what each file does, then installs on **Install**, with no restart. See
    [Installing by dropping files](docs/packs.md#installing-by-dropping-files).
+
+![The install screen with a card for the dropped Bedbug Showcase add-on](docs/images/install-card.jpg)
+
+You can also put add-ons in `addons/` before you start the game. `.mcaddon`, `.mcpack` and unpacked
+pack folders all work.
 
 ```
 .minecraft/
@@ -35,8 +54,7 @@ Each version has its own jar.
 
 No add-on of your own? Each [release](https://github.com/Mechazawa/bedbug/releases) carries
 two to start with: `bedbug-showcase.mcaddon` and `bedbug-test-addon.mcaddon`. Drop one onto the
-game window, or put it in `addons/`.
-See [Example add-ons](docs/packs.md#example-add-ons).
+game window. See [Example add-ons](docs/packs.md#example-add-ons).
 
 ## Servers and LAN
 
@@ -49,40 +67,49 @@ administration.
 
 ## In game
 
-- **Add-Ons**, on the pause menu or on Bedbug's Mod Menu screen, lists the loaded add-ons with
-  name, version, authors, description, packs and whether each is active. Each world keeps its own
-  list of add-ons (see [Add-ons per world](docs/packs.md#add-ons-per-world)), and an add-on is
-  inactive while you visit a server that does not have it. Create World (on the **More** tab) and
-  Edit World also have an **Add-Ons** button, where you turn each add-on on or off for that world,
-  and **Bedrock behaviour for vanilla** (off by default), which lets vanilla mobs act as in Bedrock.
-  - **Settings** opens the add-on's own settings. See [Pack settings](docs/packs.md#pack-settings).
-  - **Compatibility** says first whether the add-on works, then what is ignored, grouped by what you
-    notice (looks, sounds, behaviour, world, commands). **Show details** lists the raw names. A
-    script that did not start or stopped with an error also shows in red on the add-on's row.
-- Bedbug's own options are under **Options > Video Settings**. With Sodium, they are on the
-  **Bedrock Add-ons** page of Sodium's video settings. From 26.1 they are also on the Mod Menu
-  screen.
-  - **Paper Doll** (off by default) draws the player at the top left while sneaking, swimming,
-    flying, gliding or riding, as Bedrock does. `mcaddon.paperDoll` in `options.txt`.
-  - **Vibrant Visuals** (each off by default, 26 and later): **Colour Grading** draws a resource
-    pack's colour grading with Bedrock's exposure and tone mapping, **Sky Scattering** paints the overworld sky from its `atmospherics/` and
-    `lighting/` files, **Volumetric Fog** draws a fog's `volumetric` air, **Water** tints and dims the
-    view under water from its `water/` files (with Fabulous graphics, also the floor under a water
-    surface), and **PBR** lights add-on entities by their normal, roughness, metalness and emissive
-    maps without a shader pack. With [Iris](https://modrinth.com/mod/iris), Bedbug installs the
-    **Bedbug Vibrant** shader pack, which also draws **Sun Shadows** with light shafts, **Point
-    Lights** from the blocks that shed light, water seen
-    from above with its waves and caustics, PBR on blocks, **Reflections** (Off, Screen space,
-    Ray traced) and **Shadow Texels per Block** (4 to 64, 16 by default, for add-ons that state no
-    size, or for all with **Override Add-on Shadow Texel Size**). See [Rendering](docs/rendering.md).
-- `/mcaddon` gives one line per add-on in chat, such as `Villager News 1.0.4: works, 2 notes`, with a
-  **[Details]** link that opens its Compatibility screen. It needs operator permission (level 2).
-- `/mcaddon packs full`, `/mcaddon entities full` and `/mcaddon scripts full` (or the same commands on
-  the server console) print the whole text: what loaded, and what each pack asked for that Bedbug
-  does not do.
+- **Add-Ons**, on the pause menu or on Bedbug's Mod Menu screen, lists the loaded add-ons. Each
+  row has the add-on's own **Settings** and its **Compatibility** screen, which says first whether
+  the add-on works, then what is ignored, grouped by what you notice. **Show details** lists the raw
+  names. A script that did not start or stopped with an error shows in red on the add-on's row.
+- Each world keeps its own list of add-ons. Create World (on the **More** tab) and Edit World have
+  an **Add-Ons** button, where you turn each add-on on or off for that world. See
+  [Add-ons per world](docs/packs.md#add-ons-per-world).
+- **Bedrock behaviour for vanilla** (off by default, on the same screen) lets vanilla mobs act as
+  in Bedrock where Bedbug knows a difference. Today that is one thing: a cured zombie villager keeps
+  its job.
+- `/mcaddon` gives one line per add-on in chat, such as `My Add-On 1.0.4: works, 2 notes`, with a
+  **[Details]** link to its Compatibility screen. It needs operator permission (level 2).
+- Bedrock commands run through `/bedrock`, for example `/bedrock camera @s set minecraft:free`.
+  See [Commands](docs/commands.md).
+- Bedbug's own options, such as the **Paper Doll**, are under **Options > Video Settings**, on the
+  **Bedrock Add-ons** page of Sodium's video settings, and on the Mod Menu screen. See
+  [Paper doll](docs/rendering.md#paper-doll).
 
-Bedrock commands run through `/bedrock`, for example `/bedrock camera @s set minecraft:free`. See
-[Commands](docs/commands.md).
+| | |
+| --- | --- |
+| ![The Add-Ons screen with the Bedbug Showcase row open](docs/images/addons-screen.jpg) | ![The Compatibility screen of the test add-on](docs/images/compatibility.jpg) |
+| ![Bedbugs and lumen moths with their own models and animations](docs/images/mobs.jpg) | ![The Bedbug Field Guide form that the showcase's script opens](docs/images/form.jpg) |
+
+## Vibrant Visuals
+
+Each option is off by default and is under **Options > Video Settings** (26 and later). With
+Sodium, the options are on the **Bedrock Add-ons** page of Sodium's video settings.
+
+- Without a shader pack: **Colour Grading** with Bedrock's exposure and tone mapping, **Sky
+  Scattering**, **Volumetric Fog**, **Water**, and **PBR** on add-on entities.
+- With [Iris](https://modrinth.com/mod/iris), Bedbug installs the **Bedbug Vibrant** shader pack.
+  It lights the world with Bedrock's light and exposure, and adds **Sun Shadows** with light
+  shafts, **Point Lights**, water waves and caustics, PBR on blocks, and **Reflections** (Off,
+  Screen space, Ray traced). **Shadow Texels per Block** sets how finely a shadow's edge steps
+  where an add-on does not set it.
+
+Each picture shows Java on the left and Vibrant Visuals on the right.
+
+![A desert at sunset, Java's sky on the left and Bedrock's sky scattering and colour grading on the right](docs/images/sky-split.jpg)
+
+![A pool, Java's water on the left and Bedbug Vibrant's water with caustics on the right](docs/images/water-split.jpg)
+
+See [Rendering](docs/rendering.md) for what each option draws.
 
 ## How much of Bedrock works
 
@@ -119,7 +146,8 @@ The numbers do not depend on which pack is installed.
 | `@minecraft/server` and the other script modules | 100% |
 
 `/mcaddon entities` and `/mcaddon scripts` name everything in the missing share, so a pack that uses
-it is told. Run the censuses for current figures.
+it is told. `/mcaddon packs full`, `/mcaddon entities full` and `/mcaddon scripts full` (or the same
+commands on the server console) print the whole text. Run the censuses for current figures.
 
 ## What does not work
 
@@ -129,8 +157,8 @@ it is told. Run the censuses for current figures.
 - A simulated player in a game test cannot use build mode.
 - Education Edition content (chemistry, the material reducer, the camera item). It is out of scope.
 - Touch controls, the Bedrock Editor and marketplace commands.
-- Vibrant Visuals sun shadows, light shafts, waves, caustics and PBR on blocks need Iris with the
-  Bedbug Vibrant shader pack, which Bedbug installs. Without it, water seen from above needs Fabulous
+- Vibrant Visuals sun shadows, light shafts, point lights, waves, caustics, PBR on blocks and
+  reflections need Iris with the Bedbug Vibrant shader pack, which Bedbug installs. Without it, water seen from above needs Fabulous
   graphics. Sky scattering, volumetric fog, water and entity PBR work without it. Each is behind an
   option that is off by default.
 

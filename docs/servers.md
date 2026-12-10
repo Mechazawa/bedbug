@@ -52,9 +52,27 @@ Bedbug client on a server without Bedbug plays with its own add-ons.
 
 ## Server administration
 
-An operator types these after `/bedrock`, or the console types them. `save query`, `setmaxplayers`,
-`packstack`, `permission` and `ops` need more authority than a function has, so a pack's function
-cannot run them.
+### Who can run what
+
+Every player may type `/bedrock`. The command the line names decides whether it runs, and a player
+who may not run it is told the command is unknown. Bedrock's permission levels map onto Java's
+operator levels like this:
+
+| Bedrock level | Java operator level | Commands after `/bedrock` |
+| --- | --- | --- |
+| Any | 0 (every player) | `help`, `list`, `me`, `tell`, `packstack` |
+| GameDirectors | 2 | `give`, `summon`, `teleport`, `camera`, `fog`, `hud`, `structure`, `scriptevent`, `tickingarea` and the rest of Bedrock's gameplay commands, and `/mcaddon` |
+| Admin | 3 | `place featurerule`, `permission`, `ops`, `script`, `wsserver`, `connect` |
+| Host | 4 | `setmaxplayers` |
+| Owner | 4 | `save`, `changesetting`, `reloadconfig`, `reloadpacketlimitconfig`, `serveridentity`, `transfer` |
+
+A pack's function runs at Java's level 2, so it may run every GameDirectors command and nothing
+above. A Java command typed after `/bedrock` keeps the level Java gives it. When `allow-cheats` is
+off, a player cannot type a command Bedrock marks as a cheat, whatever the level.
+
+An operator types the administration commands below after `/bedrock`, or the console types them.
+`save query`, `setmaxplayers`, `permission` and `ops` need more authority than a function has, so a
+pack's function cannot run them.
 
 | Command | What it does |
 | --- | --- |

@@ -343,13 +343,13 @@ public final class CommandGameTests {
         helper.succeed();
     }
 
-    /** `/bedrock` asks for the level Java runs a function at, which a player who is no operator lacks. */
+    /** `/bedrock` asks for no level itself: the command a line names asks for its own. */
     @GameTest()
-    public void bedrockIsForOperators(GameTestHelper helper) {
+    public void bedrockIsOpenToEveryPlayer(GameTestHelper helper) {
         net.minecraft.server.level.ServerPlayer player = helper.makeMockServerPlayerInLevel();
         try {
-            helper.assertFalse(readsAtTheRoot(helper, player.createCommandSourceStack(), "bedrock say hello"),
-                "a player who is no operator may run /bedrock.");
+            helper.assertTrue(readsAtTheRoot(helper, player.createCommandSourceStack(), "bedrock say hello"),
+                "a player who is no operator may not type /bedrock.");
             helper.assertTrue(readsAtTheRoot(helper, helper.getLevel().getServer().createCommandSourceStack(),
                 "bedrock say hello"), "the server console may not run /bedrock.");
         } finally {
@@ -358,7 +358,7 @@ public final class CommandGameTests {
         helper.succeed();
     }
 
-    /** `/mcaddon` reports a server's packs and gaps, which is an operator's business as `/bedrock` is. */
+    /** `/mcaddon` reports a server's packs and gaps, which is an operator's business. */
     @GameTest()
     public void mcaddonIsForOperators(GameTestHelper helper) {
         net.minecraft.server.level.ServerPlayer player = helper.makeMockServerPlayerInLevel();

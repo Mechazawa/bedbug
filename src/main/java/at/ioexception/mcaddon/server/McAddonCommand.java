@@ -35,7 +35,7 @@ public final class McAddonCommand {
 
     static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
         dispatcher.register(Commands.literal("mcaddon")
-            .requires(Platform.requiring(2))
+            .requires(Platform.requiring(1))
             .executes(command -> summary(command.getSource()))
             .then(full("packs", () -> McAddon.packs().report(), () -> 1))
             .then(full("entities", ServerHooks::entitiesReport, () -> 1))
