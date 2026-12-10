@@ -349,7 +349,7 @@ def java(arguments, out: Path, chosen: list[pairs.Pair]) -> None:
     scene_file = out / "java-scenes.txt"
     scene_file.write_text("\n".join(pairs.java_lines(chosen)))
     command = [sys.executable, str(HERE / "capture.py"), "--version", arguments.version, "--seed", arguments.seed,
-               "--scene-file", str(scene_file), "--out", str(out / "java")]
+               "--scene-file", str(scene_file), "--out", str(out / arguments.java_dir)]
     if arguments.world:
         command += ["--world", arguments.world]
     if subprocess.run(command, cwd=ROOT).returncode != 0:
@@ -383,12 +383,12 @@ def matched(bedrock: Image.Image, size: tuple[int, int]) -> Image.Image:
     return bedrock.resize(size, Image.Resampling.LANCZOS)
 
 
-def compare(out: Path, chosen: list[pairs.Pair]) -> None:
-    side = out / "side"
+def compare(out: Path, chosen: list[pairs.Pair], java_dir: str) -> None:
+    side = out / ("side" if java_dir == "java" else f"side-{java_dir}")
     side.mkdir(exist_ok=True)
     rows, moves, notes = [], [], []
     for pair in chosen:
-        java_file, bedrock_file = out / "java" / f"{pair.name}.png", out / "bedrock" / f"{pair.name}.png"
+        java_file, bedrock_file = out / java_dir / f"{pair.name}.png", out / "bedrock" / f"{pair.name}.png"
         if not (java_file.exists() and bedrock_file.exists()):
             notes.append(f"{pair.name}: " + ", ".join(f"no {half} picture" for half, file in
                                                        (("Java", java_file), ("Bedrock", bedrock_file))
@@ -418,7 +418,7 @@ def compare(out: Path, chosen: list[pairs.Pair]) -> None:
     text += "\n## Java less Bedrock\n\n" + table(["scene", "largest", "all", "top", "mid", "low"], moves)
     if notes:
         text += "\n" + "\n".join(f"- {note}" for note in notes) + "\n"
-    (out / "means.md").write_text(text)
+    (out / ("means.md" if java_dir == "java" else f"means-{java_dir}.md")).write_text(text)
     print(text)
 
 
@@ -432,6 +432,9 @@ def main() -> int:
     parser.add_argument("--only", help="scene tags, comma separated, such as 04,06")
     parser.add_argument("--seed", default=pairs.SEED)
     parser.add_argument("--version", default="26.2", help="the Java version (default 26.2)")
+    parser.add_argument("--java-dir", default="java",
+                        help="the folder under the output holding Java's pictures, so pictures of two builds can be "
+                        "compared; any other name writes side-<name>/ and means-<name>.md")
     parser.add_argument("--world", help="a Java world an earlier capture kept, so its trees stand where they stood")
     parser.add_argument("--bedrock-fov", type=int, default=70,
                         help="Bedrock's field of view setting; scene 00 measures both editions' (default 70)")
@@ -450,7 +453,7 @@ def main() -> int:
     chosen = [pair for pair in pairs.PAIRS if wanted is None or pair.tag in wanted]
     steps = {"java": lambda: java(arguments, out, chosen), "prepare": lambda: prepare(arguments, out),
              "shoot": lambda: shoot(arguments, out, chosen), "restore": lambda: restore(out),
-             "compare": lambda: compare(out, chosen), "drive": lambda: drive(arguments)}
+             "compare": lambda: compare(out, chosen, arguments.java_dir), "drive": lambda: drive(arguments)}
     steps[arguments.step]()
     return 0
 
