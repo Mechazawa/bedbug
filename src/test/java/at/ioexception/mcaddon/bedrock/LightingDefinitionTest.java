@@ -187,28 +187,29 @@ class LightingDefinitionTest {
     }
 
     /**
-     * Once the sun is below the horizon Java's sky light stands for the moon, at its own luminance in
-     * the moon's hue, the file's bytes over 255 or Mojang's #a3b6ff where it states none. While the sun
-     * is up the light is Java's.
+     * Java's sky light stands for the directional light at its own luminance in the hue of the light:
+     * the sun's colour while the sun is up, the moon's once it is below the horizon, each the file's
+     * bytes over 255, and Mojang's #a3b6ff for a moon the file states no colour for. A file stating no
+     * sun colour leaves Java's day light as it is.
      */
     @Test
-    void javasNightSkyLightTakesTheMoonsHue() {
+    void javasSkyLightTakesTheHueOfTheSunOrTheMoon() {
         Vector3f violet = new Vector3f(0.478f, 0.478f, 1).mul(0.24f);
         LightingDefinition stated = lighting(FLAT_LIGHTING);
-        assertEquals(violet, stated.directional(new Vector3f(violet), 6000, 0));
-        assertMoonlit(violet, 176 / 150f, 255 / 150f, stated.directional(new Vector3f(violet), 18000, (float) Math.PI));
+        assertHued(violet, 238 / 255f, 196 / 255f, stated.directional(new Vector3f(violet), 6000, 0));
+        assertHued(violet, 176 / 150f, 255 / 150f, stated.directional(new Vector3f(violet), 18000, (float) Math.PI));
 
-        LightingDefinition moonless = lighting(FLAT_LIGHTING.replace(
+        LightingDefinition plain = lighting(FLAT_LIGHTING.replace(", \"color\": [255, 238, 196]", "").replace(
             ",\n      \"moon\": {\"illuminance\": 0.35, \"color\": [150, 176, 255]}", ""));
-        assertMoonlit(violet, 182 / 163f, 255 / 163f,
-            moonless.directional(new Vector3f(violet), 18000, (float) Math.PI));
+        assertEquals(violet, plain.directional(new Vector3f(violet), 6000, 0));
+        assertHued(violet, 182 / 163f, 255 / 163f, plain.directional(new Vector3f(violet), 18000, (float) Math.PI));
     }
 
-    private static void assertMoonlit(Vector3f java, float green, float blue, Vector3f moonlit) {
+    private static void assertHued(Vector3f java, float green, float blue, Vector3f hued) {
         assertEquals(0.2126f * java.x + 0.7152f * java.y + 0.0722f * java.z,
-            0.2126f * moonlit.x + 0.7152f * moonlit.y + 0.0722f * moonlit.z, 1e-6f);
-        assertEquals(green, moonlit.y / moonlit.x, 1e-5f);
-        assertEquals(blue, moonlit.z / moonlit.x, 1e-5f);
+            0.2126f * hued.x + 0.7152f * hued.y + 0.0722f * hued.z, 1e-6f);
+        assertEquals(green, hued.y / hued.x, 1e-5f);
+        assertEquals(blue, hued.z / hued.x, 1e-5f);
     }
 
     /** A biome's own collection keeps no ambient or sky block of its own, so the pack is told. */

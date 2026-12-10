@@ -44,7 +44,7 @@ public final class CameraSkyLight {
 
     /**
      * The sun's or the moon's radiance at the camera, π times Java's sky light colour and factor, in the
-     * moon's hue while the moon is the light ({@link LightingDefinition#directional}).
+     * hue of the sun or the moon ({@link LightingDefinition#directional}).
      */
     public static Vector3f directional(Camera camera, float partialTicks) {
         Level level = Minecraft.getInstance().level;

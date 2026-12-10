@@ -153,7 +153,7 @@ public final class VibrantPack {
      * and the width of `WaterBiomes`' map, by which the pack takes the water of the place a surface lies,
      * the active packs' shadow style, whether the frame goes to the colour grade encoded, and Bedrock's
      * ambient terms: the whole-world lighting's sky intensity, the camera's eased sky light and the
-     * ambient floor's colour and lux, the moon's hue while the moon is the directional light, the
+     * ambient floor's colour and lux, the directional light's hue, the
      * numbers of the quality settings: the shadow filter's taps across, the air's depth slices, the
      * block light quality, and the reflections' march steps, halvings and sky probe samples, and the
      * sky {@link SkyScattering} paints, as the rows of `sky_scattering.glsl`'s `Atmosphere`.
@@ -199,7 +199,7 @@ public final class VibrantPack {
         if (client.level.dimensionType().hasSkyLight()) {
             Vector3f directional = CameraSkyLight.directional(camera, 1);
             slots.put(10, new float[] {directional.x, directional.y, directional.z});
-            slots.put(53, settings.sky().wholeWorld().moonHue((int) Math.floorMod(Platform.dayTime(client.level),
+            slots.put(53, settings.sky().wholeWorld().hue((int) Math.floorMod(Platform.dayTime(client.level),
                 24000L), (float) Math.toRadians(camera.attributeProbe().getValue(EnvironmentAttributes.SUN_ANGLE, 1))));
         }
         SkyScattering.Around sky = SkyScattering.around(client.level, camera, 1);
