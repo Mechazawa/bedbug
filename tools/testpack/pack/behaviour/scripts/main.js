@@ -25,7 +25,8 @@
 // the script read back, which is what the test asserts on.
 
 import {
-    BlockPermutation, BlockVolume, CameraShakeType, CatmullRomSpline, CloneMode, EasingType, EntityAttachPoint,
+    BlockPermutation, BlockVolume, CameraShakeType, CatmullRomSpline, CloneMode, CommandPermissionLevel,
+    CustomCommandParamType, CustomCommandStatus, EasingType, EntityAttachPoint,
     EntityWaypoint, HudElement, HudVisibility, ItemStack, LocationWaypoint, system, TextPrimitive, WaypointTexture,
     world,
 } from "@minecraft/server";
@@ -980,6 +981,29 @@ system.beforeEvents.startup.subscribe(event => {
             refusedAtStartup.push(`tp_err_${name}_${error.reason}`);
         }
     });
+});
+
+// Two commands a player types as `/tp:greet` and `/tp:direct`: anybody may greet, and directing
+// needs Bedrock's game directors. Each tags whoever ran it with what it was given.
+system.beforeEvents.startup.subscribe(event => {
+    const tagged = (name, origin, word, times) => {
+        system.run(() => origin.sourceEntity?.addTag(`tp_cmd_${name}_${word ?? "none"}_${times ?? "none"}`));
+        return { status: CustomCommandStatus.Success, message: `tp:${name} ran` };
+    };
+    event.customCommandRegistry.registerCommand({
+        name: "tp:greet",
+        description: "Greets whoever runs it.",
+        permissionLevel: CommandPermissionLevel.Any,
+        cheatsRequired: false,
+        optionalParameters: [{ name: "word", type: CustomCommandParamType.String },
+            { name: "times", type: CustomCommandParamType.Integer }],
+    }, (origin, word, times) => tagged("greet", origin, word, times));
+    event.customCommandRegistry.registerCommand({
+        name: "tp:direct",
+        description: "Needs a game director.",
+        permissionLevel: CommandPermissionLevel.GameDirectors,
+        mandatoryParameters: [{ name: "word", type: CustomCommandParamType.String }],
+    }, (origin, word) => tagged("direct", origin, word));
 });
 
 // `/scriptevent tp:errors` makes the surface throw each error that carries data, and tags the

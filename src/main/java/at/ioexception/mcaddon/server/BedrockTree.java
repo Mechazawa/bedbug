@@ -42,7 +42,8 @@ import java.util.concurrent.CompletableFuture;
  * Java's own tree stays as Java builds it, with `/bedrock` beside its commands: that takes a whole
  * Bedrock line as text and reads it here. This tree holds the commands Bedrock has and Java does
  * not, the commands a pack's script declares, and every command of Java's own, so a translated line
- * may name any of them, while a Java data pack's line can name none of the first two. Its `execute`
+ * may name any of them, while a Java data pack's line can name none of the first, and a script's
+ * command only by its namespaced name. Its `execute`
  * is built against this tree, so the command behind a `run` is found here as well, and where both
  * editions have a command of one name, such as `particle`, this tree holds Bedrock's.
  */
@@ -91,7 +92,7 @@ public final class BedrockTree {
     }
 
     /** Builds the tree for this Java tree and puts `/bedrock` into the Java one. */
-    public static void register(CommandDispatcher<CommandSourceStack> java, CommandBuildContext context) {
+    public static BedrockTree register(CommandDispatcher<CommandSourceStack> java, CommandBuildContext context) {
         BedrockTree tree = new BedrockTree(java);
         BedrockCommands.register(tree.bedrock);
         SHARED.forEach(tree::alongsideJava);
@@ -125,6 +126,7 @@ public final class BedrockTree {
                     PackCommand line = PackCommand.tryFrom(null, written);
                     return line == null ? null : line.read(source, GapReport.current());
                 }))));
+        return tree;
     }
 
     /**
@@ -176,9 +178,9 @@ public final class BedrockTree {
         return new TreeSet<>(registered);
     }
 
-    /** A script's own command, which only a Bedrock line can name. */
+    /** A script's own command, which a Bedrock line names as well as Java's tree. */
     public synchronized void register(LiteralArgumentBuilder<CommandSourceStack> command) {
-        holding().register(command);
+        bedrock.register(command);
         registered.add(command.getLiteral());
         //? if >=26.4 {
         /*parsing = null;
