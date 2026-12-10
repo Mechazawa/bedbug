@@ -114,6 +114,30 @@ class SkyScatteringTest {
     }
 
     /**
+     * The mie lobe is coloured by the sun's colour as the file's bytes over 255, which Bedrock uploads
+     * undecoded: a sun of `[255, 128, 0]` leaves the lobe's green at 128/255 of its red, against the
+     * horizon's own green over red.
+     */
+    @Test
+    void theMieLobeTakesTheSunsColourUndecoded() {
+        LightingDefinition orange = LightingDefinition.tryFrom(Json.parse("""
+            {
+              "minecraft:lighting_settings": {
+                "description": {"identifier": "minecraft:default_lighting"},
+                "directional_lights": {"orbital": {"sun": {"illuminance": 80, "color": [255, 128, 0]}}}
+              }
+            }
+            """).getAsJsonObject());
+        AtmosphereDefinition.Sky sky = atmosphere(0.7f, 0).at(0, orange.sun(0, (float) Math.toRadians(-90)),
+            orange.moon(0, 0));
+        float[] mie = sky.scatter(EAST).mie();
+        float[] horizon = sky.horizon();
+
+        assertEquals(horizon[1] / horizon[0] * 128 / 255, mie[1] / mie[0], 1e-5f);
+        assertEquals(0, mie[2], 1e-9f);
+    }
+
+    /**
      * Halfway between two biomes the sky takes half of each setting, as Bedrock blends a biome's
      * settings by where the camera stands, and the sun's way stays of length one.
      */
