@@ -48,6 +48,11 @@ public final class UnderwaterSky {
         if (1 - share < CLOSE || ticksUnder >= SETTLED_TICKS) share = 1;
     }
 
+    /** Whether the colour stands where it will stay: out of the water, or done easing in. */
+    public static boolean settled() {
+        return extinction == null || share >= 1;
+    }
+
     /** `Sky.rgb` now, from the colour in the air. */
     static Vector3f colour(Vector3f air) {
         return extinction == null ? air : SurfaceLight.Ambient.underWater(air, extinction).mul(share);

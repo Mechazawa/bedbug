@@ -1,6 +1,7 @@
 package at.ioexception.mcaddon.clientgametest;
 
 import at.ioexception.mcaddon.bedrock.water.WaterFrame;
+import at.ioexception.mcaddon.client.render.UnderwaterSky;
 import at.ioexception.mcaddon.client.render.VibrantVisuals;
 import at.ioexception.mcaddon.client.render.WaterMedia;
 import at.ioexception.mcaddon.platform.Platform;
@@ -28,6 +29,8 @@ import java.util.concurrent.atomic.AtomicInteger;
  */
 public final class WaterMediumClientGameTest implements FabricClientGameTest {
     private static final int PATIENCE = 100;
+    /** Ticks the sky's colour takes to settle once the eyes are under water, and a second more. */
+    private static final int SETTLING = 31 * 20;
     /** Two steps of an eight bit channel either way, for the rounding on each side of the pass. */
     private static final int CHANNEL_TOLERANCE = 3;
     /** From the eye at the middle of its block to the wall's face. */
@@ -56,6 +59,8 @@ public final class WaterMediumClientGameTest implements FabricClientGameTest {
             Worlds.waitForClient(context, client -> WaterMedia.current() != null, PATIENCE,
                 () -> "the camera is under water in plains, whose water the test pack states, and no water"
                     + " medium is drawn.");
+            Worlds.waitForClient(context, client -> UnderwaterSky.settled(), SETTLING,
+                () -> "the sky's colour under water never settled.");
             context.waitTicks(20);
             int wet = centre(context, world);
             WaterFrame frame = context.computeOnClient(client -> WaterMedia.current());
