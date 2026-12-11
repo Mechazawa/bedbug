@@ -314,7 +314,7 @@ public enum MojangDownload {
             toast, Component.translatable("mcaddon.download." + optionName), line));
     }
 
-    private void changed() {
+    void changed() {
         Minecraft.getInstance().execute(() -> {
             use();
             DownloadConsent.refreshOptions();

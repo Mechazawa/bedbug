@@ -65,7 +65,8 @@ class BlockMaterialsTest {
 
     private static BlockMaterials listing(Map<String, byte[]> files, String javaName) {
         List<String> lines = new ArrayList<>(List.of("commit\t" + COMMIT, "archive\t1000"));
-        files.forEach((path, bytes) -> lines.add("file\t" + path + "\t" + DefaultVisuals.sha256(bytes)));
+        files.forEach((path, bytes) -> lines.add("file\t" + path + "\t" + DefaultVisuals.sha256(bytes) + "\t"
+            + bytes.length));
         lines.add("set\tresource_pack/textures/blocks/rock\t" + javaName);
         return BlockMaterials.read(lines);
     }

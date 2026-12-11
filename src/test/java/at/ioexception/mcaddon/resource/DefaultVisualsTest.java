@@ -60,7 +60,8 @@ class DefaultVisualsTest {
         DefaultVisuals visuals = listing(Map.of("resource_pack/water/water.json", WATER));
         Path folder = visuals.folder(cache);
 
-        assertThrows(IOException.class, () -> visuals.fetch(folder, DefaultVisuals.SOURCE, address -> SKY, held -> { }));
+        assertThrows(IOException.class,
+            () -> visuals.fetch(folder, DefaultVisuals.SOURCE, address -> SKY, held -> { }));
         assertFalse(Files.exists(folder.resolve("resource_pack/water/water.json")));
         assertEquals(1, visuals.missing(folder).size());
     }
@@ -70,7 +71,8 @@ class DefaultVisualsTest {
         DefaultVisuals visuals = listing(Map.of("resource_pack/water/water.json", WATER,
             "resource_pack/atmospherics/atmospherics.json", SKY));
         Path folder = visuals.folder(cache);
-        visuals.fetch(folder, DefaultVisuals.SOURCE, address -> address.getPath().endsWith("water.json") ? WATER : SKY, held -> { });
+        visuals.fetch(folder, DefaultVisuals.SOURCE,
+            address -> address.getPath().endsWith("water.json") ? WATER : SKY, held -> { });
         Files.writeString(folder.resolve("resource_pack/atmospherics/atmospherics.json"), "damaged");
 
         List<URI> asked = new ArrayList<>();

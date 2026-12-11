@@ -59,7 +59,7 @@ public record BlockMaterials(String commit, long archiveBytes, List<DefaultVisua
 
     /**
      * The list written as tab separated lines: `commit` and the commit, `archive` and its size in bytes,
-     * `file`, a path and its SHA-256 per file, and `set`, a path and its Java texture or `->` per set.
+     * `file`, a path, its SHA-256 and its size per file, and `set`, a path and its Java texture or `->` per set.
      */
     public static BlockMaterials read(List<String> lines) {
         Map<String, List<String[]>> rows = lines.stream().filter(line -> !line.isBlank())
@@ -70,7 +70,7 @@ public record BlockMaterials(String commit, long archiveBytes, List<DefaultVisua
         long archive = rows.getOrDefault("archive", List.of()).stream().findFirst()
             .map(fields -> Long.parseLong(fields[1])).orElse(0L);
         List<DefaultVisuals.Listed> files = rows.getOrDefault("file", List.of()).stream()
-            .map(fields -> new DefaultVisuals.Listed(fields[1], fields[2])).toList();
+            .map(fields -> new DefaultVisuals.Listed(fields[1], fields[2], Long.parseLong(fields[3]))).toList();
         List<String[]> sets = rows.getOrDefault("set", List.of());
         Map<String, String> paired = sets.stream().filter(fields -> !UNPAIRED.equals(fields[2]))
             .collect(Collectors.toMap(fields -> fields[1], fields -> fields[2], (first, second) -> first,

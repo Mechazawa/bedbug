@@ -338,7 +338,7 @@ def main():
     lines = [f"commit\t{commit}", f"archive\t{arguments.archive_bytes}"]
     for path in sorted(set(files)):
         blob = git("show", f"{commit}:{path}", text=False)
-        lines.append(f"file\t{path}\t{hashlib.sha256(blob).hexdigest()}")
+        lines.append(f"file\t{path}\t{hashlib.sha256(blob).hexdigest()}\t{len(blob)}")
     lines += [f"set\t{texture}\t{java_name or '->'}" for texture, java_name in sorted(kept.items())]
     LIST.write_text("\n".join(lines) + "\n")
 
