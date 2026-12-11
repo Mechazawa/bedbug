@@ -246,7 +246,7 @@ public final class SurfaceLight {
         return fade * fade * fade * 0.5f;
     }
 
-    /** Java's sky toward `direction`, linear, as `skyProbe` paints it. */
+    /** Java's sky toward `direction`, linear, as `skyProbe` paints it while the sky scattering paints nothing. */
     private static Vector3f skyProbe(Vector3f direction, Light around) {
         float fogged = direction.y > 0 ? Math.clamp(16 / (direction.y * around.reach()), 0, 1) : 1;
         return linear(new Vector3f(around.skyColour()).lerp(around.fogColour(), fogged));
