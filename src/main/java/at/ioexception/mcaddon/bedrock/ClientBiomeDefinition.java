@@ -1,6 +1,7 @@
 package at.ioexception.mcaddon.bedrock;
 
 import at.ioexception.mcaddon.McAddon;
+import at.ioexception.mcaddon.convert.BedrockBiomeNames;
 import at.ioexception.mcaddon.convert.Names;
 import at.ioexception.mcaddon.pack.BedrockPack;
 import at.ioexception.mcaddon.pack.GapReport;
@@ -119,7 +120,8 @@ public record ClientBiomeDefinition(int water, int sky, int grass, int foliage, 
 
     /**
      * The settings collection each client biome of the pack names through one of the
-     * `minecraft:<kind>_identifier` components, by the biome as Java registers it.
+     * `minecraft:<kind>_identifier` components, by the biome as Java registers it. A game's own biome
+     * written by its Bedrock name (`minecraft:ice_plains_spikes`) is Java's of that biome.
      *
      * @param field the component's one field, such as `lighting_identifier`
      */
@@ -136,7 +138,8 @@ public record ClientBiomeDefinition(int water, int sky, int grass, int foliage, 
                 if (biome == null || collection == null) continue;
 
                 Names.Identifier id = Names.split(biome, biome.indexOf(':') > 0 ? namespace : "minecraft");
-                names.put(id.namespace() + ":" + id.path(), collection);
+                String path = id.namespace().equals("minecraft") ? BedrockBiomeNames.toJava(id.path()) : id.path();
+                names.put(id.namespace() + ":" + path, collection);
             } catch (IOException | RuntimeException error) {
                 McAddon.LOGGER.warn("Could not read {}: {}", file.getFileName(), error.toString());
             }

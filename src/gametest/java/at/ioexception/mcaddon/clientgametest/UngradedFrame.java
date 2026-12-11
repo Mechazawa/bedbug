@@ -47,7 +47,7 @@ public final class UngradedFrame {
         int texel = colour.getFormat().blockSize();
         GpuBuffer buffer = RenderSystem.getDevice().createBuffer(() -> "mcaddon ungraded frame",
             GpuBuffer.USAGE_MAP_READ | GpuBuffer.USAGE_COPY_DST, (long) width * height * texel);
-        RenderSystem.getDevice().createCommandEncoder().copyTextureToBuffer(colour, buffer, 0, () -> {
+        Runnable decode = () -> {
             try (GpuBufferSlice.MappedView view = buffer.map(true, false)) {
                 int abgr = view.data().getInt(((height / 2) * width + width / 2) * texel);
                 float scale = (float) Math.pow(2, (abgr >>> 24 & 0xFF) + LOWEST_POWER) / 255f;
@@ -55,7 +55,13 @@ public final class UngradedFrame {
                     (abgr >>> 16 & 0xFF) * scale};
             }
             buffer.close();
-        }, 0);
+        };
+        //? if >=26.4 {
+        /*RenderSystem.getDevice().createCommandEncoder().copyTextureToBuffer(colour, buffer, 0, 0);
+        RenderSystem.queueFencedTask(decode);
+        *///?} else {
+        RenderSystem.getDevice().createCommandEncoder().copyTextureToBuffer(colour, buffer, 0, decode, 0);
+        //?}
         //?} else {
         /*middle = new float[0];
         *///?}

@@ -25,6 +25,15 @@ public record ConvertedPack(BedrockPack pack, List<BedrockPack> behaviours, Path
     Map<String, String> textureKeys, List<String> soundEvents,
     Map<String, SpawnEggAppearance> spawnEggs) {
 
+    /**
+     * Bedrock's own resource pack, read from a folder as it is, under these packs
+     * (`BedrockPack.mojangs`). Nothing of it is converted.
+     */
+    public static ConvertedPack mojangs(Path root, List<ConvertedPack> above) {
+        return new ConvertedPack(BedrockPack.mojangs(root, above.stream().map(ConvertedPack::pack).toList()),
+            List.of(), root, "minecraft", Map.of(), Map.of(), Map.of(), List.of(), Map.of());
+    }
+
     public String displayName() {
         return pack.displayName();
     }

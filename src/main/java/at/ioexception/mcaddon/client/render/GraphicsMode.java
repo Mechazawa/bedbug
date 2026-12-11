@@ -36,6 +36,7 @@ public enum GraphicsMode implements OptionChoice {
         UnderwaterLight.relight();
         if (this == VIBRANT_VISUALS) {
             IrisPackSwitch.offer();
+            at.ioexception.mcaddon.client.download.DownloadConsent.onVibrantChosen();
         } else {
             IrisPackSwitch.giveBack();
         }
