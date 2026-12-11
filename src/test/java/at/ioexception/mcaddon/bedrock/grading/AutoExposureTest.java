@@ -84,4 +84,19 @@ class AutoExposureTest {
         assertEquals(11.52f, AutoExposure.exposure(0.001f), 1e-5f);
         assertEquals(0.18f, AutoExposure.exposure(1), 1e-7f);
     }
+
+    /**
+     * A frame value above one, which only Bedbug Vibrant writes, is that many times the light white is
+     * read as at the top, colour kept, and generic's colour is not given back to it: the sun's disc reads
+     * as scene light the bloom and the tone mapper see whole.
+     */
+    @Test
+    void aValueAboveOneIsThatManyTimesTheTop() {
+        double top = ToneMapper.topExposed();
+        assertArrayEquals(ToneMapper.unmapGeneric(new float[] {1, 1, 1}), new float[] {(float) top, (float) top,
+            (float) top}, 1e-4f * (float) top);
+        assertArrayEquals(new float[] {(float) (100 * top), (float) (80 * top), (float) (60 * top)},
+            ToneMapper.unmapGeneric(new float[] {100, 80, 60}), 1e-3f * (float) top);
+        assertArrayEquals(new float[] {1, 1, 1}, ToneMapper.beyondGeneric(new float[] {100, 80, 60}), 0);
+    }
 }

@@ -32,12 +32,29 @@ vec2 gridSample(vec2 place, float span) {
     return value;
 }
 
+// The blurred log luminance at a place, over the grid's span, linear between the centres of its texels.
+// Each texel is unpacked before the four are mixed: a filter over the packed bytes mixes the high and the
+// low byte apart, and the unpacked value would step a whole high byte, an eighth of a stop, at a time.
+float blurSample(vec2 place) {
+    ivec2 size = textureSize(BlurSampler, 0);
+    vec2 at = place * vec2(size) - 0.5;
+    ivec2 corner = ivec2(floor(at));
+    vec2 across = at - vec2(corner);
+    float rows[2];
+    for (int y = 0; y <= 1; y++) {
+        float left = unpackPair(texelFetch(BlurSampler, clamp(corner + ivec2(0, y), ivec2(0), size - 1), 0)).x;
+        float right = unpackPair(texelFetch(BlurSampler, clamp(corner + ivec2(1, y), ivec2(0), size - 1), 0)).x;
+        rows[y] = mix(left, right, across.x);
+    }
+    return mix(rows[0], rows[1], across.y);
+}
+
 // The scene light at `place` with the large differences of brightness about the adapted average
 // pulled in, the detail kept: ApplyLocalExposure.
 vec3 locallyExposed(vec3 scene, vec2 place, float adapted) {
     float span = spanOf(scene);
     float here = logOfSpan(span);
-    float blurred = logOfSpan(unpackPair(texture(BlurSampler, place)).x);
+    float blurred = logOfSpan(blurSample(place));
     vec2 grid = gridSample(place, span);
     float base = grid.x * 65535.0 < 0.5 ? blurred : mix(logOfSpan(grid.y / grid.x), blurred, GAUSSIAN_SHARE);
     float average = log2(clamp(adapted, exp2(RANGE_LOW), exp2(RANGE_HIGH)));

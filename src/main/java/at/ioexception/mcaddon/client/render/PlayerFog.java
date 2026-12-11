@@ -111,7 +111,7 @@ public final class PlayerFog {
             : active.volumetric().statedAsymmetry(medium);
         if (pushed != null) return pushed;
 
-        FogDefinition own = AddonFogs.forBiome(biome.getRegisteredName());
+        FogDefinition own = biomeFog(biome);
         Float stated = own == null || own.volumetric() == null ? null : own.volumetric().statedAsymmetry(medium);
         return stated == null ? unstated : stated;
     }
@@ -126,8 +126,17 @@ public final class PlayerFog {
             : active.volumetric().volume(medium);
         if (pushed != null) return pushed;
 
-        FogDefinition own = AddonFogs.forBiome(biome.getRegisteredName());
+        FogDefinition own = biomeFog(biome);
         return own == null || own.volumetric() == null ? null : own.volumetric().volume(medium);
+    }
+
+    /**
+     * The fog a biome names for its volumetric media: an add-on's, else the one Bedrock's own client
+     * biome names where Bedrock's default visuals lie under the add-ons ({@link BiomeFogs}).
+     */
+    private static FogDefinition biomeFog(Holder<Biome> biome) {
+        FogDefinition own = AddonFogs.forBiome(biome.getRegisteredName());
+        return own != null ? own : VibrantSettings.active().fogs().of(biome.getRegisteredName());
     }
 
     /**

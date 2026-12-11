@@ -55,8 +55,8 @@ Each version has its own jar.
 ## Try it
 
 No add-on of your own? Each [release](https://github.com/Mechazawa/bedbug/releases) carries
-two to start with: `bedbug-showcase.mcaddon` and `bedbug-test-addon.mcaddon`. Drop one onto the
-game window. See [Example add-ons](docs/packs.md#example-add-ons).
+three to start with: `bedbug-showcase.mcaddon`, `bedbug-test-addon.mcaddon` and
+`bedbug-vibrant-visuals-tour.mcaddon`. Drop one onto the game window. See [Example add-ons](docs/packs.md#example-add-ons).
 
 ## Servers and LAN
 
@@ -106,6 +106,16 @@ Mode** to **Vibrant Visuals** to turn them on; it is **Classic** by default.
 - Without a shader pack Bedbug draws **Colour Grading** with Bedrock's exposure and tone mapping and
   **Sky Scattering**. These parts, **Water** and **PBR Shading** can be turned off one by one under
   **Advanced**.
+- Vibrant Visuals needs Bedrock's own files, which Bedbug cannot include because they are Mojang's.
+  Without them it looks almost like Java. The first time you start the game with Iris, or choose
+  Vibrant Visuals, Bedbug asks whether it may download them from Mojang's public
+  [bedrock-samples](https://github.com/Mojang/bedrock-samples) repository on GitHub: the water, sky,
+  lighting, colour grading and fog files (about 0.24 MB), and the block materials the Bedbug Vibrant
+  shader pack lights the game's own blocks with (one archive of about 170 MB, once). Nothing is
+  downloaded until you agree. A screen shows the progress, and you can play while it downloads.
+  An add-on's own files replace them.
+  **Advanced > Download Bedrock's Default Visuals** and **Download Bedrock's Block Materials** change
+  your answer later.
 - With [Iris](https://modrinth.com/mod/iris), Bedbug installs the **Bedbug Vibrant** shader pack
   and has Iris use it when you choose Vibrant Visuals. If Iris already uses another pack, Bedbug
   asks first, and **Classic** puts that pack back. Bedbug Vibrant lights the world with Bedrock's
@@ -118,6 +128,11 @@ Each picture shows Java on the left and Vibrant Visuals on the right.
 ![A desert at sunset, Java's sky on the left and Bedrock's sky scattering and colour grading on the right](docs/images/sky-split.jpg)
 
 ![A pool, Java's water on the left and Bedbug Vibrant's water with caustics on the right](docs/images/water-split.jpg)
+
+To see each effect, install the **Vibrant Visuals Tour** from a release. Its guide book takes you to
+a stage for each effect: sun shadows, the sky, clouds, light shafts, fog, water, reflections,
+materials, block lights, a cave exit, rain and snow. The tour works in Bedrock too, so you can
+compare the two editions.
 
 See [Rendering](docs/rendering.md) for what each option draws.
 

@@ -14,9 +14,10 @@ vec3 probeLevel(sampler2D probe, vec3 direction, int level) {
 
 // The blurred probe toward `reflected` at `roughness`, between the two levels its lookup lies on.
 // A surface sharp enough to read the probe unblurred reads the sky itself.
-vec3 storedSky(sampler2D probe, vec3 reflected, float roughness, vec3 sky, vec3 fog, float reach) {
+vec3 storedSky(sampler2D probe, vec3 reflected, float roughness, vec3 sky, vec3 fog, float reach,
+    Atmosphere atmosphere) {
     float lookup = probeLookup(roughness);
-    if (lookup < 0.02) return skyProbe(reflected, sky, fog, reach);
+    if (lookup < 0.02) return skyProbe(reflected, sky, fog, reach, atmosphere);
     float level = lookup * float(PROBE_LEVELS - 1);
     int below = int(floor(level));
     int above = min(below + 1, PROBE_LEVELS - 1);

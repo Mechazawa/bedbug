@@ -1,5 +1,7 @@
 package at.ioexception.mcaddon.client.render;
 
+import at.ioexception.mcaddon.client.download.MojangDownload;
+import at.ioexception.mcaddon.client.screen.DownloadProgressScreen;
 import at.ioexception.mcaddon.mixin.OptionsSubScreenAccessor;
 import at.ioexception.mcaddon.platform.Platform;
 import net.minecraft.client.OptionInstance;
@@ -22,6 +24,7 @@ import java.util.stream.Stream;
 public final class VibrantOptions {
     public static final String TITLE = "options.mcaddon.vibrantVisuals";
     public static final String USE_PACK = "options.mcaddon.useVibrantPack";
+    public static final String RETRY_DOWNLOADS = "options.mcaddon.retryDownloads";
 
     public record Row<T>(OptionInstance<T> option, String name, T initial, PackNeed need) {
         public String key() {
@@ -29,7 +32,9 @@ public final class VibrantOptions {
         }
 
         public Component tooltip() {
-            return option == GraphicsMode.OPTION ? GraphicsMode.describe() : need.describe(key());
+            if (option == GraphicsMode.OPTION) return GraphicsMode.describe();
+            return Arrays.stream(MojangDownload.values()).filter(download -> download.option == option).findFirst()
+                .map(MojangDownload::describe).orElseGet(() -> need.describe(key()));
         }
 
         /** The name `options.txt` saves the option under. */
@@ -61,7 +66,10 @@ public final class VibrantOptions {
             Arrays.stream(VibrantPart.values()).map(part -> new Row<>(part.option, part.optionName, true,
                 part.need)),
             Stream.of(new Row<>(ShadowTexels.OPTION, "shadowTexels", ShadowTexels.SIXTEEN, PackNeed.VIBRANT_PACK),
-                new Row<>(ShadowTexels.OVERRIDE, "overrideShadowTexels", false, PackNeed.VIBRANT_PACK))).toList()));
+                new Row<>(ShadowTexels.OVERRIDE, "overrideShadowTexels", false, PackNeed.VIBRANT_PACK),
+                new Row<>(MojangDownload.VISUALS.option, MojangDownload.VISUALS.optionName, false, PackNeed.NONE),
+                new Row<>(MojangDownload.MATERIALS.option, MojangDownload.MATERIALS.optionName, false,
+                    PackNeed.NONE))).toList()));
 
     private VibrantOptions() {
     }
@@ -87,6 +95,12 @@ public final class VibrantOptions {
                 button.active = !VibrantPack.chosen();
             }).build()));
         }
+        if (Arrays.stream(MojangDownload.values()).anyMatch(MojangDownload::failed)) {
+            list.addSmall(List.of(Button.builder(Component.translatable(RETRY_DOWNLOADS), button -> {
+                Arrays.stream(MojangDownload.values()).filter(MojangDownload::failed).forEach(MojangDownload::start);
+                Platform.setScreen(new DownloadProgressScreen(Platform.currentScreen()));
+            }).build()));
+        }
         list.addSmall(rows().map(Row::option).toArray(OptionInstance<?>[]::new));
     }
 
@@ -94,7 +108,7 @@ public final class VibrantOptions {
      * Shows on the options screen open the values now chosen, after a preset set the qualities or a
      * quality made the preset Custom, and which options can show anything now.
      */
-    static void refreshScreen() {
+    public static void refreshScreen() {
         if (!(Platform.currentScreen() instanceof OptionsSubScreen screen)) return;
         OptionsList list = ((OptionsSubScreenAccessor) screen).mcaddon$list();
         if (list == null) return;

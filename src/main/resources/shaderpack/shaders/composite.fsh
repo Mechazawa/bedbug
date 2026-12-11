@@ -56,6 +56,8 @@ uniform sampler2D waterLight;
 #include "/lib/shadow.glsl"
 #include "/lib/surface.glsl"
 #include "/lib/common.glsl"
+#include "/lib/sky_scattering.glsl"
+#include "/lib/atmosphere.glsl"
 #include "/lib/sky_reflection.glsl"
 #include "/lib/probe.glsl"
 #include "/lib/water_biomes.glsl"
@@ -65,8 +67,6 @@ uniform sampler2D waterLight;
 #define WATER_SUN_VISIBILITY(place, eyeOffset) (waterSkyGate(waterLightSampler, place) \
     * (partOn(PART_SUN_SHADOWS) ? airVisibility(eyeOffset) : waterSunTrace(waterLightSampler, place, waterToward)))
 #include "/lib/water_light.glsl"
-#include "/lib/sky_scattering.glsl"
-#include "/lib/atmosphere.glsl"
 #include "/lib/cloud_light.glsl"
 #include "/lib/reflections.glsl"
 #include "/lib/voxels.glsl"
@@ -94,15 +94,15 @@ float stepOffset(vec2 pixel) {
 }
 
 // `water` from `offset` from the eye on, along the unit world `direction` for `distance` blocks: what
-// lies beyond dimmed and the light the water scatters on the way. Seen
-// through a surface it is dimmed per channel; seen from within the water, by the volume's grey
-// transmittance alone (waterTransmittedWithin). Linear light.
+// lies beyond dimmed and the light the water scatters on the way. Seen from within the water it is
+// dimmed by the volume's grey transmittance alone (waterTransmittedWithin); seen through a surface,
+// per channel as well (waterTransmitted). Linear light.
 vec3 throughWater(vec3 behind, vec3 offset, vec3 direction, float distance, WaterHere water, bool within) {
     float travelled = min(distance, waterReach());
     vec3 place = mod(cameraPosition, float(WATER_LIGHT_SIDE)) + offset;
     vec3 towardLight = normalize(mat3(gbufferModelViewInverse) * shadowLightPosition);
-    vec3 dimmed = within ? waterTransmittedWithin(water.volumeExtinction, travelled)
-        : waterTransmitted(water.extinction, travelled);
+    vec3 dimmed = waterTransmittedWithin(water.volumeExtinction, travelled);
+    if (!within) dimmed *= waterTransmitted(water.extinction, travelled);
     return behind * dimmed + waterInScatter(waterLight, place, offset,
         direction, travelled, water.albedo, water.volumeExtinction, waterPhaseG(), towardLight,
         SURFACE_DIRECT * directionalLight(), waterJitter(gl_FragCoord.xy), waterAmbient());
@@ -116,7 +116,7 @@ vec3 indirectSpecular(vec3 view, vec3 normal, vec3 reflectance, float roughness,
     vec3 toEye = -normalize(view);
     vec3 reflected = mat3(gbufferModelViewInverse) * reflect(-toEye, normal);
     SurfaceAmbient ambient = SurfaceAmbient(skyAmbient(), ambientFloor(), cameraSky());
-    vec3 environment = surface_environment(storedSky(colortex7, reflected, roughness, skyColor, fogColor, far)
+    vec3 environment = surface_environment(storedSky(colortex7, reflected, roughness, skyColor, fogColor, far, atmosphere())
         * skyReflectionWeight(skyLevel), ambient, block, metalness);
     if (reflections() == REFLECTIONS_SCREEN_SPACE) {
         vec3 hit = screenSpaceReflection(depthtex1, colortex2, view, normal, roughness,
@@ -214,21 +214,27 @@ vec3 airScattered(vec3 direction, float alongRay, float viewEnd, out float trans
 
 // The lit scene in Bedrock's lux, as the frame the colour grade reads: GradePass takes a pixel as the
 // scene light `generic` shows at the reference exposure (AutoExposure.REFERENCE), so the pack hands it
-// on that way, a lux being SURFACE_PER_LUX of its linear light.
-vec3 sceneShown(vec3 shown) {
-    vec3 lux = decodeSrgb(shown) / SURFACE_PER_LUX;
-    return encodeSrgb(genericCurve(lux * referenceExposure(), genericCurveNumbers(), genericCrossSaturation()));
+// on that way, a lux being SURFACE_PER_LUX of its linear light. Light past the brightest Java's frame
+// is read as passes as that many times it (genericTopExposed).
+vec3 shownOfLux(vec3 lux) {
+    vec3 exposed = lux * referenceExposure();
+    float top = genericTopExposed(genericCurveNumbers());
+    if (max(exposed.r, max(exposed.g, exposed.b)) > top) return encodeSrgb(exposed / top);
+    return encodeSrgb(genericCurve(exposed, genericCurveNumbers(), genericCrossSaturation()));
 }
 
-// A pixel already handed on as the grade reads it (the sky, a cloud) with the air over it: dimmed by
-// `transmittance` and `scattered` (linear light) added, in the grade's scene light where it reads one.
+vec3 sceneShown(vec3 shown) {
+    return shownOfLux(decodeSrgb(shown) / SURFACE_PER_LUX);
+}
+
+// A pixel already handed on as the grade reads it (the sky with the sun's disc, a cloud) with the air
+// over it: dimmed by `transmittance` and `scattered` (linear light) added, in the grade's scene light
+// where it reads one. A value past one is that many times the top, as the disc's is, so the disc is
+// dimmed by the air as Bedrock dims it, and takes none of the air's light of its own.
 vec3 airOverShown(vec3 shown, float transmittance, vec3 scattered) {
-    if (!gradeReadsScene()) return encodeSrgb(clamp(decodeSrgb(shown) * transmittance + scattered, 0.0, 1.0));
-    vec4 curve = genericCurveNumbers();
-    float crossSaturation = genericCrossSaturation();
-    vec3 lux = genericUncurve(decodeSrgb(shown), curve, crossSaturation) / referenceExposure();
-    lux = lux * transmittance + scattered / SURFACE_PER_LUX;
-    return encodeSrgb(genericCurve(lux * referenceExposure(), curve, crossSaturation));
+    if (!gradeReadsScene()) return encodeSrgb(max(decodeSrgb(shown) * transmittance + scattered, 0.0));
+    vec3 exposed = genericUncurve(decodeSrgb(shown), genericCurveNumbers(), genericCrossSaturation());
+    return shownOfLux(exposed / referenceExposure() * transmittance + scattered / SURFACE_PER_LUX);
 }
 
 // Whether shade() handed the pixel on as the grade reads it.
@@ -251,7 +257,6 @@ void shade() {
     bool cameraWater = partOn(PART_WATER) && waterStated();
     vec4 water = texture(colortex5, texcoord);
     bool surface = partOn(PART_WATER) && water.a > 0.5;
-    bool reflecting = reflections() != REFLECTIONS_OFF;
     const float NO_LIGHT = 0.5 / 16.0;
 
     vec4 surfaceAlbedo = texture(colortex1, texcoord);
@@ -293,23 +298,31 @@ void shade() {
                 waterAt(cameraPosition + player, here);
                 seen = throughWater(seen, player, direction, min(behind, reach) - min(distance, reach), here, false);
                 float sunlit = partOn(PART_SUN_SHADOWS) ? airVisibility(player) : 1.0;
-                float skyLight = clamp((water.z * 16.0 - 0.5) / 15.0, 0.0, 1.0);
-                vec3 ambient;
-                if (reflecting) {
-                    ambient = indirectSpecular(viewPositionAt(texcoord, depth), mat3(gbufferModelView) * normal,
-                        vec3(0.02), WATER_ROUGHNESS, skyLight, vec3(0.0), 0.0);
-                } else {
-                    ambient = decodeSrgb(skyColor) * skyLight * (0.02 + 0.98 * pow(1.0 - facing, 5.0));
-                }
-                seen = seen * waterTransmittance(facing, false)
-                    + directionalLight() * waterSunSpecular(normal, -direction, towardLight) * sunlit + ambient;
+                vec2 lights = waterUnbytes(water.z);
+                float skyLight = clamp((lights.y * 16.0 - 0.5) / 15.0, 0.0, 1.0);
+                vec3 block = surface_block_light(clamp((lights.x * 16.0 - 0.5) / 15.0, 0.0, 1.0));
+                float roughness = waterRoughnessOf(water);
+                float reflectance = waterUnbytes(water.w).y;
+                // Bedrock's surface shade: the ambient light by the share its sky reflection leaves
+                // (fade^3, which skyReflectionWeight holds halved) and the sun's glints; the reflection
+                // itself is the indirect specular, as on any surface.
+                float fresnel = 0.02 + 0.98 * pow(1.0 - facing, 5.0);
+                SurfaceAmbient around = SurfaceAmbient(skyAmbient(), ambientFloor(), cameraSky());
+                vec3 shade = fresnel * (1.0 - 2.0 * skyReflectionWeight(skyLight))
+                    * surface_ambient(around, skyLight, block)
+                    + SURFACE_DIRECT * directionalLight() * waterSunSpecular(normal, -direction, towardLight, roughness)
+                    * sunlit;
+                vec3 reflected = indirectSpecular(viewPositionAt(texcoord, depth), mat3(gbufferModelView) * normal,
+                    vec3(reflectance), roughness, skyLight, block, 0.0);
+                seen = seen * waterTransmittance(facing, false) + shade + reflected;
             }
         }
         if (underwater && cameraWater) {
             seen = throughWater(seen, vec3(0.0), direction, distance,
                 WaterHere(waterExtinction(), waterAlbedo(), waterVolumeExtinction()), true);
         }
-        colour.rgb = encodeSrgb(clamp(seen, 0.0, 1.0));
+        // The sun's glints are far past one, and pass on to the grade as such (sceneShown).
+        colour.rgb = encodeSrgb(max(seen, 0.0));
     }
 
     // A cloud writes no depth. It passes Java's fog by and is fogged toward the sky behind it by the
@@ -355,14 +368,14 @@ void shade() {
     float transmittance;
     vec3 scattered = airScattered(direction, distance / max(viewDepth, 1e-4), viewDepth, transmittance);
     if (!gradeReadsScene()) {
-        colour.rgb = encodeSrgb(clamp(decodeSrgb(mix(colour.rgb, fogTarget, fog)) * transmittance + scattered,
-            0.0, 1.0));
+        colour.rgb = encodeSrgb(max(decodeSrgb(mix(colour.rgb, fogTarget, fog)) * transmittance + scattered,
+            0.0));
         return;
     }
     // The lit pixel takes the air in its own light and the fog's share, already shown as the sky, takes
     // it as the sky does, so a far pixel the fog took meets the air over the sky behind it.
     handedOn = true;
-    vec3 lit = sceneShown(encodeSrgb(clamp(decodeSrgb(colour.rgb) * transmittance + scattered, 0.0, 1.0)));
+    vec3 lit = sceneShown(encodeSrgb(max(decodeSrgb(colour.rgb) * transmittance + scattered, 0.0)));
     vec3 fogged = transmittance < 1.0 ? airOverShown(fogTarget, transmittance, scattered) : fogTarget;
     colour.rgb = mix(lit, fogged, fog);
 }

@@ -193,15 +193,20 @@ class BedrockMcp:
     def chat(self, line: str) -> None:
         """Opens the chat, clears the key that opened it from the field, types the line and sends it.
 
-        A command closes the chat screen once it runs; a plain message leaves the screen open.
+        A command closes the chat screen once it runs; a plain message, and a command that fails, leave it
+        open. The pauses are long enough for a game sharing the GPU with another: shorter ones lost a line's
+        last key and ran the next line into it.
         """
         self.key("chat")
-        time.sleep(0.8)
+        time.sleep(2)
         self.key("backspace")
+        time.sleep(0.3)
+        self.key("backspace")
+        time.sleep(0.3)
         self.call("type", text=line, method="post")
-        time.sleep(0.4)
+        time.sleep(1.5)
         self.key("enter")
-        time.sleep(0.8)
+        time.sleep(2.5)
 
     def key(self, name: str) -> None:
         self.call("key", key=name, method="post")

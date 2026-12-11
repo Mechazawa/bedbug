@@ -236,7 +236,21 @@ public final class BedrockBlockNames {
 
         Map<String, String> left = new LinkedHashMap<>(written);
         left.keySet().removeIf(state -> DataValues.picks(stripDouble(name), state));
-        return Resolved.of(named.id(), named.properties(), left, report);
+        return Resolved.of(placedTorch(named.id(), left), named.properties(), left, report);
+    }
+
+    /**
+     * The torch Java places for Bedrock's `torch_facing_direction`: the wall torch for a side, the
+     * standing torch for `top` and `unknown`, which then have no state left to carry.
+     */
+    private static String placedTorch(String id, Map<String, String> states) {
+        String facing = states.get("torch_facing_direction");
+        if (facing == null || !id.endsWith("torch")) return id;
+        if (facing.equals("top") || facing.equals("unknown")) {
+            states.remove("torch_facing_direction");
+            return id;
+        }
+        return id.equals("minecraft:torch") ? "minecraft:wall_torch" : id.replace("_torch", "_wall_torch");
     }
 
     /** The same for the older spelling that names a family member by a number. */
@@ -511,8 +525,7 @@ public final class BedrockBlockNames {
         Map.entry("facing_direction", StateRule.counted("facing", SIDES)),
         Map.entry("weirdo_direction", StateRule.counted("facing", AROUND)),
         Map.entry("direction", StateRule.counted("facing", AROUND)),
-        // Java splits a torch into a standing block and a wall block, so only the four that name a
-        // wall carry across; `top` and `unknown` name the other block and are reported instead.
+        // Java splits a torch into a standing block and a wall block, which `placedTorch` picks.
         Map.entry("torch_facing_direction", StateRule.named("facing")),
         // Stairs carry it as `half`, slabs as `type`, and Java spells both ends the same way.
         // A wall's post and its four sides, where Bedrock's `short` side is Java's `low`.

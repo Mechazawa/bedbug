@@ -1,0 +1,46 @@
+{
+  "format_version": "1.21.90",
+  "minecraft:fog_settings": {
+    "description": {
+      "identifier": "vvtour:snow_air"
+    },
+    "distance": {
+      "weather": {
+        "fog_start": 0.05,
+        "fog_end": 0.55,
+        "fog_color": "#dfe6ee",
+        "render_distance_type": "render"
+      }
+    },
+    "volumetric": {
+      "density": {
+        "air": {
+          "max_density": 0.025,
+          "uniform": true
+        }
+      },
+      "media_coefficients": {
+        "air": {
+          "scattering": [
+            0.95,
+            0.97,
+            1.0
+          ],
+          "absorption": [
+            0.02,
+            0.02,
+            0.02
+          ]
+        }
+      },
+      "henyey_greenstein_g": {
+        "air": {
+          "henyey_greenstein_g": 0.6
+        },
+        "water": {
+          "henyey_greenstein_g": 0.6
+        }
+      }
+    }
+  }
+}

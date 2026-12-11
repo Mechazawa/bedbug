@@ -1,4 +1,5 @@
 import java.util.Properties
+import java.security.MessageDigest
 
 // Shared by both Loom variants. Written against the untyped API because an applied script has no
 // type-safe accessors for extensions the applying script declared.
@@ -324,7 +325,43 @@ fun prepareClientRun(baseDirectory: File) {
     File(baseDirectory, "options.txt").writeText("simulationDistance:5\nenableVsync:false\nmaxFps:60\n"
         + "mcaddon.graphicsMode:\"vibrant_visuals\"\nmcaddon.preferences:\"custom\"\n"
         + "mcaddon.shadowQuality:\"off\"\nmcaddon.volumetricFogQuality:\"off\"\nmcaddon.reflections:\"off\"\n"
-        + "mcaddon.colourGrading:false\nmcaddon.skyScattering:false\nmcaddon.water:false\nmcaddon.pbr:false\n")
+        + "mcaddon.colourGrading:false\nmcaddon.skyScattering:false\nmcaddon.water:false\nmcaddon.pbr:false\n"
+        + "mcaddon.bedrockDefaults:false\nmcaddon.blockMaterials:false\n")
+    // The question about downloading Mojang's files counts as asked, so no consent screen stands in
+    // front of a test; DownloadConsentClientGameTest asks it itself.
+    File(baseDirectory, "config/mcaddon-downloads.json").writeText("{\"asked\": true}\n")
+    stageDefaultVisuals(baseDirectory)
+}
+
+/**
+ * Copies Mojang's default visuals and block materials out of `scratchpad/bedrock/bedrock-samples` into
+ * the client's cache, where the client would download them, so `BedrockDefaultsClientGameTest` and
+ * `BlockMaterialsClientGameTest` read them with no request. Only a file whose bytes match its list is
+ * copied; with no checkout, or another release in it, those tests find files missing and pass without
+ * asserting. Both options start off, so every other test draws only what the test pack gives.
+ */
+fun stageDefaultVisuals(baseDirectory: File) {
+    stageMojangFiles(baseDirectory, "default_visuals.tsv", "default-visuals") { fields ->
+        fields.takeIf { it[0] != "commit" }?.let { it[0] to it[1] }
+    }
+    stageMojangFiles(baseDirectory, "block_materials.tsv", "block-materials") { fields ->
+        fields.takeIf { it[0] == "file" }?.let { it[1] to it[2] }
+    }
+}
+
+fun stageMojangFiles(baseDirectory: File, list: String, folder: String, file: (List<String>) -> Pair<String, String>?) {
+    val samples = rootProject.file("scratchpad/bedrock/bedrock-samples")
+    val lines = rootProject.file("src/main/resources/mcaddon/$list").readLines()
+        .filter { it.isNotBlank() }.map { it.split("\t") }
+    val commit = lines.first { it[0] == "commit" }[1]
+    val target = File(baseDirectory, ".mcaddon/$folder/$commit")
+    project.delete(target)
+    val digest = { bytes: ByteArray -> MessageDigest.getInstance("SHA-256").digest(bytes)
+        .joinToString("") { "%02x".format(it) } }
+    lines.mapNotNull(file)
+        .map { (path, sha) -> Triple(path, sha, File(samples, path)) }
+        .filter { (_, sha, source) -> source.isFile && digest(source.readBytes()) == sha }
+        .forEach { (path, _, source) -> source.copyTo(File(target, path), overwrite = true) }
 }
 
 /**

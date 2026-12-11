@@ -1,14 +1,15 @@
 // What a surface reflects of Java's sky and of the sun, as Bedrock's image based lighting and its
 // water surface work it out (DeferredIndirectSpecular, SpecularConvolution and DeferredWater). The
 // water surface pass draws with it and the Bedbug Vibrant shader pack carries a copy of this file.
-// Needs transfer.glsl.
+// Needs transfer.glsl, post_chain.glsl, sky_scattering.glsl and surface.glsl.
 
 const float REFLECT_PI = 3.14159265;
 const int ENVIRONMENT_SAMPLES = 16;
 
-// Java's own water has no texture set; its roughness is the mean of the one Bedrock draws water with,
-// Mojang's `water_still_grey` (blocks.json names it for water), 21.7 in 255.
+// Bedrock draws water with Mojang's `water_still_grey` texture set (blocks.json names it for water). Water
+// whose texture states no `_s` takes that set's mean roughness, 21.7 in 255, and its metalness, 18 in 255.
 const float WATER_ROUGHNESS = 0.085;
+const float WATER_METALNESS = 18.0 / 255.0;
 
 // How much of the sky a surface reflects by its sky light from 0 to 1, as Bedrock weighs its sky
 // probe: Bedrock reads its fade levels 15 and 12 against sixteen times the sky light, so the fade is
@@ -19,12 +20,16 @@ float skyReflectionWeight(float skyLevel) {
     return fade * fade * fade * 0.5;
 }
 
-// The probe: Java's sky toward `direction` as Java paints it, its colour fogged toward the fog colour
-// by the distance to the sky plane 16 blocks up over the render distance `reach`, and the fog colour
-// below the horizon. It holds no sun, moon, stars or clouds. The colours are sRGB, the answer linear.
-vec3 skyProbe(vec3 direction, vec3 sky, vec3 fog, float reach) {
+// The probe: the sky toward `direction`, linear, as Bedrock's sky probe holds what its sky pass draws.
+// Java's sky as Java paints it, its colour fogged toward the fog colour by the distance to the sky plane
+// 16 blocks up over the render distance `reach` and the fog colour below the horizon, under Bedrock's
+// sky term at the share the sky scattering paints, a lux of it being SURFACE_PER_LUX of linear light.
+// It holds no sun, moon, stars or clouds. The colours are sRGB.
+vec3 skyProbe(vec3 direction, vec3 sky, vec3 fog, float reach, Atmosphere atmosphere) {
     float fogged = direction.y > 0.0 ? clamp(16.0 / (direction.y * reach), 0.0, 1.0) : 1.0;
-    return decodeGamma(mix(sky, fog, fogged));
+    vec3 java = decodeGamma(mix(sky, fog, fogged));
+    if (atmosphere.horizon.w <= 0.0) return java;
+    return mix(java, skyRadiance(direction, atmosphere) * SURFACE_PER_LUX, atmosphere.horizon.w);
 }
 
 float radicalInverse(uint bits) {
@@ -54,8 +59,9 @@ float probeLookup(float roughness) {
 
 // The probe toward `reflected` blurred by GGX with `samples` samples, as Bedrock's convolution blurs
 // the level a lookup of `lookup` reads.
-vec3 convolvedSky(vec3 reflected, float lookup, vec3 sky, vec3 fog, float reach, int samples) {
-    if (lookup < 0.02) return skyProbe(reflected, sky, fog, reach);
+vec3 convolvedSky(vec3 reflected, float lookup, vec3 sky, vec3 fog, float reach, Atmosphere atmosphere,
+    int samples) {
+    if (lookup < 0.02) return skyProbe(reflected, sky, fog, reach, atmosphere);
     float alpha = lookup * lookup;
     vec3 sum = vec3(0.0);
     float weights = 0.0;
@@ -63,7 +69,7 @@ vec3 convolvedSky(vec3 reflected, float lookup, vec3 sky, vec3 fog, float reach,
         vec3 halfway = ggxHalfway(i, samples, alpha, reflected);
         vec3 toward = normalize(2.0 * dot(reflected, halfway) * halfway - reflected);
         float facing = max(dot(reflected, toward), 0.0);
-        sum += skyProbe(toward, sky, fog, reach) * facing;
+        sum += skyProbe(toward, sky, fog, reach, atmosphere) * facing;
         weights += facing;
     }
     return sum / max(weights, 0.001);
@@ -71,8 +77,8 @@ vec3 convolvedSky(vec3 reflected, float lookup, vec3 sky, vec3 fog, float reach,
 
 // The probe toward `reflected` at `roughness`. The sky is a smooth function, so the convolution is
 // taken per pixel here, with 16 samples.
-vec3 prefilteredSky(vec3 reflected, float roughness, vec3 sky, vec3 fog, float reach) {
-    return convolvedSky(reflected, probeLookup(roughness), sky, fog, reach, ENVIRONMENT_SAMPLES);
+vec3 prefilteredSky(vec3 reflected, float roughness, vec3 sky, vec3 fog, float reach, Atmosphere atmosphere) {
+    return convolvedSky(reflected, probeLookup(roughness), sky, fog, reach, atmosphere, ENVIRONMENT_SAMPLES);
 }
 
 // The split sum's `A` and `B`, Bedrock's BRDF table worked out for one pixel.
@@ -106,19 +112,20 @@ float waterTransmittance(float facing, bool fromBelow) {
 }
 
 // The sun's or the moon's light the surface reflects toward the eye per unit of its radiance:
-// GGX, Smith-Schlick with k = a / 2 and Schlick's Fresnel term from water's 0.02.
-float waterSunSpecular(vec3 normal, vec3 view, vec3 light) {
+// GGX, Smith-Schlick with k = a / 2 and Schlick's Fresnel term from water's 0.02, the roughness at
+// least 0.05.
+float waterSunSpecular(vec3 normal, vec3 view, vec3 light, float roughness) {
     float facingLight = max(dot(normal, light), 0.0);
     float facingView = max(dot(normal, view), 0.0);
     if (facingLight <= 0.0 || facingView <= 0.0) return 0.0;
     vec3 halfway = normalize(light + view);
     float facingHalf = max(dot(normal, halfway), 0.0);
-    float alpha = WATER_ROUGHNESS * WATER_ROUGHNESS;
+    float alpha = max(roughness, 0.05) * max(roughness, 0.05);
     float alphaSquared = alpha * alpha;
     float denominator = facingHalf * facingHalf * (alphaSquared - 1.0) + 1.0;
     float distribution = alphaSquared / (REFLECT_PI * denominator * denominator);
     float k = alpha / 2.0;
     float shadowing = facingView / (facingView * (1.0 - k) + k) * facingLight / (facingLight * (1.0 - k) + k);
     float fresnel = 0.02 + 0.98 * pow(1.0 - max(dot(view, halfway), 0.0), 5.0);
-    return fresnel * distribution * shadowing / (4.0 * facingLight * facingView) * facingLight;
+    return fresnel * distribution * shadowing / (4.0 * facingLight * facingView + 1e-4) * facingLight;
 }

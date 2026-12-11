@@ -31,9 +31,10 @@ vec3 viewToScreen(vec3 view) {
 
 // Bedrock's linear march: the reflected ray's end points projected, stepped a fixed number of
 // pixels along the screen, a hit where the scene lies in front of the ray and no further behind the
-// last step than a share of its own depth, then halved down onto the surface. The confidence is
-// the least of the fades at the screen's edge, over the steps taken, for a hit's back face and by
-// roughness. Answers the hit's place on screen and the confidence, below nothing for a miss.
+// last step in view than a share of its own depth, then halved down onto the surface. Bedrock
+// compares against the last step whatever hid it, which loses a ray that crosses a surface while
+// nearer geometry hides it on screen. The confidence is the least of the fades at the screen's edge,
+// over the steps taken, for a hit's back face and by roughness. Answers the hit's place on screen and the confidence, below nothing for a miss.
 vec3 screenSpaceReflection(sampler2D depths, sampler2D faces, vec3 view, vec3 normal, float roughness,
     vec2 screen) {
     if (roughness > SSR_ROUGHNESS_CUTOFF) return vec3(0.0, 0.0, -1.0);
@@ -52,35 +53,46 @@ vec3 screenSpaceReflection(sampler2D depths, sampler2D faces, vec3 view, vec3 no
         stride.z < 0.0 ? toLow.z : toHigh.z);
     int steps = min(int(min(min(limit.x, limit.y), limit.z)), marchSteps());
 
-    float previous = linearDepth01(start.z);
+    // The ray's depth at the last step it stood in view. While nearer geometry hides the ray it stays
+    // where the ray went out of view, so a surface seen past the edge of what hid it is a hit when the
+    // ray's depth crossed that surface's while hidden.
+    float inView = linearDepth01(start.z);
+    bool hidden = false;
     int hitStep = -1;
     vec3 hit = start;
     for (int i = 1; i <= steps; i++) {
         vec3 point = start + stride * float(i);
         float ray = linearDepth01(point.z);
         float scene = linearDepth01(texture(depths, point.xy).r);
-        if (scene <= ray && previous <= scene * (1.0 + SSR_THICKNESS)) {
+        if (scene <= ray && inView <= scene * (1.0 + SSR_THICKNESS)) {
             hit = point;
             hitStep = i;
             break;
         }
-        previous = ray;
+        hidden = scene < ray;
+        if (!hidden) inView = ray;
     }
     if (hitStep < 1) return vec3(0.0, 0.0, -1.0);
 
-    float low = float(hitStep - 1);
-    float high = float(hitStep);
-    float travelled = high;
-    for (int i = 0; i < marchHalvings(); i++) {
-        float middle = (low + high) * 0.5;
-        vec3 point = start + stride * middle;
-        if (linearDepth01(point.z) > linearDepth01(texture(depths, point.xy).r)) {
-            high = middle;
-            hit = point;
-            travelled = middle;
-        } else {
-            low = middle;
+    float travelled = float(hitStep);
+    if (!hidden) {
+        float low = float(hitStep - 1);
+        float high = travelled;
+        for (int i = 0; i < marchHalvings(); i++) {
+            float middle = (low + high) * 0.5;
+            vec3 point = start + stride * middle;
+            if (linearDepth01(point.z) > linearDepth01(texture(depths, point.xy).r)) {
+                high = middle;
+                hit = point;
+                travelled = middle;
+            } else {
+                low = middle;
+            }
         }
+    } else {
+        // Nothing to halve onto: the step before lay behind what hid the ray. The hit is the texel the
+        // depth was read from, so its colour is not blended with the edge of what hid the ray.
+        hit.xy = (floor(hit.xy * screen) + 0.5) / screen;
     }
 
     vec2 edge = abs(hit.xy * 2.0 - 1.0);
