@@ -29,7 +29,7 @@ public final class DownloadProgressScreen extends Screen {
     private static final int PADDING = 10;
     private static final int HEADER = 20;
     private static final int LINE = 10;
-    private static final int BAR = 5;
+    private static final int BAR = 8;
     private static final int ROW = LINE + BAR + 4 + LINE + 8;
     private static final int GAP = 6;
     private static final int BUTTON_HEIGHT = 20;
@@ -37,6 +37,8 @@ public final class DownloadProgressScreen extends Screen {
     private static final int GREY = 0xFFA0A0A0;
     private static final int RED = 0xFFFF5555;
     private static final int BAR_FILL = 0xFF55AA55;
+    private static final int BAR_EDGE = 0xFFA0A0A0;
+    private static final int GREEN = 0xFF55FF55;
 
     /** What the screen offers: what is left to do decides the buttons. */
     enum Stage { RUNNING, DONE, FAILED }
@@ -44,6 +46,7 @@ public final class DownloadProgressScreen extends Screen {
     private final Screen parent;
     private List<MojangDownload> shown = List.of();
     private Stage stage;
+    private Component heading;
     private int panelLeft;
     private int panelTop;
     private int panelRight;
@@ -69,6 +72,11 @@ public final class DownloadProgressScreen extends Screen {
     protected void init() {
         shown = Arrays.stream(MojangDownload.values()).filter(download -> download.option.get()).toList();
         stage = stageNow();
+        heading = Component.translatable(switch (stage) {
+            case DONE -> "mcaddon.download.ready";
+            case FAILED -> "mcaddon.download.stopped";
+            default -> "mcaddon.download.progressTitle";
+        });
         int panelWidth = Math.min(MAX_WIDTH, width - 2 * MARGIN);
         int inner = panelWidth - 2 * PADDING;
         panelLeft = (width - panelWidth) / 2;
@@ -114,7 +122,7 @@ public final class DownloadProgressScreen extends Screen {
         int rule = panelTop + HEADER;
         painter.fill(panelLeft + Panels.BORDER, rule - 1, panelRight - Panels.BORDER, rule, Panels.DARK);
         painter.fill(panelLeft + Panels.BORDER, rule, panelRight - Panels.BORDER, rule + 1, Panels.MIDDLE);
-        painter.text(title.getVisualOrderText(), (panelLeft + panelRight - font.width(title)) / 2,
+        painter.text(heading.getVisualOrderText(), (panelLeft + panelRight - font.width(heading)) / 2,
             panelTop + (HEADER - font.lineHeight) / 2 + 1, TEXT);
 
         int left = panelLeft + PADDING;
@@ -124,10 +132,11 @@ public final class DownloadProgressScreen extends Screen {
             DownloadProgress progress = download.progress();
             painter.text(download.title().getVisualOrderText(), left, top, TEXT);
             int barTop = top + LINE;
-            painter.fill(left, barTop, right, barTop + BAR, Panels.DARK);
-            int filled = (right - left - 2) * progress.percent() / 100;
-            painter.fill(left + 1, barTop + 1, left + 1 + filled, barTop + BAR - 1, BAR_FILL);
-            int colour = download.failed() ? RED : GREY;
+            painter.fill(left, barTop, right, barTop + BAR, BAR_EDGE);
+            painter.fill(left + 1, barTop + 1, right - 1, barTop + BAR - 1, Panels.DARK);
+            int filled = (right - left - 4) * progress.percent() / 100;
+            painter.fill(left + 2, barTop + 2, left + 2 + filled, barTop + BAR - 2, BAR_FILL);
+            int colour = download.failed() ? RED : progress.phase() == DownloadProgress.Phase.DONE ? GREEN : GREY;
             String line = font.plainSubstrByWidth(download.state().getString(), right - left);
             painter.text(line, left, barTop + BAR + 4, colour);
             top += ROW;

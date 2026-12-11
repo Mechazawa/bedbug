@@ -171,7 +171,7 @@ lights its own blocks with its block materials. From 26, Bedbug can download the
 public `bedrock-samples` repository on GitHub and keep them in `.mcaddon/`.
 
 - Bedbug asks first: the first time the game starts with Iris, or the first time you choose Vibrant
-  Visuals. You can download both, only the small files (about 0.25 MB), or nothing. Nothing is sent
+  Visuals. You can download both, only the small files (about 0.24 MB), or nothing. Nothing is sent
   before you agree.
 - The block materials come in one archive of about 170 MB. Bedbug keeps only the block materials and
   converts them into the maps the Bedbug Vibrant shader pack reads.

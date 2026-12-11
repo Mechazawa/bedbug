@@ -52,8 +52,7 @@ public record DownloadProgress(Phase phase, long held, long total, double bytesP
 
     /** `42.1 of 170.0 MB, 8.3 MB/s, 25 %`, as the arguments of the line that shows it. */
     public Object[] shown() {
-        return new Object[] {megabytes(held), megabytes(total),
-            String.format(Locale.ROOT, "%.1f", bytesPerSecond / MEGABYTE), percent()};
+        return new Object[] {megabytes(held), megabytes(total), megabytes(Math.round(bytesPerSecond)), percent()};
     }
 
     /** The seconds left at the speed now, or -1 while no speed is known. */
@@ -62,15 +61,16 @@ public record DownloadProgress(Phase phase, long held, long total, double bytesP
         return Math.round((total - held) / bytesPerSecond);
     }
 
-    /** {@link #shown()} and the seconds left. */
-    public Object[] shownWithTimeLeft() {
-        Object[] shown = shown();
-        Object[] with = java.util.Arrays.copyOf(shown, shown.length + 1);
-        with[shown.length] = secondsLeft();
-        return with;
+    /** Megabytes with two decimals under one, one decimal from one up, so 0.24 and 169.3. */
+    public static String megabytes(long bytes) {
+        return String.format(Locale.ROOT, bytes < MEGABYTE ? "%.2f" : "%.1f", bytes / MEGABYTE);
     }
 
-    static String megabytes(long bytes) {
-        return String.format(Locale.ROOT, "%.1f", bytes / MEGABYTE);
+    /**
+     * A size as a player reads it before a download: whole megabytes rounded up from ten up, so a sum
+     * never reads less than its parts, and 0.24 under one.
+     */
+    public static String size(long bytes) {
+        return bytes >= 10 * MEGABYTE ? String.valueOf((long) Math.ceil(bytes / MEGABYTE)) : megabytes(bytes);
     }
 }

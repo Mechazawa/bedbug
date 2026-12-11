@@ -1,6 +1,8 @@
 package at.ioexception.mcaddon.client.screen;
 
 import at.ioexception.mcaddon.client.download.DownloadConsent;
+import at.ioexception.mcaddon.client.download.DownloadProgress;
+import at.ioexception.mcaddon.client.download.MojangDownload;
 import at.ioexception.mcaddon.platform.Platform;
 import net.minecraft.client.gui.components.Button;
 import net.minecraft.client.gui.screens.Screen;
@@ -56,16 +58,14 @@ public final class DownloadConsentScreen extends Screen {
 
         List<Row> body = new ArrayList<>();
         int row = 0;
-        for (String key : List.of("mcaddon.download.ask.why", "mcaddon.download.ask.where")) {
-            for (FormattedCharSequence line : font.split(Component.translatable(key), inner)) {
-                body.add(new Row(line, null, row, TEXT));
-                row += LINE;
-            }
+        for (FormattedCharSequence line : font.split(Component.translatable("mcaddon.download.ask.body"), inner)) {
+            body.add(new Row(line, null, row, TEXT));
+            row += LINE;
         }
         row += GAP;
-        row = sized(body, row, inner, "mcaddon.download.ask.visuals", "mcaddon.download.ask.visualsSize");
-        row = sized(body, row, inner, "mcaddon.download.ask.materials", "mcaddon.download.ask.materialsSize");
-        row += GAP;
+        row = download(body, row, inner, MojangDownload.VISUALS, "mcaddon.download.ask.visualsHolds");
+        row = download(body, row, inner, MojangDownload.MATERIALS, "mcaddon.download.ask.materialsHolds");
+        row += GAP - 2;
         int buttons = row;
         row += 3 * BUTTON_HEIGHT + 2 * GAP + GAP;
         for (FormattedCharSequence line : font.split(Component.translatable("mcaddon.download.ask.later"), inner)) {
@@ -82,24 +82,28 @@ public final class DownloadConsentScreen extends Screen {
 
         Platform.addRenderable(this, Platform.renderable(this::draw));
         int buttonTop = top + buttons;
-        addRenderableWidget(Button.builder(Component.translatable(DOWNLOAD), button -> answer(true, true))
+        String all = DownloadProgress.size(MojangDownload.VISUALS.size() + MojangDownload.MATERIALS.size());
+        String visualsOnly = DownloadProgress.size(MojangDownload.VISUALS.size());
+        addRenderableWidget(Button.builder(Component.translatable(DOWNLOAD, all), button -> answer(true, true))
             .bounds(left, buttonTop, inner, BUTTON_HEIGHT).build());
-        addRenderableWidget(Button.builder(Component.translatable(VISUALS_ONLY), button -> answer(true, false))
+        addRenderableWidget(Button.builder(Component.translatable(VISUALS_ONLY, visualsOnly),
+            button -> answer(true, false))
             .bounds(left, buttonTop + BUTTON_HEIGHT + GAP, inner, BUTTON_HEIGHT).build());
         addRenderableWidget(Button.builder(Component.translatable(NOT_NOW), button -> answer(false, false))
             .bounds(left, buttonTop + 2 * (BUTTON_HEIGHT + GAP), inner, BUTTON_HEIGHT).build());
     }
 
-    /** A download's name, wrapped beside its size, which stands right-aligned on the first line. */
-    private int sized(List<Row> body, int row, int inner, String name, String size) {
-        Component sizeText = Component.translatable(size);
-        int sizeWidth = font.width(sizeText);
-        List<FormattedCharSequence> lines = font.split(Component.translatable(name), inner - sizeWidth - GAP);
-        for (int index = 0; index < lines.size(); index++) {
-            body.add(new Row(lines.get(index), index == 0 ? sizeText.getVisualOrderText() : null, row, TEXT));
+    /** A download's name in white with its size at the right edge, and what it holds in grey under them. */
+    private int download(List<Row> body, int row, int inner, MojangDownload download, String holds) {
+        FormattedCharSequence size = Component.translatable("mcaddon.download.megabytes",
+            DownloadProgress.size(download.size())).getVisualOrderText();
+        body.add(new Row(download.title().getVisualOrderText(), size, row, TEXT));
+        row += LINE;
+        for (FormattedCharSequence line : font.split(Component.translatable(holds), inner)) {
+            body.add(new Row(line, null, row, GREY));
             row += LINE;
         }
-        return row + 2;
+        return row + 4;
     }
 
     private void draw(Platform.Painter painter) {

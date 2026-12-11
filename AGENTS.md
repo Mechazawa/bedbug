@@ -6081,8 +6081,9 @@ player agrees (`client.download`):
 - **Asked first.** `DownloadConsent` asks once, on the first title screen with Iris installed or when
   Vibrant Visuals is first chosen, with `client/screen/DownloadConsentScreen`: the mod's framed panel
   (`Panels.framed`) with a line on why and one on where from, the two downloads with their sizes
-  right-aligned, and three answers that say what they get: Download all (170 MB), Visual files only
-  (0.25 MB) and Not now (Escape). The answer is recorded before the next screen opens, since the
+  right-aligned and what each holds in grey under it, and three answers that say what they get:
+  Download all (170 MB), Visual files only
+  (0.24 MB) and Not now (Escape). The answer is recorded before the next screen opens, since the
   title screen's hook would otherwise ask again. `config/mcaddon-downloads.json` records that it was asked; the answer is the two
   options, "Download Bedrock's Default Visuals" and "Download Bedrock's Block Materials", in the
   advanced group, off by default. Turning one on later asks again for that download alone. Nothing is

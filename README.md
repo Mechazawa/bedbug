@@ -110,7 +110,7 @@ Mode** to **Vibrant Visuals** to turn them on; it is **Classic** by default.
   Without them it looks almost like Java. The first time you start the game with Iris, or choose
   Vibrant Visuals, Bedbug asks whether it may download them from Mojang's public
   [bedrock-samples](https://github.com/Mojang/bedrock-samples) repository on GitHub: the water, sky,
-  lighting, colour grading and fog files (about 0.25 MB), and the block materials the Bedbug Vibrant
+  lighting, colour grading and fog files (about 0.24 MB), and the block materials the Bedbug Vibrant
   shader pack lights the game's own blocks with (one archive of about 170 MB, once). Nothing is
   downloaded until you agree. A screen shows the progress, and you can play while it downloads.
   An add-on's own files replace them.

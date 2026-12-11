@@ -43,7 +43,7 @@ public enum MojangDownload {
         private final DefaultVisuals listed = DefaultVisuals.listed();
 
         @Override
-        long size() {
+        public long size() {
             return listed.size();
         }
 
@@ -80,7 +80,7 @@ public enum MojangDownload {
         private volatile boolean reloadWanted;
 
         @Override
-        long size() {
+        public long size() {
             return listed.archiveBytes();
         }
 
@@ -157,7 +157,7 @@ public enum MojangDownload {
     }
 
     /** The total bytes fetched. */
-    abstract long size();
+    public abstract long size();
 
     /** Fetches what the cache lacks and makes it ready, on the download's own thread. */
     abstract void fetch(HttpClient client) throws IOException;
@@ -232,8 +232,11 @@ public enum MojangDownload {
         if (now.bytesPerSecond() <= 0) {
             return Component.translatable("mcaddon.download.progressStarting", shown[0], shown[1], shown[3]);
         }
-        return now.secondsLeft() < 0 ? Component.translatable("mcaddon.download.progress", shown)
-            : Component.translatable("mcaddon.download.progressLeft", now.shownWithTimeLeft());
+        long left = now.secondsLeft();
+        if (left < 0) return Component.translatable("mcaddon.download.progress", shown);
+        Component time = left < 60 ? Component.translatable("mcaddon.download.secondsLeft", left)
+            : Component.translatable("mcaddon.download.minutesLeft", (left + 59) / 60);
+        return Component.translatable("mcaddon.download.progressLeft", shown[0], shown[1], shown[2], shown[3], time);
     }
 
     /** Whether the download is checking, fetching or converting now. */
@@ -327,7 +330,7 @@ public enum MojangDownload {
             HttpResponse<InputStream> response = client.send(request, HttpResponse.BodyHandlers.ofInputStream());
             if (response.statusCode() != 200) {
                 response.body().close();
-                throw new IOException("HTTP " + response.statusCode() + " for " + address.getPath());
+                throw new IOException(address.getHost() + " answered HTTP " + response.statusCode());
             }
             return new FilterInputStream(response.body()) {
                 @Override
@@ -336,6 +339,11 @@ public enum MojangDownload {
                     return super.read(into, offset, length);
                 }
             };
+        } catch (java.net.ConnectException | java.net.UnknownHostException
+            | java.net.http.HttpConnectTimeoutException unreachable) {
+            throw new IOException("Could not connect to " + address.getHost(), unreachable);
+        } catch (java.net.http.HttpTimeoutException slow) {
+            throw new IOException(address.getHost() + " did not answer in time", slow);
         } catch (InterruptedException interrupted) {
             Thread.currentThread().interrupt();
             throw new IOException("stopped", interrupted);

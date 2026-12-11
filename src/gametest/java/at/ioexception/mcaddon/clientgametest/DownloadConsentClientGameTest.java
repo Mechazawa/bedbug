@@ -1,10 +1,10 @@
 package at.ioexception.mcaddon.clientgametest;
 
 import at.ioexception.mcaddon.client.download.DownloadConsent;
-import at.ioexception.mcaddon.client.screen.DownloadConsentScreen;
-import at.ioexception.mcaddon.client.screen.DownloadProgressScreen;
 import at.ioexception.mcaddon.client.download.DownloadProgress;
 import at.ioexception.mcaddon.client.download.MojangDownload;
+import at.ioexception.mcaddon.client.screen.DownloadConsentScreen;
+import at.ioexception.mcaddon.client.screen.DownloadProgressScreen;
 import at.ioexception.mcaddon.pack.McAddonPaths;
 import at.ioexception.mcaddon.platform.Platform;
 import at.ioexception.mcaddon.resource.BlockMaterials;
@@ -12,7 +12,10 @@ import at.ioexception.mcaddon.resource.DefaultVisuals;
 import com.sun.net.httpserver.HttpServer;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
+import net.minecraft.client.gui.components.AbstractButton;
 import net.minecraft.client.gui.screens.TitleScreen;
+import net.minecraft.client.input.MouseButtonInfo;
+import net.minecraft.client.resources.language.I18n;
 
 import java.io.ByteArrayOutputStream;
 import java.io.IOException;
@@ -39,8 +42,9 @@ import java.util.zip.ZipOutputStream;
  * the download can be watched. Answering Not now sends no request at all. Answering Download opens the
  * progress screen, which counts megabytes while the downloads run and says Done for both once they
  * end, and Done puts the block materials into the resources. With nothing staged the server answers
- * 404, which the screen and the option's tooltip name. The consent, progress and done screens are
- * saved as `screenshots/download-*.png` in the run directory.
+ * 404, which the screen and the option's tooltip name. With the source stopped, a download of the
+ * visual files fails, and the screen names it and offers Retry. The consent, progress, done and failed
+ * screens are saved as `screenshots/download-*.png` in the run directory.
  */
 public final class DownloadConsentClientGameTest implements FabricClientGameTest {
     private static final int PATIENCE = 600;
@@ -78,15 +82,15 @@ public final class DownloadConsentClientGameTest implements FabricClientGameTest
             context.runOnClient(client -> DownloadConsent.ask(Platform.currentScreen()));
             context.waitForScreen(DownloadConsentScreen.class);
             context.takeScreenshot("download-consent");
-            context.clickScreenButton(DownloadConsentScreen.DOWNLOAD);
+            press(context, DownloadConsentScreen.DOWNLOAD);
             context.waitForScreen(DownloadProgressScreen.class);
             boolean seenProgress = false;
             boolean photographed = false;
             for (int tick = 0; tick < PATIENCE && !settled(); tick++) {
                 List<String> lines = context.computeOnClient(client -> progressScreen().lines());
-                boolean counting = lines.stream().anyMatch(line -> line.contains(" MB/s, "));
-                seenProgress |= counting;
-                if (counting && !photographed) {
+                seenProgress |= lines.stream().anyMatch(line -> line.contains(" MB/s, "));
+                DownloadProgress visuals = MojangDownload.VISUALS.progress();
+                if (visuals.bytesPerSecond() > 0 && visuals.percent() >= 30 && !photographed) {
                     context.takeScreenshot("download-progress");
                     photographed = true;
                 }
@@ -108,6 +112,8 @@ public final class DownloadConsentClientGameTest implements FabricClientGameTest
                         && Worlds.overlay(client) == null
                         && client.getResourcePackRepository().getSelectedIds().contains(LOWEST), PATIENCE,
                     () -> "Done did not put the block materials into the resources.");
+                failure(context, server, folder);
+                restore(folder, served);
             } else {
                 Assert.that(lines.stream().anyMatch(line -> line.contains("404")),
                     () -> "The progress screen does not name the failure: " + lines);
@@ -195,6 +201,43 @@ public final class DownloadConsentClientGameTest implements FabricClientGameTest
     }
 
     /**
+     * With the source gone, a download of the visual files fails, and the progress screen names the
+     * reason and offers Retry.
+     */
+    private static void failure(ClientGameTestContext context, HttpServer server, Path folder) {
+        context.runOnClient(client -> {
+            MojangDownload.VISUALS.decline();
+            MojangDownload.MATERIALS.decline();
+        });
+        delete(folder);
+        server.stop(0);
+        context.runOnClient(client -> {
+            MojangDownload.VISUALS.agree();
+            Platform.setScreen(new DownloadProgressScreen(new TitleScreen()));
+        });
+        Worlds.waitForClient(context, client -> MojangDownload.VISUALS.failed(), PATIENCE,
+            () -> "The visual files did not fail with their source gone: " + MojangDownload.VISUALS.progress());
+        context.waitTicks(2);
+        context.takeScreenshot("download-failed");
+        List<String> lines = context.computeOnClient(client -> progressScreen().lines());
+        Assert.that(lines.size() == 1 && !lines.get(0).endsWith(": Done"),
+            () -> "The progress screen does not name the failure: " + lines);
+        context.clickScreenButton(DownloadProgressScreen.NOT_NOW);
+    }
+
+    /** Puts the visual files the build staged back where the tests after this one read them. */
+    private static void restore(Path folder, Map<String, byte[]> files) {
+        files.forEach((path, bytes) -> {
+            try {
+                Files.createDirectories(folder.resolve(path).getParent());
+                Files.write(folder.resolve(path), bytes);
+            } catch (IOException failed) {
+                throw new UncheckedIOException(failed);
+            }
+        });
+    }
+
+    /**
      * The block materials the build staged, as the zip of the whole repository holds them, or null where
      * they are not all staged.
      */
@@ -211,6 +254,19 @@ public final class DownloadConsentClientGameTest implements FabricClientGameTest
             throw new UncheckedIOException(failed);
         }
         return bytes.toByteArray();
+    }
+
+    /** Presses the screen's button whose label is the key's text with its arguments, whatever they are. */
+    private static void press(ClientGameTestContext context, String key) {
+        String start = I18n.get(key, "").replace("( MB)", "").trim();
+        context.runOnClient(client -> Platform.currentScreen().children().stream()
+            .filter(AbstractButton.class::isInstance)
+            .map(AbstractButton.class::cast)
+            .filter(button -> button.getMessage().getString().startsWith(start))
+            .findFirst()
+            .orElseThrow(() -> new AssertionError("No button starts with " + start))
+            .onPress(new MouseButtonInfo(0, 0)));
+        context.waitTick();
     }
 
     private static DownloadProgressScreen progressScreen() {
