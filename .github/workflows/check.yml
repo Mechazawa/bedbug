@@ -78,6 +78,12 @@ jobs:
           done
           [ -z "$failed" ] || { echo "censuses failed:$failed"; exit 1; }
 
+      - name: Measure the client game test classes
+        if: always() && contains(env.SUITES, 'client') && env.VERSION == '26.2'
+        run: |
+          python3 tools/ci/client-test-seconds.py versions/26.2/build/run || exit 0
+          git diff --stat -- gradle/client-game-test-seconds.properties
+
       - name: Keep the reports and the game logs
         if: always()
         uses: actions/upload-artifact@v4
@@ -87,6 +93,7 @@ jobs:
           retention-days: 14
           path: |
             build/census-*.log
+            gradle/client-game-test-seconds.properties
             versions/*/build/reports/
             versions/*/build/test-results/
             versions/*/build/run/gameTest/logs/
