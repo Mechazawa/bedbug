@@ -13,6 +13,7 @@ import net.minecraft.network.chat.Component;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 import java.util.stream.Stream;
 
 /**
@@ -63,6 +64,9 @@ public final class VibrantOptions {
             Stream.of(new Row<>(ShadowTexels.OPTION, "shadowTexels", ShadowTexels.SIXTEEN, PackNeed.VIBRANT_PACK),
                 new Row<>(ShadowTexels.OVERRIDE, "overrideShadowTexels", false, PackNeed.VIBRANT_PACK))).toList()));
 
+    /** The options whose label and longest value do not fit half a line of Java's options list. */
+    private static final Set<OptionInstance<?>> WIDE = Set.of(GraphicsMode.OPTION, ShadowTexels.OVERRIDE);
+
     private VibrantOptions() {
     }
 
@@ -76,8 +80,10 @@ public final class VibrantOptions {
     }
 
     /**
-     * Lists the options under a heading of their own, two to a line, after a button switching Iris to
-     * the Bedbug Vibrant shader pack where Iris draws with another or none.
+     * Lists the options under a heading of their own after a button switching Iris to the Bedbug
+     * Vibrant shader pack where Iris draws with another or none. Options sit two to a line, except one
+     * whose label does not fit half a line and one left over at the end of its group, which take a
+     * line of their own.
      */
     public static void addTo(OptionsList list) {
         list.addHeader(Component.translatable(TITLE));
@@ -87,7 +93,22 @@ public final class VibrantOptions {
                 button.active = !VibrantPack.chosen();
             }).build()));
         }
-        list.addSmall(rows().map(Row::option).toArray(OptionInstance<?>[]::new));
+        for (Group group : GROUPS) {
+            OptionInstance<?> waiting = null;
+            for (Row<?> row : group.rows()) {
+                if (WIDE.contains(row.option())) {
+                    if (waiting != null) list.addBig(waiting);
+                    waiting = null;
+                    list.addBig(row.option());
+                } else if (waiting == null) {
+                    waiting = row.option();
+                } else {
+                    list.addSmall(waiting, row.option());
+                    waiting = null;
+                }
+            }
+            if (waiting != null) list.addBig(waiting);
+        }
     }
 
     /**
