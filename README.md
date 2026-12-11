@@ -85,7 +85,7 @@ administration.
   A command an add-on's script registers is typed by its own name, such as `/vn:menu`.
   See [Commands](docs/commands.md).
 - Bedbug's own options, such as the **Paper Doll**, are under **Options > Video Settings**, on the
-  **Bedrock Add-ons** page of Sodium's video settings, and on the Mod Menu screen. See
+  **Bedrock Add-Ons** page of Sodium's video settings, and on the Mod Menu screen. See
   [Paper doll](docs/rendering.md#paper-doll).
 
 | | |
