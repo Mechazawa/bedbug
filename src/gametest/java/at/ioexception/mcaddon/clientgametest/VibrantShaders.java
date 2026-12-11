@@ -23,9 +23,13 @@ import java.util.stream.IntStream;
 public final class VibrantShaders implements AutoCloseable {
     /** Read by `IrisTimerMixin`, which holds the shader pack's clock there; NaN leaves it alone. */
     public static volatile float pinnedSeconds = Float.NaN;
+    /** Read by `LightmapFlickerMixin`, which holds block light's flicker at nothing while it is true. */
+    public static volatile boolean steadyLight;
 
     private static final int SETTLING_TICKS = 5;
-    private static final int SETTLING_READS = 40;
+    private static final int SETTLING_READS = 10;
+    /** Longer than `GradePass` adapts across, so the first frame after it exposes afresh. */
+    private static final long EXPOSURE_PAUSE_MILLIS = 1200;
 
     private final ClientGameTestContext context;
     private final Optional<String> previousPack;
@@ -56,26 +60,48 @@ public final class VibrantShaders implements AutoCloseable {
     @Override
     public void close() {
         pinnedSeconds = Float.NaN;
+        steadyLight = false;
         choose(previousPack.orElse(null), previouslyEnabled);
     }
 
-    /** The middle pixel of a frame drawn with the view on `point`, read out of the main target. */
+    /**
+     * The middle pixel of a frame drawn with the view on `point`, read out of the main target. An
+     * exposed frame adapts to a new view by wall clock time over seconds, and a client test ticks at
+     * whatever pace the machine draws, so such a pixel is read from a frame whose exposure starts afresh,
+     * which is the exposure the adaptation ends at. It is read again a few ticks later, and once more
+     * afresh until the two agree, so a view whose blocks or light were still settling is not read early.
+     */
     int pixelAt(Vec3 point) {
         Stage.lookAt(context, point);
         context.waitTicks(3);
-        int pixel = middlePixel();
-        if (!context.computeOnClient(client -> ColourGrading.current().toneMaps())) return pixel;
-        // An exposed frame adapts to the new view over seconds, so the pixel is read once it holds still.
+        if (!context.computeOnClient(client -> ColourGrading.current().toneMaps())) return middlePixel();
+        int pixel = afresh();
         for (int tries = 0; tries < SETTLING_READS; tries++) {
             context.waitTicks(SETTLING_TICKS);
             int last = pixel;
             int next = middlePixel();
             boolean still = IntStream.of(0, 8, 16).allMatch(shift -> Math.abs((next >> shift & 0xFF)
                 - (last >> shift & 0xFF)) <= 1);
-            pixel = next;
-            if (still) break;
+            if (still) return next;
+            pixel = afresh();
         }
         return pixel;
+    }
+
+    private int afresh() {
+        exposeAfresh(context);
+        return middlePixel();
+    }
+
+    /** Draws the next frame after a pause long enough that its exposure is worked out from it alone. */
+    static void exposeAfresh(ClientGameTestContext context) {
+        try {
+            Thread.sleep(EXPOSURE_PAUSE_MILLIS);
+        } catch (InterruptedException interrupted) {
+            Thread.currentThread().interrupt();
+            throw new AssertionError(interrupted);
+        }
+        context.waitTicks(1);
     }
 
     private int middlePixel() {

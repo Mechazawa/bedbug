@@ -2632,8 +2632,13 @@ operator there because it gives a bright Java frame back unchanged. With the opt
 no operator, and a biome with no grade, take `generic` and the exposure under that light too. PBR with
 no shader pack shades add-on entities only, so it exposes nothing: lifting Java's own caves is not
 asked for. `SunShadowsClientGameTest` reads a block lit closed room with Colour Grading off at no less
-than half of Java's linear light. `VibrantShaders.pixelAt` reads an exposed frame once its middle pixel
-holds still, as the exposure adapts over seconds.
+than half of Java's linear light. `VibrantShaders.pixelAt` reads an exposed frame after a pause of
+1.2 seconds, so its exposure starts afresh at the one the adaptation ends at: the exposure adapts by
+wall clock time and a client test ticks at the machine's pace, so a pixel read once it changed by a
+step or less over five ticks stopped up to five steps short, on CI one run in a few. It reads the
+pixel again five ticks later and afresh until the two agree. A test of a torch's light sets
+`VibrantShaders.steadyLight`, which holds Java's block light flicker still (`LightmapFlickerMixin`):
+the flicker moves a wall a torch lights by up to three steps from one tick to the next.
 `GameRendererGradeMixin` runs `client/render/GradePass` after `renderLevel`, which copies the main
 target's colour aside and draws one triangle back over it through
 `assets/mcaddon/shaders/post/colour_grade.fsh`, a pipeline registered with `RenderPipelines.register`
@@ -2724,9 +2729,12 @@ luminance under 0.00095 left out, each counting `floor(256 exp(-25 d^2)) / 256`,
 the middle with each axis running 0 to 1, so nothing past 0.471 from the middle counts (`CenterWeight`
 25, read from the Bedrock client 1.26.65.1, `EngineValues.HISTOGRAM_CENTRE_WEIGHT`), averaged over the
 brightest fifth of the weight as `CalculateAverage` does, and moved from the last
-frame's average toward it in stops by `1 - exp(-seconds)`. The average is stored as sixteen bits of
-its log2 (`post_chain.glsl`), two texels swapped every frame, and a pause of over a second starts it
-afresh. `bedrock.grading.AutoExposure` is the same arithmetic in Java.
+frame's average toward it in stops by `1 - exp(-seconds)`. The average is stored as 24 bits of its
+log2 (`post_chain.glsl`), two texels swapped every frame, and a pause of over a second starts it
+afresh. A frame's move under half a stored step is lost, so the precision decides how close a fast
+client comes to the target: at a thousand frames a second 24 bits stop within a thousandth of a stop
+of it, where sixteen bits stop up to a quarter of a stop short. `bedrock.grading.AutoExposure` is the
+same arithmetic in Java.
 
 **Java's frame is what `generic` shows of a scene exposed at Bedrock's top clamp.** Bedrock's frame
 holds scene light, and Java's holds light already in range. Decided here, the scene light of a pixel
