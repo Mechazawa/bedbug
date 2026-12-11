@@ -6,7 +6,9 @@ import at.ioexception.mcaddon.platform.Platform;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
+import net.minecraft.client.Screenshot;
 import net.minecraft.client.gui.components.AbstractWidget;
+import net.minecraft.client.gui.navigation.ScreenRectangle;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.phys.EntityHitResult;
 import net.minecraft.world.phys.Vec3;
@@ -14,7 +16,9 @@ import net.minecraft.world.scores.Objective;
 import net.minecraft.world.scores.ReadOnlyScoreInfo;
 import net.minecraft.world.scores.Scoreboard;
 
+import java.util.ArrayList;
 import java.util.List;
+import java.util.concurrent.atomic.AtomicBoolean;
 
 /**
  * Talking to an NPC a scene has been given, from the use key to the commands its button runs.
@@ -24,7 +28,10 @@ import java.util.List;
  * closing commands add ten, each naming the reader as `@initiator`, so a reader who opens the scene
  * and feeds the ember ends on 111.
  *
- * The screen draws the NPC in a portrait box beside its words, as Bedrock's NPC screen does.
+ * The screen draws the NPC in a portrait box beside its words, as Bedrock's NPC screen does. A
+ * `tp:mite`, 1.08 blocks wide and 0.68 tall, then speaks `tp:farewell`, and the column of pixels just
+ * inside each side of its portrait has to stay the box's own grey: a mob sized by its height alone
+ * runs over both sides.
  *
  * The NPC is a `tp:brute` without AI, which stays where it is summoned. A wisp does not: its
  * `minecraft:teleport` runs every two to four seconds whatever `NoAI` says, and a jump whose target
@@ -32,6 +39,8 @@ import java.util.List;
  */
 public final class DialogueClientGameTest implements FabricClientGameTest {
     private static final Vec3 NPC = new Vec3(0.5, Stage.FLOOR + 1, 2.5);
+    /** The grey a portrait box is filled with, which `AddonFormScreen` paints. */
+    private static final int PORTRAIT_GREY = 0x444444;
 
     @Override
     public void runTest(ClientGameTestContext context) {
@@ -70,7 +79,40 @@ public final class DialogueClientGameTest implements FabricClientGameTest {
             Worlds.waitForServer(context, world.getServer(), server -> score(server) == 111, 40, server ->
                 "Expected \"Feed it\" to add 100 and the scene's closing to add 10, leaving the reader on 111, and the"
                     + " score is " + score(server) + ".");
+
+            world.getServer().runCommand("summon tp:mite " + NPC.x + " " + NPC.y + " " + (NPC.z + 2) + " {NoAI:1b}");
+            Entities.waitForClient(context, "tp:mite");
+            world.getServer().runCommand("bedrock execute as @p run dialogue open @e[type=tp:mite,c=1] @s tp:farewell");
+            context.waitForScreen(AddonFormScreen.class);
+            context.waitTicks(3);
+            List<String> spilled = spilled(context);
+            Assert.that(spilled.isEmpty(), () -> "Expected the wide mite inside its portrait box and it covers the"
+                + " box's grey at " + spilled + ".");
         }
+    }
+
+    /**
+     * The pixels of the column just inside each side of the open screen's portrait box that are not the
+     * box's grey, as x,y in the frame.
+     */
+    private static List<String> spilled(ClientGameTestContext context) {
+        ScreenRectangle box = context.computeOnClient(client -> ((AddonFormScreen) Platform.currentScreen())
+            .portrait());
+        int scale = context.computeOnClient(client -> client.getWindow().getGuiScale());
+        List<String> spilled = new ArrayList<>();
+        AtomicBoolean read = new AtomicBoolean();
+        context.runOnClient(client -> Screenshot.takeScreenshot(Platform.mainRenderTarget(client), image -> {
+            try (image) {
+                for (int x : new int[] {(box.left() + 1) * scale, (box.right() - 1) * scale - 1}) {
+                    for (int y = (box.top() + 1) * scale; y < (box.bottom() - 1) * scale; y++) {
+                        if ((image.getPixel(x, y) & 0xFFFFFF) != (PORTRAIT_GREY & 0xFFFFFF)) spilled.add(x + "," + y);
+                    }
+                }
+            }
+            read.set(true);
+        }));
+        context.waitFor(client -> read.get());
+        return spilled;
     }
 
     private static int score(MinecraftServer server) {
