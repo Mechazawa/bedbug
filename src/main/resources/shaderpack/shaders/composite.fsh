@@ -251,10 +251,12 @@ void shade() {
 
     bool shafts = partOn(PART_SUN_SHADOWS);
     // Bedrock's air takes no sun while the camera has no sky light.
+    // The air keeps Bedrock's ratio to the surfaces, which deferred lights by SURFACE_DIRECT of the sun.
+    float airUnit = bedrockLight() ? SURFACE_DIRECT : 1.0;
     vec3 directional = eyeBrightness.y > 0
-        ? directionalLight() * henyeyGreenstein(airPhaseG(), dot(direction, towardLight)) : vec3(0.0);
+        ? directionalLight() * henyeyGreenstein(airPhaseG(), dot(direction, towardLight)) * airUnit : vec3(0.0);
     vec3 albedo = airAlbedo();
-    vec3 ambient = airAmbient();
+    vec3 ambient = airAmbient() * airUnit;
     float extinction = airExtinction() * density.x;
     float viewDepth = -viewPositionAt(texcoord, depth).z;
     float alongRay = distance / max(viewDepth, 1e-4);
