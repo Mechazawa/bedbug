@@ -6477,15 +6477,16 @@ and `DeferredShading` shaders and Mojang's volumetric fog page:
   samples Bedrock on PC does not take, and `volumetric_fog_min_ambient_value` is nothing. Read as the
   sky's whole radiance, the ambient was about sixteen times this and as blue as the sky, and laid a
   blue veil over a forest a few blocks off (capture scene 04 B). The phase is Henyey-Greenstein with
-  Bedrock's `1/(4 pi)`, against the cosine between the view ray and the way to the light; a medium
-  stating no `g` scatters evenly.
+  Bedrock's `1/(4 pi)`, against the cosine between the view ray and the way to the light. Air stating
+  no `g` takes 0.75 (`Volumetric.AIR_G`), which Bedrock's `HenyeyGreensteinG` holds for air in every
+  log read from the client, a dry world included (FINDINGS-RE 21.9); the pack reads the same value.
 - **The air is integrated in linear light**, as Bedrock's volume is before its tone mapper: the frame
-  is decoded by the 2.2 power the Bedbug Vibrant pack decodes by (`SurfaceLight.linear`), and the
-  sum is encoded again. On
-  Java's frame values a little light scattered over a dark wall added a fraction of what it adds in
-  Bedrock. `VolumetricFogClientGameTest` reads a black wall through `tp:haze` at the linear sum, and
-  a grey wall 8.5 blocks off through `tp:thin`, air as thin as Mojang's mega taiga's, within three
-  steps a channel of the same wall in clear air.
+  is Java's sRGB frame, decoded and encoded again by the sRGB transfer (`decodeSrgb` and `encodeSrgb`,
+  `bedrock.Srgb`). On Java's frame values a little light scattered over a dark wall added a fraction
+  of what it adds in Bedrock, and decoded by the 2.2 power Bedrock decodes a texture by, a nearly
+  black wall read two steps too bright. `VolumetricFogClientGameTest` reads a black wall through
+  `tp:haze` and through `tp:thin` at the linear sum, and a grey wall 8.5 blocks off through `tp:thin`,
+  air as thin as Mojang's mega taiga's, within three steps a channel of the same wall in clear air.
 - **No light shafts.** Bedrock multiplies the directional term by a cascaded shadow volume. Java has
   no shadow map of the sun, so every part of the fog is lit; the docs say so. Bedrock also scatters
   its clustered point lights in the volume when point light volumetrics are on
@@ -6514,8 +6515,9 @@ Decided where Mojang publishes nothing, and where Java has no counterpart:
 - **The terms are Bedrock's**, read off `ActorForwardPBR`'s directional light, the same BRDF its
   deferred and point light shading use: GGX, Smith-Schlick with `k = a / 2`, Schlick's Fresnel term,
   a roughness of at least 0.05 squared into `a`, and a reflectance of 0.04 mixed toward the albedo by
-  the metalness. Colours are decoded with a gamma of
-  2.2, Bedrock's `pow` path, and encoded back after; there is no tone mapping.
+  the metalness. A texture is decoded with a gamma of 2.2, Bedrock's `pow` path, and the light is
+  written into Java's frame by the sRGB transfer, which is how Java's screen and the colour grade
+  read it; there is no tone mapping.
 - **The sun is Java's.** It comes from Java's sun angle at the camera (the `SUN_ANGLE` attribute)
   the way Java draws the sun, `(-sin a, cos a, 0)`, and from the moon, opposite it, once the sun is
   below the horizon. Its light is 0.8 (`SURFACE_DIRECT`) of the light map at the texel's sky light
@@ -6766,11 +6768,20 @@ Decided where Mojang publishes nothing, read against `DeferredShading`, `Populat
   step applies `exp(-extinction ds)` and adds
   `albedo (directional phase visibility + ambient) (1 - exp(-extinction ds))`, the terms
   `VolumetricFogPass` closes in one integral. The march runs in linear light, as Bedrock's volume does
-  before its tone mapper, on the frame decoded by the pack's 2.2 power and with the Java pass's ambient
+  before its tone mapper, on the frame decoded by the sRGB transfer and with the Java pass's ambient
   light (slot 38, `VolumetricFogPass.ambient`), each step a view depth apart, as the pass
   without Iris does too; Java's frame values add the same small light to a dark wall at a fraction of its
   brightness, and a sunlit beam in a cave did not show. The air takes no sun while the camera has no
   sky light (`eyeBrightness`), as in Bedrock, so a beam shows only to a camera some sky light reaches.
+  While `deferred` relights the surfaces with Bedrock's light (`bedrockLight()` in `state.glsl`: Sun
+  Shadows, PBR or point lights), their sun is `SURFACE_DIRECT` of Java's sky light, and the air's sun
+  and ambient terms take the same share, so the air keeps Bedrock's ratio to the surfaces behind it.
+  The Java pass and the pack with no relighting draw over Java's own surfaces and keep the whole
+  light. `PackAirClientGameTest` reads a black wall through `tp:haze` under PBR before the colour
+  grade exposes the frame (`UngradedFrame`, through `UngradedFrameMixin` at the head of
+  `GradePass.draw`), takes the light back out of the scene light the pack hands on (`ToneMapper.unmapGeneric`
+  at the reference exposure) and asks for `Volume.shade` with both lights at that share; at the whole light
+  the air added a quarter more.
   `CaveLightClientGameTest` reads the far wall of a cave through the haze under a shaft from a camera
   at sky light nought (no beam) and from the same place under a hole in the roof behind it (a beam
   about 1.35 times the wall beside it, seen from the side through `tp:haze` with Bedrock's sky ambient

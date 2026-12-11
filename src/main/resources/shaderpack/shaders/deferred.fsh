@@ -52,7 +52,7 @@ void main() {
     bool shadows = partOn(PART_SUN_SHADOWS);
     bool pbr = partOn(PART_PBR);
     bool points = partOn(PART_POINT_LIGHTS) && blockLightQuality() == BLOCK_LIGHT_POINT;
-    if (albedo.a < 0.5 || !shadows && !pbr && !points) return;
+    if (albedo.a < 0.5 || !bedrockLight()) return;
 
     vec4 surface = texture(colortex2, texcoord);
     vec4 material = texture(colortex3, texcoord);

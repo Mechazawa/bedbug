@@ -117,6 +117,13 @@ int blockLightQuality() {
     return int(state(58) + 0.5);
 }
 
+// Whether deferred relights the surfaces with Bedrock's light, a sun of SURFACE_DIRECT of Java's sky
+// light.
+bool bedrockLight() {
+    return partOn(PART_SUN_SHADOWS) || partOn(PART_PBR)
+        || partOn(PART_POINT_LIGHTS) && blockLightQuality() == BLOCK_LIGHT_POINT;
+}
+
 int marchSteps() {
     return int(state(59) + 0.5);
 }

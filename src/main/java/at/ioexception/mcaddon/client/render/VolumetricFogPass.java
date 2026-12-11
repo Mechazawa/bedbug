@@ -1,5 +1,6 @@
 package at.ioexception.mcaddon.client.render;
 
+import at.ioexception.mcaddon.bedrock.Srgb;
 import at.ioexception.mcaddon.bedrock.fog.Volumetric;
 import at.ioexception.mcaddon.bedrock.pbr.SurfaceLight;
 import at.ioexception.mcaddon.platform.Platform;
@@ -56,7 +57,7 @@ public final class VolumetricFogPass {
      * directional light is the sun, or the moon while the sun is down, at π times Java's sky light,
      * which is the radiance that lights a white surface facing it to the sky light's own brightness.
      * The ambient light is {@link #ambient}. The pass adds what the air scatters to the frame in linear
-     * light, the frame decoded by {@link SurfaceLight#linear}.
+     * light, the frame decoded by {@link Srgb#decode}.
      */
     public record Frame(Volumetric.Volume volume, float eyeHeight, Vector3fc towardLight, Vector3fc directional,
         Vector3fc ambient) {

@@ -24,6 +24,8 @@ public record Volumetric(Map<String, Density> density, Map<String, Coefficients>
     Map<String, Float> henyeyGreensteinG) {
 
     private static final Vector3fc LUMA = new Vector3f(0.2126f, 0.7152f, 0.0722f);
+    /** The air's asymmetry while no fog states one, read from the Bedrock client 1.26.65.1. */
+    public static final float AIR_G = 0.75f;
 
     /**
      * How dense a medium is at a height.
@@ -245,15 +247,15 @@ public record Volumetric(Map<String, Density> density, Map<String, Coefficients>
 
     /**
      * The medium Bedrock would draw, or null where it would draw nothing: no density stated, a density
-     * of nothing, or neither scattering nor absorption. A medium stating no `henyey_greenstein_g`
-     * scatters evenly.
+     * of nothing, or neither scattering nor absorption. Air stating no `henyey_greenstein_g` takes
+     * {@link #AIR_G}; any other medium stating none scatters evenly.
      */
     public Volume volume(String medium) {
         Density stated = density.get(medium);
         Coefficients light = coefficients.get(medium);
         if (stated == null || light == null || stated.maxDensity() <= 0 || light.extinction() <= 0) return null;
 
-        return new Volume(stated, light, henyeyGreensteinG.getOrDefault(medium, 0f));
+        return new Volume(stated, light, henyeyGreensteinG.getOrDefault(medium, "air".equals(medium) ? AIR_G : 0f));
     }
 
     /** The `henyey_greenstein_g` stated for a medium, or null where none is, density or not. */
