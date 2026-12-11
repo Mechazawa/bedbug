@@ -1,6 +1,7 @@
 package at.ioexception.mcaddon.client.render;
 
 import at.ioexception.mcaddon.bedrock.ShadowStyle;
+import at.ioexception.mcaddon.client.download.MojangDownload;
 import at.ioexception.mcaddon.convert.ConvertedPack;
 import at.ioexception.mcaddon.resource.AddonSet;
 
@@ -13,7 +14,7 @@ import java.util.stream.Stream;
  * Every pass reads the settings of {@link #active()}, so a frame never mixes two sets.
  *
  * While the graphics mode is Vibrant Visuals, Bedrock's own resource pack lies under the add-ons
- * where {@link BedrockDefaults} holds it, as Bedrock stacks it under every pack: an add-on's entry of
+ * where {@link MojangDownload#VISUALS} holds it, as Bedrock stacks it under every pack: an add-on's entry of
  * the same identifier, or its file at the same path, replaces Mojang's. In Classic the add-ons are
  * read alone, so nothing of Mojang's changes Java's own look.
  */
@@ -44,8 +45,8 @@ public record VibrantSettings(ColourGrading.Grades grades, WaterMedia.Waters wat
     }
 
     /** Reads the followed set again, with Bedrock's own pack under it where it is held now. */
-    static void refresh() {
-        Path mojangs = BedrockDefaults.resourcePack();
+    public static void refresh() {
+        Path mojangs = MojangDownload.VISUALS.held();
         addons = of(followed, null);
         layered = mojangs == null ? addons : of(followed, mojangs);
     }

@@ -106,12 +106,15 @@ Mode** to **Vibrant Visuals** to turn them on; it is **Classic** by default.
 - Without a shader pack Bedbug draws **Colour Grading** with Bedrock's exposure and tone mapping,
   **Sky Scattering**, **Volumetric Fog**, and **PBR** on add-on entities. These parts, **Water**
   and the fog can be turned off one by one under **Advanced**.
-- Bedbug downloads Bedrock's own water, sky, lighting, colour grading and fog files from Mojang's
-  public [bedrock-samples](https://github.com/Mojang/bedrock-samples) repository on GitHub the
-  first time the game starts, and keeps them in the `.mcaddon` folder. With them, Vibrant Visuals
-  looks like Bedrock in every world, also with no add-on. An add-on's own files replace them. None
-  of Mojang's files are in the Bedbug jar. **Advanced > Download Bedrock's Default Visuals** turns
-  this off, and Bedbug then sends no request.
+- Vibrant Visuals needs Bedrock's own files, which Bedbug cannot include because they are Mojang's.
+  Without them it looks almost like Java. The first time you start the game with Iris, or choose
+  Vibrant Visuals, Bedbug asks whether it may download them from Mojang's public
+  [bedrock-samples](https://github.com/Mojang/bedrock-samples) repository on GitHub: the water, sky,
+  lighting, colour grading and fog files (about 0.25 MB), and the block materials the Bedbug Vibrant
+  shader pack lights the game's own blocks with (one archive of about 170 MB, once). Nothing is
+  downloaded until you agree. A toast shows the progress. An add-on's own files replace them.
+  **Advanced > Download Bedrock's Default Visuals** and **Download Bedrock's Block Materials** change
+  your answer later.
 - With [Iris](https://modrinth.com/mod/iris), Bedbug installs the **Bedbug Vibrant** shader pack
   and has Iris use it when you choose Vibrant Visuals. If Iris already uses another pack, Bedbug
   asks first, and **Classic** puts that pack back. Bedbug Vibrant lights the world with Bedrock's

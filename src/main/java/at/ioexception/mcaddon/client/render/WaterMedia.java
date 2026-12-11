@@ -28,7 +28,7 @@ import java.util.Map;
  * and else the one in a pack's `water/water.json`, else `minecraft:default_water`. Every one of
  * Bedrock's own biomes names `minecraft:default_water`, so a pack defining that identifier in any
  * file sets the water of the game's own biomes. Where Bedrock's default visuals are held
- * ({@link BedrockDefaults}), Mojang's own `minecraft:default_water` lies under every pack's. The fog
+ * (`MojangDownload.VISUALS`), Mojang's own `minecraft:default_water` lies under every pack's. The fog
  * in force, pushed or the biome's (`PlayerFog.volumetric`), may state a water medium in its
  * `volumetric` block.
  *

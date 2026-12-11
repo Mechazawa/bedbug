@@ -326,7 +326,10 @@ fun prepareClientRun(baseDirectory: File) {
         + "mcaddon.graphicsMode:\"vibrant_visuals\"\nmcaddon.preferences:\"custom\"\n"
         + "mcaddon.shadowQuality:\"off\"\nmcaddon.volumetricFogQuality:\"off\"\nmcaddon.reflections:\"off\"\n"
         + "mcaddon.colourGrading:false\nmcaddon.skyScattering:false\nmcaddon.water:false\nmcaddon.pbr:false\n"
-        + "mcaddon.bedrockDefaults:false\n")
+        + "mcaddon.bedrockDefaults:false\nmcaddon.blockMaterials:false\n")
+    // The question about downloading Mojang's files counts as asked, so no consent screen stands in
+    // front of a test; DownloadConsentClientGameTest asks it itself.
+    File(baseDirectory, "config/mcaddon-downloads.json").writeText("{\"asked\": true}\n")
     stageDefaultVisuals(baseDirectory)
 }
 

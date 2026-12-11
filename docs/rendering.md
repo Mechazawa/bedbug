@@ -170,22 +170,28 @@ README).
 
 ## Bedrock's default visuals
 
-Bedrock draws Vibrant Visuals with its own water, sky, lighting, colour grading and fog files. From
-26, Bedbug downloads these files from Mojang's public `bedrock-samples` repository on GitHub when the
-game first starts, and keeps them in `.mcaddon/default-visuals/`.
+Bedrock draws Vibrant Visuals with its own water, sky, lighting, colour grading and fog files, and
+lights its own blocks with its block materials. From 26, Bedbug can download these from Mojang's
+public `bedrock-samples` repository on GitHub and keep them in `.mcaddon/`.
 
-- Bedbug gets each file once, with one request per file, and checks each file against a list of
-  hashes in the jar. A file that does not match is not kept.
+- Bedbug asks first: the first time the game starts with Iris, or the first time you choose Vibrant
+  Visuals. You can download both, only the small files (about 0.25 MB), or nothing. Nothing is sent
+  before you agree.
+- The block materials come in one archive of about 170 MB. Bedbug keeps only the block materials and
+  converts them into the maps the Bedbug Vibrant shader pack reads.
+- A toast shows the progress in megabytes, the speed and a percentage, and then says whether the
+  download worked. The option's tooltip shows the same. After a failure, **Retry Downloads** in
+  Video Settings tries again.
+- Bedbug checks each file against a list of hashes in the jar. A file that does not match is not kept.
 - Later starts use the files in the folder and send no request.
 - The files lie under every add-on, as Bedrock's own pack does: an add-on's collection with the same
   name, or its file at the same path, replaces Mojang's.
 - From the fog files, only the volumetric fog and the water's forward scattering are used. Java's
   own distance fog does not change.
 - They change nothing while **Graphics Mode** is **Classic**.
-- If the download fails, Bedbug tries again at the next start. Vibrant Visuals then uses only what
-  add-ons give. The option's tooltip shows the reason.
-- **Advanced > Download Bedrock's Default Visuals** turns this off. Bedbug then sends no request and
-  does not use the files it downloaded before.
+- New block materials take effect at the title screen, or at the next resource reload.
+- **Advanced > Download Bedrock's Default Visuals** and **Download Bedrock's Block Materials** turn
+  each download on or off. Off sends no request and does not use the files downloaded before.
 
 ## Colour grading
 

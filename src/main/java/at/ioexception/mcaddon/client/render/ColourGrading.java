@@ -26,7 +26,7 @@ import java.util.function.BiConsumer;
  * Mojang's resource pack and carried onto Java's spelling of each biome. A biome named by neither takes
  * the collection in a pack's `color_grading/color_grading.json`. An identifier no installed pack
  * defines is one of Bedrock's own collections, which grades as Mojang's file says where Bedrock's
- * default visuals are held ({@link BedrockDefaults}), and else grades nothing.
+ * default visuals are held (`MojangDownload.VISUALS`), and else grades nothing.
  *
  * Bedrock blends the grade by where the camera is, so a frame near the edge of a biome is graded
  * partly by its neighbour. The blend here weighs the biomes on a six by six by six lattice of quarter

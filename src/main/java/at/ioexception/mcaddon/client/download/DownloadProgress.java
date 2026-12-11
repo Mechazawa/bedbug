@@ -1,0 +1,62 @@
+package at.ioexception.mcaddon.client.download;
+
+import java.util.Locale;
+
+/**
+ * Where one download stands: its phase, the bytes held of the bytes it fetches, the speed smoothed
+ * over a few seconds, and the reason it failed.
+ *
+ * @param sampledBytes the bytes held at the last speed sample
+ * @param sampledAt    the time of that sample, in nanoseconds
+ */
+public record DownloadProgress(Phase phase, long held, long total, double bytesPerSecond, String reason,
+    long sampledBytes, long sampledAt) {
+    /** How long a change of speed takes to show two thirds of itself, in seconds. */
+    static final double SMOOTHING_SECONDS = 3;
+    /** The shortest time between two speed samples, in seconds. */
+    static final double SAMPLE_SECONDS = 0.25;
+    private static final double MEGABYTE = 1_000_000;
+
+    public enum Phase { OFF, CHECKING, DOWNLOADING, CONVERTING, DONE, FAILED }
+
+    public static DownloadProgress of(Phase phase) {
+        return new DownloadProgress(phase, 0, 0, 0, null, 0, 0);
+    }
+
+    public static DownloadProgress failed(String reason) {
+        return new DownloadProgress(Phase.FAILED, 0, 0, 0, reason, 0, 0);
+    }
+
+    /** A download starting with `held` of `total` bytes already in the cache. */
+    public static DownloadProgress started(long held, long total, long now) {
+        return new DownloadProgress(Phase.DOWNLOADING, held, total, 0, null, held, now);
+    }
+
+    /** The same download holding `bytes` at the time `now`, in nanoseconds. */
+    public DownloadProgress advanced(long bytes, long now) {
+        double seconds = (now - sampledAt) / 1e9;
+        if (seconds < SAMPLE_SECONDS) {
+            return new DownloadProgress(phase, bytes, total, bytesPerSecond, reason, sampledBytes, sampledAt);
+        }
+        double rate = (bytes - sampledBytes) / seconds;
+        double smoothed = bytesPerSecond == 0 ? rate
+            : bytesPerSecond + (rate - bytesPerSecond) * (1 - Math.exp(-seconds / SMOOTHING_SECONDS));
+        return new DownloadProgress(phase, bytes, total, smoothed, reason, bytes, now);
+    }
+
+    /** The share held, in whole percent, held under 100 until the download is done. */
+    public int percent() {
+        if (phase == Phase.DONE) return 100;
+        return total <= 0 ? 0 : (int) Math.min(99, held * 100 / total);
+    }
+
+    /** `42.1 of 170.0 MB, 8.3 MB/s, 25 %`, as the arguments of the line that shows it. */
+    public Object[] shown() {
+        return new Object[] {megabytes(held), megabytes(total),
+            String.format(Locale.ROOT, "%.1f", bytesPerSecond / MEGABYTE), percent()};
+    }
+
+    static String megabytes(long bytes) {
+        return String.format(Locale.ROOT, "%.1f", bytes / MEGABYTE);
+    }
+}

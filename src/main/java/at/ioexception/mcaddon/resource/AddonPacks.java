@@ -17,11 +17,13 @@ import at.ioexception.mcaddon.registry.ActiveAddons;
 import net.minecraft.server.packs.PackType;
 import net.minecraft.server.packs.repository.Pack;
 
+import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
 import java.util.function.Consumer;
+import java.util.function.Supplier;
 
 /**
  * The converted packs, and how the game gets told about them.
@@ -31,6 +33,9 @@ import java.util.function.Consumer;
  * directories already exist and are only pointed at.
  */
 public final class AddonPacks {
+    private static final String LOWEST_ID = "bedrock_block_materials";
+    private static volatile Supplier<Path> underAll = () -> null;
+
     private AddonPacks() {
     }
 
@@ -103,6 +108,7 @@ public final class AddonPacks {
      */
     public static void contribute(Consumer<Pack> consumer, PackType type) {
         List<ConvertedPack> offered = ActiveAddons.active().converted();
+        Path lowest = type == PackType.CLIENT_RESOURCES ? underAll.get() : null;
         for (int index = offered.size() - 1; index >= 0; index--) {
             ConvertedPack pack = offered.get(index);
             try {
@@ -113,6 +119,18 @@ public final class AddonPacks {
                 McAddon.LOGGER.error("Could not offer {} to the game.", pack.displayName(), error);
             }
         }
+        if (lowest != null) {
+            consumer.accept(Platform.directoryPack(McAddon.MOD_ID + "/" + LOWEST_ID, "Bedrock block materials", lowest,
+                type, LOWEST_ID, lowest.getParent().getFileName().toString()));
+        }
+    }
+
+    /**
+     * A resource pack offered under every add-on, as Bedrock's own pack lies under every pack, or
+     * nothing where the supplier answers null. Offered last, so every add-on overrides it.
+     */
+    public static void lowestResources(Supplier<Path> pack) {
+        underAll = pack;
     }
 
     /**

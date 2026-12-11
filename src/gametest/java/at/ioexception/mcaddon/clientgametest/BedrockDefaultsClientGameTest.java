@@ -4,7 +4,7 @@ import at.ioexception.mcaddon.McAddon;
 import at.ioexception.mcaddon.bedrock.grading.GradeUniforms;
 import at.ioexception.mcaddon.bedrock.water.WaterOptics;
 import at.ioexception.mcaddon.bedrock.water.WaterSettings;
-import at.ioexception.mcaddon.client.render.BedrockDefaults;
+import at.ioexception.mcaddon.client.download.MojangDownload;
 import at.ioexception.mcaddon.client.render.ColourGrading;
 import at.ioexception.mcaddon.client.render.VibrantSettings;
 import at.ioexception.mcaddon.client.render.VibrantVisuals;
@@ -77,7 +77,7 @@ public final class BedrockDefaultsClientGameTest implements FabricClientGameTest
                     && ColourGrading.current().leavesFrameAlone(), PATIENCE,
                 () -> "with the option off and no add-on, plains holds water or the frame is graded.");
 
-            context.runOnClient(client -> BedrockDefaults.OPTION.set(true));
+            context.runOnClient(client -> MojangDownload.VISUALS.agree());
             WaterSettings mojangs = WaterSettings.readAll(BedrockPack.mojangs(DefaultVisuals.resourcePack(folder),
                 List.of())).get("minecraft:default_water");
             Worlds.waitForClient(context, client -> water(client, "plains") != null, PATIENCE,
@@ -95,7 +95,7 @@ public final class BedrockDefaultsClientGameTest implements FabricClientGameTest
                 "minecraft:ice_spikes does not take the atmospherics Mojang's ice_plains_spikes names.");
 
             context.runOnClient(client -> {
-                BedrockDefaults.OPTION.set(false);
+                MojangDownload.VISUALS.decline();
                 VibrantParts.set(VibrantVisuals.COLOUR_GRADING, false);
             });
             Worlds.waitForClient(context, client -> water(client, "plains") == null, PATIENCE,

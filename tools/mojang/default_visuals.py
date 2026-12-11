@@ -5,8 +5,8 @@ Bedrock draws Vibrant Visuals from its own resource pack's `atmospherics/`, `lig
 `color_grading/`, `water/` and `fogs/` files and the client biome files naming them. Mojang's files
 may not be committed or shipped, so a client fetches them from the public `bedrock-samples`
 repository on its first start (`resource.DefaultVisuals`). What is committed is this list: the
-commit they are pinned to, then a line per file with its path and the SHA-256 of its bytes, which
-the client checks every download against.
+commit they are pinned to, then a line per file with its path, the SHA-256 of its bytes, which the
+client checks every download against, and its size, which the client counts its progress in.
 
     python3 tools/mojang/default_visuals.py                 # from scratchpad/bedrock/bedrock-samples
     python3 tools/mojang/default_visuals.py --tag v1.26.70.3
@@ -59,7 +59,7 @@ def main():
     lines = [f"commit\t{commit}"]
     for path in paths:
         blob = git("show", f"{commit}:{path}", text=False)
-        lines.append(f"{path}\t{hashlib.sha256(blob).hexdigest()}")
+        lines.append(f"{path}\t{hashlib.sha256(blob).hexdigest()}\t{len(blob)}")
     LIST.write_text("\n".join(lines) + "\n")
     print(f"default_visuals: {len(paths)} files of {tag} ({commit[:8]}) listed in {LIST.relative_to(ROOT)}")
 

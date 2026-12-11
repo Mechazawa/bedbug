@@ -30,7 +30,7 @@ class DefaultVisualsTest {
 
     private static DefaultVisuals listing(Map<String, byte[]> files) {
         List<String> lines = new ArrayList<>(List.of("commit\tabc123"));
-        files.forEach((path, bytes) -> lines.add(path + "\t" + DefaultVisuals.sha256(bytes)));
+        files.forEach((path, bytes) -> lines.add(path + "\t" + DefaultVisuals.sha256(bytes) + "\t" + bytes.length));
         return DefaultVisuals.read(lines);
     }
 
@@ -41,7 +41,7 @@ class DefaultVisualsTest {
         Path folder = visuals.folder(cache);
         List<URI> asked = new ArrayList<>();
 
-        visuals.fetch(folder, address -> {
+        visuals.fetch(folder, DefaultVisuals.SOURCE, address -> {
             asked.add(address);
             return address.getPath().endsWith("water.json") ? WATER : SKY;
         }, held -> { });
@@ -60,7 +60,7 @@ class DefaultVisualsTest {
         DefaultVisuals visuals = listing(Map.of("resource_pack/water/water.json", WATER));
         Path folder = visuals.folder(cache);
 
-        assertThrows(IOException.class, () -> visuals.fetch(folder, address -> SKY, held -> { }));
+        assertThrows(IOException.class, () -> visuals.fetch(folder, DefaultVisuals.SOURCE, address -> SKY, held -> { }));
         assertFalse(Files.exists(folder.resolve("resource_pack/water/water.json")));
         assertEquals(1, visuals.missing(folder).size());
     }
@@ -70,11 +70,11 @@ class DefaultVisualsTest {
         DefaultVisuals visuals = listing(Map.of("resource_pack/water/water.json", WATER,
             "resource_pack/atmospherics/atmospherics.json", SKY));
         Path folder = visuals.folder(cache);
-        visuals.fetch(folder, address -> address.getPath().endsWith("water.json") ? WATER : SKY, held -> { });
+        visuals.fetch(folder, DefaultVisuals.SOURCE, address -> address.getPath().endsWith("water.json") ? WATER : SKY, held -> { });
         Files.writeString(folder.resolve("resource_pack/atmospherics/atmospherics.json"), "damaged");
 
         List<URI> asked = new ArrayList<>();
-        visuals.fetch(folder, address -> {
+        visuals.fetch(folder, DefaultVisuals.SOURCE, address -> {
             asked.add(address);
             return SKY;
         }, held -> { });
@@ -91,6 +91,6 @@ class DefaultVisualsTest {
         assertTrue(listed.commit().matches("[0-9a-f]{40}"), listed.commit());
         assertFalse(listed.files().isEmpty());
         assertTrue(listed.files().stream().allMatch(file -> file.sha256().matches("[0-9a-f]{64}")
-            && file.path().startsWith("resource_pack/")));
+            && file.path().startsWith("resource_pack/") && file.size() > 0));
     }
 }

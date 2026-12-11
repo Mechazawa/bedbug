@@ -3240,6 +3240,15 @@ public final class Platform {
         *///?}
     }
 
+    /** What the client lays over every screen while it loads, such as a resource reload, or null for nothing. */
+    public static net.minecraft.client.gui.screens.Overlay overlay(net.minecraft.client.Minecraft client) {
+        //? if >=26.2 {
+        return client.gui.overlay();
+        //?} else {
+        /*return client.getOverlay();
+        *///?}
+    }
+
     /** The toasts the client is showing, which 26.2 moved onto its heads-up display. */
     public static net.minecraft.client.gui.components.toasts.ToastManager toasts(
         net.minecraft.client.Minecraft client) {

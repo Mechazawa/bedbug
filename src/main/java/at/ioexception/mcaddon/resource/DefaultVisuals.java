@@ -17,8 +17,8 @@ import java.util.concurrent.ExecutionException;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
 import java.util.concurrent.Future;
-import java.util.concurrent.atomic.AtomicInteger;
-import java.util.function.IntConsumer;
+import java.util.concurrent.atomic.AtomicLong;
+import java.util.function.LongConsumer;
 
 /**
  * Mojang's files Bedrock draws Vibrant Visuals from: the `atmospherics/`, `lighting/`,
@@ -29,12 +29,13 @@ import java.util.function.IntConsumer;
  */
 public record DefaultVisuals(String commit, List<Listed> files) {
     private static final String LIST = "/mcaddon/default_visuals.tsv";
-    private static final String SOURCE = "https://raw.githubusercontent.com/Mojang/bedrock-samples/";
+    /** Where Mojang's repository serves its files by commit and path. */
+    public static final URI SOURCE = URI.create("https://raw.githubusercontent.com/Mojang/bedrock-samples/");
     /** How many files are fetched at once. */
     private static final int AT_ONCE = 6;
 
-    /** One file, by its path in the repository and the SHA-256 of its bytes. */
-    public record Listed(String path, String sha256) {
+    /** One file, by its path in the repository, the SHA-256 of its bytes and their count. */
+    public record Listed(String path, String sha256, long size) {
     }
 
     /** Fetches the bytes behind an address. */
@@ -52,7 +53,7 @@ public record DefaultVisuals(String commit, List<Listed> files) {
         }
     }
 
-    /** The list written as `commit<TAB><sha>` and then `<path><TAB><sha256>` per line. */
+    /** The list written as `commit<TAB><sha>` and then `<path><TAB><sha256><TAB><size>` per line. */
     public static DefaultVisuals read(List<String> lines) {
         String commit = lines.stream().filter(line -> line.startsWith("commit\t"))
             .map(line -> line.substring("commit\t".length())).findFirst()
@@ -60,7 +61,7 @@ public record DefaultVisuals(String commit, List<Listed> files) {
         List<Listed> files = lines.stream()
             .filter(line -> !line.isBlank() && !line.startsWith("commit\t"))
             .map(line -> line.split("\t"))
-            .map(fields -> new Listed(fields[0], fields[1]))
+            .map(fields -> new Listed(fields[0], fields[1], Long.parseLong(fields[2])))
             .toList();
         return new DefaultVisuals(commit, files);
     }
@@ -70,8 +71,14 @@ public record DefaultVisuals(String commit, List<Listed> files) {
         return cache.resolve("default-visuals").resolve(commit);
     }
 
-    public URI source(Listed file) {
-        return URI.create(SOURCE + commit + "/" + file.path());
+    /** The bytes of every listed file together. */
+    public long size() {
+        return files.stream().mapToLong(Listed::size).sum();
+    }
+
+    /** Where one file is fetched from, under a source serving the repository as {@link #SOURCE} does. */
+    public URI source(URI base, Listed file) {
+        return base.resolve(commit + "/" + file.path());
     }
 
     /** The listed files the folder lacks or holds with other bytes. */
@@ -83,17 +90,18 @@ public record DefaultVisuals(String commit, List<Listed> files) {
      * Fetches every file the folder lacks, a few at a time, writing each only once its bytes match the
      * list. A file is written beside its place and moved in, so a folder never holds half a file.
      *
-     * @param fetched hears how many files are in the folder after each one arrives
+     * @param base where the files are fetched from, {@link #SOURCE} or a source serving it the same way
+     * @param held hears how many bytes of the listed files the folder holds after each one arrives
      * @throws IOException at the first file that cannot be fetched or does not match, with the
      *     files already written kept
      */
-    public void fetch(Path folder, Fetcher fetcher, IntConsumer fetched) throws IOException {
+    public void fetch(Path folder, URI base, Fetcher fetcher, LongConsumer held) throws IOException {
         List<Listed> wanted = missing(folder);
-        AtomicInteger held = new AtomicInteger(files.size() - wanted.size());
+        AtomicLong bytes = new AtomicLong(size() - wanted.stream().mapToLong(Listed::size).sum());
         try (ExecutorService pool = Executors.newFixedThreadPool(AT_ONCE)) {
             List<Future<?>> jobs = wanted.stream().<Future<?>>map(file -> pool.submit(() -> {
-                write(folder, file, fetcher.get(source(file)));
-                fetched.accept(held.incrementAndGet());
+                write(folder, file, fetcher.get(source(base, file)));
+                held.accept(bytes.addAndGet(file.size()));
                 return null;
             })).toList();
             for (Future<?> job : jobs) {

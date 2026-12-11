@@ -3926,7 +3926,7 @@ does with `emissive_brightness_multiplier` at the 1 that `deferred_renderer.json
 | Volumetric Fog Quality (`VolumetricFogQuality`) | Off, Low, Medium, High, Ultra | Off draws no air; under the pack the march's depth slices 32, 64, 48, 96 (slot 57) | `depth_slices` of `volumetric_fog_configuration.pc.*.json`; tile size and `shadow_pcf_scale` left out |
 | Reflections (`Reflections`) | Off, Low, Medium, High, Ultra, Ray Traced | Low the probe alone; Medium to Ultra the screen space march at 300/15, 400/20, 800/40 steps and halvings; probe samples 16, 32, 64, 64 (slots 37, 59 to 61) | `reflection_configuration.pc.*.json`; Ray Traced is Bedbug's own, with Ultra's numbers; `ssr_scale` left out |
 | Advanced (`VibrantPart`, `ShadowTexels`) | Colour Grading, Sky Scattering, Water, PBR Shading (on by default); Shadow Texels per Block, Override Add-on Shadow Texel Size | what Bedrock always draws in the mode, each one Bedbug lets a player turn off; Water is drawn by the Bedbug Vibrant pack alone | Bedbug's own |
-| Download Bedrock's Default Visuals (`BedrockDefaults`) | On, Off (on by default) | fetches Mojang's own water, sky, lighting, grading and fog files and lays them under the add-ons (see "Vibrant Visuals: Bedrock's default visuals"); Off sends no request and uses no cached file | Bedbug's own; Bedrock always has its own files |
+| Download Bedrock's Default Visuals, Download Bedrock's Block Materials (`MojangDownload`) | On, Off (off until the player agrees) | fetch Mojang's own water, sky, lighting, grading and fog files and lay them under the add-ons, and Mojang's block texture sets as labPBR maps (see "Vibrant Visuals: Bedrock's default visuals"); Off sends no request and uses no cached file | Bedbug's own; Bedrock always has its own files |
 
 Left out, as Bedbug cannot honour them: Cloud range (Bedbug draws no clouds of its own), Bloom intensity (the bloom pass is Bedrock's at its PC strength of 1), Upscaling mode and Resolution (no upscaler), and Display brightness, Framerate Limit and Render Distance, which Java's own options cover.
 
@@ -6073,26 +6073,44 @@ whole frame. A new kind of Vibrant Visuals file is one more part there. The read
 ## Vibrant Visuals: Bedrock's default visuals
 
 Bedrock draws Vibrant Visuals from its own resource pack's `atmospherics/`, `lighting/`,
-`color_grading/`, `water/` and `fogs/` files and the client biome files naming them. Nothing of
-Mojang's may ship in the jar or the repository, so a client downloads them (`resource.DefaultVisuals`,
-`client.render.BedrockDefaults`):
+`color_grading/`, `water/` and `fogs/` files and the client biome files naming them, and lights its
+own blocks with the texture sets in `textures/blocks/`. Nothing of Mojang's may ship in the jar or
+the repository, so a client downloads them from Mojang's public `bedrock-samples` on GitHub, once the
+player agrees (`client.download`):
 
-- **What.** `src/main/resources/mcaddon/default_visuals.tsv` names the `bedrock-samples` commit and,
-  per file, its path and the SHA-256 of its bytes. `python3 tools/mojang/default_visuals.py` writes it
-  from `scratchpad/bedrock/bedrock-samples` at the tag of the engine version followed
-  (`PackManifest.KNOWN_ENGINE`; v1.26.70.3 now). Write it again when that version moves. Hashes and
-  paths are not Mojang's data; their files are.
-- **How.** One HTTPS GET per file the cache lacks, to `raw.githubusercontent.com/Mojang/bedrock-samples/<commit>/<path>`,
-  with the User-Agent `Bedbug/<version>`. A file whose bytes differ from the list is refused and not
-  written. A file is written beside its place and moved in, so the cache never holds half a file.
-- **Where.** `<game dir>/.mcaddon/default-visuals/<commit>/resource_pack/`. Each start hashes what is
-  there and fetches only what is missing or damaged, so a later start sends no request.
-- **When.** At `CLIENT_STARTED` (the options are loaded then), on a thread of its own. Once every file
-  is held, the client thread reads the settings again (`VibrantSettings.refresh`), so a world already
-  open takes them at once. A dedicated server never downloads: nothing on a server reads these files.
-- **Option.** "Download Bedrock's Default Visuals" in the advanced group, on by default. Off fetches
-  nothing and uses no cached file. Its tooltip says where the download stands; each outcome is one
-  `INFO` line.
+- **Asked first.** `DownloadConsent` asks once, on the first title screen with Iris installed or when
+  Vibrant Visuals is first chosen, with `DownloadConsentScreen` (Java's `ConfirmScreen` with three
+  answers: Download, Only 0.25 MB, Not now; Escape is Not now). The screen says what is fetched, from
+  where and why. `config/mcaddon-downloads.json` records that it was asked; the answer is the two
+  options, "Download Bedrock's Default Visuals" and "Download Bedrock's Block Materials", in the
+  advanced group, off by default. Turning one on later asks again for that download alone. Nothing is
+  sent while an option is off, not even a check of the remote.
+- **Progress.** `MojangDownload` is one constant per download, holding its option, its
+  `DownloadProgress` and its thread. Progress counts bytes, with the speed smoothed over three
+  seconds, and shows as `42.1 of 170.0 MB, 8.3 MB/s, 24 %` in a `SystemToast` (title screen and in
+  game) and in the option's tooltip. A done or failed download shows a toast; a failure names its
+  reason, and **Retry Downloads** appears in the Vibrant Visuals options. Each outcome is one `INFO`
+  line. The User-Agent is `Bedbug/<version>` and nothing else of the player is sent.
+- **The default visuals.** `src/main/resources/mcaddon/default_visuals.tsv` names the commit and, per
+  file, its path, SHA-256 and size. `python3 tools/mojang/default_visuals.py` writes it from
+  `scratchpad/bedrock/bedrock-samples` at the tag of the engine version followed
+  (`PackManifest.KNOWN_ENGINE`; v1.26.70.3 now). One GET per file the cache lacks, six at once, to
+  `raw.githubusercontent.com/Mojang/bedrock-samples/<commit>/<path>`: 221 files, 0.24 MB, under a
+  second on a fast line. A file whose bytes differ from the list is refused. Each file is written
+  beside its place and moved in. Cache: `<game dir>/.mcaddon/default-visuals/<commit>/resource_pack/`.
+  Once held, the client thread reads the settings again, so a world already open takes them at once.
+- **The block materials.** One GET of `codeload.github.com/Mojang/bedrock-samples/zip/<commit>`, about
+  170 MB, read as a stream: only the entries `block_materials.tsv` lists are hashed and written, the
+  rest is never stored. They are converted into labPBR `_n` and `_s` maps under Java's block texture
+  names (`resource.BlockMaterials`), and offered as the lowest resource pack, under every add-on
+  (`AddonPacks.lowestResources`). A newly converted pack enters with a resource reload made only on
+  the title screen with nothing loading; in a world it enters with the next reload the game makes.
+- **When.** At `CLIENT_STARTED`, for each option that is on. A dedicated server never downloads:
+  nothing on a server reads these files.
+- **Tests.** A development run reads `-Dmcaddon.downloadSource=<url>` in place of GitHub, serving files
+  under `raw/<commit>/` and archives under `zip/<commit>`. `DownloadConsentClientGameTest` runs a
+  server on 127.0.0.1 there and asserts that Not now sends nothing and that Download fetches with
+  progress.
 
 **How they enter.** `VibrantSettings.of(packs, folder)` puts `ConvertedPack.mojangs(folder, packs)`
 first, under the add-ons, the way Bedrock stacks its own pack under every pack:
@@ -6113,9 +6131,9 @@ first, under the add-ons, the way Bedrock stacks its own pack under every pack:
   without while the graphics mode is Classic, so Classic draws as without the download (the End flash
   included, which reads the settings in either mode).
 
-The client game tests start with the option off (`prepareClientRun`), so every other test draws only
-the test pack. `stageDefaultVisuals` copies the listed files out of a local `bedrock-samples`
-checkout into each client's cache, where `BedrockDefaultsClientGameTest` turns the option on in a
+The client game tests start with both options off and the question recorded as asked
+(`prepareClientRun`), so every other test draws only the test pack. `stageDefaultVisuals` copies the listed files out of a local `bedrock-samples`
+checkout into each client's cache, where `BedrockDefaultsClientGameTest` agrees to them in a
 world with every add-on off and reads plains' water and grade back. With no checkout, or another
 release in it, the test logs that it asserts nothing.
 
