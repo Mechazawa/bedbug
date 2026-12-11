@@ -72,8 +72,8 @@ public final class ScreenshotsClientGameTest implements FabricClientGameTest {
     private static final int PICNIC = 6;
     /** How far the showcase's biome is painted from the picnic's middle, in blocks. */
     private static final int MEADOW = 40;
-    /** Where the cherry trees around the picnic stand, from its middle. */
-    private static final int[][] TREES = {{-8, 6}, {7, 9}, {-11, -4}, {10, -7}, {1, 13}, {-4, -12}, {12, 3}};
+    /** Where the cherry trees round the picnic stand, from its middle: none to the west, where the sun sets. */
+    private static final int[][] TREES = {{7, 9}, {10, -7}, {1, 13}, {-4, -12}, {12, 3}, {-6, 12}, {3, -13}};
     private static final String BLOCK_MATERIALS = "mcaddon/bedrock_block_materials";
     /** Bytes a second, as a download of the block materials ran on a fast line. */
     private static final double MATERIALS_SPEED = 9_600_000;
@@ -352,10 +352,10 @@ public final class ScreenshotsClientGameTest implements FabricClientGameTest {
     private void scenes() {
         server.runCommand("gamemode spectator @a");
         context.runOnClient(client -> Platform.hideHud(client, true));
-        shootAt(11900, "hero", 4.5, 1.4, -2.0, -3.0, 2.2, 1.5);
+        shootAt(11700, "hero", 5.5, 1.6, 0.5, -8.0, 2.8, 0.5);
         shootAt(2000, "mobs", 2.6, 1.2, -2.8, 0.0, 1.3, 1.0);
 
-        lookAt(12800, -1.5, 1.6, -0.5, -4.0, 1.5, 3.5);
+        lookAt(12800, -2.0, 1.5, 1.5, -3.8, 1.6, 4.4);
         context.waitTicks(120);
         critters();
         context.waitTicks(30);
@@ -447,8 +447,8 @@ public final class ScreenshotsClientGameTest implements FabricClientGameTest {
     }
 
     /**
-     * The showcase's own biome painted over the picnic and the land round it, seen from the plains outside
-     * it: its grass and leaf tints and its fog. Then one frozen moment with its colour grade off and on.
+     * The showcase's own biome painted over the picnic and the land round it, seen at eye height from the
+     * plains at its edge: its grass and leaf tints and its fog. Then one frozen moment with its colour grade off and on.
      */
     private void meadow() {
         server.runCommand("gamemode spectator @a");
@@ -458,9 +458,9 @@ public final class ScreenshotsClientGameTest implements FabricClientGameTest {
                 command("fillbiome ~" + x + " ~-16 ~" + z + " ~" + (x + 15) + " ~40 ~" + (z + 15) + " bb:meadow");
             }
         }
-        int outside = server.computeOnServer(minecraft -> minecraft.overworld()
-            .getHeight(Heightmap.Types.MOTION_BLOCKING, centreX - 2 * MEADOW, centreZ));
-        shootAt(5000, "biome", -2 * MEADOW, outside - floor + 6.0, 0.5, 0.5, 2.0, 0.5);
+        int edge = server.computeOnServer(minecraft -> minecraft.overworld()
+            .getHeight(Heightmap.Types.MOTION_BLOCKING, centreX - MEADOW - 6, centreZ));
+        shootAt(5000, "biome", -MEADOW - 6, edge - floor + 1.7, 0.5, 0.5, edge - floor + 1.0, 0.5);
         lookAt(5000, 3.5, 1.6, -3.5, -0.5, 1.3, 1.0);
         context.waitTicks(100);
         critters();
@@ -495,7 +495,7 @@ public final class ScreenshotsClientGameTest implements FabricClientGameTest {
         lookAt(time, x, y, z, atX, atY, atZ);
         context.waitTicks(140);
         critters();
-        context.waitTicks(40);
+        context.waitTicks(20);
         save(name);
     }
 
