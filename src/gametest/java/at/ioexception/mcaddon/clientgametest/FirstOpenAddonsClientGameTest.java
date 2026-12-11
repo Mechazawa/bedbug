@@ -25,7 +25,7 @@ import java.util.List;
  * A saved world with no add-on list shows the player its list before it opens, every installed
  * add-on off, as Bedrock never adds a pack to an existing world by itself, with the rows above Bedrock
  * behaviour for vanilla. The player presses Turn All On with the pointer, which turns every add-on on
- * and leaves Bedrock behaviour for vanilla off, and presses Done, and the world opens playing the test
+ * and leaves Bedrock behaviour for vanilla off, and presses Open World, and the world opens playing the test
  * add-on with the choice written. Opened again, the world asks nothing.
  */
 public final class FirstOpenAddonsClientGameTest implements FabricClientGameTest {
@@ -91,7 +91,7 @@ public final class FirstOpenAddonsClientGameTest implements FabricClientGameTest
             "Turn All On can still be pressed with every add-on on.");
         Assert.that(AddonRows.shows(context, "Bedrock behaviour for vanilla: Off"),
             "Turn All On turned Bedrock behaviour for vanilla on.");
-        AddonRows.click(context, "Done");
+        AddonRows.click(context, "Open World");
         context.waitFor(client -> client.level != null && client.getSingleplayerServer() != null, PATIENCE);
         Worlds.waitForClient(context, client -> client.player != null, PATIENCE,
             () -> "The world did not open after the add-ons were chosen.");

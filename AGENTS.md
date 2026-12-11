@@ -4005,7 +4005,7 @@ because nobody there can answer a question: a client asks first, as the next par
 unless the player does. `AddonSession.holdOpen` reads the world's list (an empty one where the file
 is missing) and asks `WorldAddonList.withNewcomers(installed)`: when an installed add-on is unnamed,
 it opens `AddonsScreen.forFirstOpen` over the list with those add-ons off and a note that the world
-has not used them, and returns true so the open waits. Done (or Escape) writes the list and runs
+has not used them, and returns true so the open waits. Open World (or Escape) writes the list and runs
 the open again, which then finds every add-on named and goes on as below. Create World keeps its
 own choice, since a new world never goes through `openWorld`. `FirstOpenAddonsClientGameTest`
 deletes a world's list, opens it through `openWorld`, turns the test add-on on with the pointer and

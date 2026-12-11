@@ -42,7 +42,7 @@ import java.util.stream.Stream;
  * Done is pressed, and Edit World writes each switch into the world's list at once and activates
  * nothing. A row Edit World turned off says what leaves the world with it. A saved world whose list
  * leaves an installed add-on unnamed opens it the same way before the world loads, with a button
- * turning every add-on on, and Done writes the list and opens the world.
+ * turning every add-on on, and Open World writes the list and opens the world.
  *
  * Under the rows are the drop hint with the button opening the addons folder, and a red card of the
  * files in that folder that could not be loaded, so the add-ons come first in a small window.
@@ -270,6 +270,14 @@ public final class AddonsScreen extends ColumnScreen {
         chosen = list;
         if (mode == Mode.EDIT_WORLD) chosen.write(world);
         rebuildWidgets();
+    }
+
+    /** A world opening with this list opens from a button saying so, in place of Done. */
+    @Override
+    List<Button> footer() {
+        if (mode != Mode.FIRST_OPEN) return super.footer();
+        return List.of(Button.builder(Component.translatable("mcaddon.addons.open_world"), button -> onClose())
+            .build());
     }
 
     /** Create World plays a changed choice as it is shown again, and a world opening takes its list and opens. */
