@@ -87,9 +87,9 @@ def steel_height(x: int, y: int) -> float:
     return 0.08 * noise(0, y, 6)
 
 
-# Patina tiles: four copper tiles a block, green where the weather reached the seams.
+# Patina tiles: four copper tiles a block, green where the weather reached the grout.
 def tile_edge(x: int, y: int) -> int:
-    """Texels from the nearest seam of a 2 by 2 tiling."""
+    """Texels from the nearest grout line of a 2 by 2 tiling."""
     local_x, local_y = x % 8, y % 8
     return min(local_x, 7 - local_x, local_y, 7 - local_y)
 
