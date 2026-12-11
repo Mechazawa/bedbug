@@ -379,6 +379,8 @@ def java(arguments, out: Path, chosen: list[pairs.Pair]) -> None:
         command += ["--addons", arguments.addons]
     if arguments.mod_resources:
         command += ["--mod-resources", arguments.mod_resources]
+    if arguments.bedrock_defaults:
+        command.append("--bedrock-defaults")
     if subprocess.run(command, cwd=ROOT).returncode != 0:
         sys.exit("pairs: the Java capture failed")
 
@@ -465,6 +467,8 @@ def main() -> int:
     parser.add_argument("--world", help="a Java world an earlier capture kept, so its trees stand where they stood")
     parser.add_argument("--addons", help="for java: a directory of add-ons the Java half installs in place of the "
                         "capture pack, whose test content and 32 texel blocky shadows a player's game lacks")
+    parser.add_argument("--bedrock-defaults", action="store_true", help="for java: agree to Mojang's downloads, as a "
+                        "player with Vibrant Visuals has")
     parser.add_argument("--mod-resources", help="for java: a resource pack zip the Java half carries, such as labPBR maps")
     parser.add_argument("--bedrock-fov", type=int, default=70,
                         help="Bedrock's field of view setting; scene 00 measures both editions' (default 70)")

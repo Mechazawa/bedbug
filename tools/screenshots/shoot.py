@@ -1,9 +1,10 @@
 #!/usr/bin/env python3
 """Takes every picture of the README and the Modrinth gallery from a fresh run.
 
-    python3 tools/screenshots/shoot.py                 # game, pairs and compose
+    python3 tools/screenshots/shoot.py                 # game, pairs, tour and compose
     python3 tools/screenshots/shoot.py game            # the showcase and the screens only
     python3 tools/screenshots/shoot.py pairs           # the Java half of the Bedrock pairs only
+    python3 tools/screenshots/shoot.py tour            # one scene of the Vibrant Visuals Tour only
     python3 tools/screenshots/shoot.py compose         # the JPEG files from the pictures already taken
     python3 tools/screenshots/shoot.py compose --docs  # and copy them into docs/images/
 
@@ -16,9 +17,13 @@ the add-ons' creative tab, Bedrock's paper doll and a dedicated server's Add-Ons
 copies Mojang's files out of `scratchpad/bedrock/bedrock-samples` into the client's cache, so
 `bash tools/census/fetch.sh` comes first.
 
-`pairs` takes Bedbug's half of the Bedrock pairs `PAIRS` names through `bedrock_pair.py java`. The
+`pairs` takes Bedbug's half of the Bedrock pairs `PAIRS` names through `bedrock_pair.py java`, in a
+game holding no add-on with Bedrock's own files in use, as a player with Vibrant Visuals has it. The
 Bedrock half is the latest `scratchpad/pairs/<date>/bedrock/` holding every picture asked for, or
 `--bedrock <dir>`; `bedrock_pair.py` describes how those are taken.
+
+`tour` builds the Vibrant Visuals Tour (`tools/vvtour`) and photographs its `TOUR` scene through
+`capture.py --addon`, with Bedrock's own files in use.
 
 `compose` writes `build/screenshots/images/`: each picture as a JPEG of at most `MAX_BYTES`, each
 pair as one 16:9 picture, the left half of Bedrock's frame beside the right half of Bedbug's, labelled,
@@ -54,10 +59,13 @@ OUT = ROOT / "build" / "screenshots"
 SIZE = (1280, 720)
 MAX_BYTES = 400_000
 
+# The scene of the Vibrant Visuals Tour (`tools/vvtour`) the gallery shows.
+TOUR = "lagoon"
+
 # The game's pictures, by the name the client game test saves them under.
 GAME = ("hero", "mobs", "particles", "camera-preset", "biome", "install-card", "addons-screen", "pack-settings",
         "compatibility", "form", "dialogue", "items", "paper-doll", "server-addons", "download-consent",
-        "download-progress")
+        "download-progress", "tour")
 
 
 @dataclass(frozen=True)
@@ -109,10 +117,26 @@ def game(arguments) -> None:
 
 
 def pairs(arguments) -> None:
+    """Bedbug's half of the pairs, in a game holding no add-on and Bedrock's own files, as a player has it."""
+    empty = OUT / "no-addons"
+    empty.mkdir(parents=True, exist_ok=True)
     tags = ",".join(pair.tag for pair in PAIRS)
     command = [sys.executable, str(ROOT / "tools" / "capture" / "bedrock_pair.py"), "java", "--only", tags,
-               "--version", arguments.version, "--out", str(OUT / "pairs")]
+               "--version", arguments.version, "--out", str(OUT / "pairs"), "--addons", str(empty),
+               "--bedrock-defaults"]
     run(command, OUT / "pairs.log")
+
+
+def tour(arguments) -> None:
+    """The Vibrant Visuals Tour's `TOUR` scene, through its own capture scene file."""
+    archive, scenes = OUT / "tour" / "bedbug-vibrant-visuals-tour.mcaddon", OUT / "tour" / "scenes.txt"
+    run([sys.executable, str(ROOT / "tools" / "vvtour" / "build.py"), "--out", str(archive),
+         "--capture-scenes", str(scenes)], OUT / "tour-build.log")
+    tag = next(line.split()[1] for line in scenes.read_text().splitlines() if line.split()[2:] == [TOUR])
+    run([sys.executable, str(ROOT / "tools" / "capture" / "capture.py"), "--version", arguments.version,
+         "--addon", str(archive), "--scene-file", str(scenes), "--only", tag, "--bedrock-defaults",
+         "--out", str(OUT / "tour" / "pictures")], OUT / "tour.log")
+    shutil.copyfile(OUT / "tour" / "pictures" / f"{tag}-{TOUR}.png", OUT / "raw" / "tour.png")
 
 
 def bedrock_pictures(arguments) -> Path:
@@ -202,7 +226,7 @@ def compose(arguments) -> None:
 def main() -> int:
     parser = argparse.ArgumentParser(description=__doc__.split("\n\n")[0],
                                      formatter_class=argparse.RawDescriptionHelpFormatter, epilog=__doc__)
-    parser.add_argument("step", nargs="?", default="all", choices=("all", "game", "pairs", "compose"))
+    parser.add_argument("step", nargs="?", default="all", choices=("all", "game", "pairs", "tour", "compose"))
     parser.add_argument("--version", default="26.2", help="the Minecraft version to photograph (default 26.2)")
     parser.add_argument("--seed", default="bedbug", help="the seed of the showcase's world (default bedbug)")
     parser.add_argument("--bedrock", help="the folder of Bedrock's pair pictures (default the latest "
@@ -215,6 +239,8 @@ def main() -> int:
         game(arguments)
     if arguments.step in ("all", "pairs"):
         pairs(arguments)
+    if arguments.step in ("all", "tour"):
+        tour(arguments)
     if arguments.step in ("all", "compose"):
         compose(arguments)
     return 0

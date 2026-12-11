@@ -1749,8 +1749,9 @@ water, whose numbers differ from Java's, a second and a half after the camera we
     capture's scene file puts them in a biome its `anchor biome` line found.
   - The pack ships no whole-world sky, light, grade or water file, because in Bedrock one replaces
     Mojang's look. Java shows Bedrock's look only with the default visuals downloaded, so a capture
-    that shows what a player sees turns `mcaddon.bedrockDefaults` and `mcaddon.blockMaterials` on in
-    the capture's `options.txt`, with the files staged as the client game tests stage them.
+    that shows what a player sees passes `--bedrock-defaults` to `capture.py` (or `bedrock_pair.py
+    java`), which agrees to both downloads before the world opens, with the files staged as the client
+    game tests stage them.
   - The guide book is `vvtour:guide`, kept with `ItemLockMode.inventory` and `keepOnDeath`, and given
     again every five seconds to a player who has none.
 - **`tools/verify/verify.py`** does those game runs without a human watching the log. It starts the
@@ -2273,8 +2274,10 @@ water, whose numbers differ from Java's, a second and a half after the camera we
   to both downloads (the build staged the files), and in a world with every Vibrant Visuals part on
   photographs the showcase on a stage it builds on plains with cherry trees placed around it, then the
   screens. The progress screen is staged by setting `MojangDownload.MATERIALS`' progress by reflection,
-  because a staged download finishes at once. `pairs` is `bedrock_pair.py java` for the pairs
-  `shoot.PAIRS` names, all at once, since `capture.py` deletes the pictures of an earlier run.
+  because a staged download finishes at once. `pairs` is `bedrock_pair.py java --addons <empty>
+  --bedrock-defaults` for the pairs `shoot.PAIRS` names, all at once, since `capture.py` deletes the
+  pictures of an earlier run: a game holding no add-on, with Bedrock's own files in use, which is what
+  a player with Vibrant Visuals sees. `tour` photographs one scene of `tools/vvtour` the same way.
   `compose` writes `build/screenshots/images/`: JPEG files of at most 400 KB, and each pair as the left
   half of Bedrock's frame beside the right half of Bedbug's, labelled. **These side-by-side pictures
   are the only Bedrock pictures the repository may hold, and only under `docs/images/`.** The Bedrock
