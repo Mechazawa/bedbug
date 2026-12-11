@@ -33,6 +33,9 @@ public final class BedrockPack {
     private Map<String, String> texts;
     private final Map<String, Object> parsed = new HashMap<>();
     private final GapReport gaps = new GapReport();
+    /** The packs over this one, whose files hide this pack's own of the same path. */
+    private final List<BedrockPack> above;
+    private final boolean mojangs;
 
     public BedrockPack(Path root, PackManifest manifest, String origin) {
         this(root, manifest, origin, null);
@@ -40,11 +43,32 @@ public final class BedrockPack {
 
     /** @param archive the sha256 of the archive the pack was unpacked from, or null for a directory */
     public BedrockPack(Path root, PackManifest manifest, String origin, String archive) {
+        this(root, manifest, origin, archive, List.of(), false);
+    }
+
+    private BedrockPack(Path root, PackManifest manifest, String origin, String archive, List<BedrockPack> above,
+        boolean mojangs) {
         this.root = root;
         this.manifest = manifest;
         this.origin = origin;
         this.archive = archive;
         this.overlay = overlayOf(root, manifest, origin);
+        this.above = above;
+        this.mojangs = mojangs;
+    }
+
+    /**
+     * Bedrock's own resource pack under these packs, as Bedrock stacks it under every pack: a file one
+     * of them ships at the same path hides Mojang's. Its entries are Mojang's own by definition, so no
+     * reader leaves one to Java as a copy (`mojangsOwn`).
+     */
+    public static BedrockPack mojangs(Path root, List<BedrockPack> above) {
+        return new BedrockPack(root, null, "Mojang's resource pack", null, List.copyOf(above), true);
+    }
+
+    /** Whether this is Bedrock's own resource pack rather than an add-on's. */
+    public boolean mojangsOwn() {
+        return mojangs;
     }
 
     /**
@@ -90,6 +114,7 @@ public final class BedrockPack {
     }
 
     public PackRole role() {
+        if (mojangs) return PackRole.RESOURCE;
         if (manifest.has(PackManifest.ModuleType.RESOURCES)) return PackRole.RESOURCE;
         if (manifest.has(PackManifest.ModuleType.DATA) || manifest.has(PackManifest.ModuleType.SCRIPT)) {
             return PackRole.BEHAVIOUR;
@@ -128,6 +153,7 @@ public final class BedrockPack {
         Map<String, Path> found = new TreeMap<>();
         gather(root, directory, extension, found);
         if (overlay != null) gather(overlay, directory, extension, found);
+        found.keySet().removeIf(path -> above.stream().anyMatch(pack -> pack.has(path)));
         return List.copyOf(found.values());
     }
 
@@ -193,6 +219,7 @@ public final class BedrockPack {
 
     /** The manifest name, with `pack.name` and the like resolved against the pack's own texts. */
     public String displayName() {
+        if (mojangs) return origin;
         String resolved = text(manifest.name());
         return resolved == null || resolved.isBlank() ? root.getFileName().toString() : resolved;
     }

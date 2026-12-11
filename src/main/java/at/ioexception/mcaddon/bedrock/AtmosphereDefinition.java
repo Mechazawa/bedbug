@@ -86,7 +86,7 @@ public record AtmosphereDefinition(String identifier, Keyframes zenithColour,
             for (Path file : pack.list("atmospherics", ".json")) {
                 try {
                     JsonObject root = Json.parseObject(file);
-                    if (copiesMojang(root)) continue;
+                    if (!pack.mojangsOwn() && copiesMojang(root)) continue;
                     AtmosphereDefinition atmosphere = tryFrom(root);
                     if (atmosphere == null) continue;
                     atmosphere.report(root.getAsJsonObject("minecraft:atmosphere_settings"));
