@@ -1,8 +1,8 @@
 package at.ioexception.mcaddon.clientgametest;
 
+import at.ioexception.mcaddon.client.render.CameraSkyLight;
 import at.ioexception.mcaddon.client.render.PlayerFog;
 import at.ioexception.mcaddon.client.render.ShadowTexels;
-import at.ioexception.mcaddon.client.render.SurfaceShading;
 import at.ioexception.mcaddon.client.render.VibrantVisuals;
 import at.ioexception.mcaddon.platform.Platform;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
@@ -112,7 +112,7 @@ public final class SunShadowsClientGameTest implements FabricClientGameTest {
         context.waitFor(client -> client.player.getX() == 6.5);
         Worlds.waitForChunks(world);
         // The sun at noon need not stand straight up, so the shadow falls along its way across the sky.
-        double sunAngle = Math.toRadians(context.computeOnClient(client -> SurfaceShading.sunAngle()));
+        double sunAngle = Math.toRadians(context.computeOnClient(client -> CameraSkyLight.sunAngle()));
         Vec3 shaded = new Vec3(0.5 + (top - Stage.FLOOR - 1) * Math.tan(sunAngle), Stage.FLOOR + 1, 0.5);
         Vec3 sunlit = new Vec3(0.5, Stage.FLOOR + 1, -5.5);
         Vec3 underside = new Vec3(0.5, top, 0.5);
@@ -154,7 +154,7 @@ public final class SunShadowsClientGameTest implements FabricClientGameTest {
         // At noon the sun stands overhead and every edge of a block's shadow lies on the block grid.
         world.getServer().runCommand("time set 5000");
         context.waitTicks(5);
-        double sunAngle = Math.toRadians(context.computeOnClient(client -> SurfaceShading.sunAngle()));
+        double sunAngle = Math.toRadians(context.computeOnClient(client -> CameraSkyLight.sunAngle()));
         int height = 0;
         double edge = 0;
         for (int above = 6; above <= 24 && height == 0; above++) {

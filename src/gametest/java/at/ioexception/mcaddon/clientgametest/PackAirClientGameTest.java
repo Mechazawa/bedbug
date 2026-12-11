@@ -8,7 +8,6 @@ import at.ioexception.mcaddon.bedrock.pbr.SurfaceLight;
 import at.ioexception.mcaddon.client.render.CameraSkyLight;
 import at.ioexception.mcaddon.client.render.PlayerFog;
 import at.ioexception.mcaddon.client.render.VibrantVisuals;
-import at.ioexception.mcaddon.client.render.VolumetricFogPass;
 import at.ioexception.mcaddon.platform.Platform;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
@@ -66,7 +65,7 @@ public final class PackAirClientGameTest implements FabricClientGameTest {
                 float distance = WALL - (float) Platform.cameraPosition().z;
                 float sunAngle = camera.attributeProbe().getValue(EnvironmentAttributes.SUN_ANGLE, 1);
                 Vector3f directional = CameraSkyLight.directional(camera, 1).mul(SurfaceLight.DIRECT);
-                Vector3f ambient = VolumetricFogPass.ambient(client.level, camera, 1).mul(SurfaceLight.DIRECT);
+                Vector3f ambient = CameraSkyLight.airAmbient(client.level, camera).mul(SurfaceLight.DIRECT);
                 Vector3f surface = new Vector3f(clear[0], clear[1], clear[2]);
                 return air.shade(surface, eye, 0, distance, distance, SurfaceLight.lightDirection(sunAngle).z,
                     directional, ambient);

@@ -308,5 +308,5 @@ WebSocket server, such as Code Builder or a tool built on `mcpews` or `socket-be
 - `project`, `editor-allowlist` (Bedrock Editor) and `sendshowstoreoffer` (marketplace) are dropped
   and reported. The other lines of the function still run.
 - `/hud` touch controls and tooltips (button prompts) are dropped and reported.
-- `/fog` uses the `air`, `lava`, `lava_resistance`, `powder_snow` and `weather` parts of a fog. Java
-  draws its own fog for water, and has no volumetric fog.
+- `/fog` uses the `air`, `water`, `lava`, `lava_resistance`, `powder_snow` and `weather` parts of a
+  fog. Its `volumetric` air is drawn only by the Bedbug Vibrant shader pack.

@@ -7,7 +7,6 @@ import at.ioexception.mcaddon.client.render.ShadowTexels;
 import at.ioexception.mcaddon.client.render.VibrantSettings;
 import at.ioexception.mcaddon.client.render.VibrantPack;
 import at.ioexception.mcaddon.client.render.VibrantVisuals;
-import at.ioexception.mcaddon.client.render.VolumetricFogPass;
 import at.ioexception.mcaddon.platform.Platform;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
@@ -56,7 +55,7 @@ public final class VibrantPackClientGameTest implements FabricClientGameTest {
             int[] read = {38, 39, 40, 43, 47, 48, 49, 50, 51, 52};
             float[][] slots = context.computeOnClient(client -> {
                 int[] state = MadeImages.pixels(VibrantPack.STATE).getPixelsABGR();
-                Vector3f air = VolumetricFogPass.ambient(client.level, Platform.mainCamera(client), 1);
+                Vector3f air = CameraSkyLight.airAmbient(client.level, Platform.mainCamera(client));
                 SurfaceLight.Ambient ambient = CameraSkyLight.ambient();
                 float[] found = new float[read.length];
                 for (int index = 0; index < read.length; index++) {

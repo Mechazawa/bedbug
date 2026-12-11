@@ -3,7 +3,6 @@ package at.ioexception.mcaddon.clientgametest;
 import at.ioexception.mcaddon.bedrock.pbr.CloudLight;
 import at.ioexception.mcaddon.bedrock.pbr.SurfaceLight;
 import at.ioexception.mcaddon.client.render.CameraSkyLight;
-import at.ioexception.mcaddon.client.render.SurfaceShading;
 import at.ioexception.mcaddon.client.render.VibrantSettings;
 import at.ioexception.mcaddon.client.render.VibrantVisuals;
 import at.ioexception.mcaddon.platform.Platform;
@@ -104,10 +103,10 @@ public final class CloudClientGameTest implements FabricClientGameTest {
 
     /** The underside where the camera looks, as `gbuffers_clouds` lights it, in linear light. */
     private static Vector3f underside(ClientGameTestContext context) {
-        Vector3f javaSky = SurfaceShadingClientGameTest.fullSky(context);
+        Vector3f javaSky = JavaLight.fullSky(context);
         return context.computeOnClient(client -> {
             int tick = (int) Math.floorMod(Platform.dayTime(client.level), 24000L);
-            float sunAngle = SurfaceShading.sunAngle();
+            float sunAngle = CameraSkyLight.sunAngle();
             Vector3f fullSky = VibrantSettings.active().sky().wholeWorld().directional(new Vector3f(javaSky), tick,
                 (float) Math.toRadians(sunAngle), client.level.getRainLevel(1));
             float[] down = {0, -1, 0};

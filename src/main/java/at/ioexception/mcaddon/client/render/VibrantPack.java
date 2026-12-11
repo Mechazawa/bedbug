@@ -130,8 +130,8 @@ public final class VibrantPack {
     }
 
     /**
-     * Writes the pack, with a copy of each of the {@link #SHARED} includes the mod's own passes draw
-     * with too, in its `shaders/lib/`.
+     * Writes the pack, with a copy of each of the {@link #SHARED} includes, which the mod's assets
+     * hold, in its `shaders/lib/`.
      */
     private static void install(Path root) {
         var mod = FabricLoader.getInstance().getModContainer(McAddon.MOD_ID).orElseThrow();
@@ -161,7 +161,7 @@ public final class VibrantPack {
     /**
      * The slots as `state.glsl` reads them: the options, the volumetric air the camera is in (its
      * density ramp, albedo, phase and extinction, nothing where there is none), the directional light
-     * at π times Java's sky light and the air's ambient light, as `VolumetricFogPass` lights it, the
+     * at π times Java's sky light and the air's ambient light, as the air is lit, the
      * water around the camera (`WaterMedia.around`), with its waves, the caustics, the water's
      * asymmetry, the strength of the sky's light it scatters and the width of `WaterBiomes`' map, by
      * which the pack takes the water of the place a surface lies,
@@ -234,7 +234,7 @@ public final class VibrantPack {
             sky.sky().write(rows, sky.exposure(), sky.painted() * (1 - client.level.getRainLevel(1))).flip();
             for (int index = 0; index < SKY_ROWS; index++) slots.put(SKY_SLOT + index, rows.getFloat());
         }
-        Vector3f airAmbient = VolumetricFogPass.ambient(client.level, camera, 1);
+        Vector3f airAmbient = CameraSkyLight.airAmbient(client.level, camera);
         slots.put(38, new float[] {airAmbient.x, airAmbient.y, airAmbient.z});
         slots.put(43, settings.sky().wholeWorld().emissiveDesaturation());
         slots.put(104, new float[] {ColourGrading.current().toneMaps() ? 1 : 0, EngineValues.GENERIC_CONTRAST,

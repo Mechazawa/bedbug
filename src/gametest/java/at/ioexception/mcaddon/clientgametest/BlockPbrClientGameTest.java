@@ -3,7 +3,7 @@ package at.ioexception.mcaddon.clientgametest;
 import at.ioexception.mcaddon.bedrock.grading.AutoExposure;
 import at.ioexception.mcaddon.bedrock.grading.ToneMapper;
 import at.ioexception.mcaddon.bedrock.pbr.SurfaceLight;
-import at.ioexception.mcaddon.client.render.SurfaceShading;
+import at.ioexception.mcaddon.client.render.CameraSkyLight;
 import at.ioexception.mcaddon.client.render.VibrantVisuals;
 import at.ioexception.mcaddon.platform.Platform;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
@@ -122,12 +122,12 @@ public final class BlockPbrClientGameTest implements FabricClientGameTest {
      * Java's colour over Java's light map at full sky, lit at noon under the open sky.
      */
     private static Vector3f litConcrete(ClientGameTestContext context, int javaPixel, Vec3 point) {
-        SurfaceLight.Light around = SurfaceShadingClientGameTest.around(context);
+        SurfaceLight.Light around = JavaLight.around(context);
         Vector3f albedo = linear(javaPixel).div(around.fullSky());
         Vec3 eye = context.computeOnClient(client -> client.player.getEyePosition());
         Vector3f view = new Vector3f((float) (eye.x - point.x), (float) (eye.y - point.y), (float) (eye.z - point.z))
             .normalize();
-        Vector3f light = SurfaceLight.lightDirection(context.computeOnClient(client -> SurfaceShading.sunAngle()));
+        Vector3f light = SurfaceLight.lightDirection(context.computeOnClient(client -> CameraSkyLight.sunAngle()));
         return SurfaceLight.shade(albedo, new Vector3f(0, 1, 0), view, light, 0, 0, 1, around, 0);
     }
 
