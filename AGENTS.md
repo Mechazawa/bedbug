@@ -3926,6 +3926,7 @@ does with `emissive_brightness_multiplier` at the 1 that `deferred_renderer.json
 | Volumetric Fog Quality (`VolumetricFogQuality`) | Off, Low, Medium, High, Ultra | Off draws no air; under the pack the march's depth slices 32, 64, 48, 96 (slot 57) | `depth_slices` of `volumetric_fog_configuration.pc.*.json`; tile size and `shadow_pcf_scale` left out |
 | Reflections (`Reflections`) | Off, Low, Medium, High, Ultra, Ray Traced | Low the probe alone; Medium to Ultra the screen space march at 300/15, 400/20, 800/40 steps and halvings; probe samples 16, 32, 64, 64 (slots 37, 59 to 61) | `reflection_configuration.pc.*.json`; Ray Traced is Bedbug's own, with Ultra's numbers; `ssr_scale` left out |
 | Advanced (`VibrantPart`, `ShadowTexels`) | Colour Grading, Sky Scattering, Water, PBR Shading (on by default); Shadow Texels per Block, Override Add-on Shadow Texel Size | what Bedrock always draws in the mode, each one Bedbug lets a player turn off; Water is drawn by the Bedbug Vibrant pack alone | Bedbug's own |
+| Download Bedrock's Default Visuals (`BedrockDefaults`) | On, Off (on by default) | fetches Mojang's own water, sky, lighting, grading and fog files and lays them under the add-ons (see "Vibrant Visuals: Bedrock's default visuals"); Off sends no request and uses no cached file | Bedbug's own; Bedrock always has its own files |
 
 Left out, as Bedbug cannot honour them: Cloud range (Bedbug draws no clouds of its own), Bloom intensity (the bloom pass is Bedrock's at its PC strength of 1), Upscaling mode and Resolution (no upscaler), and Display brightness, Framerate Limit and Render Distance, which Java's own options cover.
 
@@ -6068,6 +6069,55 @@ flashes (`EndFlash.Flashes`) and the shadow style (`bedrock.ShadowStyle`). Each 
 and answers its questions itself; a pass asks `VibrantSettings.active()` and reads one record for the
 whole frame. A new kind of Vibrant Visuals file is one more part there. The readers still go through
 `BedrockPack.parsed` and `MojangCopy`, so the gaps are counted once per pack as before.
+
+## Vibrant Visuals: Bedrock's default visuals
+
+Bedrock draws Vibrant Visuals from its own resource pack's `atmospherics/`, `lighting/`,
+`color_grading/`, `water/` and `fogs/` files and the client biome files naming them. Nothing of
+Mojang's may ship in the jar or the repository, so a client downloads them (`resource.DefaultVisuals`,
+`client.render.BedrockDefaults`):
+
+- **What.** `src/main/resources/mcaddon/default_visuals.tsv` names the `bedrock-samples` commit and,
+  per file, its path and the SHA-256 of its bytes. `python3 tools/mojang/default_visuals.py` writes it
+  from `scratchpad/bedrock/bedrock-samples` at the tag of the engine version followed
+  (`PackManifest.KNOWN_ENGINE`; v1.26.70.3 now). Write it again when that version moves. Hashes and
+  paths are not Mojang's data; their files are.
+- **How.** One HTTPS GET per file the cache lacks, to `raw.githubusercontent.com/Mojang/bedrock-samples/<commit>/<path>`,
+  with the User-Agent `Bedbug/<version>`. A file whose bytes differ from the list is refused and not
+  written. A file is written beside its place and moved in, so the cache never holds half a file.
+- **Where.** `<game dir>/.mcaddon/default-visuals/<commit>/resource_pack/`. Each start hashes what is
+  there and fetches only what is missing or damaged, so a later start sends no request.
+- **When.** At `CLIENT_STARTED` (the options are loaded then), on a thread of its own. Once every file
+  is held, the client thread reads the settings again (`VibrantSettings.refresh`), so a world already
+  open takes them at once. A dedicated server never downloads: nothing on a server reads these files.
+- **Option.** "Download Bedrock's Default Visuals" in the advanced group, on by default. Off fetches
+  nothing and uses no cached file. Its tooltip says where the download stands; each outcome is one
+  `INFO` line.
+
+**How they enter.** `VibrantSettings.of(packs, folder)` puts `ConvertedPack.mojangs(folder, packs)`
+first, under the add-ons, the way Bedrock stacks its own pack under every pack:
+
+- An add-on's entry of the same identifier replaces Mojang's, as every reader keeps the last pack's.
+- An add-on's file at the same path hides Mojang's (`BedrockPack.mojangs`, whose `list` leaves such a
+  file out), so an add-on's `water/water.json` or `color_grading/color_grading.json` still decides the
+  whole world's water or grade.
+- The pack is `mojangsOwn`, so the atmospherics and lighting readers read its entries rather than leave
+  them to Java as a copy (`MojangCopy`).
+- Mojang's client biomes name the game's biomes by Bedrock's ids; `ClientBiomeDefinition.collectionsNamed`
+  reads a `minecraft:` biome through `BedrockBiomeNames.toJava`, which is also what an add-on naming
+  `minecraft:ice_plains_spikes` means.
+- Fogs reach only the volumetric media: `BiomeFogs` is the fog Mojang's client biome names, read by
+  `PlayerFog.volumetric` and `asymmetry` for a biome no add-on gives a fog. Java's distance fog,
+  `AddonFogs` and the server are left alone.
+- `VibrantSettings` keeps the settings with and without the layer, and `active()` answers the one
+  without while the graphics mode is Classic, so Classic draws as without the download (the End flash
+  included, which reads the settings in either mode).
+
+The client game tests start with the option off (`prepareClientRun`), so every other test draws only
+the test pack. `stageDefaultVisuals` copies the listed files out of a local `bedrock-samples`
+checkout into each client's cache, where `BedrockDefaultsClientGameTest` turns the option on in a
+world with every add-on off and reads plains' water and grade back. With no checkout, or another
+release in it, the test logs that it asserts nothing.
 
 ## Vibrant Visuals: what the passes share
 

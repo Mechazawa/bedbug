@@ -168,6 +168,25 @@ sneak, swim, fly, glide or ride, and for 15 ticks after. The coordinates and day
 it. It is off by default, because Java has no paper doll. Turn it on with **Paper Doll** (see the
 README).
 
+## Bedrock's default visuals
+
+Bedrock draws Vibrant Visuals with its own water, sky, lighting, colour grading and fog files. From
+26, Bedbug downloads these files from Mojang's public `bedrock-samples` repository on GitHub when the
+game first starts, and keeps them in `.mcaddon/default-visuals/`.
+
+- Bedbug gets each file once, with one request per file, and checks each file against a list of
+  hashes in the jar. A file that does not match is not kept.
+- Later starts use the files in the folder and send no request.
+- The files lie under every add-on, as Bedrock's own pack does: an add-on's collection with the same
+  name, or its file at the same path, replaces Mojang's.
+- From the fog files, only the volumetric fog and the water's forward scattering are used. Java's
+  own distance fog does not change.
+- They change nothing while **Graphics Mode** is **Classic**.
+- If the download fails, Bedbug tries again at the next start. Vibrant Visuals then uses only what
+  add-ons give. The option's tooltip shows the reason.
+- **Advanced > Download Bedrock's Default Visuals** turns this off. Bedbug then sends no request and
+  does not use the files it downloaded before.
+
 ## Colour grading
 
 From 26, a resource pack's colour grading is drawn over the world, before the HUD.
