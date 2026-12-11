@@ -448,7 +448,8 @@ public final class ScreenshotsClientGameTest implements FabricClientGameTest {
 
     /**
      * The showcase's own biome painted over the picnic and the land round it, seen at eye height from the
-     * plains at its edge: its grass and leaf tints and its fog. Then one frozen moment with its colour grade off and on.
+     * plains at its edge: its grass and leaf tints and its fog. Then one frozen moment with its colour
+     * grade off and on.
      */
     private void meadow() {
         server.runCommand("gamemode spectator @a");
