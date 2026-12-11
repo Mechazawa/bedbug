@@ -61,7 +61,7 @@ public final class BedrockDefaultsClientGameTest implements FabricClientGameTest
             save = world.getWorldSave();
             Worlds.waitForChunks(world);
         }
-        WorldAddonList list = WorldAddonList.allOn(ActiveAddons.installed());
+        WorldAddonList list = WorldAddonList.defaults(ActiveAddons.installed());
         for (var converted : ActiveAddons.installed().converted()) {
             list = list.with(converted.pack().manifest().uuid(), false);
         }

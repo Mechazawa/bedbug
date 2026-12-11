@@ -44,7 +44,7 @@ public final class WorldAddonsClientGameTest implements FabricClientGameTest {
         Path root = save.getSaveDirectory();
         WorldAddonList written = WorldAddonList.read(root)
             .orElseThrow(() -> new AssertionError("A new world was given no add-on list."));
-        Assert.that(written.equals(WorldAddonList.allOn(ActiveAddons.installed())),
+        Assert.that(written.equals(WorldAddonList.defaults(ActiveAddons.installed())),
             "A new world's list does not have every installed add-on on: " + written);
 
         written.with(uuid(), false).write(root);

@@ -3,6 +3,7 @@ package at.ioexception.mcaddon.state;
 import at.ioexception.mcaddon.convert.ConvertedPack;
 import at.ioexception.mcaddon.convert.FunctionNames;
 import at.ioexception.mcaddon.pack.BedrockPack;
+import at.ioexception.mcaddon.pack.BundledAddons;
 import at.ioexception.mcaddon.pack.PackManifest;
 import at.ioexception.mcaddon.pack.PackSet;
 import at.ioexception.mcaddon.resource.AddonSet;
@@ -26,6 +27,7 @@ class WorldAddonListTest {
     private static final UUID ONE = UUID.randomUUID();
     private static final UUID TWO = UUID.randomUUID();
     private static final UUID THREE = UUID.randomUUID();
+    private static final UUID CARRIED = UUID.randomUUID();
 
     @TempDir
     Path world;
@@ -40,8 +42,8 @@ class WorldAddonListTest {
 
     @Test
     void bedrockBehaviourForVanillaIsOffUntilTheListTurnsItOn() {
-        assertFalse(WorldAddonList.allOn(installed(ONE)).bedrockForVanilla());
-        WorldAddonList on = WorldAddonList.allOn(installed(ONE)).withBedrockForVanilla(true);
+        assertFalse(WorldAddonList.defaults(installed(ONE)).bedrockForVanilla());
+        WorldAddonList on = WorldAddonList.defaults(installed(ONE)).withBedrockForVanilla(true);
         assertTrue(on.with(TWO, true).naming(installed(ONE, THREE)).bedrockForVanilla());
     }
 
@@ -75,7 +77,7 @@ class WorldAddonListTest {
 
     @Test
     void withChangesOneEntryAndAppendsAnUnknownOne() {
-        WorldAddonList list = WorldAddonList.allOn(installed(ONE, TWO)).with(TWO, false).with(THREE, true);
+        WorldAddonList list = WorldAddonList.defaults(installed(ONE, TWO)).with(TWO, false).with(THREE, true);
         assertEquals(List.of(true, false, true), list.addons().stream().map(WorldAddonList.Entry::on).toList());
         assertEquals(ONE, list.addons().get(0).uuid());
     }
@@ -116,6 +118,25 @@ class WorldAddonListTest {
         assertSame(installed.functions(), resolved.functions());
         assertEquals(2, resolved.packs().packs().size());
         assertFalse(resolved.packs().packs().stream().anyMatch(pack -> pack.manifest().uuid().equals(TWO)));
+    }
+
+    @Test
+    void aNewWorldLeavesAnAddOnBedbugCarriesOff() {
+        BundledAddons.markForTest(CARRIED);
+        WorldAddonList defaults = WorldAddonList.defaults(installed(ONE, CARRIED));
+        assertTrue(defaults.plays(ONE));
+        assertTrue(defaults.turnsOff(CARRIED));
+        assertEquals(List.of(ONE), uuids(defaults.resolve(installed(ONE, CARRIED))));
+    }
+
+    @Test
+    void anAddOnBedbugCarriesIsNoNewcomerToASavedWorld() {
+        BundledAddons.markForTest(CARRIED);
+        WorldAddonList saved = new WorldAddonList(List.of(new WorldAddonList.Entry(ONE, "One", true)));
+        assertTrue(saved.withNewcomers(installed(ONE, CARRIED)).isEmpty());
+        WorldAddonList asked = saved.withNewcomers(installed(ONE, TWO, CARRIED)).orElseThrow();
+        assertTrue(asked.turnsOff(TWO));
+        assertTrue(asked.turnsOff(CARRIED));
     }
 
     private static List<UUID> uuids(AddonSet set) {

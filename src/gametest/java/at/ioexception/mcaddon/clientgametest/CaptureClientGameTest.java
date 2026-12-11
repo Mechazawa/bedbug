@@ -64,8 +64,6 @@ public final class CaptureClientGameTest implements FabricClientGameTest {
     private static final long CLOUD_ROUND = 1024 * 400;
     /** What the shader pack's `frameTimeCounter` reads during the capture, which places waves and caustics. */
     private static final float IRIS_SECONDS = 10;
-    /** Longer than `GradePass` adapts across, so the first frame after it exposes afresh. */
-    private static final long EXPOSURE_PAUSE_MILLIS = 1200;
 
     /** A world standing still: nothing spawns, grows or changes the weather, and the player only looks. */
     private static final List<String> RULES = List.of("gamemode spectator @a", "gamerule advance_time false",
@@ -86,9 +84,6 @@ public final class CaptureClientGameTest implements FabricClientGameTest {
 
     /** How long the chunks in view may take to be generated, lit and sent. */
     private static final int CHUNK_TICKS = 6000;
-
-    /** Read by `LightmapFlickerMixin`, which holds block light still while it is true. */
-    public static volatile boolean steadyLight;
 
     @Override
     public void runTest(ClientGameTestContext context) {
@@ -113,7 +108,7 @@ public final class CaptureClientGameTest implements FabricClientGameTest {
         if (Boolean.getBoolean("mcaddon.capture.defaults")) {
             useBedrockDefaults(context);
         }
-        steadyLight = true;
+        VibrantShaders.steadyLight = true;
         context.runOnClient(client -> {
             Platform.hideHud(client, true);
             client.options.particles().set(ParticleStatus.MINIMAL);
@@ -139,7 +134,7 @@ public final class CaptureClientGameTest implements FabricClientGameTest {
             Worlds.fabulous(context, false);
         } finally {
             VibrantShaders.pinnedSeconds = Float.NaN;
-            steadyLight = false;
+            VibrantShaders.steadyLight = false;
         }
     }
 
@@ -313,13 +308,7 @@ public final class CaptureClientGameTest implements FabricClientGameTest {
             client.particleEngine.clearParticles();
             ((LocalPlayerAccessor) client.player).mcaddon$setWaterVisionTime(FULL_WATER_VISION);
         });
-        try {
-            Thread.sleep(EXPOSURE_PAUSE_MILLIS);
-        } catch (InterruptedException interrupted) {
-            Thread.currentThread().interrupt();
-            throw new AssertionError(interrupted);
-        }
-        context.waitTicks(1);
+        VibrantShaders.exposeAfresh(context);
         AtomicBoolean written = new AtomicBoolean();
         context.runOnClient(client -> Screenshot.takeScreenshot(Platform.mainRenderTarget(client), image -> {
             try (image) {
@@ -440,6 +429,8 @@ public final class CaptureClientGameTest implements FabricClientGameTest {
             run(world, "weather " + weather + " 1000000");
             run(world, "tp @a " + fill(view, origin));
             context.waitTicks(260);
+            // Each scene is photographed in its weather settled, whatever the scene before it had.
+            context.runOnClient(client -> at.ioexception.mcaddon.client.render.WeatherWeights.settle());
             waitForChunks(context);
             discardEntitiesBut(world, Set.of());
             for (String command : setup) {

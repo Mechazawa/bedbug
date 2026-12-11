@@ -27,13 +27,20 @@ import java.util.stream.Collectors;
  * its entries stay where they are with the last definitions bound to them, and nothing offers them.
  *
  * A server's active set is what its world's add-on list turns on of the ones installed beside it. A
- * client's is the installed set until it opens a world or joins a server, the world's or the server's
- * set while it plays there, and the installed set again once it leaves.
+ * client's is the home set until it opens a world or joins a server, the world's or the server's
+ * set while it plays there, and the home set again once it leaves.
+ *
+ * The home set is the installed set less the add-ons new worlds leave off (`ConvertedPack.onInNewWorlds`).
+ * Create World loads its data packs from the active set as it opens, so a home set matching what a
+ * new world plays lets it open with no reload, and a saved world turning those add-ons on activates
+ * them as it opens, as it would any other set of its own. Every installed add-on is registered at
+ * startup all the same, so playing one later registers nothing after the freeze.
  */
 public final class ActiveAddons {
     private static final List<Consumer<AddonSet>> LISTENERS = new ArrayList<>();
 
     private static AddonSet installed = AddonSet.EMPTY;
+    private static AddonSet home = AddonSet.EMPTY;
     private static AddonSet active = AddonSet.EMPTY;
     private static WorldAddonList world = new WorldAddonList(List.of());
     /** Read by the resource reload's worker threads while the client thread may activate another set. */
@@ -45,6 +52,11 @@ public final class ActiveAddons {
     /** The add-ons found in `addons/` at startup, and the ones installed since. */
     public static AddonSet installed() {
         return installed;
+    }
+
+    /** What a client plays outside a world. It is the installed set itself where new worlds leave nothing off. */
+    public static AddonSet home() {
+        return home;
     }
 
     public static AddonSet active() {
@@ -82,26 +94,34 @@ public final class ActiveAddons {
         if (!isActive(set)) activate(set);
     }
 
-    /** Makes the add-ons found at startup the installed set, and the active one. */
+    /** Makes the add-ons found at startup the installed set, registers all of them and plays the home set. */
     public static void install(AddonSet set) {
         installed = set;
-        activate(set);
+        home = homeOf(set);
+        AddonRegistry.ensureRegistered(set);
+        activate(home);
+    }
+
+    private static AddonSet homeOf(AddonSet set) {
+        return set.converted().stream().allMatch(ConvertedPack::onInNewWorlds)
+            ? set : set.only(ConvertedPack::onInNewWorlds);
     }
 
     /**
      * Adds add-ons installed while the game runs to the installed set and registers them. They are
-     * played at once where the installed set is the one that answers, and wait for the next world
-     * otherwise. True when they are played.
+     * played at once where the home set is the one that answers and they belong to it, and wait for
+     * the next world otherwise. True when the active set changed.
      */
     public static boolean add(AddonSet added) {
-        boolean playing = isActive(installed);
+        boolean playing = isActive(home);
         installed = installed.plus(added);
-        if (playing) {
-            activate(installed);
-        } else {
-            AddonRegistry.ensureRegistered(added);
-        }
-        return playing;
+        AddonSet grown = homeOf(installed);
+        AddonRegistry.ensureRegistered(added);
+        if (rootsOf(grown).equals(rootsOf(home))) return false;
+        home = grown;
+        if (!playing) return false;
+        activate(home);
+        return true;
     }
 
     /**

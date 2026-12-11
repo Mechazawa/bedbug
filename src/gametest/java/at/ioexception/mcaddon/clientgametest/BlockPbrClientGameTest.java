@@ -112,8 +112,10 @@ public final class BlockPbrClientGameTest implements FabricClientGameTest {
             + " over tp:dull under Bedbug Vibrant with PBR on, over the " + wanted.y / wanted.x + " SurfaceLight"
             + " works out with the emissive desaturation (" + plain.y / plain.x + " with none; seen " + seen + ")");
         // PBR exposes the frame, whose local term keeps three quarters of the stops between the glowing
-        // block and its surroundings, so the glow's strength is held to about a third.
-        Assert.near(seen.x / wanted.x, 1, 0.35, "the red that tp:glow shows over tp:dull under Bedbug Vibrant"
+        // block and its surroundings, and the glow is read back near the flat top of `generic`, where a
+        // shift of the frame's exposure by a few hundredths moves it by a tenth, so its strength is held
+        // to about a half.
+        Assert.near(seen.x / wanted.x, 1, 0.5, "the red that tp:glow shows over tp:dull under Bedbug Vibrant"
             + " with PBR on (seen " + seen + ", wanted " + wanted + ")");
     }
 

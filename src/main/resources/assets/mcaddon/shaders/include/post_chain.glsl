@@ -1,20 +1,25 @@
 // What the passes of Bedrock's post chain share: the `generic` tone mapper and its inverse, over the
 // curve x: contrast, y: scale, z: offset, w: crosstalk, and a cross saturation (ToneMapper.GENERIC
 // and ToneMapper.unmapGeneric are the same arithmetic and document it), and the adapted average
-// exposure.glsl hands colour_grade.glsl: its log2 over a span of 32 stops in sixteen bits, the high
-// byte in red and the low byte in green of an eight bit texel. Needs transfer.glsl.
+// exposure.glsl hands colour_grade.glsl: its log2 over a span of 32 stops in 24 bits, the high byte
+// in red, the middle in green and the low in blue of an eight bit texel. A frame moves the average by
+// `1 - exp(-seconds)` of the way to its target and a move under half a stored step is lost, so the
+// precision decides how far short of its target the average of a fast client stops: at 24 bits a
+// client drawing a thousand frames a second stops within a thousandth of a stop, where sixteen bits
+// stop it up to a quarter of a stop short. Needs transfer.glsl.
 
 const float AVERAGE_LOW = -16.0;
 const float AVERAGE_SPAN = 32.0;
+const float AVERAGE_STEPS = 16777215.0;
 
 vec4 encodeAverage(float average) {
-    float steps = floor(clamp((log2(average) - AVERAGE_LOW) / AVERAGE_SPAN, 0.0, 1.0) * 65535.0 + 0.5);
-    return vec4(floor(steps / 256.0), mod(steps, 256.0), 0.0, 255.0) / 255.0;
+    float steps = floor(clamp((log2(average) - AVERAGE_LOW) / AVERAGE_SPAN, 0.0, 1.0) * AVERAGE_STEPS + 0.5);
+    return vec4(floor(steps / 65536.0), mod(floor(steps / 256.0), 256.0), mod(steps, 256.0), 255.0) / 255.0;
 }
 
 float decodeAverage(vec4 stored) {
-    vec2 bytes = floor(stored.rg * 255.0 + 0.5);
-    return exp2(AVERAGE_LOW + (bytes.r * 256.0 + bytes.g) / 65535.0 * AVERAGE_SPAN);
+    vec3 bytes = floor(stored.rgb * 255.0 + 0.5);
+    return exp2(AVERAGE_LOW + ((bytes.r * 256.0 + bytes.g) * 256.0 + bytes.b) / AVERAGE_STEPS * AVERAGE_SPAN);
 }
 
 vec3 genericCurve(vec3 colour, vec4 curve, float crossSaturation) {

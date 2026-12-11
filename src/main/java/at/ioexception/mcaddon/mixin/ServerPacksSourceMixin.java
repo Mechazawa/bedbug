@@ -29,8 +29,8 @@ public abstract class ServerPacksSourceMixin {
         + "Lnet/minecraft/server/packs/repository/PackRepository;", at = @At("HEAD"))
     private static void mcaddon$openWorld(LevelStorageSource.LevelStorageAccess access,
                                           CallbackInfoReturnable<?> info) {
-        // A world made before it kept a list had every installed add-on; one being made without a
-        // list chosen takes the set its data packs were just loaded with.
+        // A saved world with no list takes the defaults of the installed set; one being made without
+        // a list chosen takes the defaults of the set its data packs were just loaded with.
         AddonSet fallback = access.hasWorldData() ? ActiveAddons.installed() : ActiveAddons.active();
         ActiveAddons.open(WorldAddonList.open(access.getLevelPath(LevelResource.ROOT),
             () -> mcaddon$chosen(), fallback));

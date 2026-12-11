@@ -55,11 +55,11 @@ final class Served {
     }
 
     /**
-     * Waits for the client to be back on its installed add-ons, which a leave owed by an earlier
+     * Waits for the client to be back on its home set (`ActiveAddons.home`), which a leave owed by an earlier
      * test reaches only once the client ticks.
      */
     static void waitForInstalled(ClientGameTestContext context) {
-        Worlds.waitForClient(context, client -> ActiveAddons.active() == ActiveAddons.installed()
+        Worlds.waitForClient(context, client -> ActiveAddons.active() == ActiveAddons.home()
                 && Worlds.overlay(client) == null, PATIENCE,
             () -> "The client never went back to its installed add-ons.");
     }

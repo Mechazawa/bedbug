@@ -28,6 +28,7 @@
     "ClimbHoldMixin",
     "JumpingAccessor",
     "AreaEffectCloudAccessor",
+    "BiomeTemperatureAccessor",
     "JigsawStructureAccessor",
     "StructureTemplateAccessor",
     "PassengerInvoker",
@@ -157,6 +158,7 @@
     "AttackMissMixin",
     "ModelBakeryMixin",
     "BlockStateModelLoaderMixin",
+    "DormantBlockModelMixin",
     "ParticleCollisionAccessor",
     "ScreenAccessor",
     "ScreenFileDropMixin"
