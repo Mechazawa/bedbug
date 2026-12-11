@@ -24,6 +24,9 @@ import java.util.stream.IntStream;
  * ceiling then stands over the floor out of view: Screen space cannot see it, so the steep view still
  * reflects the sky probe there, and Ray traced reflects the ceiling. Last, walls of red, green and
  * blue concrete close the room, and under each choice the frames of the still room stay the same.
+ *
+ * The sky probe holds what the sky pass draws, as Bedrock's does: with Sky Scattering on and the sun
+ * setting in the west, the mirror low in the east reflects the blue of the sky there.
  */
 public final class ReflectionsClientGameTest implements FabricClientGameTest {
     /** How much redder than green the floor turns once it reflects the red wall, in steps of eight bits. */
@@ -40,6 +43,8 @@ public final class ReflectionsClientGameTest implements FabricClientGameTest {
     private static final int ADAPTING = 160;
     /** One pixel in this many may change between frames of a still scene. */
     private static final int STILL = 1000;
+    /** How much bluer than red the mirror reflecting the sky away from a setting sun is, in steps of eight bits. */
+    private static final int AWAY_FROM_SUN = 20;
 
     @Override
     public void runTest(ClientGameTestContext context) {
@@ -86,8 +91,10 @@ public final class ReflectionsClientGameTest implements FabricClientGameTest {
                 flickering.put(mode, changedPixels(context, shaders, mode));
             }
 
+            context.runOnClient(client -> Reflections.OPTION.set(Reflections.OFF));
+            world.getServer().runCommand("fill -6 " + (floor + 1) + " 2 6 " + (floor + 6) + " 12 minecraft:air");
+            int awayFromSun = awayFromSun(context, world, shaders, floor);
             context.runOnClient(client -> {
-                Reflections.OPTION.set(Reflections.OFF);
                 VibrantParts.set(VibrantVisuals.PBR, false);
                 Platform.hideHud(client, false);
             });
@@ -111,12 +118,31 @@ public final class ReflectionsClientGameTest implements FabricClientGameTest {
             Assert.that(traced >= TRACED, () -> "under Ray traced the mirror is " + Integer.toHexString(ceilingTraced
                 & 0xFFFFFF) + " against " + Integer.toHexString(ceilingMissed & 0xFFFFFF) + " under Screen space,"
                 + " though it reflects a red ceiling out of view.");
+            Assert.that(awayFromSun >= AWAY_FROM_SUN, () -> "with the sun setting in the west the mirror reflecting"
+                + " the eastern sky is " + awayFromSun + " bluer than red, though the sky's own colour there is blue.");
             int limit = context.computeOnClient(
                 client -> client.getWindow().getWidth() * client.getWindow().getHeight()) / STILL;
             flickering.forEach((mode, changed) -> Assert.that(changed <= limit, () -> "under "
                 + mode.getSerializedName() + " " + changed + " pixels of a still room with a mirror floor change"
                 + " between frames."));
         }
+    }
+
+    /**
+     * The mirror low in the east, reflecting the eastern sky just over the horizon with the sun setting
+     * in the west and Sky Scattering painting the sky: how much bluer than red it is. Bedrock's sky term
+     * is blue there; Java's own sky colours hold its sunset fog toward every horizon.
+     */
+    private static int awayFromSun(ClientGameTestContext context, TestSingleplayerContext world,
+        VibrantShaders shaders, int floor) {
+        world.getServer().runCommand("fill -9 " + floor + " 0 9 " + floor + " 1 tp:mirror");
+        world.getServer().runCommand("time set 11850");
+        context.runOnClient(client -> VibrantParts.set(VibrantVisuals.SKY_SCATTERING, true));
+        context.waitTicks(5);
+        int east = shaders.pixelAt(new Vec3(8.5, floor + 1, 0.5));
+        context.runOnClient(client -> VibrantParts.set(VibrantVisuals.SKY_SCATTERING, false));
+        world.getServer().runCommand("time set noon");
+        return (east & 0xFF) - (east >> 16 & 0xFF);
     }
 
     /** The pixels that differ between frames drawn a few ticks apart under `mode`, with nothing moving. */

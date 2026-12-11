@@ -36,8 +36,8 @@ float skyLobe(float cosine, float shape) {
     return glare * 0.0361 / (spread * sqrt(spread));
 }
 
-// The sky seen in a direction of length one, as sRGB, its alpha the share drawn.
-vec4 skyShown(vec3 direction, Atmosphere sky) {
+// The sky's light toward a direction of length one, in Bedrock's scene units, before the exposure.
+vec3 skyRadiance(vec3 direction, Atmosphere sky) {
     const float INVERSE_FOUR_PI = 0.0795774715;
     float rayleighHeight = 1.0 - skyBlend(sky.stops.x - sky.stops.w, sky.stops.y, direction.y);
     float mieHeight = 1.0 - skyBlend(sky.stops.x - sky.stops.w, sky.stops.z - sky.stops.w, direction.y);
@@ -52,6 +52,11 @@ vec4 skyShown(vec3 direction, Atmosphere sky) {
         * (sky.sunColour.rgb * skyLobe(sunCosine, sky.terms.w) * sky.sunDirection.w * sky.terms.y
         + sky.moonColour.rgb * skyLobe(moonCosine, sky.terms.w) * sky.moonDirection.w * sky.terms.z);
 
-    vec3 light = max(rayleigh + mie, vec3(0.0)) * sky.zenith.w;
+    return max(rayleigh + mie, vec3(0.0));
+}
+
+// The sky seen in a direction of length one, as sRGB, its alpha the share drawn.
+vec4 skyShown(vec3 direction, Atmosphere sky) {
+    vec3 light = skyRadiance(direction, sky) * sky.zenith.w;
     return vec4(encodeSrgb(genericCurve(light, sky.curve, sky.curveSaturation.x)), sky.horizon.w);
 }

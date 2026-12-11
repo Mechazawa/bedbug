@@ -2144,7 +2144,10 @@ water, whose numbers differ from Java's, a second and a half after the camera we
   `--references <dir>` reads them from a directory instead, by the wiki file name or as
   `<nn>-<feature>-bedrock[-<variant>].<ext>`, whatever the number, the way the capture rig's
   `reference/` names them. `means.md` then lists each scene B picture less its Bedrock picture,
-  region by region.
+  region by region. `--addons <dir>` installs the add-ons in that directory in place of the capture
+  pack (an empty directory shows a game with no add-on), and `--mod-resources <zip>` has the capture
+  mod carry a resource pack's assets, such as labPBR maps. A scene's `also` line takes
+  `block_light:<quality>` for a Block Light Quality.
 
   The pictures are taken by `CaptureClientGameTest` in the `gametest` source set, which is in no
   entry point list of the test mod. `./gradlew :<version>:runCapture`, which the script starts,
@@ -2246,6 +2249,15 @@ water, whose numbers differ from Java's, a second and a half after the camera we
   `java --java-dir <name>` and `compare --java-dir <name>` keep a second Java build's pictures
   apart (`side-<name>/`, `means-<name>.md`); run `java` from that build's worktree, with
   `--out` naming the same folder and `--world` a copy of the first run's world, so the trees match.
+  `java` installs the capture pack by default, which is the test pack with Mojang's files: its ore and
+  flower rules change the world and its `shadows/global.json` draws blocky shadows at 32 texels where
+  Bedrock's default is 16. `--addons <dir>` and `--mod-resources <zip>` pass through to `capture.py` to
+  shoot the Java half with the add-ons a player has instead. Bedrock 1.26.65 has no `fillbiome`
+  ("Unknown command") and its `fill ... replace <block>` left spruce logs and leaves standing, so a
+  scene that needs a biome stands where the biome grows (Bedrock's `/locate biome minecraft:<id>`
+  finds it) and builds only with plain `fill` and `setblock`. When the title screen has no People
+  panel, the escape `MENU` starts with opens "Do you want to exit Minecraft?" and a later key quits
+  the game; `--menu` with the two clicks alone opens the world then.
 - **`tools/census/script.py`** says how much of the published script API this mod offers, which is
   the one measurement `/mcaddon scripts` cannot make. That report names what a *loaded pack* asked
   for and did not get, so a pack that never opens a form says nothing about forms, and a surface no
@@ -2768,6 +2780,17 @@ the sky no longer pulls the local exposure's average up; the cherry grove at noo
 `ColourGradeTest.aGradeChangingNothingLeavesJavasNoonSkyAlone` and the desert sky of
 `ColourGradingClientGameTest`, which the test pack grades with `generic`, hold it.
 
+**Light past that top passes as a value above one.** Bedrock's HDR frame carries the sun's disc and
+the sun's glints on water at hundreds to thousands of scene units into the bloom, the local exposure
+and the tone mapper (FINDINGS-RE section 30), where Java's frame stops at one. Decided here: a frame
+value above one, which Java's own frame never holds, is that many times the exposed scene light white
+at `GENERIC_TOP` is read as (`ToneMapper.topExposed`, `genericTopExposed` in `post_chain.glsl`), colour
+kept, and `beyondGeneric` gives it nothing back, as it is scene light already. Bedbug Vibrant writes
+any light past that top so (`sceneShown` in `composite.fsh`, the sun in `gbuffers_skytextured.fsh`),
+`encodeFrame` takes powers of two up to 2^15 for it, and the grade's copy of the frame
+(`frame_decode.glsl`) and its bloom are sixteen bit floats. 26.1.2 has no such format, so there the
+light stops at the top. `AutoExposureTest.aValueAboveOneIsThatManyTimesTheTop` holds it.
+
 **A tone mapped grade lays Bedrock's local exposure over the scene light first.** Bedrock's PC
 deferred configuration sets `local_exposure` true, and its `ApplyLocalExposure` moves each pixel's log
 luminance to `average + 0.75 (base - average) + (L - base)`, `base` being its surroundings: the
@@ -2781,7 +2804,11 @@ and a sixteenth of the frame, so a cell is 128 pixels and the blur is read at a 
 binary does not show the levels' sizes); the grid is built by gathering each cell's 32 by 32 samples
 rather than by Bedrock's atomic scatter, and kept in sixteen bits a value; the frame is not
 pre-exposed, so the pre-exposure Bedrock subtracts is nothing. `GradePass` draws `local_grid.glsl`,
-`local_filter.glsl` and `local_blur.glsl` after the average, and `colour_grade.glsl` applies it.
+`local_filter.glsl` and `local_blur.glsl` after the average, and `colour_grade.glsl` applies it. Read
+from the Bedrock client 1.26.65.1 (FINDINGS-RE section 29.1): the Gaussian is read bilinear at the
+pixel's own place and the grid trilinear, so `local_exposure_apply.glsl` unpacks the blur's four
+nearest texels before it mixes them, since a filter over the packed bytes mixes the high and the low
+byte apart.
 `bedrock.grading.LocalExposure` is the same arithmetic in Java, which `AutoExposureClientGameTest`
 and `ColourGradingClientGameTest` read the surroundings of the middle pixel through. A dark cave
 under a bright shaft keeps a quarter of its stops below the average less. Measured on the capture
@@ -6474,6 +6501,30 @@ at 2500 went from -14/-2/+14, +9/+17/+34 and +2/+6/+21 to -1/+2/+8, +6/+7/+10 an
 included. Two captures of one commit with clouds on match exactly. Bedrock blooms the sun, which
 Java does not, so the sun's surroundings stay paler in Bedrock.
 
+## Vibrant Visuals: the sun's disc
+
+While the sky scattering paints the sky, Bedbug Vibrant draws the sun as Bedrock does under Vibrant
+Visuals (`gbuffers_skytextured`), read from the Bedrock client 1.26.65.1 (FINDINGS-RE sections 25.2,
+29.2, 30.1 and 30.3):
+
+- **The quad** is half as wide as a quarter of its distance, so its 8 by 8 core spans 7.15 degrees.
+  Java's is three tenths (`SkyRenderer`'s `SUN_SIZE` of 30 at 100), so the vertex shader scales the quad
+  about its axis by 0.25 / 0.3.
+- **The texture** is the core of a 32 by 32 texture, point sampled, in square rings: the outer ring
+  (255, 213, 73), the second (255, 255, 170), the middle four by four (255, 255, 215), clear outside.
+  The rings are drawn from those colours in the shader; Java's own sun texture, whose glow ramp texels
+  were drawn as nine pixel steps round the sun, is not read.
+- **Its light** is the texel decoded by the 2.2 power times the lighting's sun colour and illuminance
+  (the directional light's own, `SunMoonColor`) times one and the emissive multiplier of 25, added to
+  the sky. At noon that is about 2600 scene units, 80 times a white block facing the sun. It reaches the
+  grade as light past the top (`genericTopExposed`), exposed as the sky under it is, so the histogram,
+  the bloom and the local exposure see it whole, as Bedrock's do.
+- **No halo is drawn.** The glow round Bedrock's sun is the grade's 2 % bloom and the local exposure
+  spreading a disc a hundred times brighter than the sky; at Mojang's desert sunset the HDR sky round
+  the disc is flat.
+- Bedrock dims the disc by the air volume's transmittance toward it. Bedbug's air is not laid over sky
+  pixels, so the disc is not dimmed here.
+
 ## Vibrant Visuals: volumetric fog
 
 `bedrock/fog/Volumetric` reads a fog file's `volumetric` block per medium: a `Density`, a
@@ -6959,7 +7010,9 @@ is read off `WaterPrepass`, `DeferredWater` and the
 caustics passes; `scratchpad/vibrant-iris/spec-water.md` of the main checkout holds the reading with
 line references. `block.properties` gives water the id 10001, `gbuffers_water` writes nothing to
 `colortex0` for it (an alpha of nothing, so `alphaTest.gbuffers_water` is off) and its surface to
-`colortex5`: the normal its waves give it in world axes and its sky light. `composite` then draws it.
+`colortex5` (`waterSurface` in `lib/water.glsl`): its normal in world axes, its block and sky light,
+and its roughness and reflectance, written whole (`blend.gbuffers_water.colortex5 = off`, so a
+translucent face drawn over the water in front clears it). `composite` then draws it.
 A surface is drawn this way where the water of its own place is stated, and then seen through that
 water (`waterAt`, through `WaterBiomes`'s map and table, the pack's custom textures `waterBiomes` and
 `waterTable`); the water the camera is in is the blend around the camera.
@@ -6971,16 +7024,30 @@ water (`waterAt`, through `WaterBiomes`'s map and table, the pack's custom textu
   turned 1.399 radians. A face takes the wave normal by its own `y`. Bedrock's shader turns each
   octave by that constant and differentiates exactly, so `direction_increment` and `sampleWidth`
   reach nothing and are not read. A field left out takes the Minecraft Wiki's default.
+- **With waves off**, as Mojang's own `water/water.json` states, the normal is the water texture's
+  normal map through the face's tangent frame, and the waves never mix with it (read from the Bedrock
+  client 1.26.65.1, FINDINGS-RE sections 29.3 and 30.2: Bedrock draws water with `water_still_grey`,
+  16 texels a block, 32 frames of 0.1 seconds). Its tilt is `n.xy / n.z` faded by `1 - lod^2`, `lod` the
+  map's mip level in texels of the atlas, and nothing from a level of one on, so the water lies flat
+  past a texel a pixel. Java reads the map from the texture's labPBR `_n`, which a resource pack (or
+  Mojang's texture set turned into one) gives `water_still`; with none the water is flat.
+- **The roughness and the reflectance** are the texel's, from its `_s`: roughness `(1 - smoothness)^2`,
+  and the reflectance of the indirect specular `mix(0.04, luminance of the texel, metalness)`, about
+  0.063 for Mojang's grey water. A texture stating no `_s` (Iris's default holds a smoothness of
+  nothing) takes `water_still_grey`'s means, roughness 0.085 and metalness 18/255.
 - **The surface** lets `0.98 - 0.98 (1 - N.V)^5` of what is behind it through, and from below the
   same of the angle Snell's law bends it to, nothing past Snell's window. The transmittance and the
   unbent view are Bedrock's (`FINDINGS.md` and `engine-lighting/ssr-water.md` in
   `scratchpad/vv-research/` of the main checkout). Mojang's blend state is in neither the shaders nor
-  the `DeferredWater` material, which leaves it to the engine; decided here, the reflected light is
-  added to what comes through (premultiplied):
-  the sun or the moon by GGX with Schlick's term from 0.02, at the mean roughness of Mojang's
-  `water_still_grey` set, which Bedrock draws water with (0.085, as no set is Java's), shadowed under
-  Sun Shadows, and the ambient share
-  `0.02 + 0.98 (1 - N.V)^5` of Java's sky colour times the surface's sky light. Bedrock does not bend
+  the `DeferredWater` material, which leaves it to the engine; read from the Bedrock client 1.26.65.1
+  (FINDINGS-RE sections 29.3 and 30.2), what comes through is kept and the surface's own light added:
+  the sun or the moon by GGX with Schlick's term from 0.02 at the texel's roughness (at least 0.05),
+  times `SURFACE_DIRECT` of the directional light, shadowed under Sun Shadows, its glints far past one
+  and passed on as such; the ambient light by `0.02 + 0.98 (1 - N.V)^5` and the share the sky
+  reflection leaves, `1 - fade^3`, which is nothing under an open sky; and the reflection, which is the
+  indirect specular of any surface (the sky probe, the screen and the voxel trace as the Reflections
+  choice says) at the texel's reflectance and roughness, under every choice, Off included, since
+  Bedrock's image based lighting runs with its screen space reflections off. Bedrock does not bend
   what is behind the surface, and neither does this. **Seen from below**, the surface keeps only
   the share of what lies past it that Snell's window lets through, and the water's light between the
   eye and the surface is added over it, so past the window the surface shows that light alone (read
@@ -6988,7 +7055,10 @@ water (`waterAt`, through `WaterBiomes`'s map and table, the pack's custom textu
   water glow there). Bedrock adds the surface's own light from below as well, its sun specular and an
   ambient reflection its image based lighting fades out; in scene 06n that is under 0.1 scene units
   against an in-scatter of 1.8, and it is not drawn.
-- **The water's volume** is `WaterFrame`'s arithmetic, between the surface and what is behind it
+- **The water's volume** dims what lies under a surface seen from above by its grey transmittance and
+  by the per channel extinction both, as Bedrock lays its `WaterExtinction` multiply over the floor it
+  lit through the volume (FINDINGS-RE section 30.2); from within the water, by the grey one alone. It is
+  `WaterFrame`'s arithmetic, between the surface and what is behind it
   (`depthtex0` and `depthtex1`), or from the eye to the first surface under water, capped at the
   render distance, walked through `water_light.glsl` (copied into the pack's `lib/`) as the Java pass
   walks it, with `WaterLight`'s image as the custom texture `waterLight`. With Sun Shadows on the sun reaches a place where the shadow map sees it
@@ -7029,20 +7099,22 @@ screen space reflections under Vibrant Visuals (`SSRRayMarch`, `SSRRayMarchHZB`,
 sky. `scratchpad/vibrant-iris/spec-reflections.md` of the main checkout holds the reading.
 `deferred` leaves the reflection out of a lit pixel and `composite` adds `mix(probe, screen,
 confidence) (F0 A + B)` (`lib/reflections.glsl`), for a lit pixel and, with a choice other than Off,
-for the water surface (F0 0.02, the water's roughness). Off leaves out the screen and the voxel
+for the water surface (its texel's reflectance and roughness). Off leaves out the screen and the voxel
 trace only, since Bedrock's image based lighting runs with its screen space reflections off, so a
-metal reflects the same probe under every choice. Off has water reflect Java's sky colour by
-Schlick's term. A metal under a roof, at sky light 12 or less with no block light, reflects nothing
+metal and the water reflect the same probe under every choice. A metal under a roof, at sky light 12 or less with no block light, reflects nothing
 and is near black, as in Bedrock, whose only other light there is its lighting file's ambient
 floor of 0.02 lux against a sun of 100. A surface no sky reaches
 reflects no sky: a smooth stone in a closed room near a lamp once turned white at a grazing angle.
 The numbers are the Reflections quality's preset in its renderer's `reflection_configuration.pc.*.json`
 and `deferred_renderer.json` where they state one; the rest is decided here:
 
-- **The probe** is Java's sky as `gbuffers_skybasic` paints it: the sky colour, fogged toward the fog
-  colour by the distance to the sky plane 16 blocks up over the render distance, the fog colour
-  below the horizon. Bedrock's probe also holds the sun, the moon, stars and clouds; this one does
-  not. Bedrock stores levels prefiltered by GGX, and so does the pack: `prepare.fsh` blurs five
+- **The probe** is the sky as the sky pass paints it, as Bedrock's probe holds what its sky pass draws
+  (FINDINGS-RE section 12): Java's sky colour fogged toward the fog colour by the distance to the sky
+  plane 16 blocks up over the render distance, the fog colour below the horizon, under Bedrock's sky
+  term (`skyRadiance` in `sky_scattering.glsl`) at the share the sky scattering paints, a lux of it
+  being `SURFACE_PER_LUX` of linear light. `ReflectionsClientGameTest` reads a mirror low in the east
+  at sunset taking the blue the term paints there, where Java's sky colours give the sunset's fog.
+  Bedrock's probe also holds the sun, the moon, stars and clouds; this one does not. Bedrock stores levels prefiltered by GGX, and so does the pack: `prepare.fsh` blurs five
   octahedral levels of 32 texels a side into `colortex7` (`size.buffer.colortex7`) once a frame, at
   lookups 0, 0.25, 0.5, 0.75 and 1, each with the quality's `ibl.num_samples` Hammersley samples
   (`convolvedSky`), and `storedSky` (`lib/probe.glsl`) reads the two levels the lookup

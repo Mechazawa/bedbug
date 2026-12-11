@@ -267,9 +267,13 @@ def capture(arguments, out: Path) -> None:
         (work / "addons").mkdir()
         for addon in arguments.addon:
             shutil.copyfile(addon, work / "addons" / Path(addon).name)
+    elif arguments.addons is not None:
+        shutil.copytree(arguments.addons, work / "addons")
     else:
         build_pack(work)
     build_mod(work, not arguments.addon)
+    if arguments.mod_resources:
+        shutil.unpack_archive(arguments.mod_resources, work / "mod", "zip")
     scene_file = work / "scenes.txt"
     if arguments.scene_file:
         shutil.copyfile(arguments.scene_file, scene_file)
@@ -400,6 +404,10 @@ def main() -> int:
                         "test pack and Mojang's files; repeatable")
     parser.add_argument("--world", help="a world an earlier capture kept (default: the --against capture's, "
                         "else a new one, kept as world/ beside the pictures)")
+    parser.add_argument("--addons", type=Path, help="a directory of add-ons to install in place of the capture pack; "
+                        "an empty one shows a game with no add-on")
+    parser.add_argument("--mod-resources", type=Path, help="a resource pack zip whose assets the capture mod carries, "
+                        "such as labPBR maps")
     parser.add_argument("--client-slots", default="3", help="cpu-lock minecraft-client slots (default 3)")
     parser.add_argument("--measure-only", action="store_true", help="measure the pictures already there")
     arguments = parser.parse_args()

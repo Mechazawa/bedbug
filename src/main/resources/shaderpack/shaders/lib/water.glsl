@@ -1,5 +1,5 @@
 // Bedrock's water, read off WaterPrepass, DeferredWater and the caustics passes of its Vibrant
-// Visuals shaders. Needs state.glsl and water_biomes.glsl.
+// Visuals shaders. Needs state.glsl, water_biomes.glsl and common.glsl.
 
 // The waves' normal of a water face, in world axes. A sum of sines over the world's x and z in
 // blocks, each octave turned 1.399 radians from the last, drawn into the larger ones by `pull`, with
@@ -29,6 +29,27 @@ vec3 waveNormal(vec3 worldPosition, vec3 face, float seconds, Waves settings) {
     }
     slope /= weights;
     return normalize(mix(face, normalize(vec3(slope.x, 1.0, slope.y)), face.y));
+}
+
+// What gbuffers_water writes of a water surface in colortex5, which composite reads back: the normal
+// (x and y, octahedral), the block and the sky light coordinates as two bytes of z, and the roughness
+// and the reflectance as two bytes of w, the roughness's byte at least 128 so w marks the surface.
+float waterBytes(float high, float low) {
+    return (floor(clamp(high, 0.0, 1.0) * 255.0 + 0.5) * 256.0 + floor(clamp(low, 0.0, 1.0) * 255.0 + 0.5)) / 65535.0;
+}
+
+vec2 waterUnbytes(float stored) {
+    float steps = floor(stored * 65535.0 + 0.5);
+    return vec2(floor(steps / 256.0), mod(steps, 256.0)) / 255.0;
+}
+
+vec4 waterSurface(vec3 normal, vec2 lightCoord, float roughness, float reflectance) {
+    return vec4(octahedral(normal), waterBytes(lightCoord.x, lightCoord.y),
+        waterBytes((128.0 + clamp(roughness, 0.0, 1.0) * 127.0) / 255.0, reflectance));
+}
+
+float waterRoughnessOf(vec4 surface) {
+    return (waterUnbytes(surface.w).x * 255.0 - 128.0) / 127.0;
 }
 
 uniform sampler2D causticsTexture;
