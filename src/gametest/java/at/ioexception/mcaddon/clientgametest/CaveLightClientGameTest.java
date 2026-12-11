@@ -5,7 +5,6 @@ import at.ioexception.mcaddon.bedrock.pbr.SurfaceLight;
 import at.ioexception.mcaddon.client.render.CameraSkyLight;
 import at.ioexception.mcaddon.client.render.ColourGrading;
 import at.ioexception.mcaddon.client.render.PlayerFog;
-import at.ioexception.mcaddon.client.render.SurfaceShading;
 import at.ioexception.mcaddon.client.render.VibrantVisuals;
 import at.ioexception.mcaddon.platform.Platform;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
@@ -186,7 +185,7 @@ public final class CaveLightClientGameTest implements FabricClientGameTest {
         double eye = Stage.FLOOR + 1 + context.computeOnClient(client -> (double) client.player.getEyeHeight());
         // The light leaves the shaft along the sun's way across the sky, so it crosses the player's eye
         // height that far east of the shaft.
-        double sunAngle = Math.toRadians(context.computeOnClient(client -> SurfaceShading.sunAngle()));
+        double sunAngle = Math.toRadians(context.computeOnClient(client -> CameraSkyLight.sunAngle()));
         double beamX = 0.5 + (TOP - eye) * Math.tan(sunAngle);
         world.getServer().runCommand("bedrock fog @a push tp:haze haze");
         Worlds.waitForClient(context, client -> PlayerFog.active() != null, PATIENCE,

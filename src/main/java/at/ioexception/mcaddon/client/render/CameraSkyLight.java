@@ -6,6 +6,7 @@ import at.ioexception.mcaddon.platform.Platform;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.world.attribute.EnvironmentAttributes;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LightLayer;
@@ -41,6 +42,21 @@ public final class CameraSkyLight {
         float target = client.level.getBrightness(LightLayer.SKY, Platform.mainCamera(client).blockPosition()) / 16f;
         eased = easedIn == client.level ? eased + (target - eased) * PER_TICK : target;
         easedIn = client.level;
+    }
+
+    /** Java's sun angle in degrees at the camera, which Java turns the sun by as it draws the sky. */
+    public static float sunAngle() {
+        Minecraft client = Minecraft.getInstance();
+        if (client.level == null) return 0f;
+
+        return Platform.mainCamera(client).attributeProbe().getValue(EnvironmentAttributes.SUN_ANGLE,
+            client.getDeltaTracker().getGameTimeDeltaPartialTick(false));
+    }
+
+    /** The light the air takes from all around ({@link SurfaceLight.Ambient#scattered}), linear. */
+    public static Vector3f airAmbient(ClientLevel level, Camera camera) {
+        if (!level.dimensionType().hasSkyLight()) return new Vector3f();
+        return ambient().scattered(level.getBrightness(LightLayer.SKY, camera.blockPosition()) / 16f);
     }
 
     /**

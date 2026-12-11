@@ -21,7 +21,7 @@ Use it in any modpack, video or server. Bedbug is under the MIT licence.
 ## Install
 
 You need Fabric Loader and Fabric API. [Iris](https://modrinth.com/mod/iris) is recommended: Vibrant
-Visuals uses it for shadows, lights, water and reflections.
+Visuals uses it for fog, shadows, lights, water, PBR and reflections.
 
 1. Put the Bedbug jar in `mods/`.
 2. Start the game.
@@ -103,9 +103,9 @@ Mode** to **Vibrant Visuals** to turn them on; it is **Classic** by default.
   does on a fast computer.
 - **Shadow Quality**, **Block Light Quality** (Standard, Volumetric Lights, Point Lights),
   **Volumetric Fog Quality** and **Reflections** take Bedrock's levels.
-- Without a shader pack Bedbug draws **Colour Grading** with Bedrock's exposure and tone mapping,
-  **Sky Scattering**, **Volumetric Fog**, and **PBR** on add-on entities. These parts, **Water**
-  and the fog can be turned off one by one under **Advanced**.
+- Without a shader pack Bedbug draws **Colour Grading** with Bedrock's exposure and tone mapping and
+  **Sky Scattering**. These parts, **Water** and **PBR Shading** can be turned off one by one under
+  **Advanced**.
 - Vibrant Visuals needs Bedrock's own files, which Bedbug cannot include because they are Mojang's.
   Without them it looks almost like Java. The first time you start the game with Iris, or choose
   Vibrant Visuals, Bedbug asks whether it may download them from Mojang's public
@@ -118,8 +118,8 @@ Mode** to **Vibrant Visuals** to turn them on; it is **Classic** by default.
 - With [Iris](https://modrinth.com/mod/iris), Bedbug installs the **Bedbug Vibrant** shader pack
   and has Iris use it when you choose Vibrant Visuals. If Iris already uses another pack, Bedbug
   asks first, and **Classic** puts that pack back. Bedbug Vibrant lights the world with Bedrock's
-  light and exposure, and adds sun shadows with light shafts, block lights, water waves and
-  caustics, the water itself, PBR on blocks and reflections. The settings that need it are greyed out until Iris uses
+  light and exposure, and adds volumetric fog, sun shadows with light shafts, block lights, water waves and
+  caustics, the water itself, PBR on entities and blocks and reflections. The settings that need it are greyed out until Iris uses
   it, and **Use Bedbug Vibrant** switches to it.
 
 Each picture shows Java on the left and Vibrant Visuals on the right.
@@ -176,9 +176,9 @@ commands on the server console) print the whole text. Run the censuses for curre
 - A simulated player in a game test cannot use build mode.
 - Education Edition content (chemistry, the material reducer, the camera item). It is out of scope.
 - Touch controls, the Bedrock Editor and marketplace commands.
-- Vibrant Visuals sun shadows, light shafts, block lights, water, waves, caustics, PBR on blocks
-  and reflections need Iris with the Bedbug Vibrant shader pack, which Bedbug installs and selects
-  for you. Sky scattering, volumetric fog and entity PBR work without it. Vibrant Visuals is off until you choose it.
+- Vibrant Visuals volumetric fog, sun shadows, light shafts, block lights, water, waves, caustics,
+  PBR and reflections need Iris with the Bedbug Vibrant shader pack, which Bedbug installs and selects
+  for you. Colour grading and sky scattering work without it. Vibrant Visuals is off until you choose it.
 
 Each detail page lists its own limits.
 
