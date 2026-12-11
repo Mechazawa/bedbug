@@ -150,13 +150,11 @@ public final class AddonsScreen extends ColumnScreen {
 
         if (chosen != null) {
             gap();
-            text(Component.translatable("mcaddon.addons.bedrock_for_vanilla.about").getString(), Card.GREY);
-            widget(Button.builder(Component.translatable("mcaddon.addons.bedrock_for_vanilla",
-                    Component.translatable(chosen.bedrockForVanilla() ? "mcaddon.addons.state.on"
-                        : "mcaddon.addons.state.off")),
-                button -> choose(chosen.withBedrockForVanilla(!chosen.bedrockForVanilla())))
-                .bounds(left(), 0, WIDTH, BUTTON_HEIGHT).build());
-            nextRow();
+            Button vanilla = Button.builder(Component.translatable("mcaddon.addons.bedrock_for_vanilla",
+                state(chosen.bedrockForVanilla())),
+                button -> choose(chosen.withBedrockForVanilla(!chosen.bedrockForVanilla()))).build();
+            card(null, List.of(new Card.Line(Component.translatable("mcaddon.addons.bedrock_for_vanilla.about"),
+                Card.WHITE)), false, List.of(vanilla));
         }
         gap();
         installing();
@@ -221,8 +219,7 @@ public final class AddonsScreen extends ColumnScreen {
             }));
 
         if (switchable) {
-            Button turn = widgetBelow(Button.builder(Component.translatable(addon.active()
-                    ? "mcaddon.addons.state.on" : "mcaddon.addons.state.off"),
+            Button turn = widgetBelow(Button.builder(state(addon.active()),
                     button -> choose(chosen.with(addon.uuid(), !addon.active())))
                 .size(AddonRow.SWITCH, BUTTON_HEIGHT).build(), (AddonRow.HEADER - BUTTON_HEIGHT) / 2);
             turn.setX(left() + row.controlsLeft());
@@ -241,6 +238,12 @@ public final class AddonsScreen extends ColumnScreen {
         report.setTooltip(Tooltip.create(Component.translatable("mcaddon.addons.report")));
 
         skip(row.getHeight() + AddonRow.GAP);
+    }
+
+    /** `On` in green or `Off`, so a switch shows its state at a glance. */
+    private static Component state(boolean on) {
+        return on ? Component.translatable("mcaddon.addons.state.on").withStyle(ChatFormatting.GREEN)
+            : Component.translatable("mcaddon.addons.state.off");
     }
 
     /** Files dropped onto the window are read as add-ons to install, and the player is asked first. */
