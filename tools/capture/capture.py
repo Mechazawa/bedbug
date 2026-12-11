@@ -18,6 +18,7 @@ it is built under `build/capture/<version>/work/` on every run.
     python3 tools/capture/capture.py --against <old capture>  # and what moved since
     python3 tools/capture/capture.py --fetch-references       # and Bedrock's pictures beside them
     python3 tools/capture/capture.py --measure-only --against <old capture>
+    python3 tools/capture/capture.py --addon <file.mcaddon> --scene-file <scenes>   # that add-on alone
 
 Pictures land in `build/capture/<version>/` as `<tag>-<label>-<off|on>.png`, with `means.md` giving
 the mean colour of the whole frame and of its top 30, middle 30 to 65 and low 65 to 100 percent of
@@ -214,8 +215,9 @@ def build_pack(work: Path) -> None:
         sys.exit(f"capture: the capture pack would not build:\n{built.stdout}{built.stderr}")
 
 
-def build_mod(work: Path) -> None:
-    """A mod naming the capture as its client game test, carrying labPBR maps of Mojang's copper and tuff."""
+def build_mod(work: Path, mojang_maps: bool) -> None:
+    """A mod naming the capture as its client game test, with labPBR maps of Mojang's copper and tuff
+    when `mojang_maps` asks for them."""
     mod = work / "mod"
     textures = mod / "assets" / "minecraft" / "textures" / "block"
     textures.mkdir(parents=True)
@@ -224,7 +226,7 @@ def build_mod(work: Path) -> None:
         "environment": "client", "depends": {"mcaddon-gametest": "*"},
         "entrypoints": {"fabric-client-gametest": [CAPTURE_CLASS]}}, indent=2))
     sources = [path for path in (SAMPLES / "textures" / "blocks").glob("*_mers.tga")
-               if "copper" in path.name or "tuff" in path.name]
+               if mojang_maps and ("copper" in path.name or "tuff" in path.name)]
     for source in sources:
         specular(Image.open(source).convert("RGBA")).save(textures / (source.name[:-len("_mers.tga")] + "_s.png"))
 
@@ -261,8 +263,13 @@ def capture(arguments, out: Path) -> None:
     if world:
         shutil.copytree(world, work / "world")
     shutil.rmtree(out / "world", ignore_errors=True)
-    build_pack(work)
-    build_mod(work)
+    if arguments.addon:
+        (work / "addons").mkdir()
+        for addon in arguments.addon:
+            shutil.copyfile(addon, work / "addons" / Path(addon).name)
+    else:
+        build_pack(work)
+    build_mod(work, not arguments.addon)
     scene_file = work / "scenes.txt"
     if arguments.scene_file:
         shutil.copyfile(arguments.scene_file, scene_file)
@@ -389,6 +396,8 @@ def main() -> int:
     parser.add_argument("--seed", default="12345", help="the world seed (default 12345)")
     parser.add_argument("--scene-file", type=Path, help="a scene file to photograph in place of scenes.py's "
                         "(bedrock_pair.py writes one from pairs.py)")
+    parser.add_argument("--addon", action="append", default=[], help="an add-on to photograph in place of the "
+                        "test pack and Mojang's files; repeatable")
     parser.add_argument("--world", help="a world an earlier capture kept (default: the --against capture's, "
                         "else a new one, kept as world/ beside the pictures)")
     parser.add_argument("--client-slots", default="3", help="cpu-lock minecraft-client slots (default 3)")
@@ -397,7 +406,7 @@ def main() -> int:
 
     out = (arguments.out or ROOT / "build" / "capture" / arguments.version).resolve()
     if not arguments.measure_only:
-        if not SAMPLES.is_dir():
+        if not SAMPLES.is_dir() and not arguments.addon:
             sys.exit(f"capture: {SAMPLES} is missing; run bash tools/census/fetch.sh first")
         if not (ROOT / "versions" / arguments.version).is_dir():
             sys.exit(f"capture: no version {arguments.version}")
