@@ -15,7 +15,7 @@ import java.util.Comparator;
  * are there already, so the writes here do nothing, and a writer only needs to ask `fresh()` to
  * skip work that has no use beyond writing.
  */
-final class PackOutput {
+public final class PackOutput {
     private static final String MARKER = ".converted";
 
     private final Path root;
@@ -29,8 +29,8 @@ final class PackOutput {
     }
 
     /** The output at `root` for a conversion stamped `stamp`, emptied when it was made from anything else. */
-    static PackOutput open(Path root, String stamp) throws IOException {
-        boolean fresh = !stamp.equals(readMarker(root));
+    public static PackOutput open(Path root, String stamp) throws IOException {
+        boolean fresh = !sealed(root, stamp);
         if (fresh) {
             deleteRecursively(root);
             Files.createDirectories(root);
@@ -39,15 +39,15 @@ final class PackOutput {
     }
 
     /** Marks the output finished, so the next conversion with the same stamp keeps it. */
-    void seal() throws IOException {
+    public void seal() throws IOException {
         if (fresh) Files.writeString(root.resolve(MARKER), stamp);
     }
 
-    Path root() {
+    public Path root() {
         return root;
     }
 
-    boolean fresh() {
+    public boolean fresh() {
         return fresh;
     }
 
@@ -70,12 +70,12 @@ final class PackOutput {
     }
 
     /** Where an asset goes, for a writer that copies or draws the file itself. */
-    Path assetFile(String namespace, String relative) {
+    public Path assetFile(String namespace, String relative) {
         return root.resolve("assets").resolve(namespace).resolve(relative);
     }
 
     /** A file at the top of the pack, beside `assets` and `data`. */
-    void json(String relative, JsonObject content) throws IOException {
+    public void json(String relative, JsonObject content) throws IOException {
         json(root.resolve(relative), content);
     }
 
@@ -89,6 +89,11 @@ final class PackOutput {
 
         Files.createDirectories(file.getParent());
         Files.writeString(file, content.toString(), StandardCharsets.UTF_8);
+    }
+
+    /** Whether a conversion stamped `stamp` finished at `root`. */
+    public static boolean sealed(Path root, String stamp) {
+        return stamp.equals(readMarker(root));
     }
 
     private static String readMarker(Path root) {
