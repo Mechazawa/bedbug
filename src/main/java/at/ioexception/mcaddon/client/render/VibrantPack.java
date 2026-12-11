@@ -222,12 +222,14 @@ public final class VibrantPack {
             float rain = client.level.getRainLevel(1);
             float thunder = client.level.getThunderLevel(1);
             slots.put(CLOUD_SLOT, CloudLight.colour(tick, rain, thunder));
-            slots.put(CLOUD_SLOT + 3, CloudLight.fogReach(rain, thunder));
+            slots.put(CLOUD_SLOT + 3, CloudLight.fogReach(WeatherWeights.tint(), PlayerFog.renderDistanceBlocks()));
         }
         SkyScattering.Around sky = SkyScattering.around(client.level, camera, 1);
         if (sky != null) {
             ByteBuffer rows = ByteBuffer.allocate(SKY_ROWS * Float.BYTES).order(ByteOrder.nativeOrder());
-            sky.sky().write(rows, sky.exposure(), sky.painted() * (1 - client.level.getRainLevel(1))).flip();
+            // A frame the grade exposes takes the sky in the scene's light like everything else.
+            float exposure = ColourGrading.current().toneMaps() ? AutoExposure.REFERENCE : sky.exposure();
+            sky.sky().write(rows, exposure, sky.painted()).flip();
             for (int index = 0; index < SKY_ROWS; index++) slots.put(SKY_SLOT + index, rows.getFloat());
         }
         Vector3f airAmbient = CameraSkyLight.airAmbient(client.level, camera);

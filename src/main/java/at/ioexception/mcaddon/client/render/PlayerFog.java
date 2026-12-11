@@ -45,7 +45,8 @@ public final class PlayerFog {
      * The fog block the frame should be painted with, or null to keep what the game computed.
      *
      * The pushed fog wins over the camera biome's. Lava and powder snow replace the whole frame's
-     * fog. Weather is mixed over the air fog by how hard it rains at the camera. The biome's air and
+     * fog. Weather is mixed over the air fog by `weather`: under Vibrant Visuals Bedrock's fog weight
+     * (`WeatherWeights.fog`), in Classic how hard it rains at the camera. The biome's air and
      * water fog travel as environment attributes, which carry the colour blended across biomes and
      * distances only in blocks, so a biome's air distance written as a multiple of the render
      * distance is resolved here and drawn with the colour the game computed.
@@ -53,7 +54,7 @@ public final class PlayerFog {
      * @param drawn the fog the game already computed for this frame, in blocks
      */
     public static FogDefinition.Medium paint(FogType medium, ClientLevel level, BlockPos at,
-        boolean fireResistant, float rainLevel, FogDefinition.Medium drawn) {
+        boolean fireResistant, float weather, FogDefinition.Medium drawn) {
         if (medium != FogType.WATER) {
             underWaterSince = -1;
         } else if (underWaterSince < 0) {
@@ -71,10 +72,10 @@ public final class PlayerFog {
         if (medium != FogType.NONE) return null;
 
         FogDefinition.Medium air = openAir(fog.air(), drawn, blocks);
-        FogDefinition.Medium weather = inBlocks(fog.weather(), blocks);
-        boolean falling = weather != null && level.precipitationAt(at) != Biome.Precipitation.NONE
+        FogDefinition.Medium weatherFog = inBlocks(fog.weather(), blocks);
+        boolean falling = weatherFog != null && level.precipitationAt(at) != Biome.Precipitation.NONE
             && level.canSeeSky(at);
-        return falling ? (air == null ? drawn : air).mix(weather, rainLevel) : air;
+        return falling ? (air == null ? drawn : air).mix(weatherFog, weather) : air;
     }
 
     /**

@@ -1,5 +1,6 @@
 package at.ioexception.mcaddon.clientgametest;
 
+import at.ioexception.mcaddon.client.render.GraphicsMode;
 import at.ioexception.mcaddon.client.render.PlayerFog;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
@@ -168,12 +169,16 @@ public final class FogClientGameTest implements FabricClientGameTest {
             "the camera is in powder snow and the frame never took tp:fog_glade's powder snow fog");
         world.getServer().runCommand("execute as @p at @s run setblock ~ ~1.62 ~ air");
 
+        // In Classic the weather fog follows the rain level; under Vibrant Visuals Bedrock's fog weight,
+        // which lags the rain by minutes.
+        context.runOnClient(client -> GraphicsMode.OPTION.set(GraphicsMode.CLASSIC));
         world.getServer().runCommand("weather rain 100000");
         waitForFog(context, 0x5A5A5A, 0.2f * distance, 0.6f * distance,
             "it rains on the camera and the frame never took tp:fog_glade's weather fog", PATIENCE * 4);
         world.getServer().runCommand("weather clear");
         Worlds.waitForClient(context, client -> !matches(Worlds.fog(client), 0x5A5A5A), PATIENCE * 4,
             () -> "the rain stopped and the frame kept the weather fog.");
+        context.runOnClient(client -> GraphicsMode.OPTION.set(GraphicsMode.VIBRANT_VISUALS));
     }
 
     private static void waitForFog(ClientGameTestContext context, int colour, float start, float end,

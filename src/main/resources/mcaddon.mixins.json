@@ -28,6 +28,7 @@
     "ClimbHoldMixin",
     "JumpingAccessor",
     "AreaEffectCloudAccessor",
+    "BiomeTemperatureAccessor",
     "JigsawStructureAccessor",
     "StructureTemplateAccessor",
     "PassengerInvoker",

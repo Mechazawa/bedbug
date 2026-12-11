@@ -55,7 +55,7 @@ import java.util.stream.IntStream;
  * its nearest texel lights it in steps of a level, whose edges follow the light's diamond contours.
  *
  * Last, from 26.2, the long cave is opened again and graded, in `tp:glade`, whose grade tone maps,
- * with a floor of gray concrete. The player stands south of the shaft looking south, so the frame is
+ * with a floor of light gray concrete. The player stands south of the shaft looking south, so the frame is
  * dark and exposed up. Down the middle column of the frame the floor brightens toward the shaft, its
  * sky light rising a level a block. Of its dark pixels, fewer than {@link #FLAT_SHARE} may equal the
  * one beside them: Bedrock grades its frame in floating point, so the floor brightens smoothly,
@@ -307,7 +307,7 @@ public final class CaveLightClientGameTest implements FabricClientGameTest {
         VibrantShaders shaders) {
         cave(world, FAR_WALL - 1, 10);
         world.getServer().runCommand("fill -5 " + Stage.FLOOR + " " + FAR_WALL + " 5 " + Stage.FLOOR + " 9"
-            + " minecraft:gray_concrete");
+            + " minecraft:light_gray_concrete");
         world.getServer().runCommand("fillbiome -10 112 -26 10 132 12 tp:glade");
         world.getServer().runCommand("tp @a 0.5 " + (Stage.FLOOR + 1) + " -6.5 0 0");
         context.waitFor(client -> client.player.getZ() == -6.5);

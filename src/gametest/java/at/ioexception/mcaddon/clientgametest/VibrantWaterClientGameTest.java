@@ -126,8 +126,13 @@ public final class VibrantWaterClientGameTest implements FabricClientGameTest {
                 shaders.pixelAt(new Vec3(-2.3 + point % ACROSS * 0.33, floor - 3, -8.3 + point / ACROSS * 0.33)))))
                 .sorted().toArray();
             VibrantShaders.pinnedSeconds = Float.NaN;
-            Vector3f air = context.computeOnClient(client -> SurfaceLight.Ambient.skyColour(
-                client.level.getBiome(Platform.mainCamera(client).blockPosition()).value().getBaseTemperature()));
+            // The air's sky colour is that of the temperature at the camera's block, lowered with height.
+            Vector3f air = context.computeOnClient(client -> {
+                net.minecraft.core.BlockPos block = Platform.mainCamera(client).blockPosition();
+                return SurfaceLight.Ambient.skyColour(((at.ioexception.mcaddon.mixin.BiomeTemperatureAccessor)
+                    (Object) client.level.getBiome(block).value()).mcaddon$temperatureAt(block,
+                    client.level.getSeaLevel()));
+            });
             Vector3f expected = context.computeOnClient(client -> SurfaceLight.Ambient.underWater(air,
                 WaterMedia.opticsAround(client.level, Platform.mainCamera(client)).extinction()));
 

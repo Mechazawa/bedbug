@@ -51,8 +51,9 @@ public abstract class FogRendererMixin {
         net.minecraft.world.level.material.FogType medium = camera.getFluidInCamera();
         //?}
         FogDefinition.Medium paint = PlayerFog.paint(medium, level,
-            camera.blockPosition(), fireResistant, level.getRainLevel(delta.getGameTimeDeltaPartialTick(false)),
-            drawn);
+            camera.blockPosition(), fireResistant, at.ioexception.mcaddon.client.render.GraphicsMode.vibrant()
+                ? at.ioexception.mcaddon.client.render.WeatherWeights.fog()
+                : level.getRainLevel(delta.getGameTimeDeltaPartialTick(false)), drawn);
         if (paint == null) return;
 
         data.environmentalStart = paint.start();

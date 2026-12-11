@@ -3901,8 +3901,10 @@ falls with it, and the auto exposure lifts the frame back. `CameraSkyLight.light
 biome's `LightingDefinition.Moment` (the directional light's hue and luminance, the sky ambient's
 strength and the ambient floor) and blends them by `ColourGrading.weigh`'s weights, as the sky's
 settings are blended (`LightingDefinition.Moment.Blend`): every number by its weight, the colours
-channel by channel. Decided here, from Microsoft Learn's biome customization page, which says Bedrock
-blends its lighting by the viewer's place; the blend's weights and area are the sky's. The emissive
+channel by channel. Bedrock blends the collections by the camera's place (read from the Bedrock client
+1.26.65.1, FINDINGS-RE section 32.4: near a pale garden's edge the sun was 35.5 lux, and its sky
+ambient strength followed the blended lux); one reading gave its lux a pale garden weight of 0.68 and
+its colour 0.53, so its weights are not settled, and the sky's weights and area are decided here. The emissive
 desaturation stays the whole-world collection's, since the conversion writes it into the textures.
 `LightingClientGameTest` stands in `tp:glade`, whose `tp:glade_lighting` states a 60 lux sun and a sky
 intensity of 0.6, and reads both back.
@@ -6291,7 +6293,11 @@ works three directions through by hand. Decided where nothing is published:
   so a dusk sky stays darker than at noon. The exposed light goes through `generic` with the numbers
   in `EngineValues`, so a glow far brighter than the sky keeps its hue and fades into it over a wide
   band, where scaling it down whole cut it off near the sun. With the colour grading option on the
-  grade takes this light back through `generic`'s inverse, so it is mapped once.
+  grade takes this light back through `generic`'s inverse, so it is mapped once. **A frame the grade
+  tone maps takes the sky at the reference exposure** (`AutoExposure.REFERENCE`, slot 64's fourth
+  channel, `VibrantPack`), as it takes every lit pixel: Bedrock's sky is one more pixel of the scene
+  its auto exposure exposes, so a dusk or night sky stays as dark against the clouds and the ground
+  as in Bedrock and the grade's exposure lifts them together. At noon the two exposures are the same.
 - **The colours as Bedrock uploads them**, read from the Bedrock client 1.26.65.1: a sky colour
   (`sky_zenith_color`, `sky_horizon_color`) is its bytes over 255 to the power 2.2, and the sun's and
   the moon's colour are their bytes over 255, not decoded.
@@ -6319,13 +6325,22 @@ works three directions through by hand. Decided where nothing is published:
   stops, terms, light colours and illuminances by weight, light directions by weight and then
   scaled to length one), as Microsoft Learn's biome customization page says Bedrock blends its
   atmospherics and lighting by the viewer's place, and the exposure is worked out from the blend.
-- **Rain** fades the colours back to Java's own by the rain level. Bedrock's renderer file
-  `atmospheric_weather.json` turns the directional light to 0 in rain and names a rain sky of
-  (103, 103, 103), a thunder sky of (51, 51, 51) at a contribution of 0.75 and a transition speed of 4,
-  but how those meet the scattering and in what unit the speed runs is in no shader, so the fade
-  stays, and `SkyPass` is laid over Java's disc at the share left: the share of the blend a
-  collection paints, times one less the rain level. Lightning's sky flash rides on Java's colour,
-  so it shows in that share.
+- **Weather turns the sky grey** (`AtmosphereDefinition.Sky.weathered`, read from the Bedrock client
+  1.26.65.1, FINDINGS-RE sections 26 and 32): while it rains the zenith and the horizon are both
+  replaced, whole, by one grey, `rain_sky_color` (103) of Bedrock's `atmospheric_weather.json` mixed
+  toward its thunder sky (51) by 0.75 of the thunder level, in bytes, decoded by the 2.2 power like any
+  sky colour. Bedrock switches it off between two one-second readings as the rain level reaches
+  nothing; here it is on while Java's rain level is above nothing. The term is then scattered as in
+  clear weather, so a rain sky at noon is a neutral grey, and the lavender of Bedrock's snowy pictures
+  is its colour grading. The sun's and the moon's colour go toward the zenith colour of the moment as
+  bytes over 255 (the grey while it rains, the atmospherics' zenith once it stops) by the weather's
+  tint weight, their lux staying. **The tint weight** (`WeatherWeights.tint`) follows the weather, 1
+  while it rains and 0 in clear weather, as a first-order filter of 49.8 seconds of real time, and
+  **the fog weight** (`WeatherWeights.fog`) follows the tint weight the same way over 99 seconds,
+  both read from the Bedrock client 1.26.65.1; a new level starts both at its weather. How
+  `sky_transition_speed` (4) gives 50 seconds is not known. `SkyPass` is laid over Java's disc at the
+  share of the blend a collection paints, in weather too. `SkyScatteringTest` holds the grey and the
+  colours.
 - **Only a dimension with Java's overworld skybox** is painted. Bedrock's underground fog colour,
   its `AtmosphericScatteringToggles` and the Nether and End atmospherics are not drawn.
 - `pow(0, 0)` in the glare is taken as 1 (a glare shape of 0 is the sphere the wiki describes), and
@@ -6396,8 +6411,14 @@ and `DeferredShading` shaders and Mojang's volumetric fog page:
   client 1.26.65.1, `VolumeScattering` steps by view depth rather than by the length of the ray, from
   the centre of a slice half a slice before the first, about 0.07 blocks behind the eye
   (`Volumetric.Volume.START`), so the air a pixel looks through is counted the same way here. Nothing
-  else keeps near objects clear: there is no near fade. The sky is left alone, as Bedrock's deferred
-  pass shades geometry only.
+  else keeps near objects clear: there is no near fade. **The air lies over the sky and the clouds
+  too.** Bedrock's deferred pass shades every pixel, the sky's included, and lays the volume over a
+  sky pixel from its last slice, and over a cloud at the cloud's own depth, which nearly always lies
+  past it; the sun, the moon and the stars are dimmed by the same transmittance and take none of the
+  air's light (read from the Bedrock client 1.26.65.1, FINDINGS-RE section 25). So a pale garden,
+  whose air lets through `exp(-11)` of the light over the volume's reach, hides its sky, its sun and
+  its clouds behind the air's own light, and a thin air such as the mega taiga's (0.002 a block) lays
+  a faint haze over a clear sky.
 - **The light is Java's.** The directional light is the sun, or the moon while the sun is below the
   horizon, placed as `SkyRenderer` places it from `SUN_ANGLE` and `MOON_ANGLE`, at a radiance of pi
   times Java's sky light colour and factor: a white surface facing it is then lit to the sky light's
@@ -6458,9 +6479,15 @@ Decided where Mojang publishes nothing, and where Java has no counterpart:
   (`surface_ambient`, `SurfaceLight.Ambient.diffuse`), in lux:
   `albedo (1 - m) max(B 5.625 + Sky.rgb Sky.w mix(s^5, s^3, c), floor)`. `Sky.rgb` is the classic sky colour of the biome temperature `T` at the camera
   (`SurfaceLight.Ambient.skyColour`): `k = clamp(T / 3, -1, 1)` and the colour of hue `0.62222 - 0.05 k`,
-  saturation `0.5 + 0.1 k` and full value, (0.473333, 0.655918, 1) in the plains. Whether Bedrock lowers
-  `T` with height or blends it across biomes is not known, so the camera biome's own temperature is
-  taken. `Sky.w` is 0.25 times the lighting's `sky.intensity` times the sun's, the moon's
+  saturation `0.5 + 0.1 k` and full value, (0.473333, 0.655918, 1) in the plains. A biome whose
+  client biome states `minecraft:sky_color` takes that colour instead, its bytes over 255, as
+  Bedrock's pale garden takes its #b9b9b9 (`SkyScattering.Atmospheres.skyColour`, read from the
+  Bedrock client 1.26.65.1, FINDINGS-RE section 32.4). `T` is the
+  temperature of the camera's block, with no blend: the biome's own, lowered from 17 blocks over the
+  sea up by 0.00125 a block with a per-column noise, which is Java's height-adjusted temperature
+  (`BiomeTemperatureAccessor`), so shaded snow high on a mountain takes a bluer, paler sky (read from
+  the Bedrock client 1.26.65.1, FINDINGS-RE section 27). `LightingClientGameTest` reads the colour at
+  the stage's height. `Sky.w` is 0.25 times the lighting's `sky.intensity` times the sun's, the moon's
   and the ambient lux the file states at the time (`LightingDefinition.Moment.skyStrength`), whatever the
   directional light is and in rain alike: at 13000 the sun's 9.262 lux still counts while the moon is
   the light. Both were read from the Bedrock client 1.26.65.1.
@@ -6598,7 +6625,15 @@ fog at Java's defaults, 0 to 1024 blocks, which every biome no pack fogs gets, i
 fogs such a biome from 0.92 of the render distance (Mojang's `default_fog_setting`), which the render
 fog covers, and Java's added a hundredth of the daytime fog colour every ten blocks, which the exposure
 lifted into a blue haze over every closed room and cave (`DarkRoomClientGameTest` reads a stone room's
-floor near and six blocks off).
+floor near and six blocks off). **The fog's colour is the sky's in the pixel's direction** wherever
+the sky scattering paints the sky: Bedrock's deferred pass, its clouds and its weather fog toward the
+scattering term, and under Vibrant Visuals a fog file's `fog_color` reaches no pass, only its
+distances (read from the Bedrock client 1.26.65.1, FINDINGS-RE sections 25 and 26.4). So a far
+mountain fades into the sky behind it, and the rain's fog is the rain sky's grey, where it was the
+fog file's weather colour. The fog's distances in weather are `PlayerFog`'s, the air's and the
+weather's fractions mixed, under Vibrant Visuals by the fog weight (`WeatherWeights.fog`), which
+lags the rain by minutes, as Bedrock's does; in Classic by the rain level.
+Not applied: Bedrock pulls a clear weather fog's start down to at most `1 - 96 / R` (two readings).
 
 **The lit frame is handed on in sRGB.** The deferred and composite passes and the clouds write
 `encodeSrgb` of their linear light, and read the frame back with `decodeSrgb`, because the colour
@@ -6704,8 +6739,11 @@ Decided where Mojang publishes nothing, read against `DeferredShading`, `Populat
   shafts need both options. Bedrock gathers up to nine by nine
   compares per cell and floors the clouds' shadow at 0.6, which a march per pixel cannot afford, and
   Java's clouds are not in the shadow map. The directional radiance and the ambient
-  light come from the state image (slots 10 and 38), so both passes light the air alike. The sky is
-  left alone, as in the Java pass.
+  light come from the state image (slots 10 and 38), so both passes light the air alike. A sky pixel
+  takes the air to the volume's far end, and a cloud the air to the point where its ray meets the
+  cloud slab; both are handed on to the grade in its scene light with the air over them
+  (`airOverShown` in `composite.fsh`). `PackAirClientGameTest` reads the sky 60 degrees up through
+  `tp:haze` as `Volumetric.Volume.shade` sees it to `Volumetric.Volume.REACH`.
 - **Point Lights** (Block Light Quality, `VibrantVisuals.POINT_LIGHTS`, slot 0 bit 6, Standard by
   default; Volumetric Lights adds them to the air alone, slot 58). Bedrock 1.26.65.1
   on PC draws no point lights: its platform configuration sets `block_lights` off in every preset,
@@ -6798,7 +6836,9 @@ Decided where Mojang publishes nothing, read against `DeferredShading`, `Populat
   since Java's day light stands for Bedrock's 100 lux sun: once the sun is a tenth below the horizon
   (the sine of its depth) the light takes the moon's lux over 100 of Java's whole noon light,
   Mojang's 0.4 where the file states no moon illuminance, and between the horizon and that depth it
-  goes in a straight line from the sun's lux to the moon's, so dusk has no step
+  goes in a straight line from the sun's lux to the moon's, so dusk has no step. Weather takes a
+  stated light to `max(0, 1 - 2 k)` of its lux and its hue toward `rain_sky_color`'s grey, 103 over
+  255, by the tint weight k (`WeatherWeights`, read from the Bedrock client 1.26.65.1)
   (`LightingDefinition.Moment.brightness`, slot 62, which `directionalHue` scales Java's light map light to). The sky ambient,
   whose strength is the directional light's lux, falls with it, as Bedrock's does. The air, the
   water, the clouds and the Iris pack's direct light all take it. `MidnightClientGameTest` reads white concrete under the midnight moon
@@ -6822,9 +6862,11 @@ Decided where Mojang publishes nothing, read against `DeferredShading`, `Populat
   is drawn at an alpha of one and hides the sky behind it. Its light is not held to one: a cloud marks
   colortex1 (alpha 0.25, blending off for that target, its fog share in red, since a cloud writes no
   depth) and the composite pass hands it to the grade at its own lux like any lit pixel, passes Java's
-  render fog by and fogs it toward the sky the frame draws there from 0.9 of 960 blocks in clear weather, 512.7 in rain and 331.6 in thunder, over the
-  next whole of that distance (`CloudLight.fogReach`, slot 117; between the three the reach is mixed
-  by the rain and then the thunder level, decided here). Bedrock's image based term is about a
+  render fog by and fogs it toward the sky the frame draws there from 0.9 of a reach over the next
+  whole of it (`CloudLight.fogReach`, slot 117): `3 R - 1.96 R k`, R the render distance and k the
+  weather's tint weight, read from the Bedrock client 1.26.65.1 (960 blocks clear at a render distance
+  of 320). A cloud nearer than 0.9 of that in weather is not fogged, in Bedrock either; what hides the
+  near clouds of Bedrock's snowy pictures is not settled. Bedrock's image based term is about a
   fiftieth of an underside and left out. Decided here: the slab is 192.33 to 196.33, Java's and
   Bedrock's cloud height, and both thicknesses are measured through the slab alone, capped at 16,
   since Java hands a shader no cells of its clouds to walk. `CloudLightTest` holds the colours, the

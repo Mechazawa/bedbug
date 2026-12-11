@@ -271,10 +271,10 @@ public record LightingDefinition(String identifier, Keyframes orbitalOffset, Key
      * The directional light's luminance is the sun's lux over 100 while the sun is up, or Java's own sky
      * light where the file states no sun illuminance. Once the sun is {@link #TWILIGHT} below the horizon
      * (the sine of its depth) it is the moon's lux over 100, Mojang's 0.4 where the file states none;
-     * between the two it goes in a straight line, so the light has no step at sunset. Rain takes a stated
-     * light to nothing by the rain level, as Bedrock's directional light falls to 0 lux in rain (read
-     * from the Bedrock client 1.26.65.1); thunder was not read and counts as the rain it falls in. Java's
-     * own light, where the file states no sun, already dims in rain.
+     * between the two it goes in a straight line, so the light has no step at sunset. Weather takes a
+     * stated light to `max(0, 1 - 2 k)` of its lux and its hue toward `rain_sky_color`'s grey by `k`,
+     * the weather's tint weight (`WeatherWeights`), read from the Bedrock client 1.26.65.1. Java's own
+     * light, where the file states no sun, already dims in rain.
      *
      * The sky ambient's strength is 0.25 times the sky intensity times the sun's, the moon's and the
      * ambient illuminance the file states at the time, whatever the directional light is and in rain
@@ -283,9 +283,11 @@ public record LightingDefinition(String identifier, Keyframes orbitalOffset, Key
      *
      * @param skyLight Java's sky light colour and factor now, linear
      * @param sunAngle Java's `SUN_ANGLE`, in radians
+     * @param weather the weather's tint weight, from 0 in clear weather to 1
      */
-    public Moment at(Vector3f skyLight, int tick, float sunAngle, float rainLevel) {
-        float clear = 1 - Math.clamp(rainLevel, 0f, 1f);
+    public Moment at(Vector3f skyLight, int tick, float sunAngle, float weather) {
+        float share = Math.clamp(weather, 0f, 1f);
+        float clear = Math.max(0, 1 - 2 * share);
         float day = sunIlluminance == null ? luminance(skyLight)
             : sunIlluminance.at(tick).getFirst() / SurfaceLight.SUN_LUX * clear;
         float depth = (float) -Math.cos(sunAngle);
@@ -298,6 +300,8 @@ public record LightingDefinition(String identifier, Keyframes orbitalOffset, Key
         } else {
             hue = rgb(moonColour == null ? VANILLA_MOON : moonColour.at(tick));
         }
+        float grey = AtmosphericWeather.RAIN_SKY / 255f;
+        hue.lerp(new Vector3f(grey), share);
         float sunLux = sunIlluminance == null ? luminance(skyLight) * SurfaceLight.SUN_LUX
             : sunIlluminance.at(tick).getFirst();
         Ambient floor = ambient(tick);

@@ -91,6 +91,15 @@ public final class LightingClientGameTest implements FabricClientGameTest {
         Assert.that(open.floorColour().equals(new Vector3f(1), 1e-6f), () -> "the test pack's white ambient colour"
             + " reads as " + open.floorColour() + ".");
         Assert.near(open.cameraSky(), 15 / 16f, 0.01f, "the camera's eased sky light under the open sky");
+        // The plains' 0.8 lowered by 0.00125 a block from 17 blocks over the sea up, give or take Java's
+        // temperature noise. The test world is flat, its sea far down.
+        int height = context.computeOnClient(client -> Platform.mainCamera(client).blockPosition().getY()
+            - client.level.getSeaLevel() - 17);
+        Vector3f lowered = SurfaceLight.Ambient.skyColour(0.8f - height * 0.00125f);
+        Vector3f base = SurfaceLight.Ambient.skyColour(0.8f);
+        Assert.that(open.skyColour().distance(lowered) < open.skyColour().distance(base) / 2, () -> "the sky"
+            + " ambient's colour " + open.skyColour() + " " + height + " blocks up is the plains' own " + base
+            + " rather than that of their temperature lowered with height, " + lowered + ".");
 
         BlockPos feet = context.computeOnClient(client -> client.player.blockPosition());
         world.getServer().runCommand("fill " + (feet.getX() - 2) + " " + (feet.getY() - 1) + " " + (feet.getZ() - 2)
@@ -110,7 +119,8 @@ public final class LightingClientGameTest implements FabricClientGameTest {
      * A biome lights the camera with the collection its client biome names: in `tp:glade`, whose
      * `tp:glade_lighting` states a 60 lux noon sun coloured [255, 238, 196] and a sky intensity of 0.6
      * with no ambient block, the noon light is 0.6 of the 100 lux sun and the sky ambient's strength
-     * 0.25 x 0.6 x (60 + 0.02) lux, where the whole-world collection would give 0.8 and 16 lux.
+     * 0.25 x 0.6 x (60 + 0.02) lux, where the whole-world collection would give 0.8 and 16 lux. Its client
+     * biome's sky colour, #79a6ff, is the sky ambient's colour there, its bytes over 255.
      */
     private static void biomeLighting(ClientGameTestContext context, TestSingleplayerContext world) {
         world.getServer().runCommand("time set noon");
@@ -123,6 +133,9 @@ public final class LightingClientGameTest implements FabricClientGameTest {
         Assert.near(glade.brightness(), 0.6f, 1e-4f, "the directional light's luminance in tp:glade at noon");
         Assert.near(glade.skyStrength(), 0.25f * 0.6f * 60.02f, 1e-3f, "the sky ambient's strength in tp:glade at noon");
         Assert.near(glade.hue().y / glade.hue().x, 238 / 255f, 1e-4f, "the green of tp:glade's noon sun");
+        Vector3f sky = context.computeOnClient(client -> CameraSkyLight.ambient().skyColour());
+        Assert.that(sky.equals(new Vector3f(121 / 255f, 166 / 255f, 1), 1e-6f), () -> "the sky ambient's colour in"
+            + " tp:glade, whose client biome states a sky colour of #79a6ff, is " + sky + ".");
         world.getServer().runCommand("fillbiome -12 108 -12 12 136 12 minecraft:plains");
     }
 

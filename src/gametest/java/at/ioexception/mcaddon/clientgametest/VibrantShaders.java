@@ -65,15 +65,17 @@ public final class VibrantShaders implements AutoCloseable {
         context.waitTicks(3);
         int pixel = middlePixel();
         if (!context.computeOnClient(client -> ColourGrading.current().toneMaps())) return pixel;
-        // An exposed frame adapts to the new view over seconds, so the pixel is read once it holds still.
-        for (int tries = 0; tries < SETTLING_READS; tries++) {
+        // An exposed frame adapts to the new view over seconds, by the wall clock, so the pixel is read
+        // once it holds still twice running: a dark pixel moves under a step a read while it still adapts.
+        int stillReads = 0;
+        for (int tries = 0; tries < SETTLING_READS && stillReads < 2; tries++) {
             context.waitTicks(SETTLING_TICKS);
             int last = pixel;
             int next = middlePixel();
             boolean still = IntStream.of(0, 8, 16).allMatch(shift -> Math.abs((next >> shift & 0xFF)
                 - (last >> shift & 0xFF)) <= 1);
             pixel = next;
-            if (still) break;
+            stillReads = still ? stillReads + 1 : 0;
         }
         return pixel;
     }

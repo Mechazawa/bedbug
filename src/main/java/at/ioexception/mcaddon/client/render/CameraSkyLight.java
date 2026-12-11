@@ -2,14 +2,18 @@ package at.ioexception.mcaddon.client.render;
 
 import at.ioexception.mcaddon.bedrock.LightingDefinition;
 import at.ioexception.mcaddon.bedrock.pbr.SurfaceLight;
+import at.ioexception.mcaddon.mixin.BiomeTemperatureAccessor;
 import at.ioexception.mcaddon.platform.Platform;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.core.BlockPos;
+import net.minecraft.core.Holder;
 import net.minecraft.world.attribute.EnvironmentAttributes;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LightLayer;
+import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Vector3f;
 
@@ -73,8 +77,10 @@ public final class CameraSkyLight {
     }
 
     /**
-     * Bedrock's ambient terms now: the sky colour of the camera biome's own temperature (whether Bedrock
-     * lowers it with height or blends it across biomes is not known), the sky strength and floor of the
+     * Bedrock's ambient terms now: the sky colour the camera block's client biome states, its bytes over
+     * 255, else the sky colour of the temperature at the camera's block, the biome's own lowered by
+     * 0.00125 a block above 17 blocks over the sea with Java's temperature noise, as Bedrock lowers it
+     * (both read from the Bedrock client 1.26.65.1), the sky strength and floor of the
      * lighting around the camera, and the eased sky light. The camera in water changes the colour
      * (`UnderwaterSky`).
      */
@@ -82,10 +88,14 @@ public final class CameraSkyLight {
         Minecraft client = Minecraft.getInstance();
         if (client.level == null) return SurfaceLight.Ambient.VANILLA;
         Camera camera = Platform.mainCamera(client);
-        float temperature = client.level.getBiome(camera.blockPosition()).value().getBaseTemperature();
+        BlockPos block = camera.blockPosition();
+        Holder<Biome> biome = client.level.getBiome(block);
+        Vector3f stated = VibrantSettings.active().sky().skyColour(biome);
+        Vector3f sky = stated != null ? stated : SurfaceLight.Ambient.skyColour(((BiomeTemperatureAccessor) (Object)
+            biome.value()).mcaddon$temperatureAt(block, client.level.getSeaLevel()));
         LightingDefinition.Moment lighting = lighting(camera, 1);
         LightingDefinition.Ambient floor = lighting.floor();
-        return new SurfaceLight.Ambient(UnderwaterSky.colour(SurfaceLight.Ambient.skyColour(temperature)),
+        return new SurfaceLight.Ambient(UnderwaterSky.colour(sky),
             lighting.skyStrength(), new Vector3f(floor.red(), floor.green(), floor.blue()), floor.illuminance(),
             eased);
     }
@@ -106,20 +116,20 @@ public final class CameraSkyLight {
         int tick = (int) Math.floorMod(Platform.dayTime(level), 24000L);
         float sunAngle = (float) Math.toRadians(camera.attributeProbe().getValue(EnvironmentAttributes.SUN_ANGLE,
             partialTicks));
-        float rain = level.getRainLevel(partialTicks);
+        float weather = WeatherWeights.tint();
         Vec3 position = camera.position();
         Lit last = lit;
         if (last != null && last.clientTick() == ticks
-            && last.holds(settings, level, position, skyLight, tick, sunAngle, rain)) {
+            && last.holds(settings, level, position, skyLight, tick, sunAngle, weather)) {
             return last.moment();
         }
 
         LightingDefinition.Moment.Blend blend = new LightingDefinition.Moment.Blend();
         ColourGrading.weigh(level, position, (biome, weight) ->
-            blend.add(settings.lighting(biome).at(skyLight, tick, sunAngle, rain), weight));
+            blend.add(settings.lighting(biome).at(skyLight, tick, sunAngle, weather), weight));
         LightingDefinition.Moment moment = blend.result();
-        if (moment == null) moment = settings.wholeWorld().at(skyLight, tick, sunAngle, rain);
-        lit = new Lit(ticks, settings, level, position, skyLight, tick, sunAngle, rain, moment);
+        if (moment == null) moment = settings.wholeWorld().at(skyLight, tick, sunAngle, weather);
+        lit = new Lit(ticks, settings, level, position, skyLight, tick, sunAngle, weather, moment);
         return moment;
     }
 

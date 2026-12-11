@@ -55,6 +55,27 @@ class SkyScatteringTest {
             AtmosphereDefinition.displayed(sky.scatter(UP).total(), sky.exposure()));
     }
 
+    /**
+     * While it rains the zenith and the horizon are both one grey, `rain_sky_color`'s 103 decoded,
+     * 0.136099 as Bedrock uploads it, or at full thunder 64, 0.047776, and the sun's colour goes by the
+     * tint weight toward that grey's bytes over 255, its lux kept. Once the rain has stopped the sky is
+     * the atmospherics' again, and the sun's colour still on its way back goes toward their zenith's
+     * bytes, [84, 134, 198].
+     */
+    @Test
+    void weatherTurnsTheSkyToItsGrey() {
+        AtmosphereDefinition.Sky clear = atmosphere(0, 0).at(0, LIGHTING.sun(0, 0), LIGHTING.moon(0, 0));
+        AtmosphereDefinition.Sky rain = clear.weathered(true, 0, 1);
+        assertEquals(0.136099f, rain.zenith()[2], 1e-5f);
+        assertEquals(0.136099f, rain.horizon()[0], 1e-5f);
+        assertEquals(103 / 255f, rain.sun().colour()[1], 1e-5f);
+        assertEquals(80, rain.sun().intensity(), 1e-6f);
+        assertEquals(0.047776f, clear.weathered(true, 1, 1).zenith()[1], 1e-5f);
+        AtmosphereDefinition.Sky clearing = clear.weathered(false, 0, 0.5f);
+        assertEquals(clear.zenith()[2], clearing.zenith()[2], 1e-6f);
+        assertEquals((1 + 198 / 255f) / 2, clearing.sun().colour()[2], 1e-4f);
+    }
+
     /** A sky whose average is under one is exposed as if it were one, so the night stays dark. */
     @Test
     void aSkyLitByAlmostNothingStaysDark() {

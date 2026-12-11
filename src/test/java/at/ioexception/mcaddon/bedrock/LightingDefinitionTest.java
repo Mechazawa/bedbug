@@ -216,13 +216,19 @@ class LightingDefinitionTest {
         assertHued(luminance(violet), 238 / 255f, 196 / 255f, unlit.at(new Vector3f(violet), 6000, 0, 0).directional());
     }
 
-    /** Rain takes the stated sun to nothing by its level: at half rain the noon sun gives half its 60 lux. */
+    /**
+     * Weather takes the stated sun to `max(0, 1 - 2 k)` of its lux by its tint weight `k`, a quarter
+     * of the way in giving half the noon sun's 60 lux and halfway in nothing, and turns its hue toward
+     * `rain_sky_color`'s grey, 103 over 255, by `k`.
+     */
     @Test
     void rainTakesTheDirectionalLightToNothing() {
         LightingDefinition stated = lighting(FLAT_LIGHTING);
         Vector3f violet = new Vector3f(0.478f, 0.478f, 1).mul(0.24f);
-        assertEquals(0.3f, stated.at(violet, 6000, 0, 0.5f).brightness(), 1e-6f);
-        assertEquals(0, stated.at(violet, 6000, 0, 1).brightness(), 1e-6f);
+        assertEquals(0.3f, stated.at(violet, 6000, 0, 0.25f).brightness(), 1e-6f);
+        assertEquals(0, stated.at(violet, 6000, 0, 0.5f).brightness(), 1e-6f);
+        assertEquals(103 / 255f, stated.at(violet, 6000, 0, 1).hue().z, 1e-6f);
+        assertEquals((238 / 255f + 103 / 255f) / 2, stated.at(violet, 6000, 0, 0.5f).hue().y, 1e-6f);
     }
 
     /**

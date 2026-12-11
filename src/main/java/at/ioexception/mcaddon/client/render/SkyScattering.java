@@ -16,6 +16,7 @@ import net.minecraft.world.level.Level;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.dimension.DimensionType;
 import net.minecraft.world.phys.Vec3;
+import org.joml.Vector3f;
 import org.joml.Vector3fc;
 
 import java.util.Collections;
@@ -39,9 +40,9 @@ import java.util.Map;
  * lobe gives of its brightness, which Java paints as its band around the sun; while the sky pass draws
  * that glow itself, the band's alpha is nothing.
  *
- * A biome no collection paints keeps Java's own share. Bedrock draws its classic sky in rain, so
- * everything fades back to Java's own sky as the rain sets in. Only a dimension with Java's overworld
- * sky is painted.
+ * A biome no collection paints keeps Java's own share. In weather the sky is the same term with the
+ * weather's grey in it ({@link AtmosphereDefinition.Sky#weathered}). Only a dimension with Java's
+ * overworld sky is painted.
  */
 public final class SkyScattering {
     private static final float[] OVERHEAD = {0, 1, 0};
@@ -86,11 +87,12 @@ public final class SkyScattering {
     }
 
     private record Moment(Atmospheres settings, Level level, Vec3 position, int tick, float sunAngle,
-        float moonAngle, Around around) {
+        float moonAngle, float rain, float thunder, float weather, Around around) {
         boolean holds(Atmospheres otherSettings, Level otherLevel, Vec3 otherPosition, int otherTick,
-            float otherSun, float otherMoon) {
+            float otherSun, float otherMoon, float otherRain, float otherThunder, float otherWeather) {
             return settings == otherSettings && level == otherLevel && position.equals(otherPosition)
-                && tick == otherTick && sunAngle == otherSun && moonAngle == otherMoon;
+                && tick == otherTick && sunAngle == otherSun && moonAngle == otherMoon && rain == otherRain
+                && thunder == otherThunder && weather == otherWeather;
         }
     }
 
@@ -99,12 +101,13 @@ public final class SkyScattering {
      * biome names.
      */
     public record Atmospheres(Map<String, AtmosphereDefinition> atmospheres, Map<String, LightingDefinition> lightings,
-        Map<String, String> atmosphereNamed, Map<String, String> lightingNamed) {
+        Map<String, String> atmosphereNamed, Map<String, String> lightingNamed, Map<String, String> skyColourNamed) {
         static Atmospheres read(List<ConvertedPack> packs) {
             Map<String, AtmosphereDefinition> atmospheres = new HashMap<>();
             Map<String, LightingDefinition> lightings = new HashMap<>();
             Map<String, String> atmosphereNamed = new HashMap<>();
             Map<String, String> lightingNamed = new HashMap<>();
+            Map<String, String> skyColourNamed = new HashMap<>();
             for (ConvertedPack converted : packs) {
                 AtmosphereDefinition.readAll(converted.pack()).forEach((identifier, atmosphere) -> {
                     if (atmosphere.coloured()) atmospheres.put(identifier, atmosphere);
@@ -114,10 +117,12 @@ public final class SkyScattering {
                     converted.namespace(), "atmosphere_identifier"));
                 lightingNamed.putAll(ClientBiomeDefinition.collectionsNamed(converted.pack(),
                     converted.namespace(), "lighting_identifier"));
+                skyColourNamed.putAll(ClientBiomeDefinition.collectionsNamed(converted.pack(),
+                    converted.namespace(), "sky_color"));
             }
             return new Atmospheres(Collections.unmodifiableMap(atmospheres),
                 Collections.unmodifiableMap(lightings), Collections.unmodifiableMap(atmosphereNamed),
-                Collections.unmodifiableMap(lightingNamed));
+                Collections.unmodifiableMap(lightingNamed), Collections.unmodifiableMap(skyColourNamed));
         }
 
         /**
@@ -126,6 +131,18 @@ public final class SkyScattering {
          */
         public LightingDefinition wholeWorld() {
             return lightings.getOrDefault(LightingDefinition.WHOLE_WORLD, UNLIT);
+        }
+
+        /**
+         * The sky colour a biome's client biome states, as its bytes over 255, which Bedrock's sky
+         * ambient takes in place of the colour of the biome's temperature, or nothing where it states
+         * none or one that is no `#rrggbb`.
+         */
+        public Vector3f skyColour(Holder<Biome> biome) {
+            String stated = skyColourNamed.get(biome.getRegisteredName());
+            if (stated == null || !stated.matches("#[0-9a-fA-F]{6}")) return null;
+            int rgb = Integer.parseInt(stated.substring(1), 16);
+            return new Vector3f((rgb >> 16 & 0xFF) / 255f, (rgb >> 8 & 0xFF) / 255f, (rgb & 0xFF) / 255f);
         }
 
         /**
@@ -206,7 +223,7 @@ public final class SkyScattering {
         float[] ours = sky ? seen.zenith() : fog ? seen.horizon() : seen.sunward();
         if (band && !VibrantPack.shaderPackInUse()) ours = new float[] {ours[0], ours[1], ours[2], 0};
         float[] theirs = channels(java);
-        float keep = 1 - around.painted() + around.painted() * client.getRainLevel(partialTicks);
+        float keep = 1 - around.painted();
         float[] mixed = new float[4];
         for (int channel = 0; channel < 4; channel++) {
             float own = channel < ours.length ? ours[channel] : 1;
@@ -229,8 +246,11 @@ public final class SkyScattering {
      */
     public static Around at(ClientLevel level, Vec3 position, int tick, float sunAngle, float moonAngle) {
         Atmospheres settings = VibrantSettings.active().sky();
+        float rain = level.getRainLevel(1);
+        float thunder = level.getThunderLevel(1);
+        float weather = WeatherWeights.tint();
         Moment last = cached;
-        if (last != null && last.holds(settings, level, position, tick, sunAngle, moonAngle)) {
+        if (last != null && last.holds(settings, level, position, tick, sunAngle, moonAngle, rain, thunder, weather)) {
             return last.around();
         }
 
@@ -246,9 +266,10 @@ public final class SkyScattering {
             blend.add(one, entry.getValue());
             painted += entry.getValue() / total;
         }
-        AtmosphereDefinition.Sky sky = blend.result();
+        AtmosphereDefinition.Sky blended = blend.result();
+        AtmosphereDefinition.Sky sky = blended == null ? null : blended.weathered(rain > 0, thunder, weather);
         Around around = new Around(sky, sky == null ? 0 : sky.exposure(), painted);
-        cached = new Moment(settings, level, position, tick, sunAngle, moonAngle, around);
+        cached = new Moment(settings, level, position, tick, sunAngle, moonAngle, rain, thunder, weather, around);
         return around;
     }
 
