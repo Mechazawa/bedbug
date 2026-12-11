@@ -1712,6 +1712,7 @@ water, whose numbers differ from Java's, a second and a half after the camera we
   taken of. It is written to look good rather than to cover a reader: two mobs with their own
   geometry, animations and render controllers, a quilt block, a toadstool drawn from its own
   geometry, four items, two particles, a biome with a fog and a colour grade, a free camera preset,
+  an NPC dialogue scene (`bb:picnic`, which `/dialogue open` shows over a bedbug),
   a script whose `/scriptevent bb:guide` opens an action form and whose `bb:swarm` reads the world's
   pack settings, and settings in both manifests. `icons.py` and `skins.py` paint every texture.
   Nothing checks it, so it is not a place for a test to assert against.
@@ -2269,19 +2270,22 @@ water, whose numbers differ from Java's, a second and a half after the camera we
   ```
 
   `game` runs `ScreenshotsClientGameTest` through `runCapture -PcaptureTest=ScreenshotsClientGameTest`,
-  with the test add-on installed: it photographs the download question and the progress screen,
-  drops `tools/showcase`'s archive (`-PcaptureDrop`) onto the Add-Ons screen and installs it, says yes
-  to both downloads (the build staged the files), and in a world with every Vibrant Visuals part on
-  photographs the showcase on a stage it builds on plains with cherry trees placed around it, then the
-  screens. The progress screen is staged by setting `MojangDownload.MATERIALS`' progress by reflection,
-  because a staged download finishes at once. `pairs` is `bedrock_pair.py java --addons <empty>
-  --bedrock-defaults` for the pairs `shoot.PAIRS` names, all at once, since `capture.py` deletes the
-  pictures of an earlier run: a game holding no add-on, with Bedrock's own files in use, which is what
-  a player with Vibrant Visuals sees. `tour` photographs one scene of `tools/vvtour` the same way.
-  `compose` writes `build/screenshots/images/`: JPEG files of at most 400 KB, and each pair as the left
-  half of Bedrock's frame beside the right half of Bedbug's, labelled. **These side-by-side pictures
-  are the only Bedrock pictures the repository may hold, and only under `docs/images/`.** The Bedrock
-  half is the newest `scratchpad/pairs/<date>/bedrock/` holding every pair, or `--bedrock <dir>`.
+  with the Vibrant Visuals Tour installed: it says yes to both downloads (the build staged the files),
+  drops `tools/showcase`'s archive (`-PcaptureDrop`) onto the Add-Ons screen and installs it, and in a
+  world with every Vibrant Visuals part on lays the showcase's picnic on the flattest open plains it
+  finds, with cherry trees grown on the ground round it, then photographs it, the screens and the
+  tour. The progress screen is staged by setting `MojangDownload.MATERIALS`' progress by reflection,
+  because a staged download finishes at once. A chunk's own heightmap answers its top block where the
+  level's answers the air over it, and `#minecraft:dirt` holds no grass block. `pairs` is
+  `bedrock_pair.py java --addons <empty> --bedrock-defaults` for the pairs `shoot.PAIRS` names, all at
+  once, since `capture.py` deletes the pictures of an earlier run: a game holding no add-on, with
+  Bedrock's own files in use, which is what a player with Vibrant Visuals sees. `compose` writes
+  `build/screenshots/images/`: JPEG files of at most 400 KB, and each pair, the colour grade and the
+  tour as two whole frames side by side, labelled. Only pairs built by their own setup lines are
+  shown, since generated land and trees differ between the editions. **The pair pictures are the only
+  Bedrock pictures the repository may hold, and only under `docs/images/`.** The Bedrock half is the
+  newest `scratchpad/pairs/<date>/bedrock/` holding every pair, or `--bedrock <dir>`. Each batch of
+  pictures is reviewed by the `screenshot-critic` agent before it is published.
 - **`tools/census/script.py`** says how much of the published script API this mod offers, which is
   the one measurement `/mcaddon scripts` cannot make. That report names what a *loaded pack* asked
   for and did not get, so a pack that never opens a form says nothing about forms, and a surface no

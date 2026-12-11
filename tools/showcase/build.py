@@ -4,8 +4,8 @@
 Everything it ships is written in this repository: the JSON, the `.lang` file and the script live
 under `pack/`, and every texture is painted by `icons.py` and `skins.py`. It holds two mobs with
 their own geometry, animations and render controllers, two blocks, four items, two particles, a
-biome with its own fog and colour grade, a camera preset, a script opening a form, and settings in
-both manifests.
+biome with its own fog and colour grade, a camera preset, a script opening a form, an NPC dialogue
+scene, and settings in both manifests.
 
     python3 tools/showcase/build.py                  # build/showcase/bedbug-showcase.mcaddon
     python3 tools/showcase/build.py --version 26.2   # and into that version's addons/

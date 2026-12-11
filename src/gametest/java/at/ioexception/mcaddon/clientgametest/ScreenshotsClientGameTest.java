@@ -4,7 +4,6 @@ import at.ioexception.mcaddon.McAddon;
 import at.ioexception.mcaddon.client.download.DownloadConsent;
 import at.ioexception.mcaddon.client.download.DownloadProgress;
 import at.ioexception.mcaddon.client.download.MojangDownload;
-import at.ioexception.mcaddon.client.render.PaperDoll;
 import at.ioexception.mcaddon.client.render.Reflections;
 import at.ioexception.mcaddon.client.render.VibrantVisuals;
 import at.ioexception.mcaddon.client.screen.AddonDropScreen;
@@ -20,7 +19,6 @@ import at.ioexception.mcaddon.report.Compatibility;
 import net.fabricmc.fabric.api.client.creativetab.v1.FabricCreativeModeInventoryScreen;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
-import net.fabricmc.fabric.api.client.gametest.v1.context.TestDedicatedServerContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestServerContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.minecraft.client.Screenshot;
@@ -29,12 +27,15 @@ import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.screens.TitleScreen;
 import net.minecraft.client.gui.screens.inventory.CreativeModeInventoryScreen;
 import net.minecraft.client.input.MouseButtonInfo;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.client.gui.screens.worldselection.WorldCreationUiState;
 import net.minecraft.server.level.ParticleStatus;
+import net.minecraft.server.level.ServerLevel;
+import net.minecraft.world.level.biome.Biomes;
+import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
-import net.minecraft.world.entity.player.ChatVisiblity;
 import net.minecraft.world.level.levelgen.Heightmap;
 
 import java.io.IOException;
@@ -55,19 +56,22 @@ import java.util.stream.StreamSupport;
  * from the seed `mcaddon.capture.seed`. `tools/screenshots/shoot.py` starts it through `runCapture`,
  * which adds it as the entrypoint of a mod of its own, so the client game test suite never runs it.
  *
- * The run starts with the test add-on installed and the showcase add-on not: the showcase add-on at
- * `mcaddon.capture.drop` is dropped onto the Add-Ons screen and installed the way a player installs it.
- * The download question is answered with yes to both, so the world after it is drawn with Bedrock's own
- * visuals and block materials, which the build staged, through the Bedbug Vibrant shader pack with every
- * Vibrant Visuals part on.
+ * The run starts with the Vibrant Visuals Tour installed and the showcase add-on not: the showcase
+ * add-on at `mcaddon.capture.drop` is dropped onto the Add-Ons screen and installed the way a player
+ * installs it. The download question is answered with yes to both, so the world after it is drawn with
+ * Bedrock's own visuals and block materials, which the build staged, through the Bedbug Vibrant shader
+ * pack with every Vibrant Visuals part on.
  */
 public final class ScreenshotsClientGameTest implements FabricClientGameTest {
     private static final Pattern LOCATED = Pattern.compile("\\[(-?\\d+), [^,]+, (-?\\d+)]");
     private static final int PATIENCE = 1200;
     private static final String SHOWCASE = "bb";
-    private static final String TEST_ADDON = "tp";
-    /** How far the picnic's stage reaches from its middle, in blocks. */
+    /** How far the picnic's ground reaches from its middle, in blocks. */
     private static final int STAGE = 16;
+    /** How far from the plains `locate` names the flattest ground is looked for, in blocks. */
+    private static final int SEARCH = 256;
+    /** How far from the picnic's middle the ground has to be level, in blocks. */
+    private static final int PICNIC = 6;
     /** How far the showcase's biome is painted from the picnic's middle, in blocks. */
     private static final int MEADOW = 96;
     /** Where the cherry trees around the picnic stand, from its middle. */
@@ -121,52 +125,51 @@ public final class ScreenshotsClientGameTest implements FabricClientGameTest {
             try (VibrantShaders shaders = VibrantShaders.choose(context)) {
                 scenes();
                 screens();
-                paperDoll();
+                downloadScreens();
                 items();
                 meadow();
+                tour();
             }
             context.runOnClient(client -> Platform.hideHud(client, false));
         }
-        server();
+    }
+
+    /** Agrees to both of Mojang's downloads, as a player does, and waits until both are in use. */
+    private void downloads() {
+        context.runOnClient(client -> DownloadConsent.answer(true, true));
+        Worlds.waitForClient(context, client -> MojangDownload.VISUALS.held() != null
+                && MojangDownload.MATERIALS.held() != null && !MojangDownload.anyRunning()
+                && Worlds.overlay(client) == null
+                && client.getResourcePackRepository().getSelectedIds().contains(BLOCK_MATERIALS), PATIENCE,
+            () -> "Bedrock's visuals and block materials were never in use.");
     }
 
     /**
-     * The question about Mojang's files, then the progress screen part way through the block materials.
-     * The build staged both downloads into the cache, so they finish at once; the progress screen is shown
-     * with the block materials' progress set to where a download on a fast line stands after nine seconds.
+     * The question about Mojang's files, and the progress screen part way through the block materials,
+     * both over the picnic. The files were staged, so the downloads finished at once; the progress screen
+     * is shown with the block materials' progress set to where a download on a fast line stands after
+     * nine seconds, and set back after.
      */
-    private void downloads() {
-        context.runOnClient(client -> {
-            DownloadConsent.forget();
-            DownloadConsent.ask(new TitleScreen());
-        });
+    private void downloadScreens() {
+        lookAt(6000, 4.5, 2.7, -4.0, -0.5, 1.4, 1.2);
+        critters();
+        context.runOnClient(client -> DownloadConsent.ask(null));
         context.waitForScreen(DownloadConsentScreen.class);
-        context.waitTicks(10);
+        context.getInput().setCursorPos(0, 0);
+        context.waitTicks(20);
         save("download-consent");
-        context.runOnClient(client -> {
-            DownloadConsent.answer(true, true);
-            Platform.setScreen(new TitleScreen());
-        });
-        Worlds.waitForClient(context, client -> MojangDownload.VISUALS.held() != null
-                && MojangDownload.MATERIALS.held() != null && Worlds.overlay(client) == null
-                && !MojangDownload.anyRunning(), PATIENCE,
-            () -> "Bedrock's visuals and block materials were never ready.");
-
         DownloadProgress done = MojangDownload.MATERIALS.progress();
         long total = MojangDownload.MATERIALS.size();
         long held = total * 42 / 100;
-        long now = System.nanoTime();
         setProgress(new DownloadProgress(DownloadProgress.Phase.DOWNLOADING, held, total, MATERIALS_SPEED, null,
-            held, now));
-        context.runOnClient(client -> Platform.setScreen(new DownloadProgressScreen(new TitleScreen())));
+            held, System.nanoTime()));
+        context.runOnClient(client -> Platform.setScreen(new DownloadProgressScreen(null)));
         context.waitForScreen(DownloadProgressScreen.class);
-        context.waitTicks(10);
+        context.waitTicks(20);
         save("download-progress");
         setProgress(done);
-        context.runOnClient(client -> Platform.setScreen(new TitleScreen()));
-        Worlds.waitForClient(context, client -> Worlds.overlay(client) == null
-                && client.getResourcePackRepository().getSelectedIds().contains(BLOCK_MATERIALS), PATIENCE,
-            () -> "The block materials never entered the resources.");
+        context.runOnClient(client -> Platform.setScreen(null));
+        context.waitTicks(5);
     }
 
     /** The block materials' progress, which only the download itself sets. */
@@ -203,49 +206,122 @@ public final class ScreenshotsClientGameTest implements FabricClientGameTest {
     }
 
     /**
-     * A stage on the flat ground of a plains, painted a cherry grove and ringed with cherry trees, with
-     * the showcase's quilt and toadstools.
+     * A picnic on the flattest natural ground of a plains near the one `locate` names, painted a cherry
+     * grove and ringed with cherry trees grown on the ground where each stands, with the showcase's quilt
+     * and toadstools. Only grass and flowers are cleared: no terrain is cut, so no wall shows.
      */
     private void picnic() {
         String said = Worlds.said(server, "locate biome minecraft:plains");
         Matcher found = LOCATED.matcher(said);
         Assert.that(found.find(), () -> "No plains: " + said);
-        centreX = Integer.parseInt(found.group(1));
-        centreZ = Integer.parseInt(found.group(2));
-        server.runCommand("tp @a " + centreX + " 200 " + centreZ);
-        floor = server.computeOnServer(minecraft -> minecraft.overworld().getChunk(centreX >> 4, centreZ >> 4)
-            .getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, centreX & 15, centreZ & 15)) - 1;
+        int locatedX = Integer.parseInt(found.group(1));
+        int locatedZ = Integer.parseInt(found.group(2));
+        int[] clearing = server.computeOnServer(minecraft -> flattest(minecraft.overworld(), locatedX, locatedZ));
+        centreX = clearing[0];
+        floor = clearing[1];
+        centreZ = clearing[2];
+        server.runCommand("tp @a " + centreX + " " + (floor + 30) + " " + centreZ);
         context.waitTicks(100);
         String across = "~-" + STAGE + " %s ~-" + STAGE + " ~" + STAGE + " %s ~" + STAGE;
-        command("fill " + across.formatted("~-3", "~-1") + " dirt");
-        command("fill " + across.formatted("~", "~") + " grass_block");
-        command("fill " + across.formatted("~1", "~16") + " air");
-        command("fillbiome " + across.formatted("~-4", "~20") + " minecraft:cherry_grove");
+        Stream.of("#minecraft:replaceable", "#minecraft:flowers").forEach(plant ->
+            command("fill " + across.formatted("~-2", "~3") + " air replace " + plant));
+        for (int x = -STAGE - 8; x <= STAGE + 8; x += 16) {
+            for (int z = -STAGE - 8; z <= STAGE + 8; z += 16) {
+                command("fillbiome ~" + x + " ~-8 ~" + z + " ~" + (x + 15) + " ~24 ~" + (z + 15)
+                    + " minecraft:cherry_grove");
+            }
+        }
         for (int[] spot : TREES) {
             server.runOnServer(minecraft -> {
-                minecraft.overworld().getRandom().setSeed(spot[0] * 31L + spot[1]);
+                ServerLevel level = minecraft.overworld();
+                int ground = ground(level, centreX + spot[0], centreZ + spot[1], false);
+                level.getRandom().setSeed(spot[0] * 31L + spot[1]);
                 minecraft.getCommands().performPrefixedCommand(minecraft.createCommandSourceStack(),
-                    "place feature minecraft:cherry " + (centreX + spot[0]) + " " + (floor + 1) + " "
+                    "place feature minecraft:cherry " + (centreX + spot[0]) + " " + (ground + 1) + " "
                         + (centreZ + spot[1]));
             });
         }
         for (int dx = -STAGE + 2; dx <= STAGE - 2; dx++) {
             for (int dz = -STAGE + 2; dz <= STAGE - 2; dz++) {
-                if (Math.abs(dx) > 3 || Math.abs(dz) > 3) {
-                    if (Math.floorMod(dx * 73856093 ^ dz * 19349663, 13) == 0) {
-                        command("setblock ~" + dx + " ~1 ~" + dz + " pink_petals[flower_amount=4]");
-                    }
+                if ((Math.abs(dx) > 3 || Math.abs(dz) > 3)
+                    && Math.floorMod(dx * 73856093 ^ dz * 19349663, 13) == 0) {
+                    command("setblock ~" + dx + " ~1 ~" + dz + " pink_petals[flower_amount=4] keep");
                 }
             }
         }
         command("fill ~-2 ~ ~-1 ~2 ~ ~2 bb:quilt");
         for (int[] spot : new int[][] {{-4, 5}, {4, 3}, {-5, -2}, {-3, 4}, {1, 6}, {-7, 7}}) {
-            command("setblock ~" + spot[0] + " ~1 ~" + spot[1] + " bb:toadstool");
+            command("setblock ~" + spot[0] + " ~1 ~" + spot[1] + " bb:toadstool keep");
         }
         command("kill @e[type=!minecraft:player]");
-        context.waitTicks(40);
-        context.waitTicks(60);
+        context.waitTicks(100);
         server.runCommand("kill @e[type=minecraft:item]");
+    }
+
+    /**
+     * The middle of the flattest open plains within `SEARCH` blocks of the given column, as its x, the
+     * height of its top grass block, and its z. The ground within `PICNIC` blocks has to be level
+     * and open; around that a column is scored by the spread of the ground heights within `STAGE` blocks
+     * of it, and by how many of them are no open grass (a tree, a leaf canopy, water, stone).
+     */
+    private static int[] flattest(ServerLevel level, int x, int z) {
+        int[] best = null;
+        int bestScore = Integer.MAX_VALUE;
+        for (int dx = -SEARCH; dx <= SEARCH; dx += 8) {
+            for (int dz = -SEARCH; dz <= SEARCH; dz += 8) {
+                int middle = ground(level, x + dx, z + dz, true);
+                if (middle == Integer.MIN_VALUE
+                    || !level.getBiome(new BlockPos(x + dx, middle, z + dz)).is(Biomes.PLAINS)
+                    || !level(level, x + dx, z + dz, middle)) {
+                    continue;
+                }
+                int low = middle;
+                int high = middle;
+                int bare = 0;
+                for (int sx = -STAGE; sx <= STAGE; sx += 4) {
+                    for (int sz = -STAGE; sz <= STAGE; sz += 4) {
+                        int around = ground(level, x + dx + sx, z + dz + sz, true);
+                        if (around == Integer.MIN_VALUE) {
+                            bare++;
+                        } else {
+                            low = Math.min(low, around);
+                            high = Math.max(high, around);
+                        }
+                    }
+                }
+                int score = (high - low) * 8 + bare * 3;
+                if (score < bestScore) {
+                    bestScore = score;
+                    best = new int[] {x + dx, middle, z + dz};
+                }
+            }
+        }
+        Assert.that(best != null, "No level plains near " + x + " " + z + ".");
+        return best;
+    }
+
+    /** Whether the open ground within `PICNIC` blocks of the column stands at `height` everywhere. */
+    private static boolean level(ServerLevel level, int x, int z, int height) {
+        for (int sx = -PICNIC; sx <= PICNIC; sx += 2) {
+            for (int sz = -PICNIC; sz <= PICNIC; sz += 2) {
+                if (ground(level, x + sx, z + sz, true) != height) return false;
+            }
+        }
+        return true;
+    }
+
+    /**
+     * The height of the column's top block where that block is a grass block and, when `open` asks, no
+     * leaves hang over it, else `Integer.MIN_VALUE`. A chunk's heightmap answers its top block itself,
+     * where the level's answers the air over it. The chunk is generated first, since the level answers
+     * the bottom of the world for one not loaded.
+     */
+    private static int ground(ServerLevel level, int x, int z, boolean open) {
+        var chunk = level.getChunk(x >> 4, z >> 4);
+        int top = chunk.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x & 15, z & 15);
+        boolean covered = chunk.getHeight(Heightmap.Types.MOTION_BLOCKING, x & 15, z & 15) != top;
+        return level.getBlockState(new BlockPos(x, top, z)).is(Blocks.GRASS_BLOCK) && !(open && covered)
+            ? top : Integer.MIN_VALUE;
     }
 
     /**
@@ -279,9 +355,9 @@ public final class ScreenshotsClientGameTest implements FabricClientGameTest {
         server.runCommand("gamemode spectator @a");
         context.runOnClient(client -> Platform.hideHud(client, true));
         shootAt(10400, "hero", 4.5, 2.0, -4.0, -0.3, 1.8, 0.8);
-        shootAt(1500, "mobs", -3.5, 2.4, -3.0, 0.5, 1.0, 1.0);
+        shootAt(1500, "mobs", -5.5, 2.8, -5.0, 0.5, 1.0, 1.0);
 
-        lookAt(12600, -1.5, 1.8, -3.5, -4.0, 1.2, 2.5);
+        lookAt(12600, -1.0, 1.8, -3.5, -3.0, 1.3, 2.5);
         context.waitTicks(120);
         critters();
         context.waitTicks(40);
@@ -300,30 +376,6 @@ public final class ScreenshotsClientGameTest implements FabricClientGameTest {
         save("camera-preset");
         server.runCommand("bedrock camera @a clear");
         context.waitTicks(10);
-    }
-
-    /** Bedrock's paper doll in the corner while the player sneaks, with the showcase's items in the hotbar. */
-    private void paperDoll() {
-        List<String> items = List.of("bug_net", "honey_bun 12", "lumen_jar 3", "quilt_patch 24", "quilt 64",
-            "toadstool 16");
-        for (int slot = 0; slot < items.size(); slot++) {
-            server.runCommand("item replace entity @a hotbar." + slot + " with bb:" + items.get(slot));
-        }
-        lookAt(6000, 2.5, 1, -4.5, -0.5, 4.5, 3.5);
-        critters();
-        context.runOnClient(client -> {
-            client.player.getInventory().setSelectedSlot(0);
-            client.options.chatVisibility().set(ChatVisiblity.HIDDEN);
-            client.options.guiScale().set(3);
-            PaperDoll.OPTION.set(true);
-            Platform.hideHud(client, false);
-        });
-        context.getInput().holdShift();
-        context.waitTicks(30);
-        save("paper-doll");
-        context.getInput().releaseShift();
-        context.runOnClient(client -> client.options.guiScale().set(2));
-        server.runCommand("clear @a");
     }
 
     /** The screens, over the picnic at noon. */
@@ -355,7 +407,7 @@ public final class ScreenshotsClientGameTest implements FabricClientGameTest {
         save("pack-settings");
 
         context.runOnClient(client -> Platform.setScreen(new AddonReportScreen(null,
-            Compatibility.of(AddonRows.installed(TEST_ADDON)))));
+            Compatibility.of(AddonRows.installed(SHOWCASE)))));
         context.waitForScreen(AddonReportScreen.class);
         context.waitTicks(20);
         save("compatibility");
@@ -370,21 +422,19 @@ public final class ScreenshotsClientGameTest implements FabricClientGameTest {
         context.runOnClient(client -> Platform.setScreen(null));
         context.waitTicks(5);
 
-        server.runCommand("summon tp:brute " + (centreX + 2.5) + " " + (floor + 1) + " " + (centreZ + 4.5)
-            + " {NoAI:1b,Rotation:[200f,0f]}");
-        lookAt(6000, 3.5, 1.0, -1.5, 2.5, 2.0, 4.5);
+        lookAt(6000, 3.5, 1.0, -3.5, 0.0, 1.0, 0.5);
+        critters();
         context.waitTicks(20);
-        server.runCommand("bedrock dialogue open @e[type=tp:brute,c=1] @a tp:greeting");
+        server.runCommand("bedrock execute as @a at @s run dialogue open @e[type=bb:bedbug,c=1] @s bb:picnic");
         context.waitForScreen(AddonFormScreen.class);
         context.getInput().setCursorPos(0, 0);
         context.waitTicks(20);
         save("dialogue");
         context.runOnClient(client -> Platform.setScreen(null));
-        server.runCommand("kill @e[type=tp:brute]");
         context.waitTicks(5);
     }
 
-    /** The creative inventory on the add-ons' own tab, which lists the showcase's and the test add-on's items. */
+    /** The creative inventory on the add-ons' own tab, over the cherry trees at the picnic's edge. */
     private void items() {
         lookAt(6000, 4.5, 2.7, -4.0, -0.5, 1.4, 1.2);
         context.runOnClient(client -> client.options.guiScale().set(3));
@@ -414,7 +464,7 @@ public final class ScreenshotsClientGameTest implements FabricClientGameTest {
                 command("fillbiome ~" + x + " ~-16 ~" + z + " ~" + (x + 15) + " ~40 ~" + (z + 15) + " bb:meadow");
             }
         }
-        shootAt(5000, "biome", -14.0, 22.0, -14.0, 30.0, 4.0, 30.0);
+        shootAt(5000, "biome", 0.5, 13.0, -14.0, 0.5, 1.0, 4.0);
         lookAt(5000, 6.0, 2.3, -5.0, -0.5, 1.9, 1.0);
         context.waitTicks(100);
         critters();
@@ -428,23 +478,19 @@ public final class ScreenshotsClientGameTest implements FabricClientGameTest {
     }
 
     /**
-     * A dedicated server holding the installed add-ons, joined over the network, with its Add-Ons
-     * screen open: on a server the list is the server's.
+     * The Vibrant Visuals Tour: its sunset scene from the overlook, which the tour's own script builds and
+     * moves the player to, then the tour's menu over it.
      */
-    private void server() {
-        try (TestDedicatedServerContext dedicated = Worlds.server(context);
-             var connection = dedicated.connect()) {
-            dedicated.runCommand("time set 6000");
-            context.waitTicks(100);
-            context.runOnClient(client -> Platform.setScreen(new AddonsScreen(null)));
-            context.waitForScreen(AddonsScreen.class);
-            context.getInput().setCursorPos(0, 0);
-            context.waitTicks(20);
-            context.runOnClient(client -> Platform.toasts(client).clear());
-            context.waitTicks(2);
-            save("server-addons");
-            context.runOnClient(client -> Platform.setScreen(null));
-        }
+    private void tour() {
+        server.runCommand("bedrock execute as @a run scriptevent vvtour:go sunset");
+        context.waitTicks(600);
+        save("tour-scene");
+        server.runCommand("bedrock execute as @a run scriptevent vvtour:menu");
+        context.waitForScreen(AddonFormScreen.class);
+        context.getInput().setCursorPos(0, 0);
+        context.waitTicks(20);
+        save("tour-menu");
+        context.runOnClient(client -> Platform.setScreen(null));
     }
 
     private void shootAt(int time, String name, double x, double y, double z, double atX, double atY, double atZ) {
