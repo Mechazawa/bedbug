@@ -11,7 +11,7 @@ public enum VibrantPart {
     COLOUR_GRADING("colourGrading", PackNeed.NONE),
     SKY_SCATTERING("skyScattering", PackNeed.NONE),
     WATER("water", PackNeed.VIBRANT_PACK, UnderwaterLight::relight),
-    PBR("pbr", PackNeed.NONE);
+    PBR("pbr", PackNeed.VIBRANT_PACK);
 
     public final String optionName;
     public final PackNeed need;

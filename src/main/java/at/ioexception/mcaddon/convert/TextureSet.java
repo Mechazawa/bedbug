@@ -29,9 +29,7 @@ import java.util.Set;
  */
 public record TextureSet(String colour, String normal, String heightmap, String combined,
     BufferedImage uniformCombined) {
-    /** The suffix of the copy of a set's combined map the game draws with. */
-    public static final String MER = "_mer";
-    /** The suffix of the labPBR normal sidecar, which the game draws with as well. */
+    /** The suffix of the labPBR normal sidecar. */
     public static final String NORMAL = "_n";
 
     /** Null for a file that is not a texture set, which is what the caller skips. */

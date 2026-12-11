@@ -148,7 +148,6 @@
       "at.ioexception.mcaddon.clientgametest.LightingClientGameTest",
       "at.ioexception.mcaddon.clientgametest.ColourGradingClientGameTest",
       "at.ioexception.mcaddon.clientgametest.AutoExposureClientGameTest",
-      "at.ioexception.mcaddon.clientgametest.SurfaceShadingClientGameTest",
       "at.ioexception.mcaddon.clientgametest.WaterLightClientGameTest",
       "at.ioexception.mcaddon.clientgametest.SkyScatteringClientGameTest",
       "at.ioexception.mcaddon.clientgametest.CloudClientGameTest",

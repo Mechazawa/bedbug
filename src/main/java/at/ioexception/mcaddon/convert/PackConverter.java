@@ -393,9 +393,7 @@ public final class PackConverter {
          * Everything a physically based set can become, which is two different things at once.
          *
          * The emissive copy is what vanilla Java draws as a second lit pass. The `_n` and `_s`
-         * sidecars are what a shader pack loaded by Iris or OptiFine reads. The `_mer` copy of the
-         * combined map, with `_n`, is what the game itself shades an entity with when the player
-         * turns physically based shading on without a shader pack.
+         * sidecars are what a shader pack loaded by Iris or OptiFine reads.
          */
         private void writeSurface(BedrockPack pack, TextureSet set, Path target, String inside)
             throws IOException {
@@ -407,11 +405,6 @@ public final class PackConverter {
                 ImageIO.write(glow, "PNG", destination.toFile());
             }
 
-            if (layers.colour() != null && layers.combined() != null) {
-                Path destination = target.resolve(inside + TextureSet.MER + ".png");
-                Files.createDirectories(destination.getParent());
-                ImageIO.write(layers.combined(), "PNG", destination.toFile());
-            }
             for (TextureSet.Sidecar sidecar : TextureSet.shaderSidecars(layers)) {
                 Path destination = target.resolve(inside + sidecar.suffix() + ".png");
                 Files.createDirectories(destination.getParent());

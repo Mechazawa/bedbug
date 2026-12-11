@@ -130,8 +130,8 @@ public final class VibrantPack {
     }
 
     /**
-     * Writes the pack, with a copy of each of the {@link #SHARED} includes the mod's own passes draw
-     * with too, in its `shaders/lib/`.
+     * Writes the pack, with a copy of each of the {@link #SHARED} includes, which the mod's assets
+     * hold, in its `shaders/lib/`.
      */
     private static void install(Path root) {
         var mod = FabricLoader.getInstance().getModContainer(McAddon.MOD_ID).orElseThrow();

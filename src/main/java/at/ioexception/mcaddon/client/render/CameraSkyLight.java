@@ -44,6 +44,15 @@ public final class CameraSkyLight {
         easedIn = client.level;
     }
 
+    /** Java's sun angle in degrees at the camera, which Java turns the sun by as it draws the sky. */
+    public static float sunAngle() {
+        Minecraft client = Minecraft.getInstance();
+        if (client.level == null) return 0f;
+
+        return Platform.mainCamera(client).attributeProbe().getValue(EnvironmentAttributes.SUN_ANGLE,
+            client.getDeltaTracker().getGameTimeDeltaPartialTick(false));
+    }
+
     /** The light the air takes from all around ({@link SurfaceLight.Ambient#scattered}), linear. */
     public static Vector3f airAmbient(ClientLevel level, Camera camera) {
         if (!level.dimensionType().hasSkyLight()) return new Vector3f();

@@ -3,8 +3,8 @@ package at.ioexception.mcaddon.bedrock.pbr;
 import org.joml.Vector3f;
 
 /**
- * The light one texel of a physically based texture set reflects, in linear light, as the game shades
- * an add-on entity with `surface.glsl` while physically based shading is on.
+ * The light one texel of a physically based texture set reflects, in linear light, as the
+ * Bedbug Vibrant shader pack shades a surface with `surface.glsl`.
  *
  * The direct term is the one Bedrock's forward PBR shaders give a directional light: GGX for the
  * distribution, Smith-Schlick with `k = a / 2` for the shadowing, Schlick for the Fresnel term, a
