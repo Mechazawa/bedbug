@@ -38,6 +38,11 @@ public record ConvertedPack(BedrockPack pack, List<BedrockPack> behaviours, Path
         return pack.displayName();
     }
 
+    /** Whether a new world plays this add-on until it is turned off. The ones Bedbug carries wait to be turned on. */
+    public boolean onInNewWorlds() {
+        return !at.ioexception.mcaddon.pack.BundledAddons.carries(pack.manifest().uuid());
+    }
+
     /** The resource pack first, then each behaviour pack, every pack once. */
     public List<BedrockPack> packs() {
         return java.util.stream.Stream.concat(java.util.stream.Stream.of(pack), behaviours.stream())
