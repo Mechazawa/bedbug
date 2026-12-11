@@ -55,8 +55,8 @@ Each version has its own jar.
 ## Try it
 
 No add-on of your own? Each [release](https://github.com/Mechazawa/bedbug/releases) carries
-two to start with: `bedbug-showcase.mcaddon` and `bedbug-test-addon.mcaddon`. Drop one onto the
-game window. See [Example add-ons](docs/packs.md#example-add-ons).
+three to start with: `bedbug-showcase.mcaddon`, `bedbug-test-addon.mcaddon` and
+`bedbug-vibrant-visuals-tour.mcaddon`. Drop one onto the game window. See [Example add-ons](docs/packs.md#example-add-ons).
 
 ## Servers and LAN
 
@@ -118,6 +118,11 @@ Each picture shows Java on the left and Vibrant Visuals on the right.
 ![A desert at sunset, Java's sky on the left and Bedrock's sky scattering and colour grading on the right](docs/images/sky-split.jpg)
 
 ![A pool, Java's water on the left and Bedbug Vibrant's water with caustics on the right](docs/images/water-split.jpg)
+
+To see each effect, install the **Vibrant Visuals Tour** from a release. Its guide book takes you to
+a stage for each effect: sun shadows, the sky, clouds, light shafts, fog, water, reflections,
+materials, block lights, a cave exit, rain and snow. The tour works in Bedrock too, so you can
+compare the two editions.
 
 See [Rendering](docs/rendering.md) for what each option draws.
 

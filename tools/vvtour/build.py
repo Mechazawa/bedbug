@@ -207,7 +207,7 @@ def capture_lines() -> list[str]:
         lines.append(f"scene {index:02d} {scene.id}")
         if scene.survey:
             biome = "minecraft:plains" if scene.survey == "rain" else "minecraft:snowy_plains"
-            lines.append(f"anchor biome {biome} {ROW_X} {ROW_Z}")
+            lines.append(f"anchor biome {biome} {ROW_X} {ROW_Z - 2000}")
             lines.append("setup execute as @p run bedrock scriptevent vvtour:go %s ${x} ${z}" % scene.id)
             lines.append(f"view ${{x+{x}}} {FLOOR_Y + y} ${{z+{z}}} {yaw} {pitch}")
         else:
