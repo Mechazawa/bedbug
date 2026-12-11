@@ -51,6 +51,7 @@ import java.util.List;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
+import java.util.stream.IntStream;
 import java.util.stream.Stream;
 import java.util.stream.StreamSupport;
 
@@ -73,6 +74,8 @@ public final class ScreenshotsClientGameTest implements FabricClientGameTest {
     private static final int STAGE = 16;
     /** How far from the plains `locate` names the flattest ground is looked for, in blocks. */
     private static final int SEARCH = 256;
+    private static final int WEST_STEP = 24;
+    private static final int WEST_SAMPLES = 6;
     /** How far from the picnic's middle the ground has to be level, in blocks. */
     private static final int PICNIC = 6;
     /** How far the showcase's biome is painted from the picnic's middle, in blocks. */
@@ -287,7 +290,8 @@ public final class ScreenshotsClientGameTest implements FabricClientGameTest {
      * The middle of the flattest open plains within `SEARCH` blocks of the given column, as its x, the
      * height of its top grass block, and its z. The ground within `PICNIC` blocks has to be level
      * and open; around that a column is scored by the spread of the ground heights within `STAGE` blocks
-     * of it, and by how many of them are no open grass (a tree, a leaf canopy, water, stone).
+     * of it, by how many of them are no open grass (a tree, a leaf canopy, water, stone), and by how far
+     * the land to the west rises, so the sunset is in open sky.
      */
     private static int[] flattest(ServerLevel level, int x, int z) {
         int[] best = null;
@@ -316,6 +320,9 @@ public final class ScreenshotsClientGameTest implements FabricClientGameTest {
                 }
                 int score = (high - low) * 8 + bare * 3;
                 if (score < bestScore) {
+                    score += westernRise(level, x + dx, z + dz, middle) * 4;
+                }
+                if (score < bestScore) {
                     bestScore = score;
                     best = new int[] {x + dx, middle, z + dz};
                 }
@@ -341,6 +348,22 @@ public final class ScreenshotsClientGameTest implements FabricClientGameTest {
      * where the level's answers the air over it. The chunk is generated first, since the level answers
      * the bottom of the world for one not loaded.
      */
+    /**
+     * How far the land to the west rises over the horizon seen from `middle`, as the steepest rise
+     * in blocks per hundred blocks: the sun sets due west, and a hill there hides it.
+     */
+    private static int westernRise(ServerLevel level, int x, int z, int middle) {
+        return IntStream.rangeClosed(1, WEST_SAMPLES)
+            .map(step -> {
+                int distance = step * WEST_STEP;
+                int top = level.getChunk((x - distance) >> 4, z >> 4)
+                    .getHeight(Heightmap.Types.MOTION_BLOCKING, (x - distance) & 15, z & 15);
+                return Math.max(0, top - middle) * 100 / distance;
+            })
+            .max()
+            .orElse(0);
+    }
+
     private static int ground(ServerLevel level, int x, int z, boolean open) {
         var chunk = level.getChunk(x >> 4, z >> 4);
         int top = chunk.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x & 15, z & 15);
@@ -350,11 +373,13 @@ public final class ScreenshotsClientGameTest implements FabricClientGameTest {
     }
 
     /**
-     * Bedbugs of each colour on the quilt and lumen moths over it, summoned again before each picture,
-     * because the bedbugs wander off the quilt. The old ones are discarded rather than killed, which
-     * would leave their death smoke in the picture.
+     * Bedbugs of each colour on the quilt and lumen moths over it, summoned again before each picture
+     * and then held where they stand by freezing the ticks, because the bedbugs wander off the quilt
+     * and a pack's own goals move them even with no AI. The old ones are discarded rather than
+     * killed, which would leave their death smoke in the picture.
      */
     private void critters() {
+        server.runCommand("tick unfreeze");
         server.runOnServer(minecraft -> StreamSupport
             .stream(minecraft.overworld().getAllEntities().spliterator(), false)
             .filter(entity -> SHOWCASE.equals(EntityType.getKey(entity.getType()).getNamespace()))
@@ -369,6 +394,7 @@ public final class ScreenshotsClientGameTest implements FabricClientGameTest {
             server.runCommand("summon bb:lumen_moth " + (centreX + moth[0]) + " " + (floor + 1 + moth[1]) + " "
                 + (centreZ + moth[2]) + " {NoGravity:1b}");
         }
+        server.runCommand("tick freeze");
     }
 
     /**
@@ -379,7 +405,7 @@ public final class ScreenshotsClientGameTest implements FabricClientGameTest {
     private void scenes() {
         server.runCommand("gamemode spectator @a");
         context.runOnClient(client -> Platform.hideHud(client, true));
-        shootAt(11000, "hero", 9.0, 2.0, 0.5, -8.0, 3.5, 0.5);
+        shootAt(11800, "hero", 4.0, 0.9, 0.5, -10.0, 2.6, 0.5);
         shootAt(2000, "mobs", 3.5, 1.4, -3.8, 0.0, 1.2, 1.0);
 
         lookAt(12800, -2.0, 1.5, 1.5, -3.8, 1.6, 4.4);
@@ -474,8 +500,9 @@ public final class ScreenshotsClientGameTest implements FabricClientGameTest {
     }
 
     /**
-     * The showcase's own biome painted over the picnic and the land round it, seen at eye height from the
-     * plains at its edge: its grass and leaf tints and its fog. Then one frozen moment with its colour
+     * The showcase's own biome painted over the picnic and the land round it, seen at golden hour from
+     * a corner of it looking out over the plains, with one bedbug in front for scale: its grass tint,
+     * and its fog over the land beyond. Then one frozen moment with its colour
      * grade off and on.
      */
     private void meadow() {
@@ -486,14 +513,25 @@ public final class ScreenshotsClientGameTest implements FabricClientGameTest {
                 command("fillbiome ~" + x + " ~-16 ~" + z + " ~" + (x + 15) + " ~40 ~" + (z + 15) + " bb:meadow");
             }
         }
+        int corner = -MEADOW + 14;
         int edge = server.computeOnServer(minecraft -> minecraft.overworld()
-            .getHeight(Heightmap.Types.MOTION_BLOCKING, centreX - MEADOW - 6, centreZ));
-        shootAt(5000, "biome", -MEADOW - 6, edge - floor + 1.7, 0.5, -MEADOW + 14, edge - floor - 3.0, 0.5);
+            .getHeight(Heightmap.Types.MOTION_BLOCKING, centreX + corner, centreZ + corner));
+        int scale = corner - 2;
+        int under = server.computeOnServer(minecraft -> minecraft.overworld()
+            .getHeight(Heightmap.Types.MOTION_BLOCKING, centreX + scale, centreZ + scale));
+        lookAt(11500, corner + 0.5, edge - floor + 1.2, corner + 0.5, corner - 20, edge - floor - 1.0, corner - 40);
+        context.waitTicks(140);
+        critters();
+        server.runCommand("tick unfreeze");
+        server.runCommand("bedrock summon bb:bedbug " + (centreX + scale) + ".5 " + under + " "
+            + (centreZ + scale) + ".5 315 0 bb:become_rose");
+        server.runCommand("tick freeze");
+        context.waitTicks(20);
+        save("biome");
         lookAt(5000, 9.0, 2.6, -2.0, -10.0, 2.5, 4.0);
         context.waitTicks(100);
         critters();
         context.waitTicks(30);
-        server.runCommand("tick freeze");
         context.runOnClient(client -> VibrantParts.set(VibrantVisuals.COLOUR_GRADING, false));
         context.waitTicks(60);
         save("grading-off");
