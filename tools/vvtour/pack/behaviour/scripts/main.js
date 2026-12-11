@@ -42,6 +42,15 @@ const overworld = () => world.getDimension("overworld");
 const wait = ticks => new Promise(resolve => system.runTimeout(resolve, ticks));
 const touring = player => player.getDynamicProperty(SCENE) !== undefined;
 
+// A command that finds nothing to do, such as removing a fog layer nobody pushed, may throw.
+function quietly(run) {
+    try {
+        run();
+    } catch {
+        // Nothing was there to change.
+    }
+}
+
 // A later trip of the same player makes an earlier one stop where it stands.
 const trips = new Map();
 
@@ -128,10 +137,11 @@ function releaseTheClock() {
 async function biomeAt(spot) {
     const dimension = overworld();
     const point = { x: spot.x, y: FLOOR_Y, z: spot.z };
+    quietly(() => dimension.runCommand("tickingarea remove vvtour_probe"));
     dimension.runCommand(`tickingarea add circle ${spot.x} ${FLOOR_Y} ${spot.z} 1 vvtour_probe`);
     for (let waited = 0; waited < 600 && !dimension.isChunkLoaded(point); waited += 10) await wait(10);
     const id = dimension.isChunkLoaded(point) ? dimension.getBiome(point)?.id : undefined;
-    dimension.runCommand("tickingarea remove vvtour_probe");
+    quietly(() => dimension.runCommand("tickingarea remove vvtour_probe"));
     return id;
 }
 
@@ -210,7 +220,7 @@ async function go(player, index, givenSpot) {
 
     world.setTimeOfDay(scene.time);
     overworld().setWeather(scene.weather === "rain" ? WeatherType.Rain : WeatherType.Clear, 24000 * 7);
-    player.runCommand(`fog @s remove ${FOG_LAYER}`);
+    quietly(() => player.runCommand(`fog @s remove ${FOG_LAYER}`));
     player.runCommand(`fog @s push ${scene.fog} ${FOG_LAYER}`);
     if (scene.underwater) {
         player.addEffect("water_breathing", 20 * 60 * 20, { showParticles: false });
@@ -230,7 +240,7 @@ function leave(player) {
     const saved = player.getDynamicProperty(RETURN);
     player.setDynamicProperty(SCENE, undefined);
     player.setDynamicProperty(RETURN, undefined);
-    player.runCommand(`fog @s remove ${FOG_LAYER}`);
+    quietly(() => player.runCommand(`fog @s remove ${FOG_LAYER}`));
     player.removeEffect("water_breathing");
     player.removeEffect("slow_falling");
     if (saved !== undefined) {

@@ -216,12 +216,6 @@ def lagoon() -> Stage:
     stage.fill((-22, -7, -22), (22, -7, 22), "minecraft:sand")
     stage.fill((-22, -6, -22), (22, -1, 22), WATER)
     stage.scatter("lagoon gravel", 50, ((-21, -7, -21), (21, -7, 21)), ("minecraft:gravel", "minecraft:clay"))
-    chooser = random.Random("lagoon floor")
-    for _ in range(14):
-        x, z = chooser.randint(-20, 8), chooser.randint(-20, 20)
-        stage.fill((x, -6, z), (x + chooser.randint(0, 1), -6, z + chooser.randint(0, 1)),
-                   chooser.choice(("minecraft:brain_coral_block", "minecraft:tube_coral_block",
-                                   "minecraft:horn_coral_block", "minecraft:fire_coral_block")))
     for x, z, height in ((-4, -6, 4), (-4, 2, 3), (2, -6, 2), (2, 2, 4)):
         stage.fill((x, -6, z), (x, -6 + height, z), "minecraft:chiseled_sandstone")
     stage.fill((-4, -2, -6), (-4, -2, 2), "minecraft:cut_sandstone")
@@ -272,17 +266,17 @@ def gallery() -> Stage:
     own = ("vvtour:carved_stone", "vvtour:patina_tiles", "vvtour:polished_brass", "vvtour:glow_crystal",
            "vvtour:brushed_steel", "vvtour:glazed_tile", "vvtour:mirror_stone")
     for index, block in enumerate(own):
-        angle = math.radians(-66 + 22 * index)
-        x, z = round(9 * math.sin(angle)), round(3 - 9 * math.cos(angle))
+        angle = math.radians(-48 + 16 * index)
+        x, z = round(7 * math.sin(angle)), round(2 - 7 * math.cos(angle))
         stage.put((x, 0, z), "minecraft:polished_blackstone_bricks")
-        stage.put((x, 1, z), block)
+        stage.fill((x, 1, z), (x, 2, z), block)
     vanilla = ("minecraft:copper_block", "minecraft:exposed_copper", "minecraft:weathered_copper",
                "minecraft:oxidized_copper", "minecraft:gold_block", "minecraft:iron_block",
                "minecraft:diamond_block", "minecraft:emerald_block", "minecraft:amethyst_block")
-    stage.fill((-10, 0, -10), (10, 1, -10), "minecraft:polished_blackstone_bricks")
+    stage.fill((-10, 0, -9), (10, 1, -9), "minecraft:polished_blackstone_bricks")
     for index, block in enumerate(vanilla):
-        stage.put((-8 + 2 * index, 2, -10), block)
-    stage.fill((-12, 0, -12), (12, 4, -12), "minecraft:calcite")
+        stage.put((-8 + 2 * index, 2, -9), block)
+    stage.fill((-12, 0, -11), (12, 5, -11), "minecraft:calcite")
     return stage
 
 

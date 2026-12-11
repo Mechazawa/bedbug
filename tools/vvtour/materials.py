@@ -155,7 +155,7 @@ def vein(x: int, y: int) -> float:
 
 
 def mirror_colour(x: int, y: int) -> Rgb:
-    return blend(shade((24, 24, 30), 0.95 + 0.1 * noise(x, y, 12)), (150, 150, 162), 0.4 * vein(x, y))
+    return blend(shade((24, 24, 30), 0.95 + 0.1 * noise(x, y, 12)), (150, 150, 162), 0.25 * vein(x, y))
 
 
 def mirror_mer(x: int, y: int) -> Rgb:
