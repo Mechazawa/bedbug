@@ -20,14 +20,16 @@ vec3 encodeGamma(vec3 linear) {
 }
 
 // The frame the Bedbug Vibrant pack hands the colour grade while the grade is on. Its colour is held
-// as the frame's own value times a power of two that raises the pixel's brightest channel into the top
+// as the frame's own value times a power of two that brings the pixel's brightest channel into the top
 // half of eight bits, the power kept in alpha, so the darks the grade exposes up keep the precision the
-// pack drew them with. GradePass reads it back with decodeFrame.
+// pack drew them with and a value above one (ToneMapper.topExposed) passes. GradePass reads it back
+// with decodeFrame.
 const float FRAME_LOWEST_POWER = -16.0;
+const float FRAME_HIGHEST_POWER = 15.0;
 
 vec4 encodeFrame(vec3 frame) {
     float peak = max(frame.r, max(frame.g, frame.b));
-    float power = clamp(ceil(log2(max(peak, 1e-9))), FRAME_LOWEST_POWER, 0.0);
+    float power = clamp(ceil(log2(max(peak, 1e-9))), FRAME_LOWEST_POWER, FRAME_HIGHEST_POWER);
     return vec4(frame * exp2(-power), (power - FRAME_LOWEST_POWER) / 255.0);
 }
 

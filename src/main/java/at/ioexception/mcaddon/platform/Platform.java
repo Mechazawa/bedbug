@@ -3343,14 +3343,14 @@ public final class Platform {
     private static final class SixteenBits {
         private static final com.mojang.renderpearl.api.pipeline.RenderPassLayout LAYOUT =
             com.mojang.renderpearl.api.pipeline.RenderPassLayout.simple("mcaddon sixteen bits",
-                com.mojang.renderpearl.api.GpuFormat.RGBA16_UNORM);
+                com.mojang.renderpearl.api.GpuFormat.RGBA16_FLOAT);
     }
 
     public static com.mojang.renderpearl.api.commands.RenderPass screenPass(
         com.mojang.renderpearl.api.commands.CommandEncoder encoder, java.util.function.Supplier<String> label,
         com.mojang.renderpearl.api.textures.GpuTextureView colour) {
         return encoder.createRenderPass(label,
-            colour.texture().getFormat() == com.mojang.renderpearl.api.GpuFormat.RGBA16_UNORM ? SixteenBits.LAYOUT
+            colour.texture().getFormat() == com.mojang.renderpearl.api.GpuFormat.RGBA16_FLOAT ? SixteenBits.LAYOUT
                 : net.minecraft.client.renderer.RenderPassLayouts.COLOR_ONLY,
             colour, java.util.Optional.empty());
     }
@@ -3383,7 +3383,7 @@ public final class Platform {
                 ? new com.mojang.renderpearl.api.pipeline.ColorTargetState(
                     com.mojang.renderpearl.api.pipeline.BlendFunction.TRANSLUCENT)
                 : sixteenBits ? new com.mojang.renderpearl.api.pipeline.ColorTargetState(java.util.Optional.empty(),
-                    com.mojang.renderpearl.api.GpuFormat.RGBA16_UNORM,
+                    com.mojang.renderpearl.api.GpuFormat.RGBA16_FLOAT,
                     com.mojang.renderpearl.api.pipeline.ColorTargetState.WRITE_ALL)
                 : com.mojang.renderpearl.api.pipeline.ColorTargetState.DEFAULT)
             .withPrimitiveTopology(com.mojang.renderpearl.api.pipeline.PrimitiveTopology.TRIANGLES)
@@ -3424,7 +3424,7 @@ public final class Platform {
                 ? new com.mojang.blaze3d.pipeline.ColorTargetState(
                     com.mojang.blaze3d.pipeline.BlendFunction.TRANSLUCENT)
                 : sixteenBits ? new com.mojang.blaze3d.pipeline.ColorTargetState(java.util.Optional.empty(),
-                    com.mojang.blaze3d.GpuFormat.RGBA16_UNORM, com.mojang.blaze3d.pipeline.ColorTargetState.WRITE_ALL)
+                    com.mojang.blaze3d.GpuFormat.RGBA16_FLOAT, com.mojang.blaze3d.pipeline.ColorTargetState.WRITE_ALL)
                 : com.mojang.blaze3d.pipeline.ColorTargetState.DEFAULT)
             .withPrimitiveTopology(com.mojang.blaze3d.PrimitiveTopology.TRIANGLES)
             .build();
