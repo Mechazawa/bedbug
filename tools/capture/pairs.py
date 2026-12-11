@@ -7,7 +7,7 @@ given as the feet of a spectator (the eyes are 1.62 blocks higher in both editio
 it needs with commands both editions read the same way: plain block names, `fill` and `setblock`.
 
 The Java half is written as the scene file `CaptureClientGameTest` reads (`java_lines`), and the
-Bedrock half as the chat commands `bedrock_pair.py` types (`Pair.bedrock_commands`).
+Bedrock half as the functions `bedrock_pair.py` writes into its world (`Pair.bedrock_commands`).
 """
 
 from __future__ import annotations
@@ -69,9 +69,20 @@ class Pair:
     def bedrock_commands(self) -> list[str]:
         """The commands that build the scene in Bedrock and stand the player where the Java camera
         stands, each fill cut to Bedrock's limit."""
-        return ([part for command in self.setup for part in split_fill(self.place(command))]
+        return ([part for command in self.setup for part in split_fill(bedrock_spelling(self.place(command)))]
                 + [f"tp @s {self.camera()}", f"time set {self.time}", f"weather {self.weather}",
                    "kill @e[type=!player]"])
+
+
+# Block states the scenes write in Java's spelling, with Bedrock's. Bedrock refuses a function file
+# whole when one of its lines does not parse.
+BEDROCK_STATES = {"[persistent=true]": '["persistent_bit"=true]'}
+
+
+def bedrock_spelling(command: str) -> str:
+    for java, bedrock in BEDROCK_STATES.items():
+        command = command.replace(java, bedrock)
+    return command
 
 
 # Bedrock refuses a fill of more blocks than this.
