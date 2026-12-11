@@ -1,4 +1,4 @@
-// Copies the frame aside for the grade's passes into a texture of sixteen bits a channel, read back
+// Copies the frame aside for the grade's passes into a texture of sixteen bit floats a channel, read back
 // out of the Bedbug Vibrant pack's encoding where the pack wrote the frame that way. The shader
 // including this declares texCoord and fragColor and includes transfer.glsl first.
 

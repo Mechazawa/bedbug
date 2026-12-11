@@ -88,7 +88,7 @@ public final class AddonSyncClientGameTest implements FabricClientGameTest {
      */
     private static void offInTheWorld(ClientGameTestContext context) {
         Served.waitForInstalled(context);
-        WorldAddonList list = WorldAddonList.allOn(ActiveAddons.installed());
+        WorldAddonList list = WorldAddonList.defaults(ActiveAddons.installed());
         for (BedrockPack pack : other()) list = list.with(pack.manifest().uuid(), false);
         WorldAddons.pending(list);
         try (TestDedicatedServerContext server = Served.server(context, Served.OTHER, new Properties())) {

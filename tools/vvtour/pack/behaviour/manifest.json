@@ -1,0 +1,37 @@
+{
+  "format_version": 2,
+  "header": {
+    "name": "Bedbug Vibrant Visuals Tour",
+    "description": "Builds demo stages in your world. Use a new world, never one you want to keep as it is. A guided tour of Vibrant Visuals: sun shadows, the sky, clouds, light shafts, fog, water, reflections, materials, block lights, rain and snow, each on a stage of its own. Use the tour guide book to start. In Java, play with Bedbug and Iris, choose Vibrant Visuals and accept the Bedrock visuals download.",
+    "uuid": "13c279e4-be07-4fd3-9de7-72abeb3d3ff3",
+    "version": [1, 0, 0],
+    "min_engine_version": [1, 21, 120]
+  },
+  "modules": [
+    {
+      "type": "data",
+      "uuid": "01728974-4374-4175-a4d8-a4e8eb274c81",
+      "version": [1, 0, 0]
+    },
+    {
+      "type": "script",
+      "language": "javascript",
+      "uuid": "fb22a234-ad78-4574-a2d0-c57290baa983",
+      "version": [1, 0, 0],
+      "entry": "scripts/main.js"
+    }
+  ],
+  "dependencies": [
+    {
+      "uuid": "2794c533-5d71-46d1-8193-52fcba0a1424",
+      "version": [1, 0, 0]
+    },
+    { "module_name": "@minecraft/server", "version": "2.3.0" },
+    { "module_name": "@minecraft/server-ui", "version": "2.0.0" }
+  ],
+  "metadata": {
+    "authors": ["Mechazawa"],
+    "license": "MIT",
+    "url": "https://github.com/Mechazawa/bedbug"
+  }
+}

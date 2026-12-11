@@ -27,7 +27,7 @@ import java.nio.ByteBuffer;
  *
  * One triangle covers the screen and `sky_pass.glsl` works each pixel's direction out of the
  * frame's projection and view rotation. It is laid over Java's disc at the share of the sky the
- * scattering paints, so the rain and a biome no collection paints bring Java's own sky back.
+ * scattering paints, so a biome no collection paints brings Java's own sky back.
  */
 public final class SkyPass {
     private static final String LABEL = "mcaddon sky scattering";
@@ -67,7 +67,7 @@ public final class SkyPass {
         float partialTicks = client.getDeltaTracker().getGameTimeDeltaPartialTick(false);
         SkyScattering.Around around = SkyScattering.around(client.level, Platform.mainCamera(client), partialTicks);
         if (around == null) return false;
-        float drawn = around.painted() * (1 - client.level.getRainLevel(partialTicks));
+        float drawn = around.painted();
         if (drawn <= 0) return false;
 
         GpuDevice device = RenderSystem.getDevice();

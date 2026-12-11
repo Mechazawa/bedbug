@@ -175,6 +175,37 @@ public record AtmosphereDefinition(String identifier, Keyframes zenithColour,
     public record Sky(float[] zenith, float[] horizon, float[] stops, float[] terms,
         LightingDefinition.Orbital sun, LightingDefinition.Orbital moon) {
 
+        /**
+         * This sky in weather, read from the Bedrock client 1.26.65.1. While it rains the zenith and the
+         * horizon are both replaced, whole, by {@link AtmosphericWeather#skyBytes}'s grey, decoded by the
+         * 2.2 power like any sky colour. The sun's and the moon's colour are mixed by the weather's tint
+         * weight toward the zenith colour of the moment as bytes over 255: the grey while it rains, the
+         * atmospherics' zenith once it has stopped. Their lux stay.
+         *
+         * @param raining whether it rains, Java's rain level being above nothing
+         * @param weather the weather's tint weight, from 0 in clear weather to 1
+         */
+        public Sky weathered(boolean raining, float thunder, float weather) {
+            float share = Math.clamp(weather, 0f, 1f);
+            if (!raining && share <= 0) return this;
+            float bytes = AtmosphericWeather.skyBytes(thunder) / 255f;
+            float grey = (float) Math.pow(bytes, GAMMA);
+            float[] sky = raining ? new float[] {grey, grey, grey} : zenith;
+            float[] target = new float[3];
+            for (int channel = 0; channel < 3; channel++) {
+                target[channel] = (float) Math.pow(sky[channel], 1 / GAMMA);
+            }
+            return new Sky(raining ? sky : zenith, raining ? sky.clone() : horizon, stops, terms,
+                new LightingDefinition.Orbital(sun.direction(), toward(sun.colour(), target, share), sun.intensity()),
+                new LightingDefinition.Orbital(moon.direction(), toward(moon.colour(), target, share),
+                    moon.intensity()));
+        }
+
+        private static float[] toward(float[] colour, float[] target, float share) {
+            return new float[] {colour[0] + (target[0] - colour[0]) * share,
+                colour[1] + (target[1] - colour[1]) * share, colour[2] + (target[2] - colour[2]) * share};
+        }
+
         /** The light the sky scatters toward the eye from one direction of length one. */
         public Scattered scatter(float[] view) {
             float min = stops[0];

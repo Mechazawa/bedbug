@@ -78,6 +78,7 @@ public enum ToneMapper {
     public static float[] unmapGeneric(float[] shown) {
         float peak = Math.max(shown[0], Math.max(shown[1], shown[2]));
         if (peak <= 0) return new float[3];
+        if (peak > 1) return each(shown, value -> value * topExposed());
 
         double top = Math.min(peak, GENERIC_TOP);
         double white = Math.pow(top, EngineValues.GENERIC_CROSSTALK);
@@ -92,11 +93,13 @@ public enum ToneMapper {
 
     /**
      * Per channel, the share of what `generic` shows of the scene light {@link #unmapGeneric} reads
-     * this colour as that the colour itself holds. It is one wherever `generic` can show the colour.
+     * this colour as that the colour itself holds. It is one wherever `generic` can show the colour,
+     * and for a value above one, which is scene light already.
      * Near the curve's top `generic` runs every channel toward the brightest, so a bright saturated
      * colour, such as Java's noon sky, reads as a paler one and its other channels as lower.
      */
     public static float[] beyondGeneric(float[] shown) {
+        if (Math.max(shown[0], Math.max(shown[1], shown[2])) > 1) return new float[] {1, 1, 1};
         float[] back = GENERIC.map(unmapGeneric(shown), 0);
         return new float[] {share(shown[0], back[0]), share(shown[1], back[1]), share(shown[2], back[2])};
     }
@@ -114,6 +117,16 @@ public enum ToneMapper {
      * own colour back.
      */
     static final float GENERIC_TOP = 0.8f;
+
+    /**
+     * The exposed scene light white at {@link #GENERIC_TOP} is read as. A frame value above one, which
+     * Java's own frame never holds and Bedbug Vibrant writes for light past that top, such as the sun's
+     * disc and its glints on water, is read as that many times this light, colour and all.
+     */
+    public static double topExposed() {
+        double curved = EngineValues.GENERIC_OFFSET * GENERIC_TOP / (1 - EngineValues.GENERIC_SCALE * GENERIC_TOP);
+        return Math.pow(curved, 1 / EngineValues.GENERIC_CONTRAST);
+    }
 
     private static double hable(double value) {
         return (value * (value * 0.15f + 0.05f) + 0.004f) / (value * (value * 0.15f + 0.5f) + 0.06f)

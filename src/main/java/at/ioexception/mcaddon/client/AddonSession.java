@@ -33,7 +33,7 @@ import java.util.stream.Collectors;
 
 /**
  * This client's visit to a server or to a saved world: its add-ons made the active set for the
- * length of the visit, and the installed set made active again once it ends.
+ * length of the visit, and the home set (`ActiveAddons.home`) made active again once it ends.
  *
  * Every change to the registries and the active set is chained on one future that also waits for
  * the resource reload the change asked for, so no change overlaps a reload still reading the
@@ -222,12 +222,12 @@ public final class AddonSession {
         return incoming;
     }
 
-    /** Puts the installed add-ons back, once whatever change is under way has finished. */
+    /** Puts the home set back, once whatever change is under way has finished. */
     public static void leave() {
         settled = settled.thenCompose(ignored -> {
             if (!visiting) return CompletableFuture.<Void>completedFuture(null);
             visiting = false;
-            ActiveAddons.activate(ActiveAddons.installed());
+            ActiveAddons.activate(ActiveAddons.home());
             McAddon.LOGGER.info("Restored the installed add-on set.");
             return Minecraft.getInstance().reloadResourcePacks();
         }).exceptionally(AddonSession::failed);
@@ -268,7 +268,7 @@ public final class AddonSession {
 
     /**
      * Makes a world's add-ons active and reloads the resources for them, once whatever change is
-     * under way has finished. A leave puts the installed set back.
+     * under way has finished. A leave puts the home set back.
      */
     public static CompletableFuture<Void> play(AddonSet set) {
         leaveIfEnded();
@@ -324,7 +324,7 @@ public final class AddonSession {
     private static CompletableFuture<Void> enterWorld(AddonSet set) {
         if (ActiveAddons.isActive(set)) return CompletableFuture.completedFuture(null);
         ActiveAddons.activate(set);
-        visiting = !ActiveAddons.isActive(ActiveAddons.installed());
+        visiting = !ActiveAddons.isActive(ActiveAddons.home());
         McAddon.LOGGER.info("Activated the world's add-on set of {} add-ons.", set.converted().size());
         return Minecraft.getInstance().reloadResourcePacks();
     }

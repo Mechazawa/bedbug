@@ -43,7 +43,39 @@ graalArtifacts.forEach { artifact ->
 // The Mod Menu and Sodium entrypoints are written for 26 and later; Sodium has no config API before that.
 val settingsIntegrations = prop("deps.minecraft").startsWith("26")
 
+/**
+ * The add-ons the jar carries, `pack.BundledAddons` installs on a player's first start: the Bedbug
+ * Showcase and the Vibrant Visuals Tour, with an index naming them. Both builders write the same bytes
+ * for the same sources, so a jar changes an installed copy only when its content changed.
+ */
+val bundleAddons = project.tasks.register("bundleAddons") {
+    val tools = rootProject.layout.projectDirectory.dir("tools")
+    val builders = mapOf(
+        "bedbug-showcase.mcaddon" to tools.file("showcase/build.py").asFile,
+        "bedbug-vibrant-visuals-tour.mcaddon" to tools.file("vvtour/build.py").asFile,
+    )
+    listOf("showcase", "vvtour", "testpack").forEach { directory ->
+        inputs.files(project.fileTree(tools.dir(directory)) { exclude("**/__pycache__/**") })
+    }
+    val output = project.layout.buildDirectory.dir("generated/bundled")
+    outputs.dir(output)
+    doLast {
+        val target = output.get().asFile.resolve("mcaddon/bundled")
+        project.delete(target)
+        target.mkdirs()
+        builders.forEach { (file, builder) ->
+            val process = ProcessBuilder("python3", builder.absolutePath, "--out", File(target, file).absolutePath)
+                .redirectErrorStream(true)
+                .start()
+            val log = process.inputStream.bufferedReader().readText()
+            if (process.waitFor() != 0) throw GradleException("$file would not build: $log")
+        }
+        File(target, "index.txt").writeText(builders.keys.joinToString("\n", postfix = "\n"))
+    }
+}
+
 project.tasks.named<ProcessResources>("processResources") {
+    from(bundleAddons)
     val tokens = mapOf(
         "version" to project.version.toString(),
         "mod_id" to prop("mod.id"),
@@ -268,6 +300,9 @@ listOf(installClientTestPack, installServedPack).forEach { install ->
     install.configure { mustRunAfter(project.tasks.matching { it.name == "deleteGameTestRunDir" }) }
 }
 
+/** `-PclientTests=<A>,<B>` runs only the client game test classes it names. */
+val chosenClientTests = project.findProperty("clientTests")?.toString()?.split(',')?.map { it.trim() }?.toSet()
+
 /**
  * The client game test classes shared out between `count` clients: longest first, each to the client
  * with the fewest seconds so far, by the seconds `gradle/client-game-test-seconds.properties` gives
@@ -279,6 +314,7 @@ fun clientTestShares(count: Int): List<List<String>> {
         .parse(rootProject.file("src/gametest/resources/fabric.mod.json")) as Map<*, *>
     val classes = ((manifest["entrypoints"] as Map<*, *>)["fabric-client-gametest"] as List<*>)
         .map { it.toString().substringAfterLast('.') }
+        .filter { name -> chosenClientTests?.contains(name) ?: true }
     val seconds = Properties()
     rootProject.file("gradle/client-game-test-seconds.properties").reader().use { seconds.load(it) }
     val known = classes.mapNotNull { seconds.getProperty(it)?.toDouble() }
@@ -425,8 +461,14 @@ project.tasks.matching { it.name == "runClientGameTest" }.configureEach {
             val started = System.nanoTime()
             val seconds = process.onExit().thenApply { (System.nanoTime() - started) / 1_000_000_000 }
         }
-        val clients = clientTestShares(count).withIndex()
+        val shares = clientTestShares(count).withIndex()
             .filter { (index, share) -> share.isNotEmpty() && (only == null || index + 1 == only) }
+        // Mesa's software renderer starts a thread per CPU the machine has, whatever share of them a
+        // container may use, so clients in a container with a CPU quota spend much of each frame
+        // throttled. Each client draws with its share of the CPUs the JVM sees.
+        val renderThreads = (Runtime.getRuntime().availableProcessors() / shares.size.coerceAtLeast(1))
+            .coerceAtLeast(1).toString()
+        val clients = shares
             .map { (index, share) ->
                 val label = "${index + 1}/$count"
                 val directory = File(baseDirectory.parentFile, "clientGameTest-${index + 1}")
@@ -438,9 +480,12 @@ project.tasks.matching { it.name == "runClientGameTest" }.configureEach {
                 val command = clientCommand(run, listOf("-Dmcaddon.served=${File(directory, "addons-served")}",
                     "-Dmcaddon.clientTests=${share.joinToString(",")}",
                     "-Dorg.lwjgl.system.SharedLibraryExtractPath=${File(directory, "lwjgl")}"))
-                logger.lifecycle("Client game test shard $label: ${share.size} classes, output in $output")
-                Client(label, output, ProcessBuilder(command).directory(directory)
-                    .redirectErrorStream(true).redirectOutput(output).start())
+                val launch = ProcessBuilder(command).directory(directory).redirectErrorStream(true)
+                    .redirectOutput(output)
+                launch.environment().putIfAbsent("LP_NUM_THREADS", renderThreads)
+                logger.lifecycle("Client game test shard $label: ${share.size} classes, " +
+                    "${launch.environment()["LP_NUM_THREADS"]} software render threads, output in $output")
+                Client(label, output, launch.start())
             }
         try {
             val failures = clients.mapNotNull { client ->
@@ -649,6 +694,14 @@ run {
     val slowJoin = project.findProperty("slowJoin") as String?
     if (!slowJoin.isNullOrBlank()) {
         guest.javaClass.getMethod("vmArg", String::class.java).invoke(guest, "-Dmcaddon.slowJoin=$slowJoin")
+    }
+    // A development run installs the add-ons the jar carries only when asked, so the harness's
+    // counts stay those of the add-ons it put in place itself.
+    if (project.hasProperty("bundled")) {
+        for (name in listOf("client", "server", "joinClient")) {
+            val config = getByName.invoke(runs, name)
+            config.javaClass.getMethod("vmArg", String::class.java).invoke(config, "-Dmcaddon.bundled=true")
+        }
     }
     // A dedicated server hands out every archive in this directory as well as its own add-ons.
     val servedDirectory = project.findProperty("served") as String?
