@@ -35,7 +35,6 @@ public final class DarkRoomClientGameTest implements FabricClientGameTest {
     /** Two steps of an eight bit channel, for rounding and the texture's own grain. */
     private static final int CHANNEL_TOLERANCE = 2;
     private static final double FARTHER = 1.3;
-    private static final int EXPOSURE_TICKS = 240;
 
     @Override
     public void runTest(ClientGameTestContext context) {
@@ -56,11 +55,6 @@ public final class DarkRoomClientGameTest implements FabricClientGameTest {
                 VibrantParts.set(VibrantVisuals.SUN_SHADOWS, true);
                 VibrantParts.set(VibrantVisuals.PBR, true);
             });
-            // Bedrock's exposure climbs a stop a second toward a dark frame, and this frame sits seven stops
-            // under the top clamp, so the reads wait until it has climbed all the way.
-            Stage.lookAt(context, new Vec3(0.5, floor + 1, 2.5));
-            context.waitTicks(EXPOSURE_TICKS);
-
             int near = shaders.pixelAt(new Vec3(0.5, floor + 1, 2.5));
             int far = shaders.pixelAt(new Vec3(0.5, floor + 1, -3.5));
             context.runOnClient(client -> {
