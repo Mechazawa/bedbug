@@ -84,8 +84,11 @@ public final class CaveLightClientGameTest implements FabricClientGameTest {
     /** How far toward the frame's edge the far wall is read: about three blocks, short of its corner. */
     private static final double WALL_SHARE = 0.2;
     private static final int SPREAD = 9;
-    /** A share of a pixel's brightness, past what the white concrete's texture and a smooth rise give. */
-    private static final double STEEPEST_CHANGE = 0.06;
+    /**
+     * A share of a pixel's brightness between what a smooth graded floor gives, 0.058 to 0.063 from
+     * one test run to the next, and the 0.16 a step of an eight bit frame gave.
+     */
+    private static final double STEEPEST_CHANGE = 0.1;
     /**
      * The least channel value a compared pixel holds. Below it one step of the final eight bit frame is over
      * three percent of a channel, so two channels stepping together pass {@link #STEEPEST_CHANGE} without any
