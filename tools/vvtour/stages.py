@@ -215,7 +215,7 @@ def lagoon() -> Stage:
     stage.fill((-26, -7, -26), (26, -1, 26), "minecraft:smooth_sandstone")
     stage.fill((-22, -7, -22), (22, -7, 22), "minecraft:sand")
     stage.fill((-22, -6, -22), (22, -1, 22), WATER)
-    stage.scatter("lagoon gravel", 50, ((-21, -7, -21), (21, -7, 21)), ("minecraft:gravel", "minecraft:clay"))
+    stage.scatter("lagoon gravel", 14, ((-21, -7, -21), (21, -7, 21)), ("minecraft:gravel",))
     for x, z, height in ((-4, -6, 4), (-4, 2, 3), (2, -6, 2), (2, 2, 4)):
         stage.fill((x, -6, z), (x, -6 + height, z), "minecraft:chiseled_sandstone")
     stage.fill((-4, -2, -6), (-4, -2, 2), "minecraft:cut_sandstone")
@@ -256,6 +256,7 @@ def courtyard() -> Stage:
     for x in (-11, 11):
         stage.fill((x, 0, -16), (x, 4, -16), "minecraft:white_concrete")
         stage.put((x, 5, -16), LANTERN)
+        stage.fill((x - 1, 0, -14), (x + 1, 1, 6), leaves("azalea"))
     return stage
 
 

@@ -76,7 +76,7 @@ SCENES = (
           "garden", (8.5, 0, 8.5, 142, 18), 2200),
     Scene("noon", "Midday sky and clouds", "The sky over a sea of clouds.",
           "Look at the glow round the sun, the blue that pales toward the horizon and the clouds below.",
-          "overlook", (0.5, 0, 0.5, -100, -35), 4000),
+          "overlook", (0.5, 0, 0.5, -100, -24), 4000),
     Scene("sunset", "Sunset", "The sun going down in the west.",
           "Look at the glow round the sun and the warm light on the tower.",
           "overlook", (0.5, 0, 0.5, 90, -4), 12600),
@@ -88,7 +88,7 @@ SCENES = (
           "hall", (0.5, 0, 9.5, 180, -12), 3500, fog="vvtour:hall_haze"),
     Scene("fog", "Dense fog", "Mist at sunrise over a forest path.",
           "Look how the lanterns and trees fade into the mist toward the sun.",
-          "grove", (-29.5, 0, 0.5, -90, -3), 23700, fog="vvtour:grove_mist"),
+          "grove", (-29.5, 0, 4.5, -90, -3), 23700, fog="vvtour:grove_mist"),
     Scene("lagoon", "Water from above", "Waves, caustics and the colour of the water.",
           "Look at the waves, the light patterns on the sand and the sun glittering on the water.",
           "lagoon", (15.3, 8, 0.5, 90, 24), 10500),
@@ -100,7 +100,7 @@ SCENES = (
           "courtyard", (0.5, 0, 9.5, 180, 8), 11000),
     Scene("materials", "Materials", "Metal, tile, stone and glowing crystal.",
           "Look at how each block catches the light: shiny metal, rough stone, glossy tile.",
-          "gallery", (0.5, 0, 3.5, 180, 18), 10500),
+          "gallery", (0.5, 0, 3.5, 180, 12), 10500),
     Scene("lights", "Block lights", "Lanterns, torches and soul fire at night.",
           "Look at the warm and the blue light on the street and the walls.",
           "street", (0.5, 0, 12.5, 180, 4), 18000),
@@ -215,6 +215,8 @@ def capture_lines() -> list[str]:
             lines.append("anchor fixedy %d %d %d" % origin)
             lines.append(f"setup execute as @p run bedrock scriptevent vvtour:go {scene.id}")
             lines.append(f"view ${{x+{x}}} ${{y+{y}}} ${{z+{z}}} {yaw} {pitch}")
+        # The script builds the stage and moves the player itself; the picture waits for both.
+        lines.append("setup !wait 200")
         lines += [f"time {scene.time}", "toggle none", "also " + " ".join(CAPTURE_PARTS), f"weather {scene.weather}",
                   "iris", "render 16", "settle 100", "fov 70", "clouds fancy", ""]
     return lines
