@@ -3899,12 +3899,15 @@ thirteen collections; `minecraft:pale_garden_lighting` gives the sun 5 lux at no
 `minecraft:default_lighting`, so a pale garden is lit by a twentieth of the sun and its sky ambient
 falls with it, and the auto exposure lifts the frame back. `CameraSkyLight.lighting` takes each
 biome's `LightingDefinition.Moment` (the directional light's hue and luminance, the sky ambient's
-strength and the ambient floor) and blends them by `ColourGrading.weigh`'s weights, as the sky's
-settings are blended (`LightingDefinition.Moment.Blend`): every number by its weight, the colours
-channel by channel. Bedrock blends the collections by the camera's place (read from the Bedrock client
+strength and the ambient floor) and blends them (`LightingDefinition.Moment.Blend`): every number by
+its weight, the colours channel by channel. The weights are a tent over the four block cells of the
+camera's height layer, 24 blocks either way along each axis and falling to nothing a cell past that
+(`CameraSkyLight.weighAcross`, `BLEND_BLOCKS`), wider than the sky's own blend. Bedrock blends the collections by the camera's place (read from the Bedrock client
 1.26.65.1, FINDINGS-RE section 32.4: near a pale garden's edge the sun was 35.5 lux, and its sky
 ambient strength followed the blended lux); one reading gave its lux a pale garden weight of 0.68 and
-its colour 0.53, so its weights are not settled, and the sky's weights and area are decided here. The emissive
+its colour 0.53, so its weights are not settled. Its lux there moved from a fifth to two thirds of
+the way to the pale garden's over about 20 blocks, a transition of about 45 blocks, which the tent's
+width is decided here from. The emissive
 desaturation stays the whole-world collection's, since the conversion writes it into the textures.
 `LightingClientGameTest` stands in `tp:glade`, whose `tp:glade_lighting` states a 60 lux sun and a sky
 intensity of 0.6, and reads both back.
@@ -6632,7 +6635,13 @@ distances (read from the Bedrock client 1.26.65.1, FINDINGS-RE sections 25 and 2
 mountain fades into the sky behind it, and the rain's fog is the rain sky's grey, where it was the
 fog file's weather colour. The fog's distances in weather are `PlayerFog`'s, the air's and the
 weather's fractions mixed, under Vibrant Visuals by the fog weight (`WeatherWeights.fog`), which
-lags the rain by minutes, as Bedrock's does; in Classic by the rain level.
+lags the rain by minutes, as Bedrock's does; in Classic by the rain level. A fog stating no
+`weather` block, and a biome with no fog of its own, take the weather block of `minecraft:fog_default`
+(`PlayerFog.paint`), as Bedrock's fog stack falls through a layer that leaves a setting out: Mojang's
+ice plains fog states only water, and Bedrock fogs its snowfall by the default's 0.23 to 0.7 of the
+render distance (read from the Bedrock client 1.26.65.1, FINDINGS-RE section 26.1). A far pixel the
+fog took is handed to the grade as the sky it fades into, with the air over it as over the sky, and
+its lit share takes the air in its own light first (`composite.fsh`).
 Not applied: Bedrock pulls a clear weather fog's start down to at most `1 - 96 / R` (two readings).
 
 **The lit frame is handed on in sRGB.** The deferred and composite passes and the clouds write
