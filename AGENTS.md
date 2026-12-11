@@ -4235,6 +4235,13 @@ Traps met building it:
   connection from the network thread waits on the server thread (`executeBlocking`), and the server
   thread takes that lock every tick in `expire`, so a refusal told under it froze the server until
   the watchdog ended it. `AddonSyncRefusalClientGameTest` met it on 26.1.2; `OutgoingTest` holds it.
+- **A refusal ends the connection on the server thread.** `ServerCommonPacketListenerImpl.disconnect`
+  waits for the server thread (`executeBlocking`), and a client game test's server ticks only in
+  step with the test, so a server closed right after the client read the refusal never ran that task
+  and the network thread waited for good. Every server in the process binds through one shared group
+  of network threads, so a later server whose listener landed on the stuck thread never finished
+  starting: `ServerTrustClientGameTest` timed out in `DedicatedServerImplUtil.start`. `AddonSyncTask`
+  hands the disconnect to the server thread with `execute`, which never waits.
 - **A refusal's reason reaches the screen only because `ConnectionReasonMixin` stores it first.**
   The client handles the server's disconnect packet on the network thread, and Java's
   `Connection.disconnect` closes the channel and only then stores the reason. A client tick in
