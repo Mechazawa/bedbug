@@ -1,4 +1,5 @@
 import java.util.Properties
+import java.security.MessageDigest
 
 // Shared by both Loom variants. Written against the untyped API because an applied script has no
 // type-safe accessors for extensions the applying script declared.
@@ -324,7 +325,31 @@ fun prepareClientRun(baseDirectory: File) {
     File(baseDirectory, "options.txt").writeText("simulationDistance:5\nenableVsync:false\nmaxFps:60\n"
         + "mcaddon.graphicsMode:\"vibrant_visuals\"\nmcaddon.preferences:\"custom\"\n"
         + "mcaddon.shadowQuality:\"off\"\nmcaddon.volumetricFogQuality:\"off\"\nmcaddon.reflections:\"off\"\n"
-        + "mcaddon.colourGrading:false\nmcaddon.skyScattering:false\nmcaddon.water:false\nmcaddon.pbr:false\n")
+        + "mcaddon.colourGrading:false\nmcaddon.skyScattering:false\nmcaddon.water:false\nmcaddon.pbr:false\n"
+        + "mcaddon.bedrockDefaults:false\n")
+    stageDefaultVisuals(baseDirectory)
+}
+
+/**
+ * Copies Mojang's default visuals out of `scratchpad/bedrock/bedrock-samples` into the client's cache,
+ * where the client would download them, so `BedrockDefaultsClientGameTest` reads them with no request.
+ * Only a file whose bytes match `default_visuals.tsv` is copied; with no checkout, or another release
+ * in it, the test finds files missing and passes without asserting. The option starts off, so every
+ * other test draws only what the test pack gives.
+ */
+fun stageDefaultVisuals(baseDirectory: File) {
+    val samples = rootProject.file("scratchpad/bedrock/bedrock-samples")
+    val lines = rootProject.file("src/main/resources/mcaddon/default_visuals.tsv").readLines()
+        .filter { it.isNotBlank() }.map { it.split("\t") }
+    val commit = lines.first { it[0] == "commit" }[1]
+    val target = File(baseDirectory, ".mcaddon/default-visuals/$commit")
+    project.delete(target)
+    val digest = { bytes: ByteArray -> MessageDigest.getInstance("SHA-256").digest(bytes)
+        .joinToString("") { "%02x".format(it) } }
+    lines.filter { it[0] != "commit" }
+        .map { (path, sha) -> Triple(path, sha, File(samples, path)) }
+        .filter { (_, sha, source) -> source.isFile && digest(source.readBytes()) == sha }
+        .forEach { (path, _, source) -> source.copyTo(File(target, path), overwrite = true) }
 }
 
 /**

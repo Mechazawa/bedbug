@@ -170,7 +170,7 @@ public final class WaterMedia {
      * client reads the water's scattering per biome from its water file while it blends biomes, as it
      * does on PC, and a biome no water file reaches takes `minecraft:default_water`.
      */
-    static WaterOptics optics(Holder<Biome> biome) {
+    public static WaterOptics optics(Holder<Biome> biome) {
         WaterSettings settings = VibrantSettings.active().water().of(biome);
         if (settings != null) return settings.optics();
         return PlayerFog.volumetric(biome, "water") == null ? null : WaterSettings.PURE.optics();
