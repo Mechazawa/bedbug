@@ -2,6 +2,8 @@ package at.ioexception.mcaddon.client.download;
 
 import at.ioexception.mcaddon.McAddon;
 import at.ioexception.mcaddon.client.render.VibrantOptions;
+import at.ioexception.mcaddon.client.screen.DownloadConsentScreen;
+import at.ioexception.mcaddon.client.screen.DownloadProgressScreen;
 import at.ioexception.mcaddon.client.render.VibrantPack;
 import at.ioexception.mcaddon.platform.Platform;
 import net.fabricmc.fabric.api.client.screen.v1.ScreenEvents;
@@ -43,15 +45,25 @@ public final class DownloadConsent {
         if (!asked()) ask(Platform.currentScreen());
     }
 
-    /** Asks about both downloads, then shows `parent` again. */
+    /** Asks about both downloads, or shows them where one runs, then shows `parent` again. */
     public static void ask(Screen parent) {
-        if (Platform.currentScreen() instanceof DownloadConsentScreen) return;
-        Platform.setScreen(new DownloadConsentScreen(parent));
+        Screen open = Platform.currentScreen();
+        if (open instanceof DownloadConsentScreen || open instanceof DownloadProgressScreen) return;
+        Platform.setScreen(MojangDownload.anyRunning() ? new DownloadProgressScreen(parent)
+            : new DownloadConsentScreen(parent));
     }
 
-    /** Asks about one download the player turned on in the settings. */
+    /**
+     * Asks about one download the player turned on in the settings, and shows the downloads once agreed
+     * to. While a download runs it shows the downloads at once.
+     */
     static void askFor(MojangDownload download) {
         Screen back = Platform.currentScreen();
+        if (MojangDownload.anyRunning()) {
+            download.agree();
+            Platform.setScreen(new DownloadProgressScreen(back));
+            return;
+        }
         Platform.setScreen(new ConfirmScreen(yes -> {
             if (yes) {
                 download.agree();
@@ -59,14 +71,14 @@ public final class DownloadConsent {
                 download.decline();
             }
             save();
-            Platform.setScreen(back);
+            Platform.setScreen(yes ? new DownloadProgressScreen(back) : back);
         }, Component.translatable("mcaddon.download.ask." + download.optionName + ".title"),
             Component.translatable("mcaddon.download.ask." + download.optionName + ".message"),
             Component.translatable("mcaddon.download.yes"), Component.translatable("mcaddon.download.notNow")));
     }
 
     /** Records the player's answer: which downloads they agreed to. */
-    static void answer(boolean visuals, boolean materials) {
+    public static void answer(boolean visuals, boolean materials) {
         remember();
         if (visuals) {
             MojangDownload.VISUALS.agree();

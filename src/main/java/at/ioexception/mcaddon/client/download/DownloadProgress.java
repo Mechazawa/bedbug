@@ -56,6 +56,20 @@ public record DownloadProgress(Phase phase, long held, long total, double bytesP
             String.format(Locale.ROOT, "%.1f", bytesPerSecond / MEGABYTE), percent()};
     }
 
+    /** The seconds left at the speed now, or -1 while no speed is known. */
+    public long secondsLeft() {
+        if (phase != Phase.DOWNLOADING || bytesPerSecond <= 0 || total <= held) return -1;
+        return Math.round((total - held) / bytesPerSecond);
+    }
+
+    /** {@link #shown()} and the seconds left. */
+    public Object[] shownWithTimeLeft() {
+        Object[] shown = shown();
+        Object[] with = java.util.Arrays.copyOf(shown, shown.length + 1);
+        with[shown.length] = secondsLeft();
+        return with;
+    }
+
     static String megabytes(long bytes) {
         return String.format(Locale.ROOT, "%.1f", bytes / MEGABYTE);
     }

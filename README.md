@@ -112,7 +112,8 @@ Mode** to **Vibrant Visuals** to turn them on; it is **Classic** by default.
   [bedrock-samples](https://github.com/Mojang/bedrock-samples) repository on GitHub: the water, sky,
   lighting, colour grading and fog files (about 0.25 MB), and the block materials the Bedbug Vibrant
   shader pack lights the game's own blocks with (one archive of about 170 MB, once). Nothing is
-  downloaded until you agree. A toast shows the progress. An add-on's own files replace them.
+  downloaded until you agree. A screen shows the progress, and you can play while it downloads.
+  An add-on's own files replace them.
   **Advanced > Download Bedrock's Default Visuals** and **Download Bedrock's Block Materials** change
   your answer later.
 - With [Iris](https://modrinth.com/mod/iris), Bedbug installs the **Bedbug Vibrant** shader pack

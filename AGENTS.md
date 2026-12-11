@@ -6079,18 +6079,26 @@ the repository, so a client downloads them from Mojang's public `bedrock-samples
 player agrees (`client.download`):
 
 - **Asked first.** `DownloadConsent` asks once, on the first title screen with Iris installed or when
-  Vibrant Visuals is first chosen, with `DownloadConsentScreen` (Java's `ConfirmScreen` with three
-  answers: Download, Only 0.25 MB, Not now; Escape is Not now). The screen says what is fetched, from
-  where and why. `config/mcaddon-downloads.json` records that it was asked; the answer is the two
+  Vibrant Visuals is first chosen, with `client/screen/DownloadConsentScreen`: the mod's framed panel
+  (`Panels.framed`) with a line on why and one on where from, the two downloads with their sizes
+  right-aligned, and three answers that say what they get: Download all (170 MB), Visual files only
+  (0.25 MB) and Not now (Escape). The answer is recorded before the next screen opens, since the
+  title screen's hook would otherwise ask again. `config/mcaddon-downloads.json` records that it was asked; the answer is the two
   options, "Download Bedrock's Default Visuals" and "Download Bedrock's Block Materials", in the
   advanced group, off by default. Turning one on later asks again for that download alone. Nothing is
   sent while an option is off, not even a check of the remote.
 - **Progress.** `MojangDownload` is one constant per download, holding its option, its
   `DownloadProgress` and its thread. Progress counts bytes, with the speed smoothed over three
-  seconds, and shows as `42.1 of 170.0 MB, 8.3 MB/s, 24 %` in a `SystemToast` (title screen and in
-  game) and in the option's tooltip. A done or failed download shows a toast; a failure names its
-  reason, and **Retry Downloads** appears in the Vibrant Visuals options. Each outcome is one `INFO`
-  line. The User-Agent is `Bedbug/<version>` and nothing else of the player is sent.
+  seconds (sampled at most every quarter second, so the speed and the time left show once one sample
+  is taken), as `42.1 of 170.0 MB, 8.3 MB/s, 24 %, 15 s left`. Agreeing opens
+  `client/screen/DownloadProgressScreen`, a row per download with its name, a bar and that line, and
+  Play while it downloads and Cancel; once all are done it says Done and its Done button puts the
+  files to use (the block materials reload the resources then); a failure is named in red, with Retry
+  and Not now. Cancel turns the options off; a file is written whole or not at all. Asking again while
+  a download runs, from the settings or the title screen, opens that screen. Toasts show the same
+  line only while the screen is not open, and the option's tooltip shows it too. **Retry Downloads**
+  in the Vibrant Visuals options appears after a failure. Each outcome is one `INFO` line. The
+  User-Agent is `Bedbug/<version>` and nothing else of the player is sent.
 - **The default visuals.** `src/main/resources/mcaddon/default_visuals.tsv` names the commit and, per
   file, its path, SHA-256 and size. `python3 tools/mojang/default_visuals.py` writes it from
   `scratchpad/bedrock/bedrock-samples` at the tag of the engine version followed
@@ -6109,8 +6117,10 @@ player agrees (`client.download`):
   nothing on a server reads these files.
 - **Tests.** A development run reads `-Dmcaddon.downloadSource=<url>` in place of GitHub, serving files
   under `raw/<commit>/` and archives under `zip/<commit>`. `DownloadConsentClientGameTest` runs a
-  server on 127.0.0.1 there and asserts that Not now sends nothing and that Download fetches with
-  progress.
+  server on 127.0.0.1 there, serving the staged files and the staged block materials as one archive,
+  and asserts that Not now sends nothing, that Download opens the progress screen counting megabytes,
+  and that it ends with Done for both and Done puts the block materials into the resources. It saves
+  `screenshots/download-consent`, `download-progress` and `download-done` in its run directory.
 
 **How they enter.** `VibrantSettings.of(packs, folder)` puts `ConvertedPack.mojangs(folder, packs)`
 first, under the add-ons, the way Bedrock stacks its own pack under every pack:

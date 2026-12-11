@@ -1,0 +1,131 @@
+package at.ioexception.mcaddon.client.screen;
+
+import at.ioexception.mcaddon.client.download.DownloadConsent;
+import at.ioexception.mcaddon.platform.Platform;
+import net.minecraft.client.gui.components.Button;
+import net.minecraft.client.gui.screens.Screen;
+import net.minecraft.network.chat.Component;
+import net.minecraft.util.FormattedCharSequence;
+
+import java.util.ArrayList;
+import java.util.List;
+
+/**
+ * The question {@link DownloadConsent} asks, on the mod's framed panel: why Mojang's files are needed
+ * and where they come from, the two downloads with their sizes, and three answers that each say what
+ * they get. Escape is Not now.
+ */
+public final class DownloadConsentScreen extends Screen {
+    public static final String DOWNLOAD = "mcaddon.download.all";
+    public static final String VISUALS_ONLY = "mcaddon.download.visualsOnly";
+    public static final String NOT_NOW = "mcaddon.download.notNow";
+
+    private static final int MAX_WIDTH = 320;
+    private static final int MARGIN = 10;
+    private static final int PADDING = 10;
+    private static final int HEADER = 20;
+    private static final int LINE = 10;
+    private static final int GAP = 6;
+    private static final int BUTTON_HEIGHT = 20;
+    private static final int TEXT = 0xFFFFFFFF;
+    private static final int GREY = 0xFFA0A0A0;
+
+    private final Screen parent;
+    private final List<Row> rows = new ArrayList<>();
+    private int panelLeft;
+    private int panelTop;
+    private int panelRight;
+    private int panelBottom;
+
+    /** One line drawn on the panel: text at the left, and a size at the right where it has one. */
+    private record Row(FormattedCharSequence text, FormattedCharSequence right, int top, int colour) {
+    }
+
+    public DownloadConsentScreen(Screen parent) {
+        super(Component.translatable("mcaddon.download.ask.title"));
+        this.parent = parent;
+    }
+
+    @Override
+    protected void init() {
+        rows.clear();
+        int panelWidth = Math.min(MAX_WIDTH, width - 2 * MARGIN);
+        int inner = panelWidth - 2 * PADDING;
+        panelLeft = (width - panelWidth) / 2;
+        int left = panelLeft + PADDING;
+
+        List<Row> body = new ArrayList<>();
+        int row = 0;
+        for (String key : List.of("mcaddon.download.ask.why", "mcaddon.download.ask.where")) {
+            for (FormattedCharSequence line : font.split(Component.translatable(key), inner)) {
+                body.add(new Row(line, null, row, TEXT));
+                row += LINE;
+            }
+        }
+        row += GAP;
+        row = sized(body, row, inner, "mcaddon.download.ask.visuals", "mcaddon.download.ask.visualsSize");
+        row = sized(body, row, inner, "mcaddon.download.ask.materials", "mcaddon.download.ask.materialsSize");
+        row += GAP;
+        int buttons = row;
+        row += 3 * BUTTON_HEIGHT + 2 * GAP + GAP;
+        for (FormattedCharSequence line : font.split(Component.translatable("mcaddon.download.ask.later"), inner)) {
+            body.add(new Row(line, null, row, GREY));
+            row += LINE;
+        }
+
+        int panelHeight = HEADER + 2 * PADDING + row - 2;
+        panelTop = Math.max(MARGIN, (height - panelHeight) / 2);
+        panelRight = panelLeft + panelWidth;
+        panelBottom = panelTop + panelHeight;
+        int top = panelTop + HEADER + PADDING;
+        body.forEach(line -> rows.add(new Row(line.text(), line.right(), top + line.top(), line.colour())));
+
+        Platform.addRenderable(this, Platform.renderable(this::draw));
+        int buttonTop = top + buttons;
+        addRenderableWidget(Button.builder(Component.translatable(DOWNLOAD), button -> answer(true, true))
+            .bounds(left, buttonTop, inner, BUTTON_HEIGHT).build());
+        addRenderableWidget(Button.builder(Component.translatable(VISUALS_ONLY), button -> answer(true, false))
+            .bounds(left, buttonTop + BUTTON_HEIGHT + GAP, inner, BUTTON_HEIGHT).build());
+        addRenderableWidget(Button.builder(Component.translatable(NOT_NOW), button -> answer(false, false))
+            .bounds(left, buttonTop + 2 * (BUTTON_HEIGHT + GAP), inner, BUTTON_HEIGHT).build());
+    }
+
+    /** A download's name, wrapped beside its size, which stands right-aligned on the first line. */
+    private int sized(List<Row> body, int row, int inner, String name, String size) {
+        Component sizeText = Component.translatable(size);
+        int sizeWidth = font.width(sizeText);
+        List<FormattedCharSequence> lines = font.split(Component.translatable(name), inner - sizeWidth - GAP);
+        for (int index = 0; index < lines.size(); index++) {
+            body.add(new Row(lines.get(index), index == 0 ? sizeText.getVisualOrderText() : null, row, TEXT));
+            row += LINE;
+        }
+        return row + 2;
+    }
+
+    private void draw(Platform.Painter painter) {
+        Panels.framed(painter, panelLeft, panelTop, panelRight, panelBottom, Panels.FACE);
+        int rule = panelTop + HEADER;
+        painter.fill(panelLeft + Panels.BORDER, rule - 1, panelRight - Panels.BORDER, rule, Panels.DARK);
+        painter.fill(panelLeft + Panels.BORDER, rule, panelRight - Panels.BORDER, rule + 1, Panels.MIDDLE);
+        FormattedCharSequence heading = title.getVisualOrderText();
+        painter.text(heading, (panelLeft + panelRight - font.width(heading)) / 2,
+            panelTop + (HEADER - font.lineHeight) / 2 + 1, TEXT);
+        rows.forEach(row -> {
+            painter.text(row.text(), panelLeft + PADDING, row.top(), row.colour());
+            if (row.right() != null) {
+                painter.text(row.right(), panelRight - PADDING - font.width(row.right()), row.top(), row.colour());
+            }
+        });
+    }
+
+    @Override
+    public void onClose() {
+        answer(false, false);
+    }
+
+    /** Records the answer first, so the screen shown next does not ask again, then shows the downloads. */
+    private void answer(boolean visuals, boolean materials) {
+        DownloadConsent.answer(visuals, materials);
+        Platform.setScreen(visuals || materials ? new DownloadProgressScreen(parent) : parent);
+    }
+}

@@ -1,6 +1,7 @@
 package at.ioexception.mcaddon.client.render;
 
 import at.ioexception.mcaddon.client.download.MojangDownload;
+import at.ioexception.mcaddon.client.screen.DownloadProgressScreen;
 import at.ioexception.mcaddon.mixin.OptionsSubScreenAccessor;
 import at.ioexception.mcaddon.platform.Platform;
 import net.minecraft.client.OptionInstance;
@@ -97,7 +98,7 @@ public final class VibrantOptions {
         if (Arrays.stream(MojangDownload.values()).anyMatch(MojangDownload::failed)) {
             list.addSmall(List.of(Button.builder(Component.translatable(RETRY_DOWNLOADS), button -> {
                 Arrays.stream(MojangDownload.values()).filter(MojangDownload::failed).forEach(MojangDownload::start);
-                button.active = false;
+                Platform.setScreen(new DownloadProgressScreen(Platform.currentScreen()));
             }).build()));
         }
         list.addSmall(rows().map(Row::option).toArray(OptionInstance<?>[]::new));

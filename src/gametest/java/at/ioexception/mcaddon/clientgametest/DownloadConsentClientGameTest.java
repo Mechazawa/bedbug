@@ -1,7 +1,8 @@
 package at.ioexception.mcaddon.clientgametest;
 
 import at.ioexception.mcaddon.client.download.DownloadConsent;
-import at.ioexception.mcaddon.client.download.DownloadConsentScreen;
+import at.ioexception.mcaddon.client.screen.DownloadConsentScreen;
+import at.ioexception.mcaddon.client.screen.DownloadProgressScreen;
 import at.ioexception.mcaddon.client.download.DownloadProgress;
 import at.ioexception.mcaddon.client.download.MojangDownload;
 import at.ioexception.mcaddon.pack.McAddonPaths;
@@ -13,6 +14,7 @@ import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.minecraft.client.gui.screens.TitleScreen;
 
+import java.io.ByteArrayOutputStream;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.io.UncheckedIOException;
@@ -21,22 +23,29 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Comparator;
 import java.util.HashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.concurrent.atomic.AtomicInteger;
 import java.util.stream.Stream;
+import java.util.zip.ZipEntry;
+import java.util.zip.ZipOutputStream;
 
 /**
  * Nothing of Mojang's is fetched before the player agrees, and an agreed download shows its progress.
  *
  * A server on 127.0.0.1 stands in for GitHub (`mcaddon.downloadSource`) and counts every request. It
- * serves the default visuals the build staged into the cache, moved out of the cache first, and no
- * block materials archive; the block materials the build staged are moved aside while it runs.
- * Answering Not now sends no request at all. Answering Download fetches the default visuals with
- * their progress counted in bytes, and the block materials fail with the server's answer, which the
- * option's tooltip then names.
+ * serves the default visuals the build staged into the cache, moved out of the cache first, and the
+ * block materials the build staged, moved aside and served as one archive, each held back a little so
+ * the download can be watched. Answering Not now sends no request at all. Answering Download opens the
+ * progress screen, which counts megabytes while the downloads run and says Done for both once they
+ * end, and Done puts the block materials into the resources. With nothing staged the server answers
+ * 404, which the screen and the option's tooltip name. The consent, progress and done screens are
+ * saved as `screenshots/download-*.png` in the run directory.
  */
 public final class DownloadConsentClientGameTest implements FabricClientGameTest {
     private static final int PATIENCE = 600;
+    private static final int CHUNK = 65536;
+    private static final String LOWEST = "mcaddon/bedrock_block_materials";
 
     @Override
     public void runTest(ClientGameTestContext context) {
@@ -48,8 +57,10 @@ public final class DownloadConsentClientGameTest implements FabricClientGameTest
         Path aside = staged.resolveSibling(staged.getFileName() + ".aside");
         move(staged, aside);
 
+        BlockMaterials materialsList = BlockMaterials.listed();
+        byte[] archive = archive(materialsList, aside);
         AtomicInteger requests = new AtomicInteger();
-        HttpServer server = serve(listed, served, requests);
+        HttpServer server = serve(listed, served, materialsList.commit(), archive, requests);
         System.setProperty("mcaddon.downloadSource", "http://127.0.0.1:" + server.getAddress().getPort());
         try {
             context.runOnClient(client -> {
@@ -66,33 +77,45 @@ public final class DownloadConsentClientGameTest implements FabricClientGameTest
 
             context.runOnClient(client -> DownloadConsent.ask(Platform.currentScreen()));
             context.waitForScreen(DownloadConsentScreen.class);
+            context.takeScreenshot("download-consent");
             context.clickScreenButton(DownloadConsentScreen.DOWNLOAD);
+            context.waitForScreen(DownloadProgressScreen.class);
             boolean seenProgress = false;
+            boolean photographed = false;
             for (int tick = 0; tick < PATIENCE && !settled(); tick++) {
-                DownloadProgress now = MojangDownload.VISUALS.progress();
-                seenProgress |= now.phase() == DownloadProgress.Phase.DOWNLOADING && now.total() == listed.size()
-                    && now.percent() < 100;
+                List<String> lines = context.computeOnClient(client -> progressScreen().lines());
+                boolean counting = lines.stream().anyMatch(line -> line.contains(" MB/s, "));
+                seenProgress |= counting;
+                if (counting && !photographed) {
+                    context.takeScreenshot("download-progress");
+                    photographed = true;
+                }
                 context.waitTick();
             }
+            context.waitTicks(2);
             Assert.that(requests.get() > 0, "Download sent no request.");
-            boolean complete = served.size() == listed.files().size();
-            Assert.that(seenProgress || !complete, "The default visuals never showed their progress in bytes.");
+            boolean complete = served.size() == listed.files().size() && archive != null;
+            Assert.that(seenProgress || !complete, "The progress screen never showed a download's megabytes.");
+            List<String> lines = context.computeOnClient(client -> progressScreen().lines());
+            context.takeScreenshot("download-done");
 
-            DownloadProgress visuals = MojangDownload.VISUALS.progress();
             if (complete) {
-                Assert.that(visuals.phase() == DownloadProgress.Phase.DONE,
-                    () -> "The default visuals ended " + visuals.phase() + ": " + visuals.reason());
+                Assert.that(lines.size() == 2 && lines.stream().allMatch(line -> line.endsWith(": Done")),
+                    () -> "The progress screen does not say both downloads are done: " + lines);
                 Assert.that(listed.missing(folder).isEmpty(), "The default visuals are not all in the cache.");
+                context.clickScreenButton(DownloadProgressScreen.DONE);
+                Worlds.waitForClient(context, client -> !(Platform.currentScreen() instanceof DownloadProgressScreen)
+                        && Worlds.overlay(client) == null
+                        && client.getResourcePackRepository().getSelectedIds().contains(LOWEST), PATIENCE,
+                    () -> "Done did not put the block materials into the resources.");
             } else {
-                Assert.that(visuals.phase() == DownloadProgress.Phase.FAILED,
-                    "The default visuals did not fail where the source lacks files.");
+                Assert.that(lines.stream().anyMatch(line -> line.contains("404")),
+                    () -> "The progress screen does not name the failure: " + lines);
+                String tooltip = context.computeOnClient(client -> MojangDownload.MATERIALS.describe().getString());
+                Assert.that(tooltip.contains("404"), () -> "The block materials' tooltip does not name the failure: "
+                    + tooltip);
+                context.clickScreenButton(DownloadProgressScreen.NOT_NOW);
             }
-            DownloadProgress materials = MojangDownload.MATERIALS.progress();
-            Assert.that(materials.phase() == DownloadProgress.Phase.FAILED && materials.reason().contains("404"),
-                () -> "The block materials ended " + materials.phase() + ": " + materials.reason());
-            String tooltip = context.computeOnClient(client -> MojangDownload.MATERIALS.describe().getString());
-            Assert.that(tooltip.contains("404"), () -> "The block materials' tooltip does not name the failure: "
-                + tooltip);
         } finally {
             context.runOnClient(client -> {
                 MojangDownload.VISUALS.decline();
@@ -134,13 +157,24 @@ public final class DownloadConsentClientGameTest implements FabricClientGameTest
         return held;
     }
 
-    private static HttpServer serve(DefaultVisuals listed, Map<String, byte[]> served, AtomicInteger requests) {
+    private static HttpServer serve(DefaultVisuals listed, Map<String, byte[]> served, String materialsCommit,
+        byte[] archive, AtomicInteger requests) {
         try {
             HttpServer server = HttpServer.create(new InetSocketAddress("127.0.0.1", 0), 0);
             String prefix = "/raw/" + listed.commit() + "/";
             server.createContext("/", exchange -> {
                 requests.incrementAndGet();
                 String path = exchange.getRequestURI().getPath();
+                if (path.equals("/zip/" + materialsCommit) && archive != null) {
+                    exchange.sendResponseHeaders(200, archive.length);
+                    try (OutputStream out = exchange.getResponseBody()) {
+                        for (int at = 0; at < archive.length; at += CHUNK) {
+                            out.write(archive, at, Math.min(CHUNK, archive.length - at));
+                            sleep();
+                        }
+                    }
+                    return;
+                }
                 byte[] body = path.startsWith(prefix) ? served.get(path.substring(prefix.length())) : null;
                 if (body == null) {
                     exchange.sendResponseHeaders(404, -1);
@@ -158,6 +192,29 @@ public final class DownloadConsentClientGameTest implements FabricClientGameTest
         } catch (IOException failed) {
             throw new UncheckedIOException(failed);
         }
+    }
+
+    /**
+     * The block materials the build staged, as the zip of the whole repository holds them, or null where
+     * they are not all staged.
+     */
+    private static byte[] archive(BlockMaterials listed, Path staged) {
+        if (!listed.missing(staged).isEmpty()) return null;
+        ByteArrayOutputStream bytes = new ByteArrayOutputStream();
+        try (ZipOutputStream zip = new ZipOutputStream(bytes)) {
+            for (var file : listed.files()) {
+                zip.putNextEntry(new ZipEntry("bedrock-samples-" + listed.commit() + "/" + file.path()));
+                zip.write(Files.readAllBytes(staged.resolve(file.path())));
+                zip.closeEntry();
+            }
+        } catch (IOException failed) {
+            throw new UncheckedIOException(failed);
+        }
+        return bytes.toByteArray();
+    }
+
+    private static DownloadProgressScreen progressScreen() {
+        return (DownloadProgressScreen) Platform.currentScreen();
     }
 
     /** Holds each file back a little, so the download lasts long enough to be watched. */

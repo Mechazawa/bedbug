@@ -2,6 +2,7 @@ package at.ioexception.mcaddon.client.download;
 
 import at.ioexception.mcaddon.McAddon;
 import at.ioexception.mcaddon.client.download.DownloadProgress.Phase;
+import at.ioexception.mcaddon.client.screen.DownloadProgressScreen;
 import at.ioexception.mcaddon.pack.McAddonPaths;
 import at.ioexception.mcaddon.platform.Platform;
 import at.ioexception.mcaddon.resource.AddonPacks;
@@ -124,6 +125,12 @@ public enum MojangDownload {
                 || !(Platform.currentScreen() instanceof TitleScreen)) {
                 return;
             }
+            apply(client);
+        }
+
+        @Override
+        public void apply(Minecraft client) {
+            if (!reloadWanted) return;
             reloadWanted = false;
             client.reloadResourcePacks();
         }
@@ -196,15 +203,51 @@ public enum MojangDownload {
     /** The option's tooltip: what it fetches, then where the download stands. */
     public Component describe() {
         DownloadProgress now = progress;
-        Component state = switch (now.phase()) {
+        Component state = now.phase() == Phase.FAILED
+            ? Component.translatable("mcaddon.download.failed", now.reason()) : state();
+        return Component.translatable(key() + ".tooltip").append("\n\n").append(state);
+    }
+
+    /** What the download is called on the screens and toasts that show it. */
+    public Component title() {
+        return Component.translatable("mcaddon.download." + optionName);
+    }
+
+    /** Where the download stands, in one line. */
+    public Component state() {
+        DownloadProgress now = progress;
+        return switch (now.phase()) {
             case OFF -> Component.translatable("mcaddon.download.off");
             case CHECKING -> Component.translatable("mcaddon.download.checking");
-            case DOWNLOADING -> Component.translatable("mcaddon.download.progress", now.shown());
+            case DOWNLOADING -> downloading(now);
             case CONVERTING -> Component.translatable("mcaddon.download.converting");
-            case DONE -> Component.translatable("mcaddon.download.done");
-            case FAILED -> Component.translatable("mcaddon.download.failed", now.reason());
+            case DONE -> Component.translatable("mcaddon.download.finished");
+            case FAILED -> Component.literal(now.reason());
         };
-        return Component.translatable(key() + ".tooltip").append("\n\n").append(state);
+    }
+
+    /** The megabytes held of all, the speed and the time left once a speed is known, and the share. */
+    private static Component downloading(DownloadProgress now) {
+        Object[] shown = now.shown();
+        if (now.bytesPerSecond() <= 0) {
+            return Component.translatable("mcaddon.download.progressStarting", shown[0], shown[1], shown[3]);
+        }
+        return now.secondsLeft() < 0 ? Component.translatable("mcaddon.download.progress", shown)
+            : Component.translatable("mcaddon.download.progressLeft", now.shownWithTimeLeft());
+    }
+
+    /** Whether the download is checking, fetching or converting now. */
+    public boolean running() {
+        Phase phase = progress.phase();
+        return phase == Phase.CHECKING || phase == Phase.DOWNLOADING || phase == Phase.CONVERTING;
+    }
+
+    public static boolean anyRunning() {
+        return Arrays.stream(values()).anyMatch(MojangDownload::running);
+    }
+
+    /** Puts what was fetched to use at once, the player having asked for it. */
+    public void apply(Minecraft client) {
     }
 
     /** Starts the download where the option is on and none runs; a failed one starts again. */
@@ -243,6 +286,7 @@ public enum MojangDownload {
         try (HttpClient client = HttpClient.newBuilder().connectTimeout(TIMEOUT)
             .followRedirects(HttpClient.Redirect.NORMAL).build()) {
             fetch(client);
+            if (stopped) return;
             progress = DownloadProgress.of(Phase.DONE);
             changed();
             Minecraft.getInstance().execute(this::use);
@@ -259,13 +303,13 @@ public enum MojangDownload {
     void started(long held) {
         progress = DownloadProgress.started(held, size(), System.nanoTime());
         changed();
-        toast(Component.translatable("mcaddon.download.progress", progress.shown()), true);
+        toast(state(), true);
     }
 
     void advanced(long held) {
         if (stopped) throw new java.io.UncheckedIOException(new IOException("stopped"));
         progress = progress.advanced(held, System.nanoTime());
-        toast(Component.translatable("mcaddon.download.progress", progress.shown()), false);
+        toast(state(), false);
     }
 
     void downloaded() {
@@ -305,12 +349,15 @@ public enum MojangDownload {
             ? java.util.Optional.empty() : java.util.Optional.of(URI.create(named.endsWith("/") ? named : named + "/"));
     }
 
+    /** Shows the download's state in a toast, which only a player who left the progress screen sees. */
     private void toast(Component line, boolean always) {
         long now = System.nanoTime();
         if (!always && now - toastAt < TOAST_EVERY) return;
         toastAt = now;
-        Minecraft.getInstance().execute(() -> SystemToast.addOrUpdate(Platform.toasts(Minecraft.getInstance()),
-            toast, Component.translatable("mcaddon.download." + optionName), line));
+        Minecraft.getInstance().execute(() -> {
+            if (Platform.currentScreen() instanceof DownloadProgressScreen) return;
+            SystemToast.addOrUpdate(Platform.toasts(Minecraft.getInstance()), toast, title(), line);
+        });
     }
 
     void changed() {
