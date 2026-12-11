@@ -1721,6 +1721,38 @@ water, whose numbers differ from Java's, a second and a half after the camera we
   ```
 
   The lumen moth states `has_gravity` false, so a moth summoned in the air hangs where it is put.
+- **`tools/vvtour/build.py`** builds the Bedbug Vibrant Visuals Tour, an add-on that shows every
+  Vibrant Visuals effect on a stage of its own, in a fresh world of any seed, in Bedrock and in Java,
+  so the two can be compared. It is a release asset.
+
+  ```bash
+  python3 tools/vvtour/build.py --version 26.3 --check     # into addons/, every block checked
+  python3 tools/vvtour/build.py --capture-scenes build/vvtour/scenes.txt
+  python3 tools/capture/capture.py --version 26.3 --addon build/vvtour/bedbug-vibrant-visuals-tour.mcaddon \
+      --scene-file build/vvtour/scenes.txt --out build/vvtour-capture
+  ```
+
+  - `stages.py` writes one function per stage, `fill` and `setblock` lines only, in Bedrock's
+    spelling and relative to the stage's origin (the first air block over its floor), each `fill`
+    under Bedrock's 32768 blocks. `--check` reads every block name and state against
+    `metadata/vanilladata_modules/mojang-blocks.json` in `scratchpad/bedrock`. The table in
+    `build.py` places the stages 512 blocks apart from 12000 12000 at a floor of 150, and writes the
+    scenes into `scripts/scenes.js` with a digest of each stage's function.
+  - The script (`pack/behaviour/scripts/main.js`) teleports the player, waits until
+    `Dimension.isChunkLoaded` holds for the four corners of the stage, runs the function with
+    `execute positioned` once per digest (a world dynamic property), and then sets the time, the
+    weather and the scene's fog with `/fog push`. It holds the day and weather cycles while anybody
+    tours and puts them back on Leave the tour.
+  - Rain and snow need a biome, and neither edition can set one without `fillbiome`, so the script
+    probes candidate spots with a ticking area and `Dimension.getBiome` once per world and keeps the
+    first wet or cold one. `/scriptevent vvtour:go <scene> [x z]` skips the probe, which is how the
+    capture's scene file puts them in a biome its `anchor biome` line found.
+  - The pack ships no whole-world sky, light, grade or water file, because in Bedrock one replaces
+    Mojang's look. Java shows Bedrock's look only with the default visuals downloaded, so a capture
+    that shows what a player sees turns `mcaddon.bedrockDefaults` and `mcaddon.blockMaterials` on in
+    the capture's `options.txt`, with the files staged as the client game tests stage them.
+  - The guide book is `vvtour:guide`, kept with `ItemLockMode.inventory` and `keepOnDeath`, and given
+    again every five seconds to a player who has none.
 - **`tools/verify/verify.py`** does those game runs without a human watching the log. It starts the
   game, reads the output back for the failures that only appear at runtime, writes
   `build/verify/verdict.json` and a log per run under `build/verify/`, and exits non-zero when
@@ -3725,6 +3757,9 @@ wiki's form pictures and the Minecraft Wiki's NPC page):
   labelled `mcaddon.form.submit`. Any other form with no button gets `gui.done`. A toggle reads
   `options.generic_value` over `options.on` or `options.off`. A text field's name stands on a line
   over it, as Bedrock labels one.
+- A button whose text holds a newline is a line taller for each line, its first line drawn as a
+  label and the lines under it dimmer, as Bedrock's `long_form` draws a button's second line. Every
+  line is cut to the button's width.
 - A scene's description carries the NPC's entity id as `npc` (`Dialogues.show`); the screen draws a
   living NPC in a portrait box left of the column through `Platform.Painter.entity`.
 
@@ -5657,6 +5692,7 @@ tools/scene/scene.py         Scenes run inside the game, with nobody at the keyb
 tools/scene/zoom.py          One piece of a scene's picture, scaled up to look at
 tools/capture/capture.py     Vibrant Visuals pictures before a rendering release, and what moved
 tools/capture/bedrock_pair.py  The same scenes in Bedrock and in Java, side by side
+tools/vvtour/build.py        The Vibrant Visuals Tour add-on, a stage per effect
 tools/mojang/fingerprints.py The fingerprints of Mojang's own entries a pack may copy unchanged
 
 src/main/java/at/ioexception/mcaddon/

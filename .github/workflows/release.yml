@@ -61,12 +61,13 @@ jobs:
           ./gradlew --no-daemon "Set active project to 26.3"
           ./gradlew --no-daemon $VERSION_ARG :26.3:test :26.3:runGameTest
 
-      # Both archives are the same for every Minecraft version. The --version flag only copies the
+      # The archives are the same for every Minecraft version. The --version flag only copies the
       # file into a run directory, so one copy of each goes on the release.
       - name: Build the example add-ons
         run: |
           python3 tools/showcase/build.py --out dist/bedbug-showcase.mcaddon
           python3 tools/testpack/build.py --out dist/bedbug-test-addon.mcaddon
+          python3 tools/vvtour/build.py --out dist/bedbug-vibrant-visuals-tour.mcaddon
 
       - uses: actions/upload-artifact@v4
         with:
@@ -83,6 +84,7 @@ jobs:
             ${{ env.JARS }}
             dist/bedbug-showcase.mcaddon
             dist/bedbug-test-addon.mcaddon
+            dist/bedbug-vibrant-visuals-tour.mcaddon
           body: |
             ## Add-ons to try
 
@@ -90,8 +92,10 @@ jobs:
               items, a biome, a camera preset and a form, and it is the add-on the store pictures show.
             - `bedbug-test-addon.mcaddon` is the add-on the mod's own tests run against. It has one of
               nearly everything Bedbug reads, so it is a quick way to check an install.
+            - `bedbug-vibrant-visuals-tour.mcaddon` is the Vibrant Visuals Tour. A guide book takes you
+              to a stage for each Vibrant Visuals effect, in Bedrock and in Java with Bedbug and Iris.
 
-            Put either file in `addons/`. Both work on every Minecraft version listed in the README.
+            Put any of them in `addons/`. They all work on every Minecraft version listed in the README.
           generate_release_notes: true
 
       # Reruns skip a version Modrinth already has. The token is the repository secret MODRINTH_TOKEN.
