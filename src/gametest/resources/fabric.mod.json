@@ -155,6 +155,7 @@
       "at.ioexception.mcaddon.clientgametest.SkyScatteringClientGameTest",
       "at.ioexception.mcaddon.clientgametest.CloudClientGameTest",
       "at.ioexception.mcaddon.clientgametest.VolumetricFogClientGameTest",
+      "at.ioexception.mcaddon.clientgametest.PackAirClientGameTest",
       "at.ioexception.mcaddon.clientgametest.VibrantPackClientGameTest",
       "at.ioexception.mcaddon.clientgametest.SunShadowsClientGameTest",
       "at.ioexception.mcaddon.clientgametest.CaveLightClientGameTest",

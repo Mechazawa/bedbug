@@ -51,7 +51,8 @@ void main() {
     vec3 lit = surface_light(decodeGamma(color.rgb), normal, view, light, mer, decodeGamma(skyLight),
         decodeGamma(fullSky), skyLevel, block, ambient, skyReflected,
         splitSum(max(dot(normal, view), 0.0), roughness), 1.0, TextureMat[0].w);
-    color.rgb = encodeGamma(lit);
+    // The texture is decoded as Bedrock decodes one, and the light is written as Java's sRGB frame.
+    color.rgb = encodeSrgb(clamp(lit, 0.0, 1.0));
 
     fragColor = apply_fog(color, sphericalVertexDistance, cylindricalVertexDistance, FogEnvironmentalStart, FogEnvironmentalEnd, FogRenderDistanceStart, FogRenderDistanceEnd, FogColor);
 }

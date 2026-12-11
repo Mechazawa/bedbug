@@ -108,6 +108,14 @@ class VolumetricTest {
         assertEquals(0.4774648f, Volumetric.henyeyGreenstein(air.henyeyGreensteinG(), 1), TOLERANCE);
     }
 
+    /** Air stating no asymmetry takes Bedrock's 0.75, and stated air keeps its own. */
+    @Test
+    void airStatingNoAsymmetryTakesBedrocksDefault() throws IOException {
+        assertEquals(0.75f, read(AIR.replace("\"henyey_greenstein_g\": {\"air\": {\"henyey_greenstein_g\": 0.5}}",
+            "\"henyey_greenstein_g\": {}")).volumetric().volume("air").henyeyGreensteinG(), TOLERANCE);
+        assertEquals(0.5f, read(AIR).volumetric().volume("air").henyeyGreensteinG(), TOLERANCE);
+    }
+
     /** An asymmetry past 0.99 either way is held there: at a right angle 0.0199 / (4 pi 1.9801^1.5) = 5.68346e-4. */
     @Test
     void theAsymmetryIsClampedToNinetyNineHundredths() {
