@@ -3,7 +3,6 @@ package at.ioexception.mcaddon.clientgametest;
 import at.ioexception.mcaddon.bedrock.pbr.CloudLight;
 import at.ioexception.mcaddon.bedrock.pbr.SurfaceLight;
 import at.ioexception.mcaddon.client.render.CameraSkyLight;
-import at.ioexception.mcaddon.client.render.VibrantSettings;
 import at.ioexception.mcaddon.client.render.VibrantVisuals;
 import at.ioexception.mcaddon.platform.Platform;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;

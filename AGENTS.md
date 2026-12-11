@@ -2196,6 +2196,9 @@ water, whose numbers differ from Java's, a second and a half after the camera we
     caustics) while `VibrantShaders.pinnedSeconds` names a time, which VibrantWaterClientGameTest
     also uses so a slow software renderer reads the same waves, Java's water vision is full (its water fog), and the test mod's `LightmapFlickerMixin`
     holds the random walk Java's block light flickers by at nothing.
+  - **The weather is settled.** Bedrock's weather weights (`WeatherWeights`) take minutes to follow
+    the weather, so a scene after a rainy one would carry its rain; each scene starts them at its own
+    weather (`WeatherWeights.settle`).
   - **The light settles.** After the setup the test waits until neither the server's nor the
     client's light engine has had work for two seconds, then draws 200 frames before the first
     picture, which the shader pack's shadow map fills over.
@@ -6825,8 +6828,8 @@ scattering term, and under Vibrant Visuals a fog file's `fog_color` reaches no p
 distances (read from the Bedrock client 1.26.65.1, FINDINGS-RE sections 25 and 26.4). So a far
 mountain fades into the sky behind it, and the rain's fog is the rain sky's grey, where it was the
 fog file's weather colour. The fog's distances in weather are `PlayerFog`'s, the air's and the
-weather's fractions mixed, under Vibrant Visuals by the fog weight (`WeatherWeights.fog`), which
-lags the rain by minutes, as Bedrock's does; in Classic by the rain level. A fog stating no
+weather's fractions mixed, while the Bedbug Vibrant pack draws by the fog weight
+(`WeatherWeights.fog`), which lags the rain by minutes, as Bedrock's does; else by the rain level. A fog stating no
 `weather` block, and a biome with no fog of its own, take the weather block of `minecraft:fog_default`
 (`PlayerFog.paint`), as Bedrock's fog stack falls through a layer that leaves a setting out: Mojang's
 ice plains fog states only water, and Bedrock fogs its snowfall by the default's 0.23 to 0.7 of the

@@ -50,8 +50,8 @@ public final class PlayerFog {
      * fog. A fog stating no weather block, and a biome with no fog of its own, take the weather block of
      * `minecraft:fog_default`, as Bedrock's fog stack falls through a layer that leaves a setting out
      * (read from the Bedrock client 1.26.65.1, whose ice plains fog states only water). Weather is mixed
-     * over the air fog by `weather`: under Vibrant Visuals Bedrock's fog weight
-     * (`WeatherWeights.fog`), in Classic how hard it rains at the camera. The biome's air and
+     * over the air fog by `weather`: while the Bedbug Vibrant pack draws Bedrock's fog
+     * weight (`WeatherWeights.fog`), else how hard it rains at the camera. The biome's air and
      * water fog travel as environment attributes, which carry the colour blended across biomes and
      * distances only in blocks, so a biome's air distance written as a multiple of the render
      * distance is resolved here and drawn with the colour the game computed.

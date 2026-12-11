@@ -132,7 +132,8 @@ public final class LightingClientGameTest implements FabricClientGameTest {
         LightingDefinition.Moment glade = context.computeOnClient(client ->
             CameraSkyLight.lighting(Platform.mainCamera(client), 1));
         Assert.near(glade.brightness(), 0.6f, 1e-4f, "the directional light's luminance in tp:glade at noon");
-        Assert.near(glade.skyStrength(), 0.25f * 0.6f * 60.02f, 1e-3f, "the sky ambient's strength in tp:glade at noon");
+        Assert.near(glade.skyStrength(), 0.25f * 0.6f * 60.02f, 1e-3f,
+            "the sky ambient's strength in tp:glade at noon");
         Assert.near(glade.hue().y / glade.hue().x, 238 / 255f, 1e-4f, "the green of tp:glade's noon sun");
         Vector3f sky = context.computeOnClient(client -> CameraSkyLight.ambient().skyColour());
         Assert.that(sky.equals(new Vector3f(121 / 255f, 166 / 255f, 1), 1e-6f), () -> "the sky ambient's colour in"

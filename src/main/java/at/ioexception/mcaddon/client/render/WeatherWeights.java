@@ -47,6 +47,11 @@ public final class WeatherWeights {
         lastNanos = now;
     }
 
+    /** Puts both weights at the weather of the next tick, as a new level starts them. */
+    public static void settle() {
+        weighedIn = null;
+    }
+
     /** Moves both weights `seconds` toward the weather `target`, 1 while it rains. */
     static void advance(float target, double seconds) {
         tint += (target - tint) * (float) -Math.expm1(-seconds / TINT_SECONDS);
