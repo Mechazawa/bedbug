@@ -146,7 +146,12 @@ public final class DiverGameTests {
         });
     }
 
-    private static final int BREACH_TICKS = 100;
+    /**
+     * With a `y_dist` of one only the well's own column is a landing, one of 81 the ten tries of a
+     * look pick from, so a look finds it about one time in eight and the goal looks every second
+     * tick while the diver is in water. A hundred ticks left about one run in 300 with no leap.
+     */
+    private static final int BREACH_TICKS = 300;
 
     private static final double STRAIGHT_UP = 0.05;
 
