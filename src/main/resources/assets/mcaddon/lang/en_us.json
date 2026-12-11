@@ -67,7 +67,7 @@
   "mcaddon.addons.open": "Add-Ons...",
   "mcaddon.addons.title": "Add-Ons",
   "mcaddon.addons.switch_hint": "Turn add-ons on or off for a world in Edit World.",
-  "mcaddon.addons.none": "No add-ons are installed. Drop .mcaddon or .mcpack files onto this window, or put them in %s.",
+  "mcaddon.addons.none": "No add-ons are installed yet.",
   "mcaddon.addons.by": "By %s",
   "mcaddon.addons.pack.behaviour": "Behaviour pack: %s",
   "mcaddon.addons.pack.resources": "Resource pack: %s",

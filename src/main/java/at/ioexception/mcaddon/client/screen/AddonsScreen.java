@@ -44,8 +44,8 @@ import java.util.stream.Stream;
  * leaves an installed add-on unnamed opens it the same way before the world loads, with a button
  * turning every add-on on, and Done writes the list and opens the world.
  *
- * Above the rows are the drop hint with the button opening the addons folder, and a red card of the
- * files in that folder that could not be loaded.
+ * Under the rows are the drop hint with the button opening the addons folder, and a red card of the
+ * files in that folder that could not be loaded, so the add-ons come first in a small window.
  */
 public final class AddonsScreen extends ColumnScreen {
     /** Where the list is opened from, which decides whether a row can be switched. */
@@ -129,7 +129,6 @@ public final class AddonsScreen extends ColumnScreen {
         List<AddonEntry> addons = AddonEntry.loaded().stream()
             .map(addon -> chosen == null ? addon : new AddonEntry(addon.converted(), chosen.plays(addon.uuid())))
             .toList();
-        if (mode != Mode.FIRST_OPEN) installing();
         if (mode == Mode.FIRST_OPEN) {
             text(Component.translatable("mcaddon.addons.first_open").getString());
             skip(AddonRow.GAP);
@@ -141,7 +140,8 @@ public final class AddonsScreen extends ColumnScreen {
             nextRow();
         }
         if (addons.isEmpty()) {
-            text(Component.translatable("mcaddon.addons.none", McAddonPaths.shown(McAddonPaths.addons())).getString());
+            text(Component.translatable("mcaddon.addons.none").getString(), Card.GREY);
+            skip(AddonRow.GAP);
         } else if (chosen == null && !onServer()) {
             text(Component.translatable("mcaddon.addons.switch_hint").getString(), Card.GREY);
             skip(AddonRow.GAP);
@@ -158,16 +158,11 @@ public final class AddonsScreen extends ColumnScreen {
                 .bounds(left(), 0, WIDTH, BUTTON_HEIGHT).build());
             nextRow();
         }
-        if (mode == Mode.FIRST_OPEN) {
-            gap();
-            installing();
-        }
+        gap();
+        installing();
     }
 
-    /**
-     * How to install more add-ons, and the files of the addons folder that could not be loaded. A world
-     * asking which add-ons it plays puts its question first and this after it.
-     */
+    /** How to install more add-ons, and the files of the addons folder that could not be loaded. */
     private void installing() {
         card(null, List.of(new Card.Line(Component.translatable("mcaddon.addons.drop_hint"), Card.WHITE)), false,
             List.of(Button.builder(Component.translatable("mcaddon.addons.open_folder"),

@@ -4203,13 +4203,14 @@ draws through `Platform.paint`, and the gear and info pictures are this mod's ow
 `textures/gui/*.png`, since Java ships no gear. The version-specific widget API is written for 26
 and later only. `AddonReportScreen` shows a `report.Compatibility`; see "The compatibility report".
 
-Above the rows is a framed `Card` with the drop hint and the Open the Add-Ons Folder button, and a
-red one listing what `PackSet.problems()` holds for the addons folder: the folder through
+Under the rows, in every mode, is a framed `Card` with the drop hint and the Open the Add-Ons Folder
+button, and a red one listing what `PackSet.problems()` holds for the addons folder: the folder through
 `McAddonPaths.shown` (the home folder as `~`), then a line per problem, the name of the `addons/`
 entry it starts with in bold. `ColumnScreen.wrap` breaks a line at a space or after a `/`, so a path
 breaks between folders; a `Card` line in one style is wrapped that way, and a line mixing styles by
-the game's splitter. The first-open list puts its note, **Turn All On** and the rows first and the
-install card after them. Every list with switches puts Bedrock behaviour for vanilla under the rows.
+the game's splitter. The rows come first so a small window shows them without scrolling; the
+first-open list puts its note and **Turn All On** over them. Every list with switches puts Bedrock
+behaviour for vanilla between the rows and the install card.
 A row Edit World turned off from the world's list as the screen opened carries a red line saying its
 content is removed the next time the world opens (`RemovedAddons`). An open row draws its details
 where its summary line stood. The line naming Edit World is left out on a server the client does not
