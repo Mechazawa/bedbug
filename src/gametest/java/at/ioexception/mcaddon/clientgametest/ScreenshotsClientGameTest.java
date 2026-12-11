@@ -1,6 +1,8 @@
 package at.ioexception.mcaddon.clientgametest;
 
 import at.ioexception.mcaddon.McAddon;
+import at.ioexception.mcaddon.client.AddonSession;
+import at.ioexception.mcaddon.client.WorldAddons;
 import at.ioexception.mcaddon.client.download.DownloadConsent;
 import at.ioexception.mcaddon.client.download.DownloadProgress;
 import at.ioexception.mcaddon.client.download.MojangDownload;
@@ -14,6 +16,9 @@ import at.ioexception.mcaddon.client.screen.DownloadProgressScreen;
 import at.ioexception.mcaddon.client.screen.PackSettingsScreen;
 import at.ioexception.mcaddon.client.screen.AddonsScreen;
 import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.registry.ActiveAddons;
+import at.ioexception.mcaddon.convert.ConvertedPack;
+import at.ioexception.mcaddon.state.WorldAddonList;
 import net.fabricmc.fabric.api.client.creativetab.v1.FabricCreativeModeInventoryScreen;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
@@ -102,6 +107,7 @@ public final class ScreenshotsClientGameTest implements FabricClientGameTest {
 
         downloads();
         install();
+        playEveryAddon();
         try (TestSingleplayerContext world = context.worldBuilder().setUseConsistentSettings(false)
                  .adjustSettings(ui -> {
                      ui.setWorldType(ui.getNormalPresetList().get(0));
@@ -181,6 +187,25 @@ public final class ScreenshotsClientGameTest implements FabricClientGameTest {
                 throw new AssertionError(failure);
             }
         });
+    }
+
+    /**
+     * Chooses every installed add-on on for the world about to be made and plays them, as a player
+     * switching them on in Create World does: the jar carries the showcase and the tour, which new
+     * worlds leave off.
+     */
+    private void playEveryAddon() {
+        context.runOnClient(client -> {
+            WorldAddonList list = WorldAddonList.defaults(ActiveAddons.installed());
+            for (ConvertedPack addon : ActiveAddons.installed().converted()) {
+                list = list.with(addon.pack().manifest().uuid(), true);
+            }
+            WorldAddons.pending(list);
+            AddonSession.play(list.resolve(ActiveAddons.installed()));
+        });
+        Worlds.waitForClient(context, client -> ActiveAddons.installed().converted().stream()
+                .allMatch(addon -> ActiveAddons.isActive(addon.namespace())) && Worlds.overlay(client) == null,
+            PATIENCE, () -> "The installed add-ons were never all played.");
     }
 
     /** Drops the showcase add-on onto the Add-Ons screen on the title screen, and installs it. */
