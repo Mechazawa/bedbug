@@ -26,8 +26,9 @@ import java.util.stream.IntStream;
  * lit the way Bedrock lights it, the caustics play over the floor. Bedbug Vibrant draws no Java
  * water fog there, whose clearing as the eyes get used to the water would move the picture too. The
  * caustics are thin lines over a dim floor, as Bedrock's are, so across the floor most points lie
- * near the darkest. The pool seen from plains looks other, averaged over a few frames, once its own
- * place is `tp:glade`, whose water is another.
+ * near the darkest. A pool one block deep over a white floor, seen from above out of plains with the
+ * waves held still, looks other once its own place is `tp:glade`, whose water is another. The sky's colour under
+ * water settles to the air's seen through six blocks of the pool's water, starting well below it.
  */
 public final class VibrantWaterClientGameTest implements FabricClientGameTest {
     private static final int FRAMES = 8;
@@ -60,6 +61,8 @@ public final class VibrantWaterClientGameTest implements FabricClientGameTest {
      * together.
      */
     private static final int OTHER_WATER = 20;
+    /** The shader pack's clock while the two waters are compared. */
+    private static final float PINNED_SECONDS = 10;
     /** Ticks for the sky's colour under water to settle once the eyes are under (`UnderwaterSky`). */
     private static final int UNDER_WATER_SETTLED = 30 * 20 + 20;
 
@@ -71,27 +74,39 @@ public final class VibrantWaterClientGameTest implements FabricClientGameTest {
             Worlds.waitForChunks(world);
             Stage.build(context, world, "spectator");
             world.getServer().runCommand("gamerule advance_time false");
-            world.getServer().runCommand("fillbiome -12 100 -12 12 136 12 minecraft:plains");
+            world.getServer().runCommand("fillbiome -12 100 -12 28 136 12 minecraft:plains");
             int floor = Stage.FLOOR;
             world.getServer().runCommand("fill -4 " + (floor - 4) + " 2 4 " + floor + " 10 minecraft:black_concrete");
             world.getServer().runCommand("fill -3 " + (floor - 3) + " 3 3 " + floor + " 9 minecraft:water");
             world.getServer().runCommand("fill -4 " + (floor - 4) + " -10 4 " + floor + " -2 minecraft:white_concrete");
             world.getServer().runCommand("fill -3 " + (floor - 3) + " -9 3 " + floor + " -3 minecraft:water");
+            world.getServer().runCommand("fill 10 " + (floor - 2) + " -10 16 " + floor
+                + " -4 minecraft:white_concrete");
+            world.getServer().runCommand("fill 11 " + floor + " -9 15 " + floor + " -5 minecraft:water");
             context.runOnClient(client -> Platform.hideHud(client, true));
             Worlds.waitForChunks(world);
 
             Vec3 surface = new Vec3(0.5, floor + 0.9, 7.5);
             int waved = spread(context, FRAMES, () -> shaders.pixelAt(surface));
-            int plains = average(context, () -> shaders.pixelAt(surface));
-            // Every cell around the pool turns glade, whose water is the test pack's tp:murk, and every
-            // cell around the camera stays plains.
-            world.getServer().runCommand("fillbiome -12 100 4 12 136 12 tp:glade");
+            // The waves are held still while the two waters are compared, so each reads the same surface
+            // however slowly the frames come. The camera stands in plains, high beside a pool one block
+            // deep over a white floor, looking down into it, where the floor shows through each water by
+            // that water's own extinction.
+            VibrantShaders.pinnedSeconds = PINNED_SECONDS;
+            world.getServer().runCommand("tp @a 22.5 " + (floor + 6) + " -6.5");
+            context.waitFor(client -> client.player.getX() == 22.5);
+            Vec3 white = new Vec3(13.5, floor + 0.5, -6.5);
+            int plains = average(context, () -> shaders.pixelAt(white));
+            // Every cell of the pool turns glade, whose water is the test pack's tp:murk, and every cell
+            // around the camera stays plains.
+            world.getServer().runCommand("fillbiome 8 100 -12 16 136 -2 tp:glade");
             // A client drawing on the CPU can take longer than a few ticks to hear of the new biome.
-            BlockPos pool = BlockPos.containing(surface);
+            BlockPos pool = BlockPos.containing(white);
             context.waitFor(client -> client.level.getBiome(pool).getRegisteredName().equals("tp:glade"));
             context.waitTicks(10);
-            int glade = average(context, () -> shaders.pixelAt(surface));
-            world.getServer().runCommand("fillbiome -12 100 4 12 136 12 minecraft:plains");
+            int glade = average(context, () -> shaders.pixelAt(white));
+            VibrantShaders.pinnedSeconds = Float.NaN;
+            world.getServer().runCommand("fillbiome 8 100 -12 16 136 -2 minecraft:plains");
 
             world.getServer().runCommand("tp @a 0.5 " + (floor - 2) + " -5.5");
             context.waitFor(client -> client.player.getZ() == -5.5);

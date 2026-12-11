@@ -20,8 +20,9 @@ import java.util.concurrent.atomic.AtomicInteger;
  * to the sky. The view is read turned the same way to that side and to the other, which passes only
  * under the roof: the water is the test pack's murky `minecraft:default_water`, so either view is
  * all water a few blocks on, and a light the same all over would draw both alike. The view through the
- * water under the hole has to be the brighter. It is read with Bedbug Vibrant and Sun Shadows on,
- * where the shadow map decides.
+ * water under the hole has to be the brighter. It is read with Bedbug Vibrant, first with Sun Shadows
+ * off, where the sun is found by walking the blocks toward it (`waterSunTrace`), and then on, where the
+ * shadow map decides.
  */
 public final class WaterLightClientGameTest implements FabricClientGameTest {
     /** In steps of eight bits of luminance. */
@@ -50,6 +51,7 @@ public final class WaterLightClientGameTest implements FabricClientGameTest {
             Worlds.waitForChunks(world);
             context.waitTicks(20);
 
+            compare(context, world, "with Bedbug Vibrant and no shadow map");
             context.runOnClient(client -> VibrantParts.set(VibrantVisuals.SUN_SHADOWS, true));
             context.waitTicks(20);
             compare(context, world, "with Bedbug Vibrant and Sun Shadows");

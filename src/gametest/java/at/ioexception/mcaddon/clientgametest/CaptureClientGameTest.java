@@ -86,9 +86,6 @@ public final class CaptureClientGameTest implements FabricClientGameTest {
     /** Read by `LightmapFlickerMixin`, which holds block light still while it is true. */
     public static volatile boolean steadyLight;
 
-    /** Read by `IrisTimerMixin`; NaN leaves Iris's own clock alone. */
-    public static volatile float irisSeconds = Float.NaN;
-
     @Override
     public void runTest(ClientGameTestContext context) {
         Path out = Path.of(System.getProperty("mcaddon.capture.out"));
@@ -116,7 +113,7 @@ public final class CaptureClientGameTest implements FabricClientGameTest {
         });
         Map<String, double[]> anchors = new HashMap<>();
         TestWorldSave save = worldSave(context, scenes, anchors, out);
-        irisSeconds = IRIS_SECONDS;
+        VibrantShaders.pinnedSeconds = IRIS_SECONDS;
         try (TestSingleplayerContext world = save.open()) {
             RULES.forEach(command -> run(world, command));
             waitForChunks(context);
@@ -134,7 +131,7 @@ public final class CaptureClientGameTest implements FabricClientGameTest {
             });
             Worlds.fabulous(context, false);
         } finally {
-            irisSeconds = Float.NaN;
+            VibrantShaders.pinnedSeconds = Float.NaN;
             steadyLight = false;
         }
     }

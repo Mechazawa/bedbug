@@ -125,6 +125,7 @@
     "FogRendererMixin",
     "GameRendererGradeMixin",
     "ChunkBiomesWaterMixin",
+    "ClientChunkCacheWaterMixin",
     "ClientLevelWaterMixin",
     "GameRendererVolumetricFogMixin",
     "GameRendererSkyMixin",

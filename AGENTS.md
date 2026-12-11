@@ -2158,7 +2158,8 @@ water, whose numbers differ from Java's, a second and a half after the camera we
     whose `transition_fog` counts game time from the moment the camera went under, has finished
     clearing. A jump back once left a scene drawn in the fog's first, densest stage. The test mod's
     `IrisTimerMixin` holds Iris's `frameTimeCounter` at 10 seconds (the shader pack's waves and
-    caustics), Java's water vision is full (its water fog), and the test mod's `LightmapFlickerMixin`
+    caustics) while `VibrantShaders.pinnedSeconds` names a time, which VibrantWaterClientGameTest
+    also uses so a slow software renderer reads the same waves, Java's water vision is full (its water fog), and the test mod's `LightmapFlickerMixin`
     holds the random walk Java's block light flickers by at nothing.
   - **The light settles.** After the setup the test waits until neither the server's nor the
     client's light engine has had work for two seconds, then draws 200 frames before the first
@@ -6148,10 +6149,13 @@ Decided where Mojang publishes nothing:
   `client/render/WaterLight` holds Java's light in every block of five sections a side around the
   camera, an image `mcaddon:dynamic/water_light` addressed by world position modulo 80 with each
   layer of one height a tile: the sky light raised as `UnderwaterLight.sky` raises it, the block
-  light, and whether the block stops light (`getLightDampening` 15). It says where the sun reaches. A section is read again when it
-  comes into reach and when the client marks it for meshing again (`ClientLevelWaterMixin`, on
-  `setSectionDirtyWithNeighbors` and `setSectionRangeDirty`), which it does when a block or the light
-  in it changes.
+  light, and whether the block stops light (`getLightDampening` 15). It says where the sun reaches.
+  A section is read again when it comes into reach, when a block in it changes
+  (`ClientLevelWaterMixin`, on `setSectionDirtyWithNeighbors` and `setSectionRangeDirty`), and when
+  the client's light engine changes its light (`ClientChunkCacheWaterMixin`, on
+  `ClientChunkCache.onLightUpdate`, which marks the section for meshing through the level renderer
+  and not through `ClientLevel`). Without the last the image kept the light from before a block
+  change, and `waterSunTrace` lit water under a new roof as if it stood in the open.
   Decided here, since Java has no shadow map: **the sun reaches a place found by walking the blocks
   toward the sun** (`waterSunTrace`), up to 32 blocks: a block that stops light shades it, a block
   whose sky light is 15, which Java gives only a block open to the sky straight above, lights it, and
