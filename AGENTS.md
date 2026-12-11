@@ -7030,6 +7030,17 @@ and `deferred_renderer.json` where they state one; the rest is decided here:
   (`roughness_fade_start` and `roughness_cutoff`, which Mojang's reflections page also states). The hit
   reads this frame's lit colour where Bedrock reads the last frame's, and no gap filling or temporal
   accumulation runs, which are Bedrock's quality settings.
+- **A ray hidden behind nearer geometry is followed past it.** Bedrock's `SSRRayMarch` compares the
+  scene with the ray's depth at the step just before, so a ray that crosses a surface's depth while
+  a nearer occluder hides it on screen is never in front of that surface again and is lost to the
+  sky probe. Behind a tree's canopy over water this drew a patch of sky beside the canopy, speckled
+  where the far scene shows through the leaves' holes. Decided here: the thickness test compares
+  with the ray's depth at the last step it was in view (a step where the scene was not in front of
+  it), so the surface first seen past the occluder's edge or through a hole is the hit when the ray
+  crossed its depth while hidden. Such a hit is not halved (the step before lies behind the
+  occluder) and reads the texel the depth came from. A ray whose screen path ends behind the
+  occluder still falls back to the probe. A ray never hidden marches as in Bedrock.
+  `ReflectionOccluderClientGameTest` reads a mirror floor reflecting a lime wall behind a hedge.
 
 **Ray traced** reflections have Bedrock's RTX mode as their precedent and are not Vibrant
 Visuals. `shadow.vsh` writes every terrain vertex's block (`at_midBlock`) into `voxels`, an Iris
