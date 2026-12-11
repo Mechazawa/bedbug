@@ -469,9 +469,15 @@ These are the checks it runs, and what each one catches:
   the list's order and wraps each entry so it logs `Client game test started: <class>` as it starts. A failed
   client is reported with its shard, the last class started and its first error or hang line, and
   the task fails when any client does. The classes are shared out longest first, each to the shard
-  with the fewest seconds so far, by `gradle/client-game-test-seconds.properties`, measured from
-  those start lines on 26.2 with CPU rendering; a class it does not list counts as the average, so
-  add a line when a class is added. Every dedicated server a test starts takes a free port
+  with the fewest seconds so far, by `gradle/client-game-test-seconds.properties`; a class it does
+  not list counts as the average. The file holds the median seconds per class on the Check
+  workflow's runner, which `tools/ci/client-test-seconds.py` reads off the start lines of the
+  clients' `output.log`: give it artifact directories or `--run <id>` and commit what it writes. A
+  26.2 run of the Check workflow writes the file again from its own logs and keeps it in its
+  artifact, so a change that moves a class's time is visible there. Mesa's software renderer starts
+  a thread per CPU of the machine, not of the container, so each client is given `LP_NUM_THREADS`
+  of the CPUs the build's JVM sees divided by the clients started, unless the environment sets it.
+  Every dedicated server a test starts takes a free port
   (`Worlds.freePort`), so two clients never ask for the same one.
 
   **A run that stops ticking ends itself.** `HangWatchdog`, the test source set's `client`
@@ -1491,9 +1497,8 @@ These are the checks it runs, and what each one catches:
   thread before any listener sees it. The switch is read off the dedicated server's own
   `server.properties` through `SettingsAccessor`, so a single player world never limits anything.
 
-  One client game test at a time: the entry point list in `src/gametest/resources/fabric.mod.json`
-  is the whole selection, so cutting it down to one class runs that class alone, in the first
-  shard. Put it back after.
+  One client game test at a time: `-PclientTests=<A>,<B>` runs only the classes it names, shared
+  out between the clients as usual (`-PclientShards=1` for one client).
 
   `HudClientGameTest` hides and resets pieces of the heads-up display on a dedicated server, one
   piece at a time, all of them, and through the script's `tp:hud_hide` and `tp:hud_reset` probes.
