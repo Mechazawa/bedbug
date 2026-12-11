@@ -19,7 +19,7 @@ import java.util.Optional;
  * the plane of its face, so a shadow's edge steps a cell at a time. Under `soft_shadows` it does
  * neither. With no such file at all it draws blocky shadows at 16 texels a block. A file that leaves
  * the style out is soft, as Mojang's page says. Where no pack states a `texel_size`, the player's
- * Shadow Texels per Block (16 by default, Bedrock's own) sizes the cells, and the player may have it
+ * Shadow Texel Size (16 by default, Bedrock's own) sizes the cells, and the player may have it
  * override a pack's too.
  *
  * @param blocky    `shadow_style` is `blocky_shadows`

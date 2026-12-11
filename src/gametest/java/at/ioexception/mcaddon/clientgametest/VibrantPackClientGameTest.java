@@ -72,7 +72,7 @@ public final class VibrantPackClientGameTest implements FabricClientGameTest {
             }
             Assert.near(slots[1][9], 0.03f, 1e-6f, "the test pack's ambient illuminance");
 
-            // Slot 44 holds the test pack's texel size of 32, and the player's Shadow Texels per Block
+            // Slot 44 holds the test pack's texel size of 32, and the player's Shadow Texel Size
             // once it overrides the pack's.
             context.runOnClient(client -> ShadowTexels.OPTION.set(ShadowTexels.SIXTY_FOUR));
             context.waitTicks(2);
@@ -85,7 +85,7 @@ public final class VibrantPackClientGameTest implements FabricClientGameTest {
                 ShadowTexels.OVERRIDE.set(false);
             });
             Assert.near(packs, 32, 0, "state slot 44 with the override off");
-            Assert.near(chosen, 64, 0, "state slot 44 with Shadow Texels per Block at 64 overriding the pack");
+            Assert.near(chosen, 64, 0, "state slot 44 with Shadow Texel Size at 64 overriding the pack");
 
             int pixel = centre(context);
             Assert.that((pixel & 0xFFFFFF) != 0, "the frame drawn through " + VibrantPack.NAME + " is black.");

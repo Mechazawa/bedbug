@@ -50,7 +50,8 @@ public final class VibrantOptions {
     public static final List<Group> GROUPS = List.of(
         new Group("options.mcaddon.group.mode", List.of(
             new Row<>(GraphicsMode.OPTION, "graphicsMode", GraphicsMode.CLASSIC, PackNeed.NONE),
-            new Row<>(VibrantPreferences.OPTION, "preferences", VibrantPreferences.VISUALS, PackNeed.NONE))),
+            new Row<>(VibrantPreferences.OPTION, "preferences", VibrantPreferences.VISUALS,
+                PackNeed.VIBRANT_MODE))),
         new Group("options.mcaddon.group.quality", List.of(
             new Row<>(ShadowQuality.OPTION, "shadowQuality", ShadowQuality.ULTRA, PackNeed.VIBRANT_PACK),
             new Row<>(BlockLightQuality.OPTION, "blockLightQuality", BlockLightQuality.STANDARD,
