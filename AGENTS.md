@@ -5378,7 +5378,8 @@ decided it, a `Notice` per kind of note with how many different gap names it sta
 `/mcaddon` lines behind Show details. `Compatibility.of(addon)` builds it from `ConvertedPack.gaps()`
 and, where the world runs in this process, `ScriptCoverage.notes(pack)`. It is built again each time
 it is asked for, because gaps and script errors grow while the add-on runs. `AddonReportScreen`
-draws it, `AddonRow` shows a verdict worse than "works" in red under the name, `/mcaddon` gives it as
+draws it: a card with the verdict, `Contents.sentence()` and the problems, then a bold heading per
+group with its notes as a list (the counts stay in the text form), `AddonRow` shows a verdict worse than "works" in red under the name, `/mcaddon` gives it as
 one chat line per add-on, and the game's start logs `logLine()` once per add-on at `INFO`; the old
 register goes to `DEBUG`.
 

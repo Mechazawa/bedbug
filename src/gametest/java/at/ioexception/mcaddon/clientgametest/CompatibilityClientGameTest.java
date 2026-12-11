@@ -16,7 +16,7 @@ import java.util.List;
 
 /**
  * The Compatibility screen says first whether an add-on works. An add-on with nothing to report shows
- * the verdict alone. `/mcaddon report` typed by a player opens the screen the server built, and the
+ * the verdict and what it adds alone. `/mcaddon report` typed by a player opens the screen the server built, and the
  * raw names wait behind Show details.
  */
 public final class CompatibilityClientGameTest implements FabricClientGameTest {
@@ -41,8 +41,9 @@ public final class CompatibilityClientGameTest implements FabricClientGameTest {
             new AddonReportScreen(null, Compatibility.decode(clean.encode()))));
         context.waitForScreen(AddonReportScreen.class);
         List<String> shown = context.computeOnClient(client -> shown(Platform.currentScreen()));
-        Assert.that(shown.equals(List.of("Clean Add-On 1.0.0: compatibility", "Works.", "Done")),
-            "A clean add-on's report shows more than its verdict: " + shown);
+        Assert.that(shown.equals(List.of("Clean Add-On 1.0.0: compatibility",
+                "Works. Adds 1 mob, 1 item, 1 block and 1 sound.", "Done")),
+            "A clean add-on's report shows more than its verdict and contents: " + shown);
         context.runOnClient(client -> Platform.currentScreen().onClose());
     }
 
@@ -61,10 +62,9 @@ public final class CompatibilityClientGameTest implements FabricClientGameTest {
                 + "\", where the test pack's own reads \"" + expected.verdict().sentence() + "\".");
 
         List<String> shown = context.computeOnClient(client -> shown(Platform.currentScreen()));
-        Assert.that(shown.get(1).equals(opened.verdict().sentence()),
-            "The verdict is not the first line under the title: " + shown);
-        Assert.that(shown.stream().anyMatch(line -> line.startsWith("Looks: ")),
-            "The test pack's report groups nothing under Looks: " + shown);
+        Assert.that(shown.get(1).startsWith(opened.verdict().sentence()),
+            "The verdict does not open the card under the title: " + shown);
+        Assert.that(shown.contains("Looks"), "The test pack's report has no Looks heading: " + shown);
         Assert.that(shown.contains("Show details") && shown.stream().noneMatch(line -> line.contains("x1")),
             "The raw names are shown before Show details is pressed: " + shown);
 
