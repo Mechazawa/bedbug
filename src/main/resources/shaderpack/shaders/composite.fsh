@@ -317,18 +317,23 @@ void shade() {
     // are handed on as the grade reads them here, with the air between the eye and them over them.
     vec4 cloudMark = texture(colortex1, texcoord);
     bool cloud = depth >= 1.0 && abs(cloudMark.a - CLOUD_MARK) < 0.1;
-    if (cloud) {
-        Atmosphere sky = atmosphere();
-        vec3 lit = gradeReadsScene() ? sceneShown(colour.rgb) : colour.rgb;
-        colour.rgb = mix(lit, mix(fogColor, skyShown(direction, sky).rgb, sky.horizon.w), cloudMark.r);
-    }
-    if (depth >= 1.0 && !(cameraWater && underwater)) {
+    if (depth >= 1.0 && (cloud || !(cameraWater && underwater))) {
         handedOn = true;
         float alongRay = 1.0 / max(dot(direction, mat3(gbufferModelViewInverse) * vec3(0.0, 0.0, -1.0)), 1e-4);
         float transmittance;
         vec3 scattered = airScattered(direction, alongRay, cloud ? cloudViewDepth(direction, alongRay) : AIR_FAR,
             transmittance);
-        colour.rgb = airOverShown(colour.rgb, transmittance, scattered);
+        if (!cloud) {
+            if (transmittance < 1.0) colour.rgb = airOverShown(colour.rgb, transmittance, scattered);
+            return;
+        }
+        // The lit cloud takes the air in its own light before it is handed on; the sky it fogs toward
+        // takes it as the sky does.
+        Atmosphere sky = atmosphere();
+        vec3 skyBehind = mix(fogColor, skyShown(direction, sky).rgb, sky.horizon.w);
+        if (transmittance < 1.0) skyBehind = airOverShown(skyBehind, transmittance, scattered);
+        vec3 lit = encodeSrgb(decodeSrgb(colour.rgb) * transmittance + scattered);
+        colour.rgb = mix(gradeReadsScene() ? sceneShown(lit) : lit, skyBehind, cloudMark.r);
         return;
     }
 

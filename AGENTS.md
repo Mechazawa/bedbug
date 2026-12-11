@@ -6741,8 +6741,10 @@ Decided where Mojang publishes nothing, read against `DeferredShading`, `Populat
   Java's clouds are not in the shadow map. The directional radiance and the ambient
   light come from the state image (slots 10 and 38), so both passes light the air alike. A sky pixel
   takes the air to the volume's far end, and a cloud the air to the point where its ray meets the
-  cloud slab; both are handed on to the grade in its scene light with the air over them
-  (`airOverShown` in `composite.fsh`). `PackAirClientGameTest` reads the sky 60 degrees up through
+  cloud slab. A lit cloud takes the air in its own light before it is handed on; the sky, already
+  shown through `generic`, is read back into the grade's scene light to take it (`airOverShown` in
+  `composite.fsh`), and is left alone where no air lies, since a reading back stops at the top of
+  `generic`. `PackAirClientGameTest` reads the sky 60 degrees up through
   `tp:haze` as `Volumetric.Volume.shade` sees it to `Volumetric.Volume.REACH`.
 - **Point Lights** (Block Light Quality, `VibrantVisuals.POINT_LIGHTS`, slot 0 bit 6, Standard by
   default; Volumetric Lights adds them to the air alone, slot 58). Bedrock 1.26.65.1
