@@ -12,8 +12,8 @@
 (`tools/showcase`) onto the Add-Ons screen and installs it, opens a world drawn with Bedrock's own
 visuals and block materials through the Bedbug Vibrant shader pack, and photographs the showcase's
 picnic, particles, camera preset, biome and colour grade, the Add-Ons, pack settings, download and
-dialogue screens, the showcase's form, the add-ons' creative tab, and the tour's lagoon
-scene and menu. The build copies Mojang's files out of
+dialogue screens, the showcase's form, the add-ons' creative tab, and the tour's light
+shafts scene and menu. The build copies Mojang's files out of
 `scratchpad/bedrock/bedrock-samples` into the client's cache, so `bash tools/census/fetch.sh` comes
 first.
 
@@ -190,7 +190,7 @@ def compose(arguments) -> None:
                         "colour-grading"))
     doubles.append(Pair(raw / "camera-own.png", raw / "camera-preset.png", ("Your own view", "The add-on's camera"),
                         "camera-preset"))
-    doubles.append(Pair(raw / "tour-scene.png", raw / "tour-menu.png", ("A tour stage: the lagoon", "The tour's menu"),
+    doubles.append(Pair(raw / "tour-scene.png", raw / "tour-menu.png", ("A tour stage: light shafts", "The tour's menu"),
                         "tour"))
     for pair in doubles:
         absent = [picture for picture in (pair.left, pair.right) if not picture.exists()]

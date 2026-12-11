@@ -76,6 +76,8 @@ public final class ScreenshotsClientGameTest implements FabricClientGameTest {
     /** How far from the picnic's middle the ground has to be level, in blocks. */
     private static final int PICNIC = 6;
     /** How far the showcase's biome is painted from the picnic's middle, in blocks. */
+    /** Where the showcase's moth jar stands in the creative tab at a GUI scale of 3, in window pixels. */
+    private static final double[] MOTH_JAR_SLOT = {560, 288};
     private static final int MEADOW = 40;
     /** Where the cherry trees round the picnic stand, from its middle: none to the west, where the sun sets. */
     private static final int[][] TREES = {{7, 9}, {10, -7}, {1, 13}, {-4, -12}, {12, 3}, {-6, 12}, {3, -13}};
@@ -377,7 +379,7 @@ public final class ScreenshotsClientGameTest implements FabricClientGameTest {
     private void scenes() {
         server.runCommand("gamemode spectator @a");
         context.runOnClient(client -> Platform.hideHud(client, true));
-        shootAt(11300, "hero", 5.5, 1.5, 0.5, -8.0, 3.2, 0.5);
+        shootAt(11000, "hero", 9.0, 2.0, 0.5, -8.0, 3.5, 0.5);
         shootAt(2000, "mobs", 3.5, 1.4, -3.8, 0.0, 1.2, 1.0);
 
         lookAt(12800, -2.0, 1.5, 1.5, -3.8, 1.6, 4.4);
@@ -455,13 +457,13 @@ public final class ScreenshotsClientGameTest implements FabricClientGameTest {
 
     /** The creative inventory on the add-ons' own tab, over the cherry trees at the picnic's edge. */
     private void items() {
-        lookAt(6000, 4.5, 2.7, -4.0, -0.5, 1.4, 1.2);
+        lookAt(6000, 0.5, 1.6, 0.5, -12.0, 2.0, 0.5);
         context.runOnClient(client -> client.options.guiScale().set(3));
         context.getInput().pressKey(options -> options.keyInventory);
         context.waitForScreen(CreativeModeInventoryScreen.class);
         context.runOnClient(client -> ((FabricCreativeModeInventoryScreen) Platform.currentScreen())
             .setSelectedTab(BuiltInRegistries.CREATIVE_MODE_TAB.getValue(McAddon.id("addons"))));
-        context.getInput().setCursorPos(0, 0);
+        context.getInput().setCursorPos(MOTH_JAR_SLOT[0], MOTH_JAR_SLOT[1]);
         context.waitTicks(20);
         save("items");
         context.runOnClient(client -> {
@@ -486,8 +488,8 @@ public final class ScreenshotsClientGameTest implements FabricClientGameTest {
         }
         int edge = server.computeOnServer(minecraft -> minecraft.overworld()
             .getHeight(Heightmap.Types.MOTION_BLOCKING, centreX - MEADOW - 6, centreZ));
-        shootAt(5000, "biome", -MEADOW - 6, edge - floor + 1.7, 0.5, 0.5, edge - floor + 1.0, 0.5);
-        lookAt(5000, 3.5, 1.6, -3.5, -0.5, 1.3, 1.0);
+        shootAt(5000, "biome", -MEADOW - 6, edge - floor + 1.7, 0.5, -MEADOW + 14, edge - floor - 3.0, 0.5);
+        lookAt(5000, 9.0, 2.6, -2.0, -10.0, 2.5, 4.0);
         context.waitTicks(100);
         critters();
         context.waitTicks(30);
@@ -502,11 +504,11 @@ public final class ScreenshotsClientGameTest implements FabricClientGameTest {
     }
 
     /**
-     * The Vibrant Visuals Tour: its lagoon scene, which the tour's own script builds and moves the
+     * The Vibrant Visuals Tour: its light shafts scene, which the tour's own script builds and moves the
      * player to, then the tour's menu over it.
      */
     private void tour() {
-        server.runCommand("bedrock execute as @a run scriptevent vvtour:go lagoon");
+        server.runCommand("bedrock execute as @a run scriptevent vvtour:go shafts");
         context.waitTicks(600);
         save("tour-scene");
         server.runCommand("bedrock execute as @a run scriptevent vvtour:menu");
