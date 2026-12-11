@@ -11,7 +11,8 @@ public enum VibrantVisuals {
     COLOUR_GRADING(VibrantPart.COLOUR_GRADING.option::get),
     SKY_SCATTERING(VibrantPart.SKY_SCATTERING.option::get),
     VOLUMETRIC_FOG(() -> VolumetricFogQuality.OPTION.get() != VolumetricFogQuality.OFF),
-    WATER(VibrantPart.WATER.option::get),
+    /** Drawn only by the Bedbug Vibrant shader pack. */
+    WATER(() -> VibrantPart.WATER.option.get() && VibrantPack.drawing()),
     PBR(VibrantPart.PBR.option::get),
     /** Drawn only by the Bedbug Vibrant shader pack, as Java's renderer has no shadow map. */
     SUN_SHADOWS(() -> ShadowQuality.OPTION.get() != ShadowQuality.OFF),

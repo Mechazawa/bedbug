@@ -3924,11 +3924,11 @@ does with `emissive_brightness_multiplier` at the 1 that `deferred_renderer.json
 | Block Light Quality (`BlockLightQuality`) | Standard, Volumetric Lights, Point Lights | point lights in the air only, or in the air and on surfaces (slot 58) | the wiki's Block Light Quality; Point Lights+ and ++ add only point light shadows, not drawn |
 | Volumetric Fog Quality (`VolumetricFogQuality`) | Off, Low, Medium, High, Ultra | Off draws no air; under the pack the march's depth slices 32, 64, 48, 96 (slot 57) | `depth_slices` of `volumetric_fog_configuration.pc.*.json`; tile size and `shadow_pcf_scale` left out |
 | Reflections (`Reflections`) | Off, Low, Medium, High, Ultra, Ray Traced | Low the probe alone; Medium to Ultra the screen space march at 300/15, 400/20, 800/40 steps and halvings; probe samples 16, 32, 64, 64 (slots 37, 59 to 61) | `reflection_configuration.pc.*.json`; Ray Traced is Bedbug's own, with Ultra's numbers; `ssr_scale` left out |
-| Advanced (`VibrantPart`, `ShadowTexels`) | Colour Grading, Sky Scattering, Water, PBR Shading (on by default); Shadow Texels per Block, Override Add-on Shadow Texel Size | what Bedrock always draws in the mode, each one Bedbug lets a player turn off | Bedbug's own |
+| Advanced (`VibrantPart`, `ShadowTexels`) | Colour Grading, Sky Scattering, Water, PBR Shading (on by default); Shadow Texels per Block, Override Add-on Shadow Texel Size | what Bedrock always draws in the mode, each one Bedbug lets a player turn off; Water is drawn by the Bedbug Vibrant pack alone | Bedbug's own |
 
 Left out, as Bedbug cannot honour them: Cloud range (Bedbug draws no clouds of its own), Bloom intensity (the bloom pass is Bedrock's at its PC strength of 1), Upscaling mode and Resolution (no upscaler), and Display brightness, Framerate Limit and Render Distance, which Java's own options cover.
 
-**Greyed out where it shows nothing.** `PackNeed.VIBRANT_PACK` marks what only the Bedbug Vibrant shader pack draws (Shadow Quality, Block Light Quality, Reflections and the two shadow texel options). While Iris draws with another pack or none, its button is inactive on every Java options screen (`OptionButtonMixin`, at the return of `OptionInstance.createButton`) and on Sodium's page (an enabled provider depending on `ConfigState.UPDATE_ON_REBUILD`, which Sodium asks again each time its screen opens), and its tooltip starts with what is missing: Iris, or choosing Bedbug Vibrant. Volumetric Fog Quality works without the pack and stays enabled. Without Iris, Graphics Mode's tooltip says what works without it.
+**Greyed out where it shows nothing.** `PackNeed.VIBRANT_PACK` marks what only the Bedbug Vibrant shader pack draws (Shadow Quality, Block Light Quality, Reflections, Water and the two shadow texel options). While Iris draws with another pack or none, its button is inactive on every Java options screen (`OptionButtonMixin`, at the return of `OptionInstance.createButton`) and on Sodium's page (an enabled provider depending on `ConfigState.UPDATE_ON_REBUILD`, which Sodium asks again each time its screen opens), and its tooltip starts with what is missing: Iris, or choosing Bedbug Vibrant. Volumetric Fog Quality works without the pack and stays enabled. Without Iris, Graphics Mode's tooltip says what works without it.
 
 **Choosing Vibrant Visuals chooses the pack** (`IrisPackSwitch`, through `IrisIntegration`, the only class naming Iris). With Iris drawing no pack it switches at once; with another pack it asks on a `ConfirmScreen` (Switch, Keep). What Iris drew with before is kept in `config/mcaddon-shader-pack.txt`, and Classic puts it back while Iris still draws with Bedbug Vibrant. The options screens offer **Use Bedbug Vibrant** while Iris draws with another pack or none, and once a game a toast says so in a world while Vibrant Visuals is chosen. `ShaderPackSwitchClientGameTest` drives all of it with an empty pack of its own.
 
@@ -6070,8 +6070,7 @@ whole frame. A new kind of Vibrant Visuals file is one more part there. The read
 
 ## Vibrant Visuals: what the passes share
 
-Every full screen pass of the mod (`SkyPass`, `VolumetricFogPass`, `WaterPass`, `WaterSurfacePass` and
-the `GradePass` steps) draws through a `client/render/ScreenPipeline`, which builds its pipeline from
+Every full screen pass of the mod (`SkyPass`, `VolumetricFogPass` and the `GradePass` steps) draws through a `client/render/ScreenPipeline`, which builds its pipeline from
 `shaders/post/<shader>` (`_spirv` from 26.3) and holds the version branches of setting the pipeline
 and binding textures; a pass reading the frame it draws over takes the copy from a `FrameCopy`. Each
 pass still writes its own uniform block, whose rows are its own data.
@@ -6086,16 +6085,11 @@ what its includes need, first, and a file's header names what it needs.
 
 ## Vibrant Visuals: water
 
-`client/render/WaterPass` draws the water the camera is in, behind `VibrantVisuals.WATER`, from 26.
-`GameRendererWaterMixin` works out the frame's water (`WaterMedia.at`) where `GameRenderer.renderLevel`
-hands the fog to `FogRenderer.updateBuffer`, and draws the pass right after `LevelRenderer.render`
-(`renderLevel` on 26.1.2), which is before the held hand and before `GradePass`. The pass copies the
-colour aside and reads the main depth with the inverse of the projection the level was drawn with
-(captured with `@Local Matrix4f`). Depth reaches clip space as is where the device says
-`isZZeroToOne` (26.2 with `GL_ARB_clip_control`, and 26.3 on), and as `2d - 1` on 26.1.2. A pixel
-`d` blocks away is drawn as `decode(c) exp(-extinction d) + scattered (1 - exp(-volumeExtinction d))`,
-`d` at most the render distance (`WaterFrame.seen` is the same arithmetic, `water_medium.glsl` the
-shader). `WaterMediumClientGameTest` reads a wall in a closed room dry and flooded.
+Only the Bedbug Vibrant shader pack draws the water, so `VibrantVisuals.WATER` holds only while it
+draws, and without it the Water option is greyed out (`PackNeed.VIBRANT_PACK`). The pack reads the
+water around the camera from its state image (`WaterMedia.around`, `WaterFrame`), the water of each
+place from `WaterBiomes`, and the light in every block around the camera from `WaterLight`; see the
+Bedbug Vibrant section for how it draws it.
 
 Decided where Mojang publishes nothing:
 
@@ -6119,16 +6113,15 @@ Decided where Mojang publishes nothing:
 - **Two inputs, as Bedrock's shaders take them** (`WaterOptics`): the extinction `a + b` per channel
   dims the scene over `min(scene distance, R) - min(surface distance, R) + shift`, `R` the render
   distance and `shift` Bedrock's `water_extinction_distance_shift`, 0 in its deferred lighting
-  configuration (`WaterFrame.EXTINCTION_SHIFT`, `WATER_EXTINCTION_SHIFT` in `water_light.glsl`). The
+  configuration (`WATER_EXTINCTION_SHIFT` in `water_light.glsl`). The
   volume's albedo is `b / (a + b)` per channel, nothing where that sum is under 1.19e-7, and its one
   channel extinction is the Rec. 709 luminance of `a + b`.
 - **With the eye in water nothing is dimmed per channel.** Read from the Bedrock client 1.26.65.1
   (FINDINGS-RE section 21.5): the WaterExtinction pass runs, but a floor's caustic lines keep their
   red over the sand from near to fifteen blocks off, where `exp(-0.309 d)` would leave a hundredth of
   it. So what is seen from within the water is dimmed by the volume's grey transmittance
-  (`waterTransmittedWithin`, `WaterFrame.seenFromWithin`) and takes its colour from the light the
-  volume scatters. Through a water surface from the air the per-channel extinction stays
-  (`waterTransmitted`, `WaterFrame.seenThroughSurface`).
+  (`waterTransmittedWithin`) and takes its colour from the light the volume scatters. Through a
+  water surface from the air the per-channel extinction stays (`waterTransmitted`).
 - **The water is lit where the light is** (`water_light.glsl`, `WaterFrame.Light`), as Bedrock's
   `PopulateVolume` lights each cell of its volume and `VolumeScattering` walks a ray through the
   cells (sections 2 and 4 of `engine-lighting/volumetrics/volumetrics.md` in `scratchpad/vv-research/`
@@ -6146,7 +6139,7 @@ Decided where Mojang publishes nothing:
   Bedrock's, read from the Bedrock client 1.26.65.1 (FINDINGS-RE section 18.1): `Sky.rgb Sky.w s /
   (4 pi)` lux, the engine's blue sky ambient colour (0.473, 0.656, 1) at the strength the deferred
   pass takes, `s` the camera's own sky light over 16, linearly, and no block light, which Bedrock on PC
-  gives its volume none of (`SurfaceLight.Ambient.volume` times the colour, `WaterFrame.Light.ambient`,
+  gives its volume none of (`SurfaceLight.Ambient.scattered` times `SurfaceLight.DIRECT`, `WaterFrame.Light.ambient`,
   slots 114 to 116 of the pack's state). The colour is that of the moment, which the camera in water
   changes (below). In the open at noon that is (0.022, 0.031, 0.047) here, against the
   0.2 of the sun's phase, so lit water scatters mostly the sun's light. It once took Java's light map
@@ -6191,14 +6184,14 @@ Decided where Mojang publishes nothing:
   its middle, and a cell whose biome holds no water is left out with the others sharing its weight,
   since Bedrock has no biome without water. The water the camera is in takes the cells around the
   camera, each at the camera's height. A water surface seen from the air takes the cells around its
-  own place (`WaterSurfacePass`, and `gbuffers_water` and `composite` in the Bedbug Vibrant pack):
+  own place (`gbuffers_water` and `composite` in the Bedbug Vibrant pack):
   `client/render/WaterBiomes` keeps Bedrock's two inputs as images, a map of a biome index per cell
-  across the render distance, addressed by world position modulo its width as `WaterTops` is, and a
+  across the render distance, addressed by world position modulo its width, and a
   table of each index's water, and `water_biomes.glsl` (copied into the pack's `lib/`) mixes them as
   `WaterOptics.around` does. A cell's biome is the one at the top of its middle column
   (`MOTION_BLOCKING`), read again as its chunk loads, as a block in it changes and as the server
   sends its biomes again (`ChunkBiomesWaterMixin`, for `/fillbiome`). The table is written again for
-  every frame the pass draws and every tick the pack draws, since a pushed fog changes every biome's
+  every tick the pack draws, since a pushed fog changes every biome's
   water. Under water the view runs through many places, so it keeps the camera's water, and the
   waves stay the camera's. The sun reaches each place as the shadow map or `waterSunTrace` finds.
 - **What lies under water is lit by the sky above its run of water** (`UnderwaterLight`), while the
@@ -6218,92 +6211,10 @@ Decided where Mojang publishes nothing:
   here: the lift applies whether or not a pack states any water and under any shader pack.
   `WaterLight` holds the raised levels too, which say where the sun reaches, and the camera's own
   sky level the volume's ambient light is taken at is raised the same way.
-  `WaterMediumClientGameTest.deepFloor` reads the water over a floor fifteen blocks down.
 - **Not taken from the client yet:** the lighting uniforms (the block and sky ambient intensities
   and the units of a lighting file's lux) and the point lights' radius, intensity and attenuation
   window are set on the client's CPU and were not traced, so the lighting and point light numbers
   elsewhere in this file stay as decided there.
-- **Java's water fog** is moved out to the render distance while the pass draws, so the extinction
-  alone dims the view, and Java's fog still hides the edge of the world.
-- **Water seen from above needs Fabulous graphics.** Without them Java blends its water surface over
-  the floor in the same colour target, so the floor cannot be dimmed alone, and 26.3 and 26.4 draw
-  the opaque and translucent layers in one open render pass. Bedrock's surface cannot be drawn
-  there either: Java's and Sodium's terrain shaders write the surface's colour and depth over the
-  floor in one draw, and only a change to both shaders could hold the floor's depth and colour apart. With improved transparency on, the water
-  surface writes no main depth, so from under water the view up through it counts as water to the
-  render distance.
-
-`client/render/WaterSurfacePass` draws the water under a surface seen from the air, with the option
-and Fabulous graphics on, while the camera's `FogType` is `NONE` (`WaterMedia.fromAbove`: each surface
-takes the water of its own place, `WaterBiomes`, lit as under water). It runs where the opaque layer is in
-the main target and the nearest translucent depth is known apart from it, before Java lays the
-translucent layer over the main target: up to 26.2 a frame pass of its own after `addMainPass`
-reading the translucent target's depth (`LevelRendererWaterMixin`), on 26.3 inside `executeOit`
-before the composite, reading the depth bounds target's third channel (the nearest bound's device
-depth). 26.4 runs the whole order independent transparency, composite included, as subpasses of one
-render pass with the depth bounds kept only inside it, so nothing is drawn there and the test asserts
-Java's floor. The projection is the one `GameRendererWaterMixin` sees before `LevelRenderer.render`,
-bobbing included.
-
-**Up to 26.2 the pass draws the surface as Bedrock's.** Java's water texture lets about a third of
-the floor through, so shallows came out darker and bluer than Bedrock's and a sea fifteen deep
-looked opaque. Where the translucent layer is a target of its own, the pass draws the floor through
-the water and then the surface over it, and a second pipeline (`post/water_surface_clear`, the same
-shader under `CLEAR_SURFACE`) clears those pixels out of the translucent target, so the transparency
-chain lays nothing of Java's surface over them. The surface is the Bedbug Vibrant pack's: it lets
-`0.98 - 0.98 (1 - N.V)^5` through and adds the sun's glint and the sky's reflection. The arithmetic is
-`include/sky_reflection.glsl`, which the pack's install copies into its `shaders/lib/`, so both
-draw from one source. On 26.3 every translucent surface is folded into the order independent
-transparency's accumulated colour and transmittance coefficients, which hold no separate water, so
-Java's surface stays there and the pass draws only the water under it.
-
-**The pass fogs what it draws as Java fogs the surface** (`javaFog`, from the `FogData` Java hands
-`FogRenderer.updateBuffer`). The floor Java drew was fogged at its own distance, and the light the
-water scatters was added on top of that unfogged, so a sea past the fog far below the camera came
-out as the scattered light under Java's surface, a bright textured blue, where Java draws the fog. Sodium draws translucent terrain into the same target on 26.2
-(`TerrainRenderPass.getTarget`), and the client test passes with it installed. Iris turns
-improved transparency off on every reload while its shaders are enabled, a pack chosen or not
-(`MixinDisableFabulousGraphics`), so a client test turns Fabulous graphics on through
-`Worlds.fabulous`, which disables Iris's shaders first.
-
-`WaterSurfaceClientGameTest` reads a pool's floor dry and flooded, orange and black, which gives the
-share of the floor Java's surface lets through and the surface's own colour, and asserts the floor
-with the option on against `WaterFrame.seen` under Bedrock's transmittance up to 26.2 and under
-Java's surface on 26.3. No sky reaches the pool's room, so nothing is reflected there. It then reads
-a pool under the open sky more than the render distance below the camera and asks that it is the
-fog's colour with the option on, as Java draws it. It freezes the tick while it
-reads the water, because the water texture's animation moves the surface's colour.
-
-Decided where Mojang publishes nothing, or where Java has no counterpart:
-
-- **Which translucent pixels are water** (`WaterTops`). The translucent target holds glass, ice,
-  slime and honey as well, and nothing in it says which block drew a pixel. A pixel counts as water
-  when its nearest translucent surface, a hundredth of a block past it along the ray, lies in the
-  top block of one of the two highest runs of water in its column. `WaterTops` keeps those two
-  heights per column in a texture as many chunks across as the render distance spans, addressed by
-  world position modulo that width (the shader wraps with the float `mod`, because GLSL leaves `%`
-  of a negative integer undefined and NVIDIA read the wrong texel for a column that wraps below
-  zero), read again when a chunk loads (`ClientChunkEvents.CHUNK_LOAD`),
-  when a block in it changes (`ClientLevelWaterMixin`) and when it comes into reach. A lake under a
-  third run of water, glass laid over water, and a waterfall's lower blocks are not water from
-  above. Under a run of water the medium reaches whatever the main target shows, so a ray that
-  leaves the water through its side still counts water to the floor.
-- **The distance** is from the surface to the point the main depth shows, at most the render
-  distance. The scattered light and the extinction are those of `WaterFrame`, as under water.
-- **The surface** is flat, as Java's water is, so it takes no waves. Its sky light, which Bedrock
-  reads per pixel to weigh the sky probe (`skyReflectionWeight`) and to keep the sun off a surface no
-  sky reaches, is the camera's here, one value a frame.
-  The probe is Java's sky fogged toward the fog colour, as in the shader pack, and there are no
-  screen space reflections.
-- **What else the translucent target held under the surface** (glass under water, a second run of
-  water) is cleared with Java's surface, since a pixel of that target is one blend of all of them.
-- **What is dimmed** is the main target only. Dropped items, particles and weather are in targets of
-  their own up to 26.2 and in the translucent layer on 26.3, so they are not dimmed under the surface,
-  and a particle or a rain drop nearer than the water hides the surface in its pixel. Up to 26.2 one
-  under the water is laid over Bedrock's surface whole, where the surface would let 0.98 of it through.
-- Waves and caustics are drawn only by the Bedbug Vibrant shader pack (see its section), so these
-  passes read neither. While any Iris shader pack draws, `WaterMedia.at` answers no water at all,
-  so neither `WaterPass` nor `WaterSurfacePass` draws.
 
 ## Vibrant Visuals: sky scattering
 
@@ -6660,10 +6571,8 @@ graded dark cave: no pixel differs by more than 6 percent from the next, where t
 made steps of 16 percent.
 
 **One renderer at a time.** While any Iris shader pack draws the world
-(`VibrantPack.shaderPackInUse`), `VolumetricFogPass`, `SurfaceShading` and both water passes draw
-nothing (`WaterMedia.at` leaves `current` and `fromAbove` null, which `WaterPass` and
-`WaterSurfacePass` read): a shader pack has its own fog, water and lighting, and Iris's depth and targets are not the
-ones those passes read. The colour grade, its auto exposure and tone mapping, and the sky scattering
+(`VibrantPack.shaderPackInUse`), `VolumetricFogPass` and `SurfaceShading` draw nothing: a shader
+pack has its own fog and lighting, and Iris's depth and targets are not the ones those passes read. The colour grade, its auto exposure and tone mapping, and the sky scattering
 still apply, as they work on the final frame Iris hands the main target and on Java's sky colours.
 
 **The programs.** Every world program writes the colour Java draws to `colortex0`, so a pixel the
@@ -6907,8 +6816,8 @@ Decided where Mojang publishes nothing, read against `DeferredShading`, `Populat
   rain and the colours Bedrock's mesh gives each face were not read, so the faces are taken as white. The pair rig draws clouds (`clouds fancy` in the scene file), since Fabric's client game
   tests start with them off; the capture's scenes leave them off.
 
-**Water** (with Water on and a pack stating the water around the camera, from `WaterMedia.around`,
-which `WaterMedia.at` gates for the Java pass) is read off `WaterPrepass`, `DeferredWater` and the
+**Water** (with Water on and a pack stating the water around the camera, from `WaterMedia.around`)
+is read off `WaterPrepass`, `DeferredWater` and the
 caustics passes; `scratchpad/vibrant-iris/spec-water.md` of the main checkout holds the reading with
 line references. `block.properties` gives water the id 10001, `gbuffers_water` writes nothing to
 `colortex0` for it (an alpha of nothing, so `alphaTest.gbuffers_water` is off) and its surface to

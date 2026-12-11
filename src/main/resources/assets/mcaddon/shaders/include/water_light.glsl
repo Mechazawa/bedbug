@@ -1,7 +1,7 @@
 // The light the water scatters toward the eye, as Bedrock's PopulateVolume lights each cell of its
 // volume and its VolumeScattering walks a ray through the cells: per unit of the volume's extinction,
 // albedo (sun phase visibility + ambient). The ambient light is the sky's from all around at the
-// camera's sky level, in Bedrock's sky ambient colour (SurfaceLight.Ambient.volume). The sun reaches
+// camera's sky level, in Bedrock's sky ambient colour of the moment (SurfaceLight.Ambient.scattered). The sun reaches
 // a place the includer's WATER_SUN_VISIBILITY(place, eyeOffset) lets it reach; waterSunTrace is the
 // one without a shadow map.
 // A place is a position in blocks, taken modulo WaterLight's side or not.

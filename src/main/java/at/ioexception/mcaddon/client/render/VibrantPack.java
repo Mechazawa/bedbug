@@ -158,7 +158,7 @@ public final class VibrantPack {
      * The slots as `state.glsl` reads them: the options, the volumetric air the camera is in (its
      * density ramp, albedo, phase and extinction, nothing where there is none), the directional light
      * at π times Java's sky light and the air's ambient light, as `VolumetricFogPass` lights it, the
-     * water around the camera as `WaterPass` draws it, with its waves, the caustics, the water's
+     * water around the camera (`WaterMedia.around`), with its waves, the caustics, the water's
      * asymmetry, the strength of the sky's light it scatters and the width of `WaterBiomes`' map, by
      * which the pack takes the water of the place a surface lies,
      * the active packs' shadow style, whether the frame goes to the colour grade encoded, and Bedrock's

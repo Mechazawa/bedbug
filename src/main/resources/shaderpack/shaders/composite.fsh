@@ -9,8 +9,8 @@
 //   indirect specular, the sky probe prepare.fsh blurred and, under Medium to Ultra, what the screen
 //   shows, or under Ray Traced the blocks around the camera, by the split sum.
 // - The water, while the player has Water on and a pack states it: the caustics on what lies under
-//   it, the water between the eye and what is seen through it, dimmed and lit as WaterPass draws
-//   it, and the surface, which lets Bedrock's share of the light through and reflects the sun or
+//   it, the water between the eye and what is seen through it, dimmed and lit as Bedrock's volume
+//   lights it (water_light.glsl), and the surface, which lets Bedrock's share of the light through and reflects the sun or
 //   the moon and the sky.
 // - Java's fog over everything drawn. Under water the water above takes the place of Java's water
 //   fog, so only the edge of the render distance is fogged.
@@ -88,8 +88,8 @@ float stepOffset(vec2 pixel) {
     return (order[cell.y * 4 + cell.x] + 0.5) / 16.0;
 }
 
-// `water` from `offset` from the eye on, along the unit world `direction` for `distance` blocks, as the
-// water passes draw it: what lies beyond dimmed and the light the water scatters on the way. Seen
+// `water` from `offset` from the eye on, along the unit world `direction` for `distance` blocks: what
+// lies beyond dimmed and the light the water scatters on the way. Seen
 // through a surface it is dimmed per channel; seen from within the water, by the volume's grey
 // transmittance alone (waterTransmittedWithin). Linear light.
 vec3 throughWater(vec3 behind, vec3 offset, vec3 direction, float distance, WaterHere water, bool within) {

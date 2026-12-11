@@ -124,8 +124,6 @@
     "EnvironmentAttributeProbeMixin",
     "FogRendererMixin",
     "GameRendererGradeMixin",
-    "GameRendererWaterMixin",
-    "LevelRendererWaterMixin",
     "ChunkBiomesWaterMixin",
     "ClientLevelWaterMixin",
     "GameRendererVolumetricFogMixin",

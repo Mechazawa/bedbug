@@ -13,7 +13,6 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.world.attribute.EnvironmentAttributes;
 import net.minecraft.world.level.biome.Biome;
-import net.minecraft.world.level.material.FogType;
 import org.joml.Vector3f;
 
 import java.nio.file.Path;
@@ -47,15 +46,6 @@ public final class WaterMedia {
 
     /** The water around the camera as the Bedbug Vibrant shader pack draws it. */
     public record Seen(WaterFrame frame, WaterSettings.Waves waves) {
-    }
-
-    /** What a frame seen from the air shows the water under a surface lit by, and the reach. */
-    public record Above(WaterFrame.Light light, float reach) {
-        /** The water at a place across the world as `WaterBiomes` last held it, or null for none. */
-        public WaterFrame at(double x, double z) {
-            WaterOptics optics = WaterBiomes.at(x, z);
-            return optics == null ? null : optics.lit(light, reach);
-        }
     }
 
     /**
@@ -126,51 +116,7 @@ public final class WaterMedia {
         }
     }
 
-    private static WaterFrame current;
-    private static Above fromAbove;
-
     private WaterMedia() {
-    }
-
-    /** The water the last frame was seen through, or null for none. */
-    public static WaterFrame current() {
-        return current;
-    }
-
-    /** How the last frame seen from the air lit the water under its surfaces, or null for none. */
-    public static Above fromAbove() {
-        return fromAbove;
-    }
-
-    /**
-     * Works out the water around the camera (`around`), which is what the camera sees through while
-     * it is under water: null unless the option is on, no shader pack draws the world, the camera is
-     * in water and a pack states the water of a biome around it. With the camera in air it keeps how
-     * the water under a surface is lit, by the light at the camera; each surface takes the water of
-     * its own place (`WaterBiomes`).
-     *
-     * @param reach the farthest distance the frame shows, in blocks
-     * @return the water the camera is in, or null
-     */
-    public static WaterFrame at(ClientLevel level, Camera camera, float partialTick, float reach) {
-        current = null;
-        fromAbove = null;
-        if (!VibrantVisuals.WATER.on() || VibrantPack.shaderPackInUse()) return null;
-        //? if >=26.4 {
-        /*FogType medium = camera.getFogType();
-        *///?} else {
-        FogType medium = camera.getFluidInCamera();
-        //?}
-        if (medium != FogType.WATER && medium != FogType.NONE) return null;
-
-        WaterLight.around(level, camera.blockPosition());
-        if (medium == FogType.NONE) {
-            fromAbove = new Above(light(level, camera, partialTick), reach);
-            return null;
-        }
-        Seen seen = around(level, camera, partialTick, reach);
-        current = seen == null ? null : seen.frame();
-        return current;
     }
 
     /**
@@ -219,7 +165,7 @@ public final class WaterMedia {
     }
 
     /**
-     * The water one biome holds as the passes read it, or null where neither a water file nor a fog's
+     * The water one biome holds as the Bedbug Vibrant pack reads it, or null where neither a water file nor a fog's
      * water medium is stated. A fog's water medium sets only the water's asymmetry (`light`): the
      * client reads the water's scattering per biome from its water file while it blends biomes, as it
      * does on PC, and a biome no water file reaches takes `minecraft:default_water`.

@@ -8,13 +8,10 @@ import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNull;
 
 /**
- * The water a pack describes, as the coefficients the water pass draws with, against numbers worked
+ * The water a pack describes, as the coefficients the Bedbug Vibrant pack draws with, against numbers worked
  * out by hand from the tables `WaterSettings` describes as read from the Bedrock client.
  */
 class WaterOpticsTest {
-    private static final WaterFrame.Light NO_SUN = new WaterFrame.Light(0, new float[] {0, 1, 0},
-        new float[] {0, 0, 0}, new float[] {0, 0, 0});
-
     private static final float CLOSE = 1e-4f;
 
     @Test
@@ -86,35 +83,6 @@ class WaterOpticsTest {
     }
 
     @Test
-    void aSurfaceSeenThroughWaterIsDimmedPerChannelAndTheWaterGlowsOverIt() {
-        WaterOptics optics = new WaterOptics(new float[] {0.5f, 0.25f, 0.125f}, new float[] {0.5f, 0.5f, 0.5f},
-            0.25f);
-        // Lit by a source of 0.8 all along the way.
-        WaterFrame frame = optics.lit(NO_SUN, 64);
-
-        // sRGB 0.5 is 0.214041 linear. Over 2 blocks: red 0.214041 * exp(-1) + 0.4 * (1 - exp(-0.5))
-        // = 0.078741 + 0.157388 = 0.236129, which is sRGB 0.523182.
-        float[] seen = frame.seenThroughSurface(new float[] {0.5f, 0.5f, 0.5f}, 2,
-            new float[] {0.8f, 0.8f, 0.8f});
-        assertEquals(0.523182f, seen[0], CLOSE);
-        // Green: 0.214041 * exp(-0.5) + 0.4 * 0.393469 = 0.287210, sRGB 0.572339.
-        assertEquals(0.572339f, seen[1], CLOSE);
-    }
-
-    @Test
-    void aSurfaceSeenFromWithinTheWaterIsDimmedOnlyByTheVolumesGreyTransmittance() {
-        WaterOptics optics = new WaterOptics(new float[] {0.5f, 0.25f, 0.125f}, new float[] {0.5f, 0.5f, 0.5f},
-            0.25f);
-        WaterFrame frame = optics.lit(NO_SUN, 64);
-
-        // Over 2 blocks every channel keeps exp(-0.5) = 0.606531: 0.214041 * 0.606531 + 0.4 * 0.393469
-        // = 0.287210, sRGB 0.572339, in red as in green.
-        float[] seen = frame.seenFromWithin(new float[] {0.5f, 0.5f, 0.5f}, 2, new float[] {0.8f, 0.8f, 0.8f});
-        assertEquals(0.572339f, seen[0], CLOSE);
-        assertEquals(0.572339f, seen[1], CLOSE);
-    }
-
-    @Test
     void aPlaceTakesTheWaterOfTheFourCellsAroundItByHowFarItLiesBetweenThem() {
         WaterOptics west = new WaterOptics(new float[] {1, 1, 1}, new float[] {0, 0, 0}, 1);
         WaterOptics east = new WaterOptics(new float[] {3, 5, 7}, new float[] {1, 0.5f, 0.25f}, 2);
@@ -153,34 +121,6 @@ class WaterOpticsTest {
         WaterOptics blended = WaterOptics.around(-5, -6, byCell);
         assertEquals(-1.75f, blended.extinction()[0], CLOSE);
         assertEquals(-2f, blended.extinction()[1], CLOSE);
-    }
-
-    @Test
-    void theSunIsScatteredByTheWatersPhaseWhereItReachesAndTheSkysLightEverywhere() {
-        float[] up = {0, 1, 0};
-        float[] down = {0, -1, 0};
-        WaterFrame.Light even = new WaterFrame.Light(0, up, new float[] {1, 1, 1},
-            new float[] {0.0473333f, 0.0655911f, 0.1f});
-        // An even phase is 1 / (4 pi) = 0.079577 whichever way the eye looks, and the sky's light is
-        // added as given.
-        assertArrayEquals(new float[] {0.126910f, 0.145168f, 0.179577f}, even.source(down, 1), CLOSE);
-        assertArrayEquals(new float[] {0.0473333f, 0.0655911f, 0.1f}, even.source(down, 0), CLOSE);
-
-        // Henyey-Greenstein at g 0.5: (1 - 0.25) / (4 pi (1.25 - cos)^1.5), toward the sun 0.477465,
-        // away from it 0.017684.
-        WaterFrame.Light forward = new WaterFrame.Light(0.5f, up, new float[] {1, 1, 1}, new float[] {0, 0, 0});
-        assertEquals(0.477465f, forward.source(up, 1)[0], CLOSE);
-        assertEquals(0.017684f, forward.source(down, 1)[0], CLOSE);
-    }
-
-    @Test
-    void theDistanceStopsAtTheReach() {
-        WaterFrame frame = new WaterFrame(new float[] {1, 1, 1}, new float[] {0.5f, 0.5f, 0.5f}, 1, 3, NO_SUN);
-        float[] source = {1, 1, 1};
-
-        assertArrayEquals(frame.seenThroughSurface(new float[] {1, 1, 1}, 3, source),
-            frame.seenThroughSurface(new float[] {1, 1, 1}, 300, source),
-            0);
     }
 
     private static WaterSettings settings(float cdom, float chlorophyll, float sediment) {
