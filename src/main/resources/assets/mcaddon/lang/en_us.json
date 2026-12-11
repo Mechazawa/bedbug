@@ -19,7 +19,7 @@
   "options.mcaddon.shadowQuality": "Shadow Quality",
   "options.mcaddon.shadowQuality.tooltip": "How softly the sun and the moon cast shadows, as in Bedrock Edition. Off draws no shadows and no light shafts.",
   "options.mcaddon.blockLightQuality": "Block Light Quality",
-  "options.mcaddon.blockLightQuality.tooltip": "Standard lights the world with Java's block light. Volumetric Lights also lets the light of torches, lanterns and other lights glow in volumetric fog. Point Lights also lights every surface near a light, bright and shiny close by and dark between lights.",
+  "options.mcaddon.blockLightQuality.tooltip": "From plain to fanciest. Standard: torches, lanterns and other lights light the world through Java's block light, as Bedrock does on PC. Volumetric Lights: their light also glows in volumetric fog. Point Lights: they also light every surface near them, bright and shiny close by and dark between lights. Point Lights looks the fanciest but costs the most frame rate, and Bedrock on PC has no point lights.",
   "options.mcaddon.volumetricFogQuality": "Volumetric Fog Quality",
   "options.mcaddon.volumetricFogQuality.tooltip": "Lets add-ons fill the air with fog that light scatters in, as in Bedrock Edition. The levels change how finely the Bedbug Vibrant shader pack draws it. Off draws no volumetric fog.",
   "options.mcaddon.choice.off": "Off",
