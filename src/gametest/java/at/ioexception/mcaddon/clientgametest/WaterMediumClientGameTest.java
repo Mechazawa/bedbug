@@ -59,7 +59,7 @@ public final class WaterMediumClientGameTest implements FabricClientGameTest {
             Worlds.waitForClient(context, client -> WaterMedia.current() != null, PATIENCE,
                 () -> "the camera is under water in plains, whose water the test pack states, and no water"
                     + " medium is drawn.");
-            Worlds.waitForClient(context, client -> UnderwaterSky.settled(), SETTLING,
+            Worlds.waitForClient(context, client -> UnderwaterSky.underWater() && UnderwaterSky.settled(), SETTLING,
                 () -> "the sky's colour under water never settled.");
             context.waitTicks(20);
             int wet = centre(context, world);

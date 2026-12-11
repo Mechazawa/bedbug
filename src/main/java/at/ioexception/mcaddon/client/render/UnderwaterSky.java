@@ -53,6 +53,11 @@ public final class UnderwaterSky {
         return extinction == null || share >= 1;
     }
 
+    /** Whether the camera was in water at the last client tick, which is when the colour eases in. */
+    public static boolean underWater() {
+        return extinction != null;
+    }
+
     /** `Sky.rgb` now, from the colour in the air. */
     static Vector3f colour(Vector3f air) {
         return extinction == null ? air : SurfaceLight.Ambient.underWater(air, extinction).mul(share);
