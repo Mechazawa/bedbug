@@ -11,8 +11,8 @@
 (`tools/vvtour`) installed: it says yes to Mojang's downloads, drops the Bedbug Showcase add-on
 (`tools/showcase`) onto the Add-Ons screen and installs it, opens a world drawn with Bedrock's own
 visuals and block materials through the Bedbug Vibrant shader pack, and photographs the showcase's
-picnic, particles, camera preset, biome and colour grade, the Add-Ons, pack settings, compatibility,
-download and dialogue screens, the showcase's form, the add-ons' creative tab, and the tour's sunset
+picnic, particles, camera preset, biome and colour grade, the Add-Ons, pack settings, download and
+dialogue screens, the showcase's form, the add-ons' creative tab, and the tour's lagoon
 scene and menu. The build copies Mojang's files out of
 `scratchpad/bedrock/bedrock-samples` into the client's cache, so `bash tools/census/fetch.sh` comes
 first.
@@ -24,7 +24,8 @@ Bedrock half is the latest `scratchpad/pairs/<date>/bedrock/` holding every pict
 
 `compose` writes `build/screenshots/images/`: each picture as a JPEG of at most `MAX_BYTES`, and three
 kinds of picture as two whole frames side by side, labelled: each pair (Bedrock on the left), the
-showcase's colour grade (off on the left), and the tour's scene beside its menu. Both editions frame a
+showcase's colour grade (off on the left), the player's view beside the showcase's camera preset,
+and the tour's scene beside its menu. Both editions frame a
 pair the same way. The pair pictures are the only Bedrock pictures the repository may hold, under
 `docs/images/` alone.
 
@@ -59,8 +60,8 @@ HALF = (960, 540)
 MAX_BYTES = 400_000
 
 # The game's pictures shown alone, by the name the client game test saves them under.
-GAME = ("hero", "mobs", "particles", "camera-preset", "biome", "install-card", "addons-screen", "pack-settings",
-        "compatibility", "form", "dialogue", "items", "download-consent", "download-progress")
+GAME = ("hero", "mobs", "particles", "biome", "install-card", "addons-screen", "pack-settings", "form", "dialogue",
+        "items", "download-consent", "download-progress")
 
 
 @dataclass(frozen=True)
@@ -70,11 +71,15 @@ class Pair:
     right: Path
     labels: tuple[str, str]
     picture: str
+    # The part of each 1280 by 720 frame shown, 16:9 itself, which brings a small subject closer.
+    crop: tuple[int, int, int, int] = (0, 0, 1280, 720)
 
 
-# The Bedrock pairs shown, by their `pairs.py` name: scenes built by their own setup lines, so the two
-# editions hold the same things.
-PAIRS = {"06n-water-inside-neutral": "vv-water", "13-materials": "vv-materials", "14-reflections": "vv-reflections"}
+# The Bedrock pairs shown, by their `pairs.py` name, with the part of the frame shown: scenes built by
+# their own setup lines, so the two editions hold the same things.
+PAIRS = {"06n-water-inside-neutral": ("vv-water", (0, 0, 1280, 720)),
+         "13-materials": ("vv-materials", (64, 72, 1216, 720)),
+         "14-reflections": ("vv-reflections", (256, 120, 1024, 552))}
 
 
 def run(command: list[str], log: Path, environment: dict[str, str] | None = None) -> None:
@@ -148,7 +153,8 @@ def side_by_side(pair: Pair) -> Image.Image:
     both = Image.new("RGB", (2 * HALF[0] + 4, HALF[1]), "white")
     for index, (picture, text) in enumerate(zip((pair.left, pair.right), pair.labels)):
         left = index * (HALF[0] + 4)
-        both.paste(matched(Image.open(picture).convert("RGB"), HALF), (left, 0))
+        frame = matched(Image.open(picture).convert("RGB"), SIZE).crop(pair.crop)
+        both.paste(frame.resize(HALF, Image.Resampling.LANCZOS), (left, 0))
         label(both, text, left)
     return both
 
@@ -179,10 +185,12 @@ def compose(arguments) -> None:
             missing.append(picture)
     bedrock = bedrock_pictures(arguments)
     doubles = [Pair(bedrock / f"{scene}.png", OUT / "pairs" / "java" / f"{scene}.png", ("Bedrock", "Java + Bedbug"),
-                    picture) for scene, picture in PAIRS.items()]
+                    picture, crop) for scene, (picture, crop) in PAIRS.items()]
     doubles.append(Pair(raw / "grading-off.png", raw / "grading-on.png", ("Colour grading off", "Colour grading on"),
                         "colour-grading"))
-    doubles.append(Pair(raw / "tour-scene.png", raw / "tour-menu.png", ("The tour's sunset", "The tour's menu"),
+    doubles.append(Pair(raw / "camera-own.png", raw / "camera-preset.png", ("Your own view", "The add-on's camera"),
+                        "camera-preset"))
+    doubles.append(Pair(raw / "tour-scene.png", raw / "tour-menu.png", ("A tour stage: the lagoon", "The tour's menu"),
                         "tour"))
     for pair in doubles:
         absent = [picture for picture in (pair.left, pair.right) if not picture.exists()]

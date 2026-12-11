@@ -8,14 +8,12 @@ import at.ioexception.mcaddon.client.render.Reflections;
 import at.ioexception.mcaddon.client.render.VibrantVisuals;
 import at.ioexception.mcaddon.client.screen.AddonDropScreen;
 import at.ioexception.mcaddon.client.screen.AddonFormScreen;
-import at.ioexception.mcaddon.client.screen.AddonReportScreen;
 import at.ioexception.mcaddon.client.screen.AddonRow;
 import at.ioexception.mcaddon.client.screen.DownloadConsentScreen;
 import at.ioexception.mcaddon.client.screen.DownloadProgressScreen;
 import at.ioexception.mcaddon.client.screen.PackSettingsScreen;
 import at.ioexception.mcaddon.client.screen.AddonsScreen;
 import at.ioexception.mcaddon.platform.Platform;
-import at.ioexception.mcaddon.report.Compatibility;
 import net.fabricmc.fabric.api.client.creativetab.v1.FabricCreativeModeInventoryScreen;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
@@ -73,7 +71,7 @@ public final class ScreenshotsClientGameTest implements FabricClientGameTest {
     /** How far from the picnic's middle the ground has to be level, in blocks. */
     private static final int PICNIC = 6;
     /** How far the showcase's biome is painted from the picnic's middle, in blocks. */
-    private static final int MEADOW = 96;
+    private static final int MEADOW = 40;
     /** Where the cherry trees around the picnic stand, from its middle. */
     private static final int[][] TREES = {{-8, 6}, {7, 9}, {-11, -4}, {10, -7}, {1, 13}, {-4, -12}, {12, 3}};
     private static final String BLOCK_MATERIALS = "mcaddon/bedrock_block_materials";
@@ -348,31 +346,32 @@ public final class ScreenshotsClientGameTest implements FabricClientGameTest {
 
     /**
      * The world pictures, taken as a spectator, who neither falls nor holds anything, with the display
-     * hidden: the hero at sunset, the mobs in the morning, the
-     * twinkle particle over the toadstools at dusk and the overlook camera preset at noon.
+     * hidden: the hero looking into the sunset, the mobs close up in the morning, the twinkle particle
+     * over the toadstools at dusk, and the player's own view beside the overlook camera preset at noon.
      */
     private void scenes() {
         server.runCommand("gamemode spectator @a");
         context.runOnClient(client -> Platform.hideHud(client, true));
-        shootAt(10400, "hero", 4.5, 2.0, -4.0, -0.3, 1.8, 0.8);
-        shootAt(1500, "mobs", -5.5, 2.8, -5.0, 0.5, 1.0, 1.0);
+        shootAt(11900, "hero", 4.5, 1.4, -2.0, -3.0, 2.2, 1.5);
+        shootAt(2000, "mobs", 2.6, 1.2, -2.8, 0.0, 1.3, 1.0);
 
-        lookAt(12600, -1.0, 1.8, -3.5, -3.0, 1.3, 2.5);
+        lookAt(12800, -1.5, 1.6, -0.5, -4.0, 1.5, 3.5);
         context.waitTicks(120);
         critters();
-        context.waitTicks(40);
-        for (int[] spot : new int[][] {{-5, 1}, {-4, 4}, {-3, 4}}) {
+        context.waitTicks(30);
+        for (int[] spot : new int[][] {{-4, 4}, {-3, 4}, {-4, 5}}) {
             server.runCommand("bedrock particle bb:twinkle " + (centreX + spot[0]) + ".5 " + (floor + 1.6) + " "
                 + (centreZ + spot[1]) + ".5");
         }
         context.waitTicks(25);
         save("particles");
 
-        lookAt(6000, 3.5, 1, -2.5, 0, 1.5, 0.5);
-        critters();
+        shootAt(6000, "camera-own", 3.5, 1, -2.5, 0, 1.5, 0.5);
         server.runCommand("bedrock camera @a set bb:overlook pos " + (centreX - 6.5) + " " + (floor + 7) + " "
             + (centreZ - 7.5) + " facing " + (centreX + 1.0) + " " + (floor + 1) + " " + (centreZ + 0.5));
-        context.waitTicks(200);
+        context.waitTicks(120);
+        critters();
+        context.waitTicks(30);
         save("camera-preset");
         server.runCommand("bedrock camera @a clear");
         context.waitTicks(10);
@@ -406,11 +405,6 @@ public final class ScreenshotsClientGameTest implements FabricClientGameTest {
         context.waitTicks(20);
         save("pack-settings");
 
-        context.runOnClient(client -> Platform.setScreen(new AddonReportScreen(null,
-            Compatibility.of(AddonRows.installed(SHOWCASE)))));
-        context.waitForScreen(AddonReportScreen.class);
-        context.waitTicks(20);
-        save("compatibility");
         context.runOnClient(client -> Platform.setScreen(null));
         context.waitTicks(5);
 
@@ -453,8 +447,8 @@ public final class ScreenshotsClientGameTest implements FabricClientGameTest {
     }
 
     /**
-     * The showcase's own biome painted over the picnic and the land around it: its grass and leaf tints
-     * and its fog, then the same view with its colour grade off and on.
+     * The showcase's own biome painted over the picnic and the land round it, seen from the plains outside
+     * it: its grass and leaf tints and its fog. Then one frozen moment with its colour grade off and on.
      */
     private void meadow() {
         server.runCommand("gamemode spectator @a");
@@ -464,25 +458,29 @@ public final class ScreenshotsClientGameTest implements FabricClientGameTest {
                 command("fillbiome ~" + x + " ~-16 ~" + z + " ~" + (x + 15) + " ~40 ~" + (z + 15) + " bb:meadow");
             }
         }
-        shootAt(5000, "biome", 0.5, 13.0, -14.0, 0.5, 1.0, 4.0);
-        lookAt(5000, 6.0, 2.3, -5.0, -0.5, 1.9, 1.0);
+        int outside = server.computeOnServer(minecraft -> minecraft.overworld()
+            .getHeight(Heightmap.Types.MOTION_BLOCKING, centreX - 2 * MEADOW, centreZ));
+        shootAt(5000, "biome", -2 * MEADOW, outside - floor + 6.0, 0.5, 0.5, 2.0, 0.5);
+        lookAt(5000, 3.5, 1.6, -3.5, -0.5, 1.3, 1.0);
         context.waitTicks(100);
         critters();
-        context.waitTicks(40);
+        context.waitTicks(30);
+        server.runCommand("tick freeze");
         context.runOnClient(client -> VibrantParts.set(VibrantVisuals.COLOUR_GRADING, false));
         context.waitTicks(60);
         save("grading-off");
         context.runOnClient(client -> VibrantParts.set(VibrantVisuals.COLOUR_GRADING, true));
         context.waitTicks(60);
         save("grading-on");
+        server.runCommand("tick unfreeze");
     }
 
     /**
-     * The Vibrant Visuals Tour: its sunset scene from the overlook, which the tour's own script builds and
-     * moves the player to, then the tour's menu over it.
+     * The Vibrant Visuals Tour: its lagoon scene, which the tour's own script builds and moves the
+     * player to, then the tour's menu over it.
      */
     private void tour() {
-        server.runCommand("bedrock execute as @a run scriptevent vvtour:go sunset");
+        server.runCommand("bedrock execute as @a run scriptevent vvtour:go lagoon");
         context.waitTicks(600);
         save("tour-scene");
         server.runCommand("bedrock execute as @a run scriptevent vvtour:menu");
