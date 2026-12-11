@@ -435,6 +435,7 @@ public final class ScreenshotsClientGameTest implements FabricClientGameTest {
         context.waitTicks(120);
         critters();
         context.waitTicks(30);
+        server.runCommand("tick unfreeze");
         for (int[] spot : new int[][] {{-4, 4}, {-3, 4}, {-4, 5}}) {
             server.runCommand("bedrock particle bb:twinkle " + (centreX + spot[0]) + ".5 " + (floor + 1.6) + " "
                 + (centreZ + spot[1]) + ".5");
