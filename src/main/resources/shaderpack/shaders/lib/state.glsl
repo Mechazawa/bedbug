@@ -80,7 +80,7 @@ float waterPhaseG() {
 
 // The sky's light from all around the water scatters, per channel (WaterFrame.Light).
 vec3 waterAmbient() {
-    return vec3(state(114), state(115), state(116));
+    return stateVec3(118);
 }
 
 // The width of WaterBiomes' map, in cells four blocks a side.
@@ -221,4 +221,14 @@ float genericCrossSaturation() {
 
 float referenceExposure() {
     return state(110);
+}
+
+// Bedrock's cloud colour at this moment and in this weather (CloudLight.colour).
+vec3 cloudColour() {
+    return stateVec3(114);
+}
+
+// Where Bedrock starts to fog a cloud, as a share past 0.9 of this distance (CloudLight.fogReach).
+float cloudFogReach() {
+    return state(117);
 }

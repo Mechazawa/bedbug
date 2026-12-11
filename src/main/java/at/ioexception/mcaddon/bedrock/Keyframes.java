@@ -102,7 +102,7 @@ public record Keyframes(List<Stop> stops) {
      * The fraction of a turn the sun has made since noon at this tick of Java's clock, from nought to
      * one: the clock's own fraction eased toward a cosine by a third.
      */
-    static double sunTurn(int ticks) {
+    public static double sunTurn(int ticks) {
         double clock = Math.floorMod(ticks - NOON, DAY_TICKS) / (double) DAY_TICKS;
         double eased = 1 - (Math.cos(clock * Math.PI) + 1) / 2;
         return clock + (eased - clock) / 3;
