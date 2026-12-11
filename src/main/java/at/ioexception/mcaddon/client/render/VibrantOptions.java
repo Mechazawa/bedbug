@@ -29,7 +29,9 @@ public final class VibrantOptions {
         }
 
         public Component tooltip() {
-            return option == GraphicsMode.OPTION ? GraphicsMode.describe() : need.describe(key());
+            if (option == GraphicsMode.OPTION) return GraphicsMode.describe();
+            if (option == BedrockDefaults.OPTION) return BedrockDefaults.describe();
+            return need.describe(key());
         }
 
         /** The name `options.txt` saves the option under. */
@@ -61,7 +63,8 @@ public final class VibrantOptions {
             Arrays.stream(VibrantPart.values()).map(part -> new Row<>(part.option, part.optionName, true,
                 part.need)),
             Stream.of(new Row<>(ShadowTexels.OPTION, "shadowTexels", ShadowTexels.SIXTEEN, PackNeed.VIBRANT_PACK),
-                new Row<>(ShadowTexels.OVERRIDE, "overrideShadowTexels", false, PackNeed.VIBRANT_PACK))).toList()));
+                new Row<>(ShadowTexels.OVERRIDE, "overrideShadowTexels", false, PackNeed.VIBRANT_PACK),
+                new Row<>(BedrockDefaults.OPTION, "bedrockDefaults", true, PackNeed.NONE))).toList()));
 
     private VibrantOptions() {
     }
