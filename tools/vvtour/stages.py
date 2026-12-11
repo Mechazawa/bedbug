@@ -10,6 +10,7 @@ Only block names and states that both editions read are used, in Bedrock's spell
 
 from __future__ import annotations
 
+import math
 import random
 from dataclasses import dataclass, field
 
@@ -114,29 +115,29 @@ class Stage:
 
 
 def garden() -> Stage:
-    """A walled garden with a slatted pergola, an oak and a cherry tree and a small pond."""
+    """A garden with a slatted pergola over a pale stone floor, an oak, a cherry tree and a pond."""
     stage = Stage("garden", ((-28, -28), (28, 28))).clear(30)
     stage.fill((-28, -6, -28), (28, -2, 28), "minecraft:dirt")
     stage.fill((-28, -1, -28), (28, -1, 28), "minecraft:grass_block")
-    stage.fill((-1, -1, -16), (1, -1, 20), "minecraft:mossy_stone_bricks")
-    stage.fill((-6, -1, -12), (6, -1, -1), "minecraft:stone_bricks")
+    stage.fill((-14, -1, -13), (6, -1, 0), "minecraft:smooth_stone")
+    stage.fill((-1, -1, 1), (1, -1, 20), "minecraft:mossy_stone_bricks")
     for x in (-5, 5):
         for z in (-11, -2):
             stage.fill((x, 0, z), (x, 3, z), log("spruce_log"))
-        stage.fill((x, 4, -12), (x, 4, -1), log("stripped_spruce_log", "z"))
-    for z in range(-12, 0, 2):
-        stage.fill((-6, 5, z), (6, 5, z), "minecraft:spruce_planks")
+    for z in (-11, -2):
+        stage.fill((-6, 4, z), (6, 4, z), log("stripped_spruce_log", "x"))
+    for x in range(-6, 7, 2):
+        stage.fill((x, 5, -12), (x, 5, -1), "minecraft:spruce_planks")
     stage.put((0, 4, -7), HANGING_LANTERN)
     stage.fill((-3, 0, -9), (3, 0, -9), "minecraft:spruce_planks")
-    stage.fill((8, -1, -6), (12, -1, -2), WATER)
-    stage.fill((8, -2, -6), (12, -2, -2), "minecraft:clay")
-    stage.round_tree((-13, 0, -14), log("oak_log"), leaves("oak"), height=6, spread=3)
-    stage.round_tree((14, 0, -17), log("cherry_log"), leaves("cherry"), height=5, spread=3)
+    stage.fill((9, -1, -7), (13, -1, -3), WATER)
+    stage.fill((9, -2, -7), (13, -2, -3), "minecraft:clay")
+    stage.round_tree((-19, 0, -6), log("oak_log"), leaves("oak"), height=6, spread=3)
+    stage.round_tree((13, 0, -17), log("cherry_log"), leaves("cherry"), height=5, spread=3)
     stage.fill((-24, 0, -24), (24, 1, -23), leaves("azalea"))
     stage.fill((-24, 0, -22), (-23, 1, 16), leaves("azalea"))
-    stage.fill((23, 0, -22), (24, 1, 16), leaves("azalea"))
-    beds = ((-6, -1, -12), (6, 6, 0)), ((7, -1, -7), (13, 6, -1)), ((-2, -1, -16), (2, 6, 22)), \
-        ((-17, -1, -18), (-9, 6, -10)), ((10, -1, -21), (18, 6, -13))
+    beds = ((-14, -1, -13), (6, 6, 0)), ((8, -1, -8), (14, 6, -2)), ((-2, -1, 0), (2, 6, 22)), \
+        ((-23, -1, -10), (-15, 6, -2)), ((9, -1, -21), (17, 6, -13)), ((4, -1, 4), (12, 6, 12))
     stage.scatter("garden flowers", 70, ((-21, 0, -21), (21, 0, 18)), FLOWERS, beds)
     stage.scatter("garden grass", 120, ((-22, 0, -22), (22, 0, 20)),
                   ("minecraft:short_grass", "minecraft:short_grass", "minecraft:fern"), beds)
@@ -144,9 +145,9 @@ def garden() -> Stage:
 
 
 def overlook() -> Stage:
-    """The top of a stone tower with a low parapet, open to the sky on every side."""
+    """The top of a stone tower over the clouds, with a low parapet and a lantern on each corner."""
     stage = Stage("overlook", ((-10, -10), (10, 10))).clear(16, depth=4)
-    stage.fill((-2, -40, -2), (2, -2, 2), "minecraft:stone_bricks")
+    stage.fill((-3, -60, -3), (3, -3, 3), "minecraft:stone_bricks")
     stage.fill((-5, -2, -5), (5, -2, 5), "minecraft:stone_bricks")
     stage.fill((-5, -1, -5), (5, -1, 5), "minecraft:polished_andesite")
     stage.fill((-5, 0, -5), (5, 0, 5), "minecraft:stone_brick_wall")
@@ -176,8 +177,8 @@ def hall() -> Stage:
     for x in (-6, 6):
         for z in (-6, 1):
             stage.fill((x, 0, z), (x + 1, 11, z + 1), "minecraft:polished_deepslate")
-    for low, high in (((-4, 12, -7), (-2, 12, -5)), ((3, 12, -9), (4, 12, -8)), ((1, 12, -2), (3, 12, -1)),
-                      ((-8, 12, 2), (-7, 12, 4)), ((-1, 12, 6), (1, 12, 9))):
+    for low, high in (((-4, 12, -8), (-2, 12, -5)), ((3, 12, -10), (5, 12, -8)), ((0, 12, -3), (3, 12, -1)),
+                      ((-9, 12, 1), (-7, 12, 4)), ((-1, 12, 6), (1, 12, 9)), ((6, 12, 3), (8, 12, 4))):
         stage.fill(low, high, AIR)
     stage.fill((7, 9, -12), (11, 12, -12), AIR)
     stage.scatter("hall plants", 30, ((-10, 0, -10), (10, 0, 10)),
@@ -208,38 +209,40 @@ def grove() -> Stage:
 
 
 def lagoon() -> Stage:
-    """A clear lagoon over a sand and coral floor, with a pier and a lookout over the water."""
-    stage = Stage("lagoon", ((-26, -26), (26, 26))).clear(14, depth=10)
+    """A clear lagoon over sand and sunken ruins, with an island, a pier and a lookout on the east."""
+    stage = Stage("lagoon", ((-26, -26), (26, 26))).clear(16, depth=10)
     stage.fill((-26, -10, -26), (26, -8, 26), "minecraft:stone")
     stage.fill((-26, -7, -26), (26, -1, 26), "minecraft:smooth_sandstone")
     stage.fill((-22, -7, -22), (22, -7, 22), "minecraft:sand")
     stage.fill((-22, -6, -22), (22, -1, 22), WATER)
+    stage.scatter("lagoon gravel", 50, ((-21, -7, -21), (21, -7, 21)), ("minecraft:gravel", "minecraft:clay"))
     chooser = random.Random("lagoon floor")
-    for _ in range(26):
-        x, z = chooser.randint(-20, 20), chooser.randint(-20, 12)
-        block = chooser.choice(("minecraft:brain_coral_block", "minecraft:tube_coral_block",
-                                "minecraft:horn_coral_block", "minecraft:fire_coral_block", "minecraft:prismarine"))
-        stage.fill((x, -6, z), (x + chooser.randint(0, 1), -6 + chooser.randint(0, 1), z), block)
-    stage.scatter("lagoon gravel", 40, ((-21, -7, -21), (21, -7, 21)), ("minecraft:gravel", "minecraft:clay"))
-    stage.put((-6, -6, -4), "minecraft:sea_lantern")
-    stage.put((9, -6, 3), "minecraft:sea_lantern")
-    stage.fill((-14, -6, -16), (-8, -1, -10), "minecraft:sand")
-    stage.fill((-13, -1, -15), (-9, -1, -11), "minecraft:grass_block")
-    stage.fill((-11, 0, -13), (-11, 5, -13), log("jungle_log"))
-    stage.fill((-14, 5, -13), (-8, 5, -13), leaves("jungle"))
-    stage.fill((-11, 5, -16), (-11, 5, -10), leaves("jungle"))
-    stage.fill((-12, 6, -14), (-10, 6, -12), leaves("jungle"))
-    stage.fill((-2, -1, 12), (2, -1, 23), "minecraft:oak_planks")
-    for x in (-2, 2):
-        for z in (12, 16, 20):
+    for _ in range(14):
+        x, z = chooser.randint(-20, 8), chooser.randint(-20, 20)
+        stage.fill((x, -6, z), (x + chooser.randint(0, 1), -6, z + chooser.randint(0, 1)),
+                   chooser.choice(("minecraft:brain_coral_block", "minecraft:tube_coral_block",
+                                   "minecraft:horn_coral_block", "minecraft:fire_coral_block")))
+    for x, z, height in ((-4, -6, 4), (-4, 2, 3), (2, -6, 2), (2, 2, 4)):
+        stage.fill((x, -6, z), (x, -6 + height, z), "minecraft:chiseled_sandstone")
+    stage.fill((-4, -2, -6), (-4, -2, 2), "minecraft:cut_sandstone")
+    stage.fill((-3, -6, -3), (1, -6, -1), "minecraft:prismarine_bricks")
+    stage.put((-1, -6, -2), "minecraft:sea_lantern")
+    stage.put((10, -6, 9), "minecraft:sea_lantern")
+    stage.fill((-17, -6, -9), (-11, -1, -3), "minecraft:sand")
+    stage.fill((-16, 0, -8), (-12, 0, -4), "minecraft:sand")
+    stage.fill((-15, 0, -7), (-13, 0, -5), "minecraft:grass_block")
+    stage.fill((-14, 1, -6), (-14, 6, -6), log("jungle_log"))
+    stage.fill((-17, 6, -6), (-11, 6, -6), leaves("jungle"))
+    stage.fill((-14, 6, -9), (-14, 6, -3), leaves("jungle"))
+    stage.fill((-15, 7, -7), (-13, 7, -5), leaves("jungle"))
+    stage.fill((12, -1, -2), (23, -1, 2), "minecraft:oak_planks")
+    for z in (-2, 2):
+        for x in (12, 16, 20):
             stage.fill((x, -7, z), (x, -2, z), log("oak_log"))
-        stage.fill((x, 0, 16), (x, 4, 16), log("oak_log"))
-        stage.fill((x, 0, 20), (x, 4, 20), log("oak_log"))
-    stage.fill((-2, 5, 16), (2, 5, 20), "minecraft:oak_planks")
-    stage.fill((-1, 0, 22), (1, 4, 22), "minecraft:oak_planks")
-    for step in range(5):
-        stage.put((0, step, 21 - step), "minecraft:oak_planks")
-    stage.put((0, 4, 22), AIR)
+        for x in (16, 20):
+            stage.fill((x, 0, z), (x, 6, z), log("oak_log"))
+    stage.fill((15, 7, -3), (21, 7, 3), "minecraft:oak_planks")
+    stage.fill((22, 0, -1), (22, 6, 1), "minecraft:oak_planks")
     return stage
 
 
@@ -263,23 +266,23 @@ def courtyard() -> Stage:
 
 
 def gallery() -> Stage:
-    """Plinths of polished metal, tile, stone and glowing crystal, with vanilla's metals before them."""
+    """The tour's own materials on plinths in an arc, and vanilla's metals and gems on a shelf behind."""
     stage = Stage("gallery", ((-16, -16), (16, 16))).clear(14)
     stage.floor("minecraft:polished_blackstone", reach=16)
-    own = ("vvtour:polished_brass", "vvtour:brushed_steel", "vvtour:patina_tiles", "vvtour:glow_crystal",
-           "vvtour:glazed_tile", "vvtour:mirror_stone", "vvtour:carved_stone")
+    own = ("vvtour:carved_stone", "vvtour:patina_tiles", "vvtour:polished_brass", "vvtour:glow_crystal",
+           "vvtour:brushed_steel", "vvtour:glazed_tile", "vvtour:mirror_stone")
     for index, block in enumerate(own):
-        x = -13 + 4 * index
-        stage.fill((x - 1, 0, -7), (x + 2, 0, -4), "minecraft:polished_blackstone_bricks")
-        stage.fill((x, 1, -6), (x + 1, 2, -5), block)
+        angle = math.radians(-66 + 22 * index)
+        x, z = round(9 * math.sin(angle)), round(3 - 9 * math.cos(angle))
+        stage.put((x, 0, z), "minecraft:polished_blackstone_bricks")
+        stage.put((x, 1, z), block)
     vanilla = ("minecraft:copper_block", "minecraft:exposed_copper", "minecraft:weathered_copper",
                "minecraft:oxidized_copper", "minecraft:gold_block", "minecraft:iron_block",
-               "minecraft:diamond_block", "minecraft:amethyst_block")
+               "minecraft:diamond_block", "minecraft:emerald_block", "minecraft:amethyst_block")
+    stage.fill((-10, 0, -10), (10, 1, -10), "minecraft:polished_blackstone_bricks")
     for index, block in enumerate(vanilla):
-        x = -11 + 3 * index
-        stage.put((x, 0, 0), "minecraft:polished_blackstone_bricks")
-        stage.put((x, 1, 0), block)
-    stage.fill((-15, 0, -10), (15, 3, -10), "minecraft:calcite")
+        stage.put((-8 + 2 * index, 2, -10), block)
+    stage.fill((-12, 0, -12), (12, 4, -12), "minecraft:calcite")
     return stage
 
 
@@ -318,24 +321,25 @@ def street() -> Stage:
 
 
 def tunnel() -> Stage:
-    """A long dark tunnel through the rock to a bright meadow, for the eye to adjust to."""
-    stage = Stage("tunnel", ((-24, -60), (24, 8))).clear(16, depth=4)
-    stage.fill((-6, -3, -38), (6, 8, 6), "minecraft:stone")
+    """A dark tunnel through the rock to a bright meadow, for the eye to adjust to."""
+    stage = Stage("tunnel", ((-24, -52), (24, 8))).clear(16, depth=4)
+    stage.fill((-7, -3, -26), (7, 9, 6), "minecraft:stone")
     chooser = random.Random("tunnel rock")
     for _ in range(70):
-        x, y, z = chooser.randint(-6, 6), chooser.randint(-1, 8), chooser.randint(-38, 6)
+        x, y, z = chooser.randint(-7, 7), chooser.randint(-1, 9), chooser.randint(-26, 6)
         stage.fill((x, y, z), (x + 1, y + 1, z + 1),
                    chooser.choice(("minecraft:tuff", "minecraft:andesite", "minecraft:cobbled_deepslate",
                                    "minecraft:iron_ore", "minecraft:copper_ore", "minecraft:gravel")))
-    stage.fill((-2, 0, -38), (2, 4, 3), AIR)
-    stage.fill((-1, 5, -38), (1, 5, 3), AIR)
-    stage.fill((-2, -1, -38), (2, -1, 3), "minecraft:gravel")
-    stage.fill((-24, -4, -60), (24, -2, -39), "minecraft:dirt")
-    stage.fill((-24, -1, -60), (24, -1, -39), "minecraft:grass_block")
-    stage.round_tree((-6, 0, -48), log("birch_log"), leaves("birch"), height=6, spread=2)
-    stage.round_tree((8, 0, -52), log("oak_log"), leaves("oak"), height=5, spread=3)
-    stage.scatter("meadow flowers", 80, ((-22, 0, -58), (22, 0, -40)), FLOWERS + ("minecraft:short_grass",),
-                  (((-9, 0, -51), (-3, 0, -45)), ((4, 0, -56), (12, 0, -48))))
+    stage.fill((-2, 0, -26), (2, 4, 3), AIR)
+    stage.fill((-1, 5, -26), (1, 5, 3), AIR)
+    stage.fill((-3, 0, -26), (3, 5, -24), AIR)
+    stage.fill((-2, -1, -26), (2, -1, 3), "minecraft:gravel")
+    stage.fill((-24, -4, -52), (24, -2, -27), "minecraft:dirt")
+    stage.fill((-24, -1, -52), (24, -1, -27), "minecraft:grass_block")
+    stage.round_tree((-6, 0, -38), log("birch_log"), leaves("birch"), height=6, spread=2)
+    stage.round_tree((7, 0, -44), log("oak_log"), leaves("oak"), height=5, spread=3)
+    stage.scatter("meadow flowers", 80, ((-22, 0, -50), (22, 0, -28)), FLOWERS + ("minecraft:short_grass",),
+                  (((-9, 0, -41), (-3, 0, -35)), ((3, 0, -48), (11, 0, -40))))
     return stage
 
 
@@ -348,9 +352,9 @@ def terrace() -> Stage:
     stage.fill((-3, -2, -9), (3, -2, -5), "minecraft:clay")
     for x in (-5, 5):
         for z in (2, 10):
-            stage.fill((x, 0, z), (x, 3, z), log("dark_oak_log"))
-    stage.fill((-6, 4, 1), (6, 4, 11), "minecraft:dark_oak_planks")
-    stage.put((0, 3, 6), HANGING_LANTERN)
+            stage.fill((x, 0, z), (x, 4, z), log("dark_oak_log"))
+    stage.fill((-6, 5, 1), (6, 5, 11), "minecraft:dark_oak_planks")
+    stage.put((0, 4, 6), HANGING_LANTERN)
     stage.put((-4, 0, 9), "minecraft:barrel")
     stage.spruce((-9, 0, -10), 9)
     stage.spruce((9, 0, -8), 10)
