@@ -112,14 +112,16 @@ public final class VibrantWaterClientGameTest implements FabricClientGameTest {
             context.waitFor(client -> client.player.getZ() == -5.5);
             context.waitTicks(2);
             Vector3f entered = context.computeOnClient(client -> CameraSkyLight.ambient().skyColour());
+            // The floor is read once the sky's colour under water has settled, so it holds one light
+            // across all the points however slowly they are read.
+            context.waitTicks(UNDER_WATER_SETTLED);
+            Vector3f settled = context.computeOnClient(client -> CameraSkyLight.ambient().skyColour());
             context.runOnClient(client -> VibrantParts.set(VibrantVisuals.SUN_SHADOWS, true));
             Vec3 bottom = new Vec3(2, floor - 3, -5.5);
             int playing = spreadAround(context, shaders, bottom);
             int[] across = IntStream.range(0, ACROSS * ACROSS).map(point -> (int) Math.round(VibrantShaders.luminance(
                 shaders.pixelAt(new Vec3(-2.3 + point % ACROSS * 0.33, floor - 3, -8.3 + point / ACROSS * 0.33)))))
                 .sorted().toArray();
-            context.waitTicks(UNDER_WATER_SETTLED);
-            Vector3f settled = context.computeOnClient(client -> CameraSkyLight.ambient().skyColour());
             Vector3f air = context.computeOnClient(client -> SurfaceLight.Ambient.skyColour(
                 client.level.getBiome(Platform.mainCamera(client).blockPosition()).value().getBaseTemperature()));
             Vector3f expected = context.computeOnClient(client -> SurfaceLight.Ambient.underWater(air,
