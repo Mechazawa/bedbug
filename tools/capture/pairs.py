@@ -156,9 +156,10 @@ PAIRS = [
          notes="Forest at midnight under the moon."),
     Pair("06", "water-inside", (7000, 120, 7000), (7000.5, 123.5, 7007.5, 180, 10), 4000, tuple(aquarium),
          notes="Inside a flooded box of stone bricks, coloured pillars at the far end."),
-    Pair("06n", "water-inside-neutral", (0, 120, 0), (0.5, 123.5, 7.5, 180, 10), 4000, tuple(aquarium),
+    Pair("06n", "water-inside-neutral", (0, 120, 0), (0.5, 122.5, 7.5, 180, -4), 4000, tuple(aquarium),
          notes="Scene 06 over the ocean at the world's middle, whose grade is Mojang's default (6500 K), so "
-               "the cold grade of 06's windswept hills is out of the comparison."),
+               "the cold grade of 06's windswept hills is out of the comparison. The camera looks a little up, so "
+               "the lit surface is in the frame."),
     Pair("07", "water-above", (72, 63, -38), (72.5, 68, -37.5, 0, 50), 6000,
          notes="A shallow sea seen from five blocks up."),
     Pair("09", "cave-shaft", (17968, 64, 6224), (17968.5, 43.5, 6234.5, 180, -5), 5000, tuple(cave),
@@ -173,11 +174,11 @@ PAIRS = [
          notes="The cave of scene 09 dug under the pale garden, Mojang's densest air and dimmest sun (5 lux at noon), "
                "with the trees over its shaft cut away. The camera stands where the shaft's sky light reaches: "
                "Bedrock scatters no sunlight in the air while the camera has none."),
-    Pair("13", "materials", (9000, 200, 9000), (9000.5, 201, 9004.5, 180, 15), 9500, tuple(material_row),
+    Pair("13", "materials", (9000, 200, 9000), (9000.5, 200, 9001.5, 180, 8), 9500, tuple(material_row),
          java_setup=plains_under_platform,
          notes="Copper in four ages, gold, iron, diamond, emerald, amethyst and glowing blocks in a low sun, with a "
                "leaf roof casting shadows."),
-    Pair("14", "reflections", (9100, 200, 9000), (9100.5, 201.5, 9006.5, 180, 12), 11000, tuple(mirror),
+    Pair("14", "reflections", (9100, 200, 9000), (9100.5, 200, 9003.5, 180, 4), 11000, tuple(mirror),
          java_setup=plains_under_platform,
          notes="A still pool and polished blackstone before a red and white wall, in a low sun."),
     Pair("15", "block-lights", (9200, 200, 9000), (9200.5, 201, 9003.5, 180, 15), 18000, tuple(lights),

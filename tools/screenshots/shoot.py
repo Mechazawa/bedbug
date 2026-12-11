@@ -78,8 +78,8 @@ class Pair:
 # The Bedrock pairs shown, by their `pairs.py` name, with the part of the frame shown: scenes built by
 # their own setup lines, so the two editions hold the same things.
 PAIRS = {"06n-water-inside-neutral": ("vv-water", (0, 0, 1280, 720)),
-         "13-materials": ("vv-materials", (64, 72, 1216, 720)),
-         "14-reflections": ("vv-reflections", (256, 120, 1024, 552))}
+         "13-materials": ("vv-materials", (0, 0, 1280, 720)),
+         "14-reflections": ("vv-reflections", (0, 0, 1280, 720))}
 
 
 def run(command: list[str], log: Path, environment: dict[str, str] | None = None) -> None:
