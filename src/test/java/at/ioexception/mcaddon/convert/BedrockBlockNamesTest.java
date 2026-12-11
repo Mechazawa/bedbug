@@ -2,6 +2,7 @@ package at.ioexception.mcaddon.convert;
 
 import at.ioexception.mcaddon.platform.Platform;
 import net.minecraft.SharedConstants;
+import net.minecraft.core.Direction;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.server.Bootstrap;
 import net.minecraft.world.level.block.Blocks;
@@ -104,6 +105,16 @@ class BedrockBlockNamesTest {
             BedrockBlockNames.state("lit_furnace", Map.of("facing_direction", 3), reported::add).command());
         assertEquals("minecraft:red_wool",
             BedrockBlockNames.state("wool", Map.of("color", "red"), reported::add).command());
+    }
+
+    @Test
+    void placesATorchOnTheWallItsFacingNames() {
+        assertEquals(Blocks.TORCH.defaultBlockState(),
+            state("minecraft:torch", Map.of("torch_facing_direction", "top")));
+        assertEquals(Blocks.SOUL_WALL_TORCH.defaultBlockState()
+                .setValue(BlockStateProperties.HORIZONTAL_FACING, Direction.WEST),
+            state("minecraft:soul_torch", Map.of("torch_facing_direction", "west")));
+        assertEquals(List.of(), reported);
     }
 
     @Test

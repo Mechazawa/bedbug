@@ -44,7 +44,8 @@ import java.util.Map;
  * so a redraw shows what the player last set and an answer is read straight out of the description.
  *
  * Everything is a button, a text box or a slider, and a label is a button that cannot be pressed.
- * Drawing text directly would mean a different call on every supported version for no gain.
+ * A button whose text holds a newline is as tall as its lines, which are drawn over it, as Bedrock
+ * draws a form button on two lines.
  *
  * The form sits on a framed panel the way Bedrock draws one, in the frame Java's own pop-ups use:
  * the title centred in a header, the column scrolling inside the panel, a button's icon in a square
@@ -54,6 +55,12 @@ public final class AddonFormScreen extends Screen {
     private static final int WIDGET_WIDTH = 240;
     private static final int ROW_HEIGHT = 24;
     private static final int BUTTON_HEIGHT = 20;
+
+    /** A button Bedrock draws on several lines grows by this much a line. */
+    private static final int BUTTON_LINE = 10;
+    private static final int LABEL = 0xFFFFFFFF;
+    private static final int LABEL_UNDER = 0xFFB8B8B8;
+    private static final int LABEL_INACTIVE = 0xFFA0A0A0;
 
     /** A line of body text takes the height of the text, not the height of a button. */
     private static final int LINE_HEIGHT = 12;
@@ -219,18 +226,26 @@ public final class AddonFormScreen extends Screen {
             String type = Json.text(widget, "type", "label");
             String text = Json.text(widget, "text", "");
             AbstractWidget drawn;
+            Runnable over = null;
 
             switch (type) {
                 case "button", SUBMIT -> {
                     int index = buttonIndex++;
                     String iconPath = Json.text(widget, "icon", "");
                     int indent = iconPath.isEmpty() ? 0 : ICON_SQUARE;
-                    Button pressed = Button.builder(Component.literal(text), button -> press(widget, index))
-                        .bounds(left + indent, 0, columnWidth - indent, BUTTON_HEIGHT).build();
+                    List<String> lines = List.of(text.strip().split("\n"));
+                    int height = lines.size() == 1 ? BUTTON_HEIGHT : BUTTON_LINE * (lines.size() + 1);
+                    Button pressed = Button.builder(Component.literal(lines.size() == 1 ? text : ""),
+                            button -> press(widget, index))
+                        .bounds(left + indent, 0, columnWidth - indent, height).build();
                     FormIcon icon = FormIcon.tryFrom(iconPath, ActiveAddons.active());
                     if (icon != null) {
-                        Platform.addRenderable(this,
-                            Platform.renderable(painter -> drawIcon(painter, icon, left, pressed.getY())));
+                        Platform.addRenderable(this, Platform.renderable(painter ->
+                            drawIcon(painter, icon, left, pressed.getY() + (height - BUTTON_HEIGHT) / 2)));
+                    }
+                    if (lines.size() > 1) {
+                        over = () -> Platform.addRenderable(this,
+                            Platform.renderable(painter -> drawLines(painter, pressed, lines)));
                     }
                     drawn = pressed;
                 }
@@ -295,8 +310,11 @@ public final class AddonFormScreen extends Screen {
             drawn.active = !Json.bool(widget, "disabled", false);
             drawn.setTooltip(tooltipOf(widget));
             addRenderableWidget(column.add(drawn, row));
+            if (over != null) {
+                over.run();
+            }
             widgets.put((int) Json.number(widget, "id", -1), drawn);
-            row += ROW_HEIGHT;
+            row += ROW_HEIGHT + drawn.getHeight() - BUTTON_HEIGHT;
         }
 
         // A form with no button of its own still needs a way out that counts as an answer, which on a
@@ -354,6 +372,23 @@ public final class AddonFormScreen extends Screen {
     }
 
     /** An icon in the square to the left of its button, an item's centred in it as a slot centres one. */
+    /**
+     * The lines of a button Bedrock draws on several lines, centred in it: the first as a button's
+     * label, the ones under it dimmer.
+     */
+    private void drawLines(Platform.Painter painter, Button button, List<String> lines) {
+        int top = button.getY() + (button.getHeight() - BUTTON_LINE * lines.size()) / 2 + 1;
+        int room = button.getWidth() - TEXT_PADDING;
+        for (int line = 0; line < lines.size(); line++) {
+            String text = lines.get(line);
+            String shown = font.width(text) <= room ? text
+                : font.plainSubstrByWidth(text, room - font.width("...")) + "...";
+            int colour = !button.active ? LABEL_INACTIVE : line == 0 ? LABEL : LABEL_UNDER;
+            painter.text(shown, button.getX() + (button.getWidth() - font.width(shown)) / 2,
+                top + line * BUTTON_LINE, colour);
+        }
+    }
+
     private static void drawIcon(Platform.Painter painter, FormIcon icon, int left, int top) {
         if (icon.texture() != null) {
             painter.image(icon.texture(), left, top, BUTTON_HEIGHT, BUTTON_HEIGHT);

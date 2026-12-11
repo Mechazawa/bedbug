@@ -229,6 +229,7 @@ function openIcons(player) {
         .button("Sponge", "textures/blocks/sponge")
         .button("Far away", "https://example.com/icon.png")
         .button("Plain")
+        .button("Two lines\non a second line")
         .show(player).then(response => { if (player.isValid) player.addTag("tp:icons_" + response.selection); });
 }
 

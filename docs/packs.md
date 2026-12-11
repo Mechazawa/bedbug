@@ -48,8 +48,8 @@ reason. Press **Install** to install, or **Cancel**.
 
 ## Example add-ons
 
-Each release attaches two add-ons built from this repository. Both are written here from nothing and
-carry no content from any other pack. The archive is the same for every Minecraft version.
+Each release attaches three add-ons built from this repository. They are written here from nothing
+and carry no content from any other pack. The archive is the same for every Minecraft version.
 
 - **`bedbug-showcase.mcaddon`** is the Bedbug Showcase. It has two mobs with their own models,
   animations and render controllers, two blocks, four items, two particles, a biome with its own
@@ -58,9 +58,17 @@ carry no content from any other pack. The archive is the same for every Minecraf
 - **`bedbug-test-addon.mcaddon`** is the add-on the mod's tests run against. It carries one of
   nearly everything Bedbug has a reader for, such as recipes, loot, trades, entities with many
   behaviours, particles, fogs and scripts. Use it to check that an install works.
+- **`bedbug-vibrant-visuals-tour.mcaddon`** is the Vibrant Visuals Tour. It gives each player a tour
+  guide book, which opens a menu of 14 scenes: sun shadows, the sky at noon, at sunset and at night,
+  light shafts, dense fog, water from above and under water, reflections, materials, block lights,
+  a cave exit, rain and snow. The add-on builds each scene on a stage of its own far from spawn, in
+  any world, so you can compare the same scene in Bedrock and in Java. `/vvtour:menu` also opens the
+  menu. In Java, use Iris, set Graphics Mode to Vibrant Visuals and accept the download of Bedrock's
+  default visuals.
 
-Drop one onto the game window to install it. To build them, run `python3 tools/showcase/build.py` and `python3 tools/testpack/build.py`. The
-archives land in `build/showcase/` and `build/testpack/`.
+Drop one onto the game window to install it. To build them, run `python3 tools/showcase/build.py`,
+`python3 tools/testpack/build.py` and `python3 tools/vvtour/build.py`. The archives land in
+`build/showcase/`, `build/testpack/` and `build/vvtour/`.
 
 ## Add-ons per world
 

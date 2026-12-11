@@ -22,11 +22,13 @@ const RULES = "vvtour:rules";
 const WELCOMED = "vvtour:welcomed";
 const ICON = name => `textures/vvtour/ui/${name}`;
 
-// The spots a rain or a snow stage may stand on: rings round a point well away from the other stages.
+// The spots a rain or a snow stage may stand on: rings round the row of stages, none of them within
+// 600 blocks of another stage.
 const CANDIDATES = [1500, 3000, 6000, 10000].flatMap(radius => [0, 1, 2, 3, 4, 5, 6, 7].map(step => ({
     x: Math.round(14000 + radius * Math.cos(step * Math.PI / 4 + radius)),
-    z: Math.round(9000 + radius * Math.sin(step * Math.PI / 4 + radius)),
-})));
+    z: Math.round(12000 + radius * Math.sin(step * Math.PI / 4 + radius)),
+}))).filter(spot => SCENES.every(scene => scene.origin === null
+    || Math.hypot(spot.x - scene.origin[0], spot.z - scene.origin[2]) > 600));
 
 // Which biomes a weather scene may stand in, by the words in their identifiers in either edition.
 const COLD = /frozen|ice|snow|cold_taiga|cold_beach|jagged|grove/;

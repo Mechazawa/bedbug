@@ -151,11 +151,11 @@ def glazed_height(x: int, y: int) -> float:
 # Mirror stone: black marble with pale veins, polished to a mirror.
 def vein(x: int, y: int) -> float:
     along = math.sin(x * 0.55 + 3 * math.sin(y * 0.35)) + math.sin(y * 0.8 - x * 0.2)
-    return max(0.0, 1 - abs(along) * 3)
+    return max(0.0, 1 - abs(along) * 5)
 
 
 def mirror_colour(x: int, y: int) -> Rgb:
-    return blend(shade((26, 26, 32), 0.9 + 0.2 * noise(x, y, 12)), (170, 170, 182), 0.55 * vein(x, y))
+    return blend(shade((24, 24, 30), 0.95 + 0.1 * noise(x, y, 12)), (150, 150, 162), 0.4 * vein(x, y))
 
 
 def mirror_mer(x: int, y: int) -> Rgb:

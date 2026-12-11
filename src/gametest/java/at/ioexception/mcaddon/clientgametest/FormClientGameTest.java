@@ -126,9 +126,12 @@ public final class FormClientGameTest implements FabricClientGameTest {
             String.valueOf(ActiveAddons.active().texture("textures/items/berry")));
         long apples = Drawn.times(Drawn.item(Platform.id("minecraft", "apple")).toString());
         long sponges = Drawn.times(Drawn.item(Platform.id("minecraft", "sponge")).toString());
+        context.runOnClient(client -> Drawn.clearTexts());
         world.getServer().runCommand("bedrock execute as @a run scriptevent tp:icons");
         context.waitForScreen(AddonFormScreen.class);
         context.waitTicks(3);
+        expect(Drawn.drewText("Two lines") && Drawn.drewText("on a second line"),
+            "both lines of a two line button drawn", shown(context));
 
         expect("20x20".equals(Drawn.lastSize(berry)), "the pack's berry drawn as a 20 pixel icon, not "
             + Drawn.lastSize(berry), shown(context));
@@ -165,6 +168,9 @@ public final class FormClientGameTest implements FabricClientGameTest {
             AbstractWidget plain = widget(form, "Plain");
             expect(plain.getX() == window.left() && plain.getWidth() == window.width(),
                 "a button with no icon across the column", shown);
+            AbstractWidget twoLines = widget(form, "");
+            expect(twoLines.getHeight() > plain.getHeight() && twoLines.getY() > plain.getY() + plain.getHeight(),
+                "a two line button " + twoLines.getHeight() + " tall under the plain one", shown);
         });
         context.clickScreenButton("Apple");
         context.waitForScreen(null);
