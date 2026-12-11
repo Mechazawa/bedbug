@@ -1,12 +1,16 @@
 package at.ioexception.mcaddon.clientgametest;
 
+import at.ioexception.mcaddon.bedrock.pbr.SurfaceLight;
+import at.ioexception.mcaddon.client.render.CameraSkyLight;
 import at.ioexception.mcaddon.client.render.VibrantVisuals;
+import at.ioexception.mcaddon.client.render.WaterMedia;
 import at.ioexception.mcaddon.platform.Platform;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.phys.Vec3;
+import org.joml.Vector3f;
 
 import java.util.Arrays;
 import java.util.IntSummaryStatistics;
@@ -22,8 +26,9 @@ import java.util.stream.IntStream;
  * lit the way Bedrock lights it, the caustics play over the floor. Bedbug Vibrant draws no Java
  * water fog there, whose clearing as the eyes get used to the water would move the picture too. The
  * caustics are thin lines over a dim floor, as Bedrock's are, so across the floor most points lie
- * near the darkest. The pool seen from plains looks other, averaged over a few frames, once its own
- * place is `tp:glade`, whose water is another.
+ * near the darkest. A pool one block deep over a white floor, seen from above out of plains with the
+ * waves held still, looks other once its own place is `tp:glade`, whose water is another. The sky's colour under
+ * water settles to the air's seen through six blocks of the pool's water, starting well below it.
  */
 public final class VibrantWaterClientGameTest implements FabricClientGameTest {
     private static final int FRAMES = 8;
@@ -56,6 +61,10 @@ public final class VibrantWaterClientGameTest implements FabricClientGameTest {
      * together.
      */
     private static final int OTHER_WATER = 20;
+    /** The shader pack's clock while the two waters are compared and while the floor's points are read. */
+    private static final float PINNED_SECONDS = 10;
+    /** Ticks for the sky's colour under water to settle once the eyes are under (`UnderwaterSky`). */
+    private static final int UNDER_WATER_SETTLED = 30 * 20 + 20;
 
     @Override
     public void runTest(ClientGameTestContext context) {
@@ -65,36 +74,62 @@ public final class VibrantWaterClientGameTest implements FabricClientGameTest {
             Worlds.waitForChunks(world);
             Stage.build(context, world, "spectator");
             world.getServer().runCommand("gamerule advance_time false");
-            world.getServer().runCommand("fillbiome -12 100 -12 12 136 12 minecraft:plains");
+            world.getServer().runCommand("fillbiome -12 100 -12 28 136 12 minecraft:plains");
             int floor = Stage.FLOOR;
             world.getServer().runCommand("fill -4 " + (floor - 4) + " 2 4 " + floor + " 10 minecraft:black_concrete");
             world.getServer().runCommand("fill -3 " + (floor - 3) + " 3 3 " + floor + " 9 minecraft:water");
             world.getServer().runCommand("fill -4 " + (floor - 4) + " -10 4 " + floor + " -2 minecraft:white_concrete");
             world.getServer().runCommand("fill -3 " + (floor - 3) + " -9 3 " + floor + " -3 minecraft:water");
+            world.getServer().runCommand("fill 10 " + (floor - 2) + " -10 16 " + floor
+                + " -4 minecraft:white_concrete");
+            world.getServer().runCommand("fill 11 " + floor + " -9 15 " + floor + " -5 minecraft:water");
             context.runOnClient(client -> Platform.hideHud(client, true));
             Worlds.waitForChunks(world);
 
             Vec3 surface = new Vec3(0.5, floor + 0.9, 7.5);
             int waved = spread(context, FRAMES, () -> shaders.pixelAt(surface));
-            int plains = average(context, () -> shaders.pixelAt(surface));
-            // Every cell around the pool turns glade, whose water is the test pack's tp:murk, and every
-            // cell around the camera stays plains.
-            world.getServer().runCommand("fillbiome -12 100 4 12 136 12 tp:glade");
+            // The waves are held still while the two waters are compared, so each reads the same surface
+            // however slowly the frames come. The camera stands in plains, high beside a pool one block
+            // deep over a white floor, looking down into it, where the floor shows through each water by
+            // that water's own extinction.
+            VibrantShaders.pinnedSeconds = PINNED_SECONDS;
+            world.getServer().runCommand("tp @a 22.5 " + (floor + 6) + " -6.5");
+            context.waitFor(client -> client.player.getX() == 22.5);
+            Vec3 white = new Vec3(13.5, floor + 0.5, -6.5);
+            int plains = average(context, () -> shaders.pixelAt(white));
+            // Every cell of the pool turns glade, whose water is the test pack's tp:murk, and every cell
+            // around the camera stays plains.
+            world.getServer().runCommand("fillbiome 8 100 -12 16 136 -2 tp:glade");
             // A client drawing on the CPU can take longer than a few ticks to hear of the new biome.
-            BlockPos pool = BlockPos.containing(surface);
+            BlockPos pool = BlockPos.containing(white);
             context.waitFor(client -> client.level.getBiome(pool).getRegisteredName().equals("tp:glade"));
             context.waitTicks(10);
-            int glade = average(context, () -> shaders.pixelAt(surface));
-            world.getServer().runCommand("fillbiome -12 100 4 12 136 12 minecraft:plains");
+            int glade = average(context, () -> shaders.pixelAt(white));
+            VibrantShaders.pinnedSeconds = Float.NaN;
+            world.getServer().runCommand("fillbiome 8 100 -12 16 136 -2 minecraft:plains");
 
             world.getServer().runCommand("tp @a 0.5 " + (floor - 2) + " -5.5");
             context.waitFor(client -> client.player.getZ() == -5.5);
+            context.waitTicks(2);
+            Vector3f entered = context.computeOnClient(client -> CameraSkyLight.ambient().skyColour());
+            // The floor is read once the sky's colour under water has settled, so it holds one light
+            // across all the points however slowly they are read.
+            context.waitTicks(UNDER_WATER_SETTLED);
+            Vector3f settled = context.computeOnClient(client -> CameraSkyLight.ambient().skyColour());
             context.runOnClient(client -> VibrantParts.set(VibrantVisuals.SUN_SHADOWS, true));
             Vec3 bottom = new Vec3(2, floor - 3, -5.5);
             int playing = spreadAround(context, shaders, bottom);
+            // The caustics are held at one moment while the floor's points are read, so the points differ
+            // only by where they lie, however slowly they are read.
+            VibrantShaders.pinnedSeconds = PINNED_SECONDS;
             int[] across = IntStream.range(0, ACROSS * ACROSS).map(point -> (int) Math.round(VibrantShaders.luminance(
                 shaders.pixelAt(new Vec3(-2.3 + point % ACROSS * 0.33, floor - 3, -8.3 + point / ACROSS * 0.33)))))
                 .sorted().toArray();
+            VibrantShaders.pinnedSeconds = Float.NaN;
+            Vector3f air = context.computeOnClient(client -> SurfaceLight.Ambient.skyColour(
+                client.level.getBiome(Platform.mainCamera(client).blockPosition()).value().getBaseTemperature()));
+            Vector3f expected = context.computeOnClient(client -> SurfaceLight.Ambient.underWater(air,
+                WaterMedia.opticsAround(client.level, Platform.mainCamera(client)).extinction()));
 
             context.runOnClient(client -> {
                 VibrantParts.set(VibrantVisuals.SUN_SHADOWS, false);
@@ -118,6 +153,13 @@ public final class VibrantWaterClientGameTest implements FabricClientGameTest {
             Assert.that(middle - darkest <= (brightest - darkest) * THIN_LINES, () -> "across the floor under water"
                 + " the caustics run from a darkest tenth of " + darkest + " through " + middle + " to " + brightest
                 + ".");
+            Assert.that(settled.distance(expected) < 1e-5f,
+                () -> "half a minute under water the sky's colour is " + settled + ", where Bedrock's is the air's"
+                    + " seen through six blocks of the water, " + expected + ".");
+            Assert.that(entered.z < expected.z / 2, () -> "as the eyes go under the sky's colour is already "
+                + entered + ", where Bedrock's starts at 0.17 of " + expected + ".");
+            Assert.that(expected.distance(air) > 0.5f, () -> "the pool's water leaves the sky's"
+                + " colour at " + expected + ", too near the air's to tell the two apart.");
         }
     }
 
@@ -142,7 +184,6 @@ public final class VibrantWaterClientGameTest implements FabricClientGameTest {
         return spreads[spreads.length * 9 / 10];
     }
 
-    /** How far apart the brightest and the darkest of a few frames are, with Water on. */
     /** The pixel's colour averaged per channel over {@link #FRAMES} frames {@link #TICKS_APART} ticks apart. */
     private static int average(ClientGameTestContext context, IntSupplier pixel) {
         int[] sums = new int[3];

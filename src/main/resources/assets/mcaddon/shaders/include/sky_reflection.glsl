@@ -6,9 +6,9 @@
 const float REFLECT_PI = 3.14159265;
 const int ENVIRONMENT_SAMPLES = 16;
 
-// Java's own water has no texture set; its roughness is the one Mojang's `water_still` set mostly
-// holds, 48 in 255.
-const float WATER_ROUGHNESS = 0.19;
+// Java's own water has no texture set; its roughness is the mean of the one Bedrock draws water with,
+// Mojang's `water_still_grey` (blocks.json names it for water), 21.7 in 255.
+const float WATER_ROUGHNESS = 0.085;
 
 // How much of the sky a surface reflects by its sky light from 0 to 1, as Bedrock weighs its sky
 // probe: Bedrock reads its fade levels 15 and 12 against sixteen times the sky light, so the fade is

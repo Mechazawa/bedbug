@@ -15,7 +15,7 @@ import net.minecraft.world.level.block.state.BlockState;
  * The sky light of what lies under water while the Water option is on.
  *
  * Java takes a level of sky light off for every block of water the light passes down through, so a
- * floor fifteen blocks down is unlit before the water passes dim it by the water's own extinction.
+ * floor fifteen blocks down is unlit before the water dims it by its own extinction.
  * Bedrock lights what is under water by the sun and lets the water alone darken it, so a position in
  * water takes the sky light of the first block above its run of water. Block light stays as Java
  * spreads it.

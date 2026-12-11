@@ -8,22 +8,23 @@ import net.minecraft.client.OptionInstance;
  * `options.txt` as `mcaddon.<name>`.
  */
 public enum VibrantPart {
-    COLOUR_GRADING("colourGrading"),
-    SKY_SCATTERING("skyScattering"),
-    WATER("water", UnderwaterLight::relight),
-    PBR("pbr");
+    COLOUR_GRADING("colourGrading", PackNeed.NONE),
+    SKY_SCATTERING("skyScattering", PackNeed.NONE),
+    WATER("water", PackNeed.VIBRANT_PACK, UnderwaterLight::relight),
+    PBR("pbr", PackNeed.NONE);
 
     public final String optionName;
+    public final PackNeed need;
     public final OptionInstance<Boolean> option;
 
-    VibrantPart(String optionName) {
-        this(optionName, () -> { });
+    VibrantPart(String optionName, PackNeed need) {
+        this(optionName, need, () -> { });
     }
 
-    VibrantPart(String optionName, Runnable changed) {
+    VibrantPart(String optionName, PackNeed need, Runnable changed) {
         this.optionName = optionName;
-        this.option = OptionInstance.createBoolean(key(), PackNeed.NONE.tooltip(key()), true,
-            value -> changed.run());
+        this.need = need;
+        this.option = OptionInstance.createBoolean(key(), need.tooltip(key()), true, value -> changed.run());
     }
 
     public String key() {

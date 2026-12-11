@@ -35,8 +35,6 @@ public final class McAddonClient implements ClientModInitializer {
     public void onInitializeClient() {
         at.ioexception.mcaddon.client.render.GradePass.register();
         at.ioexception.mcaddon.client.render.SurfaceShading.register();
-        at.ioexception.mcaddon.client.render.WaterPass.register();
-        at.ioexception.mcaddon.client.render.WaterSurfacePass.register();
         at.ioexception.mcaddon.client.render.VolumetricFogPass.register();
         at.ioexception.mcaddon.client.render.SkyPass.register();
         at.ioexception.mcaddon.client.render.CameraSkyLight.register();
@@ -117,7 +115,6 @@ public final class McAddonClient implements ClientModInitializer {
         net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientChunkEvents.CHUNK_LOAD
             .register((level, chunk) -> {
                 at.ioexception.mcaddon.block.BorderColumns.forget(chunk);
-                at.ioexception.mcaddon.client.render.WaterTops.loaded(chunk);
                 at.ioexception.mcaddon.client.render.WaterBiomes.loaded(chunk);
                 at.ioexception.mcaddon.client.render.WaterLight.loaded(chunk);
             });

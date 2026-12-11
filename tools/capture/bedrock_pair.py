@@ -10,11 +10,11 @@ the seed the same way.
     python3 tools/capture/bedrock_pair.py prepare             # Bedrock's world and options.txt
     ~/Games/bedrock/BedrockOnLinux-3.0.0-x86_64.AppImage play --hidden &
     ~/Games/bedrock/BedrockOnLinux-3.0.0-x86_64.AppImage inject --wait ~/.local/share/bedrock-mcp/bedrock_mcp.dll
-    python3 tools/capture/bedrock_pair.py shoot --menu-keys enter,wait:4000,tab,tab,tab,tab,tab,tab,enter
+    python3 tools/capture/bedrock_pair.py shoot               # opens the newest world, then shoots
     ~/Games/bedrock/BedrockOnLinux-3.0.0-x86_64.AppImage instances close <id from instances list>
     python3 tools/capture/bedrock_pair.py restore             # options.txt as it was
     python3 tools/capture/bedrock_pair.py compare             # means.md and the side by side pictures
-    python3 tools/capture/bedrock_pair.py drive picture /tmp/now.png   # or: key <name>, chat <line>
+    python3 tools/capture/bedrock_pair.py drive picture /tmp/now.png   # or: key <name>, chat <line>, click <x> <y>
 
 Everything lands in `scratchpad/pairs/<date>/`: `java/` and `bedrock/` hold `<tag>-<label>.png`,
 `side/` the two side by side (Java left), and `means.md` each region's mean in both and the
@@ -27,7 +27,7 @@ so each one is a command the owner allowed. `prepare` writes a world with the se
 original for `restore`. The game runs with its window off the screen (`play --hidden`), and
 BedrockMCP (`~/.local/share/bedrock-mcp/bedrock_mcp.dll`) takes key presses without the window
 having the focus and reads each picture from the Direct3D 12 back buffer. `shoot` opens the world
-with `--menu-keys`, saving `bedrock/menu-<n>.png` after each key, types each scene's commands into
+with `--menu`, saving `bedrock/menu-<n>.png` after each step, types each scene's commands into
 the chat and takes its picture.
 """
 
@@ -58,6 +58,10 @@ import pairs
 from capture import Means, table
 
 BEDROCK_DATA = Path.home() / ".local" / "share" / "bedrock-on-linux"
+# What opens the newest world from Bedrock 1.26.65's title screen in the hidden 1060 by 689 window:
+# escape closes the People panel the game may open over it, then a click on Play and one on the first
+# world card's name. Keys cannot do it: the tab order runs into the People panel.
+MENU = "key:escape,wait:1500,click:529:334,wait:2000,click:150:380"
 MCP_DLL = Path.home() / ".local" / "share" / "bedrock-mcp" / "bedrock_mcp.dll"
 WORLD_FOLDER = "bedbug-pairs"
 
@@ -202,6 +206,12 @@ class BedrockMcp:
     def key(self, name: str) -> None:
         self.call("key", key=name, method="post")
 
+    def click(self, x: float, y: float) -> None:
+        """A left click at the window's (x, y). The game reads mouse buttons only when they are fed."""
+        self.call("move", x=x, y=y, method="feed")
+        time.sleep(0.3)
+        self.call("click", button="left", action="click", method="feed")
+
     def picture(self, width: int, height: int) -> Image.Image:
         content = self.call("screenshot", width=width, height=height)["content"]
         data = next(part["data"] for part in content if part["type"] == "image")
@@ -296,14 +306,20 @@ def restore(out: Path) -> None:
 
 
 def open_world(arguments, mcp: BedrockMcp, pictures: Path) -> None:
-    """Presses `--menu-keys` from the title screen, saving a picture after each key."""
-    for step, key in enumerate(arguments.menu_keys.split(",")):
-        if key.startswith("wait:"):
-            time.sleep(int(key[5:]) / 1000)
+    """Runs the `--menu` steps from the title screen, saving a picture after each: `key:<name>`,
+    `click:<x>:<y>` at the window's point, or `wait:<ms>`."""
+    for number, step in enumerate(arguments.menu.split(",")):
+        kind, _, rest = step.partition(":")
+        if kind == "wait":
+            time.sleep(int(rest) / 1000)
+        elif kind == "click":
+            x, y = rest.split(":")
+            mcp.click(float(x), float(y))
+            time.sleep(3)
         else:
-            mcp.key(key)
+            mcp.key(rest)
             time.sleep(1.5)
-        mcp.picture(640, 360).save(pictures / f"menu-{step}.png")
+        mcp.picture(640, 360).save(pictures / f"menu-{number}.png")
     time.sleep(arguments.load_seconds)
 
 
@@ -313,7 +329,7 @@ def shoot(arguments, out: Path, chosen: list[pairs.Pair]) -> None:
     pictures.mkdir(parents=True, exist_ok=True)
     mcp = BedrockMcp.from_config()
     mcp.connect(120)
-    if arguments.menu_keys:
+    if arguments.menu:
         open_world(arguments, mcp, pictures)
     for rule in ("gamemode spectator", "gamerule dodaylightcycle false", "gamerule doweathercycle false",
                  "gamerule domobspawning false", "gamerule randomtickspeed 0", "gamerule sendcommandfeedback false",
@@ -330,7 +346,7 @@ def shoot(arguments, out: Path, chosen: list[pairs.Pair]) -> None:
 
 
 def drive(arguments) -> None:
-    """One action on the running game: `key <name>`, `chat <line>` or `picture <file>`."""
+    """One action on the running game: `key <name>`, `chat <line>`, `click <x> <y>` or `picture <file>`."""
     mcp = BedrockMcp.from_config()
     mcp.connect(30)
     action, *words = arguments.action
@@ -339,6 +355,8 @@ def drive(arguments) -> None:
         mcp.key(value)
     elif action == "chat":
         mcp.chat(value)
+    elif action == "click":
+        mcp.click(float(words[0]), float(words[1]))
     elif action == "picture":
         mcp.picture(*arguments.size).save(value)
     else:
@@ -438,9 +456,9 @@ def main() -> int:
     parser.add_argument("--world", help="a Java world an earlier capture kept, so its trees stand where they stood")
     parser.add_argument("--bedrock-fov", type=int, default=70,
                         help="Bedrock's field of view setting; scene 00 measures both editions' (default 70)")
-    parser.add_argument("--menu-keys", default="",
-                        help="keys that open the newest world from the title screen before shooting; on 1.26.65 "
-                        "that is enter,wait:4000,tab,tab,tab,tab,tab,tab,enter. Empty when the world is open")
+    parser.add_argument("--menu", default=MENU,
+                        help="steps that open the newest world from the title screen before shooting: key:<name>, "
+                        "click:<x>:<y> on the hidden 1060 by 689 window, wait:<ms>. Empty when the world is open")
     parser.add_argument("--load-seconds", type=int, default=40, help="the wait for the world to open")
     parser.add_argument("--chunk-seconds", type=int, default=15, help="the wait after each teleport for its land")
     parser.add_argument("--settle-seconds", type=int, default=15, help="the wait after a scene's commands")

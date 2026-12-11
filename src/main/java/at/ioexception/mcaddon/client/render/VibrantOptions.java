@@ -59,7 +59,7 @@ public final class VibrantOptions {
             new Row<>(Reflections.OPTION, "reflections", Reflections.ULTRA, PackNeed.VIBRANT_PACK))),
         new Group("options.mcaddon.group.advanced", Stream.<Row<?>>concat(
             Arrays.stream(VibrantPart.values()).map(part -> new Row<>(part.option, part.optionName, true,
-                PackNeed.NONE)),
+                part.need)),
             Stream.of(new Row<>(ShadowTexels.OPTION, "shadowTexels", ShadowTexels.SIXTEEN, PackNeed.VIBRANT_PACK),
                 new Row<>(ShadowTexels.OVERRIDE, "overrideShadowTexels", false, PackNeed.VIBRANT_PACK))).toList()));
 

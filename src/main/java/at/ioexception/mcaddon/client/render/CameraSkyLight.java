@@ -33,6 +33,7 @@ public final class CameraSkyLight {
     }
 
     private static void tick(Minecraft client) {
+        UnderwaterSky.tick(client);
         if (client.level == null) {
             easedIn = null;
             return;
@@ -59,7 +60,8 @@ public final class CameraSkyLight {
     /**
      * Bedrock's ambient terms now: the sky colour of the camera biome's own temperature (whether Bedrock
      * lowers it with height or blends it across biomes is not known), the whole-world lighting's sky
-     * strength and floor at this time of day, and the eased sky light.
+     * strength and floor at this time of day, and the eased sky light. The camera in water changes the
+     * colour (`UnderwaterSky`).
      */
     public static SurfaceLight.Ambient ambient() {
         Minecraft client = Minecraft.getInstance();
@@ -70,7 +72,7 @@ public final class CameraSkyLight {
         float sunAngle = (float) Math.toRadians(camera.attributeProbe().getValue(EnvironmentAttributes.SUN_ANGLE, 1));
         float temperature = client.level.getBiome(camera.blockPosition()).value().getBaseTemperature();
         LightingDefinition.Ambient floor = lighting.ambient(tick);
-        return new SurfaceLight.Ambient(SurfaceLight.Ambient.skyColour(temperature),
+        return new SurfaceLight.Ambient(UnderwaterSky.colour(SurfaceLight.Ambient.skyColour(temperature)),
             lighting.skyStrength(Platform.skyLight(camera, 1), tick, sunAngle),
             new Vector3f(floor.red(), floor.green(), floor.blue()), floor.illuminance(), eased);
     }

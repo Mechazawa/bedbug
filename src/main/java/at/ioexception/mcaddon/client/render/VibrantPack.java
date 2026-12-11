@@ -48,13 +48,20 @@ public final class VibrantPack {
     public static final Identifier STATE = McAddon.id("dynamic/vibrant_state");
     /** The caustics texture the active water names, a vertical strip of square frames. */
     public static final Identifier CAUSTICS = McAddon.id("dynamic/vibrant_caustics");
+    /**
+     * The caustics drawn where no pack names a texture of its own, as Bedrock draws its own: light
+     * refracted by moving waves onto a floor, made by `tools/caustics/build.py`.
+     */
+    private static final Path OWN_CAUSTICS = FabricLoader.getInstance().getModContainer(McAddon.MOD_ID)
+        .flatMap(mod -> mod.findPath("assets/mcaddon/textures/misc/caustics.png")).orElse(null);
     /** The texels of {@link #STATE}; `state.glsl` names each one. */
-    public static final int SLOTS = 118;
+    public static final int SLOTS = 121;
 
     /** Where the sky's rows start, and how many floats they take. */
     private static final int SKY_SLOT = 64;
     /** Where the cloud colour stands, and after it the distance clouds fog by. */
     private static final int CLOUD_SLOT = 114;
+    private static final int WATER_AMBIENT_SLOT = 118;
     private static final int SKY_ROWS = 40;
 
     private static final boolean IRIS = FabricLoader.getInstance().isModLoaded("iris");
@@ -155,8 +162,9 @@ public final class VibrantPack {
      * The slots as `state.glsl` reads them: the options, the volumetric air the camera is in (its
      * density ramp, albedo, phase and extinction, nothing where there is none), the directional light
      * at π times Java's sky light and the air's ambient light, as `VolumetricFogPass` lights it, the
-     * water around the camera as `WaterPass` draws it, with its waves, the caustics, the water's asymmetry
-     * and the width of `WaterBiomes`' map, by which the pack takes the water of the place a surface lies,
+     * water around the camera (`WaterMedia.around`), with its waves, the caustics, the water's
+     * asymmetry, the strength of the sky's light it scatters and the width of `WaterBiomes`' map, by
+     * which the pack takes the water of the place a surface lies,
      * the active packs' shadow style, whether the frame goes to the colour grade encoded, and Bedrock's
      * ambient terms: the sky ambient's strength, the camera's eased sky light and the
      * ambient floor's colour and lux, the directional light's hue and its luminance, the
@@ -249,16 +257,18 @@ public final class VibrantPack {
             WaterBiomes.around(client.level, block.getX() >> 4, block.getZ() >> 4,
                 client.options.getEffectiveRenderDistance());
             WaterLight.around(client.level, block);
-            slots.put(41, new float[] {WaterMedia.light(client.level, camera, 1).g(), WaterBiomes.cellsAcross()});
+            WaterFrame.Light light = WaterMedia.light(client.level, camera, 1);
+            slots.put(41, new float[] {light.g(), WaterBiomes.cellsAcross()});
+            slots.put(WATER_AMBIENT_SLOT, light.ambient());
         }
         WaterMedia.Caustics caustics = settings.water().caustics();
-        showCaustics(caustics.image());
+        showCaustics(caustics.image() != null ? caustics.image() : OWN_CAUSTICS);
         slots.put(32, new float[] {caustics.settings().enabled() ? 1 : 0, caustics.settings().frameLength(),
             caustics.settings().power(), caustics.settings().scale(), causticsFrames});
         return slots;
     }
 
-    /** Hands the texture at `image` to the pack, or none, counting its frames; nothing where it is shown already. */
+    /** Hands the texture at `image` to the pack, counting its frames; nothing where it is shown already. */
     private static void showCaustics(Path image) {
         if (java.util.Objects.equals(image, causticsShown)) return;
         causticsShown = image;

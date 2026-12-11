@@ -20,7 +20,10 @@ import java.util.concurrent.atomic.AtomicReference;
 import java.util.stream.IntStream;
 
 /** Bedbug Vibrant chosen in Iris for the length of a test, and Iris's own choice put back after. */
-final class VibrantShaders implements AutoCloseable {
+public final class VibrantShaders implements AutoCloseable {
+    /** Read by `IrisTimerMixin`, which holds the shader pack's clock there; NaN leaves it alone. */
+    public static volatile float pinnedSeconds = Float.NaN;
+
     private static final int SETTLING_TICKS = 5;
     private static final int SETTLING_READS = 40;
 
@@ -52,6 +55,7 @@ final class VibrantShaders implements AutoCloseable {
 
     @Override
     public void close() {
+        pinnedSeconds = Float.NaN;
         choose(previousPack.orElse(null), previouslyEnabled);
     }
 

@@ -78,6 +78,11 @@ float waterPhaseG() {
     return state(41);
 }
 
+// The sky's light from all around the water scatters, per channel (WaterFrame.Light).
+vec3 waterAmbient() {
+    return stateVec3(118);
+}
+
 // The width of WaterBiomes' map, in cells four blocks a side.
 float waterCellsAcross() {
     return state(42);
@@ -146,7 +151,8 @@ struct Caustics {
     float frameLength, power, scale, frames;
 };
 
-// `frames` is the number of square frames in the pack's caustics texture, 0 where it names none.
+// `frames` is the number of square frames in the caustics texture shown, a pack's own or Bedbug's,
+// 0 where none could be read.
 Caustics caustics() {
     return Caustics(state(32) > 0.5, state(33), state(34), state(35), state(36));
 }

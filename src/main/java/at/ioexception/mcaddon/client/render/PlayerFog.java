@@ -94,6 +94,20 @@ public final class PlayerFog {
     }
 
     /**
+     * The Henyey-Greenstein asymmetry of a medium in a biome: the pushed fog's, else the biome fog's,
+     * else `unstated`. A fog's water medium sets this alone, whatever else it states.
+     */
+    public static float asymmetry(Holder<Biome> biome, String medium, float unstated) {
+        Float pushed = active == null || active.volumetric() == null ? null
+            : active.volumetric().statedAsymmetry(medium);
+        if (pushed != null) return pushed;
+
+        FogDefinition own = AddonFogs.forBiome(biome.getRegisteredName());
+        Float stated = own == null || own.volumetric() == null ? null : own.volumetric().statedAsymmetry(medium);
+        return stated == null ? unstated : stated;
+    }
+
+    /**
      * One volumetric medium (`air` or `water`) in a biome, or null where neither the pushed fog nor
      * that biome's fog states it. A pushed fog without that medium leaves the
      * biome's in force, as Bedrock's fog stack falls through a layer that does not state a setting.

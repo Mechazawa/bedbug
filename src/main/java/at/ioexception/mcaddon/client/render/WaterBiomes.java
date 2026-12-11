@@ -27,9 +27,9 @@ import java.util.Map;
  * Bedrock's design: its water shaders read a biome index per cell out of a map and the water of
  * each biome out of a buffer.
  *
- * Both are images the passes and the Bedbug Vibrant pack read. {@link #MAP} has a texel per cell four
+ * Both are images the Bedbug Vibrant pack reads. {@link #MAP} has a texel per cell four
  * blocks a side, as many cells across as the render distance spans, at the cell's world position
- * modulo that width, as `WaterTops` places a column. Its red is the index of the cell's biome, 0 for a
+ * modulo that width. Its red is the index of the cell's biome, 0 for a
  * cell that is not loaded. The biome is the one at the top of the cell's middle column, the highest
  * block there that blocks motion or holds a fluid, since Bedrock's water takes no biome blending
  * up or down. {@link #TABLE} has a row per index of {@link #FLOATS} floats, each as its four bytes:
@@ -112,17 +112,6 @@ public final class WaterBiomes {
         CHANGED.clear();
         if (moved) MadeImages.upload(MAP);
         return writeTable();
-    }
-
-    /**
-     * The water at a place across the world, blended over the cells around it as the map and the
-     * table last held them, or null for none. `water_biomes.glsl` is the same arithmetic.
-     */
-    public static WaterOptics at(double x, double z) {
-        if (map == null) return null;
-        int width = cellsAcross();
-        return WaterOptics.around(x, z, (quartX, quartZ) ->
-            OPTICS[map.getPixel(Math.floorMod(quartX, width), Math.floorMod(quartZ, width)) >> 16 & 0xFF]);
     }
 
     private static void write(LevelChunk chunk, int chunkX, int chunkZ, int across) {

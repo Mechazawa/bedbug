@@ -4,7 +4,6 @@ import at.ioexception.mcaddon.bedrock.ClientBiomeDefinition;
 import at.ioexception.mcaddon.bedrock.water.WaterFrame;
 import at.ioexception.mcaddon.bedrock.water.WaterOptics;
 import at.ioexception.mcaddon.bedrock.water.WaterSettings;
-import at.ioexception.mcaddon.bedrock.fog.Volumetric;
 import at.ioexception.mcaddon.bedrock.pbr.SurfaceLight;
 import at.ioexception.mcaddon.convert.ConvertedPack;
 import at.ioexception.mcaddon.platform.Platform;
@@ -14,7 +13,6 @@ import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.world.attribute.EnvironmentAttributes;
 import net.minecraft.world.level.biome.Biome;
-import net.minecraft.world.level.material.FogType;
 import org.joml.Vector3f;
 
 import java.nio.file.Path;
@@ -43,18 +41,11 @@ import java.util.Map;
 public final class WaterMedia {
     /** Bedrock's naming of the water every one of its own biomes holds. */
     static final String VANILLA = "minecraft:default_water";
+    /** Bedrock's water asymmetry where no fog states one (read from the Bedrock client 1.26.65.1). */
+    private static final float WATER_G = 0.6f;
 
     /** The water around the camera as the Bedbug Vibrant shader pack draws it. */
     public record Seen(WaterFrame frame, WaterSettings.Waves waves) {
-    }
-
-    /** What a frame seen from the air shows the water under a surface lit by, and the reach. */
-    public record Above(WaterFrame.Light light, float reach) {
-        /** The water at a place across the world as `WaterBiomes` last held it, or null for none. */
-        public WaterFrame at(double x, double z) {
-            WaterOptics optics = WaterBiomes.at(x, z);
-            return optics == null ? null : optics.lit(light, reach);
-        }
     }
 
     /**
@@ -125,51 +116,7 @@ public final class WaterMedia {
         }
     }
 
-    private static WaterFrame current;
-    private static Above fromAbove;
-
     private WaterMedia() {
-    }
-
-    /** The water the last frame was seen through, or null for none. */
-    public static WaterFrame current() {
-        return current;
-    }
-
-    /** How the last frame seen from the air lit the water under its surfaces, or null for none. */
-    public static Above fromAbove() {
-        return fromAbove;
-    }
-
-    /**
-     * Works out the water around the camera (`around`), which is what the camera sees through while
-     * it is under water: null unless the option is on, no shader pack draws the world, the camera is
-     * in water and a pack states the water of a biome around it. With the camera in air it keeps how
-     * the water under a surface is lit, by the light at the camera; each surface takes the water of
-     * its own place (`WaterBiomes`).
-     *
-     * @param reach the farthest distance the frame shows, in blocks
-     * @return the water the camera is in, or null
-     */
-    public static WaterFrame at(ClientLevel level, Camera camera, float partialTick, float reach) {
-        current = null;
-        fromAbove = null;
-        if (!VibrantVisuals.WATER.on() || VibrantPack.shaderPackInUse()) return null;
-        //? if >=26.4 {
-        /*FogType medium = camera.getFogType();
-        *///?} else {
-        FogType medium = camera.getFluidInCamera();
-        //?}
-        if (medium != FogType.WATER && medium != FogType.NONE) return null;
-
-        WaterLight.around(level, camera.blockPosition());
-        if (medium == FogType.NONE) {
-            fromAbove = new Above(light(level, camera, partialTick), reach);
-            return null;
-        }
-        Seen seen = around(level, camera, partialTick, reach);
-        current = seen == null ? null : seen.frame();
-        return current;
     }
 
     /**
@@ -180,9 +127,7 @@ public final class WaterMedia {
      */
     public static Seen around(ClientLevel level, Camera camera, float partialTick, float reach) {
         BlockPos at = camera.blockPosition();
-        int quartY = at.getY() >> 2;
-        WaterOptics optics = WaterOptics.around(camera.position().x, camera.position().z,
-            (quartX, quartZ) -> optics(ColourGrading.biomeOf(level, quartX, quartY, quartZ)));
+        WaterOptics optics = opticsAround(level, camera);
         if (optics == null) return null;
 
         WaterSettings own = VibrantSettings.active().water().of(level.getBiome(at));
@@ -190,23 +135,37 @@ public final class WaterMedia {
             own == null ? WaterSettings.Waves.DEFAULT : own.waves());
     }
 
+    /** The water's optics blended across the cells around the camera, or null where no pack states any. */
+    public static WaterOptics opticsAround(ClientLevel level, Camera camera) {
+        int quartY = camera.blockPosition().getY() >> 2;
+        return WaterOptics.around(camera.position().x, camera.position().z,
+            (quartX, quartZ) -> optics(ColourGrading.biomeOf(level, quartX, quartY, quartZ)));
+    }
+
     /**
-     * The sun or the moon the water is lit by: Java's light from the sky at pi times its sky light
-     * colour, as `VolumetricFogPass` lights the air, and the asymmetry of the water medium of the fog
-     * in force at the camera, which scatters evenly where no fog states one.
+     * The light the water is lit by, as Bedrock's `PopulateVolume` lights its volume (FINDINGS-RE
+     * section 18.1): the sun or the moon at {@link SurfaceLight#DIRECT} of pi times Java's sky light
+     * colour, the radiance a lux of Bedrock's light stands for here, and the sky's light from all
+     * around at the camera's own sky level, raised under water as `UnderwaterLight` raises it, in the
+     * sky's colour of the moment (`CameraSkyLight.ambient`). The asymmetry is that of the water medium
+     * of the fog in force at the camera, else Bedrock's 0.6 (read from the Bedrock client 1.26.65.1).
      */
     public static WaterFrame.Light light(ClientLevel level, Camera camera, float partialTick) {
         Vector3f toward = SurfaceLight.lightDirection(camera.attributeProbe().getValue(EnvironmentAttributes.SUN_ANGLE,
             partialTick));
-        Vector3f radiance = level.dimensionType().hasSkyLight()
+        Vector3f sky = level.dimensionType().hasSkyLight()
             ? CameraSkyLight.directional(camera, partialTick) : new Vector3f();
-        Volumetric.Volume volume = PlayerFog.volumetric(level.getBiome(camera.blockPosition()), "water");
-        return new WaterFrame.Light(volume == null ? 0 : volume.henyeyGreensteinG(),
-            new float[] {toward.x, toward.y, toward.z}, new float[] {radiance.x, radiance.y, radiance.z});
+        Vector3f radiance = new Vector3f(sky).mul(SurfaceLight.DIRECT);
+        SurfaceLight.Ambient around = CameraSkyLight.ambient();
+        Vector3f ambient = around.scattered(UnderwaterLight.sky(level, camera.blockPosition()) / 16f)
+            .mul(SurfaceLight.DIRECT);
+        return new WaterFrame.Light(PlayerFog.asymmetry(level.getBiome(camera.blockPosition()), "water", WATER_G),
+            new float[] {toward.x, toward.y, toward.z}, new float[] {radiance.x, radiance.y, radiance.z},
+            new float[] {ambient.x, ambient.y, ambient.z});
     }
 
     /**
-     * The water one biome holds as the passes read it, or null where neither a water file nor a fog's
+     * The water one biome holds as the Bedbug Vibrant pack reads it, or null where neither a water file nor a fog's
      * water medium is stated. A fog's water medium sets only the water's asymmetry (`light`): the
      * client reads the water's scattering per biome from its water file while it blends biomes, as it
      * does on PC, and a biome no water file reaches takes `minecraft:default_water`.

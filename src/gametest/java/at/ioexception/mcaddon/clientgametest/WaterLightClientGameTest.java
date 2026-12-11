@@ -20,9 +20,9 @@ import java.util.concurrent.atomic.AtomicInteger;
  * to the sky. The view is read turned the same way to that side and to the other, which passes only
  * under the roof: the water is the test pack's murky `minecraft:default_water`, so either view is
  * all water a few blocks on, and a light the same all over would draw both alike. The view through the
- * water under the hole has to be the brighter. It is read without a shader pack, where the sun is
- * found by walking the blocks toward it, and with Bedbug Vibrant and Sun Shadows on, where the shadow
- * map decides.
+ * water under the hole has to be the brighter. It is read with Bedbug Vibrant, first with Sun Shadows
+ * off, where the sun is found by walking the blocks toward it (`waterSunTrace`), and then on, where the
+ * shadow map decides.
  */
 public final class WaterLightClientGameTest implements FabricClientGameTest {
     /** In steps of eight bits of luminance. */
@@ -32,7 +32,9 @@ public final class WaterLightClientGameTest implements FabricClientGameTest {
 
     @Override
     public void runTest(ClientGameTestContext context) {
-        try (TestSingleplayerContext world = context.worldBuilder().create()) {
+        if (!VibrantShaders.available()) return;
+        try (TestSingleplayerContext world = context.worldBuilder().create();
+             VibrantShaders shaders = VibrantShaders.choose(context)) {
             Worlds.waitForChunks(world);
             Stage.build(context, world, "spectator");
             world.getServer().runCommand("gamerule advance_time false");
@@ -49,15 +51,11 @@ public final class WaterLightClientGameTest implements FabricClientGameTest {
             Worlds.waitForChunks(world);
             context.waitTicks(20);
 
-            compare(context, world, "without a shader pack");
-            if (VibrantShaders.available()) {
-                try (VibrantShaders shaders = VibrantShaders.choose(context)) {
-                    context.runOnClient(client -> VibrantParts.set(VibrantVisuals.SUN_SHADOWS, true));
-                    context.waitTicks(20);
-                    compare(context, world, "with Bedbug Vibrant and Sun Shadows");
-                    context.runOnClient(client -> VibrantParts.set(VibrantVisuals.SUN_SHADOWS, false));
-                }
-            }
+            compare(context, world, "with Bedbug Vibrant and no shadow map");
+            context.runOnClient(client -> VibrantParts.set(VibrantVisuals.SUN_SHADOWS, true));
+            context.waitTicks(20);
+            compare(context, world, "with Bedbug Vibrant and Sun Shadows");
+            context.runOnClient(client -> VibrantParts.set(VibrantVisuals.SUN_SHADOWS, false));
             context.runOnClient(client -> {
                 VibrantParts.set(VibrantVisuals.WATER, false);
                 Platform.hideHud(client, false);

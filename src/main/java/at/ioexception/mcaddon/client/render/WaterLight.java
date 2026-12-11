@@ -25,9 +25,9 @@ import net.minecraft.world.level.chunk.status.ChunkStatus;
 import java.util.Arrays;
 
 /**
- * Java's light in every block around the camera, which the water's volume is lit by
- * (`water_light.glsl`), as Bedrock's `PopulateVolume` lights each cell of its volume by the light
- * there.
+ * Java's light in every block around the camera, which says where the sun reaches the water's volume
+ * (`water_light.glsl`): nowhere a block of no sky light, as Bedrock's `PopulateVolume` keeps the sun
+ * out of a cell of none, and where the walk toward the sun meets no block that stops its light.
  *
  * {@link #IMAGE} holds {@link #SIDE} blocks a side in all three axes, five sections, at each block's
  * world position modulo that side, so the image never moves with the camera. Each layer of one
