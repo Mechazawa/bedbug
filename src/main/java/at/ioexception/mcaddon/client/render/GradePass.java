@@ -99,10 +99,10 @@ public final class GradePass {
             GpuTexture texture = device.createTexture(() -> label,
                 GpuTexture.USAGE_RENDER_ATTACHMENT | GpuTexture.USAGE_TEXTURE_BINDING,
                 //? if >=26.3 {
-                /*sixteenBits ? com.mojang.renderpearl.api.GpuFormat.RGBA16_UNORM
+                /*sixteenBits ? com.mojang.renderpearl.api.GpuFormat.RGBA16_FLOAT
                     : com.mojang.renderpearl.api.GpuFormat.RGBA8_UNORM,
                 *///?} elif >=26.2 {
-                sixteenBits ? com.mojang.blaze3d.GpuFormat.RGBA16_UNORM : com.mojang.blaze3d.GpuFormat.RGBA8_UNORM,
+                sixteenBits ? com.mojang.blaze3d.GpuFormat.RGBA16_FLOAT : com.mojang.blaze3d.GpuFormat.RGBA8_UNORM,
                 //?} else {
                 /*com.mojang.blaze3d.textures.TextureFormat.RGBA8,
                 *///?}
@@ -216,7 +216,7 @@ public final class GradePass {
             new ScreenPipeline.Bound("InSampler", copied, FilterMode.NEAREST),
             new ScreenPipeline.Bound("AverageSampler", AVERAGES[latest].view(), FilterMode.NEAREST),
             new ScreenPipeline.Bound("GridSampler", grid.view(), FilterMode.NEAREST),
-            new ScreenPipeline.Bound("BlurSampler", blur.view(), FilterMode.LINEAR),
+            new ScreenPipeline.Bound("BlurSampler", blur.view(), FilterMode.NEAREST),
             new ScreenPipeline.Bound("BloomSampler", bloom.view(), FilterMode.LINEAR));
     }
 

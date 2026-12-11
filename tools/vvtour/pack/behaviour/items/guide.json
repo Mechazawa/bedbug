@@ -1,0 +1,15 @@
+{
+  "format_version": "1.21.40",
+  "minecraft:item": {
+    "description": {
+      "identifier": "vvtour:guide",
+      "menu_category": {"category": "items"}
+    },
+    "components": {
+      "minecraft:icon": "vvtour_guide",
+      "minecraft:display_name": {"value": "item.vvtour:guide.name"},
+      "minecraft:max_stack_size": 1,
+      "minecraft:glint": true
+    }
+  }
+}

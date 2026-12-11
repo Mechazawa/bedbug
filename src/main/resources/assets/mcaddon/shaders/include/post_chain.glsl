@@ -30,9 +30,16 @@ vec3 genericCurve(vec3 colour, vec4 curve, float crossSaturation) {
 // ToneMapper.GENERIC_TOP: the brightest a pixel of Java's frame is read as.
 const float GENERIC_TOP = 0.8;
 
+// ToneMapper.topExposed: the exposed scene light white at GENERIC_TOP is read as. A value above one,
+// which only the Bedbug Vibrant pack writes, is that many times this light.
+float genericTopExposed(vec4 curve) {
+    return pow(curve.z * GENERIC_TOP / (1.0 - curve.y * GENERIC_TOP), 1.0 / curve.x);
+}
+
 vec3 genericUncurve(vec3 shown, vec4 curve, float crossSaturation) {
     float peak = max(shown.r, max(shown.g, shown.b));
     if (peak <= 0.0) return vec3(0.0);
+    if (peak > 1.0) return shown * genericTopExposed(curve);
     float top = min(peak, GENERIC_TOP);
     float white = pow(top, curve.w);
     float exposed = pow(curve.z * top / (1.0 - curve.y * top), 1.0 / curve.x);
@@ -43,6 +50,7 @@ vec3 genericUncurve(vec3 shown, vec4 curve, float crossSaturation) {
 // Per channel, the share of what generic shows of the scene light genericUncurve reads `shown` as that
 // `shown` holds: ToneMapper.beyondGeneric.
 vec3 beyondGeneric(vec3 shown, vec4 curve, float crossSaturation) {
+    if (max(shown.r, max(shown.g, shown.b)) > 1.0) return vec3(1.0);
     vec3 back = genericCurve(genericUncurve(shown, curve, crossSaturation), curve, crossSaturation);
     return mix(vec3(1.0), shown / max(back, vec3(1e-30)), greaterThan(back, vec3(0.0)));
 }

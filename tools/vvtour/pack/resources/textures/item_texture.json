@@ -1,0 +1,7 @@
+{
+  "resource_pack_name": "vvtour",
+  "texture_name": "atlas.items",
+  "texture_data": {
+    "vvtour_guide": {"textures": "textures/items/guide"}
+  }
+}

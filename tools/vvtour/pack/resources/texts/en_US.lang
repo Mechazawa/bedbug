@@ -1,0 +1,10 @@
+pack.name=Bedbug Vibrant Visuals Tour
+pack.description=A guided tour of every Vibrant Visuals effect
+item.vvtour:guide.name=Vibrant Visuals Tour Guide
+tile.vvtour:polished_brass.name=Polished Brass
+tile.vvtour:brushed_steel.name=Brushed Steel
+tile.vvtour:patina_tiles.name=Patina Copper Tiles
+tile.vvtour:glow_crystal.name=Glow Crystal
+tile.vvtour:glazed_tile.name=Glazed Tile
+tile.vvtour:mirror_stone.name=Mirror Stone
+tile.vvtour:carved_stone.name=Carved Sandstone

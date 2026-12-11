@@ -11,6 +11,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Map;
+import java.util.concurrent.CopyOnWriteArrayList;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
@@ -39,7 +40,7 @@ class DefaultVisualsTest {
         DefaultVisuals visuals = listing(Map.of("resource_pack/water/water.json", WATER,
             "resource_pack/atmospherics/atmospherics.json", SKY));
         Path folder = visuals.folder(cache);
-        List<URI> asked = new ArrayList<>();
+        List<URI> asked = new CopyOnWriteArrayList<>();
 
         visuals.fetch(folder, DefaultVisuals.SOURCE, address -> {
             asked.add(address);
@@ -75,7 +76,7 @@ class DefaultVisualsTest {
             address -> address.getPath().endsWith("water.json") ? WATER : SKY, held -> { });
         Files.writeString(folder.resolve("resource_pack/atmospherics/atmospherics.json"), "damaged");
 
-        List<URI> asked = new ArrayList<>();
+        List<URI> asked = new CopyOnWriteArrayList<>();
         visuals.fetch(folder, DefaultVisuals.SOURCE, address -> {
             asked.add(address);
             return SKY;
