@@ -39,7 +39,9 @@ import net.minecraft.world.level.biome.Biomes;
 import net.minecraft.world.level.block.Blocks;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EntityType;
+import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.level.levelgen.Heightmap;
+import net.minecraft.world.phys.AABB;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
@@ -375,8 +377,10 @@ public final class ScreenshotsClientGameTest implements FabricClientGameTest {
     /**
      * Bedbugs of each colour on the quilt and lumen moths over it, summoned again before each picture
      * and then held where they stand by freezing the ticks, because the bedbugs wander off the quilt
-     * and a pack's own goals move them even with no AI. The old ones are discarded rather than
-     * killed, which would leave their death smoke in the picture.
+     * and a pack's own goals move them even with no AI. A standing mob's body does not turn to the
+     * yaw it is given, a pig's no more than a bedbug's, so the client's frozen bodies and heads are
+     * turned to it. The old ones are discarded rather than killed, which would leave their death
+     * smoke in the picture.
      */
     private void critters() {
         server.runCommand("tick unfreeze");
@@ -385,7 +389,7 @@ public final class ScreenshotsClientGameTest implements FabricClientGameTest {
             .filter(entity -> SHOWCASE.equals(EntityType.getKey(entity.getType()).getNamespace()))
             .toList().forEach(Entity::discard));
         String[] colours = {"chestnut", "rose", "plum", "rose", "chestnut", "plum"};
-        int[][] spots = {{-2, -1, 30}, {1, -1, 300}, {-1, 2, 120}, {2, 1, 60}, {-4, 2, 160}, {-4, -3, 250}};
+        int[][] spots = {{-2, -1, 30}, {1, -1, 300}, {-1, 2, 120}, {2, 1, 250}, {-4, 2, 160}, {-4, -3, 250}};
         for (int i = 0; i < spots.length; i++) {
             server.runCommand("bedrock summon bb:bedbug " + (centreX + spots[i][0]) + ".5 " + (floor + 1) + " "
                 + (centreZ + spots[i][1]) + ".5 " + spots[i][2] + " 0 bb:become_" + colours[i]);
@@ -394,7 +398,26 @@ public final class ScreenshotsClientGameTest implements FabricClientGameTest {
             server.runCommand("summon bb:lumen_moth " + (centreX + moth[0]) + " " + (floor + 1 + moth[1]) + " "
                 + (centreZ + moth[2]) + " {NoGravity:1b}");
         }
+        server.runOnServer(minecraft -> Stream.of(spots).forEach(spot -> minecraft.overworld()
+            .getEntities((Entity) null, new AABB(new BlockPos(centreX + spot[0], floor + 1, centreZ + spot[1])),
+                entity -> SHOWCASE.equals(EntityType.getKey(entity.getType()).getNamespace()))
+            .forEach(bedbug -> {
+                bedbug.setYRot(spot[2]);
+                bedbug.setYHeadRot(spot[2]);
+                bedbug.setYBodyRot(spot[2]);
+            })));
+        context.waitTicks(4);
         server.runCommand("tick freeze");
+        context.waitTicks(2);
+        context.runOnClient(client -> client.level.entitiesForRendering().forEach(entity -> {
+            if (entity instanceof LivingEntity critter
+                && SHOWCASE.equals(EntityType.getKey(entity.getType()).getNamespace())) {
+                critter.yBodyRot = critter.getYRot();
+                critter.yBodyRotO = critter.getYRot();
+                critter.setYHeadRot(critter.getYRot());
+                critter.yHeadRotO = critter.getYRot();
+            }
+        }));
     }
 
     /**
@@ -405,7 +428,7 @@ public final class ScreenshotsClientGameTest implements FabricClientGameTest {
     private void scenes() {
         server.runCommand("gamemode spectator @a");
         context.runOnClient(client -> Platform.hideHud(client, true));
-        shootAt(12150, "hero", 4.0, 0.8, 0.5, -10.0, 2.3, 0.5);
+        shootAt(12150, "hero", 4.0, 0.8, 0.5, -10.0, 2.0, -2.5);
         shootAt(2000, "mobs", 3.5, 1.4, -3.8, 0.0, 1.2, 1.0);
 
         lookAt(12800, -2.0, 1.5, 1.5, -3.8, 1.6, 4.4);
@@ -516,10 +539,10 @@ public final class ScreenshotsClientGameTest implements FabricClientGameTest {
         int corner = -MEADOW + 14;
         int edge = server.computeOnServer(minecraft -> minecraft.overworld()
             .getHeight(Heightmap.Types.MOTION_BLOCKING, centreX + corner, centreZ + corner));
-        int scale = corner - 5;
+        int scale = corner - 3;
         int under = server.computeOnServer(minecraft -> minecraft.overworld()
             .getHeight(Heightmap.Types.MOTION_BLOCKING, centreX + scale, centreZ + scale));
-        lookAt(11500, corner + 0.5, edge - floor + 1.2, corner + 0.5, corner - 20, edge - floor - 1.0, corner - 40);
+        lookAt(11500, corner + 0.5, edge - floor + 0.6, corner + 0.5, corner - 20, edge - floor - 0.5, corner - 40);
         context.waitTicks(140);
         critters();
         server.runCommand("tick unfreeze");
