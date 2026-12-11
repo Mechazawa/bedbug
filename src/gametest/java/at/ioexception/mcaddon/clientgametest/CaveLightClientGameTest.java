@@ -16,7 +16,9 @@ import net.minecraft.world.level.LightLayer;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Vector3f;
 
+import java.util.ArrayList;
 import java.util.Comparator;
+import java.util.List;
 import java.util.Locale;
 import java.util.stream.IntStream;
 
@@ -56,8 +58,8 @@ import java.util.stream.IntStream;
  * Last, from 26.2, the long cave is opened again and graded, in `tp:glade`, whose grade tone maps,
  * with a floor of gray concrete. The player stands south of the shaft looking south, so the frame is
  * dark and exposed up. Down the middle column of the frame the floor brightens toward the shaft, its
- * sky light rising a level a block. No pixel there may differ by more than {@link #STEEPEST_CHANGE}
- * from the one beside it: Bedrock grades its frame in floating point, so the floor brightens smoothly,
+ * sky light rising a level a block. Of its dark pixels, fewer than {@link #FLAT_SHARE} may equal the
+ * one beside them: Bedrock grades its frame in floating point, so the floor brightens smoothly,
  * where a frame handed over in eight bits of sRGB brightens in bands, one for each step of its darkest
  * values.
  */
@@ -84,11 +86,18 @@ public final class CaveLightClientGameTest implements FabricClientGameTest {
     /** How far toward the frame's edge the far wall is read: about three blocks, short of its corner. */
     private static final double WALL_SHARE = 0.2;
     private static final int SPREAD = 9;
+    /** A share of a pixel's brightness, past what the white concrete's texture and a smooth rise give. */
+    private static final double STEEPEST_CHANGE = 0.06;
     /**
-     * A share of a pixel's brightness between what a smooth graded floor gives, 0.058 to 0.063 from
-     * one test run to the next, and the 0.16 a step of an eight bit frame gave.
+     * The brightest a pixel of the graded floor may be in its darkest channel to count toward a band:
+     * under it a smooth rise still changes most pixels from one to the next in eight bits.
      */
-    private static final double STEEPEST_CHANGE = 0.1;
+    private static final int BANDED_BELOW = 64;
+    /**
+     * The share of those pixels that may equal the one beside them. A smooth graded floor leaves 1 of
+     * 42 flat, where a frame handed over in eight bits left 15 of 37 flat, the steps of a band.
+     */
+    private static final double FLAT_SHARE = 0.2;
     /**
      * The least channel value a compared pixel holds. Below it one step of the final eight bit frame is over
      * three percent of a channel, so two channels stepping together pass {@link #STEEPEST_CHANGE} without any
@@ -243,37 +252,49 @@ public final class CaveLightClientGameTest implements FabricClientGameTest {
         context.runOnClient(client -> VibrantParts.set(VibrantVisuals.VOLUMETRIC_FOG, false));
         Stage.lookAt(context, new Vec3(0.5, Stage.FLOOR + 5.5, FAR_WALL));
         context.waitTicks(10);
-        Change change = steepestChange(context, shaders, 1, 0, WALL_SHARE);
+        Change change = changes(context, shaders, 1, 0, WALL_SHARE);
         Assert.that(change.steepest() <= STEEPEST_CHANGE, () -> "along the block lit cave's far wall a pixel is "
             + change.steepest() + " brighter than the one beside it, a step of a light level:" + change.profile());
     }
 
     /**
-     * The most one pixel differs from the next, as a share of the darker, from the middle of the frame
+     * How much each pixel differs from the next, as a share of the darker, from the middle of the frame
      * in steps of `across` and `down` for `share` of the way to its edge, and the pixels every fourth step.
      * Each pixel is the median of the {@link #SPREAD} pixels across the line, so a particle drifting
      * over it is passed over.
      */
-    private static Change steepestChange(ClientGameTestContext context, VibrantShaders shaders, int across,
+    private static Change changes(ClientGameTestContext context, VibrantShaders shaders, int across,
         int down, double share) {
         int width = context.computeOnClient(client -> Platform.mainRenderTarget(client).width);
         int[] frame = shaders.frame();
         int height = frame.length / width;
-        double steepest = 0;
+        List<Step> steps = new ArrayList<>();
         StringBuilder profile = new StringBuilder();
-        int steps = (int) (share * (across != 0 ? width / 2 : height / 2)) - 1;
-        for (int step = 0, x = width / 2, y = height / 2; step < steps; step++, x += across, y += down) {
+        int count = (int) (share * (across != 0 ? width / 2 : height / 2)) - 1;
+        for (int step = 0, x = width / 2, y = height / 2; step < count; step++, x += across, y += down) {
             int here = median(frame, width, x, y, down, across);
             int next = median(frame, width, x + across, y + down, down, across);
             if (step % 4 == 0) profile.append(' ').append(Integer.toHexString(here & 0xFFFFFF));
             if (Math.min(darkest(here), darkest(next)) < DARKEST_COMPARED) continue;
             double ratio = VibrantShaders.luminance(here) / VibrantShaders.luminance(next);
-            steepest = Math.max(steepest, Math.max(ratio, 1 / ratio) - 1);
+            steps.add(new Step(Math.max(ratio, 1 / ratio) - 1, Math.min(darkest(here), darkest(next))));
         }
-        return new Change(steepest, profile.toString());
+        return new Change(steps, profile.toString());
     }
 
-    private record Change(double steepest, String profile) {
+    private record Step(double share, int darkest) {
+    }
+
+    private record Change(List<Step> steps, String profile) {
+        double steepest() {
+            return steps.stream().mapToDouble(Step::share).max().orElse(0);
+        }
+
+        /** The share of the steps from pixels darker than `darkest` in every channel that change nothing. */
+        double flat(int darkest) {
+            List<Step> dark = steps.stream().filter(step -> step.darkest() < darkest).toList();
+            return dark.isEmpty() ? 0 : (double) dark.stream().filter(step -> step.share() == 0).count() / dark.size();
+        }
     }
 
     private static int median(int[] frame, int width, int x, int y, int across, int down) {
@@ -302,9 +323,10 @@ public final class CaveLightClientGameTest implements FabricClientGameTest {
         long start = System.nanoTime();
         context.waitFor(client -> System.nanoTime() - start > ADAPTING_NANOS, 2000);
 
-        Change change = steepestChange(context, shaders, 0, 1, 1);
-        Assert.that(change.steepest() <= STEEPEST_CHANGE, () -> "down the graded cave's floor a pixel is "
-            + change.steepest() + " brighter than the one beside it, a band of an eight bit frame:" + change.profile());
+        Change change = changes(context, shaders, 0, 1, 1);
+        Assert.that(change.flat(BANDED_BELOW) < FLAT_SHARE, () -> "down the graded cave's floor "
+            + change.flat(BANDED_BELOW) + " of the dark pixels equal the one beside them, the bands of an eight"
+            + " bit frame:" + change.profile());
     }
 
     private static int darkest(int pixel) {
