@@ -128,7 +128,7 @@ public final class DownloadProgressScreen extends Screen {
             int filled = (right - left - 2) * progress.percent() / 100;
             painter.fill(left + 1, barTop + 1, left + 1 + filled, barTop + BAR - 1, BAR_FILL);
             int colour = download.failed() ? RED : GREY;
-            String line = font.substrByWidth(download.state(), right - left).getString();
+            String line = font.plainSubstrByWidth(download.state().getString(), right - left);
             painter.text(line, left, barTop + BAR + 4, colour);
             top += ROW;
         }
