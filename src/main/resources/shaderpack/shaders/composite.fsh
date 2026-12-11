@@ -236,6 +236,15 @@ void shade() {
         colour.rgb = encodeSrgb(clamp(seen, 0.0, 1.0));
     }
 
+    // A cloud writes no depth. It passes Java's fog by and is fogged toward the sky behind it by the
+    // share gbuffers_clouds worked out from its distance, as Bedrock fogs a cloud.
+    vec4 cloudMark = texture(colortex1, texcoord);
+    if (depth >= 1.0 && abs(cloudMark.a - CLOUD_MARK) < 0.1) {
+        Atmosphere sky = atmosphere();
+        fogShare = cloudMark.r;
+        colour.rgb = mix(colour.rgb, mix(fogColor, skyShown(direction, sky).rgb, sky.horizon.w), fogShare);
+        return;
+    }
     if (depth >= 1.0 && !(cameraWater && underwater)) return;
 
     float renderStart = far - clamp(far / 10.0, 4.0, 64.0);
@@ -246,15 +255,8 @@ void shade() {
     // exposure lifts into a haze over every dark place.
     float environmentalFog = fogStart <= 0.0 && fogEnd >= 1024.0 ? 0.0 : linearFog(distance, fogStart, fogEnd);
     float fog = cameraWater && underwater ? renderFog : max(environmentalFog, renderFog);
-    vec3 fogged = fogColor;
-    // Bedrock fogs a cloud toward the sky only past 0.9 of its own reach, 960 blocks in clear weather.
-    if (abs(texture(colortex1, texcoord).a - CLOUD_MARK) < 0.1) {
-        fog = clamp(distance / cloudFogReach() - 0.9, 0.0, 1.0);
-        Atmosphere sky = atmosphere();
-        fogged = mix(fogColor, skyShown(direction, sky).rgb, sky.horizon.w);
-    }
     fogShare = depth < 1.0 ? fog : 0.0;
-    if (depth < 1.0) colour.rgb = mix(colour.rgb, fogged, fog);
+    if (depth < 1.0) colour.rgb = mix(colour.rgb, fogColor, fog);
 
     vec4 density = airDensity();
     if (!partOn(PART_VOLUMETRIC_FOG) || isEyeInWater != 0 || density.x <= 0.0 || depth >= 1.0) return;

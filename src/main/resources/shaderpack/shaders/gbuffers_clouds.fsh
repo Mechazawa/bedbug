@@ -7,7 +7,7 @@
 // way is worked out from the screen, so it holds whatever Java hands the vertex. Bedrock's image
 // based light is about a fiftieth of an underside and left out. The light is not held to one, so the
 // composite pass hands a bright underside to the grade at its own lux. colortex1's alpha marks the
-// pixel a cloud, which the composite pass fogs as Bedrock fogs a cloud. Otherwise the clouds keep
+// pixel a cloud and its red holds the share the composite pass fogs it by. Otherwise the clouds keep
 // Java's colour.
 
 #include "/lib/state.glsl"
@@ -59,5 +59,7 @@ void main() {
     vec3 direct = cloudDirect(face, normal, -way, light, fullSky * SURFACE_SUN_LUX, thickness, lightDepth);
     vec3 lit = face * surface_ambient(ambient, 1.0, vec3(0.0)) + direct * SURFACE_PER_LUX;
     colour = vec4(encodeSrgb(max(lit, 0.0)), 1.0);
-    mark = vec4(0.0, 0.0, 0.0, CLOUD_MARK);
+    // Bedrock fogs a cloud from 0.9 of its reach, 960 blocks in clear weather, over one more reach.
+    float fog = clamp(length(viewPosition) / cloudFogReach() - 0.9, 0.0, 1.0);
+    mark = vec4(fog, 0.0, 0.0, CLOUD_MARK);
 }

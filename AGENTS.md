@@ -6873,9 +6873,9 @@ Decided where Mojang publishes nothing, read against `DeferredShading`, `Populat
   turn, mixed toward 191/255 by 0.95 of the rain level and toward 30/255 by 0.95 of the thunder level
   (`CloudLight.colour`, slots 114 to 116). Bedrock draws its clouds with blending off, so a lit cloud
   is drawn at an alpha of one and hides the sky behind it. Its light is not held to one: a cloud marks
-  colortex1 (alpha 0.25, blending off for that target) and the composite pass hands it to the grade at
-  its own lux like any lit pixel, passes Java's render fog by and fogs it toward the sky the frame
-  draws there from 0.9 of 960 blocks in clear weather, 512.7 in rain and 331.6 in thunder, over the
+  colortex1 (alpha 0.25, blending off for that target, its fog share in red, since a cloud writes no
+  depth) and the composite pass hands it to the grade at its own lux like any lit pixel, passes Java's
+  render fog by and fogs it toward the sky the frame draws there from 0.9 of 960 blocks in clear weather, 512.7 in rain and 331.6 in thunder, over the
   next whole of that distance (`CloudLight.fogReach`, slot 117; between the three the reach is mixed
   by the rain and then the thunder level, decided here). Bedrock's image based term is about a
   fiftieth of an underside and left out. Decided here: the slab is 192.33 to 196.33, Java's and
