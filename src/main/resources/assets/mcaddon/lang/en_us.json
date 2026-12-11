@@ -13,7 +13,7 @@
   "options.mcaddon.useVibrantPack.tooltip": "Has Iris draw with the Bedbug Vibrant shader pack, which draws Vibrant Visuals' shadows, reflections and block lights. Setting Graphics Mode to Classic puts back the pack Iris drew with before.",
   "options.mcaddon.graphicsMode": "Graphics Mode",
   "options.mcaddon.graphicsMode.tooltip": "Classic draws Java's own graphics. Vibrant Visuals draws add-ons the way Bedrock Edition does in that mode, and has Iris draw with the Bedbug Vibrant shader pack. Classic by default.",
-  "options.mcaddon.graphicsMode.tooltip.withoutIris": "Classic draws Java's own graphics. Vibrant Visuals draws add-ons the way Bedrock Edition does in that mode. Without Iris, Bedbug draws the colour grading, the sky, the volumetric fog, the water and the add-on entities' PBR. Iris with the Bedbug Vibrant shader pack adds sun shadows, reflections and block lights. Classic by default.",
+  "options.mcaddon.graphicsMode.tooltip.withoutIris": "Classic draws Java's own graphics. Vibrant Visuals draws add-ons the way Bedrock Edition does in that mode. Without Iris, Bedbug draws the colour grading, the sky, the volumetric fog and the add-on entities' PBR. Iris with the Bedbug Vibrant shader pack adds sun shadows, water, reflections and block lights. Classic by default.",
   "options.mcaddon.preferences": "Preferences",
   "options.mcaddon.preferences.tooltip": "Performance and Visuals set Shadow Quality, Volumetric Fog Quality and Reflections the way Bedrock Edition does on a fast computer. Setting one of them by hand makes it Custom.",
   "options.mcaddon.shadowQuality": "Shadow Quality",
