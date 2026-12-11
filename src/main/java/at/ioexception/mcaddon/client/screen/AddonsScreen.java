@@ -156,7 +156,7 @@ public final class AddonsScreen extends ColumnScreen {
             card(null, List.of(new Card.Line(Component.translatable("mcaddon.addons.bedrock_for_vanilla.about"),
                 Card.WHITE)), false, List.of(vanilla));
         }
-        gap();
+        if (chosen == null) gap();
         installing();
     }
 

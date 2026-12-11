@@ -53,10 +53,10 @@ public final class AddonReportScreen extends ColumnScreen {
         groups.forEach((group, notices) -> {
             heading(group);
             notices.forEach(notice -> bullet(notice.text(), Card.WHITE));
-            gap();
         });
         if (report.details().isEmpty()) return;
 
+        gap();
         widget(Button.builder(Component.translatable(details ? "mcaddon.report.details.hide"
                 : "mcaddon.report.details.show"), button -> {
                     details = !details;
