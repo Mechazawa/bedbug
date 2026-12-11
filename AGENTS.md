@@ -2644,11 +2644,16 @@ operator there because it gives a bright Java frame back unchanged. With the opt
 no operator, and a biome with no grade, take `generic` and the exposure under that light too. PBR with
 no shader pack shades add-on entities only, so it exposes nothing: lifting Java's own caves is not
 asked for. `SunShadowsClientGameTest` reads a block lit closed room with Colour Grading off at no less
-than half of Java's linear light. `VibrantShaders.pixelAt` reads an exposed frame after a pause of
-1.2 seconds, so its exposure starts afresh at the one the adaptation ends at: the exposure adapts by
-wall clock time and a client test ticks at the machine's pace, so a pixel read once it changed by a
-step or less over five ticks stopped up to five steps short, on CI one run in a few. It reads the
-pixel again five ticks later and afresh until the two agree. A test of a torch's light sets
+than half of Java's linear light. `VibrantShaders.pixelAt` reads an exposed frame whose exposure starts
+afresh at the one the adaptation ends at: the exposure adapts by wall clock time and a client test
+ticks at the machine's pace, so a pixel read once it changed by a step or less over five ticks
+stopped up to five steps short, on CI one run in a few. `VibrantShaders.exposeAfresh` clears
+`GradePass`'s last exposure time through `GradePassAccessor`, which takes the branch a pause of over
+a second takes, without the pause. It reads the pixel again five ticks later and afresh until the
+two agree. `VibrantShaders.pixelsAt` reads many points from one such frame, each at the pixel the
+frame's projection (`SkyPass`'s matrices, through `SkyPassAccessor`) puts it on. A wait counted in
+client ticks alone, with nothing read off the frames, goes through `UndrawnTicks`, which leaves the
+frames out (`UndrawnTicksMixin`): on Mesa's software renderer a frame takes far longer than a tick. A test of a torch's light sets
 `VibrantShaders.steadyLight`, which holds Java's block light flicker still (`LightmapFlickerMixin`):
 the flicker moves a wall a torch lights by up to three steps from one tick to the next.
 `GameRendererGradeMixin` runs `client/render/GradePass` after `renderLevel`, which copies the main
