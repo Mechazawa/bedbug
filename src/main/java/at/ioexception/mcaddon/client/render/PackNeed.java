@@ -25,7 +25,11 @@ public enum PackNeed {
 
     /** The option's own tooltip, after the line naming what is missing where something is. */
     public Component describe(String key) {
-        Component own = Component.translatable(key + ".tooltip");
+        return describe(Component.translatable(key + ".tooltip"));
+    }
+
+    /** `own`, after the line naming what is missing where something is. */
+    public Component describe(Component own) {
         if (met()) return own;
         String missing = !GraphicsMode.vibrant() ? "options.mcaddon.needsVibrantMode"
             : VibrantPack.irisLoaded() ? "options.mcaddon.needsVibrantPack" : "options.mcaddon.needsIris";

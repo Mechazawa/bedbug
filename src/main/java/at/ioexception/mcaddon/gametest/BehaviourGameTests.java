@@ -609,6 +609,49 @@ public final class BehaviourGameTests {
     }
 
     /**
+     * An entity gone for good takes its store with it, and one that only left with its chunk keeps it.
+     *
+     * Every add-on entity writes a handful of flags into the state file as it arrives, so a pack that
+     * makes and removes entities all day leaves one entry per entity it ever made otherwise, and the
+     * file is written out whole on every save.
+     */
+    @GameTest()
+    public void anEntityGoneForGoodIsForgottenAndOneUnloadedIsKept(GameTestHelper helper) {
+        EntityType<?> type = AddonEntities.typeOf(ENTITY);
+        if (type == null) {
+            helper.succeed();
+            return;
+        }
+
+        ServerLevel level = helper.getLevel();
+        java.util.List<AddonEntity> embers = java.util.stream.Stream.of(STAND, STAND.east())
+            .map(where -> {
+                AddonEntity ember = (AddonEntity) Platform.createMob(type, level);
+                BlockPos at = helper.absolutePos(where);
+                Platform.placeAt(ember, at.getX() + 0.5, at.getY(), at.getZ() + 0.5, 0f, 0f);
+                level.addFreshEntity(ember);
+                return ember;
+            })
+            .toList();
+        AddonEntity gone = embers.get(0);
+        AddonEntity unloaded = embers.get(1);
+        helper.assertFalse(ServerHooks.state().properties(gone.getUUID()).isEmpty(),
+            ENTITY + " stored no properties as it arrived.");
+
+        gone.discard();
+        unloaded.remove(Entity.RemovalReason.UNLOADED_TO_CHUNK);
+        helper.assertFalse(ServerHooks.state().properties(gone.getUUID()).isEmpty(),
+            ENTITY + "'s store was forgotten inside the tick it was removed in.");
+        helper.runAfterDelay(1, () -> {
+            helper.assertTrue(ServerHooks.state().properties(gone.getUUID()).isEmpty(),
+                ENTITY + " was discarded and its properties are still stored.");
+            helper.assertFalse(ServerHooks.state().properties(unloaded.getUUID()).isEmpty(),
+                ENTITY + " only left with its chunk and its properties were forgotten.");
+            helper.succeed();
+        });
+    }
+
+    /**
      * A group carrying `minecraft:ageable` makes the entity young.
      *
      * Only a young entity grows up, so Bedrock states the count inside the group that makes it young
@@ -1338,7 +1381,7 @@ public final class BehaviourGameTests {
             helper.assertTrue(!Boolean.TRUE.equals(ember.value("tp:timed")),
                 ENTITY + " ran its timer before the wait the pack asked for was up.");
             ember.saveTrading();
-            ember.discard();
+            ember.remove(Entity.RemovalReason.UNLOADED_TO_CHUNK);
 
             // Long enough for the deadline to pass while the entity is away.
             helper.runAfterDelay(SENSOR_TICKS, () -> {

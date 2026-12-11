@@ -588,6 +588,14 @@ public class AddonEntity extends PathfinderMob
      */
     private java.util.Set<String> publishedFamilies = java.util.Set.of();
 
+    private static final java.util.Set<String> LIVE_FLAGS = java.util.Set.of(
+        "can_power_jump", "can_climb", "can_fly", "can_swim", "can_walk", "is_baby", "has_target");
+
+    /** Whether a property is one of the flags `settleGroups` works out again each time the entity loads. */
+    public static boolean republishes(String property) {
+        return property.startsWith("family.") || LIVE_FLAGS.contains(property);
+    }
+
     private void publishLiveFlags() {
         setValue("can_power_jump", components().has("minecraft:can_power_jump"));
 

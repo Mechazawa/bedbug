@@ -3926,6 +3926,7 @@ does with `emissive_brightness_multiplier` at the 1 that `deferred_renderer.json
 | Volumetric Fog Quality (`VolumetricFogQuality`) | Off, Low, Medium, High, Ultra | Off draws no air; the pack's march takes depth slices 32, 64, 48, 96 (slot 57) | `depth_slices` of `volumetric_fog_configuration.pc.*.json`; tile size and `shadow_pcf_scale` left out |
 | Reflections (`Reflections`) | Off, Low, Medium, High, Ultra, Ray Traced | Low the probe alone; Medium to Ultra the screen space march at 300/15, 400/20, 800/40 steps and halvings; probe samples 16, 32, 64, 64 (slots 37, 59 to 61) | `reflection_configuration.pc.*.json`; Ray Traced is Bedbug's own, with Ultra's numbers; `ssr_scale` left out |
 | Advanced (`VibrantPart`, `ShadowTexels`) | Colour Grading, Sky Scattering, Water, PBR Shading (on by default); Shadow Texel Size, Override Add-on Texels | what Bedrock always draws in the mode, each one Bedbug lets a player turn off; Volumetric Fog, Water and PBR Shading are drawn by the Bedbug Vibrant pack alone | Bedbug's own |
+| Download Default Visuals, Download Block Materials (`MojangDownload`) | On, Off (off until the player agrees) | fetch Mojang's own water, sky, lighting, grading and fog files and lay them under the add-ons, and Mojang's block texture sets as labPBR maps (see "Vibrant Visuals: Bedrock's default visuals"); Off sends no request and uses no cached file | Bedbug's own; Bedrock always has its own files |
 
 Left out, as Bedbug cannot honour them: Cloud range (Bedbug draws no clouds of its own), Bloom intensity (the bloom pass is Bedrock's at its PC strength of 1), Upscaling mode and Resolution (no upscaler), and Display brightness, Framerate Limit and Render Distance, which Java's own options cover.
 
@@ -4875,6 +4876,7 @@ the gain, the pitch, the state and the offset of its OpenAL source after each co
 - A script reads an add-on entity's components from the live set, the top level and the groups that are on, as Bedrock does: `EntityMembers.packComponent` answers `EntityComponents.live` and `packComponents` answers `EntityComponents.names`, so `EntityInventoryComponent.containerType` and every `DeclaredComponent` field follow a group. `Containers.ofEntity` hands a script the entity's own slots (`Stock.slots`), siphoned or not. `ScriptGameTests.aScriptReadsAComponentAGroupBrought` holds it.
 - `minecraft:out_of_control` is one of the markers, so every path that changes the live set (an event, a chunk load, a bucket) publishes it through `publishMarkers`. `BehaviourGameTests.anEntityLetOutOfABucketIsStillOutOfControl` holds it.
 
+- An entity removed for good (killed or discarded, never a player) is forgotten from `AddonState` at the end of the tick it went in, unless an entity with its uuid is in a level again by then, so a converted mob still reads the store of the one it was. A game test that stands in for a chunk unload calls `remove(RemovalReason.UNLOADED_TO_CHUNK)`, not `discard()`. As the server starts, an entity whose stored properties are all flags `AddonEntity.republishes` names is dropped, since loading writes them again; a world played with a pack that spawns and removes entities all day once held a million such entries, 225 MB, which took tens of seconds to write on every save and on leaving the world.
 - `minecraft:entity_spawned` runs once per entity: `AddonState.firstAnnouncement` records it, and `ServerHooks.announce` raises it from the load event.
 - The sensors are `entity/Sensors`, an object each add-on entity holds (`sensors()`): it runs them every `Sensors.INTERVAL_TICKS` and keeps their state (subsensor cooldowns, timer, scheduler and calm deadlines, the drying count and the spent `single_use` keys). A subsensor's cooldown starts when it fires, not when it looks and finds nothing.
 - What the sensors keep across a save was measured on Bedrock Dedicated Server 1.26.52 with a pack of 30 second sensors, saved 15 seconds in by a restart and by a chunk unloaded through `tickingarea`. A `minecraft:timer` deadline is level game time: it fired 16 seconds after a restart, and one that ran out while its chunk was unloaded fired as the chunk loaded. The `minecraft:drying_out_timer` count is kept and counts only while loaded. A fired timer that does not loop stays fired. An `entity_sensor` subsensor's cooldown and the `minecraft:angry` duration start over. So `Sensors.writeTo` files the timer deadline (`timer_due`, game time) and the drying count (`dry_ticks`); the cooldowns and the calm deadline count the entity's age and are not filed. The scheduler was not measured.
@@ -6071,6 +6073,114 @@ and answers its questions itself; a pass asks `VibrantSettings.active()` and rea
 whole frame. A new kind of Vibrant Visuals file is one more part there. The readers still go through
 `BedrockPack.parsed` and `MojangCopy`, so the gaps are counted once per pack as before.
 
+## Vibrant Visuals: Bedrock's default visuals
+
+Bedrock draws Vibrant Visuals from its own resource pack's `atmospherics/`, `lighting/`,
+`color_grading/`, `water/` and `fogs/` files and the client biome files naming them, and lights its
+own blocks with the texture sets in `textures/blocks/`. Nothing of Mojang's may ship in the jar or
+the repository, so a client downloads them from Mojang's public `bedrock-samples` on GitHub, once the
+player agrees (`client.download`):
+
+- **Asked first.** `DownloadConsent` asks once, on the first title screen with Iris installed or when
+  Vibrant Visuals is first chosen, with `client/screen/DownloadConsentScreen`: the mod's framed panel
+  (`Panels.framed`) with a line on why and one on where from, the two downloads with their sizes
+  right-aligned and what each holds in grey under it, and three answers that say what they get:
+  Download all (170 MB), Visual files only
+  (0.24 MB) and Not now (Escape). The answer is recorded before the next screen opens, since the
+  title screen's hook would otherwise ask again. `config/mcaddon-downloads.json` records that it was asked; the answer is the two
+  options, "Download Default Visuals" and "Download Block Materials", in the
+  advanced group, off by default. Turning one on later asks again for that download alone. Nothing is
+  sent while an option is off, not even a check of the remote.
+- **Progress.** `MojangDownload` is one constant per download, holding its option, its
+  `DownloadProgress` and its thread. Progress counts bytes, with the speed smoothed over three
+  seconds (sampled at most every quarter second, so the speed and the time left show once one sample
+  is taken), as `42.1 of 170.0 MB, 8.3 MB/s, 24 %, 15 s left`. Agreeing opens
+  `client/screen/DownloadProgressScreen`, a row per download with its name, a bar and that line, and
+  Play while it downloads and Cancel; once all are done it says Done and its Done button puts the
+  files to use (the block materials reload the resources then); a failure is named in red, with Retry
+  and Not now. Cancel turns the options off; a file is written whole or not at all. Asking again while
+  a download runs, from the settings or the title screen, opens that screen. Toasts show the same
+  line only while the screen is not open, and the option's tooltip shows it too. **Retry Downloads**
+  in the Vibrant Visuals options appears after a failure. Each outcome is one `INFO` line. The
+  User-Agent is `Bedbug/<version>` and nothing else of the player is sent.
+- **The default visuals.** `src/main/resources/mcaddon/default_visuals.tsv` names the commit and, per
+  file, its path, SHA-256 and size. `python3 tools/mojang/default_visuals.py` writes it from
+  `scratchpad/bedrock/bedrock-samples` at the tag of the engine version followed
+  (`PackManifest.KNOWN_ENGINE`; v1.26.70.3 now). One GET per file the cache lacks, six at once, to
+  `raw.githubusercontent.com/Mojang/bedrock-samples/<commit>/<path>`: 221 files, 0.24 MB, under a
+  second on a fast line. A file whose bytes differ from the list is refused. Each file is written
+  beside its place and moved in. Cache: `<game dir>/.mcaddon/default-visuals/<commit>/resource_pack/`.
+  Once held, the client thread reads the settings again, so a world already open takes them at once.
+- **The block materials.** One GET of `codeload.github.com/Mojang/bedrock-samples/zip/<commit>`, about
+  170 MB, read as a stream: only the entries `block_materials.tsv` lists are hashed and written, the
+  rest is never stored. They are converted into labPBR `_n` and `_s` maps under Java's block texture
+  names (`resource.BlockMaterials`), and offered as the lowest resource pack, under every add-on
+  (`AddonPacks.lowestResources`). A newly converted pack enters with a resource reload made only on
+  the title screen with nothing loading; in a world it enters with the next reload the game makes.
+- **When.** At `CLIENT_STARTED`, for each option that is on. A dedicated server never downloads:
+  nothing on a server reads these files.
+- **Tests.** A development run reads `-Dmcaddon.downloadSource=<url>` in place of GitHub, serving files
+  under `raw/<commit>/` and archives under `zip/<commit>`. `DownloadConsentClientGameTest` runs a
+  server on 127.0.0.1 there, serving the staged files and the staged block materials as one archive,
+  and asserts that Not now sends nothing, that Download opens the progress screen counting megabytes,
+  and that it ends with Done for both and Done puts the block materials into the resources. It saves
+  `screenshots/download-consent`, `download-progress` and `download-done` in its run directory.
+
+**How they enter.** `VibrantSettings.of(packs, folder)` puts `ConvertedPack.mojangs(folder, packs)`
+first, under the add-ons, the way Bedrock stacks its own pack under every pack:
+
+- An add-on's entry of the same identifier replaces Mojang's, as every reader keeps the last pack's.
+- An add-on's file at the same path hides Mojang's (`BedrockPack.mojangs`, whose `list` leaves such a
+  file out), so an add-on's `water/water.json` or `color_grading/color_grading.json` still decides the
+  whole world's water or grade.
+- The pack is `mojangsOwn`, so the atmospherics and lighting readers read its entries rather than leave
+  them to Java as a copy (`MojangCopy`).
+- Mojang's client biomes name the game's biomes by Bedrock's ids; `ClientBiomeDefinition.collectionsNamed`
+  reads a `minecraft:` biome through `BedrockBiomeNames.toJava`, which is also what an add-on naming
+  `minecraft:ice_plains_spikes` means.
+- Fogs reach only the volumetric media: `BiomeFogs` is the fog Mojang's client biome names, read by
+  `PlayerFog.volumetric` and `asymmetry` for a biome no add-on gives a fog. Java's distance fog,
+  `AddonFogs` and the server are left alone.
+- `VibrantSettings` keeps the settings with and without the layer, and `active()` answers the one
+  without while the graphics mode is Classic, so Classic draws as without the download (the End flash
+  included, which reads the settings in either mode).
+
+The client game tests start with both options off and the question recorded as asked
+(`prepareClientRun`), so every other test draws only the test pack. `stageDefaultVisuals` copies the listed files out of a local `bedrock-samples`
+checkout into each client's cache, where `BedrockDefaultsClientGameTest` agrees to them in a
+world with every add-on off and reads plains' water and grade back. With no checkout, or another
+release in it, the test logs that it asserts nothing.
+
+## Vibrant Visuals: Bedrock's block materials
+
+Bedrock ships a texture set for most vanilla blocks (`resource_pack/textures/blocks/**/*.texture_set.json`
+and the `_mers`/`_mer`, `_normal` and `_heightmap` images it names). Java ships none, so a client
+downloads them (`MojangDownload.MATERIALS`, see above) and writes labPBR maps under Java's block
+texture names (`resource.BlockMaterials`).
+
+- **What.** `src/main/resources/mcaddon/block_materials.tsv` names the `bedrock-samples` commit, the
+  approximate size of its codeload archive, a `file` line (path, SHA-256, size) per set file and per
+  map it names (never the colour layer: Java draws its own), and a `set` line per set naming the Java
+  block texture its maps go under, or `->`. `python3 tools/mojang/block_materials.py` writes it from
+  `scratchpad/bedrock/bedrock-samples` at the followed tag and the 26.2 client jar. Pairing goes by the
+  tool's `OVERRIDES`, then the same file name, then the same name without underscores, then votes from
+  `blocks.json` and `terrain_texture.json` against Java's blockstates and models. Of 1315 sets, 1079
+  pair with a Java texture.
+- **Bedrock's own.** `block_materials_bedrock_only.tsv` declares every `->` set with a reason (newer,
+  entity, bedrock_block, not_drawn, variant). `BlockMaterialsListTest` fails on a set naming a texture
+  Java 26.2 does not ship and on a `->` set nobody declared; the tool prints any it finds. A block Java
+  adds later (26.3 and 26.4 ship some of the "newer" ones) is paired once the list is written against
+  that version.
+- **How.** One GET of `https://codeload.github.com/Mojang/bedrock-samples/zip/<commit>`, read as a
+  stream; only listed entries whose SHA-256 matches are written, each moved in whole. Codeload sends no
+  length, so progress is counted against the listed archive size. Measured: 169 MB in about 13 s on a
+  fast line, and 1.7 s to read the archive from disk.
+- **Where.** `<cache>/block-materials/<commit>/resource_pack/...`, and the converted pack in
+  `<cache>/block-materials/<commit>/pack/assets/minecraft/textures/block/<name>_n.png` and `_s.png`,
+  written once per converter version (`PackOutput` marker). A map is drawn at the size of Java's own
+  texture (`Platform.gameResource`, the game's own pack and no other); an animated Java texture
+  (taller than wide: water, lava, fire, prismarine, sea lantern, magma, the command blocks) gets no map.
+
 ## Vibrant Visuals: what the passes share
 
 Every full screen pass of the mod (`SkyPass` and the `GradePass` steps) draws through a `client/render/ScreenPipeline`, which builds its pipeline from
@@ -6923,6 +7033,17 @@ and `deferred_renderer.json` where they state one; the rest is decided here:
   (`roughness_fade_start` and `roughness_cutoff`, which Mojang's reflections page also states). The hit
   reads this frame's lit colour where Bedrock reads the last frame's, and no gap filling or temporal
   accumulation runs, which are Bedrock's quality settings.
+- **A ray hidden behind nearer geometry is followed past it.** Bedrock's `SSRRayMarch` compares the
+  scene with the ray's depth at the step just before, so a ray that crosses a surface's depth while
+  a nearer occluder hides it on screen is never in front of that surface again and is lost to the
+  sky probe. Behind a tree's canopy over water this drew a patch of sky beside the canopy, speckled
+  where the far scene shows through the leaves' holes. Decided here: the thickness test compares
+  with the ray's depth at the last step it was in view (a step where the scene was not in front of
+  it), so the surface first seen past the occluder's edge or through a hole is the hit when the ray
+  crossed its depth while hidden. Such a hit is not halved (the step before lies behind the
+  occluder) and reads the texel the depth came from. A ray whose screen path ends behind the
+  occluder still falls back to the probe. A ray never hidden marches as in Bedrock.
+  `ReflectionOccluderClientGameTest` reads a mirror floor reflecting a lime wall behind a hedge.
 
 **Ray traced** reflections have Bedrock's RTX mode as their precedent and are not Vibrant
 Visuals. `shadow.vsh` writes every terrain vertex's block (`at_midBlock`) into `voxels`, an Iris

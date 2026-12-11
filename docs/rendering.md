@@ -164,6 +164,32 @@ sneak, swim, fly, glide or ride, and for 15 ticks after. The coordinates and day
 it. It is off by default, because Java has no paper doll. Turn it on with **Paper Doll** (see the
 README).
 
+## Bedrock's default visuals
+
+Bedrock draws Vibrant Visuals with its own water, sky, lighting, colour grading and fog files, and
+lights its own blocks with its block materials. From 26, Bedbug can download these from Mojang's
+public `bedrock-samples` repository on GitHub and keep them in `.mcaddon/`.
+
+- Bedbug asks first: the first time the game starts with Iris, or the first time you choose Vibrant
+  Visuals. You can download both, only the small files (about 0.24 MB), or nothing. Nothing is sent
+  before you agree.
+- The block materials come in one archive of about 170 MB. Bedbug keeps only the block materials and
+  converts them into the maps the Bedbug Vibrant shader pack reads.
+- A screen shows each download's progress in megabytes, the speed, a percentage and the time left.
+  **Play while it downloads** closes it, and toasts then show the progress. **Cancel** stops the
+  downloads. **Done** puts the files to use. After a failure, the screen and **Retry Downloads** in
+  Video Settings try again.
+- Bedbug checks each file against a list of hashes in the jar. A file that does not match is not kept.
+- Later starts use the files in the folder and send no request.
+- The files lie under every add-on, as Bedrock's own pack does: an add-on's collection with the same
+  name, or its file at the same path, replaces Mojang's.
+- From the fog files, only the volumetric fog and the water's forward scattering are used. Java's
+  own distance fog does not change.
+- They change nothing while **Graphics Mode** is **Classic**.
+- New block materials take effect at the title screen, or at the next resource reload.
+- **Advanced > Download Default Visuals** and **Download Block Materials** turn
+  each download on or off. Off sends no request and does not use the files downloaded before.
+
 ## Colour grading
 
 From 26, a resource pack's colour grading is drawn over the world, before the HUD.
