@@ -385,12 +385,12 @@ public final class ScreenshotsClientGameTest implements FabricClientGameTest {
             .filter(entity -> SHOWCASE.equals(EntityType.getKey(entity.getType()).getNamespace()))
             .toList().forEach(Entity::discard));
         String[] colours = {"chestnut", "rose", "plum", "rose", "chestnut", "plum"};
-        int[][] spots = {{-2, -1, 30}, {1, -1, 300}, {-1, 2, 120}, {2, 1, 210}, {-4, 2, 160}, {3, 4, 250}};
+        int[][] spots = {{-2, -1, 30}, {1, -1, 300}, {-1, 2, 120}, {2, 1, 60}, {-4, 2, 160}, {-4, -3, 250}};
         for (int i = 0; i < spots.length; i++) {
             server.runCommand("bedrock summon bb:bedbug " + (centreX + spots[i][0]) + ".5 " + (floor + 1) + " "
                 + (centreZ + spots[i][1]) + ".5 " + spots[i][2] + " 0 bb:become_" + colours[i]);
         }
-        for (double[] moth : new double[][] {{-1.5, 2.4, 2.5}, {2.5, 3.0, 3.0}, {1.0, 3.2, -0.5}}) {
+        for (double[] moth : new double[][] {{-1.5, 2.4, 2.5}, {-3.5, 2.8, -1.5}, {-0.5, 3.0, -0.5}}) {
             server.runCommand("summon bb:lumen_moth " + (centreX + moth[0]) + " " + (floor + 1 + moth[1]) + " "
                 + (centreZ + moth[2]) + " {NoGravity:1b}");
         }
@@ -405,7 +405,7 @@ public final class ScreenshotsClientGameTest implements FabricClientGameTest {
     private void scenes() {
         server.runCommand("gamemode spectator @a");
         context.runOnClient(client -> Platform.hideHud(client, true));
-        shootAt(11800, "hero", 4.0, 0.9, 0.5, -10.0, 2.6, 0.5);
+        shootAt(12150, "hero", 4.0, 0.8, 0.5, -10.0, 2.3, 0.5);
         shootAt(2000, "mobs", 3.5, 1.4, -3.8, 0.0, 1.2, 1.0);
 
         lookAt(12800, -2.0, 1.5, 1.5, -3.8, 1.6, 4.4);
