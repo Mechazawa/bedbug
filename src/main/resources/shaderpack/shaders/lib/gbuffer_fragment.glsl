@@ -3,12 +3,13 @@
 // Java. A program the deferred pass lights (LIT) also writes the albedo, which marks the pixel as
 // lit, the normal and light levels the pass lights it with, and the surface its texture set states
 // through Iris's labPBR maps, which Bedbug writes from the set as `_n` and `_s`. Geometry with no
-// normal is left to Java's colour.
+// normal is left to Java's colour. LIT and UNTEXTURED are tested with `#if defined`, because Iris
+// lists a macro tested with `#ifdef` as a setting on the pack's settings screen.
 uniform sampler2D gtexture;
 uniform sampler2D lightmap;
 uniform float alphaTestRef;
 #include "/lib/common.glsl"
-#ifdef LIT
+#if defined LIT
 #include "/lib/surface.glsl"
 uniform sampler2D normals;
 uniform sampler2D specular;
@@ -21,7 +22,7 @@ in vec3 viewNormal;
 in vec3 worldNormal;
 in vec3 viewPosition;
 
-#ifdef LIT
+#if defined LIT
 /* RENDERTARGETS: 0,1,2,3,4 */
 layout(location = 0) out vec4 colour;
 layout(location = 1) out vec4 albedoOut;
@@ -34,13 +35,13 @@ layout(location = 0) out vec4 colour;
 #endif
 
 void main() {
-#ifdef UNTEXTURED
+#if defined UNTEXTURED
     vec4 albedo = tint;
 #else
     vec4 albedo = texture(gtexture, uv) * tint;
 #endif
     if (albedo.a < alphaTestRef) discard;
-#ifdef LIT
+#if defined LIT
     bool faced = dot(viewNormal, viewNormal) > 1e-6;
     colour = vec4(albedo.rgb * texture(lightmap, lightCoord).rgb
         * (faced ? javaShade(normalize(worldNormal)) : 1.0), albedo.a);

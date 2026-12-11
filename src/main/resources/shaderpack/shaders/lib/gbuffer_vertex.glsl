@@ -13,7 +13,7 @@ void main() {
     uv = (gl_TextureMatrix[0] * gl_MultiTexCoord0).xy;
     lightCoord = (gl_TextureMatrix[1] * gl_MultiTexCoord1).xy;
     tint = gl_Color;
-#ifdef FACING_CAMERA
+#if defined FACING_CAMERA // not #ifdef, which Iris lists as a setting of the pack
     // A particle carries no normal of its own. It faces the camera, as Bedrock's particle quads do.
     viewNormal = vec3(0.0, 0.0, 1.0);
 #else
