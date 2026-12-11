@@ -27,8 +27,10 @@ import java.util.Map;
  * A biome takes the `water/` collection its client biome names through `minecraft:water_identifier`,
  * and else the one in a pack's `water/water.json`, else `minecraft:default_water`. Every one of
  * Bedrock's own biomes names `minecraft:default_water`, so a pack defining that identifier in any
- * file sets the water of the game's own biomes. The fog in force, pushed or the biome's
- * (`PlayerFog.volumetric`), may state a water medium in its `volumetric` block.
+ * file sets the water of the game's own biomes. Where Bedrock's default visuals are held
+ * ({@link BedrockDefaults}), Mojang's own `minecraft:default_water` lies under every pack's. The fog
+ * in force, pushed or the biome's (`PlayerFog.volumetric`), may state a water medium in its
+ * `volumetric` block.
  *
  * The water file decides both how the water dims what is seen through it and the light it scatters.
  * A fog's water medium sets only the asymmetry of that light; with no water file it draws
