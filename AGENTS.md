@@ -2112,7 +2112,10 @@ water, whose numbers differ from Java's, a second and a half after the camera we
   `--references <dir>` reads them from a directory instead, by the wiki file name or as
   `<nn>-<feature>-bedrock[-<variant>].<ext>`, whatever the number, the way the capture rig's
   `reference/` names them. `means.md` then lists each scene B picture less its Bedrock picture,
-  region by region.
+  region by region. `--addons <dir>` installs the add-ons in that directory in place of the capture
+  pack (an empty directory shows a game with no add-on), and `--mod-resources <zip>` has the capture
+  mod carry a resource pack's assets, such as labPBR maps. A scene's `also` line takes
+  `block_light:<quality>` for a Block Light Quality.
 
   The pictures are taken by `CaptureClientGameTest` in the `gametest` source set, which is in no
   entry point list of the test mod. `./gradlew :<version>:runCapture`, which the script starts,
@@ -2214,6 +2217,15 @@ water, whose numbers differ from Java's, a second and a half after the camera we
   `java --java-dir <name>` and `compare --java-dir <name>` keep a second Java build's pictures
   apart (`side-<name>/`, `means-<name>.md`); run `java` from that build's worktree, with
   `--out` naming the same folder and `--world` a copy of the first run's world, so the trees match.
+  `java` installs the capture pack by default, which is the test pack with Mojang's files: its ore and
+  flower rules change the world and its `shadows/global.json` draws blocky shadows at 32 texels where
+  Bedrock's default is 16. `--addons <dir>` and `--mod-resources <zip>` pass through to `capture.py` to
+  shoot the Java half with the add-ons a player has instead. Bedrock 1.26.65 has no `fillbiome`
+  ("Unknown command") and its `fill ... replace <block>` left spruce logs and leaves standing, so a
+  scene that needs a biome stands where the biome grows (Bedrock's `/locate biome minecraft:<id>`
+  finds it) and builds only with plain `fill` and `setblock`. When the title screen has no People
+  panel, the escape `MENU` starts with opens "Do you want to exit Minecraft?" and a later key quits
+  the game; `--menu` with the two clicks alone opens the world then.
 - **`tools/census/script.py`** says how much of the published script API this mod offers, which is
   the one measurement `/mcaddon scripts` cannot make. That report names what a *loaded pack* asked
   for and did not get, so a pack that never opens a form says nothing about forms, and a surface no

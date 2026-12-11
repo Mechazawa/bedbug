@@ -1,5 +1,6 @@
 package at.ioexception.mcaddon.clientgametest;
 
+import at.ioexception.mcaddon.client.render.BlockLightQuality;
 import at.ioexception.mcaddon.client.render.Reflections;
 import at.ioexception.mcaddon.client.render.UnderwaterSky;
 import at.ioexception.mcaddon.client.render.VibrantVisuals;
@@ -191,11 +192,17 @@ public final class CaptureClientGameTest implements FabricClientGameTest {
         }
     }
 
-    /** Every Vibrant Visuals option off but those named, and reflections off unless `reflections:<mode>` is named. */
+    /**
+     * Every Vibrant Visuals option off but those named, reflections off unless `reflections:<mode>` is
+     * named, and Block Light Quality at `block_light:<quality>` where one is named.
+     */
     private static void setOptions(List<String> on) {
         for (VibrantVisuals visual : VibrantVisuals.values()) {
             VibrantParts.set(visual, on.contains(visual.name().toLowerCase(Locale.ROOT)));
         }
+        Stream.of(BlockLightQuality.values())
+            .filter(quality -> on.contains("block_light:" + quality.getSerializedName()))
+            .findFirst().ifPresent(BlockLightQuality.OPTION::set);
         Reflections.OPTION.set(Stream.of(Reflections.values())
             .filter(mode -> on.contains("reflections:" + mode.getSerializedName()))
             .findFirst().orElse(Reflections.OFF));

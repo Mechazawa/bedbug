@@ -261,8 +261,13 @@ def capture(arguments, out: Path) -> None:
     if world:
         shutil.copytree(world, work / "world")
     shutil.rmtree(out / "world", ignore_errors=True)
-    build_pack(work)
+    if arguments.addons is None:
+        build_pack(work)
+    else:
+        shutil.copytree(arguments.addons, work / "addons")
     build_mod(work)
+    if arguments.mod_resources:
+        shutil.unpack_archive(arguments.mod_resources, work / "mod", "zip")
     scene_file = work / "scenes.txt"
     if arguments.scene_file:
         shutil.copyfile(arguments.scene_file, scene_file)
@@ -391,6 +396,10 @@ def main() -> int:
                         "(bedrock_pair.py writes one from pairs.py)")
     parser.add_argument("--world", help="a world an earlier capture kept (default: the --against capture's, "
                         "else a new one, kept as world/ beside the pictures)")
+    parser.add_argument("--addons", type=Path, help="a directory of add-ons to install in place of the capture pack; "
+                        "an empty one shows a game with no add-on")
+    parser.add_argument("--mod-resources", type=Path, help="a resource pack zip whose assets the capture mod carries, "
+                        "such as labPBR maps")
     parser.add_argument("--client-slots", default="3", help="cpu-lock minecraft-client slots (default 3)")
     parser.add_argument("--measure-only", action="store_true", help="measure the pictures already there")
     arguments = parser.parse_args()
