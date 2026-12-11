@@ -384,7 +384,7 @@ These are the checks it runs, and what each one catches:
     section away from the camera over later frames, within a time budget per frame. Its answer to
     Fabric's `waitForChunksRender` (`isBuildQueueEmpty`) counts only the builds waiting in its
     queue: a section marked for a build and not yet handed out, or one being built, is not counted.
-    `VolumetricFogClientGameTest` read its wall 29.5 blocks off and found the sky behind it in two
+    A test reading a wall 29.5 blocks off through volumetric fog found the sky behind it in two
     of four runs of 26.3's first shard, and in none of 15 runs of the class alone. The test source
     set's `CompleteFrames` is the FREX flawless frames entrypoint (`frex_flawless_frames`) that
     Sodium reads as the client starts. With it Sodium builds every pending section before each
@@ -3903,8 +3903,8 @@ texture set the pack converts (`TextureSet.emissiveLayer`): each glowing texel m
 its own luminance in linear light, the term Bedrock's forward PBR shaders apply to an emissive pixel
 (`EmissiveMultiplierAndDesaturationAndCloudPCFAndContribution.y`). A collection one biome names keeps
 being reported, desaturation included. `LightingClientGameTest` reads `tp:lamp`'s lit texture and its
-glowing copy back. The two shaded paths, the entity PBR pipeline and Bedbug Vibrant, apply the same
-mix to their emission in the shader (see "Vibrant Visuals: PBR"), as Bedrock's `DoDeferredShading`
+glowing copy back. Bedbug Vibrant applies the same
+mix to its emission in the shader (see "Vibrant Visuals: PBR"), as Bedrock's `DoDeferredShading`
 does with `emissive_brightness_multiplier` at the 1 that `deferred_renderer.json` states.
 
 ## Hidden from Java's pack screens
@@ -3923,13 +3923,13 @@ does with `emissive_brightness_multiplier` at the 1 that `deferred_renderer.json
 | Preferences (`VibrantPreferences`) | Performance, Visuals, Custom | Performance sets shadows, fog and reflections to High, Visuals to Ultra; a quality set to anything else makes it Custom, and one set back onto a preset's values makes it that preset (`follow`) | `platform_configuration.json` PC tier 4, the one tier whose two presets differ; Bedrock ranks the device, which Java cannot |
 | Shadow Quality (`ShadowQuality`) | Off, Low, Medium, High, Ultra | the sun shadow's filter taps across: 2, 8, 8, 9 (slot 56) | first cascade `cascade_pcf_width` 2, 8, 8, 16 of `shadow_configuration.pc.*.json`, capped at 9 as Bedrock's shader is; Off is Bedbug's own |
 | Block Light Quality (`BlockLightQuality`) | Standard, Volumetric Lights, Point Lights | point lights in the air only, or in the air and on surfaces (slot 58) | the wiki's Block Light Quality; Point Lights+ and ++ add only point light shadows, not drawn |
-| Volumetric Fog Quality (`VolumetricFogQuality`) | Off, Low, Medium, High, Ultra | Off draws no air; under the pack the march's depth slices 32, 64, 48, 96 (slot 57) | `depth_slices` of `volumetric_fog_configuration.pc.*.json`; tile size and `shadow_pcf_scale` left out |
+| Volumetric Fog Quality (`VolumetricFogQuality`) | Off, Low, Medium, High, Ultra | Off draws no air; the pack's march takes depth slices 32, 64, 48, 96 (slot 57) | `depth_slices` of `volumetric_fog_configuration.pc.*.json`; tile size and `shadow_pcf_scale` left out |
 | Reflections (`Reflections`) | Off, Low, Medium, High, Ultra, Ray Traced | Low the probe alone; Medium to Ultra the screen space march at 300/15, 400/20, 800/40 steps and halvings; probe samples 16, 32, 64, 64 (slots 37, 59 to 61) | `reflection_configuration.pc.*.json`; Ray Traced is Bedbug's own, with Ultra's numbers; `ssr_scale` left out |
-| Advanced (`VibrantPart`, `ShadowTexels`) | Colour Grading, Sky Scattering, Water, PBR Shading (on by default); Shadow Texels per Block, Override Add-on Shadow Texel Size | what Bedrock always draws in the mode, each one Bedbug lets a player turn off; Water is drawn by the Bedbug Vibrant pack alone | Bedbug's own |
+| Advanced (`VibrantPart`, `ShadowTexels`) | Colour Grading, Sky Scattering, Water, PBR Shading (on by default); Shadow Texels per Block, Override Add-on Shadow Texel Size | what Bedrock always draws in the mode, each one Bedbug lets a player turn off; Volumetric Fog, Water and PBR Shading are drawn by the Bedbug Vibrant pack alone | Bedbug's own |
 
 Left out, as Bedbug cannot honour them: Cloud range (Bedbug draws no clouds of its own), Bloom intensity (the bloom pass is Bedrock's at its PC strength of 1), Upscaling mode and Resolution (no upscaler), and Display brightness, Framerate Limit and Render Distance, which Java's own options cover.
 
-**Greyed out where it shows nothing.** `PackNeed.VIBRANT_PACK` marks what only the Bedbug Vibrant shader pack draws (Shadow Quality, Block Light Quality, Reflections, Water and the two shadow texel options). While Iris draws with another pack or none, its button is inactive on every Java options screen (`OptionButtonMixin`, at the return of `OptionInstance.createButton`) and on Sodium's page (an enabled provider depending on `ConfigState.UPDATE_ON_REBUILD`, which Sodium asks again each time its screen opens), and its tooltip starts with what is missing: Iris, or choosing Bedbug Vibrant. Volumetric Fog Quality works without the pack and stays enabled. Without Iris, Graphics Mode's tooltip says what works without it.
+**Greyed out where it shows nothing.** `PackNeed.VIBRANT_PACK` marks what only the Bedbug Vibrant shader pack draws (Shadow Quality, Block Light Quality, Volumetric Fog Quality, Reflections, Water, PBR Shading and the two shadow texel options). While Iris draws with another pack or none, its button is inactive on every Java options screen (`OptionButtonMixin`, at the return of `OptionInstance.createButton`) and on Sodium's page (an enabled provider depending on `ConfigState.UPDATE_ON_REBUILD`, which Sodium asks again each time its screen opens), and its tooltip starts with what is missing: Iris, or choosing Bedbug Vibrant. Without Iris, Graphics Mode's tooltip says what works without it: the colour grading and the sky scattering. `VibrantVisuals.on()` of a pack-only part holds only while the pack draws.
 
 **Choosing Vibrant Visuals chooses the pack** (`IrisPackSwitch`, through `IrisIntegration`, the only class naming Iris). With Iris drawing no pack it switches at once; with another pack it asks on a `ConfirmScreen` (Switch, Keep). What Iris drew with before is kept in `config/mcaddon-shader-pack.txt`, and Classic puts it back while Iris still draws with Bedbug Vibrant. The options screens offer **Use Bedbug Vibrant** while Iris draws with another pack or none, and once a game a toast says so in a world while Vibrant Visuals is chosen. `ShaderPackSwitchClientGameTest` drives all of it with an empty pack of its own.
 
@@ -6071,16 +6071,17 @@ whole frame. A new kind of Vibrant Visuals file is one more part there. The read
 
 ## Vibrant Visuals: what the passes share
 
-Every full screen pass of the mod (`SkyPass`, `VolumetricFogPass` and the `GradePass` steps) draws through a `client/render/ScreenPipeline`, which builds its pipeline from
+Every full screen pass of the mod (`SkyPass` and the `GradePass` steps) draws through a `client/render/ScreenPipeline`, which builds its pipeline from
 `shaders/post/<shader>` (`_spirv` from 26.3) and holds the version branches of setting the pipeline
-and binding textures; a pass reading the frame it draws over takes the copy from a `FrameCopy`. Each
-pass still writes its own uniform block, whose rows are its own data.
+and binding textures. Each pass writes its own uniform block, whose rows are its own data.
 
 The arithmetic more than one shader needs lives once in `shaders/include/`: `transfer.glsl` (the sRGB
-transfer, `bedrock.Srgb` in Java, and the 2.2 power, `SurfaceLight.linear`), `volume.glsl` (the
-Henyey-Greenstein phase, `Volumetric.henyeyGreenstein`, and the air's depth slices and density ramp)
-and `view_ray.glsl` (a pixel's view position from its depth). `VibrantPack.SHARED` copies them into
-the Bedbug Vibrant pack's `lib/`. An include cannot include another in both pipelines' syntax
+transfer, `bedrock.Srgb` in Java, and the 2.2 power, `SurfaceLight.linear`) and `view_ray.glsl` (a
+pixel's view position from its depth) are drawn with by the mod's passes too. `volume.glsl` (the
+Henyey-Greenstein phase, `Volumetric.henyeyGreenstein`, and the air's depth slices and density ramp),
+`surface.glsl`, `sky_reflection.glsl` and the water includes are read by the Bedbug Vibrant pack
+alone and live here so its Java arithmetic and its shaders share one source. `VibrantPack.SHARED`
+copies them into the pack's `lib/`. An include cannot include another in both pipelines' syntax
 (`#moj_import` or `#include <...>` in the mod, `#include "/lib/..."` in Iris), so each shader includes
 what its includes need, first, and a file's header names what it needs.
 
@@ -6334,22 +6335,17 @@ Java does not, so the sun's surroundings stay paler in Bedrock.
 the three together as a `Volume`, or answers null where Bedrock would draw nothing. The block travels
 with a pushed fog in `FogDefinition.encode`. A fog file with only a `volumetric` block is read.
 
-`client/render/VolumetricFogPass` draws the air, through `volumetric_fog.glsl`, from
-`GameRendererVolumetricFogMixin`, right after `LevelRenderer.render` (`renderLevel` on 26.1.2) in
-`GameRenderer.renderLevel`: the world's depth is still in the main target and the hand, which comes
-after a depth clear, is drawn over the fog. Fabulous graphics have composed their layers into the
-main target by then. The colour grade runs later, after `renderLevel`. The pass copies the colour
-aside, reads the depth buffer (`Platform.emptyDepth` is the value of a pixel nothing was drawn into,
-1 on 26.1.2 and 0 from 26.2, which draws the near plane at one; `Platform.depthZeroToOne` asks the
-device how depth maps to clip space), and rebuilds each pixel's view ray with the inverse of the
-level's projection, bobbing included, and of `CameraRenderState.viewRotationMatrix`.
-`VolumetricFogClientGameTest` reads the wall's pixel back through it, plain and under Fabulous.
+Only the Bedbug Vibrant shader pack draws the air (its `composite` program, see the Bedbug Vibrant
+section), so `VibrantVisuals.VOLUMETRIC_FOG` holds only while it draws and without it the Volumetric Fog
+Quality option is greyed out (`PackNeed.VIBRANT_PACK`). `Volumetric.Volume.shade` and
+`CameraSkyLight.airAmbient` are the pack's closed integral and ambient light in Java, which the
+state image carries and `PackAirClientGameTest` and `CaveLightClientGameTest` read the frame against.
 
 Decided where Mojang publishes nothing, read against Bedrock's `PopulateVolume`, `VolumeScattering`
 and `DeferredShading` shaders and Mojang's volumetric fog page:
 
 - **The air in force** is the pushed fog's, else the camera biome's, as the fog stack falls through
-  a layer that does not state a setting. It is drawn only while the camera's `FogType` is `NONE`.
+  a layer that does not state a setting. It is drawn only while the camera is in air.
   Other media are reported (`fog volumetric <medium>`); water is its own part.
 - **Densities are per block.** As read from the Bedrock client 1.26.65.1, a medium's extinction
   per block is the Rec. 709 luminance of `max_density (scattering + absorption)`, one channel, and its albedo is
@@ -6362,7 +6358,7 @@ and `DeferredShading` shaders and Mojang's volumetric fog page:
   density height under the max density height, ramp over the one block under
   `zero_density_height`. `uniform`, or no heights, is the same density everywhere. Missing
   `max_density` is nothing. The asymmetry `henyey_greenstein_g` is clamped to 0.99 either way.
-- **The integral is closed.** With no shadows the light scattered toward the eye is the same at
+- **The integral is closed** where nothing casts a shadow. With no shadows the light scattered toward the eye is the same at
   every point of a ray, so a pixel is `colour * T + albedo * (phase * directional + ambient) * (1 - T)`,
   `T` being `exp(-extinction * the density summed along the ray)`, and the density sum along a
   straight ray through the ramp is worked out exactly. This is what Bedrock's froxel march converges
@@ -6396,34 +6392,20 @@ and `DeferredShading` shaders and Mojang's volumetric fog page:
   no `g` takes 0.75 (`Volumetric.AIR_G`), which Bedrock's `HenyeyGreensteinG` holds for air in every
   log read from the client, a dry world included (FINDINGS-RE 21.9); the pack reads the same value.
 - **The air is integrated in linear light**, as Bedrock's volume is before its tone mapper: the frame
-  is Java's sRGB frame, decoded and encoded again by the sRGB transfer (`decodeSrgb` and `encodeSrgb`,
-  `bedrock.Srgb`). On Java's frame values a little light scattered over a dark wall added a fraction
-  of what it adds in Bedrock, and decoded by the 2.2 power Bedrock decodes a texture by, a nearly
-  black wall read two steps too bright. `VolumetricFogClientGameTest` reads a black wall through
-  `tp:haze` and through `tp:thin` at the linear sum, and a grey wall 8.5 blocks off through `tp:thin`,
-  air as thin as Mojang's mega taiga's, within three steps a channel of the same wall in clear air.
-- **No light shafts.** Bedrock multiplies the directional term by a cascaded shadow volume. Java has
-  no shadow map of the sun, so every part of the fog is lit; the docs say so. Bedrock also scatters
-  its clustered point lights in the volume when point light volumetrics are on
-  (`light_clustering.json`, `PopulateVolume`); Bedbug draws no point lights, so none scatter here.
+  is decoded by the 2.2 power Bedrock decodes a texture by. On Java's frame values a little light
+  scattered over a dark wall added a fraction of what it adds in Bedrock.
+- **Light shafts** need Sun Shadows, since Bedrock multiplies the directional term by a cascaded
+  shadow volume and Java has no shadow map of the sun. With Sun Shadows off every part of the fog is
+  lit. The pack scatters its point lights in the volume when Block Light Quality asks for it.
 
 ## Vibrant Visuals: PBR
 
-With `VibrantVisuals.PBR` on and no Iris shader pack in use (`VibrantPack.shaderPackInUse`), a pass of an add-on entity or attachable whose
-texture has a texture set is drawn through `client/render/SurfaceShading`: a pipeline of this mod's
-own, `assets/mcaddon/shaders/core/surface` (`surface_spirv` from 26.3) over `include/surface.glsl`,
-binding `NormalSampler` and `MerSampler` beside the colour. `AddonModels.Pass.surface` names the two
-maps, which the conversion writes as `<texture>_n` (the labPBR sidecar) and `<texture>_mer` (the
-combined map as the pack wrote it); a set with only one of them takes `textures/misc/flat_normal.png`
-or `rough_surface.png` for the other. `bedrock/pbr/SurfaceLight` is the shader's arithmetic in Java,
-which `SurfaceLightTest` checks by hand and `SurfaceShadingClientGameTest` reads back off the frame
-through `tp:burnish`. The emissive layer's second pass is left out of a shaded pass, whose shader
-adds the glow itself. Before 26 nothing changes.
-
-The pipeline has no uniform block of its own, because a render type binds only the game's default
-blocks. The direction of the light is the first column of the render type's texture matrix
-(`TextureTransform`, a supplier the game calls for every draw), Java's sky colour at the camera its
-second, and the ambient terms the rest (below); the shader reads nothing else from it.
+Only the Bedbug Vibrant shader pack shades a surface by its texture set, so `VibrantVisuals.PBR`
+holds only while it draws and without it the PBR Shading option is greyed out
+(`PackNeed.VIBRANT_PACK`). An add-on entity and a block draw with Java's own render types otherwise.
+The pack reads the maps from the conversion's labPBR sidecars (`<texture>_n` and `<texture>_s`),
+which Iris loads. `bedrock/pbr/SurfaceLight` is `surface.glsl`'s arithmetic in Java, which
+`SurfaceLightTest` checks by hand and the client tests read the frame against.
 
 Decided where Mojang publishes nothing, and where Java has no counterpart:
 
@@ -6476,16 +6458,13 @@ Decided where Mojang publishes nothing, and where Java has no counterpart:
   level, where Bedrock's start is not known. `B` is, in the Bedbug Vibrant pack, Bedrock's curve of the block level `u`
   the face's corners blend (`surface_block_light`, read live from the Bedrock client 1.26.65.1):
   `b = u^2` and `(b, b (0.64 + 0.36 b), b (0.6 b^2 + 0.4))`, white at full light and orange at low
-  levels; the entity pipeline without Iris still takes Java's light map less what it holds where no
-  light reaches. 5.625 is Bedrock's 0.05 times 112.5. The
+  levels. 5.625 is Bedrock's 0.05 times 112.5. The
   floor is the whole-world lighting's `ambient` colour, its bytes over 255 and not decoded, times its
   illuminance (Mojang's white at 0.02 lux). `LightingDefinition` reads `ambient` (keyframed like the
   sun) and `sky.intensity` from `minecraft:default_lighting`, a file stating neither keeping
   Mojang's, and names the two blocks in any other collection, since only the whole-world one sets
   them here. Decided here, as Mojang's documentation states the ranges: the intensity is held to 0.1
-  to 1 and the illuminance to 0 to 5. `SurfaceShading` hands `c` to the shader as the fourth
-  component of the texture matrix's second column, the floor as its third column and the intensity
-  first in its fourth.
+  to 1 and the illuminance to 0 to 5.
 - **The ambient specular** is `ActorForwardPBR`'s, read from the Bedrock client 1.26.65.1: the
   split sum `F0 A + B` (`splitSum`) times the sky probe at the reflected direction, blurred at the
   level `1 - (1 - r)^2` and weighed by `skyReflectionWeight`, or, where brighter, the light a metal
@@ -6498,20 +6477,18 @@ Decided where Mojang publishes nothing, and where Java has no counterpart:
   whole-world lighting, times the emissive channel, in linear light: the emissive term of Bedrock's
   `DoDeferredShading` (veka0/mcbe-shader-codebase), whose multiplier is the
   `emissive_brightness_multiplier` of 1 in Bedrock's `deferred_renderer.json`. `SkyScattering.Atmospheres.wholeWorld`
-  answers the value. The entity pipeline carries it as the fourth component of the first column of
-  the render type's texture matrix, beside the light direction, and Bedbug Vibrant reads it from
+  answers the value. Bedbug Vibrant reads it from
   state slot 43 (`emissiveDesaturation()` in `state.glsl`). `surface_emission` and
   `SurfaceLight.emission` are the same arithmetic as `TextureSet.desaturated`. A pack naming
-  none states 0. `SurfaceShadingClientGameTest` reads `tp:glint`'s pixel against `SurfaceLight.shade`, and
-  `BlockPbrClientGameTest` reads what the emitting `tp:glow` shows over the same block with no emission,
+  none states 0. `BlockPbrClientGameTest` reads what the emitting `tp:glow` shows over the same block with no emission,
   `tp:dull`, under the shader pack, because the pack's reflections and ambient terms are not modelled
   there and cancel in the difference.
 - **A normal map's green channel points down the image**, toward increasing v, as Bedrock's heightmap
   path implies: its bitangent is `cross(normal, tangent)` with the image's rows running down, and the
   slope it works out from a heightmap points downhill in that frame. Mojang's texture set page does
   not state the convention. The tangent frame comes from screen derivatives of the position and the
-  texture point, because Java's entity vertex carries no tangent. `tp:burnish` paints its tilt with
-  green low, so the other convention fails its test.
+  texture point, because Java's entity vertex carries no tangent. `BlockPbrClientGameTest`'s
+  `tp:tilt` paints its tilt with green low, so the other convention fails its test.
 - **A heightmap slopes a texel only within a twelfth of a texel of each edge**, by the difference of
   the two heights across it, at a depth of 0.25, which is what Bedrock's gather-based heightmap path
   does. It is read from the labPBR sidecar's alpha.
@@ -6574,9 +6551,9 @@ it back into, so there slot 46 stays nothing and the bands stay. `CaveLightClien
 graded dark cave: no pixel differs by more than 6 percent from the next, where the eight bit hand-over
 made steps of 16 percent.
 
-**One renderer at a time.** While any Iris shader pack draws the world
-(`VibrantPack.shaderPackInUse`), `VolumetricFogPass` and `SurfaceShading` draw nothing: a shader
-pack has its own fog and lighting, and Iris's depth and targets are not the ones those passes read. The colour grade, its auto exposure and tone mapping, and the sky scattering
+**Vibrant Visuals needs this pack.** The volumetric fog, the water, PBR, sun shadows, reflections
+and block lights are drawn only while Iris draws with it (`VibrantPack.drawing`); with another shader
+pack or none, the parts that need it draw nothing. The colour grade, its auto exposure and tone mapping, and the sky scattering
 still apply, as they work on the final frame Iris hands the main target and on Java's sky colours.
 
 **The programs.** Every world program writes the colour Java draws to `colortex0`, so a pixel the
@@ -6587,7 +6564,7 @@ unshaded. `gbuffers_textured_lit` (the fallback of terrain, entities, the hand a
 `LIT`: it writes the albedo with a lit flag in `colortex1`, the face normal (octahedral) and the
 light coordinates in `colortex2`, the normal its texture set maps and the metalness and roughness in
 `colortex3`, and the emissive share in `colortex4`. `deferred` relights a flagged pixel with
-`surface.glsl`'s `surface_direct`, the direct term of the entity PBR pipeline, which the install
+`surface.glsl`'s `surface_direct`, the direct term of `SurfaceLight`, which the install
 copies into `shaders/lib/` with the other shared includes (`VibrantPack.SHARED`) so there is one
 source, and an ambient term of its own (below).
 `composite` lays Java's fog over everything (Iris leaves fog to the pack: the environmental distances
@@ -6620,7 +6597,7 @@ Decided where Mojang publishes nothing, read against `DeferredShading`, `Populat
   lets it through, as Bedrock's sun has one illuminance. With PBR alone it is the light map at the
   texel's sky light, the only measure of how open a place is without a shadow map.
 - **The ambient light is Bedrock's deferred one, read from the Bedrock client 1.26.65.1**, the same
-  `surface_ambient` the entity pipeline draws (see "Vibrant Visuals: PBR" for the terms and the lux to
+  `surface_ambient` of the PBR section (see "Vibrant Visuals: PBR" for the terms and the lux to
   linear light mapping): `max(B 5.625 + Sky.rgb Sky.w mix(s^5, s^3, c), floor)` lux times
   `SURFACE_PER_LUX`, so a cave darkens fast away from its openings while the camera is in it and less
   fast while the camera stands in the open. The sky intensity, the eased camera sky light `c` and the
@@ -6680,16 +6657,15 @@ Decided where Mojang publishes nothing, read against `DeferredShading`, `Populat
   the sample of each step placed by a four by four order so neighbouring pixels interleave. Each
   step applies `exp(-extinction ds)` and adds
   `albedo (directional phase visibility + ambient) (1 - exp(-extinction ds))`, the terms
-  `VolumetricFogPass` closes in one integral. The march runs in linear light, as Bedrock's volume does
-  before its tone mapper, on the frame decoded by the sRGB transfer and with the Java pass's ambient
-  light (slot 38, `VolumetricFogPass.ambient`), each step a view depth apart, as the pass
-  without Iris does too; Java's frame values add the same small light to a dark wall at a fraction of its
+  `Volumetric.Volume.shade` closes in one integral. The march runs in linear light, as Bedrock's volume does
+  before its tone mapper, on the frame decoded by the 2.2 power and with Java's ambient
+  light (slot 38, `CameraSkyLight.airAmbient`), each step a view depth apart; Java's frame values add the same small light to a dark wall at a fraction of its
   brightness, and a sunlit beam in a cave did not show. The air takes no sun while the camera has no
   sky light (`eyeBrightness`), as in Bedrock, so a beam shows only to a camera some sky light reaches.
   While `deferred` relights the surfaces with Bedrock's light (`bedrockLight()` in `state.glsl`: Sun
   Shadows, PBR or point lights), their sun is `SURFACE_DIRECT` of Java's sky light, and the air's sun
   and ambient terms take the same share, so the air keeps Bedrock's ratio to the surfaces behind it.
-  The Java pass and the pack with no relighting draw over Java's own surfaces and keep the whole
+  The pack with no relighting draws over Java's own surfaces and keeps the whole
   light. `PackAirClientGameTest` reads a black wall through `tp:haze` under PBR before the colour
   grade exposes the frame (`UngradedFrame`, through `UngradedFrameMixin` at the head of
   `GradePass.draw`), takes the light back out of the scene light the pack hands on (`ToneMapper.unmapGeneric`
@@ -6800,8 +6776,7 @@ Decided where Mojang publishes nothing, read against `DeferredShading`, `Populat
   goes in a straight line from the sun's lux to the moon's, so dusk has no step
   (`LightingDefinition.brightness`, slot 62, which `directionalHue` scales Java's light map light to). The sky ambient,
   whose strength is the directional light's lux, falls with it, as Bedrock's does. The air, the
-  water, the clouds and the Iris pack's direct light all take it. The entity PBR pipeline without Iris still
-  lights by Java's colour. `MidnightClientGameTest` reads white concrete under the midnight moon
+  water, the clouds and the Iris pack's direct light all take it. `MidnightClientGameTest` reads white concrete under the midnight moon
   at a hue of about 219, where Java's light gave 235, and the midnight sky near its zenith colour's.
   While the sun is up the light keeps Java's luminance in the whole-world lighting's sun colour the
   same way, which Bedrock's pairs show: the desert's sand at 11700 is warm yellow under Mojang's
@@ -6926,9 +6901,8 @@ and `deferred_renderer.json` where they state one; the rest is decided here:
   lookups 0, 0.25, 0.5, 0.75 and 1, each with the quality's `ibl.num_samples` Hammersley samples
   (`convolvedSky`), and `storedSky` (`lib/probe.glsl`) reads the two levels the lookup
   `1 - (1 - r)^2` lies between; a lookup under 0.02 reads the sky itself. The level size is the
-  pack's own, since the sky is smooth; Bedrock's `dimension` is 128 to 512. The mod's own passes
-  (entity PBR, the water surface without Iris) still take the integral per pixel with 16 samples
-  (`prefilteredSky`). The split sum's `A` and `B` are Bedrock's BRDF table
+  pack's own, since the sky is smooth; Bedrock's `dimension` is 128 to 512. The Java arithmetic (`SurfaceLight`) takes the
+  integral per pixel with 16 samples (`prefilteredSky`). The split sum's `A` and `B` are Bedrock's BRDF table
   worked out per pixel the same way. The probe is weighted as Bedrock's `DoIndirectSpecularShading`
   weighs it (`skyReflectionWeight` in `sky_reflection.glsl`): the cube of `(16 s - 12) / 3`, `s` the
   sky light over 15, so whole from level 14.06 and gone at 11.25 (`start_ibl_fade_light_level` 15 and

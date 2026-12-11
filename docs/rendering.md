@@ -4,16 +4,12 @@
 
 - PNG and Targa.
 - A `pbr` pack's texture sets become labPBR sidecars, which Iris and OptiFine shader packs read.
-  Without a shader pack they cost nothing unless Vibrant Visuals PBR, below, is on.
+  Without a shader pack they cost nothing.
 - The emissive channel glows with or without a shader pack.
-- With **Graphics Mode** on **Vibrant Visuals**, **Advanced > PBR Shading** on and no shader pack in use, add-on entities and what they
-  wear are lit by their texture sets: the normal map or heightmap, metalness, roughness and
-  emission, by Java's sun and Java's light levels. It approximates Vibrant Visuals: no shadows, no
-  reflections of the sky, no subsurface scattering, and blended or glowing materials stay as Java
-  draws them.
-- Blocks are not lit by their texture sets without a shader pack, because Java's and Sodium's terrain
-  shaders cannot read the maps. Iris or OptiFine with a labPBR shader pack reads them, and
-  subsurface scattering needs one too.
+- With **Graphics Mode** on **Vibrant Visuals**, **Advanced > PBR Shading** on and Iris drawing with the
+  Bedbug Vibrant shader pack, add-on entities and blocks are lit by their texture sets. Without the
+  pack, Java draws them with its own light and render types, and subsurface scattering needs a shader
+  pack that reads the maps.
 - Bedrock reads a texture's alpha by the material that draws it:
   - A colour mask drops only fully clear texels. Bedbug makes every texel with any alpha opaque for
     it.
@@ -213,8 +209,8 @@ and Java's water surface is then laid over it as usual.
 
 ## Volumetric fog
 
-From 26, the `volumetric` block of a resource pack's fog is drawn over the world, before the hand
-and the colour grade.
+The `volumetric` block of a resource pack's fog is drawn by the Bedbug Vibrant shader pack, over the
+world and before the colour grade.
 
 - The fog in force is the one `/fog` pushed last, else the one the camera's biome names. A pushed fog
   with no volumetric air leaves the biome's in force.
@@ -228,9 +224,9 @@ and the colour grade.
   the same way in all directions.
 - The light is Java's: the sun, or the moon at night, at the strength of Java's sky light, and the
   colour Java fogs the frame with from all around. A dimension with no sky light has no sun or moon.
-- It is drawn while **Graphics Mode** is **Vibrant Visuals**, as Bedrock draws it only in that mode.
-  **Volumetric Fog Quality** Off turns it off. Its levels change only how finely the Bedbug Vibrant
-  shader pack draws it.
+- It is drawn while **Graphics Mode** is **Vibrant Visuals** and Iris draws with Bedbug Vibrant, as
+  Bedrock draws it only in that mode. **Volumetric Fog Quality** Off turns it off, and its levels
+  change how finely the pack draws it.
 
 ## Bedbug Vibrant shader pack (Iris)
 
