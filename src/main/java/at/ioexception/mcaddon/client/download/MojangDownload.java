@@ -16,7 +16,6 @@ import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.components.toasts.SystemToast;
 import net.minecraft.client.gui.screens.TitleScreen;
 import net.minecraft.network.chat.Component;
-import net.minecraft.server.packs.PackType;
 
 import javax.imageio.ImageIO;
 import java.awt.image.BufferedImage;
@@ -322,8 +321,8 @@ public enum MojangDownload {
     }
 
     private static BufferedImage javaColour(String name) {
-        var resource = Minecraft.getInstance().getVanillaPackResources()
-            .getResource(PackType.CLIENT_RESOURCES, Platform.id("minecraft", "textures/block/" + name + ".png"));
+        var resource = Platform.gameResource(Minecraft.getInstance(),
+            Platform.id("minecraft", "textures/block/" + name + ".png"));
         if (resource == null) return null;
         try (InputStream stream = resource.get()) {
             return ImageIO.read(stream);

@@ -3240,6 +3240,20 @@ public final class Platform {
         *///?}
     }
 
+    /**
+     * One of the game's own client resources, never a resource pack's, or null where the game has none.
+     * From 26.3 the game's pack hands out its resources through `fullResources`.
+     */
+    public static net.minecraft.server.packs.resources.IoSupplier<java.io.InputStream> gameResource(
+        net.minecraft.client.Minecraft client, Identifier id) {
+        //? if >=26.3 {
+        /*return client.getVanillaPackResources().fullResources()
+            .getResource(net.minecraft.server.packs.PackType.CLIENT_RESOURCES, id);
+        *///?} else {
+        return client.getVanillaPackResources().getResource(net.minecraft.server.packs.PackType.CLIENT_RESOURCES, id);
+        //?}
+    }
+
     /** What the client lays over every screen while it loads, such as a resource reload, or null for nothing. */
     public static net.minecraft.client.gui.screens.Overlay overlay(net.minecraft.client.Minecraft client) {
         //? if >=26.2 {

@@ -6137,6 +6137,36 @@ checkout into each client's cache, where `BedrockDefaultsClientGameTest` agrees 
 world with every add-on off and reads plains' water and grade back. With no checkout, or another
 release in it, the test logs that it asserts nothing.
 
+## Vibrant Visuals: Bedrock's block materials
+
+Bedrock ships a texture set for most vanilla blocks (`resource_pack/textures/blocks/**/*.texture_set.json`
+and the `_mers`/`_mer`, `_normal` and `_heightmap` images it names). Java ships none, so a client
+downloads them (`MojangDownload.MATERIALS`, see above) and writes labPBR maps under Java's block
+texture names (`resource.BlockMaterials`).
+
+- **What.** `src/main/resources/mcaddon/block_materials.tsv` names the `bedrock-samples` commit, the
+  approximate size of its codeload archive, a `file` line (path, SHA-256, size) per set file and per
+  map it names (never the colour layer: Java draws its own), and a `set` line per set naming the Java
+  block texture its maps go under, or `->`. `python3 tools/mojang/block_materials.py` writes it from
+  `scratchpad/bedrock/bedrock-samples` at the followed tag and the 26.2 client jar. Pairing goes by the
+  tool's `OVERRIDES`, then the same file name, then the same name without underscores, then votes from
+  `blocks.json` and `terrain_texture.json` against Java's blockstates and models. Of 1315 sets, 1079
+  pair with a Java texture.
+- **Bedrock's own.** `block_materials_bedrock_only.tsv` declares every `->` set with a reason (newer,
+  entity, bedrock_block, not_drawn, variant). `BlockMaterialsListTest` fails on a set naming a texture
+  Java 26.2 does not ship and on a `->` set nobody declared; the tool prints any it finds. A block Java
+  adds later (26.3 and 26.4 ship some of the "newer" ones) is paired once the list is written against
+  that version.
+- **How.** One GET of `https://codeload.github.com/Mojang/bedrock-samples/zip/<commit>`, read as a
+  stream; only listed entries whose SHA-256 matches are written, each moved in whole. Codeload sends no
+  length, so progress is counted against the listed archive size. Measured: 169 MB in about 13 s on a
+  fast line, and 1.7 s to read the archive from disk.
+- **Where.** `<cache>/block-materials/<commit>/resource_pack/...`, and the converted pack in
+  `<cache>/block-materials/<commit>/pack/assets/minecraft/textures/block/<name>_n.png` and `_s.png`,
+  written once per converter version (`PackOutput` marker). A map is drawn at the size of Java's own
+  texture (`Platform.gameResource`, the game's own pack and no other); an animated Java texture
+  (taller than wide: water, lava, fire, prismarine, sea lantern, magma, the command blocks) gets no map.
+
 ## Vibrant Visuals: what the passes share
 
 Every full screen pass of the mod (`SkyPass`, `VolumetricFogPass` and the `GradePass` steps) draws through a `client/render/ScreenPipeline`, which builds its pipeline from
