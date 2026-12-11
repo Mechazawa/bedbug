@@ -67,10 +67,39 @@ class Pair:
         return " ".join(str(part) for part in self.view)
 
     def bedrock_commands(self) -> list[str]:
-        """The chat commands that stand the Bedrock player where the Java camera stands."""
-        return ([self.place(command) for command in self.setup]
+        """The commands that build the scene in Bedrock and stand the player where the Java camera
+        stands, each fill cut to Bedrock's limit."""
+        return ([part for command in self.setup for part in split_fill(self.place(command))]
                 + [f"tp @s {self.camera()}", f"time set {self.time}", f"weather {self.weather}",
                    "kill @e[type=!player]"])
+
+
+# Bedrock refuses a fill of more blocks than this.
+FILL_LIMIT = 32768
+
+
+def split_fill(command: str) -> list[str]:
+    """A `fill` between two absolute corners, cut in halves along its longest side until each part
+    holds no more than `FILL_LIMIT` blocks; any other command as it is."""
+    words = command.split()
+    if words[0] != "fill" or len(words) < 8:
+        return [command]
+    try:
+        corners = [int(float(word)) for word in words[1:7]]
+    except ValueError:
+        return [command]
+    low = [min(corners[i], corners[i + 3]) for i in range(3)]
+    high = [max(corners[i], corners[i + 3]) for i in range(3)]
+    sides = [high[i] - low[i] + 1 for i in range(3)]
+    if sides[0] * sides[1] * sides[2] <= FILL_LIMIT:
+        return [command]
+    axis = sides.index(max(sides))
+    middle = low[axis] + sides[axis] // 2
+    first_high, second_low = list(high), list(low)
+    first_high[axis], second_low[axis] = middle - 1, middle
+    rest = " ".join(words[7:])
+    return [part for corner_low, corner_high in ((low, first_high), (second_low, high))
+            for part in split_fill(" ".join(["fill", *map(str, corner_low), *map(str, corner_high), rest]))]
 
 
 def box(x1, y1, z1, x2, y2, z2, block):

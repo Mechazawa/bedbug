@@ -2239,14 +2239,22 @@ water, whose numbers differ from Java's, a second and a half after the camera we
   cheats and a still world, and sets Vibrant Visuals (`pairs.BEDROCK_VIBRANT`) and the camera
   settings in `options.txt`, keeping the original for `restore`. The DLL presses keys, clicks and
   reads pictures from the Direct3D 12 back buffer without the window having the focus; a click
-  registers only through its `feed` method. `shoot` opens the world with `--menu` (`MENU`): escape,
-  then a click on Play and one on the first world card's name, at points of the 1060 by 689 window;
-  on 1.26.65 the tab key sequence runs into the People panel instead. `--menu ""` shoots a world
-  already open. A line typed into the chat runs
+  registers only through its `feed` method. `shoot` opens the world with `--menu` (`MENU`): the title
+  screen, then a click on Play and one on the first world card's name, at points of the 1060 by 689
+  window; on 1.26.65 the tab key sequence runs into the People panel instead. Escape on the title
+  screen opens "Do you want to exit Minecraft?", so the `title` step reads the back buffer first
+  (`screen_of`: the grey Social and Dressing Room buttons, or that question's black message box),
+  clicks Cancel on the question and presses Escape only over any other screen. A click or key that
+  leaves the window unchanged is tried three times, and the run then stops naming its
+  `bedrock/menu-<n>.png`. `--menu ""` shoots a world already open. A line typed into the chat runs
   as a command only when it starts with `/`, and a command closes the chat screen; a plain message
   leaves the screen open, and no key the DLL sends closes it then, so `chat` clears the key that
-  opened the field before typing. Long setups lose a line now and then (scene 06 lost three of its
-  coloured pillars once), so look at each Bedrock picture. `drive picture <file>`,
+  opened the field before typing. Typed setups lost a line now and then (scene 06 lost three of its
+  coloured pillars once), so a scene's setup is not typed: `prepare` writes the behaviour pack
+  `bedbug_pairs` into the world (listed in `world_behavior_packs.json`) with one function per pair,
+  `pairs/<tag>`, holding its setup, camera, time and weather (`Pair.bedrock_commands`, each fill cut
+  under Bedrock's 32768 blocks), and `pairs/rules` with the game rules. `shoot` types `/tp` to the
+  camera, waits for the land, then `/function pairs/<tag>`. Still look at each Bedrock picture. `drive picture <file>`,
   `drive key <name>`, `drive click <x> <y>` and `drive chat <line>` act on the running game one
   step at a time. The hidden
   window is 1060 by 689, so `compare` cuts Bedrock's picture to Java's 16:9 about its middle. Tell

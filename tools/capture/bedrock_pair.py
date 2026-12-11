@@ -59,9 +59,25 @@ from capture import Means, table
 
 BEDROCK_DATA = Path.home() / ".local" / "share" / "bedrock-on-linux"
 # What opens the newest world from Bedrock 1.26.65's title screen in the hidden 1060 by 689 window:
-# escape closes the People panel the game may open over it, then a click on Play and one on the first
-# world card's name. Keys cannot do it: the tab order runs into the People panel.
-MENU = "key:escape,wait:1500,click:529:334,wait:2000,click:150:380"
+# `title` brings the bare title screen up, then a click on Play and one on the first world card's
+# name. Keys cannot do it: the tab order runs into the People panel.
+MENU = "title,click:529:334,wait:2000,click:150:380"
+
+# Regions of the 1060 by 689 window (left, top, right, bottom) that tell Bedrock 1.26.65's screens
+# apart: the title screen's grey Social and Dressing Room buttons, the black message box of the
+# "Do you want to exit Minecraft?" question that Escape opens there, and that question's Cancel.
+TITLE_BUTTONS = ((900, 16, 1044, 52), (792, 568, 944, 608))
+EXIT_MESSAGE = (340, 230, 720, 360)
+EXIT_CANCEL = (528, 474)
+# The behaviour pack `prepare` puts in the pairs world: one function per pair, `pairs/<tag>`, and
+# `pairs/rules` holding the game rules every run sets. Bedrock runs at most `functioncommandlimit`
+# (10000) commands from one call, so a longer scene is cut into `pairs/<tag>_<n>` that it calls.
+PACK_UUID = "6f3b1c52-2d8e-4c5f-9a44-1d0b7e5a9c31"
+PACK_MODULE_UUID = "a2c7e9d4-5b61-4f08-8e3a-7c9d2b4f6e15"
+FUNCTION_LINES = 9000
+RULES = ("gamemode spectator", "gamerule dodaylightcycle false", "gamerule doweathercycle false",
+         "gamerule domobspawning false", "gamerule randomtickspeed 0", "gamerule sendcommandfeedback false",
+         "gamerule showcoordinates false")
 MCP_DLL = Path.home() / ".local" / "share" / "bedrock-mcp" / "bedrock_mcp.dll"
 WORLD_FOLDER = "bedbug-pairs"
 
@@ -283,11 +299,36 @@ class BedrockInstall:
         body = Nbt.write(level)
         (folder / "level.dat").write_bytes(struct.pack("<ii", storage, len(body)) + body)
         (folder / "levelname.txt").write_text(name)
+        write_pack(folder)
         return folder
 
 
 def bedrock_running() -> bool:
     return subprocess.run(["pgrep", "-f", "content/Minecraft.Windows.exe"], capture_output=True).returncode == 0
+
+
+def write_pack(world: Path) -> None:
+    """The behaviour pack holding each pair's setup as a function, listed in the world's packs."""
+    pack = world / "behavior_packs" / "bedbug_pairs"
+    functions = pack / "functions" / "pairs"
+    functions.mkdir(parents=True)
+    (pack / "manifest.json").write_text(json.dumps({
+        "format_version": 2,
+        "header": {"name": "Bedbug pairs", "description": "The scenes of tools/capture/pairs.py",
+                   "uuid": PACK_UUID, "version": [1, 0, 0], "min_engine_version": [1, 21, 0]},
+        "modules": [{"type": "data", "uuid": PACK_MODULE_UUID, "version": [1, 0, 0]}]}, indent=2))
+    (world / "world_behavior_packs.json").write_text(json.dumps([{"pack_id": PACK_UUID, "version": [1, 0, 0]}]))
+    (functions / "rules.mcfunction").write_text("\n".join(RULES) + "\n")
+    for pair in pairs.PAIRS:
+        commands = pair.bedrock_commands()
+        parts = [commands[start:start + FUNCTION_LINES] for start in range(0, len(commands), FUNCTION_LINES)]
+        if len(parts) == 1:
+            (functions / f"{pair.tag}.mcfunction").write_text("\n".join(commands) + "\n")
+            continue
+        for number, part in enumerate(parts):
+            (functions / f"{pair.tag}_{number}.mcfunction").write_text("\n".join(part) + "\n")
+        (functions / f"{pair.tag}.mcfunction").write_text(
+            "".join(f"function pairs/{pair.tag}_{number}\n" for number in range(len(parts))))
 
 
 def prepare(arguments, out: Path) -> None:
@@ -310,20 +351,73 @@ def restore(out: Path) -> None:
     print("pairs: options.txt put back")
 
 
-def open_world(arguments, mcp: BedrockMcp, pictures: Path) -> None:
-    """Runs the `--menu` steps from the title screen, saving a picture after each: `key:<name>`,
-    `click:<x>:<y>` at the window's point, or `wait:<ms>`."""
-    for number, step in enumerate(arguments.menu.split(",")):
-        kind, _, rest = step.partition(":")
-        if kind == "wait":
-            time.sleep(int(rest) / 1000)
-        elif kind == "click":
-            x, y = rest.split(":")
-            mcp.click(float(x), float(y))
-            time.sleep(3)
+def screen_of(picture: Image.Image) -> str:
+    """Which of Bedrock's screens a 1060 by 689 picture shows: `exit` (the exit question), `title`
+    (the bare title screen) or `other` (a world, a world list, a panel over the title screen)."""
+    def stats(box):
+        region = picture.convert("RGB").crop(box).resize((16, 16))
+        pixels = list(region.get_flattened_data())
+        mean = sum(sum(pixel) for pixel in pixels) / (3 * len(pixels))
+        spread = sum(max(pixel) - min(pixel) for pixel in pixels) / len(pixels)
+        return mean, spread
+    if stats(EXIT_MESSAGE)[0] < 25:
+        return "exit"
+    if all(mean > 120 and spread < 30 for mean, spread in map(stats, TITLE_BUTTONS)):
+        return "title"
+    return "other"
+
+
+def changed(before: Image.Image, after: Image.Image) -> bool:
+    """Whether two pictures of the window differ by more than a few levels on average."""
+    small = [one.convert("L").resize((64, 42)) for one in (before, after)]
+    pairs_of = zip(small[0].get_flattened_data(), small[1].get_flattened_data())
+    return sum(abs(a - b) for a, b in pairs_of) / (64 * 42) > 4
+
+
+def to_title(mcp: BedrockMcp) -> None:
+    """Brings the bare title screen up: answers Cancel to the exit question, and presses Escape only
+    while neither that question nor the title screen shows, which closes a panel over it."""
+    for _ in range(6):
+        screen = screen_of(mcp.picture(1060, 689))
+        if screen == "title":
+            return
+        if screen == "exit":
+            mcp.click(*EXIT_CANCEL)
         else:
-            mcp.key(rest)
-            time.sleep(1.5)
+            mcp.key("escape")
+        time.sleep(2)
+    sys.exit("pairs: Bedrock never showed its title screen; see bedrock/menu-*.png, or pass --menu \"\" "
+             "when a world is already open")
+
+
+def open_world(arguments, mcp: BedrockMcp, pictures: Path) -> None:
+    """Runs the `--menu` steps, saving a picture after each: `title` (the bare title screen),
+    `key:<name>`, `click:<x>:<y>` at the window's point, or `wait:<ms>`. A click or a key that leaves
+    the window as it was is tried again twice before the run stops."""
+    for number, step in enumerate(filter(None, arguments.menu.split(","))):
+        kind, _, rest = step.partition(":")
+        if kind == "title":
+            to_title(mcp)
+        elif kind == "wait":
+            time.sleep(int(rest) / 1000)
+        else:
+            for attempt in range(3):
+                before = mcp.picture(1060, 689)
+                if kind == "click":
+                    x, y = rest.split(":")
+                    mcp.click(float(x), float(y))
+                    time.sleep(3)
+                else:
+                    mcp.key(rest)
+                    time.sleep(1.5)
+                after = mcp.picture(1060, 689)
+                if screen_of(after) == "exit":
+                    sys.exit(f"pairs: menu step {step} opened Bedrock's exit question; see bedrock/menu-{number}.png")
+                if changed(before, after):
+                    break
+            else:
+                mcp.picture(640, 360).save(pictures / f"menu-{number}.png")
+                sys.exit(f"pairs: menu step {step} changed nothing in three tries; see bedrock/menu-{number}.png")
         mcp.picture(640, 360).save(pictures / f"menu-{number}.png")
     time.sleep(arguments.load_seconds)
 
@@ -336,15 +430,11 @@ def shoot(arguments, out: Path, chosen: list[pairs.Pair]) -> None:
     mcp.connect(120)
     if arguments.menu:
         open_world(arguments, mcp, pictures)
-    for rule in ("gamemode spectator", "gamerule dodaylightcycle false", "gamerule doweathercycle false",
-                 "gamerule domobspawning false", "gamerule randomtickspeed 0", "gamerule sendcommandfeedback false",
-                 "gamerule showcoordinates false"):
-        mcp.chat("/" + rule)
+    mcp.chat("/function pairs/rules")
     for pair in chosen:
         mcp.chat(f"/tp @s {pair.camera()}")
         time.sleep(arguments.chunk_seconds)
-        for command in pair.bedrock_commands():
-            mcp.chat("/" + command)
+        mcp.chat(f"/function pairs/{pair.tag}")
         time.sleep(arguments.settle_seconds)
         mcp.picture(*arguments.size).save(pictures / f"{pair.name}.png")
         print(f"pairs: Bedrock {pair.name}")
