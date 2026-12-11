@@ -35,8 +35,6 @@ public final class CloudClientGameTest implements FabricClientGameTest {
         (float) -Math.cos(Math.toRadians(75))};
     private static final int CELLS = 40;
     private static final double SHARE = 0.03;
-    /** A render distance whose fog starts past the cloud layer, which is 70 blocks over the stage. */
-    private static final int FOGLESS_CHUNKS = 16;
 
     @Override
     public void runTest(ClientGameTestContext context) {
@@ -49,10 +47,8 @@ public final class CloudClientGameTest implements FabricClientGameTest {
             world.getServer().runCommand("weather clear");
             world.getServer().runCommand("tick freeze");
             CloudStatus clouds = context.computeOnClient(client -> client.options.cloudStatus().get());
-            int reach = context.computeOnClient(client -> client.options.renderDistance().get());
             context.runOnClient(client -> {
                 Platform.hideHud(client, true);
-                client.options.renderDistance().set(FOGLESS_CHUNKS);
                 client.options.cloudStatus().set(CloudStatus.FANCY);
                 VibrantParts.set(VibrantVisuals.SUN_SHADOWS, true);
             });
@@ -72,7 +68,6 @@ public final class CloudClientGameTest implements FabricClientGameTest {
             context.runOnClient(client -> {
                 VibrantParts.set(VibrantVisuals.SUN_SHADOWS, false);
                 client.options.cloudStatus().set(clouds);
-                client.options.renderDistance().set(reach);
                 Platform.hideHud(client, false);
             });
             world.getServer().runCommand("tick unfreeze");
