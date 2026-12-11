@@ -61,7 +61,7 @@ public final class VibrantWaterClientGameTest implements FabricClientGameTest {
      * together.
      */
     private static final int OTHER_WATER = 20;
-    /** The shader pack's clock while the two waters are compared. */
+    /** The shader pack's clock while the two waters are compared and while the floor's points are read. */
     private static final float PINNED_SECONDS = 10;
     /** Ticks for the sky's colour under water to settle once the eyes are under (`UnderwaterSky`). */
     private static final int UNDER_WATER_SETTLED = 30 * 20 + 20;
@@ -119,9 +119,13 @@ public final class VibrantWaterClientGameTest implements FabricClientGameTest {
             context.runOnClient(client -> VibrantParts.set(VibrantVisuals.SUN_SHADOWS, true));
             Vec3 bottom = new Vec3(2, floor - 3, -5.5);
             int playing = spreadAround(context, shaders, bottom);
+            // The caustics are held at one moment while the floor's points are read, so the points differ
+            // only by where they lie, however slowly they are read.
+            VibrantShaders.pinnedSeconds = PINNED_SECONDS;
             int[] across = IntStream.range(0, ACROSS * ACROSS).map(point -> (int) Math.round(VibrantShaders.luminance(
                 shaders.pixelAt(new Vec3(-2.3 + point % ACROSS * 0.33, floor - 3, -8.3 + point / ACROSS * 0.33)))))
                 .sorted().toArray();
+            VibrantShaders.pinnedSeconds = Float.NaN;
             Vector3f air = context.computeOnClient(client -> SurfaceLight.Ambient.skyColour(
                 client.level.getBiome(Platform.mainCamera(client).blockPosition()).value().getBaseTemperature()));
             Vector3f expected = context.computeOnClient(client -> SurfaceLight.Ambient.underWater(air,

@@ -55,6 +55,7 @@ public final class VibrantShaders implements AutoCloseable {
 
     @Override
     public void close() {
+        pinnedSeconds = Float.NaN;
         choose(previousPack.orElse(null), previouslyEnabled);
     }
 
