@@ -10,6 +10,7 @@ import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
 
 import java.util.ArrayList;
+import java.util.Comparator;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
@@ -20,7 +21,7 @@ import java.util.stream.Collectors;
  * What a drop of add-on files does, before and after: a card per file with the add-on's icon, name,
  * version and packs and what installing it does, in green, yellow for a wait and red for a refusal,
  * with Install and Cancel; then what became of each, with a switch in the card of a new add-on that
- * turns it on in the single player world that is open.
+ * turns it on in the single player world that is open. Both lists put the refused files last.
  */
 public final class AddonDropScreen extends ColumnScreen {
     private final List<DroppedAddon> dropped;
@@ -50,21 +51,25 @@ public final class AddonDropScreen extends ColumnScreen {
         if (outcome == null) {
             text(Component.translatable("mcaddon.drop.confirm").getString());
             gap();
-            dropped.forEach(addon -> {
-                List<Card.Line> lines = described(addon);
-                lines.add(new Card.Line(addon.message(), addon.verdict().colour()));
-                addon.warnings().forEach(warning -> lines.add(new Card.Line(warning, Card.YELLOW)));
-                card(icons.of(addon.icon()), lines, addon.verdict() == DroppedAddon.Verdict.REFUSED, List.of());
-            });
+            dropped.stream()
+                .sorted(Comparator.comparing(addon -> addon.verdict() == DroppedAddon.Verdict.REFUSED))
+                .forEach(addon -> {
+                    List<Card.Line> lines = described(addon);
+                    lines.add(new Card.Line(addon.message(), addon.verdict().colour()));
+                    addon.warnings().forEach(warning -> lines.add(new Card.Line(warning, Card.YELLOW)));
+                    card(icons.of(addon.icon()), lines, addon.verdict() == DroppedAddon.Verdict.REFUSED, List.of());
+                });
             return;
         }
-        outcome.results().forEach(result -> {
-            List<Card.Line> lines = described(result.addon());
-            lines.add(new Card.Line(result.outcome(), result.became().colour()));
-            boolean turnsOn = outcome.world() != null && result.playable();
-            card(icons.of(result.addon().icon()), lines, result.became() == DroppedAddon.Verdict.REFUSED,
-                turnsOn ? List.of(turnOnButton(result.addon().uuid())) : List.of());
-        });
+        outcome.results().stream()
+            .sorted(Comparator.comparing(result -> result.became() == DroppedAddon.Verdict.REFUSED))
+            .forEach(result -> {
+                List<Card.Line> lines = described(result.addon());
+                lines.add(new Card.Line(result.outcome(), result.became().colour()));
+                boolean turnsOn = outcome.world() != null && result.playable();
+                card(icons.of(result.addon().icon()), lines, result.became() == DroppedAddon.Verdict.REFUSED,
+                    turnsOn ? List.of(turnOnButton(result.addon().uuid())) : List.of());
+            });
         if (outcome.results().stream().anyMatch(result -> result.playable()
             || result.became() == DroppedAddon.Verdict.AFTER_RESTART)) {
             text(Component.translatable("mcaddon.drop.other_worlds").getString(), Card.GREY);
