@@ -149,6 +149,8 @@
       "at.ioexception.mcaddon.clientgametest.ColourGradingClientGameTest",
       "at.ioexception.mcaddon.clientgametest.BedrockDefaultsClientGameTest",
       "at.ioexception.mcaddon.clientgametest.DownloadConsentClientGameTest",
+      "at.ioexception.mcaddon.clientgametest.LowestResourcesClientGameTest",
+      "at.ioexception.mcaddon.clientgametest.BlockMaterialsClientGameTest",
       "at.ioexception.mcaddon.clientgametest.AutoExposureClientGameTest",
       "at.ioexception.mcaddon.clientgametest.SurfaceShadingClientGameTest",
       "at.ioexception.mcaddon.clientgametest.WaterLightClientGameTest",

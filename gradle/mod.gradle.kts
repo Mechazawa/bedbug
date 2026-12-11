@@ -334,22 +334,31 @@ fun prepareClientRun(baseDirectory: File) {
 }
 
 /**
- * Copies Mojang's default visuals out of `scratchpad/bedrock/bedrock-samples` into the client's cache,
- * where the client would download them, so `BedrockDefaultsClientGameTest` reads them with no request.
- * Only a file whose bytes match `default_visuals.tsv` is copied; with no checkout, or another release
- * in it, the test finds files missing and passes without asserting. The option starts off, so every
- * other test draws only what the test pack gives.
+ * Copies Mojang's default visuals and block materials out of `scratchpad/bedrock/bedrock-samples` into
+ * the client's cache, where the client would download them, so `BedrockDefaultsClientGameTest` and
+ * `BlockMaterialsClientGameTest` read them with no request. Only a file whose bytes match its list is
+ * copied; with no checkout, or another release in it, those tests find files missing and pass without
+ * asserting. Both options start off, so every other test draws only what the test pack gives.
  */
 fun stageDefaultVisuals(baseDirectory: File) {
+    stageMojangFiles(baseDirectory, "default_visuals.tsv", "default-visuals") { fields ->
+        fields.takeIf { it[0] != "commit" }?.let { it[0] to it[1] }
+    }
+    stageMojangFiles(baseDirectory, "block_materials.tsv", "block-materials") { fields ->
+        fields.takeIf { it[0] == "file" }?.let { it[1] to it[2] }
+    }
+}
+
+fun stageMojangFiles(baseDirectory: File, list: String, folder: String, file: (List<String>) -> Pair<String, String>?) {
     val samples = rootProject.file("scratchpad/bedrock/bedrock-samples")
-    val lines = rootProject.file("src/main/resources/mcaddon/default_visuals.tsv").readLines()
+    val lines = rootProject.file("src/main/resources/mcaddon/$list").readLines()
         .filter { it.isNotBlank() }.map { it.split("\t") }
     val commit = lines.first { it[0] == "commit" }[1]
-    val target = File(baseDirectory, ".mcaddon/default-visuals/$commit")
+    val target = File(baseDirectory, ".mcaddon/$folder/$commit")
     project.delete(target)
     val digest = { bytes: ByteArray -> MessageDigest.getInstance("SHA-256").digest(bytes)
         .joinToString("") { "%02x".format(it) } }
-    lines.filter { it[0] != "commit" }
+    lines.mapNotNull(file)
         .map { (path, sha) -> Triple(path, sha, File(samples, path)) }
         .filter { (_, sha, source) -> source.isFile && digest(source.readBytes()) == sha }
         .forEach { (path, _, source) -> source.copyTo(File(target, path), overwrite = true) }
