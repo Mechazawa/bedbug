@@ -15,18 +15,10 @@ in vec3 viewPosition;
 #include "/lib/transfer.glsl"
 #include "/lib/post_chain.glsl"
 #include "/lib/sky_scattering.glsl"
+#include "/lib/atmosphere.glsl"
 
 /* RENDERTARGETS: 0 */
 layout(location = 0) out vec4 colour;
-
-// The rows VibrantPack writes from slot 64 on.
-Atmosphere atmosphere() {
-    vec4 rows[10];
-    for (int row = 0; row < 10; row++) {
-        rows[row] = vec4(state(64 + row * 4), state(65 + row * 4), state(66 + row * 4), state(67 + row * 4));
-    }
-    return Atmosphere(rows[0], rows[1], rows[2], rows[3], rows[4], rows[5], rows[6], rows[7], rows[8], rows[9]);
-}
 
 void main() {
     vec4 java = vec4(mix(tint.rgb, fogColor, clamp(length(viewPosition) / far, 0.0, 1.0)), tint.a);

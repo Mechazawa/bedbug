@@ -248,6 +248,8 @@ public final class PackSettingsClientGameTest implements FabricClientGameTest {
         Worlds.waitForServer(context, server,
             minecraft -> tags(minecraft).contains("tp:setting_heard_ember_glows_false"), PATIENCE,
             minecraft -> "Expected an operator's change taken, and found " + tags(minecraft));
+        // The run directory's ops.json outlives the server, so later tests would meet an operator.
+        server.runOnServer(minecraft -> Platform.setOperator(minecraft, player(minecraft), false));
     }
 
     private static ServerPlayer player(MinecraftServer server) {

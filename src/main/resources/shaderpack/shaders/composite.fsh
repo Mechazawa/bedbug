@@ -63,6 +63,9 @@ uniform sampler2D waterLight;
 #define WATER_SUN_VISIBILITY(place, eyeOffset) (waterSkyGate(waterLightSampler, place) \
     * (partOn(PART_SUN_SHADOWS) ? airVisibility(eyeOffset) : waterSunTrace(waterLightSampler, place, waterToward)))
 #include "/lib/water_light.glsl"
+#include "/lib/sky_scattering.glsl"
+#include "/lib/atmosphere.glsl"
+#include "/lib/cloud_light.glsl"
 #include "/lib/reflections.glsl"
 #include "/lib/voxels.glsl"
 #include "/lib/light_cells.glsl"
@@ -233,6 +236,15 @@ void shade() {
         colour.rgb = encodeSrgb(clamp(seen, 0.0, 1.0));
     }
 
+    // A cloud writes no depth. It passes Java's fog by and is fogged toward the sky behind it by the
+    // share gbuffers_clouds worked out from its distance, as Bedrock fogs a cloud.
+    vec4 cloudMark = texture(colortex1, texcoord);
+    if (depth >= 1.0 && abs(cloudMark.a - CLOUD_MARK) < 0.1) {
+        Atmosphere sky = atmosphere();
+        fogShare = cloudMark.r;
+        colour.rgb = mix(colour.rgb, mix(fogColor, skyShown(direction, sky).rgb, sky.horizon.w), fogShare);
+        return;
+    }
     if (depth >= 1.0 && !(cameraWater && underwater)) return;
 
     float renderStart = far - clamp(far / 10.0, 4.0, 64.0);
@@ -301,7 +313,8 @@ vec3 sceneShown(vec3 shown) {
 
 void main() {
     shade();
-    if (gradeReadsScene() && texture(depthtex0, texcoord).r < 1.0) {
+    bool cloud = abs(texture(colortex1, texcoord).a - CLOUD_MARK) < 0.1;
+    if (gradeReadsScene() && (texture(depthtex0, texcoord).r < 1.0 || cloud)) {
         colour.rgb = mix(sceneShown(colour.rgb), colour.rgb, fogShare);
     }
 }

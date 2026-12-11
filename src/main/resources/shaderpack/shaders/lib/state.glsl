@@ -216,3 +216,13 @@ float genericCrossSaturation() {
 float referenceExposure() {
     return state(110);
 }
+
+// Bedrock's cloud colour at this moment and in this weather (CloudLight.colour).
+vec3 cloudColour() {
+    return stateVec3(114);
+}
+
+// Where Bedrock starts to fog a cloud, as a share past 0.9 of this distance (CloudLight.fogReach).
+float cloudFogReach() {
+    return state(117);
+}
