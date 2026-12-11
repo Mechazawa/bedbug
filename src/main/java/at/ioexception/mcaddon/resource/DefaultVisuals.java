@@ -13,6 +13,11 @@ import java.security.MessageDigest;
 import java.security.NoSuchAlgorithmException;
 import java.util.HexFormat;
 import java.util.List;
+import java.util.concurrent.ExecutionException;
+import java.util.concurrent.ExecutorService;
+import java.util.concurrent.Executors;
+import java.util.concurrent.Future;
+import java.util.concurrent.atomic.AtomicInteger;
 import java.util.function.IntConsumer;
 
 /**
@@ -25,6 +30,8 @@ import java.util.function.IntConsumer;
 public record DefaultVisuals(String commit, List<Listed> files) {
     private static final String LIST = "/mcaddon/default_visuals.tsv";
     private static final String SOURCE = "https://raw.githubusercontent.com/Mojang/bedrock-samples/";
+    /** How many files are fetched at once. */
+    private static final int AT_ONCE = 6;
 
     /** One file, by its path in the repository and the SHA-256 of its bytes. */
     public record Listed(String path, String sha256) {
@@ -73,31 +80,49 @@ public record DefaultVisuals(String commit, List<Listed> files) {
     }
 
     /**
-     * Fetches every file the folder lacks, writing each only once its bytes match the list. A file
-     * is written beside its place and moved in, so a folder never holds half a file.
+     * Fetches every file the folder lacks, a few at a time, writing each only once its bytes match the
+     * list. A file is written beside its place and moved in, so a folder never holds half a file.
      *
      * @param fetched hears how many files are in the folder after each one arrives
      * @throws IOException at the first file that cannot be fetched or does not match, with the
-     *     files before it kept
+     *     files already written kept
      */
     public void fetch(Path folder, Fetcher fetcher, IntConsumer fetched) throws IOException {
         List<Listed> wanted = missing(folder);
-        int held = files.size() - wanted.size();
-        for (Listed file : wanted) {
-            byte[] bytes = fetcher.get(source(file));
-            if (!file.sha256().equals(sha256(bytes))) {
-                throw new IOException(file.path() + " does not match its listed SHA-256");
+        AtomicInteger held = new AtomicInteger(files.size() - wanted.size());
+        try (ExecutorService pool = Executors.newFixedThreadPool(AT_ONCE)) {
+            List<Future<?>> jobs = wanted.stream().<Future<?>>map(file -> pool.submit(() -> {
+                write(folder, file, fetcher.get(source(file)));
+                fetched.accept(held.incrementAndGet());
+                return null;
+            })).toList();
+            for (Future<?> job : jobs) {
+                try {
+                    job.get();
+                } catch (ExecutionException failed) {
+                    pool.shutdownNow();
+                    throw failed.getCause() instanceof IOException io ? io : new IOException(failed.getCause());
+                } catch (InterruptedException stopped) {
+                    pool.shutdownNow();
+                    Thread.currentThread().interrupt();
+                    throw new IOException("stopped", stopped);
+                }
             }
-            Path target = folder.resolve(file.path());
-            Files.createDirectories(target.getParent());
-            Path written = Files.createTempFile(target.getParent(), ".download", ".part");
-            try {
-                Files.write(written, bytes);
-                Files.move(written, target, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
-            } finally {
-                Files.deleteIfExists(written);
-            }
-            fetched.accept(++held);
+        }
+    }
+
+    private static void write(Path folder, Listed file, byte[] bytes) throws IOException {
+        if (!file.sha256().equals(sha256(bytes))) {
+            throw new IOException(file.path() + " does not match its listed SHA-256");
+        }
+        Path target = folder.resolve(file.path());
+        Files.createDirectories(target.getParent());
+        Path written = Files.createTempFile(target.getParent(), ".download", ".part");
+        try {
+            Files.write(written, bytes);
+            Files.move(written, target, StandardCopyOption.REPLACE_EXISTING, StandardCopyOption.ATOMIC_MOVE);
+        } finally {
+            Files.deleteIfExists(written);
         }
     }
 
