@@ -421,6 +421,8 @@ public final class CaptureClientGameTest implements FabricClientGameTest {
             run(world, "weather " + weather + " 1000000");
             run(world, "tp @a " + fill(view, origin));
             context.waitTicks(260);
+            // Each scene is photographed in its weather settled, whatever the scene before it had.
+            context.runOnClient(client -> at.ioexception.mcaddon.client.render.WeatherWeights.settle());
             waitForChunks(context);
             discardEntitiesBut(world, Set.of());
             for (String command : setup) {

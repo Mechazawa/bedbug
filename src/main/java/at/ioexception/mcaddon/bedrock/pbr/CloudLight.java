@@ -29,23 +29,21 @@ public final class CloudLight {
     private static final float THUNDER_GREY = 30 / 255f;
     private static final float THUNDER_SHARE = 0.95f;
 
-    /** Bedrock's cloud reach (`DistanceControl.x`) in clear weather, in rain and in thunder. */
-    private static final float CLEAR_REACH = 960;
-    private static final float RAIN_REACH = 512.7f;
-    private static final float THUNDER_REACH = 331.6f;
+    /** `cloud_render_distance_scale` of Bedrock's PC ultra cloud settings, in render distances. */
+    private static final float CLEAR_SCALE = 3;
+    /** How far the weather's tint weight takes the reach down, in render distances. */
+    private static final float WEATHER_DROP = 1.96f;
 
     private CloudLight() {
     }
 
     /**
-     * The distance a cloud starts to fog toward the sky at 0.9 of, fogging over the next whole of it,
-     * read from the Bedrock client at 960 blocks in clear weather, 512.7 in rain and 331.6 in thunder.
-     * Between them it is mixed by the rain and then the thunder level, which is decided here: the
-     * client was read only at those three.
+     * The distance a cloud starts to fog toward the sky at 0.9 of, fogging over the next whole of it:
+     * `3 R - 1.96 R k`, R the render distance and k the weather's tint weight, read from the Bedrock
+     * client 1.26.65.1 (960 blocks in clear weather at a render distance of 320).
      */
-    public static float fogReach(float rain, float thunder) {
-        float rained = CLEAR_REACH + (RAIN_REACH - CLEAR_REACH) * rain;
-        return rained + (THUNDER_REACH - rained) * thunder;
+    public static float fogReach(float weather, float renderDistance) {
+        return renderDistance * (CLEAR_SCALE - WEATHER_DROP * Math.clamp(weather, 0f, 1f));
     }
 
     /**

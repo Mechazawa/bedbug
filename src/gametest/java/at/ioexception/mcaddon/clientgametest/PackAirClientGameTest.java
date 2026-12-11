@@ -27,6 +27,9 @@ import org.joml.Vector3f;
  * air off and once with it on, and the second has to be the first seen through the air as
  * `Volumetric.Volume.shade` works it out with both lights at that share. Lit at Java's whole sky light,
  * the air added a quarter more than that.
+ *
+ * Then the player looks 60 degrees up, and the sky is seen through the air to the volume's far end,
+ * the centre of its last depth slice, as Bedrock's deferred pass lays the volume over a sky pixel.
  */
 public final class PackAirClientGameTest implements FabricClientGameTest {
     private static final int PATIENCE = 100;
@@ -70,7 +73,25 @@ public final class PackAirClientGameTest implements FabricClientGameTest {
                 return air.shade(surface, eye, 0, distance, distance, SurfaceLight.lightDirection(sunAngle).z,
                     directional, ambient);
             });
+            world.getServer().runCommand("tp @a ~ ~ ~ 0 -60");
+            context.waitTicks(10);
+            float[] hazySky = lit(UngradedFrame.middle(context));
             context.runOnClient(client -> VibrantParts.set(VibrantVisuals.VOLUMETRIC_FOG, false));
+            context.waitTicks(10);
+            float[] clearSky = lit(UngradedFrame.middle(context));
+            Vector3f wantedSky = context.computeOnClient(client -> {
+                Camera camera = Platform.mainCamera(client);
+                Volumetric.Volume air = PlayerFog.volumetric(client.level.getBiome(BlockPos.containing(
+                    Platform.cameraPosition())), "air");
+                float sunAngle = camera.attributeProbe().getValue(EnvironmentAttributes.SUN_ANGLE, 1);
+                float up = (float) Math.toRadians(60);
+                Vector3f way = new Vector3f(0, (float) Math.sin(up), (float) Math.cos(up));
+                return air.shade(new Vector3f(clearSky[0], clearSky[1], clearSky[2]),
+                    (float) Platform.cameraPosition().y, way.y, Volumetric.Volume.REACH, Volumetric.Volume.REACH,
+                    way.dot(SurfaceLight.lightDirection(sunAngle)),
+                    CameraSkyLight.directional(camera, 1).mul(SurfaceLight.DIRECT),
+                    CameraSkyLight.airAmbient(client.level, camera).mul(SurfaceLight.DIRECT));
+            });
             world.getServer().runCommand("bedrock fog @a pop haze");
             context.runOnClient(client -> Platform.hideHud(client, false));
 
@@ -83,6 +104,16 @@ public final class PackAirClientGameTest implements FabricClientGameTest {
                 Assert.that(Math.abs(added - expected) <= SHARE_TOLERANCE * Math.abs(expected), () -> "channel "
                     + index + " of the black wall gains " + added + " in linear light through tp:haze under the "
                     + "pack, where the air lit at the surfaces' share of the light adds " + expected + ".");
+            }
+            float[] wantedSkyChannels = {wantedSky.x, wantedSky.y, wantedSky.z};
+            for (int channel = 0; channel < 3; channel++) {
+                float found = hazySky[channel];
+                float expected = wantedSkyChannels[channel];
+                int index = channel;
+                Assert.that(Math.abs(found - expected) <= SHARE_TOLERANCE * Math.abs(expected), () -> "channel "
+                    + index + " of the sky 60 degrees up is " + found + " in linear light through tp:haze, where "
+                    + "the sky " + clearSky[index] + " seen through the air to the volume's far end is " + expected
+                    + ".");
             }
         }
     }

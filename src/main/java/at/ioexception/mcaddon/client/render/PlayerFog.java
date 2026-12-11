@@ -17,6 +17,8 @@ import net.minecraft.world.level.material.FogType;
  * owns is the render distance, which is what a fog written as a multiple of it is resolved against.
  */
 public final class PlayerFog {
+    /** The fog Bedrock gives every biome that names no other, and every setting a fog leaves out. */
+    private static final String WHOLE_WORLD = "minecraft:fog_default";
     private static final int BLOCKS_PER_CHUNK = 16;
     private static final int TICKS_PER_SECOND = 20;
 
@@ -45,7 +47,11 @@ public final class PlayerFog {
      * The fog block the frame should be painted with, or null to keep what the game computed.
      *
      * The pushed fog wins over the camera biome's. Lava and powder snow replace the whole frame's
-     * fog. Weather is mixed over the air fog by how hard it rains at the camera. The biome's air and
+     * fog. A fog stating no weather block, and a biome with no fog of its own, take the weather block of
+     * `minecraft:fog_default`, as Bedrock's fog stack falls through a layer that leaves a setting out
+     * (read from the Bedrock client 1.26.65.1, whose ice plains fog states only water). Weather is mixed
+     * over the air fog by `weather`: while the Bedbug Vibrant pack draws Bedrock's fog
+     * weight (`WeatherWeights.fog`), else how hard it rains at the camera. The biome's air and
      * water fog travel as environment attributes, which carry the colour blended across biomes and
      * distances only in blocks, so a biome's air distance written as a multiple of the render
      * distance is resolved here and drawn with the colour the game computed.
@@ -53,7 +59,7 @@ public final class PlayerFog {
      * @param drawn the fog the game already computed for this frame, in blocks
      */
     public static FogDefinition.Medium paint(FogType medium, ClientLevel level, BlockPos at,
-        boolean fireResistant, float rainLevel, FogDefinition.Medium drawn) {
+        boolean fireResistant, float weather, FogDefinition.Medium drawn) {
         if (medium != FogType.WATER) {
             underWaterSince = -1;
         } else if (underWaterSince < 0) {
@@ -62,7 +68,10 @@ public final class PlayerFog {
 
         FogDefinition fog = active != null ? active
             : AddonFogs.forBiome(level.getBiome(at).getRegisteredName());
-        if (fog == null) return null;
+        FogDefinition whole = AddonFogs.all().get(WHOLE_WORLD);
+        FogDefinition.Medium statedWeather = fog != null && fog.weather() != null ? fog.weather()
+            : whole == null ? null : whole.weather();
+        if (fog == null && (medium != FogType.NONE || statedWeather == null)) return null;
 
         float blocks = renderDistanceBlocks();
         if (medium == FogType.LAVA) return inBlocks(fog.lava(fireResistant), blocks);
@@ -70,11 +79,11 @@ public final class PlayerFog {
         if (medium == FogType.WATER) return underWater(fog, drawn, blocks, level.getGameTime());
         if (medium != FogType.NONE) return null;
 
-        FogDefinition.Medium air = openAir(fog.air(), drawn, blocks);
-        FogDefinition.Medium weather = inBlocks(fog.weather(), blocks);
-        boolean falling = weather != null && level.precipitationAt(at) != Biome.Precipitation.NONE
+        FogDefinition.Medium air = fog == null ? null : openAir(fog.air(), drawn, blocks);
+        FogDefinition.Medium weatherFog = inBlocks(statedWeather, blocks);
+        boolean falling = weatherFog != null && level.precipitationAt(at) != Biome.Precipitation.NONE
             && level.canSeeSky(at);
-        return falling ? (air == null ? drawn : air).mix(weather, rainLevel) : air;
+        return falling ? (air == null ? drawn : air).mix(weatherFog, weather) : air;
     }
 
     /**
