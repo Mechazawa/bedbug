@@ -10,7 +10,8 @@ import java.util.function.BooleanSupplier;
 public enum VibrantVisuals {
     COLOUR_GRADING(VibrantPart.COLOUR_GRADING.option::get),
     SKY_SCATTERING(VibrantPart.SKY_SCATTERING.option::get),
-    VOLUMETRIC_FOG(() -> VolumetricFogQuality.OPTION.get() != VolumetricFogQuality.OFF),
+    /** Drawn only by the Bedbug Vibrant shader pack. */
+    VOLUMETRIC_FOG(() -> VolumetricFogQuality.OPTION.get() != VolumetricFogQuality.OFF && VibrantPack.drawing()),
     /** Drawn only by the Bedbug Vibrant shader pack. */
     WATER(() -> VibrantPart.WATER.option.get() && VibrantPack.drawing()),
     PBR(VibrantPart.PBR.option::get),

@@ -3472,28 +3472,6 @@ public final class Platform {
     }
     *///?}
 
-    /**
-     * How a depth buffer value maps to clip space depth: true when it is the clip depth itself, false
-     * when it is half of one plus the clip depth. 26.2 asks the device; 26.1.2 draws with OpenGL's
-     * default.
-     */
-    public static boolean depthZeroToOne() {
-        //? if >=26.2 {
-        return com.mojang.blaze3d.systems.RenderSystem.getDevice().getDeviceInfo().isZZeroToOne();
-        //?} else {
-        /*return false;
-        *///?}
-    }
-
-    /** The depth a pixel no geometry was drawn into keeps: 26.2 draws the near plane at one and clears to nothing. */
-    public static float emptyDepth() {
-        //? if >=26.2 {
-        return 0f;
-        //?} else {
-        /*return 1f;
-        *///?}
-    }
-
     /** The colour of the sky light at the camera times how strong it is, as the lightmap takes them. */
     public static org.joml.Vector3f skyLight(net.minecraft.client.Camera camera, float partialTicks) {
         net.minecraft.world.attribute.EnvironmentAttributeProbe probe = camera.attributeProbe();

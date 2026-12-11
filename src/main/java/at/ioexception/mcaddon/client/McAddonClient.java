@@ -35,7 +35,6 @@ public final class McAddonClient implements ClientModInitializer {
     public void onInitializeClient() {
         at.ioexception.mcaddon.client.render.GradePass.register();
         at.ioexception.mcaddon.client.render.SurfaceShading.register();
-        at.ioexception.mcaddon.client.render.VolumetricFogPass.register();
         at.ioexception.mcaddon.client.render.SkyPass.register();
         at.ioexception.mcaddon.client.render.CameraSkyLight.register();
         at.ioexception.mcaddon.client.render.VibrantPack.register();

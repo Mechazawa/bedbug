@@ -127,7 +127,6 @@
     "ChunkBiomesWaterMixin",
     "ClientChunkCacheWaterMixin",
     "ClientLevelWaterMixin",
-    "GameRendererVolumetricFogMixin",
     "GameRendererSkyMixin",
     "SkyRendererScatteringMixin",
     "HudMixin",
