@@ -1753,6 +1753,9 @@ water, whose numbers differ from Java's, a second and a half after the camera we
     the capture's `options.txt`, with the files staged as the client game tests stage them.
   - The guide book is `vvtour:guide`, kept with `ItemLockMode.inventory` and `keepOnDeath`, and given
     again every five seconds to a player who has none.
+  - The tour changes its world, so both manifests start their description with a warning, and the
+    menu asks once per world (`vvtour:agreed`, a world dynamic property) before the first scene;
+    `/scriptevent vvtour:go` skips the question, which is how the capture reaches its scenes.
 - **`tools/verify/verify.py`** does those game runs without a human watching the log. It starts the
   game, reads the output back for the failures that only appear at runtime, writes
   `build/verify/verdict.json` and a log per run under `build/verify/`, and exits non-zero when

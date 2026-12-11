@@ -6,12 +6,16 @@
 // started.
 //
 // `/scriptevent vvtour:go <scene> [x z]` goes to a scene directly; `x z` puts a rain or snow stage
-// there instead of on the spot the tour finds for it.
+// there instead of on the spot the tour finds for it. It does not ask for the confirmation.
+//
+// The tour changes the world: its stages stay in the world, it loads chunks and it changes the time
+// and the weather. Before the first scene of a world, the menu and the card ask once for a yes, which
+// the world keeps. A "Not now" is asked again the next time.
 
 import {
     CommandPermissionLevel, CustomCommandStatus, ItemLockMode, ItemStack, WeatherType, system, world,
 } from "@minecraft/server";
-import { ActionFormData, FormCancelationReason } from "@minecraft/server-ui";
+import { ActionFormData, FormCancelationReason, MessageFormData } from "@minecraft/server-ui";
 import { SCENES, STAGE_VERSIONS } from "./scenes.js";
 
 const GUIDE = "vvtour:guide";
@@ -21,6 +25,7 @@ const SCENE = "vvtour:scene";
 const RETURN = "vvtour:return";
 const RULES = "vvtour:rules";
 const WELCOMED = "vvtour:welcomed";
+const AGREED = "vvtour:agreed";
 const ICON = name => `textures/vvtour/ui/${name}`;
 
 // The spots a rain or a snow stage may stand on: rings round the row of stages, none of them within
@@ -69,6 +74,28 @@ function show(form, player, tries = 0) {
     });
 }
 
+function begin(player, index) {
+    if (touring(player) || world.getDynamicProperty(AGREED) === true) {
+        go(player, index);
+        return;
+    }
+    const form = new MessageFormData()
+        .title("This tour changes your world")
+        .body("This tour changes the world it runs in.\n\n"
+            + "- It builds stages far from spawn, near x 12000 and z 12000. The stages stay in the world.\n"
+            + "- It loads chunks there.\n"
+            + "- It changes the time and the weather. It stops the day and weather cycles while you tour.\n\n"
+            + "Use it only in a new world that you do not mind changing. Do not use it in a world that you"
+            + " want to keep as it is.")
+        .button1("Build the tour here")
+        .button2("Not now");
+    show(form, player).then(response => {
+        if (response.canceled || response.selection !== 0) return;
+        world.setDynamicProperty(AGREED, true);
+        go(player, index);
+    });
+}
+
 function openGuide(player) {
     const index = sceneIndex(player);
     if (index === undefined) {
@@ -81,7 +108,7 @@ function openGuide(player) {
 function openMenu(player) {
     const form = new ActionFormData()
         .title("Vibrant Visuals Tour")
-        .body("Pick a scene. Each one stands on a stage of its own and shows one part of Vibrant Visuals."
+        .body("This tour changes the world it runs in. Use it only in a new world.\n\nPick a scene. Each one stands on a stage of its own and shows one part of Vibrant Visuals."
             + " Use the guide book again on a scene for the next one.\n\nIn Java, play with Bedbug and Iris,"
             + " set Graphics Mode to Vibrant Visuals and accept the Bedrock visuals download.");
     SCENES.forEach(scene => form.button(`${scene.name}\n${scene.description}`, scene.icon));
@@ -90,7 +117,7 @@ function openMenu(player) {
     show(form, player).then(response => {
         if (response.canceled || response.selection === undefined) return;
         if (response.selection < SCENES.length) {
-            go(player, response.selection);
+            begin(player, response.selection);
         } else if (leaving) {
             leave(player);
         }

@@ -1,5 +1,5 @@
 pack.name=Bedbug Vibrant Visuals Tour
-pack.description=A guided tour of every Vibrant Visuals effect
+pack.description=Builds demo stages in your world. Use a new world.
 item.vvtour:guide.name=Vibrant Visuals Tour Guide
 tile.vvtour:polished_brass.name=Polished Brass
 tile.vvtour:brushed_steel.name=Brushed Steel
