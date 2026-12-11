@@ -1,6 +1,7 @@
 package at.ioexception.mcaddon.clientgametest;
 
 import at.ioexception.mcaddon.client.render.Reflections;
+import at.ioexception.mcaddon.client.render.UnderwaterSky;
 import at.ioexception.mcaddon.client.render.VibrantVisuals;
 import at.ioexception.mcaddon.clientgametest.mixin.LocalPlayerAccessor;
 import at.ioexception.mcaddon.platform.Platform;
@@ -73,6 +74,8 @@ public final class CaptureClientGameTest implements FabricClientGameTest {
 
     /** Frames drawn before the first picture of a scene, which the shader pack's shadow map fills over. */
     private static final int SETTLE_FRAMES = 200;
+    /** Ticks the sky's colour under water takes to settle, and a second more. */
+    private static final int UNDER_WATER_TICKS = 31 * 20;
 
     /** Ticks with no light work in a row after which the light counts as settled. */
     private static final int QUIET_TICKS = 40;
@@ -446,6 +449,9 @@ public final class CaptureClientGameTest implements FabricClientGameTest {
             waitForLight(context, world);
             context.runOnClient(client -> setOptions(also));
             context.waitTicks(SETTLE_FRAMES);
+            // A camera under water waits for the sky's colour there to finish easing in.
+            Worlds.waitForClient(context, client -> UnderwaterSky.settled(), UNDER_WATER_TICKS,
+                () -> "the sky's colour under water never settled.");
 
             String base = name.replace(' ', '-');
             if (toggle.equals("none")) {
