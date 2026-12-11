@@ -2,6 +2,8 @@ package at.ioexception.mcaddon.clientgametest;
 
 import at.ioexception.mcaddon.bedrock.Srgb;
 import at.ioexception.mcaddon.bedrock.fog.Volumetric;
+import at.ioexception.mcaddon.bedrock.grading.AutoExposure;
+import at.ioexception.mcaddon.bedrock.grading.ToneMapper;
 import at.ioexception.mcaddon.bedrock.pbr.SurfaceLight;
 import at.ioexception.mcaddon.client.render.CameraSkyLight;
 import at.ioexception.mcaddon.client.render.PlayerFog;
@@ -51,11 +53,11 @@ public final class PackAirClientGameTest implements FabricClientGameTest {
             Worlds.waitForChunks(world);
             context.waitTicks(10);
 
-            float[] clear = UngradedFrame.middle(context);
+            float[] clear = lit(UngradedFrame.middle(context));
             if (clear.length == 0) return;
             context.runOnClient(client -> VibrantParts.set(VibrantVisuals.VOLUMETRIC_FOG, true));
             context.waitTicks(10);
-            float[] hazy = UngradedFrame.middle(context);
+            float[] hazy = lit(UngradedFrame.middle(context));
             Vector3f wanted = context.computeOnClient(client -> {
                 Camera camera = Platform.mainCamera(client);
                 Volumetric.Volume air = PlayerFog.volumetric(client.level.getBiome(BlockPos.containing(
@@ -65,7 +67,7 @@ public final class PackAirClientGameTest implements FabricClientGameTest {
                 float sunAngle = camera.attributeProbe().getValue(EnvironmentAttributes.SUN_ANGLE, 1);
                 Vector3f directional = CameraSkyLight.directional(camera, 1).mul(SurfaceLight.DIRECT);
                 Vector3f ambient = VolumetricFogPass.ambient(client.level, camera, 1).mul(SurfaceLight.DIRECT);
-                Vector3f surface = new Vector3f(Srgb.decode(clear[0]), Srgb.decode(clear[1]), Srgb.decode(clear[2]));
+                Vector3f surface = new Vector3f(clear[0], clear[1], clear[2]);
                 return air.shade(surface, eye, 0, distance, distance, SurfaceLight.lightDirection(sunAngle).z,
                     directional, ambient);
             });
@@ -75,8 +77,8 @@ public final class PackAirClientGameTest implements FabricClientGameTest {
 
             float[] wantedChannels = {wanted.x, wanted.y, wanted.z};
             for (int channel = 0; channel < 3; channel++) {
-                float before = Srgb.decode(clear[channel]);
-                float added = Srgb.decode(hazy[channel]) - before;
+                float before = clear[channel];
+                float added = hazy[channel] - before;
                 float expected = wantedChannels[channel] - before;
                 int index = channel;
                 Assert.that(Math.abs(added - expected) <= SHARE_TOLERANCE * Math.abs(expected), () -> "channel "
@@ -84,5 +86,17 @@ public final class PackAirClientGameTest implements FabricClientGameTest {
                     + "pack, where the air lit at the surfaces' share of the light adds " + expected + ".");
             }
         }
+    }
+
+    /**
+     * The light the pack lit a pixel with, linear. PBR under the pack exposes the frame through `generic`,
+     * so the pack hands its light on as the scene light `generic` shows at the reference exposure, a lux
+     * being {@link SurfaceLight#PER_LUX} of the lit light, in sRGB.
+     */
+    private static float[] lit(float[] shown) {
+        float[] decoded = {Srgb.decode(shown[0]), Srgb.decode(shown[1]), Srgb.decode(shown[2])};
+        float[] scene = ToneMapper.unmapGeneric(decoded);
+        float perScene = SurfaceLight.PER_LUX / AutoExposure.REFERENCE;
+        return new float[] {scene[0] * perScene, scene[1] * perScene, scene[2] * perScene};
     }
 }

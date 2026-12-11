@@ -6745,7 +6745,8 @@ Decided where Mojang publishes nothing, read against `DeferredShading`, `Populat
   The Java pass and the pack with no relighting draw over Java's own surfaces and keep the whole
   light. `PackAirClientGameTest` reads a black wall through `tp:haze` under PBR before the colour
   grade exposes the frame (`UngradedFrame`, through `UngradedFrameMixin` at the head of
-  `GradePass.draw`) and asks for `Volume.shade` with both lights at that share; at the whole light
+  `GradePass.draw`), takes the light back out of the scene light the pack hands on (`ToneMapper.unmapGeneric`
+  at the reference exposure) and asks for `Volume.shade` with both lights at that share; at the whole light
   the air added a quarter more.
   `CaveLightClientGameTest` reads the far wall of a cave through the haze under a shaft from a camera
   at sky light nought (no beam) and from the same place under a hole in the roof behind it (a beam
