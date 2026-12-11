@@ -471,11 +471,12 @@ project.tasks.matching { it.name == "runClientGameTest" }.configureEach {
 
 /**
  * The Vibrant Visuals capture, which `tools/capture/capture.py` prepares and starts: one client in
- * `run/capture` running `CaptureClientGameTest` alone. `-PcaptureWork=<dir>` names what the script
- * prepared there: `addons/` takes the place of the test pack and `mod/` is loaded as a mod of its own,
- * which names the capture class as its client game test, so the client game test suite never runs it.
- * `-PcaptureOut`, `-PcaptureScenes`, `-PcaptureOnly` and `-PcaptureSeed` reach the class as
- * `mcaddon.capture.*` properties.
+ * `run/capture` running `CaptureClientGameTest` alone, or the class `-PcaptureTest` names, which is how
+ * `tools/screenshots/shoot.py` runs `ScreenshotsClientGameTest`. `-PcaptureWork=<dir>` names what the
+ * script prepared there: `addons/` takes the place of the test pack and `mod/` is loaded as a mod of
+ * its own, which names the class as its client game test, so the client game test suite never runs it.
+ * `-PcaptureOut`, `-PcaptureScenes`, `-PcaptureOnly`, `-PcaptureSeed`, `-PcaptureWorld` and
+ * `-PcaptureDrop` reach the class as `mcaddon.capture.*` properties.
  */
 project.afterEvaluate {
     val run = project.tasks.findByName("runClientGameTest") as JavaExec? ?: return@afterEvaluate
@@ -486,6 +487,7 @@ project.afterEvaluate {
         val base = project.layout.buildDirectory.dir("run/clientGameTest")
         val directory = project.layout.buildDirectory.dir("run/capture")
         val work = project.findProperty("captureWork")?.toString()?.let { File(it) }
+        val test = project.findProperty("captureTest")?.toString() ?: "CaptureClientGameTest"
         doLast {
             if (work == null) {
                 throw GradleException("runCapture is started by tools/capture/capture.py, which passes -PcaptureWork.")
@@ -499,14 +501,14 @@ project.afterEvaluate {
             project.delete(addons)
             File(work, "addons").copyRecursively(addons)
             val properties = mapOf("out" to "captureOut", "scenes" to "captureScenes", "only" to "captureOnly",
-                "seed" to "captureSeed", "world" to "captureWorld")
+                "seed" to "captureSeed", "world" to "captureWorld", "drop" to "captureDrop")
                 .mapNotNull { (name, property) ->
                     project.findProperty(property)?.let { "-Dmcaddon.capture.$name=$it" }
                 }
             val output = File(target, "output.log")
             val command = clientCommand(run, properties + listOf(
                 "-Dfabric.addMods=${File(work, "mod").absolutePath}",
-                "-Dmcaddon.clientTests=CaptureClientGameTest"))
+                "-Dmcaddon.clientTests=$test"))
             logger.lifecycle("Capture client: output in $output")
             val process = ProcessBuilder(command).directory(target)
                 .redirectErrorStream(true).redirectOutput(output).start()
@@ -514,7 +516,7 @@ project.afterEvaluate {
                 val exit = process.waitFor()
                 if (exit != 0) {
                     throw GradleException("The capture client failed with exit code $exit: " +
-                        (clientFailure(output, "CaptureClientGameTest") ?: "see $output"))
+                        (clientFailure(output, test) ?: "see $output"))
                 }
             } finally {
                 process.descendants().forEach { it.destroy() }

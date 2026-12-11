@@ -2214,6 +2214,27 @@ water, whose numbers differ from Java's, a second and a half after the camera we
   `java --java-dir <name>` and `compare --java-dir <name>` keep a second Java build's pictures
   apart (`side-<name>/`, `means-<name>.md`); run `java` from that build's worktree, with
   `--out` naming the same folder and `--world` a copy of the first run's world, so the trees match.
+- **`tools/screenshots/shoot.py`** takes every picture of the README and the Modrinth gallery
+  from a fresh run, so they can be taken again after a change to the look.
+
+  ```bash
+  bash tools/census/fetch.sh                       # bedrock-samples, for the staged Mojang files
+  python3 tools/screenshots/shoot.py               # game, pairs and compose
+  python3 tools/screenshots/shoot.py compose --docs   # and copy them into docs/images/
+  ```
+
+  `game` runs `ScreenshotsClientGameTest` through `runCapture -PcaptureTest=ScreenshotsClientGameTest`,
+  with the test add-on installed: it photographs the download question and the progress screen,
+  drops `tools/showcase`'s archive (`-PcaptureDrop`) onto the Add-Ons screen and installs it, says yes
+  to both downloads (the build staged the files), and in a world with every Vibrant Visuals part on
+  photographs the showcase on a stage it builds on plains with cherry trees placed around it, then the
+  screens. The progress screen is staged by setting `MojangDownload.MATERIALS`' progress by reflection,
+  because a staged download finishes at once. `pairs` is `bedrock_pair.py java` for the pairs
+  `shoot.PAIRS` names, all at once, since `capture.py` deletes the pictures of an earlier run.
+  `compose` writes `build/screenshots/images/`: JPEG files of at most 400 KB, and each pair as the left
+  half of Bedrock's frame beside the right half of Bedbug's, labelled. **These side-by-side pictures
+  are the only Bedrock pictures the repository may hold, and only under `docs/images/`.** The Bedrock
+  half is the newest `scratchpad/pairs/<date>/bedrock/` holding every pair, or `--bedrock <dir>`.
 - **`tools/census/script.py`** says how much of the published script API this mod offers, which is
   the one measurement `/mcaddon scripts` cannot make. That report names what a *loaded pack* asked
   for and did not get, so a pack that never opens a form says nothing about forms, and a surface no
@@ -5656,6 +5677,7 @@ tools/scene/scene.py         Scenes run inside the game, with nobody at the keyb
 tools/scene/zoom.py          One piece of a scene's picture, scaled up to look at
 tools/capture/capture.py     Vibrant Visuals pictures before a rendering release, and what moved
 tools/capture/bedrock_pair.py  The same scenes in Bedrock and in Java, side by side
+tools/screenshots/shoot.py   The README and Modrinth pictures, taken again from a fresh run
 tools/mojang/fingerprints.py The fingerprints of Mojang's own entries a pack may copy unchanged
 
 src/main/java/at/ioexception/mcaddon/

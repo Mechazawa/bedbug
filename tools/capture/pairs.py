@@ -44,6 +44,7 @@ class Pair:
     view: tuple[float, float, float, float, float]
     time: int
     setup: tuple[str, ...] = ()
+    java_setup: tuple[str, ...] = ()  # run by the Java half alone, after `setup`
     weather: str = "clear"
     settle: int = 100
     fov: int = 70
@@ -111,6 +112,35 @@ sealed = box(-6, -1, -6, 6, 6, 6, "minecraft:stone") + box(-5, 0, -5, 5, 5, 5, "
     f"fill {at(3, 0, -4)} {at(4, 1, -3)} minecraft:cobblestone",
 ]
 
+# A floor high in the air, with room above it. Bedrock has no `fillbiome`, so only the Java half paints
+# plains under it (`Pair.java_setup`).
+platform = box(-12, -1, -12, 12, -1, 12, "minecraft:polished_andesite") + box(-12, 0, -12, 12, 12, 12, "minecraft:air")
+plains_under_platform = tuple(command.replace("fill ", "fillbiome ", 1)
+                              for command in box(-16, -8, -16, 16, 16, 16, "minecraft:plains"))
+materials = ["copper_block", "exposed_copper", "weathered_copper", "oxidized_copper", "gold_block", "iron_block",
+             "diamond_block", "emerald_block", "amethyst_block", "glowstone", "sea_lantern", "shroomlight"]
+material_row = platform + [f"fill {at(-11 + 2 * i, 0, -6)} {at(-11 + 2 * i, 1, -6)} minecraft:{block}"
+                           for i, block in enumerate(materials)] + [
+    f"fill {at(-6, 0, 2)} {at(-6, 4, 2)} minecraft:oak_log", f"fill {at(6, 0, 2)} {at(6, 4, 2)} minecraft:oak_log",
+    f"fill {at(-8, 5, 0)} {at(8, 5, 4)} minecraft:oak_leaves[persistent=true]"]
+mirror = platform + box(-12, -2, -12, 12, -2, 12, "minecraft:polished_andesite") + [
+    f"fill {at(-10, -1, -10)} {at(10, -1, 0)} minecraft:water",
+    f"fill {at(-10, -1, 1)} {at(10, -1, 10)} minecraft:polished_blackstone",
+    f"fill {at(-10, 0, -11)} {at(10, 6, -11)} minecraft:red_concrete",
+    f"fill {at(-4, 0, -11)} {at(4, 6, -11)} minecraft:white_concrete"]
+lights = platform + [f"setblock {at(-8 + 4 * i, 0, -4)} minecraft:{block}"
+                     for i, block in enumerate(["torch", "lantern", "soul_lantern", "soul_torch", "end_rod"])] + [
+    f"fill {at(-10, 0, -8)} {at(10, 4, -8)} minecraft:white_concrete"]
+open_ground = box(-24, -1, -56, 24, -1, 8, "minecraft:grass_block") + box(-24, 0, -56, 24, 16, 8, "minecraft:air")
+snowy = open_ground + [f"fill {at(-6, 0, -10)} {at(-6, 4, -10)} minecraft:spruce_log",
+                       f"fill {at(-8, 4, -12)} {at(-4, 6, -8)} minecraft:spruce_leaves[persistent=true]",
+                       f"fill {at(6, 0, -16)} {at(6, 4, -16)} minecraft:spruce_log",
+                       f"fill {at(4, 4, -18)} {at(8, 6, -14)} minecraft:spruce_leaves[persistent=true]"]
+west_pillars = [f"fill {at(-4 - 8 * i, 0, -3 + 5 * (i % 3))} {at(-4 - 8 * i, 10, -3 + 5 * (i % 3))} "
+                "minecraft:white_concrete" for i in range(6)]
+pale = box(-56, -1, -16, 16, -1, 16, "minecraft:grass_block") + box(-56, 0, -16, 16, 16, 16, "minecraft:air") + \
+    west_pillars
+
 PAIRS = [
     Pair("00", "fov", (0, 200, 0), (0.5, 200, 0.5, 180, 0), 6000, tuple(fov_pillars),
          notes="Calibration: the pillars stand 20 blocks either side of the view, 20 ahead."),
@@ -138,6 +168,31 @@ PAIRS = [
     Pair("11", "torch-room", (8000, 150, 8000), (8000.5, 150, 8004.5, 180, 10), 6000,
          tuple(sealed + [f"setblock {at(-3, 0, -3)} minecraft:torch"]),
          notes="The closed room of scene 10 lit by one torch on its floor."),
+    Pair("12", "light-shaft", (-992, 124, 928), (-986.5, 102, 933.5, 180, -15), 6000,
+         tuple(cave + box(2, 2, -8, 9, 45, -1, "minecraft:air")),
+         notes="The cave of scene 09 dug under the pale garden, Mojang's densest air and dimmest sun (5 lux at noon), "
+               "with the trees over its shaft cut away. The camera stands where the shaft's sky light reaches: "
+               "Bedrock scatters no sunlight in the air while the camera has none."),
+    Pair("13", "materials", (9000, 200, 9000), (9000.5, 201, 9004.5, 180, 15), 9500, tuple(material_row),
+         java_setup=plains_under_platform,
+         notes="Copper in four ages, gold, iron, diamond, emerald, amethyst and glowing blocks in a low sun, with a "
+               "leaf roof casting shadows."),
+    Pair("14", "reflections", (9100, 200, 9000), (9100.5, 201.5, 9006.5, 180, 12), 11000, tuple(mirror),
+         java_setup=plains_under_platform,
+         notes="A still pool and polished blackstone before a red and white wall, in a low sun."),
+    Pair("15", "block-lights", (9200, 200, 9000), (9200.5, 201, 9003.5, 180, 15), 18000, tuple(lights),
+         java_setup=plains_under_platform,
+         notes="Torch, lantern, soul lantern, soul torch and end rod at midnight. Bedrock draws them as point lights "
+               "only at Block Light Quality Point Lights."),
+    Pair("16", "rain", (-384, 142, 800), (-384, 157, 800, 0, -12), 6000, weather="rain",
+         notes="Scene 02 in rain: Bedrock turns the sun to nothing and greys the clouds."),
+    Pair("17", "sunrise", (-2432, 78, 864), (-2432, 83, 864, -90, -3), 23300,
+         notes="The desert of scene 03 at sunrise, looking east."),
+    Pair("18", "snow", (864, 100, -1184), (864.5, 102, -1177.5, 180, 8), 6000, tuple(snowy), weather="rain",
+         notes="Snowfall over a platform in the air above snowy plains, where rain falls as snow."),
+    Pair("19", "dense-fog", (-992, 160, 928), (-979.5, 161.5, 928.5, 90, 2), 11000, tuple(pale),
+         notes="Pale garden fog, Mojang's densest air, over a platform above the pale garden: white pillars every 8 "
+               "blocks fade into it, and the low western sun behind them casts their shadows through the fog."),
 ]
 
 
@@ -147,7 +202,7 @@ def java_lines(pairs: list[Pair]) -> list[str]:
     for pair in pairs:
         x, y, z = pair.origin
         lines += [f"scene {pair.tag} {pair.label}", f"anchor fixedy {x} {y} {z}"]
-        lines += [f"setup {command}" for command in pair.setup]
+        lines += [f"setup {command}" for command in pair.setup + pair.java_setup]
         lines += [f"view {pair.camera()}", f"time {pair.time}", "toggle none", "also " + " ".join(pair.java),
                   f"weather {pair.weather}", "iris", f"render {RENDER}", f"settle {pair.settle}", f"fov {pair.fov}", "clouds fancy", ""]
     return lines
