@@ -12,10 +12,12 @@ import java.nio.charset.StandardCharsets;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.HashMap;
+import java.util.HashSet;
 import java.util.LinkedHashMap;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
+import java.util.function.Predicate;
 
 /**
  * What a pack has stored: the dynamic properties of the world, of an entity and of a single block,
@@ -44,6 +46,7 @@ public final class AddonState {
     private final Map<UUID, Map<String, Object>> owned = new HashMap<>();
     private final Map<String, JsonElement> sections = new LinkedHashMap<>();
     private final Map<UUID, JsonObject> trading = new HashMap<>();
+    private final Set<UUID> left = new HashSet<>();
     private boolean dirty;
 
     /**
@@ -214,6 +217,30 @@ public final class AddonState {
         dirty |= entityProperties.remove(entity) != null;
         dirty |= owned.remove(entity) != null;
         dirty |= trading.remove(entity) != null;
+    }
+
+    /**
+     * Marks an entity as gone for good. It is forgotten by `forgetLeft` once the tick is over, so
+     * what runs in the same tick after the removal, such as a converted mob taking the face of the
+     * one it was, still reads the entity's store.
+     */
+    public void left(UUID entity) {
+        left.add(entity);
+    }
+
+    /** Forgets every entity marked as gone, except one that is in the world again. */
+    public void forgetLeft(Predicate<UUID> inTheWorld) {
+        left.stream().filter(inTheWorld.negate()).forEach(this::forget);
+        left.clear();
+    }
+
+    /**
+     * Drops the properties of every entity whose store holds only names the entity writes again as
+     * it loads, which leaves nothing to keep for an entity that is gone and nothing lost for one
+     * that comes back.
+     */
+    public void forgetPropertiesMadeOf(Predicate<String> writtenOnLoad) {
+        dirty |= entityProperties.values().removeIf(values -> values.keySet().stream().allMatch(writtenOnLoad));
     }
 
     /** Where one block's own store is filed: the dimension it stands in and the position it holds. */

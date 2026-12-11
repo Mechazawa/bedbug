@@ -30,6 +30,7 @@ import net.minecraft.commands.Commands;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
+import net.minecraft.world.entity.player.Player;
 import net.minecraft.world.level.storage.LevelResource;
 
 import java.util.LinkedHashMap;
@@ -104,6 +105,11 @@ public final class ServerHooks {
         ServerEntityEvents.ENTITY_UNLOAD.register((entity, level) -> {
             if (entity instanceof at.ioexception.mcaddon.entity.AddonEntity trader) trader.saveTrading();
             entityRemoved(entity);
+            // A player is taken out of the world and put back in as a new object when it respawns.
+            if (state != null && !(entity instanceof Player) && entity.getRemovalReason() != null
+                && entity.getRemovalReason().shouldDestroy()) {
+                state.left(entity.getUUID());
+            }
         });
         net.fabricmc.fabric.api.event.player.PlayerBlockBreakEvents.AFTER.register(
             (level, player, broken, was, blockEntity) -> {
@@ -287,6 +293,7 @@ public final class ServerHooks {
     private static void start(MinecraftServer server) {
         running = server;
         state = AddonState.load(server.getWorldPath(LevelResource.ROOT).resolve("data/mcaddon-state.json"));
+        state.forgetPropertiesMadeOf(at.ioexception.mcaddon.entity.AddonEntity::republishes);
         TickingAreas.load(state, server);
         AreaSchedules.load(state);
         MobEvents.load(state, server);
@@ -323,7 +330,10 @@ public final class ServerHooks {
         at.ioexception.mcaddon.structure.StructurePlacement.forget();
         Music.forget();
         WorldPackSettings.forget();
-        if (state != null) state.save();
+        if (state != null) {
+            forgetLeft(server);
+            state.save();
+        }
     }
 
     /** Saving on a schedule as well as on shutdown, so a crash costs at most a minute of pack state. */
@@ -333,8 +343,14 @@ public final class ServerHooks {
         at.ioexception.mcaddon.structure.StructurePlacement.tick();
         AreaSchedules.tick(server);
         SelectorTags.finishAll();
+        if (state != null) forgetLeft(server);
         if (state != null && server.getTickCount() % 1200 == 0) state.save();
         ScriptDiagnostics.endTick(server, scripts);
+    }
+
+    private static void forgetLeft(MinecraftServer server) {
+        state.forgetLeft(entity -> java.util.stream.StreamSupport.stream(server.getAllLevels().spliterator(), false)
+            .anyMatch(level -> level.getEntity(entity) != null));
     }
 
     /**
