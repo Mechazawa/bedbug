@@ -101,7 +101,7 @@ public record LightingDefinition(String identifier, Keyframes orbitalOffset, Key
             for (Path file : pack.list("lighting", ".json")) {
                 try {
                     JsonObject root = Json.parseObject(file);
-                    if (copiesMojang(root)) continue;
+                    if (!pack.mojangsOwn() && copiesMojang(root)) continue;
                     LightingDefinition lighting = tryFrom(root);
                     if (lighting == null) continue;
                     report(lighting.identifier(), root.getAsJsonObject("minecraft:lighting_settings"));
@@ -125,7 +125,8 @@ public record LightingDefinition(String identifier, Keyframes orbitalOffset, Key
                 JsonObject body = Json.parseObject(file).getAsJsonObject("minecraft:lighting_settings");
                 JsonObject description = body == null ? null : body.getAsJsonObject("description");
                 String identifier = description == null ? null : Json.text(description, "identifier", null);
-                if (identifier == null || MojangCopy.LIGHTING.matches(identifier, body)) continue;
+                if (identifier == null) continue;
+                if (!pack.mojangsOwn() && MojangCopy.LIGHTING.matches(identifier, body)) continue;
                 Flash flash = Flash.tryFrom(body.getAsJsonObject("directional_lights"));
                 if (flash != null) found.put(identifier, flash);
             } catch (IOException | RuntimeException error) {
