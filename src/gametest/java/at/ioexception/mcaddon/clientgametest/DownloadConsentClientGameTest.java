@@ -6,6 +6,7 @@ import at.ioexception.mcaddon.client.download.DownloadProgress;
 import at.ioexception.mcaddon.client.download.MojangDownload;
 import at.ioexception.mcaddon.pack.McAddonPaths;
 import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.resource.BlockMaterials;
 import at.ioexception.mcaddon.resource.DefaultVisuals;
 import com.sun.net.httpserver.HttpServer;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
@@ -29,9 +30,10 @@ import java.util.stream.Stream;
  *
  * A server on 127.0.0.1 stands in for GitHub (`mcaddon.downloadSource`) and counts every request. It
  * serves the default visuals the build staged into the cache, moved out of the cache first, and no
- * block materials archive. Answering Not now sends no request at all. Answering Download fetches the
- * default visuals with their progress counted in bytes, and the block materials fail with the
- * server's answer, which the option's tooltip then names.
+ * block materials archive; the block materials the build staged are moved aside while it runs.
+ * Answering Not now sends no request at all. Answering Download fetches the default visuals with
+ * their progress counted in bytes, and the block materials fail with the server's answer, which the
+ * option's tooltip then names.
  */
 public final class DownloadConsentClientGameTest implements FabricClientGameTest {
     private static final int PATIENCE = 600;
@@ -42,6 +44,9 @@ public final class DownloadConsentClientGameTest implements FabricClientGameTest
         Path folder = listed.folder(McAddonPaths.cache());
         Map<String, byte[]> served = held(listed, folder);
         delete(folder);
+        Path staged = BlockMaterials.listed().folder(McAddonPaths.cache());
+        Path aside = staged.resolveSibling(staged.getFileName() + ".aside");
+        move(staged, aside);
 
         AtomicInteger requests = new AtomicInteger();
         HttpServer server = serve(listed, served, requests);
@@ -95,6 +100,18 @@ public final class DownloadConsentClientGameTest implements FabricClientGameTest
             });
             System.clearProperty("mcaddon.downloadSource");
             server.stop(0);
+            move(aside, staged);
+        }
+    }
+
+    /** Moves the block materials the build staged out of the way, and back. */
+    private static void move(Path from, Path to) {
+        if (!Files.exists(from)) return;
+        try {
+            delete(to);
+            Files.move(from, to);
+        } catch (IOException failed) {
+            throw new UncheckedIOException(failed);
         }
     }
 
