@@ -130,6 +130,10 @@ def garden() -> Stage:
         stage.fill((-6, 5, z), (6, 5, z), "minecraft:spruce_planks")
     stage.put((0, 4, -7), HANGING_LANTERN)
     stage.fill((-3, 0, -9), (3, 0, -9), "minecraft:spruce_planks")
+    stage.fill((15, 0, -9), (19, 2, -4), "minecraft:stone_bricks")
+    stage.fill((15, 3, -9), (19, 3, -4), "minecraft:stone_brick_wall")
+    stage.fill((16, 3, -8), (19, 3, -5), AIR)
+    stage.fill((19, 3, -9), (19, 3, -4), AIR)
     stage.fill((8, -1, 3), (12, -1, 7), WATER)
     stage.fill((8, -2, 3), (12, -2, 7), "minecraft:clay")
     stage.round_tree((-19, 0, -6), log("oak_log"), leaves("oak"), height=6, spread=3)
@@ -137,7 +141,7 @@ def garden() -> Stage:
     stage.fill((-24, 0, -24), (24, 1, -23), leaves("azalea"))
     stage.fill((-24, 0, -22), (-23, 1, 16), leaves("azalea"))
     beds = ((-14, -1, -13), (6, 6, 0)), ((7, -1, 2), (13, 6, 8)), ((-2, -1, 0), (2, 6, 22)), \
-        ((-23, -1, -10), (-15, 6, -2)), ((9, -1, -21), (17, 6, -13)), ((7, -1, -10), (16, 6, -3))
+        ((-23, -1, -10), (-15, 6, -2)), ((9, -1, -21), (17, 6, -13)), ((7, -1, -10), (20, 6, -3))
     stage.scatter("garden flowers", 70, ((-21, 0, -21), (21, 0, 18)), FLOWERS, beds)
     stage.scatter("garden grass", 120, ((-22, 0, -22), (22, 0, 20)),
                   ("minecraft:short_grass", "minecraft:short_grass", "minecraft:fern"), beds)
@@ -274,10 +278,10 @@ def gallery() -> Stage:
     vanilla = ("minecraft:copper_block", "minecraft:exposed_copper", "minecraft:weathered_copper",
                "minecraft:oxidized_copper", "minecraft:gold_block", "minecraft:iron_block",
                "minecraft:diamond_block", "minecraft:emerald_block", "minecraft:amethyst_block")
-    stage.fill((-10, 0, -9), (10, 1, -9), "minecraft:polished_blackstone_bricks")
+    stage.fill((-10, 0, -9), (10, 2, -9), "minecraft:polished_blackstone_bricks")
     for index, block in enumerate(vanilla):
-        stage.put((-8 + 2 * index, 2, -9), block)
-    stage.fill((-12, 0, -11), (12, 5, -11), "minecraft:calcite")
+        stage.put((-8 + 2 * index, 3, -9), block)
+    stage.fill((-12, 0, -11), (12, 6, -11), "minecraft:calcite")
     return stage
 
 

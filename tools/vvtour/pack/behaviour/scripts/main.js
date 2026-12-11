@@ -2,7 +2,8 @@
 // menu of scenes; `/vvtour:menu` and `/scriptevent vvtour:menu` open it too. Picking a scene moves
 // the player to its stage, builds the stage the first time, sets the time, the weather and the
 // scene's fog, and names what to look at. While a player is on a scene the book opens that scene's
-// card, with the next and the previous scene, the menu and a way back to where the tour started.
+// card instead, with the next and the previous scene, the menu and a way back to where the tour
+// started.
 //
 // `/scriptevent vvtour:go <scene> [x z]` goes to a scene directly; `x z` puts a rain or snow stage
 // there instead of on the spot the tour finds for it.
@@ -280,7 +281,7 @@ system.beforeEvents.startup.subscribe(event => {
         if (player?.typeId !== "minecraft:player") {
             return { status: CustomCommandStatus.Failure, message: "Only a player can open the tour menu." };
         }
-        system.run(() => openGuide(player));
+        system.run(() => openMenu(player));
         return { status: CustomCommandStatus.Success };
     });
 });
@@ -307,7 +308,7 @@ system.runInterval(() => world.getAllPlayers().forEach(giveGuide), 100);
 system.afterEvents.scriptEventReceive.subscribe(event => {
     const player = event.sourceEntity;
     if (player?.typeId !== "minecraft:player") return;
-    if (event.id === "vvtour:menu") openGuide(player);
+    if (event.id === "vvtour:menu") openMenu(player);
     if (event.id !== "vvtour:go") return;
     const [id, x, z] = event.message.trim().split(/\s+/);
     const index = SCENES.findIndex(scene => scene.id === id);
