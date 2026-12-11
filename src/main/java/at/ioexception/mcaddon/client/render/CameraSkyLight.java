@@ -38,7 +38,7 @@ public final class CameraSkyLight {
      * lighting collections over about 45 blocks of a pale garden's edge (read from the Bedrock client
      * 1.26.65.1), wider than its sky's; the tent's width is decided here from that and the pairs.
      */
-    private static final int BLEND_BLOCKS = 24;
+    private static final int BLEND_BLOCKS = 48;
     /** The client ticks counted, so the lighting is worked out again on each, a biome changing under it. */
     private static long ticks;
     private static float eased = 15 / 16f;

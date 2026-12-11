@@ -124,10 +124,8 @@ public final class LightingClientGameTest implements FabricClientGameTest {
      */
     private static void biomeLighting(ClientGameTestContext context, TestSingleplayerContext world) {
         world.getServer().runCommand("time set noon");
-        // The lighting blends 24 blocks across, so the glade reaches past that at the camera's height.
-        for (int bottom = 112; bottom < 132; bottom += 4) {
-            world.getServer().runCommand("fillbiome -32 " + bottom + " -32 32 " + (bottom + 3) + " 32 tp:glade");
-        }
+        // The lighting blends 48 blocks either way, so the glade reaches past that at the camera's height.
+        fillAround(world, "tp:glade");
         Worlds.waitForClient(context, client -> client.level.getBiome(Platform.mainCamera(client).blockPosition())
             .is(Identifier.parse("tp:glade")), PATIENCE, () -> "the camera never stood in tp:glade.");
         context.waitTicks(5);
@@ -139,8 +137,16 @@ public final class LightingClientGameTest implements FabricClientGameTest {
         Vector3f sky = context.computeOnClient(client -> CameraSkyLight.ambient().skyColour());
         Assert.that(sky.equals(new Vector3f(121 / 255f, 166 / 255f, 1), 1e-6f), () -> "the sky ambient's colour in"
             + " tp:glade, whose client biome states a sky colour of #79a6ff, is " + sky + ".");
+        fillAround(world, "minecraft:plains");
+    }
+
+    /** Fills the camera's surroundings with `biome`, in pieces under fillbiome's limit. */
+    private static void fillAround(TestSingleplayerContext world, String biome) {
         for (int bottom = 112; bottom < 132; bottom += 4) {
-            world.getServer().runCommand("fillbiome -32 " + bottom + " -32 32 " + (bottom + 3) + " 32 minecraft:plains");
+            for (int west = -56; west < 56; west += 56) {
+                world.getServer().runCommand("fillbiome " + west + " " + bottom + " -56 " + (west + 55) + " "
+                    + (bottom + 3) + " 56 " + biome);
+            }
         }
     }
 

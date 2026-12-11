@@ -3901,13 +3901,14 @@ falls with it, and the auto exposure lifts the frame back. `CameraSkyLight.light
 biome's `LightingDefinition.Moment` (the directional light's hue and luminance, the sky ambient's
 strength and the ambient floor) and blends them (`LightingDefinition.Moment.Blend`): every number by
 its weight, the colours channel by channel. The weights are a tent over the four block cells of the
-camera's height layer, 24 blocks either way along each axis and falling to nothing a cell past that
+camera's height layer, 48 blocks either way along each axis and falling to nothing a cell past that
 (`CameraSkyLight.weighAcross`, `BLEND_BLOCKS`), wider than the sky's own blend. Bedrock blends the collections by the camera's place (read from the Bedrock client
 1.26.65.1, FINDINGS-RE section 32.4: near a pale garden's edge the sun was 35.5 lux, and its sky
 ambient strength followed the blended lux); one reading gave its lux a pale garden weight of 0.68 and
 its colour 0.53, so its weights are not settled. Its lux there moved from a fifth to two thirds of
-the way to the pale garden's over about 20 blocks, a transition of about 45 blocks, which the tent's
-width is decided here from. The emissive
+the way to the pale garden's over about 20 blocks. The tent's width is decided here from the pair of
+scene 19, taken at that spot: at 24 blocks the frame stood 45 under Bedrock's, lit almost wholly by the
+pale garden's 5 lux sun, and at 48 within 4. The emissive
 desaturation stays the whole-world collection's, since the conversion writes it into the textures.
 `LightingClientGameTest` stands in `tp:glade`, whose `tp:glade_lighting` states a 60 lux sun and a sky
 intensity of 0.6, and reads both back.
