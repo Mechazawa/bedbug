@@ -350,13 +350,21 @@ void shade() {
     // far mountain fades into the sky behind it; a fog file sets only the distances.
     Atmosphere sky = atmosphere();
     vec3 fogTarget = mix(fogColor, skyShown(direction, sky).rgb, sky.horizon.w);
-    if (depth < 1.0) colour.rgb = mix(colour.rgb, fogTarget, fog);
-
     if (depth >= 1.0) return;
     float viewDepth = -viewPositionAt(texcoord, depth).z;
     float transmittance;
     vec3 scattered = airScattered(direction, distance / max(viewDepth, 1e-4), viewDepth, transmittance);
-    colour.rgb = encodeSrgb(clamp(decodeSrgb(colour.rgb) * transmittance + scattered, 0.0, 1.0));
+    if (!gradeReadsScene()) {
+        colour.rgb = encodeSrgb(clamp(decodeSrgb(mix(colour.rgb, fogTarget, fog)) * transmittance + scattered,
+            0.0, 1.0));
+        return;
+    }
+    // The lit pixel takes the air in its own light and the fog's share, already shown as the sky, takes
+    // it as the sky does, so a far pixel the fog took meets the air over the sky behind it.
+    handedOn = true;
+    vec3 lit = sceneShown(encodeSrgb(clamp(decodeSrgb(colour.rgb) * transmittance + scattered, 0.0, 1.0)));
+    vec3 fogged = transmittance < 1.0 ? airOverShown(fogTarget, transmittance, scattered) : fogTarget;
+    colour.rgb = mix(lit, fogged, fog);
 }
 
 void main() {

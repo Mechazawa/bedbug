@@ -17,6 +17,10 @@ import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Vector3f;
 
+import java.util.IdentityHashMap;
+import java.util.Map;
+import java.util.function.BiConsumer;
+
 /**
  * The camera's sky light as Bedrock eases it, read from the Bedrock client 1.26.65.1: the level over
  * 16, moved toward the level at the camera by `1 - exp(-t)` over `t` seconds, about 1/e a second.
@@ -29,6 +33,12 @@ public final class CameraSkyLight {
 
     private static Level easedIn;
     private static Lit lit;
+    /**
+     * How far across the lighting of the biomes around the camera is blended. Bedrock blends its
+     * lighting collections over about 45 blocks of a pale garden's edge (read from the Bedrock client
+     * 1.26.65.1), wider than its sky's; the tent's width is decided here from that and the pairs.
+     */
+    private static final int BLEND_BLOCKS = 24;
     /** The client ticks counted, so the lighting is worked out again on each, a biome changing under it. */
     private static long ticks;
     private static float eased = 15 / 16f;
@@ -102,9 +112,8 @@ public final class CameraSkyLight {
 
     /**
      * The lighting around the camera: the collection each biome around it names
-     * ({@link SkyScattering.Atmospheres#lighting}), at this moment, blended by
-     * {@link ColourGrading#weigh}'s weights as the sky's settings are, since Microsoft Learn's biome
-     * customization page says Bedrock blends its lighting by the viewer's place.
+     * ({@link SkyScattering.Atmospheres#lighting}), at this moment, blended across the camera's
+     * surroundings by {@link #weighAcross}, as Bedrock blends its lighting by the viewer's place.
      */
     public static LightingDefinition.Moment lighting(Camera camera, float partialTicks) {
         Minecraft client = Minecraft.getInstance();
@@ -125,12 +134,34 @@ public final class CameraSkyLight {
         }
 
         LightingDefinition.Moment.Blend blend = new LightingDefinition.Moment.Blend();
-        ColourGrading.weigh(level, position, (biome, weight) ->
-            blend.add(settings.lighting(biome).at(skyLight, tick, sunAngle, weather), weight));
+        Map<Holder<Biome>, Float> weights = new IdentityHashMap<>();
+        weighAcross(level, position, (biome, weight) -> weights.merge(biome, weight, Float::sum));
+        weights.forEach((biome, weight) -> blend.add(settings.lighting(biome).at(skyLight, tick, sunAngle, weather),
+            weight));
         LightingDefinition.Moment moment = blend.result();
         if (moment == null) moment = settings.wholeWorld().at(skyLight, tick, sunAngle, weather);
         lit = new Lit(ticks, settings, level, position, skyLight, tick, sunAngle, weather, moment);
         return moment;
+    }
+
+    /**
+     * The biomes around the camera at its height, each four block cell within {@link #BLEND_BLOCKS} across
+     * weighed by a tent falling to nothing a cell past that, along each axis.
+     */
+    private static void weighAcross(ClientLevel level, Vec3 position, BiConsumer<Holder<Biome>, Float> into) {
+        int cells = BLEND_BLOCKS / 4;
+        int quartX = (int) Math.floor(position.x / 4);
+        int quartY = (int) Math.floor(position.y / 4);
+        int quartZ = (int) Math.floor(position.z / 4);
+        double reach = cells + 1;
+        for (int x = -cells; x <= cells; x++) {
+            double alongX = 1 - Math.abs(quartX + x + 0.5 - position.x / 4) / reach;
+            for (int z = -cells; z <= cells; z++) {
+                double alongZ = 1 - Math.abs(quartZ + z + 0.5 - position.z / 4) / reach;
+                if (alongX <= 0 || alongZ <= 0) continue;
+                into.accept(ColourGrading.biomeOf(level, quartX + x, quartY, quartZ + z), (float) (alongX * alongZ));
+            }
+        }
     }
 
     private record Lit(long clientTick, SkyScattering.Atmospheres settings, Level level, Vec3 position,
