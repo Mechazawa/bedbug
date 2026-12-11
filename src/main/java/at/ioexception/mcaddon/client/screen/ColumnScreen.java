@@ -24,7 +24,7 @@ abstract class ColumnScreen extends Screen {
     private static final int LINE_HEIGHT = 12;
     private static final int TEXT_PADDING = 8;
     private static final int TOP_MARGIN = 32;
-    private static final int HEADING_GAP = 6;
+    static final int HEADING_GAP = 6;
     private static final int FOOTER = 32;
     private static final int DONE_WIDTH = 200;
     private static final int FOOTER_GAP = 8;
@@ -96,9 +96,9 @@ abstract class ColumnScreen extends Screen {
         });
     }
 
-    /** A heading over the lines that follow it, in bold, with a little room above it. */
+    /** A heading over the lines that follow it, in bold, with a little room above it below the column's top. */
     void heading(String text) {
-        row += HEADING_GAP;
+        if (row > 0) row += HEADING_GAP;
         wrap(font, text, WIDTH - TEXT_PADDING).forEach(line -> {
             addRenderableWidget(column.add(new StringWidget(left(), 0, WIDTH, LINE_HEIGHT,
                 Component.literal(line).withStyle(ChatFormatting.BOLD), font), row));
