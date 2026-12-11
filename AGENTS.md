@@ -3881,12 +3881,31 @@ emissive desaturation) and the End flash.
 The sun's colour reaches only the directional light of the Vibrant Visuals parts, never Java's sky
 light colour. Those parts (volumetric air, water, Bedbug Vibrant) light with Java's sky light at its
 own luminance in the hue of the lighting file's sun, or its moon at night (see "Java's sky light
-takes the hue of the sun or the moon" under Bedbug Vibrant). The whole-world collection's `ambient`
-and `sky` blocks set the ambient light of the PBR pipeline and Bedbug Vibrant ("Vibrant Visuals:
-PBR"), and nothing of Java's own light map; the same blocks in any other collection are reported.
+takes the hue of the sun or the moon" under Bedbug Vibrant). The `ambient` and `sky` blocks set the
+ambient light of the PBR pipeline and Bedbug Vibrant ("Vibrant Visuals: PBR"), and nothing of Java's
+own light map. Every one of these comes from the lighting collections of the biomes around the camera,
+blended (see "Vibrant Visuals: the lighting around the camera").
 `PackBiomeClientGameTest`'s lighting check (the test pack's orange afternoon sun, white 0.03 lux
 ambient and 0.8 sky intensity, read at 10600) and `PackGameTests.aPackSkyLeavesTheOverworldsDayAlone`
 hold it.
+
+## Vibrant Visuals: the lighting around the camera
+
+The sun, the moon, the `ambient` block and `sky.intensity` that light the surfaces, the air, the
+water and the clouds come from the lighting collection each biome around the camera names
+(`minecraft:lighting_identifier`), else `minecraft:default_lighting`, else Mojang's sky intensity and
+ambient floor with a white sun and no moon (`SkyScattering.Atmospheres.lighting`). Mojang's biomes name
+thirteen collections; `minecraft:pale_garden_lighting` gives the sun 5 lux at noon against the 100 of
+`minecraft:default_lighting`, so a pale garden is lit by a twentieth of the sun and its sky ambient
+falls with it, and the auto exposure lifts the frame back. `CameraSkyLight.lighting` takes each
+biome's `LightingDefinition.Moment` (the directional light's hue and luminance, the sky ambient's
+strength and the ambient floor) and blends them by `ColourGrading.weigh`'s weights, as the sky's
+settings are blended (`LightingDefinition.Moment.Blend`): every number by its weight, the colours
+channel by channel. Decided here, from Microsoft Learn's biome customization page, which says Bedrock
+blends its lighting by the viewer's place; the blend's weights and area are the sky's. The emissive
+desaturation stays the whole-world collection's, since the conversion writes it into the textures.
+`LightingClientGameTest` stands in `tp:glade`, whose `tp:glade_lighting` states a 60 lux sun and a sky
+intensity of 0.6, and reads both back.
 
 ## The End flash and emissive desaturation
 
@@ -6441,8 +6460,8 @@ Decided where Mojang publishes nothing, and where Java has no counterpart:
   (`SurfaceLight.Ambient.skyColour`): `k = clamp(T / 3, -1, 1)` and the colour of hue `0.62222 - 0.05 k`,
   saturation `0.5 + 0.1 k` and full value, (0.473333, 0.655918, 1) in the plains. Whether Bedrock lowers
   `T` with height or blends it across biomes is not known, so the camera biome's own temperature is
-  taken. `Sky.w` is 0.25 times the whole-world lighting's `sky.intensity` times the sun's, the moon's
-  and the ambient lux the file states at the time (`LightingDefinition.skyStrength`), whatever the
+  taken. `Sky.w` is 0.25 times the lighting's `sky.intensity` times the sun's, the moon's
+  and the ambient lux the file states at the time (`LightingDefinition.Moment.skyStrength`), whatever the
   directional light is and in rain alike: at 13000 the sun's 9.262 lux still counts while the moon is
   the light. Both were read from the Bedrock client 1.26.65.1.
   **Under water Bedrock puts one other colour in `Sky.rgb`'s place for the whole frame**, which every
@@ -6466,12 +6485,11 @@ Decided where Mojang publishes nothing, and where Java has no counterpart:
   the face's corners blend (`surface_block_light`, read live from the Bedrock client 1.26.65.1):
   `b = u^2` and `(b, b (0.64 + 0.36 b), b (0.6 b^2 + 0.4))`, white at full light and orange at low
   levels. 5.625 is Bedrock's 0.05 times 112.5. The
-  floor is the whole-world lighting's `ambient` colour, its bytes over 255 and not decoded, times its
+  floor is the lighting's `ambient` colour, its bytes over 255 and not decoded, times its
   illuminance (Mojang's white at 0.02 lux). `LightingDefinition` reads `ambient` (keyframed like the
-  sun) and `sky.intensity` from `minecraft:default_lighting`, a file stating neither keeping
-  Mojang's, and names the two blocks in any other collection, since only the whole-world one sets
-  them here. Decided here, as Mojang's documentation states the ranges: the intensity is held to 0.1
-  to 1 and the illuminance to 0 to 5.
+  sun) and `sky.intensity` from every collection, a file stating neither keeping Mojang's, and the
+  biomes around the camera blend them. Decided here, as Mojang's documentation states the ranges: the
+  intensity is held to 0.1 to 1 and the illuminance to 0 to 5.
 - **The ambient specular** is `ActorForwardPBR`'s, read from the Bedrock client 1.26.65.1: the
   split sum `F0 A + B` (`splitSum`) times the sky probe at the reflected direction, blurred at the
   level `1 - (1 - r)^2` and weighed by `skyReflectionWeight`, or, where brighter, the light a metal
@@ -6767,13 +6785,13 @@ Decided where Mojang publishes nothing, read against `DeferredShading`, `Populat
   `ParticlePrepass` lights a particle by the normal its quad carries, and its quads face the camera.
   `LitFromBehindClientGameTest` reads a particle from the north and the south and a bee's wings
   from below.
-- **Java's sky light takes the hue of the sun or the moon** (`LightingDefinition.directional`, slot 53 and
+- **Java's sky light takes the hue of the sun or the moon** (`LightingDefinition.Moment`, slot 53 and
   `directionalHue` in `state.glsl`). Java has no moon of its own: its night sky light is its day
   light at #7a7aff, as much red as green, which decoded to linear light lights every surface violet
   and a pink cherry leaf purple. Bedrock lights the night by its moon, #a3b6ff in Mojang's
   `minecraft:default_lighting` (`MoonColor` and the directional light uniform hold the file's bytes
   over 255 undecoded, `FINDINGS-RE.md` section 14.1). Decided here: once the sun is below the
-  horizon the directional light takes the whole-world lighting's moon colour as it stands, or
+  horizon the directional light takes the lighting's moon colour as it stands, or
   Mojang's where no file states one. **Its luminance is the moon's lux**: Bedrock's moon gives 0.4
   lux against its 100 lux noon sun, where Java's night sky light is about seven of those lux, and the
   Bedrock pairs of a forest at midnight (scene 05) showed Java's land far brighter. Decided here,
@@ -6781,11 +6799,11 @@ Decided where Mojang publishes nothing, read against `DeferredShading`, `Populat
   (the sine of its depth) the light takes the moon's lux over 100 of Java's whole noon light,
   Mojang's 0.4 where the file states no moon illuminance, and between the horizon and that depth it
   goes in a straight line from the sun's lux to the moon's, so dusk has no step
-  (`LightingDefinition.brightness`, slot 62, which `directionalHue` scales Java's light map light to). The sky ambient,
+  (`LightingDefinition.Moment.brightness`, slot 62, which `directionalHue` scales Java's light map light to). The sky ambient,
   whose strength is the directional light's lux, falls with it, as Bedrock's does. The air, the
   water, the clouds and the Iris pack's direct light all take it. `MidnightClientGameTest` reads white concrete under the midnight moon
   at a hue of about 219, where Java's light gave 235, and the midnight sky near its zenith colour's.
-  While the sun is up the light keeps Java's luminance in the whole-world lighting's sun colour the
+  While the sun is up the light takes the lighting's sun colour the
   same way, which Bedrock's pairs show: the desert's sand at 11700 is warm yellow under Mojang's
   (255, 158, 82) sun, and was neutral under Java's near white day light. A file stating no sun colour
   leaves Java's day light as it is.

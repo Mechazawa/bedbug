@@ -199,21 +199,21 @@ class LightingDefinitionTest {
     void theDirectionalLightTakesTheHueAndTheLuxOfTheSunOrTheMoon() {
         Vector3f violet = new Vector3f(0.478f, 0.478f, 1).mul(0.24f);
         LightingDefinition stated = lighting(FLAT_LIGHTING);
-        assertHued(0.6f, 238 / 255f, 196 / 255f, stated.directional(new Vector3f(violet), 6000, 0, 0));
+        assertHued(0.6f, 238 / 255f, 196 / 255f, stated.at(new Vector3f(violet), 6000, 0, 0).directional());
         assertHued(0.0035f, 176 / 150f, 255 / 150f,
-            stated.directional(new Vector3f(violet), 18000, (float) Math.PI, 0));
+            stated.at(new Vector3f(violet), 18000, (float) Math.PI, 0).directional());
         float dusk = (float) Math.acos(-0.05);
         assertHued((0.6f + 0.0035f) / 2, 176 / 150f, 255 / 150f,
-            stated.directional(new Vector3f(violet), 12900, dusk, 0));
+            stated.at(new Vector3f(violet), 12900, dusk, 0).directional());
 
         LightingDefinition plain = lighting(FLAT_LIGHTING
             .replace("\"illuminance\": 60.0, \"color\": [255, 238, 196]", "\"illuminance\": 60.0")
             .replace(",\n      \"moon\": {\"illuminance\": 0.35, \"color\": [150, 176, 255]}", ""));
-        assertHued(0.6f, 1, 1 / 0.478f, plain.directional(new Vector3f(violet), 6000, 0, 0));
-        assertHued(0.004f, 182 / 163f, 255 / 163f, plain.directional(new Vector3f(violet), 18000, (float) Math.PI, 0));
+        assertHued(0.6f, 1, 1 / 0.478f, plain.at(new Vector3f(violet), 6000, 0, 0).directional());
+        assertHued(0.004f, 182 / 163f, 255 / 163f, plain.at(new Vector3f(violet), 18000, (float) Math.PI, 0).directional());
 
         LightingDefinition unlit = lighting(FLAT_LIGHTING.replace("\"illuminance\": 60.0, ", ""));
-        assertHued(luminance(violet), 238 / 255f, 196 / 255f, unlit.directional(new Vector3f(violet), 6000, 0, 0));
+        assertHued(luminance(violet), 238 / 255f, 196 / 255f, unlit.at(new Vector3f(violet), 6000, 0, 0).directional());
     }
 
     /** Rain takes the stated sun to nothing by its level: at half rain the noon sun gives half its 60 lux. */
@@ -221,8 +221,8 @@ class LightingDefinitionTest {
     void rainTakesTheDirectionalLightToNothing() {
         LightingDefinition stated = lighting(FLAT_LIGHTING);
         Vector3f violet = new Vector3f(0.478f, 0.478f, 1).mul(0.24f);
-        assertEquals(0.3f, stated.brightness(violet, 6000, 0, 0.5f), 1e-6f);
-        assertEquals(0, stated.brightness(violet, 6000, 0, 1), 1e-6f);
+        assertEquals(0.3f, stated.at(violet, 6000, 0, 0.5f).brightness(), 1e-6f);
+        assertEquals(0, stated.at(violet, 6000, 0, 1).brightness(), 1e-6f);
     }
 
     /**
@@ -236,8 +236,8 @@ class LightingDefinitionTest {
         LightingDefinition stated = lighting(FLAT_LIGHTING.replace("\"illuminance\": 60.0", "\"illuminance\": 9.262")
             .replace("\"illuminance\": 0.35", "\"illuminance\": 0.4"));
         Vector3f violet = new Vector3f(0.478f, 0.478f, 1).mul(0.24f);
-        assertEquals(2.4205f, stated.skyStrength(violet, 13000, (float) Math.PI), 1e-5f);
-        assertEquals(0.004f, stated.brightness(violet, 13000, (float) Math.PI, 0), 1e-6f);
+        assertEquals(2.4205f, stated.at(violet, 13000, (float) Math.PI, 0).skyStrength(), 1e-5f);
+        assertEquals(0.004f, stated.at(violet, 13000, (float) Math.PI, 0).brightness(), 1e-6f);
     }
 
     private static float luminance(Vector3f colour) {
@@ -250,17 +250,38 @@ class LightingDefinitionTest {
         assertEquals(blue, hued.z / hued.x, 1e-5f);
     }
 
-    /** A biome's own collection keeps no ambient or sky block of its own, so the pack is told. */
+    /** A biome's own collection reads its ambient and sky blocks like the whole-world one, naming nothing. */
     @Test
-    void aBiomesAmbientAndSkyBlocksAreNamed(@TempDir Path root) throws IOException {
+    void aBiomesAmbientAndSkyBlocksAreRead(@TempDir Path root) throws IOException {
         BedrockPack pack = packHolding(root, Map.of("lighting/glade.json", LIGHTING.replace(
             "minecraft:default_lighting", "tp:glade_lighting")));
-        LightingDefinition.readAll(pack);
+        LightingDefinition glade = LightingDefinition.readAll(pack).get("tp:glade_lighting");
 
-        assertEquals(List.of("lighting ambient, read only from minecraft:default_lighting",
-                "lighting sky, read only from minecraft:default_lighting"), pack.gaps().gaps().stream()
-            .map(String::trim).filter(line -> line.startsWith("lighting"))
-            .map(line -> line.split(" x")[0]).sorted().toList());
+        assertEquals(List.of(), pack.gaps().gaps().stream().map(String::trim)
+            .filter(line -> line.startsWith("lighting")).toList());
+        assertEquals(0.03f, glade.at(new Vector3f(1), 6000, 0, 0).floor().illuminance(), 1e-6f);
+    }
+
+    /**
+     * The lighting of the biomes around the camera is blended by weight, number by number: a quarter of
+     * a 5 lux pale sun and three quarters of a 100 lux white one give 76.25 lux, and the hue is the
+     * weighed mean of the two colours.
+     */
+    @Test
+    void aBlendWeighsEachBiomesLighting() {
+        LightingDefinition.Ambient floor = LightingDefinition.Ambient.VANILLA;
+        LightingDefinition.Moment.Blend blend = new LightingDefinition.Moment.Blend();
+        blend.add(new LightingDefinition.Moment(new Vector3f(195 / 255f, 216 / 255f, 1), 0.05f, 1.25f, floor), 1);
+        blend.add(new LightingDefinition.Moment(new Vector3f(1, 1, 1), 1, 25, new LightingDefinition.Ambient(
+            0, 0, 1, 0.1f)), 3);
+        LightingDefinition.Moment blended = blend.result();
+
+        assertEquals(0.7625f, blended.brightness(), 1e-6f);
+        assertEquals((1.25f + 75) / 4, blended.skyStrength(), 1e-5f);
+        assertEquals((195 / 255f + 3) / 4, blended.hue().x, 1e-6f);
+        assertEquals(0.25f, blended.floor().red(), 1e-6f);
+        assertEquals((0.02f + 0.3f) / 4, blended.floor().illuminance(), 1e-6f);
+        assertEquals(null, new LightingDefinition.Moment.Blend().result());
     }
 
     /** The End flash and the emissive desaturation are read for the client and the conversion. */

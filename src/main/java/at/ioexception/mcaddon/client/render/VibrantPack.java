@@ -19,7 +19,6 @@ import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.Identifier;
-import net.minecraft.world.attribute.EnvironmentAttributes;
 import org.joml.Vector3f;
 
 import java.io.IOException;
@@ -217,12 +216,9 @@ public final class VibrantPack {
             Vector3f directional = CameraSkyLight.directional(camera, 1);
             slots.put(10, new float[] {directional.x, directional.y, directional.z});
             int tick = (int) Math.floorMod(Platform.dayTime(client.level), 24000L);
-            float sunAngle = (float) Math.toRadians(
-                camera.attributeProbe().getValue(EnvironmentAttributes.SUN_ANGLE, 1));
-            LightingDefinition lighting = settings.sky().wholeWorld();
-            slots.put(53, lighting.hue(tick, sunAngle));
-            slots.put(62, lighting.brightness(Platform.skyLight(camera, 1), tick, sunAngle,
-                client.level.getRainLevel(1)));
+            LightingDefinition.Moment lighting = CameraSkyLight.lighting(camera, 1);
+            slots.put(53, new float[] {lighting.hue().x, lighting.hue().y, lighting.hue().z});
+            slots.put(62, lighting.brightness());
             float rain = client.level.getRainLevel(1);
             float thunder = client.level.getThunderLevel(1);
             slots.put(CLOUD_SLOT, CloudLight.colour(tick, rain, thunder));

@@ -59,6 +59,7 @@ public final class LightingClientGameTest implements FabricClientGameTest {
         try (TestSingleplayerContext world = context.worldBuilder().create()) {
             Worlds.waitForChunks(world);
             ambient(context, world);
+            biomeLighting(context, world);
             emissive(context);
             world.getServer().runCommand("gamemode creative @a");
             world.getServer().runCommand("execute in minecraft:the_end run forceload add 96 -16 112 16");
@@ -103,6 +104,26 @@ public final class LightingClientGameTest implements FabricClientGameTest {
             + " for a second, from " + before);
         world.getServer().runCommand("fill " + (feet.getX() - 2) + " " + feet.getY() + " " + (feet.getZ() - 2)
             + " " + (feet.getX() + 2) + " " + (feet.getY() + 3) + " " + (feet.getZ() + 2) + " minecraft:air");
+    }
+
+    /**
+     * A biome lights the camera with the collection its client biome names: in `tp:glade`, whose
+     * `tp:glade_lighting` states a 60 lux noon sun coloured [255, 238, 196] and a sky intensity of 0.6
+     * with no ambient block, the noon light is 0.6 of the 100 lux sun and the sky ambient's strength
+     * 0.25 x 0.6 x (60 + 0.02) lux, where the whole-world collection would give 0.8 and 16 lux.
+     */
+    private static void biomeLighting(ClientGameTestContext context, TestSingleplayerContext world) {
+        world.getServer().runCommand("time set noon");
+        world.getServer().runCommand("fillbiome -12 108 -12 12 136 12 tp:glade");
+        Worlds.waitForClient(context, client -> client.level.getBiome(Platform.mainCamera(client).blockPosition())
+            .is(Identifier.parse("tp:glade")), PATIENCE, () -> "the camera never stood in tp:glade.");
+        context.waitTicks(5);
+        LightingDefinition.Moment glade = context.computeOnClient(client ->
+            CameraSkyLight.lighting(Platform.mainCamera(client), 1));
+        Assert.near(glade.brightness(), 0.6f, 1e-4f, "the directional light's luminance in tp:glade at noon");
+        Assert.near(glade.skyStrength(), 0.25f * 0.6f * 60.02f, 1e-3f, "the sky ambient's strength in tp:glade at noon");
+        Assert.near(glade.hue().y / glade.hue().x, 238 / 255f, 1e-4f, "the green of tp:glade's noon sun");
+        world.getServer().runCommand("fillbiome -12 108 -12 12 136 12 minecraft:plains");
     }
 
     private static void emissive(ClientGameTestContext context) {

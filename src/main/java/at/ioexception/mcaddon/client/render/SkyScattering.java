@@ -129,6 +129,15 @@ public final class SkyScattering {
         }
 
         /**
+         * The lighting collection a biome names, else the whole-world one, else Mojang's sky intensity
+         * and ambient floor with a white sun and no moon.
+         */
+        public LightingDefinition lighting(Holder<Biome> biome) {
+            return lightings.getOrDefault(lightingNamed.getOrDefault(biome.getRegisteredName(),
+                LightingDefinition.WHOLE_WORLD), wholeWorld());
+        }
+
+        /**
          * One biome's sky settings on their own, or nothing where no collection the packs ship paints it.
          *
          * @param sunAngle Java's `SUN_ANGLE`, in degrees
@@ -140,9 +149,7 @@ public final class SkyScattering {
                 atmosphereNamed.getOrDefault(name, AtmosphereDefinition.WHOLE_WORLD));
             if (atmosphere == null) return null;
 
-            LightingDefinition lighting = lightings.getOrDefault(
-                lightingNamed.getOrDefault(name, LightingDefinition.WHOLE_WORLD),
-                lightings.getOrDefault(LightingDefinition.WHOLE_WORLD, UNLIT));
+            LightingDefinition lighting = lighting(biome);
             return atmosphere.at(tick, lighting.sun(tick, (float) Math.toRadians(sunAngle)),
                 lighting.moon(tick, (float) Math.toRadians(moonAngle)));
         }

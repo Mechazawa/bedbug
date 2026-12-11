@@ -10,6 +10,7 @@ import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.world.attribute.EnvironmentAttributes;
 import net.minecraft.world.level.Level;
 import net.minecraft.world.level.LightLayer;
+import net.minecraft.world.phys.Vec3;
 import org.joml.Vector3f;
 
 /**
@@ -23,6 +24,9 @@ public final class CameraSkyLight {
     private static final float PER_TICK = 1 - (float) Math.exp(-1 / 20.0);
 
     private static Level easedIn;
+    private static Lit lit;
+    /** The client ticks counted, so the lighting is worked out again on each, a biome changing under it. */
+    private static long ticks;
     private static float eased = 15 / 16f;
 
     private CameraSkyLight() {
@@ -34,6 +38,7 @@ public final class CameraSkyLight {
     }
 
     private static void tick(Minecraft client) {
+        ticks++;
         UnderwaterSky.tick(client);
         if (client.level == null) {
             easedIn = null;
@@ -61,35 +66,69 @@ public final class CameraSkyLight {
 
     /**
      * The sun's or the moon's radiance at the camera, π times Java's sky light colour and factor, in the
-     * hue of the sun or the moon ({@link LightingDefinition#directional}).
+     * hue of the sun or the moon ({@link LightingDefinition.Moment#directional}).
      */
     public static Vector3f directional(Camera camera, float partialTicks) {
-        Level level = Minecraft.getInstance().level;
-        int tick = level == null ? 0 : (int) Math.floorMod(Platform.dayTime(level), 24000L);
-        float sunAngle = (float) Math.toRadians(camera.attributeProbe().getValue(EnvironmentAttributes.SUN_ANGLE,
-            partialTicks));
-        float rain = level == null ? 0 : level.getRainLevel(partialTicks);
-        return VibrantSettings.active().sky().wholeWorld()
-            .directional(Platform.skyLight(camera, partialTicks), tick, sunAngle, rain).mul((float) Math.PI);
+        return lighting(camera, partialTicks).directional().mul((float) Math.PI);
     }
 
     /**
      * Bedrock's ambient terms now: the sky colour of the camera biome's own temperature (whether Bedrock
-     * lowers it with height or blends it across biomes is not known), the whole-world lighting's sky
-     * strength and floor at this time of day, and the eased sky light. The camera in water changes the
-     * colour (`UnderwaterSky`).
+     * lowers it with height or blends it across biomes is not known), the sky strength and floor of the
+     * lighting around the camera, and the eased sky light. The camera in water changes the colour
+     * (`UnderwaterSky`).
      */
     public static SurfaceLight.Ambient ambient() {
         Minecraft client = Minecraft.getInstance();
-        LightingDefinition lighting = VibrantSettings.active().sky().wholeWorld();
         if (client.level == null) return SurfaceLight.Ambient.VANILLA;
         Camera camera = Platform.mainCamera(client);
-        int tick = (int) Math.floorMod(Platform.dayTime(client.level), 24000L);
-        float sunAngle = (float) Math.toRadians(camera.attributeProbe().getValue(EnvironmentAttributes.SUN_ANGLE, 1));
         float temperature = client.level.getBiome(camera.blockPosition()).value().getBaseTemperature();
-        LightingDefinition.Ambient floor = lighting.ambient(tick);
+        LightingDefinition.Moment lighting = lighting(camera, 1);
+        LightingDefinition.Ambient floor = lighting.floor();
         return new SurfaceLight.Ambient(UnderwaterSky.colour(SurfaceLight.Ambient.skyColour(temperature)),
-            lighting.skyStrength(Platform.skyLight(camera, 1), tick, sunAngle),
-            new Vector3f(floor.red(), floor.green(), floor.blue()), floor.illuminance(), eased);
+            lighting.skyStrength(), new Vector3f(floor.red(), floor.green(), floor.blue()), floor.illuminance(),
+            eased);
+    }
+
+    /**
+     * The lighting around the camera: the collection each biome around it names
+     * ({@link SkyScattering.Atmospheres#lighting}), at this moment, blended by
+     * {@link ColourGrading#weigh}'s weights as the sky's settings are, since Microsoft Learn's biome
+     * customization page says Bedrock blends its lighting by the viewer's place.
+     */
+    public static LightingDefinition.Moment lighting(Camera camera, float partialTicks) {
+        Minecraft client = Minecraft.getInstance();
+        SkyScattering.Atmospheres settings = VibrantSettings.active().sky();
+        Vector3f skyLight = Platform.skyLight(camera, partialTicks);
+        if (!(client.level instanceof ClientLevel level)) {
+            return settings.wholeWorld().at(skyLight, 0, 0, 0);
+        }
+        int tick = (int) Math.floorMod(Platform.dayTime(level), 24000L);
+        float sunAngle = (float) Math.toRadians(camera.attributeProbe().getValue(EnvironmentAttributes.SUN_ANGLE,
+            partialTicks));
+        float rain = level.getRainLevel(partialTicks);
+        Vec3 position = camera.position();
+        Lit last = lit;
+        if (last != null && last.clientTick() == ticks
+            && last.holds(settings, level, position, skyLight, tick, sunAngle, rain)) {
+            return last.moment();
+        }
+
+        LightingDefinition.Moment.Blend blend = new LightingDefinition.Moment.Blend();
+        ColourGrading.weigh(level, position, (biome, weight) ->
+            blend.add(settings.lighting(biome).at(skyLight, tick, sunAngle, rain), weight));
+        LightingDefinition.Moment moment = blend.result();
+        if (moment == null) moment = settings.wholeWorld().at(skyLight, tick, sunAngle, rain);
+        lit = new Lit(ticks, settings, level, position, skyLight, tick, sunAngle, rain, moment);
+        return moment;
+    }
+
+    private record Lit(long clientTick, SkyScattering.Atmospheres settings, Level level, Vec3 position,
+        Vector3f skyLight, int tick, float sunAngle, float rain, LightingDefinition.Moment moment) {
+        boolean holds(SkyScattering.Atmospheres otherSettings, Level otherLevel, Vec3 otherPosition,
+            Vector3f otherSkyLight, int otherTick, float otherSun, float otherRain) {
+            return settings == otherSettings && level == otherLevel && position.equals(otherPosition)
+                && skyLight.equals(otherSkyLight) && tick == otherTick && sunAngle == otherSun && rain == otherRain;
+        }
     }
 }
