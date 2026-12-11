@@ -352,8 +352,8 @@ public final class ScreenshotsClientGameTest implements FabricClientGameTest {
     private void scenes() {
         server.runCommand("gamemode spectator @a");
         context.runOnClient(client -> Platform.hideHud(client, true));
-        shootAt(11700, "hero", 5.5, 1.6, 0.5, -8.0, 2.8, 0.5);
-        shootAt(2000, "mobs", 2.6, 1.2, -2.8, 0.0, 1.3, 1.0);
+        shootAt(11300, "hero", 5.5, 1.5, 0.5, -8.0, 3.2, 0.5);
+        shootAt(2000, "mobs", 3.5, 1.4, -3.8, 0.0, 1.2, 1.0);
 
         lookAt(12800, -2.0, 1.5, 1.5, -3.8, 1.6, 4.4);
         context.waitTicks(120);
