@@ -516,7 +516,7 @@ public final class ScreenshotsClientGameTest implements FabricClientGameTest {
         int corner = -MEADOW + 14;
         int edge = server.computeOnServer(minecraft -> minecraft.overworld()
             .getHeight(Heightmap.Types.MOTION_BLOCKING, centreX + corner, centreZ + corner));
-        int scale = corner - 2;
+        int scale = corner - 5;
         int under = server.computeOnServer(minecraft -> minecraft.overworld()
             .getHeight(Heightmap.Types.MOTION_BLOCKING, centreX + scale, centreZ + scale));
         lookAt(11500, corner + 0.5, edge - floor + 1.2, corner + 0.5, corner - 20, edge - floor - 1.0, corner - 40);
