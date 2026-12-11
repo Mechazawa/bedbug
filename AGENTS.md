@@ -1713,7 +1713,8 @@ water, whose numbers differ from Java's, a second and a half after the camera we
   geometry, animations and render controllers, a quilt block, a toadstool drawn from its own
   geometry, four items, two particles, a biome with a fog and a colour grade, a free camera preset,
   a script whose `/scriptevent bb:guide` opens an action form and whose `bb:swarm` reads the world's
-  pack settings, and settings in both manifests. `icons.py` and `skins.py` paint every texture.
+  pack settings, and settings in both manifests. `icons.py` and `skins.py` paint every texture, and `pack_icon.py` draws the pack icon on a 32 by 32
+  grid. The test packs' icons are badges drawn by `tools/testpack/pack_icons.py`.
   Nothing checks it, so it is not a place for a test to assert against.
 
   ```bash

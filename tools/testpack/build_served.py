@@ -10,8 +10,8 @@ Two variants give the tests a second set. `reshaped` is a later release of the s
 block has a fourth state, which a client that registered the first release has to refuse. `other`
 is the same content as a second add-on, under the namespace `sw` and with identities of its own.
 
-Everything it ships is written in this repository, under `served/`, and the textures are painted
-here.
+Everything it ships is written in this repository, under `served/`, the textures are painted here,
+and the icons are drawn by `pack_icons.py`, the `other` variant's in a colour and glyph of its own.
 
     python3 tools/testpack/build_served.py                 # build/testpack/served-addon.mcaddon
     python3 tools/testpack/build_served.py --out <file>
@@ -25,6 +25,7 @@ import uuid
 from pathlib import Path
 
 from build import ROOT, main, pack_files, png
+from pack_icons import ICON_SIZE, OTHER_SERVED, SERVED, enlarged
 
 SOURCE = Path(__file__).resolve().parent / "served"
 PACKS = (("behaviour", "Served Add-On BP"), ("resources", "Served Add-On RP"))
@@ -63,7 +64,8 @@ def contents(variant: str | None) -> dict[str, bytes]:
               for source, inside in PACKS
               for name, body in pack_files(SOURCE / source).items()}
     painted = {f"{PACKS[1][1]}/{name}": png(16, 16, paint) for name, paint in TEXTURES}
-    return packed | painted
+    icon = png(ICON_SIZE, ICON_SIZE, enlarged(OTHER_SERVED if variant == "other" else SERVED))
+    return packed | painted | {f"{inside}/pack_icon.png": icon for _, inside in PACKS}
 
 
 if __name__ == "__main__":
