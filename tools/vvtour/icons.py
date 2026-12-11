@@ -1,8 +1,8 @@
 """Icons of the Bedbug Vibrant Visuals tour add-on, painted from nothing.
 
-`ICONS` lists (resource pack path, size, painter) and `pack_icon` paints the 256 pixel
-pack icon. Scene pictures are painted in unit coordinates (u right, v down) and
-supersampled; the book item is hard pixel art.
+`ICONS` lists (resource pack path, size, painter); `pack_icon.py` draws the pack icon. Scene
+pictures are painted in unit coordinates (u right, v down) and supersampled; the book item is hard
+pixel art.
 """
 import math
 
@@ -394,72 +394,6 @@ def guide(x: int, y: int) -> Colour:
     return GUIDE_PIXELS.get((x, y), (0, 0, 0, 0))
 
 
-# Pack icon ----------------------------------------------------------------------------
-
-HORIZON = 0.62
-SKY_STOPS = [(0.0, (12, 22, 72)), (0.25, (44, 50, 118)), (0.45, (150, 80, 130)),
-             (0.56, (246, 130, 90)), (0.62, (255, 208, 120))]
-
-
-def sky_colour(v: float) -> Rgb:
-    for index in range(len(SKY_STOPS) - 1):
-        low, high = SKY_STOPS[index], SKY_STOPS[index + 1]
-        if v <= high[0]:
-            return mix(low[1], high[1], (v - low[0]) / (high[0] - low[0]))
-    return SKY_STOPS[-1][1]
-
-
-def hill_height(u: float) -> float:
-    return 0.085 * math.exp(-((u - 0.22) / 0.13) ** 2) + 0.025 * math.exp(-((u - 0.82) / 0.2) ** 2)
-
-
-def pack_scene(u: float, v: float) -> Rgb:
-    sun_u, sun_v = 0.5, 0.545
-    if v < HORIZON:
-        colour = sky_colour(v)
-        distance = math.hypot(u - sun_u, v - sun_v)
-        colour = over(colour, (255, 190, 100), math.exp(-distance * 5.5) * 0.7)
-        colour = over(colour, (255, 232, 160), math.exp(-distance * 14) * 0.8)
-        angle = math.atan2(v - sun_v, u - sun_u)
-        rays = (0.5 + 0.5 * math.cos(angle * 11 + 0.4)) ** 6
-        colour = over(colour, (255, 214, 140), rays * math.exp(-distance * 3.2) * 0.35)
-        colour = over(colour, (255, 248, 214), 1 - sstep(0.04, 0.052, distance))
-    else:
-        depth = (v - HORIZON) / (1 - HORIZON)
-        colour = mix((236, 130, 100), (8, 28, 66), depth ** 0.6)
-        ripple = math.sin(v * 380 + math.sin(u * 20) * 2) * 0.5 + 0.5
-        colour = scale(colour, 0.9 + 0.2 * ripple * (0.3 + depth))
-        band = int(v * 130)
-        jitter = (hsh(band, 1) - 0.5) * 0.03
-        half_width = 0.01 + 0.05 * depth ** 0.8
-        dash = float(hsh(band, 2) > 0.35) * (1 - sstep(half_width * 0.6, half_width, abs(u - sun_u - jitter)))
-        colour = over(colour, (255, 226, 150), dash * (1 - depth * 0.55) * 0.9)
-    height = hill_height(u)
-    silhouette = (8, 12, 28)
-    hill = sstep(HORIZON - height - 0.003, HORIZON - height + 0.003, v)
-    hill *= 1 - sstep(HORIZON + 0.004, HORIZON + 0.01, v)
-    colour = over(colour, silhouette, hill if height > 0.004 else 0.0)
-    top = HORIZON - hill_height(0.22)
-    trunk = box(u, v, 0.213, top - 0.07, 0.227, top + 0.005, 0.003)
-    crown = max(disc(u, v, 0.22, top - 0.085, 0.04, 0.004), disc(u, v, 0.195, top - 0.055, 0.028, 0.004),
-                disc(u, v, 0.247, top - 0.058, 0.03, 0.004))
-    return over(colour, silhouette, max(trunk, crown))
-
-
-def pack_icon(x: int, y: int) -> tuple:
-    samples = 3
-    red = green = blue = 0.0
-    for j in range(samples):
-        for i in range(samples):
-            colour = pack_scene((x + (i + 0.5) / samples) / 256, (y + (j + 0.5) / samples) / 256)
-            red += colour[0]
-            green += colour[1]
-            blue += colour[2]
-    count = samples * samples
-    return (round(clamp(red / count, 0, 255)), round(clamp(green / count, 0, 255)),
-            round(clamp(blue / count, 0, 255)), 255)
-
-
 SCENES = {
     "shadows": scene_shadows, "noon": scene_noon, "sunset": scene_sunset, "night": scene_night,
     "shafts": scene_shafts, "fog": scene_fog, "lagoon": scene_lagoon, "underwater": scene_underwater,
@@ -483,4 +417,3 @@ if __name__ == "__main__":
     target.mkdir(parents=True, exist_ok=True)
     for path, size, painter in ICONS:
         (target / Path(path).name).write_bytes(png(size, size, painter))
-    (target / "pack_icon.png").write_bytes(png(256, 256, pack_icon))

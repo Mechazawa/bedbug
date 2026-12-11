@@ -36,6 +36,7 @@ public final class McAddonClient implements ClientModInitializer {
         at.ioexception.mcaddon.client.render.GradePass.register();
         at.ioexception.mcaddon.client.render.SkyPass.register();
         at.ioexception.mcaddon.client.render.CameraSkyLight.register();
+        at.ioexception.mcaddon.client.render.WeatherWeights.register();
         at.ioexception.mcaddon.client.render.VibrantPack.register();
         at.ioexception.mcaddon.client.download.MojangDownload.register();
         at.ioexception.mcaddon.client.download.DownloadConsent.register();

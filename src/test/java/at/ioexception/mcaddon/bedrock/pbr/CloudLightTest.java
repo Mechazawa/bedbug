@@ -23,12 +23,11 @@ class CloudLightTest {
         assertArrayEquals(new float[] {0.76157f, 0.76157f, 0.76157f}, CloudLight.colour(6000, 1, 0), 1e-4f);
     }
 
-    /** A cloud fogs from 0.9 of 960 blocks in clear weather, of 512.7 in rain and of 331.6 in thunder. */
+    /** A cloud fogs from 0.9 of `3 R - 1.96 R k`: 960 blocks clear at R 320, 332.8 at full weather. */
     @Test
     void theCloudsFogFurtherInClearWeather() {
-        assertEquals(960, CloudLight.fogReach(0, 0), 1e-3f);
-        assertEquals(512.7f, CloudLight.fogReach(1, 0), 1e-3f);
-        assertEquals(331.6f, CloudLight.fogReach(1, 1), 1e-3f);
+        assertEquals(960, CloudLight.fogReach(0, 320), 1e-3f);
+        assertEquals(332.8f, CloudLight.fogReach(1, 320), 1e-3f);
     }
 
     @Test

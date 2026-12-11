@@ -12,7 +12,7 @@ import java.util.Optional;
  *
  * Create World loads its data packs as it opens and builds the world from them, so a choice is made
  * active, the resources reloaded for it and the screen's data packs loaded again before the world
- * can be made. Leaving Create World without a world puts the installed set back.
+ * can be made. Leaving Create World without a world puts the home set back.
  */
 public final class WorldAddons {
     private static volatile WorldAddonList pending;

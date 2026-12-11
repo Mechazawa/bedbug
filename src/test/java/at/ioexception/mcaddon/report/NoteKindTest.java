@@ -18,7 +18,7 @@ class NoteKindTest {
         "client biome minecraft:ambient_sounds underwater_loop", "client biome minecraft:atmosphere_identifier",
         "command dialogue change for chosen players", "entity sound admire",
         "feature minecraft:tree_feature poplar_trunk", "feature rule placing a carver in surface_pass",
-        "geometry item_display_transforms embedded", "lighting sky, read only from minecraft:default_lighting",
+        "geometry item_display_transforms embedded",
         "minecraft:projectile lightning",
         "minecraft:rail_sensor tick_command_block_on_activate", "render controller rebuild_animation_matrices",
         "spawn rule biome tag tp_glade", "item_catalog group_identifier, several items in one square",

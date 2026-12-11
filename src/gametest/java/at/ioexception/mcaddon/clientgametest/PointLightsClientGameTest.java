@@ -81,6 +81,8 @@ public final class PointLightsClientGameTest implements FabricClientGameTest {
         if (!VibrantShaders.available()) return;
         try (TestSingleplayerContext world = context.worldBuilder().create();
              VibrantShaders shaders = VibrantShaders.choose(context)) {
+            // The torch's light flickers each tick, which moves the walls it lights by a few steps.
+            VibrantShaders.steadyLight = true;
             Worlds.waitForChunks(world);
             Stage.build(context, world, "creative");
             world.getServer().runCommand("gamerule advance_time false");

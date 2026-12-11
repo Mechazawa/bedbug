@@ -22,6 +22,7 @@ public final class PackDiscovery {
 
     public static PackSet scan() {
         Path addons = McAddonPaths.addons();
+        BundledAddons.install(addons, McAddonPaths.cache());
         PendingUpdates.apply(McAddonPaths.cache(), addons);
         List<BedrockPack> packs = new ArrayList<>();
         List<String> problems = new ArrayList<>();

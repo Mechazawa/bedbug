@@ -24,7 +24,8 @@ import java.util.stream.Collectors;
  *
  * An installed add-on the list does not name is off, as in Bedrock, so an add-on installed after a
  * world was made stays out of it. A client asks the player about such an add-on before the world
- * opens. A listed add-on that is no longer installed stays in the list, so
+ * opens, unless the add-on is one that new worlds leave off. A listed add-on that is no longer
+ * installed stays in the list, so
  * installing it again restores its choice.
  *
  * `bedrockForVanilla` lets the game's own mobs act as they do in Bedrock where no add-on asks for
@@ -71,19 +72,19 @@ public record WorldAddonList(List<Entry> addons, boolean bedrockForVanilla) {
 
     /**
      * The list a world opens with: its own, else `chosen`, the one picked for it while it was being
-     * created, else every add-on of `fallback` on. It is written back into the world once it names an
+     * created, else the defaults of `fallback`. It is written back into the world once it names an
      * add-on, so a game with none installed leaves its worlds as it found them.
      */
     public static WorldAddonList open(Path world, Supplier<Optional<WorldAddonList>> chosen, AddonSet fallback) {
-        WorldAddonList list = read(world).or(chosen).orElseGet(() -> allOn(fallback));
+        WorldAddonList list = read(world).or(chosen).orElseGet(() -> defaults(fallback));
         if (!list.addons.isEmpty()) list.write(world);
         return list;
     }
 
-    /** Every installed add-on on, for a world that has no list yet. */
-    public static WorldAddonList allOn(AddonSet installed) {
+    /** Every installed add-on, each on as `ConvertedPack.onInNewWorlds` says, for a world that has no list yet. */
+    public static WorldAddonList defaults(AddonSet installed) {
         return new WorldAddonList(installed.converted().stream()
-            .map(one -> new Entry(one.pack().manifest().uuid(), one.displayName(), true))
+            .map(one -> new Entry(one.pack().manifest().uuid(), one.displayName(), one.onInNewWorlds()))
             .toList());
     }
 
@@ -142,12 +143,16 @@ public record WorldAddonList(List<Entry> addons, boolean bedrockForVanilla) {
     }
 
     /**
-     * This list with each installed add-on it does not name yet added as off, or empty when it names
-     * all of them: what a player is asked about before a saved world opens.
+     * This list with each installed add-on it does not name yet added as off, or empty when every
+     * add-on it does not name is one that new worlds leave off: what a player is asked about before
+     * a saved world opens.
      */
     public Optional<WorldAddonList> withNewcomers(AddonSet installed) {
-        WorldAddonList named = naming(installed);
-        return named.addons.size() > addons.size() ? Optional.of(named) : Optional.empty();
+        boolean newcomer = installed.converted().stream()
+            .filter(at.ioexception.mcaddon.convert.ConvertedPack::onInNewWorlds)
+            .map(one -> one.pack().manifest().uuid())
+            .anyMatch(uuid -> addons.stream().noneMatch(entry -> entry.uuid().equals(uuid)));
+        return newcomer ? Optional.of(naming(installed)) : Optional.empty();
     }
 
     /** Whether this list names the add-on carrying a pack of this uuid and has it off. */

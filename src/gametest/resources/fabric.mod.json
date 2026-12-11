@@ -85,6 +85,7 @@
       "at.ioexception.mcaddon.clientgametest.WorldClientGameTest",
       "at.ioexception.mcaddon.clientgametest.WorldAddonsClientGameTest",
       "at.ioexception.mcaddon.clientgametest.CreateWorldAddonsClientGameTest",
+      "at.ioexception.mcaddon.clientgametest.BundledAddonsClientGameTest",
       "at.ioexception.mcaddon.clientgametest.EditWorldAddonsClientGameTest",
       "at.ioexception.mcaddon.clientgametest.AddonDropClientGameTest",
       "at.ioexception.mcaddon.clientgametest.RemovedAddonsClientGameTest",

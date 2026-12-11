@@ -83,7 +83,7 @@ public final class AddonsScreen extends ColumnScreen {
     /** The add-ons a world being created will play, every installed one on until the player chooses. */
     public static AddonsScreen forNewWorld(CreateWorldScreen parent) {
         return new AddonsScreen(parent, Mode.CREATE_WORLD, null,
-            WorldAddons.chosen().orElseGet(() -> WorldAddonList.allOn(ActiveAddons.installed())), null);
+            WorldAddons.chosen().orElseGet(() -> WorldAddonList.defaults(ActiveAddons.installed())), null);
     }
 
     /** The add-ons a saved world plays, switched in its own list. */
