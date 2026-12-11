@@ -136,6 +136,11 @@ a stage for each effect: sun shadows, the sky, clouds, light shafts, fog, water,
 materials, block lights, a cave exit, rain and snow. The tour works in Bedrock too, so you can
 compare the two editions.
 
+The tour changes the world it runs in. It builds stages far from spawn that stay in the world, it loads
+chunks there, and it changes the time and the weather. Use it only in a new world that you do not mind
+changing. Do not use it in a world that you want to keep as it is. The guide book asks you to confirm
+before it builds the first stage in a world.
+
 See [Rendering](docs/rendering.md) for what each option draws.
 
 ## How much of Bedrock works

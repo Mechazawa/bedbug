@@ -2,7 +2,7 @@
   "format_version": 2,
   "header": {
     "name": "Bedbug Vibrant Visuals Tour",
-    "description": "A guided tour of Vibrant Visuals: sun shadows, the sky, clouds, light shafts, fog, water, reflections, materials, block lights, rain and snow, each on a stage of its own. Use the tour guide book to start. In Java, play with Bedbug and Iris, choose Vibrant Visuals and accept the Bedrock visuals download.",
+    "description": "Builds demo stages in your world. Use a new world, never one you want to keep as it is. A guided tour of Vibrant Visuals: sun shadows, the sky, clouds, light shafts, fog, water, reflections, materials, block lights, rain and snow, each on a stage of its own. Use the tour guide book to start. In Java, play with Bedbug and Iris, choose Vibrant Visuals and accept the Bedrock visuals download.",
     "uuid": "13c279e4-be07-4fd3-9de7-72abeb3d3ff3",
     "version": [1, 0, 0],
     "min_engine_version": [1, 21, 120]
