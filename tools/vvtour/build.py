@@ -82,7 +82,7 @@ SCENES = (
           "overlook", (0.5, 0, 0.5, 90, -4), 12600),
     Scene("night", "Night and moon", "Moonlight over the land.",
           "Look at the moon, the stars and the moonlit clouds below.",
-          "overlook", (0.5, 0, 0.5, -90, -20), 16500),
+          "overlook", (0.5, 0, 0.5, -90, -27), 16500),
     Scene("shafts", "Light shafts", "Sunbeams through a broken roof.",
           "Look at the beams of sunlight in the haze of the hall.",
           "hall", (0.5, 0, 9.5, 180, -12), 3500, fog="vvtour:hall_haze"),
