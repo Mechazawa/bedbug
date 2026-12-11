@@ -70,7 +70,9 @@ same way, and its world has them off until you turn them on in its world's list.
   a cave exit, rain and snow. The add-on builds each scene on a stage of its own far from spawn, in
   any world, so you can compare the same scene in Bedrock and in Java. `/vvtour:menu` also opens the
   menu. In Java, use Iris, set Graphics Mode to Vibrant Visuals and accept the download of Bedrock's
-  default visuals.
+  default visuals. The tour changes the world it runs in: its stages stay in the world, it loads
+  chunks, and it changes the time and the weather. Use it only in a new world that you do not mind
+  changing. The guide book asks you to confirm before it builds the first stage in a world.
 
 Drop one onto the game window to install it. To build them, run `python3 tools/showcase/build.py`,
 `python3 tools/testpack/build.py` and `python3 tools/vvtour/build.py`. The archives land in

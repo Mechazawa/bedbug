@@ -15,6 +15,7 @@ import net.fabricmc.fabric.api.networking.v1.ServerConfigurationNetworking;
 import net.minecraft.network.chat.Component;
 import net.minecraft.network.protocol.Packet;
 import net.minecraft.resources.Identifier;
+import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.network.ConfigurationTask;
 import net.minecraft.server.network.ServerConfigurationPacketListenerImpl;
 
@@ -41,7 +42,9 @@ public final class AddonSyncTask implements ConfigurationTask {
     private final AddonManifest manifest;
     private final Outgoing outgoing;
 
-    private AddonSyncTask(ServerConfigurationPacketListenerImpl handler, AddonManifest manifest) {
+    private AddonSyncTask(
+        ServerConfigurationPacketListenerImpl handler, MinecraftServer server, AddonManifest manifest
+    ) {
         this.manifest = manifest;
         this.outgoing = new Outgoing(manifest, new Outgoing.Link() {
             @Override
@@ -49,10 +52,15 @@ public final class AddonSyncTask implements ConfigurationTask {
                 ServerConfigurationNetworking.send(handler, new SyncChannels.Piece(piece));
             }
 
+            /**
+             * Ends the connection on the server thread. A disconnect from the network thread waits for
+             * the server thread, and a server that stops before it runs the task leaves that network
+             * thread waiting for good, which stalls every later server bound through the same thread.
+             */
             @Override
             public void refuse(String reason) {
                 RUNNING.remove(handler);
-                handler.disconnect(Component.literal(reason));
+                server.execute(() -> handler.disconnect(Component.literal(reason)));
             }
 
             @Override
@@ -88,7 +96,7 @@ public final class AddonSyncTask implements ConfigurationTask {
                     + McAddon.VERSION + " to join it. Get it at https://modrinth.com/mod/bedbug"));
                 return;
             }
-            AddonSyncTask task = new AddonSyncTask(handler, manifest);
+            AddonSyncTask task = new AddonSyncTask(handler, server, manifest);
             RUNNING.put(handler, task);
             handler.addTask(task);
         });
