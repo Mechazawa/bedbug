@@ -115,7 +115,11 @@ public record DefaultVisuals(String commit, List<Listed> files) {
         if (!file.sha256().equals(sha256(bytes))) {
             throw new IOException(file.path() + " does not match its listed SHA-256");
         }
-        Path target = folder.resolve(file.path());
+        place(folder.resolve(file.path()), bytes);
+    }
+
+    /** Writes the bytes beside the target and moves them in, so the target is never half written. */
+    static void place(Path target, byte[] bytes) throws IOException {
         Files.createDirectories(target.getParent());
         Path written = Files.createTempFile(target.getParent(), ".download", ".part");
         try {
@@ -131,7 +135,7 @@ public record DefaultVisuals(String commit, List<Listed> files) {
         return folder.resolve("resource_pack");
     }
 
-    private static boolean held(Path folder, Listed file) {
+    static boolean held(Path folder, Listed file) {
         Path path = folder.resolve(file.path());
         try {
             return Files.isRegularFile(path) && file.sha256().equals(sha256(Files.readAllBytes(path)));
