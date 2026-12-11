@@ -19,10 +19,11 @@ import scenes
 
 SEED = "12345"
 
-# The Bedrock graphics settings every pair is taken with: Vibrant Visuals (`graphics_mode` 2) at the
-# qualities the owner's install runs, written into Bedrock's `options.txt` for the run.
+# Bedrock graphics settings every pair is taken with: Vibrant Visuals (`graphics_mode` 2) at the
+# qualities the owner's install runs, with the sound off, written into Bedrock's `options.txt` for the run.
 BEDROCK_VIBRANT = {"graphics_mode": "2", "shadow_quality": "3", "cloud_quality": "3", "block_light_quality": "0",
-                   "volumetric_fog_quality": "2", "reflections_quality": "3", "bloom_strength": "1"}
+                   "volumetric_fog_quality": "2", "reflections_quality": "3", "bloom_strength": "1",
+                   "audio_main": "0"}
 
 # What Bedbug draws in each Java picture: the way the owner plays, through the Bedbug Vibrant shader
 # pack with every Vibrant Visuals part on and ray traced reflections, at Java's default gamma of 0.5.
