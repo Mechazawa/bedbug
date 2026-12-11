@@ -7,7 +7,8 @@ through Bedbug. A guide book, given on joining and kept in the inventory, opens 
 
 Everything it ships is written here: the manifests, the item and block definitions, the fogs, the
 language file and the script live under `pack/`; the stage functions and the scene list are written
-by `stages.py` and the table below; every texture is painted by `icons.py` and `materials.py`.
+by `stages.py` and the table below; every texture is painted by `icons.py` and `materials.py`, and
+the pack icon is drawn by `pack_icon.py`.
 
     python3 tools/vvtour/build.py                   # build/vvtour/bedbug-vibrant-visuals-tour.mcaddon
     python3 tools/vvtour/build.py --version 26.3    # and into that version's addons/
@@ -29,7 +30,9 @@ HERE = Path(__file__).resolve().parent
 sys.path.insert(0, str(HERE.parent / "testpack"))
 
 from build import ROOT, pack_files, png, write_addon  # noqa: E402
-from icons import ICONS, pack_icon  # noqa: E402
+from icons import ICONS  # noqa: E402
+from pack_icon import TOUR  # noqa: E402
+from pack_icons import ICON_SIZE, enlarged  # noqa: E402
 from materials import MATERIALS  # noqa: E402
 from stages import STAGES  # noqa: E402
 
@@ -161,7 +164,8 @@ def addon_contents() -> dict[str, bytes]:
     packed = {f"{inside}/{name}": body for source, inside in (("behaviour", BEHAVIOUR), ("resources", RESOURCES))
               for name, body in pack_files(HERE / "pack" / source).items()}
     painted = {f"{RESOURCES}/{name}": png(size, size, paint) for name, size, paint in ICONS}
-    icons = {f"{inside}/pack_icon.png": png(256, 256, pack_icon) for inside in (BEHAVIOUR, RESOURCES)}
+    icon = png(ICON_SIZE, ICON_SIZE, enlarged(TOUR))
+    icons = {f"{inside}/pack_icon.png": icon for inside in (BEHAVIOUR, RESOURCES)}
     functions = {f"{BEHAVIOUR}/functions/vvtour/stage/{name}.mcfunction": stage_function(name) for name in STAGES}
     blocks = {f"{BEHAVIOUR}/blocks/{material.name}.json": block_definition(material) for material in MATERIALS}
     textures = {}

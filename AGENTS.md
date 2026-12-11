@@ -1718,7 +1718,8 @@ water, whose numbers differ from Java's, a second and a half after the camera we
   geometry, animations and render controllers, a quilt block, a toadstool drawn from its own
   geometry, four items, two particles, a biome with a fog and a colour grade, a free camera preset,
   a script whose `/scriptevent bb:guide` opens an action form and whose `bb:swarm` reads the world's
-  pack settings, and settings in both manifests. `icons.py` and `skins.py` paint every texture.
+  pack settings, and settings in both manifests. `icons.py` and `skins.py` paint every texture, and `pack_icon.py` draws the pack icon on a 32 by 32
+  grid. The test packs' icons are badges drawn by `tools/testpack/pack_icons.py`.
   Nothing checks it, so it is not a place for a test to assert against.
 
   ```bash
@@ -1758,6 +1759,9 @@ water, whose numbers differ from Java's, a second and a half after the camera we
     the capture's `options.txt`, with the files staged as the client game tests stage them.
   - The guide book is `vvtour:guide`, kept with `ItemLockMode.inventory` and `keepOnDeath`, and given
     again every five seconds to a player who has none.
+  - The tour changes its world, so both manifests start their description with a warning, and the
+    menu asks once per world (`vvtour:agreed`, a world dynamic property) before the first scene;
+    `/scriptevent vvtour:go` skips the question, which is how the capture reaches its scenes.
 - **`tools/verify/verify.py`** does those game runs without a human watching the log. It starts the
   game, reads the output back for the failures that only appear at runtime, writes
   `build/verify/verdict.json` and a log per run under `build/verify/`, and exits non-zero when
@@ -4240,6 +4244,13 @@ Traps met building it:
   connection from the network thread waits on the server thread (`executeBlocking`), and the server
   thread takes that lock every tick in `expire`, so a refusal told under it froze the server until
   the watchdog ended it. `AddonSyncRefusalClientGameTest` met it on 26.1.2; `OutgoingTest` holds it.
+- **A refusal ends the connection on the server thread.** `ServerCommonPacketListenerImpl.disconnect`
+  waits for the server thread (`executeBlocking`), and a client game test's server ticks only in
+  step with the test, so a server closed right after the client read the refusal never ran that task
+  and the network thread waited for good. Every server in the process binds through one shared group
+  of network threads, so a later server whose listener landed on the stuck thread never finished
+  starting: `ServerTrustClientGameTest` timed out in `DedicatedServerImplUtil.start`. `AddonSyncTask`
+  hands the disconnect to the server thread with `execute`, which never waits.
 - **A refusal's reason reaches the screen only because `ConnectionReasonMixin` stores it first.**
   The client handles the server's disconnect packet on the network thread, and Java's
   `Connection.disconnect` closes the channel and only then stores the reason. A client tick in
