@@ -115,10 +115,11 @@ public final class ActiveAddons {
     public static boolean add(AddonSet added) {
         boolean playing = isActive(home);
         installed = installed.plus(added);
-        AddonSet before = home;
-        home = homeOf(installed);
+        AddonSet grown = homeOf(installed);
         AddonRegistry.ensureRegistered(added);
-        if (!playing || rootsOf(home).equals(rootsOf(before))) return false;
+        if (rootsOf(grown).equals(rootsOf(home))) return false;
+        home = grown;
+        if (!playing) return false;
         activate(home);
         return true;
     }

@@ -44,7 +44,7 @@ graalArtifacts.forEach { artifact ->
 val settingsIntegrations = prop("deps.minecraft").startsWith("26")
 
 /**
- * The add-ons the jar carries, `bundled.BundledAddons` installs on a player's first start: the Bedbug
+ * The add-ons the jar carries, `pack.BundledAddons` installs on a player's first start: the Bedbug
  * Showcase and the Vibrant Visuals Tour, with an index naming them. Both builders write the same bytes
  * for the same sources, so a jar changes an installed copy only when its content changed.
  */

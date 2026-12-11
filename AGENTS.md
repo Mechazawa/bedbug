@@ -4056,12 +4056,13 @@ its biomes, no script and no ore, then the same world settings with it active an
 `ServerPacksSourceMixin` runs at the head of `ServerPacksSource.createPackRepository(LevelStorageAccess)`,
 which a dedicated server (the world `level-name` names), a single player world and a world being
 created all call before their data packs load. It takes `WorldAddonList.open`: the world's own list,
-else `client.WorldAddons.takePending()` (the list Create World chose), else every add-on of a
-fallback on, which is the installed set for a world that has `level.dat` and the active set for one
+else `client.WorldAddons.takePending()` (the list Create World chose), else
+`WorldAddonList.defaults` of a fallback (every add-on on as `ConvertedPack.onInNewWorlds` says),
+the fallback being the installed set for a world that has `level.dat` and the active set for one
 being created. The list is written back once it names an add-on, so a game with none installed
 writes no file into its worlds, and `ActiveAddons.open` activates `list.resolve(installed)`
 when it differs from the active set, and keeps the list as `ActiveAddons.world()`. Only a dedicated
-server (or a client path that skips `openWorld`) reaches the all-on fallback for a saved world,
+server (or a client path that skips `openWorld`) reaches the defaults fallback for a saved world,
 because nobody there can answer a question: a client asks first, as the next paragraph says.
 
 **A saved world never takes a new add-on by itself.** Bedrock adds no pack to an existing world
@@ -4373,6 +4374,67 @@ just installed on the title screen's list, and reads the broken web page and wor
 `drop-screenshots/` in its run directory. It puts the installed set back at the end, leaving the
 second add-on registered and dormant, as a server visit does. `PendingUpdatesTest` holds the swap at
 startup.
+
+## Add-ons Bedbug carries
+
+The jar carries the Bedbug Showcase and the Vibrant Visuals Tour. `bundleAddons` in
+`gradle/mod.gradle.kts` runs `tools/showcase/build.py` and `tools/vvtour/build.py` into
+`build/generated/bundled/mcaddon/bundled/` with an `index.txt`, and `processResources` takes that
+folder. Both builders write a zip with fixed timestamps, so the digest changes only when the content
+does. The release workflow still attaches both archives as separate downloads.
+
+`pack/BundledAddons.install` runs at the head of `PackDiscovery.scan`, before `PendingUpdates.apply`.
+It copies the archives out of the jar into `.mcaddon/bundled/` and reads their header uuids and
+version from the zip without unpacking it. `config/mcaddon-bundled.json` records, per carried
+archive, the entry of `addons/` it went to, its digest and its version. The record is outside
+`.mcaddon/` because that folder is documented as safe to delete.
+
+- No record: the archive is copied into `addons/`, unless an entry there already carries one of its
+  header uuids (the player installed a release download), which is taken as the installed copy.
+- A record whose entry is gone from `addons/`: the player deleted it. Nothing is done, ever.
+- A record whose entry is there, where the jar's digest differs and its version is the same or
+  higher: the jar's copy is staged with `PendingUpdates.stage` under the entry's own name, and the
+  `apply` right after swaps it, as a dropped update is swapped at the next start.
+
+A development run installs nothing unless `-Pbundled` (`-Dmcaddon.bundled=true`) asks for it, so
+`verify.py` and the test runs count only the add-ons they put in place. The uuids are read in every
+run.
+
+**Off in new worlds is a property of the add-on.** `ConvertedPack.onInNewWorlds` is false for an
+add-on whose header uuid the jar carries, whoever put the file in `addons/`. Chosen over a flag in
+the install record because the record only knows what the mod copied. Three places read it:
+
+- `WorldAddonList.defaults` (Create World's Add-Ons screen, and the fallback of
+  `ServerPacksSourceMixin`, so a dedicated server's new or list-less world names them off).
+- `WorldAddonList.withNewcomers` counts only add-ons that are on in new worlds, so a saved world
+  is never held for the first-open screen because of them. Unnamed, they are off.
+- `ActiveAddons.home`: what a client plays outside a world, the installed set less these add-ons.
+  Create World loads its data packs from the active set as it opens, so a home set that matches what
+  a new world plays lets it open with no reload. Holding `openFresh` until the defaults were active
+  would cost a reload each time Create World opens. A saved world or a Create World choice that turns
+  one on activates it through `holdOpen` or `WorldAddons.choose`, as any other set. `home()` is the
+  installed set object itself while nothing is off, so `active() == installed()` checks still hold
+  in the tests. `ActiveAddons.install` registers every installed add-on and then activates the home
+  set, so playing one later registers nothing after the freeze, and a first start with only the two
+  carried add-ons reloads nothing extra. `AddonWorldgen.register` reads the installed set for the same
+  reason. `ActiveAddons.add` answers whether the active set changed, which it does not for one of
+  these add-ons.
+
+Such an add-on is registered and dormant for as long as nothing plays it, so from 26
+`DormantBlockModelMixin` leaves out `ModelManager`'s "Missing model for variant" warning for a
+dormant block's states, which every resource reload would log otherwise.
+
+On a join, a server's world list has them off, so it serves them as inactive and the client keeps
+its own copies dormant.
+
+`BundledAddonsTest` runs the install logic across simulated starts: the first start, a deleted copy,
+a newer or a rebuilt copy, an older copy and a copy the player installed. `WorldAddonListTest`
+holds the defaults and the newcomers. `BundledAddonsClientGameTest` runs `BundledAddons.install`
+against the client's real `addons/`, registers the two add-ons the way a dropped add-on is
+registered, and reads back that an older world opens unchanged with no question, that Create World
+lists both Off and plays the Showcase once it is switched On, and that the world made has the
+Showcase on and the Tour off. A real restart cannot happen inside a client game test, which is why
+the restart cases are unit tests.
 
 ## Script developer tools
 

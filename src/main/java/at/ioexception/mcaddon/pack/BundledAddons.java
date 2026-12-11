@@ -75,7 +75,7 @@ public final class BundledAddons {
      * nothing unless the `mcaddon.bundled` property asks for it, so the harness keeps the add-ons it
      * put in place itself.
      */
-    static void install(Path addons, Path cache) {
+    public static void install(Path addons, Path cache) {
         List<Carried> archives = fromJar(cache.resolve("bundled"));
         carried = archives.stream().flatMap(one -> one.uuids().stream()).collect(Collectors.toUnmodifiableSet());
         if (FabricLoader.getInstance().isDevelopmentEnvironment() && !Boolean.getBoolean("mcaddon.bundled")) return;
