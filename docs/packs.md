@@ -51,6 +51,12 @@ reason. Press **Install** to install, or **Cancel**.
 Each release attaches three add-ons built from this repository. They are written here from nothing
 and carry no content from any other pack. The archive is the same for every Minecraft version.
 
+The Bedbug Showcase and the Vibrant Visuals Tour also come inside the mod. The first start copies
+them into `addons/`, and `config/mcaddon-bundled.json` records this. New worlds have them off. A
+newer Bedbug that carries a changed copy replaces the copy in `addons/` when the game starts. If you
+delete one from `addons/`, Bedbug does not install it again. A dedicated server installs them the
+same way, and its world has them off until you turn them on in its world's list.
+
 - **`bedbug-showcase.mcaddon`** is the Bedbug Showcase. It has two mobs with their own models,
   animations and render controllers, two blocks, four items, two particles, a biome with its own
   fog and colour grade, a camera preset, a script that opens a form, and settings in both
@@ -75,21 +81,25 @@ Drop one onto the game window to install it. To build them, run `python3 tools/s
 Each world keeps its own list of add-ons in `data/mcaddon-addons.json`. The file is written only
 when an add-on is installed, so a game with no add-ons leaves its worlds as they are.
 
-- A new world plays every installed add-on, or the ones you chose in Create World.
+- A new world plays every installed add-on except the Showcase and the Tour that come with Bedbug,
+  or the ones you chose in Create World.
 - Bedbug never adds an add-on to a saved world by itself, as in Bedrock. When you open a saved
   world that has not used an installed add-on before, or a world with no list, the world's add-on
   list opens first, with a note that the world has not used these add-ons before. The new add-ons
   are off. Turn on the ones you want, or press **Turn All On**, then press **Done**, and the world
-  opens.
+  opens. The Showcase and the Tour that come with Bedbug are not asked about: they stay off until you
+  turn them on in Edit World.
 - A dedicated server uses the list of the world `level-name` names. It sends an add-on that is off
   to joining players as inactive. Nobody can answer a question there, so a server world with no
-  list plays every installed add-on, and an add-on installed after the list was made is off.
+  list plays every installed add-on except the two that come with Bedbug, and an add-on installed
+  after the list was made is off.
 
 The Add-Ons screen in the pause menu shows which add-ons the world plays. It does not change them.
 
 To choose the add-ons of a world:
 
-- When you create a world, open the **More** tab and press **Add-Ons**. Every installed add-on is on.
+- When you create a world, open the **More** tab and press **Add-Ons**. Every installed add-on is on,
+  except the Showcase and the Tour that come with Bedbug.
   Press **On** or **Off** on a row to change it, then **Done**. The game loads the world's data
   again without the add-ons that are off.
 - For a saved world, press **Edit** in the world list, then **Add-Ons**. Each change is saved in the

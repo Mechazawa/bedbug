@@ -54,9 +54,11 @@ Each version has its own jar.
 
 ## Try it
 
-No add-on of your own? Each [release](https://github.com/Mechazawa/bedbug/releases) carries
-three to start with: `bedbug-showcase.mcaddon`, `bedbug-test-addon.mcaddon` and
-`bedbug-vibrant-visuals-tour.mcaddon`. Drop one onto the game window. See [Example add-ons](docs/packs.md#example-add-ons).
+Bedbug comes with two add-ons: the **Bedbug Showcase** and the **Vibrant Visuals Tour**. The first
+start puts both in `addons/`. They are off in new worlds: turn them on in Create World's
+**Add-Ons** screen. If you delete one, Bedbug does not put it back. Each
+[release](https://github.com/Mechazawa/bedbug/releases) also carries them as separate files, with
+`bedbug-test-addon.mcaddon`. See [Example add-ons](docs/packs.md#example-add-ons).
 
 ## Servers and LAN
 
@@ -129,7 +131,7 @@ Each picture shows Java on the left and Vibrant Visuals on the right.
 
 ![A pool, Java's water on the left and Bedbug Vibrant's water with caustics on the right](docs/images/water-split.jpg)
 
-To see each effect, install the **Vibrant Visuals Tour** from a release. Its guide book takes you to
+To see each effect, turn on the **Vibrant Visuals Tour**, which comes with Bedbug, for a world. Its guide book takes you to
 a stage for each effect: sun shadows, the sky, clouds, light shafts, fog, water, reflections,
 materials, block lights, a cave exit, rain and snow. The tour works in Bedrock too, so you can
 compare the two editions.

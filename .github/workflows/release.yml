@@ -95,7 +95,9 @@ jobs:
             - `bedbug-vibrant-visuals-tour.mcaddon` is the Vibrant Visuals Tour. A guide book takes you
               to a stage for each Vibrant Visuals effect, in Bedrock and in Java with Bedbug and Iris.
 
-            Put any of them in `addons/`. They all work on every Minecraft version listed in the README.
+            The jar carries the Showcase and the Tour, and the first start puts them in `addons/`, off
+            in new worlds. Put any of them in `addons/` by hand to install one on a game that has none.
+            They all work on every Minecraft version listed in the README.
           generate_release_notes: true
 
       # Reruns skip a version Modrinth already has. The token is the repository secret MODRINTH_TOKEN.

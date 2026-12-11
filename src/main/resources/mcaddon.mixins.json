@@ -158,6 +158,7 @@
     "AttackMissMixin",
     "ModelBakeryMixin",
     "BlockStateModelLoaderMixin",
+    "DormantBlockModelMixin",
     "ParticleCollisionAccessor",
     "ScreenAccessor",
     "ScreenFileDropMixin"
