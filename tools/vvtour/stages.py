@@ -124,20 +124,20 @@ def garden() -> Stage:
     for x in (-5, 5):
         for z in (-11, -2):
             stage.fill((x, 0, z), (x, 3, z), log("spruce_log"))
-    for z in (-11, -2):
-        stage.fill((-6, 4, z), (6, 4, z), log("stripped_spruce_log", "x"))
-    for x in range(-6, 7, 2):
-        stage.fill((x, 5, -12), (x, 5, -1), "minecraft:spruce_planks")
+    for x in (-5, 5):
+        stage.fill((x, 4, -12), (x, 4, -1), log("stripped_spruce_log", "z"))
+    for z in range(-12, 0, 2):
+        stage.fill((-6, 5, z), (6, 5, z), "minecraft:spruce_planks")
     stage.put((0, 4, -7), HANGING_LANTERN)
     stage.fill((-3, 0, -9), (3, 0, -9), "minecraft:spruce_planks")
-    stage.fill((9, -1, -7), (13, -1, -3), WATER)
-    stage.fill((9, -2, -7), (13, -2, -3), "minecraft:clay")
+    stage.fill((8, -1, 3), (12, -1, 7), WATER)
+    stage.fill((8, -2, 3), (12, -2, 7), "minecraft:clay")
     stage.round_tree((-19, 0, -6), log("oak_log"), leaves("oak"), height=6, spread=3)
     stage.round_tree((13, 0, -17), log("cherry_log"), leaves("cherry"), height=5, spread=3)
     stage.fill((-24, 0, -24), (24, 1, -23), leaves("azalea"))
     stage.fill((-24, 0, -22), (-23, 1, 16), leaves("azalea"))
-    beds = ((-14, -1, -13), (6, 6, 0)), ((8, -1, -8), (14, 6, -2)), ((-2, -1, 0), (2, 6, 22)), \
-        ((-23, -1, -10), (-15, 6, -2)), ((9, -1, -21), (17, 6, -13)), ((4, -1, 4), (12, 6, 12))
+    beds = ((-14, -1, -13), (6, 6, 0)), ((7, -1, 2), (13, 6, 8)), ((-2, -1, 0), (2, 6, 22)), \
+        ((-23, -1, -10), (-15, 6, -2)), ((9, -1, -21), (17, 6, -13)), ((7, -1, -10), (16, 6, -3))
     stage.scatter("garden flowers", 70, ((-21, 0, -21), (21, 0, 18)), FLOWERS, beds)
     stage.scatter("garden grass", 120, ((-22, 0, -22), (22, 0, 20)),
                   ("minecraft:short_grass", "minecraft:short_grass", "minecraft:fern"), beds)

@@ -72,8 +72,8 @@ class Scene:
 
 SCENES = (
     Scene("shadows", "Sun shadows", "Morning sun through a slatted pergola.",
-          "Look at the striped shadow of the pergola and the soft edges of the tree shadows.",
-          "garden", (8.5, 0, 8.5, 142, 18), 2200),
+          "Look at the striped shadow the pergola throws across the stone floor.",
+          "garden", (13.5, 0, -6.5, 90, 16), 1500),
     Scene("noon", "Midday sky and clouds", "The sky over a sea of clouds.",
           "Look at the glow round the sun, the blue that pales toward the horizon and the clouds below.",
           "overlook", (0.5, 0, 0.5, -100, -24), 4000),
