@@ -6,9 +6,9 @@
     },
     "color_grading": {
       "midtones": {
-        "contrast": [1.2, 1.2, 1.2],
-        "saturation": [1.4, 1.4, 1.4],
-        "gain": [1.08, 1.0, 0.9],
+        "contrast": [1.15, 1.15, 1.15],
+        "saturation": [1.2, 1.2, 1.2],
+        "gain": [1.05, 1.0, 0.95],
         "offset": [0.0, 0.0, 0.0],
         "gamma": [2.2, 2.2, 2.2]
       },
@@ -24,7 +24,7 @@
       },
       "temperature": {
         "enabled": true,
-        "temperature": 4300,
+        "temperature": 5200,
         "type": "color_temperature"
       }
     }
