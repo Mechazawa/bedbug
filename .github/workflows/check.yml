@@ -38,8 +38,8 @@ env:
 jobs:
   checks:
     if: >-
-      !inputs.suites || contains(inputs.suites, 'checkstyle') || contains(inputs.suites, 'unit')
-      || contains(inputs.suites, 'server') || contains(inputs.suites, 'census')
+      ${{ !inputs.suites || contains(inputs.suites, 'checkstyle') || contains(inputs.suites, 'unit')
+      || contains(inputs.suites, 'server') || contains(inputs.suites, 'census') }}
     runs-on: ubuntu-latest
     timeout-minutes: 60
     steps:
@@ -100,7 +100,7 @@ jobs:
             versions/*/build/run/*/hs_err_pid*.log
 
   client:
-    if: "!inputs.suites || contains(inputs.suites, 'client')"
+    if: ${{ !inputs.suites || contains(inputs.suites, 'client') }}
     runs-on: home-k8s
     timeout-minutes: 120
     steps:
