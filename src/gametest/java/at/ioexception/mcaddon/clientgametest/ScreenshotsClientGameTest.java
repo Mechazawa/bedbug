@@ -81,8 +81,6 @@ public final class ScreenshotsClientGameTest implements FabricClientGameTest {
     /** How far from the picnic's middle the ground has to be level, in blocks. */
     private static final int PICNIC = 6;
     /** How far the showcase's biome is painted from the picnic's middle, in blocks. */
-    /** Where the showcase's moth jar stands in the creative tab at a GUI scale of 3, in window pixels. */
-    private static final double[] MOTH_JAR_SLOT = {560, 288};
     private static final int MEADOW = 40;
     /** Where the cherry trees round the picnic stand, from its middle: none to the west, where the sun sets. */
     private static final int[][] TREES = {{7, 9}, {10, -7}, {1, 13}, {-4, -12}, {12, 3}, {-6, 12}, {3, -13}};
@@ -222,8 +220,10 @@ public final class ScreenshotsClientGameTest implements FabricClientGameTest {
         context.waitForScreen(AddonsScreen.class);
         context.runOnClient(client -> Platform.currentScreen().onFilesDrop(List.of(archive)));
         context.waitForScreen(AddonDropScreen.class);
+        context.runOnClient(client -> client.options.guiScale().set(3));
         context.waitTicks(10);
         save("install-card");
+        context.runOnClient(client -> client.options.guiScale().set(2));
         AddonRows.click(context, "Install");
         Worlds.waitForClient(context, client -> Platform.currentScreen() instanceof AddonDropScreen screen
                 && screen.children().stream().anyMatch(widget -> widget instanceof AbstractWidget button
@@ -431,21 +431,10 @@ public final class ScreenshotsClientGameTest implements FabricClientGameTest {
         shootAt(12150, "hero", 4.0, 0.8, 0.5, -10.0, 2.0, -2.5);
         shootAt(2000, "mobs", 3.5, 1.4, -3.8, 0.0, 1.2, 1.0);
 
-        lookAt(12800, -2.0, 1.5, 1.5, -3.8, 1.6, 4.4);
-        context.waitTicks(120);
-        critters();
-        context.waitTicks(30);
-        server.runCommand("tick unfreeze");
-        for (int[] spot : new int[][] {{-4, 4}, {-3, 4}, {-4, 5}}) {
-            server.runCommand("bedrock particle bb:twinkle " + (centreX + spot[0]) + ".5 " + (floor + 1.6) + " "
-                + (centreZ + spot[1]) + ".5");
-        }
-        context.waitTicks(25);
-        save("particles");
 
         shootAt(6000, "camera-own", 3.5, 1, -2.5, 0, 1.5, 0.5);
-        server.runCommand("bedrock camera @a set bb:overlook pos " + (centreX - 6.5) + " " + (floor + 7) + " "
-            + (centreZ - 7.5) + " facing " + (centreX + 1.0) + " " + (floor + 1) + " " + (centreZ + 0.5));
+        server.runCommand("bedrock camera @a set bb:overlook pos " + (centreX - 4.5) + " " + (floor + 4) + " "
+            + (centreZ - 4.5) + " facing " + (centreX + 1.0) + " " + (floor + 1) + " " + (centreZ + 0.5));
         context.waitTicks(120);
         critters();
         context.waitTicks(30);
@@ -479,8 +468,10 @@ public final class ScreenshotsClientGameTest implements FabricClientGameTest {
         });
         context.waitForScreen(PackSettingsScreen.class);
         context.getInput().setCursorPos(0, 0);
+        context.runOnClient(client -> client.options.guiScale().set(3));
         context.waitTicks(20);
         save("pack-settings");
+        context.runOnClient(client -> client.options.guiScale().set(2));
 
         context.runOnClient(client -> Platform.setScreen(null));
         context.waitTicks(5);
@@ -513,7 +504,7 @@ public final class ScreenshotsClientGameTest implements FabricClientGameTest {
         context.waitForScreen(CreativeModeInventoryScreen.class);
         context.runOnClient(client -> ((FabricCreativeModeInventoryScreen) Platform.currentScreen())
             .setSelectedTab(BuiltInRegistries.CREATIVE_MODE_TAB.getValue(McAddon.id("addons"))));
-        context.getInput().setCursorPos(MOTH_JAR_SLOT[0], MOTH_JAR_SLOT[1]);
+        context.getInput().setCursorPos(0, 0);
         context.waitTicks(20);
         save("items");
         context.runOnClient(client -> {
@@ -537,18 +528,18 @@ public final class ScreenshotsClientGameTest implements FabricClientGameTest {
                 command("fillbiome ~" + x + " ~-16 ~" + z + " ~" + (x + 15) + " ~40 ~" + (z + 15) + " bb:meadow");
             }
         }
-        int corner = -MEADOW + 14;
+        int corner = -MEADOW + 20;
         int edge = server.computeOnServer(minecraft -> minecraft.overworld()
             .getHeight(Heightmap.Types.MOTION_BLOCKING, centreX + corner, centreZ + corner));
         int scale = corner - 3;
         int under = server.computeOnServer(minecraft -> minecraft.overworld()
             .getHeight(Heightmap.Types.MOTION_BLOCKING, centreX + scale, centreZ + scale));
-        lookAt(11500, corner + 0.5, edge - floor + 0.6, corner + 0.5, corner - 20, edge - floor - 0.5, corner - 40);
+        lookAt(11500, corner + 0.5, edge - floor + 0.6, corner + 0.5, corner - 20, edge - floor - 3.5, corner - 40);
         context.waitTicks(140);
         critters();
         server.runCommand("tick unfreeze");
-        server.runCommand("bedrock summon bb:bedbug " + (centreX + scale) + ".5 " + under + " "
-            + (centreZ + scale) + ".5 315 0 bb:become_rose");
+        server.runCommand("bedrock summon bb:bedbug " + (centreX + scale - 1) + ".5 " + under + " "
+            + (centreZ + scale + 1) + ".5 315 0 bb:become_rose");
         server.runCommand("tick freeze");
         context.waitTicks(20);
         save("biome");

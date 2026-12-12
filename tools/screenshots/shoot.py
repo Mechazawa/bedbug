@@ -11,7 +11,7 @@
 (`tools/vvtour`) installed: it says yes to Mojang's downloads, drops the Bedbug Showcase add-on
 (`tools/showcase`) onto the Add-Ons screen and installs it, opens a world drawn with Bedrock's own
 visuals and block materials through the Bedbug Vibrant shader pack, and photographs the showcase's
-picnic, particles, camera preset, biome and colour grade, the Add-Ons, pack settings, download and
+picnic, camera preset, biome and colour grade, the Add-Ons, pack settings, download and
 dialogue screens, the showcase's form, the add-ons' creative tab, and the tour's light
 shafts scene and menu. The build copies Mojang's files out of
 `scratchpad/bedrock/bedrock-samples` into the client's cache, so `bash tools/census/fetch.sh` comes
@@ -60,7 +60,7 @@ HALF = (960, 540)
 MAX_BYTES = 400_000
 
 # The game's pictures shown alone, by the name the client game test saves them under.
-GAME = ("hero", "mobs", "particles", "biome", "install-card", "addons-screen", "pack-settings", "form", "dialogue",
+GAME = ("hero", "mobs", "biome", "install-card", "addons-screen", "pack-settings", "form", "dialogue",
         "items", "download-consent", "download-progress")
 
 
