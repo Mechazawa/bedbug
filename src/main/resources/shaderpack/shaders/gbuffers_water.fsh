@@ -33,6 +33,8 @@ uniform float alphaTestRef;
 uniform vec3 cameraPosition;
 uniform float frameTimeCounter;
 
+#include "/lib/bedrock_light.glsl"
+
 in vec2 uv;
 in vec2 lightCoord;
 in vec4 tint;
@@ -59,31 +61,6 @@ vec3 textureNormal(vec3 face) {
     return surface_to_world(tilted, face, playerPosition, uv);
 }
 
-// The translucent texel lit as deferred.fsh lights an opaque one with no texture set, in linear light.
-vec3 bedrockLit(vec3 albedo, vec3 face) {
-    vec3 light = normalize(mat3(gbufferModelViewInverse) * shadowLightPosition);
-    float facingLight = max(dot(face, light), 0.0);
-    // No direct light where the sky light is nothing, as in deferred.fsh.
-    float sunlit = floor(lightCoord.y * 16.0) > 0.0 ? 1.0 : 0.0;
-    bool shadows = partOn(PART_SUN_SHADOWS);
-    if (shadows && sunlit > 0.0) {
-        vec3 player = blockyShadows()
-            ? texelCentre(playerPosition, face, cameraPosition, 1.0 / shadowTexels()) : playerPosition;
-        float viewDepth = -(gbufferModelView * vec4(playerPosition, 1.0)).z;
-        sunlit = facingLight > 0.0 ? sunVisibility(player, face, light, facingLight, viewDepth, blockyShadows()) : 0.0;
-    }
-    const float NO_LIGHT = 0.5 / 16.0;
-    vec3 javaSky = decodeGamma(lightmapAt(javaLightmap, vec2(NO_LIGHT, 15.5 / 16.0)));
-    vec3 sky = directionalHue(decodeGamma(lightmapAt(javaLightmap, vec2(NO_LIGHT, lightCoord.y))), javaSky);
-    vec3 sun = shadows ? directionalHue(javaSky, javaSky) : sky;
-    vec3 direct = surface_direct(albedo, face, -normalize(playerPosition), light, vec3(0.0, 0.0, 1.0),
-        sun * SURFACE_DIRECT * sunlit);
-    vec3 block = surface_block_light(clamp((lightCoord.x * 16.0 - 0.5) / 15.0, 0.0, 1.0));
-    float skyLevel = clamp((lightCoord.y * 16.0 - 0.5) / 15.0, 0.0, 1.0);
-    SurfaceAmbient ambient = SurfaceAmbient(skyAmbient(), ambientFloor(), cameraSky());
-    return direct + albedo * surface_ambient(ambient, skyLevel, block) * pow(javaShade(face), 2.2);
-}
-
 void main() {
     // Worked out before any branch, since it reads how the texture point changes across the screen.
     vec3 textured = textureNormal(normalize(worldNormal));
@@ -92,9 +69,21 @@ void main() {
     if (water == 0 || !partOn(PART_WATER) || !waterAt(cameraPosition + playerPosition, here)) {
         if (albedo.a < alphaTestRef) discard;
         vec3 face = normalize(worldNormal);
-        colour = bedrockLight()
-            ? vec4(encodeSrgb(clamp(bedrockLit(decodeGamma(albedo.rgb), face), 0.0, 1.0)), albedo.a)
-            : vec4(albedo.rgb * texture(lightmap, lightCoord).rgb * javaShade(face), albedo.a);
+        if (!bedrockLight()) {
+            colour = vec4(albedo.rgb * texture(lightmap, lightCoord).rgb * javaShade(face), albedo.a);
+            surfaceOut = vec4(0.0);
+            return;
+        }
+        // Lit as deferred.fsh lights an opaque texel with no texture set, in linear light.
+        vec3 light = normalize(mat3(gbufferModelViewInverse) * shadowLightPosition);
+        vec3 player = blockyShadows()
+            ? texelCentre(playerPosition, face, cameraPosition, 1.0 / shadowTexels()) : playerPosition;
+        float viewDepth = -(gbufferModelView * vec4(playerPosition, 1.0)).z;
+        float sunlit = sunReach(player, face, face, light, viewDepth, lightCoord.y);
+        vec3 linearAlbedo = decodeGamma(albedo.rgb);
+        vec3 lit = surface_direct(linearAlbedo, face, -normalize(playerPosition), light, vec3(0.0, 0.0, 1.0),
+            sunLightAt(lightCoord.y) * SURFACE_DIRECT * sunlit) + linearAlbedo * bedrockAmbient(lightCoord, face);
+        colour = vec4(encodeSrgb(clamp(lit, 0.0, 1.0)), albedo.a);
         surfaceOut = vec4(0.0);
         return;
     }
