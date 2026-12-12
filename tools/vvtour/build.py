@@ -101,8 +101,9 @@ SCENES = (
     Scene("reflections", "Reflections", "A mirror floor and a still pool.",
           "Look at the columns and the red wall in the polished floor and the sky in the pool.",
           "courtyard", (0.5, 0, 9.5, 180, 8), 11000),
-    Scene("materials", "Materials", "Metal, tile, stone and glowing crystal.",
-          "Look at how each block catches the light: shiny metal, rough stone, glossy tile.",
+    Scene("materials", "Materials", "Blocks made for this tour, not vanilla blocks.",
+          "The blocks on the plinths are made for this tour. Vanilla metals and gems are on the shelf "
+          "behind. Look at how each block catches the light.",
           "gallery", (0.5, 0, 3.5, 180, 4), 10500),
     Scene("lights", "Block lights", "Lanterns, torches and soul fire at night.",
           "Look at the warm and the blue light on the street and the walls.",
