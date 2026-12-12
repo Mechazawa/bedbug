@@ -114,20 +114,21 @@ public final class AddonPacks {
             try {
                 consumer.accept(Platform.directoryPack(
                     McAddon.MOD_ID + "/" + pack.namespace(), pack.displayName(), pack.root(), type,
-                    knownAs(pack), knownVersion(pack)));
+                    knownAs(pack), knownVersion(pack), Pack.Position.TOP));
             } catch (RuntimeException error) {
                 McAddon.LOGGER.error("Could not offer {} to the game.", pack.displayName(), error);
             }
         }
         if (lowest != null) {
             consumer.accept(Platform.directoryPack(McAddon.MOD_ID + "/" + LOWEST_ID, "Bedrock block materials", lowest,
-                type, LOWEST_ID, lowest.getParent().getFileName().toString()));
+                type, LOWEST_ID, lowest.getParent().getFileName().toString(), Pack.Position.BOTTOM));
         }
     }
 
     /**
      * A resource pack offered under every add-on, as Bedrock's own pack lies under every pack, or
-     * nothing where the supplier answers null. Offered last, so every add-on overrides it.
+     * nothing where the supplier answers null. It is pinned just over the game's own pack, so every
+     * add-on and every resource pack the player chose overrides it.
      */
     public static void lowestResources(Supplier<Path> pack) {
         underAll = pack;
