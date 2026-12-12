@@ -99,7 +99,8 @@ public final class WaterLightClientGameTest implements FabricClientGameTest {
 
         double surface = FLOOR + 4.9;
         List<Vec3> points = IntStream.of(-4, -3, -2, -1).boxed()
-            .flatMap(z -> IntStream.of(-3, -1, 1, 3).mapToObj(along -> new Vec3(POOL_X + 0.5 + along, surface, z + 0.5)))
+            .flatMap(z -> IntStream.of(-3, -1, 1, 3)
+                .mapToObj(along -> new Vec3(POOL_X + 0.5 + along, surface, z + 0.5)))
             .toList();
         Vec3 centre = new Vec3(POOL_X + 0.5, surface, -2);
         VibrantShaders.pinnedSeconds = PINNED_SECONDS;
