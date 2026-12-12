@@ -136,33 +136,23 @@ public final class AreaSchedules {
         }
 
         ServerLevel level = command.getSource().getLevel();
-        Set<Long> chunks = new LinkedHashSet<>();
+        Set<Long> chunks;
         String area = null;
         String dimension = TickingAreas.dimension(level);
         if (BedrockCommands.given(command, "name")) {
             area = BasicString.get(command, "name");
             TickingAreas.Area named = TickingAreas.named(area);
             if (named == null) return failed(command, "There is no ticking area called " + area + ".");
-            chunks.addAll(named.chunks());
+            chunks = new LinkedHashSet<>(named.chunks());
             dimension = named.dimension();
         } else if (BedrockCommands.given(command, "center")) {
             BlockPos center = BlockPosArgument.getBlockPos(command, "center");
             int radius = IntegerArgumentType.getInteger(command, "radius");
-            for (int x = -radius; x <= radius; x++) {
-                for (int z = -radius; z <= radius; z++) {
-                    if (x * x + z * z <= radius * radius) {
-                        chunks.add(Platform.chunkKey((center.getX() >> 4) + x, (center.getZ() >> 4) + z));
-                    }
-                }
-            }
+            chunks = TickingAreas.chunksAround(center, radius);
         } else {
             BlockPos from = BlockPosArgument.getBlockPos(command, "from");
             BlockPos to = BlockPosArgument.getBlockPos(command, "to");
-            for (int x = Math.min(from.getX(), to.getX()) >> 4; x <= Math.max(from.getX(), to.getX()) >> 4; x++) {
-                for (int z = Math.min(from.getZ(), to.getZ()) >> 4; z <= Math.max(from.getZ(), to.getZ()) >> 4; z++) {
-                    chunks.add(Platform.chunkKey(x, z));
-                }
-            }
+            chunks = TickingAreas.chunksBetween(from, to);
         }
 
         WAITING.add(new Waiting(dimension, chunks, function, area));
