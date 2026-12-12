@@ -81,7 +81,8 @@ public final class ScreenshotsClientGameTest implements FabricClientGameTest {
     /** How far from the picnic's middle the ground has to be level, in blocks. */
     private static final int PICNIC = 6;
     /** How far the showcase's biome is painted from the picnic's middle, in blocks. */
-    private static final int MEADOW = 40;
+    private static final int MEADOW = 96;
+    private static final int FIELD_AWAY = 1000;
     /** Where the cherry trees round the picnic stand, from its middle: none to the west, where the sun sets. */
     private static final int[][] TREES = {{7, 9}, {10, -7}, {1, 13}, {-4, -12}, {12, 3}, {-6, 12}, {3, -13}};
     private static final String BLOCK_MATERIALS = "mcaddon/bedrock_block_materials";
@@ -366,6 +367,32 @@ public final class ScreenshotsClientGameTest implements FabricClientGameTest {
             .orElse(0);
     }
 
+    /**
+     * Brings the meadow's ground in front of the camera to one level: a dent of one or two blocks is
+     * filled and a single grass or dirt block standing one higher is taken off, so no hole or step
+     * shows at the low angle it is shot from. Trees, water and anything deeper or higher stay.
+     */
+    private void level(ServerLevel world) {
+        int surface = floor + 1;
+        for (int x = centreX - 45; x <= centreX + 8; x++) {
+            for (int z = centreZ - 15; z <= centreZ + 30; z++) {
+                int top = world.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z);
+                BlockPos under = new BlockPos(x, top - 1, z);
+                boolean soil = world.getBlockState(under).is(Blocks.GRASS_BLOCK)
+                    || world.getBlockState(under).is(Blocks.DIRT);
+                if (soil && top == surface + 1) {
+                    world.setBlockAndUpdate(under, Blocks.AIR.defaultBlockState());
+                    world.setBlockAndUpdate(under.below(), Blocks.GRASS_BLOCK.defaultBlockState());
+                } else if (soil && top >= surface - 2 && top < surface) {
+                    for (int y = top - 1; y < surface - 1; y++) {
+                        world.setBlockAndUpdate(new BlockPos(x, y, z), Blocks.DIRT.defaultBlockState());
+                    }
+                    world.setBlockAndUpdate(new BlockPos(x, surface - 1, z), Blocks.GRASS_BLOCK.defaultBlockState());
+                }
+            }
+        }
+    }
+
     private static int ground(ServerLevel level, int x, int z, boolean open) {
         var chunk = level.getChunk(x >> 4, z >> 4);
         int top = chunk.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x & 15, z & 15);
@@ -408,6 +435,11 @@ public final class ScreenshotsClientGameTest implements FabricClientGameTest {
             })));
         context.waitTicks(4);
         server.runCommand("tick freeze");
+        faceBodies();
+    }
+
+    /** Turns the client's frozen showcase mobs, body and head, to the yaw each was given. */
+    private void faceBodies() {
         context.waitTicks(2);
         context.runOnClient(client -> client.level.entitiesForRendering().forEach(entity -> {
             if (entity instanceof LivingEntity critter
@@ -513,38 +545,43 @@ public final class ScreenshotsClientGameTest implements FabricClientGameTest {
     }
 
     /**
-     * The showcase's own biome painted over the picnic and the land round it, seen at golden hour from
-     * a corner of it looking out over the plains, with one bedbug in front for scale: its grass tint,
-     * and its fog over the land beyond. Then one frozen moment with its colour
-     * grade off and on.
+     * The showcase's own biome painted over a flat plains clearing far from the picnic, wider than its
+     * fog reaches, seen at golden hour into the low sun with one bedbug in front for scale: its grass
+     * tint, its fog and its colour grade, the last off and on in the same frozen moment.
      */
     private void meadow() {
+        server.runCommand("tick unfreeze");
         server.runCommand("gamemode spectator @a");
         context.runOnClient(client -> Platform.hideHud(client, true));
+        String said = Worlds.said(server, "execute positioned " + (centreX + FIELD_AWAY) + " " + floor + " "
+            + centreZ + " run locate biome minecraft:plains");
+        Matcher found = LOCATED.matcher(said);
+        Assert.that(found.find(), () -> "No plains away from the picnic: " + said);
+        int plainsX = Integer.parseInt(found.group(1));
+        int plainsZ = Integer.parseInt(found.group(2));
+        int[] field = server.computeOnServer(minecraft -> flattest(minecraft.overworld(), plainsX, plainsZ));
+        centreX = field[0];
+        floor = field[1];
+        centreZ = field[2];
+        server.runCommand("tp @a " + centreX + " " + (floor + 30) + " " + centreZ);
+        context.waitTicks(100);
         for (int x = -MEADOW; x < MEADOW; x += 16) {
             for (int z = -MEADOW; z < MEADOW; z += 16) {
                 command("fillbiome ~" + x + " ~-16 ~" + z + " ~" + (x + 15) + " ~40 ~" + (z + 15) + " bb:meadow");
             }
         }
-        int corner = -MEADOW + 20;
-        int edge = server.computeOnServer(minecraft -> minecraft.overworld()
-            .getHeight(Heightmap.Types.MOTION_BLOCKING, centreX + corner, centreZ + corner));
-        int scale = corner - 3;
-        int under = server.computeOnServer(minecraft -> minecraft.overworld()
-            .getHeight(Heightmap.Types.MOTION_BLOCKING, centreX + scale, centreZ + scale));
-        lookAt(11500, corner + 0.5, edge - floor + 0.6, corner + 0.5, corner - 20, edge - floor - 3.5, corner - 40);
+        command("fill ~-6 ~1 ~-4 ~8 ~3 ~4 air replace #minecraft:replaceable");
+        server.runOnServer(minecraft -> level(minecraft.overworld()));
+        lookAt(12000, 7.0, 1.2, 0.5, -40.0, 0.4, 9.0);
         context.waitTicks(140);
-        critters();
-        server.runCommand("tick unfreeze");
-        server.runCommand("bedrock summon bb:bedbug " + (centreX + scale - 1) + ".5 " + under + " "
-            + (centreZ + scale + 1) + ".5 315 0 bb:become_rose");
+        server.runCommand("kill @e[type=!minecraft:player]");
+        server.runCommand("bedrock summon bb:bedbug " + (centreX + 3) + ".5 " + (floor + 1) + " " + centreZ
+            + ".5 250 0 bb:become_rose");
+        context.waitTicks(4);
         server.runCommand("tick freeze");
+        faceBodies();
         context.waitTicks(20);
         save("biome");
-        lookAt(5000, 9.0, 2.6, -2.0, -10.0, 2.5, 4.0);
-        context.waitTicks(100);
-        critters();
-        context.waitTicks(30);
         context.runOnClient(client -> VibrantParts.set(VibrantVisuals.COLOUR_GRADING, false));
         context.waitTicks(60);
         save("grading-off");
