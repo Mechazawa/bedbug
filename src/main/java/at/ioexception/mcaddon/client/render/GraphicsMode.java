@@ -40,6 +40,7 @@ public enum GraphicsMode implements OptionChoice {
         } else {
             IrisPackSwitch.giveBack();
         }
+        VibrantOptions.refreshScreen();
     }
 
     @Override

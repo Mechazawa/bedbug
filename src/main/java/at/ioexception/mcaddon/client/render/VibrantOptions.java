@@ -15,6 +15,7 @@ import net.minecraft.network.chat.Component;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
+import java.util.Set;
 import java.util.stream.Stream;
 
 /**
@@ -34,7 +35,7 @@ public final class VibrantOptions {
         public Component tooltip() {
             if (option == GraphicsMode.OPTION) return GraphicsMode.describe();
             return Arrays.stream(MojangDownload.values()).filter(download -> download.option == option).findFirst()
-                .map(MojangDownload::describe).orElseGet(() -> need.describe(key()));
+                .map(download -> need.describe(download.describe())).orElseGet(() -> need.describe(key()));
         }
 
         /** The name `options.txt` saves the option under. */
@@ -54,7 +55,8 @@ public final class VibrantOptions {
     public static final List<Group> GROUPS = List.of(
         new Group("options.mcaddon.group.mode", List.of(
             new Row<>(GraphicsMode.OPTION, "graphicsMode", GraphicsMode.CLASSIC, PackNeed.NONE),
-            new Row<>(VibrantPreferences.OPTION, "preferences", VibrantPreferences.VISUALS, PackNeed.NONE))),
+            new Row<>(VibrantPreferences.OPTION, "preferences", VibrantPreferences.VISUALS,
+                PackNeed.VIBRANT_MODE))),
         new Group("options.mcaddon.group.quality", List.of(
             new Row<>(ShadowQuality.OPTION, "shadowQuality", ShadowQuality.ULTRA, PackNeed.VIBRANT_PACK),
             new Row<>(BlockLightQuality.OPTION, "blockLightQuality", BlockLightQuality.STANDARD,
@@ -67,9 +69,14 @@ public final class VibrantOptions {
                 part.need)),
             Stream.of(new Row<>(ShadowTexels.OPTION, "shadowTexels", ShadowTexels.SIXTEEN, PackNeed.VIBRANT_PACK),
                 new Row<>(ShadowTexels.OVERRIDE, "overrideShadowTexels", false, PackNeed.VIBRANT_PACK),
-                new Row<>(MojangDownload.VISUALS.option, MojangDownload.VISUALS.optionName, false, PackNeed.NONE),
+                new Row<>(MojangDownload.VISUALS.option, MojangDownload.VISUALS.optionName, false,
+                    PackNeed.VIBRANT_MODE),
                 new Row<>(MojangDownload.MATERIALS.option, MojangDownload.MATERIALS.optionName, false,
-                    PackNeed.NONE))).toList()));
+                    PackNeed.VIBRANT_MODE))).toList()));
+
+    /** The options whose label and longest value do not fit half a line of Java's options list. */
+    private static final Set<OptionInstance<?>> WIDE = Set.of(GraphicsMode.OPTION, ShadowTexels.OVERRIDE,
+        MojangDownload.VISUALS.option, MojangDownload.MATERIALS.option);
 
     private VibrantOptions() {
     }
@@ -84,8 +91,10 @@ public final class VibrantOptions {
     }
 
     /**
-     * Lists the options under a heading of their own, two to a line, after a button switching Iris to
-     * the Bedbug Vibrant shader pack where Iris draws with another or none.
+     * Lists the options under a heading of their own after a button switching Iris to the Bedbug
+     * Vibrant shader pack where Iris draws with another or none. Options sit two to a line, except one
+     * whose label does not fit half a line and one left over at the end of its group, which take a
+     * line of their own.
      */
     public static void addTo(OptionsList list) {
         list.addHeader(Component.translatable(TITLE));
@@ -101,7 +110,22 @@ public final class VibrantOptions {
                 Platform.setScreen(new DownloadProgressScreen(Platform.currentScreen()));
             }).build()));
         }
-        list.addSmall(rows().map(Row::option).toArray(OptionInstance<?>[]::new));
+        for (Group group : GROUPS) {
+            OptionInstance<?> waiting = null;
+            for (Row<?> row : group.rows()) {
+                if (WIDE.contains(row.option())) {
+                    if (waiting != null) list.addBig(waiting);
+                    waiting = null;
+                    list.addBig(row.option());
+                } else if (waiting == null) {
+                    waiting = row.option();
+                } else {
+                    list.addSmall(waiting, row.option());
+                    waiting = null;
+                }
+            }
+            if (waiting != null) list.addBig(waiting);
+        }
     }
 
     /**

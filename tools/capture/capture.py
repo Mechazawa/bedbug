@@ -286,6 +286,8 @@ def capture(arguments, out: Path) -> None:
                f"-PclientSlots={arguments.client_slots}", "-PwithoutMods=terralith"]
     if arguments.only:
         command.append(f"-PcaptureOnly={arguments.only}")
+    if arguments.bedrock_defaults:
+        command.append("-PcaptureDefaults=true")
     if world:
         command.append(f"-PcaptureWorld={work / 'world'}")
     print(f"capture: running {arguments.version}, Gradle output in {log}, game output in "
@@ -408,6 +410,8 @@ def main() -> int:
                         "an empty one shows a game with no add-on")
     parser.add_argument("--mod-resources", type=Path, help="a resource pack zip whose assets the capture mod carries, "
                         "such as labPBR maps")
+    parser.add_argument("--bedrock-defaults", action="store_true", help="agree to Mojang's downloads first, so the "
+                        "frames show Bedrock's own visuals and block materials, which the build staged, as a player has them")
     parser.add_argument("--client-slots", default="3", help="cpu-lock minecraft-client slots (default 3)")
     parser.add_argument("--measure-only", action="store_true", help="measure the pictures already there")
     arguments = parser.parse_args()

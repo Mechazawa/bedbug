@@ -47,7 +47,7 @@ public final class IrisPackSwitch {
             Platform.setScreen(back);
             if (yes) use();
         }, Component.translatable("mcaddon.shaderPack.switch.title"),
-            Component.translatable("mcaddon.shaderPack.switch.message", other.get(), other.get()),
+            Component.translatable("mcaddon.shaderPack.switch.message", other.get()),
             Component.translatable("mcaddon.shaderPack.switch.yes"),
             Component.translatable("mcaddon.shaderPack.switch.no")));
     }

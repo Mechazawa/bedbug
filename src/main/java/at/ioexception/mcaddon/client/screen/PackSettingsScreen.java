@@ -67,12 +67,13 @@ public final class PackSettingsScreen extends ColumnScreen {
         if (settings.isEmpty()) return;
 
         boolean world = role == PackRole.BEHAVIOUR;
-        text(Component.translatable(world ? "mcaddon.settings.world" : "mcaddon.settings.player").getString());
+        heading(Component.translatable(world ? "mcaddon.settings.world" : "mcaddon.settings.player").getString());
         if (world && !PlayerPackSettings.connected()) {
-            text(Component.translatable("mcaddon.settings.world.closed").getString());
+            text(Component.translatable("mcaddon.settings.world.closed").getString(), Card.GREY);
         } else if (world && !drawnChangeable) {
-            text(Component.translatable("mcaddon.settings.world.refused").getString());
+            text(Component.translatable("mcaddon.settings.world.refused").getString(), Card.GREY);
         }
+        skip(HEADING_GAP);
         settings.forEach(setting -> control(setting, world));
         gap();
     }
