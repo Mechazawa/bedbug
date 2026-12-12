@@ -7271,6 +7271,22 @@ Decided where Mojang publishes nothing, read against `DeferredShading`, `Populat
   blocks: told by its depth, such a cloud took Java's render fog and was drawn as the sky, so pair 05
   at midnight showed one cloud where Bedrock fills the sky with them. The pair rig draws clouds (`clouds fancy` in the scene file), since
   Fabric's client game tests start with them off; the capture's scenes leave them off.
+- **A cloud is drawn after the translucent terrain, in the same pass**, on 26.2 (the clouds frame
+  pass follows the main pass) and 26.3 (`LevelRenderer.executeClassicTransparency`: translucent
+  terrain, then the clouds, the weather and the world border, all after Iris's `deferred`). So a cloud
+  seen from above covers water that already wrote its surface to `colortex5`, and `gbuffers_clouds`
+  clears `colortex5` (`blend.gbuffers_clouds.colortex5 = off`); left there, the composite pass drew
+  that water over the cloud, a flat blue in the shape of every lake under it. `CloudCoverClientGameTest`
+  stands nine blocks over the cloud tops and walks until a cloud covers two red concrete strips beside
+  a channel of water, and reads the pixel over the water as the cloud's.
+- **Translucent blocks that are not water are lit as the deferred pass lights an opaque one**
+  (`bedrockLit` in `gbuffers_water`), while it lights with Bedrock's light: the sun or the moon as a
+  rough dielectric, shadowed under Sun Shadows, and `surface_ambient` with Java's shade of the face.
+  Iris draws them after `deferred`, over a frame already lit with Bedrock's light, so ice, glass and
+  water with Water off once took Java's light map: at night ice stood several times brighter than the
+  ground beside it and the exposure lifted it into a saturated blue glow. Point lights do not reach
+  them. `CloudCoverClientGameTest` reads ice over white concrete at midnight no brighter than the bare
+  concrete beside it.
 
 **Water** (with Water on and a pack stating the water around the camera, from `WaterMedia.around`)
 is read off `WaterPrepass`, `DeferredWater` and the
