@@ -471,6 +471,8 @@ def java(arguments, out: Path, chosen: list[pairs.Pair]) -> None:
         command += ["--mod-resources", arguments.mod_resources]
     if arguments.bedrock_defaults:
         command.append("--bedrock-defaults")
+    if arguments.ungraded:
+        command.append("--ungraded")
     if subprocess.run(command, cwd=ROOT).returncode != 0:
         sys.exit("pairs: the Java capture failed")
 
@@ -557,6 +559,8 @@ def main() -> int:
     parser.add_argument("--world", help="a Java world an earlier capture kept, so its trees stand where they stood")
     parser.add_argument("--addons", help="for java: a directory of add-ons the Java half installs in place of the "
                         "capture pack, whose test content and 32 texel blocky shadows a player's game lacks")
+    parser.add_argument("--ungraded", action="store_true", help="for java: also write each frame as the colour "
+                        "grade reads it, for tools/capture/ungraded.py")
     parser.add_argument("--bedrock-defaults", action="store_true", help="for java: agree to Mojang's downloads, as a "
                         "player with Vibrant Visuals has")
     parser.add_argument("--mod-resources", help="for java: a resource pack zip the Java half carries, such as labPBR maps")

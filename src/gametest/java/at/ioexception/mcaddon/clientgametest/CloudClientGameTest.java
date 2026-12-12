@@ -24,6 +24,10 @@ import java.util.concurrent.atomic.AtomicBoolean;
  * tone mapped by the colour grade, which keeps a pixel's channels in proportion, so the underside's
  * green and blue over its red are what is asserted. The camera walks along a row of cloud cells,
  * twelve blocks apart and each on a barrier of its own, until it stands under a cloud.
+ *
+ * It then walks on until a cloud fills the view 35 degrees up, about 125 blocks off, past the test's
+ * render distance of 80 blocks. Java's cloud pipeline writes depth, and a cloud that far took Java's
+ * render distance fog and was drawn as the sky, where Bedrock draws its clouds out to its cloud fog.
  */
 public final class CloudClientGameTest implements FabricClientGameTest {
     private static final int CELL = 12;
@@ -31,6 +35,9 @@ public final class CloudClientGameTest implements FabricClientGameTest {
     /** Where the camera looks: 75 degrees up toward the north, away from the noon sun, onto an underside. */
     private static final float[] VIEW = {0, (float) Math.sin(Math.toRadians(75)),
         (float) -Math.cos(Math.toRadians(75))};
+    /** 35 degrees up toward the north, onto a cloud past the render distance. */
+    private static final float[] FAR_VIEW = {0, (float) Math.sin(Math.toRadians(35)),
+        (float) -Math.cos(Math.toRadians(35))};
     private static final int CELLS = 40;
     private static final double SHARE = 0.03;
 
@@ -51,7 +58,7 @@ public final class CloudClientGameTest implements FabricClientGameTest {
                 VibrantParts.set(VibrantVisuals.SUN_SHADOWS, true);
             });
 
-            Vec3 overhead = underACloud(context, world);
+            Vec3 overhead = underACloud(context, world, VIEW);
             int pixel = shaders.pixelAt(overhead);
             Assert.that(cloudy(pixel), () -> "the sky where the camera looks is "
                 + Integer.toHexString(pixel & 0xFFFFFF) + " once the frame settled, not a cloud.");
@@ -62,6 +69,10 @@ public final class CloudClientGameTest implements FabricClientGameTest {
                     + ", wanted " + wanted + ")");
             Assert.near(seen.z / seen.x, wanted.z / wanted.x, wanted.z / wanted.x * SHARE,
                 "the blue over the red of a cloud's underside 75 degrees up at noon (seen " + seen + ")");
+            Vec3 far = underACloud(context, world, FAR_VIEW);
+            int farPixel = shaders.pixelAt(far);
+            Assert.that(cloudy(farPixel), () -> "the sky 35 degrees up, past the render distance, is "
+                + Integer.toHexString(farPixel & 0xFFFFFF) + " once the frame settled, not a cloud.");
 
             context.runOnClient(client -> {
                 VibrantParts.set(VibrantVisuals.SUN_SHADOWS, false);
@@ -73,18 +84,19 @@ public final class CloudClientGameTest implements FabricClientGameTest {
     }
 
     /**
-     * Walks the player along the row of cells until the middle of the view and four points 20 pixels
-     * round it are all a cloud, which is far less blue over its red than the noon sky, so the middle
-     * lies well inside an underside, and answers the point the camera then looks at.
+     * Walks the player along the row of cells until, looking along `view`, the middle of the view and
+     * four points 20 pixels round it are all a cloud, which is far less blue over its red than the noon
+     * sky, so the middle lies well inside an underside, and answers the point the camera then looks at.
      */
-    private static Vec3 underACloud(ClientGameTestContext context, TestSingleplayerContext world) {
+    private static Vec3 underACloud(ClientGameTestContext context, TestSingleplayerContext world,
+        float[] view) {
         for (int cell = 0; cell < CELLS; cell++) {
             int x = cell * CELL;
             world.getServer().runCommand("setblock " + x + " " + Stage.FLOOR + " 0 minecraft:barrier");
             world.getServer().runCommand("tp @p " + (x + 0.5) + " " + (Stage.FLOOR + 1) + " 0.5");
             context.waitTicks(5);
             Vec3 up = context.computeOnClient(client -> client.player.getEyePosition())
-                .add(VIEW[0] * 50, VIEW[1] * 50, VIEW[2] * 50);
+                .add(view[0] * 50, view[1] * 50, view[2] * 50);
             Stage.lookAt(context, up);
             context.waitTicks(5);
             if (inside(context)) {

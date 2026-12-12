@@ -31,6 +31,8 @@ import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.levelgen.Heightmap;
 
 import java.io.IOException;
+import java.nio.ByteBuffer;
+import java.nio.ByteOrder;
 import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
@@ -320,6 +322,28 @@ public final class CaptureClientGameTest implements FabricClientGameTest {
         }));
         context.waitFor(client -> written.get());
         System.out.println("CAPTURE shot " + file.getFileName());
+        if (Boolean.getBoolean("mcaddon.capture.ungraded")) writeUngraded(context, file);
+    }
+
+    /**
+     * Writes the scene light the colour grade reads the frame as (AutoExposure.scene), in Bedrock's lux,
+     * beside the picture: two little endian ints, the width and the height, then three little endian
+     * floats a pixel, the bottom row first.
+     */
+    private static void writeUngraded(ClientGameTestContext context, Path file) {
+        UngradedFrame.Frame frame = UngradedFrame.next(context);
+        ByteBuffer bytes = ByteBuffer.allocate(8 + frame.pixels().length * 4).order(ByteOrder.LITTLE_ENDIAN);
+        bytes.putInt(frame.width()).putInt(frame.height());
+        for (int row = frame.height() - 1; row >= 0; row--) {
+            for (int across = 0; across < frame.width(); across++) {
+                for (float channel : frame.sceneAt(across, row)) bytes.putFloat(channel);
+            }
+        }
+        try {
+            Files.write(file.resolveSibling(file.getFileName() + ".ungraded"), bytes.array());
+        } catch (IOException failure) {
+            throw new AssertionError(failure);
+        }
     }
 
     /** One block of the scene file; `tools/capture/scenes.py` describes each line. */
