@@ -102,5 +102,5 @@ void main() {
             -normalize(player), mer, surface.z * 16.0 - 0.5);
     }
 #endif
-    colour = vec4(encodeSrgb(clamp(lit, 0.0, 1.0)), colour.a);
+    colour = vec4(encodeSrgb(max(lit, 0.0)), colour.a);
 }

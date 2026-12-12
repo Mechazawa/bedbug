@@ -2880,7 +2880,11 @@ brighter in linear light than the top, and the pack's sixteen bit target rounds 
 a two thousandth of one to exactly one. Handed on as one, light just past the top came back as that
 white: a dotted circle one pixel wide round a high sun, wherever the air the sun lit crossed the top,
 its pixels about 22 levels over the ones beside them. `SunRingClientGameTest` reads it through
-`tp:glare`. The sky is handed on the same way, so the glow round the sun keeps its light past the top
+`tp:glare`. A lit surface is never cut at one before it is handed on: `deferred.fsh` and the indirect
+specular in `composite.fsh` keep light past one in the sixteen bit target. Cut per channel, the sun's
+highlight on a smooth yellow metal showed red and green equal, a flat pale yellow, where Bedrock's HDR
+frame keeps the metal's hue; `MetalHighlightClientGameTest` reads it on `tp:brass`. The sky is handed on
+the same way, so the glow round the sun keeps its light past the top
 where `generic` alone stopped it there. `encodeFrame` takes powers of two up to 2^15 for it, and the
 grade's copy of the frame (`frame_decode.glsl`) and its bloom are sixteen bit floats. 26.1.2 has no
 such format, so there the light stops at the top. `AutoExposureTest.aValueAboveOneIsThatManyTimesTheTop`

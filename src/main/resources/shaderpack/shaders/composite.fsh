@@ -321,7 +321,7 @@ void shade() {
         float skyLevel = clamp((surface.w * 16.0 - 0.5) / 15.0, 0.0, 1.0);
         vec3 specular = indirectSpecular(viewPositionAt(texcoord, behindDepth), fromOctahedral(material.xy),
             mix(vec3(0.04), linearAlbedo, material.z), material.w, skyLevel, block, material.z);
-        colour.rgb = encodeSrgb(clamp(decodeSrgb(colour.rgb) + specular, 0.0, 1.0));
+        colour.rgb = encodeSrgb(max(decodeSrgb(colour.rgb) + specular, 0.0));
     }
 
     if (cameraWater || surface) {
