@@ -43,6 +43,8 @@ uniform vec3 cameraPosition;
 
 in vec2 texcoord;
 
+const float FACE_EDGE_ON = 1e-3;
+
 /* RENDERTARGETS: 0,6 */
 layout(location = 0) out vec4 colour;
 layout(location = 1) out vec4 directOut;
@@ -63,7 +65,11 @@ void main() {
     vec3 normal = pbr ? fromOctahedral(material.xy) : face;
     vec3 mer = pbr ? vec3(material.z, texture(colortex4, texcoord).r, material.w) : vec3(0.0, 0.0, 1.0);
     vec3 light = normalize(shadowLightPosition);
-    float facingLight = max(dot(face, light), 0.0);
+    // A face turned from the light takes none of it. The sun moves in the plane across east and west,
+    // so a face looking north or south lies in its plane, where the face normal's 16 bit encoding
+    // gives the cosine either sign by up to 5e-5 depending on the view; such a face counts as turned
+    // toward the light, as Bedrock, which tests no face, lets its shadow map decide there.
+    bool towardLight = dot(face, light) > -FACE_EDGE_ON;
     // Bedrock gives a pixel no direct light where its sky light is nothing. A level of L sits at
     // (L + 0.5) / 16, so the floor of sixteen times it is the level whatever the target's rounding.
     float sunlit = floor(surface.w * 16.0) > 0.0 ? 1.0 : 0.0;
@@ -71,7 +77,7 @@ void main() {
     vec3 player = playerPositionOf(viewPosition);
     if (blockyShadows()) player = texelCentre(player, toWorld * face, cameraPosition, 1.0 / shadowTexels());
     if (shadows && sunlit > 0.0) {
-        sunlit = facingLight > 0.0 ? sunVisibility(player, toWorld * normal, toWorld * light,
+        sunlit = towardLight ? sunVisibility(player, toWorld * normal, toWorld * light,
             max(dot(normal, light), 0.0), -viewPosition.z, blockyShadows()) : 0.0;
     }
 

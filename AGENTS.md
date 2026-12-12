@@ -7038,6 +7038,19 @@ Decided where Mojang publishes nothing, read against `DeferredShading`, `Populat
   the geometry normal and a rough dielectric (metalness 0, roughness 1), scaled by the shadow, plus
   the ambient light. A face turned from the light is wholly in shadow. With it off and PBR off a
   pixel keeps Java's colour.
+- **A face the sun lies along counts as turned toward it** (`FACE_EDGE_ON` in `deferred.fsh`).
+  Java's sun moves in the plane across east and west, so every face looking north or south lies
+  exactly in its plane in the afternoon, and the face normal read back from its 16 bit octahedral
+  encoding in view axes gives the cosine either sign by up to 5e-5, depending on how the camera is
+  turned. Tested against nothing, such a face took the sun on the sides its normal map turns toward
+  it from one view and no sun from a view a few degrees away. Bedrock's `DoDeferredShading` tests
+  no face at all: it lights the mapped normal and moves the shadow point along it, so its shadow
+  map alone decides. A face within 1e-3 of edge-on therefore goes to the shadow map.
+  `EdgeOnSunClientGameTest` reads `tp:relief`, a sandstone cut in diamonds whose sides its normal
+  map tilts 45 degrees east and west, at 10500 from 22 views ten degrees apart: lit, the share by
+  which the west sides outshine the east sides rises steadily from 1.10 to 1.32 along each arc; with
+  the face tested against nothing it fell to between 0.89 and 1.09 in 9 of the 22 views, jumps of up
+  to 0.27.
 - **The sun reaches no pixel whose sky light is nothing**, as Bedrock's
   `DirectionalLightSkyLightHeuristicToggles` decides in `DeferredShading`, whatever the shadow map
   says, the level read as the floor of sixteen times its coordinate so a level of nothing is never

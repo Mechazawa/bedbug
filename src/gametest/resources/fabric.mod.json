@@ -175,6 +175,7 @@
       "at.ioexception.mcaddon.clientgametest.ReflectionsClientGameTest",
       "at.ioexception.mcaddon.clientgametest.RayTracedEdgeClientGameTest",
       "at.ioexception.mcaddon.clientgametest.ReflectionOccluderClientGameTest",
+      "at.ioexception.mcaddon.clientgametest.EdgeOnSunClientGameTest",
       "at.ioexception.mcaddon.clientgametest.SunDiscClientGameTest",
       "at.ioexception.mcaddon.clientgametest.OrbitCameraClientGameTest",
       "at.ioexception.mcaddon.clientgametest.BoomCameraClientGameTest",
