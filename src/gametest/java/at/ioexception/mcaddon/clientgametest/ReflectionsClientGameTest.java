@@ -162,7 +162,8 @@ public final class ReflectionsClientGameTest implements FabricClientGameTest {
     private static double[] acrossRow(ClientGameTestContext context, TestSingleplayerContext world,
         VibrantShaders shaders, int floor) {
         world.getServer().runCommand("fill -30 " + floor + " 2 30 " + floor + " 10 tp:mirror");
-        world.getServer().runCommand("fill -34 " + (floor + 1) + " 12 34 " + (floor + 6) + " 12 minecraft:red_concrete");
+        world.getServer().runCommand("fill -34 " + (floor + 1) + " 12 34 " + (floor + 6)
+            + " 12 minecraft:red_concrete");
         context.waitTicks(10);
         Stage.lookAt(context, new Vec3(0.5, floor + 1, 6.5));
         context.runOnClient(client -> Reflections.OPTION.set(Reflections.LOW));
