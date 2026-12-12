@@ -30,7 +30,8 @@ import java.util.Arrays;
  * out of a cell of none, and where the walk toward the sun meets no block that stops its light.
  *
  * {@link #IMAGE} holds {@link #SIDE} blocks a side in all three axes, five sections, at each block's
- * world position modulo that side, so the image never moves with the camera. Each layer of one
+ * world position modulo that side, so the image never moves with the camera; {@link #corner} is the
+ * lowest block it holds now, so a place outside the five sections reads as not known. Each layer of one
  * height is a tile of the image, {@link #TILES} tiles across. A texel's red is the sky light of the
  * block (`UnderwaterLight.sky`, raised to the light above its run of water) and its green the block
  * light, each times 17; its blue is 255 where the block stops the sun's light, and its alpha 255 where
@@ -49,6 +50,7 @@ public final class WaterLight {
 
     private static ClientLevel level;
     private static NativeImage image;
+    private static BlockPos corner = BlockPos.ZERO;
 
     private WaterLight() {
     }
@@ -78,6 +80,7 @@ public final class WaterLight {
         int centreX = SectionPos.blockToSectionCoord(camera.getX());
         int centreY = SectionPos.blockToSectionCoord(camera.getY());
         int centreZ = SectionPos.blockToSectionCoord(camera.getZ());
+        corner = SectionPos.of(centreX - 2, centreY - 2, centreZ - 2).origin();
         boolean moved = false;
         for (int x = centreX - 2; x <= centreX + 2; x++) {
             for (int y = centreY - 2; y <= centreY + 2; y++) {
@@ -93,6 +96,10 @@ public final class WaterLight {
         }
         CHANGED.clear();
         if (moved) MadeImages.upload(IMAGE);
+    }
+
+    public static BlockPos corner() {
+        return corner;
     }
 
     /** A world coordinate modulo the side, where the image holds that block. */

@@ -83,6 +83,11 @@ vec3 waterAmbient() {
     return stateVec3(118);
 }
 
+// The lowest block WaterLight's image holds, which holds 80 blocks from there in each axis.
+vec3 waterLightCorner() {
+    return stateVec3(123);
+}
+
 // The width of WaterBiomes' map, in cells four blocks a side.
 float waterCellsAcross() {
     return state(42);

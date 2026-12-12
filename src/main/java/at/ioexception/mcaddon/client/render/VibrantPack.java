@@ -56,7 +56,7 @@ public final class VibrantPack {
     private static final Path OWN_CAUSTICS = FabricLoader.getInstance().getModContainer(McAddon.MOD_ID)
         .flatMap(mod -> mod.findPath("assets/mcaddon/textures/misc/caustics.png")).orElse(null);
     /** The texels of {@link #STATE}; `state.glsl` names each one. */
-    public static final int SLOTS = 123;
+    public static final int SLOTS = 126;
 
     /** Where the sky's rows start, and how many floats they take. */
     private static final int SKY_SLOT = 64;
@@ -65,6 +65,8 @@ public final class VibrantPack {
     private static final int WATER_AMBIENT_SLOT = 118;
     /** Where the water fog the camera is in starts and ends, in blocks. */
     private static final int WATER_FOG_SLOT = 121;
+    /** The lowest block `WaterLight`'s image holds. */
+    private static final int WATER_LIGHT_SLOT = 123;
     private static final int SKY_ROWS = 40;
 
     private static final boolean IRIS = FabricLoader.getInstance().isModLoaded("iris");
@@ -268,6 +270,8 @@ public final class VibrantPack {
             WaterBiomes.around(client.level, block.getX() >> 4, block.getZ() >> 4,
                 client.options.getEffectiveRenderDistance());
             WaterLight.around(client.level, block);
+            BlockPos corner = WaterLight.corner();
+            slots.put(WATER_LIGHT_SLOT, new float[] {corner.getX(), corner.getY(), corner.getZ()});
             WaterFrame.Light light = WaterMedia.light(client.level, camera, 1);
             slots.put(41, new float[] {light.g(), WaterBiomes.cellsAcross()});
             slots.put(WATER_AMBIENT_SLOT, light.ambient());

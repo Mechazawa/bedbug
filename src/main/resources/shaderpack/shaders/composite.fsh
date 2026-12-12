@@ -101,7 +101,7 @@ float stepOffset(vec2 pixel) {
 // per channel as well (waterTransmitted). Linear light.
 vec3 throughWater(vec3 behind, vec3 offset, vec3 direction, float distance, WaterHere water, bool within) {
     float travelled = min(distance, waterReach());
-    vec3 place = mod(cameraPosition, float(WATER_LIGHT_SIDE)) + offset;
+    vec3 place = cameraPosition + offset;
     vec3 towardLight = normalize(mat3(gbufferModelViewInverse) * shadowLightPosition);
     vec3 dimmed = waterTransmittedWithin(water.volumeExtinction, travelled);
     if (!within) dimmed *= waterTransmitted(water.extinction, travelled);
