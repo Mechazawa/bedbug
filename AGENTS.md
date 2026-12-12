@@ -367,6 +367,14 @@ These are the checks it runs, and what each one catches:
     it was picked up into the empty hand ten ticks after it dropped, which reset the cooldown about
     five ticks before the swing, and `attackEntity` answered false about one run in a hundred. The
     swing now comes 45 ticks after the break.
+  - **A stray blow just before the one a test times takes its health first.** Java's hurt
+    cooldown lets a second blow within 10 ticks of the first take only what it deals past the
+    first. `aKnockbackRoarSortsWhatItThrowsFromWhatItHurts` timed the roar's strike by the pig's
+    first loss of health, and in one CI run of the whole suite something outside the test took
+    health from the pig five ticks before the roar struck: the pig still ended three down, and the
+    strike read five ticks early (1174 for an end at 1189). A test timing a blow tells it by who
+    dealt it (`getLastHurtByMob`), not by the first loss of health. Hitting the pig for one from the
+    test five ticks before the strike gives the same reading every time.
   - **A random draw can be right and the test still lose.** `go_home` asks `nextInt(reducedTickDelay(interval))`,
     so an interval of 100000 is a draw of 1 in 50001 every second tick, about 1 failure in 600 runs of a
     160 tick test that asserts the roamer stays put. The test pack's homebody states an interval of a
