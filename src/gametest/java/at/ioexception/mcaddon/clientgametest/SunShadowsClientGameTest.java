@@ -202,7 +202,7 @@ public final class SunShadowsClientGameTest implements FabricClientGameTest {
         // One frame seen past the edge, rather than a frame per point with the point in its middle.
         List<Vec3> points = IntStream.range(0, READ_CELLS)
             .mapToObj(cell -> new Vec3(from + (cell + 0.25) / READ_CELLS, ground, 0.5)).toList();
-        int[] seen = shaders.seenAt(new Vec3(from + 0.5, ground, -1.5), points);
+        int[] seen = shaders.pixelsAt(new Vec3(from + 0.5, ground, -1.5), points);
         int seenAt = largestStep(IntStream.of(seen).mapToDouble(VibrantShaders::luminance).toArray());
         Assert.that(seenAt == stepAt, () -> "the shadow's edge steps at the " + stepAt + "th 32nd of a block"
             + " with each point in the middle of its frame and at the " + seenAt + "th in one frame looking"
