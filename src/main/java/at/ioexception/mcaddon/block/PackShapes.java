@@ -1,6 +1,7 @@
 package at.ioexception.mcaddon.block;
 
 import at.ioexception.mcaddon.McAddon;
+import at.ioexception.mcaddon.bedrock.behaviour.ComponentJson;
 import at.ioexception.mcaddon.pack.BedrockPack;
 import at.ioexception.mcaddon.pack.GapReport;
 import at.ioexception.mcaddon.util.Json;
@@ -66,8 +67,8 @@ public record PackShapes(Map<String, VoxelShape> byIdentifier) {
 
     /** Both corners are written in sixteenths from the block's own lower corner. */
     private static VoxelShape corners(JsonObject box) {
-        double[] from = BlockComponents.vector(box.get("min"), 0, 0, 0);
-        double[] to = BlockComponents.vector(box.get("max"), 16, 16, 16);
+        double[] from = ComponentJson.vector(box.get("min"), 0, 0, 0);
+        double[] to = ComponentJson.vector(box.get("max"), 16, 16, 16);
         return Shapes.box(
             Math.min(from[0], to[0]) / 16, Math.min(from[1], to[1]) / 16,
             Math.min(from[2], to[2]) / 16, Math.max(from[0], to[0]) / 16,

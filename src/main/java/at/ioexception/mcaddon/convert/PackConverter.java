@@ -610,7 +610,7 @@ public final class PackConverter {
         private static void blockNames(List<BlockDefinition> blocks, Map<String, String> translations,
             JsonObject json) {
             for (BlockDefinition block : blocks) {
-                String name = BlockComponents.displayName(block);
+                String name = block.displayName();
                 if (name == null) continue;
 
                 Names.Identifier id = Names.split(block.identifier(), "minecraft");
@@ -1283,7 +1283,7 @@ public final class PackConverter {
             String name = Names.sanitise(colon > 0
                 ? block.identifier().substring(colon + 1) : block.identifier());
 
-            writeCubeModel(out, namespace, name, faces, particle, geometryOf(block, geometries),
+            writeCubeModel(out, namespace, name, faces, particle, geometry(geometries, block.geometryName()),
                 block.drawsBone(block.defaultStates()));
 
             JsonObject blockstate = new JsonObject();
@@ -1293,7 +1293,7 @@ public final class PackConverter {
 
             // `minecraft:item_visual` gives the block's item a shape of its own, which Java reaches
             // by pointing the item model at a second block model rather than at the block's.
-            BedrockGeometry held = itemGeometryOf(block, geometries);
+            BedrockGeometry held = geometry(geometries, block.itemGeometryName());
             String drawnAs = name;
             if (held != null) {
                 drawnAs = name + "_in_hand";
@@ -1315,7 +1315,7 @@ public final class PackConverter {
                 Map<String, String> embedded = embeddedFaces(block, faces, textureKeys);
                 sprites.addAll(embedded.values());
                 writePottedModel(out, namespace, name, embedded,
-                    embeddedGeometryOf(block, geometries));
+                    geometry(geometries, block.embeddedGeometryName()));
             }
         }
     }
@@ -1329,21 +1329,8 @@ public final class PackConverter {
     private static Map<String, String> embeddedFaces(BlockDefinition block,
         Map<String, String> faces, Map<String, String> textureKeys) {
         Map<String, String> declared = resolveFaces(
-            materialTextures(embedded(block).get("minecraft:material_instances")), textureKeys);
+            materialTextures(block.embeddedVisual().get("minecraft:material_instances")), textureKeys);
         return declared.isEmpty() ? faces : declared;
-    }
-
-    /** The body of `minecraft:embedded_visual`, empty where the block declares none. */
-    private static JsonObject embedded(BlockDefinition block) {
-        JsonElement component = block.components().get("minecraft:embedded_visual");
-        return component != null && component.isJsonObject()
-            ? component.getAsJsonObject() : new JsonObject();
-    }
-
-    /** The geometry `minecraft:embedded_visual` draws the potted form from, where it names one. */
-    private static BedrockGeometry embeddedGeometryOf(BlockDefinition block, BedrockAssets geometries) {
-        String named = BlockDefinition.geometry(embedded(block));
-        return named == null ? null : geometries.geometry(named);
     }
 
     /**
@@ -1452,7 +1439,7 @@ public final class PackConverter {
         Map<String, String> textureKeys, PackOutput out, BedrockAssets geometries, Set<String> sprites,
         Map<String, ClientBlockDefinition> appearance) throws IOException {
         JsonObject variants = new JsonObject();
-        int[] rotation = BlockComponents.rotation(block);
+        int[] rotation = BlockComponents.rotation(block.components());
         if (block.states().isEmpty()) {
             variants.add("", modelReference(namespace, name, rotation));
             return variants;
@@ -1487,7 +1474,7 @@ public final class PackConverter {
             if (particle != null) sprites.add(particle);
 
             String variantName = name + "_" + combination;
-            writeCubeModel(out, namespace, variantName, faces, particle, geometryOf(block, geometries),
+            writeCubeModel(out, namespace, variantName, faces, particle, geometry(geometries, block.geometryName()),
                 block.drawsBone(chosen));
             variants.add(String.join(",", key), modelReference(namespace, variantName,
                 BlockComponents.rotation(components)));
@@ -1640,19 +1627,8 @@ public final class PackConverter {
         return Names.sanitise(bedrock).replace(':', '_').replace('.', '_').replace('/', '_');
     }
 
-    /** Null when the pack drew its block with a plain cube rather than its own geometry. */
-    private static BedrockGeometry geometryOf(BlockDefinition block, BedrockAssets geometries) {
-        // `minecraft:unit_cube` asks for the plain block shape whatever geometry sits beside it.
-        if (block.components().has("minecraft:unit_cube")) return null;
-
-        return block.geometry() == null ? null : geometries.geometry(block.geometry());
-    }
-
-    /** The geometry `minecraft:item_visual` asks the block's item to be drawn from, where it names one. */
-    private static BedrockGeometry itemGeometryOf(BlockDefinition block, BedrockAssets geometries) {
-        JsonElement component = block.components().get("minecraft:item_visual");
-        String named = component == null || !component.isJsonObject() ? null
-            : Json.text(component.getAsJsonObject(), "geometry", null);
+    /** Null when the block names no geometry the pack ships. */
+    private static BedrockGeometry geometry(BedrockAssets geometries, String named) {
         return named == null ? null : geometries.geometry(named);
     }
 
@@ -1690,7 +1666,7 @@ public final class PackConverter {
             Names.Identifier id = Names.split(block.identifier(), "minecraft");
             if (id.namespace().isEmpty() || id.path().isEmpty()) continue;
 
-            String named = BlockComponents.loot(block);
+            String named = block.loot();
             LootTableDefinition table = named == null ? null : lootTable(tables, named);
             JsonObject drops = table != null ? table.java().deepCopy()
                 : named == null ? dropsItself(id.namespace() + ":" + id.path()) : null;
@@ -1699,7 +1675,7 @@ public final class PackConverter {
                 out.json(DataFolder.LOOT_TABLE, new Names.Identifier(id.namespace(), "blocks/" + id.path()), drops);
             }
 
-            for (String tag : BlockComponents.tags(block)) {
+            for (String tag : block.tags()) {
                 tagged.computeIfAbsent(tag, name -> new ArrayList<>())
                     .add(id.namespace() + ":" + id.path());
             }

@@ -105,15 +105,15 @@ class BlockComponentsTest {
     void readsTheTableAndTheTagsAPackNames() {
         BlockDefinition definition = definition("{\"minecraft:loot\": \"loot_tables/blocks/ore.json\","
             + "\"minecraft:tags\": [\"minecraft:mineable/pickaxe\", \"ore\"]}");
-        assertEquals("loot_tables/blocks/ore.json", BlockComponents.loot(definition));
-        assertEquals(List.of("minecraft:mineable/pickaxe", "ore"), BlockComponents.tags(definition));
+        assertEquals("loot_tables/blocks/ore.json", definition.loot());
+        assertEquals(List.of("minecraft:mineable/pickaxe", "ore"), definition.tags());
     }
 
     @Test
     void readsTheNameAPackWantsShown() {
         assertEquals("tile.test:ore.name",
-            BlockComponents.displayName(definition("{\"minecraft:display_name\": \"tile.test:ore.name\"}")));
-        assertNull(BlockComponents.displayName(definition("{}")));
+            definition("{\"minecraft:display_name\": \"tile.test:ore.name\"}").displayName());
+        assertNull(definition("{}").displayName());
     }
 
     private static BlockComponents read(String components) {
