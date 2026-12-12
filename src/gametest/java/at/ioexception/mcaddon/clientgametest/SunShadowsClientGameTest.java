@@ -71,6 +71,14 @@ public final class SunShadowsClientGameTest implements FabricClientGameTest {
     /** The cells a block is read in across the shadow's edge, a 32nd of a block each. */
     private static final int READ_CELLS = 32;
     /**
+     * Where the points across the edge stand along z: in the middle of a cell at 32 cells a block and
+     * inside one at 16. The shadow map's own edge wanders by a few thousandths of a block from one row
+     * of cells to the next, so where the edge falls near a cell's middle it steps a cell further along
+     * in one row than in the next. A point on the boundary of two rows takes either from one pixel to
+     * the next.
+     */
+    private static final double READ_Z = 0.5 + 0.5 / READ_CELLS;
+    /**
      * The least share of Java's linear light a face of the closed room keeps once exposed. Unexposed it
      * keeps 0.14, and Bedrock's own dim interiors show at about Java's brightness.
      */
@@ -144,7 +152,8 @@ public final class SunShadowsClientGameTest implements FabricClientGameTest {
      * block, with Shadow Texel Size at 16 and the override `overridden`, which gives `texels`.
      * The platform stands at the height that puts the edge within a quarter cell of an odd 32nd of a
      * block, so a face lit at the middle of each 32nd steps there and one lit at the middle of each
-     * 16th steps at an even 32nd.
+     * 16th steps at an even 32nd. Every point is read again in one frame centred on the edge and in
+     * frames looking past it, where the edge has to step at the same point.
      * Read from a block and a half away, a pixel covers a few hundredths of a cell.
      */
     private static void edgeStepsByTexel(ClientGameTestContext context, TestSingleplayerContext world,
@@ -180,9 +189,10 @@ public final class SunShadowsClientGameTest implements FabricClientGameTest {
         double[] cells = new double[READ_CELLS];
         for (int cell = 0; cell < READ_CELLS; cell++) {
             double start = from + cell / (double) READ_CELLS;
-            double first = VibrantShaders.luminance(shaders.pixelAt(new Vec3(start + 0.25 / READ_CELLS, ground, 0.5)));
+            double first = VibrantShaders.luminance(
+                shaders.pixelAt(new Vec3(start + 0.25 / READ_CELLS, ground, READ_Z)));
             double second = VibrantShaders.luminance(
-                shaders.pixelAt(new Vec3(start + 0.75 / READ_CELLS, ground, 0.5)));
+                shaders.pixelAt(new Vec3(start + 0.75 / READ_CELLS, ground, READ_Z)));
             double at = start;
             Assert.that(Math.abs(first - second) <= Math.max(SAME_TEXEL, SAME_TEXEL_SHARE * first),
                 () -> "with Sun Shadows on two points of the cell"
@@ -199,14 +209,18 @@ public final class SunShadowsClientGameTest implements FabricClientGameTest {
             + " the shadow's edge steps at the " + stepAt + "th 32nd of a block, where"
             + " it falls at " + expected + ": the face is not lit at the middle of each of its "
             + texels + " cells a block.");
-        // One frame seen past the edge, rather than a frame per point with the point in its middle.
-        List<Vec3> points = IntStream.range(0, READ_CELLS)
-            .mapToObj(cell -> new Vec3(from + (cell + 0.25) / READ_CELLS, ground, 0.5)).toList();
-        int[] seen = shaders.pixelsAt(new Vec3(from + 0.5, ground, -1.5), points);
-        int seenAt = largestStep(IntStream.of(seen).mapToDouble(VibrantShaders::luminance).toArray());
-        Assert.that(seenAt == stepAt, () -> "the shadow's edge steps at the " + stepAt + "th 32nd of a block"
-            + " with each point in the middle of its frame and at the " + seenAt + "th in one frame looking"
-            + " past the edge.");
+        // Both points of every cell again, each frame reading them all wherever it shows them.
+        List<Vec3> points = IntStream.range(0, 2 * READ_CELLS)
+            .mapToObj(half -> new Vec3(from + (half + 0.5) / (2 * READ_CELLS), ground, READ_Z)).toList();
+        List<Vec3> aims = List.of(new Vec3(edge, ground, READ_Z), new Vec3(from + 0.5, ground, -1.5),
+            new Vec3(from + 1.3, ground, READ_Z));
+        for (Vec3 aim : aims) {
+            int seenAt = largestStep(IntStream.of(shaders.pixelsAt(aim, points))
+                .mapToDouble(VibrantShaders::luminance).toArray());
+            Assert.that(seenAt == 2 * stepAt, () -> "the shadow's edge steps at the " + stepAt + "th 32nd of a"
+                + " block with each point in the middle of its frame and at the " + seenAt / 2.0 + "th in one"
+                + " frame looking at " + aim + ".");
+        }
         context.runOnClient(client -> ShadowTexels.OVERRIDE.set(false));
         world.getServer().runCommand("fill -1 " + top + " -1 1 " + top + " 1 minecraft:air");
         world.getServer().runCommand("time set noon");

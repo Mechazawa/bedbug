@@ -7042,7 +7042,11 @@ Decided where Mojang publishes nothing, read against `DeferredShading`, `Populat
   screen derivatives; the face normal of `colortex2` is used here. The test pack states
   `blocky_shadows` at 32 texels, and `SunShadowsClientGameTest` reads the edge stepping at an odd
   thirty-second of a block with the override off and at an even one with the option at 16 overriding
-  it. Clouds cast no shadow, since Java's clouds are not in Iris's shadow pass, where Bedrock's
+  it, from frames aimed at several places, which all agree. **A blocky edge is a staircase along the
+  edge**: the shadow map's own edge wanders by a few thousandths of a block from one row of cells to
+  the next, so where the true edge lies near a cell's middle it steps a cell further along in one row
+  than the next. A test reads its points in the middle of a row, never on a row boundary, where each
+  pixel takes one row or the other and the step seems to move with the frame. Clouds cast no shadow, since Java's clouds are not in Iris's shadow pass, where Bedrock's
   take 0.4 of the light (`cloud_shadow_contribution`). Water casts none
   (`shadow_water` draws nothing). The light is Iris's `shadowLightPosition`, which follows Java's
   `SUN_ANGLE`, so at a clock of 6000 it stands 12 degrees off the zenith; `sunPathRotation` is a
