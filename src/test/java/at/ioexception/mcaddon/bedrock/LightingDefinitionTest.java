@@ -210,7 +210,8 @@ class LightingDefinitionTest {
             .replace("\"illuminance\": 60.0, \"color\": [255, 238, 196]", "\"illuminance\": 60.0")
             .replace(",\n      \"moon\": {\"illuminance\": 0.35, \"color\": [150, 176, 255]}", ""));
         assertHued(0.6f, 1, 1 / 0.478f, plain.at(new Vector3f(violet), 6000, 0, 0).directional());
-        assertHued(0.004f, 182 / 163f, 255 / 163f, plain.at(new Vector3f(violet), 18000, (float) Math.PI, 0).directional());
+        assertHued(0.004f, 182 / 163f, 255 / 163f,
+            plain.at(new Vector3f(violet), 18000, (float) Math.PI, 0).directional());
 
         LightingDefinition unlit = lighting(FLAT_LIGHTING.replace("\"illuminance\": 60.0, ", ""));
         assertHued(luminance(violet), 238 / 255f, 196 / 255f, unlit.at(new Vector3f(violet), 6000, 0, 0).directional());
