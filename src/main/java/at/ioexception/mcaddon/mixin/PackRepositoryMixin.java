@@ -2,6 +2,7 @@ package at.ioexception.mcaddon.mixin;
 
 import at.ioexception.mcaddon.resource.AddonPacks;
 import net.minecraft.server.packs.PackType;
+import net.minecraft.server.packs.repository.Pack;
 import net.minecraft.server.packs.repository.PackRepository;
 import net.minecraft.server.packs.repository.RepositorySource;
 import org.spongepowered.asm.mixin.Final;
@@ -11,8 +12,11 @@ import org.spongepowered.asm.mixin.Shadow;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
+import org.spongepowered.asm.mixin.injection.callback.CallbackInfoReturnable;
 
+import java.util.Collection;
 import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Set;
 
 /**
@@ -37,5 +41,10 @@ public class PackRepositoryMixin {
         Set<RepositorySource> extended = new LinkedHashSet<>(sources);
         extended.add(consumer -> AddonPacks.contribute(consumer, PackType.CLIENT_RESOURCES));
         sources = extended;
+    }
+
+    @Inject(method = "rebuildSelected", at = @At("RETURN"), cancellable = true)
+    private void mcaddon$placeLowest(Collection<String> ids, CallbackInfoReturnable<List<Pack>> info) {
+        info.setReturnValue(AddonPacks.overGame(info.getReturnValue()));
     }
 }
