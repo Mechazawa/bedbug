@@ -332,7 +332,8 @@ def surfaces(samples):
         "molang queries",
         {query["name"].split(".", 1)[1]
          for query in json.loads(text(metadata / "molang_modules/mojang-molang-queries.json"))["queries"]},
-        case_labels(queries, "MolangValue query(") - literal_set(queries, "CONTEXT = Set.of"),
+        (case_labels(queries, "MolangValue query(") | case_labels(queries, "MolangValue queryMotionAndState(")
+         | case_labels(queries, "MolangValue queryEquipmentAndTimers(")) - literal_set(queries, "CONTEXT = Set.of"),
         "the engine's molang query list"))
     found.append(Surface(
         "molang math",
