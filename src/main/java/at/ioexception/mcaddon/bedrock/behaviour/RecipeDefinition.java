@@ -108,6 +108,38 @@ public record RecipeDefinition(String identifier, Kind kind, List<String> patter
     public record Brewing(String input, String reagent, String output) {
     }
 
+    /** What a Bedrock crafting station tag names, as the Java recipe type made there. */
+    public static final Map<String, String> COOKERS = Map.of(
+        "furnace", "minecraft:smelting",
+        "blast_furnace", "minecraft:blasting",
+        "smoker", "minecraft:smoking",
+        "campfire", "minecraft:campfire_cooking",
+        "soul_campfire", "minecraft:campfire_cooking");
+
+    public String firstIngredient() {
+        return ingredients.isEmpty() ? "minecraft:air" : ingredients.get(0).item();
+    }
+
+    /**
+     * The Java recipe type and file suffix for each cooker a furnace recipe names.
+     *
+     * A recipe naming both a campfire and a soul campfire is one Java recipe, because both read the
+     * same type. A recipe naming no cooker this knows is written for a furnace, which is where a
+     * Bedrock furnace recipe without tags is made.
+     */
+    public Map<String, String> cookers() {
+        Map<String, String> found = new LinkedHashMap<>();
+        for (String tag : tags) {
+            String type = COOKERS.get(tag);
+            if (type == null) continue;
+
+            String suffix = "minecraft:smelting".equals(type) ? "" : "_" + type.substring("minecraft:".length());
+            found.putIfAbsent(suffix, type);
+        }
+        if (found.isEmpty()) found.put("", "minecraft:smelting");
+        return found;
+    }
+
     /** The recipe kinds this mod converts, against which a pack's own file is checked. */
     private static final Set<String> CONVERTED = Set.of(
         "minecraft:recipe_shaped", "minecraft:recipe_shapeless", "minecraft:recipe_furnace",
