@@ -128,7 +128,7 @@ def garden() -> Stage:
         stage.fill((x, 4, -12), (x, 4, -1), log("stripped_spruce_log", "z"))
     for z in range(-12, 0, 2):
         stage.fill((-6, 5, z), (6, 5, z), "minecraft:spruce_planks")
-    stage.put((0, 4, -7), HANGING_LANTERN)
+    stage.put((0, 4, -8), HANGING_LANTERN)
     stage.fill((-3, 0, -9), (3, 0, -9), "minecraft:spruce_planks")
     stage.fill((15, 0, -9), (19, 2, -4), "minecraft:stone_bricks")
     stage.fill((15, 2, -9), (19, 2, -4), "minecraft:polished_andesite")
