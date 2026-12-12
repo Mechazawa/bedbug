@@ -79,23 +79,32 @@ public final class RoverGameTests {
     /**
      * Without `ignore_visibility` a pig behind a wall frightens nothing; with it, the same pig sends
      * the rover off.
+     *
+     * Java's flight search keeps only a spot over a block that renders solid, so the barrier floor
+     * holds none, and its default reach of 16 by 7 blocks rarely lands on the test's own floor. The
+     * rovers search 3 across and 1 up or down, from the west half of a stone floor, so the blind one
+     * finds a spot within a few ticks. The pig stands nearly level with the blind one, so its flight
+     * heads west and never pushes the other one, five blocks north, off its spot.
      */
     @GameTest(structure = "fabric-gametest-api-v1:empty", maxTicks = 60)
     public void anEntityFleesOnlyWhatItSeesUnlessToldOtherwise(GameTestHelper helper) {
-        for (int y = 0; y < 3; y++) {
-            for (int z = 0; z < 5; z++) helper.setBlock(new BlockPos(3, y, z), Blocks.STONE);
+        floor(helper);
+        for (int y = 1; y < 4; y++) {
+            for (int z = 0; z < 8; z++) helper.setBlock(new BlockPos(5, y, z), Blocks.STONE);
         }
-        AddonEntity seeing = rover(helper, "tp:rover_make_avoid_seen", new BlockPos(2, 0, 1));
+        BlockPos seeingAt = new BlockPos(4, 1, 0);
+        AddonEntity seeing = rover(helper, "tp:rover_make_avoid_seen", seeingAt);
         if (seeing == null) {
             helper.succeed();
             return;
         }
-        AddonEntity blind = rover(helper, "tp:rover_make_avoid_blind", new BlockPos(2, 0, 3));
-        pig(helper, new BlockPos(4, 0, 2));
+        BlockPos blindAt = new BlockPos(4, 1, 5);
+        AddonEntity blind = rover(helper, "tp:rover_make_avoid_blind", blindAt);
+        pig(helper, new BlockPos(6, 1, 4));
         helper.runAfterDelay(40, () -> {
-            helper.assertFalse(seeing.value("is_avoiding_mobs") == Boolean.TRUE || moved(helper, seeing, 2, 1),
+            helper.assertFalse(seeing.value("is_avoiding_mobs") == Boolean.TRUE || moved(helper, seeing, seeingAt),
                 ROVER + " fled a pig it cannot see.");
-            helper.assertTrue(moved(helper, blind, 2, 3),
+            helper.assertTrue(moved(helper, blind, blindAt),
                 ROVER + " stating ignore_visibility did not flee the pig behind the wall.");
             helper.succeed();
         });
@@ -280,9 +289,10 @@ public final class RoverGameTests {
         helper.getLevel().gameEvent(null, net.minecraft.world.level.gameevent.GameEvent.NOTE_BLOCK_PLAY,
             helper.absolutePos(new BlockPos(1, 0, 2)));
         helper.runAfterDelay(40, () -> {
-            helper.assertFalse(moved(helper, minding, 1, 1),
+            helper.assertFalse(moved(helper, minding, new BlockPos(1, 0, 1)),
                 ROVER + " minding vibrations followed its owner just after a note block played.");
-            helper.assertTrue(moved(helper, ignoring, 1, 3), ROVER + " ignoring vibrations did not follow its owner.");
+            helper.assertTrue(moved(helper, ignoring, new BlockPos(1, 0, 3)),
+                ROVER + " ignoring vibrations did not follow its owner.");
             owner.leave();
             helper.succeed();
         });
@@ -376,8 +386,8 @@ public final class RoverGameTests {
             .stream().filter(shot -> shot.getOwner() == shooter).count();
     }
 
-    private static boolean moved(GameTestHelper helper, AddonEntity rover, int x, int z) {
-        BlockPos at = helper.absolutePos(new BlockPos(x, 0, z));
+    private static boolean moved(GameTestHelper helper, AddonEntity rover, BlockPos from) {
+        BlockPos at = helper.absolutePos(from);
         return rover.position().distanceTo(net.minecraft.world.phys.Vec3.atBottomCenterOf(at)) > 0.5;
     }
 

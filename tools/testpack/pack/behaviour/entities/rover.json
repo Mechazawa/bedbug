@@ -69,7 +69,9 @@
               },
               "max_dist": 5
             }
-          ]
+          ],
+          "avoid_target_xz": 3,
+          "avoid_target_y": 1
         }
       },
       "tp:rover_avoid_blind": {
@@ -85,6 +87,8 @@
               "max_dist": 5
             }
           ],
+          "avoid_target_xz": 3,
+          "avoid_target_y": 1,
           "ignore_visibility": true
         }
       },
