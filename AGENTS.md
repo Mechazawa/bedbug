@@ -4006,7 +4006,7 @@ ids `spawn_egg / N`). Decided here:
   `clear`). An ingredient is written as Fabric's `fabric:components` ingredient (the base item plus
   the variant's components), so a value on a recipe ingredient matches only that potion, arrow, stew
   or horn: `RecipeDefinition` keeps it as `<item>[<components json>]` in the ingredient string
-  (`itemId` and `ingredientComponents` split it) and `PackConverter.ingredient` writes it. Java's
+  (`itemId` and `ingredientComponents` split it) and `JavaRecipes.ingredient` writes it. Java's
   own brewing recipes match components only on the input bottle and Bedrock's brewing parts carry
   no data value, so nothing there needs one. Fabric's ingredient matches a component by equality, so
   a stack with extra custom effects still matches a plain potion's value. `hasitem` with a potion,
@@ -4732,7 +4732,7 @@ pack's own item is left out and reported.
 
 What a pack can do, and what each becomes:
 
-- `PackConverter.smithingTrims`: from 26 a Java trim recipe names its pattern. A template
+- `JavaRecipes.smithingTrims`: from 26 a Java trim recipe names its pattern. A template
   `minecraft:<pattern>_armor_trim_smithing_template` gives that pattern, and the template tag
   `minecraft:trim_templates` (Mojang's own `smithing_armor_trim` names it) gives one recipe per
   pattern `Platform.trimPatterns()` ships, `<id>_<pattern>`. Java 26 has no `trim_templates` item tag.
