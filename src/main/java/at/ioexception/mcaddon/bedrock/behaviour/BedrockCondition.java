@@ -137,7 +137,7 @@ public final class BedrockCondition implements LootItemCondition {
             case "bool_property" -> property(state, subject);
             case "random_difficulty_chance" -> context.getRandom().nextDouble() < difficultyChance(context);
             case "random_regional_difficulty_chance" -> context.getRandom().nextDouble()
-                < Json.number(bedrock, "max_chance", 1) * Platform.regionalDifficulty(context);
+                < Json.number(bedrock, "max_chance", 1) * regionalDifficulty(context);
             case "killed_by_player_or_pets" -> killedByPlayerOrPets(Platform.lootKiller(context));
             case "biome_has_tag" -> biomeHasTag(context);
             case "entity_killed" -> killed(subject);
@@ -218,6 +218,15 @@ public final class BedrockCondition implements LootItemCondition {
             GapReport.current().unsupported("loot condition biome_has_tag " + tag);
             return false;
         }
-        return new BiomeMatch.Tag(tag, false).allows(Platform.lootBiome(context), () -> true);
+        return new BiomeMatch.Tag(tag, false).allows(lootBiome(context), () -> true);
+    }
+
+    private double regionalDifficulty(LootContext context) {
+        return context.getLevel().getCurrentDifficultyAt(Platform.lootOrigin(context)).getSpecialMultiplier();
+    }
+
+    private String lootBiome(LootContext context) {
+        return context.getLevel().getBiome(Platform.lootOrigin(context)).unwrapKey()
+            .map(key -> Platform.idOf(key).toString()).orElse("");
     }
 }

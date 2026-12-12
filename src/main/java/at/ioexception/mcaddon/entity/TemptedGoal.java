@@ -1,6 +1,5 @@
 package at.ioexception.mcaddon.entity;
 
-import at.ioexception.mcaddon.platform.Platform;
 import at.ioexception.mcaddon.util.Json;
 import com.google.gson.JsonObject;
 import net.minecraft.world.entity.ai.goal.Goal;
@@ -106,11 +105,15 @@ final class TemptedGoal extends Goal {
     private Player nearestTempting() {
         return mob.level().players().stream()
             .filter(candidate -> candidate.isAlive() && !candidate.isSpectator())
-            .filter(candidate -> Platform.tempts(items, candidate.getMainHandItem())
-                || Platform.tempts(items, candidate.getOffhandItem()))
+            .filter(candidate -> tempts(candidate.getMainHandItem()) || tempts(candidate.getOffhandItem()))
             .filter(candidate -> within(candidate) <= reach)
             .min(Comparator.comparingDouble(this::within))
             .orElse(null);
+    }
+
+    private boolean tempts(net.minecraft.world.item.ItemStack stack) {
+        net.minecraft.world.item.Item held = stack.getItem();
+        return items.stream().anyMatch(name -> at.ioexception.mcaddon.registry.AddonItems.named(name) == held);
     }
 
     private double within(Player candidate) {

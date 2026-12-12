@@ -40,7 +40,6 @@ import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
-import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.entity.Entity;
 import net.minecraft.world.entity.EquipmentSlot;
@@ -803,22 +802,8 @@ public final class ScriptBridge {
         Entity entity = entity(id);
         if (entity == null || !(entity.level() instanceof ServerLevel level)) return false;
         DamageCause named = DamageCause.named(cause);
-        return hurt(entity, level, (named == null ? DamageCause.NONE : named)
+        return Platform.hurt(entity, level, (named == null ? DamageCause.NONE : named)
             .source(level.registryAccess(), entity(sourceId)), (float) amount);
-    }
-
-    /**
-     * Whether the damage landed.
-     *
-     * The shared {@link Platform#hurt} returns nothing, where a pack's `applyDamage` answers with
-     * whether the entity took the hit.
-     */
-    private static boolean hurt(Entity entity, ServerLevel level, DamageSource source, float amount) {
-        //? if >=1.21.2 {
-        return entity.hurtServer(level, source, amount);
-        //?} else {
-        /*return entity.hurt(source, amount);
-        *///?}
     }
 
     @HostAccess.Export

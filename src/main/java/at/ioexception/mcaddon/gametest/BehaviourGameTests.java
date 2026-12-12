@@ -206,7 +206,7 @@ public final class BehaviourGameTests {
             return;
         }
 
-        int blasted = Platform.rollLootInBlast(helper.getLevel(), table, rolledFor, RUBBLE).stream()
+        int blasted = rollLootInBlast(helper.getLevel(), table, rolledFor, RUBBLE).stream()
             .mapToInt(ItemStack::getCount).sum();
         helper.assertTrue(whole == RUBBLE, "The rubble table handed out " + whole + " outside a blast.");
         helper.assertTrue(blasted < RUBBLE / 2,
@@ -3133,4 +3133,24 @@ public final class BehaviourGameTests {
 
     /** Under the second the pack's timer waits, so one that started afresh has not reached it. */
     private static final int PART_WAY = 15;
+
+    private static java.util.List<ItemStack> rollLootInBlast(ServerLevel level, Identifier table, Entity about,
+        float radius) {
+        net.minecraft.world.level.storage.loot.LootParams asked =
+            new net.minecraft.world.level.storage.loot.LootParams.Builder(level)
+                .withParameter(net.minecraft.world.level.storage.loot.parameters
+                    .LootContextParams.BLOCK_STATE,
+                    net.minecraft.world.level.block.Blocks.AIR.defaultBlockState())
+                .withParameter(net.minecraft.world.level.storage.loot.parameters
+                    .LootContextParams.ORIGIN, about.position())
+                .withParameter(net.minecraft.world.level.storage.loot.parameters
+                    .LootContextParams.TOOL, ItemStack.EMPTY)
+                .withParameter(net.minecraft.world.level.storage.loot.parameters
+                    .LootContextParams.THIS_ENTITY, about)
+                .withParameter(net.minecraft.world.level.storage.loot.parameters
+                    .LootContextParams.EXPLOSION_RADIUS, radius)
+                .create(net.minecraft.world.level.storage.loot.parameters
+                    .LootContextParamSets.BLOCK);
+        return java.util.List.copyOf(Platform.lootTable(level, table).getRandomItems(asked));
+    }
 }
