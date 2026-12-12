@@ -124,7 +124,7 @@ public final class ScreenshotsClientGameTest implements FabricClientGameTest {
             Worlds.waitForChunks(world);
             context.runOnClient(client -> {
                 Stream.of(VibrantVisuals.values()).forEach(part -> VibrantParts.set(part, true));
-                Reflections.OPTION.set(Reflections.RAY_TRACED);
+                Reflections.OPTION.set(Reflections.ULTRA);
                 client.options.renderDistance().set(16);
             });
             List.of("gamerule advance_weather false", "gamerule spawn_mobs false",
