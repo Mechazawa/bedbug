@@ -44,26 +44,29 @@ vec3 pointLightAt(ivec3 cell, int slot, vec3 at, out vec3 toward, out ivec3 sour
 // either cell from one pixel to the next, as the depth it was read back from rounds.
 //
 // Bedbug draws no point light shadows, so the block light Java spread decides whether a light reaches
-// the surface: Java's light falls one level a block along the shortest open way, so a light of level L
-// a Manhattan distance d from the block in front of the face gives it L - d where nothing stands
-// between them, and no more than L - d - 2 where a wall does. The face's block light
-// `blockLevel` (0 to 15), as its corners blend it, may fall a level short of its block's own, so a light
-// it stays more than a level and a half under is behind a wall. Java's light stops where L - d reaches
-// nothing, while a point light reaches L blocks in a straight line, so a face no block light reaches
-// at all takes no point light either.
+// the surface. Java's light falls one level a block along the shortest open way, so a light of level L
+// a Manhattan distance d from the point in front of the face gives it about L - d where nothing stands
+// between them, and no more than L - d - 2 where a wall does. The face's block light `blockLevel`
+// (0 to 15), as its corners blend it, may fall a level short of that, so the light fades out between
+// one and two levels short and is gone behind a wall. Java's light also reaches nothing past d = L,
+// where a point light still reaches L blocks in a straight line, so the light fades out over the outer
+// half of L in d too. Both are measured from the point, so neither steps at a block's edge.
 vec3 pointLit(vec3 at, vec3 albedo, vec3 normal, vec3 view, vec3 mer, float blockLevel) {
     ivec3 cell;
     int count = lightsAround(at + normal / 16.0, cell);
-    ivec3 front = ivec3(floor(at + normal * 0.5));
+    vec3 front = at + normal * 0.5;
     vec3 lit = vec3(0.0);
     for (int i = 0; i < count; i++) {
         vec3 toward;
         ivec3 source;
         float emission;
         vec3 light = pointLightAt(cell, i, at, toward, source, emission);
-        ivec3 apart = abs(source - front);
-        if (blockLevel + 1.5 < max(emission - float(apart.x + apart.y + apart.z), 2.0)) continue;
-        if (any(greaterThan(light, vec3(0.0)))) lit += surface_direct(albedo, normal, view, toward, mer, light);
+        vec3 apart = abs(vec3(source) + 0.5 - front);
+        float reach = emission - (apart.x + apart.y + apart.z);
+        float share = clamp(blockLevel + 2.0 - reach, 0.0, 1.0) * smoothstep(0.0, 0.5 * emission, reach);
+        if (share > 0.0 && any(greaterThan(light, vec3(0.0)))) {
+            lit += surface_direct(albedo, normal, view, toward, mer, light * share);
+        }
     }
     return lit;
 }
