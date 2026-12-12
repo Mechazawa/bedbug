@@ -13,6 +13,7 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContex
 import net.minecraft.client.Screenshot;
 import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.server.level.ParticleStatus;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.phys.Vec3;
 
@@ -54,7 +55,14 @@ public final class ColourGradingClientGameTest implements FabricClientGameTest {
             // A biome another mod adds names no grade either, so it takes the pack's whole-world one.
             // The box covers every quarter chunk the camera's blend weighs and stays under fillbiome's limit.
             world.getServer().runCommand("fillbiome -12 108 -12 12 136 12 minecraft:plains");
-            context.runOnClient(client -> Platform.hideHud(client, true));
+            // tp:glade's white ash drifts through the air, and a flake in front of a pixel read turns that frame's
+            // colour a pale grey.
+            ParticleStatus particles = context.computeOnClient(client -> client.options.particles().get());
+            context.runOnClient(client -> {
+                Platform.hideHud(client, true);
+                client.options.particles().set(ParticleStatus.MINIMAL);
+                client.particleEngine.clearParticles();
+            });
             context.runOnClient(client -> VibrantParts.set(VibrantVisuals.COLOUR_GRADING, true));
             context.waitTicks(5);
 
@@ -101,7 +109,10 @@ public final class ColourGradingClientGameTest implements FabricClientGameTest {
                 + Integer.toHexString(plain & 0xFFFFFF) + ".");
 
             sky(context, world);
-            context.runOnClient(client -> Platform.hideHud(client, false));
+            context.runOnClient(client -> {
+                Platform.hideHud(client, false);
+                client.options.particles().set(particles);
+            });
         }
     }
 
