@@ -1315,7 +1315,7 @@ public final class PackConverter {
                 Map<String, String> embedded = embeddedFaces(block, faces, textureKeys);
                 sprites.addAll(embedded.values());
                 writePottedModel(out, namespace, name, embedded,
-                    geometry(geometries, block.embeddedGeometryName()));
+                    geometry(geometries, BlockDefinition.geometry(block.embeddedVisual())));
             }
         }
     }

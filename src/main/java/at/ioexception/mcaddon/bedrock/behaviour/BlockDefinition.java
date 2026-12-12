@@ -236,7 +236,6 @@ public record BlockDefinition(String identifier, Map<String, String> faceTexture
         return false;
     }
 
-
     /** The parts of a `minecraft:transformation` a Java blockstate cannot carry. */
     public List<String> unmappedTransformation() {
         JsonObject transformation = object(components, "minecraft:transformation");
@@ -248,7 +247,6 @@ public record BlockDefinition(String identifier, Map<String, String> faceTexture
         }
         return unmapped;
     }
-
 
     /**
      * The prefix of a component that is a tag of its own, `"tag:wood": {}`, which is how packs wrote
@@ -310,11 +308,6 @@ public record BlockDefinition(String identifier, Map<String, String> faceTexture
     /** The body of `minecraft:embedded_visual`, empty where the block declares none. */
     public JsonObject embeddedVisual() {
         return object(components, "minecraft:embedded_visual");
-    }
-
-    /** The geometry `minecraft:embedded_visual` draws the potted form from, where it names one. */
-    public String embeddedGeometryName() {
-        return geometry(embeddedVisual());
     }
 
     /** Null when the pack drew its block with a plain cube rather than its own geometry. */
