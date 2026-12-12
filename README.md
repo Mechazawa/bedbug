@@ -98,6 +98,10 @@ administration.
 
 ![The player's own view on the left and the showcase's camera preset on the right](docs/images/camera-preset.jpg)
 
+![The showcase's own biome at sunset, with its straw-coloured grass and fog, and one bedbug in it](docs/images/biome.jpg)
+
+![The showcase biome's colour grade, off on the left and on on the right](docs/images/colour-grading.jpg)
+
 ## Vibrant Visuals
 
 Bedrock's Vibrant Visuals settings are under **Options > Video Settings** (26 and later), on the
