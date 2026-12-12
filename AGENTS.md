@@ -6740,8 +6740,16 @@ state image carries and `PackAirClientGameTest` and `CaveLightClientGameTest` re
 Decided where Mojang publishes nothing, read against Bedrock's `PopulateVolume`, `VolumeScattering`
 and `DeferredShading` shaders and Mojang's volumetric fog page:
 
-- **The air in force** is the pushed fog's, else the camera biome's, as the fog stack falls through
-  a layer that does not state a setting. It is drawn only while the camera is in air.
+- **The air in force** is the pushed fog's, else the air of the biomes around the camera, mixed by
+  the lighting's weights (`CameraSkyLight.airAround`, `Volumetric.Volume.blend`): each biome's
+  scattering and absorption at its `max_density` summed by weight, a biome whose fog states no air
+  counting as clear, the asymmetry weighed among the airs and the heights of the heaviest. Bedrock's
+  volume takes one air for the frame, mixed on the CPU by the viewer's place: in pair 05 its camera
+  stood in a forest, whose fog states no air, and held 0.001 a block at an albedo of one, half of the
+  0.002 every taiga fog states (read from the Bedrock client 1.26.65.1, FINDINGS-RE section 34.9). The
+  weights and the reach of that mix were not read; there the nearest taiga lies about 96 blocks off in
+  Java, past the lighting's 48 blocks, so Bedbug draws no air in pair 05. It is drawn only while the
+  camera is in air.
   Other media are reported (`fog volumetric <medium>`); water is its own part.
 - **Densities are per block.** As read from the Bedrock client 1.26.65.1, a medium's extinction
   per block is the Rec. 709 luminance of `max_density (scattering + absorption)`, one channel, and its albedo is
@@ -7227,8 +7235,9 @@ Decided where Mojang publishes nothing, read against `DeferredShading`, `Populat
   turn, mixed toward 191/255 by 0.95 of the rain level and toward 30/255 by 0.95 of the thunder level
   (`CloudLight.colour`, slots 114 to 116). Bedrock draws its clouds with blending off, so a lit cloud
   is drawn at an alpha of one and hides the sky behind it. Its light is not held to one: a cloud marks
-  colortex1 (alpha 0.25, blending off for that target, its fog share in red, since a cloud writes no
-  depth) and the composite pass hands it to the grade at its own lux like any lit pixel, passes Java's
+  colortex1 (alpha 0.25, blending off for that target, its fog share in red), and the composite pass
+  tells a cloud by that mark alone, since Java's cloud pipeline writes depth. It hands a cloud to the
+  grade at its own lux like any lit pixel, with the air over it to its own view depth, passes Java's
   render fog by and fogs it toward the sky the frame draws there from 0.9 of a reach over the next
   whole of it (`CloudLight.fogReach`, slot 117): `3 R - 1.96 R k`, R the render distance and k the
   weather's tint weight, read from the Bedrock client 1.26.65.1 (960 blocks clear at a render distance
@@ -7239,7 +7248,9 @@ Decided where Mojang publishes nothing, read against `DeferredShading`, `Populat
   since Java hands a shader no cells of its clouds to walk. `CloudLightTest` holds the colours, the
   shades, the reach and a noon underside 35 degrees up at Bedrock's measured (27.3, 28.5, 33.8) lux;
   `CloudClientGameTest` reads an underside 75 degrees up at noon, away from the sun, at the green and
-  blue over red `CloudLight` gives. The pair rig draws clouds (`clouds fancy` in the scene file), since
+  blue over red `CloudLight` gives, and a cloud 35 degrees up past the test's render distance of 80
+  blocks: told by its depth, such a cloud took Java's render fog and was drawn as the sky, so pair 05
+  at midnight showed one cloud where Bedrock fills the sky with them. The pair rig draws clouds (`clouds fancy` in the scene file), since
   Fabric's client game tests start with them off; the capture's scenes leave them off.
 
 **Water** (with Water on and a pack stating the water around the camera, from `WaterMedia.around`)
