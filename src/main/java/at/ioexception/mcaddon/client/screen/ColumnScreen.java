@@ -1,6 +1,7 @@
 package at.ioexception.mcaddon.client.screen;
 
 import at.ioexception.mcaddon.platform.Platform;
+import net.minecraft.ChatFormatting;
 import net.minecraft.client.gui.ComponentPath;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.Button;
@@ -23,7 +24,7 @@ abstract class ColumnScreen extends Screen {
     private static final int LINE_HEIGHT = 12;
     private static final int TEXT_PADDING = 8;
     private static final int TOP_MARGIN = 32;
-    private static final int HEADING_GAP = 6;
+    static final int HEADING_GAP = 6;
     private static final int FOOTER = 32;
     private static final int DONE_WIDTH = 200;
     private static final int FOOTER_GAP = 8;
@@ -93,6 +94,28 @@ abstract class ColumnScreen extends Screen {
                 Component.literal(line).withColor(colour & 0xFFFFFF), font), row));
             row += LINE_HEIGHT;
         });
+    }
+
+    /** A heading over the lines that follow it, in bold, with a little room above it below the column's top. */
+    void heading(String text) {
+        if (row > 0) row += HEADING_GAP;
+        wrap(font, text, WIDTH - TEXT_PADDING).forEach(line -> {
+            addRenderableWidget(column.add(new StringWidget(left(), 0, WIDTH, LINE_HEIGHT,
+                Component.literal(line).withStyle(ChatFormatting.BOLD), font), row));
+            row += LINE_HEIGHT;
+        });
+    }
+
+    /** Text as one item of a list: a dash before its first line, and its other lines in line with the text. */
+    void bullet(String text, int colour) {
+        String dash = "- ";
+        String indent = " ".repeat(Math.max(1, Math.round((float) font.width(dash) / font.width(" "))));
+        List<String> lines = wrap(font, text, WIDTH - TEXT_PADDING - font.width(dash));
+        for (int i = 0; i < lines.size(); i++) {
+            addRenderableWidget(column.add(new StringWidget(left(), 0, WIDTH, LINE_HEIGHT,
+                Component.literal((i == 0 ? dash : indent) + lines.get(i)).withColor(colour & 0xFFFFFF), font), row));
+            row += LINE_HEIGHT;
+        }
     }
 
     /** A widget on a row of its own, or beside the ones before it on the same row. */

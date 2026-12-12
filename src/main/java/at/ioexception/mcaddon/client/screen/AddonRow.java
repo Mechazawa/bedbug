@@ -89,7 +89,7 @@ public final class AddonRow extends AbstractWidget {
             warningLines.add(part);
             warningColours.add(line.colour());
         }));
-        this.details = expanded ? details(addon, textRight - textLeft()) : List.of();
+        this.details = expanded ? details(addon, textRight - textLeft(), width - textLeft() - PAD) : List.of();
         setMessage(Component.literal(title));
         setHeight(Math.max(HEADER, BODY_TOP + bodyLines() * LINE + PAD));
     }
@@ -157,15 +157,28 @@ public final class AddonRow extends AbstractWidget {
             + ellipsis;
     }
 
-    private List<String> details(AddonEntry addon, int width) {
+    /**
+     * The open row's lines: the first beside the buttons in the row's header, `beside` wide, and the
+     * rest under them, `under` wide.
+     */
+    private List<String> details(AddonEntry addon, int beside, int under) {
         List<String> lines = new ArrayList<>();
-        addon.descriptions().forEach(description -> lines.addAll(ColumnScreen.wrap(font, description, width)));
+        addon.descriptions().forEach(description -> {
+            if (!lines.isEmpty()) {
+                lines.addAll(ColumnScreen.wrap(font, description, under));
+                return;
+            }
+            String first = ColumnScreen.wrap(font, description, beside).getFirst();
+            lines.add(first);
+            String rest = description.substring(first.length()).stripLeading();
+            if (!rest.isEmpty()) lines.addAll(ColumnScreen.wrap(font, rest, under));
+        });
         if (!addon.authors().isEmpty()) {
             lines.add(Component.translatable("mcaddon.addons.by", String.join(", ", addon.authors())).getString());
         }
         addon.converted().packs().forEach(pack -> {
             lines.add(packLine(pack, addon.active()));
-            pack.manifest().modules().forEach(module -> lines.addAll(moduleLines(module, width - PAD)));
+            pack.manifest().modules().forEach(module -> lines.addAll(moduleLines(module, under - PAD)));
         });
         return lines;
     }

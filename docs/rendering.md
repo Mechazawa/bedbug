@@ -187,7 +187,7 @@ public `bedrock-samples` repository on GitHub and keep them in `.mcaddon/`.
   own distance fog does not change.
 - They change nothing while **Graphics Mode** is **Classic**.
 - New block materials take effect at the title screen, or at the next resource reload.
-- **Advanced > Download Bedrock's Default Visuals** and **Download Bedrock's Block Materials** turn
+- **Advanced > Download Default Visuals** and **Download Block Materials** turn
   each download on or off. Off sends no request and does not use the files downloaded before.
 
 ## Colour grading
@@ -261,7 +261,8 @@ pack named **Bedbug Vibrant** in Iris's `shaderpacks` folder each time the game 
 **Graphics Mode** to **Vibrant Visuals** has Iris use it. If Iris already uses another pack, Bedbug
 asks before it switches, and setting **Graphics Mode** back to **Classic** puts that pack back. The
 settings that need Bedbug Vibrant are greyed out while Iris uses another pack or none, and **Use
-Bedbug Vibrant** on the settings page switches to it. If Iris uses another pack while Vibrant
+Bedbug Vibrant** on the settings page switches to it. With **Graphics Mode** at **Classic**, every
+other Vibrant Visuals setting is greyed out, since none of them draws anything. If Iris uses another pack while Vibrant
 Visuals is chosen, a message says so once each time the game starts. The pack reads the add-ons
 that are active, so nothing in it needs to be set by hand.
 
@@ -270,9 +271,9 @@ that are active, so nothing in it needs to be set by hand.
   the sun and the moon. Low, Medium, High and Ultra soften a shadow's edge as Bedrock's levels do,
   and Off draws no shadows. As in Bedrock, the edge of a shadow steps across a block a texture pixel
   at a time. A pack's `shadows/global.json` sets the size of those steps (`texel_size`) and can ask
-  for hard `blocky_shadows`. Where no pack sets a size, **Advanced > Shadow Texels per Block**
-  does: 4, 8, 16, 32 or 64 to a block, 16 by default, as in Bedrock. **Override Add-on Shadow Texel
-  Size** makes the option win over a pack's size too. Places the sky does not reach, such as caves
+  for hard `blocky_shadows`. Where no pack sets a size, **Advanced > Shadow Texel Size**
+  does: 4, 8, 16, 32 or 64 to a block, 16 by default, as in Bedrock. **Override Add-on
+  Texels** makes the option win over a pack's size too. Places the sky does not reach, such as caves
   and closed rooms, keep Java's own light. With volumetric fog on too, the fog has light shafts: the
   air in shadow does not glow, and fog in a cave takes no light from the sky.
 - **PBR** also lights blocks by their texture sets: normal maps, heightmaps, metalness, roughness

@@ -144,5 +144,5 @@ Scripts read the server configuration through `@minecraft/server-admin`.
 - If the key file cannot be read, the server logs it, uses a generated key and shows none.
 - `serveridentity delete` deletes the file, and the server shows no key until one is saved again.
 - Each Bedbug client keeps the key a server showed, by address, in `mcaddon_trusted_servers.json`.
-  If a known address shows a different key, the client asks the player. Accept keeps the new key.
+  If a known address shows a different key, the client asks the player. Trust and Play keeps the new key.
   Refuse disconnects. A world the client hosts is not checked.

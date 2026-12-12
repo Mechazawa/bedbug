@@ -87,7 +87,7 @@ administration.
   A command an add-on's script registers is typed by its own name, such as `/vn:menu`.
   See [Commands](docs/commands.md).
 - Bedbug's own options, such as the **Paper Doll**, are under **Options > Video Settings**, on the
-  **Bedrock Add-ons** page of Sodium's video settings, and on the Mod Menu screen. See
+  **Bedrock Add-Ons** page of Sodium's video settings, and on the Mod Menu screen. See
   [Paper doll](docs/rendering.md#paper-doll).
 
 | | |
@@ -116,7 +116,7 @@ Mode** to **Vibrant Visuals** to turn them on; it is **Classic** by default.
   shader pack lights the game's own blocks with (one archive of about 170 MB, once). Nothing is
   downloaded until you agree. A screen shows the progress, and you can play while it downloads.
   An add-on's own files replace them.
-  **Advanced > Download Bedrock's Default Visuals** and **Download Bedrock's Block Materials** change
+  **Advanced > Download Default Visuals** and **Download Block Materials** change
   your answer later.
 - With [Iris](https://modrinth.com/mod/iris), Bedbug installs the **Bedbug Vibrant** shader pack
   and has Iris use it when you choose Vibrant Visuals. If Iris already uses another pack, Bedbug

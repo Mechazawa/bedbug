@@ -4068,14 +4068,14 @@ does with `emissive_brightness_multiplier` at the 1 that `deferred_renderer.json
 | Block Light Quality (`BlockLightQuality`) | Standard, Volumetric Lights, Point Lights | point lights in the air only, or in the air and on surfaces (slot 58) | the wiki's Block Light Quality; Point Lights+ and ++ add only point light shadows, not drawn |
 | Volumetric Fog Quality (`VolumetricFogQuality`) | Off, Low, Medium, High, Ultra | Off draws no air; the pack's march takes depth slices 32, 64, 48, 96 (slot 57) | `depth_slices` of `volumetric_fog_configuration.pc.*.json`; tile size and `shadow_pcf_scale` left out |
 | Reflections (`Reflections`) | Off, Low, Medium, High, Ultra, Ray Traced | Low the probe alone; Medium to Ultra the screen space march at 300/15, 400/20, 800/40 steps and halvings; probe samples 16, 32, 64, 64 (slots 37, 59 to 61) | `reflection_configuration.pc.*.json`; Ray Traced is Bedbug's own, with Ultra's numbers; `ssr_scale` left out |
-| Advanced (`VibrantPart`, `ShadowTexels`) | Colour Grading, Sky Scattering, Water, PBR Shading (on by default); Shadow Texels per Block, Override Add-on Shadow Texel Size | what Bedrock always draws in the mode, each one Bedbug lets a player turn off; Volumetric Fog, Water and PBR Shading are drawn by the Bedbug Vibrant pack alone | Bedbug's own |
-| Download Bedrock's Default Visuals, Download Bedrock's Block Materials (`MojangDownload`) | On, Off (off until the player agrees) | fetch Mojang's own water, sky, lighting, grading and fog files and lay them under the add-ons, and Mojang's block texture sets as labPBR maps (see "Vibrant Visuals: Bedrock's default visuals"); Off sends no request and uses no cached file | Bedbug's own; Bedrock always has its own files |
+| Advanced (`VibrantPart`, `ShadowTexels`) | Colour Grading, Sky Scattering, Water, PBR Shading (on by default); Shadow Texel Size, Override Add-on Texels | what Bedrock always draws in the mode, each one Bedbug lets a player turn off; Volumetric Fog, Water and PBR Shading are drawn by the Bedbug Vibrant pack alone | Bedbug's own |
+| Download Default Visuals, Download Block Materials (`MojangDownload`) | On, Off (off until the player agrees) | fetch Mojang's own water, sky, lighting, grading and fog files and lay them under the add-ons, and Mojang's block texture sets as labPBR maps (see "Vibrant Visuals: Bedrock's default visuals"); Off sends no request and uses no cached file | Bedbug's own; Bedrock always has its own files |
 
 Left out, as Bedbug cannot honour them: Cloud range (Bedbug draws no clouds of its own), Bloom intensity (the bloom pass is Bedrock's at its PC strength of 1), Upscaling mode and Resolution (no upscaler), and Display brightness, Framerate Limit and Render Distance, which Java's own options cover.
 
-**Greyed out where it shows nothing.** `PackNeed.VIBRANT_PACK` marks what only the Bedbug Vibrant shader pack draws (Shadow Quality, Block Light Quality, Volumetric Fog Quality, Reflections, Water, PBR Shading and the two shadow texel options). While Iris draws with another pack or none, its button is inactive on every Java options screen (`OptionButtonMixin`, at the return of `OptionInstance.createButton`) and on Sodium's page (an enabled provider depending on `ConfigState.UPDATE_ON_REBUILD`, which Sodium asks again each time its screen opens), and its tooltip starts with what is missing: Iris, or choosing Bedbug Vibrant. Without Iris, Graphics Mode's tooltip says what works without it: the colour grading and the sky scattering. `VibrantVisuals.on()` of a pack-only part holds only while the pack draws.
+**Greyed out where it shows nothing.** `PackNeed.VIBRANT_PACK` marks what only the Bedbug Vibrant shader pack draws (Shadow Quality, Block Light Quality, Volumetric Fog Quality, Reflections, Water, PBR Shading and the two shadow texel options). While Iris draws with another pack or none, its button is inactive on every Java options screen (`OptionButtonMixin`, at the return of `OptionInstance.createButton`) and on Sodium's page (an enabled provider depending on `ConfigState.UPDATE_ON_REBUILD`, which Sodium asks again each time its screen opens), and its tooltip starts with what is missing: Iris, or choosing Bedbug Vibrant. Without Iris, Graphics Mode's tooltip says what works without it: the colour grading and the sky scattering. `VibrantVisuals.on()` of a pack-only part holds only while the pack draws. `PackNeed.VIBRANT_MODE` marks the rest but Graphics Mode, and every need but `NONE` also needs Graphics Mode at Vibrant Visuals, so with Classic chosen everything else is greyed out and its tooltip names Graphics Mode first; `GraphicsMode` refreshes an open options screen as it changes, and Sodium asks the page's own pending Graphics Mode. On Sodium's page Use Bedbug Vibrant is a box to tick, because Sodium labels an external button "Open".
 
-**Choosing Vibrant Visuals chooses the pack** (`IrisPackSwitch`, through `IrisIntegration`, the only class naming Iris). With Iris drawing no pack it switches at once; with another pack it asks on a `ConfirmScreen` (Switch, Keep). What Iris drew with before is kept in `config/mcaddon-shader-pack.txt`, and Classic puts it back while Iris still draws with Bedbug Vibrant. The options screens offer **Use Bedbug Vibrant** while Iris draws with another pack or none, and once a game a toast says so in a world while Vibrant Visuals is chosen. `ShaderPackSwitchClientGameTest` drives all of it with an empty pack of its own.
+**Choosing Vibrant Visuals chooses the pack** (`IrisPackSwitch`, through `IrisIntegration`, the only class naming Iris). With Iris drawing no pack it switches at once; with another pack it asks on a `ConfirmScreen` (Use Bedbug Vibrant, Keep My Pack). What Iris drew with before is kept in `config/mcaddon-shader-pack.txt`, and Classic puts it back while Iris still draws with Bedbug Vibrant. The options screens offer **Use Bedbug Vibrant** while Iris draws with another pack or none, and once a game a toast says so in a world while Vibrant Visuals is chosen. `ShaderPackSwitchClientGameTest` drives all of it with an empty pack of its own.
 
 **Old `options.txt` files** held one switch per part (`mcaddon.sunShadows`, `mcaddon.volumetricFog`, `mcaddon.pointLights`, and `mcaddon.reflections` as `screen_space`). `LegacyVibrantOptions.migrate`, at the return of `Options.dataFix`, turns them into today's settings: a part that was on chooses Vibrant Visuals, Sun Shadows, Volumetric Fog and Screen space become Ultra (what they drew at), and a file that turned no part on stays Classic with its four advanced parts back at their default of on.
 
@@ -4150,7 +4150,7 @@ because nobody there can answer a question: a client asks first, as the next par
 unless the player does. `AddonSession.holdOpen` reads the world's list (an empty one where the file
 is missing) and asks `WorldAddonList.withNewcomers(installed)`: when an installed add-on is unnamed,
 it opens `AddonsScreen.forFirstOpen` over the list with those add-ons off and a note that the world
-has not used them, and returns true so the open waits. Done (or Escape) writes the list and runs
+has not used them, and returns true so the open waits. Open World (or Escape) writes the list and runs
 the open again, which then finds every add-on named and goes on as below. Create World keeps its
 own choice, since a new world never goes through `openWorld`. `FirstOpenAddonsClientGameTest`
 deletes a world's list, opens it through `openWorld`, turns the test add-on on with the pointer and
@@ -4355,13 +4355,14 @@ draws through `Platform.paint`, and the gear and info pictures are this mod's ow
 `textures/gui/*.png`, since Java ships no gear. The version-specific widget API is written for 26
 and later only. `AddonReportScreen` shows a `report.Compatibility`; see "The compatibility report".
 
-Above the rows is a framed `Card` with the drop hint and the Open the Add-Ons Folder button, and a
-red one listing what `PackSet.problems()` holds for the addons folder: the folder through
+Under the rows, in every mode, is a framed `Card` with the drop hint and the Open the Add-Ons Folder
+button, and a red one listing what `PackSet.problems()` holds for the addons folder: the folder through
 `McAddonPaths.shown` (the home folder as `~`), then a line per problem, the name of the `addons/`
 entry it starts with in bold. `ColumnScreen.wrap` breaks a line at a space or after a `/`, so a path
 breaks between folders; a `Card` line in one style is wrapped that way, and a line mixing styles by
-the game's splitter. The first-open list puts its note, **Turn All On** and the rows first and the
-install card after them. Every list with switches puts Bedrock behaviour for vanilla under the rows.
+the game's splitter. The rows come first so a small window shows them without scrolling; the
+first-open list puts its note and **Turn All On** over them. Every list with switches puts Bedrock
+behaviour for vanilla between the rows and the install card.
 A row Edit World turned off from the world's list as the screen opened carries a red line saying its
 content is removed the next time the world opens (`RemovedAddons`). An open row draws its details
 where its summary line stood. The line naming Edit World is left out on a server the client does not
@@ -5591,7 +5592,8 @@ decided it, a `Notice` per kind of note with how many different gap names it sta
 `/mcaddon` lines behind Show details. `Compatibility.of(addon)` builds it from `ConvertedPack.gaps()`
 and, where the world runs in this process, `ScriptCoverage.notes(pack)`. It is built again each time
 it is asked for, because gaps and script errors grow while the add-on runs. `AddonReportScreen`
-draws it, `AddonRow` shows a verdict worse than "works" in red under the name, `/mcaddon` gives it as
+draws it: a card with the verdict, `Contents.sentence()` and the problems, then a bold heading per
+group with its notes as a list (the counts stay in the text form), `AddonRow` shows a verdict worse than "works" in red under the name, `/mcaddon` gives it as
 one chat line per add-on, and the game's start logs `logLine()` once per add-on at `INFO`; the old
 register goes to `DEBUG`.
 
@@ -6300,7 +6302,7 @@ player agrees (`client.download`):
   Download all (170 MB), Visual files only
   (0.24 MB) and Not now (Escape). The answer is recorded before the next screen opens, since the
   title screen's hook would otherwise ask again. `config/mcaddon-downloads.json` records that it was asked; the answer is the two
-  options, "Download Bedrock's Default Visuals" and "Download Bedrock's Block Materials", in the
+  options, "Download Default Visuals" and "Download Block Materials", in the
   advanced group, off by default. Turning one on later asks again for that download alone. Nothing is
   sent while an option is off, not even a check of the remote.
 - **Progress.** `MojangDownload` is one constant per download, holding its option, its
@@ -7016,8 +7018,8 @@ Decided where Mojang publishes nothing, read against `DeferredShading`, `Populat
   read on a running game). `shadow_style` comes from the active packs' `shadows/global.json`
   (`bedrock.ShadowStyle`, the last pack stating one winning, slot 45). The texel size is the pack's
   `texel_size` (slot 44); where no active pack states one it is the player's
-  `client.render.ShadowTexels` option (Shadow Texels per Block, 4 to 64, 16 by default, saved as
-  `mcaddon.shadowTexels`), and `ShadowTexels.OVERRIDE` (Override Add-on Shadow Texel Size, off by
+  `client.render.ShadowTexels` option (Shadow Texel Size, 4 to 64, 16 by default, saved as
+  `mcaddon.shadowTexels`), and `ShadowTexels.OVERRIDE` (Override Add-on Texels, off by
   default, `mcaddon.overrideShadowTexels`) has the option win over a pack's too
   (`ShadowStyle.texels`).
   Read from the Bedrock client 1.26.65.1 (`QuantizationParameters` on a running game): with no such

@@ -8,8 +8,8 @@ import net.minecraft.client.OptionInstance;
  * `options.txt` as `mcaddon.<name>`.
  */
 public enum VibrantPart {
-    COLOUR_GRADING("colourGrading", PackNeed.NONE),
-    SKY_SCATTERING("skyScattering", PackNeed.NONE),
+    COLOUR_GRADING("colourGrading", PackNeed.VIBRANT_MODE),
+    SKY_SCATTERING("skyScattering", PackNeed.VIBRANT_MODE),
     WATER("water", PackNeed.VIBRANT_PACK, UnderwaterLight::relight),
     PBR("pbr", PackNeed.VIBRANT_PACK);
 

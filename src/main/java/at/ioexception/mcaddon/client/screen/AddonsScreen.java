@@ -42,10 +42,10 @@ import java.util.stream.Stream;
  * Done is pressed, and Edit World writes each switch into the world's list at once and activates
  * nothing. A row Edit World turned off says what leaves the world with it. A saved world whose list
  * leaves an installed add-on unnamed opens it the same way before the world loads, with a button
- * turning every add-on on, and Done writes the list and opens the world.
+ * turning every add-on on, and Open World writes the list and opens the world.
  *
- * Above the rows are the drop hint with the button opening the addons folder, and a red card of the
- * files in that folder that could not be loaded.
+ * Under the rows are the drop hint with the button opening the addons folder, and a red card of the
+ * files in that folder that could not be loaded, so the add-ons come first in a small window.
  */
 public final class AddonsScreen extends ColumnScreen {
     /** Where the list is opened from, which decides whether a row can be switched. */
@@ -129,7 +129,6 @@ public final class AddonsScreen extends ColumnScreen {
         List<AddonEntry> addons = AddonEntry.loaded().stream()
             .map(addon -> chosen == null ? addon : new AddonEntry(addon.converted(), chosen.plays(addon.uuid())))
             .toList();
-        if (mode != Mode.FIRST_OPEN) installing();
         if (mode == Mode.FIRST_OPEN) {
             text(Component.translatable("mcaddon.addons.first_open").getString());
             skip(AddonRow.GAP);
@@ -141,7 +140,8 @@ public final class AddonsScreen extends ColumnScreen {
             nextRow();
         }
         if (addons.isEmpty()) {
-            text(Component.translatable("mcaddon.addons.none", McAddonPaths.shown(McAddonPaths.addons())).getString());
+            text(Component.translatable("mcaddon.addons.none").getString(), Card.GREY);
+            skip(AddonRow.GAP);
         } else if (chosen == null && !onServer()) {
             text(Component.translatable("mcaddon.addons.switch_hint").getString(), Card.GREY);
             skip(AddonRow.GAP);
@@ -150,24 +150,17 @@ public final class AddonsScreen extends ColumnScreen {
 
         if (chosen != null) {
             gap();
-            text(Component.translatable("mcaddon.addons.bedrock_for_vanilla.about").getString(), Card.GREY);
-            widget(Button.builder(Component.translatable("mcaddon.addons.bedrock_for_vanilla",
-                    Component.translatable(chosen.bedrockForVanilla() ? "mcaddon.addons.state.on"
-                        : "mcaddon.addons.state.off")),
-                button -> choose(chosen.withBedrockForVanilla(!chosen.bedrockForVanilla())))
-                .bounds(left(), 0, WIDTH, BUTTON_HEIGHT).build());
-            nextRow();
+            Button vanilla = Button.builder(Component.translatable("mcaddon.addons.bedrock_for_vanilla",
+                state(chosen.bedrockForVanilla())),
+                button -> choose(chosen.withBedrockForVanilla(!chosen.bedrockForVanilla()))).build();
+            card(null, List.of(new Card.Line(Component.translatable("mcaddon.addons.bedrock_for_vanilla.about"),
+                Card.WHITE)), false, List.of(vanilla));
         }
-        if (mode == Mode.FIRST_OPEN) {
-            gap();
-            installing();
-        }
+        if (chosen == null) gap();
+        installing();
     }
 
-    /**
-     * How to install more add-ons, and the files of the addons folder that could not be loaded. A world
-     * asking which add-ons it plays puts its question first and this after it.
-     */
+    /** How to install more add-ons, and the files of the addons folder that could not be loaded. */
     private void installing() {
         card(null, List.of(new Card.Line(Component.translatable("mcaddon.addons.drop_hint"), Card.WHITE)), false,
             List.of(Button.builder(Component.translatable("mcaddon.addons.open_folder"),
@@ -226,8 +219,7 @@ public final class AddonsScreen extends ColumnScreen {
             }));
 
         if (switchable) {
-            Button turn = widgetBelow(Button.builder(Component.translatable(addon.active()
-                    ? "mcaddon.addons.state.on" : "mcaddon.addons.state.off"),
+            Button turn = widgetBelow(Button.builder(state(addon.active()),
                     button -> choose(chosen.with(addon.uuid(), !addon.active())))
                 .size(AddonRow.SWITCH, BUTTON_HEIGHT).build(), (AddonRow.HEADER - BUTTON_HEIGHT) / 2);
             turn.setX(left() + row.controlsLeft());
@@ -246,6 +238,12 @@ public final class AddonsScreen extends ColumnScreen {
         report.setTooltip(Tooltip.create(Component.translatable("mcaddon.addons.report")));
 
         skip(row.getHeight() + AddonRow.GAP);
+    }
+
+    /** `On` in green or `Off`, so a switch shows its state at a glance. */
+    private static Component state(boolean on) {
+        return on ? Component.translatable("mcaddon.addons.state.on").withStyle(ChatFormatting.GREEN)
+            : Component.translatable("mcaddon.addons.state.off");
     }
 
     /** Files dropped onto the window are read as add-ons to install, and the player is asked first. */
@@ -272,6 +270,14 @@ public final class AddonsScreen extends ColumnScreen {
         chosen = list;
         if (mode == Mode.EDIT_WORLD) chosen.write(world);
         rebuildWidgets();
+    }
+
+    /** A world opening with this list opens from a button saying so, in place of Done. */
+    @Override
+    List<Button> footer() {
+        if (mode != Mode.FIRST_OPEN) return super.footer();
+        return List.of(Button.builder(Component.translatable("mcaddon.addons.open_world"), button -> onClose())
+            .build());
     }
 
     /** Create World plays a changed choice as it is shown again, and a world opening takes its list and opens. */
