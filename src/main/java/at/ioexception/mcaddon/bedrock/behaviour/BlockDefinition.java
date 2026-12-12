@@ -5,6 +5,7 @@ import at.ioexception.mcaddon.bedrock.molang.MolangEnvironment;
 import at.ioexception.mcaddon.bedrock.molang.MolangParser;
 import at.ioexception.mcaddon.pack.BedrockPack;
 import at.ioexception.mcaddon.pack.GapReport;
+import at.ioexception.mcaddon.platform.Platform;
 import at.ioexception.mcaddon.util.Json;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -217,5 +218,108 @@ public record BlockDefinition(String identifier, Map<String, String> faceTexture
         if (value == null) return null;
         if (value.isJsonPrimitive()) return value.getAsString();
         return value.isJsonObject() ? Json.text(value.getAsJsonObject(), "identifier", null) : null;
+    }
+
+    /** Whether `minecraft:liquid_detection` asks for the block to hold water, which Java waterlogs. */
+    public boolean waterlogged() {
+        for (JsonElement element
+            : Json.list(object(components, "minecraft:liquid_detection"), "detection_rules")) {
+            if (!element.isJsonObject()) continue;
+            JsonObject rule = element.getAsJsonObject();
+
+            for (String field : List.of("on_liquid_touches", "stops_liquid_flowing_from_direction",
+                "use_liquid_clipping")) {
+                if (rule.has(field)) GapReport.current().unsupported("minecraft:liquid_detection " + field);
+            }
+            if (ComponentJson.flag(rule, "can_contain_liquid", null)) return true;
+        }
+        return false;
+    }
+
+    /** The parts of a `minecraft:transformation` a Java blockstate cannot carry. */
+    public List<String> unmappedTransformation() {
+        JsonObject transformation = object(components, "minecraft:transformation");
+        List<String> unmapped = new ArrayList<>();
+
+        if (ComponentJson.vector(transformation.get("rotation"), 0, 0, 0)[2] != 0) unmapped.add("rotation about z");
+        for (String field : List.of("scale", "translation", "rotation_pivot", "scale_pivot")) {
+            if (transformation.has(field)) unmapped.add(field);
+        }
+        return unmapped;
+    }
+
+    /**
+     * The prefix of a component that is a tag of its own, `"tag:wood": {}`, which is how packs wrote
+     * a block's tags before `minecraft:tags`.
+     */
+    public static final String TAG_COMPONENT = "tag:";
+
+    /** The tags the pack asked for, in the order it wrote them. */
+    public List<String> tags() {
+        List<String> tags = new ArrayList<>();
+        // Java decides what a leash can be tied to from a tag rather than from the block, so a
+        // block a pack declared leashable joins the tag that already means it.
+        if (components.has("minecraft:leashable")) tags.add("minecraft:fences");
+
+        // Snow settles where the face below it is full, and a tag is how Java says a block carries
+        // it anyway, which is what a pack asking for snow to gather here needs.
+        if ("obstruct_rain_accumulate_snow".equals(ComponentJson.text(components,
+            "minecraft:precipitation_interactions", "precipitation_behavior"))) {
+            tags.add(Platform.snowSupportTag());
+        }
+
+        // Java decides from tags what blocks and muffles a vibration, what an enchanting table reads
+        // a bookshelf through and what can be climbed.
+        if (ComponentJson.flag(components, "minecraft:vibration_properties", "occlude_vibrations")) {
+            tags.add("minecraft:occludes_vibration_signals");
+        }
+        if (ComponentJson.flag(components, "minecraft:vibration_properties", "dampen_vibrations")) {
+            tags.add("minecraft:dampens_vibrations");
+        }
+        if (ComponentJson.flag(components, "minecraft:enchantment_power_transmitter", null)) {
+            tags.add("minecraft:enchantment_power_transmitter");
+        }
+        if (ComponentJson.flag(components, "minecraft:climbable", "can_climb")) tags.add("minecraft:climbable");
+
+        components.keySet().stream()
+            .filter(name -> name.startsWith(TAG_COMPONENT))
+            .forEach(name -> tags.add(name.substring(TAG_COMPONENT.length())));
+
+        JsonElement component = components.get("minecraft:tags");
+        if (component == null || !component.isJsonArray()) return tags;
+
+        for (JsonElement element : component.getAsJsonArray()) {
+            if (element.isJsonPrimitive()) tags.add(element.getAsString());
+        }
+        return tags;
+    }
+
+    /** The loot table a pack named, as the pack-relative path it wrote. */
+    public String loot() {
+        String table = ComponentJson.text(components, "minecraft:loot", null);
+        return table == null ? ComponentJson.text(components, "minecraft:loot", "table") : table;
+    }
+
+    /** The translation key or text a pack wants shown for the block, or null for Java's own name. */
+    public String displayName() {
+        return ComponentJson.text(components, "minecraft:display_name", null);
+    }
+
+    /** The body of `minecraft:embedded_visual`, empty where the block declares none. */
+    public JsonObject embeddedVisual() {
+        return object(components, "minecraft:embedded_visual");
+    }
+
+    /** Null when the pack drew its block with a plain cube rather than its own geometry. */
+    public String geometryName() {
+        // `minecraft:unit_cube` asks for the plain block shape whatever geometry sits beside it.
+        return components.has("minecraft:unit_cube") ? null : geometry;
+    }
+
+    /** The geometry `minecraft:item_visual` asks the block's item to be drawn from, where it names one. */
+    public String itemGeometryName() {
+        JsonElement component = components.get("minecraft:item_visual");
+        return component == null || !component.isJsonObject() ? null
+            : Json.text(component.getAsJsonObject(), "geometry", null);
     }
 }

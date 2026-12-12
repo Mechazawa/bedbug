@@ -159,7 +159,7 @@ public final class AddonBlocks {
         if (id == null || BuiltInRegistries.BLOCK.containsKey(id)) return null;
 
         for (String component : definition.components().keySet()) {
-            if (!IMPLEMENTED.contains(component) && !component.startsWith(BlockComponents.TAG_COMPONENT)
+            if (!IMPLEMENTED.contains(component) && !component.startsWith(BlockDefinition.TAG_COMPONENT)
                 && !at.ioexception.mcaddon.bedrock.behaviour.CustomComponents.isCustom(component)) {
                 GapReport.current().unsupported(component
                     + (BEDROCK_ONLY.contains(component) ? ", which Java has nothing for" : ""));
@@ -170,7 +170,7 @@ public final class AddonBlocks {
             // recipes a Bedrock table may make have nothing to become.
             GapReport.current().unsupported("minecraft:crafting_table crafting_tags");
         }
-        for (String part : BlockComponents.unmappedTransformation(definition)) {
+        for (String part : definition.unmappedTransformation()) {
             GapReport.current().unsupported("minecraft:transformation " + part);
         }
         for (String component : Permutations.fixed(definition)) {
@@ -182,7 +182,7 @@ public final class AddonBlocks {
         BlockBehaviour.Properties settings = components.settings(definition, declared.appearance());
         List<Property<?>> properties = new ArrayList<>(states.values());
 
-        Block block = AddonBlock.carrying(components, () -> BlockComponents.waterlogged(definition)
+        Block block = AddonBlock.carrying(components, () -> definition.waterlogged()
             ? AddonWaterloggedBlock.build(settings, id, properties)
             : Platform.buildStatefulBlock(settings, id, properties));
         Registry.register(BuiltInRegistries.BLOCK, id, block);

@@ -2,6 +2,7 @@ package at.ioexception.mcaddon.block;
 
 import at.ioexception.mcaddon.bedrock.ClientBlockDefinition;
 import at.ioexception.mcaddon.bedrock.behaviour.BlockDefinition;
+import at.ioexception.mcaddon.bedrock.behaviour.ComponentJson;
 import at.ioexception.mcaddon.pack.GapReport;
 import at.ioexception.mcaddon.platform.Platform;
 import at.ioexception.mcaddon.registry.AddonBlocks;
@@ -212,12 +213,12 @@ public record BlockComponents(VoxelShape collision, VoxelShape selection, int li
             redstone(components), placement(components),
             BlockEvents.of(definition, properties),
             at.ioexception.mcaddon.bedrock.behaviour.CustomComponents.of(components),
-            flag(components, "minecraft:block_entity", "dynamic_properties"),
-            ChestObstruction.of(text(components, "minecraft:chest_obstruction", "obstruction_rule")),
+            ComponentJson.flag(components, "minecraft:block_entity", "dynamic_properties"),
+            ChestObstruction.of(ComponentJson.text(components, "minecraft:chest_obstruction", "obstruction_rule")),
             support(components), connections(components), connectionSides(components),
             shapes.named(cullingShape(components)), Permutations.of(definition, properties),
             PlacementTraits.of(definition, properties), neighborChanges(components),
-            flag(components, "minecraft:climbable", "can_hold_position_while_sneaking"));
+            ComponentJson.flag(components, "minecraft:climbable", "can_hold_position_while_sneaking"));
     }
 
     /**
@@ -226,7 +227,7 @@ public record BlockComponents(VoxelShape collision, VoxelShape selection, int li
      */
     private static Set<Direction> neighborChanges(JsonObject components) {
         if (!components.has("minecraft:neighbor_change")) return Set.of();
-        JsonElement named = value(components, "minecraft:neighbor_change", "neighbor_directions");
+        JsonElement named = ComponentJson.value(components, "minecraft:neighbor_change", "neighbor_directions");
         if (named == null || !named.isJsonArray()) return EnumSet.allOf(Direction.class);
 
         Set<Direction> sides = EnumSet.noneOf(Direction.class);
@@ -264,7 +265,7 @@ public record BlockComponents(VoxelShape collision, VoxelShape selection, int li
     /** Which blocks `minecraft:connection_rule` lets reach across to this one. */
     private static Connections connections(JsonObject components) {
         return components.has("minecraft:connection_rule")
-            ? Connections.of(text(components, "minecraft:connection_rule", "accepts_connections_from"))
+            ? Connections.of(ComponentJson.text(components, "minecraft:connection_rule", "accepts_connections_from"))
             : Connections.ALL;
     }
 
@@ -286,7 +287,7 @@ public record BlockComponents(VoxelShape collision, VoxelShape selection, int li
 
     /** The shape `minecraft:support` asks other blocks to rest on, or null to keep Java's own. */
     private static Support support(JsonObject components) {
-        String shape = text(components, "minecraft:support", "shape");
+        String shape = ComponentJson.text(components, "minecraft:support", "shape");
         if (shape == null) return null;
 
         Support support = Support.of(shape);
@@ -310,22 +311,6 @@ public record BlockComponents(VoxelShape collision, VoxelShape selection, int li
         return placement.isEmpty() || placement.stream().anyMatch(one -> one.holds(level, position));
     }
 
-    /** Whether `minecraft:liquid_detection` asks for the block to hold water, which Java waterlogs. */
-    public static boolean waterlogged(BlockDefinition definition) {
-        for (JsonElement element
-            : Json.list(object(definition.components(), "minecraft:liquid_detection"), "detection_rules")) {
-            if (!element.isJsonObject()) continue;
-            JsonObject rule = element.getAsJsonObject();
-
-            for (String field : List.of("on_liquid_touches", "stops_liquid_flowing_from_direction",
-                "use_liquid_clipping")) {
-                if (rule.has(field)) GapReport.current().unsupported("minecraft:liquid_detection " + field);
-            }
-            if (flag(rule, "can_contain_liquid", null)) return true;
-        }
-        return false;
-    }
-
     /**
      * `minecraft:destruction_particles` asking for no particles at all, which Java has a flag for.
      *
@@ -345,7 +330,7 @@ public record BlockComponents(VoxelShape collision, VoxelShape selection, int li
         if (!components.has("minecraft:redstone_producer")) return null;
 
         List<Direction> connected = directions(producer.get("connected_faces"));
-        String strong = text(components, "minecraft:redstone_producer", "strongly_powered_face");
+        String strong = ComponentJson.text(components, "minecraft:redstone_producer", "strongly_powered_face");
         if (producer.has("transform_relative")) {
             GapReport.current().unsupported("minecraft:redstone_producer transform_relative");
         }
@@ -415,8 +400,8 @@ public record BlockComponents(VoxelShape collision, VoxelShape selection, int li
         JsonObject components = definition.components();
         int emission = lightEmission(components);
         Permutations live = permutations;
-        boolean conductor = flag(components, "minecraft:redstone_conductivity", "redstone_conductor")
-            || flag(components, "minecraft:redstone_consumer", "propagates_power");
+        boolean conductor = ComponentJson.flag(components, "minecraft:redstone_conductivity", "redstone_conductor")
+            || ComponentJson.flag(components, "minecraft:redstone_consumer", "propagates_power");
         if (object(components, "minecraft:redstone_consumer").has("min_power")) {
             GapReport.current().unsupported("minecraft:redstone_consumer min_power");
         }
@@ -425,7 +410,7 @@ public record BlockComponents(VoxelShape collision, VoxelShape selection, int li
             .strength(hardness(components), resistance(components))
             .lightLevel(state -> live == null ? emission : live.at(state).light())
             .friction(javaFriction(number(components, "minecraft:friction", "friction", 0.4f)))
-            .pushReaction(pushReaction(text(components, "minecraft:movable", "movement_type")))
+            .pushReaction(pushReaction(ComponentJson.text(components, "minecraft:movable", "movement_type")))
             .isRedstoneConductor((state, level, position) -> conductor);
 
         // `minecraft:breathability` of `air` puts a mob standing inside the block in breathable
@@ -466,7 +451,7 @@ public record BlockComponents(VoxelShape collision, VoxelShape selection, int li
      * on and what outranks the group the resource pack's `blocks.json` names for the same block.
      */
     private static String soundGroup(JsonObject components, ClientBlockDefinition appearance) {
-        String stated = text(components, "minecraft:sound", "sound");
+        String stated = ComponentJson.text(components, "minecraft:sound", "sound");
         if (stated != null && !stated.isEmpty()) return stated;
         return appearance == null ? null : appearance.soundGroup();
     }
@@ -484,7 +469,7 @@ public record BlockComponents(VoxelShape collision, VoxelShape selection, int li
      */
     private static BlockBehaviour.Properties precipitation(JsonObject components,
         BlockBehaviour.Properties properties) {
-        String behaviour = text(components, "minecraft:precipitation_interactions",
+        String behaviour = ComponentJson.text(components, "minecraft:precipitation_interactions",
             "precipitation_behavior");
         if (behaviour == null) return properties;
 
@@ -502,8 +487,8 @@ public record BlockComponents(VoxelShape collision, VoxelShape selection, int li
 
     /** The component is written either as the bare word or as an object wrapping it under `value`. */
     private static String breathability(JsonObject components) {
-        String named = text(components, "minecraft:breathability", null);
-        return named != null ? named : text(components, "minecraft:breathability", "value");
+        String named = ComponentJson.text(components, "minecraft:breathability", null);
+        return named != null ? named : ComponentJson.text(components, "minecraft:breathability", "value");
     }
 
     /** Fire spreads to and consumes this block at the rates the pack asked for. */
@@ -551,8 +536,8 @@ public record BlockComponents(VoxelShape collision, VoxelShape selection, int li
      * clips the result back to the cube.
      */
     public static VoxelShape box(JsonObject box) {
-        double[] origin = vector(box.get("origin"), -8, 0, -8);
-        double[] size = vector(box.get("size"), 16, 16, 16);
+        double[] origin = ComponentJson.vector(box.get("origin"), -8, 0, -8);
+        double[] size = ComponentJson.vector(box.get("size"), 16, 16, 16);
 
         double[] near = {(origin[0] + 8) / 16, origin[1] / 16, (origin[2] + 8) / 16};
         double[] far = {near[0] + size[0] / 16, near[1] + size[1] / 16, near[2] + size[2] / 16};
@@ -587,8 +572,8 @@ public record BlockComponents(VoxelShape collision, VoxelShape selection, int li
     private static Component craftingTitle(JsonObject components) {
         if (!components.has("minecraft:crafting_table")) return null;
 
-        String name = text(components, "minecraft:crafting_table", "table_name");
-        if (name == null) name = text(components, "minecraft:display_name", null);
+        String name = ComponentJson.text(components, "minecraft:crafting_table", "table_name");
+        if (name == null) name = ComponentJson.text(components, "minecraft:display_name", null);
         return Component.translatable(name == null ? "container.crafting" : name);
     }
 
@@ -658,7 +643,7 @@ public record BlockComponents(VoxelShape collision, VoxelShape selection, int li
      * counterpart every supported version ships, so those leave Java's answer alone.
      */
     private static NoteBlockInstrument instrument(JsonObject components) {
-        String sound = text(components, "minecraft:instrument_sound", "up");
+        String sound = ComponentJson.text(components, "minecraft:instrument_sound", "up");
         return sound == null ? null : INSTRUMENTS.get(sound);
     }
 
@@ -716,27 +701,10 @@ public record BlockComponents(VoxelShape collision, VoxelShape selection, int li
         return Json.number(range, "min", 0) != 0 || Json.number(range, "max", 0) != 0;
     }
 
-    /** The parts of a `minecraft:transformation` a Java blockstate cannot carry. */
-    public static List<String> unmappedTransformation(BlockDefinition definition) {
-        JsonObject transformation = object(definition.components(), "minecraft:transformation");
-        List<String> unmapped = new ArrayList<>();
-
-        if (vector(transformation.get("rotation"), 0, 0, 0)[2] != 0) unmapped.add("rotation about z");
-        for (String field : List.of("scale", "translation", "rotation_pivot", "scale_pivot")) {
-            if (transformation.has(field)) unmapped.add(field);
-        }
-        return unmapped;
-    }
-
-    /** The quarter turns about x and about y that a `minecraft:transformation` asks the model for. */
-    public static int[] rotation(BlockDefinition definition) {
-        return rotation(definition.components());
-    }
-
-    /** The same quarter turns, out of components a permutation may have laid over the block's own. */
+    /** The quarter turns about x and about y a `minecraft:transformation` asks the model for. */
     public static int[] rotation(JsonObject components) {
         JsonObject transformation = object(components, "minecraft:transformation");
-        double[] degrees = vector(transformation.get("rotation"), 0, 0, 0);
+        double[] degrees = ComponentJson.vector(transformation.get("rotation"), 0, 0, 0);
         return new int[] {quarterTurn(degrees[0]), quarterTurn(degrees[1])};
     }
 
@@ -755,30 +723,11 @@ public record BlockComponents(VoxelShape collision, VoxelShape selection, int li
         };
     }
 
-    /** The bare value the component carries, or the one its object wraps under `key`. */
-    private static JsonElement value(JsonObject components, String name, String key) {
-        JsonElement component = components.get(name);
-        if (component == null || !component.isJsonObject()) return component;
-        return key == null ? null : component.getAsJsonObject().get(key);
-    }
-
     private static float number(JsonObject components, String name, String key, float fallback) {
-        JsonElement value = value(components, name, key);
+        JsonElement value = ComponentJson.value(components, name, key);
         // A bare `true` switches the component on and carries no number.
         boolean flag = value != null && value.isJsonPrimitive() && value.getAsJsonPrimitive().isBoolean();
         return value == null || flag ? fallback : (float) Json.number(value, fallback);
-    }
-
-    private static String text(JsonObject components, String name, String key) {
-        JsonElement value = value(components, name, key);
-        return value != null && value.isJsonPrimitive() && value.getAsJsonPrimitive().isString()
-            ? value.getAsString() : null;
-    }
-
-    private static boolean flag(JsonObject components, String name, String key) {
-        JsonElement value = value(components, name, key);
-        return value != null && value.isJsonPrimitive() && value.getAsJsonPrimitive().isBoolean()
-            && value.getAsBoolean();
     }
 
     private static boolean isFalse(JsonElement component) {
@@ -786,85 +735,9 @@ public record BlockComponents(VoxelShape collision, VoxelShape selection, int li
             && !component.getAsBoolean();
     }
 
-    /** A vector is three numbers in an array, or the same three under `x`, `y` and `z`. */
-    static double[] vector(JsonElement value, double x, double y, double z) {
-        double[] fallback = {x, y, z};
-        if (value == null) return fallback;
-
-        if (value.isJsonArray()) {
-            JsonArray numbers = value.getAsJsonArray();
-            if (numbers.size() < 3) return fallback;
-            return new double[] {
-                Json.number(numbers.get(0), 0), Json.number(numbers.get(1), 0), Json.number(numbers.get(2), 0)};
-        }
-        if (!value.isJsonObject()) return fallback;
-
-        JsonObject axes = value.getAsJsonObject();
-        return new double[] {Json.number(axes, "x", x), Json.number(axes, "y", y), Json.number(axes, "z", z)};
-    }
-
     /** The named member, or an empty object when the pack left it out or wrote something else. */
     private static JsonObject object(JsonObject json, String name) {
         JsonElement value = json.get(name);
         return value != null && value.isJsonObject() ? value.getAsJsonObject() : new JsonObject();
-    }
-
-    /**
-     * The prefix of a component that is a tag of its own, `"tag:wood": {}`, which is how packs wrote
-     * a block's tags before `minecraft:tags`.
-     */
-    public static final String TAG_COMPONENT = "tag:";
-
-    /** The tags the pack asked for, in the order it wrote them. */
-    public static List<String> tags(BlockDefinition definition) {
-        List<String> tags = new ArrayList<>();
-        // Java decides what a leash can be tied to from a tag rather than from the block, so a
-        // block a pack declared leashable joins the tag that already means it.
-        if (definition.components().has("minecraft:leashable")) tags.add("minecraft:fences");
-
-        // Snow settles where the face below it is full, and a tag is how Java says a block carries
-        // it anyway, which is what a pack asking for snow to gather here needs.
-        if ("obstruct_rain_accumulate_snow".equals(text(definition.components(),
-            "minecraft:precipitation_interactions", "precipitation_behavior"))) {
-            tags.add(at.ioexception.mcaddon.platform.Platform.snowSupportTag());
-        }
-
-        // Java decides from tags what blocks and muffles a vibration, what an enchanting table reads
-        // a bookshelf through and what can be climbed.
-        JsonObject components = definition.components();
-        if (flag(components, "minecraft:vibration_properties", "occlude_vibrations")) {
-            tags.add("minecraft:occludes_vibration_signals");
-        }
-        if (flag(components, "minecraft:vibration_properties", "dampen_vibrations")) {
-            tags.add("minecraft:dampens_vibrations");
-        }
-        if (flag(components, "minecraft:enchantment_power_transmitter", null)) {
-            tags.add("minecraft:enchantment_power_transmitter");
-        }
-        if (flag(components, "minecraft:climbable", "can_climb")) tags.add("minecraft:climbable");
-
-        definition.components().keySet().stream()
-            .filter(name -> name.startsWith(TAG_COMPONENT))
-            .forEach(name -> tags.add(name.substring(TAG_COMPONENT.length())));
-
-        JsonElement component = definition.components().get("minecraft:tags");
-        if (component == null || !component.isJsonArray()) return tags;
-
-        for (JsonElement element : component.getAsJsonArray()) {
-            if (element.isJsonPrimitive()) tags.add(element.getAsString());
-        }
-        return tags;
-    }
-
-    /** The loot table a pack named, as the pack-relative path it wrote. */
-    public static String loot(BlockDefinition definition) {
-        JsonObject components = definition.components();
-        String table = text(components, "minecraft:loot", null);
-        return table == null ? text(components, "minecraft:loot", "table") : table;
-    }
-
-    /** The translation key or text a pack wants shown for the block, or null for Java's own name. */
-    public static String displayName(BlockDefinition definition) {
-        return text(definition.components(), "minecraft:display_name", null);
     }
 }
