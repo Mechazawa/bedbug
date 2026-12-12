@@ -113,12 +113,13 @@ jobs:
         if: env.VERSION != '26.2'
         run: ./gradlew --init-script /opt/ci/s3-build-cache.init.gradle.kts "Set active project to $VERSION"
 
-      # One virtual display for every client the client game tests start.
+      # One virtual display for every client the client game tests start. Three clients keep the
+      # runner's 12 CPUs busy where two leave a quarter of them idle.
       - name: Run the client game tests
         run: |
           xvfb-run -a -s "-screen 0 1920x1080x24" \
             ./gradlew --init-script /opt/ci/s3-build-cache.init.gradle.kts \
-            ":$VERSION:runClientGameTest" $GRADLE_ARGS
+            ":$VERSION:runClientGameTest" -PclientShards=3 $GRADLE_ARGS
 
       - name: Measure the client game test classes
         if: always() && env.VERSION == '26.2'
