@@ -202,9 +202,12 @@ before saying a change is done. Every census runs there with `--strict`, so a ga
 fails the run until it is answered or named with the reason Java cannot answer it.
 
 **The suites run on the home cluster too, with no window on any desktop.** The Check workflow
-(`.github/workflows/check.yml`) runs on the `home-k8s` runner scale set: one pod per run on server4,
-12 CPUs and 20 GiB, a JDK, Xvfb and Mesa's software renderers, two runs at once at most. The cluster
-side is `gitops/infra/arc` in `homelab-gitops`, whose README holds the limits.
+(`.github/workflows/check.yml`) runs two jobs side by side. `client` runs the client game tests on
+the `home-k8s` runner scale set: one pod per run on server4, 12 CPUs and 20 GiB, a JDK, Xvfb and
+Mesa's software renderers, three runs at once at most. `checks` runs checkstyle, the unit tests, the
+server game tests and the censuses on a GitHub-hosted `ubuntu-latest` runner, which the repository
+being public makes free. The cluster side is `gitops/infra/arc` in `homelab-gitops`, whose README
+holds the limits.
 
 ```bash
 # Any commit: push it to a branch under ci/. That runs checkstyle, unit, server and client for 26.2.
@@ -224,9 +227,10 @@ software renderer (8 on the desktop's GPU). The first run on an empty cache took
 it can fail on a name Mojang added after the copy in your `scratchpad/`.
 
 `suites` takes `checkstyle`, `unit`, `server`, `client` and `census`; `gradle-args` passes more,
-such as `-PclientShard=1/2`. The artifact holds `versions/*/build/reports`, the test results, the
-game test logs, both client shards' `output.log`, any `hang-*.txt`, crash report or JVM fatal error
-report (`hs_err_pid*.log`), also when the run failed. A second push to the same branch cancels the run before it. A run ends when the pod does:
+such as `-PclientShard=1/2`. Each job keeps an artifact, `checks-<version>-<attempt>` and
+`client-<version>-<attempt>`: `versions/*/build/reports`, the test results, the game test logs, the
+client shards' `output.log` and the client test seconds measured from them, any `hang-*.txt`, crash
+report or JVM fatal error report (`hs_err_pid*.log`), also when the run failed. A second push to the same branch cancels the run before it. A run ends when the pod does:
 nothing is kept on the runner.
 
 What a run keeps between runs: `tools/ci/gradle-cache.sh` copies a snapshot of the Gradle home, the
