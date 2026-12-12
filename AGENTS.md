@@ -1777,6 +1777,13 @@ water, whose numbers differ from Java's, a second and a half after the camera we
   - The tour changes its world, so both manifests start their description with a warning, and the
     menu asks once per world (`vvtour:agreed`, a world dynamic property) before the first scene;
     `/scriptevent vvtour:go` skips the question, which is how the capture reaches its scenes.
+  - Two things Bedrock 1.26.65 needs that Bedbug does not: the resource pack declares the `pbr`
+    capability, or Bedrock turns Vibrant Visuals off while the pack is active, and every block
+    names `minecraft:geometry.full_block`, or Bedrock never reads its material instances and draws
+    the missing tile. `MessageFormData` answers `button1` as selection 0.
+  - The tour carries the bundled add-on's header uuids, so `verify.py run` finds it off in a new
+    world. Write `versions/<version>/run/world/data/mcaddon-addons.json` naming the resource
+    pack's uuid on, or the script never starts there.
 - **`tools/verify/verify.py`** does those game runs without a human watching the log. It starts the
   game, reads the output back for the failures that only appear at runtime, writes
   `build/verify/verdict.json` and a log per run under `build/verify/`, and exits non-zero when
