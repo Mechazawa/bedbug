@@ -411,6 +411,12 @@ These are the checks it runs, and what each one catches:
     Sodium reads as the client starts. With it Sodium builds every pending section before each
     frame, so a frame after `Worlds.waitForChunks` holds every block the client was sent, and four
     more runs of that shard passed.
+  - **A biome's ambient particles cross a pixel a test reads** (a client game test). `tp:glade`
+    states white ash, which Java spawns at random in the air of every glade block within 32 blocks
+    of the camera. `VibrantWaterClientGameTest` averages eight frames of one pixel over a glade pool,
+    and a flake in one of them turned that frame from 41494e to 8c8592, which lifted the average to
+    4a5056: two runs in 57 locally, and two CI runs. A test that reads pixels near a biome
+    with ambient particles sets the particles to `MINIMAL` and clears them first, as the capture does.
 
   The run directory is `versions/<minecraft>/build/run/gameTest/`. No pack content is committed, so
   the two tests that need one succeed when none is loaded; dropping a `.mcaddon` into that

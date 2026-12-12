@@ -9,6 +9,7 @@ import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.minecraft.core.BlockPos;
+import net.minecraft.server.level.ParticleStatus;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Vector3f;
 
@@ -85,7 +86,14 @@ public final class VibrantWaterClientGameTest implements FabricClientGameTest {
             world.getServer().runCommand("fill 10 " + (floor - 2) + " -10 16 " + floor
                 + " -4 minecraft:white_concrete");
             world.getServer().runCommand("fill 11 " + floor + " -9 15 " + floor + " -5 minecraft:water");
-            context.runOnClient(client -> Platform.hideHud(client, true));
+            // tp:glade's white ash drifts through the air over the pool, and a flake in front of the pixel
+            // read turns that frame's colour a pale grey.
+            ParticleStatus particles = context.computeOnClient(client -> client.options.particles().get());
+            context.runOnClient(client -> {
+                Platform.hideHud(client, true);
+                client.options.particles().set(ParticleStatus.MINIMAL);
+                client.particleEngine.clearParticles();
+            });
             Worlds.waitForChunks(world);
 
             Vec3 surface = new Vec3(0.5, floor + 0.9, 7.5);
@@ -147,6 +155,7 @@ public final class VibrantWaterClientGameTest implements FabricClientGameTest {
                 VibrantParts.set(VibrantVisuals.SUN_SHADOWS, false);
                 VibrantParts.set(VibrantVisuals.WATER, false);
                 Platform.hideHud(client, false);
+                client.options.particles().set(particles);
             });
             world.getServer().runCommand("gamerule advance_time true");
 
