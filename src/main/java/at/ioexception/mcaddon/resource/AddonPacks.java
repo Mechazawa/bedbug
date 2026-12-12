@@ -24,6 +24,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
+import java.util.stream.IntStream;
 
 /**
  * The converted packs, and how the game gets told about them.
@@ -132,6 +133,25 @@ public final class AddonPacks {
      */
     public static void lowestResources(Supplier<Path> pack) {
         underAll = pack;
+    }
+
+    /**
+     * The selected packs with the lowest pack moved just over the game's own. Pinned at the bottom it
+     * goes in under the game's pack, which is required but not pinned.
+     */
+    public static List<Pack> overGame(List<Pack> selected) {
+        String lowestId = McAddon.MOD_ID + "/" + LOWEST_ID;
+        int lowest = IntStream.range(0, selected.size())
+            .filter(index -> selected.get(index).getId().equals(lowestId)).findFirst().orElse(-1);
+        int game = IntStream.range(0, selected.size())
+            .filter(index -> selected.get(index).getId().equals("vanilla")).findFirst().orElse(-1);
+        if (lowest < 0 || game < lowest) {
+            return selected;
+        }
+        List<Pack> moved = new ArrayList<>(selected);
+        Pack pack = moved.remove(lowest);
+        moved.add(game, pack);
+        return List.copyOf(moved);
     }
 
     /**
