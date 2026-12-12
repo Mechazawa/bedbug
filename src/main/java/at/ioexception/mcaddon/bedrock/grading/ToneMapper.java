@@ -78,7 +78,7 @@ public enum ToneMapper {
     public static float[] unmapGeneric(float[] shown) {
         float peak = Math.max(shown[0], Math.max(shown[1], shown[2]));
         if (peak <= 0) return new float[3];
-        if (peak > 1) return each(shown, value -> value * topExposed());
+        if (peak > 1) return each(shown, value -> value / PAST_TOP * topExposed());
 
         double top = Math.min(peak, GENERIC_TOP);
         double white = Math.pow(top, EngineValues.GENERIC_CROSSTALK);
@@ -119,9 +119,21 @@ public enum ToneMapper {
     static final float GENERIC_TOP = 0.8f;
 
     /**
+     * The frame value Bedbug Vibrant hands the top itself on as, when it hands on light past the top:
+     * light past the top is that many times this value over {@link #PAST_TOP}. A value of exactly one is
+     * Java's own white, which {@link #beyondGeneric} draws a quarter brighter in linear light than the
+     * top, and the pack's sixteen bit target rounds a value within about a two thousandth of one to
+     * exactly one. Handed on as one, the light just past the top came back as Java's white, a ring one
+     * pixel wide round every place where the pack's light crosses the top, such as the air round a high
+     * sun. Handed on as this, it stays above one.
+     */
+    public static final float PAST_TOP = 1.01f;
+
+    /**
      * The exposed scene light white at {@link #GENERIC_TOP} is read as. A frame value above one, which
      * Java's own frame never holds and Bedbug Vibrant writes for light past that top, such as the sun's
-     * disc and its glints on water, is read as that many times this light, colour and all.
+     * disc and its glints on water, is read as that many times this light over {@link #PAST_TOP}, colour
+     * and all.
      */
     public static double topExposed() {
         double curved = EngineValues.GENERIC_OFFSET * GENERIC_TOP / (1 - EngineValues.GENERIC_SCALE * GENERIC_TOP);

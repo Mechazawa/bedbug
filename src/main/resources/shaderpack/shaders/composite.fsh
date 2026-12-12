@@ -271,12 +271,9 @@ vec3 airScattered(vec3 direction, float alongRay, float viewEnd, out float trans
 // The lit scene in Bedrock's lux, as the frame the colour grade reads: GradePass takes a pixel as the
 // scene light `generic` shows at the reference exposure (AutoExposure.REFERENCE), so the pack hands it
 // on that way, a lux being SURFACE_PER_LUX of its linear light. Light past the brightest Java's frame
-// is read as passes as that many times it (genericTopExposed).
+// is read as passes as a value above one (genericHandedOn).
 vec3 shownOfLux(vec3 lux) {
-    vec3 exposed = lux * referenceExposure();
-    float top = genericTopExposed(genericCurveNumbers());
-    if (max(exposed.r, max(exposed.g, exposed.b)) > top) return encodeSrgb(exposed / top);
-    return encodeSrgb(genericCurve(exposed, genericCurveNumbers(), genericCrossSaturation()));
+    return encodeSrgb(genericHandedOn(lux * referenceExposure(), genericCurveNumbers(), genericCrossSaturation()));
 }
 
 vec3 sceneShown(vec3 shown) {
@@ -425,7 +422,7 @@ void shade() {
         // The lit cloud takes the air in its own light before it is handed on; the sky it fogs toward
         // takes it as the sky does.
         Atmosphere sky = atmosphere();
-        vec3 skyBehind = mix(fogColor, skyShown(direction, sky).rgb, sky.horizon.w);
+        vec3 skyBehind = mix(fogColor, skyOf(direction, sky), sky.horizon.w);
         if (transmittance < 1.0) skyBehind = airOverShown(skyBehind, transmittance, scattered);
         vec3 lit = encodeSrgb(decodeSrgb(colour.rgb) * transmittance + scattered);
         colour.rgb = mix(gradeReadsScene() ? sceneShown(lit) : lit, skyBehind, cloudMark.r);
@@ -444,7 +441,7 @@ void shade() {
     // Under Vibrant Visuals Bedrock fogs toward the sky scattering term in the pixel's direction, so a
     // far mountain fades into the sky behind it; a fog file sets only the distances.
     Atmosphere sky = atmosphere();
-    vec3 fogTarget = mix(fogColor, skyShown(direction, sky).rgb, sky.horizon.w);
+    vec3 fogTarget = mix(fogColor, skyOf(direction, sky), sky.horizon.w);
     if (depth >= 1.0) return;
     float viewDepth = -viewPositionAt(texcoord, depth).z;
     float transmittance;

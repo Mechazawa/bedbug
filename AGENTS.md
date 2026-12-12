@@ -2870,12 +2870,21 @@ the sky no longer pulls the local exposure's average up; the cherry grove at noo
 the sun's glints on water at hundreds to thousands of scene units into the bloom, the local exposure
 and the tone mapper (FINDINGS-RE section 30), where Java's frame stops at one. Decided here: a frame
 value above one, which Java's own frame never holds, is that many times the exposed scene light white
-at `GENERIC_TOP` is read as (`ToneMapper.topExposed`, `genericTopExposed` in `post_chain.glsl`), colour
-kept, and `beyondGeneric` gives it nothing back, as it is scene light already. Bedbug Vibrant writes
-any light past that top so (`sceneShown` in `composite.fsh`, the sun in `gbuffers_skytextured.fsh`),
-`encodeFrame` takes powers of two up to 2^15 for it, and the grade's copy of the frame
-(`frame_decode.glsl`) and its bloom are sixteen bit floats. 26.1.2 has no such format, so there the
-light stops at the top. `AutoExposureTest.aValueAboveOneIsThatManyTimesTheTop` holds it.
+at `GENERIC_TOP` is read as over `ToneMapper.PAST_TOP` (1.01; `topExposed`, and `genericTopExposed` and
+`PAST_TOP` in `post_chain.glsl`), colour kept, and `beyondGeneric` gives it nothing back, as it is scene
+light already. Bedbug Vibrant hands every pixel on through `genericHandedOn` (`sceneShown` in
+`composite.fsh`, the sky through `skyOf` in `atmosphere.glsl`, the sun in `gbuffers_skytextured.fsh`):
+`generic` of its light up to the top, and past it that light over the top times `PAST_TOP`. **The top
+is never handed on as exactly one.** One is Java's own white, which `beyondGeneric` draws a quarter
+brighter in linear light than the top, and the pack's sixteen bit target rounds any value within about
+a two thousandth of one to exactly one. Handed on as one, light just past the top came back as that
+white: a dotted circle one pixel wide round a high sun, wherever the air the sun lit crossed the top,
+its pixels about 22 levels over the ones beside them. `SunRingClientGameTest` reads it through
+`tp:glare`. The sky is handed on the same way, so the glow round the sun keeps its light past the top
+where `generic` alone stopped it there. `encodeFrame` takes powers of two up to 2^15 for it, and the
+grade's copy of the frame (`frame_decode.glsl`) and its bloom are sixteen bit floats. 26.1.2 has no
+such format, so there the light stops at the top. `AutoExposureTest.aValueAboveOneIsThatManyTimesTheTop`
+and `theTopHandedOnEitherWayReadsAsTheSameLight` hold it.
 
 **A tone mapped grade lays Bedrock's local exposure over the scene light first.** Bedrock's PC
 deferred configuration sets `local_exposure` true, and its `ApplyLocalExposure` moves each pixel's log

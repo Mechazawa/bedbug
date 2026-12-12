@@ -36,15 +36,29 @@ vec3 genericCurve(vec3 colour, vec4 curve, float crossSaturation) {
 const float GENERIC_TOP = 0.8;
 
 // ToneMapper.topExposed: the exposed scene light white at GENERIC_TOP is read as. A value above one,
-// which only the Bedbug Vibrant pack writes, is that many times this light.
+// which only the Bedbug Vibrant pack writes, is that many times this light over PAST_TOP.
 float genericTopExposed(vec4 curve) {
     return pow(curve.z * GENERIC_TOP / (1.0 - curve.y * GENERIC_TOP), 1.0 / curve.x);
+}
+
+// ToneMapper.PAST_TOP: the frame value the pack hands the top itself on as, when it hands light past the
+// top. It stays above one through the pack's sixteen bit float target and the frame encoding, so the
+// top is never read back as exactly one, which is Java's own white.
+const float PAST_TOP = 1.01;
+
+// Exposed scene light as the Bedbug Vibrant pack hands it to a grade reading its frame as scene light,
+// in linear light: what generic shows of it up to the top, and light past the top as a value above one
+// that genericUncurve reads back.
+vec3 genericHandedOn(vec3 exposed, vec4 curve, float crossSaturation) {
+    float top = genericTopExposed(curve);
+    if (max(exposed.r, max(exposed.g, exposed.b)) > top) return exposed / top * PAST_TOP;
+    return genericCurve(exposed, curve, crossSaturation);
 }
 
 vec3 genericUncurve(vec3 shown, vec4 curve, float crossSaturation) {
     float peak = max(shown.r, max(shown.g, shown.b));
     if (peak <= 0.0) return vec3(0.0);
-    if (peak > 1.0) return shown * genericTopExposed(curve);
+    if (peak > 1.0) return shown / PAST_TOP * genericTopExposed(curve);
     float top = min(peak, GENERIC_TOP);
     float white = pow(top, curve.w);
     float exposed = pow(curve.z * top / (1.0 - curve.y * top), 1.0 / curve.x);

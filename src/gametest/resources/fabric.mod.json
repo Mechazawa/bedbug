@@ -158,6 +158,7 @@
       "at.ioexception.mcaddon.clientgametest.UnderwaterSurfaceClientGameTest",
       "at.ioexception.mcaddon.clientgametest.WaterVolumeClientGameTest",
       "at.ioexception.mcaddon.clientgametest.SkyScatteringClientGameTest",
+      "at.ioexception.mcaddon.clientgametest.SunRingClientGameTest",
       "at.ioexception.mcaddon.clientgametest.CloudClientGameTest",
       "at.ioexception.mcaddon.clientgametest.PackAirClientGameTest",
       "at.ioexception.mcaddon.clientgametest.VibrantPackClientGameTest",
