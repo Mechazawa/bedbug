@@ -7258,13 +7258,36 @@ water (`waterAt`, through `WaterBiomes`'s map and table, the pack's custom textu
   indirect specular of any surface (the sky probe, the screen and the voxel trace as the Reflections
   choice says) at the texel's reflectance and roughness, under every choice, Off included, since
   Bedrock's image based lighting runs with its screen space reflections off. Bedrock does not bend
-  what is behind the surface, and neither does this. **Seen from below**, the surface keeps only
-  the share of what lies past it that Snell's window lets through, and the water's light between the
-  eye and the surface is added over it, so past the window the surface shows that light alone (read
-  from the Bedrock client 1.26.65.1, FINDINGS-RE section 21.11: no reflection, no sky probe and no
-  water glow there). Bedrock adds the surface's own light from below as well, its sun specular and an
-  ambient reflection its image based lighting fades out; in scene 06n that is under 0.1 scene units
-  against an in-scatter of 1.8, and it is not drawn.
+  what is behind the surface, and neither does this. **Seen from below**, the surface keeps the
+  share of what lies past it that Snell's window lets through, adds the water fog's colour by the fog
+  share at its distance and its reflection by the share the fog leaves, and the water's light between
+  the eye and the surface is added over all of it (read from the Bedrock client 1.26.65.1, FINDINGS-RE
+  sections 33.5 to 33.8). The reflection is the indirect specular with the normal turned toward the
+  eye: past the window it mirrors the pool under the surface, and the normal map's tilt, the same
+  along a texel row, breaks it into the horizontal streaks and caustic flecks Bedrock's underside
+  shows. It is 5 to 7 % of what it reflects in pair 06n. Bedrock's ambient reflection is off there
+  and its sun glint from below is nothing.
+- **Under water everything is fogged toward the sky Bedrock swaps in under water** (FINDINGS-RE
+  sections 33.10 to 33.12). While the camera is in water Bedrock replaces its atmospherics with a
+  teal zenith (0, 0.2, 0.2) and horizon (0, 0.8, 0.8) in linear light, a rayleigh term of 0.5, no mie
+  and a horizon blend `max` of 0.8, under the moment's own sun, moon and other blend stops
+  (`AtmosphereDefinition.Sky.underWater`), whatever the atmospherics or the Sky Scattering option say
+  (`SkyScattering.underWater`). `VibrantPack` writes that sky into the sky rows. Every pixel under
+  water is mixed toward its term in the pixel's direction (`underwaterFog` in `composite.fsh`, toward
+  Bedrock's underground fog colour (0, 0.016, 0.016) where the sky light is under 0.9375) by the
+  water fog's share at its distance, before the water's volume, and an indirect specular is weighed
+  by the share the fog leaves. The distances are the water block of the pushed fog, else the camera
+  biome's, else `minecraft:fog_default`'s, cleared through its `transition_fog` (`PlayerFog.water`,
+  slots 121 and 122), Mojang's being 0 to 60 blocks; the block's `fog_color` is not read, as Bedrock
+  does not. They reach the pack through its state image, because Iris reads Sodium's copy of the fog
+  distances, which Bedbug's paint does not reach. Without a pack's water fog, Java's own distances
+  stand. The sky probe under water holds that sky above the horizon, and below it a flat 1.4 times its
+  light toward the horizon in the same azimuth (`AtmosphereDefinition.UNDER_WATER_GROUND`, the
+  middle of the 1.3 to 1.5 read off Bedrock's probe; its drawing pass was not in the capture). A
+  screen space reflection under water reads its hit as the frame shows it there (`shownUnderWater`:
+  its caustics, the water fog and the water between the eye and it), as Bedrock's reads the last
+  frame as shown. `UnderwaterSurfaceClientGameTest` reads a red wall under a near and a far water fog,
+  and the surface from below under High and Low.
 - **The water's volume** dims what lies under a surface seen from above by its grey transmittance and
   by the per channel extinction both, as Bedrock lays its `WaterExtinction` multiply over the floor it
   lit through the volume (FINDINGS-RE section 30.2); from within the water, by the grey one alone. It is
@@ -7342,9 +7365,10 @@ and `deferred_renderer.json` where they state one; the rest is decided here:
 - **The march** is Bedrock's linear one on `depthtex1`: 1 pixel a step, at most the quality's
   `linear_search_step_count` steps, a hit where the scene is in front of the ray and the last step
   no further behind than 2.5 % of the scene's depth (`thickness` 0.025), its
-  `binary_search_step_count` halvings, the origin 0.01 blocks off the face (no file states
-  it). The confidence is the least of the edge fade (exponent 8, times the aspect ratio across, no
-  file states it), the fade over the last quarter of the steps (`fading_distance` 0.75), the hit's
+  `binary_search_step_count` halvings, the origin 0.2 blocks off the face. The confidence is the
+  least of the edge fade (exponent 3, times the aspect ratio across; the offset and the exponents are
+  read from the Bedrock client 1.26.65.1, FINDINGS-RE section 33.1, where no preset file states them),
+  the fade over the last quarter of the steps (`fading_distance` 0.75), the hit's
   back face, and roughness, which fades screen space reflections out from 0.3 to 0.4
   (`roughness_fade_start` and `roughness_cutoff`, which Mojang's reflections page also states). The hit
   reads this frame's lit colour where Bedrock reads the last frame's, and no gap filling or temporal

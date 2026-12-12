@@ -195,6 +195,27 @@ public final class SkyScattering {
     }
 
     /**
+     * The sky Bedrock swaps in while the camera is in water, under this moment's sun, moon and blend
+     * stops, whether or not the option is on or a pack paints the sky, or nothing in a dimension with no
+     * overworld sky.
+     */
+    public static AtmosphereDefinition.Sky underWater(Level level, Camera camera, float partialTicks) {
+        if (!(level instanceof ClientLevel client)
+            || client.dimensionType().skybox() != DimensionType.Skybox.OVERWORLD) {
+            return null;
+        }
+        EnvironmentAttributeProbe probe = camera.attributeProbe();
+        int tick = (int) Math.floorMod(Platform.dayTime(level), 24000L);
+        float sunAngle = probe.getValue(EnvironmentAttributes.SUN_ANGLE, partialTicks);
+        float moonAngle = probe.getValue(EnvironmentAttributes.MOON_ANGLE, partialTicks);
+        Around around = at(client, camera.position(), tick, sunAngle, moonAngle);
+        if (around.sky() != null) return around.sky().underWater();
+        LightingDefinition lighting = VibrantSettings.active().sky().lighting(client.getBiome(camera.blockPosition()));
+        return AtmosphereDefinition.Sky.underWater(lighting.sun(tick, (float) Math.toRadians(sunAngle)),
+            lighting.moon(tick, (float) Math.toRadians(moonAngle)));
+    }
+
+    /**
      * The value Java's attribute probe hands out, with the sky worked out from the scattering where
      * the option is on and a pack paints it.
      */

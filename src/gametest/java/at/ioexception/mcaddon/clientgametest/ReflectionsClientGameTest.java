@@ -27,6 +27,10 @@ import java.util.stream.IntStream;
  *
  * The sky probe holds what the sky pass draws, as Bedrock's does: with Sky Scattering on and the sun
  * setting in the west, the mirror low in the east reflects the blue of the sky there.
+ *
+ * Last, a wide mirror before a wide red wall is read across the middle row of the frame: near the
+ * frame's side, where Bedrock's march fades its reflection by the cube of the distance from the middle
+ * (times the aspect ratio across), the mirror keeps under two thirds of the red it takes in the middle.
  */
 public final class ReflectionsClientGameTest implements FabricClientGameTest {
     /** How much redder than green the floor turns once it reflects the red wall, in steps of eight bits. */
@@ -43,6 +47,10 @@ public final class ReflectionsClientGameTest implements FabricClientGameTest {
     private static final int STILL = 1000;
     /** How much bluer than red the mirror reflecting the sky away from a setting sun is, in steps of eight bits. */
     private static final int AWAY_FROM_SUN = 20;
+    /** Where across the frame the mirror's side is read, as a share of its width. */
+    private static final double SIDE = 0.95;
+    /** The most of the middle's reflected red the mirror keeps at {@link #SIDE}. */
+    private static final double FADED_AT_SIDE = 0.65;
 
     @Override
     public void runTest(ClientGameTestContext context) {
@@ -92,6 +100,7 @@ public final class ReflectionsClientGameTest implements FabricClientGameTest {
             context.runOnClient(client -> Reflections.OPTION.set(Reflections.OFF));
             world.getServer().runCommand("fill -6 " + (floor + 1) + " 2 6 " + (floor + 6) + " 12 minecraft:air");
             int awayFromSun = awayFromSun(context, world, shaders, floor);
+            double[] acrossRow = acrossRow(context, world, shaders, floor);
             context.runOnClient(client -> {
                 VibrantParts.set(VibrantVisuals.PBR, false);
                 Platform.hideHud(client, false);
@@ -118,6 +127,9 @@ public final class ReflectionsClientGameTest implements FabricClientGameTest {
                 + " though it reflects a red ceiling out of view.");
             Assert.that(awayFromSun >= AWAY_FROM_SUN, () -> "with the sun setting in the west the mirror reflecting"
                 + " the eastern sky is " + awayFromSun + " bluer than red, though the sky's own colour there is blue.");
+            Assert.that(acrossRow[0] >= REDDENED && acrossRow[1] <= acrossRow[0] * FADED_AT_SIDE, () -> "under"
+                + " Ultra a wide mirror takes " + acrossRow[0] + " of a red wall's red in the middle of the frame and "
+                + acrossRow[1] + " near its side, where the screen edge fades the reflection.");
             int limit = context.computeOnClient(
                 client -> client.getWindow().getWidth() * client.getWindow().getHeight()) / STILL;
             flickering.forEach((mode, changed) -> Assert.that(changed <= limit, () -> "under "
@@ -141,6 +153,33 @@ public final class ReflectionsClientGameTest implements FabricClientGameTest {
         context.runOnClient(client -> VibrantParts.set(VibrantVisuals.SKY_SCATTERING, false));
         world.getServer().runCommand("time set noon");
         return (east & 0xFF) - (east >> 16 & 0xFF);
+    }
+
+    /**
+     * How much redder than green a wide mirror before a wide red wall turns under Ultra than under Low,
+     * in the middle of the frame's middle row and at {@link #SIDE} of its width.
+     */
+    private static double[] acrossRow(ClientGameTestContext context, TestSingleplayerContext world,
+        VibrantShaders shaders, int floor) {
+        world.getServer().runCommand("fill -30 " + floor + " 2 30 " + floor + " 10 tp:mirror");
+        world.getServer().runCommand("fill -34 " + (floor + 1) + " 12 34 " + (floor + 6)
+            + " 12 minecraft:red_concrete");
+        context.waitTicks(10);
+        Stage.lookAt(context, new Vec3(0.5, floor + 1, 6.5));
+        context.runOnClient(client -> Reflections.OPTION.set(Reflections.LOW));
+        context.waitTicks(3);
+        int[] sky = shaders.frame();
+        context.runOnClient(client -> Reflections.OPTION.set(Reflections.ULTRA));
+        context.waitTicks(3);
+        int[] wall = shaders.frame();
+        int width = context.computeOnClient(client -> client.getWindow().getWidth());
+        int row = wall.length / width / 2 * width;
+        return IntStream.of(width / 2, (int) (width * SIDE)).mapToDouble(x -> redderThanGreen(wall[row + x])
+            - redderThanGreen(sky[row + x])).toArray();
+    }
+
+    private static int redderThanGreen(int pixel) {
+        return (pixel >> 16 & 0xFF) - (pixel >> 8 & 0xFF);
     }
 
     /** The pixels that differ between frames drawn a few ticks apart under `mode`, with nothing moving. */

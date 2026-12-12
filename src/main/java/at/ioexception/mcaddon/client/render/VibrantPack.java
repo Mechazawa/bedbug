@@ -1,8 +1,10 @@
 package at.ioexception.mcaddon.client.render;
 
 import at.ioexception.mcaddon.McAddon;
+import at.ioexception.mcaddon.bedrock.AtmosphereDefinition;
 import at.ioexception.mcaddon.bedrock.LightingDefinition;
 import at.ioexception.mcaddon.bedrock.ShadowStyle;
+import at.ioexception.mcaddon.bedrock.fog.FogDefinition;
 import at.ioexception.mcaddon.bedrock.fog.Volumetric;
 import at.ioexception.mcaddon.bedrock.grading.AutoExposure;
 import at.ioexception.mcaddon.bedrock.grading.EngineValues;
@@ -54,13 +56,15 @@ public final class VibrantPack {
     private static final Path OWN_CAUSTICS = FabricLoader.getInstance().getModContainer(McAddon.MOD_ID)
         .flatMap(mod -> mod.findPath("assets/mcaddon/textures/misc/caustics.png")).orElse(null);
     /** The texels of {@link #STATE}; `state.glsl` names each one. */
-    public static final int SLOTS = 121;
+    public static final int SLOTS = 123;
 
     /** Where the sky's rows start, and how many floats they take. */
     private static final int SKY_SLOT = 64;
     /** Where the cloud colour stands, and after it the distance clouds fog by. */
     private static final int CLOUD_SLOT = 114;
     private static final int WATER_AMBIENT_SLOT = 118;
+    /** Where the water fog the camera is in starts and ends, in blocks. */
+    private static final int WATER_FOG_SLOT = 121;
     private static final int SKY_ROWS = 40;
 
     private static final boolean IRIS = FabricLoader.getInstance().isModLoaded("iris");
@@ -224,12 +228,21 @@ public final class VibrantPack {
             slots.put(CLOUD_SLOT, CloudLight.colour(tick, rain, thunder));
             slots.put(CLOUD_SLOT + 3, CloudLight.fogReach(WeatherWeights.tint(), PlayerFog.renderDistanceBlocks()));
         }
-        SkyScattering.Around sky = SkyScattering.around(client.level, camera, 1);
-        if (sky != null) {
+        // Bedrock swaps its sky for the one under water while the camera is in water, whatever the
+        // atmospherics, and the fog under water and the sky probe follow it.
+        AtmosphereDefinition.Sky underWater = UnderwaterSky.underWater()
+            ? SkyScattering.underWater(client.level, camera, 1) : null;
+        SkyScattering.Around sky = underWater == null ? SkyScattering.around(client.level, camera, 1) : null;
+        if (underWater != null || sky != null) {
             ByteBuffer rows = ByteBuffer.allocate(SKY_ROWS * Float.BYTES).order(ByteOrder.nativeOrder());
             // A frame the grade exposes takes the sky in the scene's light like everything else.
-            float exposure = ColourGrading.current().toneMaps() ? AutoExposure.REFERENCE : sky.exposure();
-            sky.sky().write(rows, exposure, sky.painted()).flip();
+            boolean toneMaps = ColourGrading.current().toneMaps();
+            if (underWater != null) {
+                underWater.write(rows, toneMaps ? AutoExposure.REFERENCE : underWater.exposure(), 1,
+                    AtmosphereDefinition.UNDER_WATER_GROUND).flip();
+            } else {
+                sky.sky().write(rows, toneMaps ? AutoExposure.REFERENCE : sky.exposure(), sky.painted()).flip();
+            }
             for (int index = 0; index < SKY_ROWS; index++) slots.put(SKY_SLOT + index, rows.getFloat());
         }
         Vector3f airAmbient = CameraSkyLight.airAmbient(client.level, camera);
@@ -258,6 +271,8 @@ public final class VibrantPack {
             WaterFrame.Light light = WaterMedia.light(client.level, camera, 1);
             slots.put(41, new float[] {light.g(), WaterBiomes.cellsAcross()});
             slots.put(WATER_AMBIENT_SLOT, light.ambient());
+            FogDefinition.Medium fog = PlayerFog.water(client.level, block);
+            if (fog != null) slots.put(WATER_FOG_SLOT, new float[] {fog.start(), fog.end()});
         }
         WaterMedia.Caustics caustics = settings.water().caustics();
         showCaustics(caustics.image() != null ? caustics.image() : OWN_CAUSTICS);

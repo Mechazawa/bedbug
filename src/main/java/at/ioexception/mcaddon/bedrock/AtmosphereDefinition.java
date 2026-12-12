@@ -62,6 +62,18 @@ public record AtmosphereDefinition(String identifier, Keyframes zenithColour,
      */
     private static final float[][] AVERAGED = {{0, 1, 0}, {0, 0, 1}, {0, 0, -1}, {1, 0, 0}, {-1, 0, 0}};
 
+    private static final float[] UNDER_WATER_ZENITH = {0, 0.2f, 0.2f};
+    private static final float[] UNDER_WATER_HORIZON = {0, 0.8f, 0.8f};
+    private static final float[] UNDER_WATER_TERMS = {0.5f, 0, 0, 0};
+    private static final float UNDER_WATER_MAX = 0.8f;
+
+    /**
+     * The multiple of the light toward the horizon that Bedrock's sky probe holds below the horizon
+     * with the camera in water. Read from the Bedrock client 1.26.65.1 as a flat teal 1.3 to 1.5 times
+     * that light; the middle of the two is taken.
+     */
+    public static final float UNDER_WATER_GROUND = 1.4f;
+
     /** The least average the exposure is taken from, so a sky lit by almost nothing stays dark. */
     private static final float LEAST_AVERAGE = 1;
 
@@ -201,6 +213,26 @@ public record AtmosphereDefinition(String identifier, Keyframes zenithColour,
                     moon.intensity()));
         }
 
+        /**
+         * The sky Bedrock puts in place of this one while the camera is in water, read from the Bedrock
+         * client 1.26.65.1: a teal zenith of (0, 0.2, 0.2) and horizon of (0, 0.8, 0.8) in linear light,
+         * a rayleigh term of 0.5 and no mie, under the moment's own sun, moon and blend stops but a
+         * `max` of 0.8. Bedrock draws its fog under water toward this sky and holds it in the sky probe.
+         */
+        public Sky underWater() {
+            return underWater(stops, sun, moon);
+        }
+
+        /** {@link #underWater()} under `sun` and `moon` with the blend stops a file states by default. */
+        public static Sky underWater(LightingDefinition.Orbital sun, LightingDefinition.Orbital moon) {
+            return underWater(DEFAULTS, sun, moon);
+        }
+
+        private static Sky underWater(float[] stops, LightingDefinition.Orbital sun, LightingDefinition.Orbital moon) {
+            return new Sky(UNDER_WATER_ZENITH.clone(), UNDER_WATER_HORIZON.clone(),
+                new float[] {stops[0], stops[1], stops[2], UNDER_WATER_MAX}, UNDER_WATER_TERMS.clone(), sun, moon);
+        }
+
         private static float[] toward(float[] colour, float[] target, float share) {
             return new float[] {colour[0] + (target[0] - colour[0]) * share,
                 colour[1] + (target[1] - colour[1]) * share, colour[2] + (target[2] - colour[2]) * share};
@@ -251,6 +283,14 @@ public record AtmosphereDefinition(String identifier, Keyframes zenithColour,
 
         /** The rows of `sky_scattering.glsl`'s `Atmosphere`, with the exposure and the share drawn. */
         public ByteBuffer write(ByteBuffer buffer, float exposure, float drawn) {
+            return write(buffer, exposure, drawn, 0);
+        }
+
+        /**
+         * The rows, with `ground` the multiple of the light toward the horizon that the sky probe holds
+         * below the horizon, or nothing where the probe holds this sky there too.
+         */
+        public ByteBuffer write(ByteBuffer buffer, float exposure, float drawn, float ground) {
             row(buffer, zenith, exposure);
             row(buffer, horizon, drawn);
             buffer.putFloat(stops[0]).putFloat(stops[1]).putFloat(stops[2]).putFloat(stops[3]);
@@ -261,7 +301,7 @@ public record AtmosphereDefinition(String identifier, Keyframes zenithColour,
             row(buffer, moon.colour(), 0);
             buffer.putFloat(EngineValues.GENERIC_CONTRAST).putFloat(EngineValues.GENERIC_SCALE)
                 .putFloat(EngineValues.GENERIC_OFFSET).putFloat(EngineValues.GENERIC_CROSSTALK);
-            buffer.putFloat(EngineValues.GENERIC_CROSS_SATURATION).putFloat(0).putFloat(0).putFloat(0);
+            buffer.putFloat(EngineValues.GENERIC_CROSS_SATURATION).putFloat(ground).putFloat(0).putFloat(0);
             return buffer;
         }
 

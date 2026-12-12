@@ -87,6 +87,23 @@ public final class PlayerFog {
     }
 
     /**
+     * The water fog the camera is in, in blocks and cleared through its `transition_fog`, or null while
+     * the camera is in no water or no fog states a water block. The pushed fog wins over the camera
+     * biome's, and one stating no water block falls through to `minecraft:fog_default`'s, as Bedrock's
+     * fog stack does. Bedrock fogs everything under water by these distances (see VibrantPack).
+     */
+    public static FogDefinition.Medium water(ClientLevel level, BlockPos at) {
+        FogDefinition fog = active != null ? active : AddonFogs.forBiome(level.getBiome(at).getRegisteredName());
+        if (fog == null || fog.water() == null) fog = AddonFogs.all().get(WHOLE_WORLD);
+        if (underWaterSince < 0 || fog == null || fog.water() == null) return null;
+
+        float blocks = renderDistanceBlocks();
+        FogDefinition.Medium water = fog.water().inBlocks(blocks);
+        return fog.transition() == null ? water
+            : fog.transition().after((level.getGameTime() - underWaterSince) / (float) TICKS_PER_SECOND, water, blocks);
+    }
+
+    /**
      * The water block, drawn at once or cleared toward from its `transition_fog`.
      *
      * Java clears the water fog with its own timer, so a pack's water block is always drawn here,

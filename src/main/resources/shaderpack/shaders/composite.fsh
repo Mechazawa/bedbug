@@ -10,8 +10,10 @@
 //   shows, or under Ray Traced the blocks around the camera, by the split sum.
 // - The water, while the player has Water on and a pack states it: the caustics on what lies under
 //   it, the water between the eye and what is seen through it, dimmed and lit as Bedrock's volume
-//   lights it (water_light.glsl), and the surface, which lets Bedrock's share of the light through and reflects the sun or
-//   the moon and the sky.
+//   lights it (water_light.glsl), and the surface, which lets Bedrock's share of the light through and
+//   reflects the sun or the moon and the sky from above, and the water under it from below. Under
+//   water everything is first fogged by the water fog's distances toward the sky Bedrock swaps in
+//   under water.
 // - Java's fog distances over everything drawn, toward the sky scattering term in the pixel's
 //   direction where the sky is painted. Under water the water above takes the place of Java's water
 //   fog, so only the edge of the render distance is fogged.
@@ -108,6 +110,41 @@ vec3 throughWater(vec3 behind, vec3 offset, vec3 direction, float distance, Wate
         SURFACE_DIRECT * directionalLight(), waterJitter(gl_FragCoord.xy), waterAmbient());
 }
 
+// Bedrock's fog colour under water toward the unit world `direction`, linear: the sky it swaps in under
+// water, mixed toward its underground fog colour where the place's sky light is under 0.9375.
+vec3 underwaterFog(vec3 direction, float skyLevel) {
+    const vec3 UNDERGROUND = vec3(0.0, 0.016, 0.016);
+    return mix(UNDERGROUND, skyRadiance(direction, atmosphere()), max(0.9375, skyLevel)) * SURFACE_PER_LUX;
+}
+
+// Whether the frame is fogged toward the sky Bedrock swaps in under water: the camera is in water a
+// pack states, and VibrantPack wrote that sky with a ground multiple.
+bool fogsUnderWater() {
+    return isEyeInWater == 1 && partOn(PART_WATER) && waterStated() && atmosphere().curveSaturation.y > 0.0;
+}
+
+// The share of the water fog at `distance` blocks under water: the distances a pack's water fog
+// states, else Java's own.
+float waterFogShare(float distance) {
+    vec2 stated = waterFogDistances();
+    return stated.y > 0.0 ? linearFog(distance, stated.x, stated.y) : linearFog(distance, fogStart, fogEnd);
+}
+
+// What the frame shows at `at` under water, from `lit`, the colour the deferred pass lit there, linear:
+// the caustics on its sun, the water fog and the water between the eye and it. A reflection reads
+// this, as Bedrock's reads the last frame as it was shown.
+vec3 shownUnderWater(vec3 lit, vec2 at) {
+    vec3 player = playerPositionOf(viewPositionAt(at, texture(depthtex1, at).r));
+    float distance = length(player);
+    vec3 direction = player / max(distance, 1e-4);
+    vec3 direct = texture(colortex6, at).rgb;
+    vec3 normal = mat3(gbufferModelViewInverse) * fromOctahedral(texture(colortex2, at).xy);
+    vec3 shown = lit + direct * (causticsMultiplier(cameraPosition + player, normal, frameTimeCounter, caustics()) - 1.0);
+    shown = mix(shown, underwaterFog(direction, 1.0), waterFogShare(distance));
+    return throughWater(shown, vec3(0.0), direction, distance,
+        WaterHere(waterExtinction(), waterAlbedo(), waterVolumeExtinction()), true);
+}
+
 // Bedrock's indirect specular of a surface: the sky probe by skyReflectionWeight, or the light a
 // metal throws back where that is brighter (surface_environment), with what the screen shows laid
 // over it by the march's confidence, all by the split sum. Linear light.
@@ -121,7 +158,10 @@ vec3 indirectSpecular(vec3 view, vec3 normal, vec3 reflectance, float roughness,
     if (reflections() == REFLECTIONS_SCREEN_SPACE) {
         vec3 hit = screenSpaceReflection(depthtex1, colortex2, view, normal, roughness,
             vec2(viewWidth, viewHeight));
-        if (hit.z > 0.0) environment = mix(environment, decodeSrgb(texture(colortex0, hit.xy).rgb), hit.z);
+        if (hit.z > 0.0) {
+            vec3 lit = decodeSrgb(texture(colortex0, hit.xy).rgb);
+            environment = mix(environment, fogsUnderWater() ? shownUnderWater(lit, hit.xy) : lit, hit.z);
+        }
     }
 #ifdef IRIS_FEATURE_CUSTOM_IMAGES
     if (reflections() == REFLECTIONS_RAY_TRACED && roughness <= SSR_ROUGHNESS_CUTOFF) {
@@ -285,24 +325,41 @@ void shade() {
         }
 
         vec3 seen = decodeSrgb(colour.rgb);
+        // Under water Bedrock fogs everything toward the sky it swaps in under water (which VibrantPack
+        // writes with a ground multiple) by the water fog's distances, before the water's volume, and
+        // a reflection takes the share the fog leaves.
+        bool waterFog = fogsUnderWater();
+        float fogged = waterFog ? waterFogShare(distance) : 0.0;
         if (surface) {
             vec3 normal = fromOctahedral(water.xy);
             float facing = max(dot(normal, -direction), 0.0);
+            vec2 lights = waterUnbytes(water.z);
+            float skyLight = clamp((lights.y * 16.0 - 0.5) / 15.0, 0.0, 1.0);
+            vec3 block = surface_block_light(clamp((lights.x * 16.0 - 0.5) / 15.0, 0.0, 1.0));
+            float roughness = waterRoughnessOf(water);
+            float reflectance = waterUnbytes(water.w).y;
             if (underwater) {
-                // Bedrock's surface from below: only what Snell's window lets through, the volume's
-                // light between the eye and the surface added after; past the window nothing.
-                seen *= waterTransmittance(facing, true);
+                // Bedrock's surface from below: what Snell's window lets through and the surface's
+                // reflection of the water under it, by the normal facing the eye, both seen through the
+                // volume's light between the eye and the surface.
+                vec3 below = dot(normal, -direction) < 0.0 ? -normal : normal;
+                vec3 reflected = indirectSpecular(viewPositionAt(texcoord, depth), mat3(gbufferModelView) * below,
+                    vec3(reflectance), roughness, skyLight, block, 0.0);
+                vec3 behind = seen;
+                vec3 own = reflected;
+                if (waterFog) {
+                    vec3 fogColour = underwaterFog(direction, skyLight);
+                    behind = behindDepth < 1.0
+                        ? mix(seen, fogColour, waterFogShare(length(behindPlayer))) : fogColour;
+                    own = fogColour * fogged + reflected * (1.0 - fogged);
+                }
+                seen = behind * waterTransmittance(facing, true) + own;
             } else {
                 float behind = behindDepth < 1.0 ? length(behindPlayer) : reach;
                 WaterHere here;
                 waterAt(cameraPosition + player, here);
                 seen = throughWater(seen, player, direction, min(behind, reach) - min(distance, reach), here, false);
                 float sunlit = partOn(PART_SUN_SHADOWS) ? airVisibility(player) : 1.0;
-                vec2 lights = waterUnbytes(water.z);
-                float skyLight = clamp((lights.y * 16.0 - 0.5) / 15.0, 0.0, 1.0);
-                vec3 block = surface_block_light(clamp((lights.x * 16.0 - 0.5) / 15.0, 0.0, 1.0));
-                float roughness = waterRoughnessOf(water);
-                float reflectance = waterUnbytes(water.w).y;
                 // Bedrock's surface shade: the ambient light by the share its sky reflection leaves
                 // (fade^3, which skyReflectionWeight holds halved) and the sun's glints; the reflection
                 // itself is the indirect specular, as on any surface.
@@ -316,6 +373,12 @@ void shade() {
                     vec3(reflectance), roughness, skyLight, block, 0.0);
                 seen = seen * waterTransmittance(facing, false) + shade + reflected;
             }
+        }
+        if (waterFog && !surface) {
+            vec4 lit = texture(colortex2, texcoord);
+            float skyLevel = surfaceAlbedo.a > 0.5 ? clamp((lit.w * 16.0 - 0.5) / 15.0, 0.0, 1.0) : 1.0;
+            seen = depth < 1.0 ? mix(seen, underwaterFog(direction, skyLevel), fogged)
+                : underwaterFog(direction, 1.0);
         }
         if (underwater && cameraWater) {
             seen = throughWater(seen, vec3(0.0), direction, distance,

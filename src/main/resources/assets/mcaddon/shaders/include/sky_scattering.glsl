@@ -18,7 +18,8 @@ struct Atmosphere {
     vec4 moonDirection;
     vec4 moonColour;
     vec4 curve;
-    // x: the curve's cross saturation
+    // x: the curve's cross saturation, y: the multiple of the light toward the horizon that the sky
+    // probe holds below the horizon, or nothing where it holds this sky there too
     vec4 curveSaturation;
 };
 

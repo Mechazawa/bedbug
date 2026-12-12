@@ -155,6 +155,7 @@
       "at.ioexception.mcaddon.clientgametest.BlockMaterialsClientGameTest",
       "at.ioexception.mcaddon.clientgametest.AutoExposureClientGameTest",
       "at.ioexception.mcaddon.clientgametest.WaterLightClientGameTest",
+      "at.ioexception.mcaddon.clientgametest.UnderwaterSurfaceClientGameTest",
       "at.ioexception.mcaddon.clientgametest.SkyScatteringClientGameTest",
       "at.ioexception.mcaddon.clientgametest.CloudClientGameTest",
       "at.ioexception.mcaddon.clientgametest.PackAirClientGameTest",

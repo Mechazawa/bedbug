@@ -25,7 +25,15 @@ float skyReflectionWeight(float skyLevel) {
 // 16 blocks up over the render distance `reach` and the fog colour below the horizon, under Bedrock's
 // sky term at the share the sky scattering paints, a lux of it being SURFACE_PER_LUX of linear light.
 // It holds no sun, moon, stars or clouds. The colours are sRGB.
+//
+// With the camera in water the probe holds the sky Bedrock swaps in under water above the horizon, and
+// below it a flat multiple of that sky's light toward the horizon (curveSaturation.y).
 vec3 skyProbe(vec3 direction, vec3 sky, vec3 fog, float reach, Atmosphere atmosphere) {
+    float ground = atmosphere.curveSaturation.y;
+    if (ground > 0.0 && direction.y < 0.0) {
+        vec2 across = length(direction.xz) > 1e-3 ? normalize(direction.xz) : vec2(1.0, 0.0);
+        return skyRadiance(vec3(across.x, 0.0, across.y), atmosphere) * ground * SURFACE_PER_LUX;
+    }
     float fogged = direction.y > 0.0 ? clamp(16.0 / (direction.y * reach), 0.0, 1.0) : 1.0;
     vec3 java = decodeGamma(mix(sky, fog, fogged));
     if (atmosphere.horizon.w <= 0.0) return java;
