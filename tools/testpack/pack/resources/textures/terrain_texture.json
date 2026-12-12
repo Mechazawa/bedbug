@@ -22,6 +22,9 @@
     "tilt": {
       "textures": "textures/blocks/tilt"
     },
+    "brass": {
+      "textures": "textures/blocks/brass"
+    },
     "mirror": {
       "textures": "textures/blocks/mirror"
     },

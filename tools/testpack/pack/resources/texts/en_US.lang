@@ -21,6 +21,7 @@ tile.tp:pillar.name=Test Pillar
 tile.tp:dull.name=Test Dull
 tile.tp:glow.name=Test Glow
 tile.tp:tilt.name=Test Tilt
+tile.tp:brass.name=Test Brass
 tile.tp:mirror.name=Test Mirror
 tile.tp:gloss.name=Test Gloss
 tile.tp:paling.name=Test Paling
