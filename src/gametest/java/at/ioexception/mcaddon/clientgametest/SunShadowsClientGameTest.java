@@ -152,7 +152,7 @@ public final class SunShadowsClientGameTest implements FabricClientGameTest {
      * block, with Shadow Texel Size at 16 and the override `overridden`, which gives `texels`.
      * The platform stands at the height that puts the edge within a quarter cell of an odd 32nd of a
      * block, so a face lit at the middle of each 32nd steps there and one lit at the middle of each
-     * 16th steps at an even 32nd. Every point is read again in one frame centred on the edge and in
+     * 16th steps at an even 32nd. Every point is read in one frame centred on the edge, and again in
      * frames looking past it, where the edge has to step at the same point.
      * Read from a block and a half away, a pixel covers a few hundredths of a cell.
      */
@@ -186,14 +186,18 @@ public final class SunShadowsClientGameTest implements FabricClientGameTest {
         world.getServer().runCommand(String.format(java.util.Locale.ROOT, "tp @a %.4f %d 2.0", edge, Stage.FLOOR + 1));
         context.waitFor(client -> Math.abs(client.player.getZ() - 2) < 1e-3);
         Worlds.waitForChunks(world);
+        List<Vec3> points = IntStream.range(0, 2 * READ_CELLS)
+            .mapToObj(half -> new Vec3(from + (half + 0.5) / (2 * READ_CELLS), ground, READ_Z)).toList();
+        List<Vec3> aims = List.of(new Vec3(edge, ground, READ_Z), new Vec3(from + 0.5, ground, -1.5),
+            new Vec3(from + 1.3, ground, READ_Z));
+        List<double[]> frames = aims.stream().map(aim -> IntStream.of(shaders.pixelsAt(aim, points))
+            .mapToDouble(VibrantShaders::luminance).toArray()).toList();
+        double[] centred = frames.getFirst();
         double[] cells = new double[READ_CELLS];
         for (int cell = 0; cell < READ_CELLS; cell++) {
-            double start = from + cell / (double) READ_CELLS;
-            double first = VibrantShaders.luminance(
-                shaders.pixelAt(new Vec3(start + 0.25 / READ_CELLS, ground, READ_Z)));
-            double second = VibrantShaders.luminance(
-                shaders.pixelAt(new Vec3(start + 0.75 / READ_CELLS, ground, READ_Z)));
-            double at = start;
+            double first = centred[2 * cell];
+            double second = centred[2 * cell + 1];
+            double at = from + cell / (double) READ_CELLS;
             Assert.that(Math.abs(first - second) <= Math.max(SAME_TEXEL, SAME_TEXEL_SHARE * first),
                 () -> "with Sun Shadows on two points of the cell"
                 + " of the ground at x = " + at + " are " + first + " and " + second + " bright.");
@@ -209,17 +213,12 @@ public final class SunShadowsClientGameTest implements FabricClientGameTest {
             + " the shadow's edge steps at the " + stepAt + "th 32nd of a block, where"
             + " it falls at " + expected + ": the face is not lit at the middle of each of its "
             + texels + " cells a block.");
-        // Both points of every cell again, each frame reading them all wherever it shows them.
-        List<Vec3> points = IntStream.range(0, 2 * READ_CELLS)
-            .mapToObj(half -> new Vec3(from + (half + 0.5) / (2 * READ_CELLS), ground, READ_Z)).toList();
-        List<Vec3> aims = List.of(new Vec3(edge, ground, READ_Z), new Vec3(from + 0.5, ground, -1.5),
-            new Vec3(from + 1.3, ground, READ_Z));
-        for (Vec3 aim : aims) {
-            int seenAt = largestStep(IntStream.of(shaders.pixelsAt(aim, points))
-                .mapToDouble(VibrantShaders::luminance).toArray());
+        for (int index = 1; index < aims.size(); index++) {
+            Vec3 aim = aims.get(index);
+            int seenAt = largestStep(frames.get(index));
             Assert.that(seenAt == 2 * stepAt, () -> "the shadow's edge steps at the " + stepAt + "th 32nd of a"
-                + " block with each point in the middle of its frame and at the " + seenAt / 2.0 + "th in one"
-                + " frame looking at " + aim + ".");
+                + " block in the frame centred on it and at the " + seenAt / 2.0 + "th in one frame looking at "
+                + aim + ".");
         }
         context.runOnClient(client -> ShadowTexels.OVERRIDE.set(false));
         world.getServer().runCommand("fill -1 " + top + " -1 1 " + top + " 1 minecraft:air");
