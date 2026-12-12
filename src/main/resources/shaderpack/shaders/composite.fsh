@@ -102,7 +102,7 @@ float stepOffset(vec2 pixel) {
 vec3 throughWater(vec3 behind, vec3 offset, vec3 direction, float distance, WaterHere water, bool within) {
     float alongRay = 1.0 / max(dot(direction, mat3(gbufferModelViewInverse) * vec3(0.0, 0.0, -1.0)), 1e-4);
     float depth = min(distance / alongRay, waterReach());
-    vec3 place = mod(cameraPosition, float(WATER_LIGHT_SIDE)) + offset;
+    vec3 place = cameraPosition + offset;
     vec3 towardLight = normalize(mat3(gbufferModelViewInverse) * shadowLightPosition);
     vec3 dimmed = waterTransmittedWithin(water.volumeExtinction, depth);
     if (!within) dimmed *= waterTransmitted(water.extinction, depth * alongRay);

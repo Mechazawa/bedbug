@@ -6528,8 +6528,11 @@ Decided where Mojang publishes nothing:
   whose sky light is 15, which Java gives only a block open to the sky straight above, lights it, and
   a block not loaded lets it through. A place whose block has no sky light takes no sun, as Bedrock's
   `DirectionalLightSkyLightHeuristicToggles` keeps the sun out of a cell of no sky light.
+  A block outside the 80 the image holds is not known, so it lets the sun through: the image's
+  lowest block is state slot 123 (`waterLightCorner`), and without that test water past the five
+  sections read the light of the block 80 off, which left blocky patches of no sun in a far river.
   `WaterLightClientGameTest` reads a flooded room through a hole in its roof and the same view turned
-  under the roof.
+  under the roof, and a far pool one of whose halves lies 80 blocks from a block of stone.
 - **Mojang's `minecraft:default_water` is pure water** (no particles, no biome colour), and every
   Bedrock biome names it, so its colour is the pure water coefficients alone: extinction 0.309, 0.061
   and 0.041 per block, an albedo of 0.023, 0.254 and 0.927 and a volume extinction of 0.112, a bright

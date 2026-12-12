@@ -8,6 +8,8 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContex
 import net.minecraft.client.Screenshot;
 import net.minecraft.world.phys.Vec3;
 
+import java.util.List;
+import java.util.stream.IntStream;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.concurrent.atomic.AtomicInteger;
 
@@ -23,12 +25,26 @@ import java.util.concurrent.atomic.AtomicInteger;
  * water under the hole has to be the brighter. It is read with Bedbug Vibrant, first with Sun Shadows
  * off, where the sun is found by walking the blocks toward it (`waterSunTrace`), and then on, where the
  * shadow map decides.
+ *
+ * Then a pool in the open, out past the blocks `WaterLight` holds around the camera, is seen from high
+ * above the stage at noon with Sun Shadows off and the waves held still. The image holds each block at
+ * its place modulo its side, so the block a side nearer the camera stands where the pool would be read.
+ * That block is air and then stone, and the pool, open to the sky either way, has to be drawn alike.
  */
 public final class WaterLightClientGameTest implements FabricClientGameTest {
     /** In steps of eight bits of luminance. */
     private static final double BRIGHTER = 10;
     private static final int FLOOR = Stage.FLOOR;
     private static final Vec3 EYE = new Vec3(0.5, FLOOR + 5.6, 0.5);
+    /** `WaterLight`'s side, in blocks. */
+    private static final int SIDE = 80;
+    /** The pool's middle across, past the blocks the image holds around a camera over the stage. */
+    private static final int POOL_X = 56;
+    private static final Vec3 HIGH_EYE = new Vec3(0.5, FLOOR + 30.6, 0.5);
+    /** In steps of eight bits of luminance. */
+    private static final double ALIKE = 2;
+    /** The moment the waves are held at while the pool is read, in seconds. */
+    private static final float PINNED_SECONDS = 10;
 
     @Override
     public void runTest(ClientGameTestContext context) {
@@ -56,12 +72,51 @@ public final class WaterLightClientGameTest implements FabricClientGameTest {
             context.waitTicks(20);
             compare(context, world, "with Bedbug Vibrant and Sun Shadows");
             context.runOnClient(client -> VibrantParts.set(VibrantVisuals.SUN_SHADOWS, false));
+            farPool(context, world, shaders);
             context.runOnClient(client -> {
                 VibrantParts.set(VibrantVisuals.WATER, false);
                 Platform.hideHud(client, false);
             });
             world.getServer().runCommand("gamerule advance_time true");
         }
+    }
+
+    /** A pool past the image's blocks, read before and after the block a side nearer turns to stone. */
+    private static void farPool(ClientGameTestContext context, TestSingleplayerContext world,
+        VibrantShaders shaders) {
+        int west = POOL_X - 4;
+        int east = POOL_X + 4;
+        world.getServer().runCommand("fillbiome " + (west - 1) + " 100 -6 " + (east + 1) + " 150 6 minecraft:plains");
+        world.getServer().runCommand("fill " + (west - 1) + " " + FLOOR + " -6 " + (east + 1) + " " + (FLOOR + 4)
+            + " 6 minecraft:stone");
+        world.getServer().runCommand("fill " + west + " " + (FLOOR + 1) + " -5 " + east + " " + (FLOOR + 4)
+            + " 5 minecraft:water");
+        world.getServer().runCommand("tp @a " + HIGH_EYE.x + " " + (HIGH_EYE.y - 1.62) + " " + HIGH_EYE.z);
+        context.waitFor(client -> client.player.getEyePosition().distanceTo(HIGH_EYE) < 1e-3);
+        world.getServer().runCommand("time set noon");
+        Worlds.waitForChunks(world);
+        context.waitTicks(20);
+
+        double surface = FLOOR + 4.9;
+        List<Vec3> points = IntStream.of(-4, -3, -2, -1).boxed()
+            .flatMap(z -> IntStream.of(-3, -1, 1, 3)
+                .mapToObj(along -> new Vec3(POOL_X + 0.5 + along, surface, z + 0.5)))
+            .toList();
+        Vec3 centre = new Vec3(POOL_X + 0.5, surface, -2);
+        VibrantShaders.pinnedSeconds = PINNED_SECONDS;
+        double openAir = brightness(shaders.pixelsAt(centre, points));
+        world.getServer().runCommand("fill " + (west - SIDE) + " " + (FLOOR + 1) + " -5 " + (east - SIDE) + " "
+            + (FLOOR + 5) + " -1 minecraft:stone");
+        context.waitTicks(20);
+        double stone = brightness(shaders.pixelsAt(centre, points));
+        VibrantShaders.pinnedSeconds = Float.NaN;
+        Assert.that(Math.abs(stone - openAir) <= ALIKE,
+            () -> "a pool out past the blocks WaterLight holds is " + openAir + " bright while the block a side "
+                + "nearer is air and " + stone + " once it is stone.");
+    }
+
+    private static double brightness(int[] pixels) {
+        return IntStream.of(pixels).mapToDouble(VibrantShaders::luminance).average().orElseThrow();
     }
 
     /** The view turned toward the hole is brighter than the same view turned the other way. */

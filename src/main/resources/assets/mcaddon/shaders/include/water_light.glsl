@@ -4,8 +4,9 @@
 // camera's sky level, in Bedrock's sky ambient colour of the moment (SurfaceLight.Ambient.scattered). The sun reaches
 // a place the includer's WATER_SUN_VISIBILITY(place, eyeOffset) lets it reach; waterSunTrace is the
 // one without a shadow map.
-// A place is a position in blocks, taken modulo WaterLight's side or not.
-// Needs volume.glsl.
+// A place is a position in the world in blocks. WaterLight's image holds the blocks of the 80 a side
+// from state.glsl's waterLightCorner(); a block outside them is not known.
+// Needs volume.glsl and state.glsl.
 
 const int WATER_LIGHT_SIDE = 80;
 const int WATER_LIGHT_TILES = 9;
@@ -29,6 +30,12 @@ vec3 waterTransmittedWithin(float volumeExtinction, float depth) {
 }
 
 vec4 waterLightCell(sampler2D light, ivec3 cell) {
+    // The image holds each block at its place modulo its side, so a block outside the side it holds
+    // would read the block a side away.
+    ivec3 fromCorner = cell - ivec3(floor(waterLightCorner() + 0.5));
+    if (any(lessThan(fromCorner, ivec3(0))) || any(greaterThanEqual(fromCorner, ivec3(WATER_LIGHT_SIDE)))) {
+        return vec4(0.0);
+    }
     // GLSL leaves the integer remainder of a negative number undefined, so the cell wraps by the
     // floored float modulo.
     ivec3 wrapped = ivec3(mod(vec3(cell), float(WATER_LIGHT_SIDE)));
