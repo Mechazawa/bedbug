@@ -11,6 +11,7 @@ import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContex
 import net.minecraft.world.phys.Vec3;
 
 import java.util.List;
+import java.util.stream.IntStream;
 
 
 /**
@@ -188,17 +189,8 @@ public final class SunShadowsClientGameTest implements FabricClientGameTest {
                 + " of the ground at x = " + at + " are " + first + " and " + second + " bright.");
             cells[cell] = first;
         }
-        int largestAt = 0;
-        double largestStep = 0;
-        for (int cell = 1; cell < READ_CELLS; cell++) {
-            double step = Math.abs(cells[cell] - cells[cell - 1]);
-            if (step > largestStep) {
-                largestStep = step;
-                largestAt = cell;
-            }
-        }
-        double step = largestStep;
-        int stepAt = largestAt;
+        int stepAt = largestStep(cells);
+        double step = Math.abs(cells[stepAt] - cells[stepAt - 1]);
         double expected = (edge - from) * READ_CELLS;
         Assert.that(step >= EDGE_STEP, () -> "the ground across x = " + from + " changes by at most " + step
             + " from one cell to the next, so the shadow's edge is not there.");
@@ -207,10 +199,24 @@ public final class SunShadowsClientGameTest implements FabricClientGameTest {
             + " the shadow's edge steps at the " + stepAt + "th 32nd of a block, where"
             + " it falls at " + expected + ": the face is not lit at the middle of each of its "
             + texels + " cells a block.");
+        // One frame seen past the edge, rather than a frame per point with the point in its middle.
+        List<Vec3> points = IntStream.range(0, READ_CELLS)
+            .mapToObj(cell -> new Vec3(from + (cell + 0.25) / READ_CELLS, ground, 0.5)).toList();
+        int[] seen = shaders.seenAt(new Vec3(from + 0.5, ground, -1.5), points);
+        int seenAt = largestStep(IntStream.of(seen).mapToDouble(VibrantShaders::luminance).toArray());
+        Assert.that(seenAt == stepAt, () -> "the shadow's edge steps at the " + stepAt + "th 32nd of a block"
+            + " with each point in the middle of its frame and at the " + seenAt + "th in one frame looking"
+            + " past the edge.");
         context.runOnClient(client -> ShadowTexels.OVERRIDE.set(false));
         world.getServer().runCommand("fill -1 " + top + " -1 1 " + top + " 1 minecraft:air");
         world.getServer().runCommand("time set noon");
         context.waitTicks(5);
+    }
+
+    /** The cell whose brightness differs most from the cell before it. */
+    private static int largestStep(double[] cells) {
+        return IntStream.range(1, cells.length).boxed()
+            .max(java.util.Comparator.comparingDouble(cell -> Math.abs(cells[cell] - cells[cell - 1]))).orElseThrow();
     }
 
     private static void airInShadow(ClientGameTestContext context, TestSingleplayerContext world,
