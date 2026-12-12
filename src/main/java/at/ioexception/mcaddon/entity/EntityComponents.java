@@ -7,6 +7,7 @@ import com.google.gson.JsonObject;
 
 import java.util.Collection;
 import java.util.Collections;
+import java.util.HashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
@@ -25,6 +26,11 @@ import java.util.function.Predicate;
 public final class EntityComponents {
     private final ServerEntityDefinition definition;
     private final Set<String> groups = new LinkedHashSet<>();
+    /**
+     * Each component the groups that are on carry as an object, from the first group carrying it,
+     * built on the first read after the set changes. Entities read their components many times a tick.
+     */
+    private volatile Map<String, JsonObject> grouped;
 
     /** A definition of null carries nothing, which is what an entity no pack describes answers. */
     public EntityComponents(ServerEntityDefinition definition) {
@@ -41,11 +47,8 @@ public final class EntityComponents {
     public JsonObject live(String component) {
         if (definition == null) return null;
 
-        return liveGroups()
-            .filter(group -> group.has(component) && group.get(component).isJsonObject())
-            .map(group -> group.getAsJsonObject(component))
-            .findFirst()
-            .orElseGet(() -> definition.components().get(component));
+        JsonObject fromGroup = grouped().get(component);
+        return fromGroup != null ? fromGroup : definition.components().get(component);
     }
 
     public boolean has(String component) {
@@ -114,20 +117,22 @@ public final class EntityComponents {
      *
      * @return whether the set changed
      */
-    boolean replace(Predicate<String> on) {
+    synchronized boolean replace(Predicate<String> on) {
         Set<String> next = new LinkedHashSet<>();
         declaredGroups().stream().filter(on).forEach(next::add);
         if (next.equals(groups)) return false;
 
         groups.clear();
         groups.addAll(next);
+        grouped = null;
         return true;
     }
 
     /** Swaps groups out and in, and answers the components the added groups bring, in order. */
-    List<Map.Entry<String, JsonElement>> change(Collection<String> added, Collection<String> removed) {
+    synchronized List<Map.Entry<String, JsonElement>> change(Collection<String> added, Collection<String> removed) {
         groups.removeAll(removed);
         groups.addAll(added);
+        grouped = null;
         if (definition == null) return List.of();
 
         return added.stream()
@@ -135,6 +140,22 @@ public final class EntityComponents {
             .filter(Objects::nonNull)
             .flatMap(group -> group.entrySet().stream())
             .toList();
+    }
+
+    private Map<String, JsonObject> grouped() {
+        Map<String, JsonObject> built = grouped;
+        if (built != null) return built;
+
+        synchronized (this) {
+            if (grouped == null) {
+                Map<String, JsonObject> next = new HashMap<>();
+                liveGroups().forEach(group -> group.entrySet().stream()
+                    .filter(entry -> entry.getValue().isJsonObject())
+                    .forEach(entry -> next.putIfAbsent(entry.getKey(), entry.getValue().getAsJsonObject())));
+                grouped = next;
+            }
+            return grouped;
+        }
     }
 
     private java.util.stream.Stream<JsonObject> liveGroups() {
