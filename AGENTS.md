@@ -202,9 +202,12 @@ before saying a change is done. Every census runs there with `--strict`, so a ga
 fails the run until it is answered or named with the reason Java cannot answer it.
 
 **The suites run on the home cluster too, with no window on any desktop.** The Check workflow
-(`.github/workflows/check.yml`) runs on the `home-k8s` runner scale set: one pod per run on server4,
-12 CPUs and 20 GiB, a JDK, Xvfb and Mesa's software renderers, two runs at once at most. The cluster
-side is `gitops/infra/arc` in `homelab-gitops`, whose README holds the limits.
+(`.github/workflows/check.yml`) runs two jobs side by side. `client` runs the client game tests on
+the `home-k8s` runner scale set: one pod per run on server4, 12 CPUs and 20 GiB, a JDK, Xvfb and
+Mesa's software renderers, three runs at once at most. `checks` runs checkstyle, the unit tests, the
+server game tests and the censuses on a GitHub-hosted `ubuntu-latest` runner, which the repository
+being public makes free. The cluster side is `gitops/infra/arc` in `homelab-gitops`, whose README
+holds the limits.
 
 ```bash
 # Any commit: push it to a branch under ci/. That runs checkstyle, unit, server and client for 26.2.
@@ -224,9 +227,10 @@ software renderer (8 on the desktop's GPU). The first run on an empty cache took
 it can fail on a name Mojang added after the copy in your `scratchpad/`.
 
 `suites` takes `checkstyle`, `unit`, `server`, `client` and `census`; `gradle-args` passes more,
-such as `-PclientShard=1/2`. The artifact holds `versions/*/build/reports`, the test results, the
-game test logs, both client shards' `output.log`, any `hang-*.txt`, crash report or JVM fatal error
-report (`hs_err_pid*.log`), also when the run failed. A second push to the same branch cancels the run before it. A run ends when the pod does:
+such as `-PclientShard=1/2`. Each job keeps an artifact, `checks-<version>-<attempt>` and
+`client-<version>-<attempt>`: `versions/*/build/reports`, the test results, the game test logs, the
+client shards' `output.log` and the client test seconds measured from them, any `hang-*.txt`, crash
+report or JVM fatal error report (`hs_err_pid*.log`), also when the run failed. A second push to the same branch cancels the run before it. A run ends when the pod does:
 nothing is kept on the runner.
 
 What a run keeps between runs: `tools/ci/gradle-cache.sh` copies a snapshot of the Gradle home, the
@@ -2680,11 +2684,16 @@ operator there because it gives a bright Java frame back unchanged. With the opt
 no operator, and a biome with no grade, take `generic` and the exposure under that light too. PBR with
 no shader pack shades add-on entities only, so it exposes nothing: lifting Java's own caves is not
 asked for. `SunShadowsClientGameTest` reads a block lit closed room with Colour Grading off at no less
-than half of Java's linear light. `VibrantShaders.pixelAt` reads an exposed frame after a pause of
-1.2 seconds, so its exposure starts afresh at the one the adaptation ends at: the exposure adapts by
-wall clock time and a client test ticks at the machine's pace, so a pixel read once it changed by a
-step or less over five ticks stopped up to five steps short, on CI one run in a few. It reads the
-pixel again five ticks later and afresh until the two agree. A test of a torch's light sets
+than half of Java's linear light. `VibrantShaders.pixelAt` reads an exposed frame whose exposure starts
+afresh at the one the adaptation ends at: the exposure adapts by wall clock time and a client test
+ticks at the machine's pace, so a pixel read once it changed by a step or less over five ticks
+stopped up to five steps short, on CI one run in a few. `VibrantShaders.exposeAfresh` clears
+`GradePass`'s last exposure time through `GradePassAccessor`, which takes the branch a pause of over
+a second takes, without the pause. It reads the pixel again five ticks later and afresh until the
+two agree. `VibrantShaders.pixelsAt` reads many points from one such frame, each at the pixel the
+frame's projection (`SkyPass`'s matrices, through `SkyPassAccessor`) puts it on. A wait counted in
+client ticks alone, with nothing read off the frames, goes through `UndrawnTicks`, which leaves the
+frames out (`UndrawnTicksMixin`): on Mesa's software renderer a frame takes far longer than a tick. A test of a torch's light sets
 `VibrantShaders.steadyLight`, which holds Java's block light flicker still (`LightmapFlickerMixin`):
 the flicker moves a wall a torch lights by up to three steps from one tick to the next.
 `GameRendererGradeMixin` runs `client/render/GradePass` after `renderLevel`, which copies the main
