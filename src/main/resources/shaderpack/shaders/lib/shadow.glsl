@@ -64,3 +64,21 @@ float airVisibility(vec3 playerPosition) {
     if (any(lessThan(point, vec3(0.0))) || any(greaterThan(point, vec3(1.0)))) return 1.0;
     return texture(shadowtex0, point);
 }
+
+// How much of the directional light reaches a surface point, as Bedrock's deferred shading decides it:
+// none where its sky light is nothing (DirectionalLightSkyLightHeuristicToggles), and under Sun Shadows
+// none on a face turned from the light and otherwise what the shadow map lets through. A level of L
+// sits at (L + 0.5) / 16 of `skyCoord`, so the floor of sixteen times it is the level whatever the
+// target's rounding. The sun moves in the plane across east and west, so a face looking north or
+// south lies in its plane, where a 16 bit encoding of the face normal gives the cosine either sign by
+// up to 5e-5 depending on the view; such a face counts as turned toward the light, as Bedrock, which
+// tests no face, lets its shadow map decide there.
+float sunReach(vec3 playerPosition, vec3 worldFace, vec3 worldNormal, vec3 towardLight, float viewDepth,
+    float skyCoord) {
+    const float FACE_EDGE_ON = 1e-3;
+    if (floor(skyCoord * 16.0) <= 0.0) return 0.0;
+    if (!partOn(PART_SUN_SHADOWS)) return 1.0;
+    if (dot(worldFace, towardLight) <= -FACE_EDGE_ON) return 0.0;
+    return sunVisibility(playerPosition, worldNormal, towardLight, max(dot(worldNormal, towardLight), 0.0),
+        viewDepth, blockyShadows());
+}

@@ -74,6 +74,7 @@ uniform sampler2D waterLight;
 #include "/lib/voxels.glsl"
 #include "/lib/light_cells.glsl"
 #include "/lib/point_lights.glsl"
+#include "/lib/bedrock_light.glsl"
 
 in vec2 texcoord;
 
@@ -179,11 +180,8 @@ vec3 indirectSpecular(vec3 view, vec3 normal, vec3 reflectance, float roughness,
             smoothstep(0.0, 1.0, float(VOXEL_STEPS - steps) / VOXEL_FADE_STEPS)) : 0.0;
         screenShare = 1.0 - kept;
         if (kept > 0.0) {
-            const float NO_LIGHT = 0.5 / 16.0;
             float skyLevel = (hit.a - 0.5) * 2.0;
-            vec3 javaSky = decodeGamma(lightmapAt(javaLightmap, vec2(NO_LIGHT, 15.5 / 16.0)));
-            vec3 sky = directionalHue(decodeGamma(lightmapAt(javaLightmap, vec2(NO_LIGHT,
-                (skyLevel * 15.0 + 0.5) / 16.0))), javaSky);
+            vec3 sky = skyLightAt((skyLevel * 15.0 + 0.5) / 16.0);
             vec3 point = start + reflected * travelled + entered * 0.05;
             vec3 light = normalize(mat3(gbufferModelViewInverse) * shadowLightPosition);
             float lit = max(dot(entered, light), 0.0) * airVisibility(point);
@@ -310,15 +308,14 @@ void shade() {
     bool cameraWater = partOn(PART_WATER) && waterStated();
     vec4 water = texture(colortex5, texcoord);
     bool surface = partOn(PART_WATER) && water.a > 0.5;
-    const float NO_LIGHT = 0.5 / 16.0;
 
     vec4 surfaceAlbedo = texture(colortex1, texcoord);
     if (surfaceAlbedo.a > 0.5 && behindDepth < 1.0 && (partOn(PART_SUN_SHADOWS) || partOn(PART_PBR))) {
         vec4 surface = texture(colortex2, texcoord);
         vec4 material = partOn(PART_PBR) ? texture(colortex3, texcoord) : vec4(surface.xy, 0.0, 1.0);
         vec3 linearAlbedo = decodeGamma(surfaceAlbedo.rgb);
-        vec3 block = surface_block_light(clamp((surface.z * 16.0 - 0.5) / 15.0, 0.0, 1.0));
-        float skyLevel = clamp((surface.w * 16.0 - 0.5) / 15.0, 0.0, 1.0);
+        vec3 block = surface_block_light(lightLevel(surface.z));
+        float skyLevel = lightLevel(surface.w);
         vec3 specular = indirectSpecular(viewPositionAt(texcoord, behindDepth), fromOctahedral(material.xy),
             mix(vec3(0.04), linearAlbedo, material.z), material.w, skyLevel, block, material.z);
         colour.rgb = encodeSrgb(max(decodeSrgb(colour.rgb) + specular, 0.0));
@@ -348,8 +345,8 @@ void shade() {
             vec3 normal = fromOctahedral(water.xy);
             float facing = max(dot(normal, -direction), 0.0);
             vec2 lights = waterUnbytes(water.z);
-            float skyLight = clamp((lights.y * 16.0 - 0.5) / 15.0, 0.0, 1.0);
-            vec3 block = surface_block_light(clamp((lights.x * 16.0 - 0.5) / 15.0, 0.0, 1.0));
+            float skyLight = lightLevel(lights.y);
+            vec3 block = surface_block_light(lightLevel(lights.x));
             float roughness = waterRoughnessOf(water);
             float reflectance = waterUnbytes(water.w).y;
             if (underwater) {
@@ -390,7 +387,7 @@ void shade() {
         }
         if (waterFog && !surface) {
             vec4 lit = texture(colortex2, texcoord);
-            float skyLevel = surfaceAlbedo.a > 0.5 ? clamp((lit.w * 16.0 - 0.5) / 15.0, 0.0, 1.0) : 1.0;
+            float skyLevel = surfaceAlbedo.a > 0.5 ? lightLevel(lit.w) : 1.0;
             seen = depth < 1.0 ? mix(seen, underwaterFog(direction, skyLevel), fogged)
                 : underwaterFog(direction, 1.0);
         }

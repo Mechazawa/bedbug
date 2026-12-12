@@ -14,6 +14,7 @@
 #include "/lib/state.glsl"
 #include "/lib/transfer.glsl"
 #include "/lib/surface.glsl"
+#include "/lib/common.glsl"
 #include "/lib/cloud_light.glsl"
 
 uniform sampler2D gtexture;
@@ -22,6 +23,8 @@ uniform float alphaTestRef;
 uniform vec3 shadowLightPosition;
 uniform vec3 cameraPosition;
 uniform mat4 gbufferModelViewInverse;
+
+#include "/lib/bedrock_light.glsl"
 
 in vec2 uv;
 in vec2 lightCoord;
@@ -53,9 +56,7 @@ void main() {
     float thickness = cloudThroughSlab(world, way);
     float lightDepth = cloudThroughSlab(world + way * thickness * 0.5, light);
 
-    const float NO_LIGHT = 0.5 / 16.0;
-    vec3 javaSky = decodeGamma(lightmapAt(javaLightmap, vec2(NO_LIGHT, 15.5 / 16.0)));
-    vec3 fullSky = directionalHue(javaSky, javaSky);
+    vec3 fullSky = skyLightAt(15.5 / 16.0);
     vec3 face = cloudColour() * cloudShade(normal);
     SurfaceAmbient ambient = SurfaceAmbient(skyAmbient(), ambientFloor(), cameraSky());
     // The directional light in lux, Java's full sky light standing for SURFACE_SUN_LUX.
