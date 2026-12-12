@@ -1,6 +1,7 @@
 package at.ioexception.mcaddon.client.render;
 
 import at.ioexception.mcaddon.bedrock.LightingDefinition;
+import at.ioexception.mcaddon.bedrock.fog.Volumetric;
 import at.ioexception.mcaddon.bedrock.pbr.SurfaceLight;
 import at.ioexception.mcaddon.mixin.BiomeTemperatureAccessor;
 import at.ioexception.mcaddon.platform.Platform;
@@ -142,6 +143,26 @@ public final class CameraSkyLight {
         if (moment == null) moment = settings.wholeWorld().at(skyLight, tick, sunAngle, weather);
         lit = new Lit(ticks, settings, level, position, skyLight, tick, sunAngle, weather, moment);
         return moment;
+    }
+
+    /**
+     * The volumetric air around the camera: the air each biome around it holds
+     * ({@link PlayerFog#volumetric}), mixed by {@link #weighAcross}'s weights, a biome holding none
+     * counting as clear air. Bedrock's volume takes one air for the whole frame, mixed on the CPU by
+     * the viewer's place: at the edge of a forest beside a taiga it held half the taiga's air (read
+     * from the Bedrock client 1.26.65.1). A pushed fog's air is every biome's, so it stands whole.
+     */
+    public static Volumetric.Volume airAround(ClientLevel level, Vec3 position) {
+        Map<Holder<Biome>, Float> places = new IdentityHashMap<>();
+        weighAcross(level, position, (biome, weight) -> places.merge(biome, weight, Float::sum));
+        Map<Volumetric.Volume, Float> airs = new IdentityHashMap<>();
+        float total = 0;
+        for (Map.Entry<Holder<Biome>, Float> place : places.entrySet()) {
+            total += place.getValue();
+            Volumetric.Volume air = PlayerFog.volumetric(place.getKey(), "air");
+            if (air != null) airs.merge(air, place.getValue(), Float::sum);
+        }
+        return Volumetric.Volume.blend(airs, total);
     }
 
     /**

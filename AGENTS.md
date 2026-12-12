@@ -1777,6 +1777,13 @@ water, whose numbers differ from Java's, a second and a half after the camera we
   - The tour changes its world, so both manifests start their description with a warning, and the
     menu asks once per world (`vvtour:agreed`, a world dynamic property) before the first scene;
     `/scriptevent vvtour:go` skips the question, which is how the capture reaches its scenes.
+  - Two things Bedrock 1.26.65 needs that Bedbug does not: the resource pack declares the `pbr`
+    capability, or Bedrock turns Vibrant Visuals off while the pack is active, and every block
+    names `minecraft:geometry.full_block`, or Bedrock never reads its material instances and draws
+    the missing tile. `MessageFormData` answers `button1` as selection 0.
+  - The tour carries the bundled add-on's header uuids, so `verify.py run` finds it off in a new
+    world. Write `versions/<version>/run/world/data/mcaddon-addons.json` naming the resource
+    pack's uuid on, or the script never starts there.
 - **`tools/verify/verify.py`** does those game runs without a human watching the log. It starts the
   game, reads the output back for the failures that only appear at runtime, writes
   `build/verify/verdict.json` and a log per run under `build/verify/`, and exits non-zero when
@@ -2284,6 +2291,11 @@ water, whose numbers differ from Java's, a second and a half after the camera we
   `java --java-dir <name>` and `compare --java-dir <name>` keep a second Java build's pictures
   apart (`side-<name>/`, `means-<name>.md`); run `java` from that build's worktree, with
   `--out` naming the same folder and `--world` a copy of the first run's world, so the trees match.
+  `java --ungraded` (and `capture.py --ungraded`) also writes each frame as the colour grade reads it,
+  beside its picture as `<picture>.ungraded`: the scene light in Bedrock's lux, which is what a
+  RenderDoc capture of Bedrock gives as scene units (the pre-exposed value over the pre-exposure).
+  `tools/capture/ungraded.py <file> --at <across>,<down>` prints the region means and single pixels,
+  so a pair can be compared before the post chain as well as after it.
   `java` installs the capture pack by default, which is the test pack with Mojang's files: its ore and
   flower rules change the world and its `shadows/global.json` draws blocky shadows at 32 texels where
   Bedrock's default is 16. `--addons <dir>` and `--mod-resources <zip>` pass through to `capture.py` to
@@ -6468,6 +6480,16 @@ Decided where Mojang publishes nothing:
   it. So what is seen from within the water is dimmed by the volume's grey transmittance
   (`waterTransmittedWithin`) and takes its colour from the light the volume scatters. Through a
   water surface from the air the per-channel extinction stays (`waterTransmitted`).
+- **The volume counts its water by view depth**, as `VolumeScattering` steps through its depth
+  slices and as the air already does: the grey transmittance and the in-scatter of a ray take the
+  view depth the ray covers, and the places sampled lie along the ray. Read off the 06n capture
+  (FINDINGS-RE sections 21.11 and 33.5): the volume's transmittance at two surface pixels near the
+  top of the frame, 0.669 at 4.39 blocks of ray and 0.574 at 5.64, is about the volume extinction of
+  0.112 over the view depth, and well under it over the ray. Counted along the ray, water seen 35
+  degrees off the middle of the frame takes a fifth more water than Bedrock gives it, and pair 06n
+  comes out +8 to +12 too blue. The per-channel extinction seen through a surface from above still
+  counts the blocks of ray. `WaterVolumeClientGameTest` reads a black wall a block off under water
+  straight ahead and 45 degrees to the side, which differ by a quarter counted along the ray.
 - **The water is lit where the light is** (`water_light.glsl`, `WaterFrame.Light`), as Bedrock's
   `PopulateVolume` lights each cell of its volume and `VolumeScattering` walks a ray through the
   cells (sections 2 and 4 of `engine-lighting/volumetrics/volumetrics.md` in `scratchpad/vv-research/`
@@ -6728,8 +6750,16 @@ state image carries and `PackAirClientGameTest` and `CaveLightClientGameTest` re
 Decided where Mojang publishes nothing, read against Bedrock's `PopulateVolume`, `VolumeScattering`
 and `DeferredShading` shaders and Mojang's volumetric fog page:
 
-- **The air in force** is the pushed fog's, else the camera biome's, as the fog stack falls through
-  a layer that does not state a setting. It is drawn only while the camera is in air.
+- **The air in force** is the pushed fog's, else the air of the biomes around the camera, mixed by
+  the lighting's weights (`CameraSkyLight.airAround`, `Volumetric.Volume.blend`): each biome's
+  scattering and absorption at its `max_density` summed by weight, a biome whose fog states no air
+  counting as clear, the asymmetry weighed among the airs and the heights of the heaviest. Bedrock's
+  volume takes one air for the frame, mixed on the CPU by the viewer's place: in pair 05 its camera
+  stood in a forest, whose fog states no air, and held 0.001 a block at an albedo of one, half of the
+  0.002 every taiga fog states (read from the Bedrock client 1.26.65.1, FINDINGS-RE section 34.9). The
+  weights and the reach of that mix were not read; there the nearest taiga lies about 96 blocks off in
+  Java, past the lighting's 48 blocks, so Bedbug draws no air in pair 05. It is drawn only while the
+  camera is in air.
   Other media are reported (`fog volumetric <medium>`); water is its own part.
 - **Densities are per block.** As read from the Bedrock client 1.26.65.1, a medium's extinction
   per block is the Rec. 709 luminance of `max_density (scattering + absorption)`, one channel, and its albedo is
@@ -7215,8 +7245,9 @@ Decided where Mojang publishes nothing, read against `DeferredShading`, `Populat
   turn, mixed toward 191/255 by 0.95 of the rain level and toward 30/255 by 0.95 of the thunder level
   (`CloudLight.colour`, slots 114 to 116). Bedrock draws its clouds with blending off, so a lit cloud
   is drawn at an alpha of one and hides the sky behind it. Its light is not held to one: a cloud marks
-  colortex1 (alpha 0.25, blending off for that target, its fog share in red, since a cloud writes no
-  depth) and the composite pass hands it to the grade at its own lux like any lit pixel, passes Java's
+  colortex1 (alpha 0.25, blending off for that target, its fog share in red), and the composite pass
+  tells a cloud by that mark alone, since Java's cloud pipeline writes depth. It hands a cloud to the
+  grade at its own lux like any lit pixel, with the air over it to its own view depth, passes Java's
   render fog by and fogs it toward the sky the frame draws there from 0.9 of a reach over the next
   whole of it (`CloudLight.fogReach`, slot 117): `3 R - 1.96 R k`, R the render distance and k the
   weather's tint weight, read from the Bedrock client 1.26.65.1 (960 blocks clear at a render distance
@@ -7227,7 +7258,9 @@ Decided where Mojang publishes nothing, read against `DeferredShading`, `Populat
   since Java hands a shader no cells of its clouds to walk. `CloudLightTest` holds the colours, the
   shades, the reach and a noon underside 35 degrees up at Bedrock's measured (27.3, 28.5, 33.8) lux;
   `CloudClientGameTest` reads an underside 75 degrees up at noon, away from the sun, at the green and
-  blue over red `CloudLight` gives. The pair rig draws clouds (`clouds fancy` in the scene file), since
+  blue over red `CloudLight` gives, and a cloud 35 degrees up past the test's render distance of 80
+  blocks: told by its depth, such a cloud took Java's render fog and was drawn as the sky, so pair 05
+  at midnight showed one cloud where Bedrock fills the sky with them. The pair rig draws clouds (`clouds fancy` in the scene file), since
   Fabric's client game tests start with them off; the capture's scenes leave them off.
 
 **Water** (with Water on and a pack stating the water around the camera, from `WaterMedia.around`)
@@ -7321,6 +7354,10 @@ water (`waterAt`, through `WaterBiomes`'s map and table, the pack's custom textu
   everywhere but past one. Bedrock reads caustics for the whole world, so they are those of the water
   every unnamed biome takes, else of `minecraft:default_water` (`WaterMedia.Waters.caustics`). A pack's
   `texture` is a strip of square frames, `VibrantPack.CAUSTICS`, shown `frame_length` seconds each.
+  The lit colour a caustic line lays on is not held to one: Bedrock's sand under a line was lit to
+  57 scene units in the 06n capture (FINDINGS-RE section 21.8), 1.4 times what a pixel of one holds,
+  so a hold at one cuts the brightest lines. `WaterVolumeClientGameTest` reads the
+  brightest pixel of a white floor 0.6 blocks under the eye past one.
   With none, Bedrock draws a texture of its own, 64 looping frames of 32 by 32, which may not be
   shipped here, so Bedbug draws one of its own in the same shape (`OWN_CAUSTICS`,
   `textures/misc/caustics.png`), made by `tools/caustics/build.py` the physical way: a wave height

@@ -669,7 +669,7 @@ public final class Platform {
      * what it sends, and a name nothing on the far side answers to costs only the saving.
      */
     public static Pack directoryPack(String id, String title, Path directory, PackType type,
-        String knownAs, String knownVersion) {
+        String knownAs, String knownVersion, Pack.Position position) {
         Component name = Component.literal(title);
         //? if >=1.21 {
         Optional<net.minecraft.server.packs.repository.KnownPack> known = Optional.of(
@@ -704,10 +704,10 @@ public final class Platform {
         // with this mod installed would open behind a warning asking whether to load it at all.
         Pack.Metadata metadata = new Pack.Metadata(name, PackCompatibility.COMPATIBLE,
             FeatureFlags.VANILLA_SET, List.of());
-        return new Pack(location, resources, metadata, new PackSelectionConfig(true, Pack.Position.TOP, true));
+        return new Pack(location, resources, metadata, new PackSelectionConfig(true, position, true));
         //?} else {
         /*Pack.ResourcesSupplier resources = ignored -> new PathPackResources(id, directory, false);
-        return Pack.readMetaAndCreate(id, name, true, resources, type, Pack.Position.TOP, PackSource.BUILT_IN);
+        return Pack.readMetaAndCreate(id, name, true, resources, type, position, PackSource.BUILT_IN);
         *///?}
     }
 

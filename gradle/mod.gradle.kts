@@ -521,7 +521,8 @@ project.tasks.matching { it.name == "runClientGameTest" }.configureEach {
  * script prepared there: `addons/` takes the place of the test pack and `mod/` is loaded as a mod of
  * its own, which names the class as its client game test, so the client game test suite never runs it.
  * `-PcaptureOut`, `-PcaptureScenes`, `-PcaptureOnly`, `-PcaptureSeed`, `-PcaptureWorld`,
- * `-PcaptureDrop` and `-PcaptureDefaults` reach the class as `mcaddon.capture.*` properties.
+ * `-PcaptureDrop`, `-PcaptureDefaults` and `-PcaptureUngraded` reach the class as `mcaddon.capture.*`
+ * properties.
  */
 project.afterEvaluate {
     val run = project.tasks.findByName("runClientGameTest") as JavaExec? ?: return@afterEvaluate
@@ -547,7 +548,7 @@ project.afterEvaluate {
             File(work, "addons").copyRecursively(addons)
             val properties = mapOf("out" to "captureOut", "scenes" to "captureScenes", "only" to "captureOnly",
                 "seed" to "captureSeed", "world" to "captureWorld", "drop" to "captureDrop",
-                "defaults" to "captureDefaults")
+                "defaults" to "captureDefaults", "ungraded" to "captureUngraded")
                 .mapNotNull { (name, property) ->
                     project.findProperty(property)?.let { "-Dmcaddon.capture.$name=$it" }
                 }

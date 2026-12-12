@@ -24,6 +24,7 @@ import java.util.List;
 import java.util.Map;
 import java.util.function.Consumer;
 import java.util.function.Supplier;
+import java.util.stream.IntStream;
 
 /**
  * The converted packs, and how the game gets told about them.
@@ -114,23 +115,43 @@ public final class AddonPacks {
             try {
                 consumer.accept(Platform.directoryPack(
                     McAddon.MOD_ID + "/" + pack.namespace(), pack.displayName(), pack.root(), type,
-                    knownAs(pack), knownVersion(pack)));
+                    knownAs(pack), knownVersion(pack), Pack.Position.TOP));
             } catch (RuntimeException error) {
                 McAddon.LOGGER.error("Could not offer {} to the game.", pack.displayName(), error);
             }
         }
         if (lowest != null) {
             consumer.accept(Platform.directoryPack(McAddon.MOD_ID + "/" + LOWEST_ID, "Bedrock block materials", lowest,
-                type, LOWEST_ID, lowest.getParent().getFileName().toString()));
+                type, LOWEST_ID, lowest.getParent().getFileName().toString(), Pack.Position.BOTTOM));
         }
     }
 
     /**
      * A resource pack offered under every add-on, as Bedrock's own pack lies under every pack, or
-     * nothing where the supplier answers null. Offered last, so every add-on overrides it.
+     * nothing where the supplier answers null. It is pinned just over the game's own pack, so every
+     * add-on and every resource pack the player chose overrides it.
      */
     public static void lowestResources(Supplier<Path> pack) {
         underAll = pack;
+    }
+
+    /**
+     * The selected packs with the lowest pack moved just over the game's own. Pinned at the bottom it
+     * goes in under the game's pack, which is required but not pinned.
+     */
+    public static List<Pack> overGame(List<Pack> selected) {
+        String lowestId = McAddon.MOD_ID + "/" + LOWEST_ID;
+        int lowest = IntStream.range(0, selected.size())
+            .filter(index -> selected.get(index).getId().equals(lowestId)).findFirst().orElse(-1);
+        int game = IntStream.range(0, selected.size())
+            .filter(index -> selected.get(index).getId().equals("vanilla")).findFirst().orElse(-1);
+        if (lowest < 0 || game < lowest) {
+            return selected;
+        }
+        List<Pack> moved = new ArrayList<>(selected);
+        Pack pack = moved.remove(lowest);
+        moved.add(game, pack);
+        return List.copyOf(moved);
     }
 
     /**

@@ -112,6 +112,12 @@ public final class DownloadConsentClientGameTest implements FabricClientGameTest
                         && Worlds.overlay(client) == null
                         && client.getResourcePackRepository().getSelectedIds().contains(LOWEST), PATIENCE,
                     () -> "Done did not put the block materials into the resources.");
+                List<String> selected = context.computeOnClient(
+                    client -> List.copyOf(client.getResourcePackRepository().getSelectedIds()));
+                List<String> under = selected.subList(0, Math.max(0, selected.indexOf(LOWEST)));
+                Assert.that(under.contains("vanilla")
+                        && under.stream().allMatch(id -> id.equals("vanilla") || id.startsWith("fabric")),
+                    () -> "The block materials are not under every add-on and resource pack: " + selected);
                 failure(context, server, folder);
                 restore(folder, served);
             } else {

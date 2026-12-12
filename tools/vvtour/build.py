@@ -142,7 +142,10 @@ def texture_set(material) -> bytes:
 
 
 def block_definition(material) -> bytes:
+    # Bedrock draws a block that names no geometry from blocks.json alone and never reads its
+    # material instances, so the block shows the missing tile.
     components = {
+        "minecraft:geometry": "minecraft:geometry.full_block",
         "minecraft:material_instances": {"*": {"texture": "vvtour_" + material.name, "render_method": "opaque"}},
         "minecraft:destructible_by_mining": {"seconds_to_destroy": 1.5},
     }

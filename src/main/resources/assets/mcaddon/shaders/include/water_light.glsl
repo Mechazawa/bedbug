@@ -21,12 +21,12 @@ vec3 waterTransmitted(vec3 extinction, float distance) {
     return exp(-extinction * (distance + WATER_EXTINCTION_SHIFT));
 }
 
-// What lies `distance` blocks off keeps of its light seen from within the water: the volume's grey
-// transmittance alone. With the eye in water Bedrock's WaterExtinction pass leaves the scene alone
-// (read from the Bedrock client 1.26.65.1, FINDINGS-RE section 21.5), so the water's colour there is
-// the light its volume scatters.
-vec3 waterTransmittedWithin(float volumeExtinction, float distance) {
-    return vec3(exp(-volumeExtinction * distance));
+// What lies `depth` blocks of view depth off keeps of its light seen from within the water: the
+// volume's grey transmittance alone, counted by view depth as the volume counts it. With the eye in
+// water Bedrock's WaterExtinction pass leaves the scene alone (read from the Bedrock client 1.26.65.1,
+// FINDINGS-RE section 21.5), so the water's colour there is the light its volume scatters.
+vec3 waterTransmittedWithin(float volumeExtinction, float depth) {
+    return vec3(exp(-volumeExtinction * depth));
 }
 
 vec4 waterLightCell(sampler2D light, ivec3 cell) {
@@ -82,20 +82,23 @@ float waterSunTrace(sampler2D light, vec3 place, vec3 toward) {
 #define WATER_SUN_VISIBILITY(place, eyeOffset) waterSunTrace(waterLightSampler, place, waterToward)
 #endif
 
-// The light scattered toward the eye over `distance` blocks of water from `start` (a place) along the
-// unit `direction`, starting `startOffset` from the eye, walked in steps spaced as Bedrock spaces its
-// depth slices and placed within each step by `jitter`. `sun` is the radiance of the sun or the moon
-// and `ambient` the sky's light from all around, per channel. Linear light.
+// The light scattered toward the eye over the water from `start` (a place) along the unit
+// `direction`, starting `startOffset` from the eye: `depth` blocks of view depth, `alongRay` blocks of
+// ray to a block of view depth. The volume counts its water by view depth, as Bedrock's VolumeScattering
+// steps through its depth slices, so water seen off the middle of the frame is no deeper than water
+// seen straight ahead at the same depth. It is walked in steps spaced as Bedrock spaces its slices and
+// placed within each step by `jitter`. `sun` is the radiance of the sun or the moon and `ambient` the
+// sky's light from all around, per channel. Linear light.
 vec3 waterInScatter(sampler2D waterLightSampler, vec3 start, vec3 startOffset, vec3 direction,
-    float distance, vec3 albedo, float volumeExtinction, float g, vec3 waterToward, vec3 sun, float jitter,
-    vec3 ambient) {
+    float depth, float alongRay, vec3 albedo, float volumeExtinction, float g, vec3 waterToward, vec3 sun,
+    float jitter, vec3 ambient) {
     vec3 directional = sun * henyeyGreenstein(g, dot(direction, waterToward));
     vec3 scattered = vec3(0.0);
     float transmittance = 1.0;
     float from = 0.0;
     for (int k = 0; k < WATER_LIGHT_STEPS; k++) {
-        float to = distance * (exp(4.0 * float(k + 1) / float(WATER_LIGHT_STEPS)) - 1.0) / (exp(4.0) - 1.0);
-        float along = mix(from, to, jitter);
+        float to = depth * (exp(4.0 * float(k + 1) / float(WATER_LIGHT_STEPS)) - 1.0) / (exp(4.0) - 1.0);
+        float along = mix(from, to, jitter) * alongRay;
         vec3 place = start + direction * along;
         vec3 eyeOffset = startOffset + direction * along;
         vec3 source = directional * WATER_SUN_VISIBILITY(place, eyeOffset) + ambient;

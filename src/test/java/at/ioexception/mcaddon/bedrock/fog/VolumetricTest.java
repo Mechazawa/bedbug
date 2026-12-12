@@ -7,6 +7,7 @@ import org.junit.jupiter.api.io.TempDir;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
+import java.util.Map;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -58,6 +59,25 @@ class VolumetricTest {
         assertEquals(0.5f, air.henyeyGreensteinG(), TOLERANCE);
         // Water states a density and no coefficients, so it scatters and absorbs nothing.
         assertNull(fog.volumetric().volume("water"));
+    }
+
+    /**
+     * Half the places round the camera hold the air and half hold none, as at the edge of Bedrock's
+     * forest beside a taiga, where its volume held half the taiga's air: the air keeps its albedo,
+     * its asymmetry and its heights, at half its extinction.
+     */
+    @Test
+    void airHalfTheWayToAPlaceWithNoneHoldsHalfItsDensity() throws IOException {
+        Volumetric.Volume air = read(AIR).volumetric().volume("air");
+        Volumetric.Volume mixed = Volumetric.Volume.blend(Map.of(air, 2f), 4f);
+
+        assertEquals(0.5f * 0.2f * 0.16765f, mixed.coefficients().extinction() * mixed.density().maxDensity(),
+            TOLERANCE * TOLERANCE);
+        assertEquals(air.coefficients().albedo().x, mixed.coefficients().albedo().x, TOLERANCE);
+        assertEquals(0.5f, mixed.henyeyGreensteinG(), TOLERANCE);
+        assertEquals(1f, mixed.density().share(100), TOLERANCE);
+        assertEquals(0.5f, mixed.density().share(150), TOLERANCE);
+        assertNull(Volumetric.Volume.blend(Map.of(), 4f));
     }
 
     /**
