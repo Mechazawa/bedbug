@@ -92,8 +92,11 @@ administration.
 
 | | |
 | --- | --- |
-| ![The Add-Ons screen with the Bedbug Showcase row open](docs/images/addons-screen.jpg) | ![The Compatibility screen of the test add-on](docs/images/compatibility.jpg) |
-| ![Bedbugs and lumen moths with their own models and animations](docs/images/mobs.jpg) | ![The Bedbug Field Guide form that the showcase's script opens](docs/images/form.jpg) |
+| ![Bedbugs and lumen moths with their own models and animations](docs/images/mobs.jpg) | ![The Add-Ons screen with the Bedbug Showcase row open](docs/images/addons-screen.jpg) |
+| ![The Bedbug Field Guide form that the showcase's script opens](docs/images/form.jpg) | ![An NPC dialogue with a bedbug, opened by the showcase](docs/images/dialogue.jpg) |
+| ![The settings the Bedbug Showcase declares](docs/images/pack-settings.jpg) | ![The showcase's items in their own creative tab](docs/images/items.jpg) |
+
+![The player's own view on the left and the showcase's camera preset on the right](docs/images/camera-preset.jpg)
 
 ## Vibrant Visuals
 
@@ -125,16 +128,20 @@ Mode** to **Vibrant Visuals** to turn them on; it is **Classic** by default.
   caustics, the water itself, PBR on entities and blocks and reflections. The settings that need it are greyed out until Iris uses
   it, and **Use Bedbug Vibrant** switches to it.
 
+| | |
+| --- | --- |
+| ![Bedbug asking whether it may download Mojang's visual files](docs/images/download-consent.jpg) | ![The progress of the block materials download](docs/images/download-progress.jpg) |
+
 Each picture below shows one scene in both editions. The left half is Bedrock with Vibrant
 Visuals. The right half is Java with Bedbug, Iris, Bedrock's downloaded files and every Vibrant
 Visuals setting on. Both are taken in a world with the same seed, at the same place, time and camera
 angle, so the halves meet in one view. Each edition places its own trees and grass, so those differ.
 
-| | |
-| --- | --- |
-| ![A desert at sunset in Bedrock on the left and in Java with Bedbug on the right](docs/images/vv-sunset.jpg) | ![A desert at sunrise in Bedrock on the left and in Java with Bedbug on the right](docs/images/vv-sunrise.jpg) |
-| ![A pool reflecting a red and white wall in Bedrock on the left and in Java with Bedbug on the right](docs/images/vv-reflections.jpg) | ![Inside a flooded room with caustics on the floor in Bedrock on the left and in Java with Bedbug on the right](docs/images/vv-water.jpg) |
-| ![A snowy pine forest seen from above the trees in Bedrock on the left and in Java with Bedbug on the right](docs/images/vv-forest.jpg) | ![Copper, gold, diamond and glowing blocks in a low sun in Bedrock on the left and in Java with Bedbug on the right](docs/images/vv-materials.jpg) |
+![A pool reflecting a red and white wall in Bedrock on the left and in Java with Bedbug on the right](docs/images/vv-reflections.jpg)
+
+![Under water in a flooded room with caustics on the floor in Bedrock on the left and in Java with Bedbug on the right](docs/images/vv-water.jpg)
+
+![Copper, gold, diamond and glowing blocks in a low sun in Bedrock on the left and in Java with Bedbug on the right](docs/images/vv-materials.jpg)
 
 To see each effect, turn on the **Vibrant Visuals Tour**, which comes with Bedbug, for a world. Its guide book takes you to
 a stage for each effect: sun shadows, the sky, clouds, light shafts, fog, water, reflections,
@@ -145,6 +152,8 @@ The tour changes the world it runs in. It builds stages far from spawn that stay
 chunks there, and it changes the time and the weather. Use it only in a new world that you do not mind
 changing. Do not use it in a world that you want to keep as it is. The guide book asks you to confirm
 before it builds the first stage in a world.
+
+![The tour's light shafts stage on the left and its guide book menu on the right](docs/images/tour.jpg)
 
 See [Rendering](docs/rendering.md) for what each option draws.
 
