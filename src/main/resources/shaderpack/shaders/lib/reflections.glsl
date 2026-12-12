@@ -5,7 +5,8 @@
 //
 // The march's steps and refinements are the Reflections quality's (Bedrock's PC presets), and its
 // thickness, distance fade and roughness fade are the settings all of Bedrock's presets share. The
-// edge fade and the ray's origin offset are this pack's own, as no file states them.
+// edge fade's exponents and the ray's start 0.2 blocks off the surface are Bedrock's (read from the
+// Bedrock client 1.26.65.1, where no preset file states them).
 
 uniform vec3 skyColor;
 uniform float near;
@@ -13,8 +14,8 @@ uniform mat4 gbufferProjection;
 
 const float SSR_STEP_PIXELS = 1.0;
 const float SSR_THICKNESS = 0.025;
-const float SSR_ORIGIN_OFFSET = 0.01;
-const float SSR_EDGE_EXPONENT = 8.0;
+const float SSR_ORIGIN_OFFSET = 0.2;
+const float SSR_EDGE_EXPONENT = 3.0;
 const float SSR_DISTANCE_FADE_START = 0.75;
 const float SSR_ROUGHNESS_CUTOFF = 0.4;
 const float SSR_ROUGHNESS_FADE_START = 0.3;

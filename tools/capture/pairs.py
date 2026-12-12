@@ -20,14 +20,16 @@ import scenes
 SEED = "12345"
 
 # The Bedrock graphics settings every pair is taken with: Vibrant Visuals (`graphics_mode` 2) at the
-# qualities the owner's install runs, written into Bedrock's `options.txt` for the run.
+# qualities the owner's install runs, written into Bedrock's `options.txt` for the run. Reflections 3
+# is the High preset (1 Low, 2 Medium, 3 High, 4 Ultra).
 BEDROCK_VIBRANT = {"graphics_mode": "2", "shadow_quality": "3", "cloud_quality": "3", "block_light_quality": "0",
                    "volumetric_fog_quality": "2", "reflections_quality": "3", "bloom_strength": "1"}
 
-# What Bedbug draws in each Java picture: the way the owner plays, through the Bedbug Vibrant shader
-# pack with every Vibrant Visuals part on and ray traced reflections, at Java's default gamma of 0.5.
+# What Bedbug draws in each Java picture: the Bedbug Vibrant shader pack with every Vibrant Visuals part
+# on and the reflections Bedrock's half takes (High), at Java's default gamma of 0.5. Ray traced
+# reflections are Bedbug's own and have no Bedrock counterpart to compare with.
 JAVA_VIBRANT = ("colour_grading", "sky_scattering", "volumetric_fog", "water", "pbr", "sun_shadows", "point_lights",
-                "reflections:ray_traced")
+                "reflections:high")
 
 # Both editions draw the same render distance, which decides where the fog closes the view.
 RENDER = 16

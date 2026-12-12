@@ -228,6 +228,12 @@ vec3 cloudColour() {
     return stateVec3(114);
 }
 
+// Where the water fog the camera is in starts and ends, in blocks (PlayerFog.water); an end of nothing
+// where no pack states one.
+vec2 waterFogDistances() {
+    return vec2(state(121), state(122));
+}
+
 // Where Bedrock starts to fog a cloud, as a share past 0.9 of this distance (CloudLight.fogReach).
 float cloudFogReach() {
     return state(117);
