@@ -364,6 +364,17 @@ public final class EntityQueries implements MolangEnvironment.Queries {
             case "rider_head_x_rotation" -> MolangValue.of(headPitch(rider(arguments)));
             case "rider_head_y_rotation" -> MolangValue.of(headYaw(rider(arguments)));
 
+            default -> queryMotionAndState(name, arguments, environment, properties, facts);
+        };
+    }
+
+    /**
+     * The second part of {@link #query}'s answers. The JVM compiles no method past 8000 bytes of
+     * bytecode, and one switch over every query name is twice that, so the names are split in three.
+     */
+    private MolangValue queryMotionAndState(String name, List<MolangValue> arguments, MolangEnvironment environment,
+        Map<String, Object> properties, EntityFacts facts) {
+        return switch (name) {
             // The speed queries read how far the entity went in its last tick, all three axes, in
             // blocks a second (read from the Bedrock client). A client is sent no velocity for an
             // entity the server only teleports, which is how a pack walks a model it draws over a
@@ -507,6 +518,14 @@ public final class EntityQueries implements MolangEnvironment.Queries {
             case "main_hand_item_use_duration" -> MolangValue.of(useTicks());
             case "main_hand_item_max_duration" -> MolangValue.of(useDuration());
 
+            default -> queryEquipmentAndTimers(name, arguments, environment, properties, facts);
+        };
+    }
+
+    /** The last part of {@link #query}'s answers. */
+    private MolangValue queryEquipmentAndTimers(String name, List<MolangValue> arguments, MolangEnvironment environment,
+        Map<String, Object> properties, EntityFacts facts) {
+        return switch (name) {
             case "has_armor_slot" -> hasArmourSlot(arguments);
             case "armor_damage_slot" -> armourDamage(arguments);
             case "armor_texture_slot", "armor_material_slot" -> armourNamed(arguments);

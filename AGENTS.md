@@ -2479,7 +2479,10 @@ some 150 components that read none of them.
   The mod's side is read out of the source: the `IMPLEMENTED` declarations in `AddonEntities`,
   `AddonItems` and `AddonBlocks`, and the `case "..."` labels in `AddonEntity.addGoals`,
   `EntityEvents.applyComponent`, `Filter.evaluate`, `EntityQueries.query` and `MolangMath.call`. A
-  name added to one of those switches counts the moment it is added.
+  name added to one of those switches counts the moment it is added. `EntityQueries.query` hands
+  the names it does not know on to `queryMotionAndState` and `queryEquipmentAndTimers`, which the
+  census reads too: the JVM never compiles a method past 8000 bytes of bytecode, so one switch over
+  every query ran in the interpreter. Keep each of the three under that size (`javap -c`).
 
   The run ends with the lists worth reading. **Names in the source that the published vocabulary
   does not contain are stale or misspelt**, and that list means nothing else, so it is empty while
