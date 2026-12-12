@@ -31,6 +31,7 @@ public final class EntityComponents {
      * built on the first read after the set changes. Entities read their components many times a tick.
      */
     private volatile Map<String, JsonObject> grouped;
+    private volatile Set<String> families;
 
     /** A definition of null carries nothing, which is what an entity no pack describes answers. */
     public EntityComponents(ServerEntityDefinition definition) {
@@ -76,10 +77,19 @@ public final class EntityComponents {
 
     /** The families the live `minecraft:type_family` names, which a group changes as a job does. */
     public Set<String> families() {
-        return list("minecraft:type_family", "family").stream()
-            .filter(JsonElement::isJsonPrimitive)
-            .map(JsonElement::getAsString)
-            .collect(java.util.stream.Collectors.toCollection(LinkedHashSet::new));
+        Set<String> known = families;
+        if (known != null) return known;
+
+        synchronized (this) {
+            if (families == null) {
+                Set<String> named = list("minecraft:type_family", "family").stream()
+                    .filter(JsonElement::isJsonPrimitive)
+                    .map(JsonElement::getAsString)
+                    .collect(java.util.stream.Collectors.toCollection(LinkedHashSet::new));
+                families = Collections.unmodifiableSet(named);
+            }
+            return families;
+        }
     }
 
     /** The names of every component the entity carries now, the top level first. */
@@ -125,6 +135,7 @@ public final class EntityComponents {
         groups.clear();
         groups.addAll(next);
         grouped = null;
+        families = null;
         return true;
     }
 
@@ -133,6 +144,7 @@ public final class EntityComponents {
         groups.removeAll(removed);
         groups.addAll(added);
         grouped = null;
+        families = null;
         if (definition == null) return List.of();
 
         return added.stream()

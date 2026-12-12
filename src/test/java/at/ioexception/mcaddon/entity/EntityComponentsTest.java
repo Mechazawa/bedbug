@@ -21,9 +21,11 @@ class EntityComponentsTest {
     private static EntityComponents components() {
         Map<String, JsonObject> groups = new LinkedHashMap<>();
         groups.put("small", json("{\"minecraft:collision_box\": {\"width\": 0.5}, \"minecraft:marker\": true}"));
-        groups.put("tiny", json("{\"minecraft:collision_box\": {\"width\": 0.2}, \"minecraft:marker\": {}}"));
+        groups.put("tiny", json("{\"minecraft:collision_box\": {\"width\": 0.2}, \"minecraft:marker\": {},"
+            + " \"minecraft:type_family\": {\"family\": [\"tiny\", \"mob\"]}}"));
         ServerEntityDefinition definition = new ServerEntityDefinition("tp:test", true, true, 1, 1, 10, 10,
-            0.25f, 1, Set.of(), Map.of(), Map.of("minecraft:collision_box", json("{\"width\": 1}")), groups,
+            0.25f, 1, Set.of(), Map.of(), Map.of("minecraft:collision_box", json("{\"width\": 1}"),
+                "minecraft:type_family", json("{\"family\": [\"mob\"]}")), groups,
             Map.of(), Set.of(), null);
         return new EntityComponents(definition);
     }
@@ -42,6 +44,18 @@ class EntityComponentsTest {
 
         components.replace(group -> false);
         assertEquals(1, components.number("minecraft:collision_box", "width", 0));
+    }
+
+    @Test
+    void theFamiliesFollowTheGroupsThatAreOn() {
+        EntityComponents components = components();
+        assertEquals(Set.of("mob"), components.families());
+
+        components.change(List.of("tiny"), List.of());
+        assertEquals(List.of("tiny", "mob"), List.copyOf(components.families()));
+
+        components.change(List.of(), List.of("tiny"));
+        assertEquals(Set.of("mob"), components.families());
     }
 
     @Test
