@@ -468,10 +468,8 @@ public final class ScreenshotsClientGameTest implements FabricClientGameTest {
         });
         context.waitForScreen(PackSettingsScreen.class);
         context.getInput().setCursorPos(0, 0);
-        context.runOnClient(client -> client.options.guiScale().set(3));
         context.waitTicks(20);
         save("pack-settings");
-        context.runOnClient(client -> client.options.guiScale().set(2));
 
         context.runOnClient(client -> Platform.setScreen(null));
         context.waitTicks(5);
