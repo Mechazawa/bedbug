@@ -338,6 +338,13 @@ These are the checks it runs, and what each one catches:
     so every spot `avoid_mob_type` picks there lies off the structure, and the partial path to it
     can end against the structure's edge before `max_flee` is reached. About one copy in 130 never
     escaped. A test whose flight has to end lays stone over the structure and starts in its middle.
+  - **A flight's search lands on the test floor only now and then.** `DefaultRandomPos.getPosAway`
+    keeps a spot only over a block that renders solid, which the barrier floor is not, and its
+    default reach of 16 by 7 blocks lands on an 8 by 8 stone floor at the right height in a few
+    looks in a hundred. `anEntityFleesOnlyWhatItSeesUnlessToldOtherwise` started its blind rover
+    on the bare floor west of a wall three blocks from the edge, and about one copy in 1600 found
+    no spot inside 40 ticks. Its rovers state `avoid_target_xz` 3 and `avoid_target_y` 1 and stand
+    on stone with room to the west, and every copy then starts its flight within 12 ticks.
   - **The test floor has a hollow under it.** Two blocks under a test's floor is air over solid
     ground, out of the sky and out of reach. A goal picking a random spot by what is around it, such
     as `find_cover` looking for shade three blocks down, picks spots there and walks to the end of a
