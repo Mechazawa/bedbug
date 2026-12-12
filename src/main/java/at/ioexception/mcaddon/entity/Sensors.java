@@ -94,6 +94,9 @@ public final class Sensors {
     /** The `minecraft:damage_sensor` body `damageTriggers` was read from, compared by identity. */
     private JsonObject damageSensor;
     private List<DamageTrigger> damageTriggers = List.of();
+    /** The `minecraft:entity_sensor` body `subsensors` was read from, compared by identity. */
+    private JsonObject entitySensor;
+    private List<Subsensor> subsensors = List.of();
 
     Sensors(AddonEntity owner) {
         this.owner = owner;
@@ -566,27 +569,50 @@ public final class Sensors {
     private void nearby(AddonState state) {
         JsonObject sensor = owner.components().live("minecraft:entity_sensor");
         if (sensor == null) return;
+        if (sensor != entitySensor) {
+            entitySensor = sensor;
+            subsensors = Subsensor.readAll(sensor);
+        }
 
-        boolean playersOnly = flag(sensor, "find_players_only", false);
-        boolean relative = flag(sensor, "relative_range", false);
-
-        int index = 0;
-        for (JsonElement element : Json.list(sensor, "subsensors")) {
-            String key = "entity_sensor:" + index++;
-            if (!element.isJsonObject()) continue;
-            JsonObject subsensor = element.getAsJsonObject();
-
-            String event = Json.text(subsensor, "event", null);
-            if (event == null) continue;
-            Integer due = readyAt.get(key);
+        for (Subsensor subsensor : subsensors) {
+            Integer due = readyAt.get(subsensor.key());
             if (due != null && owner.tickCount < due) continue;
 
-            found(subsensor, playersOnly, relative, state).ifPresent(other -> {
-                if (subsensor.has("cooldown")) {
-                    readyAt.put(key, owner.tickCount + Math.max(1, (int) (Json.number(subsensor, "cooldown", 0) * 20)));
+            found(subsensor, state).ifPresent(other -> {
+                if (subsensor.cooldownTicks() > 0) {
+                    readyAt.put(subsensor.key(), owner.tickCount + subsensor.cooldownTicks());
                 }
-                EntityEvents.trigger(owner, event, other, state);
+                EntityEvents.trigger(owner, subsensor.event(), other, state);
             });
+        }
+    }
+
+    /**
+     * One subsensor of a `minecraft:entity_sensor`, read once per body the entity carries.
+     *
+     * @param cooldownTicks nothing where the subsensor names no cooldown, at least a tick where it does
+     */
+    private record Subsensor(String key, String event, boolean playersOnly, boolean relative, double horizontal,
+        double vertical, double yOffset, Filter filter, int required, int allowed, int cooldownTicks) {
+        static List<Subsensor> readAll(JsonObject sensor) {
+            boolean playersOnly = flag(sensor, "find_players_only", false);
+            boolean relative = flag(sensor, "relative_range", false);
+            List<Subsensor> read = new java.util.ArrayList<>();
+            List<JsonElement> elements = Json.list(sensor, "subsensors");
+            for (int index = 0; index < elements.size(); index++) {
+                if (!elements.get(index).isJsonObject()) continue;
+                JsonObject subsensor = elements.get(index).getAsJsonObject();
+                String event = Json.text(subsensor, "event", null);
+                if (event == null) continue;
+
+                double horizontal = reach(subsensor.get("range"), 0, 10);
+                read.add(new Subsensor("entity_sensor:" + index, event, playersOnly, relative, horizontal,
+                    reach(subsensor.get("range"), 1, horizontal), Json.number(subsensor, "y_offset", 0),
+                    Filter.parse(subsensor.get("event_filters")), (int) Json.number(subsensor, "minimum_count", 1),
+                    (int) Json.number(subsensor, "maximum_count", Integer.MAX_VALUE),
+                    subsensor.has("cooldown") ? Math.max(1, (int) (Json.number(subsensor, "cooldown", 0) * 20)) : 0));
+            }
+            return List.copyOf(read);
         }
     }
 
@@ -597,34 +623,35 @@ public final class Sensors {
      * something, so the count has to be bounded from above as well as below, and the answer may be
      * present with nothing in it.
      */
-    private Optional<Entity> found(JsonObject subsensor, boolean playersOnly, boolean relative, AddonState state) {
-        double horizontal = reach(subsensor.get("range"), 0, 10);
-        double vertical = reach(subsensor.get("range"), 1, horizontal);
-        if (relative) {
+    private Optional<Entity> found(Subsensor subsensor, AddonState state) {
+        double horizontal = subsensor.horizontal();
+        double vertical = subsensor.vertical();
+        if (subsensor.relative()) {
             horizontal += owner.getBbWidth() / 2;
             vertical += owner.getBbHeight() / 2;
         }
 
-        AABB box = owner.getBoundingBox().inflate(horizontal, vertical, horizontal)
-            .move(0, Json.number(subsensor, "y_offset", 0), 0);
-        Filter filter = Filter.parse(subsensor.get("event_filters"));
+        AABB box = owner.getBoundingBox().inflate(horizontal, vertical, horizontal).move(0, subsensor.yOffset(), 0);
+        List<? extends Entity> candidates;
+        if (!subsensor.playersOnly()) {
+            candidates = owner.level().getEntities(owner, box);
+        } else if (owner.level().players().stream().anyMatch(player -> player.getBoundingBox().intersects(box))) {
+            candidates = owner.level().getEntitiesOfClass(Player.class, box);
+        } else {
+            // A box no player reaches holds none, which spares the walk through every section it covers.
+            candidates = List.of();
+        }
 
-        List<? extends Entity> candidates = playersOnly
-            ? owner.level().getEntitiesOfClass(Player.class, box)
-            : owner.level().getEntities(owner, box);
-
-        int required = (int) Json.number(subsensor, "minimum_count", 1);
-        int allowed = (int) Json.number(subsensor, "maximum_count", Integer.MAX_VALUE);
         int found = 0;
         Entity first = null;
         for (Entity candidate : candidates) {
-            if (!filter.matches(new Filter.Context(owner, candidate, candidate, state))) continue;
+            if (!subsensor.filter().matches(new Filter.Context(owner, candidate, candidate, state))) continue;
 
             found++;
             if (first == null) first = candidate;
-            if (found > allowed) return Optional.empty();
+            if (found > subsensor.allowed()) return Optional.empty();
         }
-        return found >= required
+        return found >= subsensor.required()
             ? Optional.of(first == null ? owner : first) : Optional.empty();
     }
 
