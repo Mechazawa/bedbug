@@ -1332,7 +1332,9 @@ public final class GoalGameTests {
         long[] ended = {-1};
         helper.onEachTick(() -> {
             long now = helper.getLevel().getGameTime();
-            if (knocked[0] < 0 && hurt.getHealth() < BLOWS_TO_KILL) knocked[0] = now;
+            // A blow from anything else, landing just before the roar's, takes the health first and
+            // leaves the roar only the rest, so the strike is told by who struck.
+            if (knocked[0] < 0 && hurt.getLastHurtByMob() == brute) knocked[0] = now;
             if (ended[0] < 0 && Boolean.TRUE.equals(brute.value("tp:roared"))) ended[0] = now;
         });
         helper.succeedWhen(() -> {
