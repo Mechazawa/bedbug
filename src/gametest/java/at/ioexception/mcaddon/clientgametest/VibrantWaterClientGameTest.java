@@ -14,7 +14,9 @@ import org.joml.Vector3f;
 
 import java.util.Arrays;
 import java.util.IntSummaryStatistics;
+import java.util.List;
 import java.util.function.IntSupplier;
+import java.util.stream.Collectors;
 import java.util.stream.IntStream;
 
 /**
@@ -114,7 +116,7 @@ public final class VibrantWaterClientGameTest implements FabricClientGameTest {
             Vector3f entered = context.computeOnClient(client -> CameraSkyLight.ambient().skyColour());
             // The floor is read once the sky's colour under water has settled, so it holds one light
             // across all the points however slowly they are read.
-            context.waitTicks(UNDER_WATER_SETTLED);
+            UndrawnTicks.waitTicks(context, UNDER_WATER_SETTLED);
             Vector3f settled = context.computeOnClient(client -> CameraSkyLight.ambient().skyColour());
             context.runOnClient(client -> VibrantParts.set(VibrantVisuals.SUN_SHADOWS, true));
             Vec3 bottom = new Vec3(2, floor - 3, -5.5);
@@ -122,8 +124,13 @@ public final class VibrantWaterClientGameTest implements FabricClientGameTest {
             // The caustics are held at one moment while the floor's points are read, so the points differ
             // only by where they lie, however slowly they are read.
             VibrantShaders.pinnedSeconds = PINNED_SECONDS;
-            int[] across = IntStream.range(0, ACROSS * ACROSS).map(point -> (int) Math.round(VibrantShaders.luminance(
-                shaders.pixelAt(new Vec3(-2.3 + point % ACROSS * 0.33, floor - 3, -8.3 + point / ACROSS * 0.33)))))
+            // Each quarter of the points is read from one frame looking at the quarter's middle.
+            int[] across = IntStream.range(0, ACROSS * ACROSS)
+                .mapToObj(point -> new Vec3(-2.3 + point % ACROSS * 0.33, floor - 3, -8.3 + point / ACROSS * 0.33))
+                .collect(Collectors.groupingBy(point -> (point.x < -0.155 ? 0 : 1) + (point.z < -6.155 ? 0 : 2)))
+                .values().stream()
+                .flatMapToInt(quarter -> IntStream.of(shaders.pixelsAt(middleOf(quarter), quarter)))
+                .map(pixel -> (int) Math.round(VibrantShaders.luminance(pixel)))
                 .sorted().toArray();
             VibrantShaders.pinnedSeconds = Float.NaN;
             // The air's sky colour is that of the temperature at the camera's block, lowered with height.
@@ -187,6 +194,10 @@ public final class VibrantWaterClientGameTest implements FabricClientGameTest {
             return seen.getMax() - seen.getMin();
         }).sorted().toArray();
         return spreads[spreads.length * 9 / 10];
+    }
+
+    private static Vec3 middleOf(List<Vec3> points) {
+        return points.stream().reduce(Vec3.ZERO, Vec3::add).scale(1.0 / points.size());
     }
 
     /** The pixel's colour averaged per channel over {@link #FRAMES} frames {@link #TICKS_APART} ticks apart. */

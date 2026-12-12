@@ -10,6 +10,7 @@ import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.network.chat.Component;
 import net.minecraft.resources.ResourceKey;
+import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.CreativeModeTab;
 import net.minecraft.world.item.CreativeModeTabs;
 import net.minecraft.world.item.Item;
@@ -50,13 +51,22 @@ public final class AddonCreativeTab {
      */
     public static void register() {
         CreativeModeTab tab = Platform.creativeTab()
-            .icon(() -> new ItemStack(listed.isEmpty() ? Items.BOOK : listed.get(0)))
-            .title(Component.literal("Add-ons"))
+            .icon(() -> new ItemStack(icon()))
+            .title(Component.literal("Add-Ons"))
             .displayItems((parameters, output) -> listed.forEach(output::accept))
             .build();
         Registry.register(BuiltInRegistries.CREATIVE_MODE_TAB, McAddon.id("addons"), tab);
         TABS.values().forEach(vanilla -> Platform.addToCreativeTab(vanilla,
             () -> joined.getOrDefault(vanilla, List.of())));
+    }
+
+    /**
+     * The tab's icon: the first listed item that is no block, whose icon says more than a cube does,
+     * else the first listed item, else a book.
+     */
+    private static Item icon() {
+        return listed.stream().filter(item -> !(item instanceof BlockItem)).findFirst()
+            .orElse(listed.isEmpty() ? Items.BOOK : listed.get(0));
     }
 
     /**

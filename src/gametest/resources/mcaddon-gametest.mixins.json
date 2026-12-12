@@ -11,6 +11,7 @@
     "ClientGameTestRunnerMixin",
     "ConnectionCloseMixin",
     "EndFlashAccessor",
+    "GradePassAccessor",
     "GuiGraphicsExtractorMixin",
     "HudPieceDrawMixin",
     "HudTextAccessor",
@@ -22,7 +23,9 @@
     "ModelDrawMixin",
     "ParticleEngineMixin",
     "ParticleMotionAccessor",
+    "SkyPassAccessor",
     "SoundManagerMixin",
+    "UndrawnTicksMixin",
     "UngradedFrameMixin"
   ]
 }

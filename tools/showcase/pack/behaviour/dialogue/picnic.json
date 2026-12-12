@@ -1,0 +1,22 @@
+{
+  "format_version": "1.17.0",
+  "minecraft:npc_dialogue": {
+    "scenes": [
+      {
+        "scene_tag": "bb:picnic",
+        "npc_name": "Rosie the Bedbug",
+        "text": "You found our picnic! The honey buns are fresh and the quilt is warm.\nWill you stay a while?",
+        "buttons": [
+          {
+            "name": "Share a honey bun",
+            "commands": ["/give @initiator bb:honey_bun 1"]
+          },
+          {
+            "name": "Maybe later",
+            "commands": []
+          }
+        ]
+      }
+    ]
+  }
+}

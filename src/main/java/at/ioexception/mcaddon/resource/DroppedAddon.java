@@ -94,11 +94,12 @@ public record DroppedAddon(Path source, String name, List<BedrockPack> packs, Ve
             .filter(java.util.Objects::nonNull).findFirst();
         if (old.isPresent()) return replacing(source, name, packs, old.get());
 
-        return AddonRegistry.conflict(new PackSet(packs, List.of()))
-            .map(clash -> new DroppedAddon(source, name, packs, Verdict.AFTER_RESTART,
-                Component.translatable("mcaddon.drop.after_restart", clash), null, List.of()))
-            .orElseGet(() -> new DroppedAddon(source, name, packs, Verdict.NEW,
-                Component.translatable("mcaddon.drop.new"), null, List.of()));
+        if (AddonRegistry.conflict(new PackSet(packs, List.of())).isPresent()) {
+            return new DroppedAddon(source, name, packs, Verdict.AFTER_RESTART,
+                Component.translatable("mcaddon.drop.after_restart"), null, List.of());
+        }
+        return new DroppedAddon(source, name, packs, Verdict.NEW, Component.translatable("mcaddon.drop.new"), null,
+            List.of());
     }
 
     /**

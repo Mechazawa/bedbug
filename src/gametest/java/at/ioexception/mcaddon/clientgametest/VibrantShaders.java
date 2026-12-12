@@ -3,6 +3,8 @@ package at.ioexception.mcaddon.clientgametest;
 import at.ioexception.mcaddon.bedrock.Srgb;
 import at.ioexception.mcaddon.client.render.ColourGrading;
 import at.ioexception.mcaddon.client.render.VibrantPack;
+import at.ioexception.mcaddon.clientgametest.mixin.GradePassAccessor;
+import at.ioexception.mcaddon.clientgametest.mixin.SkyPassAccessor;
 import at.ioexception.mcaddon.platform.Platform;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.loader.api.FabricLoader;
@@ -10,13 +12,15 @@ import net.irisshaders.iris.Iris;
 import net.irisshaders.iris.api.v0.IrisApi;
 import net.minecraft.client.Screenshot;
 import net.minecraft.world.phys.Vec3;
+import org.joml.Matrix4f;
+import org.joml.Vector4f;
 
 import java.io.IOException;
 import java.io.UncheckedIOException;
+import java.util.List;
 import java.util.Optional;
-import java.util.concurrent.atomic.AtomicBoolean;
-import java.util.concurrent.atomic.AtomicInteger;
 import java.util.concurrent.atomic.AtomicReference;
+import java.util.function.Supplier;
 import java.util.stream.IntStream;
 
 /** Bedbug Vibrant chosen in Iris for the length of a test, and Iris's own choice put back after. */
@@ -28,8 +32,6 @@ public final class VibrantShaders implements AutoCloseable {
 
     private static final int SETTLING_TICKS = 5;
     private static final int SETTLING_READS = 10;
-    /** Longer than `GradePass` adapts across, so the first frame after it exposes afresh. */
-    private static final long EXPOSURE_PAUSE_MILLIS = 1200;
 
     private final ClientGameTestContext context;
     private final Optional<String> previousPack;
@@ -72,49 +74,95 @@ public final class VibrantShaders implements AutoCloseable {
      * afresh until the two agree, so a view whose blocks or light were still settling is not read early.
      */
     int pixelAt(Vec3 point) {
+        return settled(point, this::middlePixel)[0];
+    }
+
+    /**
+     * The pixels of one frame drawn with the view on `centre` at each of `points`, each read where that
+     * frame shows the point, and settled as {@link #pixelAt} settles its pixel. Every pixel shares the
+     * frame's exposure. A point the frame does not show fails the test.
+     */
+    int[] pixelsAt(Vec3 centre, List<Vec3> points) {
+        return settled(centre, () -> pixelsShowing(centre, points));
+    }
+
+    private int[] settled(Vec3 point, Supplier<int[]> read) {
         Stage.lookAt(context, point);
         context.waitTicks(3);
-        if (!context.computeOnClient(client -> ColourGrading.current().toneMaps())) return middlePixel();
-        int pixel = afresh();
+        if (!context.computeOnClient(client -> ColourGrading.current().toneMaps())) return read.get();
+        int[] pixels = afresh(read);
         for (int tries = 0; tries < SETTLING_READS; tries++) {
             context.waitTicks(SETTLING_TICKS);
-            int last = pixel;
-            int next = middlePixel();
-            boolean still = IntStream.of(0, 8, 16).allMatch(shift -> Math.abs((next >> shift & 0xFF)
-                - (last >> shift & 0xFF)) <= 1);
+            int[] last = pixels;
+            int[] next = read.get();
+            boolean still = IntStream.range(0, next.length).allMatch(index -> IntStream.of(0, 8, 16)
+                .allMatch(shift -> Math.abs((next[index] >> shift & 0xFF) - (last[index] >> shift & 0xFF)) <= 1));
             if (still) return next;
-            pixel = afresh();
+            pixels = afresh(read);
         }
-        return pixel;
+        return pixels;
     }
 
-    private int afresh() {
+    private int[] afresh(Supplier<int[]> read) {
         exposeAfresh(context);
-        return middlePixel();
+        return read.get();
     }
 
-    /** Draws the next frame after a pause long enough that its exposure is worked out from it alone. */
+    /**
+     * Draws the next frame with an exposure worked out from it alone, as `GradePass` exposes the frame
+     * after a pause longer than it adapts across.
+     */
     static void exposeAfresh(ClientGameTestContext context) {
-        try {
-            Thread.sleep(EXPOSURE_PAUSE_MILLIS);
-        } catch (InterruptedException interrupted) {
-            Thread.currentThread().interrupt();
-            throw new AssertionError(interrupted);
-        }
+        context.runOnClient(client -> GradePassAccessor.mcaddon$setLastExposed(0));
         context.waitTicks(1);
     }
 
-    private int middlePixel() {
-        AtomicInteger pixel = new AtomicInteger();
-        AtomicBoolean read = new AtomicBoolean();
+    /** The middle pixel of the frame drawn now, as the one element of an array. */
+    private int[] middlePixel() {
+        AtomicReference<int[]> pixel = new AtomicReference<>();
         context.runOnClient(client -> Screenshot.takeScreenshot(Platform.mainRenderTarget(client), image -> {
             try (image) {
-                pixel.set(image.getPixel(image.getWidth() / 2, image.getHeight() / 2));
+                pixel.set(new int[] {image.getPixel(image.getWidth() / 2, image.getHeight() / 2)});
             }
-            read.set(true);
         }));
-        context.waitFor(client -> read.get());
+        context.waitFor(client -> pixel.get() != null);
         return pixel.get();
+    }
+
+    /** The pixels of the frame drawn now where its projection puts each point, once it puts `centre` in the middle. */
+    private int[] pixelsShowing(Vec3 centre, List<Vec3> points) {
+        AtomicReference<int[]> pixels = new AtomicReference<>();
+        context.runOnClient(client -> {
+            Vec3 eye = Platform.mainCamera(client).position();
+            Matrix4f toClip = SkyPassAccessor.mcaddon$inverseProjection().invert(new Matrix4f())
+                .mul(SkyPassAccessor.mcaddon$inverseViewRotation().invert(new Matrix4f()));
+            Screenshot.takeScreenshot(Platform.mainRenderTarget(client), image -> {
+                try (image) {
+                    int width = image.getWidth();
+                    int height = image.getHeight();
+                    int[] middle = pixelOf(toClip, eye, centre, width, height);
+                    Assert.that(Math.abs(middle[0] - width / 2) <= 1 && Math.abs(middle[1] - height / 2) <= 1,
+                        () -> "the frame's projection puts the point looked at, " + centre + ", at pixel "
+                            + middle[0] + ", " + middle[1] + " of " + width + " by " + height + ".");
+                    pixels.set(points.stream().mapToInt(point -> {
+                        int[] at = pixelOf(toClip, eye, point, width, height);
+                        Assert.that(at[0] >= 0 && at[0] < width && at[1] >= 0 && at[1] < height,
+                            () -> "the frame looking at " + centre + " does not show " + point + ".");
+                        return image.getPixel(at[0], at[1]);
+                    }).toArray());
+                }
+            });
+        });
+        context.waitFor(client -> pixels.get() != null);
+        return pixels.get();
+    }
+
+    private static int[] pixelOf(Matrix4f toClip, Vec3 eye, Vec3 point, int width, int height) {
+        Vector4f clip = toClip.transform(new Vector4f((float) (point.x - eye.x), (float) (point.y - eye.y),
+            (float) (point.z - eye.z), 1));
+        Assert.that(clip.w > 0, () -> point + " lies behind the camera.");
+        return new int[] {(int) Math.floor((clip.x / clip.w + 1) / 2 * width),
+            (int) Math.floor((1 - clip.y / clip.w) / 2 * height)};
     }
 
     /** Every pixel of the frame drawn now, read out of the main target as ARGB, row by row. */

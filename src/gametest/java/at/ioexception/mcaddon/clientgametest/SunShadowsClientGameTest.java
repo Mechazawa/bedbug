@@ -24,7 +24,7 @@ import java.util.List;
  * least {@link #UNDERSIDE_SHADE}, where the two take much the same sky ambient. Across the edge of
  * the shadow the ground steps a cell at a time, as Bedrock lights each cell of a face at its middle,
  * the cells being the 32 a block the test pack's blocky `shadows/global.json` states, or the player's
- * Shadow Texels per Block of 16 once it overrides the pack's. Two points of one 32nd of a block are
+ * Shadow Texel Size of 16 once it overrides the pack's. Two points of one 32nd of a block are
  * as bright as each other, and the edge steps at an odd 32nd at 32 cells and at an even one at 16.
  *
  * Then the player pushes `tp:haze` and looks south through it at a wall of black concrete, whose
@@ -140,7 +140,7 @@ public final class SunShadowsClientGameTest implements FabricClientGameTest {
 
     /**
      * Reads the ground across the eastern edge of a platform's shadow at two points in each 32nd of a
-     * block, with Shadow Texels per Block at 16 and the override `overridden`, which gives `texels`.
+     * block, with Shadow Texel Size at 16 and the override `overridden`, which gives `texels`.
      * The platform stands at the height that puts the edge within a quarter cell of an odd 32nd of a
      * block, so a face lit at the middle of each 32nd steps there and one lit at the middle of each
      * 16th steps at an even 32nd.

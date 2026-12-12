@@ -53,6 +53,18 @@ public record Compatibility(String name, Verdict verdict, List<String> problems,
 
     /** What the add-on adds of its own, and whether it ships a script. */
     public record Contents(int entities, int items, int blocks, int sounds, boolean script) {
+        /** What a player gets, such as "Adds 3 mobs, 12 items and a script.", or empty for nothing. */
+        public String sentence() {
+            List<String> parts = new ArrayList<>(Stream.of(counted(entities, "mob", "mobs"),
+                    counted(items, "item", "items"), counted(blocks, "block", "blocks"),
+                    counted(sounds, "sound", "sounds"))
+                .filter(part -> !part.startsWith("0 "))
+                .toList());
+            if (script) parts.add("a script");
+            if (parts.isEmpty()) return "";
+            String last = parts.removeLast();
+            return "Adds " + (parts.isEmpty() ? last : String.join(", ", parts) + " and " + last) + ".";
+        }
     }
 
     /** The report of an installed or visiting add-on, as this process sees it now. */

@@ -10,7 +10,7 @@
         "temperature": 0.8
       },
       "minecraft:map_tints": {
-        "grass": "#5fd8a8",
+        "grass": "#d4c96a",
         "foliage": "#f08cc0"
       },
       "minecraft:tags": {

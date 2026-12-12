@@ -12,6 +12,7 @@ import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientLifecycleEvents;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.Minecraft;
+import at.ioexception.mcaddon.client.render.PackNeed;
 import net.minecraft.client.OptionInstance;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.client.gui.components.toasts.SystemToast;
@@ -153,7 +154,8 @@ public enum MojangDownload {
 
     MojangDownload(String optionName) {
         this.optionName = optionName;
-        this.option = OptionInstance.createBoolean(key(), value -> Tooltip.create(describe()), false, this::chosen);
+        this.option = OptionInstance.createBoolean(key(),
+            value -> Tooltip.create(PackNeed.VIBRANT_MODE.describe(describe())), false, this::chosen);
     }
 
     /** The total bytes fetched. */

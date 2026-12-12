@@ -43,8 +43,6 @@ public final class ReflectionsClientGameTest implements FabricClientGameTest {
     private static final int TRACED = 20;
     /** Frames read after the first, each compared with it. */
     private static final int FRAMES = 6;
-    /** Ticks for the exposure to settle within a step: Bedrock moves it `1 - e^-t` of the way in `t` seconds. */
-    private static final int ADAPTING = 160;
     /** One pixel in this many may change between frames of a still scene. */
     private static final int STILL = 1000;
     /** How much bluer than red the mirror reflecting the sky away from a setting sun is, in steps of eight bits. */
@@ -187,8 +185,9 @@ public final class ReflectionsClientGameTest implements FabricClientGameTest {
     private static int changedPixels(ClientGameTestContext context, VibrantShaders shaders, Reflections mode) {
         context.runOnClient(client -> Reflections.OPTION.set(mode));
         context.waitTicks(3);
-        // An exposed frame takes seconds to adapt to the closed room, which moves every pixel meanwhile.
-        if (context.computeOnClient(client -> ColourGrading.current().toneMaps())) context.waitTicks(ADAPTING);
+        // An exposed frame takes seconds to adapt to the closed room, which would move every pixel meanwhile,
+        // so the first frame read exposes afresh, at the exposure the adaptation ends at.
+        if (context.computeOnClient(client -> ColourGrading.current().toneMaps())) VibrantShaders.exposeAfresh(context);
         int[] first = shaders.frame();
         int changed = 0;
         for (int frame = 0; frame < FRAMES; frame++) {

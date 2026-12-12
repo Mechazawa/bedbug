@@ -17,7 +17,7 @@ public enum VibrantPreferences implements OptionChoice {
 
     public static final String KEY = "options.mcaddon.preferences";
     public static final OptionInstance<VibrantPreferences> OPTION = OptionChoice.option(KEY,
-        PackNeed.NONE.tooltip(KEY), values(), VISUALS, VibrantPreferences::apply);
+        PackNeed.VIBRANT_MODE.tooltip(KEY), values(), VISUALS, VibrantPreferences::apply);
 
     private final String name;
     private final ShadowQuality shadows;

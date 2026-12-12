@@ -7,7 +7,7 @@ given as the feet of a spectator (the eyes are 1.62 blocks higher in both editio
 it needs with commands both editions read the same way: plain block names, `fill` and `setblock`.
 
 The Java half is written as the scene file `CaptureClientGameTest` reads (`java_lines`), and the
-Bedrock half as the chat commands `bedrock_pair.py` types (`Pair.bedrock_commands`).
+Bedrock half as the functions `bedrock_pair.py` writes into its world (`Pair.bedrock_commands`).
 """
 
 from __future__ import annotations
@@ -19,11 +19,12 @@ import scenes
 
 SEED = "12345"
 
-# The Bedrock graphics settings every pair is taken with: Vibrant Visuals (`graphics_mode` 2) at the
-# qualities the owner's install runs, written into Bedrock's `options.txt` for the run. Reflections 3
-# is the High preset (1 Low, 2 Medium, 3 High, 4 Ultra).
+# Bedrock graphics settings every pair is taken with: Vibrant Visuals (`graphics_mode` 2) at the
+# qualities the owner's install runs, with the sound off, written into Bedrock's `options.txt` for the run.
+# Reflections 3 is the High preset (1 Low, 2 Medium, 3 High, 4 Ultra).
 BEDROCK_VIBRANT = {"graphics_mode": "2", "shadow_quality": "3", "cloud_quality": "3", "block_light_quality": "0",
-                   "volumetric_fog_quality": "2", "reflections_quality": "3", "bloom_strength": "1"}
+                   "volumetric_fog_quality": "2", "reflections_quality": "3", "bloom_strength": "1",
+                   "audio_main": "0"}
 
 # What Bedbug draws in each Java picture: the Bedbug Vibrant shader pack with every Vibrant Visuals part
 # on and the reflections Bedrock's half takes (High), at Java's default gamma of 0.5. Ray traced
@@ -46,6 +47,7 @@ class Pair:
     view: tuple[float, float, float, float, float]
     time: int
     setup: tuple[str, ...] = ()
+    java_setup: tuple[str, ...] = ()  # run by the Java half alone, after `setup`
     weather: str = "clear"
     settle: int = 100
     fov: int = 70
@@ -67,10 +69,50 @@ class Pair:
         return " ".join(str(part) for part in self.view)
 
     def bedrock_commands(self) -> list[str]:
-        """The chat commands that stand the Bedrock player where the Java camera stands."""
-        return ([self.place(command) for command in self.setup]
+        """The commands that build the scene in Bedrock and stand the player where the Java camera
+        stands, each fill cut to Bedrock's limit."""
+        return ([part for command in self.setup for part in split_fill(bedrock_spelling(self.place(command)))]
                 + [f"tp @s {self.camera()}", f"time set {self.time}", f"weather {self.weather}",
                    "kill @e[type=!player]"])
+
+
+# Block states the scenes write in Java's spelling, with Bedrock's. Bedrock refuses a function file
+# whole when one of its lines does not parse.
+BEDROCK_STATES = {"[persistent=true]": '["persistent_bit"=true]'}
+
+
+def bedrock_spelling(command: str) -> str:
+    for java, bedrock in BEDROCK_STATES.items():
+        command = command.replace(java, bedrock)
+    return command
+
+
+# Bedrock refuses a fill of more blocks than this.
+FILL_LIMIT = 32768
+
+
+def split_fill(command: str) -> list[str]:
+    """A `fill` between two absolute corners, cut in halves along its longest side until each part
+    holds no more than `FILL_LIMIT` blocks; any other command as it is."""
+    words = command.split()
+    if words[0] != "fill" or len(words) < 8:
+        return [command]
+    try:
+        corners = [int(float(word)) for word in words[1:7]]
+    except ValueError:
+        return [command]
+    low = [min(corners[i], corners[i + 3]) for i in range(3)]
+    high = [max(corners[i], corners[i + 3]) for i in range(3)]
+    sides = [high[i] - low[i] + 1 for i in range(3)]
+    if sides[0] * sides[1] * sides[2] <= FILL_LIMIT:
+        return [command]
+    axis = sides.index(max(sides))
+    middle = low[axis] + sides[axis] // 2
+    first_high, second_low = list(high), list(low)
+    first_high[axis], second_low[axis] = middle - 1, middle
+    rest = " ".join(words[7:])
+    return [part for corner_low, corner_high in ((low, first_high), (second_low, high))
+            for part in split_fill(" ".join(["fill", *map(str, corner_low), *map(str, corner_high), rest]))]
 
 
 def box(x1, y1, z1, x2, y2, z2, block):
@@ -113,6 +155,35 @@ sealed = box(-6, -1, -6, 6, 6, 6, "minecraft:stone") + box(-5, 0, -5, 5, 5, 5, "
     f"fill {at(3, 0, -4)} {at(4, 1, -3)} minecraft:cobblestone",
 ]
 
+# A floor high in the air, with room above it. Bedrock has no `fillbiome`, so only the Java half paints
+# plains under it (`Pair.java_setup`).
+platform = box(-12, -1, -12, 12, -1, 12, "minecraft:polished_andesite") + box(-12, 0, -12, 12, 12, 12, "minecraft:air")
+plains_under_platform = tuple(command.replace("fill ", "fillbiome ", 1)
+                              for command in box(-16, -8, -16, 16, 16, 16, "minecraft:plains"))
+materials = ["copper_block", "exposed_copper", "weathered_copper", "oxidized_copper", "gold_block", "iron_block",
+             "diamond_block", "emerald_block", "amethyst_block", "glowstone", "sea_lantern", "shroomlight"]
+material_row = platform + [f"fill {at(-11 + 2 * i, 0, -6)} {at(-11 + 2 * i, 1, -6)} minecraft:{block}"
+                           for i, block in enumerate(materials)] + [
+    f"fill {at(-6, 0, 2)} {at(-6, 4, 2)} minecraft:oak_log", f"fill {at(6, 0, 2)} {at(6, 4, 2)} minecraft:oak_log",
+    f"fill {at(-8, 5, 0)} {at(8, 5, 4)} minecraft:oak_leaves[persistent=true]"]
+mirror = platform + box(-12, -2, -12, 12, -2, 12, "minecraft:polished_andesite") + [
+    f"fill {at(-10, -1, -10)} {at(10, -1, 0)} minecraft:water",
+    f"fill {at(-10, -1, 1)} {at(10, -1, 10)} minecraft:polished_blackstone",
+    f"fill {at(-10, 0, -11)} {at(10, 6, -11)} minecraft:red_concrete",
+    f"fill {at(-4, 0, -11)} {at(4, 6, -11)} minecraft:white_concrete"]
+lights = platform + [f"setblock {at(-8 + 4 * i, 0, -4)} minecraft:{block}"
+                     for i, block in enumerate(["torch", "lantern", "soul_lantern", "soul_torch", "end_rod"])] + [
+    f"fill {at(-10, 0, -8)} {at(10, 4, -8)} minecraft:white_concrete"]
+open_ground = box(-24, -1, -56, 24, -1, 8, "minecraft:grass_block") + box(-24, 0, -56, 24, 16, 8, "minecraft:air")
+snowy = open_ground + [f"fill {at(-6, 0, -10)} {at(-6, 4, -10)} minecraft:spruce_log",
+                       f"fill {at(-8, 4, -12)} {at(-4, 6, -8)} minecraft:spruce_leaves[persistent=true]",
+                       f"fill {at(6, 0, -16)} {at(6, 4, -16)} minecraft:spruce_log",
+                       f"fill {at(4, 4, -18)} {at(8, 6, -14)} minecraft:spruce_leaves[persistent=true]"]
+west_pillars = [f"fill {at(-4 - 8 * i, 0, -3 + 5 * (i % 3))} {at(-4 - 8 * i, 10, -3 + 5 * (i % 3))} "
+                "minecraft:white_concrete" for i in range(6)]
+pale = box(-56, -1, -16, 16, -1, 16, "minecraft:grass_block") + box(-56, 0, -16, 16, 16, 16, "minecraft:air") + \
+    west_pillars
+
 PAIRS = [
     Pair("00", "fov", (0, 200, 0), (0.5, 200, 0.5, 180, 0), 6000, tuple(fov_pillars),
          notes="Calibration: the pillars stand 20 blocks either side of the view, 20 ahead."),
@@ -128,9 +199,10 @@ PAIRS = [
          notes="Forest at midnight under the moon."),
     Pair("06", "water-inside", (7000, 120, 7000), (7000.5, 123.5, 7007.5, 180, 10), 4000, tuple(aquarium),
          notes="Inside a flooded box of stone bricks, coloured pillars at the far end."),
-    Pair("06n", "water-inside-neutral", (0, 120, 0), (0.5, 123.5, 7.5, 180, 10), 4000, tuple(aquarium),
+    Pair("06n", "water-inside-neutral", (0, 120, 0), (0.5, 122.5, 7.5, 180, -4), 4000, tuple(aquarium),
          notes="Scene 06 over the ocean at the world's middle, whose grade is Mojang's default (6500 K), so "
-               "the cold grade of 06's windswept hills is out of the comparison."),
+               "the cold grade of 06's windswept hills is out of the comparison. The camera looks a little up, so "
+               "the lit surface is in the frame."),
     Pair("07", "water-above", (72, 63, -38), (72.5, 68, -37.5, 0, 50), 6000,
          notes="A shallow sea seen from five blocks up."),
     Pair("09", "cave-shaft", (17968, 64, 6224), (17968.5, 43.5, 6234.5, 180, -5), 5000, tuple(cave),
@@ -140,6 +212,31 @@ PAIRS = [
     Pair("11", "torch-room", (8000, 150, 8000), (8000.5, 150, 8004.5, 180, 10), 6000,
          tuple(sealed + [f"setblock {at(-3, 0, -3)} minecraft:torch"]),
          notes="The closed room of scene 10 lit by one torch on its floor."),
+    Pair("12", "light-shaft", (-992, 124, 928), (-986.5, 102, 933.5, 180, -15), 6000,
+         tuple(cave + box(2, 2, -8, 9, 45, -1, "minecraft:air")),
+         notes="The cave of scene 09 dug under the pale garden, Mojang's densest air and dimmest sun (5 lux at noon), "
+               "with the trees over its shaft cut away. The camera stands where the shaft's sky light reaches: "
+               "Bedrock scatters no sunlight in the air while the camera has none."),
+    Pair("13", "materials", (9000, 200, 9000), (9000.5, 200, 9001.5, 180, 8), 9500, tuple(material_row),
+         java_setup=plains_under_platform,
+         notes="Copper in four ages, gold, iron, diamond, emerald, amethyst and glowing blocks in a low sun, with a "
+               "leaf roof casting shadows."),
+    Pair("14", "reflections", (9100, 200, 9000), (9100.5, 200, 9003.5, 180, 4), 11000, tuple(mirror),
+         java_setup=plains_under_platform,
+         notes="A still pool and polished blackstone before a red and white wall, in a low sun."),
+    Pair("15", "block-lights", (9200, 200, 9000), (9200.5, 201, 9003.5, 180, 15), 18000, tuple(lights),
+         java_setup=plains_under_platform,
+         notes="Torch, lantern, soul lantern, soul torch and end rod at midnight. Bedrock draws them as point lights "
+               "only at Block Light Quality Point Lights."),
+    Pair("16", "rain", (-384, 142, 800), (-384, 157, 800, 0, -12), 6000, weather="rain",
+         notes="Scene 02 in rain: Bedrock turns the sun to nothing and greys the clouds."),
+    Pair("17", "sunrise", (-2432, 78, 864), (-2432, 83, 864, -90, -3), 23300,
+         notes="The desert of scene 03 at sunrise, looking east."),
+    Pair("18", "snow", (864, 100, -1184), (864.5, 102, -1177.5, 180, 8), 6000, tuple(snowy), weather="rain",
+         notes="Snowfall over a platform in the air above snowy plains, where rain falls as snow."),
+    Pair("19", "dense-fog", (-992, 160, 928), (-979.5, 161.5, 928.5, 90, 2), 11000, tuple(pale),
+         notes="Pale garden fog, Mojang's densest air, over a platform above the pale garden: white pillars every 8 "
+               "blocks fade into it, and the low western sun behind them casts their shadows through the fog."),
 ]
 
 
@@ -149,7 +246,7 @@ def java_lines(pairs: list[Pair]) -> list[str]:
     for pair in pairs:
         x, y, z = pair.origin
         lines += [f"scene {pair.tag} {pair.label}", f"anchor fixedy {x} {y} {z}"]
-        lines += [f"setup {command}" for command in pair.setup]
+        lines += [f"setup {command}" for command in pair.setup + pair.java_setup]
         lines += [f"view {pair.camera()}", f"time {pair.time}", "toggle none", "also " + " ".join(pair.java),
                   f"weather {pair.weather}", "iris", f"render {RENDER}", f"settle {pair.settle}", f"fov {pair.fov}", "clouds fancy", ""]
     return lines
