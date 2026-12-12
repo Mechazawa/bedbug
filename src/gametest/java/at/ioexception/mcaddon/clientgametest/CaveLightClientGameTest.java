@@ -103,8 +103,6 @@ public final class CaveLightClientGameTest implements FabricClientGameTest {
      * band in the light.
      */
     private static final int DARKEST_COMPARED = 32;
-    /** Seconds to adapt: Bedrock moves the average `1 - e^-t` of the way in `t` seconds. */
-    private static final long ADAPTING_NANOS = 8_000_000_000L;
 
     @Override
     public void runTest(ClientGameTestContext context) {
@@ -142,8 +140,8 @@ public final class CaveLightClientGameTest implements FabricClientGameTest {
         world.getServer().runCommand("tp @a 0.5 " + (Stage.FLOOR + 1) + " -4.5 180 0");
         context.waitFor(client -> client.player.getZ() == -4.5);
         Worlds.waitForChunks(world);
-        // Five seconds take the eased camera sky light to within a hundredth of the level it eases toward.
-        context.waitTicks(100);
+        // Five seconds of ticks take the eased camera sky light to within a hundredth of the level it eases toward.
+        UndrawnTicks.waitTicks(context, 100);
         int height = Stage.FLOOR + 4;
         Vec3 inLight = new Vec3(0.5, height + 0.5, SHAFT_NORTH);
         Vec3 aside = new Vec3(-3.5, height + 0.5, SHAFT_NORTH);
@@ -319,8 +317,7 @@ public final class CaveLightClientGameTest implements FabricClientGameTest {
         Stage.lookAt(context, new Vec3(0.5, Stage.FLOOR + 1, 3));
         Worlds.waitForClient(context, client -> ColourGrading.current().toneMaps(), PATIENCE,
             () -> "the player stands in tp:glade and the frame is not tone mapped.");
-        long start = System.nanoTime();
-        context.waitFor(client -> System.nanoTime() - start > ADAPTING_NANOS, 2000);
+        VibrantShaders.exposeAfresh(context);
 
         Change change = changes(context, shaders, 0, 1, 1);
         Assert.that(change.flat(BANDED_BELOW) < FLAT_SHARE, () -> "down the graded cave's floor "
