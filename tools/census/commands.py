@@ -61,6 +61,7 @@ from pathlib import Path
 ROOT = Path(__file__).resolve().parents[2]
 JAVA = ROOT / "src/main/java/at/ioexception/mcaddon"
 FUNCTIONS = JAVA / "convert/Functions.java"
+RULES = JAVA / "server/BedrockRules.java"
 # `CameraView`, `HudElement` and `InputPermission` are here because the preset words `/camera set`
 # accepts, the pieces `/hud` names and the categories `/inputpermission` names are their enums rather
 # than literals in the command tree, and those words are keywords the metadata counts.
@@ -144,6 +145,15 @@ def literal_set(path, marker):
 def literal_keys(path, marker):
     """The keys of a `Map.of(...)` declaration, which alternate with their values."""
     return set(literals(path, marker)[::2])
+
+
+def held_rules():
+    """The rules `BedrockRules.DEFAULTS` keys, which are constants named beside it."""
+    body = text(RULES)
+    constants = dict(re.findall(r'String (\w+) = "([^"]+)";', body))
+    at = body.index("DEFAULTS = Map.of")
+    arguments = balanced(body, body.index(".of", at))
+    return {constants[name] for name in re.findall(r'(\w+), (?:true|false)', arguments)}
 
 
 def case_labels(path, marker):
@@ -275,10 +285,10 @@ def surfaces(samples):
     names = mod["shared"] | mod["renamed"] | mod["registered"] | mod["rewritten"]
     groups = keyword_groups(document)
     rules = {name.lower() for name in
-             literal_set(FUNCTIONS, "RULES_JAVA_SHARES = Set.of")
-             | literal_set(FUNCTIONS, "RULES_NEWER_JAVA_HAS = Set.of")
-             | literal_set(FUNCTIONS, "RULES_HELD_HERE = Set.of")
-             | literal_keys(FUNCTIONS, "RULES_JAVA_FOLDS =")}
+             literal_set(RULES, "RULES_JAVA_SHARES = Set.of")
+             | literal_set(RULES, "RULES_NEWER_JAVA_HAS = Set.of")
+             | held_rules()
+             | literal_keys(RULES, "RULES_JAVA_FOLDS =")}
 
     return [
         Surface("command names", published_names(document), names, "the command metadata"),
@@ -348,7 +358,7 @@ def main():
     print_names("Dropped and named as having no Java counterpart", named)
     print_names("Dropped and named as a form of a translated command Java has no way to say",
                 groups["dropped"] & literal_set(FUNCTIONS, "BEDROCK_ONLY_KEYWORDS = Set.of"))
-    named_rules = {name.lower() for name in literal_set(FUNCTIONS, "RULES_BEDROCK_ONLY = Set.of")}
+    named_rules = {name.lower() for name in literal_set(RULES, "RULES_BEDROCK_ONLY = Set.of")}
     print_names("Game rules named as having no Java counterpart", named_rules)
     print_names("Missing from the published commands but named in the source",
                 (named | mod["shared"] | mod["renamed"] | mod["registered"]) - found[0].published)

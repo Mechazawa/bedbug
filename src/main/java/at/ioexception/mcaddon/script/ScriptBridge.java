@@ -277,7 +277,7 @@ public final class ScriptBridge {
         String held = at.ioexception.mcaddon.server.BedrockRules.value(name);
         if (held != null) return held;
         String value = Platform.gameRule(server,
-            at.ioexception.mcaddon.convert.Functions.gameRuleFor(name));
+            at.ioexception.mcaddon.server.BedrockRules.gameRuleFor(name));
         if (value == null) unsupported("GameRules." + name);
         return value;
     }
@@ -285,7 +285,7 @@ public final class ScriptBridge {
     @HostAccess.Export
     public void setGameRule(String name, Value value) {
         if (at.ioexception.mcaddon.server.BedrockRules.set(server, name, String.valueOf(value))) return;
-        if (!Platform.setGameRule(server, at.ioexception.mcaddon.convert.Functions.gameRuleFor(name),
+        if (!Platform.setGameRule(server, at.ioexception.mcaddon.server.BedrockRules.gameRuleFor(name),
             String.valueOf(value))) {
             unsupported("GameRules." + name + " (write)");
         }

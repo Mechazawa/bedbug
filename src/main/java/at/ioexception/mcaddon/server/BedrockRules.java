@@ -15,8 +15,12 @@ import net.minecraft.network.chat.Component;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 
+import java.util.Collection;
 import java.util.LinkedHashMap;
+import java.util.Locale;
 import java.util.Map;
+import java.util.Set;
+import java.util.stream.Stream;
 
 /**
  * Bedrock's game rules Java keeps no rule of its own for, kept beside the world and acted on here.
@@ -51,6 +55,87 @@ public final class BedrockRules {
     private static final Map<String, Boolean> DEFAULTS = Map.of(
         RECIPES_UNLOCK, true, RESPAWN_BLOCKS_EXPLODE, true, SHOW_BORDER_EFFECT, true, SHOW_COORDINATES, false,
         SHOW_DAYS_PLAYED, false, SHOW_RECIPE_MESSAGES, true, SHOW_TAGS, true);
+
+    /**
+     * The rules both editions have, under the name {@link Platform} looks one up by.
+     *
+     * Bedrock writes a rule name in lower case and Java's parser is case sensitive, so the lookup is
+     * by the lower-cased form and this list turns it back into a name. Which name that is differs
+     * between the supported versions, which is why the answer comes from `Platform` rather than from
+     * here. Every rule listed exists on all four, so a function carrying one loads everywhere.
+     */
+    private static final Set<String> RULES_JAVA_SHARES = Set.of(
+        "commandBlockOutput", "doDayLightCycle", "doEntityDrops", "doFireTick", "doImmediateRespawn",
+        "doInsomnia", "doLimitedCrafting", "doMobLoot", "doMobSpawning", "doTileDrops",
+        "doWeatherCycle", "drowningDamage", "fallDamage", "fireDamage", "freezeDamage",
+        "keepInventory", "maxCommandChainLength", "mobGriefing", "naturalRegeneration",
+        "playersSleepingPercentage", "randomTickSpeed", "sendCommandFeedback", "showDeathMessages",
+        "spawnRadius", "tntExplosionDropDecay");
+
+    /**
+     * Rules only the newer supported versions of Java have.
+     *
+     * `Platform` answers with a name or with nothing, so a function setting one of these translates
+     * where the rule exists and loses that line, named, where it does not.
+     */
+    private static final Set<String> RULES_NEWER_JAVA_HAS = Set.of(
+        "commandBlocksEnabled", "playerWaypoints", "projectilesCanBreakBlocks", "pvp",
+        "tntExplodes");
+
+    /**
+     * Bedrock rules whose limit Java keeps under another Bedrock rule's name.
+     *
+     * Bedrock caps the commands one function runs apart from the commands one chain of command
+     * blocks runs. Java's one rule caps both, so a function raising or lowering either limit moves
+     * the same Java rule.
+     */
+    private static final Map<String, String> RULES_JAVA_FOLDS =
+        Map.of("functionCommandLimit", "maxCommandChainLength");
+
+    /**
+     * Bedrock rules Java has nothing to answer with, each reported when a function sets it.
+     * `invisibleArmor` lets each player hide their own armour with a button in Bedrock's inventory
+     * screen, which Java's inventory has no counterpart for.
+     */
+    private static final Set<String> RULES_BEDROCK_ONLY = Set.of("invisibleArmor");
+
+    private static final Map<String, String> GAME_RULES = byLowerCase();
+
+    /** The Bedrock rules Java has a rule for, as Java names them by the lower-cased Bedrock name. */
+    private static Map<String, String> byLowerCase() {
+        Map<String, String> byLowerCase = new LinkedHashMap<>();
+        Stream.of(RULES_JAVA_SHARES, RULES_NEWER_JAVA_HAS, DEFAULTS.keySet()).flatMap(Set::stream)
+            .forEach(name -> byLowerCase.put(name.toLowerCase(Locale.ROOT), name));
+        RULES_JAVA_FOLDS.forEach((bedrock, java) -> byLowerCase.put(bedrock.toLowerCase(Locale.ROOT), java));
+        return Map.copyOf(byLowerCase);
+    }
+
+    /**
+     * The rule a Bedrock name reaches, under the name `Platform` looks one up by.
+     *
+     * A name reaching no rule comes back as it was, so the lookup it is handed to answers nothing.
+     */
+    public static String gameRuleFor(String bedrock) {
+        return GAME_RULES.getOrDefault(bedrock.toLowerCase(Locale.ROOT), bedrock);
+    }
+
+    /** Every rule a Bedrock name reaches, which is the set a change can be reported under. */
+    public static Collection<String> gameRuleNames() {
+        return GAME_RULES.values();
+    }
+
+    /** The rule a Bedrock name in any case reaches, or null where it reaches none. */
+    public static String bedrockName(String written) {
+        return GAME_RULES.get(written.toLowerCase(Locale.ROOT));
+    }
+
+    public static boolean heldHere(String rule) {
+        return DEFAULTS.containsKey(rule);
+    }
+
+    public static boolean bedrockOnly(String written) {
+        return RULES_BEDROCK_ONLY.stream().anyMatch(written::equalsIgnoreCase);
+    }
 
     private static final Map<String, Boolean> SET = new LinkedHashMap<>();
 

@@ -1,6 +1,5 @@
 package at.ioexception.mcaddon.server;
 
-import at.ioexception.mcaddon.convert.Functions;
 import at.ioexception.mcaddon.mixin.JumpingAccessor;
 import at.ioexception.mcaddon.platform.Platform;
 import at.ioexception.mcaddon.registry.AddonBlocks;
@@ -148,7 +147,7 @@ public final class WorldEvents {
             return;
         }
 
-        for (String name : Functions.gameRuleNames()) {
+        for (String name : BedrockRules.gameRuleNames()) {
             String now = Platform.gameRule(server, name);
             if (now == null) continue;
 
