@@ -163,6 +163,7 @@ public final class VibrantShaders implements AutoCloseable {
         Assert.that(clip.w > 0, () -> point + " lies behind the camera.");
         return new int[] {(int) Math.floor((clip.x / clip.w + 1) / 2 * width),
             (int) Math.floor((1 - clip.y / clip.w) / 2 * height)};
+    }
 
     /**
      * The pixels `points` fall on in one frame drawn with the view on `aim`, once the exposure has
