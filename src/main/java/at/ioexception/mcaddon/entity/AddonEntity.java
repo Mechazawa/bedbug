@@ -1371,7 +1371,8 @@ public class AddonEntity extends PathfinderMob
     private void noticeRaidWon() {
         if (!(level() instanceof net.minecraft.server.level.ServerLevel level)) return;
 
-        boolean won = Platform.raidWon(level, blockPosition());
+        net.minecraft.world.entity.raid.Raid raid = level.getRaidAt(blockPosition());
+        boolean won = raid != null && raid.isVictory();
         if (won && !sawRaidWon) fire("minecraft:start_celebrating");
         sawRaidWon = won;
     }
@@ -3330,8 +3331,11 @@ public class AddonEntity extends PathfinderMob
         if (!components().has("minecraft:can_join_raid") || getTarget() != null) return;
         if (!(level() instanceof net.minecraft.server.level.ServerLevel level)) return;
 
-        net.minecraft.core.BlockPos centre = Platform.raidCentre(level, blockPosition());
-        if (centre == null || centre.distSqr(blockPosition()) < RAID_ARRIVED * RAID_ARRIVED) return;
+        net.minecraft.world.entity.raid.Raid raid = level.getRaidAt(blockPosition());
+        if (raid == null || !raid.isActive() || raid.isVictory()) return;
+
+        net.minecraft.core.BlockPos centre = raid.getCenter();
+        if (centre.distSqr(blockPosition()) < RAID_ARRIVED * RAID_ARRIVED) return;
 
         getNavigation().moveTo(centre.getX() + 0.5, centre.getY(), centre.getZ() + 0.5, 1);
     }

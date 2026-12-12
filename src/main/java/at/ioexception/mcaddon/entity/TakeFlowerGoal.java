@@ -58,7 +58,7 @@ public final class TakeFlowerGoal extends Goal {
         if (!filters.matches(new Filter.Context(mob, null, null, ServerHooks.state()))) return false;
 
         AABB area = mob.getBoundingBox().inflate(searchArea[0], searchArea[1], searchArea[2]);
-        golem = Platform.offeredFlower(mob, area);
+        golem = mob.level().getEntities(mob, area, Platform::offersFlower).stream().findFirst().orElse(null);
         return golem != null;
     }
 

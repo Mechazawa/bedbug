@@ -1610,7 +1610,7 @@ public final class Platform {
         *///?}
     }
 
-    private static net.minecraft.core.BlockPos lootOrigin(
+    public static net.minecraft.core.BlockPos lootOrigin(
         net.minecraft.world.level.storage.loot.LootContext context) {
         //? if >=26.3 {
         /*net.minecraft.world.phys.Vec3 origin = context.getOptional(
@@ -1624,24 +1624,6 @@ public final class Platform {
         *///?}
         return origin == null ? net.minecraft.core.BlockPos.ZERO
             : net.minecraft.core.BlockPos.containing(origin);
-    }
-
-    /**
-     * How far into a place's own difficulty the drop is happening, between zero and one.
-     *
-     * Java works the same number out of the world difficulty, how long the world has been played
-     * and the moon, and uses it for the chances a mob spawns armed and enchanted.
-     */
-    public static double regionalDifficulty(
-        net.minecraft.world.level.storage.loot.LootContext context) {
-        return context.getLevel().getCurrentDifficultyAt(lootOrigin(context)).getSpecialMultiplier();
-    }
-
-    /** The id of the biome the drop is happening in, which is what a tag is read of. */
-    public static String lootBiome(
-        net.minecraft.world.level.storage.loot.LootContext context) {
-        return context.getLevel().getBiome(lootOrigin(context)).unwrapKey()
-            .map(key -> idOf(key).toString()).orElse("");
     }
 
     /**
@@ -2670,12 +2652,6 @@ public final class Platform {
         *///?}
     }
 
-    /** Whether a stack is one of the items a pack's goal named, in either edition's spelling. */
-    public static boolean tempts(Set<String> items, net.minecraft.world.item.ItemStack stack) {
-        net.minecraft.world.item.Item held = stack.getItem();
-        return items.stream().anyMatch(name -> at.ioexception.mcaddon.registry.AddonItems.named(name) == held);
-    }
-
     /**
      * Ties a mob to a place it will not wander far from.
      *
@@ -2908,18 +2884,6 @@ public final class Platform {
         *///?}
     }
 
-    /**
-     * An iron golem, or an add-on entity running `minecraft:behavior.offer_flower`, inside the area
-     * that is holding a flower out, or null when none is.
-     *
-     * A golem offering one is what `minecraft:behavior.take_flower` waits for. The class moved into
-     * its own package in 26, and the offer itself is a countdown the golem exposes either way.
-     */
-    public static net.minecraft.world.entity.Entity offeredFlower(
-        net.minecraft.world.entity.Entity near, net.minecraft.world.phys.AABB area) {
-        return near.level().getEntities(near, area, Platform::offersFlower).stream().findFirst().orElse(null);
-    }
-
     public static boolean offersFlower(net.minecraft.world.entity.Entity golem) {
         if (golem instanceof at.ioexception.mcaddon.entity.AddonEntity addon) return addon.offersFlower();
 
@@ -2959,18 +2923,6 @@ public final class Platform {
         //?} else {
         /*mob.dropLeash(true, true);
         *///?}
-    }
-
-    /** Whether a raid at this point has just been won, which is what a celebration follows. */
-    public static boolean raidWon(ServerLevel level, net.minecraft.core.BlockPos at) {
-        net.minecraft.world.entity.raid.Raid raid = level.getRaidAt(at);
-        return raid != null && raid.isVictory();
-    }
-
-    /** Where a raid still being fought around this point is centred, or null when none is. */
-    public static net.minecraft.core.BlockPos raidCentre(ServerLevel level, net.minecraft.core.BlockPos at) {
-        net.minecraft.world.entity.raid.Raid raid = level.getRaidAt(at);
-        return raid == null || !raid.isActive() || raid.isVictory() ? null : raid.getCenter();
     }
 
     /**
@@ -3860,33 +3812,7 @@ public final class Platform {
             .create(net.minecraft.world.level.storage.loot.parameters.LootContextParamSets.ENTITY)));
     }
 
-    /**
-     * The same table rolled the way a block a blast broke is, which is what explosion decay reads.
-     *
-     * A block's roll is the one that carries the blast's radius, so the table is asked as though
-     * an air block at the entity's feet had been blown apart.
-     */
-    public static java.util.List<net.minecraft.world.item.ItemStack> rollLootInBlast(
-        ServerLevel level, Identifier table, Entity about, float radius) {
-        net.minecraft.world.level.storage.loot.LootParams asked =
-            new net.minecraft.world.level.storage.loot.LootParams.Builder(level)
-                .withParameter(net.minecraft.world.level.storage.loot.parameters
-                    .LootContextParams.BLOCK_STATE,
-                    net.minecraft.world.level.block.Blocks.AIR.defaultBlockState())
-                .withParameter(net.minecraft.world.level.storage.loot.parameters
-                    .LootContextParams.ORIGIN, about.position())
-                .withParameter(net.minecraft.world.level.storage.loot.parameters
-                    .LootContextParams.TOOL, net.minecraft.world.item.ItemStack.EMPTY)
-                .withParameter(net.minecraft.world.level.storage.loot.parameters
-                    .LootContextParams.THIS_ENTITY, about)
-                .withParameter(net.minecraft.world.level.storage.loot.parameters
-                    .LootContextParams.EXPLOSION_RADIUS, radius)
-                .create(net.minecraft.world.level.storage.loot.parameters
-                    .LootContextParamSets.BLOCK);
-        return java.util.List.copyOf(lootTable(level, table).getRandomItems(asked));
-    }
-
-    private static net.minecraft.world.level.storage.loot.LootTable lootTable(ServerLevel level,
+    public static net.minecraft.world.level.storage.loot.LootTable lootTable(ServerLevel level,
         Identifier table) {
         //? if >=1.21 {
         return level.getServer().reloadableRegistries().getLootTable(lootTableKey(table));
