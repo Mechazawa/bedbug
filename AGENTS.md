@@ -2284,6 +2284,11 @@ water, whose numbers differ from Java's, a second and a half after the camera we
   `java --java-dir <name>` and `compare --java-dir <name>` keep a second Java build's pictures
   apart (`side-<name>/`, `means-<name>.md`); run `java` from that build's worktree, with
   `--out` naming the same folder and `--world` a copy of the first run's world, so the trees match.
+  `java --ungraded` (and `capture.py --ungraded`) also writes each frame as the colour grade reads it,
+  beside its picture as `<picture>.ungraded`: the scene light in Bedrock's lux, which is what a
+  RenderDoc capture of Bedrock gives as scene units (the pre-exposed value over the pre-exposure).
+  `tools/capture/ungraded.py <file> --at <across>,<down>` prints the region means and single pixels,
+  so a pair can be compared before the post chain as well as after it.
   `java` installs the capture pack by default, which is the test pack with Mojang's files: its ore and
   flower rules change the world and its `shadows/global.json` draws blocky shadows at 32 texels where
   Bedrock's default is 16. `--addons <dir>` and `--mod-resources <zip>` pass through to `capture.py` to
@@ -6468,6 +6473,16 @@ Decided where Mojang publishes nothing:
   it. So what is seen from within the water is dimmed by the volume's grey transmittance
   (`waterTransmittedWithin`) and takes its colour from the light the volume scatters. Through a
   water surface from the air the per-channel extinction stays (`waterTransmitted`).
+- **The volume counts its water by view depth**, as `VolumeScattering` steps through its depth
+  slices and as the air already does: the grey transmittance and the in-scatter of a ray take the
+  view depth the ray covers, and the places sampled lie along the ray. Read off the 06n capture
+  (FINDINGS-RE sections 21.11 and 33.5): the volume's transmittance at two surface pixels near the
+  top of the frame, 0.669 at 4.39 blocks of ray and 0.574 at 5.64, is about the volume extinction of
+  0.112 over the view depth, and well under it over the ray. Counted along the ray, water seen 35
+  degrees off the middle of the frame takes a fifth more water than Bedrock gives it, and pair 06n
+  comes out +8 to +12 too blue. The per-channel extinction seen through a surface from above still
+  counts the blocks of ray. `WaterVolumeClientGameTest` reads a black wall a block off under water
+  straight ahead and 45 degrees to the side, which differ by a quarter counted along the ray.
 - **The water is lit where the light is** (`water_light.glsl`, `WaterFrame.Light`), as Bedrock's
   `PopulateVolume` lights each cell of its volume and `VolumeScattering` walks a ray through the
   cells (sections 2 and 4 of `engine-lighting/volumetrics/volumetrics.md` in `scratchpad/vv-research/`
@@ -7318,6 +7333,10 @@ water (`waterAt`, through `WaterBiomes`'s map and table, the pack's custom textu
   everywhere but past one. Bedrock reads caustics for the whole world, so they are those of the water
   every unnamed biome takes, else of `minecraft:default_water` (`WaterMedia.Waters.caustics`). A pack's
   `texture` is a strip of square frames, `VibrantPack.CAUSTICS`, shown `frame_length` seconds each.
+  The lit colour a caustic line lays on is not held to one: Bedrock's sand under a line was lit to
+  57 scene units in the 06n capture (FINDINGS-RE section 21.8), 1.4 times what a pixel of one holds,
+  so a hold at one cuts the brightest lines. `WaterVolumeClientGameTest` reads the
+  brightest pixel of a white floor 0.6 blocks under the eye past one.
   With none, Bedrock draws a texture of its own, 64 looping frames of 32 by 32, which may not be
   shipped here, so Bedbug draws one of its own in the same shape (`OWN_CAUSTICS`,
   `textures/misc/caustics.png`), made by `tools/caustics/build.py` the physical way: a wave height

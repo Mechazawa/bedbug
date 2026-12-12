@@ -95,19 +95,20 @@ float stepOffset(vec2 pixel) {
     return (order[cell.y * 4 + cell.x] + 0.5) / 16.0;
 }
 
-// `water` from `offset` from the eye on, along the unit world `direction` for `distance` blocks: what
-// lies beyond dimmed and the light the water scatters on the way. Seen from within the water it is
-// dimmed by the volume's grey transmittance alone (waterTransmittedWithin); seen through a surface,
-// per channel as well (waterTransmitted). Linear light.
+// `water` from `offset` from the eye on, along the unit world `direction` for `distance` blocks of ray:
+// what lies beyond dimmed and the light the water scatters on the way. The volume dims and scatters by
+// the view depth the ray covers (waterInScatter); seen through a surface, what lies beyond is also
+// dimmed per channel by the blocks of ray (waterTransmitted). Linear light.
 vec3 throughWater(vec3 behind, vec3 offset, vec3 direction, float distance, WaterHere water, bool within) {
-    float travelled = min(distance, waterReach());
+    float alongRay = 1.0 / max(dot(direction, mat3(gbufferModelViewInverse) * vec3(0.0, 0.0, -1.0)), 1e-4);
+    float depth = min(distance / alongRay, waterReach());
     vec3 place = mod(cameraPosition, float(WATER_LIGHT_SIDE)) + offset;
     vec3 towardLight = normalize(mat3(gbufferModelViewInverse) * shadowLightPosition);
-    vec3 dimmed = waterTransmittedWithin(water.volumeExtinction, travelled);
-    if (!within) dimmed *= waterTransmitted(water.extinction, travelled);
-    return behind * dimmed + waterInScatter(waterLight, place, offset,
-        direction, travelled, water.albedo, water.volumeExtinction, waterPhaseG(), towardLight,
-        SURFACE_DIRECT * directionalLight(), waterJitter(gl_FragCoord.xy), waterAmbient());
+    vec3 dimmed = waterTransmittedWithin(water.volumeExtinction, depth);
+    if (!within) dimmed *= waterTransmitted(water.extinction, depth * alongRay);
+    return behind * dimmed + waterInScatter(waterLight, place, offset, direction, depth, alongRay,
+        water.albedo, water.volumeExtinction, waterPhaseG(), towardLight, SURFACE_DIRECT * directionalLight(),
+        waterJitter(gl_FragCoord.xy), waterAmbient());
 }
 
 // Bedrock's fog colour under water toward the unit world `direction`, linear: the sky it swaps in under
@@ -315,13 +316,14 @@ void shade() {
         vec3 behindPlayer = playerPositionOf(viewPositionAt(texcoord, behindDepth));
 
         // Caustics multiply the directional light of a lit surface seen through a water surface from
-        // above, or seen through no water surface from below one.
+        // above, or seen through no water surface from below one. Light past one passes on, as Bedrock
+        // lights a floor under a strong line past it.
         vec3 direct = texture(colortex6, texcoord).rgb;
         if (behindDepth < 1.0 && surface != underwater && any(greaterThan(direct, vec3(0.0)))) {
             vec3 normal = fromOctahedral(texture(colortex2, texcoord).xy);
             float multiplier = causticsMultiplier(cameraPosition + behindPlayer,
                 mat3(gbufferModelViewInverse) * normal, frameTimeCounter, caustics());
-            colour.rgb = encodeSrgb(clamp(decodeSrgb(colour.rgb) + direct * (multiplier - 1.0), 0.0, 1.0));
+            colour.rgb = encodeSrgb(max(decodeSrgb(colour.rgb) + direct * (multiplier - 1.0), 0.0));
         }
 
         vec3 seen = decodeSrgb(colour.rgb);

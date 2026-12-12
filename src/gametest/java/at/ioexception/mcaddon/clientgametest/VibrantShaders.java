@@ -157,6 +157,18 @@ public final class VibrantShaders implements AutoCloseable {
         return pixels.get();
     }
 
+    /**
+     * Where the frame drawn with the view as it stands shows `point`, in a frame `width` by `height`:
+     * the pixel across and down from the top left.
+     */
+    int[] placeOf(Vec3 point, int width, int height) {
+        return context.computeOnClient(client -> {
+            Matrix4f toClip = SkyPassAccessor.mcaddon$inverseProjection().invert(new Matrix4f())
+                .mul(SkyPassAccessor.mcaddon$inverseViewRotation().invert(new Matrix4f()));
+            return pixelOf(toClip, Platform.mainCamera(client).position(), point, width, height);
+        });
+    }
+
     private static int[] pixelOf(Matrix4f toClip, Vec3 eye, Vec3 point, int width, int height) {
         Vector4f clip = toClip.transform(new Vector4f((float) (point.x - eye.x), (float) (point.y - eye.y),
             (float) (point.z - eye.z), 1));

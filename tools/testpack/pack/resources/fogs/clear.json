@@ -1,0 +1,16 @@
+{
+  "format_version": "1.16.100",
+  "minecraft:fog_settings": {
+    "description": {
+      "identifier": "tp:clear"
+    },
+    "distance": {
+      "water": {
+        "fog_start": 0.0,
+        "fog_end": 4096.0,
+        "fog_color": "#2A6A8C",
+        "render_distance_type": "fixed"
+      }
+    }
+  }
+}
