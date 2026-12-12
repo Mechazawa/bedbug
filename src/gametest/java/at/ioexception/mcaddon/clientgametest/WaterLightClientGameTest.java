@@ -27,10 +27,9 @@ import java.util.concurrent.atomic.AtomicInteger;
  * shadow map decides.
  *
  * Then a pool in the open, out past the blocks `WaterLight` holds around the camera, is seen from high
- * above the stage at noon with Sun Shadows off. The image holds each block at its place modulo its
- * side, so its half of the pool on one side lies where a solid block of stone stands a side nearer, and
- * the other half where open air does. Both halves are open to the sky and have to be drawn alike, read
- * as the mean of twelve points each, since the test pack's waves move the surface.
+ * above the stage at noon with Sun Shadows off and the waves held still. The image holds each block at
+ * its place modulo its side, so the block a side nearer the camera stands where the pool would be read.
+ * That block is air and then stone, and the pool, open to the sky either way, has to be drawn alike.
  */
 public final class WaterLightClientGameTest implements FabricClientGameTest {
     /** In steps of eight bits of luminance. */
@@ -43,7 +42,9 @@ public final class WaterLightClientGameTest implements FabricClientGameTest {
     private static final int POOL_X = 56;
     private static final Vec3 HIGH_EYE = new Vec3(0.5, FLOOR + 30.6, 0.5);
     /** In steps of eight bits of luminance. */
-    private static final double ALIKE = 3;
+    private static final double ALIKE = 2;
+    /** The moment the waves are held at while the pool is read, in seconds. */
+    private static final float PINNED_SECONDS = 10;
 
     @Override
     public void runTest(ClientGameTestContext context) {
@@ -80,7 +81,7 @@ public final class WaterLightClientGameTest implements FabricClientGameTest {
         }
     }
 
-    /** The two halves of a pool past the image's blocks, one a side from stone and one from air. */
+    /** A pool past the image's blocks, read before and after the block a side nearer turns to stone. */
     private static void farPool(ClientGameTestContext context, TestSingleplayerContext world,
         VibrantShaders shaders) {
         int west = POOL_X - 4;
@@ -90,8 +91,6 @@ public final class WaterLightClientGameTest implements FabricClientGameTest {
             + " 6 minecraft:stone");
         world.getServer().runCommand("fill " + west + " " + (FLOOR + 1) + " -5 " + east + " " + (FLOOR + 4)
             + " 5 minecraft:water");
-        world.getServer().runCommand("fill " + (west - SIDE) + " " + (FLOOR + 1) + " -5 " + (east - SIDE) + " "
-            + (FLOOR + 5) + " -1 minecraft:stone");
         world.getServer().runCommand("tp @a " + HIGH_EYE.x + " " + (HIGH_EYE.y - 1.62) + " " + HIGH_EYE.z);
         context.waitFor(client -> client.player.getEyePosition().distanceTo(HIGH_EYE) < 1e-3);
         world.getServer().runCommand("time set noon");
@@ -99,20 +98,24 @@ public final class WaterLightClientGameTest implements FabricClientGameTest {
         context.waitTicks(20);
 
         double surface = FLOOR + 4.9;
-        List<Vec3> points = IntStream.of(-1, 1)
-            .boxed()
-            .flatMap(side -> IntStream.of(2, 3, 4).boxed().flatMap(off -> IntStream.of(-3, -1, 1, 3)
-                .mapToObj(along -> new Vec3(POOL_X + 0.5 + along, surface, HIGH_EYE.z + side * off))))
+        List<Vec3> points = IntStream.of(-4, -3, -2, -1).boxed()
+            .flatMap(z -> IntStream.of(-3, -1, 1, 3).mapToObj(along -> new Vec3(POOL_X + 0.5 + along, surface, z + 0.5)))
             .toList();
-        int[] pixels = shaders.pixelsAt(new Vec3(POOL_X + 0.5, surface, HIGH_EYE.z), points);
-        int half = pixels.length / 2;
-        double overStone = IntStream.of(pixels).limit(half).mapToDouble(VibrantShaders::luminance).average()
-            .orElseThrow();
-        double overAir = IntStream.of(pixels).skip(half).mapToDouble(VibrantShaders::luminance).average()
-            .orElseThrow();
-        Assert.that(Math.abs(overStone - overAir) <= ALIKE,
-            () -> "the half of a pool out past the blocks WaterLight holds whose place a side nearer is stone is "
-                + overStone + " bright and the half where it is air " + overAir + ".");
+        Vec3 centre = new Vec3(POOL_X + 0.5, surface, -2);
+        VibrantShaders.pinnedSeconds = PINNED_SECONDS;
+        double openAir = brightness(shaders.pixelsAt(centre, points));
+        world.getServer().runCommand("fill " + (west - SIDE) + " " + (FLOOR + 1) + " -5 " + (east - SIDE) + " "
+            + (FLOOR + 5) + " -1 minecraft:stone");
+        context.waitTicks(20);
+        double stone = brightness(shaders.pixelsAt(centre, points));
+        VibrantShaders.pinnedSeconds = Float.NaN;
+        Assert.that(Math.abs(stone - openAir) <= ALIKE,
+            () -> "a pool out past the blocks WaterLight holds is " + openAir + " bright while the block a side "
+                + "nearer is air and " + stone + " once it is stone.");
+    }
+
+    private static double brightness(int[] pixels) {
+        return IntStream.of(pixels).mapToDouble(VibrantShaders::luminance).average().orElseThrow();
     }
 
     /** The view turned toward the hole is brighter than the same view turned the other way. */
