@@ -24,17 +24,33 @@ uniform usampler3D voxelSampler;
 
 const int VOXEL_STEPS = 96;
 
+// How far inside the grid's faces, in blocks across and up, and inside its step budget, in faces, a
+// traced reflection fades into what Screen space reflects. A quarter of the grid's half width each way
+// keeps the middle 96 by 48 by 96 blocks as traced, and a reflected ray off far water runs along the
+// surface several times faster than the surface point does, so a shorter fade sweeps across a few
+// pixels and still reads as an edge.
+const vec3 VOXEL_FADE = vec3(16.0, 8.0, 16.0);
+const float VOXEL_FADE_STEPS = 16.0;
+
+// How much of a traced reflection is kept at `point`, in blocks from the grid's corner: all of it from
+// VOXEL_FADE inside every face of the grid, nothing at a face or outside the grid.
+float voxelEdgeWeight(vec3 point) {
+    vec3 inside = min(point, vec3(VOXEL_GRID) - point) / VOXEL_FADE;
+    return smoothstep(0.0, 1.0, min(inside.x, min(inside.y, inside.z)));
+}
+
 // Walks the grid from `start` (in blocks from the grid's corner) along `direction` one block face at
 // a time. Answers the block the ray first enters as a texel, with the face it came in through as
-// `entered`, or a clear texel where it leaves the grid or runs out of steps.
-vec4 traceVoxels(vec3 start, vec3 direction, out vec3 entered, out float travelled) {
+// `entered` and the faces crossed as `steps`, or a clear texel where it leaves the grid or runs out of
+// steps.
+vec4 traceVoxels(vec3 start, vec3 direction, out vec3 entered, out float travelled, out int steps) {
     ivec3 cell = ivec3(floor(start));
     ivec3 stepTo = ivec3(sign(direction));
     vec3 across = abs(1.0 / max(abs(direction), vec3(1e-6)));
     vec3 next = (vec3(stepTo) * (vec3(cell) - start) + (vec3(stepTo) * 0.5 + 0.5)) * across;
     entered = vec3(0.0);
     travelled = 0.0;
-    for (int i = 0; i < VOXEL_STEPS; i++) {
+    for (steps = 1; steps <= VOXEL_STEPS; steps++) {
         if (next.x < next.y && next.x < next.z) {
             travelled = next.x;
             next.x += across.x;

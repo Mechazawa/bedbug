@@ -8,7 +8,8 @@ import net.minecraft.client.OptionInstance;
  * space march. Low reflects the probe alone, as Bedrock's Low has screen space reflections off. Off
  * also leaves water reflecting Java's sky colour by Schlick's term. Ray Traced is the pack's own: Ultra
  * with a trace through the blocks around the camera in place of the march, as Bedrock's ray tracing
- * mode reflects what is off screen. Bedrock's `ssr_scale` is left out, as the pack marches every pixel.
+ * mode reflects what is off screen, fading into the march near the side of the traced blocks.
+ * Bedrock's `ssr_scale` is left out, as the pack marches every pixel.
  */
 public enum Reflections implements OptionChoice {
     OFF("off", Mode.OFF, 16, 0, 0),

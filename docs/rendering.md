@@ -291,7 +291,8 @@ that are active, so nothing in it needs to be set by hand.
   under Vibrant Visuals: smooth, shiny surfaces and water show the blocks in front of them. Each
   level searches the screen further and blurs the sky with more samples, with Bedrock's numbers.
   **Ray Traced** also reflects blocks that are not on screen, up to 64 blocks across and 32 up or
-  down from you, the way Bedrock's ray tracing mode does. It reflects blocks as plain cubes in the
+  down from you, the way Bedrock's ray tracing mode does. Toward that limit it fades into what
+  Ultra reflects, so far water shows no edge where the limit crosses it. It reflects blocks as plain cubes in the
   average colour of their texture, and no mobs. Clouds, the sun, the moon and stars are not in the
   reflected sky.
 - Volumetric fog is drawn by the pack while it is in use, with as many steps as **Volumetric Fog
