@@ -390,17 +390,19 @@ void shade() {
         colour.rgb = encodeSrgb(max(seen, 0.0));
     }
 
-    // A cloud writes no depth. It passes Java's fog by and is fogged toward the sky behind it by the
-    // share gbuffers_clouds worked out from its distance, as Bedrock fogs a cloud. A cloud and the sky
-    // are handed on as the grade reads them here, with the air between the eye and them over them.
+    // A cloud is told by its mark, since Java's cloud pipeline writes depth. It passes Java's fog by,
+    // which past the render distance would hide every cloud as the sky, and is fogged toward the sky
+    // behind it by the share gbuffers_clouds worked out from its distance, as Bedrock fogs a cloud. A
+    // cloud and the sky are handed on as the grade reads them here, with the air between the eye and
+    // them over them.
     vec4 cloudMark = texture(colortex1, texcoord);
-    bool cloud = depth >= 1.0 && abs(cloudMark.a - CLOUD_MARK) < 0.1;
-    if (depth >= 1.0 && (cloud || !(cameraWater && underwater))) {
+    bool cloud = abs(cloudMark.a - CLOUD_MARK) < 0.1;
+    if (cloud || depth >= 1.0 && !(cameraWater && underwater)) {
         handedOn = true;
         float alongRay = 1.0 / max(dot(direction, mat3(gbufferModelViewInverse) * vec3(0.0, 0.0, -1.0)), 1e-4);
         float transmittance;
-        vec3 scattered = airScattered(direction, alongRay, cloud ? cloudViewDepth(direction, alongRay) : AIR_FAR,
-            transmittance);
+        float cloudDepth = depth < 1.0 ? -viewPositionAt(texcoord, depth).z : cloudViewDepth(direction, alongRay);
+        vec3 scattered = airScattered(direction, alongRay, cloud ? cloudDepth : AIR_FAR, transmittance);
         if (!cloud) {
             if (transmittance < 1.0) colour.rgb = airOverShown(colour.rgb, transmittance, scattered);
             return;
