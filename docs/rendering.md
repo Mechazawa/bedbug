@@ -304,6 +304,33 @@ that are active, so nothing in it needs to be set by hand.
   pack's parts are not drawn, because only Bedbug Vibrant draws them. Colour grading and sky
   scattering still apply.
 
+## Resource packs and mods with PBR maps
+
+A Java resource pack or mod needs nothing written for Bedbug. Bedbug Vibrant reads the
+[labPBR](https://shaderlabs.org/wiki/LabPBR_Material_Standard) `_n` and `_s` maps that Iris loads
+beside a texture, so maps made for other labPBR shader packs work. A Bedrock add-on writes texture
+sets as [Mojang describes them](https://learn.microsoft.com/en-us/minecraft/creator/documents/vibrantvisuals/pbroverview),
+and Bedbug turns them into the same maps. Where Bedbug reads the maps differently from the labPBR
+standard:
+
+- `_s` green is read back as Bedrock's metalness: 230 or more is a whole metal, 10 or less none, and
+  any value between is a share of a metal (value over 229). labPBR reads 11 to 229 as the reflectance
+  of a non-metal, and 230 to 254 as a table of metals. Bedbug has no table: every metal reflects in
+  its own colour.
+- `_s` red is smoothness, read as roughness `(1 - smoothness)^2`. `_s` alpha is emission, 255 being
+  none.
+- Porosity and subsurface scattering (`_s` blue) and ambient occlusion (`_n` blue) are not read.
+- A heightmap in `_n` alpha tilts the surface only near the edge of each texel, where it differs from
+  the texel beside it, as Bedrock does. Inside a texel the normal map in `_n` red and green decides.
+  Normals are DirectX style, green pointing down the image, as labPBR asks.
+- Water uses `water_still_n` and `water_still_s` when no add-on states `waves`. With no `_n` the water
+  is flat; with no `_s` it takes the roughness of Bedrock's water.
+- Torches, lanterns, candles and the other light blocks Bedrock lists light the world in Bedrock's
+  colours under **Point Lights**. Any other block that sheds light, a mod's lamp included, lights in
+  the colour of Java's block light.
+- A player can have Bedbug download Mojang's own texture sets for vanilla blocks (**Download Block
+  Materials**). A resource pack with its own maps for a block wins over them.
+
 ## What does not work
 
 - A depth mask pass with no later pass testing for equal depth is left out.
