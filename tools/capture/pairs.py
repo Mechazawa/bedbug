@@ -78,7 +78,8 @@ class Pair:
 
 # Block states the scenes write in Java's spelling, with Bedrock's. Bedrock refuses a function file
 # whole when one of its lines does not parse.
-BEDROCK_STATES = {"[persistent=true]": '["persistent_bit"=true]'}
+BEDROCK_STATES = {"[persistent=true]": '["persistent_bit"=true]', "[lit=true]": '["lit"=true]',
+                  "glow_lichen[down=true]": 'glow_lichen["multi_face_direction_bits"=1]'}
 
 
 def bedrock_spelling(command: str) -> str:
@@ -234,6 +235,18 @@ PAIRS = [
          notes="The desert of scene 03 at sunrise, looking east."),
     Pair("18", "snow", (864, 100, -1184), (864.5, 102, -1177.5, 180, 8), 6000, tuple(snowy), weather="rain",
          notes="Snowfall over a platform in the air above snowy plains, where rain falls as snow."),
+    Pair("03f", "sky-sunset-forest", (796, 71, -1468), (796, 99, -1468, 90, -5), 11800,
+         notes="Capture scene 03 A: the forest of scene 05 at 11800, looking west into the sunset."),
+    Pair("20", "chamber", (7600, 120, 7000), (7600.5, 122.6, 7008.5, 180, 8), 6000, tuple(scenes.chamber),
+         java=tuple(part for part in JAVA_VIBRANT if part != "point_lights"),
+         notes="Capture scenes 10 B and 13 B: a closed tuff and copper room lit only by five weathered copper bulbs "
+               "(block light 8). Bedrock draws no point lights, so the Java half leaves them off."),
+    Pair("20p", "chamber-points", (7600, 120, 7000), (7600.5, 122.6, 7008.5, 180, 8), 6000, tuple(scenes.chamber),
+         notes="Scene 20 with Bedbug's point lights on, as capture scene 13 B draws it."),
+    Pair("21", "aquifer", (7200, 120, 7000), (7200.5, 121.5, 7008.5, 200, 15), 5000, tuple(scenes.aq),
+         notes="Capture scenes 06 B and 26 B: under water in a flooded stone box lit through a shaft in its roof."),
+    Pair("21s", "aquifer-shaft", (7200, 120, 7000), (7200.5, 121.5, 7008.5, 217, -10), 5000, tuple(scenes.aq),
+         notes="Scene 21 looking down the flooded room towards the deepslate floor, as capture scene 26 shaft B."),
     Pair("19", "dense-fog", (-992, 160, 928), (-979.5, 161.5, 928.5, 90, 2), 11000, tuple(pale),
          notes="Pale garden fog, Mojang's densest air, over a platform above the pale garden: white pillars every 8 "
                "blocks fade into it, and the low western sun behind them casts their shadows through the fog."),
