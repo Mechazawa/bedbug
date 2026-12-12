@@ -172,6 +172,30 @@ public final class TickingAreas {
         Predicate<Area> pick(CommandContext<CommandSourceStack> command) throws CommandSyntaxException;
     }
 
+    /** The chunks whose offset from the chunk holding `center` lies within `radius` chunks. */
+    static Set<Long> chunksAround(BlockPos center, int radius) {
+        Set<Long> chunks = new LinkedHashSet<>();
+        for (int x = -radius; x <= radius; x++) {
+            for (int z = -radius; z <= radius; z++) {
+                if (x * x + z * z <= radius * radius) {
+                    chunks.add(Platform.chunkKey((center.getX() >> 4) + x, (center.getZ() >> 4) + z));
+                }
+            }
+        }
+        return chunks;
+    }
+
+    /** The chunks of the box with the two corners. */
+    static Set<Long> chunksBetween(BlockPos from, BlockPos to) {
+        Set<Long> chunks = new LinkedHashSet<>();
+        for (int x = Math.min(from.getX(), to.getX()) >> 4; x <= Math.max(from.getX(), to.getX()) >> 4; x++) {
+            for (int z = Math.min(from.getZ(), to.getZ()) >> 4; z <= Math.max(from.getZ(), to.getZ()) >> 4; z++) {
+                chunks.add(Platform.chunkKey(x, z));
+            }
+        }
+        return chunks;
+    }
+
     private static int add(CommandContext<CommandSourceStack> command) throws CommandSyntaxException {
         if (AREAS.size() >= MOST_AREAS) {
             return failed(command, "A world holds at most " + MOST_AREAS + " ticking areas.");
@@ -180,18 +204,12 @@ public final class TickingAreas {
         String name = BedrockCommands.given(command, "name") ? BasicString.get(command, "name") : freeName();
         if (named(name) != null) return failed(command, "There is already a ticking area called " + name + ".");
 
-        Set<Long> chunks = new LinkedHashSet<>();
+        Set<Long> chunks;
         String shape;
         if (BedrockCommands.given(command, "center")) {
             BlockPos center = BlockPosArgument.getBlockPos(command, "center");
             int radius = IntegerArgumentType.getInteger(command, "radius");
-            for (int x = -radius; x <= radius; x++) {
-                for (int z = -radius; z <= radius; z++) {
-                    if (x * x + z * z <= radius * radius) {
-                        chunks.add(Platform.chunkKey((center.getX() >> 4) + x, (center.getZ() >> 4) + z));
-                    }
-                }
-            }
+            chunks = chunksAround(center, radius);
             shape = "a circle of " + radius + " chunk(s) round " + center.getX() + " " + center.getZ();
         } else {
             BlockPos from = BlockPosArgument.getBlockPos(command, "from");
@@ -201,11 +219,7 @@ public final class TickingAreas {
             if ((long) across * deep > MOST_CHUNKS) {
                 return failed(command, "A ticking area holds at most " + MOST_CHUNKS + " chunks.");
             }
-            for (int x = Math.min(from.getX(), to.getX()) >> 4; x <= Math.max(from.getX(), to.getX()) >> 4; x++) {
-                for (int z = Math.min(from.getZ(), to.getZ()) >> 4; z <= Math.max(from.getZ(), to.getZ()) >> 4; z++) {
-                    chunks.add(Platform.chunkKey(x, z));
-                }
-            }
+            chunks = chunksBetween(from, to);
             shape = "from " + from.getX() + " " + from.getZ() + " to " + to.getX() + " " + to.getZ();
         }
 
