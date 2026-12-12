@@ -66,7 +66,7 @@ public final class BuckRiderGoal extends Goal {
 
         untilBuck = Goals.between(mob.getRandom(), BUCK_LOW, BUCK_HIGH);
         Player rider = rider();
-        if (rider != null && !mob.brokenInBy(rider)) throwRider(rider);
+        if (rider != null && !mob.taming().brokenInBy(rider)) throwRider(rider);
     }
 
     /** Somewhere the entity can reach at a run, which is Java's own answer for a panicking mob. */

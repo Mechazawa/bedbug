@@ -76,6 +76,7 @@ public class AddonEntity extends PathfinderMob
     private final Stock stock = new Stock(this);
     private final StatedAttributes statedAttributes = new StatedAttributes(this);
     private final Breeding breeding = new Breeding(this);
+    private final Taming taming = new Taming(this);
     private Identifier lootTable;
     private Age age;
     private Anger anger;
@@ -660,6 +661,10 @@ public class AddonEntity extends PathfinderMob
 
     public Stock stock() {
         return stock;
+    }
+
+    public Taming taming() {
+        return taming;
     }
 
     public Breeding breeding() {
@@ -4257,123 +4262,6 @@ public class AddonEntity extends PathfinderMob
         return false;
     }
 
-    /**
-     * Taming or winning the trust of the entity by hand, which is feeding it the right food.
-     *
-     * `minecraft:tameable` and `minecraft:trusting` each take one of their items and succeed at their
-     * `probability`, which is certain unless a pack says otherwise. `minecraft:tamemount` is broken
-     * in by riding instead, so its food only raises the entity's temper, and an item it rejects
-     * angers it rather than doing anything else.
-     */
-    private boolean tamedBy(Player player, InteractionHand hand) {
-        ItemStack held = player.getItemInHand(hand);
-        if (held.isEmpty()) return false;
-
-        String id = AddonItems.identifierOf(held.getItem());
-        com.google.gson.JsonObject tameable = components().live("minecraft:tameable");
-        if (foodOf(tameable, "tame_items", id)) {
-            if (!player.getAbilities().instabuild) held.shrink(1);
-            if (random.nextDouble() < Json.number(tameable, "probability", 1)) {
-                tame(player, Goals.event(tameable, "tame_event"));
-            }
-            return true;
-        }
-
-        com.google.gson.JsonObject trusting = components().live("minecraft:trusting");
-        if (foodOf(trusting, "trust_items", id)) {
-            if (!player.getAbilities().instabuild) held.shrink(1);
-            if (random.nextDouble() < Json.number(trusting, "probability", 1)) {
-                ServerHooks.state().setProperty(getUUID(), "is_tamed", true);
-                setOwner(player);
-                fire(Goals.event(trusting, "trust_event"));
-            }
-            return true;
-        }
-        return tempered(player, held, id);
-    }
-
-    /**
-     * Food and the items a mount will not have near it, which `minecraft:tamemount` lists for an
-     * entity nobody has broken in yet.
-     *
-     * Each of `feed_items` raises the temper by its `temper_mod`, as Java's horse food does; holding
-     * one of `auto_reject_items` makes the entity mad, which a pack hears as its `mad` sound.
-     */
-    private boolean tempered(Player player, ItemStack held, String id) {
-        com.google.gson.JsonObject mount = components().live("minecraft:tamemount");
-        if (mount == null || ownerUuid() != null) return false;
-
-        if (foodOf(mount, "auto_reject_items", id)) {
-            makeNoise("mad");
-            return true;
-        }
-        com.google.gson.JsonObject food = at.ioexception.mcaddon.util.Json.list(mount, "feed_items").stream()
-            .filter(com.google.gson.JsonElement::isJsonObject)
-            .map(com.google.gson.JsonElement::getAsJsonObject)
-            .filter(entry -> names(Goals.text(entry, "item"), id))
-            .findFirst()
-            .orElse(null);
-        if (food == null) return false;
-
-        if (!player.getAbilities().instabuild) held.shrink(1);
-        setTemper(temper() + (int) Json.number(food, "temper_mod", 0));
-        return true;
-    }
-
-    /**
-     * One try at breaking the entity in, made each time it bucks its rider: the entity belongs to the
-     * rider once a roll below `max_temper` lands under its temper, and otherwise its temper rises by
-     * `attempt_temper_mod`. Java's horse makes the same roll with the same numbers.
-     */
-    public boolean brokenInBy(Player rider) {
-        com.google.gson.JsonObject mount = components().live("minecraft:tamemount");
-        if (mount == null || ownerUuid() != null) return false;
-
-        int ceiling = (int) Json.number(mount, "max_temper", 100);
-        if (ceiling > 0 && random.nextInt(ceiling) < temper()) {
-            tame(rider, Goals.event(mount, "tame_event"));
-            return true;
-        }
-        setTemper(temper() + (int) Json.number(mount, "attempt_temper_mod", 5));
-        return false;
-    }
-
-    /**
-     * How close the entity is to accepting a rider, which starts somewhere between `min_temper` and
-     * `max_temper` and is kept in the add-on state beside the owner it leads to.
-     */
-    private int temper() {
-        Object kept = ServerHooks.state().property(getUUID(), "temper");
-        if (kept instanceof Number number) return number.intValue();
-
-        com.google.gson.JsonObject mount = components().live("minecraft:tamemount");
-        int low = (int) Json.number(mount, "min_temper", 0);
-        int starting = Goals.between(random, low, Math.max(low, (int) Json.number(mount, "max_temper", 100)));
-        setTemper(starting);
-        return starting;
-    }
-
-    private void setTemper(int temper) {
-        ServerHooks.state().setProperty(getUUID(), "temper", (double) temper);
-    }
-
-    /** Belongs to the player from now on, unless a script refuses it, and says so to the pack. */
-    private void tame(Player player, String event) {
-        if (at.ioexception.mcaddon.server.WorldEvents.tamingRefused(this, player)) return;
-
-        ServerHooks.state().setProperty(getUUID(), "is_tamed", true);
-        setOwner(player);
-        fire(event);
-        at.ioexception.mcaddon.server.WorldEvents.tamed(this, player);
-    }
-
-    /** Whether the item offered is one a component lists under the key, by name or as an entry. */
-    private static boolean foodOf(com.google.gson.JsonObject component, String key, String offered) {
-        return at.ioexception.mcaddon.util.Json.list(component, key).stream()
-            .anyMatch(element -> element.isJsonPrimitive() ? names(element.getAsString(), offered)
-                : element.isJsonObject() && names(Goals.text(element.getAsJsonObject(), "item"), offered));
-    }
-
     /** The event named under one of a component's own `*_event` objects, or null when it names none. */
     private String namedEvent(String component, String key) {
         com.google.gson.JsonObject body = components().live(component);
@@ -5670,7 +5558,7 @@ public class AddonEntity extends PathfinderMob
         if (!isClientSide() && breeding.feed(player, hand)) return InteractionResult.SUCCESS;
         if (!isClientSide() && bribed(player, hand)) return InteractionResult.SUCCESS;
         if (!isClientSide() && healed(player, hand)) return InteractionResult.SUCCESS;
-        if (!isClientSide() && tamedBy(player, hand)) return InteractionResult.SUCCESS;
+        if (!isClientSide() && taming.feed(player, hand)) return InteractionResult.SUCCESS;
         if (!isClientSide() && grownByHand(player, hand)) return InteractionResult.SUCCESS;
         if (!isClientSide() && equippedBy(player, hand)) return InteractionResult.SUCCESS;
         if (!isClientSide() && givenTo(player, hand)) return InteractionResult.SUCCESS;
