@@ -288,6 +288,8 @@ def capture(arguments, out: Path) -> None:
         command.append(f"-PcaptureOnly={arguments.only}")
     if arguments.bedrock_defaults:
         command.append("-PcaptureDefaults=true")
+    if arguments.ungraded:
+        command.append("-PcaptureUngraded=true")
     if world:
         command.append(f"-PcaptureWorld={work / 'world'}")
     print(f"capture: running {arguments.version}, Gradle output in {log}, game output in "
@@ -412,6 +414,8 @@ def main() -> int:
                         "such as labPBR maps")
     parser.add_argument("--bedrock-defaults", action="store_true", help="agree to Mojang's downloads first, so the "
                         "frames show Bedrock's own visuals and block materials, which the build staged, as a player has them")
+    parser.add_argument("--ungraded", action="store_true", help="also write each frame as the colour grade reads "
+                        "it, beside its picture as <picture>.ungraded, for tools/capture/ungraded.py")
     parser.add_argument("--client-slots", default="3", help="cpu-lock minecraft-client slots (default 3)")
     parser.add_argument("--measure-only", action="store_true", help="measure the pictures already there")
     arguments = parser.parse_args()
