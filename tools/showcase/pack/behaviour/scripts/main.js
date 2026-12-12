@@ -51,7 +51,7 @@ const COLOURS = ["chestnut", "rose", "plum"];
 
 function swarm(player) {
     const settings = world.getPackSettings();
-    const count = Number(settings["bb:swarm_size"] ?? 6);
+    const count = Number(settings["bb:swarm_size"] ?? 4);
     const colours = settings["bb:swarm_colours"] ?? "mixed";
     for (let index = 0; index < count; index++) {
         const angle = (index / count) * Math.PI * 2;

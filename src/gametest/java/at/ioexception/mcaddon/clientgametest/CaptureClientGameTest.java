@@ -1,6 +1,8 @@
 package at.ioexception.mcaddon.clientgametest;
 
 import at.ioexception.mcaddon.client.render.BlockLightQuality;
+import at.ioexception.mcaddon.client.download.DownloadConsent;
+import at.ioexception.mcaddon.client.download.MojangDownload;
 import at.ioexception.mcaddon.client.render.Reflections;
 import at.ioexception.mcaddon.client.render.UnderwaterSky;
 import at.ioexception.mcaddon.client.render.VibrantVisuals;
@@ -48,7 +50,8 @@ import java.util.stream.StreamSupport;
 
 /**
  * The Vibrant Visuals capture: an off and an on picture of every scene `mcaddon.capture.scenes`
- * lists, written to `mcaddon.capture.out`. `tools/capture/capture.py` writes the scene file and
+ * lists, written to `mcaddon.capture.out`, with Bedrock's own visuals and block materials in use where
+ * `mcaddon.capture.defaults` is true. `tools/capture/capture.py` writes the scene file and
  * starts this through `runCapture`, which adds it to the run as an entrypoint of a mod of its own,
  * so the client game test suite never runs it.
  */
@@ -102,6 +105,9 @@ public final class CaptureClientGameTest implements FabricClientGameTest {
             "Scenes drawn by the shader pack were asked for and Iris is not installed.");
 
         context.getInput().resizeWindow(1280, 720);
+        if (Boolean.getBoolean("mcaddon.capture.defaults")) {
+            useBedrockDefaults(context);
+        }
         VibrantShaders.steadyLight = true;
         context.runOnClient(client -> {
             Platform.hideHud(client, true);
@@ -130,6 +136,19 @@ public final class CaptureClientGameTest implements FabricClientGameTest {
             VibrantShaders.pinnedSeconds = Float.NaN;
             VibrantShaders.steadyLight = false;
         }
+    }
+
+    /**
+     * Agrees to both of Mojang's downloads, as a player does, and waits until the files the build staged
+     * are in use: the default visuals read and the block materials among the resources.
+     */
+    private static void useBedrockDefaults(ClientGameTestContext context) {
+        context.runOnClient(client -> DownloadConsent.answer(true, true));
+        Worlds.waitForClient(context, client -> MojangDownload.VISUALS.held() != null
+                && MojangDownload.MATERIALS.held() != null && !MojangDownload.anyRunning()
+                && Worlds.overlay(client) == null
+                && client.getResourcePackRepository().getSelectedIds().contains("mcaddon/bedrock_block_materials"),
+            CHUNK_TICKS, () -> "Bedrock's default visuals and block materials were never in use.");
     }
 
     /**

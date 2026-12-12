@@ -1717,6 +1717,7 @@ water, whose numbers differ from Java's, a second and a half after the camera we
   taken of. It is written to look good rather than to cover a reader: two mobs with their own
   geometry, animations and render controllers, a quilt block, a toadstool drawn from its own
   geometry, four items, two particles, a biome with a fog and a colour grade, a free camera preset,
+  an NPC dialogue scene (`bb:picnic`, which `/dialogue open` shows over a bedbug),
   a script whose `/scriptevent bb:guide` opens an action form and whose `bb:swarm` reads the world's
   pack settings, and settings in both manifests. `icons.py` and `skins.py` paint every texture, and `pack_icon.py` draws the pack icon on a 32 by 32
   grid. The test packs' icons are badges drawn by `tools/testpack/pack_icons.py`.
@@ -1755,8 +1756,9 @@ water, whose numbers differ from Java's, a second and a half after the camera we
     capture's scene file puts them in a biome its `anchor biome` line found.
   - The pack ships no whole-world sky, light, grade or water file, because in Bedrock one replaces
     Mojang's look. Java shows Bedrock's look only with the default visuals downloaded, so a capture
-    that shows what a player sees turns `mcaddon.bedrockDefaults` and `mcaddon.blockMaterials` on in
-    the capture's `options.txt`, with the files staged as the client game tests stage them.
+    that shows what a player sees passes `--bedrock-defaults` to `capture.py` (or `bedrock_pair.py
+    java`), which agrees to both downloads before the world opens, with the files staged as the client
+    game tests stage them.
   - The guide book is `vvtour:guide`, kept with `ItemLockMode.inventory` and `keepOnDeath`, and given
     again every five seconds to a player who has none.
   - The tour changes its world, so both manifests start their description with a warning, and the
@@ -2246,14 +2248,22 @@ water, whose numbers differ from Java's, a second and a half after the camera we
   cheats and a still world, and sets Vibrant Visuals (`pairs.BEDROCK_VIBRANT`) and the camera
   settings in `options.txt`, keeping the original for `restore`. The DLL presses keys, clicks and
   reads pictures from the Direct3D 12 back buffer without the window having the focus; a click
-  registers only through its `feed` method. `shoot` opens the world with `--menu` (`MENU`): escape,
-  then a click on Play and one on the first world card's name, at points of the 1060 by 689 window;
-  on 1.26.65 the tab key sequence runs into the People panel instead. `--menu ""` shoots a world
-  already open. A line typed into the chat runs
+  registers only through its `feed` method. `shoot` opens the world with `--menu` (`MENU`): the title
+  screen, then a click on Play and one on the first world card's name, at points of the 1060 by 689
+  window; on 1.26.65 the tab key sequence runs into the People panel instead. Escape on the title
+  screen opens "Do you want to exit Minecraft?", so the `title` step reads the back buffer first
+  (`screen_of`: the grey Social and Dressing Room buttons, or that question's black message box),
+  clicks Cancel on the question and presses Escape only over any other screen. A click or key that
+  leaves the window unchanged is tried three times, and the run then stops naming its
+  `bedrock/menu-<n>.png`. `--menu ""` shoots a world already open. A line typed into the chat runs
   as a command only when it starts with `/`, and a command closes the chat screen; a plain message
   leaves the screen open, and no key the DLL sends closes it then, so `chat` clears the key that
-  opened the field before typing. Long setups lose a line now and then (scene 06 lost three of its
-  coloured pillars once), so look at each Bedrock picture. `drive picture <file>`,
+  opened the field before typing. Typed setups lost a line now and then (scene 06 lost three of its
+  coloured pillars once), so a scene's setup is not typed: `prepare` writes the behaviour pack
+  `bedbug_pairs` into the world (listed in `world_behavior_packs.json`) with one function per pair,
+  `pairs/<tag>`, holding its setup, camera, time and weather (`Pair.bedrock_commands`, each fill cut
+  under Bedrock's 32768 blocks), and `pairs/rules` with the game rules. `shoot` types `/tp` to the
+  camera, waits for the land, then `/function pairs/<tag>`. Still look at each Bedrock picture. `drive picture <file>`,
   `drive key <name>`, `drive click <x> <y>` and `drive chat <line>` act on the running game one
   step at a time. The hidden
   window is 1060 by 689, so `compare` cuts Bedrock's picture to Java's 16:9 about its middle. Tell
@@ -2270,6 +2280,32 @@ water, whose numbers differ from Java's, a second and a half after the camera we
   finds it) and builds only with plain `fill` and `setblock`. When the title screen has no People
   panel, the escape `MENU` starts with opens "Do you want to exit Minecraft?" and a later key quits
   the game; `--menu` with the two clicks alone opens the world then.
+- **`tools/screenshots/shoot.py`** takes every picture of the README and the Modrinth gallery
+  from a fresh run, so they can be taken again after a change to the look.
+
+  ```bash
+  bash tools/census/fetch.sh                       # bedrock-samples, for the staged Mojang files
+  python3 tools/screenshots/shoot.py               # game, pairs and compose
+  python3 tools/screenshots/shoot.py compose --docs   # and copy them into docs/images/
+  ```
+
+  `game` runs `ScreenshotsClientGameTest` through `runCapture -PcaptureTest=ScreenshotsClientGameTest`,
+  with the Vibrant Visuals Tour installed: it says yes to both downloads (the build staged the files),
+  drops `tools/showcase`'s archive (`-PcaptureDrop`) onto the Add-Ons screen and installs it, and in a
+  world with every Vibrant Visuals part on lays the showcase's picnic on the flattest open plains it
+  finds, with cherry trees grown on the ground round it, then photographs it, the screens and the
+  tour. The progress screen is staged by setting `MojangDownload.MATERIALS`' progress by reflection,
+  because a staged download finishes at once. A chunk's own heightmap answers its top block where the
+  level's answers the air over it, and `#minecraft:dirt` holds no grass block. `pairs` is
+  `bedrock_pair.py java --addons <empty> --bedrock-defaults` for the pairs `shoot.PAIRS` names, all at
+  once, since `capture.py` deletes the pictures of an earlier run: a game holding no add-on, with
+  Bedrock's own files in use, which is what a player with Vibrant Visuals sees. `compose` writes
+  `build/screenshots/images/`: JPEG files of at most 400 KB, and each pair, the colour grade and the
+  tour as two whole frames side by side, labelled. Only pairs built by their own setup lines are
+  shown, since generated land and trees differ between the editions. **The pair pictures are the only
+  Bedrock pictures the repository may hold, and only under `docs/images/`.** The Bedrock half is the
+  newest `scratchpad/pairs/<date>/bedrock/` holding every pair, or `--bedrock <dir>`. Each batch of
+  pictures is reviewed by the `screenshot-critic` agent before it is published.
 - **`tools/census/script.py`** says how much of the published script API this mod offers, which is
   the one measurement `/mcaddon scripts` cannot make. That report names what a *loaded pack* asked
   for and did not get, so a pack that never opens a form says nothing about forms, and a surface no
@@ -5833,6 +5869,7 @@ tools/scene/scene.py         Scenes run inside the game, with nobody at the keyb
 tools/scene/zoom.py          One piece of a scene's picture, scaled up to look at
 tools/capture/capture.py     Vibrant Visuals pictures before a rendering release, and what moved
 tools/capture/bedrock_pair.py  The same scenes in Bedrock and in Java, side by side
+tools/screenshots/shoot.py   The README and Modrinth pictures, taken again from a fresh run
 tools/vvtour/build.py        The Vibrant Visuals Tour add-on, a stage per effect
 tools/mojang/fingerprints.py The fingerprints of Mojang's own entries a pack may copy unchanged
 

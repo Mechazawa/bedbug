@@ -125,11 +125,16 @@ Mode** to **Vibrant Visuals** to turn them on; it is **Classic** by default.
   caustics, the water itself, PBR on entities and blocks and reflections. The settings that need it are greyed out until Iris uses
   it, and **Use Bedbug Vibrant** switches to it.
 
-Each picture shows Java on the left and Vibrant Visuals on the right.
+Each picture below shows one scene in both editions. The left half is Bedrock with Vibrant
+Visuals. The right half is Java with Bedbug, Iris, Bedrock's downloaded files and every Vibrant
+Visuals setting on. Both are taken in a world with the same seed, at the same place, time and camera
+angle, so the halves meet in one view. Each edition places its own trees and grass, so those differ.
 
-![A desert at sunset, Java's sky on the left and Bedrock's sky scattering and colour grading on the right](docs/images/sky-split.jpg)
-
-![A pool, Java's water on the left and Bedbug Vibrant's water with caustics on the right](docs/images/water-split.jpg)
+| | |
+| --- | --- |
+| ![A desert at sunset in Bedrock on the left and in Java with Bedbug on the right](docs/images/vv-sunset.jpg) | ![A desert at sunrise in Bedrock on the left and in Java with Bedbug on the right](docs/images/vv-sunrise.jpg) |
+| ![A pool reflecting a red and white wall in Bedrock on the left and in Java with Bedbug on the right](docs/images/vv-reflections.jpg) | ![Inside a flooded room with caustics on the floor in Bedrock on the left and in Java with Bedbug on the right](docs/images/vv-water.jpg) |
+| ![A snowy pine forest seen from above the trees in Bedrock on the left and in Java with Bedbug on the right](docs/images/vv-forest.jpg) | ![Copper, gold, diamond and glowing blocks in a low sun in Bedrock on the left and in Java with Bedbug on the right](docs/images/vv-materials.jpg) |
 
 To see each effect, turn on the **Vibrant Visuals Tour**, which comes with Bedbug, for a world. Its guide book takes you to
 a stage for each effect: sun shadows, the sky, clouds, light shafts, fog, water, reflections,

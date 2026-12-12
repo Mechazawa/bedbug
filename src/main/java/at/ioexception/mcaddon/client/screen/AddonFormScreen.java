@@ -3,6 +3,8 @@ package at.ioexception.mcaddon.client.screen;
 import at.ioexception.mcaddon.bedrock.ui.ServerFormUi;
 import at.ioexception.mcaddon.bedrock.ui.UiControl;
 import at.ioexception.mcaddon.bedrock.ui.UiPlaced;
+import at.ioexception.mcaddon.client.render.AddonClientAssets;
+import at.ioexception.mcaddon.entity.AddonEntity;
 import at.ioexception.mcaddon.network.Channels;
 import at.ioexception.mcaddon.platform.Platform;
 import at.ioexception.mcaddon.registry.ActiveAddons;
@@ -25,6 +27,7 @@ import net.minecraft.network.chat.CommonComponents;
 import net.minecraft.network.chat.Component;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.item.ItemStack;
+import net.minecraft.world.phys.AABB;
 
 import java.util.ArrayList;
 import java.util.HashMap;
@@ -87,6 +90,8 @@ public final class AddonFormScreen extends Screen {
     /** The box an NPC's portrait is drawn in, to the left of the column. */
     private static final int PORTRAIT_WIDTH = 72;
     private static final int PORTRAIT_HEIGHT = 104;
+    /** The turn of a speaker in its portrait: 180 faces the viewer, and this is three quarters on. */
+    private static final float PORTRAIT_TURN = 210F;
 
     private static final int WELL_FILL = 0xFF1E1E1E;
     private static final int PORTRAIT_FILL = 0xFF444444;
@@ -102,6 +107,7 @@ public final class AddonFormScreen extends Screen {
     private boolean answered;
     private int columnWidth = WIDGET_WIDTH;
     private ScreenRectangle panel = ScreenRectangle.empty();
+    private ScreenRectangle portrait = ScreenRectangle.empty();
     private UiPlaced packLayout;
     private final List<AbstractWidget> packWidgets = new ArrayList<>();
 
@@ -360,15 +366,43 @@ public final class AddonFormScreen extends Screen {
         int boxLeft = panel.left() + PADDING;
         int boxTop = rule + PADDING;
         int boxBottom = Math.min(boxTop + PORTRAIT_HEIGHT, wellBottom);
+        portrait = new ScreenRectangle(boxLeft, boxTop, PORTRAIT_WIDTH, boxBottom - boxTop);
         painter.fill(boxLeft, boxTop, boxLeft + PORTRAIT_WIDTH, boxBottom, Panels.DARK);
         painter.fill(boxLeft + 1, boxTop + 1, boxLeft + PORTRAIT_WIDTH - 1, boxBottom - 1, PORTRAIT_FILL);
         if (minecraft != null && minecraft.level != null
             && minecraft.level.getEntity((int) Json.number(description, "npc", -1)) instanceof LivingEntity speaker) {
-            float tallest = Math.max(0.5F, Math.max(speaker.getBbHeight(), speaker.getBbWidth()));
-            int size = (int) ((boxBottom - boxTop - 2 * PADDING) / tallest);
-            painter.entity(speaker, boxLeft + 1, boxTop + 1, boxLeft + PORTRAIT_WIDTH - 1, boxBottom - 1, size,
-                0, 0);
+            drawSpeaker(painter, speaker, boxLeft, boxTop, boxBottom);
         }
+    }
+
+    /**
+     * The speaker turned to face the viewer three quarters on, at the largest size at which the larger
+     * of its box and its model's visible box fits the portrait across and down. An add-on mob's renderer
+     * reads the body's turn off the entity itself, so the entity is turned for the draw and put back.
+     */
+    private static void drawSpeaker(Platform.Painter painter, LivingEntity speaker, int left, int top, int bottom) {
+        float width = speaker.getBbWidth();
+        float height = speaker.getBbHeight();
+        AddonClientAssets.Binding binding = speaker instanceof AddonEntity addon && addon.definition() != null
+            ? AddonClientAssets.of(addon.definition().identifier()) : null;
+        AABB model = binding == null ? null : binding.models().visibleBounds(binding.definition());
+        if (model != null) {
+            width = (float) Math.max(width, Math.max(model.getXsize(), model.getZsize()));
+            height = (float) Math.max(height, model.maxY);
+        }
+        int size = (int) Math.min((bottom - top - 2 * PADDING) / Math.max(0.5F, height),
+            (PORTRAIT_WIDTH - 2 * PADDING) / Math.max(0.5F, width));
+
+        float body = speaker.yBodyRot;
+        float bodyBefore = speaker.yBodyRotO;
+        float head = speaker.yHeadRot;
+        float headBefore = speaker.yHeadRotO;
+        speaker.yBodyRot = speaker.yBodyRotO = speaker.yHeadRot = speaker.yHeadRotO = PORTRAIT_TURN;
+        painter.entity(speaker, left + 1, top + 1, left + PORTRAIT_WIDTH - 1, bottom - 1, size, 0, 0);
+        speaker.yBodyRot = body;
+        speaker.yBodyRotO = bodyBefore;
+        speaker.yHeadRot = head;
+        speaker.yHeadRotO = headBefore;
     }
 
     /** An icon in the square to the left of its button, an item's centred in it as a slot centres one. */
@@ -395,6 +429,11 @@ public final class AddonFormScreen extends Screen {
         } else {
             painter.item(new ItemStack(icon.item()), left + 2, top + 2);
         }
+    }
+
+    /** Where an NPC's portrait box lies on the screen, frame included, or an empty rectangle for none. */
+    public ScreenRectangle portrait() {
+        return portrait;
     }
 
     /** Where the panel lies on the screen, frame included. */
