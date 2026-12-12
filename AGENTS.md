@@ -7451,7 +7451,18 @@ reflected ray a block face at a time, at most 96 faces, and lights the first blo
 `surface.glsl` lights a rough dielectric: its sky light's colour times 0.8 of the light on the face it
 entered, shadowed by the shadow map, plus 0.2. A miss is the sky probe, and roughness fades the trace
 as it fades screen space reflections. Every block is a whole cube, entities are not in the grid, and
-the shadow pass draws only what its frustum holds. The image needs Iris's `CUSTOM_IMAGES` feature,
+the shadow pass draws only what its frustum holds. Near the side of the grid the trace fades into what Screen space shows,
+over the probe: the trace is kept by the least of a weight at the surface, a weight at the block it
+hit, and a weight for the faces it crossed, each a smoothstep that is whole from 16 blocks inside the
+grid's sides, 8 inside its top and bottom and 16 faces before the 96 step budget runs out, and
+nothing at a side or at the last step. A ray that leaves the grid or runs out of steps keeps nothing,
+and the screen space march then runs in its place. Decided here: a ray off far water runs along the
+surface several times faster than its surface point does, so a fade of a few blocks sweeps
+across a few pixels and reads as an edge, and a quarter of the grid's half width each way keeps the
+middle 96 by 48 by 96 blocks as traced, where the fade changes nothing.
+`RayTracedEdgeClientGameTest` reads a mirror floor whose reflection of a red strip crosses the grid's
+side at a sixteenth of a block: neighbouring points differ by at most 3 in a channel with the fade,
+and by 53 without it. The image needs Iris's `CUSTOM_IMAGES` feature,
 which `shaders.properties` asks for as optional; without it Ray traced is the sky probe alone.
 Measured on an RTX 3060 at 1920 by 1080 over a floor of `tp:mirror` filling the view, with Sun
 Shadows, PBR and Water on: about 475 frames a second with Reflections off, 299 under Screen space and

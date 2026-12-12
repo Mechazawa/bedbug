@@ -171,6 +171,7 @@
       "at.ioexception.mcaddon.clientgametest.BlockPbrClientGameTest",
       "at.ioexception.mcaddon.clientgametest.VibrantWaterClientGameTest",
       "at.ioexception.mcaddon.clientgametest.ReflectionsClientGameTest",
+      "at.ioexception.mcaddon.clientgametest.RayTracedEdgeClientGameTest",
       "at.ioexception.mcaddon.clientgametest.ReflectionOccluderClientGameTest",
       "at.ioexception.mcaddon.clientgametest.SunDiscClientGameTest",
       "at.ioexception.mcaddon.clientgametest.OrbitCameraClientGameTest",

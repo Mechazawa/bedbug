@@ -148,7 +148,10 @@ vec3 shownUnderWater(vec3 lit, vec2 at) {
 
 // Bedrock's indirect specular of a surface: the sky probe by skyReflectionWeight, or the light a
 // metal throws back where that is brighter (surface_environment), with what the screen shows laid
-// over it by the march's confidence, all by the split sum. Linear light.
+// over it by the march's confidence, all by the split sum. Linear light. Under Ray Traced the block
+// the voxel trace finds is laid over that by the roughness fade, and toward the grid's faces and the
+// end of the trace's steps it fades into what Screen space shows, so a reflection whose ray leaves
+// the grid has no edge.
 vec3 indirectSpecular(vec3 view, vec3 normal, vec3 reflectance, float roughness, float skyLevel,
     vec3 block, float metalness) {
     vec3 toEye = -normalize(view);
@@ -156,40 +159,52 @@ vec3 indirectSpecular(vec3 view, vec3 normal, vec3 reflectance, float roughness,
     SurfaceAmbient ambient = SurfaceAmbient(skyAmbient(), ambientFloor(), cameraSky());
     vec3 environment = surface_environment(storedSky(colortex7, reflected, roughness, skyColor, fogColor, far, atmosphere())
         * skyReflectionWeight(skyLevel), ambient, block, metalness);
-    if (reflections() == REFLECTIONS_SCREEN_SPACE) {
-        vec3 hit = screenSpaceReflection(depthtex1, colortex2, view, normal, roughness,
-            vec2(viewWidth, viewHeight));
-        if (hit.z > 0.0) {
-            vec3 lit = decodeSrgb(texture(colortex0, hit.xy).rgb);
-            environment = mix(environment, fogsUnderWater() ? shownUnderWater(lit, hit.xy) : lit, hit.z);
-        }
-    }
+    // The share of what Screen space shows that is laid over the probe, and the traced block's share
+    // over the result.
+    float screenShare = reflections() == REFLECTIONS_SCREEN_SPACE ? 1.0 : 0.0;
+    float tracedShare = 0.0;
+    vec3 traced = vec3(0.0);
 #ifdef IRIS_FEATURE_CUSTOM_IMAGES
     if (reflections() == REFLECTIONS_RAY_TRACED && roughness <= SSR_ROUGHNESS_CUTOFF) {
         vec3 worldNormal = mat3(gbufferModelViewInverse) * normal;
         vec3 start = playerPositionOf(view) + worldNormal * 0.05;
+        vec3 gridCorner = cameraPosition - vec3(voxelOrigin(cameraPosition));
         vec3 entered;
         float travelled;
-        vec4 block = traceVoxels(cameraPosition + start - vec3(voxelOrigin(cameraPosition)), reflected, entered,
-            travelled);
-        if (block.a > 0.25) {
+        int steps;
+        vec4 hit = traceVoxels(gridCorner + start, reflected, entered, travelled, steps);
+        // A ray that leaves the grid or runs out of steps has found nothing the trace can answer.
+        float kept = hit.a > 0.25 ? min(min(voxelEdgeWeight(gridCorner + start),
+            voxelEdgeWeight(gridCorner + start + reflected * travelled)),
+            smoothstep(0.0, 1.0, float(VOXEL_STEPS - steps) / VOXEL_FADE_STEPS)) : 0.0;
+        screenShare = 1.0 - kept;
+        if (kept > 0.0) {
             const float NO_LIGHT = 0.5 / 16.0;
-            float skyLevel = (block.a - 0.5) * 2.0;
+            float skyLevel = (hit.a - 0.5) * 2.0;
             vec3 javaSky = decodeGamma(lightmapAt(javaLightmap, vec2(NO_LIGHT, 15.5 / 16.0)));
             vec3 sky = directionalHue(decodeGamma(lightmapAt(javaLightmap, vec2(NO_LIGHT,
                 (skyLevel * 15.0 + 0.5) / 16.0))), javaSky);
-            vec3 fullSky = directionalHue(javaSky, javaSky);
             vec3 point = start + reflected * travelled + entered * 0.05;
             vec3 light = normalize(mat3(gbufferModelViewInverse) * shadowLightPosition);
             float lit = max(dot(entered, light), 0.0) * airVisibility(point);
-            vec3 radiance = decodeGamma(block.rgb)
+            traced = decodeGamma(hit.rgb)
                 * (sky * SURFACE_DIRECT * lit + surface_ambient(ambient, skyLevel, vec3(0.0)));
             float fade = 1.0 - (max(roughness, SSR_ROUGHNESS_FADE_START) - SSR_ROUGHNESS_FADE_START)
                 / (SSR_ROUGHNESS_CUTOFF - SSR_ROUGHNESS_FADE_START);
-            environment = mix(environment, radiance, fade);
+            tracedShare = fade * kept;
         }
     }
 #endif
+    if (screenShare > 0.0) {
+        vec3 hit = screenSpaceReflection(depthtex1, colortex2, view, normal, roughness,
+            vec2(viewWidth, viewHeight));
+        if (hit.z > 0.0) {
+            vec3 lit = decodeSrgb(texture(colortex0, hit.xy).rgb);
+            environment = mix(environment, fogsUnderWater() ? shownUnderWater(lit, hit.xy) : lit,
+                hit.z * screenShare);
+        }
+    }
+    environment = mix(environment, traced, tracedShare);
     vec2 scale = splitSum(max(dot(normal, toEye), 0.0), roughness);
     return environment * (reflectance * scale.x + scale.y);
 }
