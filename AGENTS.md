@@ -3006,7 +3006,8 @@ Mojang's geometry is not committed, so that list is the one place this knowledge
   named, and the report ends with the check for that: a published command that is missing and is not
   in `BEDROCK_ONLY`, a keyword in neither that nor `BEDROCK_ONLY_KEYWORDS`, or a game rule outside
   `RULES_BEDROCK_ONLY` would be a gap nobody decided on, and that is what `--strict` fails on.
-  `RULES_JAVA_FOLDS` names a Bedrock rule whose limit Java keeps under another Bedrock rule's name.
+  The game rule declarations (`RULES_*`, and the keys of `DEFAULTS` for the rules held here) are in
+  `server/BedrockRules.java`. `RULES_JAVA_FOLDS` names a Bedrock rule whose limit Java keeps under another Bedrock rule's name.
 
   **What the keyword number counts.** Every published keyword goes into one of three groups, and
   the first two are what the percentage is of:

@@ -7,6 +7,7 @@ import at.ioexception.mcaddon.bedrock.hud.HudElement;
 import at.ioexception.mcaddon.McAddon;
 import at.ioexception.mcaddon.pack.BedrockPack;
 import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.server.BedrockRules;
 import at.ioexception.mcaddon.util.Json;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
@@ -19,7 +20,6 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.Arrays;
-import java.util.Collection;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -31,7 +31,6 @@ import java.util.function.Consumer;
 import java.util.function.UnaryOperator;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
-import java.util.stream.Stream;
 
 /**
  * Bedrock command lines, rewritten into the dialect the {@link at.ioexception.mcaddon.server.BedrockTree}
@@ -132,74 +131,6 @@ public final class Functions {
     /** Selector arguments Java spells the same way and reads the same values for. */
     private static final Set<String> SHARED_SELECTOR_ARGUMENTS = Set.of(
         "x", "y", "z", "dx", "dy", "dz", "scores", "tag", "name");
-
-    /**
-     * The rules both editions have, under the name {@link Platform} looks one up by.
-     *
-     * Bedrock writes a rule name in lower case and Java's parser is case sensitive, so the lookup is
-     * by the lower-cased form and this list turns it back into a name. Which name that is differs
-     * between the supported versions, which is why the answer comes from `Platform` rather than from
-     * here. Every rule listed exists on all four, so a function carrying one loads everywhere.
-     */
-    private static final Set<String> RULES_JAVA_SHARES = Set.of(
-        "commandBlockOutput", "doDayLightCycle", "doEntityDrops", "doFireTick", "doImmediateRespawn",
-        "doInsomnia", "doLimitedCrafting", "doMobLoot", "doMobSpawning", "doTileDrops",
-        "doWeatherCycle", "drowningDamage", "fallDamage", "fireDamage", "freezeDamage",
-        "keepInventory", "maxCommandChainLength", "mobGriefing", "naturalRegeneration",
-        "playersSleepingPercentage", "randomTickSpeed", "sendCommandFeedback", "showDeathMessages",
-        "spawnRadius", "tntExplosionDropDecay");
-
-    /**
-     * Rules only the newer supported versions of Java have.
-     *
-     * `Platform` answers with a name or with nothing, so a function setting one of these translates
-     * where the rule exists and loses that line, named, where it does not.
-     */
-    private static final Set<String> RULES_NEWER_JAVA_HAS = Set.of(
-        "commandBlocksEnabled", "playerWaypoints", "projectilesCanBreakBlocks", "pvp",
-        "tntExplodes");
-
-    /**
-     * Bedrock rules whose limit Java keeps under another Bedrock rule's name.
-     *
-     * Bedrock caps the commands one function runs apart from the commands one chain of command
-     * blocks runs. Java's one rule caps both, so a function raising or lowering either limit moves
-     * the same Java rule.
-     */
-    private static final Map<String, String> RULES_JAVA_FOLDS =
-        Map.of("functionCommandLimit", "maxCommandChainLength");
-
-    /**
-     * Bedrock rules Java keeps no rule of any name for, which `server.BedrockRules` keeps beside the
-     * world and acts on itself, read by the `gamerule` the Bedrock tree holds beside Java's.
-     */
-    private static final Set<String> RULES_HELD_HERE = Set.of(
-        "recipesUnlock", "respawnBlocksExplode", "showBorderEffect", "showCoordinates", "showDaysPlayed",
-        "showRecipeMessages", "showTags");
-
-    /**
-     * Bedrock rules Java has nothing to answer with, each reported when a function sets it.
-     * `invisibleArmor` lets each player hide their own armour with a button in Bedrock's inventory
-     * screen, which Java's inventory has no counterpart for.
-     */
-    private static final Set<String> RULES_BEDROCK_ONLY = Set.of("invisibleArmor");
-
-    private static final Map<String, String> GAME_RULES = lowerCased(RULES_JAVA_SHARES,
-        RULES_NEWER_JAVA_HAS, RULES_HELD_HERE, RULES_JAVA_FOLDS);
-
-    /**
-     * The rule a Bedrock name reaches, under the name `Platform` looks one up by.
-     *
-     * A name reaching no rule comes back as it was, so the lookup it is handed to answers nothing.
-     */
-    public static String gameRuleFor(String bedrock) {
-        return GAME_RULES.getOrDefault(bedrock.toLowerCase(Locale.ROOT), bedrock);
-    }
-
-    /** Every rule a Bedrock name reaches, which is the set a change can be reported under. */
-    public static Collection<String> gameRuleNames() {
-        return GAME_RULES.values();
-    }
 
     /** The words a modern `execute` starts a clause with, which tell it apart from the old form. */
     private static final Set<String> EXECUTE_CLAUSES = Set.of(
@@ -928,13 +859,13 @@ public final class Functions {
     /** `gamerule <rule> [value]`, under the name this version of Java knows the rule by. */
     private static String gameRule(String rest, Set<String> unsupported) {
         String[] parts = SPACE.split(rest, 2);
-        String bedrock = GAME_RULES.get(parts[0].toLowerCase(Locale.ROOT));
-        if (bedrock != null && RULES_HELD_HERE.contains(bedrock)) {
+        String bedrock = BedrockRules.bedrockName(parts[0]);
+        if (bedrock != null && BedrockRules.heldHere(bedrock)) {
             return "gamerule " + bedrock + (parts.length > 1 ? " " + parts[1].toLowerCase(Locale.ROOT) : "");
         }
         String java = bedrock == null ? null : Platform.gameRuleName(bedrock);
         if (java == null) {
-            boolean named = RULES_BEDROCK_ONLY.stream().anyMatch(parts[0]::equalsIgnoreCase);
+            boolean named = BedrockRules.bedrockOnly(parts[0]);
             unsupported.add("game rule " + parts[0] + (named ? ", which Java keeps no rule for" : ""));
             return null;
         }
@@ -1469,15 +1400,6 @@ public final class Functions {
             case "d", "default" -> null;
             default -> bedrock;
         };
-    }
-
-    private static Map<String, String> lowerCased(Set<String> shared, Set<String> newer, Set<String> held,
-        Map<String, String> folds) {
-        Map<String, String> byLowerCase = new LinkedHashMap<>();
-        Stream.of(shared, newer, held).flatMap(Set::stream)
-            .forEach(name -> byLowerCase.put(name.toLowerCase(Locale.ROOT), name));
-        folds.forEach((bedrock, java) -> byLowerCase.put(bedrock.toLowerCase(Locale.ROOT), java));
-        return Map.copyOf(byLowerCase);
     }
 
     /**
