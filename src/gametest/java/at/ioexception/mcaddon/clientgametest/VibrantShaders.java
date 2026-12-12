@@ -165,23 +165,6 @@ public final class VibrantShaders implements AutoCloseable {
             (int) Math.floor((1 - clip.y / clip.w) / 2 * height)};
     }
 
-    /**
-     * The pixels `points` fall on in one frame drawn with the view on `aim`, once the exposure has
-     * settled, as ARGB; a point off the frame reads as 0.
-     */
-    int[] seenAt(Vec3 aim, List<Vec3> points) {
-        Stage.lookAt(context, aim);
-        context.waitTicks(SETTLING_TICKS * SETTLING_READS / 4);
-        int[] pixels = frame();
-        int[] size = context.computeOnClient(client -> new int[] {Platform.mainRenderTarget(client).width,
-            Platform.mainRenderTarget(client).height});
-        return points.stream().mapToInt(point -> {
-            float[] at = context.computeOnClient(client -> Platform.onScreen(point, size[0], size[1]));
-            if (at == null || at[0] < 0 || at[1] < 0 || at[0] >= size[0] || at[1] >= size[1]) return 0;
-            return pixels[(int) at[1] * size[0] + (int) at[0]];
-        }).toArray();
-    }
-
     /** Every pixel of the frame drawn now, read out of the main target as ARGB, row by row. */
     int[] frame() {
         AtomicReference<int[]> pixels = new AtomicReference<>();
