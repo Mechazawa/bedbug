@@ -61,3 +61,11 @@ vec4 skyShown(vec3 direction, Atmosphere sky) {
     vec3 light = skyRadiance(direction, sky) * sky.zenith.w;
     return vec4(encodeSrgb(genericCurve(light, sky.curve, sky.curveSaturation.x)), sky.horizon.w);
 }
+
+// The sky as the Bedbug Vibrant pack hands it to a grade reading its frame as scene light: the light
+// past the top `generic` shows passes as a value above one (genericHandedOn), as it does for every
+// other pixel the pack hands on, so the glow round a high sun keeps its light.
+vec3 skyHandedOn(vec3 direction, Atmosphere sky) {
+    vec3 light = skyRadiance(direction, sky) * sky.zenith.w;
+    return encodeSrgb(genericHandedOn(light, sky.curve, sky.curveSaturation.x));
+}

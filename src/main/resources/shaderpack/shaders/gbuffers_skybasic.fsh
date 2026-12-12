@@ -30,7 +30,7 @@ void main() {
         colour = vec4(tint.rgb, tint.a * (1.0 - drawn));
     } else if (renderStage == MC_RENDER_STAGE_SKY || renderStage == MC_RENDER_STAGE_VOID) {
         vec3 direction = normalize(mat3(gbufferModelViewInverse) * viewPosition);
-        colour = vec4(mix(java.rgb, skyShown(direction, sky).rgb, drawn), java.a);
+        colour = vec4(mix(java.rgb, skyOf(direction, sky), drawn), java.a);
     } else {
         colour = java;
     }

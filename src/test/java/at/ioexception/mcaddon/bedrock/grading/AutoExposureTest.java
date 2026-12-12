@@ -87,16 +87,31 @@ class AutoExposureTest {
 
     /**
      * A frame value above one, which only Bedbug Vibrant writes, is that many times the light white is
-     * read as at the top, colour kept, and generic's colour is not given back to it: the sun's disc reads
-     * as scene light the bloom and the tone mapper see whole.
+     * read as at the top over PAST_TOP, colour kept, and generic's colour is not given back to it: the
+     * sun's disc reads as scene light the bloom and the tone mapper see whole. One, Java's own white, is
+     * read as the top.
      */
     @Test
     void aValueAboveOneIsThatManyTimesTheTop() {
-        double top = ToneMapper.topExposed();
-        assertArrayEquals(ToneMapper.unmapGeneric(new float[] {1, 1, 1}), new float[] {(float) top, (float) top,
-            (float) top}, 1e-4f * (float) top);
-        assertArrayEquals(new float[] {(float) (100 * top), (float) (80 * top), (float) (60 * top)},
-            ToneMapper.unmapGeneric(new float[] {100, 80, 60}), 1e-3f * (float) top);
+        float top = (float) ToneMapper.topExposed();
+        float perOne = top / ToneMapper.PAST_TOP;
+        assertArrayEquals(new float[] {top, top, top}, ToneMapper.unmapGeneric(new float[] {1, 1, 1}), 1e-4f * top);
+        assertArrayEquals(new float[] {100 * perOne, 80 * perOne, 60 * perOne},
+            ToneMapper.unmapGeneric(new float[] {100, 80, 60}), 1e-3f * top);
         assertArrayEquals(new float[] {1, 1, 1}, ToneMapper.beyondGeneric(new float[] {100, 80, 60}), 0);
+    }
+
+    /**
+     * The top, handed on past it as PAST_TOP, reads back as the same light as the top handed on as
+     * `generic` shows it, and neither is given any colour back, so the light crossing the top has no
+     * step.
+     */
+    @Test
+    void theTopHandedOnEitherWayReadsAsTheSameLight() {
+        float top = (float) ToneMapper.topExposed();
+        float[] shown = ToneMapper.GENERIC.map(new float[] {top, top, top}, 0);
+        float[] past = {ToneMapper.PAST_TOP, ToneMapper.PAST_TOP, ToneMapper.PAST_TOP};
+        assertArrayEquals(ToneMapper.unmapGeneric(shown), ToneMapper.unmapGeneric(past), 1e-3f * top);
+        assertArrayEquals(ToneMapper.beyondGeneric(shown), ToneMapper.beyondGeneric(past), 1e-3f);
     }
 }

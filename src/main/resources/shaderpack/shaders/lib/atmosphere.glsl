@@ -8,3 +8,9 @@ Atmosphere atmosphere() {
     }
     return Atmosphere(rows[0], rows[1], rows[2], rows[3], rows[4], rows[5], rows[6], rows[7], rows[8], rows[9]);
 }
+
+// The sky in a direction of length one as this pack hands it on, sRGB: as the grade reads scene light
+// while it reads the frame that way, and as `generic` shows it otherwise.
+vec3 skyOf(vec3 direction, Atmosphere sky) {
+    return gradeReadsScene() ? skyHandedOn(direction, sky) : skyShown(direction, sky).rgb;
+}

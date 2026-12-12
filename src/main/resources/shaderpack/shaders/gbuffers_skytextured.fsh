@@ -4,7 +4,7 @@
 // the Bedrock client 1.26.65.1: the 8 by 8 core of a 32 by 32 texture of square rings laid over the
 // quad, point sampled, its texels decoded by the 2.2 power and lit by the
 // lighting's sun colour and illuminance times one and its emissive multiplier of 25, added to the sky.
-// It reaches the grade as light past anything `generic` shows (genericTopExposed), exposed as the sky
+// It reaches the grade as light past anything `generic` shows (genericHandedOn), exposed as the sky
 // under it is; the glow round it is the grade's bloom and local exposure. Java's own texture is not
 // read, so its glow is not drawn.
 
@@ -49,5 +49,5 @@ void main() {
     if (ring < 0) discard;
     vec3 disc = decodeGamma(sunRing(ring)) * sky.sunColour.rgb * sky.sunDirection.w
         * (1.0 + SUN_EMISSIVE_MULTIPLIER) * sky.zenith.w;
-    colour = vec4(encodeSrgb(disc / genericTopExposed(sky.curve) * sky.horizon.w), 1.0);
+    colour = vec4(encodeSrgb(disc / genericTopExposed(sky.curve) * PAST_TOP * sky.horizon.w), 1.0);
 }
