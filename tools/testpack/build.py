@@ -38,6 +38,7 @@ still works:
 from __future__ import annotations
 
 import argparse
+import math
 import struct
 import sys
 import zipfile
@@ -333,6 +334,25 @@ def tilt_normal(x: int, y: int) -> tuple[int, int, int, int]:
     return TILT_NORMAL
 
 
+# `tp:relief` is warm sandstone cut in a diamond relief of four diamonds a face, matte, its normal map
+# tilting each diamond's sides about 45 degrees.
+def relief_height(x: int, y: int) -> float:
+    return max(0.0, 1 - (abs(x % 8 - 3.5) + abs(y % 8 - 3.5)) / 5)
+
+
+def relief(x: int, y: int) -> tuple[int, int, int, int]:
+    factor = 0.75 + 0.3 * relief_height(x, y)
+    return (round(208 * factor), round(175 * factor), round(126 * factor), 255)
+
+
+def relief_normal(x: int, y: int) -> tuple[int, int, int, int]:
+    along_u = (relief_height((x + 1) % 16, y) - relief_height((x - 1) % 16, y)) * 2.5
+    along_v = (relief_height(x, (y + 1) % 16) - relief_height(x, (y - 1) % 16)) * 2.5
+    length = math.sqrt(along_u * along_u + along_v * along_v + 1)
+    return (round(127.5 - 127.5 * along_u / length), round(127.5 - 127.5 * along_v / length),
+            round(127.5 + 127.5 / length), 255)
+
+
 # `tp:mirror` is a smooth light grey metal, which reflects what is around it.
 def mirror(x: int, y: int) -> tuple[int, int, int, int]:
     return (220, 220, 220, 255)
@@ -438,6 +458,8 @@ TEXTURES = (
     ("textures/blocks/lamp_on_normal.png", 16, lamp_on_normal),
     ("textures/blocks/tilt.png", 16, tilt),
     ("textures/blocks/tilt_normal.png", 16, tilt_normal),
+    ("textures/blocks/relief.png", 16, relief),
+    ("textures/blocks/relief_normal.png", 16, relief_normal),
     ("textures/blocks/mirror.png", 16, mirror),
     ("textures/blocks/gloss.png", 16, gloss),
     ("textures/entity/sprite.png", 64, sprite_skin(SPRITE_BODY)),

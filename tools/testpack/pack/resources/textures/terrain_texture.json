@@ -16,6 +16,9 @@
     "glow": {
       "textures": "textures/blocks/glow"
     },
+    "relief": {
+      "textures": "textures/blocks/relief"
+    },
     "tilt": {
       "textures": "textures/blocks/tilt"
     },
