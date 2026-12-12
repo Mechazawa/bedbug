@@ -366,6 +366,30 @@ public final class ScreenshotsClientGameTest implements FabricClientGameTest {
             .orElse(0);
     }
 
+    /**
+     * Fills the one and two block dents in the meadow's level ground, away from the picnic, back up
+     * to the picnic's floor. Such dents read as holes in the ground at the low angle the meadow is
+     * shot from; deeper ground, a valley or the land past a slope, is left as it is.
+     */
+    private void fillDents(ServerLevel level) {
+        int surface = floor + 1;
+        for (int x = centreX - MEADOW; x < centreX + MEADOW; x++) {
+            for (int z = centreZ - MEADOW; z < centreZ + MEADOW; z++) {
+                if (Math.abs(x - centreX) <= PICNIC + 2 && Math.abs(z - centreZ) <= PICNIC + 2) {
+                    continue;
+                }
+                int top = level.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x, z);
+                if (top < surface - 2 || top >= surface) {
+                    continue;
+                }
+                for (int y = top - 1; y < surface - 1; y++) {
+                    level.setBlockAndUpdate(new BlockPos(x, y, z), Blocks.DIRT.defaultBlockState());
+                }
+                level.setBlockAndUpdate(new BlockPos(x, surface - 1, z), Blocks.GRASS_BLOCK.defaultBlockState());
+            }
+        }
+    }
+
     private static int ground(ServerLevel level, int x, int z, boolean open) {
         var chunk = level.getChunk(x >> 4, z >> 4);
         int top = chunk.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x & 15, z & 15);
@@ -526,6 +550,7 @@ public final class ScreenshotsClientGameTest implements FabricClientGameTest {
                 command("fillbiome ~" + x + " ~-16 ~" + z + " ~" + (x + 15) + " ~40 ~" + (z + 15) + " bb:meadow");
             }
         }
+        server.runOnServer(minecraft -> fillDents(minecraft.overworld()));
         int corner = -MEADOW + 20;
         int edge = server.computeOnServer(minecraft -> minecraft.overworld()
             .getHeight(Heightmap.Types.MOTION_BLOCKING, centreX + corner, centreZ + corner));
