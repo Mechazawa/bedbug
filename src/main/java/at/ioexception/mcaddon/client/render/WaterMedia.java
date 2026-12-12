@@ -148,7 +148,7 @@ public final class WaterMedia {
      * The light the water is lit by, as Bedrock's `PopulateVolume` lights its volume (FINDINGS-RE
      * section 18.1): the sun or the moon at {@link SurfaceLight#DIRECT} of pi times Java's sky light
      * colour, the radiance a lux of Bedrock's light stands for here, and the sky's light from all
-     * around at the camera's own sky level, raised under water as `UnderwaterLight` raises it, in the
+     * around at the camera's own sky level as Bedrock leaves it in water (`CameraSkyLight.level`), in the
      * sky's colour of the moment (`CameraSkyLight.ambient`). The asymmetry is that of the water medium
      * of the fog in force at the camera, else Bedrock's 0.6 (read from the Bedrock client 1.26.65.1).
      */
@@ -159,7 +159,7 @@ public final class WaterMedia {
             ? CameraSkyLight.directional(camera, partialTick) : new Vector3f();
         Vector3f radiance = new Vector3f(sky).mul(SurfaceLight.DIRECT);
         SurfaceLight.Ambient around = CameraSkyLight.ambient();
-        Vector3f ambient = around.scattered(UnderwaterLight.sky(level, camera.blockPosition()) / 16f)
+        Vector3f ambient = around.scattered(CameraSkyLight.level() / 16f)
             .mul(SurfaceLight.DIRECT);
         return new WaterFrame.Light(PlayerFog.asymmetry(level.getBiome(camera.blockPosition()), "water", WATER_G),
             new float[] {toward.x, toward.y, toward.z}, new float[] {radiance.x, radiance.y, radiance.z},

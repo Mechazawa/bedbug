@@ -1,6 +1,9 @@
 package at.ioexception.mcaddon.client.render;
 
 import at.ioexception.mcaddon.platform.Platform;
+import it.unimi.dsi.fastutil.longs.LongArrayFIFOQueue;
+import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
+import it.unimi.dsi.fastutil.longs.LongSet;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
@@ -40,6 +43,38 @@ public final class UnderwaterLight {
             above.move(Direction.UP);
         }
         return Math.max(level.getBrightness(LightLayer.SKY, pos), level.getBrightness(LightLayer.SKY, above));
+    }
+
+    /**
+     * The sky light at a block as Bedrock leaves it in water: the brightest of {@link #sky} at each block a
+     * path through water reaches, less a level for each block of the path, as sky light spreads through
+     * air. Bedrock lowers no sky light through water (a floor under six blocks of water keeps full sky
+     * light, FINDINGS-RE section 21.8), so the water under a roof beside an open shaft takes the shaft's
+     * light, less its distance from it. Whether Bedrock spreads it sideways through water as through air
+     * is decided here; the camera's sky light under a roof was not read from the client.
+     */
+    public static int spread(Level level, BlockPos start) {
+        int best = sky(level, start);
+        if (!level.getFluidState(start).is(FluidTags.WATER)) return best;
+        LongSet seen = new LongOpenHashSet();
+        LongArrayFIFOQueue queue = new LongArrayFIFOQueue();
+        seen.add(start.asLong());
+        queue.enqueue(start.asLong());
+        BlockPos.MutableBlockPos next = new BlockPos.MutableBlockPos();
+        for (int steps = 1; steps < 15 - best && !queue.isEmpty(); steps++) {
+            for (int count = queue.size(); count > 0; count--) {
+                long from = queue.dequeueLong();
+                for (Direction direction : Direction.values()) {
+                    next.set(from).move(direction);
+                    if (!seen.add(next.asLong()) || !level.isLoaded(next)) continue;
+                    BlockState state = level.getBlockState(next);
+                    if (state.getLightDampening() >= 15) continue;
+                    best = Math.max(best, sky(level, next) - steps);
+                    if (state.getFluidState().is(FluidTags.WATER)) queue.enqueue(next.asLong());
+                }
+            }
+        }
+        return best;
     }
 
     /** Meshes every section again, so the terrain takes the light the option asks for. */
