@@ -6624,9 +6624,12 @@ Decided where Mojang publishes nothing:
   sideways through water as through air. Under a stone roof beside an open shaft Java's own level is
   nothing, which left the volume no ambient light, so the shaded water away from the beam showed
   only the teal under-water fog where Bedrock's is the blue of the water's albedo times the sky's
-  colour under water (pairs 21 and 21s). `WaterShadeClientGameTest` reads water in shade near a
-  shaft and far from it. The reading that would settle the rule is `CameraAmbientContribution.y`
-  with the camera at pair 21's spot.
+  colour under water (pairs 21 and 21s). With the spread, the camera of pair 21 stands at level 5
+  and the shaded water's hue is 207 to 218 against Bedrock's 200 to 213 (179 to 185 before); its
+  blue stands up to 30 steps over Bedrock's (Java less Bedrock: 21 -7/-4/+16, 21s -7/-8/+6, from
+  -1/-1/-22 and -4/-11/-38), which a lower level in Bedrock would explain.
+  `WaterShadeClientGameTest` reads water in shade near a shaft and far from it. The reading that
+  would settle the rule is `CameraAmbientContribution.y` with the camera at pair 21's spot.
 - **Not taken from the client yet:** the lighting uniforms (the block and sky ambient intensities
   and the units of a lighting file's lux) and the point lights' radius, intensity and attenuation
   window are set on the client's CPU and were not traced, so the lighting and point light numbers
