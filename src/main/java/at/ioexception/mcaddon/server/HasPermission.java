@@ -47,6 +47,6 @@ public record HasPermission(Map<InputPermission, Boolean> wanted) implements Pre
     @Override
     public boolean test(Entity entity) {
         return entity instanceof ServerPlayer player
-            && answeredBy(permission -> PlayerInputs.enabled(player, permission));
+            && answeredBy(permission -> ServerSession.of(player).inputs.enabled(player, permission));
     }
 }

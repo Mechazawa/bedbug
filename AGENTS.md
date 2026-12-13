@@ -5708,6 +5708,44 @@ registries, which `verify.py` reads for its counts,
 and a `WARN` per archive that did not load. The pack list, the gap register, the per-registry counts
 and the script register at server stop are at `DEBUG`.
 
+## Per-server state
+
+**What one server holds in memory is a field of `server.ServerSession`.** The `MinecraftServer`
+object carries its session (`MinecraftServerSessionMixin`), and `ServerSession.of(server)` or
+`ServerSession.of(player)` reaches it. A session is made with its server and gone with it, so
+nothing has to be cleared as a server stops, a world opened after another starts with none of its
+state, and a dedicated server and a client in one process (the client game tests) share none.
+
+- **An owner of per-server state is an instance, and the session holds the one instance.**
+  `PlayerHuds` keeps its map in a private field and its behaviour in instance methods. What needs no
+  state stays static on the same class: a `registerCommand`, a `KIND`, a name table.
+- **A caller names the session**: `ServerSession.of(player).huds.hide(player, elements)`. No static
+  method forwards to the instance. A mixin and a command get the server from the player, the level
+  or the command source they already hold, so nothing is passed through for the session's sake.
+- **Per-player state is a map by UUID inside its owner**, and `ServerSession.left(player)` forgets
+  the player in each as the connection ends. There is no object per player, because Java replaces
+  the `ServerPlayer` on a respawn while this state lasts for the connection.
+- **What is the same for every server in the process stays static**: the built-in registries and
+  the `Addon*` maps written beside them, the installed and the active add-on set
+  (`ActiveAddons`), the gap reports, and a cache of a pure function (`PackCommand`'s translations).
+- **An owner that still holds per-server state in a static** keeps its `load` and `forget` calls in
+  `ServerHooks` until it is moved. New per-server state goes into the session.
+
+Decided against, with the reason:
+
+- **A map by server in each owner**, as `RemovedAddons.BY_SERVER` is. Each owner then needs its own
+  map, its own start hook and its own stop hook, and a forgotten stop hook is a leak nobody sees.
+  With the session deleted, that lifecycle comes back once per owner.
+- **One static map from server to session.** It needs a stop hook to drop the entry. A field on the
+  server object needs none.
+- **A session that knows nothing of its contents** (owners stored by class). The explicit fields are
+  the list of what a server holds, readable in one place, and the `server` package already names
+  every owner.
+
+The client's counterpart is not built. Its per-connection state (`PlayerCamera`, `PlayerFog`,
+`PackHudText` and the rest `McAddonClient.forgetConnection` clears) belongs in one object the play
+connection carries the same way, so that a connection that ended holds none of it.
+
 ## Conventions
 
 **No add-on content is committed.** No textures, sounds, models or text from any pack. Real packs

@@ -189,13 +189,7 @@ public final class ServerHooks {
         ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> {
             ServerPlayer left = handler.player;
             server.execute(() -> {
-                PlayerCameras.forget(left);
-                PlayerControlSchemes.forget(left);
-                PlayerFogs.forget(left);
-                PlayerHuds.forget(left);
-                PlayerInputs.forget(left);
-                PlayerAimAssists.forget(left);
-                PropertyOverrides.forget(left);
+                ServerSession.of(server).left(left);
                 WebSockets.forget(left);
                 playerLeft(left);
             });

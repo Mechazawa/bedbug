@@ -97,6 +97,7 @@
     "PlayerJumpExhaustionMixin",
     "PlayerMovementExhaustionMixin",
     "LungeExhaustionMixin",
+    "MinecraftServerSessionMixin",
     "MountPermissionMixin",
     "DismountPermissionMixin",
     "PlayerSwingSoundMixin",

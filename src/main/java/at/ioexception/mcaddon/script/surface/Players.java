@@ -15,14 +15,10 @@ import at.ioexception.mcaddon.registry.AddonEntities;
 import at.ioexception.mcaddon.registry.AddonParticles;
 import at.ioexception.mcaddon.script.RawMessage;
 import at.ioexception.mcaddon.script.ScriptCoverage;
-import at.ioexception.mcaddon.server.PlayerAimAssists;
-import at.ioexception.mcaddon.server.PlayerCameras;
-import at.ioexception.mcaddon.server.PlayerControlSchemes;
-import at.ioexception.mcaddon.server.PlayerHuds;
-import at.ioexception.mcaddon.server.PlayerInputs;
-import at.ioexception.mcaddon.server.PropertyOverrides;
 import at.ioexception.mcaddon.server.Visitors;
 import at.ioexception.mcaddon.util.Json;
+import at.ioexception.mcaddon.server.PlayerHuds;
+import at.ioexception.mcaddon.server.ServerSession;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -343,7 +339,8 @@ public final class Players extends Surface {
         ServerPlayer player = player(id);
         net.minecraft.world.entity.Entity attached = entity(target);
         if (player == null || attached == null) return null;
-        return PlayerCameras.attach(player, attached, locator == null ? null : AttachPoint.tryFrom(locator));
+        return ServerSession.of(player).cameras
+            .attach(player, attached, locator == null ? null : AttachPoint.tryFrom(locator));
     }
 
     /**
@@ -379,19 +376,20 @@ public final class Players extends Surface {
             viewOffset == null ? null : (float) Json.number(viewOffset, "y", 0),
             vector(options.getAsJsonObject("entityOffset")),
             Json.bool(options, "resets", false));
-        String refused = PlayerCameras.set(player, preset, request);
+        String refused = ServerSession.of(player).cameras.set(player, preset, request);
         if (refused != null || !options.has("targetEntity")) return refused;
 
         net.minecraft.world.entity.Entity target = entity(options.get("targetEntity").getAsString());
         Vec3 offset = vector(options.getAsJsonObject("offsetFromTargetCenter"));
-        return target == null ? null : PlayerCameras.target(player, target, offset == null ? Vec3.ZERO : offset);
+        return target == null ? null
+            : ServerSession.of(player).cameras.target(player, target, offset == null ? Vec3.ZERO : offset);
     }
 
     /** `Camera.clear`, which ends every camera order the player is under. */
     @HostAccess.Export
     public void clearCamera(String id) {
         ServerPlayer player = player(id);
-        if (player != null) PlayerCameras.clear(player);
+        if (player != null) ServerSession.of(player).cameras.clear(player);
     }
 
     /**
@@ -402,7 +400,8 @@ public final class Players extends Surface {
     public String playCameraSpline(String id, String splineJson) {
         ServerPlayer player = player(id);
         if (player == null) return null;
-        return PlayerCameras.play(player, CameraSpline.read(JsonParser.parseString(splineJson).getAsJsonObject()));
+        return ServerSession.of(player).cameras
+            .play(player, CameraSpline.read(JsonParser.parseString(splineJson).getAsJsonObject()));
     }
 
     /**
@@ -414,7 +413,7 @@ public final class Players extends Surface {
         ServerPlayer player = player(id);
         if (player == null) return;
 
-        PlayerCameras.shake(player,
+        ServerSession.of(player).cameras.shake(player,
             new at.ioexception.mcaddon.bedrock.camera.CameraShake((float) intensity, (float) seconds, rotational));
     }
 
@@ -424,19 +423,19 @@ public final class Players extends Surface {
     @HostAccess.Export
     public int pushFog(String id, String fogId, String tag) {
         ServerPlayer player = player(id);
-        return player == null ? -1 : at.ioexception.mcaddon.server.PlayerFogs.push(player, fogId, tag);
+        return player == null ? -1 : ServerSession.of(player).fogs.push(player, fogId, tag);
     }
 
     @HostAccess.Export
     public String popFog(String id, String tag) {
         ServerPlayer player = player(id);
-        return player == null ? null : at.ioexception.mcaddon.server.PlayerFogs.pop(player, tag);
+        return player == null ? null : ServerSession.of(player).fogs.pop(player, tag);
     }
 
     @HostAccess.Export
     public boolean removeFog(String id, String tag) {
         ServerPlayer player = player(id);
-        return player != null && at.ioexception.mcaddon.server.PlayerFogs.remove(player, tag);
+        return player != null && ServerSession.of(player).fogs.remove(player, tag);
     }
 
     @HostAccess.Export
@@ -446,7 +445,7 @@ public final class Players extends Surface {
 
         JsonElement parsed = JsonParser.parseString(fogIdsJson);
         if (!parsed.isJsonArray()) return false;
-        return at.ioexception.mcaddon.server.PlayerFogs.replace(player,
+        return ServerSession.of(player).fogs.replace(player,
             parsed.getAsJsonArray().asList().stream().map(JsonElement::getAsString).toList(), tag);
     }
 
@@ -454,14 +453,14 @@ public final class Players extends Surface {
     public String[] fogs(String id) {
         ServerPlayer player = player(id);
         return player == null ? new String[0]
-            : at.ioexception.mcaddon.server.PlayerFogs.fogs(player).toArray(String[]::new);
+            : ServerSession.of(player).fogs.fogs(player).toArray(String[]::new);
     }
 
     @HostAccess.Export
     public String[] fogTags(String id) {
         ServerPlayer player = player(id);
         return player == null ? new String[0]
-            : at.ioexception.mcaddon.server.PlayerFogs.tags(player).toArray(String[]::new);
+            : ServerSession.of(player).fogs.tags(player).toArray(String[]::new);
     }
 
     // Heads-up display
@@ -482,9 +481,9 @@ public final class Players extends Surface {
             .forEach(element -> unsupported("ScreenDisplay.setHudVisibility(" + element.bedrockName() + ")"));
         List<HudElement> elements = elementsJson == null ? List.of(HudElement.values()) : named;
         if (hide) {
-            PlayerHuds.hide(player, elements);
+            ServerSession.of(player).huds.hide(player, elements);
         } else {
-            PlayerHuds.reset(player, elements);
+            ServerSession.of(player).huds.reset(player, elements);
         }
     }
 
@@ -495,8 +494,9 @@ public final class Players extends Surface {
         if (player == null) return;
 
         List<HudElement> kept = hudElements(elementsJson);
-        PlayerHuds.reset(player, kept);
-        PlayerHuds.hide(player, Arrays.stream(HudElement.values()).filter(element -> !kept.contains(element)).toList());
+        PlayerHuds huds = ServerSession.of(player).huds;
+        huds.reset(player, kept);
+        huds.hide(player, Arrays.stream(HudElement.values()).filter(element -> !kept.contains(element)).toList());
     }
 
     /** The numbers a script names each hidden piece by. */
@@ -504,7 +504,8 @@ public final class Players extends Surface {
     public int[] hiddenHud(String id) {
         ServerPlayer player = player(id);
         return player == null ? new int[0]
-            : PlayerHuds.hidden(player).stream().mapToInt(HudElement::scriptValue).sorted().toArray();
+            : ServerSession.of(player).huds.hidden(player).stream()
+                .mapToInt(HudElement::scriptValue).sorted().toArray();
     }
 
     private static List<HudElement> hudElements(String elementsJson) {
@@ -524,7 +525,7 @@ public final class Players extends Surface {
         ServerPlayer player = player(id);
         InputPermission permission = InputPermission.tryFrom(category);
         if (permission == null) unsupported("InputPermissionCategory " + category);
-        return player == null || permission == null || PlayerInputs.enabled(player, permission);
+        return player == null || permission == null || ServerSession.of(player).inputs.enabled(player, permission);
     }
 
     @HostAccess.Export
@@ -534,7 +535,7 @@ public final class Players extends Surface {
         if (permission == null) {
             unsupported("InputPermissionCategory " + category);
         } else if (player != null) {
-            PlayerInputs.set(player, permission, enabled);
+            ServerSession.of(player).inputs.set(player, permission, enabled);
         }
     }
 
@@ -543,7 +544,8 @@ public final class Players extends Surface {
     @HostAccess.Export
     public String controlScheme(String id) {
         ServerPlayer player = player(id);
-        return (player == null ? ControlScheme.DEFAULT : PlayerControlSchemes.of(player)).scriptName();
+        return (player == null ? ControlScheme.DEFAULT
+            : ServerSession.of(player).controlSchemes.of(player)).scriptName();
     }
 
     /**
@@ -555,13 +557,13 @@ public final class Players extends Surface {
         ServerPlayer player = player(id);
         if (player == null) return null;
         if (name == null) {
-            PlayerControlSchemes.clear(player);
+            ServerSession.of(player).controlSchemes.clear(player);
             return null;
         }
 
         ControlScheme scheme = ControlScheme.tryFrom(name);
         if (scheme == null) return "There is no control scheme named " + name + ".";
-        return PlayerControlSchemes.set(player, scheme) ? null
+        return ServerSession.of(player).controlSchemes.set(player, scheme) ? null
             : "The camera " + player.getName().getString() + " is on does not allow " + scheme.scriptName() + ".";
     }
 
@@ -571,7 +573,7 @@ public final class Players extends Surface {
     @HostAccess.Export
     public String aimAssist(String id) {
         ServerPlayer player = player(id);
-        AimAssistSettings settings = player == null ? null : PlayerAimAssists.of(player);
+        AimAssistSettings settings = player == null ? null : ServerSession.of(player).aimAssists.of(player);
         return settings == null ? null : settings.toJson().toString();
     }
 
@@ -581,13 +583,13 @@ public final class Players extends Surface {
         ServerPlayer player = player(id);
         if (player == null) return "The player is not valid.";
         if (body == null) {
-            PlayerAimAssists.clear(player);
+            ServerSession.of(player).aimAssists.clear(player);
             return null;
         }
         JsonObject json = JsonParser.parseString(body).getAsJsonObject();
         JsonArray angle = json.getAsJsonArray("angle");
         AimAssistSettings.TargetMode mode = AimAssistSettings.TargetMode.tryFrom(Json.text(json, "target_mode", ""));
-        return PlayerAimAssists.set(player, new AimAssistSettings(Json.text(json, "preset", ""),
+        return ServerSession.of(player).aimAssists.set(player, new AimAssistSettings(Json.text(json, "preset", ""),
             mode == null ? AimAssistSettings.TargetMode.ANGLE : mode, angle.get(0).getAsFloat(),
             angle.get(1).getAsFloat(), (float) Json.number(json, "distance", AimAssistSettings.DEFAULT_DISTANCE)));
     }
@@ -635,7 +637,7 @@ public final class Players extends Surface {
         if (property == null) return "No property " + name + " on " + AddonEntities.identifierOf(entity.getType());
         if (!property.clientSync()) return name + " is not client_sync, so no client draws from it.";
         if (valueJson == null) {
-            PropertyOverrides.remove(player, entity, name);
+            ServerSession.of(player).propertyOverrides.remove(player, entity, name);
             return null;
         }
 
@@ -645,7 +647,7 @@ public final class Players extends Surface {
             : parsed.getAsJsonPrimitive().isNumber() ? (Object) parsed.getAsDouble()
             : parsed.getAsString();
         String refusal = property.refusal(value);
-        if (refusal == null) PropertyOverrides.set(player, entity, name, value);
+        if (refusal == null) ServerSession.of(player).propertyOverrides.set(player, entity, name, value);
         return refusal;
     }
 
@@ -656,7 +658,7 @@ public final class Players extends Surface {
         Entity entity = entity(entityId);
         if (player == null || entity == null) return false;
 
-        PropertyOverrides.clear(player, entity);
+        ServerSession.of(player).propertyOverrides.clear(player, entity);
         return true;
     }
 
