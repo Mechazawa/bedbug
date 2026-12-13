@@ -126,13 +126,27 @@ def pairs(arguments) -> None:
     run(command, OUT / "pairs.log")
 
 
+def checkouts() -> list[Path]:
+    """This checkout and the main one, which a worktree shares its scratchpad with."""
+    found = [ROOT]
+    common = subprocess.run(["git", "rev-parse", "--path-format=absolute", "--git-common-dir"], cwd=ROOT,
+                            capture_output=True, text=True)
+    if common.returncode == 0:
+        main = Path(common.stdout.strip()).parent
+        if main != ROOT:
+            found.append(main)
+    return found
+
+
 def bedrock_pictures(arguments) -> Path:
     if arguments.bedrock:
         return Path(arguments.bedrock)
-    for folder in sorted((ROOT / "scratchpad" / "pairs").glob("*/bedrock"), reverse=True):
-        if all((folder / f"{scene}.png").exists() for scene in PAIRS):
-            return folder
-    sys.exit("screenshots: no scratchpad/pairs/<date>/bedrock/ holds every pair; take them with bedrock_pair.py")
+    complete = [folder for checkout in checkouts()
+                for folder in (checkout / "scratchpad" / "pairs").glob("*/bedrock")
+                if all((folder / f"{scene}.png").exists() for scene in PAIRS)]
+    if not complete:
+        sys.exit("screenshots: no scratchpad/pairs/<date>/bedrock/ holds every pair; take them with bedrock_pair.py")
+    return max(complete, key=lambda folder: min((folder / f"{scene}.png").stat().st_mtime for scene in PAIRS))
 
 
 def label(image: Image.Image, text: str, left: int) -> None:
