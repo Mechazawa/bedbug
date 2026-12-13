@@ -2323,13 +2323,19 @@ water, whose numbers differ from Java's, a second and a half after the camera we
   leaves the window unchanged is tried three times, and the run then stops naming its
   `bedrock/menu-<n>.png`. `--menu ""` shoots a world already open. A line typed into the chat runs
   as a command only when it starts with `/`, and a command closes the chat screen; a plain message
-  leaves the screen open, and no key the DLL sends closes it then, so `chat` clears the key that
-  opened the field before typing. Typed setups lost a line now and then (scene 06 lost three of its
+  leaves the screen open, and no key the DLL sends closes it then, so `chat` clicks the field
+  (`CHAT_FIELD`, a point above the hotbar; the typed text is dropped until the field has been clicked),
+  clears the key that opened it, types, and stops the run when the window's bottom strip shows no change
+  after the chat opens or after the line is typed (`strip_changed`; the click point and the check are
+  untested against a running Bedrock). Typed setups lost a line now and then (scene 06 lost three of its
   coloured pillars once), so a scene's setup is not typed: `prepare` writes the behaviour pack
   `bedbug_pairs` into the world (listed in `world_behavior_packs.json`) with one function per pair,
   `pairs/<tag>`, holding its setup, camera, time and weather (`Pair.bedrock_commands`, each fill cut
   under Bedrock's 32768 blocks), and `pairs/rules` with the game rules. `shoot` types `/tp` to the
-  camera, waits for the land, then `/function pairs/<tag>`. Still look at each Bedrock picture. `drive picture <file>`,
+  camera, waits for the land, then `/function pairs/<tag>`. **The rain and snow pairs (16, 18) are shot
+  last**, `shoot` ordering the chosen pairs so any with weather come after the clear ones: Bedrock's
+  weather weight lingers for minutes after the weather is cleared and the next pair would carry it. When
+  shooting them alone or in another run, wait five minutes after them before the next pair. Still look at each Bedrock picture. `drive picture <file>`,
   `drive key <name>`, `drive click <x> <y>` and `drive chat <line>` act on the running game one
   step at a time. The hidden
   window is 1060 by 689, so `compare` cuts Bedrock's picture to Java's 16:9 about its middle. Tell
@@ -5037,7 +5043,11 @@ pair's largest region difference with `tools/capture/pair_baseline.json` (Java l
 channel, numbers only). It prints each pair as closer, same, further or FAILED and exits non-zero when one
 grew by more than `--limit` (4). A pair that moved away from Bedrock on purpose, or one with a new Bedrock
 picture, is accepted by running it again with `--update-baseline` (add `--only` to rewrite some pairs) and
-committing the file. `--skip-shoot --out <run>` compares frames already shot.
+committing the file. `--skip-shoot --out <run>` compares frames already shot. Pair 04 (`EXCLUDED` in
+`pair_gate.py`) is shot for looking at and held to no number, because each edition places its own trees and
+the frame measures trees, not light; pair 00-fov stays gated so a field of view change fails. Every pair
+draws Java at Block Light Quality Standard (no point lights), since Bedrock on PC draws none at any setting;
+pair 20p, which differed from 20 only by point lights, is gone.
 Where the owner's Bedrock is at hand, also take the pairs with `tools/capture/bedrock_pair.py` (see its entry above) and look at
 `side/`: a move toward Bedrock in `means.md` is what a rendering change is for.
 The repository secret `MODRINTH_TOKEN` must hold a Modrinth token with the read-project, read-version, create-version and write-version scopes. The read scopes are needed while the project is a draft. `--dry-run` prints the requests without a token.

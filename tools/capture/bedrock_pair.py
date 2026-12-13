@@ -69,6 +69,11 @@ MENU = "title,click:529:334,wait:2000,click:150:380"
 TITLE_BUTTONS = ((900, 16, 1044, 52), (792, 568, 944, 608))
 EXIT_MESSAGE = (340, 230, 720, 360)
 EXIT_CANCEL = (528, 474)
+# The chat's text field, just above the hotbar. The game takes typed text only once the field has been
+# clicked; the strip is the bottom of the window, where the field opens and its text shows. The point
+# is estimated from the window's shape and has not been checked against a running Bedrock.
+CHAT_FIELD = (530, 635)
+CHAT_STRIP = (0, 600, 1060, 689)
 # The behaviour pack `prepare` puts in the pairs world: one function per pair, `pairs/<tag>`, and
 # `pairs/rules` holding the game rules every run sets. Bedrock runs at most `functioncommandlimit`
 # (10000) commands from one call, so a longer scene is cut into `pairs/<tag>_<n>` that it calls.
@@ -213,14 +218,22 @@ class BedrockMcp:
         open. The pauses are long enough for a game sharing the GPU with another: shorter ones lost a line's
         last key and ran the next line into it.
         """
+        closed = self.picture(1060, 689)
         self.key("chat")
         time.sleep(2)
+        self.click(*CHAT_FIELD)
+        time.sleep(1)
+        opened = self.picture(1060, 689)
+        if not strip_changed(closed, opened):
+            sys.exit(f"pairs: the chat did not open for {line!r}; see drive picture")
         self.key("backspace")
         time.sleep(0.3)
         self.key("backspace")
         time.sleep(0.3)
         self.call("type", text=line, method="post")
         time.sleep(1.5)
+        if not strip_changed(opened, self.picture(1060, 689)):
+            sys.exit(f"pairs: the chat field took none of {line!r}; the text never arrived")
         self.key("enter")
         time.sleep(2.5)
 
@@ -367,6 +380,13 @@ def screen_of(picture: Image.Image) -> str:
     return "other"
 
 
+def strip_changed(before: Image.Image, after: Image.Image) -> bool:
+    """Whether the bottom strip of the window, where the chat field sits, differs between two pictures."""
+    strips = [one.convert("L").crop(CHAT_STRIP).resize((265, 22)) for one in (before, after)]
+    pairs_of = zip(strips[0].get_flattened_data(), strips[1].get_flattened_data())
+    return sum(abs(a - b) for a, b in pairs_of) / (265 * 22) > 0.5
+
+
 def changed(before: Image.Image, after: Image.Image) -> bool:
     """Whether two pictures of the window differ by more than a few levels on average."""
     small = [one.convert("L").resize((64, 42)) for one in (before, after)]
@@ -431,7 +451,7 @@ def shoot(arguments, out: Path, chosen: list[pairs.Pair]) -> None:
     if arguments.menu:
         open_world(arguments, mcp, pictures)
     mcp.chat("/function pairs/rules")
-    for pair in chosen:
+    for pair in sorted(chosen, key=lambda pair: pair.weather != "clear"):
         mcp.chat(f"/tp @s {pair.camera()}")
         time.sleep(arguments.chunk_seconds)
         mcp.chat(f"/function pairs/{pair.tag}")

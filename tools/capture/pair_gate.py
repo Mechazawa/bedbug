@@ -38,6 +38,9 @@ from capture import REGIONS, table
 BASELINE = HERE / "pair_baseline.json"
 NOTICED = 2
 
+# Pairs shot for looking at that the gate does not hold to light, each with its reason.
+EXCLUDED = {"04": "each edition places its own trees, so the frame measures trees and not light"}
+
 
 def digest(file: Path) -> str:
     return hashlib.sha256(file.read_bytes()).hexdigest()[:16]
@@ -129,7 +132,7 @@ def main() -> int:
     out.mkdir(parents=True, exist_ok=True)
     wanted = arguments.only.split(",") if arguments.only else None
     baseline = json.loads(arguments.baseline.read_text()) if arguments.baseline.exists() else {}
-    chosen = [pair for pair in pairs.PAIRS if (wanted is None or pair.tag in wanted) and bedrock_picture(pair.name, baseline)]
+    chosen = [pair for pair in pairs.PAIRS if (wanted is None or pair.tag in wanted) and pair.tag not in EXCLUDED and bedrock_picture(pair.name, baseline)]
     if not chosen:
         sys.exit("pair_gate: no pair has a Bedrock picture under scratchpad/pairs/*/bedrock/")
     if not arguments.skip_shoot:
