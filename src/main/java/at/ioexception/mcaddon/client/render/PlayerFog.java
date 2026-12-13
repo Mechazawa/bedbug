@@ -2,13 +2,13 @@ package at.ioexception.mcaddon.client.render;
 
 import at.ioexception.mcaddon.bedrock.fog.FogDefinition;
 import at.ioexception.mcaddon.bedrock.fog.Volumetric;
+import at.ioexception.mcaddon.platform.Platform;
 import at.ioexception.mcaddon.registry.AddonFogs;
 import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
-import net.minecraft.world.attribute.EnvironmentAttributes;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.material.FogType;
 import org.joml.Vector3f;
@@ -146,11 +146,7 @@ public final class PlayerFog {
                     .filter(fog -> fog != null && fog.water() != null)
                     .findFirst()
                     .map(fog -> colourOf(fog.water()))
-                    .orElseGet(() -> {
-                        int java = biome.value().getAttributes().applyModifier(EnvironmentAttributes.WATER_FOG_COLOR,
-                            EnvironmentAttributes.WATER_FOG_COLOR.defaultValue());
-                        return new Vector3f(java >> 16 & 0xFF, java >> 8 & 0xFF, java & 0xFF).div(255);
-                    });
+                    .orElseGet(() -> Platform.waterFogColour(biome));
             })
             .collect(Vector3f::new, Vector3f::add, Vector3f::add)
             .div(WATER_BLEND_PLACES);

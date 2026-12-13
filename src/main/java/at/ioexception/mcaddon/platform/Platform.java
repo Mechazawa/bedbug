@@ -3528,6 +3528,20 @@ public final class Platform {
         //?}
     }
 
+    /** A biome's own water fog colour, sRGB. */
+    public static org.joml.Vector3f waterFogColour(
+        net.minecraft.core.Holder<net.minecraft.world.level.biome.Biome> biome) {
+        //? if >=26.3 {
+        /*return new org.joml.Vector3f(biome.value().getAttributes().applyModifier(
+            net.minecraft.world.attribute.EnvironmentAttributes.WATER_FOG_COLOR,
+            net.minecraft.world.attribute.EnvironmentAttributes.WATER_FOG_COLOR.defaultValue()));
+        *///?} else {
+        return net.minecraft.util.ARGB.vector3fFromRGB24(biome.value().getAttributes().applyModifier(
+            net.minecraft.world.attribute.EnvironmentAttributes.WATER_FOG_COLOR,
+            net.minecraft.world.attribute.EnvironmentAttributes.WATER_FOG_COLOR.defaultValue()));
+        //?}
+    }
+
     /** The resource pack format this version reads, taken from the game rather than a table. */
     public static int resourcePackFormat() {
         //? if >=26 {
