@@ -7080,7 +7080,14 @@ Decided where Mojang publishes nothing, and where Java has no counterpart:
   eye's light while `w` holds its last value from the water. As the eye goes under, the eased colour is
   shown times `min(1, 0.2 + 0.024 n)`, `n` the game ticks since the first tick in water, so it is whole
   after 34 ticks; the ramp counts ticks, so a game running slow stretches it. Decided here: the fog
-  colour keeps following the fog in force in the air too, as `b` does. Out of the water the colour is the air's at once (`CameraSkyLight.ambient`,
+  colour keeps following the fog in force in the air too, as `b` does. Still open in pair 21s (the
+  aquifer under a shaft, eye at sky level 5), whose frame stands about 8 under Bedrock's in every
+  channel: the water's ambient in-scatter there is Bedrock's (`Sky.rgb Sky.w s / (4 pi)` at the
+  camera's raw level, 0.3125, with no per-cell sky samples, as read from the Bedrock client), and the
+  shaft's beam matches within 6 %, but the stone walls and the floor show 0.4 to 0.7 of Bedrock's scene
+  light in green and almost none of its red, and Bedbug's histogram average is 0.438 against Bedrock's
+  0.399, an exposure 9 % lower. The surfaces' sky levels in that room were not read, so neither is
+  changed. Out of the water the colour is the air's at once (`CameraSkyLight.ambient`,
   while the Water part is on). `s` is the
   texel's sky light from 0 to 1. `c` is the camera's sky light over 16 as Bedrock eases it,
   `client/render/CameraSkyLight`, moved toward the level at the camera by `1 - exp(-t)` over `t`
