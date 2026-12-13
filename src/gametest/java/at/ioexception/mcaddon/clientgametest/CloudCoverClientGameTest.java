@@ -141,9 +141,13 @@ public final class CloudCoverClientGameTest implements FabricClientGameTest {
         context.waitFor(client -> client.player.blockPosition().equals(feet) && client.player.onGround());
     }
 
+    /**
+     * Whether a pixel shows the red concrete rather than a cloud. The colour grade's bloom lends the
+     * concrete the light of the clouds round it, which lifts its green and blue to over half its red.
+     */
     private static boolean red(int pixel) {
         int red = pixel >> 16 & 0xFF;
-        return red > 2 * (pixel >> 8 & 0xFF) && red > 2 * (pixel & 0xFF);
+        return red > 1.5 * (pixel >> 8 & 0xFF) && red > 1.5 * (pixel & 0xFF);
     }
 
     /** The largest difference of one channel of the two pixels, in steps of eight bits. */

@@ -95,20 +95,25 @@ public final class EngineValues {
     public static final float LOCAL_LOG_HIGH = 20f;
 
     /**
-     * The frame's pixels across a cell of the local exposure's bilateral grid: Bedrock divides its blur
-     * pyramid's second level, taken as a quarter of the frame, into cells of 32. The grid's 32 slices
-     * and its filter are in the passes beside `local_exposure.glsl`.
+     * The frame's pixels across a cell of the local exposure's bilateral grid. Bedrock builds the grid
+     * from its bloom pyramid's second level and cuts that level into 8 cells across, about 32 of its
+     * texels, at 1060 pixels: so a cell is 128 pixels here, and every texel of the level lies in the
+     * cell `int(cells (x + 0.5) / width)`. The grid's 32 slices and its filter are in the passes beside
+     * `local_exposure.glsl`.
      */
     public static final int LOCAL_EXPOSURE_CELL = 4 * 32;
-    /** How many times smaller than the frame the blurred log luminance is: the blur pyramid's fourth level. */
-    public static final int LOCAL_EXPOSURE_BLUR_SCALE = 16;
+    /** The bloom pyramid's level the bilateral grid is built from, counted from one at half the frame. */
+    public static final int LOCAL_GRID_LEVEL = 2;
+    /** The bloom pyramid's level the local exposure's Gaussian blurs, before the way up adds into it. */
+    public static final int LOCAL_BLUR_LEVEL = 4;
     /**
-     * Bedrock's bloom on PC: the share of the blurred scene light added back (`BloomParams.x`), with a
-     * threshold of nothing, and how many times smaller than the frame its pyramid's last level is. Read
-     * from the Bedrock client 1.26.65.1. `bloom.glsl` holds the same share.
+     * Bedrock's bloom on PC (FINDINGS-RE section 48.4, from a RenderDoc capture of 1.26.65.1): the share
+     * of the pyramid added to the locally exposed scene light (`BloomParams.x`), with a threshold of
+     * nothing, and how many levels the pyramid has, the first at half the frame. `bloom.glsl` holds the
+     * same share.
      */
     public static final float BLOOM_INTENSITY = 0.02f;
-    public static final int BLOOM_SCALE = 4;
+    public static final int BLOOM_LEVELS = 6;
 
     private EngineValues() {
     }

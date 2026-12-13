@@ -2846,14 +2846,30 @@ Bedrock pairs show it: the closed stone room's darkest pixels stand at 9 where t
 With no tone mapper the shader skips the exposure too, and
 so does `GradePass`: such a grade is applied to Java's linear light about the fixed 0.18, as before.
 
-**A tone mapped grade blooms the scene light first**, as Bedrock's `BloomBlend` does before its colour
-post processing: `bloom_down.glsl` takes the scene light to a quarter of the frame, `bloom_blur.glsl`
-blurs it, and the grade adds `EngineValues.BLOOM_INTENSITY` of it, 0.02, before the local exposure.
-Read from the Bedrock client 1.26.65.1: that share, a threshold of nothing (every pixel feeds it), and
-a pyramid of a half and a quarter of the frame. Decided here, since the blur's own width is not
-published: a Gaussian of sigma 6 quarter texels, 24 pixels. The blur is kept as `x / (1 + x)` in
-sixteen bits a channel. At 2 % it lends a bright patch's colour to its surroundings and moves the
-Bedrock pairs' scenes by a unit or less.
+**A tone mapped grade adds Bedrock's bloom after its local exposure.** Read from a RenderDoc capture
+of the 1.26.65.1 client (FINDINGS-RE section 48.4): the bloom is a dual filter pyramid of six levels,
+the first at half the frame (530 by 344 down to 16 by 10 at 1060 by 689). The way down
+(`bloom_down.glsl`, the first level from the frame through `bloom_from_frame.glsl`) takes half the
+light at a texel's middle and an eighth of each of four diagonal taps three texels of the level read
+off. The way up (`bloom_up.glsl`) adds to each level but the last the level below it through the up
+filter: 0.166 of four diagonal taps a texel of the lower level off and 0.083 of four taps two texels
+off. `colour_grade.glsl` reads level one through the up filter once more and adds
+`EngineValues.BLOOM_INTENSITY`, 0.02, of it to the scene light after `ApplyLocalExposure`, so the bloom
+takes none of the local exposure. There is no threshold, and a flat field gains
+`0.02 (0.996 + ... + 0.996^6)`, 11.8 %. The local exposure reads the same pyramid before its way up:
+its bilateral grid is built from the second level and its Gaussian blurs the fourth (below).
+`GradePass` draws in the order of Bedrock's post chain: the average (Bedrock's histogram and average
+in one pass), the way down, the grid, the Gaussian, the way up, the grid's filter, then the grade.
+Decided here, as section 48 does not say: "three texels off" and "two texels off" are per axis and
+in texels of the level read, and the four far taps of the way up lie along the axes, as the dual
+filter's up pass puts them (their weight is half the near taps'). A level keeps each texel as three
+mantissas over a shared exponent in alpha, which holds dark and bright scene light in sixteen bits a
+channel and in the eight 26.1.2 offers, and is read only through `texelFetch`.
+`bedrock.grading.BloomPyramid` is the same arithmetic in Java, which `AutoExposureClientGameTest` and
+`ColourGradingClientGameTest` read the bloom at the middle pixel through (`GradeUniforms.grade` with a
+bloom). Measured on the Bedrock pairs with no add-on and Mojang's own files (Java less Bedrock, whole
+frame, against the quarter frame bloom before it): 02 went from +3/+1/+0 to +5/+3/+3, 03 from -6/-5/-3
+to -1/-1/+0, 12 from -5/-4/-5 to -3/-2/-3 and 17 from +2/+0/+0 to +5/+2/+2.
 
 Every number the engine sets and no pack states is in `bedrock.grading.EngineValues`, the one place
 to change them, read off the 1.26.65.1 client by static analysis (`scratchpad/bedrock-re/FINDINGS-RE.md`
@@ -2963,14 +2979,16 @@ luminance to `average + 0.75 (base - average) + (L - base)`, `base` being its su
 bilateral grid of the frame's log luminance mixed with a Gaussian blur of it, 0.6 to 0.4. Static
 analysis of the 1.26.65.1 client (`LOCAL-EXPOSURE.md` beside `FINDINGS-RE.md`) gives the numbers:
 `LocalExposureParams` (0.75, 1, 0.4), `LuminanceRangeParams` log2 -10 to 20, a grid of 32 slices
-over cells of 32 texels of the blur pyramid's second level, filtered per slice by a Gaussian of
+over cells of 32 texels of the bloom pyramid's second level, filtered per slice by a Gaussian of
 radius 6 cells and sigma 3, and a Gaussian of radius 12 and sigma 6 texels on the pyramid's fourth
-level. No pack sets any of them. Decided here: the pyramid's second and fourth levels are a quarter
-and a sixteenth of the frame, so a cell is 128 pixels and the blur is read at a sixteenth (the
-binary does not show the levels' sizes); the grid is built by gathering each cell's 32 by 32 samples
-rather than by Bedrock's atomic scatter, and kept in sixteen bits a value; the frame is not
-pre-exposed, so the pre-exposure Bedrock subtracts is nothing. `GradePass` draws `local_grid.glsl`,
-`local_filter.glsl` and `local_blur.glsl` after the average, and `colour_grade.glsl` applies it. Read
+level. No pack sets any of them. The RenderDoc capture (FINDINGS-RE section 48.4) shows the levels:
+the second is 265 by 172 and the fourth 66 by 43 at 1060 by 689, each read before the bloom's way up
+adds into it, and a texel at x of the second level lies in cell `int(cells (x + 0.5) / width)`.
+Decided here: a cell is 128 pixels of the frame (8 cells across at 1060, as in the capture), the grid
+is built by gathering each cell's texels rather than by Bedrock's atomic scatter, and kept in sixteen
+bits a value; the frame is not pre-exposed, so the pre-exposure Bedrock subtracts is nothing.
+`GradePass` draws `local_grid.glsl` and `local_blur.glsl` between the bloom's way down and way up,
+`local_filter.glsl` after the way up, and `colour_grade.glsl` applies it. Read
 from the Bedrock client 1.26.65.1 (FINDINGS-RE section 29.1): the Gaussian is read bilinear at the
 pixel's own place and the grid trilinear, so `local_exposure_apply.glsl` unpacks the blur's four
 nearest texels before it mixes them, since a filter over the packed bytes mixes the high and the low

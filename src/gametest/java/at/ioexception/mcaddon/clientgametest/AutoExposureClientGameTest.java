@@ -3,6 +3,7 @@ package at.ioexception.mcaddon.clientgametest;
 import at.ioexception.mcaddon.bedrock.Srgb;
 import at.ioexception.mcaddon.bedrock.grading.AutoExposure;
 import at.ioexception.mcaddon.bedrock.grading.GradeUniforms;
+import at.ioexception.mcaddon.bedrock.grading.BloomPyramid;
 import at.ioexception.mcaddon.bedrock.grading.LocalExposure;
 import at.ioexception.mcaddon.client.render.ColourGrading;
 import at.ioexception.mcaddon.client.render.VibrantVisuals;
@@ -58,9 +59,9 @@ public final class AutoExposureClientGameTest implements FabricClientGameTest {
 
             GradeUniforms grade = context.computeOnClient(client -> ColourGrading.current());
             int exposed = pixel(grade.grade(red(java.centre()), green(java.centre()), blue(java.centre()),
-                java.average(), java.surroundings()));
+                java.average(), java.surroundings(), java.bloom()));
             int daylight = pixel(grade.grade(red(java.centre()), green(java.centre()), blue(java.centre()),
-                AutoExposure.MAX_AVERAGE, java.surroundings()));
+                AutoExposure.MAX_AVERAGE, java.surroundings(), java.bloom()));
             Assert.that(within(graded, exposed), () -> "the middle of the exposed room is "
                 + Integer.toHexString(graded) + " where the grade at the frame's average " + java.average()
                 + " makes " + Integer.toHexString(exposed) + " of Java's " + Integer.toHexString(java.centre()) + ".");
@@ -73,8 +74,11 @@ public final class AutoExposureClientGameTest implements FabricClientGameTest {
         }
     }
 
-    /** The middle pixel of a frame, the average auto exposure takes of it and the pixel's surroundings. */
-    record Frame(int centre, float average, float surroundings) {
+    /**
+     * The middle pixel of a frame, the average auto exposure takes of it, the pixel's surroundings and
+     * the bloom at it.
+     */
+    record Frame(int centre, float average, float surroundings, float[] bloom) {
         static Frame of(NativeImage image) {
             int[] pixels = new int[image.getWidth() * image.getHeight()];
             for (int y = 0; y < image.getHeight(); y++) {
@@ -84,9 +88,11 @@ public final class AutoExposureClientGameTest implements FabricClientGameTest {
             }
             int middleX = image.getWidth() / 2;
             int middleY = image.getHeight() / 2;
+            BloomPyramid pyramid = new BloomPyramid(pixels, image.getWidth(), image.getHeight());
+            float u = (middleX + 0.5f) / image.getWidth();
+            float v = (middleY + 0.5f) / image.getHeight();
             return new Frame(image.getPixel(middleX, middleY) & 0xFFFFFF, AutoExposureClientGameTest.average(image),
-                new LocalExposure(pixels, image.getWidth(), image.getHeight()).surroundings(
-                    (middleX + 0.5f) / image.getWidth(), (middleY + 0.5f) / image.getHeight()));
+                new LocalExposure(pyramid).surroundings(u, v), pyramid.bloom(u, v));
         }
     }
 

@@ -1,6 +1,9 @@
 package at.ioexception.mcaddon.clientgametest;
 
+import at.ioexception.mcaddon.bedrock.Srgb;
 import at.ioexception.mcaddon.bedrock.grading.AutoExposure;
+import at.ioexception.mcaddon.bedrock.grading.BloomPyramid;
+import at.ioexception.mcaddon.bedrock.grading.EngineValues;
 import at.ioexception.mcaddon.bedrock.grading.ToneMapper;
 import at.ioexception.mcaddon.bedrock.pbr.SurfaceLight;
 import at.ioexception.mcaddon.client.render.CameraSkyLight;
@@ -62,7 +65,7 @@ public final class BlockPbrClientGameTest implements FabricClientGameTest {
             context.runOnClient(client -> VibrantParts.set(VibrantVisuals.PBR, true));
             double tiltOn = luminance(lit(shaders.pixelAt(tilt)));
             double greyOn = luminance(lit(shaders.pixelAt(grey)));
-            int plainOn = shaders.pixelAt(plain);
+            Vector3f plainSeen = lit(shaders.pixelAt(plain)).sub(bloomInTheMiddle(context));
             Vector3f plainWanted = litConcrete(context, plainOff, plain);
             glow(context, world, shaders);
             niche(context, world, shaders);
@@ -74,12 +77,11 @@ public final class BlockPbrClientGameTest implements FabricClientGameTest {
             Assert.that(tiltShare < javaShare * TILTED, () -> "with PBR on tp:tilt's top face is " + tiltShare
                 + " of light grey concrete's brightness against " + javaShare + " in Java's colours, though its normal"
                 + " map turns it from the sun.");
-            Vector3f plainSeen = lit(plainOn);
             for (int channel = 0; channel < 3; channel++) {
                 int at = channel;
                 Assert.near(plainSeen.get(at) / plainWanted.get(at), 1, PLAIN_TOLERANCE, "channel " + at + " of white"
-                    + " concrete, which has no texture set, with PBR on (" + Integer.toHexString(plainOn & 0xFFFFFF)
-                    + ", " + Integer.toHexString(plainOff & 0xFFFFFF) + " in Java's colours), over the " + plainWanted
+                    + " concrete, which has no texture set, with PBR on (" + plainSeen + ", "
+                    + Integer.toHexString(plainOff & 0xFFFFFF) + " in Java's colours), over the " + plainWanted
                     + " SurfaceLight works out");
             }
         }
@@ -89,15 +91,16 @@ public final class BlockPbrClientGameTest implements FabricClientGameTest {
      * `tp:glow` is an orange block that glows at full strength and `tp:dull` is the same orange with no
      * emission, so what the first shows over the second is the glow alone. That is the albedo mixed
      * toward its luminance by the whole-world lighting's desaturation of 0.15, as {@link SurfaceLight}
-     * works it out, which has a different green over red than the albedo itself.
+     * works it out, which has a different green over red than the albedo itself. Both are read before
+     * the colour grade, whose bloom lends each block the colour of the other and of the floor round them.
      */
     private static void glow(ClientGameTestContext context, TestSingleplayerContext world, VibrantShaders shaders) {
         world.getServer().runCommand("setblock 4 " + (Stage.FLOOR + 1) + " 2 tp:glow");
         world.getServer().runCommand("setblock 6 " + (Stage.FLOOR + 1) + " 2 tp:dull");
         Worlds.waitForChunks(world);
         context.runOnClient(client -> VibrantParts.set(VibrantVisuals.PBR, true));
-        Vector3f lit = lit(shaders.pixelAt(new Vec3(4.5, Stage.FLOOR + 2, 2.5)));
-        Vector3f unlit = lit(shaders.pixelAt(new Vec3(6.5, Stage.FLOOR + 2, 2.5)));
+        Vector3f lit = ungraded(context, new Vec3(4.5, Stage.FLOOR + 2, 2.5));
+        Vector3f unlit = ungraded(context, new Vec3(6.5, Stage.FLOOR + 2, 2.5));
         context.runOnClient(client -> VibrantParts.set(VibrantVisuals.PBR, false));
 
         Vector3f albedo = new Vector3f(SurfaceLight.linear(160 / 255f), SurfaceLight.linear(80 / 255f),
@@ -137,11 +140,37 @@ public final class BlockPbrClientGameTest implements FabricClientGameTest {
      * The light the pack lit a pixel of the exposed noon frame with, linear. The pack hands the grade its
      * lit light as the scene light `generic` shows at the reference exposure, and a noon frame's average
      * is over the top clamp, so the grade exposes it at the reference again: unmapping `generic` gives
-     * the scene light at the reference, which is the lit light over a lux of it.
+     * the scene light at the reference, which is the lit light over a lux of it. The grade's bloom adds
+     * the light round the pixel to it.
      */
     private static Vector3f lit(int pixel) {
         Vector3f shown = linear(pixel);
         float[] scene = ToneMapper.unmapGeneric(new float[] {shown.x, shown.y, shown.z});
+        return new Vector3f(scene[0], scene[1], scene[2]).mul(SurfaceLight.PER_LUX / AutoExposure.REFERENCE);
+    }
+
+    /**
+     * The light the grade's bloom adds to the middle of the frame drawn now, in the units {@link #lit}
+     * reads: `BloomPyramid` over the frame as the grade reads it.
+     */
+    private static Vector3f bloomInTheMiddle(ClientGameTestContext context) {
+        UngradedFrame.Frame frame = UngradedFrame.next(context);
+        float[] topFirst = new float[frame.pixels().length];
+        int row = frame.width() * 3;
+        for (int y = 0; y < frame.height(); y++) {
+            System.arraycopy(frame.pixels(), (frame.height() - 1 - y) * row, topFirst, y * row, row);
+        }
+        float[] bloom = new BloomPyramid(topFirst, frame.width(), frame.height()).bloom(0.5f, 0.5f);
+        return new Vector3f(bloom[0], bloom[1], bloom[2]).mul(EngineValues.BLOOM_INTENSITY * SurfaceLight.PER_LUX);
+    }
+
+    /** The light the pack lit the point in the middle of the view with, read before the colour grade. */
+    private static Vector3f ungraded(ClientGameTestContext context, Vec3 point) {
+        Stage.lookAt(context, point);
+        context.waitTicks(10);
+        float[] shown = UngradedFrame.middle(context);
+        float[] scene = ToneMapper.unmapGeneric(new float[] {Srgb.decode(shown[0]), Srgb.decode(shown[1]),
+            Srgb.decode(shown[2])});
         return new Vector3f(scene[0], scene[1], scene[2]).mul(SurfaceLight.PER_LUX / AutoExposure.REFERENCE);
     }
 
