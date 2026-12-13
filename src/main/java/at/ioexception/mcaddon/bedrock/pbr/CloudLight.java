@@ -38,7 +38,7 @@ public final class CloudLight {
 
     /**
      * The distance a cloud starts to fog toward the sky at 0.9 of, fogging over the next whole of it:
-     * `R mix(3, 1, k)`, R the render distance and k the weather's tint weight, the clouds' own
+     * `R mix(3, 1, k)`, R the render distance and k the weather weight, the clouds' own
      * `cloud_render_distance_scale` mixed toward `atmospheric_weather.json`'s, read from the Bedrock
      * client 1.26.65.1 (960 blocks in clear weather at a render distance of 320).
      */

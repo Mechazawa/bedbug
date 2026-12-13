@@ -137,7 +137,7 @@ public final class CameraSkyLight {
         int tick = (int) Math.floorMod(Platform.dayTime(level), 24000L);
         float sunAngle = (float) Math.toRadians(camera.attributeProbe().getValue(EnvironmentAttributes.SUN_ANGLE,
             partialTicks));
-        float weather = WeatherWeights.tint();
+        float weather = WeatherWeights.weight();
         Vec3 position = camera.position();
         Lit last = lit;
         if (last != null && last.clientTick() == ticks

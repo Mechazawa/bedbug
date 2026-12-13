@@ -58,7 +58,7 @@ class SkyScatteringTest {
     /**
      * While it rains the zenith and the horizon are both one grey, `rain_sky_color`'s 103 decoded,
      * 0.136099 as Bedrock uploads it, or at full thunder 64, 0.047776, and the sun's colour goes by the
-     * tint weight toward that grey's bytes over 255, its lux kept. Once the rain has stopped the sky is
+     * weather weight toward that grey's bytes over 255, its lux kept. Once the rain has stopped the sky is
      * the atmospherics' again, and the sun's colour still on its way back goes toward their zenith's
      * bytes, [84, 134, 198].
      */

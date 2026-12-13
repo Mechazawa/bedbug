@@ -1691,8 +1691,8 @@ These are the checks it runs, and what each one catches:
 or powder snow fog, so `FogRendererMixin` (26 and later) asks `PlayerFog.paint` after `setupFog`.
 `paint` blends every medium down Bedrock's fog stack (below) and applies `lava` (`lava_resistance`
 while the camera entity has fire resistance, `lava` when that block is absent), `powder_snow`, or,
-in open air under precipitation with sky above the camera, `weather` mixed over the air by the fog
-weight. `FogClientGameTest.media` reads each back off the frame's `FogData`. The open air keeps the
+in open air under precipitation with sky above the camera, `weather` mixed over the air by the
+weather weight. `FogClientGameTest.media` reads each back off the frame's `FogData`. The open air keeps the
 colour the game's environment attributes blended unless a pushed fog states one, and its distances
 are the stack's, held inside the render distance after the weather mix as Bedrock holds them (read
 from the Bedrock client 1.26.65.1, `PlayerFog.held`): the start at no more than
@@ -2266,8 +2266,8 @@ water, whose numbers differ from Java's, a second and a half after the camera we
     caustics) while `VibrantShaders.pinnedSeconds` names a time, which VibrantWaterClientGameTest
     also uses so a slow software renderer reads the same waves, Java's water vision is full (its water fog), and the test mod's `LightmapFlickerMixin`
     holds the random walk Java's block light flickers by at nothing.
-  - **The weather is settled.** Bedrock's weather weights (`WeatherWeights`) take minutes to follow
-    the weather, so a scene after a rainy one would carry its rain; each scene starts them at its own
+  - **The weather is settled.** Bedrock's weather weight (`WeatherWeights`) takes seconds to follow
+    the weather, so a scene after a rainy one would carry its rain; each scene starts it at its own
     weather (`WeatherWeights.settle`).
   - **The light settles.** After the setup the test waits until neither the server's nor the
     client's light engine has had work for two seconds, then draws 200 frames before the first
@@ -6885,13 +6885,17 @@ works three directions through by hand. Decided where nothing is published:
   clear weather, so a rain sky at noon is a neutral grey, and the lavender of Bedrock's snowy pictures
   is its colour grading. The sun's and the moon's colour go toward the zenith colour of the moment as
   bytes over 255 (the grey while it rains, the atmospherics' zenith once it stops) by the weather's
-  tint weight, their lux staying. **The tint weight** (`WeatherWeights.tint`) follows the weather, 1
-  while it rains and 0 in clear weather, as a first-order filter of 49.8 seconds of real time, and
-  **the fog weight** (`WeatherWeights.fog`) follows the tint weight the same way over 99 seconds,
-  both read from the Bedrock client 1.26.65.1; a new level starts both at its weather. How
-  `sky_transition_speed` (4) gives 50 seconds is not known: the client copies it with the rest of
-  `atmospheric_weather.json` and reads it nowhere, so it sets neither weight (FINDINGS-RE 41.2), and the
-  code setting the two time constants was not found. `SkyPass` is laid over Java's disc at the
+  weather weight, their lux staying. **The weather weight** (`WeatherWeights`, read from the Bedrock
+  client 1.26.65.1) is one value every weather rule takes: the light's lux and colour, the sun's and
+  the moon's tint, the clouds' reach and the fog distances' mix. Each game tick it moves a hundredth
+  of the way to its target, a time constant of about five seconds. The target is a fifth of the rain
+  level for each of the fog stack's 27 biome layer places (see "Bedrock's fog stack and its biome
+  layer") whose biome has precipitation, rain and snow alike, held to one: five such places at full
+  rain make the whole weight, and a camera among dry biomes (desert, savanna, badlands) gets no weather
+  light, tint or fog while it rains elsewhere. Java's own client steps the rain level by a hundredth a
+  tick, as Bedrock does. Decided here: a new level starts the weight at its target. The weight stands
+  still while the game is paused. `sky_transition_speed` sets nothing: the client copies it with the
+  rest of `atmospheric_weather.json` and reads it nowhere (FINDINGS-RE 41.2). `SkyPass` is laid over Java's disc at the
   share of the blend a collection paints, in weather too. `SkyScatteringTest` holds the grey and the
   colours.
 - **Only a dimension with Java's overworld skybox** is painted. Bedrock's underground fog colour,
@@ -6969,8 +6973,12 @@ and `DeferredShading` shaders and Mojang's volumetric fog page:
   of 0.05, coefficients of nothing and an asymmetry of 0.75 (`Volume.FALLBACK_AIR`). At pair 19's pale
   garden (15 places of the pale garden, 6 of a roofed forest, 6 of a birch forest stating none) that gives
   Bedrock's uploaded albedo (0.674, 0.805, 0.805), extinction 0.02266 and g 0.5
-  (`VolumetricTest`). The fallback density rests on that one reading. Decided here: the heights are
-  those of the density most places state, as the blended height rule was not worked out. Bedrock's
+  (`VolumetricTest`). The fallback density rests on that one reading, and the fallback states no
+  coefficients, so a camera with no air biome in reach has none. The client blends the two heights
+  by the same shares, and the volume reads the camera view's sky ambient, the camera block's sky colour
+  (`CameraSkyLight.airAmbient`). Decided here: the fallback's heights were not pinned (the two
+  readings disagree), so the heights are the mean of the places stating a ramp, and the air is
+  uniform where none does. Bedrock's
   volume takes this one air for the whole frame. It is drawn only while the camera is in air.
   Other media are reported (`fog volumetric <medium>`); water is its own part.
 - **Densities are per block.** As read from the Bedrock client 1.26.65.1, a medium's extinction
@@ -7237,8 +7245,8 @@ scattering term, and under Vibrant Visuals a fog file's `fog_color` reaches no p
 distances (read from the Bedrock client 1.26.65.1, FINDINGS-RE sections 25 and 26.4). So a far
 mountain fades into the sky behind it, and the rain's fog is the rain sky's grey, where it was the
 fog file's weather colour. The fog's distances in weather are `PlayerFog`'s, the air's and the
-weather's fractions mixed, while the Bedbug Vibrant pack draws by the fog weight
-(`WeatherWeights.fog`), which lags the rain by minutes, as Bedrock's does; else by the rain level. A
+weather's fractions mixed, while the Bedbug Vibrant pack draws by the weather weight
+(`WeatherWeights`), which lags the rain by seconds, as Bedrock's does; else by the rain level. A
 place whose fog states no `weather` block takes the weather block of `minecraft:fog_default`, as
 Bedrock's fog stack falls through a layer that leaves a setting out: Mojang's ice plains fog states
 only water, and Bedrock fogs its snowfall by the default's 0.23 to 0.7 of the render distance (read
@@ -7475,7 +7483,7 @@ Decided where Mojang publishes nothing, read against `DeferredShading`, `Populat
   goes in a straight line from the sun's lux to the moon's, so dusk has no step. Weather takes a
   stated light to `min(1, max(directional_light_strength, 1 - 2 k))` of its lux
   (`AtmosphericWeather.directionalShare`, Mojang's strength being nothing) and its hue toward `rain_sky_color`'s grey, 103 over
-  255, by the tint weight k (`WeatherWeights`, read from the Bedrock client 1.26.65.1)
+  255, by the weather weight k (`WeatherWeights`, read from the Bedrock client 1.26.65.1)
   (`LightingDefinition.Moment.brightness`, slot 62, which `directionalHue` scales Java's light map light to). The sky ambient,
   whose strength is the directional light's lux, falls with it, as Bedrock's does. The air, the
   water, the clouds and the Iris pack's direct light all take it. `MidnightClientGameTest` reads white concrete under the midnight moon
@@ -7502,7 +7510,7 @@ Decided where Mojang publishes nothing, read against `DeferredShading`, `Populat
   grade at its own lux like any lit pixel, with the air over it to its own view depth, passes Java's
   render fog by and fogs it toward the sky the frame draws there from 0.9 of a reach over the next
   whole of it (`CloudLight.fogReach`, slot 117): `R mix(3, 1, k)`, R the render distance and k the
-  weather's tint weight: the clouds' own `cloud_render_distance_scale` of 3 mixed toward
+  weather weight: the clouds' own `cloud_render_distance_scale` of 3 mixed toward
   `atmospheric_weather.json`'s 1, read from the Bedrock client 1.26.65.1 (960 blocks clear at a render
   distance of 320; a slope of 1.96 read live fits an upload a second older). A cloud nearer than 0.9 of that in weather is not fogged, in Bedrock either; what hides the
   near clouds of Bedrock's snowy pictures is not settled. Bedrock's image based term is about a

@@ -218,7 +218,7 @@ class LightingDefinitionTest {
     }
 
     /**
-     * Weather takes the stated sun to `max(0, 1 - 2 k)` of its lux by its tint weight `k`, a quarter
+     * Weather takes the stated sun to `max(0, 1 - 2 k)` of its lux by the weather weight `k`, a quarter
      * of the way in giving half the noon sun's 60 lux and halfway in nothing, and turns its hue toward
      * `rain_sky_color`'s grey, 103 over 255, by `k`.
      */

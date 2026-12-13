@@ -274,7 +274,7 @@ public record LightingDefinition(String identifier, Keyframes orbitalOffset, Key
      * (the sine of its depth) it is the moon's lux over 100, Mojang's 0.4 where the file states none;
      * between the two it goes in a straight line, so the light has no step at sunset. Weather takes a
      * stated light to `AtmosphericWeather.directionalShare(k)` of its lux and its hue toward
-     * `rain_sky_color`'s grey by `k`, the weather's tint weight (`WeatherWeights`), read from the
+     * `rain_sky_color`'s grey by `k`, the weather weight (`WeatherWeights`), read from the
      * Bedrock client 1.26.65.1. Java's own
      * light, where the file states no sun, already dims in rain.
      *
@@ -285,7 +285,7 @@ public record LightingDefinition(String identifier, Keyframes orbitalOffset, Key
      *
      * @param skyLight Java's sky light colour and factor now, linear
      * @param sunAngle Java's `SUN_ANGLE`, in radians
-     * @param weather the weather's tint weight, from 0 in clear weather to 1
+     * @param weather the weather weight, from 0 in clear weather to 1
      */
     public Moment at(Vector3f skyLight, int tick, float sunAngle, float weather) {
         float share = Math.clamp(weather, 0f, 1f);

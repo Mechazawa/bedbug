@@ -12,10 +12,8 @@ import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
-import java.util.Objects;
 import java.util.Set;
 import java.util.function.Function;
-import java.util.stream.Collectors;
 
 /**
  * The `volumetric` block of a fog file: for each medium Bedrock names (`air`, `water`), how dense the
@@ -217,8 +215,9 @@ public record Volumetric(Map<String, Density> density, Map<String, Coefficients>
          * holds one entry per place of the biome layer, the setting of the first fog there that states it,
          * or null where none does, which takes `fallback`'s. The density, the scattering, the absorption
          * and the asymmetry are each the mean over the places, and the extinction and the albedo are
-         * worked out from them after. The heights are those of the density most places state. Null
-         * where the blend scatters and absorbs nothing.
+         * worked out from them after. The client blends the two heights by the same shares; the fallback's
+         * heights were not pinned, so here the heights are the mean of the places stating a ramp, and
+         * the air is uniform where none does. Null where the blend scatters and absorbs nothing.
          */
         public static Volume layered(List<Density> densities, List<Coefficients> coefficients,
             List<Float> asymmetries, Volume fallback) {
@@ -237,12 +236,11 @@ public record Volumetric(Map<String, Density> density, Map<String, Coefficients>
             Coefficients light = new Coefficients(scattering, absorption);
             if (density <= 0 || light.extinction() <= 0) return null;
 
-            Density shape = densities.stream().filter(Objects::nonNull)
-                .collect(Collectors.groupingBy(Function.identity(), LinkedHashMap::new, Collectors.counting()))
-                .entrySet().stream().max(Map.Entry.comparingByValue()).map(Map.Entry::getKey)
-                .orElse(fallback.density);
-            Density blended = new Density(density, shape.uniform(), shape.zeroDensityHeight(),
-                shape.maxDensityHeight());
+            List<Density> ramps = densities.stream().filter(given -> given != null && !given.uniform()).toList();
+            Density blended = ramps.isEmpty() ? new Density(density, true, 0, 0)
+                : new Density(density, false,
+                    (float) ramps.stream().mapToDouble(Density::zeroDensityHeight).average().orElseThrow(),
+                    (float) ramps.stream().mapToDouble(Density::maxDensityHeight).average().orElseThrow());
             return new Volume(blended, light, asymmetry);
         }
 

@@ -72,7 +72,7 @@ public final class PlayerFog {
      *
      * Every setting is blended down Bedrock's fog stack ({@link #layered}). Lava and powder snow
      * replace the whole frame's fog. Weather is mixed over the air fog by `weather`: while the Bedbug
-     * Vibrant pack draws Bedrock's fog weight (`WeatherWeights.fog`), else how hard it rains at the
+     * Vibrant pack draws Bedrock's weather weight (`WeatherWeights`), else how hard it rains at the
      * camera. The mix is then held inside the render distance as Bedrock holds it ({@link #held}). The
      * biomes' air fog colour travels as environment attributes, so the open air keeps the colour the
      * game computed unless a pushed fog states one.
@@ -198,6 +198,11 @@ public final class PlayerFog {
             .orElse(unstated);
     }
 
+    /** The blocks of Bedrock's biome fog layer round the camera's block, which its weather weight counts too. */
+    static Stream<BlockPos> layer(BlockPos camera) {
+        return LAYER.stream().map(offset -> offset.apply(camera));
+    }
+
     /**
      * One setting at each of the 27 places of Bedrock's biome fog layer, read from the Bedrock client
      * 1.26.65.1: round the camera's block, at the offsets {@link #LAYER} lists, the setting of the first
@@ -208,8 +213,8 @@ public final class PlayerFog {
      */
     private static <T> List<T> layered(ClientLevel level, BlockPos camera,
         Function<Holder<Biome>, FogDefinition> placeFog, FogDefinition bottom, Function<FogDefinition, T> setting) {
-        return LAYER.stream()
-            .map(offset -> Stream.of(active, placeFog.apply(level.getBiome(offset.apply(camera))), bottom)
+        return layer(camera)
+            .map(place -> Stream.of(active, placeFog.apply(level.getBiome(place)), bottom)
                 .filter(Objects::nonNull)
                 .map(setting)
                 .filter(Objects::nonNull)

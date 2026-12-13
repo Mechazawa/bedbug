@@ -3,33 +3,29 @@ package at.ioexception.mcaddon.client.render;
 import org.junit.jupiter.api.Test;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
-import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * Bedrock's weather weights: the tint weight follows the weather by 49.8 seconds, and the fog weight
- * follows the tint weight by 99 seconds, so the fog lags the colours.
+ * Bedrock's weather weight against the client's own readings: a hundredth of the way to its target a
+ * game tick, the target a fifth of the rain level for each precipitating place round the camera.
  */
 class WeatherWeightsTest {
-    private static final double TICK = 0.05;
-
-    /**
-     * From clear weather, 49.8 seconds of rain take the tint weight to `1 - 1/e`, and the fog weight
-     * then trails it. Once the rain stops, the tint weight falls by `1/e` in another 49.8 seconds.
-     */
     @Test
-    void theTintFollowsTheRainAndTheFogTheTint() {
-        WeatherWeights.advance(0, 10_000);
-        run(1, 49.8);
-        assertEquals(1 - Math.exp(-1), WeatherWeights.tint(), 1e-3);
-        assertTrue(WeatherWeights.fog() < WeatherWeights.tint() / 2, () -> "the fog weight " + WeatherWeights.fog()
-            + " keeps up with the tint weight " + WeatherWeights.tint() + ".");
-
-        float raining = WeatherWeights.tint();
-        run(0, 49.8);
-        assertEquals(raining * Math.exp(-1), WeatherWeights.tint(), 1e-3);
+    void fivePrecipitatingPlacesAtFullRainMakeTheWholeTarget() {
+        assertEquals(1, WeatherWeights.target(5, 1), 1e-6);
+        assertEquals(1, WeatherWeights.target(27, 1), 1e-6);
+        assertEquals(0, WeatherWeights.target(0, 1), 1e-6);
+        assertEquals(0.91f, WeatherWeights.target(13, 0.35f), 1e-6);
     }
 
-    private static void run(float target, double seconds) {
-        for (double passed = 0; passed < seconds - TICK / 2; passed += TICK) WeatherWeights.advance(target, TICK);
+    /**
+     * The client read a clearing at 0.8392 and, 113 game ticks later with nothing falling, at 0.2642:
+     * `0.8392 x 0.99^113`.
+     */
+    @Test
+    void theWeightFallsByAHundredthOfItselfEachTick() {
+        float weight = 0.8392f;
+        for (int tick = 0; tick < 113; tick++) weight = WeatherWeights.advance(weight, 0);
+        assertEquals(0.2700f, weight, 1e-3);
+        assertEquals(0.2642f, weight, 0.01);
     }
 }

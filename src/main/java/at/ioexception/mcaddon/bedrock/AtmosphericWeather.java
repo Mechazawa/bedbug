@@ -28,7 +28,7 @@ public final class AtmosphericWeather {
     }
 
     /**
-     * The share of its lux a directional light keeps at the weather's tint weight `k`:
+     * The share of its lux a directional light keeps at the weather weight `k`:
      * `min(1, max(directional_light_strength, 1 - 2 k))`, which with Mojang's strength of nothing is
      * `max(0, 1 - 2 k)`.
      */

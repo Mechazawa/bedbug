@@ -52,7 +52,7 @@ public abstract class FogRendererMixin {
         //?}
         FogDefinition.Medium paint = PlayerFog.paint(medium, level,
             camera.blockPosition(), fireResistant, at.ioexception.mcaddon.client.render.VibrantPack.drawing()
-                ? at.ioexception.mcaddon.client.render.WeatherWeights.fog()
+                ? at.ioexception.mcaddon.client.render.WeatherWeights.weight()
                 : level.getRainLevel(delta.getGameTimeDeltaPartialTick(false)), drawn);
         if (paint == null) return;
 
