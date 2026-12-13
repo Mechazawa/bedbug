@@ -87,17 +87,26 @@ public final class PlayerFog {
         }
 
         float blocks = renderDistanceBlocks();
-        if (medium == FogType.LAVA) return mean(level, at, fog -> fog.lava(fireResistant), drawn, blocks);
-        if (medium == FogType.POWDER_SNOW) return mean(level, at, FogDefinition::powderSnow, drawn, blocks);
+        FogDefinition addonBottom = AddonFogs.all().get(WHOLE_WORLD);
+        if (medium == FogType.LAVA) {
+            return mean(level, at, fog -> fog.lava(fireResistant), drawn, blocks, addonBottom);
+        }
+        if (medium == FogType.POWDER_SNOW) {
+            return mean(level, at, FogDefinition::powderSnow, drawn, blocks, addonBottom);
+        }
         if (medium == FogType.WATER) {
             FogDefinition.Medium water = water(level, at);
             return water == null || active != null && active.water() != null ? water : drawn.reaching(water);
         }
         if (medium != FogType.NONE) return null;
 
-        FogDefinition.Medium air = mean(level, at, FogDefinition::air, drawn, blocks);
+        // In weather a frame the Bedbug Vibrant pack draws has no rain fog of Java's (AtmosphericRainFogMixin),
+        // so a place no add-on fogs falls through to Mojang's `minecraft:fog_default` where Bedrock's
+        // default visuals lie under the add-ons, as Bedrock's stack falls through to it.
+        FogDefinition bottom = weather > 0 && VibrantPack.drawing() ? wholeWorld() : addonBottom;
+        FogDefinition.Medium air = mean(level, at, FogDefinition::air, drawn, blocks, bottom);
         if (air != null && (active == null || active.air() == null)) air = drawn.reaching(air);
-        FogDefinition.Medium weatherFog = mean(level, at, FogDefinition::weather, drawn, blocks);
+        FogDefinition.Medium weatherFog = mean(level, at, FogDefinition::weather, drawn, blocks, bottom);
         FogDefinition.Medium open = weatherFog != null && weather > 0
             ? (air == null ? drawn : air).mix(weatherFog, weather) : air;
         return open == null ? null : held(open, blocks);
@@ -117,13 +126,13 @@ public final class PlayerFog {
 
     /**
      * One medium of the fog distances at the camera, in blocks: the mean of the biome layer's places
-     * ({@link #layered}), a place where no layer states the medium taking `drawn`. Null where no place
-     * states it.
+     * ({@link #layered}) down to `bottom`, a place where no layer states the medium taking `drawn`. Null
+     * where no place states it.
      */
     private static FogDefinition.Medium mean(ClientLevel level, BlockPos at,
-        Function<FogDefinition, FogDefinition.Medium> setting, FogDefinition.Medium drawn, float blocks) {
-        List<FogDefinition.Medium> places = layered(level, at, PlayerFog::addonFog, AddonFogs.all().get(WHOLE_WORLD),
-            setting);
+        Function<FogDefinition, FogDefinition.Medium> setting, FogDefinition.Medium drawn, float blocks,
+        FogDefinition bottom) {
+        List<FogDefinition.Medium> places = layered(level, at, PlayerFog::addonFog, bottom, setting);
         if (places.stream().allMatch(Objects::isNull)) return null;
 
         return FogDefinition.Medium.mean(places.stream()

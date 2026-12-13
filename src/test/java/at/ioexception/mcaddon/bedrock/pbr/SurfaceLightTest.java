@@ -43,26 +43,30 @@ class SurfaceLightTest {
         assertTrue(lit.isFinite() && lit.x > 0, () -> "seen from behind the surface is lit " + lit);
     }
 
-    /** A glowing texel adds its whole albedo times the emissive channel. */
+    /**
+     * A glowing texel adds its whole albedo times the emissive channel and 64 pi lux, a lux being
+     * 0.8 pi / 100 here: 0.5 x 0.512 pi^2 = 2.5266187.
+     */
     @Test
     void anEmissiveTexelAddsItsAlbedo() {
-        assertColour(0.5407299f + 0.5f, 0.5980999f + 0.5f, 0.7062203f + 0.5f,
+        assertColour(0.5407299f + 2.5266187f, 0.5980999f + 2.5266187f, 0.7062203f + 2.5266187f,
             SurfaceLight.shade(new Vector3f(0.5f), OUT, OUT, OUT, 0, 1, 1, OPEN, 0));
     }
 
     /**
      * The glow mixes the albedo toward its Rec. 709 luminance by the desaturation before it is
      * weighed by the emissive channel. For (0.8, 0.2, 0) the luminance is 0.17008 + 0.14304 =
-     * 0.31312, so at 0.5 the glow is (0.55656, 0.25656, 0.15656), and at an emissive of 0.5 half of that.
+     * 0.31312, so at 0.5 the glow is (0.55656, 0.25656, 0.15656), at an emissive of 0.5 half of that, and
+     * in linear light here 0.512 pi^2 times that.
      */
     @Test
     void anEmissiveTexelsGlowIsDesaturatedTowardItsLuminance() {
         Vector3f glow = SurfaceLight.emission(new Vector3f(0.8f, 0.2f, 0), 0.5f, 0.5f);
-        assertEquals(0.27828f, glow.x, DELTA);
-        assertEquals(0.12828f, glow.y, DELTA);
-        assertEquals(0.07828f, glow.z, DELTA);
+        assertEquals(1.40621f, glow.x, DELTA);
+        assertEquals(0.64823f, glow.y, DELTA);
+        assertEquals(0.39557f, glow.z, DELTA);
         Vector3f unchanged = SurfaceLight.emission(new Vector3f(0.8f, 0.2f, 0), 0.5f, 0);
-        assertEquals(0.4f, unchanged.x, DELTA);
+        assertEquals(2.02129f, unchanged.x, DELTA);
         assertEquals(0, unchanged.z, DELTA);
     }
 
@@ -71,8 +75,8 @@ class SurfaceLightTest {
         Vector3f albedo = new Vector3f(0.8f, 0.2f, 0);
         Vector3f plain = SurfaceLight.shade(albedo, OUT, OUT, OUT, 0, 1, 1, OPEN, 0);
         Vector3f grey = SurfaceLight.shade(albedo, OUT, OUT, OUT, 0, 1, 1, OPEN, 0.5f);
-        assertEquals(plain.x - 0.8f + 0.55656f, grey.x, DELTA);
-        assertEquals(plain.z - 0f + 0.15656f, grey.z, DELTA);
+        assertEquals(plain.x + (0.55656f - 0.8f) * 5.0532375f, grey.x, 2e-5f);
+        assertEquals(plain.z + 0.15656f * 5.0532375f, grey.z, 2e-5f);
     }
 
     /**

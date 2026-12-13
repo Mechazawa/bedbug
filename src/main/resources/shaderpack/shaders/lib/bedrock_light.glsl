@@ -22,10 +22,10 @@ vec3 sunLightAt(float skyCoord) {
     return skyLightAt(partOn(PART_SUN_SHADOWS) ? 15.5 / 16.0 : skyCoord);
 }
 
-// Bedrock's ambient light (surface_ambient) with Java's shade of the face. `lightCoord` is the light
-// map coordinate as the face's corners blend it, as Bedrock's G-buffer keeps the interpolated levels;
-// the block level is read into Bedrock's own block light.
-vec3 bedrockAmbient(vec2 lightCoord, vec3 worldFace) {
+// Bedrock's ambient light (surface_ambient). `lightCoord` is the light map coordinate as the face's
+// corners blend it, as Bedrock's G-buffer keeps the interpolated levels; the block level is read into
+// Bedrock's own block light.
+vec3 bedrockAmbient(vec2 lightCoord) {
     SurfaceAmbient ambient = SurfaceAmbient(skyAmbient(), ambientFloor(), cameraSky());
-    return surface_ambient(ambient, lightLevel(lightCoord.y), surface_block_light(lightLevel(lightCoord.x))) * pow(javaShade(worldFace), 2.2);
+    return surface_ambient(ambient, lightLevel(lightCoord.y), surface_block_light(lightLevel(lightCoord.x)));
 }

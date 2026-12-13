@@ -32,6 +32,11 @@ public final class SurfaceLight {
      * carries none, and Bedrock's ambient term carries no `1/pi` either.
      */
     public static final float PER_LUX = DIRECT * (float) Math.PI / SUN_LUX;
+    /**
+     * The lux a whole emissive channel gives a white texel: `DoDeferredShading`'s `EmissiveMultiplier`,
+     * 64 pi (read from the Bedrock client 1.26.65.1).
+     */
+    public static final float EMISSIVE_LUX = 64 * (float) Math.PI;
     /** The luminous flux of one unit of block light emission, Mojang's calibration of a torch. */
     private static final double LUMENS_PER_EMISSION = 90.190359;
 
@@ -361,12 +366,12 @@ public final class SurfaceLight {
 
     /**
      * The light a glowing texel gives off: its albedo mixed toward its Rec. 709 luminance by
-     * `desaturation`, times the emissive channel. This is `DoDeferredShading`'s emissive term with
-     * the `emissive_brightness_multiplier` of 1 that `deferred_renderer.json` states.
+     * `desaturation`, times the emissive channel and {@link #EMISSIVE_LUX}. This is `DoDeferredShading`'s
+     * emissive term.
      */
     public static Vector3f emission(Vector3f albedo, float emissive, float desaturation) {
         Vector3f grey = new Vector3f(0.2126f * albedo.x + 0.7152f * albedo.y + 0.0722f * albedo.z);
-        return new Vector3f(albedo).lerp(grey, desaturation).mul(emissive);
+        return new Vector3f(albedo).lerp(grey, desaturation).mul(emissive * EMISSIVE_LUX * PER_LUX);
     }
 
     /** Schlick's approximation, from `at` straight on toward `grazing` at a grazing angle. */

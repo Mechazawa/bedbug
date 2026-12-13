@@ -125,6 +125,7 @@
     "UnderwaterEntityLightMixin",
     "EnvironmentAttributeProbeMixin",
     "FogRendererMixin",
+    "AtmosphericRainFogMixin",
     "GameRendererGradeMixin",
     "ChunkBiomesWaterMixin",
     "ClientChunkCacheWaterMixin",
