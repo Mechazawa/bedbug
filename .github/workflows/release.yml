@@ -78,17 +78,7 @@ jobs:
 
       - name: Write the release notes
         if: startsWith(github.ref, 'refs/tags/v')
-        run: |
-          python3 tools/release/changelog.py "${GITHUB_REF_NAME#v}" > dist/changelog.md
-          {
-            cat dist/changelog.md
-            echo
-            echo "## Add-ons to try"
-            echo
-            echo "The jar carries the Bedbug Showcase and the Vibrant Visuals Tour, off in new worlds. The three"
-            echo "add-ons below are also attached for a game that has none: the Showcase, the add-on the mod's"
-            echo "own tests run against, and the Vibrant Visuals Tour. Put one in \`addons/\` to install it."
-          } > dist/release-notes.md
+        run: python3 tools/release/changelog.py "${GITHUB_REF_NAME#v}" > dist/changelog.md
 
       - name: Publish the release
         if: startsWith(github.ref, 'refs/tags/v')
@@ -99,7 +89,7 @@ jobs:
             dist/bedbug-showcase.mcaddon
             dist/bedbug-test-addon.mcaddon
             dist/bedbug-vibrant-visuals-tour.mcaddon
-          body_path: dist/release-notes.md
+          body_path: dist/changelog.md
 
       # Reruns skip a version Modrinth already has. The token is the repository secret MODRINTH_TOKEN.
       - name: Publish to Modrinth
