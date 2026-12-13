@@ -269,7 +269,7 @@ that are active, so nothing in it needs to be set by hand.
 - With Vibrant Visuals off, it draws the world in Java's own colours.
 - **Shadow Quality** lights the world the way Bedrock does under Vibrant Visuals, with the shadows of
   the sun and the moon. Low, Medium, High and Ultra soften a shadow's edge as Bedrock's levels do,
-  and Off draws no shadows. As in Bedrock, the edge of a shadow steps across a block a texture pixel
+  and Off draws no shadows. Java's clouds shade the ground under them, as Bedrock's do. As in Bedrock, the edge of a shadow steps across a block a texture pixel
   at a time. A pack's `shadows/global.json` sets the size of those steps (`texel_size`) and can ask
   for hard `blocky_shadows`. Where no pack sets a size, **Advanced > Shadow Texel Size**
   does: 4, 8, 16, 32 or 64 to a block, 16 by default, as in Bedrock. **Override Add-on
