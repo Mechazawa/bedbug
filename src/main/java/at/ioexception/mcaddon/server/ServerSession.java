@@ -1,5 +1,6 @@
 package at.ioexception.mcaddon.server;
 
+import at.ioexception.mcaddon.block.NeighbourChanges;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 
@@ -19,6 +20,10 @@ public final class ServerSession {
     public final PlayerHuds huds = new PlayerHuds();
     public final PlayerInputs inputs = new PlayerInputs();
     public final PropertyOverrides propertyOverrides = new PropertyOverrides();
+    public final WorldEvents worldEvents = new WorldEvents();
+    public final BlockEvents.Standings standings = new BlockEvents.Standings();
+    public final NeighbourChanges neighbourChanges = new NeighbourChanges();
+    public final WebSockets webSockets = new WebSockets();
 
     /** The server class answers this through a mixin. */
     public interface Holder {
@@ -42,5 +47,7 @@ public final class ServerSession {
         huds.forget(player);
         inputs.forget(player);
         propertyOverrides.forget(player);
+        worldEvents.forget(player);
+        webSockets.forget(player);
     }
 }

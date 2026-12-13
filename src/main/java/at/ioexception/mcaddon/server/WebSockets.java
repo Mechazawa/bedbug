@@ -84,12 +84,12 @@ public final class WebSockets {
     private static final SimpleCommandExceptionType NO_PERMISSION = new SimpleCommandExceptionType(
         Component.literal("You do not have permission to use this command"));
 
-    private static final Map<UUID, Set<String>> SUBSCRIBED = new HashMap<>();
+    private final Map<UUID, Set<String>> subscribed = new HashMap<>();
 
     /** What each player held when a break started, which the tool may not survive. */
-    private static final Map<UUID, ItemStack> BREAKING_WITH = new HashMap<>();
+    private final Map<UUID, ItemStack> breakingWith = new HashMap<>();
 
-    private WebSockets() {
+    WebSockets() {
     }
 
     public static void registerCommand(CommandDispatcher<CommandSourceStack> dispatcher) {
@@ -130,9 +130,9 @@ public final class WebSockets {
     }
 
     /** A client's request about its websocket connection, which a kind of any other request is not. */
-    public static void request(ServerPlayer player, String kind, String body) {
+    public void request(ServerPlayer player, String kind, String body) {
         switch (kind) {
-            case SUBSCRIPTIONS -> SUBSCRIBED.put(player.getUUID(), names(body));
+            case SUBSCRIPTIONS -> subscribed.put(player.getUUID(), names(body));
             case COMMAND -> answer(player, JsonParser.parseString(body).getAsJsonObject());
             default -> {
             }
@@ -141,12 +141,19 @@ public final class WebSockets {
 
     public static void register() {
         PlayerBlockBreakEvents.BEFORE.register((level, player, position, state, blockEntity) -> {
-            if (listens(player, "BlockBroken")) BREAKING_WITH.put(player.getUUID(), player.getMainHandItem().copy());
+            if (player instanceof ServerPlayer breaker) {
+                WebSockets sockets = ServerSession.of(breaker).webSockets;
+                if (sockets.listens(breaker, "BlockBroken")) {
+                    sockets.breakingWith.put(breaker.getUUID(), breaker.getMainHandItem().copy());
+                }
+            }
             return true;
         });
         PlayerBlockBreakEvents.AFTER.register((level, player, position, state, blockEntity) -> {
-            ItemStack tool = BREAKING_WITH.remove(player.getUUID());
-            if (tool == null || !(player instanceof ServerPlayer breaker)) return;
+            if (!(player instanceof ServerPlayer breaker)) return;
+
+            ItemStack tool = ServerSession.of(breaker).webSockets.breakingWith.remove(breaker.getUUID());
+            if (tool == null) return;
 
             JsonObject body = new JsonObject();
             body.add("block", block(state));
@@ -159,9 +166,9 @@ public final class WebSockets {
     }
 
     /** Forgets a player's subscriptions as the player leaves, which the client sends again on joining. */
-    public static void forget(ServerPlayer player) {
-        SUBSCRIBED.remove(player.getUUID());
-        BREAKING_WITH.remove(player.getUUID());
+    void forget(ServerPlayer player) {
+        subscribed.remove(player.getUUID());
+        breakingWith.remove(player.getUUID());
     }
 
     private static Set<String> names(String body) {
@@ -170,8 +177,8 @@ public final class WebSockets {
         return names;
     }
 
-    private static boolean listens(Player player, String event) {
-        Set<String> events = SUBSCRIBED.get(player.getUUID());
+    private boolean listens(Player player, String event) {
+        Set<String> events = subscribed.get(player.getUUID());
         return events != null && events.contains(event);
     }
 
@@ -197,7 +204,7 @@ public final class WebSockets {
      * Bedrock's types are `chat`, `say`, `me` and `tell`, which are Java's player chat, `/say`, `/me`
      * and the receiving end of `/tell`; a tell names its receiver and the others name nobody.
      */
-    public static void heard(ServerPlayer receiver, ChatType.Bound bound, Component message) {
+    public void heard(ServerPlayer receiver, ChatType.Bound bound, Component message) {
         if (!listens(receiver, "PlayerMessage")) return;
 
         ResourceKey<ChatType> chatType = Platform.chatTypeOf(bound, receiver.level().registryAccess());
@@ -221,7 +228,7 @@ public final class WebSockets {
      *
      * `placedUnderWater` is read as the player being under water.
      */
-    public static void placed(ServerPlayer player, BlockState state, ItemStack held) {
+    public void placed(ServerPlayer player, BlockState state, ItemStack held) {
         if (!listens(player, "BlockPlaced")) return;
 
         JsonObject body = new JsonObject();

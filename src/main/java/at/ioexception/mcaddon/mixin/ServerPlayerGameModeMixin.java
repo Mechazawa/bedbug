@@ -1,6 +1,6 @@
 package at.ioexception.mcaddon.mixin;
 
-import at.ioexception.mcaddon.server.WorldEvents;
+import at.ioexception.mcaddon.server.ServerSession;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Direction;
 import net.minecraft.network.protocol.game.ServerboundPlayerActionPacket;
@@ -33,15 +33,15 @@ public abstract class ServerPlayerGameModeMixin {
         if (player.level().isClientSide()) return;
 
         if (action == ServerboundPlayerActionPacket.Action.START_DESTROY_BLOCK) {
-            WorldEvents.startedBreaking(player, position, face);
+            ServerSession.of(player).worldEvents.startedBreaking(player, position, face);
             return;
         }
         if (action == ServerboundPlayerActionPacket.Action.ABORT_DESTROY_BLOCK) {
-            WorldEvents.cancelledBreaking(player);
+            ServerSession.of(player).worldEvents.cancelledBreaking(player);
             return;
         }
         if (action == ServerboundPlayerActionPacket.Action.STOP_DESTROY_BLOCK) {
-            WorldEvents.finishedBreaking(player);
+            ServerSession.of(player).worldEvents.finishedBreaking(player);
         }
     }
 }

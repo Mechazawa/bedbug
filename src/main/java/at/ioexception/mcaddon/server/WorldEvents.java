@@ -58,37 +58,37 @@ import java.util.UUID;
  */
 public final class WorldEvents {
     /** What the player held when the break started, which the tool may not survive. */
-    private static final Map<UUID, ItemStack> BREAKING_WITH = new HashMap<>();
+    private final Map<UUID, ItemStack> breakingWith = new HashMap<>();
 
     /** Clicks that may have placed a block. The block only exists once the tick has run. */
-    private static final List<Placement> PLACEMENTS = new ArrayList<>();
+    private final List<Placement> placements = new ArrayList<>();
 
-    private static final Map<UUID, PlayerWatch> WATCHED = new HashMap<>();
+    private final Map<UUID, PlayerWatch> watched = new HashMap<>();
 
     /** The weather each dimension carried at the end of the last tick. */
-    private static final Map<ResourceKey<Level>, String> WEATHER = new HashMap<>();
+    private final Map<ResourceKey<Level>, String> weather = new HashMap<>();
 
     /** Each game rule as it read at the end of the last tick, under the name Bedrock gives it. */
-    private static final Map<String, String> RULES = new HashMap<>();
+    private final Map<String, String> rules = new HashMap<>();
 
     /** The block each player is part way through breaking, and when they started on it. */
-    private static final Map<UUID, Breaking> BREAKING = new HashMap<>();
+    private final Map<UUID, Breaking> breakingBlocks = new HashMap<>();
 
     /** The container each player has open, ready for the event its closing raises. */
-    private static final Map<UUID, OpenContainer> OPENED = new HashMap<>();
+    private final Map<UUID, OpenContainer> opened = new HashMap<>();
 
     /** The block each player last reached for, and the tick they did it on. */
-    private static final Map<UUID, Reached> REACHED = new HashMap<>();
+    private final Map<UUID, Reached> reachedBlocks = new HashMap<>();
 
     /** The click each player is holding on a block, which ends the tick after the last one. */
-    private static final Map<UUID, Map<String, Object>> USING_ON = new HashMap<>();
+    private final Map<UUID, Map<String, Object>> usingOn = new HashMap<>();
 
-    private static final Set<UUID> USED_ON_THIS_TICK = new HashSet<>();
+    private final Set<UUID> usedOnThisTick = new HashSet<>();
 
     /** How long Bedrock says a weather change lasts when nothing asked for a length. */
     private static final int WEATHER_TICKS = 6000;
 
-    private WorldEvents() {
+    WorldEvents() {
     }
 
     /**
@@ -104,10 +104,15 @@ public final class WorldEvents {
 
     public static void register() {
         PlayerBlockBreakEvents.BEFORE.register((level, player, position, state, blockEntity) ->
-            !breakRefused(level, player, position));
-        PlayerBlockBreakEvents.AFTER.register((level, player, position, state, blockEntity) ->
-            broke(level, player, position, state));
-        UseBlockCallback.EVENT.register(WorldEvents::usedBlock);
+            !(player instanceof ServerPlayer breaker) || !ServerSession.of(breaker).worldEvents.breakRefused(
+                level, breaker, position));
+        PlayerBlockBreakEvents.AFTER.register((level, player, position, state, blockEntity) -> {
+            if (player instanceof ServerPlayer breaker) {
+                ServerSession.of(breaker).worldEvents.broke(level, breaker, position, state);
+            }
+        });
+        UseBlockCallback.EVENT.register((player, level, hand, hit) -> player instanceof ServerPlayer user
+            ? ServerSession.of(user).worldEvents.usedBlock(user, level, hand, hit) : InteractionResult.PASS);
         UseEntityCallback.EVENT.register(WorldEvents::usedEntity);
         AttackEntityCallback.EVENT.register(WorldEvents::attacked);
         AttackBlockCallback.EVENT.register(WorldEvents::attackedBlock);
@@ -124,13 +129,13 @@ public final class WorldEvents {
     }
 
     /** Run once the tick's work is done, which is when a block a click placed is in the world. */
-    public static void endTick(MinecraftServer server) {
+    public void endTick(MinecraftServer server) {
         confirmPlacements(server);
         pollPlayers(server);
         pollWeather(server);
         pollGameRules(server);
         endUseOn();
-        BlockEvents.endTick(server);
+        ServerSession.of(server).standings.endTick(server);
     }
 
     /**
@@ -140,10 +145,10 @@ public final class WorldEvents {
      * script and from the world being loaded. Reading the rules back catches every one of those, and
      * a rule this version of Java has no form of answers with nothing and is skipped.
      */
-    private static void pollGameRules(MinecraftServer server) {
+    private void pollGameRules(MinecraftServer server) {
         ScriptHost scripts = ServerHooks.scripts();
         if (scripts == null) {
-            RULES.clear();
+            rules.clear();
             return;
         }
 
@@ -151,7 +156,7 @@ public final class WorldEvents {
             String now = Platform.gameRule(server, name);
             if (now == null) continue;
 
-            String before = RULES.put(name, now);
+            String before = rules.put(name, now);
             if (before == null || before.equals(now)) continue;
 
             Map<String, Object> fields = new LinkedHashMap<>();
@@ -175,21 +180,21 @@ public final class WorldEvents {
      * The client sends a use-on packet for as long as the button is down, so a run of them is one
      * use and the first tick without one is where it stopped.
      */
-    private static void endUseOn() {
+    private void endUseOn() {
         ScriptHost scripts = ServerHooks.scripts();
         if (scripts == null) {
-            USING_ON.clear();
-            USED_ON_THIS_TICK.clear();
+            usingOn.clear();
+            usedOnThisTick.clear();
             return;
         }
 
-        USING_ON.entrySet().removeIf(held -> {
-            if (USED_ON_THIS_TICK.contains(held.getKey())) return false;
+        usingOn.entrySet().removeIf(held -> {
+            if (usedOnThisTick.contains(held.getKey())) return false;
 
             scripts.raiseWorldEvent("itemStopUseOn", held.getValue());
             return true;
         });
-        USED_ON_THIS_TICK.clear();
+        usedOnThisTick.clear();
     }
 
     /**
@@ -201,16 +206,16 @@ public final class WorldEvents {
      * The before event is raised on the tick the change is already in, and a listener refusing it is
      * honoured by putting the old weather back, so what a player sees is weather that did not change.
      */
-    private static void pollWeather(MinecraftServer server) {
+    private void pollWeather(MinecraftServer server) {
         ScriptHost scripts = ServerHooks.scripts();
         if (scripts == null) {
-            WEATHER.clear();
+            weather.clear();
             return;
         }
 
         for (ServerLevel level : server.getAllLevels()) {
             String now = weatherOf(level);
-            String before = WEATHER.put(level.dimension(), now);
+            String before = weather.put(level.dimension(), now);
             if (before == null || before.equals(now)) continue;
 
             Map<String, Object> fields = new LinkedHashMap<>();
@@ -222,7 +227,7 @@ public final class WorldEvents {
             if (scripts.raiseCancellable("weatherChange", fields)) {
                 Platform.setWeather(level, !"Clear".equals(before), "Thunder".equals(before),
                     WEATHER_TICKS);
-                WEATHER.put(level.dimension(), before);
+                weather.put(level.dimension(), before);
                 continue;
             }
             scripts.raiseWorldEvent("weatherChange", fields);
@@ -479,17 +484,17 @@ public final class WorldEvents {
     }
 
     /** Somebody starting to break a block, which is the hold rather than the break that may follow. */
-    public static void startedBreaking(ServerPlayer player, BlockPos position, Direction face) {
+    public void startedBreaking(ServerPlayer player, BlockPos position, Direction face) {
         ScriptHost scripts = ServerHooks.scripts();
         if (scripts == null) return;
 
-        BREAKING.put(player.getUUID(), new Breaking(position, face, player.tickCount));
+        breakingBlocks.put(player.getUUID(), new Breaking(position, face, player.tickCount));
         scripts.raiseWorldEvent("playerStartBreakingBlock", breaking(player, position, face));
     }
 
     /** Somebody letting go part way through, reported with how far the block had got. */
-    public static void cancelledBreaking(ServerPlayer player) {
-        Breaking started = BREAKING.remove(player.getUUID());
+    public void cancelledBreaking(ServerPlayer player) {
+        Breaking started = breakingBlocks.remove(player.getUUID());
         ScriptHost scripts = ServerHooks.scripts();
         if (scripts == null || started == null) return;
 
@@ -499,8 +504,8 @@ public final class WorldEvents {
     }
 
     /** The break ran its course, so there is nothing left to cancel. */
-    public static void finishedBreaking(ServerPlayer player) {
-        BREAKING.remove(player.getUUID());
+    public void finishedBreaking(ServerPlayer player) {
+        breakingBlocks.remove(player.getUUID());
     }
 
     private static Map<String, Object> breaking(ServerPlayer player, BlockPos position, Direction face) {
@@ -527,14 +532,14 @@ public final class WorldEvents {
      * The one reason the server already holds is a break in progress, so a swing during one is a
      * mining swing and every other swing is reported with no source named.
      */
-    public static void swung(ServerPlayer player) {
+    public void swung(ServerPlayer player) {
         ScriptHost scripts = ServerHooks.scripts();
         if (scripts == null) return;
 
         Map<String, Object> fields = new LinkedHashMap<>();
         fields.put("player", ScriptHost.EntityHandle.of(player));
         fields.put("heldItemStack", item(player.getMainHandItem()));
-        fields.put("swingSource", BREAKING.containsKey(player.getUUID()) ? "Mine" : "None");
+        fields.put("swingSource", breakingBlocks.containsKey(player.getUUID()) ? "Mine" : "None");
         scripts.raiseWorldEvent("playerSwingStart", fields);
     }
 
@@ -557,7 +562,7 @@ public final class WorldEvents {
     }
 
     /** A screen opening over a container, which is a block's when a block entity holds it. */
-    public static void menuOpened(ServerPlayer player, MenuProvider provider) {
+    public void menuOpened(ServerPlayer player, MenuProvider provider) {
         if (provider instanceof BlockEntity held) {
             openedBlock(player, held.getBlockPos());
             return;
@@ -569,34 +574,34 @@ public final class WorldEvents {
 
         // A double chest hands over a provider that joins its two halves and is neither the block
         // entity nor an entity, so the block the player reached for on this tick is what opened.
-        Reached reached = REACHED.get(player.getUUID());
+        Reached reached = reachedBlocks.get(player.getUUID());
         if (reached != null && reached.tick() == player.tickCount) {
             openedBlock(player, reached.position());
         }
     }
 
     /** A mount's own inventory, which Java opens without going through a menu provider. */
-    public static void mountOpened(ServerPlayer player, Entity mount) {
+    public void mountOpened(ServerPlayer player, Entity mount) {
         openedEntity(player, mount);
     }
 
-    public static void containerClosed(ServerPlayer player) {
-        OpenContainer open = OPENED.remove(player.getUUID());
+    public void containerClosed(ServerPlayer player) {
+        OpenContainer open = opened.remove(player.getUUID());
         if (open != null) raiseContainer(open.closing(), "closeSource", player, open.fields());
     }
 
-    private static void openedBlock(ServerPlayer player, BlockPos position) {
+    private void openedBlock(ServerPlayer player, BlockPos position) {
         Map<String, Object> fields = new LinkedHashMap<>();
         fields.put("block", block(player.level(), position));
         fields.put("dimension", Platform.idOf(player.level().dimension()).toString());
-        OPENED.put(player.getUUID(), new OpenContainer("blockContainerClosed", fields));
+        opened.put(player.getUUID(), new OpenContainer("blockContainerClosed", fields));
         raiseContainer("blockContainerOpened", "openSource", player, fields);
     }
 
-    private static void openedEntity(ServerPlayer player, Entity holder) {
+    private void openedEntity(ServerPlayer player, Entity holder) {
         Map<String, Object> fields = new LinkedHashMap<>();
         fields.put("entity", ScriptHost.EntityHandle.of(holder));
-        OPENED.put(player.getUUID(), new OpenContainer("entityContainerClosed", fields));
+        opened.put(player.getUUID(), new OpenContainer("entityContainerClosed", fields));
         raiseContainer("entityContainerOpened", "openSource", player, fields);
     }
 
@@ -718,36 +723,22 @@ public final class WorldEvents {
     }
 
     /** What one player was part way through, which nothing finishes once they are gone. */
-    public static void forget(ServerPlayer player) {
+    void forget(ServerPlayer player) {
         UUID id = player.getUUID();
-        BREAKING_WITH.remove(id);
-        BREAKING.remove(id);
-        OPENED.remove(id);
-        REACHED.remove(id);
-        USING_ON.remove(id);
-        USED_ON_THIS_TICK.remove(id);
+        breakingWith.remove(id);
+        breakingBlocks.remove(id);
+        opened.remove(id);
+        reachedBlocks.remove(id);
+        usingOn.remove(id);
+        usedOnThisTick.remove(id);
     }
 
-    public static void forget() {
-        BREAKING_WITH.clear();
-        PLACEMENTS.clear();
-        WATCHED.clear();
-        WEATHER.clear();
-        RULES.clear();
-        BREAKING.clear();
-        OPENED.clear();
-        REACHED.clear();
-        USING_ON.clear();
-        USED_ON_THIS_TICK.clear();
-        BlockEvents.forget();
-    }
-
-    private static boolean breakRefused(Level level, Player player, BlockPos position) {
+    private boolean breakRefused(Level level, Player player, BlockPos position) {
         ScriptHost scripts = ServerHooks.scripts();
         if (scripts == null || !(player instanceof ServerPlayer)) return false;
 
         ItemStack held = player.getMainHandItem();
-        BREAKING_WITH.put(player.getUUID(), held.copy());
+        breakingWith.put(player.getUUID(), held.copy());
 
         Map<String, Object> fields = new LinkedHashMap<>();
         fields.put("player", ScriptHost.EntityHandle.of(player));
@@ -757,15 +748,15 @@ public final class WorldEvents {
         return scripts.raiseCancellable("playerBreakBlock", fields);
     }
 
-    private static void broke(Level level, Player player, BlockPos position, BlockState state) {
+    private void broke(Level level, Player player, BlockPos position, BlockState state) {
         ScriptHost scripts = ServerHooks.scripts();
         if (scripts == null || !(player instanceof ServerPlayer)) return;
 
-        ItemStack before = BREAKING_WITH.remove(player.getUUID());
+        ItemStack before = breakingWith.remove(player.getUUID());
 
         // A creative break and one a tool finishes inside a tick destroy the block from the packet
         // that started the hold and send no second one, so the block going is what ends a hold too.
-        BREAKING.remove(player.getUUID());
+        breakingBlocks.remove(player.getUUID());
 
         Map<String, Object> fields = new LinkedHashMap<>();
         fields.put("player", ScriptHost.EntityHandle.of(player));
@@ -777,14 +768,14 @@ public final class WorldEvents {
         scripts.raiseWorldEvent("playerBreakBlock", fields);
     }
 
-    private static InteractionResult usedBlock(Player player, Level level, InteractionHand hand,
+    private InteractionResult usedBlock(Player player, Level level, InteractionHand hand,
         BlockHitResult hit) {
         ScriptHost scripts = ServerHooks.scripts();
         if (scripts == null || !(player instanceof ServerPlayer) || hand != InteractionHand.MAIN_HAND) {
             return InteractionResult.PASS;
         }
 
-        REACHED.put(player.getUUID(), new Reached(hit.getBlockPos(), player.tickCount));
+        reachedBlocks.put(player.getUUID(), new Reached(hit.getBlockPos(), player.tickCount));
 
         ItemStack held = player.getItemInHand(hand);
         Map<String, Object> fields = new LinkedHashMap<>();
@@ -802,7 +793,7 @@ public final class WorldEvents {
         if (!held.isEmpty()) {
             // A held button sends a packet a tick, and the run of them is one use, so the start
             // belongs to the packet that opens a run and every later one only keeps it alive.
-            if (!USING_ON.containsKey(player.getUUID())) {
+            if (!usingOn.containsKey(player.getUUID())) {
                 Map<String, Object> started = new LinkedHashMap<>();
                 started.put("source", ScriptHost.EntityHandle.of(player));
                 started.put("block", block(level, hit.getBlockPos()));
@@ -815,8 +806,8 @@ public final class WorldEvents {
             stopping.put("source", ScriptHost.EntityHandle.of(player));
             stopping.put("block", block(level, hit.getBlockPos()));
             stopping.put("itemStack", item(held));
-            USING_ON.put(player.getUUID(), stopping);
-            USED_ON_THIS_TICK.add(player.getUUID());
+            usingOn.put(player.getUUID(), stopping);
+            usedOnThisTick.add(player.getUUID());
         }
         rememberPlacement(player, level, hit, held);
         return InteractionResult.PASS;
@@ -877,21 +868,21 @@ public final class WorldEvents {
      * the two spaces a click can fill. What each space already held is kept alongside, because
      * holding stone and clicking stone would otherwise read as a placement that never happened.
      */
-    private static void rememberPlacement(Player player, Level level, BlockHitResult hit, ItemStack held) {
+    private void rememberPlacement(Player player, Level level, BlockHitResult hit, ItemStack held) {
         if (!(held.getItem() instanceof BlockItem carried) || !(level instanceof ServerLevel server)) return;
 
         BlockPos clicked = hit.getBlockPos();
         BlockPos beyond = clicked.relative(hit.getDirection());
-        PLACEMENTS.add(new Placement(player.getUUID(), server.dimension(), clicked, hit.getDirection(),
+        placements.add(new Placement(player.getUUID(), server.dimension(), clicked, hit.getDirection(),
             carried.getBlock(), server.getBlockState(clicked).getBlock() == carried.getBlock(),
             server.getBlockState(beyond).getBlock() == carried.getBlock()));
     }
 
-    private static void confirmPlacements(MinecraftServer server) {
-        if (PLACEMENTS.isEmpty()) return;
+    private void confirmPlacements(MinecraftServer server) {
+        if (placements.isEmpty()) return;
 
-        List<Placement> clicks = List.copyOf(PLACEMENTS);
-        PLACEMENTS.clear();
+        List<Placement> clicks = List.copyOf(placements);
+        placements.clear();
         ScriptHost scripts = ServerHooks.scripts();
         if (scripts == null) return;
 
@@ -920,24 +911,24 @@ public final class WorldEvents {
         return null;
     }
 
-    private static void pollPlayers(MinecraftServer server) {
+    private void pollPlayers(MinecraftServer server) {
         ScriptHost scripts = ServerHooks.scripts();
         if (scripts == null) {
-            WATCHED.clear();
+            watched.clear();
             return;
         }
 
         Set<UUID> online = new HashSet<>();
         for (ServerPlayer player : server.getPlayerList().getPlayers()) {
             online.add(player.getUUID());
-            PlayerWatch watch = WATCHED.get(player.getUUID());
+            PlayerWatch watch = watched.get(player.getUUID());
             if (watch == null) {
-                WATCHED.put(player.getUUID(), new PlayerWatch(player));
+                watched.put(player.getUUID(), new PlayerWatch(player));
             } else {
                 watch.compare(player, scripts);
             }
         }
-        WATCHED.keySet().retainAll(online);
+        watched.keySet().retainAll(online);
     }
 
     /** A block, as the object a pack reads a location and a dimension off. */
