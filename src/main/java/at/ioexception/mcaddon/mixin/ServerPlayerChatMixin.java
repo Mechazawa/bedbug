@@ -1,6 +1,6 @@
 package at.ioexception.mcaddon.mixin;
 
-import at.ioexception.mcaddon.server.WebSockets;
+import at.ioexception.mcaddon.server.ServerSession;
 import net.minecraft.network.chat.ChatType;
 import net.minecraft.network.chat.OutgoingChatMessage;
 import net.minecraft.server.level.ServerPlayer;
@@ -18,6 +18,7 @@ public abstract class ServerPlayerChatMixin {
     @Inject(method = "sendChatMessage", at = @At("HEAD"))
     private void mcaddon$heard(OutgoingChatMessage message, boolean filtered, ChatType.Bound bound,
         CallbackInfo info) {
-        WebSockets.heard((ServerPlayer) (Object) this, bound, message.content());
+        ServerPlayer receiver = (ServerPlayer) (Object) this;
+        ServerSession.of(receiver).webSockets.heard(receiver, bound, message.content());
     }
 }

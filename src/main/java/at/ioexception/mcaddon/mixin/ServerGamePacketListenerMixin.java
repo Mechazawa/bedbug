@@ -1,6 +1,6 @@
 package at.ioexception.mcaddon.mixin;
 
-import at.ioexception.mcaddon.server.WorldEvents;
+import at.ioexception.mcaddon.server.ServerSession;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.server.network.ServerGamePacketListenerImpl;
 import net.minecraft.world.InteractionHand;
@@ -37,7 +37,7 @@ public abstract class ServerGamePacketListenerMixin {
     private boolean mcaddon$punched(ServerPlayer swinging, InteractionHand hand, SwingAnimation animation,
         boolean self, Operation<Boolean> original) {
         boolean started = original.call(swinging, hand, animation, self);
-        if (started && hand == InteractionHand.MAIN_HAND) WorldEvents.swung(player);
+        if (started && hand == InteractionHand.MAIN_HAND) ServerSession.of(player).worldEvents.swung(player);
         return started;
     }
 
@@ -47,12 +47,12 @@ public abstract class ServerGamePacketListenerMixin {
     private void mcaddon$used(ServerPlayer swinging, InteractionHand hand, SwingAnimation animation,
         boolean self, Operation<Void> original) {
         original.call(swinging, hand, animation, self);
-        if (hand == InteractionHand.MAIN_HAND) WorldEvents.swung(player);
+        if (hand == InteractionHand.MAIN_HAND) ServerSession.of(player).worldEvents.swung(player);
     }
     *///?} else {
     @Inject(method = "handleAnimate", at = @At("TAIL"))
     private void mcaddon$swung(ServerboundSwingPacket packet, CallbackInfo info) {
-        if (packet.getHand() == InteractionHand.MAIN_HAND) WorldEvents.swung(player);
+        if (packet.getHand() == InteractionHand.MAIN_HAND) ServerSession.of(player).worldEvents.swung(player);
     }
     //?}
 }

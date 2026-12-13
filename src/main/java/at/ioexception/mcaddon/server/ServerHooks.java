@@ -146,7 +146,7 @@ public final class ServerHooks {
             if (WorldPackSettings.KIND.equals(kind)) {
                 WorldPackSettings.request(player, body);
             } else {
-                WebSockets.request(player, kind, body);
+                ServerSession.of(player).webSockets.request(player, kind, body);
             }
         });
         // Both sides are asked whatever the other answers: a pack's script watches for the attempt
@@ -190,7 +190,6 @@ public final class ServerHooks {
             ServerPlayer left = handler.player;
             server.execute(() -> {
                 ServerSession.of(server).left(left);
-                WebSockets.forget(left);
                 playerLeft(left);
             });
         });
@@ -270,7 +269,6 @@ public final class ServerHooks {
 
     /** The after event names a player who is already gone, so it carries names and not a handle. */
     private static void playerLeft(ServerPlayer player) {
-        WorldEvents.forget(player);
         if (scripts == null) return;
 
         Map<String, Object> leaving = new LinkedHashMap<>();
@@ -319,8 +317,6 @@ public final class ServerHooks {
             scripts = null;
             CustomCommands.forget();
         }
-        WorldEvents.forget();
-        at.ioexception.mcaddon.block.NeighbourChanges.forget();
         WorldPackSettings.forget();
         if (state != null) {
             forgetLeft(server);
@@ -331,7 +327,7 @@ public final class ServerHooks {
     /** Saving on a schedule as well as on shutdown, so a crash costs at most a minute of pack state. */
     private static void tick(MinecraftServer server) {
         if (scripts != null) scripts.tick(server.getTickCount());
-        WorldEvents.endTick(server);
+        ServerSession.of(server).worldEvents.endTick(server);
         ServerSession.of(server).unfoldings.tick();
         ServerSession.of(server).areaSchedules.tick(server);
         SelectorTags.finishAll();
