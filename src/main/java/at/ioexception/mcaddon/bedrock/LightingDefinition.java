@@ -217,21 +217,23 @@ public record LightingDefinition(String identifier, Keyframes orbitalOffset, Key
      * The lighting of one moment, as the Vibrant Visuals parts light a surface, the air, the water and
      * the clouds with it. Java's day light is near white where Bedrock's sun turns orange toward sunset,
      * and Java has no moon of its own, its night sky light being a violet with as much red as green
-     * where Bedrock's moon is a paler blue, so the directional light takes the file's hue at a luminance
-     * of its own.
+     * where Bedrock's moon is a paler blue, so the directional light is the file's colour times its lux,
+     * as Bedrock uploads it (read from the Bedrock client 1.26.65.1): an orange sun of 36 lux lights
+     * with less than 36 lux of luminance.
      *
      * @param hue the directional light's colour as the file's bytes over 255, which Bedrock does not
      *     decode: the sun's while the sun is up, the moon's once it is below the horizon, Mojang's moon
-     *     colour for a file stating none, and Java's sky light where the file states no sun colour
-     * @param brightness the directional light's luminance, Java's whole sky light at noon being the 100
-     *     lux of Bedrock's noon sun
+     *     colour for a file stating none, and Java's sky light at a luminance of one where the file
+     *     states no sun colour
+     * @param brightness the directional light's lux over 100, Java's whole sky light at noon being the
+     *     100 lux of Bedrock's noon sun
      * @param skyStrength Bedrock's sky ambient strength, `SkyAmbient.w`, in lux
      * @param floor the ambient light's floor
      */
     public record Moment(Vector3f hue, float brightness, float skyStrength, Ambient floor) {
-        /** Bedrock's directional light in Java's terms: {@link #hue} at the luminance {@link #brightness}. */
+        /** Bedrock's directional light in Java's terms: {@link #hue} times {@link #brightness}. */
         public Vector3f directional() {
-            return new Vector3f(hue).mul(brightness / Math.max(luminance(hue), 1e-6f));
+            return new Vector3f(hue).mul(brightness);
         }
 
         /**
@@ -298,7 +300,8 @@ public record LightingDefinition(String identifier, Keyframes orbitalOffset, Key
 
         Vector3f hue;
         if (Math.cos(sunAngle) >= 0) {
-            hue = sunColour == null ? new Vector3f(skyLight) : rgb(sunColour.at(tick));
+            hue = sunColour == null ? new Vector3f(skyLight).div(Math.max(luminance(skyLight), 1e-6f))
+                : rgb(sunColour.at(tick));
         } else {
             hue = rgb(moonColour == null ? VANILLA_MOON : moonColour.at(tick));
         }

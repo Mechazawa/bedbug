@@ -7,7 +7,7 @@ float lightLevel(float coord) {
     return clamp((coord * 16.0 - 0.5) / 15.0, 0.0, 1.0);
 }
 
-// Java's sky light at the light map coordinate `skyCoord`, in the hue and at the luminance of
+// Java's sky light at the light map coordinate `skyCoord`, in the colour and at the lux of
 // Bedrock's directional light (directionalHue).
 vec3 skyLightAt(float skyCoord) {
     const float NO_LIGHT = 0.5 / 16.0;

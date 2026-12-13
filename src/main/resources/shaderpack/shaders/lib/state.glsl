@@ -196,16 +196,15 @@ vec4 ambientFloor() {
     return vec4(stateVec3(49), state(52));
 }
 
-// Bedrock's directional light in Java's terms, as LightingDefinition.directional gives it: the hue of
-// the sun or the moon, whichever is the light, at the luminance of slot 62, where Java's whole sky light
-// at noon is Bedrock's 100 lux sun. `light` is Java's sky light at a level and `full` its whole sky
-// light now, so a place Java's sky light reaches less takes less of it.
+// Bedrock's directional light in Java's terms, as LightingDefinition.directional gives it: the colour
+// of the sun or the moon, whichever is the light, times slot 62, its lux over 100, where Java's whole
+// sky light at noon is Bedrock's 100 lux sun. `light` is Java's sky light at a level and `full` its
+// whole sky light now, so a place Java's sky light reaches less takes less of it.
 vec3 directionalHue(vec3 light, vec3 full) {
     const vec3 LUMA = vec3(0.2126, 0.7152, 0.0722);
     vec3 hue = stateVec3(53);
-    float hueLuminance = dot(hue, LUMA);
     float fullLuminance = max(dot(full, LUMA), 1e-6);
-    vec3 tint = hueLuminance > 0.0 ? hue / hueLuminance : full / fullLuminance;
+    vec3 tint = dot(hue, LUMA) > 0.0 ? hue : full / fullLuminance;
     return tint * state(62) * (dot(light, LUMA) / fullLuminance);
 }
 

@@ -6,6 +6,7 @@ import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.Level;
+import net.minecraft.world.level.biome.Biome;
 
 /**
  * The one weight by which Bedrock moves its Vibrant Visuals light into and out of weather, read from
@@ -13,8 +14,8 @@ import net.minecraft.world.level.Level;
  * the clouds' reach and the fog distances' mix with the weather fog all take it. Each game tick it
  * moves a hundredth of the way to its target, the rain level once for each place of the biome fog
  * layer round the camera ({@link PlayerFog#layer}) whose biome has precipitation, rain or snow, five
- * such places at full rain making the whole weight. A camera in a dry biome gets none. Decided here: a
- * new level starts the weight at its target.
+ * such places at full rain making the whole weight. A camera in a dry biome gets none. Only that tick
+ * writes it, so a new level starts it at nothing and it climbs to its target.
  */
 public final class WeatherWeights {
     /** The share of the way to its target the weight moves in a game tick. */
@@ -24,6 +25,7 @@ public final class WeatherWeights {
 
     private static Level weighedIn;
     private static float weight;
+    private static boolean settling;
 
     private WeatherWeights() {
     }
@@ -37,11 +39,12 @@ public final class WeatherWeights {
             weighedIn = null;
             return;
         }
-        if (client.isPaused() && weighedIn == client.level) return;
+        if (client.isPaused() && weighedIn == client.level && !settling) return;
 
         float target = target(precipitating(client.level, Platform.mainCamera(client).blockPosition()),
             client.level.getRainLevel(1));
-        weight = weighedIn == client.level ? advance(weight, target) : target;
+        weight = settling ? target : advance(weighedIn == client.level ? weight : 0, target);
+        settling = false;
         weighedIn = client.level;
     }
 
@@ -59,9 +62,19 @@ public final class WeatherWeights {
         return weight + (target - weight) * PER_TICK;
     }
 
-    /** Puts the weight at its target on the next tick, as a new level starts it. */
+    /** Puts the weight at its target on the next tick, for a picture that must not wait for it. */
     public static void settle() {
-        weighedIn = null;
+        settling = true;
+    }
+
+    /**
+     * The weight the fog distances mix toward the weather fog by: this one while the Bedbug Vibrant pack
+     * draws, else the rain level where rain or snow falls on the camera's block under the open sky.
+     */
+    public static float atCamera(ClientLevel level, BlockPos camera, float partialTick) {
+        if (VibrantPack.drawing()) return weight;
+        return level.precipitationAt(camera) != Biome.Precipitation.NONE && level.canSeeSky(camera)
+            ? level.getRainLevel(partialTick) : 0;
     }
 
     /** From 0 in clear weather to 1. */
