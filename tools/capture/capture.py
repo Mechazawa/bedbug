@@ -75,6 +75,7 @@ BIOMES = {
     "deep_ocean": "deep_ocean", "lukewarm_ocean": "lukewarm_ocean", "deep_lukewarm_ocean": "deep_lukewarm_ocean",
     "warm_ocean": "warm_ocean", "cold_ocean": "cold_ocean", "deep_cold_ocean": "deep_cold_ocean",
     "stony_shore": "stone_beach", "windswept_hills": "extreme_hills", "flower_forest": "flower_forest",
+    "pale_garden": "pale_garden",
 }
 
 # The Bedrock picture each scene B is framed to match, by scene tag: Minecraft Wiki file names.
