@@ -12,6 +12,7 @@ import net.minecraft.world.level.LightLayer;
 import net.minecraft.world.phys.Vec3;
 
 import java.util.Arrays;
+import java.util.List;
 import java.util.stream.IntStream;
 
 /**
@@ -36,12 +37,18 @@ import java.util.stream.IntStream;
  * Point Lights on than off: a point light that reached through walls lit the walls of a cave from the
  * blocks shedding light in the rock round it.
  *
- * Last, the room is raised so its ceiling's lower face lies on the top of the grid the point lights are
+ * Then the room is raised so its ceiling's lower face lies on the top of the grid the point lights are
  * filed in, with glowstone hung under it. Each pixel of the ceiling takes its lights from the cell on
  * its own side of that boundary, so across a window round a point a block from the glowstone no row's
  * mean brightness strays from another's by more than {@link #ROWS_AGREE}. A pixel that took the cell
  * past the grid by the rounding of its depth drew no point light, which left the ceiling streaked
  * along the rows.
+ *
+ * Last, a weathered copper bulb of block light 8 stands on the floor of a larger closed room. Its
+ * point light reaches 8 blocks in a straight line, past the diamond of floor Java's block light reaches,
+ * so a row of floor read across that diamond's edge an eighth of a block at a time has no step from one
+ * reading to the next above {@link #EDGE_STEP}. A light cut off where Java's light reaches nothing drew
+ * the floor there a quarter darker than the floor a pixel nearer the bulb.
  */
 public final class PointLightsClientGameTest implements FabricClientGameTest {
     private static final int PATIENCE = 100;
@@ -73,6 +80,13 @@ public final class PointLightsClientGameTest implements FabricClientGameTest {
      */
     private static final double ROWS_AGREE = 1.4;
     private static final int WINDOW = 15;
+    /**
+     * The most one floor reading across the edge of Java's light reach may be brighter than the next,
+     * an eighth of a block apart. The inverse square near the bulb and the fade at the edge move a
+     * reading by about a twentieth.
+     */
+    private static final double EDGE_STEP = 1.15;
+    private static final int EDGE_READINGS = 49;
     /** How far the grid reaches above the block holding the camera's eye, as voxels.glsl centres it. */
     private static final int GRID_ABOVE = 32;
 
@@ -122,8 +136,9 @@ public final class PointLightsClientGameTest implements FabricClientGameTest {
             glowstoneLights(context, world, shaders, floor, near);
             wallStopsLight(context, world, shaders, floor);
             ceilingOnTheGridsTop(context, world, shaders, floor);
+            edgeOfReach(context, world, shaders, floor);
 
-            world.getServer().runCommand("fill -6 " + floor + " -6 6 " + (floor + GRID_ABOVE + 2) + " 6 minecraft:air");
+            world.getServer().runCommand("fill -9 " + floor + " -9 9 " + (floor + GRID_ABOVE + 2) + " 9 minecraft:air");
             context.runOnClient(client -> Platform.hideHud(client, false));
             world.getServer().runCommand("gamerule advance_time true");
         }
@@ -199,6 +214,34 @@ public final class PointLightsClientGameTest implements FabricClientGameTest {
         double spread = Arrays.stream(rows).max().orElseThrow() / Math.max(Arrays.stream(rows).min().orElseThrow(), 1);
         Assert.that(spread <= ROWS_AGREE, () -> "with Point Lights on the ceiling on the grid's top beside the"
             + " glowstone has rows " + spread + " times as bright as others: " + Arrays.toString(rows) + ".");
+    }
+
+    private static void edgeOfReach(ClientGameTestContext context, TestSingleplayerContext world,
+        VibrantShaders shaders, int floor) {
+        world.getServer().runCommand("fill -6 " + floor + " -6 6 " + (floor + GRID_ABOVE + 2) + " 6 minecraft:air");
+        world.getServer().runCommand("fill -9 " + floor + " -9 9 " + (floor + 5) + " 9"
+            + " minecraft:white_concrete hollow");
+        world.getServer().runCommand("setblock 0 " + (floor + 1) + " 0 minecraft:weathered_copper_bulb[lit=true]");
+        world.getServer().runCommand("tp @a 3.5 " + (floor + 1) + " 8.5");
+        context.waitFor(client -> client.player.getX() == 3.5 && client.player.getZ() == 8.5);
+        Worlds.waitForClient(context, client -> client.level.getBrightness(LightLayer.BLOCK,
+            new BlockPos(3, floor + 1, 4)) == 1, PATIENCE, () -> "the bulb never lit the floor.");
+        Worlds.waitForChunks(world);
+        context.runOnClient(client -> VibrantParts.set(VibrantVisuals.POINT_LIGHTS, true));
+        // Java's light reaches nothing past x = 4 on this row, where the bulb's point light still reaches.
+        List<Vec3> row = IntStream.range(0, EDGE_READINGS)
+            .mapToObj(step -> new Vec3(0.5 + step / 8.0, floor + 1, 4.5)).toList();
+        double[] readings = IntStream.of(shaders.pixelsAt(new Vec3(3.5, floor + 1, 4.5), row))
+            .mapToDouble(VibrantShaders::luminance).toArray();
+        context.runOnClient(client -> VibrantParts.set(VibrantVisuals.POINT_LIGHTS, false));
+
+        double step = IntStream.range(1, readings.length)
+            .mapToDouble(index -> Math.max(readings[index - 1], readings[index])
+                / Math.max(Math.min(readings[index - 1], readings[index]), 1))
+            .max().orElseThrow();
+        Assert.that(step <= EDGE_STEP, () -> "with Point Lights on the floor across the edge of the bulb's Java"
+            + " light steps " + step + " times as bright from one reading to the next: "
+            + Arrays.toString(readings) + ".");
     }
 
     private static void hazeScatters(ClientGameTestContext context, TestSingleplayerContext world,

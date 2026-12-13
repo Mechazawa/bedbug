@@ -7190,12 +7190,17 @@ Decided where Mojang publishes nothing, read against `DeferredShading`, `Populat
   as Bedrock's Windows presets ship `point_light_shadows` off. Decided here, so that a light in the
   rock does not light a cave's walls through it: Java's block light decides whether a light reaches a
   surface (`pointLit`). Java's light falls a level a block along the shortest open way, so a light of
-  level L a Manhattan distance d from the block in front of a face gives it L - d where nothing stands
-  between them and at most L - d - 2 round a wall. A face whose block light, as its corners blend it,
-  stays more than a level and a half under `max(L - d, 2)` takes nothing of that light, so a face no
-  block light reaches takes no point light. The air's point lights are not gated, as the air has no
-  block light of its own. In the cave of the Bedrock pairs' scene 09, the walls the rock's lights lit
-  now stay as dark as Bedrock draws them.
+  level L a Manhattan distance d from the point half a block in front of a face gives it about L - d
+  where nothing stands between them and at most L - d - 2 round a wall. A face takes a light's whole
+  share while its block light, as its corners blend it, is no more than a level under L - d, and none
+  of it from two levels under, linearly between. The share also falls by a smoothstep from L - d = L / 2
+  to nothing at L - d = 0, where Java's light reaches nothing, because a point light still reaches L
+  blocks in a straight line there. d is measured from the light's middle to that point, so neither
+  weight steps at a block's edge. A hard cut at block light under half a level
+  draws the floor of the Bedrock pairs' scene 20p black in a diamond step along the edge of
+  Java's reach (10/20/17 against 37/51/46 within a block, where Bedrock's floor is smooth). The air's
+  point lights are not gated, as the air has no block light of its own. In the cave of the Bedrock
+  pairs' scene 09, the walls the rock's lights lit stay as dark as Bedrock draws them.
   Decided where Mojang publishes nothing:
   - A light of emission L sheds `90.190359 L` lumens (GDC 2026, "Modernizing the Rendering of
     Minecraft": a torch's 14 units are 1262.665 lumens) spread over the sphere from the block's
