@@ -1,5 +1,6 @@
 package at.ioexception.mcaddon.server;
 
+import at.ioexception.mcaddon.bedrock.behaviour.BedrockSlot;
 import at.ioexception.mcaddon.bedrock.behaviour.DataValues;
 import at.ioexception.mcaddon.bedrock.behaviour.ItemVariant;
 import at.ioexception.mcaddon.registry.AddonItems;
@@ -132,10 +133,8 @@ public record HasItem(Item item, ItemVariant variant, Range quantity, String loc
 
     private static boolean slotsIn(String location) {
         return switch (location) {
-            case "slot.weapon.mainhand", "slot.weapon.offhand", "slot.armor", "slot.armor.head",
-                "slot.armor.chest", "slot.armor.legs", "slot.armor.feet", "slot.hotbar",
-                "slot.inventory", "slot.enderchest", "slot.container" -> true;
-            default -> false;
+            case "slot.armor", "slot.hotbar", "slot.inventory", "slot.enderchest", "slot.container" -> true;
+            default -> BedrockSlot.tryFrom(location, BedrockSlot.Vocabulary.COMMAND) != null;
         };
     }
 
@@ -146,21 +145,19 @@ public record HasItem(Item item, ItemVariant variant, Range quantity, String loc
         if (location == null) return everything(entity, living, player);
 
         return switch (location) {
-            case "slot.weapon.mainhand" -> worn(living, List.of(EquipmentSlot.MAINHAND));
-            case "slot.weapon.offhand" -> worn(living, List.of(EquipmentSlot.OFFHAND));
             case "slot.armor" -> worn(living, ARMOUR);
-            case "slot.armor.head" -> worn(living, List.of(EquipmentSlot.HEAD));
-            case "slot.armor.chest" -> worn(living, List.of(EquipmentSlot.CHEST));
-            case "slot.armor.legs" -> worn(living, List.of(EquipmentSlot.LEGS));
-            case "slot.armor.feet" -> worn(living, List.of(EquipmentSlot.FEET));
             case "slot.hotbar" -> player == null ? List.of() : held(player.getInventory(), 0, 9);
             case "slot.inventory" -> player != null ? held(player.getInventory(), 9, 36)
                 : entity instanceof Container container ? held(container, 0, container.getContainerSize())
                 : List.of();
             case "slot.enderchest" -> player == null ? List.of()
                 : held(player.getEnderChestInventory(), 0, player.getEnderChestInventory().getContainerSize());
-            default -> entity instanceof Container container
+            case "slot.container" -> entity instanceof Container container
                 ? held(container, 0, container.getContainerSize()) : List.of();
+            default -> {
+                EquipmentSlot named = BedrockSlot.javaOf(location, BedrockSlot.Vocabulary.COMMAND);
+                yield named == null ? List.of() : worn(living, List.of(named));
+            }
         };
     }
 

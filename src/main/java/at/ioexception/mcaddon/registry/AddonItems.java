@@ -1,6 +1,7 @@
 package at.ioexception.mcaddon.registry;
 
 import at.ioexception.mcaddon.McAddon;
+import at.ioexception.mcaddon.bedrock.behaviour.BedrockSlot;
 import at.ioexception.mcaddon.bedrock.behaviour.ItemDefinition;
 import at.ioexception.mcaddon.bedrock.behaviour.ServerEntityDefinition;
 import at.ioexception.mcaddon.bedrock.behaviour.SwingSounds;
@@ -462,10 +463,10 @@ public final class AddonItems {
             definition.scriptedComponents();
         if (!scripted.isEmpty()) return AddonScriptedItem.build(properties, id, scripted);
 
-        JsonObject wearable = definition.components().get("minecraft:wearable");
-        return wearable == null
+        EquipmentSlot worn = wornSlot(definition);
+        return worn == null
             ? Platform.buildItem(properties, id)
-            : Platform.buildWearable(properties, id, wornSlot(definition));
+            : Platform.buildWearable(properties, id, worn);
     }
 
     /**
@@ -680,11 +681,12 @@ public final class AddonItems {
                     damage, net.minecraft.world.entity.ai.attributes.AttributeModifier.Operation.ADD_VALUE),
                 net.minecraft.world.entity.EquipmentSlotGroup.MAINHAND);
         }
-        if (protection > 0f) {
+        EquipmentSlot worn = wornSlot(definition);
+        if (protection > 0f && worn != null) {
             modifiers.add(net.minecraft.world.entity.ai.attributes.Attributes.ARMOR,
                 new net.minecraft.world.entity.ai.attributes.AttributeModifier(McAddon.id("item_protection"),
                     protection, net.minecraft.world.entity.ai.attributes.AttributeModifier.Operation.ADD_VALUE),
-                net.minecraft.world.entity.EquipmentSlotGroup.bySlot(wornSlot(definition)));
+                net.minecraft.world.entity.EquipmentSlotGroup.bySlot(worn));
         }
         // Bedrock says how long one swing takes and Java says how many fit in a second, and what an
         // item carries is what to add to the four an empty hand is worth.
@@ -1039,20 +1041,12 @@ public final class AddonItems {
         return null;
     }
 
+    /**
+     * Where `minecraft:wearable` says the item is worn. Mojang's schema requires its `slot`, so a
+     * wearable naming none, or a slot Bedrock has not got, is worn nowhere.
+     */
     private static EquipmentSlot wornSlot(ItemDefinition definition) {
-        JsonObject wearable = definition.components().get("minecraft:wearable");
-        return slot(wearable == null ? "slot.armor.head" : Json.text(wearable, "slot", "slot.armor.head"));
-    }
-
-    /** Bedrock names a slot `slot.armor.head`; Java names the same slot `HEAD`. */
-    private static EquipmentSlot slot(String bedrock) {
-        return switch (bedrock) {
-            case "slot.armor.chest" -> EquipmentSlot.CHEST;
-            case "slot.armor.legs" -> EquipmentSlot.LEGS;
-            case "slot.armor.feet" -> EquipmentSlot.FEET;
-            case "slot.weapon.offhand" -> EquipmentSlot.OFFHAND;
-            default -> EquipmentSlot.HEAD;
-        };
+        return BedrockSlot.javaOf(definition.text("minecraft:wearable", "slot"), BedrockSlot.Vocabulary.COMMAND);
     }
 
     /**

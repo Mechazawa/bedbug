@@ -3,6 +3,7 @@ package at.ioexception.mcaddon.bedrock.entity;
 import at.ioexception.mcaddon.convert.BedrockItemTags;
 import at.ioexception.mcaddon.McAddon;
 import at.ioexception.mcaddon.bedrock.animation.AnimationPlayer;
+import at.ioexception.mcaddon.bedrock.behaviour.BedrockSlot;
 import at.ioexception.mcaddon.bedrock.behaviour.BedrockVillager;
 import at.ioexception.mcaddon.bedrock.behaviour.BiomeMatch;
 import at.ioexception.mcaddon.bedrock.behaviour.Families;
@@ -506,7 +507,10 @@ public final class EntityQueries implements MolangEnvironment.Queries {
                 MolangValue.of(locatorOffset(drawn.rootLocator(text(arguments, 0)), arguments));
 
             case "item_slot" -> MolangValue.of(itemSlot);
-            case "item_slot_to_bone_name" -> MolangValue.of(boneForSlot(text(arguments, 0)));
+            case "item_slot_to_bone_name" -> {
+                BedrockSlot slot = slotNamed(text(arguments, 0));
+                yield MolangValue.of(slot == null ? "" : slot.bone());
+            }
             case "item_is_charged" -> MolangValue.of(facts.flag("item_is_charged"));
             case "equipped_item_any_tag" -> equippedTags(arguments, false);
             case "equipped_item_all_tags" -> equippedTags(arguments, true);
@@ -1135,10 +1139,10 @@ public final class EntityQueries implements MolangEnvironment.Queries {
 
     /** How long the cooldown on the item in a named slot lasts, in seconds. */
     private double cooldownLength(List<MolangValue> arguments) {
-        EquipmentSlot slot = slotOf(text(arguments, 0));
+        BedrockSlot slot = slotNamed(text(arguments, 0));
         if (slot == null) return 0;
 
-        ItemStack held = worn(slot);
+        ItemStack held = worn(slot.java());
         float declared = AddonItems.cooldownOf(held.getItem());
         return declared > 0 ? declared : Platform.cooldownSeconds(held);
     }
@@ -1414,10 +1418,10 @@ public final class EntityQueries implements MolangEnvironment.Queries {
      * Minecraft's own.
      */
     private MolangValue equippedTags(List<MolangValue> arguments, boolean requireAll) {
-        EquipmentSlot slot = slotOf(text(arguments, 0));
+        BedrockSlot slot = slotNamed(text(arguments, 0));
         if (slot == null || arguments.size() < 2) return MolangValue.ZERO;
 
-        ItemStack held = worn(slot);
+        ItemStack held = worn(slot.java());
         List<MolangValue> tags = arguments.subList(1, arguments.size());
         return MolangValue.of(requireAll
             ? tags.stream().allMatch(tag -> carriesTag(held, tag))
@@ -1447,10 +1451,10 @@ public final class EntityQueries implements MolangEnvironment.Queries {
      * names start at whichever of the next two arguments is text. An empty name asks for an empty slot.
      */
     private MolangValue itemNameAny(List<MolangValue> arguments) {
-        EquipmentSlot slot = slotOf(text(arguments, 0));
+        BedrockSlot slot = slotNamed(text(arguments, 0));
         if (slot == null || arguments.size() < 2) return MolangValue.ZERO;
 
-        String name = itemName(worn(slot), true);
+        String name = itemName(worn(slot.java()), true);
         int firstName = arguments.get(1).isText() ? 1 : 2;
         return MolangValue.of(arguments.stream().skip(firstName)
             .anyMatch(value -> value.isText() && (value.text().isEmpty()
@@ -1478,30 +1482,13 @@ public final class EntityQueries implements MolangEnvironment.Queries {
             : remaining / 20);
     }
 
-    /** The equipment slot behind one of Bedrock's slot names, spelled as `replaceitem` takes it. */
-    private static EquipmentSlot slotOf(String slot) {
-        return switch (slot.toLowerCase(java.util.Locale.ROOT)) {
-            case "slot.weapon.mainhand", "main_hand" -> EquipmentSlot.MAINHAND;
-            case "slot.weapon.offhand", "off_hand" -> EquipmentSlot.OFFHAND;
-            case "slot.armor.head", "head" -> EquipmentSlot.HEAD;
-            case "slot.armor.chest", "chest" -> EquipmentSlot.CHEST;
-            case "slot.armor.legs", "legs" -> EquipmentSlot.LEGS;
-            case "slot.armor.feet", "feet" -> EquipmentSlot.FEET;
-            default -> null;
-        };
-    }
-
-    /** The bone an attachable hangs from for a given equipment slot, under Bedrock's own names. */
-    private static String boneForSlot(String slot) {
-        return switch (slot.toLowerCase(java.util.Locale.ROOT)) {
-            case "slot.weapon.mainhand", "main_hand" -> "rightitem";
-            case "slot.weapon.offhand", "off_hand" -> "leftitem";
-            case "slot.armor.head", "head" -> "helmet";
-            case "slot.armor.chest", "chest" -> "chestplate";
-            case "slot.armor.legs", "legs" -> "leggings";
-            case "slot.armor.feet", "feet" -> "boots";
-            default -> "";
-        };
+    /**
+     * The slot a query's argument names. Mojang documents `replaceitem`'s names for some queries
+     * and `main_hand` and `off_hand` for others, and says of neither that it refuses the other
+     * spelling, so every slot argument takes both.
+     */
+    private static BedrockSlot slotNamed(String slot) {
+        return BedrockSlot.tryFrom(slot, BedrockSlot.Vocabulary.COMMAND, BedrockSlot.Vocabulary.ITEM_SLOT);
     }
 
     private String nameOf() {
