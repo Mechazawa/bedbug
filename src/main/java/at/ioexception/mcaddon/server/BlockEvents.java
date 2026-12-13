@@ -56,9 +56,6 @@ public final class BlockEvents {
     private static final List<String> TICKING = List.of(
         "minecraft:tick", "minecraft:queued_ticking", "minecraft:random_ticking");
 
-    /** Where each entity last stood on a block whose pack asked to hear about it leaving. */
-    private static final Map<UUID, Standing> STANDING = new HashMap<>();
-
     private final Map<String, Trigger> triggers;
     private final Map<String, List<Response>> events;
     private final Map<String, Property<?>> properties;
@@ -148,32 +145,40 @@ public final class BlockEvents {
         fire("minecraft:on_step_on", level, position, actor);
         if (!triggers.containsKey("minecraft:on_step_off")) return;
 
-        STANDING.put(actor.getUUID(),
+        ServerSession.of(level.getServer()).standings.put(actor.getUUID(),
             new Standing(this, level.dimension(), position, level.getServer().getTickCount()));
     }
 
-    /** Fires `minecraft:on_step_off` for everyone who was standing on such a block and is not now. */
-    public static void endTick(MinecraftServer server) {
-        if (STANDING.isEmpty()) return;
+    /** Where each entity last stood on a block whose pack asked to hear about it leaving. */
+    public static final class Standings {
+        private final Map<UUID, Standing> standing = new HashMap<>();
 
-        int now = server.getTickCount();
-        List<Map.Entry<UUID, Standing>> left = STANDING.entrySet().stream()
-            .filter(entry -> entry.getValue().tick() != now)
-            .toList();
+        Standings() {
+        }
 
-        left.forEach(entry -> {
-            STANDING.remove(entry.getKey());
-            Standing standing = entry.getValue();
-            ServerLevel level = server.getLevel(standing.dimension());
-            if (level != null) {
-                standing.events().fire("minecraft:on_step_off", level, standing.position(),
-                    level.getEntity(entry.getKey()));
-            }
-        });
-    }
+        void put(UUID actor, Standing where) {
+            standing.put(actor, where);
+        }
 
-    public static void forget() {
-        STANDING.clear();
+        /** Fires `minecraft:on_step_off` for everyone who was standing on such a block and is not now. */
+        public void endTick(MinecraftServer server) {
+            if (standing.isEmpty()) return;
+
+            int now = server.getTickCount();
+            List<Map.Entry<UUID, Standing>> left = standing.entrySet().stream()
+                .filter(entry -> entry.getValue().tick() != now)
+                .toList();
+
+            left.forEach(entry -> {
+                standing.remove(entry.getKey());
+                Standing gone = entry.getValue();
+                ServerLevel level = server.getLevel(gone.dimension());
+                if (level != null) {
+                    gone.events().fire("minecraft:on_step_off", level, gone.position(),
+                        level.getEntity(entry.getKey()));
+                }
+            });
+        }
     }
 
     private void run(Trigger trigger, ServerLevel level, BlockPos position, Entity actor) {
@@ -466,7 +471,8 @@ public final class BlockEvents {
             case "transform_item" -> new SpendHeld(Json.text(body, "transform", null));
             case "swing" -> new Swing();
             case "teleport" -> new Teleport(Json.number(body, "max_range", 0) <= 0 ? 8
-                : Json.number(body, "max_range", 0), flag(body, "avoid_water"), flag(body, "land_on_block"));
+                : Json.number(body, "max_range", 0), Json.bool(body, "avoid_water", true),
+                Json.bool(body, "land_on_block", true));
             case "spawn_loot" -> Json.text(body, "table", null) == null ? null
                 : new SpawnLoot(Json.text(body, "table", null));
             case "set_block" -> SetBlock.of(body, net.minecraft.core.Vec3i.ZERO);
@@ -476,10 +482,6 @@ public final class BlockEvents {
     }
 
     /** A flag a pack wrote, which Bedrock defaults to true for both of the ones read here. */
-    private static boolean flag(JsonObject body, String key) {
-        JsonElement value = body.get(key);
-        return value == null || !value.isJsonPrimitive() || value.getAsBoolean();
-    }
 
     /** A Bedrock name, which is as often written without its namespace as with it. */
     private static net.minecraft.resources.Identifier named(JsonObject body, String key) {

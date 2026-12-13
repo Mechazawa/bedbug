@@ -411,6 +411,18 @@ These are the checks it runs, and what each one catches:
     Sodium reads as the client starts. With it Sodium builds every pending section before each
     frame, so a frame after `Worlds.waitForChunks` holds every block the client was sent, and four
     more runs of that shard passed.
+  - **A block set in a chunk the server let go of is refused, and the command only logs it**
+    (a client game test). `CloudCoverClientGameTest` walks the player east one cloud cell at a time
+    until a cloud covers its strips, then sets a barrier at x -12 and teleports the player onto it.
+    When the walk went past the render distance the server had unloaded that chunk,
+    `setblock` answered `That position is not loaded`, and the player fell from the teleport while
+    `VibrantShaders.pixelsAt` turned the view from where the eyes were then, so the frame's
+    projection put the point looked at near the top of the frame (pixel 427, 43). Two of three
+    runs forced to start the walk 120 blocks out failed so; the third kept the chunk, since the
+    server unloads on its own clock. The test now teleports first, waits for the server to hold the
+    chunk, sets the barrier, teleports again and waits for the client to stand on it. A test that
+    builds somewhere the player has not been loads that place first, and a test that stands the
+    player somewhere waits for the client to stand there before it turns the view.
   - **A biome's ambient particles cross a pixel a test reads** (a client game test). `tp:glade`
     states white ash, which Java spawns at random in the air of every glade block within 32 blocks
     of the camera. `VibrantWaterClientGameTest` averages eight frames of one pixel over a glade pool,
@@ -5152,8 +5164,8 @@ the gain, the pitch, the state and the offset of its OpenAL source after each co
 
 - An entity removed for good (killed or discarded, never a player) is forgotten from `AddonState` at the end of the tick it went in, unless an entity with its uuid is in a level again by then, so a converted mob still reads the store of the one it was. A game test that stands in for a chunk unload calls `remove(RemovalReason.UNLOADED_TO_CHUNK)`, not `discard()`. As the server starts, an entity whose stored properties are all flags `AddonEntity.republishes` names is dropped, since loading writes them again; a world played with a pack that spawns and removes entities all day once held a million such entries, 225 MB, which took tens of seconds to write on every save and on leaving the world.
 - `minecraft:entity_spawned` runs once per entity: `AddonState.firstAnnouncement` records it, and `ServerHooks.announce` raises it from the load event.
-- The sensors are `entity/Sensors`, an object each add-on entity holds (`sensors()`): it runs them every `Sensors.INTERVAL_TICKS` and keeps their state (subsensor cooldowns, timer, scheduler and calm deadlines, the drying count and the spent `single_use` keys). A subsensor's cooldown starts when it fires, not when it looks and finds nothing.
-- What the sensors keep across a save was measured on Bedrock Dedicated Server 1.26.52 with a pack of 30 second sensors, saved 15 seconds in by a restart and by a chunk unloaded through `tickingarea`. A `minecraft:timer` deadline is level game time: it fired 16 seconds after a restart, and one that ran out while its chunk was unloaded fired as the chunk loaded. The `minecraft:drying_out_timer` count is kept and counts only while loaded. A fired timer that does not loop stays fired. An `entity_sensor` subsensor's cooldown and the `minecraft:angry` duration start over. So `Sensors.writeTo` files the timer deadline (`timer_due`, game time) and the drying count (`dry_ticks`); the cooldowns and the calm deadline count the entity's age and are not filed. The scheduler was not measured.
+- The sensors are `entity/Sensors`, an object each add-on entity holds (`sensors()`): it runs them every `Sensors.INTERVAL_TICKS` and keeps their state (subsensor cooldowns, timer and scheduler deadlines, the drying count and the spent `single_use` keys). A subsensor's cooldown starts when it fires, not when it looks and finds nothing.
+- What the sensors keep across a save was measured on Bedrock Dedicated Server 1.26.52 with a pack of 30 second sensors, saved 15 seconds in by a restart and by a chunk unloaded through `tickingarea`. A `minecraft:timer` deadline is level game time: it fired 16 seconds after a restart, and one that ran out while its chunk was unloaded fired as the chunk loaded. The `minecraft:drying_out_timer` count is kept and counts only while loaded. A fired timer that does not loop stays fired. An `entity_sensor` subsensor's cooldown and the `minecraft:angry` duration start over. So `Sensors.writeTo` files the timer deadline (`timer_due`, game time) and the drying count (`dry_ticks`); the cooldowns and `Angry`'s calm deadline count the entity's age and are not filed. The scheduler was not measured.
 - `weather_at_position` reads `Level.precipitationAt`, which needs sky above the entity. A game test places its entity above the test box, whose ceiling shelters everything inside it.
 - A sound definition's `min_distance` is the OpenAL reference distance of the source it plays on. Java's channel sets the linear distance model with a reference distance of 0 and the attenuation distance as the greatest, so `SoundEngineMixin` sets the reference after Java's setup: full volume within `min_distance`, a linear fade to the greatest distance, which is the Bedrock wiki's reading ("the distance from the sound source after which sound volume is attenuated", default 0). Mojang publishes nothing on a `min_distance` at or past the greatest distance; the wiki says such a sound stays at full volume as far as it carries, so the reference is held 1/16 block inside it, because the unclamped linear model turns the fade round past that point. `AddonSounds.readRanges` reads the values from the active packs' `sound_definitions.json` as a set activates. `SoundRangeClientGameTest` reads the source back.
 - A `sounds.json` moment states its own `volume` and `pitch` (`EntitySounds.momentVolume`, `momentPitch`). An empty `sound` silences the moment for add-on entities too.
@@ -5708,6 +5720,46 @@ blocks, N sound events.` from `AddonRegistry.ensureRegistered` naming what each 
 registries, which `verify.py` reads for its counts,
 and a `WARN` per archive that did not load. The pack list, the gap register, the per-registry counts
 and the script register at server stop are at `DEBUG`.
+
+## Per-server state
+
+**What one server holds in memory is a field of `server.ServerSession`.** The `MinecraftServer`
+object carries its session (`MinecraftServerSessionMixin`), and `ServerSession.of` reaches it from
+the server, a player or a command source. A session is made with its server and gone with it, so
+nothing has to be cleared as a server stops, a world opened after another starts with none of its
+state, and a dedicated server and a client in one process (the client game tests) share none.
+
+- **An owner of per-server state is an instance, and the session holds the one instance.**
+  `PlayerHuds` keeps its map in a private field and its behaviour in instance methods. What needs no
+  state stays static on the same class: a `registerCommand`, a `KIND`, a name table.
+- **A caller names the session**: `ServerSession.of(player).huds.hide(player, elements)`. No static
+  method forwards to the instance. A mixin and a command get the server from the player, the level
+  or the command source they already hold, so nothing is passed through for the session's sake.
+- **Per-player state is a map by UUID inside its owner**, and `ServerSession.left(player)` forgets
+  the player in each as the connection ends. There is no object per player, because Java replaces
+  the `ServerPlayer` on a respawn while this state lasts for the connection.
+- **What is the same for every server in the process stays static**: the built-in registries and
+  the `Addon*` maps written beside them, the installed and the active add-on set
+  (`ActiveAddons`), the gap reports, and a cache of a pure function (`PackCommand`'s translations).
+- **An owner that reads a section of the saved `AddonState`** is made empty with the session and
+  filled by its `load` as the server starts (`ServerHooks.start`).
+- **An owner that still holds per-server state in a static** keeps its `load` and `forget` calls in
+  `ServerHooks` until it is moved. New per-server state goes into the session.
+
+Decided against, with the reason:
+
+- **A map by server in each owner**, as `RemovedAddons.BY_SERVER` is. Each owner then needs its own
+  map, its own start hook and its own stop hook, and a forgotten stop hook is a leak nobody sees.
+  With the session deleted, that lifecycle comes back once per owner.
+- **One static map from server to session.** It needs a stop hook to drop the entry. A field on the
+  server object needs none.
+- **A session that knows nothing of its contents** (owners stored by class). The explicit fields are
+  the list of what a server holds, readable in one place, and the `server` package already names
+  every owner.
+
+The client's counterpart is not built. Its per-connection state (`PlayerCamera`, `PlayerFog`,
+`PackHudText` and the rest `McAddonClient.forgetConnection` clears) belongs in one object the play
+connection carries the same way, so that a connection that ended holds none of it.
 
 ## Conventions
 
@@ -6327,7 +6379,7 @@ lists only falling, with a pig.
   blocks and an unset or negative `stop_distance` 1.5, as the client takes them
   (`ComponentGameTests.temptationWithNoStatedReachReachesSixteenBlocks`).
 - `minecraft:behavior.follow_owner` `ignore_vibration` false holds the follower back for 600 ticks
-  after it hears a note block play within 16 blocks (`AddonEntity.sinceNoteBlock`, fed from
+  after it hears a note block play within 16 blocks (`Disturbances.sinceNoteBlock`, fed from
   `ServerLevelGameEventMixin` by `GameEvent.NOTE_BLOCK_PLAY`). Mojang does not say what vibration
   counts. The allay is the one vanilla entity stating false, and Java's allay listens for note
   blocks alone, over 16 blocks, and keeps a liked note block for 600 ticks (`AllayAi.hearNoteblock`).

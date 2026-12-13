@@ -1,6 +1,6 @@
 package at.ioexception.mcaddon.mixin;
 
-import at.ioexception.mcaddon.server.WebSockets;
+import at.ioexception.mcaddon.server.ServerSession;
 import com.llamalad7.mixinextras.sugar.Share;
 import com.llamalad7.mixinextras.sugar.ref.LocalRef;
 import net.minecraft.server.level.ServerPlayer;
@@ -29,7 +29,8 @@ public abstract class BlockItemMixin {
     private void mcaddon$placed(BlockPlaceContext context, CallbackInfoReturnable<InteractionResult> info,
         @Share("held") LocalRef<ItemStack> held) {
         if (info.getReturnValue().consumesAction() && context.getPlayer() instanceof ServerPlayer player) {
-            WebSockets.placed(player, context.getLevel().getBlockState(context.getClickedPos()), held.get());
+            ServerSession.of(player).webSockets.placed(player,
+                context.getLevel().getBlockState(context.getClickedPos()), held.get());
         }
     }
 }

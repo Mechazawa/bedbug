@@ -5340,15 +5340,15 @@ export class Structure {
     }
 
     get isValid() {
-        return bridge.structureExists(this.id);
+        return bridge.structures.exists(this.id);
     }
 
     get size() {
-        return vector(bridge.structureSize(this.id));
+        return vector(bridge.structures.size(this.id));
     }
 
     saveToWorld() {
-        bridge.saveStructureToWorld(this.id);
+        bridge.structures.saveToWorld(this.id);
     }
 
     saveAs() {
@@ -5370,11 +5370,11 @@ export class Structure {
 
 export class StructureManager {
     get(identifier) {
-        return bridge.structureExists(identifier) ? new Structure(identifier) : undefined;
+        return bridge.structures.exists(identifier) ? new Structure(identifier) : undefined;
     }
 
     getWorldStructureIds() {
-        return list(bridge.structureIds());
+        return list(bridge.structures.ids());
     }
 
     /** Java keeps a data pack's structures and the world's own in one place, under one set of ids. */
@@ -5383,7 +5383,7 @@ export class StructureManager {
     }
 
     place(structure, dimension, location, options) {
-        bridge.placeStructure(dimension.id, idOfStructure(structure),
+        bridge.structures.place(dimension.id, idOfStructure(structure),
             Math.floor(location.x), Math.floor(location.y), Math.floor(location.z),
             options?.rotation ?? "None", options?.mirror ?? "None");
     }
@@ -5391,7 +5391,7 @@ export class StructureManager {
     createFromWorld(identifier, dimension, from, to) {
         const low = corner(from, to, Math.min);
         const high = corner(from, to, Math.max);
-        bridge.saveStructure(dimension.id, identifier, low.x, low.y, low.z,
+        bridge.structures.save(dimension.id, identifier, low.x, low.y, low.z,
             high.x - low.x + 1, high.y - low.y + 1, high.z - low.z + 1);
         return new Structure(identifier);
     }
@@ -5402,7 +5402,7 @@ export class StructureManager {
     }
 
     delete(structure) {
-        return bridge.deleteStructure(idOfStructure(structure));
+        return bridge.structures.delete(idOfStructure(structure));
     }
 
     placeJigsaw() {
@@ -5428,24 +5428,24 @@ export class ScoreboardObjective {
     }
 
     get displayName() {
-        return bridge.scoreboardDisplayName(this.id) ?? this.id;
+        return bridge.scoreboards.displayName(this.id) ?? this.id;
     }
 
     get isValid() {
-        return bridge.scoreboardHasObjective(this.id);
+        return bridge.scoreboards.hasObjective(this.id);
     }
 
     getScore(participant) {
-        const score = bridge.score(this.id, nameOf(participant));
+        const score = bridge.scoreboards.score(this.id, nameOf(participant));
         return score === null ? undefined : score;
     }
 
     hasParticipant(participant) {
-        return bridge.score(this.id, nameOf(participant)) !== null;
+        return bridge.scoreboards.score(this.id, nameOf(participant)) !== null;
     }
 
     setScore(participant, value) {
-        bridge.setScore(this.id, nameOf(participant), value);
+        bridge.scoreboards.setScore(this.id, nameOf(participant), value);
     }
 
     addScore(participant, value) {
@@ -5455,13 +5455,13 @@ export class ScoreboardObjective {
     }
 
     removeParticipant(participant) {
-        bridge.removeParticipant(this.id, nameOf(participant));
+        bridge.scoreboards.removeParticipant(this.id, nameOf(participant));
         return true;
     }
 
     getParticipants() {
-        return list(bridge.scoreboardParticipants())
-            .filter(name => bridge.score(this.id, name) !== null)
+        return list(bridge.scoreboards.participants())
+            .filter(name => bridge.scoreboards.score(this.id, name) !== null)
             .map(identityFor);
     }
 
@@ -5526,31 +5526,31 @@ export class ScoreboardScoreInfo {
 
 export class Scoreboard {
     getObjective(id) {
-        return bridge.scoreboardHasObjective(id) ? new ScoreboardObjective(id) : undefined;
+        return bridge.scoreboards.hasObjective(id) ? new ScoreboardObjective(id) : undefined;
     }
 
     getObjectives() {
-        return list(bridge.scoreboardObjectives()).map(id => new ScoreboardObjective(id));
+        return list(bridge.scoreboards.objectives()).map(id => new ScoreboardObjective(id));
     }
 
     addObjective(id, displayName) {
-        bridge.addObjective(id, displayName ?? id);
+        bridge.scoreboards.addObjective(id, displayName ?? id);
         return new ScoreboardObjective(id);
     }
 
     removeObjective(objective) {
-        bridge.removeObjective(idOfObjective(objective));
+        bridge.scoreboards.removeObjective(idOfObjective(objective));
         return true;
     }
 
     getParticipants() {
-        return list(bridge.scoreboardParticipants()).map(identityFor);
+        return list(bridge.scoreboards.participants()).map(identityFor);
     }
 
     // Bedrock carries a sort order alongside the objective. Java draws a slot in one fixed order, so
     // a pack asking for the other one is told; the display itself is set either way.
     getObjectiveAtDisplaySlot(slot) {
-        const shown = bridge.objectiveAtDisplaySlot(slot);
+        const shown = bridge.scoreboards.objectiveAtDisplaySlot(slot);
         return shown === null ? undefined : { objective: new ScoreboardObjective(shown) };
     }
 
@@ -5560,13 +5560,13 @@ export class Scoreboard {
         }
 
         const objective = options?.objective;
-        bridge.setDisplaySlot(slot, idOfObjective(objective));
+        bridge.scoreboards.setDisplaySlot(slot, idOfObjective(objective));
         return objective === undefined ? undefined : this.getObjective(idOfObjective(objective));
     }
 
     clearObjectiveAtDisplaySlot(slot) {
         const shown = this.getObjectiveAtDisplaySlot(slot)?.objective;
-        bridge.setDisplaySlot(slot, "");
+        bridge.scoreboards.setDisplaySlot(slot, "");
         return shown;
     }
 }

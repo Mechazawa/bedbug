@@ -5,8 +5,8 @@ import at.ioexception.mcaddon.platform.Platform;
 import at.ioexception.mcaddon.registry.ActiveAddons;
 import at.ioexception.mcaddon.registry.AddonEntities;
 import at.ioexception.mcaddon.server.EntityEvents;
-import at.ioexception.mcaddon.server.PlayerInputs;
 import at.ioexception.mcaddon.server.ServerHooks;
+import at.ioexception.mcaddon.server.ServerSession;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
@@ -314,7 +314,7 @@ public final class CommandGameTests {
             locked.addTag("tp_to_lock");
             run(helper, "bedrock inputpermission set @a[tag=tp_to_lock] camera disabled");
             run(helper, "bedrock inputpermission set @a[tag=tp_to_lock] mount disabled");
-            helper.assertFalse(PlayerInputs.enabled(locked, InputPermission.CAMERA),
+            helper.assertFalse(ServerSession.of(locked).inputs.enabled(locked, InputPermission.CAMERA),
                 "/bedrock inputpermission set did not take the camera input away.");
             run(helper, "bedrock execute as @a[haspermission={camera=disabled,jump=enabled}]"
                 + " run tag @s add tp_camera_locked");
@@ -336,7 +336,7 @@ public final class CommandGameTests {
             helper.assertFalse(locked.startRiding(minecart), "a player whose mount input is off got into a minecart.");
             helper.assertTrue(free.startRiding(minecart), "a player with every input could not get into a minecart.");
         } finally {
-            PlayerInputs.forget(locked);
+            ServerSession.of(locked).inputs.forget(locked);
             helper.getLevel().getServer().getPlayerList().remove(locked);
             helper.getLevel().getServer().getPlayerList().remove(free);
         }

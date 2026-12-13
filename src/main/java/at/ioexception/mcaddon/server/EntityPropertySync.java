@@ -77,7 +77,7 @@ public final class EntityPropertySync {
         Map<String, Object> properties = state.properties(entity.getUUID());
         if (properties.isEmpty()) return;
         Channels.sendProperties(player, entity.getId(),
-            Json.encode(PropertyOverrides.seenBy(player, entity, properties)));
+            Json.encode(ServerSession.of(player).propertyOverrides.seenBy(player, entity, properties)));
     }
 
     /**

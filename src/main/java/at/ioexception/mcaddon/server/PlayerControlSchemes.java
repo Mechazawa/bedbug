@@ -23,52 +23,52 @@ public final class PlayerControlSchemes {
     /** The kind the scheme is sent to a client under. */
     public static final String KIND = "control_scheme";
 
-    private static final Map<UUID, ControlScheme> CHOSEN = new HashMap<>();
-    private static final Map<UUID, ControlScheme> SENT = new HashMap<>();
+    private final Map<UUID, ControlScheme> chosen = new HashMap<>();
+    private final Map<UUID, ControlScheme> sent = new HashMap<>();
 
-    private PlayerControlSchemes() {
+    PlayerControlSchemes() {
     }
 
     /** Puts the player on a scheme, and answers whether their camera allows it; one it does not is refused. */
-    public static boolean set(ServerPlayer player, ControlScheme scheme) {
+    public boolean set(ServerPlayer player, ControlScheme scheme) {
         if (!scheme.allowedOn(camera(player))) return false;
 
-        CHOSEN.put(player.getUUID(), scheme);
+        chosen.put(player.getUUID(), scheme);
         refresh(player);
         return true;
     }
 
     /** Gives the player back the scheme their camera starts on. */
-    public static void clear(ServerPlayer player) {
-        CHOSEN.remove(player.getUUID());
+    public void clear(ServerPlayer player) {
+        chosen.remove(player.getUUID());
         refresh(player);
     }
 
-    public static ControlScheme of(ServerPlayer player) {
-        ControlScheme chosen = CHOSEN.get(player.getUUID());
+    public ControlScheme of(ServerPlayer player) {
+        ControlScheme chosen = this.chosen.get(player.getUUID());
         if (chosen != null && chosen.allowedOn(camera(player))) return chosen;
 
-        CameraPreset preset = PlayerCameras.presetOf(player);
+        CameraPreset preset = ServerSession.of(player).cameras.presetOf(player);
         ControlScheme named = preset == null ? null : preset.controlScheme();
         return named != null && named.allowedOn(preset.camera()) ? named : ControlScheme.DEFAULT;
     }
 
     /** Sends the player's client the scheme in force, when it is not the one the client already has. */
-    public static void refresh(ServerPlayer player) {
+    public void refresh(ServerPlayer player) {
         ControlScheme current = of(player);
-        if (SENT.getOrDefault(player.getUUID(), ControlScheme.DEFAULT) == current) return;
+        if (sent.getOrDefault(player.getUUID(), ControlScheme.DEFAULT) == current) return;
 
-        SENT.put(player.getUUID(), current);
+        sent.put(player.getUUID(), current);
         Channels.sendInstruction(player, KIND, current.bedrockName());
     }
 
-    public static void forget(ServerPlayer player) {
-        CHOSEN.remove(player.getUUID());
-        SENT.remove(player.getUUID());
+    public void forget(ServerPlayer player) {
+        chosen.remove(player.getUUID());
+        sent.remove(player.getUUID());
     }
 
-    private static CameraView.Preset camera(ServerPlayer player) {
-        CameraPreset preset = PlayerCameras.presetOf(player);
+    private CameraView.Preset camera(ServerPlayer player) {
+        CameraPreset preset = ServerSession.of(player).cameras.presetOf(player);
         return preset == null ? null : preset.camera();
     }
 }

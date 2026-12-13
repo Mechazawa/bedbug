@@ -78,6 +78,8 @@ public class AddonEntity extends PathfinderMob
     private final StatedAttributes statedAttributes = new StatedAttributes(this);
     private final Breeding breeding = new Breeding(this);
     private final Taming taming = new Taming(this);
+    private final Disturbances disturbances = new Disturbances(this);
+    private final Angry angry = new Angry(this);
     private Identifier lootTable;
     private Age age;
     private Anger anger;
@@ -404,7 +406,7 @@ public class AddonEntity extends PathfinderMob
         stock.resize();
         releaseLeadsAGroupTook();
         refreshAngerLevel();
-        publishAnger();
+        if (anger == null) angry.publish();
         publishLiveFlags();
     }
 
@@ -672,6 +674,10 @@ public class AddonEntity extends PathfinderMob
         return breeding;
     }
 
+    public Disturbances disturbances() {
+        return disturbances;
+    }
+
     /**
      * How far the whole entity is grown, beyond the scale its type was registered at.
      *
@@ -690,15 +696,6 @@ public class AddonEntity extends PathfinderMob
     }
 
     /**
-     * Tells everything reading the entity whether the group holding `minecraft:angry` is on.
-     *
-     * Bedrock has no other place for it: all twenty vanilla uses are inside a group and none is at
-     * the top, because being angry is a state something put the entity into. A pack branches on
-     * `query.is_angry` in its render controllers and its filters, so the flag is published from the
-     * live set the same way a marker is, and goes false again when the group leaves. An entity
-     * counting `minecraft:anger_level` publishes the same flag off its own count instead.
-     */
-    /**
      * Counts annoyance by the live `minecraft:anger_level`. A group bringing another body starts the
      * count afresh, and one taking it away ends it.
      */
@@ -711,12 +708,6 @@ public class AddonEntity extends PathfinderMob
     }
 
     private com.google.gson.JsonObject angerLevel;
-
-    private void publishAnger() {
-        if (anger != null || definition == null) return;
-
-        if (components().mentions("minecraft:angry")) setValue("is_angry", components().has("minecraft:angry"));
-    }
 
     /**
      * What killing this entity is worth, which `minecraft:experience_reward` states as Molang.
@@ -2089,10 +2080,7 @@ public class AddonEntity extends PathfinderMob
         if (hit) knockBack(target);
         if (hit && target instanceof net.minecraft.world.entity.LivingEntity struck) afflict(struck);
         blockedBy(target);
-        if (hit && target instanceof net.minecraft.world.entity.LivingEntity struck
-            && components().flag("minecraft:angry", "broadcast_anger_on_attack", false)) {
-            broadcastAnger(struck);
-        }
+        if (hit && target instanceof net.minecraft.world.entity.LivingEntity struck) angry.struck(struck);
         return hit;
     }
 
@@ -2111,64 +2099,6 @@ public class AddonEntity extends PathfinderMob
         if (ticks == 0) return;
         Platform.addEffect(struck, effect, ticks, (int) Json.number(attack, "effect_amplifier", 0), false, true);
     }
-
-    /**
-     * Hands the entity's quarry to the others `minecraft:angry` names, which is how Bedrock spreads
-     * anger: each of them takes the quarry as its own target, and its own `on_target_acquired` is
-     * what makes it angry in turn, the way a wolf pack turns on whoever hurt one of them.
-     *
-     * The others are the same definition within `broadcast_range` blocks, or the families
-     * `broadcast_targets` lists, and `broadcast_filters` is asked about each with this entity as
-     * `self` and the one told as `other`. One already after something keeps what it is after.
-     */
-    private void broadcastAnger(net.minecraft.world.entity.LivingEntity quarry) {
-        com.google.gson.JsonObject angry = components().live("minecraft:angry");
-        if (angry == null || quarry == null || !quarry.isAlive()) return;
-
-        double range = Json.number(angry, "broadcast_range", Json.number(angry, "broadcastRange", 20));
-        java.util.Set<String> families = new java.util.HashSet<>();
-        at.ioexception.mcaddon.util.Json.list(angry, "broadcast_targets").stream()
-            .filter(com.google.gson.JsonElement::isJsonPrimitive)
-            .forEach(family -> families.add(family.getAsString()));
-        Filter allowed = Goals.filter(angry, "broadcast_filters");
-
-        level().getEntitiesOfClass(net.minecraft.world.entity.Mob.class, getBoundingBox().inflate(range),
-                other -> other != this && other != quarry && other.getTarget() == null
-                    && (families.isEmpty() ? other.getType() == getType()
-                        : !java.util.Collections.disjoint(
-                            at.ioexception.mcaddon.bedrock.behaviour.Families.of(other), families))
-                    && allowed.matches(new Filter.Context(this, other, other, ServerHooks.state())))
-            .forEach(other -> other.setTarget(quarry));
-    }
-
-    /** Whether `minecraft:angry` is live and says its anger spreads, in either spelling of the flag. */
-    private boolean spreadsAnger() {
-        com.google.gson.JsonObject angry = components().live("minecraft:angry");
-        return Goals.flag(angry, "broadcast_anger", Goals.flag(angry, "broadcastAnger", false));
-    }
-
-    /**
-     * While angry and broadcasting, the quarry is handed on, and `angry_sound` is made again after
-     * each wait `sound_interval` spans.
-     */
-    private void beAngry() {
-        com.google.gson.JsonObject angry = components().live("minecraft:angry");
-        if (angry == null) return;
-        if (spreadsAnger()) broadcastAnger(getTarget());
-
-        String sound = Goals.text(angry, "angry_sound");
-        if (sound == null || tickCount < nextAngrySoundAt) return;
-
-        makeNoise(sound);
-        com.google.gson.JsonObject interval = angry.has("sound_interval") && angry.get("sound_interval").isJsonObject()
-            ? angry.getAsJsonObject("sound_interval") : null;
-        double low = Json.number(interval, "range_min", 0);
-        double high = Math.max(low, Json.number(interval, "range_max", 0));
-        nextAngrySoundAt = tickCount + (int) ((low + random.nextDouble() * (high - low))
-            * at.ioexception.mcaddon.bedrock.behaviour.BedrockUnits.TICKS_PER_SECOND);
-    }
-
-    private int nextAngrySoundAt;
 
     /**
      * What `minecraft:ravager_blocked` does to an entity whose blow a shield turned away.
@@ -3041,6 +2971,7 @@ public class AddonEntity extends PathfinderMob
         sensors.everyTick();
         if ((tickCount + getId()) % Sensors.INTERVAL_TICKS == 0) {
             sensors.tick();
+            angry.calmDown();
             rememberSomethingNearby();
             trader.resupply();
             leashChanged(isLeashed());
@@ -3064,16 +2995,16 @@ public class AddonEntity extends PathfinderMob
             addRider();
             pullIn();
             countKin();
-            beAngry();
+            angry.tick();
             noticeKinAnger();
             stock.drawFromHopper();
             coolDownAnger();
-            rollGenes();
+            inherit(null, null);
             loseSleep();
             climbAboard();
             joinTheRaid();
             callARaid();
-            listenForVibrations();
+            disturbances.listen();
         }
     }
 
@@ -3234,11 +3165,6 @@ public class AddonEntity extends PathfinderMob
         if (anger.crossedDown() && anger.removesTargets()) setTarget(null);
     }
 
-    /** A pack's first generation has no parents to take an allele from, so it rolls its own. */
-    private void rollGenes() {
-        inherit(null, null);
-    }
-
     /**
      * Rolls what `minecraft:genetics` says this entity was born with, off the pair that bred it.
      *
@@ -3376,40 +3302,6 @@ public class AddonEntity extends PathfinderMob
 
     private static final int BAD_OMEN_TICKS = 6000;
 
-    /**
-     * Notices something moving nearby, which is what a listener hears as a vibration.
-     *
-     * Java raises vibrations through a listener registered on the level, which belongs to the two
-     * mobs written to carry one. What any entity can hear is the thing those vibrations come from:
-     * another entity moving within earshot. `minecraft:suspect_tracking` keeps where it came from,
-     * which the behaviour that investigates a suspicious place then walks to, and
-     * `minecraft:vibration_listener` publishes how long ago it was for the pack to draw.
-     */
-    private void listenForVibrations() {
-        boolean listens = components().has("minecraft:vibration_listener");
-        boolean remembers = components().has("minecraft:suspect_tracking");
-        if (!listens && !remembers) return;
-
-        net.minecraft.world.entity.LivingEntity heard = level().getEntitiesOfClass(
-                net.minecraft.world.entity.LivingEntity.class,
-                getBoundingBox().inflate(VIBRATION_RANGE)).stream()
-            .filter(other -> other != this)
-            .filter(other -> other.getDeltaMovement().horizontalDistanceSqr() > VIBRATION_SPEED)
-            .min(java.util.Comparator.comparingDouble(this::distanceToSqr))
-            .orElse(null);
-        if (heard != null) {
-            heardAt = tickCount;
-            if (remembers) {
-                disturbance = heard.blockPosition();
-                suspectedAt = tickCount;
-            }
-        }
-        if (!listens || heardAt < 0) return;
-
-        double since = (tickCount - heardAt) / (double) Goals.TICKS_PER_SECOND;
-        if (since <= VIBRATION_MEMORY) setValue("time_since_last_vibration_detection", since);
-    }
-
     /** What a pack's memory sensors wrote, or null for an entity that declared none of them. */
     public Memories memories() {
         return memories;
@@ -3440,11 +3332,7 @@ public class AddonEntity extends PathfinderMob
      */
     public static void rememberGameEvent(net.minecraft.server.level.ServerLevel level,
         net.minecraft.world.phys.Vec3 where, boolean noteBlock) {
-        if (noteBlock) {
-            level.getEntitiesOfClass(AddonEntity.class, net.minecraft.world.phys.AABB.ofSize(where,
-                    NOTE_EARSHOT * 2, NOTE_EARSHOT * 2, NOTE_EARSHOT * 2))
-                .forEach(heard -> heard.heardNoteAt = heard.tickCount);
-        }
+        if (noteBlock) Disturbances.hearNoteBlock(level, where);
         if (!AddonEntities.anyoneDeclares("minecraft:memory_sensor.game_event")) return;
 
         net.minecraft.world.phys.AABB earshot = net.minecraft.world.phys.AABB.ofSize(where,
@@ -3459,23 +3347,6 @@ public class AddonEntity extends PathfinderMob
 
     /** How far a game event carries, which is the range Java gives its own sculk sensor. */
     private static final double GAME_EVENT_EARSHOT = 16;
-
-    /** How far a played note block is heard, the range Java's allay listens over. */
-    private static final double NOTE_EARSHOT = 16;
-
-    /** The entity's own age at which it last heard a note block play, or negative while it has not. */
-    private int heardNoteAt = -1;
-
-    /** Ticks since a note block was last heard playing, or a huge number while none has been. */
-    public int sinceNoteBlock() {
-        return heardNoteAt < 0 ? Integer.MAX_VALUE : tickCount - heardNoteAt;
-    }
-
-    /** The entity's own age at which it last heard something, or negative while it has heard nothing. */
-    private int heardAt = -1;
-
-    /** The tick a place last became suspicious, which `behavior.dig` may count as a disturbance. */
-    private int suspectedAt = -1;
 
     /** What this entity summoned with a lifespan, and the tick each one goes away on. */
     private final java.util.Map<net.minecraft.world.entity.Entity, Integer> mortal =
@@ -3497,25 +3368,6 @@ public class AddonEntity extends PathfinderMob
             return true;
         });
     }
-
-    /** Ticks since a vibration was last heard, or a huge number while none has been. */
-    public int sinceVibration() {
-        return heardAt < 0 ? Integer.MAX_VALUE : tickCount - heardAt;
-    }
-
-    /** Ticks since a suspicious place was last found, or a huge number while none has been. */
-    public int sinceSuspicion() {
-        return suspectedAt < 0 ? Integer.MAX_VALUE : tickCount - suspectedAt;
-    }
-
-    /** How far a listener hears, which is the range Java gives its own sculk sensor. */
-    private static final double VIBRATION_RANGE = 8;
-
-    /** How fast something has to be going along the ground before it is worth hearing. */
-    private static final double VIBRATION_SPEED = 0.003;
-
-    /** Seconds after which a listener stops telling the drawing side about the last thing it heard. */
-    private static final double VIBRATION_MEMORY = 10;
 
     /**
      * The components that have to be answered on the entity's own clock rather than the sensors'.
@@ -4458,9 +4310,7 @@ public class AddonEntity extends PathfinderMob
         lastHurtTick = tickCount;
         recordDisturbance(getLastHurtByMob(), lost);
         annoy(getLastHurtByMob());
-        if (components().flag("minecraft:angry", "broadcast_anger_on_being_attacked", false)) {
-            broadcastAnger(getLastHurtByMob());
-        }
+        angry.hurtBy(getLastHurtByMob());
         Filter.Context context = new Filter.Context(this, getLastHurtByMob(), getLastHurtByMob(),
             ServerHooks.state(), getLastDamageSource(), lost);
         raise("minecraft:on_hurt", context);
@@ -4470,21 +4320,8 @@ public class AddonEntity extends PathfinderMob
     /** How many attackers are kept a running total for, past which the smallest is dropped. */
     private static final int ATTACKERS_KEPT = 8;
 
-    /** Where the entity was last hurt from, which is the one place a mob has reason to go and see. */
-    private net.minecraft.core.BlockPos disturbance;
-
     /** What each attacker has taken off the entity, for the goal that answers the worst of them. */
     private final java.util.Map<java.util.UUID, Float> damageTaken = new java.util.LinkedHashMap<>();
-
-    /** Where something last hurt the entity from, or null while nothing has. */
-    public net.minecraft.core.BlockPos disturbance() {
-        return disturbance;
-    }
-
-    /** Clears the place, so an entity that has been to look does not keep going back. */
-    public void forgetDisturbance() {
-        disturbance = null;
-    }
 
     /** Whoever has taken the most health off the entity, or null while nobody has taken any. */
     public java.util.UUID worstAttacker() {
@@ -4504,8 +4341,7 @@ public class AddonEntity extends PathfinderMob
     private void recordDisturbance(net.minecraft.world.entity.Entity attacker, float lost) {
         if (attacker == null) return;
 
-        disturbance = attacker.blockPosition();
-        suspectedAt = tickCount;
+        disturbances.hurtFrom(attacker);
         damageTaken.merge(attacker.getUUID(), lost, Float::sum);
         if (damageTaken.size() <= ATTACKERS_KEPT) return;
 
@@ -4598,12 +4434,7 @@ public class AddonEntity extends PathfinderMob
 
         String event = components().text("minecraft:on_death", "event");
         if (event != null) EntityEvents.trigger(this, event, source.getEntity(), ServerHooks.state());
-        // `broadcast_anger_when_dying` is yes unless the pack says otherwise, for a mob that spreads
-        // its anger at all.
-        if (spreadsAnger() && components().flag("minecraft:angry", "broadcast_anger_when_dying", true)
-            && source.getEntity() instanceof net.minecraft.world.entity.LivingEntity killer) {
-            broadcastAnger(killer);
-        }
+        angry.killedBy(source.getEntity());
 
         stock.dropOnDeath();
         spawnOnDeath(level, source);
@@ -4633,7 +4464,7 @@ public class AddonEntity extends PathfinderMob
 
         int low = (int) Goals.low(spawning, "additional_spawn_range", 0);
         int high = (int) Goals.high(spawning, "additional_spawn_range", low);
-        int extra = low + getRandom().nextInt(Math.max(1, high - low + 1));
+        int extra = Goals.between(getRandom(), low, high);
         int amount = (int) Json.number(spawning, "spawn_amount", 1) + extra;
         boolean born = "born".equals(at.ioexception.mcaddon.util.Json.text(spawning, "spawn_method", "spawned"));
         boolean inheritsName = ServerEntityDefinition.flag(spawning, "inherit_parent_name", true) && hasCustomName();
@@ -5092,13 +4923,7 @@ public class AddonEntity extends PathfinderMob
      */
     @Override
     public boolean canAttack(net.minecraft.world.entity.LivingEntity target) {
-        // `filters` on `minecraft:angry` names who the entity leaves alone while angry, which is
-        // how a piglin in a rage still spares the other piglins.
-        com.google.gson.JsonObject angry = components().live("minecraft:angry");
-        if (angry != null && angry.has("filters") && !Goals.filter(angry, "filters")
-            .matches(new Filter.Context(this, target, target, ServerHooks.state()))) {
-            return false;
-        }
+        if (angry.spares(target)) return false;
         if (components().has("minecraft:ignore_cannot_be_attacked")
             && Filter.parse(components().live("minecraft:ignore_cannot_be_attacked").get("filters"))
                 .matches(new Filter.Context(this, target, target, ServerHooks.state()))) {

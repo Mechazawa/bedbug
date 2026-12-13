@@ -1,7 +1,7 @@
 package at.ioexception.mcaddon.mixin;
 
 import at.ioexception.mcaddon.bedrock.input.InputPermission;
-import at.ioexception.mcaddon.server.PlayerInputs;
+import at.ioexception.mcaddon.server.ServerSession;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.entity.Entity;
 import org.spongepowered.asm.mixin.Mixin;
@@ -22,7 +22,7 @@ public abstract class MountPermissionMixin {
     private void mcaddon$refuseMount(Entity vehicle, boolean force, boolean sendEventAndTriggers,
         CallbackInfoReturnable<Boolean> info) {
         if (!force && (Object) this instanceof ServerPlayer player
-            && !PlayerInputs.allows(player, InputPermission.MOUNT)) {
+            && !ServerSession.of(player).inputs.allows(player, InputPermission.MOUNT)) {
             info.setReturnValue(false);
         }
     }
@@ -30,7 +30,7 @@ public abstract class MountPermissionMixin {
     /*@Inject(method = "startRiding(Lnet/minecraft/world/entity/Entity;Z)Z", at = @At("HEAD"), cancellable = true)
     private void mcaddon$refuseMount(Entity vehicle, boolean force, CallbackInfoReturnable<Boolean> info) {
         if (!force && (Object) this instanceof ServerPlayer player
-            && !PlayerInputs.allows(player, InputPermission.MOUNT)) {
+            && !ServerSession.of(player).inputs.allows(player, InputPermission.MOUNT)) {
             info.setReturnValue(false);
         }
     }

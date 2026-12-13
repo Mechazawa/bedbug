@@ -37,20 +37,20 @@ public final class PlayerCameras {
     public static final String KIND = "camera_view";
     public static final String SHAKE = "camera_shake";
 
-    private static final Map<UUID, CameraPreset> SET = new HashMap<>();
-    private static final Map<UUID, Map<String, CameraRequest>> KEPT = new HashMap<>();
+    private final Map<UUID, CameraPreset> presets = new HashMap<>();
+    private final Map<UUID, Map<String, CameraRequest>> keptByPlayer = new HashMap<>();
 
-    private PlayerCameras() {
+    PlayerCameras() {
     }
 
-    public static String set(ServerPlayer player, String written, CameraRequest request) {
+    public String set(ServerPlayer player, String written, CameraRequest request) {
         CameraPreset preset = AddonCameras.presetOf(written);
         if (preset == null) return "There is no camera preset named " + written + ".";
 
         String refused = preset.refusal(request);
         if (refused != null) return refused;
 
-        Map<String, CameraRequest> kept = KEPT.computeIfAbsent(player.getUUID(), uuid -> new HashMap<>());
+        Map<String, CameraRequest> kept = keptByPlayer.computeIfAbsent(player.getUUID(), uuid -> new HashMap<>());
         CameraRequest stated = request.resets() ? request
             : request.over(kept.getOrDefault(preset.identifier(), CameraRequest.NOTHING));
         if (request.resets()) {
@@ -59,24 +59,24 @@ public final class PlayerCameras {
             kept.put(preset.identifier(), stated);
         }
 
-        SET.put(player.getUUID(), preset);
+        presets.put(player.getUUID(), preset);
         show(player, preset.view(stated));
         return null;
     }
 
     /** Ends every camera order the player is under: the preset, its ease, a target, a spline and an attachment. */
-    public static void clear(ServerPlayer player) {
-        SET.remove(player.getUUID());
+    public void clear(ServerPlayer player) {
+        presets.remove(player.getUUID());
         show(player, CameraView.CLEARED);
     }
 
     /** The preset the player's camera is set to, or null while they are on their own view. */
-    public static CameraPreset presetOf(ServerPlayer player) {
-        return SET.get(player.getUUID());
+    public CameraPreset presetOf(ServerPlayer player) {
+        return presets.get(player.getUUID());
     }
 
     /** Turns the player's free camera after an entity, looking `offset` away from the middle of its box. */
-    public static String target(ServerPlayer player, Entity target, Vec3 offset) {
+    public String target(ServerPlayer player, Entity target, Vec3 offset) {
         String refused = freeOnly(player, "target_entity");
         if (refused != null) return refused;
 
@@ -84,12 +84,12 @@ public final class PlayerCameras {
         return null;
     }
 
-    public static void removeTarget(ServerPlayer player) {
+    public void removeTarget(ServerPlayer player) {
         send(player, CameraTarget.REMOVED);
     }
 
     /** Hangs the player's camera off an entity, at a named place on it or, with none, where the camera wants it. */
-    public static String attach(ServerPlayer player, Entity entity, AttachPoint locator) {
+    public String attach(ServerPlayer player, Entity entity, AttachPoint locator) {
         if (entity instanceof Player) {
             return "attach_to_entity hangs the camera off an entity that is not a player, and "
                 + entity.getName().getString() + " is one.";
@@ -98,11 +98,11 @@ public final class PlayerCameras {
         return null;
     }
 
-    public static void detach(ServerPlayer player) {
+    public void detach(ServerPlayer player) {
         send(player, CameraAttachment.DETACHED);
     }
 
-    public static String play(ServerPlayer player, CameraSpline spline) {
+    public String play(ServerPlayer player, CameraSpline spline) {
         String refused = freeOnly(player, "A camera spline");
         if (refused == null) refused = spline.refusal();
         if (refused != null) return refused;
@@ -111,18 +111,18 @@ public final class PlayerCameras {
         return null;
     }
 
-    public static void shake(ServerPlayer player, CameraShake shake) {
+    public void shake(ServerPlayer player, CameraShake shake) {
         Channels.sendInstruction(player, SHAKE, shake.encode());
     }
 
-    public static void forget(ServerPlayer player) {
-        SET.remove(player.getUUID());
-        KEPT.remove(player.getUUID());
+    public void forget(ServerPlayer player) {
+        presets.remove(player.getUUID());
+        keptByPlayer.remove(player.getUUID());
     }
 
     /** Why an order only a free camera takes is refused for this player, or null when they are on one. */
-    private static String freeOnly(ServerPlayer player, String order) {
-        CameraPreset preset = SET.get(player.getUUID());
+    private String freeOnly(ServerPlayer player, String order) {
+        CameraPreset preset = presets.get(player.getUUID());
         if (preset != null && preset.camera() == CameraView.Preset.FREE) return null;
 
         return order + " moves minecraft:free and the presets built on it, and "
@@ -131,13 +131,13 @@ public final class PlayerCameras {
     }
 
     /** The control scheme and the aim assist in force both follow the preset, so both are sent again. */
-    private static void show(ServerPlayer player, CameraView view) {
+    private void show(ServerPlayer player, CameraView view) {
         send(player, view);
-        PlayerControlSchemes.refresh(player);
-        PlayerAimAssists.send(player);
+        ServerSession.of(player).controlSchemes.refresh(player);
+        ServerSession.of(player).aimAssists.send(player);
     }
 
-    private static void send(ServerPlayer player, CameraInstruction instruction) {
+    private void send(ServerPlayer player, CameraInstruction instruction) {
         Channels.sendInstruction(player, KIND, instruction.encode());
     }
 }

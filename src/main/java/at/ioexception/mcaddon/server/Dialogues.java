@@ -31,7 +31,6 @@ import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.UUID;
 import java.util.concurrent.CompletableFuture;
 
 /**
@@ -56,7 +55,7 @@ public final class Dialogues {
     private static final Map<String, GapReport> GAPS = new HashMap<>();
 
     /** Who is reading which scene, by the form the screen answers with. */
-    private static final Map<Integer, Reading> READING = new HashMap<>();
+    private final Map<Integer, Reading> reading = new HashMap<>();
 
     /**
      * Form ids count downwards from here, because a pack's own script counts upwards from one.
@@ -64,7 +63,7 @@ public final class Dialogues {
      * The two share one channel and one screen, and the answer comes back carrying nothing but the
      * id, so the sign is what says whether a script or a scene is waiting for it.
      */
-    private static int nextForm = -1;
+    private int nextForm = -1;
 
     /** What a scene's commands write instead of naming a player, which Java has no selector for. */
     private static final String INITIATOR = "@initiator";
@@ -72,7 +71,7 @@ public final class Dialogues {
     private record Reading(ServerPlayer viewer, Entity npc, DialogueScene scene) {
     }
 
-    private Dialogues() {
+    Dialogues() {
     }
 
     /** Every scene the behaviour packs ship, read once as the game starts. */
@@ -145,7 +144,7 @@ public final class Dialogues {
         }
 
         if (named != null && state != null) state.setDialogueScene(npc.getUUID(), named);
-        viewers.forEach(viewer -> show(viewer, npc, scene));
+        viewers.forEach(viewer -> ServerSession.of(viewer).dialogues.show(viewer, npc, scene));
         return viewers.size();
     }
 
@@ -172,7 +171,7 @@ public final class Dialogues {
         DialogueScene scene = tag == null ? null : SCENES.get(tag);
         if (scene == null) return false;
 
-        show(viewer, target, scene);
+        ServerSession.of(viewer).dialogues.show(viewer, target, scene);
         return true;
     }
 
@@ -183,11 +182,11 @@ public final class Dialogues {
      * a scene that sets a scoreboard and then writes the score into its own text needs the score
      * set by the time the text is built.
      */
-    private static void show(ServerPlayer viewer, Entity npc, DialogueScene scene) {
+    private void show(ServerPlayer viewer, Entity npc, DialogueScene scene) {
         run(scene, scene.onOpen(), npc, viewer);
 
         int form = nextForm--;
-        READING.put(form, new Reading(viewer, npc, scene));
+        reading.put(form, new Reading(viewer, npc, scene));
         JsonObject described = description(scene, npc.getName().getString());
         described.addProperty("npc", npc.getId());
         Channels.sendForm(viewer, form, described.toString());
@@ -232,10 +231,10 @@ public final class Dialogues {
      * one closes the screen as surely as walking away from it does. Only the player the scene was
      * shown to answers it: the id is all an answer names, and any client can send any id.
      */
-    public static void respond(ServerPlayer player, int form, String answer) {
-        Reading reading = READING.get(form);
+    void respond(ServerPlayer player, int form, String answer) {
+        Reading reading = this.reading.get(form);
         if (reading == null || !reading.viewer().getUUID().equals(player.getUUID())) return;
-        READING.remove(form);
+        this.reading.remove(form);
         if (reading.npc().isRemoved()) return;
 
         // The answer arrives from a client, so it is whatever that client sent rather than whatever
@@ -259,8 +258,8 @@ public final class Dialogues {
     }
 
     /** A player leaving takes every screen they were reading with them. */
-    public static void forget(UUID viewer) {
-        READING.values().removeIf(reading -> reading.viewer().getUUID().equals(viewer));
+    void forget(ServerPlayer viewer) {
+        reading.values().removeIf(entry -> entry.viewer().getUUID().equals(viewer.getUUID()));
     }
 
     /**

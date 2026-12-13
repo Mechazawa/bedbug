@@ -202,29 +202,29 @@ public final class UiLayout {
 
         for (JsonObject binding : control.bindings()) {
             if (UiExpression.truthy(UiControl.plain(binding.get("ignored")))) continue;
-            String type = text(binding, "binding_type", "global");
+            String type = Json.text(binding, "binding_type", "global");
             if (type.equals("view")) {
-                String source = text(binding, "source_control_name", "");
+                String source = Json.text(binding, "source_control_name", "");
                 Map<String, Object> from = source.isEmpty() || source.equals(control.name())
                     ? bound : source(source, above, siblings, bound);
-                String target = text(binding, "target_property_name", "");
-                Object value = evaluate(text(binding, "source_property_name", ""), from, control);
+                String target = Json.text(binding, "target_property_name", "");
+                Object value = evaluate(Json.text(binding, "source_property_name", ""), from, control);
                 if (!target.isEmpty()) bound.put(target, value);
                 continue;
             }
             if (type.equals("collection_details") || type.equals("none")) continue;
 
-            String name = text(binding, "binding_name", "");
+            String name = Json.text(binding, "binding_name", "");
             if (name.isEmpty()) continue;
             Object value;
             if (name.startsWith("(")) {
                 value = evaluate(name, bound, control);
             } else if (type.equals("collection")) {
-                value = data.item(text(binding, "binding_collection_name", ""), index, name);
+                value = data.item(Json.text(binding, "binding_collection_name", ""), index, name);
             } else {
                 value = data.global(name);
             }
-            bound.put(text(binding, "binding_name_override", name), value == null ? "" : value);
+            bound.put(Json.text(binding, "binding_name_override", name), value == null ? "" : value);
         }
         return bound;
     }
@@ -365,10 +365,5 @@ public final class UiLayout {
         return new UiPlaced(placed.control(), placed.x() + dx, placed.y() + dy, placed.width(), placed.height(),
             placed.layer(), placed.index(), placed.bound(),
             placed.children().stream().map(child -> shifted(child, dx, dy)).toList());
-    }
-
-    private static String text(JsonObject json, String key, String fallback) {
-        JsonElement value = json.get(key);
-        return value != null && value.isJsonPrimitive() ? value.getAsString() : fallback;
     }
 }

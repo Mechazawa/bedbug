@@ -17,35 +17,35 @@ import java.util.UUID;
  * is held for as long as the player is connected.
  */
 public final class PropertyOverrides {
-    private static final Map<UUID, Map<UUID, Map<String, Object>>> BY_PLAYER = new HashMap<>();
+    private final Map<UUID, Map<UUID, Map<String, Object>>> byPlayer = new HashMap<>();
 
-    private PropertyOverrides() {
+    PropertyOverrides() {
     }
 
-    public static void set(ServerPlayer player, Entity entity, String name, Object value) {
-        BY_PLAYER.computeIfAbsent(player.getUUID(), key -> new HashMap<>())
+    public void set(ServerPlayer player, Entity entity, String name, Object value) {
+        byPlayer.computeIfAbsent(player.getUUID(), key -> new HashMap<>())
             .computeIfAbsent(entity.getUUID(), key -> new HashMap<>())
             .put(name, value);
         resend(player, entity);
     }
 
-    public static void remove(ServerPlayer player, Entity entity, String name) {
-        Map<String, Object> overridden = BY_PLAYER.getOrDefault(player.getUUID(), Map.of()).get(entity.getUUID());
+    public void remove(ServerPlayer player, Entity entity, String name) {
+        Map<String, Object> overridden = byPlayer.getOrDefault(player.getUUID(), Map.of()).get(entity.getUUID());
         if (overridden == null || overridden.remove(name) == null) return;
 
         resend(player, entity);
     }
 
-    public static void clear(ServerPlayer player, Entity entity) {
-        Map<UUID, Map<String, Object>> byEntity = BY_PLAYER.get(player.getUUID());
+    public void clear(ServerPlayer player, Entity entity) {
+        Map<UUID, Map<String, Object>> byEntity = byPlayer.get(player.getUUID());
         if (byEntity == null || byEntity.remove(entity.getUUID()) == null) return;
 
         resend(player, entity);
     }
 
     /** The entity's own values with this player's overrides laid over them. */
-    public static Map<String, Object> seenBy(ServerPlayer player, Entity entity, Map<String, Object> properties) {
-        Map<String, Object> overridden = BY_PLAYER.getOrDefault(player.getUUID(), Map.of()).get(entity.getUUID());
+    public Map<String, Object> seenBy(ServerPlayer player, Entity entity, Map<String, Object> properties) {
+        Map<String, Object> overridden = byPlayer.getOrDefault(player.getUUID(), Map.of()).get(entity.getUUID());
         if (overridden == null || overridden.isEmpty()) return properties;
 
         Map<String, Object> seen = new HashMap<>(properties);
@@ -53,12 +53,12 @@ public final class PropertyOverrides {
         return seen;
     }
 
-    public static void forget(ServerPlayer player) {
-        BY_PLAYER.remove(player.getUUID());
+    public void forget(ServerPlayer player) {
+        byPlayer.remove(player.getUUID());
     }
 
     /** A player not tracking the entity is sent its values once they start to. */
-    private static void resend(ServerPlayer player, Entity entity) {
+    private void resend(ServerPlayer player, Entity entity) {
         if (ServerHooks.state() == null || !PlayerLookup.tracking(entity).contains(player)) return;
 
         EntityPropertySync.sendTo(player, entity, ServerHooks.state());

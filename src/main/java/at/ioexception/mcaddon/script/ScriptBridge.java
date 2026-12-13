@@ -8,7 +8,6 @@ import at.ioexception.mcaddon.bedrock.behaviour.DamageCause;
 import at.ioexception.mcaddon.bedrock.behaviour.ServerSoundDefinition;
 import at.ioexception.mcaddon.network.Channels;
 import at.ioexception.mcaddon.platform.Platform;
-import at.ioexception.mcaddon.structure.McStructure;
 import at.ioexception.mcaddon.registry.AddonBlocks;
 import at.ioexception.mcaddon.registry.AddonEntities;
 import at.ioexception.mcaddon.registry.AddonItems;
@@ -22,7 +21,9 @@ import at.ioexception.mcaddon.script.surface.Items;
 import at.ioexception.mcaddon.script.surface.NamedTicks;
 import at.ioexception.mcaddon.script.surface.Players;
 import at.ioexception.mcaddon.script.surface.Registries;
+import at.ioexception.mcaddon.script.surface.Scoreboards;
 import at.ioexception.mcaddon.script.surface.Shapes;
+import at.ioexception.mcaddon.script.surface.Structures;
 import at.ioexception.mcaddon.script.surface.SimulatedPlayers;
 import at.ioexception.mcaddon.script.surface.Sounds;
 import at.ioexception.mcaddon.script.surface.Pois;
@@ -32,6 +33,7 @@ import at.ioexception.mcaddon.script.surface.Worlds;
 import at.ioexception.mcaddon.server.PackCommand;
 import at.ioexception.mcaddon.server.Rides;
 import at.ioexception.mcaddon.state.AddonState;
+import at.ioexception.mcaddon.util.Json;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import net.minecraft.commands.CommandSourceStack;
@@ -51,7 +53,6 @@ import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.trading.Merchant;
 import net.minecraft.world.level.GameType;
-import net.minecraft.world.scores.Objective;
 import net.minecraft.world.level.block.state.BlockState;
 import net.minecraft.world.phys.Vec3;
 import org.graalvm.polyglot.HostAccess;
@@ -59,7 +60,6 @@ import org.graalvm.polyglot.Value;
 
 import java.util.ArrayList;
 import java.util.List;
-import java.util.Locale;
 import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
@@ -113,6 +113,12 @@ public final class ScriptBridge {
     public final Worlds worlds;
 
     @HostAccess.Export
+    public final Scoreboards scoreboards;
+
+    @HostAccess.Export
+    public final Structures structures;
+
+    @HostAccess.Export
     public final GameTests gametests;
 
     @HostAccess.Export
@@ -163,6 +169,8 @@ public final class ScriptBridge {
         this.registries = new Registries(server, coverage);
         this.entityMembers = new EntityMembers(server, coverage, state);
         this.worlds = new Worlds(server, coverage);
+        this.scoreboards = new Scoreboards(server, coverage);
+        this.structures = new Structures(server, coverage);
         this.gametests = new GameTests(server, coverage);
         this.tickingAreas = new TickingAreas(server, coverage);
         this.pois = new Pois(server, coverage);
@@ -274,7 +282,7 @@ public final class ScriptBridge {
     /** A game rule both editions have, or one of Bedrock's own this mod keeps beside the world. */
     @HostAccess.Export
     public String gameRule(String name) {
-        String held = at.ioexception.mcaddon.server.BedrockRules.value(name);
+        String held = at.ioexception.mcaddon.server.ServerSession.of(server).rules.value(name);
         if (held != null) return held;
         String value = Platform.gameRule(server,
             at.ioexception.mcaddon.server.BedrockRules.gameRuleFor(name));
@@ -284,7 +292,9 @@ public final class ScriptBridge {
 
     @HostAccess.Export
     public void setGameRule(String name, Value value) {
-        if (at.ioexception.mcaddon.server.BedrockRules.set(server, name, String.valueOf(value))) return;
+        if (at.ioexception.mcaddon.server.ServerSession.of(server).rules.set(server, name, String.valueOf(value))) {
+            return;
+        }
         if (!Platform.setGameRule(server, at.ioexception.mcaddon.server.BedrockRules.gameRuleFor(name),
             String.valueOf(value))) {
             unsupported("GameRules." + name + " (write)");
@@ -308,7 +318,7 @@ public final class ScriptBridge {
     /** The online players the query keeps, in whichever dimension each of them is in. */
     @HostAccess.Export
     public String[] matchingPlayers(String queryJson) {
-        EntityQuery query = EntityQuery.parse(queryJson, state, this::score);
+        EntityQuery query = EntityQuery.parse(queryJson, state, scoreboards::score);
         List<Entity> found = server.getPlayerList().getPlayers().stream()
             .<Entity>map(player -> player)
             .filter(query::matches)
@@ -444,7 +454,7 @@ public final class ScriptBridge {
         if (entity == null) return false;
 
         JsonObject options = com.google.gson.JsonParser.parseString(optionsJson).getAsJsonObject();
-        String named = text(options, "dimension");
+        String named = Json.text(options, "dimension", null);
         ServerLevel target = named != null ? level(named)
             : entity.level() instanceof ServerLevel current ? current : null;
         if (target == null) return false;
@@ -457,7 +467,7 @@ public final class ScriptBridge {
             return true;
         }
 
-        if (flag(options, "checkForBlocks") && !target.noCollision(entity,
+        if (Json.bool(options, "checkForBlocks", false) && !target.noCollision(entity,
             entity.getBoundingBox().move(x - entity.getX(), y - entity.getY(), z - entity.getZ()))) {
             return false;
         }
@@ -469,7 +479,7 @@ public final class ScriptBridge {
         // one whose movement has to be set.
         Entity placed = entity(id);
         if (placed == null) return true;
-        placed.setDeltaMovement(flag(options, "keepVelocity") ? velocity : Vec3.ZERO);
+        placed.setDeltaMovement(Json.bool(options, "keepVelocity", false) ? velocity : Vec3.ZERO);
         Platform.syncVelocity(placed);
         return true;
     }
@@ -590,7 +600,7 @@ public final class ScriptBridge {
     @HostAccess.Export
     public boolean entityMatches(String id, String queryJson) {
         Entity entity = entity(id);
-        return entity != null && EntityQuery.parse(queryJson, state, this::score).matches(entity);
+        return entity != null && EntityQuery.parse(queryJson, state, scoreboards::score).matches(entity);
     }
 
     @HostAccess.Export
@@ -921,7 +931,7 @@ public final class ScriptBridge {
         ServerLevel level = level(dimension);
         if (level == null) return new String[0];
 
-        EntityQuery query = EntityQuery.parse(queryJson, state, this::score);
+        EntityQuery query = EntityQuery.parse(queryJson, state, scoreboards::score);
         List<Entity> found = new ArrayList<>();
         for (Entity entity : level.getAllEntities()) {
             if (query.matches(entity)) found.add(entity);
@@ -986,204 +996,6 @@ public final class ScriptBridge {
     private int runPacks(CommandSourceStack source, String command) {
         PackCommand line = PackCommand.tryFrom(namespace, command);
         return line == null ? 0 : line.run(source, coverage);
-    }
-
-    // Scoreboard. Reads go through the game's own objects; writes go through the command, whose
-    // spelling has not changed across the supported versions where the score API has.
-
-    @HostAccess.Export
-    public String[] scoreboardObjectives() {
-        return server.getScoreboard().getObjectiveNames().toArray(String[]::new);
-    }
-
-    @HostAccess.Export
-    public boolean scoreboardHasObjective(String objective) {
-        return server.getScoreboard().getObjective(objective) != null;
-    }
-
-    @HostAccess.Export
-    public String scoreboardDisplayName(String objective) {
-        Objective found = server.getScoreboard().getObjective(objective);
-        return found == null ? null : found.getDisplayName().getString();
-    }
-
-    @HostAccess.Export
-    public void addObjective(String objective, String displayName) {
-        run(server.createCommandSourceStack(), "scoreboard objectives add " + objective + " dummy "
-            + (displayName == null || displayName.isBlank() ? objective : displayName));
-    }
-
-    @HostAccess.Export
-    public void removeObjective(String objective) {
-        run(server.createCommandSourceStack(), "scoreboard objectives remove " + objective);
-    }
-
-    @HostAccess.Export
-    public Integer score(String objective, String participant) {
-        Objective found = server.getScoreboard().getObjective(objective);
-        return found == null ? null : Platform.score(server.getScoreboard(), found, participant);
-    }
-
-    @HostAccess.Export
-    public void setScore(String objective, String participant, int value) {
-        run(server.createCommandSourceStack(),
-            "scoreboard players set " + participant + " " + objective + " " + value);
-    }
-
-    @HostAccess.Export
-    public void removeParticipant(String objective, String participant) {
-        run(server.createCommandSourceStack(),
-            "scoreboard players reset " + participant + " " + objective);
-    }
-
-    @HostAccess.Export
-    public String[] scoreboardParticipants() {
-        return Platform.scoreboardParticipants(server.getScoreboard());
-    }
-
-    /**
-     * Places a saved structure, through the command rather than the template manager.
-     *
-     * `/place template` takes the same arguments on every supported version, where the manager's own
-     * API does not, and a pack placing a structure is rare enough that parsing costs nothing.
-     */
-    @HostAccess.Export
-    public boolean placeStructure(String dimension, String structure, int x, int y, int z,
-        String rotation, String mirror) {
-        ServerLevel level = level(dimension);
-        if (level == null) return false;
-
-        String placed = "place template " + McStructure.javaName(structure) + " " + x + " " + y + " " + z
-            + " " + javaRotation(rotation) + " " + javaMirror(mirror);
-        return run(server.createCommandSourceStack().withLevel(level), placed) > 0;
-    }
-
-    /**
-     * Saves a region of the world as a structure a script can place again.
-     *
-     * The size is measured from the corner the pack gave, the way Bedrock measures it, and entities
-     * are left out because Bedrock's own default leaves them out.
-     */
-    @HostAccess.Export
-    public boolean saveStructure(String dimension, String structure, int x, int y, int z,
-        int width, int height, int depth) {
-        ServerLevel level = level(dimension);
-        Identifier id = structureId(structure);
-        if (level == null || id == null) return false;
-
-        Platform.storeTemplate(Platform.structureTemplates(server), id, Platform.captured(level,
-            new BlockPos(x, y, z), new net.minecraft.core.Vec3i(width, height, depth), false));
-        return Platform.structureTemplates(server).save(id);
-    }
-
-    /** The id a structure name a script passes means, read the way Bedrock reads it. */
-    private static Identifier structureId(String structure) {
-        return structure == null ? null : Identifier.tryParse(McStructure.javaName(structure));
-    }
-
-    @HostAccess.Export
-    public int[] structureSize(String structure) {
-        Identifier id = structureId(structure);
-        if (id == null) return new int[] {0, 0, 0};
-
-        return Platform.structureTemplates(server).get(id)
-            .map(template -> new int[] {template.getSize().getX(), template.getSize().getY(),
-                template.getSize().getZ()})
-            .orElse(new int[] {0, 0, 0});
-    }
-
-    /** Every structure the world holds, whether a data pack shipped it or a script saved it. */
-    @HostAccess.Export
-    public String[] structureIds() {
-        return Platform.structureTemplates(server).listTemplates().map(Identifier::toString).toArray(String[]::new);
-    }
-
-    @HostAccess.Export
-    public boolean structureExists(String structure) {
-        Identifier id = structureId(structure);
-        return id != null && Platform.structureTemplates(server).get(id).isPresent();
-    }
-
-    /** Writes a structure the world was holding in memory out to disk, under the id it has. */
-    @HostAccess.Export
-    public boolean saveStructureToWorld(String structure) {
-        Identifier id = structureId(structure);
-        return id != null && Platform.structureTemplates(server).save(id);
-    }
-
-    /** False when the id named nothing, which is the answer Bedrock gives for a delete that missed. */
-    @HostAccess.Export
-    public boolean deleteStructure(String structure) {
-        if (!structureExists(structure)) return false;
-        Platform.structureTemplates(server).remove(structureId(structure));
-        return true;
-    }
-
-    /**
-     * Where a scoreboard objective is shown: the sidebar, the player list, or under a name.
-     *
-     * Bedrock capitalised these names in its 2.0 break, so both spellings are read.
-     */
-    @HostAccess.Export
-    public void setDisplaySlot(String slot, String objective) {
-        String java = javaDisplaySlot(slot);
-        if (java == null) {
-            unsupported("Scoreboard display slot " + slot);
-            return;
-        }
-        run(server.createCommandSourceStack(), objective == null || objective.isBlank()
-            ? "scoreboard objectives setdisplay " + java
-            : "scoreboard objectives setdisplay " + java + " " + objective);
-    }
-
-    /** The objective a slot currently shows, or null when the slot names nothing or is empty. */
-    @HostAccess.Export
-    public String objectiveAtDisplaySlot(String slot) {
-        String java = javaDisplaySlot(slot);
-        if (java == null) {
-            unsupported("Scoreboard display slot " + slot);
-            return null;
-        }
-        Objective shown = displayedObjective(java);
-        return shown == null ? null : shown.getName();
-    }
-
-    /** A display slot became an enum of its own in 1.21; before that it was an index. */
-    private Objective displayedObjective(String java) {
-        //? if >=1.21 {
-        net.minecraft.world.scores.DisplaySlot slot =
-            net.minecraft.world.scores.DisplaySlot.CODEC.byName(java);
-        return slot == null ? null : server.getScoreboard().getDisplayObjective(slot);
-        //?} else {
-        /*int slot = net.minecraft.world.scores.Scoreboard.getDisplaySlotByName(java);
-        return slot < 0 ? null : server.getScoreboard().getDisplayObjective(slot);
-        *///?}
-    }
-
-    private static String javaDisplaySlot(String slot) {
-        return switch (slot == null ? "" : slot.toLowerCase(Locale.ROOT)) {
-            case "list" -> "list";
-            case "belowname" -> "below_name";
-            case "sidebar" -> "sidebar";
-            default -> null;
-        };
-    }
-
-    private static String javaRotation(String bedrock) {
-        return switch (bedrock == null ? "None" : bedrock) {
-            case "Rotate90" -> "clockwise_90";
-            case "Rotate180" -> "180";
-            case "Rotate270" -> "counterclockwise_90";
-            default -> "none";
-        };
-    }
-
-    private static String javaMirror(String bedrock) {
-        return switch (bedrock == null ? "None" : bedrock) {
-            case "X" -> "front_back";
-            case "Z" -> "left_right";
-            default -> "none";
-        };
     }
 
     /** How much wear an item of this kind takes before it breaks, or zero when it never does. */
@@ -1353,13 +1165,7 @@ public final class ScriptBridge {
 
     // Reading an option bag a script passed as JSON. A key the pack left out is absent, not null.
 
-    static String text(JsonObject options, String key) {
-        return options.has(key) && options.get(key).isJsonPrimitive() ? options.get(key).getAsString() : null;
-    }
 
-    static boolean flag(JsonObject options, String key) {
-        return options.has(key) && options.get(key).isJsonPrimitive() && options.get(key).getAsBoolean();
-    }
 
     static JsonObject object(JsonObject options, String key) {
         return options.has(key) && options.get(key).isJsonObject() ? options.getAsJsonObject(key) : null;

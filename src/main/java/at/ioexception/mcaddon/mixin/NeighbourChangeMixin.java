@@ -1,6 +1,6 @@
 package at.ioexception.mcaddon.mixin;
 
-import at.ioexception.mcaddon.block.NeighbourChanges;
+import at.ioexception.mcaddon.server.ServerSession;
 import com.llamalad7.mixinextras.sugar.Local;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ServerLevel;
@@ -19,7 +19,7 @@ public abstract class NeighbourChangeMixin {
         @Local(argsOnly = true) BlockPos pos, @Local(argsOnly = true) BlockState state) {
         BlockState before = info.getReturnValue();
         if (before != null && ((LevelChunk) (Object) this).getLevel() instanceof ServerLevel level) {
-            NeighbourChanges.changed(level, pos.immutable(), before, state);
+            ServerSession.of(level.getServer()).neighbourChanges.changed(level, pos.immutable(), before, state);
         }
     }
 }

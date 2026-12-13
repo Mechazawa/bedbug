@@ -1,6 +1,7 @@
 package at.ioexception.mcaddon.mixin;
 
 import at.ioexception.mcaddon.server.MobEvents;
+import at.ioexception.mcaddon.server.ServerSession;
 import net.minecraft.server.level.ServerLevel;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.Shadow;
@@ -26,6 +27,8 @@ public abstract class DragonFightMixin {
 
     @Inject(method = "findOrCreateDragon", at = @At("HEAD"), cancellable = true)
     private void mcaddon$withoutTheEvent(CallbackInfo info) {
-        if (!MobEvents.isOn(MobEvents.DRAGON) && level.getDragons().isEmpty()) info.cancel();
+        if (!ServerSession.of(level.getServer()).mobEvents.isOn(MobEvents.DRAGON) && level.getDragons().isEmpty()) {
+            info.cancel();
+        }
     }
 }

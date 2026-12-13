@@ -91,12 +91,12 @@ public final class Worlds extends Surface {
         if (level == null) return false;
 
         JsonObject options = parse(optionsJson);
-        if (flag(options, "allowUnderwater")) unsupported("ExplosionOptions.allowUnderwater");
+        if (Json.bool(options, "allowUnderwater", false)) unsupported("ExplosionOptions.allowUnderwater");
 
-        String source = text(options, "source");
-        boolean breaks = !options.has("breaksBlocks") || flag(options, "breaksBlocks");
+        String source = Json.text(options, "source", null);
+        boolean breaks = !options.has("breaksBlocks") || Json.bool(options, "breaksBlocks", false);
         level.explode(source == null ? null : entity(source), x, y, z, (float) radius,
-            flag(options, "causesFire"),
+            Json.bool(options, "causesFire", false),
             breaks ? Level.ExplosionInteraction.TNT : Level.ExplosionInteraction.NONE);
         return true;
     }
@@ -111,7 +111,7 @@ public final class Worlds extends Surface {
 
         JsonObject options = parse(optionsJson);
         Predicate<BlockState> matches = blockFilter(object(options, "blockFilter"));
-        boolean ignoreBounds = flag(options, "ignoreChunkBoundErrors");
+        boolean ignoreBounds = Json.bool(options, "ignoreChunkBoundErrors", false);
 
         List<BlockPos> filled = new ArrayList<>();
         for (BlockPos position : BlockPos.betweenClosed(fromX, fromY, fromZ, toX, toY, toZ)) {
@@ -256,7 +256,7 @@ public final class Worlds extends Surface {
         Vec3 from = new Vec3(x, y, z);
         Vec3 to = from.add(direction.normalize().scale(range));
         double limit = range;
-        if (!flag(options, "ignoreBlockCollision")) {
+        if (!Json.bool(options, "ignoreBlockCollision", false)) {
             RayHit blocked = rayCast(level, from, direction, range, rayStopper(options));
             if (blocked != null) limit = blocked.distance();
         }
@@ -444,7 +444,7 @@ public final class Worlds extends Surface {
 
         JsonObject options = parse(optionsJson);
         String name = typeId;
-        String event = text(options, "spawnEvent");
+        String event = Json.text(options, "spawnEvent", null);
         int opened = name.indexOf('<');
         if (opened >= 0 && name.endsWith(">")) {
             event = name.substring(opened + 1, name.length() - 1);
@@ -459,7 +459,7 @@ public final class Worlds extends Surface {
 
         Double facing = number(options, "initialRotation");
         Platform.placeAt(spawned, x, y, z, facing == null ? 0 : facing.floatValue(), 0);
-        if (flag(options, "initialPersistence") && spawned instanceof Mob mob) mob.setPersistenceRequired();
+        if (Json.bool(options, "initialPersistence", false) && spawned instanceof Mob mob) mob.setPersistenceRequired();
         if (!level.addFreshEntity(spawned)) return null;
 
         ScriptBridge.remember(spawned);
@@ -711,8 +711,8 @@ public final class Worlds extends Surface {
      */
     private Predicate<BlockState> rayStopper(JsonObject options) {
         Predicate<BlockState> allowed = blockFilter(options);
-        boolean liquids = flag(options, "includeLiquidBlocks");
-        boolean passable = flag(options, "includePassableBlocks");
+        boolean liquids = Json.bool(options, "includeLiquidBlocks", false);
+        boolean passable = Json.bool(options, "includePassableBlocks", false);
 
         return state -> {
             if (state.isAir()) return false;
@@ -863,17 +863,11 @@ public final class Worlds extends Surface {
         }
     }
 
-    private static String text(JsonObject options, String key) {
-        return options.has(key) && options.get(key).isJsonPrimitive() ? options.get(key).getAsString() : null;
-    }
 
     private static Double number(JsonObject options, String key) {
         return options.has(key) && options.get(key).isJsonPrimitive() ? options.get(key).getAsDouble() : null;
     }
 
-    private static boolean flag(JsonObject options, String key) {
-        return options.has(key) && options.get(key).isJsonPrimitive() && options.get(key).getAsBoolean();
-    }
 
     private static JsonObject object(JsonObject options, String key) {
         return options.has(key) && options.get(key).isJsonObject() ? options.getAsJsonObject(key) : null;

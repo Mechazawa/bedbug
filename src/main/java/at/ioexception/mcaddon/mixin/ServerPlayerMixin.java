@@ -1,6 +1,7 @@
 package at.ioexception.mcaddon.mixin;
 
 import at.ioexception.mcaddon.bedrock.behaviour.PlayerDefinition;
+import at.ioexception.mcaddon.server.ServerSession;
 import at.ioexception.mcaddon.server.WorldEvents;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.Container;
@@ -30,7 +31,8 @@ public abstract class ServerPlayerMixin {
     @Inject(method = "openMenu", at = @At("RETURN"))
     private void mcaddon$opened(MenuProvider provider, CallbackInfoReturnable<OptionalInt> info) {
         if (info.getReturnValue().isPresent()) {
-            WorldEvents.menuOpened((ServerPlayer) (Object) this, provider);
+            ServerPlayer self = (ServerPlayer) (Object) this;
+            ServerSession.of(self).worldEvents.menuOpened(self, provider);
         }
     }
 
@@ -38,19 +40,22 @@ public abstract class ServerPlayerMixin {
     @Inject(method = "openHorseInventory", at = @At("TAIL"))
     private void mcaddon$openedMount(net.minecraft.world.entity.animal.equine.AbstractHorse mount,
         Container container, CallbackInfo info) {
-        WorldEvents.mountOpened((ServerPlayer) (Object) this, mount);
+        ServerPlayer self = (ServerPlayer) (Object) this;
+        ServerSession.of(self).worldEvents.mountOpened(self, mount);
     }
     //?} else {
     /*@Inject(method = "openHorseInventory", at = @At("TAIL"))
     private void mcaddon$openedMount(net.minecraft.world.entity.animal.horse.AbstractHorse mount,
         Container container, CallbackInfo info) {
-        WorldEvents.mountOpened((ServerPlayer) (Object) this, mount);
+        ServerPlayer self = (ServerPlayer) (Object) this;
+        ServerSession.of(self).worldEvents.mountOpened(self, mount);
     }
     *///?}
 
     @Inject(method = "doCloseContainer", at = @At("HEAD"))
     private void mcaddon$closed(CallbackInfo info) {
-        WorldEvents.containerClosed((ServerPlayer) (Object) this);
+        ServerPlayer self = (ServerPlayer) (Object) this;
+        ServerSession.of(self).worldEvents.containerClosed(self);
     }
 
     @Inject(method = "setGameMode", at = @At("HEAD"), cancellable = true)

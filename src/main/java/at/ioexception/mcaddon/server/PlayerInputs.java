@@ -22,17 +22,17 @@ import java.util.UUID;
 public final class PlayerInputs {
     public static final String KIND = "input_permissions";
 
-    private static final Map<UUID, Set<InputPermission>> DISABLED = new HashMap<>();
+    private final Map<UUID, Set<InputPermission>> disabledByPlayer = new HashMap<>();
 
-    private PlayerInputs() {
+    PlayerInputs() {
     }
 
     /**
      * Switches one category on or off, and answers whether that changed anything. A change is sent
      * to the player's client and raised to the packs' scripts.
      */
-    public static boolean set(ServerPlayer player, InputPermission permission, boolean enabled) {
-        Set<InputPermission> disabled = DISABLED.computeIfAbsent(player.getUUID(),
+    public boolean set(ServerPlayer player, InputPermission permission, boolean enabled) {
+        Set<InputPermission> disabled = disabledByPlayer.computeIfAbsent(player.getUUID(),
             key -> EnumSet.noneOf(InputPermission.class));
         boolean changed = enabled ? disabled.remove(permission) : disabled.add(permission);
         if (!changed) return false;
@@ -50,16 +50,16 @@ public final class PlayerInputs {
     }
 
     /** Whether the category itself is switched on, which is what a query and a selector read. */
-    public static boolean enabled(ServerPlayer player, InputPermission permission) {
-        return !DISABLED.getOrDefault(player.getUUID(), Set.of()).contains(permission);
+    public boolean enabled(ServerPlayer player, InputPermission permission) {
+        return !disabledByPlayer.getOrDefault(player.getUUID(), Set.of()).contains(permission);
     }
 
     /** Whether the player may give this input, with the categories covering it taken into account. */
-    public static boolean allows(ServerPlayer player, InputPermission permission) {
-        return permission.allowedWith(DISABLED.getOrDefault(player.getUUID(), Set.of()));
+    public boolean allows(ServerPlayer player, InputPermission permission) {
+        return permission.allowedWith(disabledByPlayer.getOrDefault(player.getUUID(), Set.of()));
     }
 
-    public static void forget(ServerPlayer player) {
-        DISABLED.remove(player.getUUID());
+    public void forget(ServerPlayer player) {
+        disabledByPlayer.remove(player.getUUID());
     }
 }

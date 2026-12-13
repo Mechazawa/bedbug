@@ -74,7 +74,7 @@ final class FollowOwnerGoal extends Goal {
     /** A sitting, ridden or leashed entity stays where it was put, as Java's pets do. */
     private boolean held() {
         return mob.getPose() == Pose.SITTING || mob.isPassenger() || mob.isLeashed()
-            || (minds && mob.sinceNoteBlock() < NOTE_MEMORY);
+            || (minds && mob.disturbances().sinceNoteBlock() < NOTE_MEMORY);
     }
 
     /** How long a heard note block holds the entity back, Java's allay's liked note block cooldown. */

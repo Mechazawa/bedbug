@@ -225,8 +225,9 @@ public final class BedrockCommands {
         dispatcher.register(Commands.literal("hud")
             .requires(Platform.requiring(1))
             .then(BedrockTree.argument("targets", EntityArgument.players())
-                .then(hudVisibility("hide", PlayerHuds::hide))
-                .then(hudVisibility("reset", PlayerHuds::reset))));
+                .then(hudVisibility("hide", (player, elements) -> ServerSession.of(player).huds.hide(player, elements)))
+                .then(hudVisibility("reset",
+                    (player, elements) -> ServerSession.of(player).huds.reset(player, elements)))));
     }
 
     /**
@@ -271,7 +272,7 @@ public final class BedrockCommands {
                 .then(set)
                 .then(Commands.literal("clear").executes(command -> {
                     Collection<ServerPlayer> targets = EntityArgument.getPlayers(command, "targets");
-                    targets.forEach(PlayerControlSchemes::clear);
+                    targets.forEach(player -> ServerSession.of(player).controlSchemes.clear(player));
                     return targets.size();
                 }))));
     }
@@ -279,7 +280,7 @@ public final class BedrockCommands {
     private static int setControlScheme(CommandContext<CommandSourceStack> command, ControlScheme scheme)
         throws com.mojang.brigadier.exceptions.CommandSyntaxException {
         Map<Boolean, List<String>> applied = EntityArgument.getPlayers(command, "targets").stream()
-            .collect(Collectors.partitioningBy(player -> PlayerControlSchemes.set(player, scheme),
+            .collect(Collectors.partitioningBy(player -> ServerSession.of(player).controlSchemes.set(player, scheme),
                 Collectors.mapping(player -> player.getName().getString(),
                     Collectors.toList())));
         if (!applied.get(true).isEmpty()) {
@@ -296,7 +297,7 @@ public final class BedrockCommands {
     private static int setInput(CommandContext<CommandSourceStack> command, InputPermission permission,
         boolean enabled) throws com.mojang.brigadier.exceptions.CommandSyntaxException {
         Collection<ServerPlayer> targets = EntityArgument.getPlayers(command, "targets");
-        targets.forEach(player -> PlayerInputs.set(player, permission, enabled));
+        targets.forEach(player -> ServerSession.of(player).inputs.set(player, permission, enabled));
         return targets.size();
     }
 
@@ -304,7 +305,7 @@ public final class BedrockCommands {
         boolean state) throws com.mojang.brigadier.exceptions.CommandSyntaxException {
         int matching = 0;
         for (ServerPlayer player : EntityArgument.getPlayers(command, "targets")) {
-            boolean enabled = PlayerInputs.enabled(player, permission);
+            boolean enabled = ServerSession.of(player).inputs.enabled(player, permission);
             command.getSource().sendSuccess(() -> Component.literal(player.getName().getString() + " has "
                 + permission.bedrockName() + (enabled ? " enabled." : " disabled.")), false);
             if (enabled == state) matching++;
@@ -348,7 +349,7 @@ public final class BedrockCommands {
             .requires(Platform.requiring(1))
             .then(BedrockTree.argument("targets", EntityArgument.players())
                 .then(Commands.literal("clear").executes(command -> toPlayers(command, player -> {
-                    PlayerCameras.clear(player);
+                    ServerSession.of(player).cameras.clear(player);
                     return null;
                 })))
                 .then(Commands.literal("fade")
@@ -391,10 +392,11 @@ public final class BedrockCommands {
                     .then(BedrockTree.argument("entity", EntityArgument.entity())
                         .executes(command -> {
                             Entity entity = EntityArgument.getEntity(command, "entity");
-                            return toPlayers(command, player -> PlayerCameras.attach(player, entity, null));
+                            return toPlayers(command,
+                                player -> ServerSession.of(player).cameras.attach(player, entity, null));
                         })))
                 .then(Commands.literal("detach_from_entity").executes(command -> toPlayers(command, player -> {
-                    PlayerCameras.detach(player);
+                    ServerSession.of(player).cameras.detach(player);
                     return null;
                 })))
                 .then(Commands.literal("target_entity")
@@ -406,7 +408,7 @@ public final class BedrockCommands {
                                     .then(BedrockTree.argument("zTargetCenterOffset", FloatArgumentType.floatArg())
                                         .executes(BedrockCommands::targetCamera)))))))
                 .then(Commands.literal("remove_target").executes(command -> toPlayers(command, player -> {
-                    PlayerCameras.removeTarget(player);
+                    ServerSession.of(player).cameras.removeTarget(player);
                     return null;
                 })))
                 .then(Commands.literal("play_spline")
@@ -677,7 +679,7 @@ public final class BedrockCommands {
                 FloatArgumentType.getFloat(command, "yEntityOffset"),
                 FloatArgumentType.getFloat(command, "zEntityOffset")) : null,
             given(command, "default"));
-        return toPlayers(command, player -> PlayerCameras.set(player, written, request));
+        return toPlayers(command, player -> ServerSession.of(player).cameras.set(player, written, request));
     }
 
     private static int targetCamera(CommandContext<CommandSourceStack> command)
@@ -688,7 +690,7 @@ public final class BedrockCommands {
                 FloatArgumentType.getFloat(command, "yTargetCenterOffset"),
                 FloatArgumentType.getFloat(command, "zTargetCenterOffset"))
             : Vec3.ZERO;
-        return toPlayers(command, player -> PlayerCameras.target(player, target, offset));
+        return toPlayers(command, player -> ServerSession.of(player).cameras.target(player, target, offset));
     }
 
     private static int playSpline(CommandContext<CommandSourceStack> command)
@@ -700,7 +702,7 @@ public final class BedrockCommands {
                 Component.literal("No add-on describes a camera spline called " + name + "."));
             return 0;
         }
-        return toPlayers(command, player -> PlayerCameras.play(player, spline));
+        return toPlayers(command, player -> ServerSession.of(player).cameras.play(player, spline));
     }
 
     /**
@@ -748,7 +750,7 @@ public final class BedrockCommands {
     private static int shake(CommandContext<CommandSourceStack> command, CameraShake shake)
         throws com.mojang.brigadier.exceptions.CommandSyntaxException {
         Collection<ServerPlayer> targets = EntityArgument.getPlayers(command, "targets");
-        targets.forEach(player -> PlayerCameras.shake(player, shake));
+        targets.forEach(player -> ServerSession.of(player).cameras.shake(player, shake));
         return targets.size();
     }
 
@@ -764,7 +766,7 @@ public final class BedrockCommands {
         String userId = StringArgumentType.getString(command, "userId");
         int pushed = 0;
         for (ServerPlayer player : EntityArgument.getPlayers(command, "targets")) {
-            if (PlayerFogs.push(player, fogId, userId) >= 0) pushed++;
+            if (ServerSession.of(player).fogs.push(player, fogId, userId) >= 0) pushed++;
         }
         return pushed;
     }
@@ -776,8 +778,8 @@ public final class BedrockCommands {
 
         int taken = 0;
         for (ServerPlayer player : EntityArgument.getPlayers(command, "targets")) {
-            boolean changed = all ? PlayerFogs.remove(player, userId)
-                : PlayerFogs.pop(player, userId) != null;
+            boolean changed = all ? ServerSession.of(player).fogs.remove(player, userId)
+                : ServerSession.of(player).fogs.pop(player, userId) != null;
             if (changed) taken++;
         }
         if (taken == 0) {

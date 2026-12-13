@@ -37,13 +37,13 @@ import java.util.stream.Collectors;
  * the player is on it. The settings are held for as long as the player is connected.
  */
 public final class PlayerAimAssists {
-    private static final Map<UUID, AimAssistSettings> SET = new HashMap<>();
+    private final Map<UUID, AimAssistSettings> settingsByPlayer = new HashMap<>();
 
     /** The cameras Bedrock draws aim assist under. */
     private static final Set<CameraView.Preset> SUPPORTED = Set.of(CameraView.Preset.THIRD_PERSON,
         CameraView.Preset.FIXED_BOOM, CameraView.Preset.FOLLOW_ORBIT, CameraView.Preset.FREE);
 
-    private PlayerAimAssists() {
+    PlayerAimAssists() {
     }
 
     /**
@@ -56,7 +56,7 @@ public final class PlayerAimAssists {
             .then(BedrockTree.argument("players", EntityArgument.players())
                 .then(Commands.literal("clear").executes(command -> {
                     Collection<ServerPlayer> players = EntityArgument.getPlayers(command, "players");
-                    players.forEach(PlayerAimAssists::clear);
+                    players.forEach(player -> ServerSession.of(player).aimAssists.clear(player));
                     return players.size();
                 }))
                 .then(Commands.literal("set").executes(command -> run(command, TargetMode.ANGLE))
@@ -90,8 +90,8 @@ public final class PlayerAimAssists {
             number(command, "max distance", AimAssistSettings.DEFAULT_DISTANCE));
 
         Collection<ServerPlayer> players = EntityArgument.getPlayers(command, "players");
-        String refused = players.stream().map(player -> set(player, settings)).filter(answer -> answer != null)
-            .findFirst().orElse(null);
+        String refused = players.stream().map(player -> ServerSession.of(player).aimAssists.set(player, settings))
+            .filter(answer -> answer != null).findFirst().orElse(null);
         if (refused != null) return failed(command, refused);
 
         command.getSource().sendSuccess(() -> Component.literal("Applied aim assist settings to the following players: "
@@ -109,44 +109,44 @@ public final class PlayerAimAssists {
     }
 
     /** Why Bedrock refuses these settings for this player, in its own words, or null once they are set. */
-    public static String set(ServerPlayer player, AimAssistSettings settings) {
+    public String set(ServerPlayer player, AimAssistSettings settings) {
         String refused = settings.refusal();
         if (refused != null) return refused;
         if (AddonAimAssist.preset(settings.presetId()) == null) return "Unknown aim assist preset name";
 
-        CameraPreset camera = PlayerCameras.presetOf(player);
+        CameraPreset camera = ServerSession.of(player).cameras.presetOf(player);
         if (camera != null && !SUPPORTED.contains(camera.camera())) {
             return "Current camera type does not support aim assist. The following types are supported:"
                 + " third_person, fixed_boom, follow_orbit, free";
         }
-        SET.put(player.getUUID(), settings);
+        settingsByPlayer.put(player.getUUID(), settings);
         send(player);
         return null;
     }
 
-    public static void clear(ServerPlayer player) {
-        SET.remove(player.getUUID());
+    public void clear(ServerPlayer player) {
+        settingsByPlayer.remove(player.getUUID());
         send(player);
     }
 
     /** What `/aimassist` or a script set, which a camera preset's own aim assist leaves in place. */
-    public static AimAssistSettings of(ServerPlayer player) {
-        return SET.get(player.getUUID());
+    public AimAssistSettings of(ServerPlayer player) {
+        return settingsByPlayer.get(player.getUUID());
     }
 
     /**
      * Sends the player the aim assist in force: their camera preset's where it states one, and what
      * was set otherwise. Called again whenever either changes.
      */
-    public static void send(ServerPlayer player) {
-        CameraPreset camera = PlayerCameras.presetOf(player);
+    public void send(ServerPlayer player) {
+        CameraPreset camera = ServerSession.of(player).cameras.presetOf(player);
         AimAssistSettings fromCamera = camera == null ? null : AddonAimAssist.ofCamera(camera.identifier());
-        AimAssistSettings settings = fromCamera != null ? fromCamera : SET.get(player.getUUID());
+        AimAssistSettings settings = fromCamera != null ? fromCamera : settingsByPlayer.get(player.getUUID());
         AimAssistTargeting targeting = settings == null ? null : AddonAimAssist.targeting(settings);
         Channels.sendInstruction(player, AimAssistTargeting.KIND, targeting == null ? "{}" : targeting.encode());
     }
 
-    public static void forget(ServerPlayer player) {
-        SET.remove(player.getUUID());
+    public void forget(ServerPlayer player) {
+        settingsByPlayer.remove(player.getUUID());
     }
 }

@@ -21,35 +21,35 @@ import java.util.UUID;
 public final class PlayerHuds {
     public static final String KIND = "hud";
 
-    private static final Map<UUID, Set<HudElement>> HIDDEN = new HashMap<>();
+    private final Map<UUID, Set<HudElement>> hiddenByPlayer = new HashMap<>();
 
-    private PlayerHuds() {
+    PlayerHuds() {
     }
 
-    public static void hide(ServerPlayer player, Collection<HudElement> elements) {
+    public void hide(ServerPlayer player, Collection<HudElement> elements) {
         if (hidden(player).containsAll(elements)) return;
 
-        HIDDEN.computeIfAbsent(player.getUUID(), key -> EnumSet.noneOf(HudElement.class)).addAll(elements);
+        hiddenByPlayer.computeIfAbsent(player.getUUID(), key -> EnumSet.noneOf(HudElement.class)).addAll(elements);
         send(player);
     }
 
     /** Draws these pieces again as the player's own settings say to. */
-    public static void reset(ServerPlayer player, Collection<HudElement> elements) {
-        Set<HudElement> hidden = HIDDEN.get(player.getUUID());
+    public void reset(ServerPlayer player, Collection<HudElement> elements) {
+        Set<HudElement> hidden = hiddenByPlayer.get(player.getUUID());
         if (hidden == null || !hidden.removeAll(elements)) return;
 
         send(player);
     }
 
-    public static Set<HudElement> hidden(ServerPlayer player) {
-        return Set.copyOf(HIDDEN.getOrDefault(player.getUUID(), Set.of()));
+    public Set<HudElement> hidden(ServerPlayer player) {
+        return Set.copyOf(hiddenByPlayer.getOrDefault(player.getUUID(), Set.of()));
     }
 
-    public static void forget(ServerPlayer player) {
-        HIDDEN.remove(player.getUUID());
+    public void forget(ServerPlayer player) {
+        hiddenByPlayer.remove(player.getUUID());
     }
 
-    private static void send(ServerPlayer player) {
+    private void send(ServerPlayer player) {
         Channels.sendInstruction(player, KIND, Integer.toString(HudElement.bits(hidden(player))));
     }
 }
