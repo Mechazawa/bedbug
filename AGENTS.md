@@ -6145,8 +6145,10 @@ an item always counts. An empty one counts when `Platform.wearsIn` holds: Java's
 leaves the body and saddle slots to the item (`wolf_armor` allows wolves, horse armour
 `#can_wear_horse_armor`, a saddle `#can_equip_saddle`). An add-on entity's body or saddle slot
 also counts when a `minecraft:equippable` slot of its live set takes an item Java puts there.
-Before 26 every slot counts. The item scan runs per empty body or saddle slot asked about and is
-not cached, because item components and entity tags change on a data reload.
+Before 26 every slot counts. The item scan reads every registered item, so a server keeps its
+answer per entity type in `ServerSession.wearableSlots`, worked out the first time a type is asked
+about and forgotten at `END_DATA_PACK_RELOAD`, since item components and entity type tags come
+with the server's data. An entity in a level with no server is answered by the scan itself.
 
 `has_same_equipment_in_slot_as` is the exception: Mojang documents that it "only
 supports specified slots", so under a domain naming several, its default `any` included, it

@@ -846,14 +846,32 @@ public final class Platform {
             return true;
         }
 
-        net.minecraft.core.Holder<net.minecraft.world.entity.EntityType<?>> type =
-            living.getType().builtInRegistryHolder();
-        return BuiltInRegistries.ITEM.stream()
-            .map(item -> item.components().get(net.minecraft.core.component.DataComponents.EQUIPPABLE))
-            .anyMatch(worn -> worn != null && worn.slot() == slot && worn.allowedEntities().isPresent()
-                && worn.canBeEquippedBy(type));
+        net.minecraft.server.MinecraftServer server = living.level().getServer();
+        java.util.Set<net.minecraft.world.entity.EquipmentSlot> allowed = server == null
+            ? slotsItemsAllow(living.getType())
+            : at.ioexception.mcaddon.server.ServerSession.of(server).wearableSlots.of(living.getType());
+        return allowed.contains(slot);
         //?} else {
         /*return true;
+        *///?}
+    }
+
+    /**
+     * The slots some registered item may be worn in by an entity type: those an item's
+     * `Equippable` names beside an allow list holding the type. An item with no allow list says
+     * nothing about a type. This reads every item, so a server asks through its `WearableSlots`.
+     */
+    public static java.util.Set<net.minecraft.world.entity.EquipmentSlot> slotsItemsAllow(
+        net.minecraft.world.entity.EntityType<?> type) {
+        //? if >=26 {
+        net.minecraft.core.Holder<net.minecraft.world.entity.EntityType<?>> holder = type.builtInRegistryHolder();
+        return BuiltInRegistries.ITEM.stream()
+            .map(item -> item.components().get(net.minecraft.core.component.DataComponents.EQUIPPABLE))
+            .filter(worn -> worn != null && worn.allowedEntities().isPresent() && worn.canBeEquippedBy(holder))
+            .map(net.minecraft.world.item.equipment.Equippable::slot)
+            .collect(java.util.stream.Collectors.toUnmodifiableSet());
+        //?} else {
+        /*return java.util.Set.of(net.minecraft.world.entity.EquipmentSlot.values());
         *///?}
     }
 

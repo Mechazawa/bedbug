@@ -34,6 +34,7 @@ public final class ServerSession {
     public final BlockEvents.Standings standings = new BlockEvents.Standings();
     public final NeighbourChanges neighbourChanges = new NeighbourChanges();
     public final WebSockets webSockets = new WebSockets();
+    public final WearableSlots wearableSlots = new WearableSlots();
 
     /** The server class answers this through a mixin. */
     public interface Holder {
