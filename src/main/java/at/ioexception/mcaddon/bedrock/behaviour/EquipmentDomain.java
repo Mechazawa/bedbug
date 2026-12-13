@@ -1,6 +1,10 @@
 package at.ioexception.mcaddon.bedrock.behaviour;
 
 import at.ioexception.mcaddon.entity.AddonEntity;
+import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.registry.AddonItems;
+import at.ioexception.mcaddon.util.Json;
+import com.google.gson.JsonElement;
 import net.minecraft.world.Container;
 import net.minecraft.world.InteractionHand;
 import net.minecraft.world.entity.Entity;
@@ -14,6 +18,7 @@ import org.jetbrains.annotations.Nullable;
 import java.util.Arrays;
 import java.util.List;
 import java.util.Locale;
+import java.util.Objects;
 import java.util.stream.IntStream;
 import java.util.stream.Stream;
 
@@ -64,7 +69,7 @@ public record EquipmentDomain(@Nullable Group group, @Nullable EquipmentSlot slo
     }
 
     /**
-     * Every slot of the domain on an entity, the empty ones as empty stacks.
+     * Every slot of the domain the entity can wear something in, the empty ones as empty stacks.
      *
      * `used` is the hand an interaction of this entity is being asked about. While one is, that
      * hand alone stands for the entity's hands, because Java asks about an interaction once per
@@ -88,8 +93,31 @@ public record EquipmentDomain(@Nullable Group group, @Nullable EquipmentSlot slo
         return hand == InteractionHand.MAIN_HAND ? EquipmentSlot.MAINHAND : EquipmentSlot.OFFHAND;
     }
 
+    /** What the entity holds in each of the slots it can wear something in. */
     private static List<ItemStack> worn(Entity entity, List<EquipmentSlot> slots) {
-        return entity instanceof LivingEntity living ? slots.stream().map(living::getItemBySlot).toList() : List.of();
+        if (!(entity instanceof LivingEntity living)) return List.of();
+
+        return slots.stream().filter(slot -> wears(living, slot)).map(living::getItemBySlot).toList();
+    }
+
+    /**
+     * Whether a slot counts for an entity: one holding an item, one Java lets the entity use, or
+     * one an add-on entity's `minecraft:equippable` takes an item for. A zombie has no body slot
+     * to be empty.
+     */
+    private static boolean wears(LivingEntity living, EquipmentSlot slot) {
+        return !living.getItemBySlot(slot).isEmpty() || Platform.wearsIn(living, slot)
+            || living instanceof AddonEntity addon && equips(addon, slot);
+    }
+
+    private static boolean equips(AddonEntity addon, EquipmentSlot slot) {
+        return addon.components().list("minecraft:equippable", "slots").stream()
+            .filter(JsonElement::isJsonObject)
+            .map(accepted -> Json.text(accepted.getAsJsonObject(), "item", null))
+            .filter(Objects::nonNull)
+            .map(AddonItems::named)
+            .filter(Objects::nonNull)
+            .anyMatch(item -> addon.getEquipmentSlotForItem(new ItemStack(item)) == slot);
     }
 
     /** A player's inventory, or a mob's own container beside the slots Bedrock counts as its inventory. */

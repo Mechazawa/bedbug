@@ -101,9 +101,20 @@ public final class EquipmentDomainGameTests {
         helper.assertTrue(!holds(alone(zombie), "all_slots_empty", "self", null, null, "armor"),
             "A zombie in boots has armour that is all empty.");
 
+        zombie.setItemSlot(EquipmentSlot.HEAD, new ItemStack(Items.LEATHER_HELMET));
+        zombie.setItemSlot(EquipmentSlot.CHEST, new ItemStack(Items.LEATHER_CHESTPLATE));
+        zombie.setItemSlot(EquipmentSlot.LEGS, new ItemStack(Items.LEATHER_LEGGINGS));
+        helper.assertTrue(!holds(alone(zombie), "any_slot_empty", "self", null, null, "armor"),
+            "A zombie in full armour has an empty armour slot, though it has no body slot.");
+        helper.assertTrue(!has(zombie, "armor", ""), "A zombie in full armour holds nothing in an armour slot.");
+
         EquipmentSlot body = BedrockSlot.javaOf("body", BedrockSlot.Vocabulary.FILTER);
         if (body != null) {
             LivingEntity wolf = mob(helper, "minecraft:wolf");
+            helper.assertTrue(holds(alone(wolf), "any_slot_empty", "self", null, null, "armor"),
+                "A wolf with no armour has no empty armour slot.");
+            helper.assertTrue(!has(mob(helper, "minecraft:villager"), "body", ""),
+                "A villager has an empty body slot.");
             ItemStack armour = new ItemStack(AddonItems.named("minecraft:wolf_armor"));
             wolf.setItemSlot(body, armour);
             helper.assertTrue(has(wolf, "armor", "wolf_armor"), "The armour does not hold a wolf's body armour.");

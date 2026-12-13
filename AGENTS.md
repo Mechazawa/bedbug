@@ -6082,9 +6082,21 @@ Mojang's horse asks `inventory` `not` `saddle` before it takes a saddle and its 
 something else". An empty `value` of `has_equipment` names an empty slot, so over several slots it
 asks for one that is empty, as `any_slot_empty` does. Mojang publishes nothing on an empty value,
 and this keeps one rule for every value. `all_slots_empty` is true of a domain with no slot on
-that entity, such as the inventory of a mob that has none, and `any_slot_empty` false. The body
-slot counts as an armour slot on every mob, so `any_slot_empty` under `armor` holds for a mob with
-nothing in it. `has_same_equipment_in_slot_as` is the exception: Mojang documents that it "only
+that entity, such as the inventory of a mob that has none, and `any_slot_empty` false.
+
+**A slot counts only where the entity can wear something in it**, for every one of those tests, so
+a zombie in full armour has no empty armour slot and a wolf with no armour has one. A slot holding
+an item always counts. An empty one counts when `Platform.wearsIn` holds: Java's
+`LivingEntity.canUseSlot`, and for the body and the saddle slot also some registered item whose
+`Equippable` component names that slot with an allow list holding the entity's type.
+`canUseSlot` alone does not decide it, since Java answers true for every slot of a zombie and
+leaves the body and saddle slots to the item (`wolf_armor` allows wolves, horse armour
+`#can_wear_horse_armor`, a saddle `#can_equip_saddle`). An add-on entity's body or saddle slot
+also counts when a `minecraft:equippable` slot of its live set takes an item Java puts there.
+Before 26 every slot counts. The item scan runs per empty body or saddle slot asked about and is
+not cached, because item components and entity tags change on a data reload.
+
+`has_same_equipment_in_slot_as` is the exception: Mojang documents that it "only
 supports specified slots", so under a domain naming several, its default `any` included, it
 answers false and the domain is listed among the pack's answers (`GapReport.undeclared`).
 `EquipmentDomainGameTests` reads each domain back off a zombie, a wolf, a horse, a villager, a

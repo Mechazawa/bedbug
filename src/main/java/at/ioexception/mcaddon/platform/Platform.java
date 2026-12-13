@@ -833,6 +833,31 @@ public final class Platform {
     *///?}
 
     /**
+     * Whether an entity can wear something in a slot. Java lets every mob use its hands and the
+     * four humanoid armour slots. The body and the saddle slot it decides by the item, so those
+     * count for the entity types some item names as allowed to wear it there.
+     */
+    public static boolean wearsIn(net.minecraft.world.entity.LivingEntity living,
+        net.minecraft.world.entity.EquipmentSlot slot) {
+        //? if >=26 {
+        if (!living.canUseSlot(slot)) return false;
+        if (slot.getType() == net.minecraft.world.entity.EquipmentSlot.Type.HAND
+            || slot.getType() == net.minecraft.world.entity.EquipmentSlot.Type.HUMANOID_ARMOR) {
+            return true;
+        }
+
+        net.minecraft.core.Holder<net.minecraft.world.entity.EntityType<?>> type =
+            living.getType().builtInRegistryHolder();
+        return BuiltInRegistries.ITEM.stream()
+            .map(item -> item.components().get(net.minecraft.core.component.DataComponents.EQUIPPABLE))
+            .anyMatch(worn -> worn != null && worn.slot() == slot && worn.allowedEntities().isPresent()
+                && worn.canBeEquippedBy(type));
+        //?} else {
+        /*return true;
+        *///?}
+    }
+
+    /**
      * An item a pack said can be worn, in the slot it named.
      *
      * What carries that differs by version. From 1.21.2 any item can say it is equippable through a
