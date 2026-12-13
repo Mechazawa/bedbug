@@ -72,7 +72,7 @@ void main() {
     vec3 view = normalize(-viewPosition);
     vec3 direct = surface_direct(linearAlbedo, normal, view, light, mer, sunLightAt(surface.w) * SURFACE_DIRECT * sunlit);
     directOut = vec4(direct, 1.0);
-    vec3 lit = direct + linearAlbedo * (1.0 - mer.r) * bedrockAmbient(surface.zw, toWorld * face)
+    vec3 lit = direct + linearAlbedo * (1.0 - mer.r) * bedrockAmbient(surface.zw)
         + surface_emission(linearAlbedo, mer.g, emissiveDesaturation());
 #ifdef IRIS_FEATURE_CUSTOM_IMAGES
     if (points) {

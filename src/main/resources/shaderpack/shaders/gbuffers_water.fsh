@@ -80,9 +80,9 @@ void main() {
             ? texelCentre(playerPosition, face, cameraPosition, 1.0 / shadowTexels()) : playerPosition;
         float viewDepth = -(gbufferModelView * vec4(playerPosition, 1.0)).z;
         float sunlit = sunReach(player, face, face, light, viewDepth, lightCoord.y);
-        vec3 linearAlbedo = decodeGamma(albedo.rgb);
+        vec3 linearAlbedo = decodeGamma(albedo.rgb * javaShade(face));
         vec3 lit = surface_direct(linearAlbedo, face, -normalize(playerPosition), light, vec3(0.0, 0.0, 1.0),
-            sunLightAt(lightCoord.y) * SURFACE_DIRECT * sunlit) + linearAlbedo * bedrockAmbient(lightCoord, face);
+            sunLightAt(lightCoord.y) * SURFACE_DIRECT * sunlit) + linearAlbedo * bedrockAmbient(lightCoord);
         colour = vec4(encodeSrgb(clamp(lit, 0.0, 1.0)), albedo.a);
         surfaceOut = vec4(0.0);
         return;
