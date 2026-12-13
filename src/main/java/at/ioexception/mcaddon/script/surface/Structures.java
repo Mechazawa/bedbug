@@ -4,7 +4,6 @@ import at.ioexception.mcaddon.platform.Platform;
 import at.ioexception.mcaddon.script.ScriptCoverage;
 import at.ioexception.mcaddon.server.PackCommand;
 import at.ioexception.mcaddon.structure.McStructure;
-import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.MinecraftServer;
@@ -31,7 +30,7 @@ public final class Structures extends Surface {
 
         String placed = "place template " + McStructure.javaName(structure) + " " + x + " " + y + " " + z
             + " " + javaRotation(rotation) + " " + javaMirror(mirror);
-        return run(server.createCommandSourceStack().withLevel(level), placed) > 0;
+        return PackCommand.java(placed).run(server.createCommandSourceStack().withLevel(level), coverage) > 0;
     }
 
     /**
@@ -110,10 +109,5 @@ public final class Structures extends Surface {
             case "Z" -> "left_right";
             default -> "none";
         };
-    }
-
-    /** A line this surface built in Java's dialect. */
-    private int run(CommandSourceStack source, String command) {
-        return PackCommand.java(command).run(source, coverage);
     }
 }

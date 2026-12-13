@@ -3,7 +3,6 @@ package at.ioexception.mcaddon.script.surface;
 import at.ioexception.mcaddon.platform.Platform;
 import at.ioexception.mcaddon.script.ScriptCoverage;
 import at.ioexception.mcaddon.server.PackCommand;
-import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.world.scores.Objective;
 import org.graalvm.polyglot.HostAccess;
@@ -38,13 +37,14 @@ public final class Scoreboards extends Surface {
 
     @HostAccess.Export
     public void addObjective(String objective, String displayName) {
-        run(server.createCommandSourceStack(), "scoreboard objectives add " + objective + " dummy "
-            + (displayName == null || displayName.isBlank() ? objective : displayName));
+        PackCommand.java("scoreboard objectives add " + objective + " dummy "
+            + (displayName == null || displayName.isBlank() ? objective : displayName))
+            .run(server.createCommandSourceStack(), coverage);
     }
 
     @HostAccess.Export
     public void removeObjective(String objective) {
-        run(server.createCommandSourceStack(), "scoreboard objectives remove " + objective);
+        PackCommand.java("scoreboard objectives remove " + objective).run(server.createCommandSourceStack(), coverage);
     }
 
     @HostAccess.Export
@@ -55,14 +55,14 @@ public final class Scoreboards extends Surface {
 
     @HostAccess.Export
     public void setScore(String objective, String participant, int value) {
-        run(server.createCommandSourceStack(),
-            "scoreboard players set " + participant + " " + objective + " " + value);
+        PackCommand.java("scoreboard players set " + participant + " " + objective + " " + value)
+            .run(server.createCommandSourceStack(), coverage);
     }
 
     @HostAccess.Export
     public void removeParticipant(String objective, String participant) {
-        run(server.createCommandSourceStack(),
-            "scoreboard players reset " + participant + " " + objective);
+        PackCommand.java("scoreboard players reset " + participant + " " + objective)
+            .run(server.createCommandSourceStack(), coverage);
     }
 
     @HostAccess.Export
@@ -82,9 +82,10 @@ public final class Scoreboards extends Surface {
             unsupported("Scoreboard display slot " + slot);
             return;
         }
-        run(server.createCommandSourceStack(), objective == null || objective.isBlank()
+        PackCommand.java(objective == null || objective.isBlank()
             ? "scoreboard objectives setdisplay " + java
-            : "scoreboard objectives setdisplay " + java + " " + objective);
+            : "scoreboard objectives setdisplay " + java + " " + objective)
+            .run(server.createCommandSourceStack(), coverage);
     }
 
     /** The objective a slot currently shows, or null when the slot names nothing or is empty. */
@@ -118,10 +119,5 @@ public final class Scoreboards extends Surface {
             case "sidebar" -> "sidebar";
             default -> null;
         };
-    }
-
-    /** A line this surface built in Java's dialect. */
-    private int run(CommandSourceStack source, String command) {
-        return PackCommand.java(command).run(source, coverage);
     }
 }
