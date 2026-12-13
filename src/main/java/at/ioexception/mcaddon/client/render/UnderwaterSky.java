@@ -12,8 +12,8 @@ import org.joml.Vector3f;
 
 /**
  * The sky's colour while the camera is in water, as Bedrock eases it ({@link UnderwaterAmbient}), moved
- * on once per client tick from the water fog colour in force, the eye block's light and the sky
- * darkening. Out of the water the colour is the air's at once.
+ * on once per client tick, and its push once per drawn frame, from the water fog colour in force, the
+ * eye block's light and the sky darkening. Out of the water the colour is the air's at once.
  */
 public final class UnderwaterSky {
     private static UnderwaterAmbient eased = new UnderwaterAmbient();
@@ -33,6 +33,11 @@ public final class UnderwaterSky {
         eased.tick(PlayerFog.waterColour(client.level, camera), UnderwaterLight.spread(client.level, eye),
             client.level.getBrightness(LightLayer.BLOCK, eye), SurfaceLight.Ambient.skyDarkening(tick),
             inWater(camera) && WaterMedia.opticsAround(client.level, camera) != null);
+    }
+
+    /** Moves the push on one drawn frame. */
+    public static void frame() {
+        eased.frame();
     }
 
     /** Whether the colour stands where it will stay: out of the water, or done easing in and toward its target. */

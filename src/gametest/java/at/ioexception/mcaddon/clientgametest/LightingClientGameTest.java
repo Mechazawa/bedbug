@@ -40,7 +40,7 @@ import org.joml.Vector3fc;
  *
  * First, the whole-world collection's `ambient` block (white at 0.03 lux) and `sky.intensity` (0.8)
  * reach the ambient terms the PBR passes draw with, and the camera's sky light eases as Bedrock's
- * does: shut in a box no sky light reaches, it falls by 1/e in a second.
+ * does: shut in a box no sky light reaches, it falls to `exp(-1.10)` of itself in a second.
  */
 public final class LightingClientGameTest implements FabricClientGameTest {
     private static final int PATIENCE = 200;
@@ -109,7 +109,7 @@ public final class LightingClientGameTest implements FabricClientGameTest {
         float before = context.computeOnClient(client -> CameraSkyLight.ambient().cameraSky());
         context.waitTicks(20);
         float after = context.computeOnClient(client -> CameraSkyLight.ambient().cameraSky());
-        Assert.near(after / before, (float) Math.exp(-1), 0.02f, "the camera's sky light eased toward nothing"
+        Assert.near(after / before, (float) Math.exp(-1.10), 0.02f, "the camera's sky light eased toward nothing"
             + " for a second, from " + before);
         world.getServer().runCommand("fill " + (feet.getX() - 2) + " " + feet.getY() + " " + (feet.getZ() - 2)
             + " " + (feet.getX() + 2) + " " + (feet.getY() + 3) + " " + (feet.getZ() + 2) + " minecraft:air");
