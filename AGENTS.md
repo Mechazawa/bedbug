@@ -7484,7 +7484,7 @@ Decided where Mojang publishes nothing, read against `DeferredShading`, `Populat
   `minecraft:default_lighting` (`MoonColor` and the directional light uniform hold the file's bytes
   over 255 undecoded, `FINDINGS-RE.md` section 14.1). Decided here: once the sun is below the
   horizon the directional light takes the lighting's moon colour as it stands, or
-  Mojang's where no file states one. **Its luminance is the moon's lux**: Bedrock's moon gives 0.4
+  Mojang's where no file states one. **Its strength is the moon's lux**: Bedrock's moon gives 0.4
   lux against its 100 lux noon sun, where Java's night sky light is about seven of those lux, and the
   Bedrock pairs of a forest at midnight (scene 05) showed Java's land far brighter. Decided here,
   since Java's day light stands for Bedrock's 100 lux sun: once the sun is a tenth below the horizon
@@ -7501,7 +7501,12 @@ Decided where Mojang publishes nothing, read against `DeferredShading`, `Populat
   While the sun is up the light takes the lighting's sun colour the
   same way, which Bedrock's pairs show: the desert's sand at 11700 is warm yellow under Mojang's
   (255, 158, 82) sun, and was neutral under Java's near white day light. A file stating no sun colour
-  leaves Java's day light as it is.
+  leaves Java's day light as it is. **The light is the colour times the lux, not the lux at the
+  colour's hue**: Bedrock uploads `SunColor` and `MoonColor` as the bytes over 255 times the lux (read
+  from the Bedrock client 1.26.65.1, FINDINGS-RE 38.3), so a light's luminance is its lux times its
+  colour's luminance. Pair 19's sun at 11000, (0.943, 0.697, 0.485) at 36.45 lux, lights with 26.8 lux
+  of luminance; held to a luminance of 36.45, its haze was 1.36 times Bedrock's (FINDINGS-RE 47.4,
+  question 7). A file stating no sun colour takes Java's day light at a luminance of one.
 - **Clouds are lit as Bedrock's `CloudsForwardPBR` lights them** (`gbuffers_clouds` over
   `cloud_light.glsl`, `bedrock.pbr.CloudLight` in Java), while Sun Shadows or PBR is on, read from the
   Bedrock client 1.26.65.1 (`FINDINGS-RE.md` sections 20 and 20.8): the sky's ambient light times the

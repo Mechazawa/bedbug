@@ -39,7 +39,7 @@ public final class WeatherWeights {
             weighedIn = null;
             return;
         }
-        if (client.isPaused() && weighedIn == client.level) return;
+        if (client.isPaused() && weighedIn == client.level && !settling) return;
 
         float target = target(precipitating(client.level, Platform.mainCamera(client).blockPosition()),
             client.level.getRainLevel(1));
