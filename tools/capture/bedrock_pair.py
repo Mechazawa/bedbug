@@ -504,6 +504,14 @@ def matched(bedrock: Image.Image, size: tuple[int, int]) -> Image.Image:
     return bedrock.resize(size, Image.Resampling.LANCZOS)
 
 
+def measure(java_file: Path, bedrock_file: Path, matched_file: Path) -> tuple[Image.Image, Image.Image, Means, Means]:
+    """Java's picture, Bedrock's cut to its shape (saved as `matched_file`) and each one's region means."""
+    java_image = Image.open(java_file).convert("RGB")
+    bedrock_image = matched(Image.open(bedrock_file).convert("RGB"), java_image.size)
+    bedrock_image.save(matched_file)
+    return java_image, bedrock_image, Means.of(java_file), Means.of(matched_file)
+
+
 def compare(out: Path, chosen: list[pairs.Pair], java_dir: str) -> None:
     side = out / ("side" if java_dir == "java" else f"side-{java_dir}")
     side.mkdir(exist_ok=True)
@@ -515,10 +523,8 @@ def compare(out: Path, chosen: list[pairs.Pair], java_dir: str) -> None:
                                                        (("Java", java_file), ("Bedrock", bedrock_file))
                                                        if not file.exists()))
             continue
-        java_image = Image.open(java_file).convert("RGB")
-        bedrock_image = matched(Image.open(bedrock_file).convert("RGB"), java_image.size)
-        bedrock_image.save(side / f"{pair.name}-bedrock-matched.png")
-        java_means, bedrock_means = Means.of(java_file), Means.of(side / f"{pair.name}-bedrock-matched.png")
+        java_image, bedrock_image, java_means, bedrock_means = measure(
+            java_file, bedrock_file, side / f"{pair.name}-bedrock-matched.png")
         rows += [[pair.name, "Java"] + java_means.row(), [pair.name, "Bedrock"] + bedrock_means.row()]
         moves.append([pair.name, str(java_means.largest_move(bedrock_means))] + java_means.moves(bedrock_means))
         width, height = java_image.size
