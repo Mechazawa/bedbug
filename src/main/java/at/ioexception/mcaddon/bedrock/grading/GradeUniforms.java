@@ -16,8 +16,10 @@ import java.util.Arrays;
  * {@link ToneMapper} (-1 for none), the least white point, the white point and the exposure
  * compensation, then `generic`'s contrast, scale, offset and crosstalk, and its cross
  * saturation, the reference exposure of {@link AutoExposure} and the clamps on the average. Two grades
- * blend by blending their rows, which is how a frame between two biomes gets a grade between theirs. A
- * tone mapper does not blend, so the blend takes the one weighing most.
+ * blend by blending their rows, which is how a frame between two biomes gets a grade between theirs,
+ * except the white balance matrix, which is built from the temperatures blended in kelvin, as Bedrock
+ * blends them (read from the Bedrock client 1.26.65.1). A tone mapper does not blend, so the blend
+ * takes the one weighing most.
  *
  * {@link #grade} is Bedrock's `ColorPostProcessing` fragment shader. With a tone mapper it grades the
  * scene light Java's frame stands for about the frame's average and exposes it by
@@ -46,9 +48,22 @@ public final class GradeUniforms {
     public static final GradeUniforms NONE = ColourGrade.NONE.uniforms();
 
     private final float[] values;
+    /** The temperature the white balance rows were built from, or null where it is off. */
+    private final WhiteBalance balance;
 
-    GradeUniforms(float[] values) {
+    GradeUniforms(float[] values, WhiteBalance balance) {
         this.values = values;
+        this.balance = balance;
+    }
+
+    /** Writes a white balance matrix into the rows a block holds it in, by column. */
+    static void putTemperature(float[] values, float[][] matrix) {
+        for (int column = 0; column < 3; column++) {
+            for (int row = 0; row < 3; row++) {
+                values[(TEMPERATURE + column) * 4 + row] = matrix[row][column];
+            }
+            values[(TEMPERATURE + column) * 4 + 3] = 0;
+        }
     }
 
     /**
@@ -59,6 +74,12 @@ public final class GradeUniforms {
         private final float[] sum = new float[ROWS * 4];
         /** The weight behind each tone mapper, the last entry for none. */
         private final float[] mappers = new float[ToneMapper.values().length + 1];
+        /**
+         * By type, `color_temperature` first: the weight of the grades whose temperature is on, and
+         * their kelvin times that weight.
+         */
+        private final float[] balanced = new float[2];
+        private final float[] kelvin = new float[2];
         private float total;
         private GradeUniforms only;
         private boolean mixed;
@@ -69,11 +90,20 @@ public final class GradeUniforms {
             }
             int mapper = (int) grade.value(TONE_MAPPER, 0);
             mappers[mapper < 0 ? mappers.length - 1 : mapper] += weight;
+            if (grade.balance != null) {
+                int type = grade.balance.whiteBalance() ? 1 : 0;
+                balanced[type] += weight;
+                kelvin[type] += grade.balance.kelvin() * weight;
+            }
             total += weight;
             mixed |= only != null && only != grade;
             only = grade;
         }
 
+        /**
+         * The blend. The white balance rows are each type's matrix at its grades' mean temperature
+         * and the identity for a grade whose temperature is off, mixed by their weights.
+         */
         public GradeUniforms result() {
             if (total <= 0) return NONE;
             if (!mixed) return only;
@@ -87,7 +117,26 @@ public final class GradeUniforms {
                 if (mappers[mapper] > mappers[heaviest]) heaviest = mapper;
             }
             values[TONE_MAPPER * 4] = heaviest == mappers.length - 1 ? -1 : heaviest;
-            return new GradeUniforms(values);
+
+            float off = total - balanced[0] - balanced[1];
+            float[][] matrix = new float[3][3];
+            for (int row = 0; row < 3; row++) {
+                matrix[row][row] = off / total;
+            }
+            WhiteBalance strongest = null;
+            for (int type = 0; type < 2; type++) {
+                if (balanced[type] <= 0) continue;
+                WhiteBalance mean = new WhiteBalance(kelvin[type] / balanced[type], type == 1);
+                float[][] part = mean.matrix();
+                for (int row = 0; row < 3; row++) {
+                    for (int column = 0; column < 3; column++) {
+                        matrix[row][column] += part[row][column] * balanced[type] / total;
+                    }
+                }
+                if (strongest == null || balanced[type] > balanced[1 - type]) strongest = mean;
+            }
+            putTemperature(values, matrix);
+            return new GradeUniforms(values, strongest);
         }
     }
 

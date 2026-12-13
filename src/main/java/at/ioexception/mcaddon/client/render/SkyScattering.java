@@ -21,7 +21,6 @@ import org.joml.Vector3fc;
 
 import java.util.Collections;
 import java.util.HashMap;
-import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
 
@@ -30,9 +29,10 @@ import java.util.Map;
  * option on.
  *
  * A biome takes the atmospherics and the lighting collections its client biome names, and those the
- * pack gives the whole world where it names none, and the settings of the biomes around the camera are
- * blended by {@link ColourGrading#weigh}'s weights, as Bedrock blends them. {@link SkyPass} draws the
- * blended sky in every direction the frame looks, over the sky disc Java has drawn.
+ * pack gives the whole world where it names none, and the settings of the biomes at the corners of the
+ * cell holding the camera are blended by their weights ({@link BiomeCorners}), as Bedrock blends them.
+ * {@link SkyPass} draws the blended sky in every direction the frame looks, over the sky disc Java has
+ * drawn.
  *
  * Java's sky colours follow the same sky. `SKY_COLOR` is the light scattered straight down from
  * overhead. `FOG_COLOR` is the horizon the camera faces, which is the colour Bedrock fogs the middle of
@@ -275,17 +275,13 @@ public final class SkyScattering {
             return last.around();
         }
 
-        Map<Holder<Biome>, Float> weights = new IdentityHashMap<>();
-        ColourGrading.weigh(level, position, (biome, weight) -> weights.merge(biome, weight, Float::sum));
-        float total = (float) weights.values().stream().mapToDouble(Float::doubleValue).sum();
-
         AtmosphereDefinition.Sky.Blend blend = new AtmosphereDefinition.Sky.Blend();
         float painted = 0;
-        for (Map.Entry<Holder<Biome>, Float> entry : weights.entrySet()) {
-            AtmosphereDefinition.Sky one = settings.of(entry.getKey(), tick, sunAngle, moonAngle);
+        for (BiomeCorners.Corner corner : BiomeCorners.around(level, position).corners()) {
+            AtmosphereDefinition.Sky one = settings.of(corner.biome(), tick, sunAngle, moonAngle);
             if (one == null) continue;
-            blend.add(one, entry.getValue());
-            painted += entry.getValue() / total;
+            blend.add(one, corner.weight());
+            painted += corner.weight();
         }
         AtmosphereDefinition.Sky blended = blend.result();
         AtmosphereDefinition.Sky sky = blended == null ? null : blended.weathered(rain > 0, thunder, weather);

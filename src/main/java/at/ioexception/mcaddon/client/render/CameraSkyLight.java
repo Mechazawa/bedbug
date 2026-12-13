@@ -33,11 +33,7 @@ public final class CameraSkyLight {
 
     private static Level easedIn;
     private static Lit lit;
-    /**
-     * How far across the lighting of the biomes around the camera is blended. Bedrock blends its
-     * lighting collections over about 45 blocks of a pale garden's edge (read from the Bedrock client
-     * 1.26.65.1), wider than its sky's; the tent's width is decided here from that and the pairs.
-     */
+    /** How far across the air of the biomes around the camera is blended ({@link #airAround}). */
     private static final int BLEND_BLOCKS = 48;
     /** The client ticks counted, so the lighting is worked out again on each, a biome changing under it. */
     private static long ticks;
@@ -124,8 +120,8 @@ public final class CameraSkyLight {
 
     /**
      * The lighting around the camera: the collection each biome around it names
-     * ({@link SkyScattering.Atmospheres#lighting}), at this moment, blended across the camera's
-     * surroundings by {@link #weighAcross}, as Bedrock blends its lighting by the viewer's place.
+     * ({@link SkyScattering.Atmospheres#lighting}), at this moment, blended over the corners of the
+     * cell holding the camera ({@link BiomeCorners}), as Bedrock blends its lighting.
      */
     public static LightingDefinition.Moment lighting(Camera camera, float partialTicks) {
         Minecraft client = Minecraft.getInstance();
@@ -146,10 +142,8 @@ public final class CameraSkyLight {
         }
 
         LightingDefinition.Moment.Blend blend = new LightingDefinition.Moment.Blend();
-        Map<Holder<Biome>, Float> weights = new IdentityHashMap<>();
-        weighAcross(level, position, (biome, weight) -> weights.merge(biome, weight, Float::sum));
-        weights.forEach((biome, weight) -> blend.add(settings.lighting(biome).at(skyLight, tick, sunAngle, weather),
-            weight));
+        BiomeCorners.around(level, position).corners().forEach(corner -> blend.add(
+            settings.lighting(corner.biome()).at(skyLight, tick, sunAngle, weather), corner.weight()));
         LightingDefinition.Moment moment = blend.result();
         if (moment == null) moment = settings.wholeWorld().at(skyLight, tick, sunAngle, weather);
         lit = new Lit(ticks, settings, level, position, skyLight, tick, sunAngle, weather, moment);

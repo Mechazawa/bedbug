@@ -7,6 +7,7 @@ import at.ioexception.mcaddon.bedrock.grading.ToneMapper;
 import at.ioexception.mcaddon.convert.ConvertedPack;
 import at.ioexception.mcaddon.platform.Platform;
 import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.phys.Vec3;
@@ -15,7 +16,6 @@ import java.util.HashMap;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
-import java.util.function.BiConsumer;
 
 /**
  * Which grade each biome takes, and the grade the frame is drawn with where the camera stands.
@@ -29,8 +29,8 @@ import java.util.function.BiConsumer;
  * default visuals are held (`MojangDownload.VISUALS`), and else grades nothing.
  *
  * Bedrock blends the grade by where the camera is, so a frame near the edge of a biome is graded
- * partly by its neighbour. The blend here weighs the biomes on a six by six by six lattice of quarter
- * chunks around the camera with the same falling weights Java blends its fog colour with.
+ * partly by its neighbour: the grades of the biomes at the corners of the cell holding the camera
+ * ({@link BiomeCorners}), every field summed by weight and the temperature in kelvin.
  *
  * A frame Bedbug Vibrant lights with Bedrock's light is always exposed and tone mapped, as Bedrock
  * exposes every frame under Vibrant Visuals: a block lit room is measured for that exposure and is
@@ -60,9 +60,6 @@ public final class ColourGrading {
         Map.entry("minecraft:warmish_color_grading", List.of("bamboo_jungle", "deep_lukewarm_ocean",
             "jungle", "lukewarm_ocean", "lush_caves", "savanna", "savanna_plateau", "sparse_jungle",
             "stony_peaks", "sulfur_caves", "warm_ocean", "windswept_savanna")));
-
-    /** Java's fog colour blend weights, read across a lattice point by how far the camera is past it. */
-    private static final float[] KERNEL = {0, 1, 4, 6, 4, 1, 0};
 
     private static GradeUniforms current = GradeUniforms.NONE;
 
@@ -148,33 +145,10 @@ public final class ColourGrading {
         Grades grades = lit ? read.exposed : read;
 
         GradeUniforms.Blend blend = new GradeUniforms.Blend();
-        weigh(level, camera, (biome, weight) -> blend.add(grades.of(biome), weight));
+        BiomeCorners.around(level, camera).corners()
+            .forEach(corner -> blend.add(grades.of(corner.biome()), corner.weight()));
         current = blend.result();
         return current;
-    }
-
-    /**
-     * Hands every biome around the camera its weight in a blend, once per quarter chunk it fills on
-     * the lattice.
-     */
-    static void weigh(ClientLevel level, Vec3 camera, BiConsumer<Holder<Biome>, Float> into) {
-        double quartX = camera.x / 4 - 0.5;
-        double quartY = camera.y / 4 - 0.5;
-        double quartZ = camera.z / 4 - 0.5;
-        int baseX = (int) Math.floor(quartX);
-        int baseY = (int) Math.floor(quartY);
-        int baseZ = (int) Math.floor(quartZ);
-        for (int x = 0; x < 6; x++) {
-            float weightX = weight(quartX - baseX, x);
-            for (int y = 0; y < 6; y++) {
-                float weightY = weightX * weight(quartY - baseY, y);
-                for (int z = 0; z < 6; z++) {
-                    float weight = weightY * weight(quartZ - baseZ, z);
-                    if (weight <= 0) continue;
-                    into.accept(biomeOf(level, baseX - 2 + x, baseY - 2 + y, baseZ - 2 + z), weight);
-                }
-            }
-        }
     }
 
     /**
@@ -190,7 +164,12 @@ public final class ColourGrading {
         //?}
     }
 
-    private static float weight(double past, int index) {
-        return (float) (KERNEL[index + 1] + (KERNEL[index] - KERNEL[index + 1]) * past);
+    /** The biome stored at a block: its four block cell's, or from 26.4 the block's own. */
+    static Holder<Biome> biomeAt(ClientLevel level, BlockPos block) {
+        //? if >=26.4 {
+        /*return level.getBiome(block.getX(), block.getY(), block.getZ());
+        *///?} else {
+        return level.getNoiseBiome(block.getX() >> 2, block.getY() >> 2, block.getZ() >> 2);
+        //?}
     }
 }

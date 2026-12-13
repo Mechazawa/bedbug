@@ -53,8 +53,8 @@ public final class ColourGradingClientGameTest implements FabricClientGameTest {
             Stage.build(context, world, "creative");
             world.getServer().runCommand("fill -3 120 3 3 124 3 minecraft:orange_concrete");
             // A biome another mod adds names no grade either, so it takes the pack's whole-world one.
-            // The box covers every quarter chunk the camera's blend weighs and stays under fillbiome's limit.
-            world.getServer().runCommand("fillbiome -12 108 -12 12 136 12 minecraft:plains");
+            // The box covers the corners of the cell the camera stands in and stays under fillbiome's limit.
+            world.getServer().runCommand("fillbiome -12 108 -12 19 136 19 minecraft:plains");
             // tp:glade's white ash drifts through the air, and a flake in front of a pixel read turns that frame's
             // colour a pale grey.
             ParticleStatus particles = context.computeOnClient(client -> client.options.particles().get());
@@ -82,7 +82,7 @@ public final class ColourGradingClientGameTest implements FabricClientGameTest {
             Assert.that(plainFrame.average() >= AutoExposure.MAX_AVERAGE, () -> "the frame's average is "
                 + plainFrame.average() + ", under the top clamp " + AutoExposure.MAX_AVERAGE + ".");
 
-            world.getServer().runCommand("fillbiome -12 108 -12 12 136 12 tp:glade");
+            world.getServer().runCommand("fillbiome -12 108 -12 19 136 19 tp:glade");
             Worlds.waitForClient(context, client -> Math.abs(midtoneContrast(ColourGrading.current()) - 1.3f) < 1e-4,
                 PATIENCE, () -> {
                     net.minecraft.client.Minecraft client = net.minecraft.client.Minecraft.getInstance();
@@ -94,7 +94,7 @@ public final class ColourGradingClientGameTest implements FabricClientGameTest {
                 });
             assertGraded("tp:glade", plainFrame, frame(context, world).centre());
 
-            world.getServer().runCommand("fillbiome -12 108 -12 12 136 12 tp:soot_fields");
+            world.getServer().runCommand("fillbiome -12 108 -12 19 136 19 tp:soot_fields");
             Worlds.waitForClient(context, client -> ColourGrading.current().value(GradeUniforms.TONE_MAPPER, 0)
                 == ToneMapper.HABLE.ordinal(), PATIENCE,
                 () -> "the player stands in tp:soot_fields and the frame is not tone mapped with hable.");
@@ -118,7 +118,7 @@ public final class ColourGradingClientGameTest implements FabricClientGameTest {
 
     /** Reads a desert's noon sky with the grading option off, then on. The option is off as this starts. */
     private static void sky(ClientGameTestContext context, TestSingleplayerContext world) {
-        world.getServer().runCommand("fillbiome -12 108 -12 12 136 12 minecraft:desert");
+        world.getServer().runCommand("fillbiome -12 108 -12 19 136 19 minecraft:desert");
         ResourceKey<Biome> desert = ResourceKey.create(Registries.BIOME, Platform.id("minecraft", "desert"));
         Worlds.waitForClient(context, client -> client.level.getBiome(client.player.blockPosition()).is(desert),
             PATIENCE, () -> "the client never had a desert under the player.");
