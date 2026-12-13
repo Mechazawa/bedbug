@@ -1,5 +1,6 @@
 package at.ioexception.mcaddon.server;
 
+import at.ioexception.mcaddon.structure.StructurePlacement;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
@@ -25,6 +26,9 @@ public final class ServerSession {
     public final Visitors visitors = new Visitors();
     public final TickingAreas tickingAreas = new TickingAreas();
     public final AreaSchedules areaSchedules = new AreaSchedules();
+    public final Music music = new Music();
+    public final Dialogues dialogues = new Dialogues();
+    public final StructurePlacement.Unfoldings unfoldings = new StructurePlacement.Unfoldings();
 
     /** The server class answers this through a mixin. */
     public interface Holder {
@@ -52,5 +56,6 @@ public final class ServerSession {
         huds.forget(player);
         inputs.forget(player);
         propertyOverrides.forget(player);
+        dialogues.forget(player);
     }
 }

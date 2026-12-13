@@ -165,7 +165,7 @@ public final class ServerHooks {
         // One channel and one screen serve both, so the id's sign is what says which is waiting.
         Channels.receiveFormResponse((player, formId, answer) -> {
             if (Dialogues.answers(formId)) {
-                Dialogues.respond(player, formId, answer);
+                ServerSession.of(player).dialogues.respond(player, formId, answer);
             } else if (scripts != null) {
                 scripts.formResponse(player, formId, answer);
             }
@@ -176,7 +176,7 @@ public final class ServerHooks {
         });
         ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> {
             startState(handler.player);
-            Music.joined(handler.player);
+            ServerSession.of(server).music.joined(handler.player);
             ServerSession.of(server).rules.joined(handler.player);
             WorldPackSettings.tell(handler.player);
             ServerIdentity.joined(handler.player);
@@ -271,7 +271,6 @@ public final class ServerHooks {
     /** The after event names a player who is already gone, so it carries names and not a handle. */
     private static void playerLeft(ServerPlayer player) {
         WorldEvents.forget(player);
-        Dialogues.forget(player.getUUID());
         if (scripts == null) return;
 
         Map<String, Object> leaving = new LinkedHashMap<>();
@@ -322,8 +321,6 @@ public final class ServerHooks {
         }
         WorldEvents.forget();
         at.ioexception.mcaddon.block.NeighbourChanges.forget();
-        at.ioexception.mcaddon.structure.StructurePlacement.forget();
-        Music.forget();
         WorldPackSettings.forget();
         if (state != null) {
             forgetLeft(server);
@@ -335,7 +332,7 @@ public final class ServerHooks {
     private static void tick(MinecraftServer server) {
         if (scripts != null) scripts.tick(server.getTickCount());
         WorldEvents.endTick(server);
-        at.ioexception.mcaddon.structure.StructurePlacement.tick();
+        ServerSession.of(server).unfoldings.tick();
         ServerSession.of(server).areaSchedules.tick(server);
         SelectorTags.finishAll();
         if (state != null) forgetLeft(server);
