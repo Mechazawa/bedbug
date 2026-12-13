@@ -37,7 +37,10 @@ vec3 skyProbe(vec3 direction, vec3 sky, vec3 fog, float reach, Atmosphere atmosp
     float fogged = direction.y > 0.0 ? clamp(16.0 / (direction.y * reach), 0.0, 1.0) : 1.0;
     vec3 java = decodeGamma(mix(sky, fog, fogged));
     if (atmosphere.horizon.w <= 0.0) return java;
-    return mix(java, skyRadiance(direction, atmosphere) * SURFACE_PER_LUX, atmosphere.horizon.w);
+    // Bedrock's probe pass works the sky term out with the view direction's height held at 0.1 or more
+    // (ClampViewVectors), so below the horizon it holds the sky just over it.
+    vec3 clamped = vec3(direction.x, max(direction.y, 0.1), direction.z);
+    return mix(java, skyRadiance(clamped, atmosphere) * SURFACE_PER_LUX, atmosphere.horizon.w);
 }
 
 float radicalInverse(uint bits) {
