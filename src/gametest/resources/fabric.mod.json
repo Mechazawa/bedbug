@@ -56,6 +56,7 @@
       "at.ioexception.mcaddon.gametest.PlayerCommandGameTests",
       "at.ioexception.mcaddon.gametest.NamesGameTests",
       "at.ioexception.mcaddon.gametest.ItemTagGameTests",
+      "at.ioexception.mcaddon.gametest.EquipmentDomainGameTests",
       "at.ioexception.mcaddon.gametest.TrimGameTests",
       "at.ioexception.mcaddon.gametest.FoalGameTests",
       "at.ioexception.mcaddon.gametest.HagglerGameTests",

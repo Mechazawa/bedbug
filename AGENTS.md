@@ -6031,7 +6031,8 @@ vocabularies...)` is the one reader of all of them:
   refuses the other, so every Molang slot argument takes both.
 - `FILTER`: `main_hand`, `head`, `torso`, `leg`, `feet` and `body`, the single slots among the
   `domain` options `doc_modules/entities.json` lists for `has_equipment`. There is no off hand there.
-  `any`, `armor`, `hand`, `interaction_hand` and `inventory` name several places and stay in `Filter`.
+  `any`, `armor`, `hand`, `interaction_hand` and `inventory` name several slots, which
+  `EquipmentDomain` reads (below).
 - `SCRIPT`: `Mainhand`, `Offhand`, `Head`, `Chest`, `Legs`, `Feet` and `Body`, the script API's
   `EquipmentSlot`.
 
@@ -6042,10 +6043,52 @@ an enum. One of `replaceitem`'s names for a place holding several items (`slot.h
 and is not listed. The reader then does what it does with no slot: a filter test answers false, a Molang query
 answers 0 or an empty name, a script call returns nothing, `protection_slot` is the head and the mapped second
 equippable slot is the chest. `minecraft:wearable` requires its `slot` in Mojang's schema, so a
-wearable naming none, or an unknown one, is an item worn nowhere. A filter test of one item
-(`has_equipment`, `has_equipment_tag`, `has_damaged_equipment`, `has_same_equipment_in_slot_as`)
-reads the main hand under a domain naming several places, which is narrower than Bedrock's "any".
+wearable naming none, or an unknown one, is an item worn nowhere.
 The body slot has no `context.item_slot` name and no bone, since no published geometry binds to it.
+
+**A filter's `domain` is read through `bedrock.behaviour.EquipmentDomain`, one slot or several.**
+`EquipmentDomain.tryFrom(domain).stacks(entity, hand)` answers every slot of the domain, and
+`has_equipment`, `has_equipment_tag`, `has_damaged_equipment`, `has_item_with_component`,
+`actor_has_item_with_enchantment_in_slot`, `all_slots_empty` and `any_slot_empty` all ask it.
+Mojang's filter documentation (`doc_modules/entities.json`) lists the options with no description,
+so the groups are decided from the vanilla behaviour pack's own filters:
+
+- `armor` is the head, torso, leg and feet slots and the body slot. Mojang's wolf asks
+  `has_equipment` and `has_damaged_equipment` for `wolf_armor` under `armor`, and wolf armour is in
+  the body slot.
+- `hand` is the main hand and the off hand. Mojang lists `main_hand` beside it as a single slot, so
+  `hand` is more than that one.
+- `inventory` is what the entity carries. For a player that is the 36 slots of the inventory, the
+  hotbar included, and not what is worn. For an add-on entity it is its `minecraft:inventory` slots
+  (`Stock.slots`). For a Java mob it is its own container (`InventoryCarrier`, or a `Container`
+  entity) and the saddle and body slots: Mojang's horse, camel and nautilus ask `inventory` for
+  their `saddle`, its horse for `minecraft:horse_armor` and its llama for its `carpet`, which Java
+  keeps in those two slots. So a horse's armour answers `armor` and `inventory` both. A Java
+  horse's chest is not read, since Java gives no access to it that every version shares.
+- `any`, the default, is the hands, the armour and the inventory. No vanilla filter relies on it.
+- `interaction_hand` is used by no vanilla filter. Decided here: it is the hand a player is using
+  on the entity, which `Filter.Context.ofInteraction` carries for `minecraft:interact` and
+  `minecraft:healable`, and the main hand in every other context. While an interaction is asked
+  about, that one hand is also the interacting player's `hand` and the hand share of its `any`,
+  because Java asks about an interaction once per hand and the interaction then swings, damages
+  and uses up that hand's item. Mojang's interactions ask `hand` of `other`, and a Bedrock player's
+  off hand takes few items. The entity that is used keeps both hands.
+
+A test over several slots holds when one slot passes it: one slot holds the named item, the tagged
+item, or the named item damaged (the item and the damage in the same slot). An operator of `!=`,
+`not` or `<>` turns the whole answer round, so it asks that no slot of the domain holds the item.
+Mojang's horse asks `inventory` `not` `saddle` before it takes a saddle and its zombie asks
+`armor` `not` `minecraft:leather_tier`, and neither means anything read as "some slot holds
+something else". An empty `value` of `has_equipment` names an empty slot, so over several slots it
+asks for one that is empty, as `any_slot_empty` does. Mojang publishes nothing on an empty value,
+and this keeps one rule for every value. `all_slots_empty` is true of a domain with no slot on
+that entity, such as the inventory of a mob that has none, and `any_slot_empty` false. The body
+slot counts as an armour slot on every mob, so `any_slot_empty` under `armor` holds for a mob with
+nothing in it. `has_same_equipment_in_slot_as` is the exception: Mojang documents that it "only
+supports specified slots", so under a domain naming several, its default `any` included, it
+answers false and the domain is listed among the pack's answers (`GapReport.undeclared`).
+`EquipmentDomainGameTests` reads each domain back off a zombie, a wolf, a horse, a villager, a
+player and `tp:packer`.
 
 **So does an item and a block, everywhere a pack names one.** `AddonItems.named` and
 `AddonBlocks.named` (or `AddonBlocks.stateOf`, where Bedrock's states pick the block) are what a
