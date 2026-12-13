@@ -247,6 +247,13 @@ PAIRS = [
          notes="Capture scenes 16 B and 36 B: under water in a flooded stone box lit through a shaft in its roof."),
     Pair("21s", "aquifer-shaft", (7200, 120, 7000), (7200.5, 121.5, 7008.5, 217, -10), 5000, tuple(scenes.aq),
          notes="Scene 21 looking down the flooded room towards the deepslate floor, as capture scene 36 B."),
+    Pair("16a", "water-inside-capture", (7000, 120, 7000), (7000.5, 123.5, 7007.5, 180, 10), 4000, tuple(scenes.uw),
+         notes="Capture scene 16 A as built: scene 06 with the blue concrete block on the floor. It pushes no fog, "
+               "so both editions draw the biome's own water and fog."),
+    Pair("16c", "water-inside-capture-parts", (7000, 120, 7000), (7000.5, 123.5, 7007.5, 180, 10), 4000,
+         tuple(scenes.uw), java=("colour_grading", "water", "sun_shadows"),
+         notes="Scene 16a with only the parts capture scene 16 A turns on in Java. Bedrock draws every part, so 16a "
+               "compares like with like and 16c ties the pair to the capture."),
     Pair("19", "dense-fog", (-992, 160, 928), (-979.5, 161.5, 928.5, 90, 2), 11000, tuple(pale),
          notes="Pale garden fog, Mojang's densest air, over a platform above the pale garden: white pillars every 8 "
                "blocks fade into it, and the low western sun behind them casts their shadows through the fog."),
