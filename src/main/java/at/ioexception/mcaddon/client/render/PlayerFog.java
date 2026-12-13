@@ -71,11 +71,10 @@ public final class PlayerFog {
      * The fog block the frame should be painted with, or null to keep what the game computed.
      *
      * Every setting is blended down Bedrock's fog stack ({@link #layered}). Lava and powder snow
-     * replace the whole frame's fog. Weather is mixed over the air fog by `weather`: while the Bedbug
-     * Vibrant pack draws Bedrock's weather weight (`WeatherWeights`), else how hard it rains at the
-     * camera. The mix is then held inside the render distance as Bedrock holds it ({@link #held}). The
-     * biomes' air fog colour travels as environment attributes, so the open air keeps the colour the
-     * game computed unless a pushed fog states one.
+     * replace the whole frame's fog. Weather is mixed over the air fog by `weather`
+     * ({@link WeatherWeights#atCamera}). The mix is then held inside the render distance as Bedrock
+     * holds it ({@link #held}). The biomes' air fog colour travels as environment attributes, so the
+     * open air keeps the colour the game computed unless a pushed fog states one.
      *
      * @param drawn the fog the game already computed for this frame, in blocks
      */
@@ -99,9 +98,8 @@ public final class PlayerFog {
         FogDefinition.Medium air = mean(level, at, FogDefinition::air, drawn, blocks);
         if (air != null && (active == null || active.air() == null)) air = drawn.reaching(air);
         FogDefinition.Medium weatherFog = mean(level, at, FogDefinition::weather, drawn, blocks);
-        boolean falling = weatherFog != null && level.precipitationAt(at) != Biome.Precipitation.NONE
-            && level.canSeeSky(at);
-        FogDefinition.Medium open = falling ? (air == null ? drawn : air).mix(weatherFog, weather) : air;
+        FogDefinition.Medium open = weatherFog != null && weather > 0
+            ? (air == null ? drawn : air).mix(weatherFog, weather) : air;
         return open == null ? null : held(open, blocks);
     }
 
@@ -135,21 +133,32 @@ public final class PlayerFog {
 
     /**
      * The water fog the camera is in, in blocks and cleared through its `transition_fog`, or null while
-     * the camera is in no water or no fog states a water block. Blended down the fog stack
-     * ({@link #layered}); a place where no layer states a water block is left out of the mean, as
-     * the engine default fog's own water block was not read. Bedrock fogs everything under water by
-     * these distances (see VibrantPack).
+     * the camera is in no water or no add-on's fog states a water block. The water block and the
+     * `transition_fog` are each blended down the fog stack on their own ({@link #layered}), as the
+     * Bedrock client 1.26.65.1 resolves the transition by a getter of its own: a place whose water block
+     * states no transition takes one from a layer under it. The bottom is `minecraft:fog_default` (an
+     * add-on's, else Mojang's where Bedrock's default visuals lie under the add-ons), whose water block a
+     * place stating none takes; a place where even that states none is left out of the mean. Bedrock
+     * fogs everything under water by these distances (see VibrantPack).
      */
     public static FogDefinition.Medium water(ClientLevel level, BlockPos at) {
         if (underWaterSince < 0) return null;
+        if (layered(level, at, PlayerFog::addonFog, AddonFogs.all().get(WHOLE_WORLD), FogDefinition::water).stream()
+            .allMatch(Objects::isNull)) {
+            return null;
+        }
 
         float blocks = renderDistanceBlocks();
         float seconds = (level.getGameTime() - underWaterSince) / (float) TICKS_PER_SECOND;
-        List<FogDefinition.Medium> places = layered(level, at, PlayerFog::addonFog, AddonFogs.all().get(WHOLE_WORLD),
-            fog -> fog.water() == null ? null : cleared(fog, blocks, seconds)).stream()
-            .filter(Objects::nonNull)
+        FogDefinition bottom = wholeWorld();
+        List<FogDefinition.Medium> waters = layered(level, at, PlayerFog::addonFog, bottom, FogDefinition::water);
+        List<FogDefinition.Transition> transitions = layered(level, at, PlayerFog::addonFog, bottom,
+            FogDefinition::transition);
+        List<FogDefinition.Medium> places = IntStream.range(0, waters.size())
+            .filter(index -> waters.get(index) != null)
+            .mapToObj(index -> cleared(waters.get(index), transitions.get(index), blocks, seconds))
             .toList();
-        return places.isEmpty() ? null : FogDefinition.Medium.mean(places);
+        return FogDefinition.Medium.mean(places);
     }
 
     /**
@@ -237,9 +246,10 @@ public final class PlayerFog {
         return own != null ? own : VibrantSettings.active().fogs().wholeWorld();
     }
 
-    private static FogDefinition.Medium cleared(FogDefinition fog, float blocks, float seconds) {
-        FogDefinition.Medium water = fog.water().inBlocks(blocks);
-        return fog.transition() == null ? water : fog.transition().after(seconds, water, blocks);
+    private static FogDefinition.Medium cleared(FogDefinition.Medium stated, FogDefinition.Transition transition,
+        float blocks, float seconds) {
+        FogDefinition.Medium water = stated.inBlocks(blocks);
+        return transition == null ? water : transition.after(seconds, water, blocks);
     }
 
     private static Vector3f colourOf(FogDefinition.Medium medium) {

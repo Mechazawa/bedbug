@@ -215,9 +215,11 @@ public record Volumetric(Map<String, Density> density, Map<String, Coefficients>
          * holds one entry per place of the biome layer, the setting of the first fog there that states it,
          * or null where none does, which takes `fallback`'s. The density, the scattering, the absorption
          * and the asymmetry are each the mean over the places, and the extinction and the albedo are
-         * worked out from them after. The client blends the two heights by the same shares; the fallback's
-         * heights were not pinned, so here the heights are the mean of the places stating a ramp, and
-         * the air is uniform where none does. Null where the blend scatters and absorbs nothing.
+         * worked out from them after. The client blends the two heights by the same shares, the fallback's
+         * included, but the heights the fallback gives depend on the place (two readings put the blended
+         * zero density height at 400 and 360 where every stated one is 320), so no constant stands for
+         * them. Decided here: the heights are the mean of the places stating a ramp, and the air is
+         * uniform where none does. Null where the blend scatters and absorbs nothing.
          */
         public static Volume layered(List<Density> densities, List<Coefficients> coefficients,
             List<Float> asymmetries, Volume fallback) {

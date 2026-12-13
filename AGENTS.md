@@ -1691,8 +1691,11 @@ These are the checks it runs, and what each one catches:
 or powder snow fog, so `FogRendererMixin` (26 and later) asks `PlayerFog.paint` after `setupFog`.
 `paint` blends every medium down Bedrock's fog stack (below) and applies `lava` (`lava_resistance`
 while the camera entity has fire resistance, `lava` when that block is absent), `powder_snow`, or,
-in open air under precipitation with sky above the camera, `weather` mixed over the air by the
-weather weight. `FogClientGameTest.media` reads each back off the frame's `FogData`. The open air keeps the
+`weather` mixed over the air by the weather weight (`WeatherWeights.atCamera`). While the Bedbug Vibrant
+pack draws, that is Bedrock's weight, which counts the 27 places round the camera and never asks the
+camera's own block, so a dry camera block among rain still takes the weather fog (FINDINGS-RE 47.4).
+Without the pack the weight stands in as the rain level where rain or snow falls on the camera's
+block under the open sky. `FogClientGameTest.media` reads each back off the frame's `FogData`. The open air keeps the
 colour the game's environment attributes blended unless a pushed fog states one, and its distances
 are the stack's, held inside the render distance after the weather mix as Bedrock holds them (read
 from the Bedrock client 1.26.65.1, `PlayerFog.held`): the start at no more than
@@ -1706,13 +1709,17 @@ still read.
 27th. For one setting a place takes the first fog stating it among the pushed `/fog`, the place's
 biome fog and the bottom of the stack, and the setting is the mean over the places: a fog stating
 nothing passes its share down. The settings are the fog distances of each medium (start, end, type and
-colour together, with the water block's `transition_fog`), the volumetric density, the coefficients
-and the asymmetry, each alone. The biome fog of a place is an add-on's (`AddonFogs.forBiome`) for the
+colour together), the water block's `transition_fog`, the volumetric density, the coefficients and
+the asymmetry, each alone: a water block stating no transition takes one from a layer under it, as
+Bedrock resolves the transition by a getter of its own (FINDINGS-RE 47.4). The biome fog of a place is an add-on's (`AddonFogs.forBiome`) for the
 distances, and an add-on's else the one Mojang's own client biome names (`BiomeFogs`) for the water
 fog colour and the volumetric media. The bottom is `minecraft:fog_default` in place of the engine's
-default fog, whose own values were read only for the air (below). Decided here: a place where no fog
-states a distance takes the distances the game computed, and a place where none states a water block
-is left out of the water distances' mean. This kernel differs from the lighting's.
+default fog, whose own values were read only for the air (below). Bedrock's fallback behaves as `minecraft:fog_default` for the
+distances (FINDINGS-RE 47.4), so a place whose fogs state no water block takes `fog_default`'s, an
+add-on's else Mojang's where Bedrock's default visuals lie under the add-ons, once some add-on's fog
+states water at all. Decided here: a place where no fog states a distance takes the distances the
+game computed, and a place where not even `fog_default` states a water block is left out of the water
+distances' mean. This kernel differs from the lighting's.
 
 **A pack's water fog is drawn by the client, clearing through its `transition_fog`.** Mojang says
 only that the transition runs from `init_fog` to the water block as the camera goes under, and names
@@ -6892,7 +6899,9 @@ works three directions through by hand. Decided where nothing is published:
   layer") whose biome has precipitation, rain and snow alike, held to one: five such places at full
   rain make the whole weight, and a camera among dry biomes (desert, savanna, badlands) gets no weather
   light, tint or fog while it rains elsewhere. Java's own client steps the rain level by a hundredth a
-  tick, as Bedrock does. Decided here: a new level starts the weight at its target. The weight stands
+  tick, as Bedrock does. Only that tick writes the weight, so a new level starts it at nothing and it
+climbs to its target (FINDINGS-RE 47.4); `WeatherWeights.settle` puts it at its target for a capture
+that must not wait. The weight stands
   still while the game is paused. `sky_transition_speed` sets nothing: the client copies it with the
   rest of `atmospheric_weather.json` and reads it nowhere (FINDINGS-RE 41.2). `SkyPass` is laid over Java's disc at the
   share of the blend a collection paints, in weather too. `SkyScatteringTest` holds the grey and the
@@ -6975,9 +6984,11 @@ and `DeferredShading` shaders and Mojang's volumetric fog page:
   (`VolumetricTest`). The fallback density rests on that one reading, and the fallback states no
   coefficients, so a camera with no air biome in reach has none. The client blends the two heights
   by the same shares, and the volume reads the camera view's sky ambient, the camera block's sky colour
-  (`CameraSkyLight.airAmbient`). Decided here: the fallback's heights were not pinned (the two
-  readings disagree), so the heights are the mean of the places stating a ramp, and the air is
-  uniform where none does. Bedrock's
+  (`CameraSkyLight.airAmbient`). The fallback's heights take part in that blend, but their value is
+  no constant: they depend on the place (the blended zero density height read 400 at pair 19 and 360
+  at pair 16a where every stated fog says 320, FINDINGS-RE 47.3). Decided here, since no rule for
+  them is known: the heights are the mean of the places stating a ramp, and the air is uniform where
+  none does. Below a few hundred blocks the ramp is whole in every case read. Bedrock's
   volume takes this one air for the whole frame. It is drawn only while the camera is in air.
   Other media are reported (`fog volumetric <medium>`); water is its own part.
 - **Densities are per block.** As read from the Bedrock client 1.26.65.1, a medium's extinction
