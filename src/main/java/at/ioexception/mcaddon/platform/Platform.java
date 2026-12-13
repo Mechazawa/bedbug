@@ -833,6 +833,49 @@ public final class Platform {
     *///?}
 
     /**
+     * Whether an entity can wear something in a slot. Java lets every mob use its hands and the
+     * four humanoid armour slots. The body and the saddle slot it decides by the item, so those
+     * count for the entity types some item names as allowed to wear it there.
+     */
+    public static boolean wearsIn(net.minecraft.world.entity.LivingEntity living,
+        net.minecraft.world.entity.EquipmentSlot slot) {
+        //? if >=26 {
+        if (!living.canUseSlot(slot)) return false;
+        if (slot.getType() == net.minecraft.world.entity.EquipmentSlot.Type.HAND
+            || slot.getType() == net.minecraft.world.entity.EquipmentSlot.Type.HUMANOID_ARMOR) {
+            return true;
+        }
+
+        net.minecraft.server.MinecraftServer server = living.level().getServer();
+        java.util.Set<net.minecraft.world.entity.EquipmentSlot> allowed = server == null
+            ? slotsItemsAllow(living.getType())
+            : at.ioexception.mcaddon.server.ServerSession.of(server).wearableSlots.of(living.getType());
+        return allowed.contains(slot);
+        //?} else {
+        /*return true;
+        *///?}
+    }
+
+    /**
+     * The slots some registered item may be worn in by an entity type: those an item's
+     * `Equippable` names beside an allow list holding the type. An item with no allow list says
+     * nothing about a type. This reads every item, so a server asks through its `WearableSlots`.
+     */
+    public static java.util.Set<net.minecraft.world.entity.EquipmentSlot> slotsItemsAllow(
+        net.minecraft.world.entity.EntityType<?> type) {
+        //? if >=26 {
+        net.minecraft.core.Holder<net.minecraft.world.entity.EntityType<?>> holder = type.builtInRegistryHolder();
+        return BuiltInRegistries.ITEM.stream()
+            .map(item -> item.components().get(net.minecraft.core.component.DataComponents.EQUIPPABLE))
+            .filter(worn -> worn != null && worn.allowedEntities().isPresent() && worn.canBeEquippedBy(holder))
+            .map(net.minecraft.world.item.equipment.Equippable::slot)
+            .collect(java.util.stream.Collectors.toUnmodifiableSet());
+        //?} else {
+        /*return java.util.Set.of(net.minecraft.world.entity.EquipmentSlot.values());
+        *///?}
+    }
+
+    /**
      * An item a pack said can be worn, in the slot it named.
      *
      * What carries that differs by version. From 1.21.2 any item can say it is equippable through a

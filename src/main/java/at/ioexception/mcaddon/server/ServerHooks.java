@@ -70,6 +70,8 @@ public final class ServerHooks {
         ServerLifecycleEvents.SERVER_STARTED.register(at.ioexception.mcaddon.registry.RecipeRules::collect);
         ServerLifecycleEvents.END_DATA_PACK_RELOAD.register((server, resources, reloaded) ->
             at.ioexception.mcaddon.registry.RecipeRules.collect(server));
+        ServerLifecycleEvents.END_DATA_PACK_RELOAD.register((server, resources, reloaded) ->
+            ServerSession.of(server).wearableSlots.forget());
         ServerLifecycleEvents.SERVER_STOPPING.register(ServerHooks::stop);
         ServerTickEvents.START_SERVER_TICK.register(server -> ScriptDiagnostics.beginTick());
         ServerTickEvents.END_SERVER_TICK.register(ServerHooks::tick);

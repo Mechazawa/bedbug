@@ -4079,7 +4079,7 @@ public class AddonEntity extends PathfinderMob
         boolean forced = components().number("minecraft:healable", "force_use", 0) != 0;
         if (held.isEmpty() || (!forced && getHealth() >= getMaxHealth())) return false;
         if (!Filter.parse(components().live("minecraft:healable").get("filters"))
-            .matches(new Filter.Context(this, player, null, ServerHooks.state()))) {
+            .matches(Filter.Context.ofInteraction(this, player, hand, ServerHooks.state()))) {
             return false;
         }
 
@@ -5269,7 +5269,7 @@ public class AddonEntity extends PathfinderMob
 
             com.google.gson.JsonObject onInteract = interaction.getAsJsonObject("on_interact");
             Filter filter = Filter.parse(onInteract == null ? null : onInteract.get("filters"));
-            if (!filter.matches(new Filter.Context(this, player, null, ServerHooks.state()))) continue;
+            if (!filter.matches(Filter.Context.ofInteraction(this, player, hand, ServerHooks.state()))) continue;
 
             GapReport.current().unsupportedFields("minecraft:interact", interaction, INTERACT_UNREAD);
             ItemStack held = player.getItemInHand(hand);

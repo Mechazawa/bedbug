@@ -17,9 +17,9 @@ import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
 import net.minecraft.util.Mth;
+import net.minecraft.world.InteractionHand;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.entity.Entity;
-import net.minecraft.world.entity.EquipmentSlot;
 import net.minecraft.world.entity.LivingEntity;
 import net.minecraft.world.entity.Mob;
 import net.minecraft.world.entity.TamableAnimal;
@@ -39,6 +39,7 @@ import java.util.Map;
 import java.util.Set;
 import java.util.UUID;
 import java.util.function.Function;
+import java.util.function.Predicate;
 
 /**
  * Bedrock's entity filters, which are a small expression language of their own and nothing to do
@@ -54,22 +55,28 @@ public sealed interface Filter {
     /**
      * Everything a test can be asked about: who is being tested, who is doing the testing, and the
      * damage a damage sensor is deciding about, with how much of it there is before armour, and the
-     * block a goal is asking about, which a test names as the subject `block`.
+     * block a goal is asking about, which a test names as the subject `block`, and the hand `other`
+     * is interacting with.
      */
     record Context(Entity self, Entity other, Entity target, AddonState state, DamageSource damage,
-        float amount, BlockPos block) {
+        float amount, BlockPos block, InteractionHand hand) {
         public Context(Entity self, Entity other, Entity target, AddonState state) {
             this(self, other, target, state, null, 0f);
         }
 
         public Context(Entity self, Entity other, Entity target, AddonState state, DamageSource damage,
             float amount) {
-            this(self, other, target, state, damage, amount, null);
+            this(self, other, target, state, damage, amount, null, null);
+        }
+
+        /** What `self` asks about `other` while `other` uses a hand on it. */
+        public static Context ofInteraction(Entity self, Entity other, InteractionHand hand, AddonState state) {
+            return new Context(self, other, null, state, null, 0f, null, hand);
         }
 
         /** What `self` asks about one block, as a goal choosing where to walk does. */
         public static Context aboutBlock(Entity self, AddonState state, BlockPos block) {
-            return new Context(self, null, null, state, null, 0f, block);
+            return new Context(self, null, null, state, null, 0f, block, null);
         }
 
         public Entity subject(String name) {
@@ -113,18 +120,6 @@ public sealed interface Filter {
         private static final List<String> PALETTE = List.of("white", "orange", "magenta",
             "light_blue", "yellow", "light_green", "pink", "gray", "silver", "cyan", "purple",
             "blue", "brown", "green", "red", "black");
-
-        private static final List<EquipmentSlot> ARMOUR = List.of(
-            EquipmentSlot.HEAD, EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET);
-        private static final List<EquipmentSlot> HANDS = List.of(
-            EquipmentSlot.MAINHAND, EquipmentSlot.OFFHAND);
-        private static final List<EquipmentSlot> EVERY_SLOT = List.of(
-            EquipmentSlot.MAINHAND, EquipmentSlot.OFFHAND, EquipmentSlot.HEAD,
-            EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET);
-
-        /** The `domain` options that name several places, or a place that is not one slot. */
-        private static final List<String> SEVERAL_PLACES =
-            List.of("any", "armor", "hand", "interaction_hand", "inventory");
 
         /** The blocks that burn whatever stands on them. */
         private static final Set<String> HOT_BLOCKS = Set.of(
@@ -207,7 +202,7 @@ public sealed interface Filter {
                 case "vertical_speed" -> compare(((Travelled) entity).mcaddon$lastStep().y
                     * BedrockUnits.TICKS_PER_SECOND);
                 case "has_mob_effect" -> effect(entity);
-                case "has_equipment" -> equipment(entity);
+                case "has_equipment" -> inDomain(entity, context, domain, this::named);
                 case "bool_property" -> property(entity, context) instanceof Boolean held
                     ? held == (value == null || value.getAsBoolean()) : false;
                 case "int_property", "float_property" -> property(entity, context) instanceof Number number
@@ -303,11 +298,12 @@ public sealed interface Filter {
                 case "is_temperature_type" -> temperatureType(entity);
                 case "in_block" -> blockAt(entity);
 
-                case "all_slots_empty" -> slotsEmpty(entity, true);
-                case "any_slot_empty" -> slotsEmpty(entity, false);
-                case "has_equipment_tag" -> equipmentTag(entity);
-                case "has_damaged_equipment" -> equipment(entity)
-                    && entity instanceof LivingEntity worn && worn.getItemBySlot(slot()).isDamaged();
+                case "all_slots_empty" -> slotsEmpty(entity, context, true);
+                case "any_slot_empty" -> slotsEmpty(entity, context, false);
+                case "has_equipment_tag" ->
+                    inDomain(entity, context, domain, stack -> BedrockItemTags.has(stack, text()));
+                case "has_damaged_equipment" ->
+                    inDomain(entity, context, domain, stack -> named(stack) && stack.isDamaged());
                 case "has_ranged_weapon" -> flag(rangedWeapon(entity));
                 case "has_same_equipment_in_slot_as" -> flag(sameEquipment(entity, context.self()));
                 // Bedrock's supply is a count per trade; Java says only whether a trade is spent.
@@ -315,8 +311,10 @@ public sealed interface Filter {
                     && merchant.getOffers().stream().anyMatch(offer -> !offer.isOutOfStock()));
                 case "has_silk_touch" -> flag(entity instanceof LivingEntity living
                     && Platform.enchantmentsOf(living.getMainHandItem()).containsKey("silk_touch"));
-                case "has_item_with_component" -> carriesComponent(entity);
-                case "actor_has_item_with_enchantment_in_slot" -> enchantedSlot(entity);
+                case "has_item_with_component" -> inDomain(entity, context, domain == null ? "hand" : domain,
+                    stack -> AddonItems.componentsOf(stack.getItem()).contains(text()));
+                case "actor_has_item_with_enchantment_in_slot" -> inDomain(entity, context, domain,
+                    stack -> Platform.enchantmentsOf(stack).containsKey(text()));
                 case "has_ability" -> ability(entity);
                 case "has_damage" -> damageCause(entity, context);
 
@@ -394,16 +392,6 @@ public sealed interface Filter {
             return stored instanceof String held && held.equals(context.other().getStringUUID());
         }
 
-        /** Whether any of the slots asked about holds an item a pack gave the named component. */
-        private Boolean carriesComponent(Entity entity) {
-            List<EquipmentSlot> wanted = slots(domain == null ? "hand" : domain);
-            if (wanted == null) return null;
-            if (wanted.isEmpty() || !(entity instanceof LivingEntity living)) return false;
-
-            return flag(wanted.stream().anyMatch(slot -> AddonItems
-                .componentsOf(living.getItemBySlot(slot).getItem()).contains(text())));
-        }
-
         private Object property(Entity entity, Context context) {
             String property = domain == null ? text() : domain;
             return context.state() == null ? null : context.state().property(entity.getUUID(), property);
@@ -447,83 +435,59 @@ public sealed interface Filter {
             return id != null && entity instanceof LivingEntity living && Platform.hasEffect(living, id);
         }
 
-        private boolean equipment(Entity entity) {
-            if (!(entity instanceof LivingEntity living)) return false;
-            EquipmentSlot asked = slot();
-            if (asked == null) return false;
+        /**
+         * The slots of a domain on an entity, or null for a domain Bedrock has not got. The hand of
+         * an interaction counts only for the entity that interacts.
+         */
+        private static List<ItemStack> stacks(Entity entity, Context context, String location) {
+            EquipmentDomain asked = EquipmentDomain.tryFrom(location);
+            return asked == null ? null
+                : asked.stacks(entity, entity == context.other() ? context.hand() : null);
+        }
 
-            ItemStack held = living.getItemBySlot(asked);
+        /** Whether one slot of the domain holds an item the test accepts. */
+        private static boolean inDomain(Entity entity, Context context, String location,
+            Predicate<ItemStack> accepted) {
+            List<ItemStack> held = stacks(entity, context, location);
+            return held != null && held.stream().anyMatch(accepted);
+        }
+
+        /** Whether a slot holds the item `value` names. An empty `value` names an empty slot. */
+        private boolean named(ItemStack held) {
             if (held.isEmpty()) return text().isEmpty();
 
             return AddonItems.identifierOf(held.getItem()).equals(AddonItems.identifierOf(text()));
         }
 
-        /**
-         * The slot a test of one item reads: the one `domain` names, and the main hand for a domain
-         * naming several places or none. Null for a domain Bedrock has not got.
-         */
-        private EquipmentSlot slot() {
-            String location = domain == null ? "any" : domain.toLowerCase(Locale.ROOT);
-            return SEVERAL_PLACES.contains(location) ? EquipmentSlot.MAINHAND
-                : BedrockSlot.javaOf(location, BedrockSlot.Vocabulary.FILTER);
-        }
-
-        /**
-         * Null for the carried inventory, which an ordinary Java mob has nothing to stand for, and
-         * empty for a location Bedrock has not got.
-         */
-        private static List<EquipmentSlot> slots(String location) {
-            return switch (location.toLowerCase(Locale.ROOT)) {
-                case "armor" -> ARMOUR;
-                case "hand" -> HANDS;
-                case "interaction_hand" -> List.of(EquipmentSlot.MAINHAND);
-                case "inventory" -> null;
-                case "", "any" -> EVERY_SLOT;
-                default -> {
-                    EquipmentSlot named = BedrockSlot.javaOf(location, BedrockSlot.Vocabulary.FILTER);
-                    yield named == null ? List.of() : List.of(named);
-                }
-            };
-        }
-
         /** The equipment location rides in `value` for these two rather than in `domain`. */
-        private Boolean slotsEmpty(Entity entity, boolean all) {
-            List<EquipmentSlot> wanted = slots(text());
-            if (wanted == null) return null;
-            if (wanted.isEmpty() || !(entity instanceof LivingEntity living)) return false;
+        private boolean slotsEmpty(Entity entity, Context context, boolean all) {
+            List<ItemStack> held = stacks(entity, context, text());
+            if (held == null) return false;
 
-            return all
-                ? wanted.stream().allMatch(slot -> living.getItemBySlot(slot).isEmpty())
-                : wanted.stream().anyMatch(slot -> living.getItemBySlot(slot).isEmpty());
+            return all ? held.stream().allMatch(ItemStack::isEmpty) : held.stream().anyMatch(ItemStack::isEmpty);
         }
 
-        private boolean equipmentTag(Entity entity) {
-            EquipmentSlot asked = slot();
-            return asked != null && entity instanceof LivingEntity living
-                && BedrockItemTags.has(living.getItemBySlot(asked), text());
-        }
-
+        /**
+         * Mojang documents this test for one slot only. Under a domain naming several it holds for
+         * nothing, and the domain is listed among the pack's answers.
+         */
         private boolean sameEquipment(Entity entity, Entity caller) {
-            if (!(entity instanceof LivingEntity worn) || !(caller instanceof LivingEntity other)) {
+            EquipmentDomain asked = EquipmentDomain.tryFrom(domain);
+            if (asked == null) return false;
+            if (asked.slot() == null) {
+                GapReport.current().undeclared("has_same_equipment_in_slot_as domain "
+                    + asked.group().name().toLowerCase(Locale.ROOT));
                 return false;
             }
-            EquipmentSlot asked = slot();
-            return asked != null && worn.getItemBySlot(asked).getItem() == other.getItemBySlot(asked).getItem();
+
+            return entity instanceof LivingEntity worn && caller instanceof LivingEntity other
+                && worn.getItemBySlot(asked.slot()).getItem() == other.getItemBySlot(asked.slot()).getItem();
         }
 
         private static boolean rangedWeapon(Entity entity) {
             return entity instanceof LivingEntity living
                 && (living.getMainHandItem().getItem() instanceof ProjectileWeaponItem
                 || living.getOffhandItem().getItem() instanceof ProjectileWeaponItem);
-        }
-
-        private Boolean enchantedSlot(Entity entity) {
-            List<EquipmentSlot> wanted = slots(domain == null ? "any" : domain);
-            if (wanted == null) return null;
-            if (wanted.isEmpty() || !(entity instanceof LivingEntity living)) return false;
-
-            return wanted.stream().anyMatch(
-                slot -> Platform.enchantmentsOf(living.getItemBySlot(slot)).containsKey(text()));
         }
 
         /** The player abilities Java carries; the ones only Bedrock has stay unanswered. */
