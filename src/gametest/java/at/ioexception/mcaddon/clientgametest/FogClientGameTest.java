@@ -79,8 +79,9 @@ public final class FogClientGameTest implements FabricClientGameTest {
         int before = context.computeOnClient(client -> fogColour(client, standing));
         Assert.that((before & 0xFFFFFF) != GLADE, "the world's own biome already has tp:glade's fog colour.");
 
-        // The flat world's floor is four blocks above the bottom of the world, so the fill starts at the feet.
-        world.getServer().runCommand("execute as @p at @s run fillbiome ~-16 ~ ~-16 ~16 ~8 ~16 tp:glade");
+        // The flat world's floor is four blocks above the bottom of the world, so the fill reaches down to it,
+        // under the biome fog layer's lowest places three blocks below the camera.
+        world.getServer().runCommand("execute as @p at @s run fillbiome ~-16 ~-4 ~-16 ~16 ~8 ~16 tp:glade");
         Worlds.waitForClient(context, client -> (fogColour(client, standing) & 0xFFFFFF) == GLADE, PATIENCE,
             () -> "the player stands in " + Minecraft.getInstance().level.getBiome(standing).getRegisteredName()
                 + ", whose client biome names tp:fog_glade, and the fog colour there is "

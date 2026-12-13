@@ -1689,18 +1689,30 @@ These are the checks it runs, and what each one catches:
   matrix.
 **Fog media are drawn from the fog file on the client.** Java has no environment attribute for lava
 or powder snow fog, so `FogRendererMixin` (26 and later) asks `PlayerFog.paint` after `setupFog`.
-`paint` takes the pushed `/fog`, else the camera biome's fog (`AddonFogs.forBiome`, built from each
-client biome's `fog_identifier`), and applies `lava` (`lava_resistance` while the camera entity has
-fire resistance, `lava` when that block is absent), `powder_snow`, or, in open air under
-precipitation with sky above the camera, `weather` mixed over the fog the game or a pushed air fog
-drew by `ClientLevel.getRainLevel`. Mojang publishes no blend rule for weather, so the rain level is
-the weight. `FogClientGameTest.media` reads each back off the frame's `FogData`. Biome `air` and
-`water` still travel as environment attributes at conversion, which hold blocks only, so a biome's
-air or water distance written as a fraction of the render distance is resolved by `paint` against
-the client's render distance and drawn with the colour the attributes blended. A pushed fog paints
-each medium it states and leaves the others to the biome and the game: one with no `water` block
-leaves the water fog alone. Bedrock documents its fog stack as layers a setting falls through when a
-layer leaves it out. A fog file with no `air` block, as most of Mojang's own are, is still read.
+`paint` blends every medium down Bedrock's fog stack (below) and applies `lava` (`lava_resistance`
+while the camera entity has fire resistance, `lava` when that block is absent), `powder_snow`, or,
+in open air under precipitation with sky above the camera, `weather` mixed over the air by the fog
+weight. `FogClientGameTest.media` reads each back off the frame's `FogData`. The open air keeps the
+colour the game's environment attributes blended unless a pushed fog states one, and its distances
+are the stack's, held inside the render distance after the weather mix as Bedrock holds them (read
+from the Bedrock client 1.26.65.1, `PlayerFog.held`): the start at no more than
+`R - clamp((R - 40) / 2, 4, 96)` (224 blocks at R 320) and the end at no more than `R`, where Bedrock's
+end limit is R in its normal case. A fog file with no `air` block, as most of Mojang's own are, is
+still read.
+
+**Bedrock's fog stack and its biome layer** (`PlayerFog.layered`, read from the Bedrock client
+1.26.65.1). The biome layer is 27 places round the camera's block: (0, 0), (±12, 0), (0, ±12) and
+(±8, ±8) across, each at the camera's height and three blocks under and over it, each counting a
+27th. For one setting a place takes the first fog stating it among the pushed `/fog`, the place's
+biome fog and the bottom of the stack, and the setting is the mean over the places: a fog stating
+nothing passes its share down. The settings are the fog distances of each medium (start, end, type and
+colour together, with the water block's `transition_fog`), the volumetric density, the coefficients
+and the asymmetry, each alone. The biome fog of a place is an add-on's (`AddonFogs.forBiome`) for the
+distances, and an add-on's else the one Mojang's own client biome names (`BiomeFogs`) for the water
+fog colour and the volumetric media. The bottom is `minecraft:fog_default` in place of the engine's
+default fog, whose own values were read only for the air (below). Decided here: a place where no fog
+states a distance takes the distances the game computed, and a place where none states a water block
+is left out of the water distances' mean. This kernel differs from the lighting's.
 
 **A pack's water fog is drawn by the client, clearing through its `transition_fog`.** Mojang says
 only that the transition runs from `init_fog` to the water block as the camera goes under, and names
@@ -6877,7 +6889,9 @@ works three directions through by hand. Decided where nothing is published:
   while it rains and 0 in clear weather, as a first-order filter of 49.8 seconds of real time, and
   **the fog weight** (`WeatherWeights.fog`) follows the tint weight the same way over 99 seconds,
   both read from the Bedrock client 1.26.65.1; a new level starts both at its weather. How
-  `sky_transition_speed` (4) gives 50 seconds is not known. `SkyPass` is laid over Java's disc at the
+  `sky_transition_speed` (4) gives 50 seconds is not known: the client copies it with the rest of
+  `atmospheric_weather.json` and reads it nowhere, so it sets neither weight (FINDINGS-RE 41.2), and the
+  code setting the two time constants was not found. `SkyPass` is laid over Java's disc at the
   share of the blend a collection paints, in weather too. `SkyScatteringTest` holds the grey and the
   colours.
 - **Only a dimension with Java's overworld skybox** is painted. Bedrock's underground fog colour,
@@ -6948,16 +6962,16 @@ state image carries and `PackAirClientGameTest` and `CaveLightClientGameTest` re
 Decided where Mojang publishes nothing, read against Bedrock's `PopulateVolume`, `VolumeScattering`
 and `DeferredShading` shaders and Mojang's volumetric fog page:
 
-- **The air in force** is the pushed fog's, else the air of the biomes around the camera, mixed by
-  the lighting's weights (`CameraSkyLight.airAround`, `Volumetric.Volume.blend`): each biome's
-  scattering and absorption at its `max_density` summed by weight, a biome whose fog states no air
-  counting as clear, the asymmetry weighed among the airs and the heights of the heaviest. Bedrock's
-  volume takes one air for the frame, mixed on the CPU by the viewer's place: in pair 05 its camera
-  stood in a forest, whose fog states no air, and held 0.001 a block at an albedo of one, half of the
-  0.002 every taiga fog states (read from the Bedrock client 1.26.65.1, FINDINGS-RE section 34.9). The
-  weights and the reach of that mix were not read; there the nearest taiga lies about 96 blocks off in
-  Java, past the lighting's 48 blocks, so Bedbug draws no air in pair 05. It is drawn only while the
-  camera is in air.
+- **The air in force** is blended down the fog stack (`PlayerFog.air`, `Volumetric.Volume.layered`),
+  read from the Bedrock client 1.26.65.1: the density, the scattering, the absorption and the
+  asymmetry are each the mean over the biome layer's 27 places, and the albedo and the extinction are
+  worked out from the means. A place whose fogs state no air takes the engine's fallback air, a density
+  of 0.05, coefficients of nothing and an asymmetry of 0.75 (`Volume.FALLBACK_AIR`). At pair 19's pale
+  garden (15 places of the pale garden, 6 of a roofed forest, 6 of a birch forest stating none) that gives
+  Bedrock's uploaded albedo (0.674, 0.805, 0.805), extinction 0.02266 and g 0.5
+  (`VolumetricTest`). The fallback density rests on that one reading. Decided here: the heights are
+  those of the density most places state, as the blended height rule was not worked out. Bedrock's
+  volume takes this one air for the whole frame. It is drawn only while the camera is in air.
   Other media are reported (`fog volumetric <medium>`); water is its own part.
 - **Densities are per block.** As read from the Bedrock client 1.26.65.1, a medium's extinction
   per block is the Rec. 709 luminance of `max_density (scattering + absorption)`, one channel, and its albedo is
@@ -7076,15 +7090,11 @@ Decided where Mojang publishes nothing, and where Java has no counterpart:
   always has the fog colour's hue; the water file, the air's colour and the eye's depth take no part.
   A black fog colour gives black, `C / V` being nothing where `V` is, while a colour of almost nothing
   is still pushed to full brightness in its own hue. The fog colour in force (`PlayerFog.waterColour`)
-  is the pushed fog's water block, else the mean, in bytes, of nine places around the eye: Bedrock's
-  colour across a beach and swamp border was a mix of the two in whole ninths, spread over about 35
-  blocks. Each place takes its biome's fog (an add-on's, else the one Mojang's own client biome names
-  under Bedrock's default visuals, `BiomeFogs`), else `minecraft:fog_default`'s (an add-on's, else
-  Mojang's), each layer stating no water block falling through to the next. Decided here: the nine
-  places are a 3 by 3 grid 16 blocks apart centred on the eye's block at its height (Bedrock carries a
-  blend spacing of 16, but how its places lie, and whether they follow the eye or the world's grid, was
-  not read); where no layer states a water block, the water fog colour Java gives that place's biome
-  stands for it; and weather changes nothing, since its effect on `D` was not reproducible in Bedrock.
+  is the water block blended down the fog stack in bytes (see "Bedrock's fog stack and its biome
+  layer"): at pair 16a Bedrock's colour was 21 27ths of the flower forest's and 6 of the extreme
+  hills' to a thousandth (FINDINGS-RE 38.2). Decided here: where no fog states a water block, the
+  water fog colour Java gives that place's biome stands for it; and weather changes nothing, since its
+  effect on `D` was not reproducible in Bedrock.
   The colour is eased by `UnderwaterAmbient`, which `UnderwaterSky` moves on each client tick: the fog
   colour moves straight toward its target at 1.2 a second, `w` at 13 a second, and `b` through two
   first-order filters in series at 2.1 and then 1.21 a second (each tick moves the pair as the
@@ -7228,14 +7238,14 @@ distances (read from the Bedrock client 1.26.65.1, FINDINGS-RE sections 25 and 2
 mountain fades into the sky behind it, and the rain's fog is the rain sky's grey, where it was the
 fog file's weather colour. The fog's distances in weather are `PlayerFog`'s, the air's and the
 weather's fractions mixed, while the Bedbug Vibrant pack draws by the fog weight
-(`WeatherWeights.fog`), which lags the rain by minutes, as Bedrock's does; else by the rain level. A fog stating no
-`weather` block, and a biome with no fog of its own, take the weather block of `minecraft:fog_default`
-(`PlayerFog.paint`), as Bedrock's fog stack falls through a layer that leaves a setting out: Mojang's
-ice plains fog states only water, and Bedrock fogs its snowfall by the default's 0.23 to 0.7 of the
-render distance (read from the Bedrock client 1.26.65.1, FINDINGS-RE section 26.1). A far pixel the
+(`WeatherWeights.fog`), which lags the rain by minutes, as Bedrock's does; else by the rain level. A
+place whose fog states no `weather` block takes the weather block of `minecraft:fog_default`, as
+Bedrock's fog stack falls through a layer that leaves a setting out: Mojang's ice plains fog states
+only water, and Bedrock fogs its snowfall by the default's 0.23 to 0.7 of the render distance (read
+from the Bedrock client 1.26.65.1, FINDINGS-RE section 26.1). The start is then held at no more than
+`R - clamp((R - 40) / 2, 4, 96)` (`PlayerFog.held`). A far pixel the
 fog took is handed to the grade as the sky it fades into, with the air over it as over the sky, and
 its lit share takes the air in its own light first (`composite.fsh`).
-Not applied: Bedrock pulls a clear weather fog's start down to at most `1 - 96 / R` (two readings).
 
 **The lit frame is handed on in sRGB.** The deferred and composite passes and the clouds write
 `encodeSrgb` of their linear light, and read the frame back with `decodeSrgb`, because the colour
@@ -7463,7 +7473,8 @@ Decided where Mojang publishes nothing, read against `DeferredShading`, `Populat
   (the sine of its depth) the light takes the moon's lux over 100 of Java's whole noon light,
   Mojang's 0.4 where the file states no moon illuminance, and between the horizon and that depth it
   goes in a straight line from the sun's lux to the moon's, so dusk has no step. Weather takes a
-  stated light to `max(0, 1 - 2 k)` of its lux and its hue toward `rain_sky_color`'s grey, 103 over
+  stated light to `min(1, max(directional_light_strength, 1 - 2 k))` of its lux
+  (`AtmosphericWeather.directionalShare`, Mojang's strength being nothing) and its hue toward `rain_sky_color`'s grey, 103 over
   255, by the tint weight k (`WeatherWeights`, read from the Bedrock client 1.26.65.1)
   (`LightingDefinition.Moment.brightness`, slot 62, which `directionalHue` scales Java's light map light to). The sky ambient,
   whose strength is the directional light's lux, falls with it, as Bedrock's does. The air, the
@@ -7490,9 +7501,10 @@ Decided where Mojang publishes nothing, read against `DeferredShading`, `Populat
   tells a cloud by that mark alone, since Java's cloud pipeline writes depth. It hands a cloud to the
   grade at its own lux like any lit pixel, with the air over it to its own view depth, passes Java's
   render fog by and fogs it toward the sky the frame draws there from 0.9 of a reach over the next
-  whole of it (`CloudLight.fogReach`, slot 117): `3 R - 1.96 R k`, R the render distance and k the
-  weather's tint weight, read from the Bedrock client 1.26.65.1 (960 blocks clear at a render distance
-  of 320). A cloud nearer than 0.9 of that in weather is not fogged, in Bedrock either; what hides the
+  whole of it (`CloudLight.fogReach`, slot 117): `R mix(3, 1, k)`, R the render distance and k the
+  weather's tint weight: the clouds' own `cloud_render_distance_scale` of 3 mixed toward
+  `atmospheric_weather.json`'s 1, read from the Bedrock client 1.26.65.1 (960 blocks clear at a render
+  distance of 320; a slope of 1.96 read live fits an upload a second older). A cloud nearer than 0.9 of that in weather is not fogged, in Bedrock either; what hides the
   near clouds of Bedrock's snowy pictures is not settled. Bedrock's image based term is about a
   fiftieth of an underside and left out. Decided here: the slab is 192.33 to 196.33, Java's and
   Bedrock's cloud height, and both thicknesses are measured through the slab alone, capped at 16,
@@ -7581,12 +7593,9 @@ water (`waterAt`, through `WaterBiomes`'s map and table, the pack's custom textu
   water is mixed toward its term in the pixel's direction (`underwaterFog` in `composite.fsh`, toward
   Bedrock's underground fog colour (0, 0.016, 0.016) where the sky light is under 0.9375) by the
   water fog's share at its distance, before the water's volume, and an indirect specular is weighed
-  by the share the fog leaves. The distances are the water block of the pushed fog, else the mean of
-  the nine places the water fog colour blends over (each its biome's, else `minecraft:fog_default`'s),
-  each cleared through its `transition_fog` (`PlayerFog.water`, slots 121 and 122), Mojang's being 0
-  to 60 blocks: Bedrock's water fog end moved from the beach's to the swamp's across their border
-  (FINDINGS-RE section 37.4), and the places are taken to be the colour's; the block's `fog_color` is not read, as Bedrock
-  does not. They reach the pack through its state image, because Iris reads Sodium's copy of the fog
+  by the share the fog leaves. The distances are the water block blended down the fog stack, each
+  place's cleared through its `transition_fog` (`PlayerFog.water`, slots 121 and 122), Mojang's being 0
+  to 60 blocks; the block's `fog_color` is not read here, as Bedrock does not. They reach the pack through its state image, because Iris reads Sodium's copy of the fog
   distances, which Bedbug's paint does not reach. Without a pack's water fog, Java's own distances
   stand. The sky probe under water holds that sky above the horizon, and below it a flat 1.4 times its
   light toward the horizon in the same azimuth (`AtmosphereDefinition.UNDER_WATER_GROUND`, the

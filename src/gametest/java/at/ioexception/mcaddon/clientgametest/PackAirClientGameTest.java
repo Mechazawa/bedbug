@@ -62,8 +62,7 @@ public final class PackAirClientGameTest implements FabricClientGameTest {
             float[] hazy = lit(UngradedFrame.middle(context));
             Vector3f wanted = context.computeOnClient(client -> {
                 Camera camera = Platform.mainCamera(client);
-                Volumetric.Volume air = PlayerFog.volumetric(client.level.getBiome(BlockPos.containing(
-                    Platform.cameraPosition())), "air");
+                Volumetric.Volume air = PlayerFog.air(client.level, camera.blockPosition());
                 float eye = (float) Platform.cameraPosition().y;
                 float distance = WALL - (float) Platform.cameraPosition().z;
                 float sunAngle = camera.attributeProbe().getValue(EnvironmentAttributes.SUN_ANGLE, 1);
@@ -81,8 +80,7 @@ public final class PackAirClientGameTest implements FabricClientGameTest {
             float[] clearSky = lit(UngradedFrame.middle(context));
             Vector3f wantedSky = context.computeOnClient(client -> {
                 Camera camera = Platform.mainCamera(client);
-                Volumetric.Volume air = PlayerFog.volumetric(client.level.getBiome(BlockPos.containing(
-                    Platform.cameraPosition())), "air");
+                Volumetric.Volume air = PlayerFog.air(client.level, camera.blockPosition());
                 float sunAngle = camera.attributeProbe().getValue(EnvironmentAttributes.SUN_ANGLE, 1);
                 float up = (float) Math.toRadians(60);
                 Vector3f way = new Vector3f(0, (float) Math.sin(up), (float) Math.cos(up));
