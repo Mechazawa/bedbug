@@ -30,7 +30,7 @@ public final class WaterShadeClientGameTest implements FabricClientGameTest {
     /** How many times brighter the water seen beside the shaft has to be than far from it. */
     private static final float BRIGHTER = 4;
     /** How far the blue over green of the water beside the shaft may stand from the scattered light's. */
-    private static final float HUE_SHARE = 0.25f;
+    private static final float HUE_SHARE = 0.1f;
 
     @Override
     public void runTest(ClientGameTestContext context) {
