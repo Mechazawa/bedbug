@@ -5018,6 +5018,16 @@ A pushed `v*` tag runs `.github/workflows/release.yml`, which builds the jars, m
 tagged only after a capture.** Run `tools/capture/capture.py --against <the last release's capture>
 --fetch-references` on 26.2, look at every picture, read the moves `against.md` marks, and tag only
 when they look right. Keep the capture directory of each such release to compare the next one with.
+**Run the pair gate as the step before tagging a rendering release, beside the capture.**
+`python3 tools/capture/pair_gate.py --world scratchpad/release-capture/<last release>/world` shoots the
+Java half of every pair that has a Bedrock picture under `scratchpad/pairs/*/bedrock/` (the newest of each)
+in a copy of that world, with no add-on and Mojang's own files, which takes about 25 minutes. It compares
+each frame with Bedrock's, cut to Java's shape as `bedrock_pair.py compare` cuts it, and then compares each
+pair's largest region difference with `tools/capture/pair_baseline.json` (Java less Bedrock per region and
+channel, numbers only). It prints each pair as closer, same, further or FAILED and exits non-zero when one
+grew by more than `--limit` (4). A pair that moved away from Bedrock on purpose, or one with a new Bedrock
+picture, is accepted by running it again with `--update-baseline` (add `--only` to rewrite some pairs) and
+committing the file. `--skip-shoot --out <run>` compares frames already shot.
 Where the owner's Bedrock is at hand, also take the pairs with `tools/capture/bedrock_pair.py` (see its entry above) and look at
 `side/`: a move toward Bedrock in `means.md` is what a rendering change is for.
 The repository secret `MODRINTH_TOKEN` must hold a Modrinth token with the read-project, read-version, create-version and write-version scopes. The read scopes are needed while the project is a draft. `--dry-run` prints the requests without a token.
