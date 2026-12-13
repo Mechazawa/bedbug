@@ -17,3 +17,6 @@ addons/
 *.mcpack
 __pycache__/
 *.pyc
+
+# Build and test logs agents write while working
+*.log
