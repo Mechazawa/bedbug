@@ -5027,9 +5027,12 @@ tagged only after a capture.** Run `tools/capture/capture.py --against <the last
 when they look right. Keep the capture directory of each such release to compare the next one with.
 **Run the pair gate as the step before tagging a rendering release, beside the capture.**
 `python3 tools/capture/pair_gate.py --world scratchpad/release-capture/<last release>/world` shoots the
-Java half of every pair that has a Bedrock picture under `scratchpad/pairs/*/bedrock/` (the newest of each)
-in a copy of that world, with no add-on and Mojang's own files, which takes about 25 minutes. It compares
-each frame with Bedrock's, cut to Java's shape as `bedrock_pair.py compare` cuts it, and then compares each
+Java half of every pair that has a Bedrock picture under `scratchpad/pairs/*/bedrock/` in a copy of that
+world, with no add-on and Mojang's own files, which takes about 45 minutes. It compares each frame with the
+Bedrock picture the baseline was measured against, found by the SHA-256 the baseline keeps with the pair
+(the newest picture for a pair the baseline does not name), because pictures are copied between pair
+folders and a copy of an older, differently framed picture is often the newest file. It compares each
+frame with that picture, cut to Java's shape as `bedrock_pair.py compare` cuts it, and then compares each
 pair's largest region difference with `tools/capture/pair_baseline.json` (Java less Bedrock per region and
 channel, numbers only). It prints each pair as closer, same, further or FAILED and exits non-zero when one
 grew by more than `--limit` (4). A pair that moved away from Bedrock on purpose, or one with a new Bedrock

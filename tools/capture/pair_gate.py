@@ -3,7 +3,8 @@
 
 Shoots the Java half of every pair that has a Bedrock picture from the current checkout, in a copy of a
 saved world, as a player with Vibrant Visuals sees the game (no add-on, Mojang's own files). Each frame is
-compared with the newest Bedrock picture of that pair under `scratchpad/pairs/*/bedrock/`, cut to Java's
+compared with the Bedrock picture the baseline was measured against (its SHA-256 is kept with the pair;
+a pair the baseline does not name takes the newest picture under `scratchpad/pairs/*/bedrock/`), cut to Java's
 shape as `bedrock_pair.py compare` cuts it, region by region. The Java less Bedrock means are compared with
 `tools/capture/pair_baseline.json`, which holds numbers only. The gate fails when a pair's largest
 difference from Bedrock grew by more than `--limit`.
@@ -12,13 +13,14 @@ difference from Bedrock grew by more than `--limit`.
     python3 tools/capture/pair_gate.py --world <world> --update-baseline     # writes the baseline from this run
     python3 tools/capture/pair_gate.py --skip-shoot --out <earlier run>      # compare frames already shot
 
-The run takes about 25 minutes. Bedrock's pictures stay in the scratchpad and are never committed.
+The run takes about 45 minutes. Bedrock's pictures stay in the scratchpad and are never committed.
 """
 
 from __future__ import annotations
 
 import argparse
 import datetime
+import hashlib
 import json
 import shutil
 import subprocess
@@ -37,8 +39,16 @@ BASELINE = HERE / "pair_baseline.json"
 NOTICED = 2
 
 
-def newest_bedrock(name: str) -> Path | None:
+def digest(file: Path) -> str:
+    return hashlib.sha256(file.read_bytes()).hexdigest()[:16]
+
+
+def bedrock_picture(name: str, baseline: dict) -> Path | None:
+    """The picture the baseline was measured against, else the newest one; a copy made later never stands in."""
     found = list((ROOT / "scratchpad" / "pairs").glob(f"*/bedrock/{name}.png"))
+    wanted = baseline.get(name, {}).get("bedrock")
+    if wanted:
+        return next((file for file in found if digest(file) == wanted), None)
     return max(found, key=lambda file: file.stat().st_mtime, default=None)
 
 
@@ -55,7 +65,7 @@ def shoot(arguments, out: Path, chosen: list[pairs.Pair]) -> None:
         sys.exit("pair_gate: the Java capture failed")
 
 
-def differences(out: Path, chosen: list[pairs.Pair]) -> tuple[dict[str, dict[str, list[int]]], list[str]]:
+def differences(out: Path, chosen: list[pairs.Pair], baseline: dict) -> tuple[dict[str, dict], list[str]]:
     """Java less Bedrock per pair, per region and channel, and the pairs that could not be measured."""
     side = out / "side"
     side.mkdir(exist_ok=True)
@@ -65,14 +75,18 @@ def differences(out: Path, chosen: list[pairs.Pair]) -> tuple[dict[str, dict[str
         if not java_file.exists():
             missing.append(f"{pair.name}: no Java picture")
             continue
-        _, _, java_means, bedrock_means = measure(java_file, newest_bedrock(pair.name), side / f"{pair.name}-bedrock-matched.png")
+        bedrock_file = bedrock_picture(pair.name, baseline)
+        if bedrock_file is None:
+            missing.append(f"{pair.name}: the Bedrock picture the baseline names is gone")
+            continue
+        _, _, java_means, bedrock_means = measure(java_file, bedrock_file, side / f"{pair.name}-bedrock-matched.png")
         found[pair.name] = {name: [now - then for now, then in zip(java_means.regions[name], bedrock_means.regions[name])]
-                            for name, _, _ in REGIONS}
+                            for name, _, _ in REGIONS} | {"bedrock": digest(bedrock_file)}
     return found, missing
 
 
 def largest(regions: dict[str, list[int]]) -> int:
-    return max(abs(value) for values in regions.values() for value in values)
+    return max(abs(value) for name, values in regions.items() if name != "bedrock" for value in values)
 
 
 def report(found: dict, baseline: dict, limit: int) -> list[str]:
@@ -114,14 +128,14 @@ def main() -> int:
     out = (arguments.out or ROOT / "scratchpad" / "pairs" / f"gate-{datetime.date.today().isoformat()}").resolve()
     out.mkdir(parents=True, exist_ok=True)
     wanted = arguments.only.split(",") if arguments.only else None
-    chosen = [pair for pair in pairs.PAIRS if (wanted is None or pair.tag in wanted) and newest_bedrock(pair.name)]
+    baseline = json.loads(arguments.baseline.read_text()) if arguments.baseline.exists() else {}
+    chosen = [pair for pair in pairs.PAIRS if (wanted is None or pair.tag in wanted) and bedrock_picture(pair.name, baseline)]
     if not chosen:
         sys.exit("pair_gate: no pair has a Bedrock picture under scratchpad/pairs/*/bedrock/")
     if not arguments.skip_shoot:
         shoot(arguments, out, chosen)
 
-    found, missing = differences(out, chosen)
-    baseline = json.loads(arguments.baseline.read_text()) if arguments.baseline.exists() else {}
+    found, missing = differences(out, chosen, baseline)
     for note in missing:
         print(note)
     if arguments.update_baseline:
