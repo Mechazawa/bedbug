@@ -43,7 +43,7 @@ public final class SunRingClientGameTest implements FabricClientGameTest {
              VibrantShaders shaders = VibrantShaders.choose(context)) {
             Worlds.waitForChunks(world);
             Stage.build(context, world, "creative");
-            world.getServer().runCommand("fillbiome -12 108 -12 12 136 12 minecraft:plains");
+            world.getServer().runCommand("fillbiome -12 108 -12 19 136 19 minecraft:plains");
             world.getServer().runCommand("tick freeze");
             world.getServer().runCommand("time set 5300");
             world.getServer().runCommand("bedrock fog @a push tp:glare glare");

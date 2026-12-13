@@ -70,7 +70,7 @@ public final class BedrockDefaultsClientGameTest implements FabricClientGameTest
         try (TestSingleplayerContext world = save.open()) {
             Worlds.waitForChunks(world);
             Stage.build(context, world, "creative");
-            world.getServer().runCommand("fillbiome -12 108 -12 12 136 12 minecraft:plains");
+            world.getServer().runCommand("fillbiome -12 108 -12 19 136 19 minecraft:plains");
             context.runOnClient(client -> VibrantParts.set(VibrantVisuals.COLOUR_GRADING, true));
 
             Worlds.waitForClient(context, client -> water(client, "plains") == null

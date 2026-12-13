@@ -120,11 +120,12 @@ public final class LightingClientGameTest implements FabricClientGameTest {
      * `tp:glade_lighting` states a 60 lux noon sun coloured [255, 238, 196] and a sky intensity of 0.6
      * with no ambient block, the noon light is 0.6 of the 100 lux sun and the sky ambient's strength
      * 0.25 x 0.6 x (60 + 0.02) lux, where the whole-world collection would give 0.8 and 16 lux. Its client
-     * biome's sky colour, #79a6ff, is the sky ambient's colour there, its bytes over 255.
+     * biome's sky colour, #79a6ff, is the sky ambient's colour there, its bytes over 255. On only the western
+     * corners of the camera's cell the glade holds their trilinear share of the light.
      */
     private static void biomeLighting(ClientGameTestContext context, TestSingleplayerContext world) {
         world.getServer().runCommand("time set noon");
-        // The lighting blends 48 blocks either way, so the glade reaches past that at the camera's height.
+        // The lighting blends over the corners of the 16 block cell holding the camera, which this covers.
         fillAround(world, "tp:glade");
         Worlds.waitForClient(context, client -> client.level.getBiome(Platform.mainCamera(client).blockPosition())
             .is(Identifier.parse("tp:glade")), PATIENCE, () -> "the camera never stood in tp:glade.");
@@ -138,6 +139,19 @@ public final class LightingClientGameTest implements FabricClientGameTest {
         Vector3f sky = context.computeOnClient(client -> CameraSkyLight.ambient().skyColour());
         Assert.that(sky.equals(new Vector3f(121 / 255f, 166 / 255f, 1), 1e-6f), () -> "the sky ambient's colour in"
             + " tp:glade, whose client biome states a sky colour of #79a6ff, is " + sky + ".");
+
+        // With the glade on the cell's western corners alone, its share is how far the camera stands from
+        // the eastern ones, the trilinear weight Bedrock blends its lighting by.
+        fillAround(world, "minecraft:plains");
+        world.getServer().runCommand("fillbiome 0 112 -56 3 131 56 tp:glade");
+        context.waitTicks(5);
+        float[] edge = context.computeOnClient(client -> {
+            double past = Platform.mainCamera(client).position().x / 16;
+            return new float[] {(float) (1 - (past - Math.floor(past))),
+                CameraSkyLight.lighting(Platform.mainCamera(client), 1).brightness()};
+        });
+        Assert.near(edge[1], 0.6f * edge[0] + 0.8f * (1 - edge[0]), 1e-4f,
+            "the directional light's luminance with tp:glade holding a share of " + edge[0] + " of the camera's cell");
         fillAround(world, "minecraft:plains");
     }
 

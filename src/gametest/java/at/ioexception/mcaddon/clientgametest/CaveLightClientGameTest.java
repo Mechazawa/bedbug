@@ -306,7 +306,7 @@ public final class CaveLightClientGameTest implements FabricClientGameTest {
         cave(world, FAR_WALL - 1, 10);
         world.getServer().runCommand("fill -5 " + Stage.FLOOR + " " + FAR_WALL + " 5 " + Stage.FLOOR + " 9"
             + " minecraft:light_gray_concrete");
-        world.getServer().runCommand("fillbiome -10 112 -26 10 132 12 tp:glade");
+        world.getServer().runCommand("fillbiome -10 112 -26 19 132 12 tp:glade");
         world.getServer().runCommand("tp @a 0.5 " + (Stage.FLOOR + 1) + " -6.5 0 0");
         context.waitFor(client -> client.player.getZ() == -6.5);
         Worlds.waitForChunks(world);

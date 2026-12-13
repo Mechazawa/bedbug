@@ -60,7 +60,7 @@ public final class SkyScatteringClientGameTest implements FabricClientGameTest {
         try (TestSingleplayerContext world = context.worldBuilder().create()) {
             Worlds.waitForChunks(world);
             Stage.build(context, world, "creative");
-            world.getServer().runCommand("fillbiome -12 108 -12 12 136 12 minecraft:plains");
+            world.getServer().runCommand("fillbiome -12 108 -12 19 136 19 minecraft:plains");
             world.getServer().runCommand("tick freeze");
             world.getServer().runCommand("time set noon");
             CloudStatus clouds = context.computeOnClient(client -> client.options.cloudStatus().get());
@@ -136,7 +136,7 @@ public final class SkyScatteringClientGameTest implements FabricClientGameTest {
 
             context.runOnClient(client -> VibrantParts.set(VibrantVisuals.SKY_SCATTERING, true));
             world.getServer().runCommand("time set noon");
-            world.getServer().runCommand("fillbiome -12 108 -12 12 136 12 tp:glade");
+            world.getServer().runCommand("fillbiome -12 108 -12 19 136 19 tp:glade");
             waitFor(context, EnvironmentAttributes.SKY_COLOR, 0x70a5e0, "the zenith of tp:glade at noon");
 
             context.runOnClient(client -> {
