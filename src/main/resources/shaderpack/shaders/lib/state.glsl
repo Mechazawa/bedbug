@@ -103,12 +103,9 @@ int reflections() {
     return int(state(37) + 0.5);
 }
 
-// The numbers of the quality settings, from slot 56: the shadow filter's taps across, the air's depth
-// slices, the block light quality, and the reflections' march steps, halvings and sky probe samples.
-int shadowTaps() {
-    return int(state(56) + 0.5);
-}
-
+// The numbers of the quality settings, from slot 56: the number of shadow cascades (shadow.glsl reads
+// them), the air's depth slices, the block light quality, and the reflections' march steps, halvings
+// and sky probe samples.
 int airSlices() {
     return int(state(57) + 0.5);
 }

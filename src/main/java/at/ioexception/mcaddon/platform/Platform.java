@@ -3528,6 +3528,25 @@ public final class Platform {
         //?}
     }
 
+    /**
+     * The height of the bottom of Java's clouds at the camera, or null where Java draws none: the
+     * player turned them off, or the cloud colour there is wholly clear, as in the Nether.
+     */
+    public static Float cloudHeight(net.minecraft.client.Minecraft client, net.minecraft.client.Camera camera,
+        float partialTicks) {
+        if (client.options.getCloudStatus() == net.minecraft.client.CloudStatus.OFF) return null;
+        net.minecraft.world.attribute.EnvironmentAttributeProbe probe = camera.attributeProbe();
+        //? if >=26.3 {
+        /*float alpha = probe.getValue(net.minecraft.world.attribute.EnvironmentAttributes.CLOUD_COLOR,
+            partialTicks).w();
+        *///?} else {
+        float alpha = net.minecraft.util.ARGB.alpha(probe.getValue(
+            net.minecraft.world.attribute.EnvironmentAttributes.CLOUD_COLOR, partialTicks));
+        //?}
+        if (alpha <= 0) return null;
+        return probe.getValue(net.minecraft.world.attribute.EnvironmentAttributes.CLOUD_HEIGHT, partialTicks);
+    }
+
     /** A biome's own water fog colour, sRGB. */
     public static org.joml.Vector3f waterFogColour(
         net.minecraft.core.Holder<net.minecraft.world.level.biome.Biome> biome) {

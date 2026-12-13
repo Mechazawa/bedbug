@@ -66,7 +66,8 @@ void main() {
     mat3 toWorld = mat3(gbufferModelViewInverse);
     vec3 player = playerPositionOf(viewPosition);
     if (blockyShadows()) player = texelCentre(player, toWorld * face, cameraPosition, 1.0 / shadowTexels());
-    float sunlit = sunReach(player, toWorld * face, toWorld * normal, toWorld * light, -viewPosition.z, surface.w);
+    float sunlit = sunReach(player, toWorld * face, toWorld * normal, toWorld * light, -viewPosition.z, surface.w,
+        cameraPosition + player);
 
     vec3 linearAlbedo = decodeGamma(albedo.rgb);
     vec3 view = normalize(-viewPosition);
