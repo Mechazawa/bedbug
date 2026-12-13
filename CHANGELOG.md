@@ -1,0 +1,76 @@
+# Changelog
+
+Each release lists what a player sees change. Internal work (tests, tools, code structure) is named
+only where it changes what a player gets.
+
+## v1.8.6
+
+### Vibrant Visuals
+- Fog blends the fog settings of 27 places round the camera, as Bedrock does. Fog, water colour and the
+  air change gradually across biome borders.
+- Rain and snow fog follows one weather weight that eases over a few seconds and counts the weather
+  round the camera, not only at the camera's own block. A new world starts with no weather fog.
+- The sun lights the world by its colour times its brightness. An orange sun at sunset gives less light
+  than before. The dense fog of the pale garden is no longer too bright.
+- The fog distances clamp in rain as in Bedrock, and the clouds fade out at Bedrock's distance in rain.
+- The water fade-in when the camera goes under water comes from its own fog setting.
+- The lighting, the sky and the colour grade blend over the corners of the camera's 16-block cell,
+  as Bedrock blends them.
+
+### Other
+- New README and gallery pictures, taken with every Vibrant Visuals setting at Ultra.
+
+## v1.8.5
+
+### Vibrant Visuals
+- Under water, the sky ambient light takes the colour of the water fog, as in Bedrock.
+- When the camera goes under water, the under-water light fades in, and the fog colour blends across
+  biomes.
+
+### Fixes
+- On Minecraft 26.3, the mod reads the water fog colour correctly. This fixes the failed v1.8.4 build,
+  which was not published.
+
+## v1.8.3
+
+### Vibrant Visuals
+- Water in shade takes the sky light that spreads through it, so a shaded pool is no longer dark teal.
+- Point lights fade out at the edge of Java's light reach, with no hard edge on the floor.
+
+### Add-ons
+- Equipment filters (`has_equipment` and the filters like it) read every slot of a group such as
+  `armor` or `hand`, and an empty slot counts only where the entity can wear something.
+- One reader handles every way Bedrock writes an equipment slot name.
+
+### Other
+- Each server keeps its own state, so a world opened after another starts clean.
+
+## v1.8.2
+
+### Performance
+- The server tick is about three times faster with add-on mobs (15.5 ms to 5.3 ms in a busy test world).
+- The render thread does less work each frame.
+
+## v1.8.1
+
+### Vibrant Visuals
+- No bright ring round a high sun.
+- Polished metal keeps its colour in a bright highlight.
+- A face the sun lights from the edge no longer changes its light with the camera angle.
+- Clouds hide the water below them, and ice and glass take Bedrock's light, so they do not glow at night.
+- Ray Traced reflections fade into screen-space reflections near the edge of their reach.
+
+### Vibrant Visuals Tour
+- The materials scene says which blocks are made for the tour.
+- The pergola's lantern hangs from a slat.
+
+## v1.8.0
+
+### Vibrant Visuals
+- Vibrant Visuals draws only with the Bedbug Vibrant shader pack (Iris).
+- Bedbug can download Mojang's own default visual files and block materials, after the player agrees.
+- Water matches Bedrock more closely: the surface, far water, night clouds, and how deep water looks.
+- Screen-space reflections continue past nearer objects that hide part of the reflection.
+
+### Add-ons
+- The jar carries the Bedbug Showcase and the Vibrant Visuals Tour. Both are off in new worlds.
