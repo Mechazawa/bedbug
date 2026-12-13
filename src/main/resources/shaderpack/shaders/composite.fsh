@@ -24,6 +24,8 @@
 //   camera from all around, and under Volumetric Lights or Point Lights by every block shedding light
 //   near each step.
 //   VolumetricFogPass draws the same air in closed form when nothing casts a shadow.
+// - Under water, the motes Bedrock's weather pass draws suspended in the water around the camera, in
+//   front of the first surface the pixel's ray meets.
 
 uniform sampler2D colortex0;
 uniform sampler2D colortex1;
@@ -130,6 +132,103 @@ bool fogsUnderWater() {
 float waterFogShare(float distance) {
     vec2 stated = waterFogDistances();
     return stated.y > 0.0 ? linearFog(distance, stated.x, stated.y) : linearFog(distance, fogStart, fogEnd);
+}
+
+// The motes Bedrock's weather pass draws with the eye under water: about 920 in a cube of 30 blocks a
+// side round the camera, each a quad facing the eye 0.0383 blocks wide and stretched 0.05 blocks along
+// the way it drifts, showing one blue weather texel at 134/255 alpha. They lie in cells of a block,
+// one cell in MOTE_SHARE holding one at a place hashed from the cell, and drift with the cells.
+const float MOTE_SHARE = 920.0 / 27000.0;
+const float MOTE_HALF_REACH = 15.0;
+const float MOTE_WIDTH = 0.0383;
+const float MOTE_LENGTH = 0.05;
+const vec3 MOTE_DRIFT = vec3(0.759, 0.016, -0.651);
+const float MOTE_SPEED = 0.2;
+const vec3 MOTE_TEXEL = vec3(70.0, 103.0, 195.0) / 255.0;
+const float MOTE_ALPHA = 134.0 / 255.0;
+const int MOTE_CELLS = 80;
+
+uvec3 moteHash(ivec3 cell) {
+    uvec3 v = uvec3(cell) * 1664525u + 1013904223u;
+    v.x += v.y * v.z;
+    v.y += v.z * v.x;
+    v.z += v.x * v.y;
+    v ^= v >> 16u;
+    v.x += v.y * v.z;
+    v.y += v.z * v.x;
+    v.z += v.x * v.y;
+    return v;
+}
+
+vec3 moteUnit(uvec3 bits) {
+    return vec3(bits >> 8u) / 16777216.0;
+}
+
+// How far along the unit world `direction` the first mote the ray meets lies, short of `limit` blocks,
+// or -1 where it meets none.
+float moteAlong(vec3 direction, float limit) {
+    vec3 drift = normalize(MOTE_DRIFT);
+    vec3 origin = cameraPosition - drift * MOTE_SPEED * frameTimeCounter;
+    vec3 crossing = 1.0 / max(abs(direction), vec3(1e-6));
+    float reach = min(limit, MOTE_HALF_REACH * min(crossing.x, min(crossing.y, crossing.z)));
+    vec3 driftAcross = drift - direction * dot(drift, direction);
+    float stretch = length(driftAcross);
+    vec3 lengthwise = stretch > 1e-4 ? driftAcross / stretch : vec3(0.0);
+
+    ivec3 cell = ivec3(floor(origin));
+    vec3 stepping = sign(direction);
+    vec3 next = (stepping * (vec3(cell) - origin) + stepping * 0.5 + 0.5) * crossing;
+    float entered = 0.0;
+    for (int i = 0; i < MOTE_CELLS && entered < reach; i++) {
+        if (moteUnit(moteHash(cell + ivec3(7919, 104729, 1299709))).x < MOTE_SHARE) {
+            vec3 toMote = vec3(cell) + moteUnit(moteHash(cell)) - origin;
+            float along = dot(toMote, direction);
+            vec3 across = toMote - direction * along;
+            float lengthOff = dot(across, lengthwise);
+            if (along > 0.05 && along < reach && abs(lengthOff) <= 0.5 * MOTE_LENGTH * stretch
+                && length(across - lengthwise * lengthOff) <= 0.5 * MOTE_WIDTH) {
+                return along;
+            }
+        }
+        if (next.x < next.y && next.x < next.z) {
+            entered = next.x;
+            cell.x += int(stepping.x);
+            next.x += crossing.x;
+        } else if (next.y < next.z) {
+            entered = next.y;
+            cell.y += int(stepping.y);
+            next.y += crossing.y;
+        } else {
+            entered = next.z;
+            cell.z += int(stepping.z);
+            next.z += crossing.z;
+        }
+    }
+    return -1.0;
+}
+
+// The sun's share at a mote, as the water's volume takes it.
+float moteSun(sampler2D waterLightSampler, vec3 place, vec3 eyeOffset, vec3 waterToward) {
+    return WATER_SUN_VISIBILITY(place, eyeOffset);
+}
+
+// `seen` with the mote `along` blocks along the unit world `direction` laid over it, linear: the texel
+// lit like rain, by the sky ambient at the camera's eased sky light and the directional light where it
+// reaches, then the water fog and the water between the eye and the mote.
+vec3 withMote(vec3 seen, vec3 direction, float along, bool waterFog) {
+    vec3 offset = direction * along;
+    vec3 place = cameraPosition + offset;
+    vec3 towardLight = normalize(mat3(gbufferModelViewInverse) * shadowLightPosition);
+    vec4 sky = skyAmbient();
+    vec3 lit = decodeGamma(MOTE_TEXEL) * (SURFACE_DIRECT / SURFACE_PI * directionalLight()
+        * moteSun(waterLight, place, offset, towardLight) + sky.rgb * sky.a * cameraSky() * SURFACE_PER_LUX);
+    if (waterFog) {
+        lit = mix(lit, underwaterFog(direction, waterLightCell(waterLight, ivec3(floor(place))).r),
+            waterFogShare(along));
+    }
+    vec3 mote = throughWater(lit, vec3(0.0), direction, along,
+        WaterHere(waterExtinction(), waterAlbedo(), waterVolumeExtinction()), true);
+    return mix(seen, mote, MOTE_ALPHA);
 }
 
 // What the frame shows at `at` under water, from `lit`, the colour the deferred pass lit there, linear:
@@ -394,6 +493,8 @@ void shade() {
         if (underwater && cameraWater) {
             seen = throughWater(seen, vec3(0.0), direction, distance,
                 WaterHere(waterExtinction(), waterAlbedo(), waterVolumeExtinction()), true);
+            float mote = moteAlong(direction, depth < 1.0 ? distance : MOTE_HALF_REACH * 2.0);
+            if (mote > 0.0) seen = withMote(seen, direction, mote, waterFog);
         }
         // The sun's glints are far past one, and pass on to the grade as such (sceneShown).
         colour.rgb = encodeSrgb(max(seen, 0.0));
