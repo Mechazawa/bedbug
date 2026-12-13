@@ -4,6 +4,7 @@ import at.ioexception.mcaddon.convert.BedrockSoundNames;
 import at.ioexception.mcaddon.network.Channels;
 import at.ioexception.mcaddon.platform.Platform;
 import com.google.gson.JsonObject;
+import com.mojang.brigadier.Command;
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.arguments.FloatArgumentType;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
@@ -34,9 +35,9 @@ public final class Music {
     private static final float LONGEST_FADE = 10f;
 
     /** The instruction a player joining now should hear, which is the last track still playing for good. */
-    private static JsonObject looping;
+    private JsonObject looping;
 
-    private Music() {
+    Music() {
     }
 
     public static void registerCommand(CommandDispatcher<CommandSourceStack> dispatcher) {
@@ -45,28 +46,33 @@ public final class Music {
             .then(track("play"))
             .then(track("queue"))
             .then(Commands.literal("stop")
-                .executes(command -> stop(command, 0f))
+                .executes(command -> ServerSession.of(command.getSource()).music.stop(command, 0f))
                 .then(BedrockTree.argument("fadeSeconds", FloatArgumentType.floatArg(0, LONGEST_FADE))
-                    .executes(command -> stop(command, FloatArgumentType.getFloat(command, "fadeSeconds")))))
+                    .executes(command -> ServerSession.of(command.getSource()).music
+                        .stop(command, FloatArgumentType.getFloat(command, "fadeSeconds")))))
             .then(Commands.literal("volume")
                 .then(BedrockTree.argument("volume", FloatArgumentType.floatArg(0, 1))
-                    .executes(Music::volume))));
+                    .executes(command -> ServerSession.of(command.getSource()).music.volume(command)))));
     }
 
     /** `<action> <track> [volume] [fadeSeconds] [play_once|loop]`, every part optional from the end. */
     private static LiteralArgumentBuilder<CommandSourceStack> track(String action) {
+        Command<CommandSourceStack> once =
+            command -> ServerSession.of(command.getSource()).music.start(command, action, false);
         return Commands.literal(action)
             .then(BedrockTree.argument("trackName", BasicString.basicString())
-                .executes(command -> start(command, action, false))
+                .executes(once)
                 .then(BedrockTree.argument("volume", FloatArgumentType.floatArg(0, 1))
-                    .executes(command -> start(command, action, false))
+                    .executes(once)
                     .then(BedrockTree.argument("fadeSeconds", FloatArgumentType.floatArg(0, LONGEST_FADE))
-                        .executes(command -> start(command, action, false))
-                        .then(Commands.literal("play_once").executes(command -> start(command, action, false)))
-                        .then(Commands.literal("loop").executes(command -> start(command, action, true))))));
+                        .executes(once)
+                        .then(Commands.literal("play_once").executes(once))
+                        .then(Commands.literal("loop")
+                            .executes(command -> ServerSession.of(command.getSource()).music
+                                .start(command, action, true))))));
     }
 
-    private static int start(CommandContext<CommandSourceStack> command, String action, boolean loop) {
+    private int start(CommandContext<CommandSourceStack> command, String action, boolean loop) {
         String written = BasicString.get(command, "trackName");
         String track = soundEvent(written);
         if (track == null) return failed(command, "There is no music track called " + written + ".");
@@ -90,7 +96,7 @@ public final class Music {
         return 1;
     }
 
-    private static int stop(CommandContext<CommandSourceStack> command, float fade) {
+    private int stop(CommandContext<CommandSourceStack> command, float fade) {
         JsonObject instruction = new JsonObject();
         instruction.addProperty("action", "stop");
         instruction.addProperty("fade", fade);
@@ -99,7 +105,7 @@ public final class Music {
         return 1;
     }
 
-    private static int volume(CommandContext<CommandSourceStack> command) {
+    private int volume(CommandContext<CommandSourceStack> command) {
         JsonObject instruction = new JsonObject();
         instruction.addProperty("action", "volume");
         instruction.addProperty("volume", FloatArgumentType.getFloat(command, "volume"));
@@ -109,13 +115,8 @@ public final class Music {
     }
 
     /** Plays the track still playing for good to a player who arrives after it started. */
-    public static void joined(ServerPlayer player) {
+    void joined(ServerPlayer player) {
         if (looping != null) Channels.sendInstruction(player, KIND, looping.toString());
-    }
-
-    /** Forgets the track of a server that is going away. */
-    public static void forget() {
-        looping = null;
     }
 
     /**

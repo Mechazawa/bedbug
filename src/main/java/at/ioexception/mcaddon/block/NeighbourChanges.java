@@ -24,7 +24,7 @@ public final class NeighbourChanges {
     /** Whether any registered block hears its neighbours, so a world with none pays nothing. */
     private static volatile boolean listening;
 
-    private static final Map<ServerLevel, Map<BlockPos, Map<Direction, Change>>> PENDING = new LinkedHashMap<>();
+    private final Map<ServerLevel, Map<BlockPos, Map<Direction, Change>>> pending = new LinkedHashMap<>();
 
     /** One side's change during the tick. */
     private static final class Change {
@@ -46,7 +46,7 @@ public final class NeighbourChanges {
         }
     }
 
-    private NeighbourChanges() {
+    public NeighbourChanges() {
     }
 
     static void listen() {
@@ -54,7 +54,7 @@ public final class NeighbourChanges {
     }
 
     /** Notes a block set to another state for every listening block beside it. */
-    public static void changed(ServerLevel level, BlockPos position, BlockState before, BlockState after) {
+    public void changed(ServerLevel level, BlockPos position, BlockState before, BlockState after) {
         if (!listening || before == after || ServerHooks.scripts() == null || !level.getServer().isSameThread()) {
             return;
         }
@@ -68,7 +68,7 @@ public final class NeighbourChanges {
                 || !block.hearsNeighbour(towards)) {
                 continue;
             }
-            PENDING.computeIfAbsent(level, any -> new LinkedHashMap<>())
+            pending.computeIfAbsent(level, any -> new LinkedHashMap<>())
                 .computeIfAbsent(beside, any -> new LinkedHashMap<>())
                 .merge(towards, new Change(before, after), (first, last) -> {
                     first.after = last.after;
@@ -78,20 +78,15 @@ public final class NeighbourChanges {
     }
 
     /** Hands every block that heard a change its changes, and forgets them. */
-    public static void deliver() {
-        if (PENDING.isEmpty()) return;
-        Map<ServerLevel, Map<BlockPos, Map<Direction, Change>>> heard = new LinkedHashMap<>(PENDING);
-        PENDING.clear();
+    public void deliver() {
+        if (pending.isEmpty()) return;
+        Map<ServerLevel, Map<BlockPos, Map<Direction, Change>>> heard = new LinkedHashMap<>(pending);
+        pending.clear();
         heard.forEach((level, blocks) -> blocks.forEach((position, sides) -> {
             if (!(level.getBlockState(position).getBlock() instanceof AddonBlock block)) return;
             JsonArray changes = new JsonArray();
             sides.forEach((side, change) -> changes.add(change.encode(side)));
             block.neighboursChanged(level, position, changes);
         }));
-    }
-
-    /** Forgets what a server that stopped heard. */
-    public static void forget() {
-        PENDING.clear();
     }
 }

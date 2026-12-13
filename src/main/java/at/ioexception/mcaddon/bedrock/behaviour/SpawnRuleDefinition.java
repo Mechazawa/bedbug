@@ -4,7 +4,7 @@ import at.ioexception.mcaddon.McAddon;
 import at.ioexception.mcaddon.pack.BedrockPack;
 import at.ioexception.mcaddon.pack.GapReport;
 import at.ioexception.mcaddon.registry.AddonBlocks;
-import at.ioexception.mcaddon.server.MobEvents;
+import at.ioexception.mcaddon.server.ServerSession;
 import at.ioexception.mcaddon.util.Json;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -196,12 +196,13 @@ public record SpawnRuleDefinition(String identifier, String category, List<Condi
         public boolean allows(Level level, BlockPos pos, EntityType<?> type) {
             return height(pos) && difficulty(level) && worldAge(level) && placement(level, pos)
                 && light(level, pos) && blocksUnder(level, pos) && distance(level, pos)
-                && density(level, pos, type) && mobEvent() && village(level, pos) && delay(level);
+                && density(level, pos, type) && mobEvent(level) && village(level, pos) && delay(level);
         }
 
-        private boolean mobEvent() {
+        private boolean mobEvent(Level level) {
             JsonObject filter = source.getAsJsonObject("minecraft:mob_event_filter");
-            return filter == null || MobEvents.isOn(Json.text(filter, "event", ""));
+            return filter == null
+                || ServerSession.of(level.getServer()).mobEvents.isOn(Json.text(filter, "event", ""));
         }
 
         /**

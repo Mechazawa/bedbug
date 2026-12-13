@@ -4,6 +4,7 @@ package at.ioexception.mcaddon.mixin;
 import at.ioexception.mcaddon.platform.Platform;
 //?}
 import at.ioexception.mcaddon.server.BedrockRules;
+import at.ioexception.mcaddon.server.ServerSession;
 import net.minecraft.core.BlockPos;
 import net.minecraft.world.InteractionResult;
 import net.minecraft.world.level.Level;
@@ -25,7 +26,8 @@ public abstract class RespawnBlockMixin {
     /*@Inject(method = "destroyOnUse", at = @At("HEAD"), cancellable = true)
     private void mcaddon$withoutExploding(BlockState state, Level level, BlockPos pos,
         net.minecraft.world.entity.player.Player player, CallbackInfoReturnable<InteractionResult> info) {
-        if (!level.isClientSide() && !BedrockRules.on(BedrockRules.RESPAWN_BLOCKS_EXPLODE)) {
+        if (!level.isClientSide()
+            && !ServerSession.of(level.getServer()).rules.on(BedrockRules.RESPAWN_BLOCKS_EXPLODE)) {
             info.setReturnValue(InteractionResult.SUCCESS);
         }
     }
@@ -34,7 +36,8 @@ public abstract class RespawnBlockMixin {
     private void mcaddon$withoutExploding(BlockState state, Level level, BlockPos pos,
         net.minecraft.world.entity.player.Player player, net.minecraft.world.phys.BlockHitResult hit,
         CallbackInfoReturnable<InteractionResult> info) {
-        if (!level.isClientSide() && !BedrockRules.on(BedrockRules.RESPAWN_BLOCKS_EXPLODE)
+        if (!level.isClientSide()
+            && !ServerSession.of(level.getServer()).rules.on(BedrockRules.RESPAWN_BLOCKS_EXPLODE)
             && Platform.bedExplodes(level, pos)) {
             info.setReturnValue(InteractionResult.SUCCESS);
         }
@@ -44,7 +47,8 @@ public abstract class RespawnBlockMixin {
     private void mcaddon$withoutExploding(BlockState state, Level level, BlockPos pos,
         net.minecraft.world.entity.player.Player player, net.minecraft.world.InteractionHand hand,
         net.minecraft.world.phys.BlockHitResult hit, CallbackInfoReturnable<InteractionResult> info) {
-        if (!level.isClientSide() && !BedrockRules.on(BedrockRules.RESPAWN_BLOCKS_EXPLODE)
+        if (!level.isClientSide()
+            && !ServerSession.of(level.getServer()).rules.on(BedrockRules.RESPAWN_BLOCKS_EXPLODE)
             && Platform.bedExplodes(level, pos)) {
             info.setReturnValue(InteractionResult.SUCCESS);
         }

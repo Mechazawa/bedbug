@@ -167,7 +167,7 @@ public final class ServerAdmin {
 
     private static int listOperators(CommandContext<CommandSourceStack> command) {
         String[] operators = command.getSource().getServer().getPlayerList().getOps().getUserList();
-        List<String> visitors = Visitors.names();
+        List<String> visitors = ServerSession.of(command.getSource()).visitors.names();
         command.getSource().sendSuccess(() -> Component.literal(operators.length + " operator(s): "
             + String.join(", ", operators)), false);
         command.getSource().sendSuccess(() -> Component.literal(visitors.size() + " visitor(s): "
@@ -197,7 +197,7 @@ public final class ServerAdmin {
         Collection<ServerPlayer> players = EntityArgument.getPlayers(command, "player");
         players.forEach(player -> {
             Platform.setOperator(command.getSource().getServer(), player, operator);
-            Visitors.set(player, visitor);
+            ServerSession.of(player).visitors.set(player, visitor);
         });
         return players.size();
     }

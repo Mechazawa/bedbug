@@ -56,9 +56,6 @@ public final class BlockEvents {
     private static final List<String> TICKING = List.of(
         "minecraft:tick", "minecraft:queued_ticking", "minecraft:random_ticking");
 
-    /** Where each entity last stood on a block whose pack asked to hear about it leaving. */
-    private static final Map<UUID, Standing> STANDING = new HashMap<>();
-
     private final Map<String, Trigger> triggers;
     private final Map<String, List<Response>> events;
     private final Map<String, Property<?>> properties;
@@ -148,32 +145,40 @@ public final class BlockEvents {
         fire("minecraft:on_step_on", level, position, actor);
         if (!triggers.containsKey("minecraft:on_step_off")) return;
 
-        STANDING.put(actor.getUUID(),
+        ServerSession.of(level.getServer()).standings.put(actor.getUUID(),
             new Standing(this, level.dimension(), position, level.getServer().getTickCount()));
     }
 
-    /** Fires `minecraft:on_step_off` for everyone who was standing on such a block and is not now. */
-    public static void endTick(MinecraftServer server) {
-        if (STANDING.isEmpty()) return;
+    /** Where each entity last stood on a block whose pack asked to hear about it leaving. */
+    public static final class Standings {
+        private final Map<UUID, Standing> standing = new HashMap<>();
 
-        int now = server.getTickCount();
-        List<Map.Entry<UUID, Standing>> left = STANDING.entrySet().stream()
-            .filter(entry -> entry.getValue().tick() != now)
-            .toList();
+        Standings() {
+        }
 
-        left.forEach(entry -> {
-            STANDING.remove(entry.getKey());
-            Standing standing = entry.getValue();
-            ServerLevel level = server.getLevel(standing.dimension());
-            if (level != null) {
-                standing.events().fire("minecraft:on_step_off", level, standing.position(),
-                    level.getEntity(entry.getKey()));
-            }
-        });
-    }
+        void put(UUID actor, Standing where) {
+            standing.put(actor, where);
+        }
 
-    public static void forget() {
-        STANDING.clear();
+        /** Fires `minecraft:on_step_off` for everyone who was standing on such a block and is not now. */
+        public void endTick(MinecraftServer server) {
+            if (standing.isEmpty()) return;
+
+            int now = server.getTickCount();
+            List<Map.Entry<UUID, Standing>> left = standing.entrySet().stream()
+                .filter(entry -> entry.getValue().tick() != now)
+                .toList();
+
+            left.forEach(entry -> {
+                standing.remove(entry.getKey());
+                Standing gone = entry.getValue();
+                ServerLevel level = server.getLevel(gone.dimension());
+                if (level != null) {
+                    gone.events().fire("minecraft:on_step_off", level, gone.position(),
+                        level.getEntity(entry.getKey()));
+                }
+            });
+        }
     }
 
     private void run(Trigger trigger, ServerLevel level, BlockPos position, Entity actor) {

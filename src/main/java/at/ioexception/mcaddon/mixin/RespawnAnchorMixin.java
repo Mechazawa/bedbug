@@ -1,7 +1,10 @@
 package at.ioexception.mcaddon.mixin;
 
 import at.ioexception.mcaddon.server.BedrockRules;
+import at.ioexception.mcaddon.server.ServerSession;
+import com.llamalad7.mixinextras.sugar.Local;
 import net.minecraft.world.InteractionResult;
+import net.minecraft.world.level.Level;
 import org.spongepowered.asm.mixin.Mixin;
 import org.spongepowered.asm.mixin.injection.At;
 import org.spongepowered.asm.mixin.injection.Inject;
@@ -20,7 +23,10 @@ public abstract class RespawnAnchorMixin {
     /*@Inject(method = "use", cancellable = true,
         at = @At(value = "INVOKE", target = "Lnet/minecraft/world/level/block/RespawnAnchorBlock;explode"))
     *///?}
-    private void mcaddon$withoutExploding(CallbackInfoReturnable<InteractionResult> info) {
-        if (!BedrockRules.on(BedrockRules.RESPAWN_BLOCKS_EXPLODE)) info.setReturnValue(InteractionResult.SUCCESS);
+    private void mcaddon$withoutExploding(CallbackInfoReturnable<InteractionResult> info,
+        @Local(argsOnly = true) Level level) {
+        if (!ServerSession.of(level.getServer()).rules.on(BedrockRules.RESPAWN_BLOCKS_EXPLODE)) {
+            info.setReturnValue(InteractionResult.SUCCESS);
+        }
     }
 }

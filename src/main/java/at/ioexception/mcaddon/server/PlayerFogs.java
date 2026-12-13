@@ -30,22 +30,22 @@ public final class PlayerFogs {
 
     public static final String KIND = "fog";
 
-    private static final Map<UUID, List<Layer>> STACKS = new HashMap<>();
+    private final Map<UUID, List<Layer>> stacks = new HashMap<>();
 
     private record Layer(String userId, String fogId) {
     }
 
-    private PlayerFogs() {
+    PlayerFogs() {
     }
 
     /**
      * Where on the stack the fog went, counted from the bottom, or -1 when no pack describes that
      * fog or the stack is already full.
      */
-    public static int push(ServerPlayer player, String fogId, String userId) {
+    public int push(ServerPlayer player, String fogId, String userId) {
         if (AddonFogs.definitionOf(fogId) == null) return -1;
 
-        List<Layer> stack = STACKS.computeIfAbsent(player.getUUID(), key -> new ArrayList<>());
+        List<Layer> stack = stacks.computeIfAbsent(player.getUUID(), key -> new ArrayList<>());
         if (stack.size() >= MAX_LAYERS) return -1;
 
         stack.add(new Layer(userId == null ? UNTAGGED : userId, fogId));
@@ -57,8 +57,8 @@ public final class PlayerFogs {
      * Takes off the layer pushed last under that tag, or the last layer of all when the tag is null,
      * and answers with the fog it carried, or null when nothing came off.
      */
-    public static String pop(ServerPlayer player, String userId) {
-        List<Layer> stack = STACKS.get(player.getUUID());
+    public String pop(ServerPlayer player, String userId) {
+        List<Layer> stack = stacks.get(player.getUUID());
         if (stack == null) return null;
 
         for (int i = stack.size() - 1; i >= 0; i--) {
@@ -71,8 +71,8 @@ public final class PlayerFogs {
     }
 
     /** Takes off every layer pushed under that tag, or every layer of all when the tag is null. */
-    public static boolean remove(ServerPlayer player, String userId) {
-        List<Layer> stack = STACKS.get(player.getUUID());
+    public boolean remove(ServerPlayer player, String userId) {
+        List<Layer> stack = stacks.get(player.getUUID());
         if (stack == null || !stack.removeIf(layer -> userId == null || layer.userId().equals(userId))) {
             return false;
         }
@@ -87,37 +87,37 @@ public final class PlayerFogs {
      * False, with the stack left as it was, when there are more than a stack holds or any of them
      * is a fog no pack describes.
      */
-    public static boolean replace(ServerPlayer player, List<String> fogIds, String userId) {
+    public boolean replace(ServerPlayer player, List<String> fogIds, String userId) {
         if (fogIds.size() > MAX_LAYERS
             || fogIds.stream().anyMatch(fogId -> AddonFogs.definitionOf(fogId) == null)) {
             return false;
         }
 
         String tag = userId == null ? UNTAGGED : userId;
-        STACKS.put(player.getUUID(), new ArrayList<>(fogIds.stream()
+        stacks.put(player.getUUID(), new ArrayList<>(fogIds.stream()
             .map(fogId -> new Layer(tag, fogId)).toList()));
         send(player);
         return true;
     }
 
     /** The fogs on the stack, bottom first. */
-    public static List<String> fogs(ServerPlayer player) {
-        return STACKS.getOrDefault(player.getUUID(), List.of()).stream().map(Layer::fogId).toList();
+    public List<String> fogs(ServerPlayer player) {
+        return stacks.getOrDefault(player.getUUID(), List.of()).stream().map(Layer::fogId).toList();
     }
 
     /** Every tag a layer on the stack carries, each once, in the order they were first pushed. */
-    public static List<String> tags(ServerPlayer player) {
-        return STACKS.getOrDefault(player.getUUID(), List.of()).stream()
+    public List<String> tags(ServerPlayer player) {
+        return stacks.getOrDefault(player.getUUID(), List.of()).stream()
             .map(Layer::userId).distinct().toList();
     }
 
-    public static void forget(ServerPlayer player) {
-        STACKS.remove(player.getUUID());
+    public void forget(ServerPlayer player) {
+        stacks.remove(player.getUUID());
     }
 
     /** The layer on top, skipping any whose pack has gone since it was pushed. */
-    private static void send(ServerPlayer player) {
-        List<Layer> stack = STACKS.getOrDefault(player.getUUID(), List.of());
+    private void send(ServerPlayer player) {
+        List<Layer> stack = stacks.getOrDefault(player.getUUID(), List.of());
 
         for (int i = stack.size() - 1; i >= 0; i--) {
             FogDefinition fog = AddonFogs.definitionOf(stack.get(i).fogId());

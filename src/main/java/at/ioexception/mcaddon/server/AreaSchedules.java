@@ -6,6 +6,7 @@ import at.ioexception.mcaddon.state.AddonState;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
+import com.mojang.brigadier.Command;
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
 import com.mojang.brigadier.context.CommandContext;
@@ -39,7 +40,7 @@ import java.util.function.Predicate;
 public final class AreaSchedules {
     private static final String SECTION = "areaSchedules";
 
-    private static final List<Waiting> WAITING = new ArrayList<>();
+    private final List<Waiting> waiting = new ArrayList<>();
 
     /** A function waiting on the chunks of one area, and the ticking area it was named by, if any. */
     record Waiting(String dimension, Set<Long> chunks, String function, String area) {
@@ -67,31 +68,30 @@ public final class AreaSchedules {
         }
     }
 
-    private AreaSchedules() {
+    AreaSchedules() {
     }
 
-    public static void load(AddonState state) {
-        WAITING.clear();
+    void load(AddonState state) {
         JsonElement saved = state == null ? null : state.section(SECTION);
         if (saved != null && saved.isJsonArray()) {
-            saved.getAsJsonArray().forEach(waiting -> WAITING.add(Waiting.decode(waiting.getAsJsonObject())));
+            saved.getAsJsonArray().forEach(entry -> waiting.add(Waiting.decode(entry.getAsJsonObject())));
         }
     }
 
     /** Runs every waiting function whose area has loaded. */
-    public static void tick(MinecraftServer server) {
-        if (WAITING.isEmpty()) return;
+    void tick(MinecraftServer server) {
+        if (waiting.isEmpty()) return;
 
-        List<Waiting> ready = WAITING.stream().filter(waiting -> {
-            ServerLevel level = TickingAreas.levelOf(server, waiting.dimension());
-            return level != null && waiting.loaded(level);
+        List<Waiting> ready = waiting.stream().filter(entry -> {
+            ServerLevel level = TickingAreas.levelOf(server, entry.dimension());
+            return level != null && entry.loaded(level);
         }).toList();
         if (ready.isEmpty()) return;
 
-        WAITING.removeAll(ready);
+        waiting.removeAll(ready);
         save();
-        ready.forEach(waiting -> PackCommand.java("function " + waiting.function()).run(
-            server.createCommandSourceStack().withLevel(TickingAreas.levelOf(server, waiting.dimension())),
+        ready.forEach(entry -> PackCommand.java("function " + entry.function()).run(
+            server.createCommandSourceStack().withLevel(TickingAreas.levelOf(server, entry.dimension())),
             GapReport.SHARED));
     }
 
@@ -100,6 +100,9 @@ public final class AreaSchedules {
      * and `schedule on_area_loaded clear tickingarea <name> [function]|function <function>`.
      */
     public static void registerCommand(CommandDispatcher<CommandSourceStack> dispatcher) {
+        Command<CommandSourceStack> add = command -> ServerSession.of(command.getSource()).areaSchedules.add(command);
+        Command<CommandSourceStack> clear = command -> ServerSession.of(command.getSource()).areaSchedules
+            .clear(command);
         dispatcher.register(Commands.literal("schedule")
             .requires(Platform.requiring(1))
             .then(Commands.literal("on_area_loaded")
@@ -107,28 +110,28 @@ public final class AreaSchedules {
                     .then(BedrockTree.argument("from", BlockPosArgument.blockPos())
                         .then(BedrockTree.argument("to", BlockPosArgument.blockPos())
                             .then(BedrockTree.argument("function", IdentifierArgument.id())
-                                .executes(AreaSchedules::add))))
+                                .executes(add))))
                     .then(Commands.literal("circle")
                         .then(BedrockTree.argument("center", BlockPosArgument.blockPos())
                             .then(BedrockTree.argument("radius", IntegerArgumentType.integer(0))
                                 .then(BedrockTree.argument("function", IdentifierArgument.id())
-                                    .executes(AreaSchedules::add)))))
+                                    .executes(add)))))
                     .then(Commands.literal("tickingarea")
                         .then(BedrockTree.argument("name", BasicString.basicString())
                             .then(BedrockTree.argument("function", IdentifierArgument.id())
-                                .executes(AreaSchedules::add)))))
+                                .executes(add)))))
                 .then(Commands.literal("clear")
                     .then(Commands.literal("tickingarea")
                         .then(BedrockTree.argument("name", BasicString.basicString())
-                            .executes(AreaSchedules::clear)
+                            .executes(clear)
                             .then(BedrockTree.argument("function", IdentifierArgument.id())
-                                .executes(AreaSchedules::clear))))
+                                .executes(clear))))
                     .then(Commands.literal("function")
                         .then(BedrockTree.argument("function", IdentifierArgument.id())
-                            .executes(AreaSchedules::clear))))));
+                            .executes(clear))))));
     }
 
-    private static int add(CommandContext<CommandSourceStack> command) throws CommandSyntaxException {
+    private int add(CommandContext<CommandSourceStack> command) throws CommandSyntaxException {
         String function = IdentifierArgument.getId(command, "function").toString();
         if (command.getSource().getServer().getFunctions()
             .get(IdentifierArgument.getId(command, "function")).isEmpty()) {
@@ -141,7 +144,7 @@ public final class AreaSchedules {
         String dimension = TickingAreas.dimension(level);
         if (BedrockCommands.given(command, "name")) {
             area = BasicString.get(command, "name");
-            TickingAreas.Area named = TickingAreas.named(area);
+            TickingAreas.Area named = ServerSession.of(command.getSource()).tickingAreas.named(area);
             if (named == null) return failed(command, "There is no ticking area called " + area + ".");
             chunks = new LinkedHashSet<>(named.chunks());
             dimension = named.dimension();
@@ -155,34 +158,34 @@ public final class AreaSchedules {
             chunks = TickingAreas.chunksBetween(from, to);
         }
 
-        WAITING.add(new Waiting(dimension, chunks, function, area));
+        waiting.add(new Waiting(dimension, chunks, function, area));
         save();
         command.getSource().sendSuccess(() -> Component.literal(function + " waits for "
             + chunks.size() + " chunk(s) to load."), true);
         return 1;
     }
 
-    private static int clear(CommandContext<CommandSourceStack> command) throws CommandSyntaxException {
+    private int clear(CommandContext<CommandSourceStack> command) throws CommandSyntaxException {
         String area = BedrockCommands.given(command, "name") ? BasicString.get(command, "name") : null;
         String function = BedrockCommands.given(command, "function")
             ? IdentifierArgument.getId(command, "function").toString() : null;
-        Predicate<Waiting> picked = waiting -> (area == null || area.equals(waiting.area()))
-            && (function == null || function.equals(waiting.function()));
+        Predicate<Waiting> picked = entry -> (area == null || area.equals(entry.area()))
+            && (function == null || function.equals(entry.function()));
 
-        int before = WAITING.size();
-        WAITING.removeIf(picked);
-        int cleared = before - WAITING.size();
+        int before = waiting.size();
+        waiting.removeIf(picked);
+        int cleared = before - waiting.size();
         if (cleared == 0) return failed(command, "Nothing waiting matches.");
         save();
         return cleared;
     }
 
-    private static void save() {
+    private void save() {
         AddonState state = ServerHooks.state();
         if (state == null) return;
-        JsonArray waiting = new JsonArray();
-        WAITING.forEach(entry -> waiting.add(entry.encode()));
-        state.setSection(SECTION, waiting);
+        JsonArray saved = new JsonArray();
+        waiting.forEach(entry -> saved.add(entry.encode()));
+        state.setSection(SECTION, saved);
     }
 
     private static int failed(CommandContext<CommandSourceStack> command, String why) {

@@ -1,6 +1,7 @@
 package at.ioexception.mcaddon.structure;
 
 import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.server.ServerSession;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.registries.BuiltInRegistries;
 import net.minecraft.server.level.ServerLevel;
@@ -33,7 +34,15 @@ public record StructurePlacement(Rotation rotation, Mirror mirror, boolean entit
 
     public enum Animation { NONE, BLOCK_BY_BLOCK, LAYER_BY_LAYER }
 
-    private static final List<Unfolding> UNFOLDING = new ArrayList<>();
+    /** The animated placements one server is part way through. */
+    public static final class Unfoldings {
+        private final List<Unfolding> running = new ArrayList<>();
+
+        /** Moves every animated placement on by one tick. */
+        public void tick() {
+            running.removeIf(Unfolding::advance);
+        }
+    }
 
     /** Every block there is, which is what a placement leaving the blocks out ignores. */
     private static List<net.minecraft.world.level.block.Block> everyBlock;
@@ -50,19 +59,10 @@ public record StructurePlacement(Rotation rotation, Mirror mirror, boolean entit
         if (animation == Animation.NONE || seconds <= 0) {
             placeWithin(level, template, origin, null);
         } else {
-            UNFOLDING.add(new Unfolding(level, template, origin, box, Math.max(1, Math.round(seconds * 20))));
+            ServerSession.of(level.getServer()).unfoldings.running
+                .add(new Unfolding(level, template, origin, box, Math.max(1, Math.round(seconds * 20))));
         }
         return box;
-    }
-
-    /** Moves every animated placement on by one tick. */
-    public static void tick() {
-        UNFOLDING.removeIf(Unfolding::advance);
-    }
-
-    /** Drops the animations of a server that is going away, whose levels go with it. */
-    public static void forget() {
-        UNFOLDING.clear();
     }
 
     private void placeWithin(ServerLevel level, StructureTemplate template, BlockPos origin, BoundingBox within) {

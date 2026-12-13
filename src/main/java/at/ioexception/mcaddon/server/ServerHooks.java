@@ -146,7 +146,7 @@ public final class ServerHooks {
             if (WorldPackSettings.KIND.equals(kind)) {
                 WorldPackSettings.request(player, body);
             } else {
-                WebSockets.request(player, kind, body);
+                ServerSession.of(player).webSockets.request(player, kind, body);
             }
         });
         // Both sides are asked whatever the other answers: a pack's script watches for the attempt
@@ -165,7 +165,7 @@ public final class ServerHooks {
         // One channel and one screen serve both, so the id's sign is what says which is waiting.
         Channels.receiveFormResponse((player, formId, answer) -> {
             if (Dialogues.answers(formId)) {
-                Dialogues.respond(player, formId, answer);
+                ServerSession.of(player).dialogues.respond(player, formId, answer);
             } else if (scripts != null) {
                 scripts.formResponse(player, formId, answer);
             }
@@ -176,8 +176,8 @@ public final class ServerHooks {
         });
         ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> {
             startState(handler.player);
-            Music.joined(handler.player);
-            BedrockRules.joined(handler.player);
+            ServerSession.of(server).music.joined(handler.player);
+            ServerSession.of(server).rules.joined(handler.player);
             WorldPackSettings.tell(handler.player);
             ServerIdentity.joined(handler.player);
             at.ioexception.mcaddon.bedrock.entity.LevelSeed.joined(handler.player);
@@ -189,14 +189,7 @@ public final class ServerHooks {
         ServerPlayConnectionEvents.DISCONNECT.register((handler, server) -> {
             ServerPlayer left = handler.player;
             server.execute(() -> {
-                PlayerCameras.forget(left);
-                PlayerControlSchemes.forget(left);
-                PlayerFogs.forget(left);
-                PlayerHuds.forget(left);
-                PlayerInputs.forget(left);
-                PlayerAimAssists.forget(left);
-                PropertyOverrides.forget(left);
-                WebSockets.forget(left);
+                ServerSession.of(server).left(left);
                 playerLeft(left);
             });
         });
@@ -276,8 +269,6 @@ public final class ServerHooks {
 
     /** The after event names a player who is already gone, so it carries names and not a handle. */
     private static void playerLeft(ServerPlayer player) {
-        WorldEvents.forget(player);
-        Dialogues.forget(player.getUUID());
         if (scripts == null) return;
 
         Map<String, Object> leaving = new LinkedHashMap<>();
@@ -294,14 +285,15 @@ public final class ServerHooks {
         running = server;
         state = AddonState.load(server.getWorldPath(LevelResource.ROOT).resolve("data/mcaddon-state.json"));
         state.forgetPropertiesMadeOf(at.ioexception.mcaddon.entity.AddonEntity::republishes);
-        TickingAreas.load(state, server);
-        AreaSchedules.load(state);
-        MobEvents.load(state, server);
-        BedrockRules.load(state);
+        ServerSession session = ServerSession.of(server);
+        session.tickingAreas.load(state, server);
+        session.areaSchedules.load(state);
+        session.mobEvents.load(state, server);
+        session.rules.load(state);
         WorldPackSettings.load(state);
         Cheats.start(server);
         ServerIdentity.start();
-        Visitors.load(state);
+        session.visitors.load(state);
         scripts = ScriptHost.start(server, ActiveAddons.active().packs().packs(), state);
         if (scripts != null) {
             CustomCommands.install(server, scripts);
@@ -325,10 +317,6 @@ public final class ServerHooks {
             scripts = null;
             CustomCommands.forget();
         }
-        WorldEvents.forget();
-        at.ioexception.mcaddon.block.NeighbourChanges.forget();
-        at.ioexception.mcaddon.structure.StructurePlacement.forget();
-        Music.forget();
         WorldPackSettings.forget();
         if (state != null) {
             forgetLeft(server);
@@ -339,9 +327,9 @@ public final class ServerHooks {
     /** Saving on a schedule as well as on shutdown, so a crash costs at most a minute of pack state. */
     private static void tick(MinecraftServer server) {
         if (scripts != null) scripts.tick(server.getTickCount());
-        WorldEvents.endTick(server);
-        at.ioexception.mcaddon.structure.StructurePlacement.tick();
-        AreaSchedules.tick(server);
+        ServerSession.of(server).worldEvents.endTick(server);
+        ServerSession.of(server).unfoldings.tick();
+        ServerSession.of(server).areaSchedules.tick(server);
         SelectorTags.finishAll();
         if (state != null) forgetLeft(server);
         if (state != null && server.getTickCount() % 1200 == 0) state.save();

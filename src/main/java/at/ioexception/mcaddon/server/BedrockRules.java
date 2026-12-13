@@ -137,33 +137,32 @@ public final class BedrockRules {
         return RULES_BEDROCK_ONLY.stream().anyMatch(written::equalsIgnoreCase);
     }
 
-    private static final Map<String, Boolean> SET = new LinkedHashMap<>();
+    private final Map<String, Boolean> set = new LinkedHashMap<>();
 
-    private BedrockRules() {
+    BedrockRules() {
     }
 
-    public static void load(AddonState state) {
-        SET.clear();
+    void load(AddonState state) {
         JsonElement saved = state == null ? null : state.section(SECTION);
         if (saved != null && saved.isJsonObject()) {
             saved.getAsJsonObject().entrySet().stream()
                 .filter(entry -> DEFAULTS.containsKey(entry.getKey()))
-                .forEach(entry -> SET.put(entry.getKey(), entry.getValue().getAsBoolean()));
+                .forEach(entry -> set.put(entry.getKey(), entry.getValue().getAsBoolean()));
         }
     }
 
-    public static boolean on(String rule) {
-        return SET.getOrDefault(rule, DEFAULTS.getOrDefault(rule, false));
+    public boolean on(String rule) {
+        return set.getOrDefault(rule, DEFAULTS.getOrDefault(rule, false));
     }
 
     /** The rule's value as text, or null for a name this does not hold, whatever case it is written in. */
-    public static String value(String written) {
+    public String value(String written) {
         String rule = named(written);
         return rule == null ? null : String.valueOf(on(rule));
     }
 
     /** Sets a rule by a name in any case, answering false for a name this does not hold. */
-    public static boolean set(MinecraftServer server, String written, String value) {
+    public boolean set(MinecraftServer server, String written, String value) {
         String rule = named(written);
         if (rule == null) return false;
         set(server, rule, Boolean.parseBoolean(value));
@@ -176,14 +175,14 @@ public final class BedrockRules {
         for (String rule : DEFAULTS.keySet()) {
             gamerule.then(Commands.literal(rule)
                 .executes(command -> {
-                    boolean on = on(rule);
+                    boolean on = ServerSession.of(command.getSource()).rules.on(rule);
                     command.getSource().sendSuccess(() -> Component.literal(rule + " = " + on), false);
                     return on ? 1 : 0;
                 })
                 .then(BedrockTree.argument("value", BoolArgumentType.bool())
                     .executes(command -> {
                         boolean on = BoolArgumentType.getBool(command, "value");
-                        set(command.getSource().getServer(), rule, on);
+                        ServerSession.of(command.getSource()).rules.set(command.getSource().getServer(), rule, on);
                         command.getSource().sendSuccess(() -> Component.literal("Game rule " + rule
                             + " has been updated to " + on), true);
                         return 1;
@@ -193,16 +192,16 @@ public final class BedrockRules {
     }
 
     /** Tells a player arriving what the client rules are. */
-    public static void joined(ServerPlayer player) {
+    void joined(ServerPlayer player) {
         Channels.sendInstruction(player, KIND, clientRules());
     }
 
-    private static void set(MinecraftServer server, String rule, boolean on) {
-        SET.put(rule, on);
+    private void set(MinecraftServer server, String rule, boolean on) {
+        set.put(rule, on);
         AddonState state = ServerHooks.state();
         if (state != null) {
             JsonObject saved = new JsonObject();
-            SET.forEach(saved::addProperty);
+            set.forEach(saved::addProperty);
             state.setSection(SECTION, saved);
         }
 
@@ -218,7 +217,7 @@ public final class BedrockRules {
         }
     }
 
-    private static String clientRules() {
+    private String clientRules() {
         JsonObject rules = new JsonObject();
         for (String rule : new String[] {
             SHOW_BORDER_EFFECT, SHOW_COORDINATES, SHOW_DAYS_PLAYED, SHOW_RECIPE_MESSAGES, SHOW_TAGS}) {

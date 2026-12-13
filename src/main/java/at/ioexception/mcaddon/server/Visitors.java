@@ -41,39 +41,39 @@ import java.util.UUID;
 public final class Visitors {
     private static final String SECTION = "visitors";
 
-    private static final Map<UUID, String> VISITORS = new LinkedHashMap<>();
+    private final Map<UUID, String> names = new LinkedHashMap<>();
 
-    private Visitors() {
+    Visitors() {
     }
 
-    public static void load(AddonState state) {
-        VISITORS.clear();
+    void load(AddonState state) {
         JsonElement saved = state == null ? null : state.section(SECTION);
         if (saved == null || !saved.isJsonObject()) return;
 
         saved.getAsJsonObject().entrySet().forEach(entry ->
-            VISITORS.put(UUID.fromString(entry.getKey()), entry.getValue().getAsString()));
+            names.put(UUID.fromString(entry.getKey()), entry.getValue().getAsString()));
     }
 
     public static boolean is(Entity player) {
-        return player instanceof ServerPlayer && VISITORS.containsKey(player.getUUID());
+        return player instanceof ServerPlayer visitor
+            && ServerSession.of(visitor).visitors.names.containsKey(visitor.getUUID());
     }
 
     /** Puts the player at the visitor level or takes them off it. */
-    public static void set(ServerPlayer player, boolean visitor) {
+    public void set(ServerPlayer player, boolean visitor) {
         boolean changed = visitor
-            ? !player.getScoreboardName().equals(VISITORS.put(player.getUUID(), player.getScoreboardName()))
-            : VISITORS.remove(player.getUUID()) != null;
+            ? !player.getScoreboardName().equals(names.put(player.getUUID(), player.getScoreboardName()))
+            : names.remove(player.getUUID()) != null;
         AddonState state = ServerHooks.state();
         if (!changed || state == null) return;
 
         JsonObject saved = new JsonObject();
-        VISITORS.forEach((uuid, name) -> saved.addProperty(uuid.toString(), name));
+        names.forEach((uuid, name) -> saved.addProperty(uuid.toString(), name));
         state.setSection(SECTION, saved);
     }
 
-    public static List<String> names() {
-        return List.copyOf(VISITORS.values());
+    public List<String> names() {
+        return List.copyOf(names.values());
     }
 
     public static void register() {
