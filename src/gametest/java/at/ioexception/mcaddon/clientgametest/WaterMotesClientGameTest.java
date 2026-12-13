@@ -3,7 +3,6 @@ package at.ioexception.mcaddon.clientgametest;
 import at.ioexception.mcaddon.client.render.PlayerFog;
 import at.ioexception.mcaddon.client.render.VibrantVisuals;
 import at.ioexception.mcaddon.platform.Platform;
-import java.util.Arrays;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
@@ -11,25 +10,26 @@ import net.minecraft.world.phys.Vec3;
 
 /**
  * With the eye under water Bedbug Vibrant draws the motes Bedrock's weather pass draws there: small
- * blue specks suspended in the water round the camera.
+ * blue specks suspended in the water round the camera, drifting with the shader pack's clock.
  *
  * A spectator floats in the middle of a pool of the test pack's water walled in black concrete, at
- * noon, and looks level at the far wall. The light the water scatters toward the eye is smooth across
- * each row of the middle of the frame, so a pixel much bluer than its row's median belongs to a mote,
- * and a mote near the eye covers many. The same view from the air over the pool, toward a black wall
- * above the water, shows none.
+ * noon, and looks level at the far wall. The middle of the frame is read twice, with the pack's clock
+ * held at two times a hundred seconds apart: the motes have drifted twenty blocks between the two, and
+ * nothing else in that view moves with the clock, so the pixels that changed are the motes'. The same
+ * view from the air over the pool, toward a black wall above the water, changes nowhere.
  */
 public final class WaterMotesClientGameTest implements FabricClientGameTest {
     private static final int FLOOR = Stage.FLOOR;
     private static final int PATIENCE = 100;
     /** The rows read either side of the middle of the frame, as a share of its height. */
     private static final float BAND = 0.15f;
-    /** How much bluer than its row's median a pixel of a speck has to be. */
-    private static final float SPECK = 1.3f;
-    /** And how much bluer in scene light, so a dark wall's texture holds none. */
-    private static final float MARGIN = 0.5f;
-    /** The fewest speck pixels the view under water has to hold. */
-    private static final int UNDER_WATER = 10;
+    /** The two times the pack's clock is held at. */
+    private static final float FIRST_SECONDS = 10;
+    private static final float SECOND_SECONDS = 110;
+    /** How far a pixel's blue has to move between the two, as a share of the larger. */
+    private static final float MOVED = 0.1f;
+    /** The fewest moved pixels the view under water has to hold. */
+    private static final int UNDER_WATER = 20;
 
     @Override
     public void runTest(ClientGameTestContext context) {
@@ -55,9 +55,10 @@ public final class WaterMotesClientGameTest implements FabricClientGameTest {
             Worlds.waitForClient(context, client -> PlayerFog.active() != null, PATIENCE,
                 () -> "the pushed tp:clear never reached the client.");
 
-            int under = specksLookingEast(context, world, FLOOR - 7, 59);
-            int above = specksLookingEast(context, world, FLOOR + 8, 61);
+            int under = movedLookingEast(context, world, FLOOR - 7, 59);
+            int above = movedLookingEast(context, world, FLOOR + 8, 61);
 
+            VibrantShaders.pinnedSeconds = Float.NaN;
             world.getServer().runCommand("bedrock fog @a pop clear");
             context.runOnClient(client -> {
                 VibrantParts.set(VibrantVisuals.PBR, false);
@@ -66,39 +67,41 @@ public final class WaterMotesClientGameTest implements FabricClientGameTest {
             });
             world.getServer().runCommand("gamerule advance_time true");
 
-            Assert.that(under >= UNDER_WATER, () -> "looking level through a pool from under water, the middle of "
-                + "the frame holds " + under + " blue speck pixels, where Bedrock's motes give at least "
-                + UNDER_WATER + ".");
-            Assert.that(above == 0, () -> "looking level from the air, the middle of the frame holds " + above
-                + " blue speck pixels, though motes are drawn only under water.");
+            Assert.that(under >= UNDER_WATER, () -> "looking level through a pool from under water, " + under
+                + " pixels of the middle of the frame changed as the motes drifted, where at least "
+                + UNDER_WATER + " should.");
+            Assert.that(above == 0, () -> "looking level from the air, " + above + " pixels of the middle of the "
+                + "frame changed with the pack's clock, though motes are drawn only under water.");
         }
     }
 
     /**
-     * The pixels in the middle of the frame at least {@link #SPECK} times as blue as their row's median
-     * and {@link #MARGIN} more, seen from feet at `feet`, looking east at a wall at `wall`.
+     * The pixels in the middle of the frame whose blue moves by {@link #MOVED} between the pack's clock
+     * at {@link #FIRST_SECONDS} and at {@link #SECOND_SECONDS}, seen from feet at `feet`, looking east
+     * at a wall at `wall`.
      */
-    private static int specksLookingEast(ClientGameTestContext context, TestSingleplayerContext world, int feet,
+    private static int movedLookingEast(ClientGameTestContext context, TestSingleplayerContext world, int feet,
         int wall) {
         world.getServer().runCommand("tp @a 45.5 " + feet + " 0.5");
         context.waitFor(client -> client.player.getY() == feet);
         Worlds.waitForChunks(world);
         double eye = context.computeOnClient(client -> client.player.getEyeY());
         Stage.lookAt(context, new Vec3(wall, eye, 0.5));
+        VibrantShaders.pinnedSeconds = FIRST_SECONDS;
         context.waitTicks(40);
-        UngradedFrame.Frame frame = UngradedFrame.next(context);
-        int reach = Math.round(frame.height() * BAND);
-        int specks = 0;
-        for (int down = frame.height() / 2 - reach; down <= frame.height() / 2 + reach; down++) {
-            float[] row = new float[frame.width()];
-            for (int across = 0; across < row.length; across++) row[across] = frame.sceneAt(across, down)[2];
-            float[] sorted = row.clone();
-            Arrays.sort(sorted);
-            float median = sorted[sorted.length / 2];
-            for (float blue : row) {
-                if (blue > SPECK * median + MARGIN) specks++;
+        UngradedFrame.Frame first = UngradedFrame.next(context);
+        VibrantShaders.pinnedSeconds = SECOND_SECONDS;
+        context.waitTicks(5);
+        UngradedFrame.Frame second = UngradedFrame.next(context);
+        int reach = Math.round(first.height() * BAND);
+        int moved = 0;
+        for (int down = first.height() / 2 - reach; down <= first.height() / 2 + reach; down++) {
+            for (int across = 0; across < first.width(); across++) {
+                float before = first.sceneAt(across, down)[2];
+                float after = second.sceneAt(across, down)[2];
+                if (Math.abs(after - before) > MOVED * Math.max(before, after)) moved++;
             }
         }
-        return specks;
+        return moved;
     }
 }

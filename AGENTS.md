@@ -7701,8 +7701,9 @@ water (`waterAt`, through `WaterBiomes`'s map and table, the pack's custom textu
     a mote lies only in front of the first surface the ray meets (`depthtex0`): the eye is in water,
     and Java draws a face where water meets air, so a mote never shows past the water's surface or in
     a pocket of air.
-  `WaterMotesClientGameTest` counts blue specks in the middle of a frame through a pool from under
-  water, and none in the same view from the air.
+  `WaterMotesClientGameTest` reads the middle of a frame through a pool from under water with the
+  pack's clock held at two times a hundred seconds apart, and counts the pixels the drifting motes
+  changed; the same view from the air changes nowhere.
 
 **Reflections** (`client/render/Reflections`, slot 37) are Bedrock's indirect specular, read off
 `DeferredIndirectSpecular`, `ScreenSpaceReflections` and `SpecularConvolution`; Bedrock does draw
