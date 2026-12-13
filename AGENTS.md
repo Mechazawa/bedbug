@@ -411,6 +411,18 @@ These are the checks it runs, and what each one catches:
     Sodium reads as the client starts. With it Sodium builds every pending section before each
     frame, so a frame after `Worlds.waitForChunks` holds every block the client was sent, and four
     more runs of that shard passed.
+  - **A block set in a chunk the server let go of is refused, and the command only logs it**
+    (a client game test). `CloudCoverClientGameTest` walks the player east one cloud cell at a time
+    until a cloud covers its strips, then sets a barrier at x -12 and teleports the player onto it.
+    When the walk went past the render distance the server had unloaded that chunk,
+    `setblock` answered `That position is not loaded`, and the player fell from the teleport while
+    `VibrantShaders.pixelsAt` turned the view from where the eyes were then, so the frame's
+    projection put the point looked at near the top of the frame (pixel 427, 43). Two of three
+    runs forced to start the walk 120 blocks out failed so; the third kept the chunk, since the
+    server unloads on its own clock. The test now teleports first, waits for the server to hold the
+    chunk, sets the barrier, teleports again and waits for the client to stand on it. A test that
+    builds somewhere the player has not been loads that place first, and a test that stands the
+    player somewhere waits for the client to stand there before it turns the view.
   - **A biome's ambient particles cross a pixel a test reads** (a client game test). `tp:glade`
     states white ash, which Java spawns at random in the air of every glade block within 32 blocks
     of the camera. `VibrantWaterClientGameTest` averages eight frames of one pixel over a glade pool,
