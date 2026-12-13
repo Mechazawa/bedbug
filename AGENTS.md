@@ -5711,8 +5711,8 @@ and the script register at server stop are at `DEBUG`.
 ## Per-server state
 
 **What one server holds in memory is a field of `server.ServerSession`.** The `MinecraftServer`
-object carries its session (`MinecraftServerSessionMixin`), and `ServerSession.of(server)` or
-`ServerSession.of(player)` reaches it. A session is made with its server and gone with it, so
+object carries its session (`MinecraftServerSessionMixin`), and `ServerSession.of` reaches it from
+the server, a player or a command source. A session is made with its server and gone with it, so
 nothing has to be cleared as a server stops, a world opened after another starts with none of its
 state, and a dedicated server and a client in one process (the client game tests) share none.
 
@@ -5728,6 +5728,8 @@ state, and a dedicated server and a client in one process (the client game tests
 - **What is the same for every server in the process stays static**: the built-in registries and
   the `Addon*` maps written beside them, the installed and the active add-on set
   (`ActiveAddons`), the gap reports, and a cache of a pure function (`PackCommand`'s translations).
+- **An owner that reads a section of the saved `AddonState`** is made empty with the session and
+  filled by its `load` as the server starts (`ServerHooks.start`).
 - **An owner that still holds per-server state in a static** keeps its `load` and `forget` calls in
   `ServerHooks` until it is moved. New per-server state goes into the session.
 
