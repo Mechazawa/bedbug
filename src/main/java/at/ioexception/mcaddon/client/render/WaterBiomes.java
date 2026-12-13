@@ -130,6 +130,27 @@ public final class WaterBiomes {
         }
     }
 
+    public static String debugAt(int blockX, int blockZ) {
+        if (map == null) return "nomap";
+        int across = chunksAcross * CELLS_PER_CHUNK;
+        StringBuilder out = new StringBuilder("across=" + across + " biomes=" + BIOMES.size());
+        for (int dz = -1; dz <= 1; dz++) {
+            for (int dx = -1; dx <= 1; dx++) {
+                int cx = (blockX >> 2) + dx;
+                int cz = (blockZ >> 2) + dz;
+                int raw = map.getPixel(Math.floorMod(cx, across), Math.floorMod(cz, across));
+                int index = (raw & 0xFF) != 0 ? raw & 0xFF : raw >> 16 & 0xFF;
+                out.append(" raw=").append(Integer.toHexString(raw));
+                WaterOptics optics = OPTICS[index];
+                out.append(" [").append(cx).append(',').append(cz).append('=').append(index).append(':')
+                    .append(index == 0 || index > BIOMES.size() ? "-" : BIOMES.get(index - 1).getRegisteredName())
+                    .append(optics == null ? " noWater" : " ext=" + Arrays.toString(optics.extinction()) + " alb="
+                        + Arrays.toString(optics.albedo()) + " vol=" + optics.volumeExtinction()).append(']');
+            }
+        }
+        return out.toString();
+    }
+
     private static int indexOf(Holder<Biome> biome) {
         return INDICES.computeIfAbsent(biome, holder -> {
             if (BIOMES.size() >= ROWS - 1) return 0;

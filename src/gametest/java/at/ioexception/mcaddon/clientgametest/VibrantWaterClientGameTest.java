@@ -80,7 +80,9 @@ public final class VibrantWaterClientGameTest implements FabricClientGameTest {
             Worlds.waitForChunks(world);
             Stage.build(context, world, "spectator");
             world.getServer().runCommand("gamerule advance_time false");
-            world.getServer().runCommand("fillbiome -12 100 -12 28 136 12 minecraft:plains");
+            // In two halves, since fillbiome refuses more than 32768 blocks at once.
+            world.getServer().runCommand("fillbiome -12 100 -12 8 136 12 minecraft:plains");
+            world.getServer().runCommand("fillbiome 9 100 -12 28 136 12 minecraft:plains");
             int floor = Stage.FLOOR;
             world.getServer().runCommand("fill -4 " + (floor - 4) + " 2 4 " + floor + " 10 minecraft:black_concrete");
             world.getServer().runCommand("fill -3 " + (floor - 3) + " 3 3 " + floor + " 9 minecraft:water");
@@ -110,6 +112,8 @@ public final class VibrantWaterClientGameTest implements FabricClientGameTest {
             context.waitFor(client -> client.player.getX() == 22.5);
             Vec3 white = new Vec3(13.5, floor + 0.5, -6.5);
             int plains = average(context, () -> shaders.pixelAt(white));
+            dump(context, "plains");
+            System.out.println("VWDIAG plainsmap " + context.computeOnClient(client -> at.ioexception.mcaddon.client.render.WaterBiomes.debugAt(13, -6)));
             // Every cell of the pool turns glade, whose water is the test pack's tp:murk, and every cell
             // around the camera stays plains.
             world.getServer().runCommand("fillbiome 8 100 -12 16 136 -2 tp:glade");
@@ -118,6 +122,11 @@ public final class VibrantWaterClientGameTest implements FabricClientGameTest {
             context.waitFor(client -> client.level.getBiome(pool).getRegisteredName().equals("tp:glade"));
             context.waitTicks(10);
             int glade = average(context, () -> shaders.pixelAt(white));
+            String diag = context.computeOnClient(client -> "cam=" + client.level.getBiome(Platform.mainCamera(client).blockPosition()).getRegisteredName()
+                + " pool=" + client.level.getBiome(pool).getRegisteredName() + " east=" + client.level.getBiome(new BlockPos(20, Stage.FLOOR, -6)).getRegisteredName()
+                + " map: " + at.ioexception.mcaddon.client.render.WaterBiomes.debugAt(13, -6));
+            dump(context, "glade");
+            System.out.println("VWDIAG plains=" + Integer.toHexString(plains) + " glade=" + Integer.toHexString(glade) + " " + diag);
             VibrantShaders.pinnedSeconds = Float.NaN;
             world.getServer().runCommand("fillbiome 8 100 -12 16 136 -2 minecraft:plains");
 
@@ -214,6 +223,27 @@ public final class VibrantWaterClientGameTest implements FabricClientGameTest {
         return spreads[spreads.length * 9 / 10];
     }
 
+    private static void dump(ClientGameTestContext context, String name) {
+        System.out.println("VWDIAG state " + name + " " + context.computeOnClient(client -> "rain=" + client.level.getRainLevel(1)
+            + " thunder=" + client.level.getThunderLevel(1) + " weight=" + at.ioexception.mcaddon.client.render.WeatherWeights.weight()
+            + " parts=" + java.util.Arrays.stream(VibrantVisuals.values()).map(v -> v + ":" + v.on()).toList()
+            + " q=" + at.ioexception.mcaddon.client.render.BlockLightQuality.OPTION.get() + "/" + at.ioexception.mcaddon.client.render.VolumetricFogQuality.OPTION.get()
+            + "/" + at.ioexception.mcaddon.client.render.ShadowQuality.OPTION.get() + "/" + at.ioexception.mcaddon.client.render.Reflections.OPTION.get()
+            + " grade=" + at.ioexception.mcaddon.client.render.ColourGrading.current()
+            + " time=" + Platform.dayTime(client.level) + " pinned=" + VibrantShaders.pinnedSeconds + " steady=" + VibrantShaders.steadyLight
+            + " air=" + at.ioexception.mcaddon.client.render.PlayerFog.air(client.level, Platform.mainCamera(client).blockPosition())));
+        java.util.concurrent.atomic.AtomicBoolean done = new java.util.concurrent.atomic.AtomicBoolean();
+        context.runOnClient(client -> net.minecraft.client.Screenshot.takeScreenshot(Platform.mainRenderTarget(client), image -> {
+            try (image) {
+                image.writeToFile(java.nio.file.Path.of("vwdiag-" + name + ".png"));
+            } catch (java.io.IOException e) {
+                throw new RuntimeException(e);
+            }
+            done.set(true);
+        }));
+        context.waitFor(client -> done.get());
+    }
+
     private static Vec3 middleOf(List<Vec3> points) {
         return points.stream().reduce(Vec3.ZERO, Vec3::add).scale(1.0 / points.size());
     }
@@ -224,6 +254,7 @@ public final class VibrantWaterClientGameTest implements FabricClientGameTest {
         for (int frame = 0; frame < FRAMES; frame++) {
             context.waitTicks(TICKS_APART);
             int colour = pixel.getAsInt();
+            System.out.println("VWDIAG frame " + frame + " " + Integer.toHexString(colour & 0xFFFFFF));
             for (int channel = 0; channel < 3; channel++) sums[channel] += colour >> 16 - 8 * channel & 0xFF;
         }
         return Math.round(sums[0] / (float) FRAMES) << 16 | Math.round(sums[1] / (float) FRAMES) << 8
