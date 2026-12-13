@@ -13,9 +13,11 @@ import java.nio.file.Path;
 import java.util.Arrays;
 import java.util.HashSet;
 import java.util.LinkedHashMap;
+import java.util.List;
 import java.util.Map;
 import java.util.Objects;
 import java.util.Set;
+import java.util.function.ToDoubleFunction;
 
 /**
  * One `fogs/*.json` file, as far as Java's renderer can carry it.
@@ -74,6 +76,16 @@ public record FogDefinition(String identifier, Medium air, Medium lava, Medium l
             return new Medium(lerp(red, other.red, weight), lerp(green, other.green, weight),
                 lerp(blue, other.blue, weight), lerp(start, other.start, weight),
                 lerp(end, other.end, weight), false);
+        }
+
+        /** The mean of these, every colour channel and distance alike. All must already be in blocks. */
+        public static Medium mean(List<Medium> media) {
+            return new Medium(mean(media, Medium::red), mean(media, Medium::green), mean(media, Medium::blue),
+                mean(media, Medium::start), mean(media, Medium::end), false);
+        }
+
+        private static float mean(List<Medium> media, ToDoubleFunction<Medium> part) {
+            return (float) media.stream().mapToDouble(part).average().orElseThrow();
         }
 
         JsonObject encode() {

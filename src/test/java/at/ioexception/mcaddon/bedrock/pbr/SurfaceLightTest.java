@@ -180,10 +180,10 @@ class SurfaceLightTest {
     @Test
     void underWaterTheSkysColourIsTheWaterFogColourAtFullLight() {
         assertColour(0.083125f, 0.49386f, 0.860588f,
-            SurfaceLight.Ambient.underWater(bytes(0x11, 0x65, 0xb0), 15, 0, 0));
-        assertColour(0, 0.517647f, 1, SurfaceLight.Ambient.underWater(bytes(0x00, 0x84, 0xff), 15, 0, 0));
+            settledUnderWater(bytes(0x11, 0x65, 0xb0), 15, 0, 0));
+        assertColour(0, 0.517647f, 1, settledUnderWater(bytes(0x00, 0x84, 0xff), 15, 0, 0));
         assertColour(0.611765f, 0.611765f, 0.402017f,
-            SurfaceLight.Ambient.underWater(bytes(0x23, 0x23, 0x17), 15, 0, 0));
+            settledUnderWater(bytes(0x23, 0x23, 0x17), 15, 0, 0));
     }
 
     /**
@@ -195,12 +195,12 @@ class SurfaceLightTest {
     @Test
     void underWaterTheSkysColourDarkensWithTheEyesSkyLight() {
         Vector3f beach = bytes(0x15, 0x7c, 0xab);
-        Vector3f camera = SurfaceLight.Ambient.underWater(beach, 5, 0, 0);
+        Vector3f camera = settledUnderWater(beach, 5, 0, 0);
         assertEquals(0.0599f, camera.x, 1e-4f);
         assertEquals(0.3536f, camera.y, 1e-4f);
         assertEquals(0.4876f, camera.z, 1e-4f);
-        assertColour(0.047832f, 0.282438f, 0.389490f, SurfaceLight.Ambient.underWater(beach, 1, 0, 0));
-        assertColour(0.047163f, 0.278485f, 0.384039f, SurfaceLight.Ambient.underWater(beach, 0, 0, 0));
+        assertColour(0.047832f, 0.282438f, 0.389490f, settledUnderWater(beach, 1, 0, 0));
+        assertColour(0.047163f, 0.278485f, 0.384039f, settledUnderWater(beach, 0, 0, 0));
     }
 
     /**
@@ -211,10 +211,10 @@ class SurfaceLightTest {
     @Test
     void underWaterTheSkysColourFollowsBlockLightAndTheNight() {
         Vector3f river = bytes(0x00, 0x84, 0xff);
-        assertEquals(0.823491f, SurfaceLight.Ambient.underWater(river, 0, 13, 0).z, DELTA);
-        assertEquals(0.890109f, SurfaceLight.Ambient.underWater(river, 15, 0,
+        assertEquals(0.823491f, settledUnderWater(river, 0, 13, 0).z, DELTA);
+        assertEquals(0.890109f, settledUnderWater(river, 15, 0,
             SurfaceLight.Ambient.skyDarkening(12250)).z, DELTA);
-        assertEquals(0.561058f, SurfaceLight.Ambient.underWater(river, 15, 0,
+        assertEquals(0.561058f, settledUnderWater(river, 15, 0,
             SurfaceLight.Ambient.skyDarkening(18000)).z, DELTA);
     }
 
@@ -230,7 +230,26 @@ class SurfaceLightTest {
         assertEquals(1, SurfaceLight.Ambient.skyDarkening(23900));
     }
 
-    private static Vector3f bytes(int red, int green, int blue) {
+    /**
+     * A black water fog colour gives black whatever the light, and a colour of almost nothing is still
+     * pushed toward its own hue: #010203 at sky levels 5 and 15 reads (0.062890, 0.125781, 0.188671)
+     * and (0.185097, 0.370196, 0.555294), as read from the Bedrock client.
+     */
+    @Test
+    void underWaterABlackFogColourGivesBlack() {
+        assertColour(0, 0, 0, settledUnderWater(bytes(0, 0, 0), 15, 0, 0));
+        assertColour(0, 0, 0, settledUnderWater(bytes(0, 0, 0), 5, 0, 0));
+        assertColour(0.062890f, 0.125781f, 0.188671f, settledUnderWater(bytes(1, 2, 3), 5, 0, 0));
+        assertColour(0.185097f, 0.370196f, 0.555294f, settledUnderWater(bytes(1, 2, 3), 15, 0, 0));
+    }
+
+    static Vector3f settledUnderWater(Vector3f fogColour, int skyLevel, int blockLevel, int darkening) {
+        return SurfaceLight.Ambient.underWater(fogColour,
+            SurfaceLight.Ambient.underWaterBrightness(skyLevel, blockLevel, darkening),
+            SurfaceLight.Ambient.underWaterPush(skyLevel, darkening));
+    }
+
+    static Vector3f bytes(int red, int green, int blue) {
         return new Vector3f(red, green, blue).div(255);
     }
 

@@ -109,22 +109,35 @@ public final class SurfaceLight {
 
         /**
          * `Sky.rgb` while the camera is in water, one colour for the whole frame, read from the Bedrock
-         * client 1.26.65.1 (FINDINGS-RE section 36): with `C` the water `fog_color` of the fog in force,
-         * its bytes over 255, and `V` its brightest channel, `C b (1 - w) + C / V w`. `b` is
-         * `0.5 + 0.5 f / (4 - 3 f)` at `f = max(s - D, k) / 15`, and `w` is
-         * `0.55 max(s, 2) / 15` times `(12 - D) / 13` where `D` is over 1. `s` and `k` are the sky and
-         * block light of the eye's block and `D` the sky darkening ({@link #skyDarkening}). Both steps
-         * keep the ratio of the channels, so the colour always has the fog colour's hue. A black fog
-         * colour has no hue to push toward, and is pushed toward white here.
+         * client 1.26.65.1: with `C` the water `fog_color` of the fog in
+         * force, its bytes over 255, and `V` its brightest channel, `C b (1 - w) + C / V w`, at the
+         * brightness `b` ({@link #underWaterBrightness}) and the push `w` ({@link #underWaterPush}). Both
+         * steps keep the ratio of the channels, so the colour always has the fog colour's hue. A black
+         * fog colour gives black: the `C / V` term is nothing where `V` is.
          */
-        public static Vector3f underWater(Vector3f fogColour, int skyLevel, int blockLevel, int darkening) {
-            float factor = darkening <= 1 ? 1 : (12 - darkening) / 13f;
-            float push = UNDER_WATER_PUSH * Math.max(skyLevel, UNDER_WATER_LEAST_SKY) / 15 * factor;
-            float level = Math.max(Math.max(skyLevel - darkening, blockLevel), 0) / 15f;
-            float brightness = 0.5f + 0.5f * level / (4 - 3 * level);
+        public static Vector3f underWater(Vector3f fogColour, float brightness, float push) {
             float brightest = Math.max(fogColour.x, Math.max(fogColour.y, fogColour.z));
-            Vector3f hue = brightest > 0 ? new Vector3f(fogColour).div(brightest) : new Vector3f(1);
+            Vector3f hue = brightest > 0 ? new Vector3f(fogColour).div(brightest) : new Vector3f();
             return new Vector3f(fogColour).mul(brightness * (1 - push)).add(hue.mul(push));
+        }
+
+        /**
+         * The brightness `b` the water fog colour is darkened by: `0.5 + 0.5 f / (4 - 3 f)` at
+         * `f = max(s - D, k) / 15`, `s` and `k` being the sky and block light of the eye's block and `D`
+         * the sky darkening ({@link #skyDarkening}).
+         */
+        public static float underWaterBrightness(int skyLevel, int blockLevel, int darkening) {
+            float level = Math.max(Math.max(skyLevel - darkening, blockLevel), 0) / 15f;
+            return 0.5f + 0.5f * level / (4 - 3 * level);
+        }
+
+        /**
+         * The weight `w` the colour is pushed toward its own hue at full brightness by:
+         * `0.55 max(s, 2) / 15`, times `(12 - D) / 13` where the sky darkening `D` is over 1.
+         */
+        public static float underWaterPush(int skyLevel, int darkening) {
+            float factor = darkening <= 1 ? 1 : (12 - darkening) / 13f;
+            return UNDER_WATER_PUSH * Math.max(skyLevel, UNDER_WATER_LEAST_SKY) / 15 * factor;
         }
 
         /**

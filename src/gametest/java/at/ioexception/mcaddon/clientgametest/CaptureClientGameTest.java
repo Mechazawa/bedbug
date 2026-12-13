@@ -79,7 +79,7 @@ public final class CaptureClientGameTest implements FabricClientGameTest {
     /** Frames drawn before the first picture of a scene, which the shader pack's shadow map fills over. */
     private static final int SETTLE_FRAMES = 200;
     /** Ticks the sky's colour under water takes to settle, and a second more. */
-    private static final int UNDER_WATER_TICKS = 31 * 20;
+    private static final int UNDER_WATER_TICKS = 16 * 20;
 
     /** Ticks with no light work in a row after which the light counts as settled. */
     private static final int QUIET_TICKS = 40;

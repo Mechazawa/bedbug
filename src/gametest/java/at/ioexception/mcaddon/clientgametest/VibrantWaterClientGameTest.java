@@ -70,7 +70,7 @@ public final class VibrantWaterClientGameTest implements FabricClientGameTest {
     /** The shader pack's clock while the two waters are compared and while the floor's points are read. */
     private static final float PINNED_SECONDS = 10;
     /** Ticks for the sky's colour under water to settle once the eyes are under (`UnderwaterSky`). */
-    private static final int UNDER_WATER_SETTLED = 30 * 20 + 20;
+    private static final int UNDER_WATER_SETTLED = 15 * 20;
 
     @Override
     public void runTest(ClientGameTestContext context) {
@@ -152,9 +152,12 @@ public final class VibrantWaterClientGameTest implements FabricClientGameTest {
             });
             Vector3f expected = context.computeOnClient(client -> {
                 Camera camera = Platform.mainCamera(client);
+                int darkening = SurfaceLight.Ambient.skyDarkening(
+                    (int) Math.floorMod(Platform.dayTime(client.level), 24000L));
                 return SurfaceLight.Ambient.underWater(PlayerFog.waterColour(client.level, camera),
-                    CameraSkyLight.level(), client.level.getBrightness(LightLayer.BLOCK, camera.blockPosition()),
-                    SurfaceLight.Ambient.skyDarkening((int) Math.floorMod(Platform.dayTime(client.level), 24000L)));
+                    SurfaceLight.Ambient.underWaterBrightness(CameraSkyLight.level(),
+                        client.level.getBrightness(LightLayer.BLOCK, camera.blockPosition()), darkening),
+                    SurfaceLight.Ambient.underWaterPush(CameraSkyLight.level(), darkening));
             });
 
             context.runOnClient(client -> {
@@ -181,10 +184,10 @@ public final class VibrantWaterClientGameTest implements FabricClientGameTest {
                 + " the caustics run from a darkest tenth of " + darkest + " through " + middle + " to " + brightest
                 + ".");
             Assert.that(settled.distance(expected) < 1e-5f,
-                () -> "half a minute under water the sky's colour is " + settled + ", where Bedrock's is the water"
+                () -> "fifteen seconds under water the sky's colour is " + settled + ", where Bedrock's is the water"
                     + " fog colour in force at the eye's light, " + expected + ".");
             Assert.that(entered.z < expected.z / 2, () -> "as the eyes go under the sky's colour is already "
-                + entered + ", where Bedrock's starts at 0.17 of " + expected + ".");
+                + entered + ", where Bedrock's starts at 0.2 of " + expected + ".");
             Assert.that(expected.distance(air) > 0.5f, () -> "the pool's water leaves the sky's"
                 + " colour at " + expected + ", too near the air's to tell the two apart.");
         }

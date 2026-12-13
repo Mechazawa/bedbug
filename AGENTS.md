@@ -7052,30 +7052,42 @@ Decided where Mojang publishes nothing, and where Java has no counterpart:
   the light. Both were read from the Bedrock client 1.26.65.1.
   **Under water Bedrock puts one other colour in `Sky.rgb`'s place for the whole frame**, which every
   surface's ambient and the water's volume take, keeping `Sky.w` (read from the Bedrock client
-  1.26.65.1, FINDINGS-RE sections 21.8, 35 and 36). It tints the floor of a pool: the light between
-  the caustic lines, which has no sun, is this colour. With `C` the water `fog_color` of the fog in
-  force at the camera, its bytes over 255, and `V` its brightest channel, it is `C b (1 - w) + C / V w`
-  (`SurfaceLight.Ambient.underWater`): `b = 0.5 + 0.5 f / (4 - 3 f)` at `f = max(s - D, k) / 15`,
-  `w = 0.55 max(s, 2) / 15`, times `(12 - D) / 13` where `D` is over 1. `s` and `k` are the sky light
-  (as `UnderwaterLight.spread` leaves it) and the block light of the eye's block, and `D` is the sky
-  darkening, `floor(11 (1 - clamp(2 cos(2 pi kappa) + 0.5, 0, 1)))` at the sun's turn `kappa`
+  1.26.65.1, FINDINGS-RE sections 21.8, 35, 36 and 37). It tints the floor of a pool: the light
+  between the caustic lines, which has no sun, is this colour. With `C` the water `fog_color` of the
+  fog in force at the camera, its bytes over 255, and `V` its brightest channel, it is
+  `C b (1 - w) + C / V w` (`SurfaceLight.Ambient.underWater`): `b = 0.5 + 0.5 f / (4 - 3 f)` at
+  `f = max(s - D, k) / 15` (`underWaterBrightness`), `w = 0.55 max(s, 2) / 15`, times `(12 - D) / 13`
+  where `D` is over 1 (`underWaterPush`). `s` and `k` are the sky light (as `UnderwaterLight.spread`
+  leaves it) and the block light of the eye's block, and `D` is the sky darkening,
+  `floor(11 (1 - clamp(2 cos(2 pi kappa) + 0.5, 0, 1)))` at the sun's turn `kappa`
   (`SurfaceLight.Ambient.skyDarkening`). Both steps keep the ratio of the channels, so the colour
   always has the fog colour's hue; the water file, the air's colour and the eye's depth take no part.
-  The fog in force (`PlayerFog.waterColour`) is the pushed fog's water block, else the camera biome's
-  (an add-on's, else the one Mojang's own client biome names under Bedrock's default visuals,
-  `BiomeFogs`), else `minecraft:fog_default`'s (an add-on's, else Mojang's), each layer stating no
-  water block falling through to the next. Decided here: where no layer states one, the water fog
-  colour Java gives the camera stands for it; a black fog colour, which has no hue, is pushed toward
-  white; a biome's fog is the camera block's alone, since Bedrock's blending of two biomes' fog colours
-  at a border was not read; and weather changes nothing, since its effect on `D` was not reproducible
-  in Bedrock. The colour is eased (`UnderwaterSky`): its target is worked out each client tick and the
-  colour moves straight toward it at 1.2 a second, a time constant of about 0.83 seconds, so a change
-  of fog, of time or of the eye's light mixes the two colours on the way. As the eye goes under, the
-  colour takes the target at once at 0.17 of its level, rises by 4.7 % a second to 95 %, then settles
-  with a time constant of 10.5 seconds, and is put at the whole after 30 seconds (FINDINGS-RE section
-  21.10). That entry ramp was not read again with the rule above and is kept as it was read. It is not
-  Mojang's water fog transition, which would be at 0.6 after 5 seconds where Bedrock is at 0.4. Out
-  of the water the colour is the air's at once (`CameraSkyLight.ambient`,
+  A black fog colour gives black, `C / V` being nothing where `V` is, while a colour of almost nothing
+  is still pushed to full brightness in its own hue. The fog colour in force (`PlayerFog.waterColour`)
+  is the pushed fog's water block, else the mean, in bytes, of nine places around the eye: Bedrock's
+  colour across a beach and swamp border was a mix of the two in whole ninths, spread over about 35
+  blocks. Each place takes its biome's fog (an add-on's, else the one Mojang's own client biome names
+  under Bedrock's default visuals, `BiomeFogs`), else `minecraft:fog_default`'s (an add-on's, else
+  Mojang's), each layer stating no water block falling through to the next. Decided here: the nine
+  places are a 3 by 3 grid 16 blocks apart centred on the eye's block at its height (Bedrock carries a
+  blend spacing of 16, but how its places lie, and whether they follow the eye or the world's grid, was
+  not read); where no layer states a water block, the water fog colour Java gives that place's biome
+  stands for it; and weather changes nothing, since its effect on `D` was not reproducible in Bedrock.
+  The colour is eased by `UnderwaterAmbient`, which `UnderwaterSky` moves on each client tick: the fog
+  colour moves straight toward its target at 1.2 a second, `w` at 13 a second, and `b` through two
+  first-order filters in series at 2.1 and then 1.21 a second (each tick moves the pair as the
+  continuous filters would, since Bedrock runs them every frame). In the air `b` keeps following the
+  eye's light while `w` holds its last value from the water. As the eye goes under, the eased colour is
+  shown times `min(1, 0.2 + 0.024 n)`, `n` the game ticks since the first tick in water, so it is whole
+  after 34 ticks; the ramp counts ticks, so a game running slow stretches it. Decided here: the fog
+  colour keeps following the fog in force in the air too, as `b` does. Still open in pair 21s (the
+  aquifer under a shaft, eye at sky level 5), whose frame stands about 8 under Bedrock's in every
+  channel: the water's ambient in-scatter there is Bedrock's (`Sky.rgb Sky.w s / (4 pi)` at the
+  camera's raw level, 0.3125, with no per-cell sky samples, as read from the Bedrock client), and the
+  shaft's beam matches within 6 %, but the stone walls and the floor show 0.4 to 0.7 of Bedrock's scene
+  light in green and almost none of its red, and Bedbug's histogram average is 0.438 against Bedrock's
+  0.399, an exposure 9 % lower. The surfaces' sky levels in that room were not read, so neither is
+  changed. Out of the water the colour is the air's at once (`CameraSkyLight.ambient`,
   while the Water part is on). `s` is the
   texel's sky light from 0 to 1. `c` is the camera's sky light over 16 as Bedrock eases it,
   `client/render/CameraSkyLight`, moved toward the level at the camera by `1 - exp(-t)` over `t`
@@ -7557,9 +7569,11 @@ water (`waterAt`, through `WaterBiomes`'s map and table, the pack's custom textu
   water is mixed toward its term in the pixel's direction (`underwaterFog` in `composite.fsh`, toward
   Bedrock's underground fog colour (0, 0.016, 0.016) where the sky light is under 0.9375) by the
   water fog's share at its distance, before the water's volume, and an indirect specular is weighed
-  by the share the fog leaves. The distances are the water block of the pushed fog, else the camera
-  biome's, else `minecraft:fog_default`'s, cleared through its `transition_fog` (`PlayerFog.water`,
-  slots 121 and 122), Mojang's being 0 to 60 blocks; the block's `fog_color` is not read, as Bedrock
+  by the share the fog leaves. The distances are the water block of the pushed fog, else the mean of
+  the nine places the water fog colour blends over (each its biome's, else `minecraft:fog_default`'s),
+  each cleared through its `transition_fog` (`PlayerFog.water`, slots 121 and 122), Mojang's being 0
+  to 60 blocks: Bedrock's water fog end moved from the beach's to the swamp's across their border
+  (FINDINGS-RE section 37.4), and the places are taken to be the colour's; the block's `fog_color` is not read, as Bedrock
   does not. They reach the pack through its state image, because Iris reads Sodium's copy of the fog
   distances, which Bedbug's paint does not reach. Without a pack's water fog, Java's own distances
   stand. The sky probe under water holds that sky above the horizon, and below it a flat 1.4 times its
