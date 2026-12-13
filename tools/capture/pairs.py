@@ -194,8 +194,10 @@ PAIRS = [
          notes="Desert, looking west into the setting sun."),
     Pair("04", "forest-fog", (384, 111, -448), (384, 121, -448, 30, 5), 2500,
          notes="Old growth pine taiga in the morning, Mojang's own fog over it."),
-    Pair("04b", "forest-fog-high", (384, 111, -448), (384, 136, -448, 30, 8), 2500,
-         notes="Scene 04 from over the canopy, where the trees of the two editions block less."),
+    Pair("04b", "forest-fog-high", (384, 111, -448), (384, 150, -448, 30, 8), 2500,
+         (f"fill {at(-4, 35, -4)} {at(4, 47, 4)} minecraft:air",),
+         notes="Scene 04 from 39 blocks over the ground, above the tallest pines, in air cleared round the camera: "
+               "each edition places its own trees, and a pine standing at the camera filled one half's frame."),
     Pair("05", "night", (796, 71, -1468), (796, 99, -1468, 180, 15), 18000,
          notes="Forest at midnight under the moon."),
     Pair("06", "water-inside", (7000, 120, 7000), (7000.5, 123.5, 7007.5, 180, 10), 4000, tuple(aquarium),
