@@ -70,12 +70,16 @@ vec3 surface_direct(vec3 albedo, vec3 normal, vec3 view, vec3 light, vec3 mer, v
     return (diffuse + specular) * sun;
 }
 
+// The lux a whole emissive channel gives a white texel: `DoDeferredShading`'s
+// `EmissiveMultiplier`, 64 pi (read from the Bedrock client 1.26.65.1).
+const float SURFACE_EMISSIVE_LUX = 64.0 * SURFACE_PI;
+
 // The light a glowing texel gives off: its albedo mixed toward its Rec. 709 luminance by the
-// desaturation of the whole-world lighting, times the emissive channel, in linear light. This is
-// `DoDeferredShading`'s emissive term with an `emissive_brightness_multiplier` of 1.
+// desaturation of the whole-world lighting, times the emissive channel and SURFACE_EMISSIVE_LUX, in
+// linear light.
 vec3 surface_emission(vec3 albedo, float emissive, float desaturation) {
     float grey = dot(albedo, vec3(0.2126, 0.7152, 0.0722));
-    return mix(albedo, vec3(grey), desaturation) * emissive;
+    return mix(albedo, vec3(grey), desaturation) * emissive * SURFACE_EMISSIVE_LUX * SURFACE_PER_LUX;
 }
 
 // What a surface's ambient specular reflects before the split sum: the sky probe `skyReflected`,
