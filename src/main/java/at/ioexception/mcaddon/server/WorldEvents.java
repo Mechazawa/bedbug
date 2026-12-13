@@ -103,10 +103,15 @@ public final class WorldEvents {
     }
 
     public static void register() {
-        PlayerBlockBreakEvents.BEFORE.register((level, player, position, state, blockEntity) ->
-            !breakRefused(level, player, position));
-        PlayerBlockBreakEvents.AFTER.register((level, player, position, state, blockEntity) ->
-            broke(level, player, position, state));
+        PlayerBlockBreakEvents.BEFORE.register((level, player, position, state, blockEntity) -> {
+            if (player instanceof ServerPlayer) BREAKING_WITH.put(player.getUUID(), player.getMainHandItem().copy());
+            return !breakRefused(level, player, position);
+        });
+        PlayerBlockBreakEvents.AFTER.register((level, player, position, state, blockEntity) -> {
+            ItemStack tool = BREAKING_WITH.remove(player.getUUID());
+            broke(level, player, position, state, tool);
+            if (tool != null && player instanceof ServerPlayer breaker) WebSockets.broke(breaker, state, tool);
+        });
         UseBlockCallback.EVENT.register(WorldEvents::usedBlock);
         UseEntityCallback.EVENT.register(WorldEvents::usedEntity);
         AttackEntityCallback.EVENT.register(WorldEvents::attacked);
@@ -747,8 +752,6 @@ public final class WorldEvents {
         if (scripts == null || !(player instanceof ServerPlayer)) return false;
 
         ItemStack held = player.getMainHandItem();
-        BREAKING_WITH.put(player.getUUID(), held.copy());
-
         Map<String, Object> fields = new LinkedHashMap<>();
         fields.put("player", ScriptHost.EntityHandle.of(player));
         fields.put("block", block(level, position));
@@ -757,11 +760,9 @@ public final class WorldEvents {
         return scripts.raiseCancellable("playerBreakBlock", fields);
     }
 
-    private static void broke(Level level, Player player, BlockPos position, BlockState state) {
+    private static void broke(Level level, Player player, BlockPos position, BlockState state, ItemStack before) {
         ScriptHost scripts = ServerHooks.scripts();
         if (scripts == null || !(player instanceof ServerPlayer)) return;
-
-        ItemStack before = BREAKING_WITH.remove(player.getUUID());
 
         // A creative break and one a tool finishes inside a tick destroy the block from the packet
         // that started the hold and send no second one, so the block going is what ends a hold too.

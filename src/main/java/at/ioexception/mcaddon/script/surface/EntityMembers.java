@@ -9,6 +9,7 @@ import at.ioexception.mcaddon.registry.AddonEntities;
 import at.ioexception.mcaddon.script.ScriptCoverage;
 import at.ioexception.mcaddon.server.EntityPropertySync;
 import at.ioexception.mcaddon.state.AddonState;
+import at.ioexception.mcaddon.util.Json;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
@@ -149,7 +150,7 @@ public final class EntityMembers extends Surface {
 
         JsonObject options = JsonParser.parseString(optionsJson).getAsJsonObject();
         BlockFilter filter = BlockFilter.parse(options.getAsJsonObject("blockFilter"));
-        boolean ignoreThin = flag(options, "ignoreThinBlocks");
+        boolean ignoreThin = Json.bool(options, "ignoreThinBlocks", false);
 
         AABB box = entity.getBoundingBox();
         Set<BlockPos> standing = new LinkedHashSet<>();
@@ -260,7 +261,7 @@ public final class EntityMembers extends Surface {
     /** How far the ray may travel: to its limit, or to the first block standing in the way. */
     private static Vec3 reach(Entity entity, Vec3 from, Vec3 direction, JsonObject options) {
         Vec3 limit = from.add(direction.scale(distance(options)));
-        if (flag(options, "ignoreBlockCollision")) return limit;
+        if (Json.bool(options, "ignoreBlockCollision", false)) return limit;
 
         BlockHitResult blocked = entity.level().clip(
             new ClipContext(from, limit, shapeOf(options), fluidOf(options), entity));
@@ -336,11 +337,12 @@ public final class EntityMembers extends Surface {
 
     /** Vines and flowers stop a ray only when the pack asks for them; Java draws that line by shape. */
     private static ClipContext.Block shapeOf(JsonObject options) {
-        return flag(options, "includePassableBlocks") ? ClipContext.Block.OUTLINE : ClipContext.Block.COLLIDER;
+        return Json.bool(options, "includePassableBlocks", false)
+            ? ClipContext.Block.OUTLINE : ClipContext.Block.COLLIDER;
     }
 
     private static ClipContext.Fluid fluidOf(JsonObject options) {
-        return flag(options, "includeLiquidBlocks") ? ClipContext.Fluid.ANY : ClipContext.Fluid.NONE;
+        return Json.bool(options, "includeLiquidBlocks", false) ? ClipContext.Fluid.ANY : ClipContext.Fluid.NONE;
     }
 
     private static double distance(JsonObject options) {
@@ -348,9 +350,6 @@ public final class EntityMembers extends Surface {
             ? options.get("maxDistance").getAsDouble() : 16;
     }
 
-    private static boolean flag(JsonObject options, String key) {
-        return options.has(key) && options.get(key).isJsonPrimitive() && options.get(key).getAsBoolean();
-    }
 
     private static JsonArray triple(BlockPos position) {
         JsonArray at = new JsonArray();

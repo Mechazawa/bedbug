@@ -31,6 +31,7 @@ import at.ioexception.mcaddon.script.surface.Worlds;
 import at.ioexception.mcaddon.server.PackCommand;
 import at.ioexception.mcaddon.server.Rides;
 import at.ioexception.mcaddon.state.AddonState;
+import at.ioexception.mcaddon.util.Json;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonObject;
 import net.minecraft.commands.CommandSourceStack;
@@ -443,7 +444,7 @@ public final class ScriptBridge {
         if (entity == null) return false;
 
         JsonObject options = com.google.gson.JsonParser.parseString(optionsJson).getAsJsonObject();
-        String named = text(options, "dimension");
+        String named = Json.text(options, "dimension", null);
         ServerLevel target = named != null ? level(named)
             : entity.level() instanceof ServerLevel current ? current : null;
         if (target == null) return false;
@@ -456,7 +457,7 @@ public final class ScriptBridge {
             return true;
         }
 
-        if (flag(options, "checkForBlocks") && !target.noCollision(entity,
+        if (Json.bool(options, "checkForBlocks", false) && !target.noCollision(entity,
             entity.getBoundingBox().move(x - entity.getX(), y - entity.getY(), z - entity.getZ()))) {
             return false;
         }
@@ -468,7 +469,7 @@ public final class ScriptBridge {
         // one whose movement has to be set.
         Entity placed = entity(id);
         if (placed == null) return true;
-        placed.setDeltaMovement(flag(options, "keepVelocity") ? velocity : Vec3.ZERO);
+        placed.setDeltaMovement(Json.bool(options, "keepVelocity", false) ? velocity : Vec3.ZERO);
         Platform.syncVelocity(placed);
         return true;
     }
@@ -1360,13 +1361,7 @@ public final class ScriptBridge {
 
     // Reading an option bag a script passed as JSON. A key the pack left out is absent, not null.
 
-    static String text(JsonObject options, String key) {
-        return options.has(key) && options.get(key).isJsonPrimitive() ? options.get(key).getAsString() : null;
-    }
 
-    static boolean flag(JsonObject options, String key) {
-        return options.has(key) && options.get(key).isJsonPrimitive() && options.get(key).getAsBoolean();
-    }
 
     static JsonObject object(JsonObject options, String key) {
         return options.has(key) && options.get(key).isJsonObject() ? options.getAsJsonObject(key) : null;

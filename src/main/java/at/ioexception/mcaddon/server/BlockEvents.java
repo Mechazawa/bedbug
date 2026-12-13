@@ -466,7 +466,8 @@ public final class BlockEvents {
             case "transform_item" -> new SpendHeld(Json.text(body, "transform", null));
             case "swing" -> new Swing();
             case "teleport" -> new Teleport(Json.number(body, "max_range", 0) <= 0 ? 8
-                : Json.number(body, "max_range", 0), flag(body, "avoid_water"), flag(body, "land_on_block"));
+                : Json.number(body, "max_range", 0), Json.bool(body, "avoid_water", true),
+                Json.bool(body, "land_on_block", true));
             case "spawn_loot" -> Json.text(body, "table", null) == null ? null
                 : new SpawnLoot(Json.text(body, "table", null));
             case "set_block" -> SetBlock.of(body, net.minecraft.core.Vec3i.ZERO);
@@ -476,10 +477,6 @@ public final class BlockEvents {
     }
 
     /** A flag a pack wrote, which Bedrock defaults to true for both of the ones read here. */
-    private static boolean flag(JsonObject body, String key) {
-        JsonElement value = body.get(key);
-        return value == null || !value.isJsonPrimitive() || value.getAsBoolean();
-    }
 
     /** A Bedrock name, which is as often written without its namespace as with it. */
     private static net.minecraft.resources.Identifier named(JsonObject body, String key) {
