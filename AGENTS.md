@@ -2787,7 +2787,9 @@ material contradicts or leaves out:
   (`ColorPostProcess` line 462). Read from the Bedrock client 1.26.65.1, the engine sets it to 1
   and no file changes it, so the pivot is the average. `client/render/ColourGrading` decides which collection a biome takes,
 with `VANILLA` carrying Bedrock's own client biomes' naming onto Java's biome ids, and blends the
-grade around the camera with Java's fog colour weights. `ColourGradingClientGameTest` reads a
+grade over `BiomeCorners`, as Bedrock does: every row by weight, except the white balance, whose
+temperature is blended in kelvin (per type, a grade whose temperature is off counting as no white
+balance) and the matrix built from the blend (`GradeUniforms.Blend`). `ColourGradingClientGameTest` reads a
 wall's pixel out of the main target in plains and again in `tp:glade` and asks that the second is
 the first through `tp:glade_grade`. It reads through `Screenshot.takeScreenshot` rather than the
 test API's `takeScreenshot`, which draws a frame of its own that Sodium refuses on 26.1.2 (`Global
@@ -4097,15 +4099,14 @@ thirteen collections; `minecraft:pale_garden_lighting` gives the sun 5 lux at no
 falls with it, and the auto exposure lifts the frame back. `CameraSkyLight.lighting` takes each
 biome's `LightingDefinition.Moment` (the directional light's hue and luminance, the sky ambient's
 strength and the ambient floor) and blends them (`LightingDefinition.Moment.Blend`): every number by
-its weight, the colours channel by channel. The weights are a tent over the four block cells of the
-camera's height layer, 48 blocks either way along each axis and falling to nothing a cell past that
-(`CameraSkyLight.weighAcross`, `BLEND_BLOCKS`), wider than the sky's own blend. Bedrock blends the collections by the camera's place (read from the Bedrock client
-1.26.65.1, FINDINGS-RE section 32.4: near a pale garden's edge the sun was 35.5 lux, and its sky
-ambient strength followed the blended lux); one reading gave its lux a pale garden weight of 0.68 and
-its colour 0.53, so its weights are not settled. Its lux there moved from a fifth to two thirds of
-the way to the pale garden's over about 20 blocks. The tent's width is decided here from the pair of
-scene 19, taken at that spot: at 24 blocks the frame stood 45 under Bedrock's, lit almost wholly by the
-pale garden's 5 lux sun, and at 48 within 4. The emissive
+its weight, the colours channel by channel, as stored. The weights are `client/render/BiomeCorners`,
+read from the Bedrock client 1.26.65.1 (FINDINGS-RE section 39): the eight corners of the
+world-aligned cell of 16 blocks a side holding the camera, each corner's biome the one stored at its
+block (its height included), weighed trilinearly by where the camera stands in the cell, with no
+easing in time. The lattice does not move with the camera, so a blend reaches at most one cell into
+the next biome. The colour grading and the sky scattering take the same corners. Bedrock's sky
+ambient colour does not blend: it is the camera block's biome's (section 27). The air does not take
+these corners: it is mixed by `CameraSkyLight.airAround`'s own tent, 48 blocks either way. The emissive
 desaturation stays the whole-world collection's, since the conversion writes it into the textures.
 `LightingClientGameTest` stands in `tp:glade`, whose `tp:glade_lighting` states a 60 lux sun and a sky
 intensity of 0.6, and reads both back.
@@ -6860,10 +6861,10 @@ works three directions through by hand. Decided where nothing is published:
   `lighting_identifier`), else `minecraft:default_atmospherics` and `minecraft:default_lighting`. A
   biome whose atmospherics no pack ships keeps Java's colours, and one whose lighting no pack ships
   takes the whole-world lighting, else the fallback sun. The settings themselves are blended over
-  `ColourGrading.weigh`'s lattice around the camera (`AtmosphereDefinition.Sky.Blend`: colours,
+  the corners of the camera's cell (`BiomeCorners`, `AtmosphereDefinition.Sky.Blend`: colours,
   stops, terms, light colours and illuminances by weight, light directions by weight and then
-  scaled to length one), as Microsoft Learn's biome customization page says Bedrock blends its
-  atmospherics and lighting by the viewer's place, and the exposure is worked out from the blend.
+  scaled to length one), as Bedrock blends its atmospherics and lighting (FINDINGS-RE section 39),
+  and the exposure is worked out from the blend.
 - **Weather turns the sky grey** (`AtmosphereDefinition.Sky.weathered`, read from the Bedrock client
   1.26.65.1, FINDINGS-RE sections 26 and 32): while it rains the zenith and the horizon are both
   replaced, whole, by one grey, `rain_sky_color` (103) of Bedrock's `atmospheric_weather.json` mixed

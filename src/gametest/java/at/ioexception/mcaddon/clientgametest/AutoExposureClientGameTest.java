@@ -40,7 +40,7 @@ public final class AutoExposureClientGameTest implements FabricClientGameTest {
             Stage.build(context, world, "creative");
             world.getServer().runCommand("fill -4 119 -4 4 125 4 minecraft:smooth_stone hollow");
             world.getServer().runCommand("setblock 0 124 0 minecraft:light[level=5]");
-            world.getServer().runCommand("fillbiome -12 108 -12 12 136 12 tp:glade");
+            world.getServer().runCommand("fillbiome -12 108 -12 19 136 19 tp:glade");
             context.runOnClient(client -> Platform.hideHud(client, true));
             Worlds.waitForChunks(world);
             context.waitTicks(10);

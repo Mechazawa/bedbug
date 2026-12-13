@@ -104,6 +104,33 @@ class ColourGradeTest {
     }
 
     @Test
+    void twoGradesBlendTheirTemperaturesInKelvin() {
+        GradeUniforms.Blend blend = new GradeUniforms.Blend();
+        blend.add(temperature(9000, "color_temperature").uniforms(), 0.2432f);
+        blend.add(temperature(6500, "color_temperature").uniforms(), 0.7568f);
+        GradeUniforms blended = blend.result();
+
+        float[][] expected = new WhiteBalance(0.2432f * 9000 + 0.7568f * 6500, false).matrix();
+        for (int column = 0; column < 3; column++) {
+            for (int row = 0; row < 3; row++) {
+                assertEquals(expected[row][column], blended.value(GradeUniforms.TEMPERATURE + column, row), 1e-5f);
+            }
+        }
+    }
+
+    @Test
+    void aGradeWithItsTemperatureOffBlendsTowardNoWhiteBalance() {
+        GradeUniforms.Blend blend = new GradeUniforms.Blend();
+        blend.add(temperature(9000, "color_temperature").uniforms(), 0.25f);
+        blend.add(ColourGrade.NONE.uniforms(), 0.75f);
+        GradeUniforms blended = blend.result();
+
+        float[][] warm = new WhiteBalance(9000, false).matrix();
+        assertEquals(0.25f * warm[0][0] + 0.75f, blended.value(GradeUniforms.TEMPERATURE, 0), 1e-5f);
+        assertEquals(0.25f * warm[1][0], blended.value(GradeUniforms.TEMPERATURE, 1), 1e-5f);
+    }
+
+    @Test
     void eachPixelTakesTheBandItsLuminanceFallsIn() {
         GradeUniforms uniforms = grade().uniforms();
 
