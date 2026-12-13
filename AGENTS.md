@@ -2801,12 +2801,10 @@ water, a wall holds about a thirtieth as much red as blue in scene light, and th
 1.15 about the average and saturation of 1.05 leave its red at a few hundredths of the average. A
 temperature of 6500 K keeps it there; Mojang's `coolish_color_grading` (9000 K) takes 0.045 of the
 green off the red first, and the saturation then takes the red to nothing. Pair 16a stands where
-Java's map puts a flower forest (`default_color_grading`) beside windswept hills (`coolish`), and the
-blend gives the camera 46 % of the coolish grade: the back wall comes out 4/75/152 against Bedrock's
-22/80/142. The same frame graded at 6500 K alone comes out 19/77/145, and the scene light itself
-agrees with Bedrock's 06n capture (wall 0.101/1.131/3.551 lux against 0.103/0.996/3.199, grey
-transmittance 0.18 against 0.217). Which biome Bedrock grades that camera by, and how far its grade
-blend reaches, are not read from the Bedrock client, so the blend stays Java's fog colour weights.
+Java's map puts a flower forest (`default_color_grading`) beside windswept hills (`coolish`). Under
+Java's fog colour weights the camera took 46 % of the coolish grade and the frame stood at
+-17/-7/+8 against Bedrock's; graded over the corners of its cell, as Bedrock grades it, it stands at
+-5/-6/+1.
 
 **A grade naming a tone mapper exposes and tone maps the frame as Bedrock's post chain does.**
 `bedrock.grading.ToneMapper` holds the shader's six operators by the number its switch gives each:
