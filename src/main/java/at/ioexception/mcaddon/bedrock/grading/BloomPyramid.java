@@ -23,7 +23,7 @@ public final class BloomPyramid {
     private static final float UP_NEAR = 0.166f;
     private static final float UP_FAR = 0.083f;
 
-    /** The frame's channels as stored, 0 to 1, three floats a pixel. */
+    /** The frame's channels as the grade reads them, three floats a pixel. */
     private final Level frame;
     /** The levels as the way down draws them, from half the frame. */
     private final Level[] down = new Level[EngineValues.BLOOM_LEVELS];
@@ -84,12 +84,29 @@ public final class BloomPyramid {
 
     /** @param pixels the finished frame as Java draws it, `0xRRGGBB`, row by row from the top */
     public BloomPyramid(int[] pixels, int width, int height) {
-        frame = Level.sized(width, height);
+        this(stored(pixels, width, height));
+    }
+
+    /**
+     * @param shown the frame as the grade reads it, three channels a pixel from nothing up, a value past
+     *     one standing for light past the top, row by row from the top
+     */
+    public BloomPyramid(float[] shown, int width, int height) {
+        this(new Level(width, height, shown));
+    }
+
+    private static Level stored(int[] pixels, int width, int height) {
+        Level stored = Level.sized(width, height);
         for (int index = 0; index < pixels.length; index++) {
             for (int channel = 0; channel < 3; channel++) {
-                frame.light[index * 3 + channel] = (pixels[index] >> (16 - channel * 8) & 0xFF) / 255f;
+                stored.light[index * 3 + channel] = (pixels[index] >> (16 - channel * 8) & 0xFF) / 255f;
             }
         }
+        return stored;
+    }
+
+    private BloomPyramid(Level frame) {
+        this.frame = frame;
         Level above = frame;
         for (int level = 0; level < down.length; level++) {
             down[level] = halved(above);

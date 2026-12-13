@@ -45,9 +45,10 @@ public final class SunShadowsClientGameTest implements FabricClientGameTest {
     /**
      * Shaded ground keeps only Bedrock's sky ambient, about a quarter of the light sunlit ground has in
      * linear light and half once encoded, where Java's colours keep nearly all of it. The exposed frame's
-     * local term gives part of that back, so the shaded ground reads about 0.8 of Java's share.
+     * local term gives part of that back, and the bloom lends it some of the sunlit ground round it, so
+     * the shaded ground reads about 0.83 of Java's share.
      */
-    private static final double SHADED = 0.82;
+    private static final double SHADED = 0.86;
     /**
      * In the Minecraft Wiki's picture of Bedrock's sun shadows in a forest, ground in shadow keeps 0.8
      * of the encoded brightness the same ground has in the morning sun; a noon sun lights it more.
