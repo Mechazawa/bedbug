@@ -85,7 +85,6 @@ public final class Sensors {
      */
     private long timerDue = -1;
     private int schedulerDueTick = -1;
-    private int calmAtTick = -1;
     /**
      * How long the entity has been out of water and rain, for `minecraft:drying_out_timer`. Bedrock
      * keeps the count across a save and counts only while the entity is loaded.
@@ -112,7 +111,6 @@ public final class Sensors {
         hurtOnCondition(state);
         dryingOut(state);
         spawnEntity(state);
-        calmDown(state);
     }
 
     /**
@@ -207,33 +205,6 @@ public final class Sensors {
         if (!value.isJsonPrimitive()) return true;
         if (value.getAsJsonPrimitive().isBoolean()) return value.getAsBoolean();
         return !value.getAsString().startsWith("no");
-    }
-
-    /**
-     * `minecraft:angry` keeps the entity angry for the time it names and then calms it down again.
-     *
-     * The event a pack names is what removes the group, so the count has to end even for an entity
-     * nothing provokes again: without it a bee stung once stays angry for as long as it lives.
-     * `duration_delta` spreads the calm over a crowd so a swarm does not settle on the same tick.
-     */
-    private void calmDown(AddonState state) {
-        JsonObject angry = owner.components().live("minecraft:angry");
-        if (angry == null) {
-            calmAtTick = -1;
-            return;
-        }
-
-        if (calmAtTick < 0) {
-            double seconds = Json.number(angry, "duration", 25);
-            double spread = Json.number(angry, "duration_delta", 0);
-            calmAtTick = owner.tickCount + BedrockUnits.ticks(seconds
-                + (spread > 0 ? ThreadLocalRandom.current().nextDouble(-spread, spread) : 0));
-            return;
-        }
-        if (owner.tickCount < calmAtTick) return;
-
-        calmAtTick = -1;
-        raise(Goals.event(angry, "calm_event"), null, state);
     }
 
     /**
