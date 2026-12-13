@@ -2,6 +2,7 @@ package at.ioexception.mcaddon.script;
 
 import at.ioexception.mcaddon.convert.BedrockItemTags;
 import at.ioexception.mcaddon.McAddon;
+import at.ioexception.mcaddon.bedrock.behaviour.BedrockSlot;
 import at.ioexception.mcaddon.bedrock.behaviour.BedrockVillager;
 import at.ioexception.mcaddon.bedrock.behaviour.DamageCause;
 import at.ioexception.mcaddon.bedrock.behaviour.ServerSoundDefinition;
@@ -1318,15 +1319,7 @@ public final class ScriptBridge {
 
     /** Null for a slot this mod has no Java slot for, which is reported rather than guessed at. */
     private EquipmentSlot equipmentSlot(String slot) {
-        EquipmentSlot found = switch (slot == null ? "" : slot.toLowerCase(Locale.ROOT)) {
-            case "head" -> EquipmentSlot.HEAD;
-            case "chest" -> EquipmentSlot.CHEST;
-            case "legs" -> EquipmentSlot.LEGS;
-            case "feet" -> EquipmentSlot.FEET;
-            case "offhand" -> EquipmentSlot.OFFHAND;
-            case "mainhand" -> EquipmentSlot.MAINHAND;
-            default -> null;
-        };
+        EquipmentSlot found = BedrockSlot.javaOf(slot, BedrockSlot.Vocabulary.SCRIPT);
         if (found == null) unsupported("EquipmentSlot." + slot);
         return found;
     }

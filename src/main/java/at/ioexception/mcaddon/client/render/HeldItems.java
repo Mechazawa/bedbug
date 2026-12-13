@@ -1,5 +1,6 @@
 package at.ioexception.mcaddon.client.render;
 
+import at.ioexception.mcaddon.bedrock.behaviour.BedrockSlot;
 import at.ioexception.mcaddon.bedrock.entity.ClientEntityDefinition;
 import at.ioexception.mcaddon.bedrock.entity.EntityAnimator;
 import at.ioexception.mcaddon.bedrock.model.BakedGeometry;
@@ -27,10 +28,6 @@ public final class HeldItems {
     public record Held(ItemStack stack, boolean offHand, Matrix4f anchor, float scale, boolean lit) {
     }
 
-    /** The bone each hand is drawn at, which is what `q.item_slot_to_bone_name` answers with. */
-    private static final String MAIN_HAND_BONE = "rightitem";
-    private static final String OFF_HAND_BONE = "leftitem";
-
     private HeldItems() {
     }
 
@@ -49,8 +46,8 @@ public final class HeldItems {
         MolangExpression hidden = definition.heldItemsHidden();
         if (hidden != null && hidden.evaluate(animator.environment()).truthy()) return held;
 
-        add(held, entity, animator, geometry, covered, EquipmentSlot.MAINHAND, MAIN_HAND_BONE);
-        add(held, entity, animator, geometry, covered, EquipmentSlot.OFFHAND, OFF_HAND_BONE);
+        add(held, entity, animator, geometry, covered, EquipmentSlot.MAINHAND, BedrockSlot.MAINHAND.bone());
+        add(held, entity, animator, geometry, covered, EquipmentSlot.OFFHAND, BedrockSlot.OFFHAND.bone());
         return held;
     }
 

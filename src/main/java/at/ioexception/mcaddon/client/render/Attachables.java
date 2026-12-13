@@ -1,5 +1,6 @@
 package at.ioexception.mcaddon.client.render;
 
+import at.ioexception.mcaddon.bedrock.behaviour.BedrockSlot;
 import at.ioexception.mcaddon.bedrock.entity.ClientEntityDefinition;
 import at.ioexception.mcaddon.bedrock.entity.EntityAnimator;
 import at.ioexception.mcaddon.bedrock.entity.EntityReference;
@@ -118,7 +119,7 @@ public final class Attachables {
             if (slot.getType() == EquipmentSlot.Type.HAND && entity.getEquipmentSlotForItem(held).isArmor()) continue;
 
             String item = AddonItems.identifierOf(held.getItem());
-            Chosen chosen = choose(entity, item, slotName(slot), partialTick);
+            Chosen chosen = choose(entity, item, BedrockSlot.itemSlotOf(slot), partialTick);
             if (chosen == null) continue;
 
             parentSetup(chosen.binding(), wearer);
@@ -191,24 +192,6 @@ public final class Attachables {
      */
     private static String keyOf(String item, AddonClientAssets.Binding binding) {
         return item + "#" + binding.definition().identifier();
-    }
-
-    /**
-     * The slot an attachable is worn in, named the way `item_slot_to_bone_name` takes an argument.
-     *
-     * This is what `context.item_slot` answers with, which every binding Mojang publishes hands
-     * straight to that call. A slot outside the six Bedrock has names nothing.
-     */
-    private static String slotName(EquipmentSlot slot) {
-        return switch (slot) {
-            case MAINHAND -> "main_hand";
-            case OFFHAND -> "off_hand";
-            case HEAD -> "head";
-            case CHEST -> "chest";
-            case LEGS -> "legs";
-            case FEET -> "feet";
-            default -> "";
-        };
     }
 
     /**

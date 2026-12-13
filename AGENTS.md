@@ -6015,6 +6015,38 @@ stand-in hears. Every place a pack names a cause asks it, and nothing compares a
 `in_fire` are both `inFire`. The field census reads `name(plain, "text"` as a field read, so a
 constant's Java types are listed before its flags.
 
+**An equipment slot is read through `bedrock.behaviour.BedrockSlot`, in the vocabulary of the
+place that names it.** Bedrock spells a slot four ways, and `BedrockSlot.tryFrom(written,
+vocabularies...)` is the one reader of all of them:
+
+- `COMMAND`: `slot.weapon.mainhand`, `slot.weapon.offhand`, `slot.armor.head`, `chest`, `legs`,
+  `feet` and `body`, the command metadata's `EntityEquipmentSlot` and the `EquipmentSlot` JSON schema
+  (`json_schemas/server/common/1.20.50/`). Entity and item components, `hasitem` and the Molang
+  queries documented as taking `replaceitem`'s names use it. `slot.armor.torso` is the chest there:
+  the documentation of `minecraft:entity_armor_equipment_slot_mapping` names it as the default before
+  1.21.10, and no other published file writes it.
+- `ITEM_SLOT`: `main_hand`, `off_hand`, `head`, `chest`, `legs` and `feet`, what `context.item_slot`
+  answers and the Molang hand queries take (`doc_modules/molang.json`, and the vanilla attachables).
+  Mojang documents each Molang query with one of the two vocabularies and says of neither that it
+  refuses the other, so every Molang slot argument takes both.
+- `FILTER`: `main_hand`, `head`, `torso`, `leg`, `feet` and `body`, the single slots among the
+  `domain` options `doc_modules/entities.json` lists for `has_equipment`. There is no off hand there.
+  `any`, `armor`, `hand`, `interaction_hand` and `inventory` name several places and stay in `Filter`.
+- `SCRIPT`: `Mainhand`, `Offhand`, `Head`, `Chest`, `Legs`, `Feet` and `Body`, the script API's
+  `EquipmentSlot`.
+
+Decided where Mojang publishes nothing: a name is compared without regard to case in every
+vocabulary. A name its vocabularies lack is no slot, and is listed among the pack's answers
+(`GapReport.undeclared`, as `slot <name>`), since Bedrock logs a content error for a value outside
+an enum. One of `replaceitem`'s names for a place holding several items (`slot.hotbar`) is no slot
+and is not listed. The reader then does what it does with no slot: a filter test answers false, a Molang query
+answers 0 or an empty name, a script call returns nothing, `protection_slot` is the head and the mapped second
+equippable slot is the chest. `minecraft:wearable` requires its `slot` in Mojang's schema, so a
+wearable naming none, or an unknown one, is an item worn nowhere. A filter test of one item
+(`has_equipment`, `has_equipment_tag`, `has_damaged_equipment`, `has_same_equipment_in_slot_as`)
+reads the main hand under a domain naming several places, which is narrower than Bedrock's "any".
+The body slot has no `context.item_slot` name and no bone, since no published geometry binds to it.
+
 **So does an item and a block, everywhere a pack names one.** `AddonItems.named` and
 `AddonBlocks.named` (or `AddonBlocks.stateOf`, where Bedrock's states pick the block) are what a
 name from a pack becomes, and `AddonItems.identifierOf` and `AddonBlocks.identifierOf` are what the

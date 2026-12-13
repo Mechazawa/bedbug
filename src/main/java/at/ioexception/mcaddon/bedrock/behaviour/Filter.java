@@ -122,6 +122,10 @@ public sealed interface Filter {
             EquipmentSlot.MAINHAND, EquipmentSlot.OFFHAND, EquipmentSlot.HEAD,
             EquipmentSlot.CHEST, EquipmentSlot.LEGS, EquipmentSlot.FEET);
 
+        /** The `domain` options that name several places, or a place that is not one slot. */
+        private static final List<String> SEVERAL_PLACES =
+            List.of("any", "armor", "hand", "interaction_hand", "inventory");
+
         /** The blocks that burn whatever stands on them. */
         private static final Set<String> HOT_BLOCKS = Set.of(
             "lava", "magma_block", "fire", "soul_fire", "campfire", "soul_campfire");
@@ -393,8 +397,8 @@ public sealed interface Filter {
         /** Whether any of the slots asked about holds an item a pack gave the named component. */
         private Boolean carriesComponent(Entity entity) {
             List<EquipmentSlot> wanted = slots(domain == null ? "hand" : domain);
-            if (wanted.isEmpty()) return null;
-            if (!(entity instanceof LivingEntity living)) return false;
+            if (wanted == null) return null;
+            if (wanted.isEmpty() || !(entity instanceof LivingEntity living)) return false;
 
             return flag(wanted.stream().anyMatch(slot -> AddonItems
                 .componentsOf(living.getItemBySlot(slot).getItem()).contains(text())));
@@ -445,43 +449,48 @@ public sealed interface Filter {
 
         private boolean equipment(Entity entity) {
             if (!(entity instanceof LivingEntity living)) return false;
-            ItemStack held = living.getItemBySlot(slot());
+            EquipmentSlot asked = slot();
+            if (asked == null) return false;
+
+            ItemStack held = living.getItemBySlot(asked);
             if (held.isEmpty()) return text().isEmpty();
 
             return AddonItems.identifierOf(held.getItem()).equals(AddonItems.identifierOf(text()));
         }
 
+        /**
+         * The slot a test of one item reads: the one `domain` names, and the main hand for a domain
+         * naming several places or none. Null for a domain Bedrock has not got.
+         */
         private EquipmentSlot slot() {
-            return slot(domain == null ? "any" : domain);
+            String location = domain == null ? "any" : domain.toLowerCase(Locale.ROOT);
+            return SEVERAL_PLACES.contains(location) ? EquipmentSlot.MAINHAND
+                : BedrockSlot.javaOf(location, BedrockSlot.Vocabulary.FILTER);
         }
 
-        private static EquipmentSlot slot(String location) {
-            return switch (location.toLowerCase(Locale.ROOT)) {
-                case "head", "armor.head" -> EquipmentSlot.HEAD;
-                case "chest", "torso", "armor.chest" -> EquipmentSlot.CHEST;
-                case "legs", "leg", "armor.legs" -> EquipmentSlot.LEGS;
-                case "feet", "armor.feet" -> EquipmentSlot.FEET;
-                case "offhand" -> EquipmentSlot.OFFHAND;
-                default -> EquipmentSlot.MAINHAND;
-            };
-        }
-
-        /** Empty for the carried inventory, which an ordinary Java mob has nothing to stand for. */
+        /**
+         * Null for the carried inventory, which an ordinary Java mob has nothing to stand for, and
+         * empty for a location Bedrock has not got.
+         */
         private static List<EquipmentSlot> slots(String location) {
             return switch (location.toLowerCase(Locale.ROOT)) {
                 case "armor" -> ARMOUR;
                 case "hand" -> HANDS;
-                case "inventory" -> List.of();
+                case "interaction_hand" -> List.of(EquipmentSlot.MAINHAND);
+                case "inventory" -> null;
                 case "", "any" -> EVERY_SLOT;
-                default -> List.of(slot(location));
+                default -> {
+                    EquipmentSlot named = BedrockSlot.javaOf(location, BedrockSlot.Vocabulary.FILTER);
+                    yield named == null ? List.of() : List.of(named);
+                }
             };
         }
 
         /** The equipment location rides in `value` for these two rather than in `domain`. */
         private Boolean slotsEmpty(Entity entity, boolean all) {
             List<EquipmentSlot> wanted = slots(text());
-            if (wanted.isEmpty()) return null;
-            if (!(entity instanceof LivingEntity living)) return false;
+            if (wanted == null) return null;
+            if (wanted.isEmpty() || !(entity instanceof LivingEntity living)) return false;
 
             return all
                 ? wanted.stream().allMatch(slot -> living.getItemBySlot(slot).isEmpty())
@@ -489,16 +498,17 @@ public sealed interface Filter {
         }
 
         private boolean equipmentTag(Entity entity) {
-            if (!(entity instanceof LivingEntity living)) return false;
-            ItemStack held = living.getItemBySlot(slot());
-            return BedrockItemTags.has(held, text());
+            EquipmentSlot asked = slot();
+            return asked != null && entity instanceof LivingEntity living
+                && BedrockItemTags.has(living.getItemBySlot(asked), text());
         }
 
         private boolean sameEquipment(Entity entity, Entity caller) {
             if (!(entity instanceof LivingEntity worn) || !(caller instanceof LivingEntity other)) {
                 return false;
             }
-            return worn.getItemBySlot(slot()).getItem() == other.getItemBySlot(slot()).getItem();
+            EquipmentSlot asked = slot();
+            return asked != null && worn.getItemBySlot(asked).getItem() == other.getItemBySlot(asked).getItem();
         }
 
         private static boolean rangedWeapon(Entity entity) {
@@ -509,8 +519,8 @@ public sealed interface Filter {
 
         private Boolean enchantedSlot(Entity entity) {
             List<EquipmentSlot> wanted = slots(domain == null ? "any" : domain);
-            if (wanted.isEmpty()) return null;
-            if (!(entity instanceof LivingEntity living)) return false;
+            if (wanted == null) return null;
+            if (wanted.isEmpty() || !(entity instanceof LivingEntity living)) return false;
 
             return wanted.stream().anyMatch(
                 slot -> Platform.enchantmentsOf(living.getItemBySlot(slot)).containsKey(text()));

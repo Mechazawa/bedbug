@@ -1,5 +1,6 @@
 package at.ioexception.mcaddon.entity;
 
+import at.ioexception.mcaddon.bedrock.behaviour.BedrockSlot;
 import at.ioexception.mcaddon.bedrock.behaviour.Despawn;
 import at.ioexception.mcaddon.bedrock.behaviour.Filter;
 import at.ioexception.mcaddon.bedrock.behaviour.ServerEntityDefinition;
@@ -2955,7 +2956,8 @@ public class AddonEntity extends PathfinderMob
 
             com.google.gson.JsonObject entry = element.getAsJsonObject();
             net.minecraft.world.entity.EquipmentSlot slot =
-                equipmentSlot(at.ioexception.mcaddon.util.Json.text(entry, "slot", null));
+                BedrockSlot.javaOf(at.ioexception.mcaddon.util.Json.text(entry, "slot", null),
+                    BedrockSlot.Vocabulary.COMMAND);
             if (slot == null || !entry.has("drop_chance")) continue;
 
             setDropChance(slot, (float) Json.number(entry.get("drop_chance"), 0));
@@ -3753,7 +3755,8 @@ public class AddonEntity extends PathfinderMob
 
             com.google.gson.JsonObject slot = element.getAsJsonObject();
             String named = at.ioexception.mcaddon.util.Json.text(slot, "slot", null);
-            net.minecraft.world.entity.EquipmentSlot where = equipmentSlot(named);
+            net.minecraft.world.entity.EquipmentSlot where =
+                BedrockSlot.javaOf(named, BedrockSlot.Vocabulary.COMMAND);
             if (where == null) continue;
 
             ItemStack now = getItemBySlot(where);
@@ -3767,30 +3770,6 @@ public class AddonEntity extends PathfinderMob
 
     private final java.util.Map<net.minecraft.world.entity.EquipmentSlot, ItemStack> wornLastTick =
         new java.util.EnumMap<>(net.minecraft.world.entity.EquipmentSlot.class);
-
-    /**
-     * The Java slot a Bedrock slot name means.
-     *
-     * Bedrock writes `slot.weapon.mainhand` and `slot.armor.chest`, and
-     * `minecraft:entity_armor_equipment_slot_mapping` is how a pack says which armour slot its
-     * second equippable slot stands for. Both reach Java as the same enum.
-     */
-    private static net.minecraft.world.entity.EquipmentSlot equipmentSlot(String bedrock) {
-        if (bedrock == null) return null;
-
-        return switch (bedrock) {
-            case "slot.weapon.mainhand" -> net.minecraft.world.entity.EquipmentSlot.MAINHAND;
-            case "slot.weapon.offhand" -> net.minecraft.world.entity.EquipmentSlot.OFFHAND;
-            case "slot.armor.head" -> net.minecraft.world.entity.EquipmentSlot.HEAD;
-            case "slot.armor.chest", "slot.armor.torso" -> net.minecraft.world.entity.EquipmentSlot.CHEST;
-            case "slot.armor.legs" -> net.minecraft.world.entity.EquipmentSlot.LEGS;
-            case "slot.armor.feet" -> net.minecraft.world.entity.EquipmentSlot.FEET;
-            //? if >=1.21 {
-            case "slot.armor.body" -> net.minecraft.world.entity.EquipmentSlot.BODY;
-            //?}
-            default -> null;
-        };
-    }
 
     /** `minecraft:on_ignite` names what a pack does about its entity being set alight. */
     private void noticeCatchingFire() {
@@ -4314,7 +4293,8 @@ public class AddonEntity extends PathfinderMob
         }
 
         net.minecraft.world.entity.EquipmentSlot mapped =
-            equipmentSlot(components().text("minecraft:entity_armor_equipment_slot_mapping", "slot"));
+            BedrockSlot.javaOf(components().text("minecraft:entity_armor_equipment_slot_mapping", "slot"),
+                BedrockSlot.Vocabulary.COMMAND);
         return mapped == null ? net.minecraft.world.entity.EquipmentSlot.CHEST : mapped;
     }
 
@@ -4862,8 +4842,8 @@ public class AddonEntity extends PathfinderMob
     /** The slot whose item keeps the sun off, which is the head unless `protection_slot` names another. */
     public net.minecraft.world.entity.EquipmentSlot protectionSlot() {
         com.google.gson.JsonObject burning = components().live("minecraft:burns_in_daylight");
-        net.minecraft.world.entity.EquipmentSlot named = burning != null && burning.has("protection_slot")
-            ? equipmentSlot(Goals.text(burning, "protection_slot")) : null;
+        net.minecraft.world.entity.EquipmentSlot named =
+            BedrockSlot.javaOf(Goals.text(burning, "protection_slot"), BedrockSlot.Vocabulary.COMMAND);
         return named == null ? net.minecraft.world.entity.EquipmentSlot.HEAD : named;
     }
 
