@@ -37,7 +37,7 @@ public final class InvestigateGoal extends Goal {
     public boolean canUse() {
         if (mob.getTarget() != null) return false;
 
-        looking = mob.disturbance();
+        looking = mob.disturbances().place();
         return looking != null && mob.distanceToSqr(Vec3.atCenterOf(looking))
             > goalRadius * goalRadius;
     }
@@ -58,7 +58,7 @@ public final class InvestigateGoal extends Goal {
     @Override
     public void stop() {
         // The place has been looked at, so it stops being what the entity is curious about.
-        mob.forgetDisturbance();
+        mob.disturbances().forget();
         looking = null;
     }
 

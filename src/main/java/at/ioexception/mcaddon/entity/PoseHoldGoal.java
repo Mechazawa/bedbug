@@ -130,8 +130,8 @@ public final class PoseHoldGoal extends Goal {
 
     /** Whether something the pack counts as a disturbance happened inside the idle time. */
     private boolean disturbed() {
-        return (vibrationsDisturb && mob.sinceVibration() < wait.low())
-            || (suspicionDisturbs && mob.sinceSuspicion() < wait.low());
+        return (vibrationsDisturb && mob.disturbances().sinceVibration() < wait.low())
+            || (suspicionDisturbs && mob.disturbances().sinceSuspicion() < wait.low());
     }
 
     @Override
