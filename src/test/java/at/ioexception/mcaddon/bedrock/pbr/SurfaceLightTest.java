@@ -172,17 +172,66 @@ class SurfaceLightTest {
     }
 
     /**
-     * Under water Bedrock's sky colour is the air's seen through six blocks of water, raised by noon's
-     * level: with the air's (0.485016, 0.645495, 1) at scene 06n and Mojang's default water, (0.0831,
-     * 0.4939, 0.8606) at noon, as read from the Bedrock client.
+     * Under water Bedrock's sky colour is the water fog colour in force, pushed toward its own hue by
+     * the eye's light: at level 15 by day the ocean's #1165b0, the river's #0084FF and the swamp's
+     * #232317 give (0.083125, 0.49386, 0.860588), (0, 0.517647, 1) and (0.611765, 0.611765, 0.402017),
+     * as read from the Bedrock client.
      */
     @Test
-    void underWaterTheSkysColourIsTheAirsSeenThroughSixBlocksOfWater() {
-        Vector3f found = SurfaceLight.Ambient.underWater(new Vector3f(0.485016f, 0.645495f, 1),
-            new float[] {0.309041f, 0.0610688f, 0.0411471f});
-        assertEquals(0.083125f, found.x, 1e-3f);
-        assertEquals(0.49386f, found.y, 1e-3f);
-        assertEquals(0.860588f, found.z, 1e-3f);
+    void underWaterTheSkysColourIsTheWaterFogColourAtFullLight() {
+        assertColour(0.083125f, 0.49386f, 0.860588f,
+            SurfaceLight.Ambient.underWater(bytes(0x11, 0x65, 0xb0), 15, 0, 0));
+        assertColour(0, 0.517647f, 1, SurfaceLight.Ambient.underWater(bytes(0x00, 0x84, 0xff), 15, 0, 0));
+        assertColour(0.611765f, 0.611765f, 0.402017f,
+            SurfaceLight.Ambient.underWater(bytes(0x23, 0x23, 0x17), 15, 0, 0));
+    }
+
+    /**
+     * In shade the colour darkens with the eye's sky light and keeps its hue: in the beach's #157cab
+     * at pair 21's camera, five levels from a shaft, (0.0599, 0.3536, 0.4876), and at levels 1 and 0
+     * (0.047832, 0.282438, 0.389490) and (0.047163, 0.278485, 0.384039), as read from the Bedrock
+     * client.
+     */
+    @Test
+    void underWaterTheSkysColourDarkensWithTheEyesSkyLight() {
+        Vector3f beach = bytes(0x15, 0x7c, 0xab);
+        Vector3f camera = SurfaceLight.Ambient.underWater(beach, 5, 0, 0);
+        assertEquals(0.0599f, camera.x, 1e-4f);
+        assertEquals(0.3536f, camera.y, 1e-4f);
+        assertEquals(0.4876f, camera.z, 1e-4f);
+        assertColour(0.047832f, 0.282438f, 0.389490f, SurfaceLight.Ambient.underWater(beach, 1, 0, 0));
+        assertColour(0.047163f, 0.278485f, 0.384039f, SurfaceLight.Ambient.underWater(beach, 0, 0, 0));
+    }
+
+    /**
+     * Block light brightens the colour where it is above the sky light, and the night darkens it: a sea
+     * lantern's 13 at sky level 0 gives the river's colour a brightest channel of 0.823491, and the
+     * river at level 15 reads 0.890109 at 12250 and 0.561058 at night.
+     */
+    @Test
+    void underWaterTheSkysColourFollowsBlockLightAndTheNight() {
+        Vector3f river = bytes(0x00, 0x84, 0xff);
+        assertEquals(0.823491f, SurfaceLight.Ambient.underWater(river, 0, 13, 0).z, DELTA);
+        assertEquals(0.890109f, SurfaceLight.Ambient.underWater(river, 15, 0,
+            SurfaceLight.Ambient.skyDarkening(12250)).z, DELTA);
+        assertEquals(0.561058f, SurfaceLight.Ambient.underWater(river, 15, 0,
+            SurfaceLight.Ambient.skyDarkening(18000)).z, DELTA);
+    }
+
+    /** The sky darkening steps by whole levels at the times Bedrock was read at, floor rather than round. */
+    @Test
+    void theSkyDarkeningStepsAtTheTimesBedrockSteps() {
+        assertEquals(0, SurfaceLight.Ambient.skyDarkening(12000));
+        assertEquals(1, SurfaceLight.Ambient.skyDarkening(12100));
+        assertEquals(3, SurfaceLight.Ambient.skyDarkening(12500));
+        assertEquals(6, SurfaceLight.Ambient.skyDarkening(13000));
+        assertEquals(9, SurfaceLight.Ambient.skyDarkening(13500));
+        assertEquals(11, SurfaceLight.Ambient.skyDarkening(13750));
+        assertEquals(1, SurfaceLight.Ambient.skyDarkening(23900));
+    }
+
+    private static Vector3f bytes(int red, int green, int blue) {
+        return new Vector3f(red, green, blue).div(255);
     }
 
     private static Vector3f edgeOn(SurfaceLight.Ambient ambient) {

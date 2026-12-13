@@ -7051,18 +7051,31 @@ Decided where Mojang publishes nothing, and where Java has no counterpart:
   directional light is and in rain alike: at 13000 the sun's 9.262 lux still counts while the moon is
   the light. Both were read from the Bedrock client 1.26.65.1.
   **Under water Bedrock puts one other colour in `Sky.rgb`'s place for the whole frame**, which every
-  surface's ambient and the water's volume take (read from the Bedrock client 1.26.65.1, FINDINGS-RE
-  sections 21.8 to 21.10). It tints the floor of a pool teal: the light between the caustic lines,
-  which has no sun, is this colour. It does not depend on the eye's place in the water. It is the
-  air's colour seen through `UNDER_WATER_DEPTH` (6) blocks of the camera's water, `exp(-a 6)` per
-  channel, raised by `UNDER_WATER_LEVEL` (1.1015): (0.0831, 0.4939, 0.8606) at noon in Mojang's
-  default water. Not settled: whether the 6 is the depth of the water column (the readings came from
-  a pool 6 blocks deep) or a constant, and the rule that moves the level through the day (0.603 at a
-  time of 13500), so noon's level stands for every time. It is eased (`UnderwaterSky`): as the eye
-  goes under, the colour takes the water's hue at once at 0.17 of its level, rises by 4.7 % a second
-  to 95 %, then settles with a time constant of 10.5 seconds, and is put at the whole after 30
-  seconds. That is not Mojang's water fog transition, which would be at 0.6 after 5 seconds where
-  Bedrock is at 0.4. Out of the water the colour is the air's at once (`CameraSkyLight.ambient`,
+  surface's ambient and the water's volume take, keeping `Sky.w` (read from the Bedrock client
+  1.26.65.1, FINDINGS-RE sections 21.8, 35 and 36). It tints the floor of a pool: the light between
+  the caustic lines, which has no sun, is this colour. With `C` the water `fog_color` of the fog in
+  force at the camera, its bytes over 255, and `V` its brightest channel, it is `C b (1 - w) + C / V w`
+  (`SurfaceLight.Ambient.underWater`): `b = 0.5 + 0.5 f / (4 - 3 f)` at `f = max(s - D, k) / 15`,
+  `w = 0.55 max(s, 2) / 15`, times `(12 - D) / 13` where `D` is over 1. `s` and `k` are the sky light
+  (as `UnderwaterLight.spread` leaves it) and the block light of the eye's block, and `D` is the sky
+  darkening, `floor(11 (1 - clamp(2 cos(2 pi kappa) + 0.5, 0, 1)))` at the sun's turn `kappa`
+  (`SurfaceLight.Ambient.skyDarkening`). Both steps keep the ratio of the channels, so the colour
+  always has the fog colour's hue; the water file, the air's colour and the eye's depth take no part.
+  The fog in force (`PlayerFog.waterColour`) is the pushed fog's water block, else the camera biome's
+  (an add-on's, else the one Mojang's own client biome names under Bedrock's default visuals,
+  `BiomeFogs`), else `minecraft:fog_default`'s (an add-on's, else Mojang's), each layer stating no
+  water block falling through to the next. Decided here: where no layer states one, the water fog
+  colour Java gives the camera stands for it; a black fog colour, which has no hue, is pushed toward
+  white; a biome's fog is the camera block's alone, since Bedrock's blending of two biomes' fog colours
+  at a border was not read; and weather changes nothing, since its effect on `D` was not reproducible
+  in Bedrock. The colour is eased (`UnderwaterSky`): its target is worked out each client tick and the
+  colour moves straight toward it at 1.2 a second, a time constant of about 0.83 seconds, so a change
+  of fog, of time or of the eye's light mixes the two colours on the way. As the eye goes under, the
+  colour takes the target at once at 0.17 of its level, rises by 4.7 % a second to 95 %, then settles
+  with a time constant of 10.5 seconds, and is put at the whole after 30 seconds (FINDINGS-RE section
+  21.10). That entry ramp was not read again with the rule above and is kept as it was read. It is not
+  Mojang's water fog transition, which would be at 0.6 after 5 seconds where Bedrock is at 0.4. Out
+  of the water the colour is the air's at once (`CameraSkyLight.ambient`,
   while the Water part is on). `s` is the
   texel's sky light from 0 to 1. `c` is the camera's sky light over 16 as Bedrock eases it,
   `client/render/CameraSkyLight`, moved toward the level at the camera by `1 - exp(-t)` over `t`
