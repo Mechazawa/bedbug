@@ -130,6 +130,7 @@
     "ClientChunkCacheWaterMixin",
     "ClientLevelWaterMixin",
     "GameRendererSkyMixin",
+    "GameRendererFrameMixin",
     "SkyRendererScatteringMixin",
     "HudMixin",
     "HudTextMixin",

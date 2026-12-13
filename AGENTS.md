@@ -7156,9 +7156,13 @@ Decided where Mojang publishes nothing, and where Java has no counterpart:
   water fog colour Java gives that place's biome stands for it; and weather changes nothing, since its
   effect on `D` was not reproducible in Bedrock.
   The colour is eased by `UnderwaterAmbient`, which `UnderwaterSky` moves on each client tick: the fog
-  colour moves straight toward its target at 1.2 a second, `w` at 13 a second, and `b` through two
-  first-order filters in series at 2.1 and then 1.21 a second (each tick moves the pair as the
-  continuous filters would, since Bedrock runs them every frame). In the air `b` keeps following the
+  colour moves straight toward its target at 1.2 a second and `b` through two first-order filters in
+  series at 2.1 and then 1.21 a second (each tick moves the pair as the continuous filters would, since
+  Bedrock runs them every frame, scaled by the frame time). `w` moves 0.07 of its gap each drawn frame
+  (`GameRendererFrameMixin`, at the head of `renderLevel`), with no regard to the frame time, as
+  Bedrock's does (FINDINGS-RE 49.2: fitted at 0.078 at 164 frames a second and 0.063 at 30, about 13
+  a second at 160 frames and 2 at 30); its target is the one the last client tick took, and the
+  pack's state image takes it as it stands at each tick. In the air `b` keeps following the
   eye's light while `w` holds its last value from the water. As the eye goes under, the eased colour is
   shown times `min(1, 0.2 + 0.024 n)`, `n` the game ticks since the first tick in water, so it is whole
   after 34 ticks; the ramp counts ticks, so a game running slow stretches it. Decided here: the fog
@@ -7172,8 +7176,9 @@ Decided where Mojang publishes nothing, and where Java has no counterpart:
   changed. Out of the water the colour is the air's at once (`CameraSkyLight.ambient`,
   while the Water part is on). `s` is the
   texel's sky light from 0 to 1. `c` is the camera's sky light over 16 as Bedrock eases it,
-  `client/render/CameraSkyLight`, moved toward the level at the camera by `1 - exp(-t)` over `t`
-  seconds once per client tick, 15/16 under the open sky; it starts at the camera's level in each new
+  `client/render/CameraSkyLight`, moved toward the level at the camera by `1 - exp(-1.10 t)`
+  over `t` seconds once per client tick (FINDINGS-RE 49.2: real time, the same at 164 and 30 frames a
+  second), 15/16 under the open sky; it starts at the camera's level in each new
   level, where Bedrock's start is not known. `B` is, in the Bedbug Vibrant pack, Bedrock's curve of the block level `u`
   the face's corners blend (`surface_block_light`, read live from the Bedrock client 1.26.65.1):
   `b = u^2` and `(b, b (0.64 + 0.36 b), b (0.6 b^2 + 0.4))`, white at full light and orange at low
@@ -7736,6 +7741,28 @@ water (`waterAt`, through `WaterBiomes`'s map and table, the pack's custom textu
   reads the floor at 196 points a third of a block apart on 26.2 and 26.3 alike. It measures the dim
   floor by the darkest tenth of the points, since one frame in a loaded run read a single point
   darker.
+- **Motes** float in the water while the eye is under it (`moteAlong` and `withMote` in
+  `composite.fsh`), as Bedrock's weather pass draws them there (FINDINGS-RE 49.5): about 920 quads in
+  a 30 block cube round the camera, each facing the eye, 0.0383 blocks wide and stretched 0.05 blocks
+  along the way they drift, (0.759, 0.016, -0.651), showing one weather texel, (70, 103, 195) at an
+  alpha of 134/255, lit like rain: the sky ambient colour of the moment (the one under water) at its
+  strength times the camera's eased sky light, plus the directional light, then the water fog and the
+  water between the eye and the mote. Java has no weather atlas holding that texel, so the colour is
+  drawn as the numbers give it. Decided here, where the spec leaves it open:
+  - The motes are worked out per pixel in the composite pass: each block cell holds a mote with a
+    chance of 920 in 27000, at a place hashed from the cell, and a pixel's ray walks the cells to the
+    side of the cube and takes the first mote whose quad it crosses. The cells drift with the motes,
+    so they do not pop.
+  - They drift at 0.2 blocks a second. Bedrock's speed was not read.
+  - The directional light reaches a mote as it reaches the water's volume there (the shadow map, else
+    `waterSunTrace`), as a face turned to it, the diffuse share of a white face times the texel.
+  - Bedrock keeps them in the water by its occlusion height map turned over (medium confidence). Here
+    a mote lies only in front of the first surface the ray meets (`depthtex0`): the eye is in water,
+    and Java draws a face where water meets air, so a mote never shows past the water's surface or in
+    a pocket of air.
+  `WaterMotesClientGameTest` reads the middle of a frame through a pool from under water with the
+  pack's clock held at two times a hundred seconds apart, and counts the pixels the drifting motes
+  changed; the same view from the air changes nowhere.
 
 **Reflections** (`client/render/Reflections`, slot 37) are Bedrock's indirect specular, read off
 `DeferredIndirectSpecular`, `ScreenSpaceReflections` and `SpecularConvolution`; Bedrock does draw
@@ -7766,7 +7793,14 @@ and `deferred_renderer.json` where they state one; the rest is decided here:
   `1 - (1 - r)^2` lies between; a lookup under 0.02 reads the sky itself. The level size is the
   pack's own, since the sky is smooth; Bedrock's `dimension` is 128 to 512. The Java arithmetic (`SurfaceLight`) takes the
   integral per pixel with 16 samples (`prefilteredSky`). The split sum's `A` and `B` are Bedrock's BRDF table
-  worked out per pixel the same way. The probe is weighted as Bedrock's `DoIndirectSpecularShading`
+  worked out per pixel the same way. **The probe is drawn again every frame.** Bedrock draws its probe
+  again, one cube face a frame over six frames, every 600 frames, every 100 game ticks of the time of
+  day while the daylight cycle runs, when the camera's sky light changes by 3 levels or more and when
+  the camera goes into water (FINDINGS-RE 49.3, its `reflection_probe_regen_configuration`). The sky
+  the probe holds here moves only with the time of day, the weather and the biome blend, all of which
+  change over seconds, so at most it stands a few seconds ahead of Bedrock's, and both triggers a
+  player sees at once (the sky light jump and going under) are met at once by a probe drawn every
+  frame. Drawing it every frame costs one small pass and keeps no schedule. The probe is weighted as Bedrock's `DoIndirectSpecularShading`
   weighs it (`skyReflectionWeight` in `sky_reflection.glsl`): the cube of `(16 s - 12) / 3`, `s` the
   sky light over 15, so whole from level 14.06 and gone at 11.25 (`start_ibl_fade_light_level` 15 and
   `end_ibl_fade_light_level` 12, which Bedrock reads against sixteen times its 0 to 1 sky light), times

@@ -10,6 +10,8 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
 class UnderwaterAmbientTest {
     private static final Vector3f BEACH = SurfaceLightTest.bytes(0x15, 0x7c, 0xab);
     private static final float DELTA = 1e-5f;
+    /** Bedrock's frames to a game tick at the 160 frames a second it was read at. */
+    private static final int FRAMES_PER_TICK = 8;
 
     /**
      * Going under at sky level 15 in the beach's fog, Bedrock showed blue 0.170353 on the first tick,
@@ -45,25 +47,63 @@ class UnderwaterAmbientTest {
     /**
      * In the air the brightness keeps following the eye's light while the push holds its value from the
      * water: after level 5 water and 20 seconds of air at level 15, Bedrock entered level 15 water with
-     * the push still at level 5's, which closed to within 1 % of level 15's in 0.3 seconds.
+     * the push still at level 5's, which closed to within a few percent of level 15's in 0.3 seconds at
+     * 160 frames a second.
      */
     @Test
     void inTheAirThePushHoldsWhileTheBrightnessFollows() {
         UnderwaterAmbient eased = new UnderwaterAmbient();
-        for (int tick = 0; tick < 400; tick++) eased.tick(BEACH, 5, 0, 0, true);
-        for (int tick = 0; tick < 400; tick++) eased.tick(BEACH, 15, 0, 0, false);
+        for (int tick = 0; tick < 400; tick++) tick(eased, BEACH, 5, true);
+        for (int tick = 0; tick < 400; tick++) tick(eased, BEACH, 15, false);
         eased.tick(BEACH, 15, 0, 0, true);
+        Vector3f entered = eased.shown();
+        Vector3f atEntry = SurfaceLight.Ambient.underWater(BEACH, 1,
+            SurfaceLight.Ambient.underWaterPush(5, 0)).mul(0.2f);
+        assertEquals(atEntry.z, entered.z, atEntry.z * 0.02f);
+        for (int frame = 0; frame < FRAMES_PER_TICK; frame++) eased.frame();
         Vector3f held = SurfaceLight.Ambient.underWater(BEACH, 1,
             SurfaceLight.Ambient.underWaterPush(5, 0)).mul(0.2f);
         Vector3f fresh = SurfaceLight.Ambient.underWater(BEACH, 1, SurfaceLight.Ambient.underWaterPush(15, 0))
             .mul(0.2f);
-        // One tick of the push's filter has already run, a little under half of the way.
+        // One tick of frames has moved the push a little under half of the way.
         assertTrue(eased.shown().z > held.z && eased.shown().z < (held.z + fresh.z) / 2,
             () -> "entering level 15 water shows blue " + eased.shown().z + ", not between " + held.z
                 + " and half of the way to " + fresh.z);
-        for (int tick = 1; tick < 6; tick++) eased.tick(BEACH, 15, 0, 0, true);
+        for (int tick = 1; tick < 6; tick++) tick(eased, BEACH, 15, true);
         float ramp = 0.2f + 0.024f * 5;
-        assertEquals(fresh.z / 0.2f, eased.shown().z / ramp, fresh.z / 0.2f * 0.01f);
+        assertEquals(fresh.z / 0.2f, eased.shown().z / ramp, fresh.z / 0.2f * 0.02f);
+    }
+
+    /**
+     * The push moves a share of its gap each drawn frame, so it closes faster in seconds at a higher
+     * frame rate: 0.2 seconds into a step, 33 frames at 164 frames a second and 6 at 30.
+     */
+    @Test
+    void thePushFollowsDrawnFrames() {
+        float start = shownAfterAStep(0);
+        float end = shownAfterAStep(1000);
+        float fast = (shownAfterAStep(33) - end) / (start - end);
+        float slow = (shownAfterAStep(6) - end) / (start - end);
+        assertEquals(Math.pow(0.93, 33), fast, 1e-3);
+        assertEquals(Math.pow(0.93, 6), slow, 1e-3);
+    }
+
+    /**
+     * The blue shown four game ticks into a step from level 15 water to level 5, with `frames` frames
+     * drawn over them. The brightness moves by the ticks alone, so it is the same whatever the frames.
+     */
+    private static float shownAfterAStep(int frames) {
+        Vector3f river = SurfaceLightTest.bytes(0x00, 0x84, 0xff);
+        UnderwaterAmbient eased = new UnderwaterAmbient();
+        for (int tick = 0; tick < 400; tick++) tick(eased, river, 15, true);
+        for (int tick = 0; tick < 4; tick++) eased.tick(river, 5, 0, 0, true);
+        for (int frame = 0; frame < frames; frame++) eased.frame();
+        return eased.shown().z;
+    }
+
+    private static void tick(UnderwaterAmbient eased, Vector3f fog, int skyLevel, boolean underWater) {
+        eased.tick(fog, skyLevel, 0, 0, underWater);
+        for (int frame = 0; frame < FRAMES_PER_TICK; frame++) eased.frame();
     }
 
     /**
@@ -74,13 +114,13 @@ class UnderwaterAmbientTest {
     void theBrightnessEasesThroughTwoFilters() {
         UnderwaterAmbient eased = new UnderwaterAmbient();
         Vector3f river = SurfaceLightTest.bytes(0x00, 0x84, 0xff);
-        for (int tick = 0; tick < 40; tick++) eased.tick(river, 15, 0, 0, true);
+        for (int tick = 0; tick < 40; tick++) tick(eased, river, 15, true);
         float push = SurfaceLight.Ambient.underWaterPush(5, 0);
         float from = SurfaceLight.Ambient.underWaterBrightness(15, 0, 0);
         float to = SurfaceLight.Ambient.underWaterBrightness(5, 0, 0);
         float[] gaps = new float[7];
         for (int second = 0; second < gaps.length; second++) {
-            for (int tick = 0; tick < 20; tick++) eased.tick(river, 5, 0, 0, true);
+            for (int tick = 0; tick < 20; tick++) tick(eased, river, 5, true);
             // The river's colour has no red, and its blue is its brightest channel: b (1 - w) + w.
             float brightness = (eased.shown().z - push) / (1 - push);
             gaps[second] = (brightness - to) / (from - to);
