@@ -221,10 +221,8 @@ public final class ScreenshotsClientGameTest implements FabricClientGameTest {
         context.waitForScreen(AddonsScreen.class);
         context.runOnClient(client -> Platform.currentScreen().onFilesDrop(List.of(archive)));
         context.waitForScreen(AddonDropScreen.class);
-        context.runOnClient(client -> client.options.guiScale().set(3));
         context.waitTicks(10);
         save("install-card");
-        context.runOnClient(client -> client.options.guiScale().set(2));
         AddonRows.click(context, "Install");
         Worlds.waitForClient(context, client -> Platform.currentScreen() instanceof AddonDropScreen screen
                 && screen.children().stream().anyMatch(widget -> widget instanceof AbstractWidget button
@@ -460,13 +458,13 @@ public final class ScreenshotsClientGameTest implements FabricClientGameTest {
     private void scenes() {
         server.runCommand("gamemode spectator @a");
         context.runOnClient(client -> Platform.hideHud(client, true));
-        shootAt(12150, "hero", 4.0, 0.8, 0.5, -10.0, 2.0, -2.5);
-        shootAt(2000, "mobs", 3.5, 1.4, -3.8, 0.0, 1.2, 1.0);
+        shootAt(12150, "hero", 5.5, 1.3, 1.0, -10.0, 2.2, -2.0);
+        shootAt(2000, "mobs", 3.5, 1.4, -3.8, -0.8, 1.1, 1.0);
 
 
         shootAt(6000, "camera-own", 3.5, 1, -2.5, 0, 1.5, 0.5);
-        server.runCommand("bedrock camera @a set bb:overlook pos " + (centreX - 4.5) + " " + (floor + 4) + " "
-            + (centreZ - 4.5) + " facing " + (centreX + 1.0) + " " + (floor + 1) + " " + (centreZ + 0.5));
+        server.runCommand("bedrock camera @a set bb:overlook pos " + (centreX - 5.5) + " " + (floor + 6.5) + " "
+            + (centreZ - 6.5) + " facing " + (centreX + 1.0) + " " + (floor - 0.5) + " " + (centreZ + 0.5));
         context.waitTicks(120);
         critters();
         context.waitTicks(30);
@@ -528,7 +526,9 @@ public final class ScreenshotsClientGameTest implements FabricClientGameTest {
 
     /** The creative inventory on the add-ons' own tab, over the cherry trees at the picnic's edge. */
     private void items() {
-        lookAt(6000, 0.5, 1.6, 0.5, -12.0, 2.0, 0.5);
+        lookAt(6000, 4.5, 2.7, -4.0, -0.5, 1.4, 1.2);
+        List.of("bb:bug_net", "bb:honey_bun", "bb:lumen_jar", "bb:quilt_patch", "bb:quilt", "bb:toadstool",
+            "bb:bedbug_spawn_egg", "bb:lumen_moth_spawn_egg").forEach(item -> server.runCommand("give @a " + item));
         context.runOnClient(client -> client.options.guiScale().set(3));
         context.getInput().pressKey(options -> options.keyInventory);
         context.waitForScreen(CreativeModeInventoryScreen.class);
@@ -601,6 +601,12 @@ public final class ScreenshotsClientGameTest implements FabricClientGameTest {
         save("tour-scene");
         server.runCommand("bedrock execute as @a run scriptevent vvtour:menu");
         context.waitForScreen(AddonFormScreen.class);
+        context.getInput().setCursorPos(640, 360);
+        context.waitTicks(10);
+        for (int i = 0; i < 40; i++) {
+            context.getInput().scroll(-1);
+            context.waitTick();
+        }
         context.getInput().setCursorPos(0, 0);
         context.waitTicks(20);
         save("tour-menu");
