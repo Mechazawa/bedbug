@@ -2854,7 +2854,9 @@ mantissas over a shared exponent in alpha, which holds dark and bright scene lig
 channel and in the eight 26.1.2 offers, and is read only through `texelFetch`.
 `bedrock.grading.BloomPyramid` is the same arithmetic in Java, which `AutoExposureClientGameTest` and
 `ColourGradingClientGameTest` read the bloom at the middle pixel through (`GradeUniforms.grade` with a
-bloom).
+bloom). Measured on the Bedrock pairs with no add-on and Mojang's own files (Java less Bedrock, whole
+frame, against the quarter frame bloom before it): 02 went from +3/+1/+0 to +5/+3/+3, 03 from -6/-5/-3
+to -1/-1/+0, 12 from -5/-4/-5 to -3/-2/-3 and 17 from +2/+0/+0 to +5/+2/+2.
 
 Every number the engine sets and no pack states is in `bedrock.grading.EngineValues`, the one place
 to change them, read off the 1.26.65.1 client by static analysis (`scratchpad/bedrock-re/FINDINGS-RE.md`
