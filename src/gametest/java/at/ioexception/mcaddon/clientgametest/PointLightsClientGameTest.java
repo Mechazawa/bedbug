@@ -48,7 +48,7 @@ import java.util.stream.IntStream;
  * point light reaches 8 blocks in a straight line, past the diamond of floor Java's block light reaches,
  * so a row of floor read across that diamond's edge an eighth of a block at a time has no step from one
  * reading to the next above {@link #EDGE_STEP}. A light cut off where Java's light reaches nothing drew
- * the floor there at about a third of the brightness of the floor a pixel nearer the bulb.
+ * the floor there a quarter darker than the floor a pixel nearer the bulb.
  */
 public final class PointLightsClientGameTest implements FabricClientGameTest {
     private static final int PATIENCE = 100;
@@ -82,9 +82,10 @@ public final class PointLightsClientGameTest implements FabricClientGameTest {
     private static final int WINDOW = 15;
     /**
      * The most one floor reading across the edge of Java's light reach may be brighter than the next,
-     * an eighth of a block apart. The inverse square near the bulb moves a reading by under a tenth.
+     * an eighth of a block apart. The inverse square near the bulb and the fade at the edge move a
+     * reading by about a twentieth.
      */
-    private static final double EDGE_STEP = 1.25;
+    private static final double EDGE_STEP = 1.15;
     private static final int EDGE_READINGS = 49;
     /** How far the grid reaches above the block holding the camera's eye, as voxels.glsl centres it. */
     private static final int GRID_ABOVE = 32;
