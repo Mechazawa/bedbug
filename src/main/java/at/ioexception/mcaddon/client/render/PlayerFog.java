@@ -3,12 +3,17 @@ package at.ioexception.mcaddon.client.render;
 import at.ioexception.mcaddon.bedrock.fog.FogDefinition;
 import at.ioexception.mcaddon.bedrock.fog.Volumetric;
 import at.ioexception.mcaddon.registry.AddonFogs;
+import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.multiplayer.ClientLevel;
 import net.minecraft.core.BlockPos;
 import net.minecraft.core.Holder;
+import net.minecraft.world.attribute.EnvironmentAttributes;
 import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.material.FogType;
+import org.joml.Vector3f;
+
+import java.util.stream.Stream;
 
 /**
  * The fog `/fog` left on top of this client's own stack.
@@ -18,7 +23,7 @@ import net.minecraft.world.level.material.FogType;
  */
 public final class PlayerFog {
     /** The fog Bedrock gives every biome that names no other, and every setting a fog leaves out. */
-    private static final String WHOLE_WORLD = "minecraft:fog_default";
+    static final String WHOLE_WORLD = "minecraft:fog_default";
     private static final int BLOCKS_PER_CHUNK = 16;
     private static final int TICKS_PER_SECOND = 20;
 
@@ -101,6 +106,28 @@ public final class PlayerFog {
         FogDefinition.Medium water = fog.water().inBlocks(blocks);
         return fog.transition() == null ? water
             : fog.transition().after((level.getGameTime() - underWaterSince) / (float) TICKS_PER_SECOND, water, blocks);
+    }
+
+    /**
+     * The water `fog_color` of the fog in force at the camera, its bytes over 255: the pushed fog's,
+     * else the camera biome's (an add-on's, else the one Mojang's own client biome names), else
+     * `minecraft:fog_default`'s (an add-on's, else Mojang's), each layer that states no water block
+     * falling through to the next, as Bedrock's fog stack does. Where no layer states one, the water
+     * fog colour Java gives the camera. A biome's fog is the camera block's alone, not blended with
+     * its neighbours'.
+     */
+    public static Vector3f waterColour(ClientLevel level, Camera camera) {
+        String biome = level.getBiome(camera.blockPosition()).getRegisteredName();
+        BiomeFogs mojangs = VibrantSettings.active().fogs();
+        return Stream.of(active, AddonFogs.forBiome(biome), mojangs.of(biome), AddonFogs.all().get(WHOLE_WORLD),
+                mojangs.wholeWorld())
+            .filter(fog -> fog != null && fog.water() != null)
+            .findFirst()
+            .map(fog -> new Vector3f(fog.water().red(), fog.water().green(), fog.water().blue()))
+            .orElseGet(() -> {
+                int java = camera.attributeProbe().getValue(EnvironmentAttributes.WATER_FOG_COLOR, 1f);
+                return new Vector3f((java >> 16 & 0xFF) / 255f, (java >> 8 & 0xFF) / 255f, (java & 0xFF) / 255f);
+            });
     }
 
     /**

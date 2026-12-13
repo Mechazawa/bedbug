@@ -1,5 +1,6 @@
 package at.ioexception.mcaddon.bedrock.pbr;
 
+import at.ioexception.mcaddon.bedrock.Keyframes;
 import org.joml.Vector3f;
 
 /**
@@ -85,10 +86,10 @@ public final class SurfaceLight {
      * level `s`, `c` being the camera's sky light as Bedrock eases it. The floor is the ambient colour,
      * its bytes over 255, times its lux. While the camera is in water Bedrock puts the colour
      * {@link #underWater} gives in `Sky.rgb`'s place for the whole frame, which every surface and the
-     * water's volume take.
+     * water's volume take, and keeps `Sky.w`.
      *
      * @param skyColour   `Sky.rgb`: the temperature's colour ({@link #skyColour}), or {@link #underWater}
-     *                    of it while the camera is in water
+     *                    while the camera is in water
      * @param skyStrength `Sky.w`, in lux
      * @param floorColour the whole-world lighting's ambient colour, bytes over 255
      * @param floorLux    the whole-world lighting's ambient illuminance
@@ -99,29 +100,41 @@ public final class SurfaceLight {
         /** Mojang's own lighting at noon in the plains, with the camera under the open sky. */
         public static final Ambient VANILLA = new Ambient(skyColour(0.8f), 25.005f, new Vector3f(1), 0.02f, 15 / 16f);
 
-        /**
-         * The blocks of water the sky's colour is seen through while the camera is in water. 6 fits the
-         * readings in a pool whose water is 6 blocks deep, whatever the eye's depth in it; whether it is
-         * that pool's depth or a constant is not settled.
-         */
-        public static final float UNDER_WATER_DEPTH = 6;
-        /**
-         * The level the sky's colour under water is raised by past that dimming. It was 1.1015 at noon
-         * and 0.603 at a time of 13500, and the rule that moves it through the day was not found, so
-         * noon's stands for every time.
-         */
-        public static final float UNDER_WATER_LEVEL = 1.1015f;
+        /** The weight a full sky light at the eye pushes the colour under water toward its own hue by. */
+        private static final float UNDER_WATER_PUSH = 0.55f;
+        /** The sky level the push is held to at the least, however dark the eye's block. */
+        private static final int UNDER_WATER_LEAST_SKY = 2;
+        /** The most Bedrock's sky darkening takes off the sky light, at night. */
+        private static final int DARKEST = 11;
 
         /**
-         * `Sky.rgb` while the camera is in water of this extinction per block, from the colour in the
-         * air: one colour for the whole frame, whatever the eye's place in the water (read from the
-         * Bedrock client 1.26.65.1, FINDINGS-RE section 21.10).
+         * `Sky.rgb` while the camera is in water, one colour for the whole frame, read from the Bedrock
+         * client 1.26.65.1 (FINDINGS-RE section 36): with `C` the water `fog_color` of the fog in force,
+         * its bytes over 255, and `V` its brightest channel, `C b (1 - w) + C / V w`. `b` is
+         * `0.5 + 0.5 f / (4 - 3 f)` at `f = max(s - D, k) / 15`, and `w` is
+         * `0.55 max(s, 2) / 15` times `(12 - D) / 13` where `D` is over 1. `s` and `k` are the sky and
+         * block light of the eye's block and `D` the sky darkening ({@link #skyDarkening}). Both steps
+         * keep the ratio of the channels, so the colour always has the fog colour's hue. A black fog
+         * colour has no hue to push toward, and is pushed toward white here.
          */
-        public static Vector3f underWater(Vector3f air, float[] extinction) {
-            return new Vector3f(air).mul(
-                (float) Math.exp(-extinction[0] * UNDER_WATER_DEPTH),
-                (float) Math.exp(-extinction[1] * UNDER_WATER_DEPTH),
-                (float) Math.exp(-extinction[2] * UNDER_WATER_DEPTH)).mul(UNDER_WATER_LEVEL);
+        public static Vector3f underWater(Vector3f fogColour, int skyLevel, int blockLevel, int darkening) {
+            float factor = darkening <= 1 ? 1 : (12 - darkening) / 13f;
+            float push = UNDER_WATER_PUSH * Math.max(skyLevel, UNDER_WATER_LEAST_SKY) / 15 * factor;
+            float level = Math.max(Math.max(skyLevel - darkening, blockLevel), 0) / 15f;
+            float brightness = 0.5f + 0.5f * level / (4 - 3 * level);
+            float brightest = Math.max(fogColour.x, Math.max(fogColour.y, fogColour.z));
+            Vector3f hue = brightest > 0 ? new Vector3f(fogColour).div(brightest) : new Vector3f(1);
+            return new Vector3f(fogColour).mul(brightness * (1 - push)).add(hue.mul(push));
+        }
+
+        /**
+         * Bedrock's sky darkening at this tick of Java's clock, a whole number from nought by day to
+         * 11 at night: `floor(11 (1 - clamp(2 cos(2 pi kappa) + 0.5, 0, 1)))` at the sun's turn
+         * `kappa` ({@link Keyframes#sunTurn}), read from the Bedrock client 1.26.65.1.
+         */
+        public static int skyDarkening(int ticks) {
+            double day = Math.clamp(2 * Math.cos(2 * Math.PI * Keyframes.sunTurn(ticks)) + 0.5, 0, 1);
+            return (int) Math.floor(DARKEST * (1 - day));
         }
 
         private static final float BLOCK = 5.625f;

@@ -31,6 +31,10 @@ public final class WaterShadeClientGameTest implements FabricClientGameTest {
     private static final float BRIGHTER = 4;
     /** How far the blue over green of the water beside the shaft may stand from the scattered light's. */
     private static final float HUE_SHARE = 0.1f;
+    /** The water `fog_color` of the test pack's `tp:clear`, its bytes over 255. */
+    private static final Vector3f CLEAR_WATER = new Vector3f(0x2A, 0x6A, 0x8C).div(255);
+    /** Ticks for the sky's colour under water to follow a new fog, at a time constant of 0.83 seconds. */
+    private static final int FOLLOWED = 6 * 20;
 
     @Override
     public void runTest(ClientGameTestContext context) {
@@ -52,11 +56,13 @@ public final class WaterShadeClientGameTest implements FabricClientGameTest {
             });
 
             float[] near = waterAhead(context, world, new Vec3(0.5, EYE_Y, 1.5));
-            float[] expected = context.computeOnClient(client -> {
-                WaterOptics optics = WaterMedia.opticsAround(client.level, Platform.mainCamera(client));
-                Vector3f sky = CameraSkyLight.ambient().skyColour();
-                return new float[] {optics.albedo()[1] * sky.y, optics.albedo()[2] * sky.z};
-            });
+            float[] expected = scattered(context);
+            world.getServer().runCommand("bedrock fog @a push tp:clear shade");
+            context.waitTicks(FOLLOWED);
+            float[] nearClear = waterAhead(context, world, new Vec3(0.5, EYE_Y, 1.5));
+            float[] expectedClear = scattered(context);
+            Vector3f skyClear = context.computeOnClient(client -> CameraSkyLight.ambient().skyColour());
+            world.getServer().runCommand("bedrock fog @a pop shade");
             float[] far = waterAhead(context, world, new Vec3(0.5, EYE_Y, 22.5));
 
             context.runOnClient(client -> {
@@ -69,12 +75,36 @@ public final class WaterShadeClientGameTest implements FabricClientGameTest {
             Assert.that(luminance(near) > BRIGHTER * luminance(far), () -> "water in shade four blocks from an "
                 + "open shaft shows " + luminance(near) + " lux and 25 blocks from it " + luminance(far)
                 + " lux, though Bedrock lowers no sky light through water.");
-            float shown = near[2] / near[1];
-            float scattered = expected[1] / expected[0];
-            Assert.that(Math.abs(shown - scattered) <= HUE_SHARE * scattered, () -> "water in shade beside a "
-                + "shaft shows blue over green " + shown + ", where the sky's light it scatters is " + scattered
-                + ".");
+            assertHue(near, expected, "the biome's fog");
+            assertHue(nearClear, expectedClear, "tp:clear");
+            float skyHue = skyClear.z / skyClear.y;
+            float fogHue = CLEAR_WATER.z / CLEAR_WATER.y;
+            Assert.that(Math.abs(skyHue - fogHue) <= 1e-3f * fogHue, () -> "under tp:clear the sky's colour under "
+                + "water is " + skyClear + ", blue over green " + skyHue + ", where its water fog colour's is "
+                + fogHue + ".");
+            float shownPlain = near[2] / near[1];
+            float shownClear = nearClear[2] / nearClear[1];
+            Assert.that(Math.abs(shownPlain - shownClear) > HUE_SHARE * shownClear, () -> "water in shade shows "
+                + "blue over green " + shownPlain + " under the biome's fog and " + shownClear + " under tp:clear, "
+                + "though the two water fog colours differ.");
         }
+    }
+
+    /** The water's albedo times the sky's colour under water, green and blue, the colour it scatters in. */
+    private static float[] scattered(ClientGameTestContext context) {
+        return context.computeOnClient(client -> {
+            WaterOptics optics = WaterMedia.opticsAround(client.level, Platform.mainCamera(client));
+            Vector3f sky = CameraSkyLight.ambient().skyColour();
+            return new float[] {optics.albedo()[1] * sky.y, optics.albedo()[2] * sky.z};
+        });
+    }
+
+    private static void assertHue(float[] shown, float[] expected, String fog) {
+        float shownHue = shown[2] / shown[1];
+        float scatteredHue = expected[1] / expected[0];
+        Assert.that(Math.abs(shownHue - scatteredHue) <= HUE_SHARE * scatteredHue, () -> "under " + fog
+            + " water in shade beside a shaft shows blue over green " + shownHue + ", where the sky's light it "
+            + "scatters is " + scatteredHue + ".");
     }
 
     /** The scene light of the water straight ahead, the view turned along the room away from the shaft. */

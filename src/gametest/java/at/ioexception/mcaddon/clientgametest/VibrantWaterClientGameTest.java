@@ -2,14 +2,17 @@ package at.ioexception.mcaddon.clientgametest;
 
 import at.ioexception.mcaddon.bedrock.pbr.SurfaceLight;
 import at.ioexception.mcaddon.client.render.CameraSkyLight;
+import at.ioexception.mcaddon.client.render.PlayerFog;
 import at.ioexception.mcaddon.client.render.VibrantVisuals;
-import at.ioexception.mcaddon.client.render.WaterMedia;
+import at.ioexception.mcaddon.mixin.BiomeTemperatureAccessor;
 import at.ioexception.mcaddon.platform.Platform;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
+import net.minecraft.client.Camera;
 import net.minecraft.core.BlockPos;
 import net.minecraft.server.level.ParticleStatus;
+import net.minecraft.world.level.LightLayer;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Vector3f;
 
@@ -31,7 +34,7 @@ import java.util.stream.IntStream;
  * caustics are thin lines over a dim floor, as Bedrock's are, so across the floor most points lie
  * near the darkest. A pool one block deep over a white floor, seen from above out of plains with the
  * waves held still, looks other once its own place is `tp:glade`, whose water is another. The sky's colour under
- * water settles to the air's seen through six blocks of the pool's water, starting well below it.
+ * water settles to the water fog colour in force at the eye's light, starting well below it.
  */
 public final class VibrantWaterClientGameTest implements FabricClientGameTest {
     private static final int FRAMES = 8;
@@ -143,13 +146,16 @@ public final class VibrantWaterClientGameTest implements FabricClientGameTest {
             VibrantShaders.pinnedSeconds = Float.NaN;
             // The air's sky colour is that of the temperature at the camera's block, lowered with height.
             Vector3f air = context.computeOnClient(client -> {
-                net.minecraft.core.BlockPos block = Platform.mainCamera(client).blockPosition();
-                return SurfaceLight.Ambient.skyColour(((at.ioexception.mcaddon.mixin.BiomeTemperatureAccessor)
-                    (Object) client.level.getBiome(block).value()).mcaddon$temperatureAt(block,
-                    client.level.getSeaLevel()));
+                BlockPos block = Platform.mainCamera(client).blockPosition();
+                return SurfaceLight.Ambient.skyColour(((BiomeTemperatureAccessor) (Object)
+                    client.level.getBiome(block).value()).mcaddon$temperatureAt(block, client.level.getSeaLevel()));
             });
-            Vector3f expected = context.computeOnClient(client -> SurfaceLight.Ambient.underWater(air,
-                WaterMedia.opticsAround(client.level, Platform.mainCamera(client)).extinction()));
+            Vector3f expected = context.computeOnClient(client -> {
+                Camera camera = Platform.mainCamera(client);
+                return SurfaceLight.Ambient.underWater(PlayerFog.waterColour(client.level, camera),
+                    CameraSkyLight.level(), client.level.getBrightness(LightLayer.BLOCK, camera.blockPosition()),
+                    SurfaceLight.Ambient.skyDarkening((int) Math.floorMod(Platform.dayTime(client.level), 24000L)));
+            });
 
             context.runOnClient(client -> {
                 VibrantParts.set(VibrantVisuals.SUN_SHADOWS, false);
@@ -175,8 +181,8 @@ public final class VibrantWaterClientGameTest implements FabricClientGameTest {
                 + " the caustics run from a darkest tenth of " + darkest + " through " + middle + " to " + brightest
                 + ".");
             Assert.that(settled.distance(expected) < 1e-5f,
-                () -> "half a minute under water the sky's colour is " + settled + ", where Bedrock's is the air's"
-                    + " seen through six blocks of the water, " + expected + ".");
+                () -> "half a minute under water the sky's colour is " + settled + ", where Bedrock's is the water"
+                    + " fog colour in force at the eye's light, " + expected + ".");
             Assert.that(entered.z < expected.z / 2, () -> "as the eyes go under the sky's colour is already "
                 + entered + ", where Bedrock's starts at 0.17 of " + expected + ".");
             Assert.that(expected.distance(air) > 0.5f, () -> "the pool's water leaves the sky's"
