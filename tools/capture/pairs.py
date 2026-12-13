@@ -28,9 +28,10 @@ BEDROCK_VIBRANT = {"graphics_mode": "2", "shadow_quality": "3", "cloud_quality":
 
 # What Bedbug draws in each Java picture: the Bedbug Vibrant shader pack with every Vibrant Visuals part
 # on and the reflections Bedrock's half takes (High), at Java's default gamma of 0.5. Ray traced
-# reflections are Bedbug's own and have no Bedrock counterpart to compare with.
-JAVA_VIBRANT = ("colour_grading", "sky_scattering", "volumetric_fog", "water", "pbr", "sun_shadows", "point_lights",
-                "reflections:high")
+# reflections are Bedbug's own and have no Bedrock counterpart to compare with. Block Light Quality
+# stays at Standard (no point lights) because Bedrock on PC draws none, whatever its own setting says.
+JAVA_VIBRANT = ("colour_grading", "sky_scattering", "volumetric_fog", "water", "pbr", "sun_shadows",
+                "block_light:standard", "reflections:high")
 
 # Both editions draw the same render distance, which decides where the fog closes the view.
 RENDER = 16
@@ -229,8 +230,8 @@ PAIRS = [
          notes="A still pool and polished blackstone before a red and white wall, in a low sun."),
     Pair("15", "block-lights", (9200, 200, 9000), (9200.5, 201, 9003.5, 180, 15), 18000, tuple(lights),
          java_setup=plains_under_platform,
-         notes="Torch, lantern, soul lantern, soul torch and end rod at midnight. Bedrock draws them as point lights "
-               "only at Block Light Quality Point Lights."),
+         notes="Torch, lantern, soul lantern, soul torch and end rod at midnight. Neither half draws point lights: "
+               "Bedrock on PC draws none at any Block Light Quality, so Java stays at Standard."),
     Pair("16", "rain", (-384, 142, 800), (-384, 157, 800, 0, -12), 6000, weather="rain",
          notes="Scene 02 in rain: Bedrock turns the sun to nothing and greys the clouds."),
     Pair("17", "sunrise", (-2432, 78, 864), (-2432, 83, 864, -90, -3), 23300,
@@ -240,11 +241,8 @@ PAIRS = [
     Pair("03f", "sky-sunset-forest", (796, 71, -1468), (796, 99, -1468, 90, -5), 11800,
          notes="Capture scene 03 A: the forest of scene 05 at 11800, looking west into the sunset."),
     Pair("20", "chamber", (7600, 120, 7000), (7600.5, 122.6, 7008.5, 180, 8), 6000, tuple(scenes.chamber),
-         java=tuple(part for part in JAVA_VIBRANT if part != "point_lights"),
          notes="Capture scenes 10 B and 13 B: a closed tuff and copper room lit only by five weathered copper bulbs "
-               "(block light 8). Bedrock draws no point lights, so the Java half leaves them off."),
-    Pair("20p", "chamber-points", (7600, 120, 7000), (7600.5, 122.6, 7008.5, 180, 8), 6000, tuple(scenes.chamber),
-         notes="Scene 20 with Bedbug's point lights on, as capture scene 13 B draws it."),
+               "(block light 8)."),
     Pair("21", "aquifer", (7200, 120, 7000), (7200.5, 121.5, 7008.5, 200, 15), 5000, tuple(scenes.aq),
          notes="Capture scenes 16 B and 36 B: under water in a flooded stone box lit through a shaft in its roof."),
     Pair("21s", "aquifer-shaft", (7200, 120, 7000), (7200.5, 121.5, 7008.5, 217, -10), 5000, tuple(scenes.aq),
