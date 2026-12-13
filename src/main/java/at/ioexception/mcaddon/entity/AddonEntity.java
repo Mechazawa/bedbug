@@ -2999,7 +2999,7 @@ public class AddonEntity extends PathfinderMob
             noticeKinAnger();
             stock.drawFromHopper();
             coolDownAnger();
-            rollGenes();
+            inherit(null, null);
             loseSleep();
             climbAboard();
             joinTheRaid();
@@ -3163,11 +3163,6 @@ public class AddonEntity extends PathfinderMob
         setValue("anger_level", (double) anger.level());
         setValue("is_angry", anger.angry());
         if (anger.crossedDown() && anger.removesTargets()) setTarget(null);
-    }
-
-    /** A pack's first generation has no parents to take an allele from, so it rolls its own. */
-    private void rollGenes() {
-        inherit(null, null);
     }
 
     /**
@@ -4469,7 +4464,7 @@ public class AddonEntity extends PathfinderMob
 
         int low = (int) Goals.low(spawning, "additional_spawn_range", 0);
         int high = (int) Goals.high(spawning, "additional_spawn_range", low);
-        int extra = low + getRandom().nextInt(Math.max(1, high - low + 1));
+        int extra = Goals.between(getRandom(), low, high);
         int amount = (int) Json.number(spawning, "spawn_amount", 1) + extra;
         boolean born = "born".equals(at.ioexception.mcaddon.util.Json.text(spawning, "spawn_method", "spawned"));
         boolean inheritsName = ServerEntityDefinition.flag(spawning, "inherit_parent_name", true) && hasCustomName();

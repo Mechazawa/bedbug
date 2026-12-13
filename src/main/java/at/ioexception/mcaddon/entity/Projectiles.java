@@ -491,7 +491,7 @@ public final class Projectiles {
 
         int low = (int) Json.number(experience, "minXP", 0);
         int high = (int) Json.number(experience, "maxXP", low);
-        int amount = low + mob.getRandom().nextInt(Math.max(1, high - low + 1));
+        int amount = Goals.between(mob.getRandom(), low, high);
         if (amount > 0) ExperienceOrb.award(level, at, amount);
     }
 

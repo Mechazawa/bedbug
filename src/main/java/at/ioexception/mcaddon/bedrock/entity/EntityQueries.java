@@ -345,7 +345,8 @@ public final class EntityQueries implements MolangEnvironment.Queries {
             case "max_health" -> MolangValue.of(entity instanceof LivingEntity living ? living.getMaxHealth() : 0);
             case "get_name" -> MolangValue.of(entity.getName().getString());
             case "is_name_any" -> MolangValue.of(arguments.stream()
-                .anyMatch(value -> value.isText() && value.text().equals(nameOf())));
+                .anyMatch(value -> value.isText() && value.text().equals(
+                entity.getCustomName() == null ? "" : entity.getCustomName().getString())));
 
             case "body_y_rotation" -> MolangValue.of(entity instanceof LivingEntity living
                 ? living.yBodyRot : entity.getYRot());
@@ -1074,11 +1075,13 @@ public final class EntityQueries implements MolangEnvironment.Queries {
      * it is strong. An entity under nothing has no colour at all, alpha included.
      */
     private MolangValue spellColour() {
+        if (!(entity instanceof LivingEntity living)) return colour(0, 0, 0, 0);
+
         int weight = 0;
         double red = 0;
         double green = 0;
         double blue = 0;
-        for (net.minecraft.world.effect.MobEffectInstance active : effects()) {
+        for (net.minecraft.world.effect.MobEffectInstance active : living.getActiveEffects()) {
             if (!active.isVisible()) continue;
 
             int colour = Platform.effectColour(active);
@@ -1091,11 +1094,6 @@ public final class EntityQueries implements MolangEnvironment.Queries {
 
         return weight == 0 ? colour(0, 0, 0, 0)
             : colour(red / weight / 255, green / weight / 255, blue / weight / 255, 1);
-    }
-
-    /** The effects on the entity, which anything that is not alive is under none of. */
-    private java.util.Collection<net.minecraft.world.effect.MobEffectInstance> effects() {
-        return entity instanceof LivingEntity living ? living.getActiveEffects() : List.of();
     }
 
     private PackManifest.Setting packSetting(String name) {
@@ -1489,10 +1487,6 @@ public final class EntityQueries implements MolangEnvironment.Queries {
      */
     private static BedrockSlot slotNamed(String slot) {
         return BedrockSlot.tryFrom(slot, BedrockSlot.Vocabulary.COMMAND, BedrockSlot.Vocabulary.ITEM_SLOT);
-    }
-
-    private String nameOf() {
-        return entity.getCustomName() == null ? "" : entity.getCustomName().getString();
     }
 
     private Vec3 moved() {

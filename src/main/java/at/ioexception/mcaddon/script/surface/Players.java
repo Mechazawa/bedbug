@@ -189,7 +189,7 @@ public final class Players extends Surface {
         if (player == null || parsed == null) return;
 
         JsonObject options = JsonParser.parseString(optionsJson).getAsJsonObject();
-        if (flag(options, "loop")) unsupported("MusicOptions.loop");
+        if (Json.bool(options, "loop", false)) unsupported("MusicOptions.loop");
         if (options.has("fade")) unsupported("MusicOptions.fade");
 
         float volume = options.has("volume") ? options.get("volume").getAsFloat() : 1f;
@@ -677,9 +677,6 @@ public final class Players extends Surface {
         return json == null ? null : JsonParser.parseString(json);
     }
 
-    private static boolean flag(JsonObject options, String key) {
-        return options.has(key) && options.get(key).isJsonPrimitive() && options.get(key).getAsBoolean();
-    }
 
     private static int duration(JsonObject options, String key, int fallback) {
         return options.has(key) && options.get(key).isJsonPrimitive() ? options.get(key).getAsInt() : fallback;

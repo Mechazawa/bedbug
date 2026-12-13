@@ -3,6 +3,7 @@ package at.ioexception.mcaddon.script;
 import at.ioexception.mcaddon.platform.Platform;
 import at.ioexception.mcaddon.registry.AddonEntities;
 import at.ioexception.mcaddon.state.AddonState;
+import at.ioexception.mcaddon.util.Json;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
 import com.google.gson.JsonPrimitive;
@@ -61,7 +62,7 @@ final class EntityQuery {
 
     /** What the entity is: its registered type, and the Bedrock families that type belongs to. */
     private void kinds(JsonObject options) {
-        String type = ScriptBridge.text(options, "type");
+        String type = Json.text(options, "type", null);
         if (type != null) {
             String wanted = identifier(type);
             tests.add(entity -> typeId(entity).equals(wanted));
@@ -89,7 +90,7 @@ final class EntityQuery {
 
     /** The name tag an entity shows, and the tags a pack put on it. */
     private void names(JsonObject options) {
-        String name = ScriptBridge.text(options, "name");
+        String name = Json.text(options, "name", null);
         if (name != null) tests.add(entity -> name.equals(nameOf(entity)));
 
         Set<String> excludeNames = strings(options, "excludeNames");
@@ -112,7 +113,7 @@ final class EntityQuery {
 
     /** Options only a player can answer, so anything else is out once one of them is set. */
     private void players(JsonObject options) {
-        String gameMode = ScriptBridge.text(options, "gameMode");
+        String gameMode = Json.text(options, "gameMode", null);
         if (gameMode != null) tests.add(entity -> gameMode.equalsIgnoreCase(modeOf(entity)));
 
         Set<String> excludeGameModes = strings(options, "excludeGameModes");
@@ -170,12 +171,12 @@ final class EntityQuery {
     /** A scoreboard range. An entity with no score on the objective is outside every range. */
     private void scores(JsonObject options) {
         for (JsonObject option : objects(options, "scoreOptions")) {
-            String objective = ScriptBridge.text(option, "objective");
+            String objective = Json.text(option, "objective", null);
             if (objective == null) continue;
 
             Double minScore = number(option, "minScore");
             Double maxScore = number(option, "maxScore");
-            boolean exclude = ScriptBridge.flag(option, "exclude");
+            boolean exclude = Json.bool(option, "exclude", false);
             tests.add(entity -> exclude != inRange(scores.apply(objective, entity.getScoreboardName()),
                 minScore, maxScore));
         }
@@ -189,11 +190,11 @@ final class EntityQuery {
     /** An entity property a pack declared, read straight from the store the script writes to. */
     private void properties(JsonObject options) {
         for (JsonObject option : objects(options, "propertyOptions")) {
-            String property = ScriptBridge.text(option, "propertyId");
+            String property = Json.text(option, "propertyId", null);
             if (property == null) continue;
 
             JsonElement wanted = option.get("value");
-            boolean exclude = ScriptBridge.flag(option, "exclude");
+            boolean exclude = Json.bool(option, "exclude", false);
             tests.add(entity -> exclude
                 != compare(state.property(entity.getUUID(), property), wanted));
         }

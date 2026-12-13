@@ -13,7 +13,6 @@ import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.exceptions.CommandSyntaxException;
 import com.mojang.brigadier.exceptions.SimpleCommandExceptionType;
 import com.mojang.brigadier.tree.LiteralCommandNode;
-import net.fabricmc.fabric.api.event.player.PlayerBlockBreakEvents;
 import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.commands.Commands;
 import net.minecraft.network.chat.ChatType;
@@ -86,9 +85,6 @@ public final class WebSockets {
 
     private final Map<UUID, Set<String>> subscribed = new HashMap<>();
 
-    /** What each player held when a break started, which the tool may not survive. */
-    private final Map<UUID, ItemStack> breakingWith = new HashMap<>();
-
     WebSockets() {
     }
 
@@ -139,36 +135,22 @@ public final class WebSockets {
         }
     }
 
-    public static void register() {
-        PlayerBlockBreakEvents.BEFORE.register((level, player, position, state, blockEntity) -> {
-            if (player instanceof ServerPlayer breaker) {
-                WebSockets sockets = ServerSession.of(breaker).webSockets;
-                if (sockets.listens(breaker, "BlockBroken")) {
-                    sockets.breakingWith.put(breaker.getUUID(), breaker.getMainHandItem().copy());
-                }
-            }
-            return true;
-        });
-        PlayerBlockBreakEvents.AFTER.register((level, player, position, state, blockEntity) -> {
-            if (!(player instanceof ServerPlayer breaker)) return;
+    /** A block a player broke, raised as Bedrock's `BlockBroken`, with what the player held as the break started. */
+    public void broke(ServerPlayer breaker, BlockState state, ItemStack tool) {
+        if (!listens(breaker, "BlockBroken")) return;
 
-            ItemStack tool = ServerSession.of(breaker).webSockets.breakingWith.remove(breaker.getUUID());
-            if (tool == null) return;
-
-            JsonObject body = new JsonObject();
-            body.add("block", block(state));
-            body.addProperty("count", 1);
-            body.add("player", player(breaker));
-            body.add("tool", item(tool));
-            body.addProperty("variant", 0);
-            send(breaker, "BlockBroken", body);
-        });
+        JsonObject body = new JsonObject();
+        body.add("block", block(state));
+        body.addProperty("count", 1);
+        body.add("player", player(breaker));
+        body.add("tool", item(tool));
+        body.addProperty("variant", 0);
+        send(breaker, "BlockBroken", body);
     }
 
     /** Forgets a player's subscriptions as the player leaves, which the client sends again on joining. */
     void forget(ServerPlayer player) {
         subscribed.remove(player.getUUID());
-        breakingWith.remove(player.getUUID());
     }
 
     private static Set<String> names(String body) {

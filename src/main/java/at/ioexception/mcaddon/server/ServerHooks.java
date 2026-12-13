@@ -141,7 +141,6 @@ public final class ServerHooks {
         CommandRegistrationCallback.EVENT.register(ServerHooks::registerCommands);
         Visitors.register();
         WorldEvents.register();
-        WebSockets.register();
         Channels.receiveRequests((player, kind, body) -> {
             if (WorldPackSettings.KIND.equals(kind)) {
                 WorldPackSettings.request(player, body);
