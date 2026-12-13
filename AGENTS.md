@@ -4116,7 +4116,7 @@ block (its height included), weighed trilinearly by where the camera stands in t
 easing in time. The lattice does not move with the camera, so a blend reaches at most one cell into
 the next biome. The colour grading and the sky scattering take the same corners. Bedrock's sky
 ambient colour does not blend: it is the camera block's biome's (section 27). The air does not take
-these corners: it is mixed by `CameraSkyLight.airAround`'s own tent, 48 blocks either way. The emissive
+these corners: it is blended down the fog stack over its 27-place biome layer (`PlayerFog.air`). The emissive
 desaturation stays the whole-world collection's, since the conversion writes it into the textures.
 `LightingClientGameTest` stands in `tp:glade`, whose `tp:glade_lighting` states a 60 lux sun and a sky
 intensity of 0.6, and reads both back.
