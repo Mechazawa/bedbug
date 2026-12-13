@@ -6,6 +6,7 @@ import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.minecraft.client.CloudStatus;
+import net.minecraft.core.BlockPos;
 import net.minecraft.world.phys.Vec3;
 
 import java.util.List;
@@ -98,8 +99,7 @@ public final class CloudCoverClientGameTest implements FabricClientGameTest {
         world.getServer().runCommand("time set midnight");
         context.runOnClient(client -> client.options.cloudStatus().set(CloudStatus.OFF));
         int x = -CELL;
-        world.getServer().runCommand("setblock " + x + " " + (FLOOR + 7) + " 6 minecraft:barrier");
-        world.getServer().runCommand("tp @p " + (x + 0.5) + " " + (FLOOR + 8) + " 6.5");
+        standOn(context, world, new BlockPos(x, FLOOR + 8, 6));
         context.waitTicks(10);
         world.getServer().runCommand("fill " + (x - 4) + " " + (FLOOR - 1) + " -4 " + (x + 4) + " " + FLOOR
             + " 4 minecraft:white_concrete");
@@ -119,9 +119,26 @@ public final class CloudCoverClientGameTest implements FabricClientGameTest {
 
     /** Puts the player on a barrier at {@link #STAND}, over `x` along the row of cloud cells. */
     private static void standOver(ClientGameTestContext context, TestSingleplayerContext world, int x) {
-        world.getServer().runCommand("setblock " + x + " " + (STAND - 1) + " 0 minecraft:barrier");
-        world.getServer().runCommand("tp @p " + (x + 0.5) + " " + STAND + " 0.5");
+        standOn(context, world, new BlockPos(x, STAND, 0));
         context.waitTicks(5);
+    }
+
+    /**
+     * Stands the player in the middle of `feet`, on a barrier under it. The search for a cloud can walk
+     * the player further than the render distance from the ice, and a block set in a chunk the server
+     * has not loaded is refused, so the player goes there first, falling, and is stood up once the
+     * barrier is in place.
+     */
+    private static void standOn(ClientGameTestContext context, TestSingleplayerContext world, BlockPos feet) {
+        String teleport = "tp @p " + (feet.getX() + 0.5) + " " + feet.getY() + " " + (feet.getZ() + 0.5);
+        world.getServer().runCommand(teleport);
+        Worlds.waitForServer(context, world.getServer(),
+            minecraft -> Stage.player(minecraft).level().isLoaded(feet.below()), 200,
+            "the chunk under " + feet + " never loaded.");
+        world.getServer().runCommand("setblock " + feet.getX() + " " + (feet.getY() - 1) + " " + feet.getZ()
+            + " minecraft:barrier");
+        world.getServer().runCommand(teleport);
+        context.waitFor(client -> client.player.blockPosition().equals(feet) && client.player.onGround());
     }
 
     private static boolean red(int pixel) {
