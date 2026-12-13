@@ -34,28 +34,27 @@ public final class MobEvents {
     private static final String TRADER = "minecraft:wandering_trader_event";
     public static final String DRAGON = "minecraft:ender_dragon_event";
 
-    private static final Map<String, Boolean> SET = new LinkedHashMap<>();
+    private final Map<String, Boolean> set = new LinkedHashMap<>();
 
-    private MobEvents() {
+    MobEvents() {
     }
 
     /** What the world's events were set to, or what its rules say for a world that never set any. */
-    public static void load(AddonState state, MinecraftServer server) {
-        SET.clear();
+    void load(AddonState state, MinecraftServer server) {
         JsonElement saved = state == null ? null : state.section(SECTION);
         if (saved != null && saved.isJsonObject()) {
             saved.getAsJsonObject().entrySet()
-                .forEach(entry -> SET.put(entry.getKey(), entry.getValue().getAsBoolean()));
+                .forEach(entry -> set.put(entry.getKey(), entry.getValue().getAsBoolean()));
         }
-        SET.putIfAbsent(ALL, true);
-        SET.putIfAbsent(PATROLS, ruleIsOn(server, Platform.patrolSpawningRule()));
-        SET.putIfAbsent(TRADER, ruleIsOn(server, Platform.traderSpawningRule()));
-        SET.putIfAbsent(DRAGON, true);
+        set.putIfAbsent(ALL, true);
+        set.putIfAbsent(PATROLS, ruleIsOn(server, Platform.patrolSpawningRule()));
+        set.putIfAbsent(TRADER, ruleIsOn(server, Platform.traderSpawningRule()));
+        set.putIfAbsent(DRAGON, true);
     }
 
     /** An event `/mobevent` does not name is on while `events_enabled` is. */
-    public static boolean isOn(String event) {
-        return SET.getOrDefault(ALL, true) && SET.getOrDefault(event, true);
+    public boolean isOn(String event) {
+        return set.getOrDefault(ALL, true) && set.getOrDefault(event, true);
     }
 
     public static void registerCommand(CommandDispatcher<CommandSourceStack> dispatcher) {
@@ -65,37 +64,37 @@ public final class MobEvents {
         // argument stops at.
         for (String event : List.of(ALL, PATROLS, TRADER, DRAGON)) {
             mobevent.then(Commands.literal(event)
-                .executes(command -> query(command.getSource(), event))
+                .executes(command -> ServerSession.of(command.getSource()).mobEvents.query(command.getSource(), event))
                 .then(BedrockTree.argument("value", BoolArgumentType.bool())
-                    .executes(command -> set(command.getSource(), event,
-                        BoolArgumentType.getBool(command, "value")))));
+                    .executes(command -> ServerSession.of(command.getSource()).mobEvents
+                        .set(command.getSource(), event, BoolArgumentType.getBool(command, "value")))));
         }
         dispatcher.register(mobevent);
     }
 
     /** Says whether the event is set on, and returns one when it is. */
-    private static int query(CommandSourceStack source, String event) {
-        boolean on = SET.getOrDefault(event, true);
+    private int query(CommandSourceStack source, String event) {
+        boolean on = set.getOrDefault(event, true);
         source.sendSuccess(() -> Component.literal(event + " is " + (on ? "enabled." : "disabled.")), false);
         return on ? 1 : 0;
     }
 
-    private static int set(CommandSourceStack source, String event, boolean on) {
-        SET.put(event, on);
+    private int set(CommandSourceStack source, String event, boolean on) {
+        set.put(event, on);
         AddonState state = ServerHooks.state();
         if (state != null) {
             JsonObject saved = new JsonObject();
-            SET.forEach(saved::addProperty);
+            set.forEach(saved::addProperty);
             state.setSection(SECTION, saved);
         }
 
         MinecraftServer server = source.getServer();
-        boolean all = SET.get(ALL);
+        boolean all = set.get(ALL);
         if (event.equals(ALL) || event.equals(PATROLS)) {
-            setRule(server, Platform.patrolSpawningRule(), all && SET.get(PATROLS));
+            setRule(server, Platform.patrolSpawningRule(), all && set.get(PATROLS));
         }
         if (event.equals(ALL) || event.equals(TRADER)) {
-            setRule(server, Platform.traderSpawningRule(), all && SET.get(TRADER));
+            setRule(server, Platform.traderSpawningRule(), all && set.get(TRADER));
         }
         source.sendSuccess(() -> Component.literal(event + " is now " + (on ? "enabled." : "disabled.")), true);
         return 1;

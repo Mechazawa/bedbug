@@ -177,7 +177,7 @@ public final class ServerHooks {
         ServerPlayConnectionEvents.JOIN.register((handler, sender, server) -> {
             startState(handler.player);
             Music.joined(handler.player);
-            BedrockRules.joined(handler.player);
+            ServerSession.of(server).rules.joined(handler.player);
             WorldPackSettings.tell(handler.player);
             ServerIdentity.joined(handler.player);
             at.ioexception.mcaddon.bedrock.entity.LevelSeed.joined(handler.player);
@@ -288,14 +288,15 @@ public final class ServerHooks {
         running = server;
         state = AddonState.load(server.getWorldPath(LevelResource.ROOT).resolve("data/mcaddon-state.json"));
         state.forgetPropertiesMadeOf(at.ioexception.mcaddon.entity.AddonEntity::republishes);
-        TickingAreas.load(state, server);
-        AreaSchedules.load(state);
-        MobEvents.load(state, server);
-        BedrockRules.load(state);
+        ServerSession session = ServerSession.of(server);
+        session.tickingAreas.load(state, server);
+        session.areaSchedules.load(state);
+        session.mobEvents.load(state, server);
+        session.rules.load(state);
         WorldPackSettings.load(state);
         Cheats.start(server);
         ServerIdentity.start();
-        Visitors.load(state);
+        session.visitors.load(state);
         scripts = ScriptHost.start(server, ActiveAddons.active().packs().packs(), state);
         if (scripts != null) {
             CustomCommands.install(server, scripts);
@@ -335,7 +336,7 @@ public final class ServerHooks {
         if (scripts != null) scripts.tick(server.getTickCount());
         WorldEvents.endTick(server);
         at.ioexception.mcaddon.structure.StructurePlacement.tick();
-        AreaSchedules.tick(server);
+        ServerSession.of(server).areaSchedules.tick(server);
         SelectorTags.finishAll();
         if (state != null) forgetLeft(server);
         if (state != null && server.getTickCount() % 1200 == 0) state.save();

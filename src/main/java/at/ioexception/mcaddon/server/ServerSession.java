@@ -1,5 +1,6 @@
 package at.ioexception.mcaddon.server;
 
+import net.minecraft.commands.CommandSourceStack;
 import net.minecraft.server.MinecraftServer;
 import net.minecraft.server.level.ServerPlayer;
 
@@ -19,6 +20,11 @@ public final class ServerSession {
     public final PlayerHuds huds = new PlayerHuds();
     public final PlayerInputs inputs = new PlayerInputs();
     public final PropertyOverrides propertyOverrides = new PropertyOverrides();
+    public final BedrockRules rules = new BedrockRules();
+    public final MobEvents mobEvents = new MobEvents();
+    public final Visitors visitors = new Visitors();
+    public final TickingAreas tickingAreas = new TickingAreas();
+    public final AreaSchedules areaSchedules = new AreaSchedules();
 
     /** The server class answers this through a mixin. */
     public interface Holder {
@@ -27,6 +33,10 @@ public final class ServerSession {
 
     public static ServerSession of(MinecraftServer server) {
         return ((Holder) server).mcaddon$session();
+    }
+
+    public static ServerSession of(CommandSourceStack source) {
+        return of(source.getServer());
     }
 
     public static ServerSession of(ServerPlayer player) {

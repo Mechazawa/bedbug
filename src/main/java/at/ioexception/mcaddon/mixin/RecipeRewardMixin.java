@@ -1,6 +1,7 @@
 package at.ioexception.mcaddon.mixin;
 
 import at.ioexception.mcaddon.server.BedrockRules;
+import at.ioexception.mcaddon.server.ServerSession;
 import com.llamalad7.mixinextras.injector.WrapWithCondition;
 import net.minecraft.advancements.AdvancementRewards;
 import org.spongepowered.asm.mixin.Mixin;
@@ -19,12 +20,12 @@ public abstract class RecipeRewardMixin {
     //? if >=1.21 {
     private boolean mcaddon$whileRecipesUnlock(net.minecraft.server.level.ServerPlayer player,
         java.util.List<?> recipes) {
-        return BedrockRules.on(BedrockRules.RECIPES_UNLOCK);
+        return ServerSession.of(player).rules.on(BedrockRules.RECIPES_UNLOCK);
     }
     //?} else {
     /*private boolean mcaddon$whileRecipesUnlock(net.minecraft.server.level.ServerPlayer player,
         net.minecraft.resources.ResourceLocation[] recipes) {
-        return BedrockRules.on(BedrockRules.RECIPES_UNLOCK);
+        return ServerSession.of(player).rules.on(BedrockRules.RECIPES_UNLOCK);
     }
     *///?}
 }

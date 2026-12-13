@@ -5,6 +5,7 @@ import at.ioexception.mcaddon.state.AddonState;
 import com.google.gson.JsonArray;
 import com.google.gson.JsonElement;
 import com.google.gson.JsonObject;
+import com.mojang.brigadier.Command;
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.arguments.BoolArgumentType;
 import com.mojang.brigadier.arguments.IntegerArgumentType;
@@ -45,7 +46,7 @@ public final class TickingAreas {
     private static final int MOST_CHUNKS = 100;
     private static final int WIDEST_CIRCLE = 4;
 
-    private static final List<Area> AREAS = new ArrayList<>();
+    private final List<Area> areas = new ArrayList<>();
 
     private static final Platform.ChunkHold HELD = new Platform.ChunkHold("mcaddon_command_ticking_area");
 
@@ -89,15 +90,14 @@ public final class TickingAreas {
         }
     }
 
-    private TickingAreas() {
+    TickingAreas() {
     }
 
     /**
      * Reads the areas this world was left with and holds their chunks again. An area saved before
      * the areas held tickets forced its chunks, which are let go of first.
      */
-    public static void load(AddonState state, MinecraftServer server) {
-        AREAS.clear();
+    void load(AddonState state, MinecraftServer server) {
         JsonElement saved = state == null ? null : state.section(SECTION);
         if (saved == null || !saved.isJsonArray()) return;
         saved.getAsJsonArray().forEach(element -> {
@@ -110,7 +110,7 @@ public final class TickingAreas {
                     .forEach(chunk -> level.setChunkForced(ChunkPos.getX(chunk), ChunkPos.getZ(chunk), false));
                 area.chunks().forEach(chunk -> HELD.hold(level, chunkAt(chunk)));
             }
-            AREAS.add(area);
+            areas.add(area);
         });
         save();
     }
@@ -125,8 +125,8 @@ public final class TickingAreas {
     }
 
     /** The area of that name, or null, which is what a schedule waiting on a ticking area asks for. */
-    static Area named(String name) {
-        return AREAS.stream().filter(area -> area.name().equals(name)).findFirst().orElse(null);
+    Area named(String name) {
+        return areas.stream().filter(area -> area.name().equals(name)).findFirst().orElse(null);
     }
 
     public static void registerCommand(CommandDispatcher<CommandSourceStack> dispatcher) {
@@ -140,13 +140,17 @@ public final class TickingAreas {
                         .then(named(BedrockTree.argument("radius", IntegerArgumentType.integer(0, WIDEST_CIRCLE)))))))
             .then(Commands.literal("remove")
                 .then(BedrockTree.argument("position", BlockPosArgument.blockPos())
-                    .executes(command -> remove(command, at(command))))
+                    .executes(command -> ServerSession.of(command.getSource()).tickingAreas
+                        .remove(command, at(command))))
                 .then(BedrockTree.argument("name", BasicString.basicString())
-                    .executes(command -> remove(command, called(command)))))
-            .then(Commands.literal("remove_all").executes(command -> remove(command, area -> true)))
+                    .executes(command -> ServerSession.of(command.getSource()).tickingAreas
+                        .remove(command, called(command)))))
+            .then(Commands.literal("remove_all")
+                .executes(command -> ServerSession.of(command.getSource()).tickingAreas.remove(command, area -> true)))
             .then(Commands.literal("list")
-                .executes(command -> list(command, false))
-                .then(Commands.literal("all-dimensions").executes(command -> list(command, true))))
+                .executes(command -> ServerSession.of(command.getSource()).tickingAreas.list(command, false))
+                .then(Commands.literal("all-dimensions")
+                    .executes(command -> ServerSession.of(command.getSource()).tickingAreas.list(command, true))))
             .then(Commands.literal("preload")
                 .then(preload(BedrockTree.argument("position", BlockPosArgument.blockPos()), TickingAreas::at))
                 .then(preload(BedrockTree.argument("name", BasicString.basicString()), TickingAreas::called))));
@@ -154,17 +158,19 @@ public final class TickingAreas {
 
     /** What may follow the shape of a new area: its name, then whether it preloads. */
     private static <T extends ArgumentBuilder<CommandSourceStack, T>> T named(T node) {
-        return node.executes(TickingAreas::add)
+        Command<CommandSourceStack> add = command -> ServerSession.of(command.getSource()).tickingAreas.add(command);
+        return node.executes(add)
             .then(BedrockTree.argument("name", BasicString.basicString())
-                .executes(TickingAreas::add)
-                .then(BedrockTree.argument("preload", BoolArgumentType.bool()).executes(TickingAreas::add)));
+                .executes(add)
+                .then(BedrockTree.argument("preload", BoolArgumentType.bool()).executes(add)));
     }
 
     private static <T extends ArgumentBuilder<CommandSourceStack, T>> T preload(T node, Picker picker) {
-        return node.executes(command -> preload(command, picker.pick(command), null))
+        return node.executes(command -> ServerSession.of(command.getSource()).tickingAreas
+            .preload(command, picker.pick(command), null))
             .then(BedrockTree.argument("preload", BoolArgumentType.bool())
-                .executes(command -> preload(command, picker.pick(command),
-                    BoolArgumentType.getBool(command, "preload"))));
+                .executes(command -> ServerSession.of(command.getSource()).tickingAreas
+                    .preload(command, picker.pick(command), BoolArgumentType.getBool(command, "preload"))));
     }
 
     @FunctionalInterface
@@ -196,8 +202,8 @@ public final class TickingAreas {
         return chunks;
     }
 
-    private static int add(CommandContext<CommandSourceStack> command) throws CommandSyntaxException {
-        if (AREAS.size() >= MOST_AREAS) {
+    private int add(CommandContext<CommandSourceStack> command) throws CommandSyntaxException {
+        if (areas.size() >= MOST_AREAS) {
             return failed(command, "A world holds at most " + MOST_AREAS + " ticking areas.");
         }
 
@@ -226,7 +232,7 @@ public final class TickingAreas {
         ServerLevel level = command.getSource().getLevel();
         Area area = new Area(name, dimension(level), chunks, shape,
             BedrockCommands.given(command, "preload") && BoolArgumentType.getBool(command, "preload"));
-        AREAS.add(area);
+        areas.add(area);
         chunks.forEach(chunk -> HELD.hold(level, chunkAt(chunk)));
         save();
 
@@ -235,11 +241,11 @@ public final class TickingAreas {
     }
 
     /** Removes every area the test picks, and lets go of its hold on each chunk. */
-    private static int remove(CommandContext<CommandSourceStack> command, Predicate<Area> picked) {
-        List<Area> removed = AREAS.stream().filter(picked).toList();
+    private int remove(CommandContext<CommandSourceStack> command, Predicate<Area> picked) {
+        List<Area> removed = areas.stream().filter(picked).toList();
         if (removed.isEmpty()) return failed(command, "No ticking area matches.");
 
-        AREAS.removeAll(removed);
+        areas.removeAll(removed);
         MinecraftServer server = command.getSource().getServer();
         for (Area area : removed) {
             ServerLevel level = levelOf(server, area.dimension());
@@ -253,9 +259,9 @@ public final class TickingAreas {
         return removed.size();
     }
 
-    private static int list(CommandContext<CommandSourceStack> command, boolean everywhere) {
+    private int list(CommandContext<CommandSourceStack> command, boolean everywhere) {
         String here = dimension(command.getSource().getLevel());
-        List<Area> shown = AREAS.stream().filter(area -> everywhere || area.dimension().equals(here)).toList();
+        List<Area> shown = areas.stream().filter(area -> everywhere || area.dimension().equals(here)).toList();
         if (shown.isEmpty()) return failed(command, "There are no ticking areas.");
 
         shown.forEach(area -> command.getSource().sendSuccess(() -> Component.literal("- " + area.describe()), false));
@@ -263,15 +269,15 @@ public final class TickingAreas {
     }
 
     /** Marks the areas, or with no value says which of them are marked and returns how many are. */
-    private static int preload(CommandContext<CommandSourceStack> command, Predicate<Area> picked, Boolean preload) {
-        List<Area> found = AREAS.stream().filter(picked).toList();
+    private int preload(CommandContext<CommandSourceStack> command, Predicate<Area> picked, Boolean preload) {
+        List<Area> found = areas.stream().filter(picked).toList();
         if (found.isEmpty()) return failed(command, "No ticking area matches.");
 
         if (preload != null) {
-            AREAS.replaceAll(area -> found.contains(area) ? area.preloading(preload) : area);
+            areas.replaceAll(area -> found.contains(area) ? area.preloading(preload) : area);
             save();
         }
-        List<Area> now = AREAS.stream().filter(picked).toList();
+        List<Area> now = areas.stream().filter(picked).toList();
         now.forEach(area -> command.getSource().sendSuccess(() -> Component.literal("- " + area.describe()), false));
         return (int) now.stream().filter(Area::preload).count();
     }
@@ -288,18 +294,18 @@ public final class TickingAreas {
     }
 
     /** Bedrock names an area the line left unnamed after the first number no area uses. */
-    private static String freeName() {
+    private String freeName() {
         int number = 0;
         while (named("Area" + number) != null) number++;
         return "Area" + number;
     }
 
-    private static void save() {
+    private void save() {
         AddonState state = ServerHooks.state();
         if (state == null) return;
-        JsonArray areas = new JsonArray();
-        AREAS.forEach(area -> areas.add(area.encode()));
-        state.setSection(SECTION, areas);
+        JsonArray saved = new JsonArray();
+        areas.forEach(area -> saved.add(area.encode()));
+        state.setSection(SECTION, saved);
     }
 
     static String dimension(ServerLevel level) {

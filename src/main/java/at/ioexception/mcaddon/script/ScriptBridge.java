@@ -273,7 +273,7 @@ public final class ScriptBridge {
     /** A game rule both editions have, or one of Bedrock's own this mod keeps beside the world. */
     @HostAccess.Export
     public String gameRule(String name) {
-        String held = at.ioexception.mcaddon.server.BedrockRules.value(name);
+        String held = at.ioexception.mcaddon.server.ServerSession.of(server).rules.value(name);
         if (held != null) return held;
         String value = Platform.gameRule(server,
             at.ioexception.mcaddon.server.BedrockRules.gameRuleFor(name));
@@ -283,7 +283,9 @@ public final class ScriptBridge {
 
     @HostAccess.Export
     public void setGameRule(String name, Value value) {
-        if (at.ioexception.mcaddon.server.BedrockRules.set(server, name, String.valueOf(value))) return;
+        if (at.ioexception.mcaddon.server.ServerSession.of(server).rules.set(server, name, String.valueOf(value))) {
+            return;
+        }
         if (!Platform.setGameRule(server, at.ioexception.mcaddon.server.BedrockRules.gameRuleFor(name),
             String.valueOf(value))) {
             unsupported("GameRules." + name + " (write)");
