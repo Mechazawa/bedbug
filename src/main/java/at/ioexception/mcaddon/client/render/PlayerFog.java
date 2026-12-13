@@ -13,6 +13,9 @@ import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.level.material.FogType;
 import org.joml.Vector3f;
 
+import java.util.List;
+import java.util.Optional;
+import java.util.stream.IntStream;
 import java.util.stream.Stream;
 
 /**
@@ -26,6 +29,8 @@ public final class PlayerFog {
     static final String WHOLE_WORLD = "minecraft:fog_default";
     private static final int BLOCKS_PER_CHUNK = 16;
     private static final int TICKS_PER_SECOND = 20;
+    private static final int WATER_BLEND_PLACES = 9;
+    private static final int WATER_BLEND_SPACING = 16;
 
     private static FogDefinition active;
 
@@ -93,41 +98,82 @@ public final class PlayerFog {
 
     /**
      * The water fog the camera is in, in blocks and cleared through its `transition_fog`, or null while
-     * the camera is in no water or no fog states a water block. The pushed fog wins over the camera
-     * biome's, and one stating no water block falls through to `minecraft:fog_default`'s, as Bedrock's
-     * fog stack does. Bedrock fogs everything under water by these distances (see VibrantPack).
+     * the camera is in no water or no fog states a water block. The pushed fog's water block wins;
+     * else each of the nine places Bedrock blends the water fog over ({@link #waterBlendPlaces}) takes
+     * its biome's, falling through to `minecraft:fog_default`'s, and the distances are their mean, as
+     * Bedrock blends them (read from the Bedrock client 1.26.65.1, whose water fog end moved from the
+     * beach's to the swamp's across their border). Bedrock fogs everything under water by these
+     * distances (see VibrantPack).
      */
     public static FogDefinition.Medium water(ClientLevel level, BlockPos at) {
-        FogDefinition fog = active != null ? active : AddonFogs.forBiome(level.getBiome(at).getRegisteredName());
-        if (fog == null || fog.water() == null) fog = AddonFogs.all().get(WHOLE_WORLD);
-        if (underWaterSince < 0 || fog == null || fog.water() == null) return null;
+        if (underWaterSince < 0) return null;
 
         float blocks = renderDistanceBlocks();
-        FogDefinition.Medium water = fog.water().inBlocks(blocks);
-        return fog.transition() == null ? water
-            : fog.transition().after((level.getGameTime() - underWaterSince) / (float) TICKS_PER_SECOND, water, blocks);
+        float seconds = (level.getGameTime() - underWaterSince) / (float) TICKS_PER_SECOND;
+        if (active != null && active.water() != null) return cleared(active, blocks, seconds);
+
+        List<FogDefinition.Medium> places = waterBlendPlaces(at)
+            .map(place -> Stream.of(AddonFogs.forBiome(level.getBiome(place).getRegisteredName()),
+                    AddonFogs.all().get(WHOLE_WORLD))
+                .filter(fog -> fog != null && fog.water() != null)
+                .findFirst()
+                .map(fog -> cleared(fog, blocks, seconds)))
+            .flatMap(Optional::stream)
+            .toList();
+        return places.isEmpty() ? null : FogDefinition.Medium.mean(places);
     }
 
     /**
-     * The water `fog_color` of the fog in force at the camera, its bytes over 255: the pushed fog's,
-     * else the camera biome's (an add-on's, else the one Mojang's own client biome names), else
-     * `minecraft:fog_default`'s (an add-on's, else Mojang's), each layer that states no water block
-     * falling through to the next, as Bedrock's fog stack does. Where no layer states one, the water
-     * fog colour Java gives the camera. A biome's fog is the camera block's alone, not blended with
-     * its neighbours'.
+     * The water `fog_color` of the fog in force at the camera, its bytes over 255. The pushed fog's
+     * water block wins. Else Bedrock mixes the colours of nine places around the eye in bytes, read
+     * from the Bedrock client 1.26.65.1: across a border between two biomes the colour was a mix of
+     * their two in whole ninths. Each place ({@link #waterBlendPlaces}) takes its biome's fog (an
+     * add-on's, else the one Mojang's own client biome names), else `minecraft:fog_default`'s (an
+     * add-on's, else Mojang's), each layer that states no water block falling through to the next, as
+     * Bedrock's fog stack does, and where no layer states one, the water fog colour Java gives that
+     * biome.
      */
     public static Vector3f waterColour(ClientLevel level, Camera camera) {
-        String biome = level.getBiome(camera.blockPosition()).getRegisteredName();
+        if (active != null && active.water() != null) return colourOf(active.water());
+
         BiomeFogs mojangs = VibrantSettings.active().fogs();
-        return Stream.of(active, AddonFogs.forBiome(biome), mojangs.of(biome), AddonFogs.all().get(WHOLE_WORLD),
-                mojangs.wholeWorld())
-            .filter(fog -> fog != null && fog.water() != null)
-            .findFirst()
-            .map(fog -> new Vector3f(fog.water().red(), fog.water().green(), fog.water().blue()))
-            .orElseGet(() -> {
-                int java = camera.attributeProbe().getValue(EnvironmentAttributes.WATER_FOG_COLOR, 1f);
-                return new Vector3f((java >> 16 & 0xFF) / 255f, (java >> 8 & 0xFF) / 255f, (java & 0xFF) / 255f);
-            });
+        return waterBlendPlaces(camera.blockPosition())
+            .map(place -> {
+                Holder<Biome> biome = level.getBiome(place);
+                String name = biome.getRegisteredName();
+                return Stream.of(AddonFogs.forBiome(name), mojangs.of(name), AddonFogs.all().get(WHOLE_WORLD),
+                        mojangs.wholeWorld())
+                    .filter(fog -> fog != null && fog.water() != null)
+                    .findFirst()
+                    .map(fog -> colourOf(fog.water()))
+                    .orElseGet(() -> {
+                        int java = biome.value().getAttributes().applyModifier(EnvironmentAttributes.WATER_FOG_COLOR,
+                            EnvironmentAttributes.WATER_FOG_COLOR.defaultValue());
+                        return new Vector3f(java >> 16 & 0xFF, java >> 8 & 0xFF, java & 0xFF).div(255);
+                    });
+            })
+            .collect(Vector3f::new, Vector3f::add, Vector3f::add)
+            .div(WATER_BLEND_PLACES);
+    }
+
+    /**
+     * The places whose water fog Bedrock blends at the eye. Bedrock mixes nine, and carries a blend
+     * spacing of 16 blocks beside them, but how they lie was not read; here they are a 3 by 3 grid 16
+     * blocks apart at the eye's height, centred on the eye's block.
+     */
+    private static Stream<BlockPos> waterBlendPlaces(BlockPos eye) {
+        return IntStream.range(0, WATER_BLEND_PLACES)
+            .mapToObj(index -> eye.offset((index % 3 - 1) * WATER_BLEND_SPACING, 0,
+                (index / 3 - 1) * WATER_BLEND_SPACING));
+    }
+
+    private static FogDefinition.Medium cleared(FogDefinition fog, float blocks, float seconds) {
+        FogDefinition.Medium water = fog.water().inBlocks(blocks);
+        return fog.transition() == null ? water : fog.transition().after(seconds, water, blocks);
+    }
+
+    private static Vector3f colourOf(FogDefinition.Medium medium) {
+        return new Vector3f(medium.red(), medium.green(), medium.blue());
     }
 
     /**
