@@ -4174,7 +4174,7 @@ does with `emissive_brightness_multiplier` at the 1 that `deferred_renderer.json
 | --- | --- | --- | --- |
 | Graphics Mode (`GraphicsMode`) | Classic, Vibrant Visuals | Classic draws nothing of Vibrant Visuals; `VibrantVisuals.on()` asks it first | Bedrock's graphics mode; Simple and Fancy are Classic, Ray Traced is left out |
 | Preferences (`VibrantPreferences`) | Performance, Visuals, Custom | Performance sets shadows, fog and reflections to High, Visuals to Ultra; a quality set to anything else makes it Custom, and one set back onto a preset's values makes it that preset (`follow`) | `platform_configuration.json` PC tier 4, the one tier whose two presets differ; Bedrock ranks the device, which Java cannot |
-| Shadow Quality (`ShadowQuality`) | Off, Low, Medium, High, Ultra | the sun shadow's filter taps across: 2, 8, 8, 9 (slot 56) | first cascade `cascade_pcf_width` 2, 8, 8, 16 of `shadow_configuration.pc.*.json`, capped at 9 as Bedrock's shader is; Off is Bedbug's own |
+| Shadow Quality (`ShadowQuality`) | Off, Low, Medium, High, Ultra | the cascades read by view depth, each with its bias, slope bias and filter taps (slots 56, 126 to 141), and the cloud shadow's edge | `cascade_range`, `cascade_bias`, `cascade_slope_bias`, `cascade_pcf_width` (capped at 9 as Bedrock's shader is) and `cloud_shadow_pcf_width` of `shadow_configuration.pc.*.json`; Off is Bedbug's own |
 | Block Light Quality (`BlockLightQuality`) | Standard, Volumetric Lights, Point Lights | point lights in the air only, or in the air and on surfaces (slot 58) | the wiki's Block Light Quality; Point Lights+ and ++ add only point light shadows, not drawn |
 | Volumetric Fog Quality (`VolumetricFogQuality`) | Off, Low, Medium, High, Ultra | Off draws no air; the pack's march takes depth slices 32, 64, 48, 96 (slot 57) | `depth_slices` of `volumetric_fog_configuration.pc.*.json`; tile size and `shadow_pcf_scale` left out |
 | Reflections (`Reflections`) | Off, Low, Medium, High, Ultra, Ray Traced | Low the probe alone; Medium to Ultra the screen space march at 300/15, 400/20, 800/40 steps and halvings; probe samples 16, 32, 64, 64 (slots 37, 59 to 61) | `reflection_configuration.pc.*.json`; Ray Traced is Bedbug's own, with Ultra's numbers; `ssr_scale` left out |
@@ -7069,7 +7069,8 @@ and `DeferredShading` shaders and Mojang's volumetric fog page:
   scattered over a dark wall added a fraction of what it adds in Bedrock.
 - **Light shafts** need Sun Shadows, since Bedrock multiplies the directional term by a cascaded
   shadow volume and Java has no shadow map of the sun. With Sun Shadows off every part of the fog is
-  lit. The pack scatters its point lights in the volume when Block Light Quality asks for it.
+  lit; with it on, Java's clouds shade the air too. The pack scatters its point lights in the volume
+  when Block Light Quality asks for it.
 
 ## Vibrant Visuals: PBR
 
@@ -7343,15 +7344,24 @@ Decided where Mojang publishes nothing, read against `DeferredShading`, `Populat
   into rings round every opening. The same test reads a quarter of a block either side of a face's
   middle at the blended levels' ratio.
 - **The shadow** is Iris's one map, 2048 texels over 128 blocks, distorted toward the camera, where
-  Bedrock's ultra setting draws four cascades of 2048 over 21, 43, 64 and 128 blocks
-  (`shadow_configuration.pc.ultra.json` in Bedrock's renderer). It is read as Bedrock reads its
-  first cascade: the point moved off its surface along the normal its maps give it by
-  `0.065 (1 - N.L)` blocks (`normal_offset_strength`), then as many bilinear compares a texel
-  apart across and down as Shadow Quality names, laid out as Bedrock lays them (the first cascade's
-  `cascade_pcf_width`, which its shader caps at 9), fading
-  to lit over the last eight blocks of the map's reach. Bedrock's depth bias is a depth in the units
-  of a cascade box whose size no file gives, so the point moves 0.03 blocks toward the light in its
-  place. The normal offset of 0.065 and the map of 2048 texels over 128 blocks are the values the
+  Bedrock draws up to four cascades of 2048 over 21, 43, 64 and 128 blocks of view depth at Ultra
+  (`shadow_configuration.pc.*.json` in Bedrock's renderer). Read from FINDINGS-RE section 48 (a
+  RenderDoc capture of 1.26.65.1): `nl = max(N . shadowDirection, 0)` with `shadowDirection` the way
+  the light travels, so a face turned toward the light takes nl = 0, the whole normal offset of
+  `0.065 (1 - nl)` blocks (`normal_offset_strength`) along the normal its maps give it, and the depth
+  bias `b + s tan(acos(max(nl, 0.04)))` of its cascade; then `clamp(round(width), 1, 9)` bilinear
+  compares a texel apart across and down, laid out as Bedrock lays them, and the shadow fades to lit
+  by `smoothstep(120, 128, viewDepth)`. **Decided here, as Java has one map:** each point takes the
+  numbers of the first cascade of Shadow Quality whose view depth reaches it (`ShadowQuality.Cascade`,
+  `shadowCascade` in `shadow.glsl`), so the bias and the filter step with view depth as Bedrock's do
+  at a cascade's edge. Bedrock picks the first cascade box holding the point; the boxes are built
+  round slices of the view and their centres are not published, so the slice decides here. A
+  cascade's bias and slope are in Bedrock's light space depth of 0 to 1, which spans 128 blocks past
+  the box's half width: at Ultra the boxes are 29.4, 55.8, 82.8 and 167.4 blocks half wide, a lit face
+  moving 0.083, 0.37, 0.79 and 1.33 blocks toward the light, and the other presets' half widths are
+  read off the line through those by the view depth their cascades reach (`Cascade.depthBlocks`).
+  The four cascades write slots 126 to 141 (reach, bias in blocks, slope in blocks, taps), their count
+  slot 56. The normal offset of 0.065 and the map of 2048 texels over 128 blocks are the values the
   Bedrock client 1.26.65.1 uploads (`ShadowFilterOffsetAndRangeFarAndMapSizeAndNormalOffsetStrength`,
   read on a running game). `shadow_style` comes from the active packs' `shadows/global.json`
   (`bedrock.ShadowStyle`, the last pack stating one winning, slot 45). The texel size is the pack's
@@ -7374,8 +7384,22 @@ Decided where Mojang publishes nothing, read against `DeferredShading`, `Populat
   edge**: the shadow map's own edge wanders by a few thousandths of a block from one row of cells to
   the next, so where the true edge lies near a cell's middle it steps a cell further along in one row
   than the next. A test reads its points in the middle of a row, never on a row boundary, where each
-  pixel takes one row or the other and the step seems to move with the frame. Clouds cast no shadow, since Java's clouds are not in Iris's shadow pass, where Bedrock's
-  take 0.4 of the light (`cloud_shadow_contribution`). Water casts none
+  pixel takes one row or the other and the step seems to move with the frame. **Clouds shade the
+  sun.** Bedrock draws its clouds into a layer of the cascade array and multiplies the light by
+  `min(1, max(f, 0.6))`, f the share of up to 9 by 9 taps no cloud covers (FINDINGS-RE 48.4). Java's
+  clouds are not in Iris's shadow pass, so `cloudShadeAt` in `shadow.glsl` reads Java's own cloud
+  texture (`customTexture.cloudCells`, `minecraft:textures/environment/clouds.png`) where the way to
+  the light crosses the slab, as `CloudRenderer.render` places its cells: a texel is a cell of 12
+  blocks, one with an alpha of 10 or more holds a cloud, the cell column is `(x + 0.03 t) / 12` and
+  the row `(z + 3.96) / 12` at game time t, and the slab is 4 blocks over Java's `CLOUD_HEIGHT`.
+  `VibrantPack` hands on whether clouds shade (Sun Shadows on, Java drawing clouds: the option not
+  Off and the cloud colour not clear), the drift in cells and the height (slots 142 to 145), each
+  client tick. Decided here: a surface reads the slab at points no more than six blocks apart across,
+  the most covered deciding, and the air and the water read it once, in its middle; a cell's edge
+  fades over the cloud filter's taps across (`cloud_shadow_pcf_width`, held to 9), a texel each of a
+  cloud layer taken as wide as the shadow's whole range, 256 blocks over 2048 texels, since Bedrock's
+  extent of that layer is not published. `CloudShadowClientGameTest` reads white ground under a cloud
+  and beside it in the grade's scene light. Water casts none
   (`shadow_water` draws nothing). The light is Iris's `shadowLightPosition`, which follows Java's
   `SUN_ANGLE`, so at a clock of 6000 it stands 12 degrees off the zenith; `sunPathRotation` is a
   constant of the pack and stays 0, so a lighting file's `orbital_offset_degrees` is not followed.
@@ -7405,10 +7429,14 @@ Decided where Mojang publishes nothing, read against `DeferredShading`, `Populat
   at sky light nought (no beam) and from the same place under a hole in the roof behind it (a beam
   about 1.35 times the wall beside it, seen from the side through `tp:haze` with Bedrock's sky ambient
   filling the air). Bedrock's picture of light falling into a lush cave, looking toward the sun, shows
-  its beams at 4.3 times the dark cave beside them. The visibility is one shadow compare with Sun Shadows on and 1 with it off, so light
-  shafts need both options. Bedrock gathers up to nine by nine
-  compares per cell and floors the clouds' shadow at 0.6, which a march per pixel cannot afford, and
-  Java's clouds are not in the shadow map. The directional radiance and the ambient
+  its beams at 4.3 times the dark cave beside them. The visibility is one bilinear shadow compare
+  with Sun Shadows on and 1 with it off, so light shafts need both options, times the clouds' shade.
+  Bedrock's volume reads its cascades with an N.L of one, so with no normal offset and its cascade's
+  bias alone, which the march takes by the step's view depth. Decided here: Bedrock filters each
+  froxel over `round(0.25 width)` taps across (4, 2, 1, 1 at Ultra) and keeps 0.92 of the last frame,
+  which a march per pixel cannot afford, so a step takes one compare and its ordered offsets spread
+  the samples over the pixels around. The water's volume reads the shadow the same way, and a water
+  surface reads it as a surface facing up. The directional radiance and the ambient
   light come from the state image (slots 10 and 38), so both passes light the air alike. A sky pixel
   takes the air to the volume's far end, and a cloud the air to the point where its ray meets the
   cloud slab. A lit cloud takes the air in its own light before it is handed on; the sky, already

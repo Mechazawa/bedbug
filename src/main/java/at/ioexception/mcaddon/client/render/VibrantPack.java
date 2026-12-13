@@ -56,7 +56,7 @@ public final class VibrantPack {
     private static final Path OWN_CAUSTICS = FabricLoader.getInstance().getModContainer(McAddon.MOD_ID)
         .flatMap(mod -> mod.findPath("assets/mcaddon/textures/misc/caustics.png")).orElse(null);
     /** The texels of {@link #STATE}; `state.glsl` names each one. */
-    public static final int SLOTS = 126;
+    public static final int SLOTS = 146;
 
     /** Where the sky's rows start, and how many floats they take. */
     private static final int SKY_SLOT = 64;
@@ -67,6 +67,17 @@ public final class VibrantPack {
     private static final int WATER_FOG_SLOT = 121;
     /** The lowest block `WaterLight`'s image holds. */
     private static final int WATER_LIGHT_SLOT = 123;
+    /** Where the shadow cascades start, four floats each: view depth reached, bias, slope bias, taps. */
+    private static final int CASCADE_SLOT = 126;
+    /** Whether clouds shade the sun, then their drift, the height of their bottom and their edge. */
+    private static final int CLOUD_SHADOW_SLOT = 142;
+    /**
+     * Java's clouds move 0.03 blocks a tick along X and come round once every 400 ticks a cell of
+     * their texture's width (`CloudRenderer.render`). The drift is handed on in cells, modulo a width
+     * every power of two texture up to it divides, which keeps it a small float.
+     */
+    private static final long CLOUD_DRIFT_PERIOD = 4096L * 400L;
+    private static final double CLOUD_CELLS_PER_TICK = 0.03 / 12;
     private static final int SKY_ROWS = 40;
 
     private static final boolean IRIS = FabricLoader.getInstance().isModLoaded("iris");
@@ -173,12 +184,14 @@ public final class VibrantPack {
      * the active packs' shadow style, whether the frame goes to the colour grade encoded, and Bedrock's
      * ambient terms: the sky ambient's strength, the camera's eased sky light and the
      * ambient floor's colour and lux, the directional light's hue and its luminance, the
-     * numbers of the quality settings: the shadow filter's taps across, the air's depth slices, the
+     * numbers of the quality settings: the number of shadow cascades, the air's depth slices, the
      * block light quality, and the reflections' march steps, halvings and sky probe samples, the
      * sky {@link SkyScattering} paints, as the rows of `sky_scattering.glsl`'s `Atmosphere`, and
      * whether the colour grade reads the frame as a scene, with the `generic` curve and the reference
      * exposure it reads it through, the sky ambient's colour, and the cloud colour
-     * ({@link CloudLight#colour}) and the distance a cloud fogs by ({@link CloudLight#fogReach}).
+     * ({@link CloudLight#colour}) and the distance a cloud fogs by ({@link CloudLight#fogReach}), each
+     * shadow cascade of {@link ShadowQuality} with its bias in blocks, and Java's clouds as they shade
+     * the sun.
      * `WaterLight` holds the light the water is lit by.
      */
     private static FloatBuffer state(Minecraft client) {
@@ -190,9 +203,16 @@ public final class VibrantPack {
         slots.put(0, flags);
         Reflections reflections = Reflections.OPTION.get();
         slots.put(37, reflections.mode.ordinal());
-        slots.put(56, new float[] {ShadowQuality.OPTION.get().taps, VolumetricFogQuality.OPTION.get().slices,
+        ShadowQuality shadowQuality = ShadowQuality.OPTION.get();
+        slots.put(56, new float[] {shadowQuality.cascades.size(), VolumetricFogQuality.OPTION.get().slices,
             BlockLightQuality.OPTION.get().ordinal(), reflections.marchSteps, reflections.marchHalvings,
             reflections.probeSamples});
+        for (int index = 0; index < shadowQuality.cascades.size(); index++) {
+            ShadowQuality.Cascade cascade = shadowQuality.cascades.get(index);
+            float depth = cascade.depthBlocks();
+            slots.put(CASCADE_SLOT + 4 * index, new float[] {cascade.far(), cascade.bias() * depth,
+                cascade.slope() * depth, cascade.taps()});
+        }
         VibrantSettings settings = VibrantSettings.active();
         ShadowStyle shadows = settings.shadows();
         slots.put(44, new float[] {shadows.texels(ShadowTexels.OPTION.get().texels, ShadowTexels.OVERRIDE.get()),
@@ -229,6 +249,11 @@ public final class VibrantPack {
             float thunder = client.level.getThunderLevel(1);
             slots.put(CLOUD_SLOT, CloudLight.colour(tick, rain, thunder));
             slots.put(CLOUD_SLOT + 3, CloudLight.fogReach(WeatherWeights.weight(), PlayerFog.renderDistanceBlocks()));
+            Float clouds = Platform.cloudHeight(client, camera, 1);
+            if (clouds != null && VibrantVisuals.SUN_SHADOWS.on()) {
+                double drift = Math.floorMod(client.level.getGameTime(), CLOUD_DRIFT_PERIOD) * CLOUD_CELLS_PER_TICK;
+                slots.put(CLOUD_SHADOW_SLOT, new float[] {1, (float) drift, clouds, shadowQuality.cloudEdge()});
+            }
         }
         // Bedrock swaps its sky for the one under water while the camera is in water, whatever the
         // atmospherics, and the fog under water and the sky probe follow it.

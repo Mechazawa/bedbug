@@ -64,10 +64,15 @@ uniform sampler2D waterLight;
 #include "/lib/probe.glsl"
 #include "/lib/water_biomes.glsl"
 #include "/lib/water.glsl"
-// The sun reaches the water where the shadow map sees it, and with Sun Shadows off where
-// waterSunTrace finds it; nowhere a block of no sky light.
+float viewDepthOf(vec3 playerPosition) {
+    return -(gbufferModelView * vec4(playerPosition, 1.0)).z;
+}
+
+// The sun reaches the water where the shadow map and the clouds let it, as they let it into the air,
+// and with Sun Shadows off where waterSunTrace finds it; nowhere a block of no sky light.
 #define WATER_SUN_VISIBILITY(place, eyeOffset) (waterSkyGate(waterLightSampler, place) \
-    * (partOn(PART_SUN_SHADOWS) ? airVisibility(eyeOffset) : waterSunTrace(waterLightSampler, place, waterToward)))
+    * (partOn(PART_SUN_SHADOWS) ? airVisibility(eyeOffset, viewDepthOf(eyeOffset), place, waterToward) \
+        : waterSunTrace(waterLightSampler, place, waterToward)))
 #include "/lib/water_light.glsl"
 #include "/lib/cloud_light.glsl"
 #include "/lib/reflections.glsl"
@@ -184,7 +189,8 @@ vec3 indirectSpecular(vec3 view, vec3 normal, vec3 reflectance, float roughness,
             vec3 sky = skyLightAt((skyLevel * 15.0 + 0.5) / 16.0);
             vec3 point = start + reflected * travelled + entered * 0.05;
             vec3 light = normalize(mat3(gbufferModelViewInverse) * shadowLightPosition);
-            float lit = max(dot(entered, light), 0.0) * airVisibility(point);
+            float lit = max(dot(entered, light), 0.0)
+                * airVisibility(point, viewDepthOf(point), cameraPosition + point, light);
             traced = decodeGamma(hit.rgb)
                 * (sky * SURFACE_DIRECT * lit + surface_ambient(ambient, skyLevel, vec3(0.0)));
             float fade = 1.0 - (max(roughness, SSR_ROUGHNESS_FADE_START) - SSR_ROUGHNESS_FADE_START)
@@ -254,7 +260,8 @@ vec3 airScattered(vec3 direction, float alongRay, float viewEnd, out float trans
         float stepLength = to - from;
         vec3 point = direction * (mix(from, to, offset) * alongRay);
         float stepTransmittance = exp(-extinction * airShare(density, cameraPosition.y + point.y) * stepLength);
-        float seen = shafts ? airVisibility(point) : 1.0;
+        float seen = shafts
+            ? airVisibility(point, mix(from, to, offset), cameraPosition + point, towardLight) : 1.0;
         vec3 inScattered = directional * seen + ambient;
 #ifdef IRIS_FEATURE_CUSTOM_IMAGES
         if (points) inScattered += pointScattered(gridCorner + point, direction, airPhaseG());
@@ -370,7 +377,9 @@ void shade() {
                 WaterHere here;
                 waterAt(cameraPosition + player, here);
                 seen = throughWater(seen, player, direction, min(behind, reach) - min(distance, reach), here, false);
-                float sunlit = partOn(PART_SUN_SHADOWS) ? airVisibility(player) : 1.0;
+                // A water surface reads the sun as any surface does, by its face.
+                float sunlit = partOn(PART_SUN_SHADOWS) ? sunVisibility(player, vec3(0.0, 1.0, 0.0), towardLight,
+                    viewDepthOf(player), false) * cloudShadeAt(cameraPosition + player, towardLight, 8) : 1.0;
                 // Bedrock's surface shade: the ambient light by the share its sky reflection leaves
                 // (fade^3, which skyReflectionWeight holds halved) and the sun's glints; the reflection
                 // itself is the indirect specular, as on any surface.
