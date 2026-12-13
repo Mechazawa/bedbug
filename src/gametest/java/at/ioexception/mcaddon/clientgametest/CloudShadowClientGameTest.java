@@ -1,5 +1,6 @@
 package at.ioexception.mcaddon.clientgametest;
 
+import at.ioexception.mcaddon.McAddon;
 import at.ioexception.mcaddon.client.render.CameraSkyLight;
 import at.ioexception.mcaddon.client.render.VibrantVisuals;
 import at.ioexception.mcaddon.platform.Platform;
@@ -22,7 +23,8 @@ import java.io.UncheckedIOException;
  * to the sun leaves under a cloud cell and which it leaves in the open, as Java's `CloudRenderer`
  * places and moves the cells, and lays white concrete over two such points. Seen from above in the
  * scene light the colour grade reads, the ground under the cloud is darker than the ground beside it,
- * by the shade on its sunlight alone: its light is the sky ambient plus at least 0.6 of the sun.
+ * by the shade on its sunlight alone: its light is the sky ambient plus at least 0.6 of the sun. With
+ * the clouds turned off the two points are lit alike.
  */
 public final class CloudShadowClientGameTest implements FabricClientGameTest {
     private static final Identifier CLOUDS = Identifier.withDefaultNamespace("textures/environment/clouds.png");
@@ -31,7 +33,7 @@ public final class CloudShadowClientGameTest implements FabricClientGameTest {
     /** The points stay this far from every cell's edge, past the width a cloud shadow's edge fades over. */
     private static final double MARGIN = 2.5;
     /** How far from the stage the search for a pair of points reaches. */
-    private static final int SEARCH = 40;
+    private static final int SEARCH = 72;
     /** The two points lie no further apart than this, so one frame from above shows both. */
     private static final int APART = 10;
     private static final int CAMERA_HEIGHT = 14;
@@ -59,25 +61,35 @@ public final class CloudShadowClientGameTest implements FabricClientGameTest {
             });
             context.waitTicks(5);
 
-            Vec3[] pair = context.computeOnClient(client -> pairUnderAndBeside(cells(client),
+            boolean[][] cells = context.computeOnClient(CloudShadowClientGameTest::cells);
+            Vec3[] pair = context.computeOnClient(client -> pairUnderAndBeside(cells,
                 client.level.getGameTime(), Math.toRadians(CameraSkyLight.sunAngle())));
             Assert.that(pair != null, () -> "no ground within " + SEARCH + " blocks of the stage has a cloud "
-                + "and the open sky between it and the sun " + APART + " blocks apart.");
+                + "and the open sky between it and the sun " + APART + " blocks apart; " + cloudy(cells)
+                + " of the " + cells.length + " by " + cells[0].length + " cells hold a cloud.");
             Vec3 shaded = pair[0];
             Vec3 open = pair[1];
             Vec3 middle = shaded.add(open).scale(0.5);
+            world.getServer().runCommand("tp @a " + middle.x + " " + (Stage.FLOOR + CAMERA_HEIGHT) + " " + middle.z);
+            context.waitFor(client -> Math.abs(client.player.getX() - middle.x) < 1e-3);
+            Worlds.waitForChunks(world);
             int west = (int) Math.floor(middle.x - APART);
             int north = (int) Math.floor(middle.z - APART);
             world.getServer().runCommand("fill " + west + " " + Stage.FLOOR + " " + north + " " + (west + 2 * APART)
                 + " " + Stage.FLOOR + " " + (north + 2 * APART) + " minecraft:white_concrete");
-            world.getServer().runCommand("tp @a " + middle.x + " " + (Stage.FLOOR + CAMERA_HEIGHT) + " " + middle.z);
-            context.waitFor(client -> Math.abs(client.player.getX() - middle.x) < 1e-3);
-            Worlds.waitForChunks(world);
+            context.waitTicks(5);
             Stage.lookAt(context, middle);
             context.waitTicks(10);
             UngradedFrame.Frame frame = UngradedFrame.next(context);
             double underCloud = luminance(sceneOf(shaders, frame, shaded));
             double inTheOpen = luminance(sceneOf(shaders, frame, open));
+            context.runOnClient(client -> client.options.cloudStatus().set(CloudStatus.OFF));
+            context.waitTicks(5);
+            UngradedFrame.Frame clear = UngradedFrame.next(context);
+            double withoutClouds = luminance(sceneOf(shaders, clear, shaded))
+                / luminance(sceneOf(shaders, clear, open));
+            McAddon.LOGGER.info("Ground under a cloud shows {} lux against {} in the open, {} of it with no clouds.",
+                underCloud, inTheOpen, withoutClouds);
 
             context.runOnClient(client -> {
                 VibrantParts.set(VibrantVisuals.SUN_SHADOWS, false);
@@ -89,6 +101,8 @@ public final class CloudShadowClientGameTest implements FabricClientGameTest {
 
             Assert.that(underCloud <= inTheOpen * (1 - LEAST_LOSS), () -> "ground under a cloud at " + shaded
                 + " shows " + underCloud + " lux against " + inTheOpen + " lux in the open at " + open + ".");
+            Assert.that(withoutClouds > 1 - LEAST_LOSS, () -> "with the clouds off the ground at " + shaded
+                + " shows " + withoutClouds + " of the light at " + open + ", so something else shades it.");
             Assert.that(underCloud >= inTheOpen * FLOOR_SHADE, () -> "ground under a cloud at " + shaded
                 + " shows " + underCloud + " lux, under " + FLOOR_SHADE + " of the " + inTheOpen
                 + " lux in the open at " + open + ".");
@@ -106,6 +120,14 @@ public final class CloudShadowClientGameTest implements FabricClientGameTest {
         } catch (IOException unreadable) {
             throw new UncheckedIOException(unreadable);
         }
+    }
+
+    private static long cloudy(boolean[][] cells) {
+        long count = 0;
+        for (boolean[] column : cells) {
+            for (boolean cell : column) count += cell ? 1 : 0;
+        }
+        return count;
     }
 
     /**
