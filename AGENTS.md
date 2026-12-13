@@ -5059,7 +5059,10 @@ folders and a copy of an older, differently framed picture is often the newest f
 frame with that picture, cut to Java's shape as `bedrock_pair.py compare` cuts it, and then compares each
 pair's largest region difference with `tools/capture/pair_baseline.json` (Java less Bedrock per region and
 channel, numbers only). It prints each pair as closer, same, further or FAILED and exits non-zero when one
-grew by more than `--limit` (4). A pair that moved away from Bedrock on purpose, or one with a new Bedrock
+grew by more than `--limit` (4) since the baseline, or stands more than `--drift` (6) over the best it has
+reached against the same Bedrock picture. The baseline keeps that best (`best`) through every
+`--update-baseline`, so steps of 2 or 3 a release that each pass add up to a failure; a new Bedrock
+picture for a pair starts its best again. A pair that moved away from Bedrock on purpose, or one with a new Bedrock
 picture, is accepted by running it again with `--update-baseline` (add `--only` to rewrite some pairs) and
 committing the file. `--skip-shoot --out <run>` compares frames already shot. Pair 04 (`EXCLUDED` in
 `pair_gate.py`) is shot for looking at and held to no number, because each edition places its own trees and

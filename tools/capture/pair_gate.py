@@ -89,27 +89,35 @@ def differences(out: Path, chosen: list[pairs.Pair], baseline: dict) -> tuple[di
 
 
 def largest(regions: dict[str, list[int]]) -> int:
-    return max(abs(value) for name, values in regions.items() if name != "bedrock" for value in values)
+    return max(abs(value) for values in regions.values() if isinstance(values, list) for value in values)
 
 
-def report(found: dict, baseline: dict, limit: int) -> list[str]:
-    """Prints the table and returns the pairs that moved further than the limit."""
+def best_of(entry: dict) -> int:
+    """The smallest largest difference the pair has reached against its Bedrock picture."""
+    return entry.get("best", largest(entry))
+
+
+def report(found: dict, baseline: dict, limit: int, drift: int) -> list[str]:
+    """Prints the table and returns the pairs that moved further than the limit since the baseline, or
+    further than the drift limit since the best the pair has reached, which steps too small to fail one
+    release add up to."""
     rows, failed = [], []
     for name, regions in found.items():
         now = largest(regions)
         before = baseline.get(name)
         if before is None:
-            rows.append([name, "-", str(now), "-", "new"])
+            rows.append([name, "-", "-", str(now), "-", "new"])
             continue
-        was = largest(before)
+        was, best = largest(before), best_of(before)
         delta = now - was
-        status = "FAILED" if delta > limit else "further" if delta >= NOTICED else "closer" if delta <= -NOTICED else "same"
+        status = ("FAILED" if delta > limit or now - best > drift else "further" if delta >= NOTICED
+                  else "closer" if delta <= -NOTICED else "same")
         if status == "FAILED":
             failed.append(name)
-        rows.append([name, str(was), str(now), f"{delta:+d}", status])
+        rows.append([name, str(best), str(was), str(now), f"{delta:+d}", status])
     order = {"FAILED": 0, "further": 1, "new": 2, "same": 3, "closer": 4}
-    rows.sort(key=lambda row: (order[row[4]], row[0]))
-    print(table(["pair", "baseline", "now", "change", "status"], rows))
+    rows.sort(key=lambda row: (order[row[5]], row[0]))
+    print(table(["pair", "best", "baseline", "now", "change", "status"], rows))
     return failed
 
 
@@ -120,6 +128,8 @@ def main() -> int:
     parser.add_argument("--out", type=Path, help="default scratchpad/pairs/gate-<date>")
     parser.add_argument("--only", help="pair tags, comma separated, such as 04,06")
     parser.add_argument("--limit", type=int, default=4, help="the most a pair's largest difference may grow (default 4)")
+    parser.add_argument("--drift", type=int, default=6,
+                        help="the most a pair's largest difference may stand over the best it reached (default 6)")
     parser.add_argument("--version", default="26.2")
     parser.add_argument("--baseline", type=Path, default=BASELINE)
     parser.add_argument("--update-baseline", action="store_true", help="write the baseline from this run")
@@ -142,14 +152,18 @@ def main() -> int:
     for note in missing:
         print(note)
     if arguments.update_baseline:
-        baseline.update(found)
+        for name, regions in found.items():
+            before = baseline.get(name)
+            same_picture = before is not None and before.get("bedrock") == regions["bedrock"]
+            regions["best"] = min(best_of(before), largest(regions)) if same_picture else largest(regions)
+            baseline[name] = regions
         arguments.baseline.write_text(json.dumps(baseline, indent=1, sort_keys=True) + "\n")
         print(table(["pair", "all", "top", "mid", "low", "largest"],
                     [[name] + ["%+d/%+d/%+d" % tuple(regions[region]) for region, _, _ in REGIONS] + [str(largest(regions))]
                      for name, regions in found.items()]))
         print(f"pair_gate: wrote {arguments.baseline}")
         return 1 if missing else 0
-    failed = report(found, baseline, arguments.limit)
+    failed = report(found, baseline, arguments.limit, arguments.drift)
     unshot = sorted(set(baseline) - set(found)) if wanted is None else []
     if unshot:
         print("In the baseline and not shot: " + ", ".join(unshot))
