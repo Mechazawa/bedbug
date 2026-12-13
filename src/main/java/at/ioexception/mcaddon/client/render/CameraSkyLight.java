@@ -43,6 +43,7 @@ public final class CameraSkyLight {
     /** The client ticks counted, so the lighting is worked out again on each, a biome changing under it. */
     private static long ticks;
     private static float eased = 15 / 16f;
+    private static int skyLevel = 15;
 
     private CameraSkyLight() {
     }
@@ -59,9 +60,20 @@ public final class CameraSkyLight {
             easedIn = null;
             return;
         }
-        float target = client.level.getBrightness(LightLayer.SKY, Platform.mainCamera(client).blockPosition()) / 16f;
+        BlockPos camera = Platform.mainCamera(client).blockPosition();
+        skyLevel = VibrantVisuals.WATER.on() ? UnderwaterLight.spread(client.level, camera)
+            : client.level.getBrightness(LightLayer.SKY, camera);
+        float target = skyLevel / 16f;
         eased = easedIn == client.level ? eased + (target - eased) * PER_TICK : target;
         easedIn = client.level;
+    }
+
+    /**
+     * The sky light at the camera's block at the last client tick, from 0 to 15. With the Water option on
+     * it is the light Bedrock leaves in water (`UnderwaterLight.spread`).
+     */
+    public static int level() {
+        return skyLevel;
     }
 
     /** Java's sun angle in degrees at the camera, which Java turns the sun by as it draws the sky. */

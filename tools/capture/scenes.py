@@ -132,7 +132,7 @@ path = pad(20, 20, biome="minecraft:taiga") + box(-16, 0, -1, 16, 0, 1, "minecra
 ]
 scene("05 pbr-entities B", PLAINS["pbr2"], f"{at(2.5, 1.3, 0.5)} 70 12", 11300, "pbr", path, fov=50)
 
-# 06 water inside
+# Water inside, which only the Bedbug Vibrant pack draws
 uw = box(-9, -1, -9, 9, 7, 9, "minecraft:stone_bricks") + box(-8, 0, -8, 8, 7, 8, "minecraft:air") + \
     box(-8, 0, -8, 8, 0, 8, "minecraft:sand") + [
         f"fill {at(-6, 1, -6)} {at(-6, 2, -6)} minecraft:red_concrete",
@@ -143,7 +143,6 @@ uw = box(-9, -1, -9, 9, 7, 9, "minecraft:stone_bricks") + box(-8, 0, -8, 8, 7, 8
         f"fill {at(3, 1, 0)} {at(3, 2, 0)} minecraft:white_concrete",
         f"fill {at(-8, 7, -8)} {at(8, 7, 8)} minecraft:air",
     ] + box(-8, 1, -8, 8, 6, 8, "minecraft:water replace minecraft:air")
-scene("06 water-inside A", AIR["uwpool"], f"{at(0.5, 3.5, 7.5)} 180 10", 4000, "water", uw)
 aq = box(-12, -6, -12, 12, 10, 12, "minecraft:stone") + box(-10, -4, -10, 10, 8, 10, "minecraft:air") + [
     f"fill {at(-10, -4, -10)} {at(10, -4, 10)} minecraft:deepslate",
     f"fill {at(-10, -3, -10)} {at(-4, 3, -4)} minecraft:stone",
@@ -154,9 +153,6 @@ aq = box(-12, -6, -12, 12, 10, 12, "minecraft:stone") + box(-10, -4, -10, 10, 8,
     f"fill {at(6, -3, 6)} {at(10, 1, 10)} minecraft:andesite",
     f"fill {at(-8, 8, -8)} {at(-6, 8, -2)} minecraft:glow_lichen[down=true]",
 ] + box(-10, -3, -10, 10, 8, 10, "minecraft:water replace minecraft:air")
-scene("06 water-inside B", AIR["aquifer"], f"{at(0.5, 1.5, 8.5)} 200 15", 5000, "water", aq, render=8)
-scene("26 water-shaft B", AIR["aquifer"], f"{at(0.5, 1.5, 8.5)} 217 -10", 5000, "water", aq, render=8)
-scene("26 water-graded B", AIR["aquifer"], f"{at(0.5, 1.5, 8.5)} 200 15", 5000, "water", aq, also=["colour_grading"], render=8)
 scene("36 iris-water-shaft B", AIR["aquifer"], f"{at(0.5, 1.5, 8.5)} 217 -10", 5000, "water", aq, also=["sun_shadows"], iris=True, render=8)
 scene("16 iris-water-inside A", AIR["uwpool"], f"{at(0.5, 3.5, 7.5)} 180 10", 4000, "water", uw, also=["sun_shadows"], iris=True)
 scene("16 iris-water-inside B", AIR["aquifer"], f"{at(0.5, 1.5, 8.5)} 200 15", 5000, "water", aq, also=["sun_shadows"], iris=True, render=8)

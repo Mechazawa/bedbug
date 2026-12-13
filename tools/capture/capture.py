@@ -101,7 +101,6 @@ REFERENCES = {
     "03": Reference("Desert_sunset_VV.png", "sky-scattering-sunset"),
     "04": Reference("Shadows_on_trees_VV.png", "volumetric-fog"),
     "05": Reference("Ari_leads_mobs.jpeg", "pbr"),
-    "06": Reference("Vibrant_Visuals_aquifer.png", "water-inside"),
     "07": Reference("VV_beach.png", "water-above-shallow"),
     "08": Reference("Dappled_Forest_Vibrant_Visuals.png", "iris-sun-shadows"),
     "09": Reference("Light_falling_into_lush_cave.png", "iris-light-shafts"),
@@ -114,8 +113,8 @@ REFERENCES = {
 
 # The pictures that come out in one of two looks per run, up to TWO_LOOKS_SPREAD apart in a channel:
 # lit water and cave scenes, the cause not yet found. A move within the spread is marked as that.
-TWO_LOOKS = ("06-water-inside-B", "16-iris-water-inside-B", "16g-iris-water-inside-B",
-             "16p-iris-water-inside-B", "26-water-", "36-iris-water-shaft-B", "09-iris-light-shafts-B-on",
+TWO_LOOKS = ("16-iris-water-inside-B", "16g-iris-water-inside-B", "16p-iris-water-inside-B",
+             "36-iris-water-shaft-B", "09-iris-light-shafts-B-on",
              "09g-iris-light-shafts-B", "09p-iris-light-shafts-B")
 TWO_LOOKS_SPREAD = 10
 

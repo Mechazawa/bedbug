@@ -2202,7 +2202,8 @@ water, whose numbers differ from Java's, a second and a half after the camera we
   client game test suite never runs it and the mod jar never carries it. The class reads each
   picture through `Screenshot.takeScreenshot` of the main target, as `ColourGradingClientGameTest`
   does. Scenes marked `iris` are drawn by the Bedbug Vibrant pack, so Iris has to be among the
-  companion mods; Terralith is left out, so the biomes are vanilla.
+  companion mods; Terralith is left out, so the biomes are vanilla. Only that pack draws the water, so
+  every water scene inside it (16 and 36) is marked `iris`.
 
   The pictures and `means.md` (the mean colour of the whole frame and of its top, middle and low
   rows) land in `build/capture/<version>/`; `--against` writes `against.md` with each region's
@@ -2212,7 +2213,7 @@ water, whose numbers differ from Java's, a second and a half after the camera we
   **Two captures of one commit match within 3 per channel in every region, except the lit water and
   cave scenes.** Measured over three captures of one commit in one world, 72 of 89 pictures match
   within 1 and every picture but those below within 3. The pictures in `TWO_LOOKS` in `capture.py`
-  (06 B, 16 B, 26, 36, 09 B and 09g with the option on, 09p) come out in one of two looks per run,
+  (16 B, 16g, 16p, 36, 09 B and 09g with the option on, 09p) come out in one of two looks per run,
   up to 10 apart, and `against.md` marks a move within that as `two looks` rather than `MOVED`. All
   of a run's copies of such a scene take the same look, with the scene's blocks, the client's sky
   and block light, the game and day time, the sun angle, the camera, every environment attribute,
@@ -6614,8 +6615,21 @@ Decided where Mojang publishes nothing:
   Java spreads it, and water under a roof or in a sealed cave takes the roof's light. Switching the
   option meshes every section again. The Bedbug Vibrant pack reads the same vertex light. Decided
   here: the lift applies whether or not a pack states any water and under any shader pack.
-  `WaterLight` holds the raised levels too, which say where the sun reaches, and the camera's own
-  sky level the volume's ambient light is taken at is raised the same way.
+  `WaterLight` holds the raised levels too, which say where the sun reaches.
+- **The camera's sky level in water is the light Bedrock leaves there** (`UnderwaterLight.spread`,
+  `CameraSkyLight.level`), which the volume's ambient light and the surfaces' eased camera sky light
+  take. Bedrock lowers no sky light through water (FINDINGS-RE section 21.8), so the level is the
+  brightest raised level a path through water reaches, less a level a block of the path. Decided
+  here, since the camera's sky light under a roof was not read from the client: the light spreads
+  sideways through water as through air. Under a stone roof beside an open shaft Java's own level is
+  nothing, which left the volume no ambient light, so the shaded water away from the beam showed
+  only the teal under-water fog where Bedrock's is the blue of the water's albedo times the sky's
+  colour under water (pairs 21 and 21s). With the spread, the camera of pair 21 stands at level 5
+  and the shaded water's hue is 207 to 218 against Bedrock's 200 to 213 (179 to 185 before); its
+  blue stands up to 30 steps over Bedrock's (Java less Bedrock: 21 -7/-4/+16, 21s -7/-8/+6, from
+  -1/-1/-22 and -4/-11/-38), which a lower level in Bedrock would explain.
+  `WaterShadeClientGameTest` reads water in shade near a shaft and far from it. The reading that
+  would settle the rule is `CameraAmbientContribution.y` with the camera at pair 21's spot.
 - **Not taken from the client yet:** the lighting uniforms (the block and sky ambient intensities
   and the units of a lighting file's lux) and the point lights' radius, intensity and attenuation
   window are set on the client's CPU and were not traced, so the lighting and point light numbers

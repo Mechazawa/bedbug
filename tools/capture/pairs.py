@@ -244,9 +244,9 @@ PAIRS = [
     Pair("20p", "chamber-points", (7600, 120, 7000), (7600.5, 122.6, 7008.5, 180, 8), 6000, tuple(scenes.chamber),
          notes="Scene 20 with Bedbug's point lights on, as capture scene 13 B draws it."),
     Pair("21", "aquifer", (7200, 120, 7000), (7200.5, 121.5, 7008.5, 200, 15), 5000, tuple(scenes.aq),
-         notes="Capture scenes 06 B and 26 B: under water in a flooded stone box lit through a shaft in its roof."),
+         notes="Capture scenes 16 B and 36 B: under water in a flooded stone box lit through a shaft in its roof."),
     Pair("21s", "aquifer-shaft", (7200, 120, 7000), (7200.5, 121.5, 7008.5, 217, -10), 5000, tuple(scenes.aq),
-         notes="Scene 21 looking down the flooded room towards the deepslate floor, as capture scene 26 shaft B."),
+         notes="Scene 21 looking down the flooded room towards the deepslate floor, as capture scene 36 B."),
     Pair("19", "dense-fog", (-992, 160, 928), (-979.5, 161.5, 928.5, 90, 2), 11000, tuple(pale),
          notes="Pale garden fog, Mojang's densest air, over a platform above the pale garden: white pillars every 8 "
                "blocks fade into it, and the low western sun behind them casts their shadows through the fog."),
