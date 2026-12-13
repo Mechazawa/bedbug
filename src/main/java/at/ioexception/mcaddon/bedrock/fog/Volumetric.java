@@ -10,6 +10,7 @@ import org.joml.Vector3fc;
 
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
+import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.Function;
@@ -202,31 +203,45 @@ public record Volumetric(Map<String, Density> density, Map<String, Coefficients>
         }
 
         /**
-         * The media of the places around the camera mixed by their weights, a place with no medium
-         * counting as none: each medium's scattering and absorption at its `max_density` summed by
-         * weight over `total`, the asymmetry weighed among the media alone, and the heights of the
-         * heaviest medium. Null where no place holds one.
+         * What a place whose fogs state no air passes to the engine's default fog, read from the
+         * Bedrock client 1.26.65.1 at one place: a density of 0.05, no coefficients and an asymmetry of
+         * {@link #AIR_G}. The density rests on that one reading.
          */
-        public static Volume blend(Map<Volume, Float> weights, float total) {
-            Vector3f scattering = new Vector3f();
-            Vector3f absorption = new Vector3f();
-            float asymmetry = 0;
-            float held = 0;
-            Volume heaviest = null;
-            for (Map.Entry<Volume, Float> entry : weights.entrySet()) {
-                Volume volume = entry.getKey();
-                float weight = entry.getValue();
-                float dense = weight * volume.density.maxDensity();
-                scattering.add(new Vector3f(volume.coefficients.scattering()).mul(dense));
-                absorption.add(new Vector3f(volume.coefficients.absorption()).mul(dense));
-                asymmetry += weight * volume.henyeyGreensteinG;
-                held += weight;
-                if (heaviest == null || weight > weights.get(heaviest)) heaviest = volume;
-            }
-            if (heaviest == null || total <= 0) return null;
-            Density shape = heaviest.density;
-            return new Volume(new Density(1, shape.uniform(), shape.zeroDensityHeight(), shape.maxDensityHeight()),
-                new Coefficients(scattering.div(total), absorption.div(total)), asymmetry / held);
+        public static final Volume FALLBACK_AIR = new Volume(new Density(0.05f, true, 0, 0),
+            new Coefficients(new Vector3f(), new Vector3f()), AIR_G);
+
+        /**
+         * One medium blended down Bedrock's fog stack (read from the Bedrock client 1.26.65.1): each list
+         * holds one entry per place of the biome layer, the setting of the first fog there that states it,
+         * or null where none does, which takes `fallback`'s. The density, the scattering, the absorption
+         * and the asymmetry are each the mean over the places, and the extinction and the albedo are
+         * worked out from them after. The client blends the two heights by the same shares; the fallback's
+         * heights were not pinned, so here the heights are the mean of the places stating a ramp, and
+         * the air is uniform where none does. Null where the blend scatters and absorbs nothing.
+         */
+        public static Volume layered(List<Density> densities, List<Coefficients> coefficients,
+            List<Float> asymmetries, Volume fallback) {
+            float density = (float) densities.stream()
+                .mapToDouble(given -> (given == null ? fallback.density : given).maxDensity())
+                .average().orElse(0);
+            Vector3f scattering = coefficients.stream()
+                .map(given -> (given == null ? fallback.coefficients : given).scattering())
+                .collect(Vector3f::new, Vector3f::add, Vector3f::add).div(Math.max(1, coefficients.size()));
+            Vector3f absorption = coefficients.stream()
+                .map(given -> (given == null ? fallback.coefficients : given).absorption())
+                .collect(Vector3f::new, Vector3f::add, Vector3f::add).div(Math.max(1, coefficients.size()));
+            float asymmetry = (float) asymmetries.stream()
+                .mapToDouble(given -> given == null ? fallback.henyeyGreensteinG : given)
+                .average().orElse(fallback.henyeyGreensteinG);
+            Coefficients light = new Coefficients(scattering, absorption);
+            if (density <= 0 || light.extinction() <= 0) return null;
+
+            List<Density> ramps = densities.stream().filter(given -> given != null && !given.uniform()).toList();
+            Density blended = ramps.isEmpty() ? new Density(density, true, 0, 0)
+                : new Density(density, false,
+                    (float) ramps.stream().mapToDouble(Density::zeroDensityHeight).average().orElseThrow(),
+                    (float) ramps.stream().mapToDouble(Density::maxDensityHeight).average().orElseThrow());
+            return new Volume(blended, light, asymmetry);
         }
 
         /** The extinction summed along a path, which `exp(-tau)` turns into what is left of the light. */

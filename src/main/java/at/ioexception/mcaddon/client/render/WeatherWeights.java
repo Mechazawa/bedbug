@@ -1,27 +1,29 @@
 package at.ioexception.mcaddon.client.render;
 
+import at.ioexception.mcaddon.platform.Platform;
 import net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents;
 import net.minecraft.client.Minecraft;
+import net.minecraft.client.multiplayer.ClientLevel;
+import net.minecraft.core.BlockPos;
 import net.minecraft.world.level.Level;
 
 /**
- * The two weights by which Bedrock moves its Vibrant Visuals light into and out of weather, read from
- * the Bedrock client 1.26.65.1. The tint weight follows the weather, 1 while it rains and 0 in clear
- * weather, as a first-order filter of 49.8 seconds of real time; the sun's, the moon's and the
- * directional light's colours and the clouds' reach move by it. The fog weight follows the tint
- * weight the same way over 99 seconds, and moves the fog's distances. Here it rains while Java's rain
- * level at the camera's level is above nothing, and a new level starts both weights at its weather.
+ * The one weight by which Bedrock moves its Vibrant Visuals light into and out of weather, read from
+ * the Bedrock client 1.26.65.1: the directional light's lux and colour, the sun's and the moon's tint,
+ * the clouds' reach and the fog distances' mix with the weather fog all take it. Each game tick it
+ * moves a hundredth of the way to its target, the rain level once for each place of the biome fog
+ * layer round the camera ({@link PlayerFog#layer}) whose biome has precipitation, rain or snow, five
+ * such places at full rain making the whole weight. A camera in a dry biome gets none. Decided here: a
+ * new level starts the weight at its target.
  */
 public final class WeatherWeights {
-    private static final double TINT_SECONDS = 49.8;
-    private static final double FOG_SECONDS = 99;
-    /** The longest gap counted between two ticks, so a paused game does not jump the weights. */
-    private static final double LONGEST_STEP = 1;
+    /** The share of the way to its target the weight moves in a game tick. */
+    private static final float PER_TICK = 0.01f;
+    /** What each precipitating place adds to the target at full rain. */
+    private static final float PER_PLACE = 0.2f;
 
     private static Level weighedIn;
-    private static long lastNanos;
-    private static float tint;
-    private static float fog;
+    private static float weight;
 
     private WeatherWeights() {
     }
@@ -35,36 +37,35 @@ public final class WeatherWeights {
             weighedIn = null;
             return;
         }
-        long now = System.nanoTime();
-        float target = client.level.getRainLevel(1) > 0 ? 1 : 0;
-        if (weighedIn != client.level) {
-            tint = target;
-            fog = target;
-        } else {
-            advance(target, Math.min((now - lastNanos) / 1e9, LONGEST_STEP));
-        }
+        if (client.isPaused() && weighedIn == client.level) return;
+
+        float target = target(precipitating(client.level, Platform.mainCamera(client).blockPosition()),
+            client.level.getRainLevel(1));
+        weight = weighedIn == client.level ? advance(weight, target) : target;
         weighedIn = client.level;
-        lastNanos = now;
     }
 
-    /** Puts both weights at the weather of the next tick, as a new level starts them. */
+    private static int precipitating(ClientLevel level, BlockPos camera) {
+        return (int) PlayerFog.layer(camera).filter(place -> level.getBiome(place).value().hasPrecipitation()).count();
+    }
+
+    /** The weight's target with `places` of the biome fog layer precipitating at the rain level `rain`. */
+    static float target(int places, float rain) {
+        return Math.clamp(PER_PLACE * places * rain, 0f, 1f);
+    }
+
+    /** The weight a game tick later. */
+    static float advance(float weight, float target) {
+        return weight + (target - weight) * PER_TICK;
+    }
+
+    /** Puts the weight at its target on the next tick, as a new level starts it. */
     public static void settle() {
         weighedIn = null;
     }
 
-    /** Moves both weights `seconds` toward the weather `target`, 1 while it rains. */
-    static void advance(float target, double seconds) {
-        tint += (target - tint) * (float) -Math.expm1(-seconds / TINT_SECONDS);
-        fog += (tint - fog) * (float) -Math.expm1(-seconds / FOG_SECONDS);
-    }
-
-    /** The weight the lights' colours and the clouds' reach take of the weather, from 0 to 1. */
-    public static float tint() {
-        return tint;
-    }
-
-    /** The weight the fog's distances take of the weather's, from 0 to 1. */
-    public static float fog() {
-        return fog;
+    /** From 0 in clear weather to 1. */
+    public static float weight() {
+        return weight;
     }
 }

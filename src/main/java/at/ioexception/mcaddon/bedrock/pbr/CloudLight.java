@@ -1,5 +1,6 @@
 package at.ioexception.mcaddon.bedrock.pbr;
 
+import at.ioexception.mcaddon.bedrock.AtmosphericWeather;
 import at.ioexception.mcaddon.bedrock.Keyframes;
 
 /**
@@ -31,19 +32,19 @@ public final class CloudLight {
 
     /** `cloud_render_distance_scale` of Bedrock's PC ultra cloud settings, in render distances. */
     private static final float CLEAR_SCALE = 3;
-    /** How far the weather's tint weight takes the reach down, in render distances. */
-    private static final float WEATHER_DROP = 1.96f;
 
     private CloudLight() {
     }
 
     /**
      * The distance a cloud starts to fog toward the sky at 0.9 of, fogging over the next whole of it:
-     * `3 R - 1.96 R k`, R the render distance and k the weather's tint weight, read from the Bedrock
+     * `R mix(3, 1, k)`, R the render distance and k the weather weight, the clouds' own
+     * `cloud_render_distance_scale` mixed toward `atmospheric_weather.json`'s, read from the Bedrock
      * client 1.26.65.1 (960 blocks in clear weather at a render distance of 320).
      */
     public static float fogReach(float weather, float renderDistance) {
-        return renderDistance * (CLEAR_SCALE - WEATHER_DROP * Math.clamp(weather, 0f, 1f));
+        float scale = CLEAR_SCALE + (AtmosphericWeather.CLOUD_SCALE - CLEAR_SCALE) * Math.clamp(weather, 0f, 1f);
+        return renderDistance * scale;
     }
 
     /**

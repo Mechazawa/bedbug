@@ -210,7 +210,7 @@ public final class VibrantPack {
         //?} else {
         /*Camera camera = client.gameRenderer.getMainCamera();
         *///?}
-        Volumetric.Volume air = CameraSkyLight.airAround(client.level, camera.position());
+        Volumetric.Volume air = PlayerFog.air(client.level, camera.blockPosition());
         if (air != null) {
             Volumetric.Density density = air.density();
             Vector3f albedo = air.coefficients().albedo();
@@ -228,7 +228,7 @@ public final class VibrantPack {
             float rain = client.level.getRainLevel(1);
             float thunder = client.level.getThunderLevel(1);
             slots.put(CLOUD_SLOT, CloudLight.colour(tick, rain, thunder));
-            slots.put(CLOUD_SLOT + 3, CloudLight.fogReach(WeatherWeights.tint(), PlayerFog.renderDistanceBlocks()));
+            slots.put(CLOUD_SLOT + 3, CloudLight.fogReach(WeatherWeights.weight(), PlayerFog.renderDistanceBlocks()));
         }
         // Bedrock swaps its sky for the one under water while the camera is in water, whatever the
         // atmospherics, and the fog under water and the sky probe follow it.

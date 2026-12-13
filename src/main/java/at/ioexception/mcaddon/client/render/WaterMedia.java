@@ -150,7 +150,8 @@ public final class WaterMedia {
      * colour, the radiance a lux of Bedrock's light stands for here, and the sky's light from all
      * around at the camera's own sky level as Bedrock leaves it in water (`CameraSkyLight.level`), in the
      * sky's colour of the moment (`CameraSkyLight.ambient`). The asymmetry is that of the water medium
-     * of the fog in force at the camera, else Bedrock's 0.6 (read from the Bedrock client 1.26.65.1).
+     * of the fog in force round the camera (`PlayerFog.asymmetry`), else Bedrock's 0.6 (read from the
+     * Bedrock client 1.26.65.1).
      */
     public static WaterFrame.Light light(ClientLevel level, Camera camera, float partialTick) {
         Vector3f toward = SurfaceLight.lightDirection(camera.attributeProbe().getValue(EnvironmentAttributes.SUN_ANGLE,
@@ -161,7 +162,7 @@ public final class WaterMedia {
         SurfaceLight.Ambient around = CameraSkyLight.ambient();
         Vector3f ambient = around.scattered(CameraSkyLight.level() / 16f)
             .mul(SurfaceLight.DIRECT);
-        return new WaterFrame.Light(PlayerFog.asymmetry(level.getBiome(camera.blockPosition()), "water", WATER_G),
+        return new WaterFrame.Light(PlayerFog.asymmetry(level, camera.blockPosition(), "water", WATER_G),
             new float[] {toward.x, toward.y, toward.z}, new float[] {radiance.x, radiance.y, radiance.z},
             new float[] {ambient.x, ambient.y, ambient.z});
     }

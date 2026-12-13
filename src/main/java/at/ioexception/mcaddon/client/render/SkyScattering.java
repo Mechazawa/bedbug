@@ -269,7 +269,7 @@ public final class SkyScattering {
         Atmospheres settings = VibrantSettings.active().sky();
         float rain = level.getRainLevel(1);
         float thunder = level.getThunderLevel(1);
-        float weather = WeatherWeights.tint();
+        float weather = WeatherWeights.weight();
         Moment last = cached;
         if (last != null && last.holds(settings, level, position, tick, sunAngle, moonAngle, rain, thunder, weather)) {
             return last.around();

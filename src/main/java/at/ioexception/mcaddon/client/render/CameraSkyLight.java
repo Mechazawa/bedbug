@@ -1,7 +1,6 @@
 package at.ioexception.mcaddon.client.render;
 
 import at.ioexception.mcaddon.bedrock.LightingDefinition;
-import at.ioexception.mcaddon.bedrock.fog.Volumetric;
 import at.ioexception.mcaddon.bedrock.pbr.SurfaceLight;
 import at.ioexception.mcaddon.mixin.BiomeTemperatureAccessor;
 import at.ioexception.mcaddon.platform.Platform;
@@ -18,9 +17,6 @@ import net.minecraft.world.level.biome.Biome;
 import net.minecraft.world.phys.Vec3;
 import org.joml.Vector3f;
 
-import java.util.IdentityHashMap;
-import java.util.Map;
-import java.util.function.BiConsumer;
 
 /**
  * The camera's sky light as Bedrock eases it, read from the Bedrock client 1.26.65.1: the level over
@@ -34,8 +30,6 @@ public final class CameraSkyLight {
 
     private static Level easedIn;
     private static Lit lit;
-    /** How far across the air of the biomes around the camera is blended ({@link #airAround}). */
-    private static final int BLEND_BLOCKS = 48;
     /** The client ticks counted, so the lighting is worked out again on each, a biome changing under it. */
     private static long ticks;
     private static float eased = 15 / 16f;
@@ -134,7 +128,7 @@ public final class CameraSkyLight {
         int tick = (int) Math.floorMod(Platform.dayTime(level), 24000L);
         float sunAngle = (float) Math.toRadians(camera.attributeProbe().getValue(EnvironmentAttributes.SUN_ANGLE,
             partialTicks));
-        float weather = WeatherWeights.tint();
+        float weather = WeatherWeights.weight();
         Vec3 position = camera.position();
         Lit last = lit;
         if (last != null && last.clientTick() == ticks
@@ -149,46 +143,6 @@ public final class CameraSkyLight {
         if (moment == null) moment = settings.wholeWorld().at(skyLight, tick, sunAngle, weather);
         lit = new Lit(ticks, settings, level, position, skyLight, tick, sunAngle, weather, moment);
         return moment;
-    }
-
-    /**
-     * The volumetric air around the camera: the air each biome around it holds
-     * ({@link PlayerFog#volumetric}), mixed by {@link #weighAcross}'s weights, a biome holding none
-     * counting as clear air. Bedrock's volume takes one air for the whole frame, mixed on the CPU by
-     * the viewer's place: at the edge of a forest beside a taiga it held half the taiga's air (read
-     * from the Bedrock client 1.26.65.1). A pushed fog's air is every biome's, so it stands whole.
-     */
-    public static Volumetric.Volume airAround(ClientLevel level, Vec3 position) {
-        Map<Holder<Biome>, Float> places = new IdentityHashMap<>();
-        weighAcross(level, position, (biome, weight) -> places.merge(biome, weight, Float::sum));
-        Map<Volumetric.Volume, Float> airs = new IdentityHashMap<>();
-        float total = 0;
-        for (Map.Entry<Holder<Biome>, Float> place : places.entrySet()) {
-            total += place.getValue();
-            Volumetric.Volume air = PlayerFog.volumetric(place.getKey(), "air");
-            if (air != null) airs.merge(air, place.getValue(), Float::sum);
-        }
-        return Volumetric.Volume.blend(airs, total);
-    }
-
-    /**
-     * The biomes around the camera at its height, each four block cell within {@link #BLEND_BLOCKS} across
-     * weighed by a tent falling to nothing a cell past that, along each axis.
-     */
-    private static void weighAcross(ClientLevel level, Vec3 position, BiConsumer<Holder<Biome>, Float> into) {
-        int cells = BLEND_BLOCKS / 4;
-        int quartX = (int) Math.floor(position.x / 4);
-        int quartY = (int) Math.floor(position.y / 4);
-        int quartZ = (int) Math.floor(position.z / 4);
-        double reach = cells + 1;
-        for (int x = -cells; x <= cells; x++) {
-            double alongX = 1 - Math.abs(quartX + x + 0.5 - position.x / 4) / reach;
-            for (int z = -cells; z <= cells; z++) {
-                double alongZ = 1 - Math.abs(quartZ + z + 0.5 - position.z / 4) / reach;
-                if (alongX <= 0 || alongZ <= 0) continue;
-                into.accept(ColourGrading.biomeOf(level, quartX + x, quartY, quartZ + z), (float) (alongX * alongZ));
-            }
-        }
     }
 
     private record Lit(long clientTick, SkyScattering.Atmospheres settings, Level level, Vec3 position,

@@ -7,7 +7,10 @@ import org.junit.jupiter.api.io.TempDir;
 import java.io.IOException;
 import java.nio.file.Files;
 import java.nio.file.Path;
-import java.util.Map;
+import java.util.ArrayList;
+import java.util.Arrays;
+import java.util.Collections;
+import java.util.List;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertNotNull;
@@ -62,22 +65,42 @@ class VolumetricTest {
     }
 
     /**
-     * Half the places round the camera hold the air and half hold none, as at the edge of Bedrock's
-     * forest beside a taiga, where its volume held half the taiga's air: the air keeps its albedo,
-     * its asymmetry and its heights, at half its extinction.
+     * Bedrock's air at the pale garden of pair 19, read from the client: 15 of the 27 places hold
+     * `fog_pale_garden` (density 0.07, scattering 0.5, absorption (0.25, 0.125, 0.125), g 0.3), 6 hold
+     * `fog_roofed_forest` (0.05, scattering 0.04, no absorption, g 0.75) and 6 a biome stating no air.
+     * Each setting blended alone, those 6 taking the fallback air, gives the albedo
+     * (0.67363, 0.80499, 0.80499), the extinction 0.0226646 a block and g 0.5 the client uploaded.
      */
     @Test
-    void airHalfTheWayToAPlaceWithNoneHoldsHalfItsDensity() throws IOException {
-        Volumetric.Volume air = read(AIR).volumetric().volume("air");
-        Volumetric.Volume mixed = Volumetric.Volume.blend(Map.of(air, 2f), 4f);
+    void eachSettingOfThePaleGardensAirIsBlendedAlone() {
+        Volumetric.Volume pale = new Volumetric.Volume(new Volumetric.Density(0.07f, true, 0, 0),
+            new Volumetric.Coefficients(new Vector3f(0.5f), new Vector3f(0.25f, 0.125f, 0.125f)), 0.3f);
+        Volumetric.Volume roofed = new Volumetric.Volume(new Volumetric.Density(0.05f, true, 0, 0),
+            new Volumetric.Coefficients(new Vector3f(0.04f), new Vector3f()), 0.75f);
+        List<Volumetric.Volume> places = new ArrayList<>();
+        places.addAll(Collections.nCopies(15, pale));
+        places.addAll(Collections.nCopies(6, roofed));
+        places.addAll(Collections.nCopies(6, null));
 
-        assertEquals(0.5f * 0.2f * 0.16765f, mixed.coefficients().extinction() * mixed.density().maxDensity(),
-            TOLERANCE * TOLERANCE);
-        assertEquals(air.coefficients().albedo().x, mixed.coefficients().albedo().x, TOLERANCE);
-        assertEquals(0.5f, mixed.henyeyGreensteinG(), TOLERANCE);
-        assertEquals(1f, mixed.density().share(100), TOLERANCE);
-        assertEquals(0.5f, mixed.density().share(150), TOLERANCE);
-        assertNull(Volumetric.Volume.blend(Map.of(), 4f));
+        Volumetric.Volume air = Volumetric.Volume.layered(
+            places.stream().map(place -> place == null ? null : place.density()).toList(),
+            places.stream().map(place -> place == null ? null : place.coefficients()).toList(),
+            places.stream().map(place -> place == null ? null : place.henyeyGreensteinG()).toList(),
+            Volumetric.Volume.FALLBACK_AIR);
+
+        Vector3f albedo = air.coefficients().albedo();
+        assertEquals(0.673629f, albedo.x, TOLERANCE);
+        assertEquals(0.804992f, albedo.y, TOLERANCE);
+        assertEquals(0.804992f, albedo.z, TOLERANCE);
+        assertEquals(0.0226646f, air.density().maxDensity() * air.coefficients().extinction(), 1e-6f);
+        assertEquals(0.5f, air.henyeyGreensteinG(), TOLERANCE);
+    }
+
+    /** Places stating no air take the fallback's coefficients of nothing, so they scatter nothing. */
+    @Test
+    void placesStatingNoAirHoldNone() {
+        assertNull(Volumetric.Volume.layered(Arrays.asList(null, null), Arrays.asList(null, null),
+            Arrays.asList(null, null), Volumetric.Volume.FALLBACK_AIR));
     }
 
     /**

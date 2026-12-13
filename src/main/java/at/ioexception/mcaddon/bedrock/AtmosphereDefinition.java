@@ -195,7 +195,7 @@ public record AtmosphereDefinition(String identifier, Keyframes zenithColour,
          * atmospherics' zenith once it has stopped. Their lux stay.
          *
          * @param raining whether it rains, Java's rain level being above nothing
-         * @param weather the weather's tint weight, from 0 in clear weather to 1
+         * @param weather the weather weight, from 0 in clear weather to 1
          */
         public Sky weathered(boolean raining, float thunder, float weather) {
             float share = Math.clamp(weather, 0f, 1f);
