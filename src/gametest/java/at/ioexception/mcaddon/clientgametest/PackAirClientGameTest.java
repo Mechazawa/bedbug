@@ -31,7 +31,10 @@ import org.joml.Vector3f;
  * drawn air then follows the air in force a hundredth of the way a frame.
  *
  * Then the player looks 60 degrees up, and the sky is seen through the air to the volume's far end,
- * the centre of its last depth slice, as Bedrock's deferred pass lays the volume over a sky pixel.
+ * the centre of its last depth slice, as Bedrock's deferred pass lays the volume over a sky pixel, less
+ * the air the edge of the render distance takes away. Under `tp:near`, whose distance fog ends 40
+ * blocks off, the air past that is gone, as Bedrock's `PopulateVolume` takes it away, and the sky
+ * stays closer to the clear sky than half as far as it moves without the fog.
  */
 public final class PackAirClientGameTest implements FabricClientGameTest {
     private static final int PATIENCE = 100;
@@ -82,31 +85,62 @@ public final class PackAirClientGameTest implements FabricClientGameTest {
             context.runOnClient(client -> VibrantParts.set(VibrantVisuals.VOLUMETRIC_FOG, false));
             context.waitTicks(10);
             float[] clearSky = lit(UngradedFrame.middle(context));
-            Vector3f wantedSky = context.computeOnClient(client -> {
-                Camera camera = Platform.mainCamera(client);
-                Volumetric.Volume air = PlayerFog.air(client.level, camera.blockPosition());
-                float sunAngle = camera.attributeProbe().getValue(EnvironmentAttributes.SUN_ANGLE, 1);
-                float up = (float) Math.toRadians(60);
-                Vector3f way = new Vector3f(0, (float) Math.sin(up), (float) Math.cos(up));
-                return air.shade(new Vector3f(clearSky[0], clearSky[1], clearSky[2]),
-                    (float) Platform.cameraPosition().y, way.y, Volumetric.Volume.REACH, Volumetric.Volume.REACH,
-                    way.dot(SurfaceLight.lightDirection(sunAngle)),
-                    CameraSkyLight.directional(camera, 1).mul(SurfaceLight.DIRECT),
-                    CameraSkyLight.airAmbient(client.level, camera).mul(SurfaceLight.DIRECT));
-            });
+            assertSky(hazySky, clearSky, context.computeOnClient(client -> sky(client, clearSky)),
+                "tp:haze, seen to the volume's far end or the edge of the render distance");
+
+            context.runOnClient(client -> VibrantParts.set(VibrantVisuals.VOLUMETRIC_FOG, true));
+            world.getServer().runCommand("bedrock fog @a push tp:near near");
+            Worlds.waitForClient(context, client -> PlayerFog.painted() != null && PlayerFog.painted().end() < 41,
+                PATIENCE, () -> "the pushed tp:near never painted the client's fog.");
+            context.waitTicks(10);
+            float[] nearSky = lit(UngradedFrame.middle(context));
+            assertSky(nearSky, clearSky, context.computeOnClient(client -> sky(client, clearSky)),
+                "tp:haze under tp:near, whose fog ends 40 blocks off");
+            world.getServer().runCommand("bedrock fog @a pop near");
             world.getServer().runCommand("bedrock fog @a pop haze");
             context.runOnClient(client -> Platform.hideHud(client, false));
 
-            float[] wantedSkyChannels = {wantedSky.x, wantedSky.y, wantedSky.z};
             for (int channel = 0; channel < 3; channel++) {
-                float found = hazySky[channel];
-                float expected = wantedSkyChannels[channel];
+                float faded = Math.abs(nearSky[channel] - clearSky[channel]);
+                float whole = Math.abs(hazySky[channel] - clearSky[channel]);
                 int index = channel;
-                Assert.that(Math.abs(found - expected) <= SHARE_TOLERANCE * Math.abs(expected), () -> "channel "
-                    + index + " of the sky 60 degrees up is " + found + " in linear light through tp:haze, where "
-                    + "the sky " + clearSky[index] + " seen through the air to the volume's far end is " + expected
-                    + ".");
+                Assert.that(faded < whole / 2, () -> "channel " + index + " of the sky through tp:haze moves "
+                    + faded + " from the clear sky under tp:near and " + whole + " without it, where the fog "
+                    + "ending 40 blocks off takes the air past it away.");
             }
+        }
+    }
+
+    /**
+     * The sky 60 degrees up, `clearSky` linear, as {@link Volumetric.Volume#shade} sees it through the air
+     * in force to the volume's far end, both lights at the surfaces' share, the air taken away by the
+     * distance fog the pack draws.
+     */
+    private static Vector3f sky(Minecraft client, float[] clearSky) {
+        Camera camera = Platform.mainCamera(client);
+        Volumetric.Volume air = PlayerFog.air(client.level, camera.blockPosition());
+        float sunAngle = camera.attributeProbe().getValue(EnvironmentAttributes.SUN_ANGLE, 1);
+        float up = (float) Math.toRadians(60);
+        Vector3f way = new Vector3f(0, (float) Math.sin(up), (float) Math.cos(up));
+        return air.shade(new Vector3f(clearSky[0], clearSky[1], clearSky[2]), (float) Platform.cameraPosition().y,
+            way.y, Volumetric.Volume.REACH, Volumetric.Volume.REACH, way.dot(SurfaceLight.lightDirection(sunAngle)),
+            CameraSkyLight.directional(camera, 1).mul(SurfaceLight.DIRECT),
+            CameraSkyLight.airAmbient(client.level, camera).mul(SurfaceLight.DIRECT), fade());
+    }
+
+    private static Volumetric.DistanceFade fade() {
+        return Volumetric.DistanceFade.of(PlayerFog.painted(), PlayerFog.renderDistanceBlocks());
+    }
+
+    private static void assertSky(float[] found, float[] clearSky, Vector3f wanted, String air) {
+        float[] wantedChannels = {wanted.x, wanted.y, wanted.z};
+        for (int channel = 0; channel < 3; channel++) {
+            float seen = found[channel];
+            float expected = wantedChannels[channel];
+            int index = channel;
+            Assert.that(Math.abs(seen - expected) <= SHARE_TOLERANCE * Math.abs(expected), () -> "channel "
+                + index + " of the sky 60 degrees up is " + seen + " in linear light through " + air + ", where "
+                + "the sky " + clearSky[index] + " seen through that air is " + expected + ".");
         }
     }
 
@@ -154,7 +188,7 @@ public final class PackAirClientGameTest implements FabricClientGameTest {
         Vector3f directional = CameraSkyLight.directional(camera, 1).mul(SurfaceLight.DIRECT);
         Vector3f ambient = CameraSkyLight.airAmbient(client.level, camera).mul(SurfaceLight.DIRECT);
         return air.shade(new Vector3f(clear[0], clear[1], clear[2]), eye, 0, distance, distance,
-            SurfaceLight.lightDirection(sunAngle).z, directional, ambient);
+            SurfaceLight.lightDirection(sunAngle).z, directional, ambient, fade());
     }
 
     private static void assertAdds(float[] clear, float[] hazy, Vector3f wanted, String air) {

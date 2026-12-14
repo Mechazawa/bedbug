@@ -109,7 +109,8 @@ class VolumetricTest {
         assertEquals(1f, air.coefficients().albedo().x, TOLERANCE);
         assertEquals(500f, air.density().zeroDensityHeight(), TOLERANCE);
         assertEquals(0.75f, air.henyeyGreensteinG(), TOLERANCE);
-        assertEquals(0.22f, 1 - (float) Math.exp(-air.opticalDepth(100, 100, Volumetric.Volume.REACH)), 0.01f);
+        assertEquals(0.22f, 1 - (float) Math.exp(-air.opticalDepth(100, 0, 1, Volumetric.Volume.REACH,
+            Volumetric.DistanceFade.NONE)), 0.01f);
     }
 
     /**
@@ -156,11 +157,11 @@ class VolumetricTest {
     @Test
     void theDensityAlongAPathFollowsTheRampBetweenItsHeights() throws IOException {
         Volumetric.Density density = read(AIR).volumetric().volume("air").density();
-        assertEquals(0.2f * 0.5f * 400, density.along(50, 250, 400), TOLERANCE);
-        assertEquals(0.2f * 0.5f * 400, density.along(250, 50, 400), TOLERANCE);
+        assertEquals(0.2f * 0.5f * 400, density.along(50, 250, 400, 1, 1), TOLERANCE);
+        assertEquals(0.2f * 0.5f * 400, density.along(250, 50, 400, 1, 1), TOLERANCE);
         // Level at 122.62 the share is (200 - 122.62) / 100 = 0.7738.
-        assertEquals(0.2f * 0.7738f * 29.5f, density.along(122.62f, 122.62f, 29.5f), TOLERANCE);
-        assertEquals(0f, density.along(210, 260, 70), TOLERANCE);
+        assertEquals(0.2f * 0.7738f * 29.5f, density.along(122.62f, 122.62f, 29.5f, 1, 1), TOLERANCE);
+        assertEquals(0f, density.along(210, 260, 70, 1, 1), TOLERANCE);
     }
 
     /**
@@ -170,8 +171,8 @@ class VolumetricTest {
     @Test
     void reversedHeightsRampOverOneBlockUnderTheZeroDensityHeight() {
         Volumetric.Density reversed = new Volumetric.Density(0.2f, false, 100, 200);
-        assertEquals(0.2f * 49.5f, reversed.along(50, 250, 200), TOLERANCE);
-        assertEquals(0f, reversed.along(200, 300, 100), TOLERANCE);
+        assertEquals(0.2f * 49.5f, reversed.along(50, 250, 200, 1, 1), TOLERANCE);
+        assertEquals(0f, reversed.along(200, 300, 100, 1, 1), TOLERANCE);
         assertEquals(0.5f, reversed.share(99.5f), TOLERANCE);
     }
 
@@ -182,11 +183,11 @@ class VolumetricTest {
     @Test
     void equalHeightsRampOverTheBlockUnderThem() {
         Volumetric.Density step = new Volumetric.Density(0.2f, false, 320, 320);
-        assertEquals(0.2f * 19.5f, step.along(300, 340, 40), TOLERANCE);
-        assertEquals(0.2f * 50, step.along(10, 60, 50), TOLERANCE);
+        assertEquals(0.2f * 19.5f, step.along(300, 340, 40, 1, 1), TOLERANCE);
+        assertEquals(0.2f * 50, step.along(10, 60, 50, 1, 1), TOLERANCE);
         assertEquals(0.25f, step.share(319.75f), TOLERANCE);
         Volumetric.Density uniform = new Volumetric.Density(0.2f, true, 0, 0);
-        assertEquals(0.2f * 40, uniform.along(300, 340, 40), TOLERANCE);
+        assertEquals(0.2f * 40, uniform.along(300, 340, 40, 1, 1), TOLERANCE);
     }
 
     /** (1 - g^2) / (4 pi (1 + g^2 - 2 g cos)^1.5) with g 0.5: 0.75 / (4 pi 1.25^1.5) and 0.75 / (4 pi 0.125). */
@@ -226,7 +227,7 @@ class VolumetricTest {
     void aSurfaceIsDimmedByThePathAndLitByWhatItScatters() throws IOException {
         Volumetric.Volume air = read(AIR).volumetric().volume("air");
         Vector3f seen = air.shade(new Vector3f(0.4f), 122.62f, 0, 29.5f, 29.5f, 0, new Vector3f((float) Math.PI),
-            new Vector3f(0.5f, 0.6f, 0.8f));
+            new Vector3f(0.5f, 0.6f, 0.8f), Volumetric.DistanceFade.NONE);
         assertEquals(0.457406f, seen.x, TOLERANCE);
         assertEquals(0.447838f, seen.y, TOLERANCE);
         assertEquals(0.435879f, seen.z, TOLERANCE);
@@ -243,10 +244,52 @@ class VolumetricTest {
     @Test
     void theAirEndsAtTheLastDepthSliceOfBedrocksVolume() throws IOException {
         Volumetric.Volume air = read(AIR).volumetric().volume("air");
-        Vector3f straight = air.shade(new Vector3f(0.4f), 190, 0, 400, 400, 0, new Vector3f(), new Vector3f(1));
+        Vector3f straight = air.shade(new Vector3f(0.4f), 190, 0, 400, 400, 0, new Vector3f(), new Vector3f(1),
+            Volumetric.DistanceFade.NONE);
         assertEquals(0.623983f, straight.x, TOLERANCE);
-        Vector3f slanted = air.shade(new Vector3f(0.4f), 190, 0, 500, 400, 0, new Vector3f(), new Vector3f(1));
+        Vector3f slanted = air.shade(new Vector3f(0.4f), 190, 0, 500, 400, 0, new Vector3f(), new Vector3f(1),
+            Volumetric.DistanceFade.NONE);
         assertEquals(0.623983f, slanted.x, TOLERANCE);
+    }
+
+    /**
+     * Bedrock's PopulateVolume holds `1 - f` of each froxel's air, `f` the distance fog there. A
+     * uniform air of 0.008 a block under a fog ramping from nothing at the eye to whole at 100 blocks
+     * keeps the 0.0712 blocks behind the eye whole and half of the next 100, none past them:
+     * 0.008 x 50.0712 = 0.400570 of extinction, where the air to the volume's far end holds
+     * 0.008 x 244.8211 = 1.958569.
+     */
+    @Test
+    void theDistanceFogTakesTheAirAwayPastItsEnd() {
+        Volumetric.Volume air = new Volumetric.Volume(new Volumetric.Density(0.2f, true, 0, 0),
+            new Volumetric.Coefficients(new Vector3f(0.04f), new Vector3f()), 0.5f);
+        assertEquals(0.400570f, air.opticalDepth(100, 0, 1, 400, new Volumetric.DistanceFade(0, 100, 1000, 1001)),
+            TOLERANCE);
+        assertEquals(1.958569f, air.opticalDepth(100, 0, 1, 400, Volumetric.DistanceFade.NONE), TOLERANCE);
+    }
+
+    /**
+     * The fog from 0 to 200 blocks and the edge from 40 to 80 cross at 50 blocks, where s / 200 and
+     * (s - 40) / 40 are both a quarter. The air left is 50 - 6.25 blocks before the crossing and
+     * 2 x 30 - (80^2 - 50^2) / 80 = 11.25 blocks after it, so 0.008 x (55 + 0.0712) = 0.440570.
+     */
+    @Test
+    void theThickerOfTheFogAndTheEdgeTakesTheAir() {
+        Volumetric.Volume air = new Volumetric.Volume(new Volumetric.Density(0.2f, true, 0, 0),
+            new Volumetric.Coefficients(new Vector3f(0.04f), new Vector3f()), 0.5f);
+        assertEquals(0.440570f, air.opticalDepth(100, 0, 1, 400, new Volumetric.DistanceFade(0, 200, 40, 80)),
+            TOLERANCE);
+    }
+
+    /**
+     * From 50 to 250 over 400 blocks weighed from one down to nothing: whole to a quarter of the way,
+     * weighing 0.21875, then the ramp 1.5 - 2p weighed by 1 - p from a quarter to three quarters,
+     * 0.145833, and nothing after: 0.2 x 400 x 0.364583 = 29.1667.
+     */
+    @Test
+    void aWeightAlongThePathIsSummedWithTheRamp() throws IOException {
+        Volumetric.Density density = read(AIR).volumetric().volume("air").density();
+        assertEquals(29.1667f, density.along(50, 250, 400, 1, 0), 1e-3f);
     }
 
     private FogDefinition read(String json) throws IOException {

@@ -22,7 +22,8 @@
 //   each pixel's ray through the density ramp, lit by the directional light where the shadow map
 //   sees it (with Sun Shadows on, which casts light shafts), by the sky's ambient light at the
 //   camera from all around, and under Volumetric Lights or Point Lights by every block shedding light
-//   near each step.
+//   near each step. Each step holds only the share of its air the distance fog leaves there, so no
+//   air lies past the fog's end.
 //   VolumetricFogPass draws the same air in closed form when nothing casts a shadow.
 // - Under water, the motes Bedrock's weather pass draws suspended in the water around the camera, in
 //   front of the first surface the pixel's ray meets.
@@ -94,6 +95,26 @@ layout(location = 0) out vec4 colour;
 
 float linearFog(float distance, float start, float end) {
     return clamp((distance - start) / max(end - start, 1e-4), 0.0, 1.0);
+}
+
+// Java's distance fog at `player` from the eye, in the air: the fog Bedbug painted, which reaches the
+// pack only through its state since Iris hands on its own copy of the game's fog, and the edge of the
+// render distance, whichever is thicker (Volumetric.DistanceFade). Where Bedbug painted none, Java's
+// environmental fog at its defaults, 0 to 1024 blocks, is what a biome no pack fogs gets, and Bedrock
+// fogs such a biome near the render distance, which the edge covers. Left in, it adds a hundredth of
+// the fog colour every ten blocks, which the exposure lifts into a haze over every dark place. Java
+// can hand on a start a fraction of a block over nothing and an end a little over 1024 in the world
+// after a fogged one, which is still that default.
+float renderEdgeFog(vec3 player) {
+    return linearFog(max(length(player.xz), abs(player.y)), far - clamp(far / 10.0, 4.0, 64.0), far);
+}
+
+float distanceFog(vec3 player) {
+    vec2 painted = paintedFogDistances();
+    float distance = length(player);
+    float environmental = painted.y > 0.0 ? linearFog(distance, painted.x, painted.y)
+        : fogStart <= 1.0 && fogEnd >= 1000.0 ? 0.0 : linearFog(distance, fogStart, fogEnd);
+    return max(environmental, renderEdgeFog(player));
 }
 
 // A four by four ordered offset, so the steps of neighbouring pixels interleave.
@@ -360,7 +381,9 @@ vec3 airScattered(vec3 direction, float alongRay, float viewEnd, out float trans
         float to = min(airSliceDepth((float(k) + 0.5) / float(slices)), end);
         float stepLength = to - from;
         vec3 point = direction * (mix(from, to, offset) * alongRay);
-        float stepTransmittance = exp(-extinction * airShare(density, cameraPosition.y + point.y) * stepLength);
+        // Bedrock's PopulateVolume takes the air away by the distance fog at each froxel.
+        float stepTransmittance = exp(-extinction * airShare(density, cameraPosition.y + point.y)
+            * (1.0 - distanceFog(point)) * stepLength);
         float seen = shafts
             ? airVisibility(point, mix(from, to, offset), cameraPosition + point, towardLight) : 1.0;
         vec3 inScattered = directional * seen + ambient;
@@ -539,19 +562,7 @@ void shade() {
         return;
     }
 
-    float renderStart = far - clamp(far / 10.0, 4.0, 64.0);
-    float renderFog = linearFog(max(length(player.xz), abs(player.y)), renderStart, far);
-    // The fog Bedbug painted reaches the pack only through its state, since Iris hands on its own copy
-    // of the game's fog. Where Bedbug painted none, Java's environmental fog at its defaults, 0 to 1024
-    // blocks, is what a biome no pack fogs gets, and Bedrock fogs such a biome near the render
-    // distance, which the render fog covers. Left in, it adds a hundredth of the fog colour every ten
-    // blocks, which the exposure lifts into a haze over every dark place. Java can hand on a start a
-    // fraction of a block over nothing and an end a little over 1024 in the world after a fogged one,
-    // which is still that default.
-    vec2 painted = paintedFogDistances();
-    float environmentalFog = painted.y > 0.0 ? linearFog(distance, painted.x, painted.y)
-        : fogStart <= 1.0 && fogEnd >= 1000.0 ? 0.0 : linearFog(distance, fogStart, fogEnd);
-    float fog = cameraWater && underwater ? renderFog : max(environmentalFog, renderFog);
+    float fog = cameraWater && underwater ? renderEdgeFog(player) : distanceFog(player);
     fogShare = depth < 1.0 ? fog : 0.0;
     // Under Vibrant Visuals Bedrock fogs toward the sky scattering term in the pixel's direction, so a
     // far mountain fades into the sky behind it; a fog file sets only the distances.
