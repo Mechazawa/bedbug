@@ -23,6 +23,7 @@ import net.minecraft.client.Camera;
 import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
 import net.minecraft.resources.Identifier;
+import net.minecraft.world.attribute.EnvironmentAttributes;
 import org.joml.Vector3f;
 
 import java.io.IOException;
@@ -60,7 +61,7 @@ public final class VibrantPack {
     private static final Path OWN_CAUSTICS = FabricLoader.getInstance().getModContainer(McAddon.MOD_ID)
         .flatMap(mod -> mod.findPath("assets/mcaddon/textures/misc/caustics.png")).orElse(null);
     /** The texels of {@link #STATE}; `state.glsl` names each one. */
-    public static final int SLOTS = 157 + MoteDrift.LAYERS * MoteDrift.SLOTS_PER_LAYER;
+    public static final int SLOTS = 159 + MoteDrift.LAYERS * MoteDrift.SLOTS_PER_LAYER;
 
     /** Where the sky's rows start, and how many floats they take. */
     private static final int SKY_SLOT = 64;
@@ -83,6 +84,8 @@ public final class VibrantPack {
     private static final int AIR_CLOUD_EDGE_SLOT = 156;
     /** The under-water motes' layers, {@link MoteDrift#slots}. */
     private static final int MOTE_SLOT = 157;
+    /** 1 while the sky rows hold Bedrock's End sky ({@link EndSky}), then Java's star brightness. */
+    private static final int END_SKY_SLOT = MOTE_SLOT + MoteDrift.LAYERS * MoteDrift.SLOTS_PER_LAYER;
     private static final int SKY_ROWS = 40;
 
     private static final boolean IRIS = FabricLoader.getInstance().isModLoaded("iris");
@@ -204,7 +207,8 @@ public final class VibrantPack {
      * exposure it reads it through, the sky ambient's colour, and the cloud colour
      * ({@link CloudLight#colour}) and the distance a cloud fogs by ({@link CloudLight#fogReach}), each
      * shadow cascade of {@link ShadowQuality} with its bias in blocks and its box, Java's clouds as
-     * they shade the sun, and the fog distances {@link PlayerFog#painted}.
+     * they shade the sun, the fog distances {@link PlayerFog#painted}, the motes' layers, whether the
+     * sky rows hold the End's sky and Java's star brightness.
      * `WaterLight` holds the light the water is lit by.
      */
     private static FloatBuffer state(Minecraft client) {
@@ -278,7 +282,8 @@ public final class VibrantPack {
         AtmosphereDefinition.Sky underWater = UnderwaterSky.underWater()
             ? SkyScattering.underWater(client.level, camera, 1) : null;
         SkyScattering.Around sky = underWater == null ? SkyScattering.around(client.level, camera, 1) : null;
-        if (underWater != null || sky != null) {
+        AtmosphereDefinition.Sky end = underWater == null ? EndSky.around(client.level, camera, 1) : null;
+        if (underWater != null || sky != null || end != null) {
             ByteBuffer rows = ByteBuffer.allocate(SKY_ROWS * Float.BYTES).order(ByteOrder.nativeOrder());
             // A frame the grade exposes takes the sky in the scene's light like everything else.
             boolean toneMaps = ColourGrading.current().toneMaps();
@@ -289,11 +294,15 @@ public final class VibrantPack {
                 AtmosphereDefinition.Sky inFluid = sky.sky().inFluid();
                 inFluid.write(rows, toneMaps ? AutoExposure.REFERENCE : inFluid.exposure(), sky.painted(),
                     AtmosphereDefinition.Fluid.LAVA_OR_POWDER_SNOW).flip();
+            } else if (end != null) {
+                end.write(rows, toneMaps ? AutoExposure.REFERENCE : end.exposure(), 1).flip();
+                slots.put(END_SKY_SLOT, 1);
             } else {
                 sky.sky().write(rows, toneMaps ? AutoExposure.REFERENCE : sky.exposure(), sky.painted()).flip();
             }
             for (int index = 0; index < SKY_ROWS; index++) slots.put(SKY_SLOT + index, rows.getFloat());
         }
+        slots.put(END_SKY_SLOT + 1, camera.attributeProbe().getValue(EnvironmentAttributes.STAR_BRIGHTNESS, 1f));
         Vector3f airAmbient = CameraSkyLight.airAmbient(client.level, camera);
         slots.put(38, new float[] {airAmbient.x, airAmbient.y, airAmbient.z});
         slots.put(43, settings.sky().wholeWorld().emissiveDesaturation());

@@ -341,4 +341,32 @@ class LightingDefinitionTest {
             """).getAsJsonObject());
         return new BedrockPack(root, manifest, "test");
     }
+
+    @Test
+    void aFlashRisesToItsPeakAndFallsAsBedrocksFlashesDo() {
+        assertEquals(0, LightingDefinition.Flash.waveform(0), 1e-6);
+        assertEquals(0.75f, LightingDefinition.Flash.waveform(LightingDefinition.Flash.PEAK / 2), 1e-5);
+        assertEquals(1, LightingDefinition.Flash.waveform(LightingDefinition.Flash.PEAK), 1e-6);
+        assertEquals(0.61f, LightingDefinition.Flash.waveform(0.20f), 1e-5);
+        assertEquals(0.475f, LightingDefinition.Flash.waveform(0.26f), 1e-5);
+        assertEquals(0.4f * 0.3f + 0.2f * 0.09f, LightingDefinition.Flash.waveform(0.7f), 1e-6);
+        assertEquals(0, LightingDefinition.Flash.waveform(1), 1e-6);
+    }
+
+    @Test
+    void aFlashsLightIsItsLuxOverMojangsThreeAndFadesUnderFiveDegrees() {
+        LightingDefinition.Flash mojangs = new LightingDefinition.Flash(3, 228, 93, 255);
+        float[] high = {0, 1, 0};
+        LightingDefinition.Orbital peak = mojangs.light(LightingDefinition.Flash.PEAK, high);
+        assertEquals(1, peak.intensity(), 1e-6);
+        assertEquals(228 / 255f, peak.colour()[0], 1e-6);
+
+        float low = (float) Math.sin(Math.toRadians(2.5));
+        float across = (float) Math.sqrt(1 - low * low);
+        assertEquals(0.5f, mojangs.light(LightingDefinition.Flash.PEAK, new float[] {across, low, 0}).intensity(),
+            1e-3);
+        assertEquals(0, mojangs.light(LightingDefinition.Flash.PEAK, new float[] {1, -0.1f, 0}).intensity(), 1e-6);
+        assertEquals(2, new LightingDefinition.Flash(6, 80, 200, 120).light(LightingDefinition.Flash.PEAK, high)
+            .intensity(), 1e-6);
+    }
 }

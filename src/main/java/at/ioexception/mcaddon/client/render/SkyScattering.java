@@ -108,6 +108,7 @@ public final class SkyScattering {
             Map<String, String> atmosphereNamed = new HashMap<>();
             Map<String, String> lightingNamed = new HashMap<>();
             Map<String, String> skyColourNamed = new HashMap<>();
+            EndFlash.END.forEach(biome -> atmosphereNamed.put("minecraft:" + biome, EndSky.END_ATMOSPHERICS));
             for (ConvertedPack converted : packs) {
                 AtmosphereDefinition.readAll(converted.pack()).forEach((identifier, atmosphere) -> {
                     if (atmosphere.coloured()) atmospheres.put(identifier, atmosphere);
@@ -155,15 +156,22 @@ public final class SkyScattering {
         }
 
         /**
+         * The atmospherics a biome names, else the whole-world ones, or nothing where no pack ships them.
+         * Java's End biomes name `minecraft:end_atmospherics`, as Bedrock's one End biome does.
+         */
+        public AtmosphereDefinition atmosphere(Holder<Biome> biome) {
+            return atmospheres.get(atmosphereNamed.getOrDefault(biome.getRegisteredName(),
+                AtmosphereDefinition.WHOLE_WORLD));
+        }
+
+        /**
          * One biome's sky settings on their own, or nothing where no collection the packs ship paints it.
          *
          * @param sunAngle Java's `SUN_ANGLE`, in degrees
          * @param moonAngle Java's `MOON_ANGLE`, in degrees
          */
         public AtmosphereDefinition.Sky of(Holder<Biome> biome, int tick, float sunAngle, float moonAngle) {
-            String name = biome.getRegisteredName();
-            AtmosphereDefinition atmosphere = atmospheres.get(
-                atmosphereNamed.getOrDefault(name, AtmosphereDefinition.WHOLE_WORLD));
+            AtmosphereDefinition atmosphere = atmosphere(biome);
             if (atmosphere == null) return null;
 
             LightingDefinition lighting = lighting(biome);

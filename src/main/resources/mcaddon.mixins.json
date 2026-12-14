@@ -121,6 +121,7 @@
     "SodiumEntityCullingMixin",
     "PlayerEffectsMixin",
     "EndFlashLightMixin",
+    "EndSkyMixin",
     "UnderwaterLightMixin",
     "UnderwaterEntityLightMixin",
     "EnvironmentAttributeProbeMixin",

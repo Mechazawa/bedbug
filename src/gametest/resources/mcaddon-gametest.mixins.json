@@ -12,6 +12,7 @@
     "CloudRendererAccessor",
     "ConnectionCloseMixin",
     "EndFlashAccessor",
+    "EndFlashHoldMixin",
     "GradePassAccessor",
     "GuiGraphicsExtractorMixin",
     "HudPieceDrawMixin",
