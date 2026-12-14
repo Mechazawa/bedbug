@@ -409,7 +409,7 @@ fun stageMojangFiles(baseDirectory: File, list: String, folder: String, file: (L
  * The command starting a client the way Loom's launch of `run` would, with `properties` added to its
  * JVM arguments, behind a wait for a `minecraft-client` slot where `cpu-lock` is installed.
  */
-fun clientCommand(run: JavaExec, properties: List<String>): List<String> {
+fun clientCommand(run: JavaExec, properties: List<String>, directory: File): List<String> {
     val jvm = run.allJvmArgs
     // Loom names an argument file among the JVM arguments and writes it only as its own launch
     // runs, which this replaces.
@@ -429,19 +429,29 @@ fun clientCommand(run: JavaExec, properties: List<String>): List<String> {
     } else {
         listOf()
     }
-    return waitForSlot + headless() + launch + properties + arguments
+    return waitForSlot + headless(directory) + launch + properties + arguments
 }
 
 /**
  * The wrapper that gives a client a display of its own, so no window opens on the desktop and none
  * takes the focus: gamescope's headless backend, which draws on the machine's GPU. Used where
- * gamescope is installed, unless `-PclientHeadless=false` asks for a window.
+ * gamescope is installed, unless `-PclientHeadless=false` asks for a window. gamescope exits with 0
+ * whatever its client exits with, so the client's exit code is written to `client.exit` in
+ * `directory`, which `clientExit` reads.
  */
-fun headless(): List<String> {
+fun headless(directory: File): List<String> {
     val gamescope = listOf("/usr/bin/gamescope", "/usr/local/bin/gamescope").map(::File).firstOrNull { it.canExecute() }
     if (gamescope == null || project.findProperty("clientHeadless")?.toString() == "false") return listOf()
-    return listOf(gamescope.path, "--backend", "headless", "-W", "1920", "-H", "1080", "--")
+    val exit = File(directory, "client.exit")
+    exit.delete()
+    return listOf(gamescope.path, "--backend", "headless", "-W", "1920", "-H", "1080", "--",
+        "sh", "-c", "\"$@\"; echo $? > '${exit.absolutePath}'", "sh")
 }
+
+/** The exit code of a client `clientCommand` started in `directory`, once `process` has ended. */
+fun clientExit(process: Process, directory: File): Int =
+    File(directory, "client.exit").takeIf { it.exists() }?.readText()?.trim()?.toIntOrNull()
+        ?: process.exitValue()
 
 /**
  * The line of a failed client's output that says why: a hang, the signal that ended the JVM, or the
@@ -473,7 +483,7 @@ project.tasks.matching { it.name == "runClientGameTest" }.configureEach {
         val baseDirectory = base.get().asFile
         prepareClientRun(baseDirectory)
 
-        class Client(val label: String, val output: File, val process: Process) {
+        class Client(val label: String, val directory: File, val output: File, val process: Process) {
             val started = System.nanoTime()
             val seconds = process.onExit().thenApply { (System.nanoTime() - started) / 1_000_000_000 }
         }
@@ -495,18 +505,18 @@ project.tasks.matching { it.name == "runClientGameTest" }.configureEach {
                 // client loading a library another is still writing there dies of SIGBUS.
                 val command = clientCommand(run, listOf("-Dmcaddon.served=${File(directory, "addons-served")}",
                     "-Dmcaddon.clientTests=${share.joinToString(",")}", "-Dmcaddon.easeFog=false",
-                    "-Dorg.lwjgl.system.SharedLibraryExtractPath=${File(directory, "lwjgl")}"))
+                    "-Dorg.lwjgl.system.SharedLibraryExtractPath=${File(directory, "lwjgl")}"), directory)
                 val launch = ProcessBuilder(command).directory(directory).redirectErrorStream(true)
                     .redirectOutput(output)
                 launch.environment().putIfAbsent("LP_NUM_THREADS", renderThreads)
                 logger.lifecycle("Client game test shard $label: ${share.size} classes, " +
                     "${launch.environment()["LP_NUM_THREADS"]} software render threads, output in $output")
-                Client(label, output, launch.start())
+                Client(label, directory, output, launch.start())
             }
         try {
             val failures = clients.mapNotNull { client ->
                 val seconds = client.seconds.get()
-                val exit = client.process.exitValue()
+                val exit = clientExit(client.process, client.directory)
                 if (exit == 0) {
                     logger.lifecycle("Client game test shard ${client.label} passed in ${seconds}s")
                     return@mapNotNull null
@@ -571,12 +581,13 @@ project.afterEvaluate {
             val output = File(target, "output.log")
             val command = clientCommand(run, properties + listOf(
                 "-Dfabric.addMods=${File(work, "mod").absolutePath}",
-                "-Dmcaddon.clientTests=$test", "-Dmcaddon.easeFog=false"))
+                "-Dmcaddon.clientTests=$test", "-Dmcaddon.easeFog=false"), target)
             logger.lifecycle("Capture client: output in $output")
             val process = ProcessBuilder(command).directory(target)
                 .redirectErrorStream(true).redirectOutput(output).start()
             try {
-                val exit = process.waitFor()
+                process.waitFor()
+                val exit = clientExit(process, target)
                 if (exit != 0) {
                     throw GradleException("The capture client failed with exit code $exit: " +
                         (clientFailure(output, test) ?: "see $output"))

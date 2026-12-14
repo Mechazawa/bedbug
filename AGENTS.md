@@ -578,7 +578,8 @@ These are the checks it runs, and what each one catches:
   **A client draws on a display of its own where gamescope is installed.** `clientCommand` starts
   every client (the client game tests and `runCapture`) inside `gamescope --backend headless`, which
   draws on the machine's GPU with no window on the desktop, so a run takes no focus and a hidden
-  window cannot stall it. `-PclientHeadless=false` opens the window as before.
+  window cannot stall it. gamescope exits with 0 whatever its client does, so the client's own exit
+  code goes through `client.exit` in its run directory. `-PclientHeadless=false` opens the window as before.
 
   Only the 26.x targets ship that API, so the tests are a source set of their own (`gametest`, with
   its own `fabric.mod.json` listing them) that the two older targets never compile, and `check`
