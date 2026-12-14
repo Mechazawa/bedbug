@@ -22,7 +22,6 @@ Remove an item when it is merged. Add an item when a pair or a finding shows a n
 |---|---|---|---|
 | E | The composite and weather: a weather program that lights rain and snow as Bedrock does (63.7), the motes (63, 75) | `composite.fsh`, a new `gbuffers_weather`, `VibrantPack` | none |
 | F | The water surface and translucent blocks: water biome cells of 16 blocks, the forward lighting of 54 and 76 | `gbuffers_water.fsh`, `water_biomes.glsl`, `WaterBiomes` | none (in progress, branch `water55`) |
-| G | Materials: block materials, particles (70), the G-buffer details of 53, 65 and 66 | `BlockMaterials`, `block_materials.py`, `gbuffer_fragment.glsl`, `gbuffers_particles.fsh` | none (in progress, branch `materials65`) |
 | H | The sky programs: the sun, the moon, the stars, the End sky and the End flash (56, 74) | `gbuffers_skytextured.fsh`, `gbuffers_skybasic.fsh`, `EndFlash` | E |
 | J | The look of water from below: the caustics pattern's cell size and broken shape (Bedbug draws its own caustics texture, fitted to Bedrock's brightness spread only, 19.4), and the surface's streaks seen from below (33.5 to 33.8) | `tools/caustics/build.py`, `textures/misc/caustics.png`, `gbuffers_water.fsh`, `composite.fsh` | none (in progress, branch `caustics19`) |
 | K | The air fades where the distance fog has taken over: each step's in-scatter and extinction times (1 - fog factor) (81, 18.1). This is why Bedrock keeps pair 22's sky clear | `composite.fsh` air march, `Volumetric` | none (in progress, branch `airfade81`) |
@@ -43,6 +42,9 @@ Remove an item when it is merged. Add an item when a pair or a finding shows a n
 - **The clouds (64.7).** Java's cloud picture matches Bedrock's in its count of cloudy texels and is
   taken as the same picture; it was not compared texel by texel. Java's cloud range option still
   decides how far the clouds reach.
+- **Materials (53.6, 53.14, 66.9).** The heightmap strength and the edge map form are not drawn,
+  because what words 13 and 15 hold and which texture sets carry the edge flag are open. Which vanilla
+  blocks have no texture set is open, so only add-on blocks are lit with world up.
 - **The shadow presets.** FINDINGS does not give Low's volumetric shadow filter scale; Bedbug uses
   Medium's 0.25. The player's own shadow in first person is not cut to Bedrock's first person box,
   so a low sun casts a longer body shadow than in Bedrock.
