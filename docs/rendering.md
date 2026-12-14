@@ -283,8 +283,9 @@ that are active, so nothing in it needs to be set by hand.
   light and dark between lights. Torches, lanterns, candles and the other blocks Bedrock lists take
   Bedrock's colours. With volumetric fog on too, the fog glows around each light. **Volumetric
   Lights** lets the fog glow around each light and leaves surfaces lit by Java's block light.
-  **Standard** draws neither. Lights reach 64 blocks across and 32 up or down from you, and go
-  through walls, as in Bedrock's default settings.
+  **Standard** draws neither. **Point Lights+** also lets solid blocks cast shadows from each light,
+  which Bedrock draws only at its own Point Lights+ setting. Lights reach 64 blocks across and 32 up
+  or down from you.
 - **Reflections** set what a surface reflects when sun shadows or PBR light it. **Off** reflects the
   light around it, and water reflects only the sky's colour. **Low** reflects the sky, as Bedrock's
   Low does. **Medium**, **High** and **Ultra** also reflect what is on screen, the way Bedrock does

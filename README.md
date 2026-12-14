@@ -194,7 +194,7 @@ Mode** to **Vibrant Visuals** to turn them on. It is **Classic** by default.
 
 - **Preferences** (Performance, Visuals, Custom) sets the quality settings below the way Bedrock
   does on a fast computer.
-- **Shadow Quality**, **Block Light Quality** (Standard, Volumetric Lights, Point Lights),
+- **Shadow Quality**, **Block Light Quality** (Standard, Volumetric Lights, Point Lights, Point Lights+),
   **Volumetric Fog Quality** and **Reflections** take Bedrock's levels.
 - Without a shader pack Bedbug draws **Colour Grading** with Bedrock's exposure and tone mapping and
   **Sky Scattering**. These parts, **Water** and **PBR Shading** can be turned off one by one under

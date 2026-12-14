@@ -81,7 +81,7 @@ void main() {
     }
     vec4 albedo = texture(colortex1, texcoord);
     bool pbr = partOn(PART_PBR);
-    bool points = partOn(PART_POINT_LIGHTS) && blockLightQuality() == BLOCK_LIGHT_POINT;
+    bool points = partOn(PART_POINT_LIGHTS) && blockLightQuality() >= BLOCK_LIGHT_POINT;
     if (albedo.a < 0.5 || !bedrockLight()) return;
 
     vec4 surface = texture(colortex2, texcoord);
@@ -107,8 +107,9 @@ void main() {
         + surface_emission(linearAlbedo, mer.g, emissiveDesaturation());
 #ifdef IRIS_FEATURE_CUSTOM_IMAGES
     if (points) {
-        lit += pointLit(cameraPosition + player - vec3(voxelOrigin(cameraPosition)), linearAlbedo, toWorld * normal,
-            -normalize(player), mer, surface.z * 16.0 - 0.5);
+        lit += pointLit(cameraPosition + player - vec3(voxelOrigin(cameraPosition)), toWorld * face, linearAlbedo,
+            toWorld * normal, -normalize(player), mer, surface.z * 16.0 - 0.5,
+            blockLightQuality() == BLOCK_LIGHT_SHADOWED);
     }
 #endif
     colour = vec4(encodeSrgb(max(lit, 0.0)), colour.a);
