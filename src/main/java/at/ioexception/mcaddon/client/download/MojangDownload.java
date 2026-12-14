@@ -102,7 +102,7 @@ public enum MojangDownload {
             progress = DownloadProgress.of(Phase.CONVERTING);
             changed();
             boolean fresh = listed.converted(folder) == null;
-            listed.convert(folder, MojangDownload::javaColour);
+            listed.convert(folder, MojangDownload::javaTexture);
             reloadWanted = fresh;
         }
 
@@ -377,12 +377,18 @@ public enum MojangDownload {
         });
     }
 
-    private static BufferedImage javaColour(String name) {
-        var resource = Platform.gameResource(Minecraft.getInstance(),
-            Platform.id("minecraft", "textures/block/" + name + ".png"));
+    private static BlockMaterials.JavaTexture javaTexture(String name) {
+        String path = "textures/block/" + name + ".png";
+        var resource = Platform.gameResource(Minecraft.getInstance(), Platform.id("minecraft", path));
         if (resource == null) return null;
+        var animation = Platform.gameResource(Minecraft.getInstance(), Platform.id("minecraft", path + ".mcmeta"));
         try (InputStream stream = resource.get()) {
-            return ImageIO.read(stream);
+            BufferedImage colour = ImageIO.read(stream);
+            if (colour == null) return null;
+            if (animation == null) return new BlockMaterials.JavaTexture(colour, null);
+            try (InputStream meta = animation.get()) {
+                return new BlockMaterials.JavaTexture(colour, meta.readAllBytes());
+            }
         } catch (IOException unreadable) {
             return null;
         }

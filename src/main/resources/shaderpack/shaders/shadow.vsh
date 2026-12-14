@@ -4,6 +4,7 @@
 #endif
 
 #include "/lib/state.glsl"
+uniform mat4 gbufferModelViewInverse;
 #include "/lib/shadow.glsl"
 #include "/lib/voxels.glsl"
 #include "/lib/light_cells.glsl"

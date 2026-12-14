@@ -20,6 +20,7 @@ import java.util.concurrent.atomic.AtomicLong;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipOutputStream;
 
+import static org.junit.jupiter.api.Assertions.assertArrayEquals;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertNull;
@@ -42,9 +43,13 @@ class BlockMaterialsTest {
     Path cache;
 
     private static byte[] png(int argb) throws IOException {
-        BufferedImage image = new BufferedImage(2, 2, BufferedImage.TYPE_INT_ARGB);
-        for (int y = 0; y < 2; y++) {
-            for (int x = 0; x < 2; x++) image.setRGB(x, y, argb);
+        return png(argb, 2, 2);
+    }
+
+    private static byte[] png(int argb, int width, int height) throws IOException {
+        BufferedImage image = new BufferedImage(width, height, BufferedImage.TYPE_INT_ARGB);
+        for (int y = 0; y < height; y++) {
+            for (int x = 0; x < width; x++) image.setRGB(x, y, argb);
         }
         ByteArrayOutputStream out = new ByteArrayOutputStream();
         ImageIO.write(image, "png", out);
@@ -152,7 +157,7 @@ class BlockMaterialsTest {
 
         Path pack = materials.convert(folder, name -> {
             asked.add(name);
-            return stone;
+            return new BlockMaterials.JavaTexture(stone, null);
         });
 
         assertEquals(pack, materials.converted(folder));
@@ -164,7 +169,7 @@ class BlockMaterialsTest {
 
         materials.convert(folder, name -> {
             asked.add(name);
-            return stone;
+            return new BlockMaterials.JavaTexture(stone, null);
         });
         assertEquals(List.of("stone"), asked);
     }
@@ -176,9 +181,33 @@ class BlockMaterialsTest {
         Path folder = materials.folder(cache);
         materials.fetch(folder, new ByteArrayInputStream(archive(files)), read -> { });
 
-        Path pack = materials.convert(folder, name -> new BufferedImage(4, 4, BufferedImage.TYPE_INT_ARGB));
+        Path pack = materials.convert(folder,
+            name -> new BlockMaterials.JavaTexture(new BufferedImage(4, 4, BufferedImage.TYPE_INT_ARGB), null));
 
         assertEquals(List.of("resource_pack/textures/blocks/rock"), materials.bedrockOwn());
         assertFalse(Files.exists(pack.resolve("assets")));
+    }
+
+    @Test
+    void anAnimationTakesItsMapsAndItsMetadataOnlyWhenTheFramesMatch() throws IOException {
+        byte[] animation = "{\"animation\": {\"frametime\": 8}}".getBytes(StandardCharsets.UTF_8);
+        BufferedImage frames = new BufferedImage(4, 12, BufferedImage.TYPE_INT_ARGB);
+
+        Map<String, byte[]> stacked = rock();
+        stacked.put(MAP, png(0x00FF00FF, 2, 6));
+        BlockMaterials matching = listing(stacked, "lantern");
+        Path folder = matching.folder(cache.resolve("stacked"));
+        matching.fetch(folder, new ByteArrayInputStream(archive(stacked)), read -> { });
+        Path pack = matching.convert(folder, name -> new BlockMaterials.JavaTexture(frames, animation));
+        Path specular = pack.resolve("assets/minecraft/textures/block/lantern_s.png");
+        assertEquals(12, ImageIO.read(specular.toFile()).getHeight());
+        assertArrayEquals(animation, Files.readAllBytes(specular.resolveSibling("lantern_s.png.mcmeta")));
+
+        Map<String, byte[]> single = rock();
+        BlockMaterials still = listing(single, "lantern");
+        Path stillFolder = still.folder(cache.resolve("single"));
+        still.fetch(stillFolder, new ByteArrayInputStream(archive(single)), read -> { });
+        Path stillPack = still.convert(stillFolder, name -> new BlockMaterials.JavaTexture(frames, animation));
+        assertFalse(Files.exists(stillPack.resolve("assets/minecraft/textures/block/lantern_s.png")));
     }
 }

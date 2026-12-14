@@ -2852,17 +2852,18 @@ the first at half the frame (530 by 344 down to 16 by 10 at 1060 by 689). The wa
 (`bloom_down.glsl`, the first level from the frame through `bloom_from_frame.glsl`) takes half the
 light at a texel's middle and an eighth of each of four diagonal taps three texels of the level read
 off. The way up (`bloom_up.glsl`) adds to each level but the last the level below it through the up
-filter: 0.166 of four diagonal taps a texel of the lower level off and 0.083 of four taps two texels
-off. `colour_grade.glsl` reads level one through the up filter once more and adds
+filter: 0.166 of four diagonal taps a texel of the lower level off and 0.083 of four diagonal taps two
+texels off, with no tap at the middle. `colour_grade.glsl` reads level one through the up filter once more and adds
 `EngineValues.BLOOM_INTENSITY`, 0.02, of it to the scene light after `ApplyLocalExposure`, so the bloom
 takes none of the local exposure. There is no threshold, and a flat field gains
 `0.02 (0.996 + ... + 0.996^6)`, 11.8 %. The local exposure reads the same pyramid before its way up:
 its bilateral grid is built from the second level and its Gaussian blurs the fourth (below).
 `GradePass` draws in the order of Bedrock's post chain: the average (Bedrock's histogram and average
 in one pass), the way down, the grid, the Gaussian, the way up, the grid's filter, then the grade.
-Decided here, as section 48 does not say: "three texels off" and "two texels off" are per axis and
-in texels of the level read, and the four far taps of the way up lie along the axes, as the dual
-filter's up pass puts them (their weight is half the near taps'). A level keeps each texel as three
+Section 51.1 settles the taps: every offset is per axis and in texels of the level read (the larger
+for the way down, the smaller for the way up), the weights are exactly 0.5, 0.125, 0.166 and 0.083, and
+the samplers are bilinear, clamped to the edge, which `bloomAt` does by clamping each of its four
+texels. A level keeps each texel as three
 mantissas over a shared exponent in alpha, which holds dark and bright scene light in sixteen bits a
 channel and in the eight 26.1.2 offers, and is read only through `texelFetch`.
 `bedrock.grading.BloomPyramid` is the same arithmetic in Java, which `AutoExposureClientGameTest` and
@@ -6672,8 +6673,12 @@ texture names (`resource.BlockMaterials`).
 - **Where.** `<cache>/block-materials/<commit>/resource_pack/...`, and the converted pack in
   `<cache>/block-materials/<commit>/pack/assets/minecraft/textures/block/<name>_n.png` and `_s.png`,
   written once per converter version (`PackOutput` marker). A map is drawn at the size of Java's own
-  texture (`Platform.gameResource`, the game's own pack and no other); an animated Java texture
-  (taller than wide: water, lava, fire, prismarine, sea lantern, magma, the command blocks) gets no map.
+  texture (`Platform.gameResource`, the game's own pack and no other). An animated Java texture (taller
+  than wide) gets maps only when every map of its set stacks as many frames the same way, and each map
+  then carries a copy of the Java texture's `.mcmeta`, which Iris reads beside a map to animate it
+  (`BlockMaterials.JavaTexture`): the lanterns, whose Bedrock maps stack three frames as Java's colour
+  does, glow by their emissive channel. Water, lava, fire, prismarine, the sea lantern, magma and the
+  command blocks, whose frames differ, get none.
 
 ## Vibrant Visuals: what the passes share
 
@@ -7388,17 +7393,24 @@ Decided where Mojang publishes nothing, read against `DeferredShading`, `Populat
   `0.065 (1 - nl)` blocks (`normal_offset_strength`) along the normal its maps give it, and the depth
   bias `b + s tan(acos(max(nl, 0.04)))` of its cascade; then `clamp(round(width), 1, 9)` bilinear
   compares a texel apart across and down, laid out as Bedrock lays them, and the shadow fades to lit
-  by `smoothstep(120, 128, viewDepth)`. **Decided here, as Java has one map:** each point takes the
-  numbers of the first cascade of Shadow Quality whose view depth reaches it (`ShadowQuality.Cascade`,
-  `shadowCascade` in `shadow.glsl`), so the bias and the filter step with view depth as Bedrock's do
-  at a cascade's edge. Bedrock picks the first cascade box holding the point; the boxes are built
-  round slices of the view and their centres are not published, so the slice decides here. A
-  cascade's bias and slope are in Bedrock's light space depth of 0 to 1, which spans 128 blocks past
-  the box's half width: at Ultra the boxes are 29.4, 55.8, 82.8 and 167.4 blocks half wide, a lit face
-  moving 0.083, 0.37, 0.79 and 1.33 blocks toward the light, and the other presets' half widths are
-  read off the line through those by the view depth their cascades reach (`Cascade.depthBlocks`).
-  The four cascades write slots 126 to 141 (reach, bias in blocks, slope in blocks, taps), their count
-  slot 56. The normal offset of 0.065 and the map of 2048 texels over 128 blocks are the values the
+  by `smoothstep(120, 128, viewDepth)`. **Each point takes the numbers of the first cascade whose box
+  holds it** (FINDINGS-RE section 51.2, `shadowCascade` in `shadow.glsl`), the point taken after the
+  normal offset: a box is centred on the camera plus its forward way (pitch included) times the middle
+  of the cascade's slice of view depth (10.67, 32, 53.33 and 96 blocks at Ultra), reaches its half
+  width either side across the light, its half width beyond the centre along the way the light
+  travels, and 256 blocks plus its half width the other way. So cascade 0, 58.8 blocks across round a
+  point 10.67 ahead, holds points well past a view depth of 21.33. The half widths are
+  `sqrt(((f - n) / 2)^2 + 1.6491 f^2)` for a slice from n to f (`Cascade.halfWidth`), the fit of
+  Bedrock's 29.40, 55.81, 82.85 and 167.38 at Ultra within 0.1 %, which a 70 degree field of view at
+  1060 by 689 gives; the other presets take the same fit for their own slices. **Decided here, as Java
+  has one map:** only the bias, the slope and the filter follow the box, all read from Iris's one map;
+  Bedrock snaps each box's centre to its texel, which moves a box's edge by under a sixth of a block
+  and is left out; and a point no box holds takes the last cascade's numbers (Bedrock's answer there is
+  not published). A cascade's bias and slope are in Bedrock's light space depth of 0 to 1, which spans
+  128 blocks past the box's half width (`Cascade.depthBlocks`), a lit face at Ultra moving 0.083,
+  0.37, 0.79 and 1.33 blocks toward the light. The four cascades write slots 126 to 141 (reach, bias
+  in blocks, slope in blocks, taps) and 146 to 153 (the slice's middle and the half width), their
+  count slot 56. The normal offset of 0.065 and the map of 2048 texels over 128 blocks are the values the
   Bedrock client 1.26.65.1 uploads (`ShadowFilterOffsetAndRangeFarAndMapSizeAndNormalOffsetStrength`,
   read on a running game). `shadow_style` comes from the active packs' `shadows/global.json`
   (`bedrock.ShadowStyle`, the last pack stating one winning, slot 45). The texel size is the pack's
@@ -7432,10 +7444,14 @@ Decided where Mojang publishes nothing, read against `DeferredShading`, `Populat
   `VibrantPack` hands on whether clouds shade (Sun Shadows on, Java drawing clouds: the option not
   Off and the cloud colour not clear), the drift in cells and the height (slots 142 to 145), each
   client tick. Decided here: a surface reads the slab at points no more than six blocks apart across,
-  the most covered deciding, and the air and the water read it once, in its middle; a cell's edge
-  fades over the cloud filter's taps across (`cloud_shadow_pcf_width`, held to 9), a texel each of a
-  cloud layer taken as wide as the shadow's whole range, 256 blocks over 2048 texels, since Bedrock's
-  extent of that layer is not published. `CloudShadowClientGameTest` reads white ground under a cloud
+  the most covered deciding, and the air and the water read it once, in its middle. Bedrock's cloud
+  layer is an orthographic box 300.26 blocks either side of the camera plus 64 blocks along its
+  forward way, 2048 texels across (0.2932 blocks a texel, FINDINGS-RE 51.2), and a point outside it
+  across the light takes no cloud shadow. A cell's edge fades over the filter's taps across, a texel
+  of that layer each: 9 (`cloud_shadow_pcf_width` held to 9, slot 145) on a surface and on the water's
+  sun glint, `round(0.25 width)`, 4 at Ultra, in the air and the water's volume (slot 154). Bedrock's
+  water extinction, caustics multiplier and ambient terms read no shadow; the caustics multiply a
+  direct light the clouds already dimmed. `CloudShadowClientGameTest` reads white ground under a cloud
   and beside it in the grade's scene light. Water casts none
   (`shadow_water` draws nothing). The light is Iris's `shadowLightPosition`, which follows Java's
   `SUN_ANGLE`, so at a clock of 6000 it stands 12 degrees off the zenith; `sunPathRotation` is a
@@ -7718,7 +7734,11 @@ water (`waterAt`, through `WaterBiomes`'s map and table, the pack's custom textu
   and the surface from below under High and Low.
 - **The water's volume** dims what lies under a surface seen from above by its grey transmittance and
   by the per channel extinction both, as Bedrock lays its `WaterExtinction` multiply over the floor it
-  lit through the volume (FINDINGS-RE section 30.2); from within the water, by the grey one alone. It is
+  lit through the volume (FINDINGS-RE section 30.2); from within the water, by the grey one alone. The
+  light the volume scatters toward the eye is added before the per channel extinction, which dims it
+  as well, as Bedrock composites the volume in `SurfaceRadianceUpscalePass` ahead of
+  `WaterExtinction` (FINDINGS-RE 51.3: in pair 07, 72 % of the blue seen through the surface is that
+  dimmed in-scatter, and adding it undimmed gave Java its extra blue). It is
   `WaterFrame`'s arithmetic, between the surface and what is behind it
   (`depthtex0` and `depthtex1`), or from the eye to the first surface under water, capped at the
   render distance, walked through `water_light.glsl` (copied into the pack's `lib/`) as the Java pass

@@ -1,4 +1,5 @@
-// The sun's shadow map, distorted so its texels are smallest at the camera.
+// The sun's shadow map, distorted so its texels are smallest at the camera. The shader including this
+// declares gbufferModelViewInverse first (screen.glsl does), whose third column is the camera's back.
 const int shadowMapResolution = 2048;
 const float shadowDistance = 128.0;
 const bool shadowHardwareFiltering = true;
@@ -26,21 +27,38 @@ vec3 texelCentre(vec3 playerPosition, vec3 worldFace, vec3 camera, float cell) {
     return playerPosition + toCentre - worldFace * dot(toCentre, worldFace);
 }
 
-// The cascade of Shadow Quality that reads the map at a view depth: the first whose reach holds
-// it. Bedrock picks the first of its cascade boxes holding the point; Java has one map, and the boxes
-// are built round slices of the view, so the slice decides here. `bias` and `slope` are in blocks of
-// light space depth, `taps` the filter's taps across.
+// The cascade of Shadow Quality whose numbers a point takes, as Bedrock picks it (FINDINGS-RE section
+// 51.2): the first whose box holds the point. A box is centred on the camera plus its forward way times
+// the middle of the cascade's slice of view depth and reaches its half width either side across the
+// light, its half width beyond the centre along the way the light travels, and 256 blocks plus its
+// half width the other way. Java has one map, so only the bias, the slope and the filter follow the
+// box. A point no box holds takes the last cascade's. `bias` and `slope` are in blocks of light space
+// depth, `taps` the filter's taps across.
 struct ShadowCascade {
     float bias;
     float slope;
     int taps;
 };
 
-ShadowCascade shadowCascade(float viewDepth) {
+vec3 viewForward() {
+    return -gbufferModelViewInverse[2].xyz;
+}
+
+bool inShadowBox(vec3 playerPosition, vec3 centre, float halfWidth) {
+    vec3 offset = mat3(shadowModelView) * (playerPosition - centre);
+    float travelled = -offset.z;
+    return max(abs(offset.x), abs(offset.y)) <= halfWidth && travelled <= halfWidth
+        && travelled >= -(2.0 * shadowDistance + halfWidth);
+}
+
+ShadowCascade shadowCascade(vec3 playerPosition) {
     const int FIRST = 126;
+    const int BOXES = 146;
     int last = max(int(state(56) + 0.5), 1) - 1;
+    vec3 forward = viewForward();
     int index = 0;
-    while (index < last && viewDepth > state(FIRST + 4 * index)) index++;
+    while (index < last && !inShadowBox(playerPosition, forward * state(BOXES + 2 * index),
+        state(BOXES + 2 * index + 1))) index++;
     int at = FIRST + 4 * index;
     return ShadowCascade(state(at + 1), state(at + 2), int(state(at + 3) + 0.5));
 }
@@ -50,42 +68,57 @@ float shadowFade(float viewDepth) {
     return smoothstep(shadowDistance - 8.0, shadowDistance, viewDepth);
 }
 
-// Java's clouds, as they shade the sun. Bedrock draws its clouds into a layer of its shadow cascades
-// and dims the light by min(1, max(f, 0.6)), f the share of its filter's taps no cloud covers. Java's
-// clouds are not in Iris's shadow pass, so the cells of Java's cloud texture are read where the way
-// to the light crosses the slab: a texel is a cell of 12 blocks, one whose alpha is 10 or more holds a
-// cloud, and the cells drift as CloudRenderer moves them. A cell's edge fades over the width
-// VibrantPack hands on, the cloud filter's taps across.
+// Java's clouds, as they shade the sun. Bedrock draws its clouds into a layer of its shadow cascades,
+// an orthographic box 300.26 blocks either side of the camera plus 64 blocks along its forward way, and
+// dims the light by min(1, max(f, 0.6)), f the share of its filter's taps no cloud covers (FINDINGS-RE
+// section 51.2). Surfaces and the water's sun glint take 9 taps across, the air 4. Java's clouds are not
+// in Iris's shadow pass, so the cells of Java's cloud texture are read where the way to the light
+// crosses the slab: a texel is a cell of 12 blocks, one whose alpha is 10 or more holds a cloud, and the
+// cells drift as CloudRenderer moves them. A cell's edge fades over `edge` blocks, the filter's taps
+// across at the layer's texel.
 uniform sampler2D cloudCells;
 
 const float CLOUD_CELL = 12.0;
 const float CLOUD_THICKNESS = 4.0;
 const float CLOUD_SHADE = 0.6;
+const float CLOUD_LAYER_HALF_WIDTH = 300.26;
+const float CLOUD_LAYER_AHEAD = 64.0;
 
 bool cloudsShade() {
     return state(142) > 0.5;
+}
+
+float surfaceCloudEdge() {
+    return state(145);
+}
+
+float airCloudEdge() {
+    return state(154);
 }
 
 float cloudCellAt(ivec2 cell, ivec2 size) {
     return texelFetch(cloudCells, ivec2(mod(vec2(cell), vec2(size))), 0).a >= 10.0 / 255.0 ? 1.0 : 0.0;
 }
 
-float cloudCover(vec2 worldXZ) {
+float cloudCover(vec2 worldXZ, float edge) {
     ivec2 size = textureSize(cloudCells, 0);
     vec2 cell = vec2(worldXZ.x / CLOUD_CELL + state(143), (worldXZ.y + 3.96) / CLOUD_CELL) - 0.5;
     vec2 corner = floor(cell);
-    vec2 across = clamp((fract(cell) - 0.5) * CLOUD_CELL / max(state(145), 1e-3) + 0.5, 0.0, 1.0);
+    vec2 across = clamp((fract(cell) - 0.5) * CLOUD_CELL / max(edge, 1e-3) + 0.5, 0.0, 1.0);
     ivec2 at = ivec2(corner);
     float near = mix(cloudCellAt(at, size), cloudCellAt(at + ivec2(1, 0), size), across.x);
     float far = mix(cloudCellAt(at + ivec2(0, 1), size), cloudCellAt(at + ivec2(1, 1), size), across.x);
     return mix(near, far, across.y);
 }
 
-// The light the clouds let through to `world`, read at `samples` points along the way to the light
-// through the slab, the most covered deciding. A cell is 12 blocks across, so points no more than six
-// blocks apart meet every cell the way crosses.
-float cloudShadeAt(vec3 world, vec3 towardLight, int samples) {
+// The light the clouds let through to `world` (`playerPosition` from the camera), read at `samples`
+// points along the way to the light through the slab, the most covered deciding. A cell is 12 blocks
+// across, so points no more than six blocks apart meet every cell the way crosses. A point outside the
+// layer's box across the light takes no cloud shadow.
+float cloudShadeAt(vec3 playerPosition, vec3 world, vec3 towardLight, int samples, float edge) {
     if (!cloudsShade() || towardLight.y <= 1e-3) return 1.0;
+    vec2 across = (mat3(shadowModelView) * (playerPosition - viewForward() * CLOUD_LAYER_AHEAD)).xy;
+    if (max(abs(across.x), abs(across.y)) > CLOUD_LAYER_HALF_WIDTH) return 1.0;
     float bottom = state(144);
     float top = bottom + CLOUD_THICKNESS;
     if (world.y >= top) return 1.0;
@@ -95,7 +128,7 @@ float cloudShadeAt(vec3 world, vec3 towardLight, int samples) {
     float cover = 0.0;
     for (int k = 0; k < count; k++) {
         float height = count > 1 ? mix(from, top, float(k) / float(count - 1)) : 0.5 * (from + top);
-        cover = max(cover, cloudCover(world.xz + slope * (height - world.y)));
+        cover = max(cover, cloudCover(world.xz + slope * (height - world.y), edge));
     }
     return max(1.0 - cover, CLOUD_SHADE);
 }
@@ -111,10 +144,11 @@ const float SHADOW_SLOPE_FLOOR = 0.04;
 
 float sunVisibility(vec3 playerPosition, vec3 worldNormal, vec3 towardLight, float viewDepth, bool blocky) {
     float nl = max(-dot(worldNormal, towardLight), 0.0);
-    ShadowCascade cascade = shadowCascade(viewDepth);
+    vec3 offset = playerPosition + worldNormal * SHADOW_NORMAL_OFFSET * (1.0 - nl);
+    ShadowCascade cascade = shadowCascade(offset);
     float slopeCosine = max(nl, SHADOW_SLOPE_FLOOR);
     float bias = cascade.bias + cascade.slope * sqrt(1.0 - slopeCosine * slopeCosine) / slopeCosine;
-    vec3 point = shadowPoint(playerPosition + worldNormal * SHADOW_NORMAL_OFFSET * (1.0 - nl) + towardLight * bias);
+    vec3 point = shadowPoint(offset + towardLight * bias);
     if (any(lessThan(point, vec3(0.0))) || any(greaterThan(point, vec3(1.0)))) return 1.0;
     float fade = shadowFade(viewDepth);
     if (blocky) {
@@ -135,10 +169,11 @@ float sunVisibility(vec3 playerPosition, vec3 worldNormal, vec3 towardLight, flo
 // The same for a point in the air, which has no surface to leave: Bedrock's volume reads its cascades
 // with an N.L of one, so no normal offset and the cascade's bias alone. It filters each froxel over
 // several taps and frames; a march per pixel takes one bilinear compare a step, and its ordered
-// offsets spread the samples over the pixels around. The clouds are read once, in the slab's middle.
+// offsets spread the samples over the pixels around. The clouds are read once, in the slab's middle,
+// with the air's edge.
 float airVisibility(vec3 playerPosition, float viewDepth, vec3 world, vec3 towardLight) {
-    float clouds = cloudShadeAt(world, towardLight, 1);
-    vec3 point = shadowPoint(playerPosition + towardLight * shadowCascade(viewDepth).bias);
+    float clouds = cloudShadeAt(playerPosition, world, towardLight, 1, airCloudEdge());
+    vec3 point = shadowPoint(playerPosition + towardLight * shadowCascade(playerPosition).bias);
     if (any(lessThan(point, vec3(0.0))) || any(greaterThan(point, vec3(1.0)))) return clouds;
     return mix(texture(shadowtex0, point), 1.0, shadowFade(viewDepth)) * clouds;
 }
@@ -158,5 +193,5 @@ float sunReach(vec3 playerPosition, vec3 worldFace, vec3 worldNormal, vec3 towar
     if (!partOn(PART_SUN_SHADOWS)) return 1.0;
     if (dot(worldFace, towardLight) <= -FACE_EDGE_ON) return 0.0;
     return sunVisibility(playerPosition, worldNormal, towardLight, viewDepth, blockyShadows())
-        * cloudShadeAt(world, towardLight, 8);
+        * cloudShadeAt(playerPosition, world, towardLight, 8, surfaceCloudEdge());
 }

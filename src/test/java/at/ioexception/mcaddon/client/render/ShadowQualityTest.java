@@ -25,6 +25,17 @@ class ShadowQualityTest {
     }
 
     @Test
+    void theBoxesReachBedrocksHalfWidthsAroundTheirSlicesAtUltra() {
+        List<ShadowQuality.Cascade> cascades = ShadowQuality.ULTRA.cascades;
+        float[] halfWidths = {29.399f, 55.808f, 82.850f, 167.375f};
+        float[] middles = {10.67f, 32.0f, 53.33f, 96.0f};
+        for (int index = 0; index < halfWidths.length; index++) {
+            assertEquals(halfWidths[index], cascades.get(index).halfWidth(), halfWidths[index] * 0.001);
+            assertEquals(middles[index], cascades.get(index).middle(), 0.02);
+        }
+    }
+
+    @Test
     void theFilterTakesAtMostNineTapsAcross() {
         assertEquals(List.of(9, 8, 4, 4),
             ShadowQuality.ULTRA.cascades.stream().map(ShadowQuality.Cascade::taps).toList());

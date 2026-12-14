@@ -217,7 +217,8 @@ class LightingDefinitionTest {
             plain.at(new Vector3f(violet), 18000, (float) Math.PI, 0).directional());
 
         LightingDefinition unlit = lighting(FLAT_LIGHTING.replace("\"illuminance\": 60.0, ", ""));
-        assertHued(luminance(violet) * sun, 238 / 255f, 196 / 255f, unlit.at(new Vector3f(violet), 6000, 0, 0).directional());
+        assertHued(luminance(violet) * sun, 238 / 255f, 196 / 255f,
+            unlit.at(new Vector3f(violet), 6000, 0, 0).directional());
     }
 
     /**
