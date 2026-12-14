@@ -24,7 +24,9 @@ import java.io.UncheckedIOException;
  * places and moves the cells, and lays white concrete over two such points. Seen from above in the
  * scene light the colour grade reads, the ground under the cloud is darker than the ground beside it,
  * by the shade on its sunlight alone: its light is the sky ambient plus at least 0.6 of the sun. With
- * the clouds turned off the two points are lit alike.
+ * the clouds turned off the two points are lit alike. At midnight, with the moon the light, the two
+ * points are lit alike under the clouds too: Bedrock's clouds cast no shadow while the sun is below
+ * the horizon (read from the Bedrock client 1.26.65.1).
  */
 public final class CloudShadowClientGameTest implements FabricClientGameTest {
     private static final Identifier CLOUDS = Identifier.withDefaultNamespace("textures/environment/clouds.png");
@@ -62,27 +64,11 @@ public final class CloudShadowClientGameTest implements FabricClientGameTest {
             context.waitTicks(5);
 
             boolean[][] cells = context.computeOnClient(CloudShadowClientGameTest::cells);
-            Vec3[] pair = context.computeOnClient(client -> pairUnderAndBeside(cells,
-                client.level.getGameTime(), Math.toRadians(CameraSkyLight.sunAngle())));
-            Assert.that(pair != null, () -> "no ground within " + SEARCH + " blocks of the stage has a cloud "
-                + "and the open sky between it and the sun " + APART + " blocks apart; " + cloudy(cells)
-                + " of the " + cells.length + " by " + cells[0].length + " cells hold a cloud.");
-            Vec3 shaded = pair[0];
-            Vec3 open = pair[1];
-            Vec3 middle = shaded.add(open).scale(0.5);
-            world.getServer().runCommand("tp @a " + middle.x + " " + (Stage.FLOOR + CAMERA_HEIGHT) + " " + middle.z);
-            context.waitFor(client -> Math.abs(client.player.getX() - middle.x) < 1e-3);
-            Worlds.waitForChunks(world);
-            int west = (int) Math.floor(middle.x - APART);
-            int north = (int) Math.floor(middle.z - APART);
-            world.getServer().runCommand("fill " + west + " " + Stage.FLOOR + " " + north + " " + (west + 2 * APART)
-                + " " + Stage.FLOOR + " " + (north + 2 * APART) + " minecraft:white_concrete");
-            context.waitTicks(5);
-            Stage.lookAt(context, middle);
-            context.waitTicks(10);
-            UngradedFrame.Frame frame = UngradedFrame.next(context);
-            double underCloud = luminance(sceneOf(shaders, frame, shaded));
-            double inTheOpen = luminance(sceneOf(shaders, frame, open));
+            Lit noon = underAndBeside(context, world, shaders, cells);
+            double underCloud = noon.underCloud();
+            double inTheOpen = noon.inTheOpen();
+            Vec3 shaded = noon.shaded();
+            Vec3 open = noon.open();
             context.runOnClient(client -> client.options.cloudStatus().set(CloudStatus.OFF));
             context.waitTicks(5);
             UngradedFrame.Frame clear = UngradedFrame.next(context);
@@ -90,6 +76,13 @@ public final class CloudShadowClientGameTest implements FabricClientGameTest {
                 / luminance(sceneOf(shaders, clear, open));
             McAddon.LOGGER.info("Ground under a cloud shows {} lux against {} in the open, {} of it with no clouds.",
                 underCloud, inTheOpen, withoutClouds);
+
+            context.runOnClient(client -> client.options.cloudStatus().set(CloudStatus.FANCY));
+            world.getServer().runCommand("time set midnight");
+            context.waitTicks(5);
+            Lit midnight = underAndBeside(context, world, shaders, cells);
+            McAddon.LOGGER.info("At midnight ground under a cloud shows {} lux against {} in the open.",
+                midnight.underCloud(), midnight.inTheOpen());
 
             context.runOnClient(client -> {
                 VibrantParts.set(VibrantVisuals.SUN_SHADOWS, false);
@@ -103,10 +96,46 @@ public final class CloudShadowClientGameTest implements FabricClientGameTest {
                 + " shows " + underCloud + " lux against " + inTheOpen + " lux in the open at " + open + ".");
             Assert.that(withoutClouds > 1 - LEAST_LOSS, () -> "with the clouds off the ground at " + shaded
                 + " shows " + withoutClouds + " of the light at " + open + ", so something else shades it.");
+            Assert.that(midnight.underCloud() > midnight.inTheOpen() * (1 - LEAST_LOSS), () -> "at midnight ground "
+                + "under a cloud at " + midnight.shaded() + " shows " + midnight.underCloud() + " lux against "
+                + midnight.inTheOpen() + " lux in the open at " + midnight.open() + ", so the clouds shade the moon.");
             Assert.that(underCloud >= inTheOpen * FLOOR_SHADE, () -> "ground under a cloud at " + shaded
                 + " shows " + underCloud + " lux, under " + FLOOR_SHADE + " of the " + inTheOpen
                 + " lux in the open at " + open + ".");
         }
+    }
+
+    private record Lit(Vec3 shaded, Vec3 open, double underCloud, double inTheOpen) {
+    }
+
+    /**
+     * Lays white concrete over a point the way to the light leaves under a cloud and one it leaves in
+     * the open, looks down on both and reads their scene light.
+     */
+    private static Lit underAndBeside(ClientGameTestContext context, TestSingleplayerContext world,
+        VibrantShaders shaders, boolean[][] cells) {
+        Vec3[] pair = context.computeOnClient(client -> pairUnderAndBeside(cells,
+            client.level.getGameTime(), Math.toRadians(CameraSkyLight.sunAngle())));
+        Assert.that(pair != null, () -> "no ground within " + SEARCH + " blocks of the stage has a cloud "
+            + "and the open sky between it and the light " + APART + " blocks apart; " + cloudy(cells)
+            + " of the " + cells.length + " by " + cells[0].length + " cells hold a cloud.");
+        Vec3 shaded = pair[0];
+        Vec3 open = pair[1];
+        Vec3 middle = shaded.add(open).scale(0.5);
+        world.getServer().runCommand("tp @a " + middle.x + " " + (Stage.FLOOR + CAMERA_HEIGHT) + " " + middle.z);
+        context.waitFor(client -> Math.abs(client.player.getX() - middle.x) < 1e-3
+            && Math.abs(client.player.getZ() - middle.z) < 1e-3);
+        Worlds.waitForChunks(world);
+        int west = (int) Math.floor(middle.x - APART);
+        int north = (int) Math.floor(middle.z - APART);
+        world.getServer().runCommand("fill " + west + " " + Stage.FLOOR + " " + north + " " + (west + 2 * APART)
+            + " " + Stage.FLOOR + " " + (north + 2 * APART) + " minecraft:white_concrete");
+        context.waitTicks(5);
+        Stage.lookAt(context, middle);
+        context.waitTicks(10);
+        UngradedFrame.Frame frame = UngradedFrame.next(context);
+        return new Lit(shaded, open, luminance(sceneOf(shaders, frame, shaded)),
+            luminance(sceneOf(shaders, frame, open)));
     }
 
     /** Which cells of Java's cloud texture hold a cloud, by the alpha `CloudRenderer` asks for. */

@@ -8,11 +8,12 @@ import org.joml.Vector3f;
  * eases by the time a tick spans; the push moves on once per drawn frame.
  *
  * The fog colour, the brightness `b` and the push `w` ease apart. The fog colour moves straight toward
- * its target at 1.2 a second. `w` moves 0.07 of its gap to its target each drawn frame while the eye is
- * in water, whatever the frame rate (about 13 a second at 160 frames a second, 2 at 30), and holds its
- * last value in the air. `b` follows its target through two first-order filters in series, the
- * first at 2.1 and the second at 1.21 a second, also in the air, where its target is the eye's light
- * as it would be in water. As the eye goes under, the eased colour is shown times
+ * its target at 1.2 a second. `w` follows its target through two filters in series, each drawn frame
+ * while the eye is in water whatever the frame rate: the first moves 0.1 of its gap, the second
+ * 0.167446 of its gap to the first as the first stands after its move. It holds its last value in the
+ * air. `b` follows its target through two first-order filters in series, the first at 2.1 and the
+ * second at 1.21 a second, also in the air, where its target is the eye's light as it would be in
+ * water. As the eye goes under, the eased colour is shown times
  * `min(1, 0.2 + 0.024 n)` at the `n`-th game tick since the first tick in water, so it is whole after
  * 34 ticks. Out of the water nothing is shown, and the air's colour stands at once.
  *
@@ -24,8 +25,8 @@ public final class UnderwaterAmbient {
     private static final float RAMP_START = 0.2f;
     private static final float RAMP_PER_TICK = 0.024f;
     private static final float FOG_PER_TICK = perTick(1.2);
-    /** Bedrock's per frame share was fitted at 0.078 at 164 frames a second and 0.063 at 30. */
-    private static final float PUSH_PER_FRAME = 0.07f;
+    private static final float PUSH_FIRST_PER_FRAME = 0.1f;
+    private static final float PUSH_PER_FRAME = 0.167446f;
     private static final double BRIGHTNESS_FIRST_RATE = 2.1;
     private static final double BRIGHTNESS_RATE = 1.21;
     private static final float BRIGHTNESS_FIRST_KEEPS = 1 - perTick(BRIGHTNESS_FIRST_RATE);
@@ -38,6 +39,7 @@ public final class UnderwaterAmbient {
 
     private Vector3f fog;
     private Vector3f fogTarget;
+    private float pushFirst;
     private float push;
     private float pushTarget;
     private float brightnessFirst;
@@ -58,6 +60,7 @@ public final class UnderwaterAmbient {
             brightnessFirst = brightnessTarget;
             brightness = brightnessTarget;
             push = SurfaceLight.Ambient.underWaterPush(skyLevel, darkening);
+            pushFirst = push;
         }
         fog.lerp(fogTarget, FOG_PER_TICK);
         // The two filters run without a break in Bedrock, every frame, so a tick moves both as the
@@ -77,7 +80,9 @@ public final class UnderwaterAmbient {
 
     /** Moves the push on one drawn frame toward the target the last tick took, while the eye is in water. */
     public void frame() {
-        if (ticksUnder >= 0) push += (pushTarget - push) * PUSH_PER_FRAME;
+        if (ticksUnder < 0) return;
+        pushFirst += (pushTarget - pushFirst) * PUSH_FIRST_PER_FRAME;
+        push += (pushFirst - push) * PUSH_PER_FRAME;
     }
 
     /** `Sky.rgb` as shown now, or null while the eye is out of the water. */
@@ -91,6 +96,7 @@ public final class UnderwaterAmbient {
     public boolean settled() {
         return ticksUnder < 0 || RAMP_START + RAMP_PER_TICK * ticksUnder >= 1
             && fog.distance(fogTarget) < SETTLED_GAP && Math.abs(push - pushTarget) < SETTLED_GAP
+            && Math.abs(pushFirst - pushTarget) < SETTLED_GAP
             && Math.abs(brightnessFirst - brightnessTarget) < SETTLED_GAP
             && Math.abs(brightness - brightnessTarget) < SETTLED_GAP;
     }
