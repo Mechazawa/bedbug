@@ -113,6 +113,11 @@ public final class VibrantPack {
         });
     }
 
+    /** Puts the under-water motes' layers back at their start, so a test reads the same field every run. */
+    public static void restartMotes() {
+        MOTES.restart();
+    }
+
     /** Where the under-water motes' layers stand. */
     public static double[] motePlace(int layer) {
         return MOTES.place(layer);

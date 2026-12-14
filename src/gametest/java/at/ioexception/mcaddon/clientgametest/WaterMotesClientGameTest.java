@@ -64,6 +64,9 @@ public final class WaterMotesClientGameTest implements FabricClientGameTest {
             Worlds.waitForClient(context, client -> PlayerFog.active() != null, PATIENCE,
                 () -> "the pushed tp:clear never reached the client.");
 
+            // The layers drift for as long as the process runs, so where they stand depends on the classes
+            // before this one, and how many motes cross a pixel of the view depends on where they stand.
+            context.runOnClient(client -> VibrantPack.restartMotes());
             int under = movedLookingEast(context, world, FLOOR - 7, 59);
             int above = movedLookingEast(context, world, FLOOR + 8, 61);
 
