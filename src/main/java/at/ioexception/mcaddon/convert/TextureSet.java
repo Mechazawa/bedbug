@@ -177,6 +177,21 @@ public record TextureSet(String colour, String normal, String heightmap, String 
         return sidecars;
     }
 
+    /**
+     * The `_n` of a block texture no texture set describes: red and green of nothing, which no normal
+     * map holds, so Bedbug Vibrant lights such a block facing straight up on every face. Bedrock gives
+     * a block texture with no set the world's up as its normal, a roughness of one and no metalness,
+     * emission or subsurface (FINDINGS-RE sections 53.4 and 55.5, read from the Bedrock client 1.26.65.1);
+     * Iris's default `_s` already reads as that surface.
+     */
+    public static Sidecar undescribed(BufferedImage colour) {
+        BufferedImage marked = new BufferedImage(colour.getWidth(), colour.getHeight(), BufferedImage.TYPE_INT_ARGB);
+        for (int y = 0; y < colour.getHeight(); y++) {
+            for (int x = 0; x < colour.getWidth(); x++) marked.setRGB(x, y, 0xFF0000FF);
+        }
+        return new Sidecar(NORMAL, marked);
+    }
+
     /** One shader-pack image and the suffix its name has to carry for a loader to find it. */
     public record Sidecar(String suffix, BufferedImage image) {
     }

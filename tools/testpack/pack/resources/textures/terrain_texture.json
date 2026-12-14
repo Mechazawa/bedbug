@@ -36,6 +36,9 @@
     },
     "gloss": {
       "textures": "textures/blocks/gloss"
+    },
+    "bare": {
+      "textures": "textures/blocks/bare"
     }
   }
 }
