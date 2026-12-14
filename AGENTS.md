@@ -2312,7 +2312,11 @@ water, whose numbers differ from Java's, a second and a half after the camera we
   those are the forms the owner allowed. `prepare` refuses to run beside a running Bedrock, writes
   the world `minecraftWorlds/bedbug-pairs` from another world's `level.dat` with the seed, creative,
   cheats and a still world, and sets Vibrant Visuals (`pairs.BEDROCK_VIBRANT`) and the camera
-  settings in `options.txt`, keeping the original for `restore`. The DLL presses keys, clicks and
+  settings in `options.txt`, keeping the original for `restore`. **Bedrock places its trees anew in
+  every world made from one seed**, so the first `restore` keeps the world in
+  `scratchpad/pairs/bedrock-world/` and every later `prepare` copies that world in place of making
+  one, with the pair functions written again. Delete that folder only to start a new world, and then
+  shoot every pair again: a Bedrock picture from another world compares other trees. The DLL presses keys, clicks and
   reads pictures from the Direct3D 12 back buffer without the window having the focus; a click
   registers only through its `feed` method. `shoot` opens the world with `--menu` (`MENU`): the title
   screen, then a click on Play and one on the first world card's name, at points of the 1060 by 689
