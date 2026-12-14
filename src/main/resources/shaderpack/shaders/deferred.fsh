@@ -38,6 +38,10 @@ const vec4 colortex1ClearColor = vec4(0.0, 0.0, 0.0, 0.0);
 // The enchantment glint gbuffers_armor_glint lays down for the composite pass to light.
 const int colortex8Format = RGB16F;
 const vec4 colortex8ClearColor = vec4(0.0, 0.0, 0.0, 0.0);
+// The cracks of a block being mined, which gbuffers_damagedblock lays down for the composite pass to darken
+// the albedo by. Half a grey leaves the pixel as it is.
+const int colortex9Format = RGB8;
+const vec4 colortex9ClearColor = vec4(0.5, 0.5, 0.5, 1.0);
 // Rain and snow, which gbuffers_weather lays down for the composite pass to fog and lay over the frame.
 const int colortex10Format = RGBA16F;
 const vec4 colortex10ClearColor = vec4(0.0, 0.0, 0.0, 0.0);
