@@ -429,7 +429,18 @@ fun clientCommand(run: JavaExec, properties: List<String>): List<String> {
     } else {
         listOf()
     }
-    return waitForSlot + launch + properties + arguments
+    return waitForSlot + headless() + launch + properties + arguments
+}
+
+/**
+ * The wrapper that gives a client a display of its own, so no window opens on the desktop and none
+ * takes the focus: gamescope's headless backend, which draws on the machine's GPU. Used where
+ * gamescope is installed, unless `-PclientHeadless=false` asks for a window.
+ */
+fun headless(): List<String> {
+    val gamescope = listOf("/usr/bin/gamescope", "/usr/local/bin/gamescope").map(::File).firstOrNull { it.canExecute() }
+    if (gamescope == null || project.findProperty("clientHeadless")?.toString() == "false") return listOf()
+    return listOf(gamescope.path, "--backend", "headless", "-W", "1920", "-H", "1080", "--")
 }
 
 /**
