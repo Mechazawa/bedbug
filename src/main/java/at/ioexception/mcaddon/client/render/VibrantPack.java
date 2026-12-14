@@ -11,6 +11,7 @@ import at.ioexception.mcaddon.bedrock.grading.EngineValues;
 import at.ioexception.mcaddon.bedrock.pbr.BrdfTable;
 import at.ioexception.mcaddon.bedrock.pbr.CloudLight;
 import at.ioexception.mcaddon.bedrock.pbr.SurfaceLight;
+import at.ioexception.mcaddon.bedrock.water.MoteDrift;
 import at.ioexception.mcaddon.bedrock.water.WaterFrame;
 import at.ioexception.mcaddon.bedrock.water.WaterSettings;
 import at.ioexception.mcaddon.client.integration.IrisIntegration;
@@ -59,7 +60,7 @@ public final class VibrantPack {
     private static final Path OWN_CAUSTICS = FabricLoader.getInstance().getModContainer(McAddon.MOD_ID)
         .flatMap(mod -> mod.findPath("assets/mcaddon/textures/misc/caustics.png")).orElse(null);
     /** The texels of {@link #STATE}; `state.glsl` names each one. */
-    public static final int SLOTS = 157;
+    public static final int SLOTS = 157 + MoteDrift.LAYERS * MoteDrift.SLOTS_PER_LAYER;
 
     /** Where the sky's rows start, and how many floats they take. */
     private static final int SKY_SLOT = 64;
@@ -80,6 +81,8 @@ public final class VibrantPack {
     private static final int CASCADE_BOX_SLOT = 148;
     /** The cloud shadow's edge in the air. */
     private static final int AIR_CLOUD_EDGE_SLOT = 156;
+    /** The under-water motes' layers, {@link MoteDrift#slots}. */
+    private static final int MOTE_SLOT = 157;
     private static final int SKY_ROWS = 40;
 
     private static final boolean IRIS = FabricLoader.getInstance().isModLoaded("iris");
@@ -88,6 +91,8 @@ public final class VibrantPack {
         "sky_scattering.glsl", "cloud_light.glsl");
 
     /** Slot 46 of the state the pack draws with now. */
+    /** The under-water motes, which drift once a game tick and stand still while the game is paused. */
+    private static final MoteDrift MOTES = new MoteDrift(0x6D6F746573L);
     private static boolean framesEncoded;
     private static Path causticsShown;
     private static int causticsFrames;
@@ -99,9 +104,15 @@ public final class VibrantPack {
         if (!IRIS) return;
         install(FabricLoader.getInstance().getGameDir().resolve("shaderpacks").resolve(NAME));
         ClientTickEvents.END_CLIENT_TICK.register(client -> {
+            if (client.level != null && !client.isPaused()) MOTES.tick(client.level.getGameTime());
             write(state(client));
             IrisPackSwitch.remind(client);
         });
+    }
+
+    /** Where the under-water motes' layers stand. */
+    public static double[] motePlace(int layer) {
+        return MOTES.place(layer);
     }
 
     public static boolean irisLoaded() {
@@ -319,6 +330,7 @@ public final class VibrantPack {
         }
         WaterMedia.Caustics caustics = settings.water().caustics();
         showCaustics(caustics.image() != null ? caustics.image() : OWN_CAUSTICS);
+        slots.put(MOTE_SLOT, MOTES.slots());
         slots.put(32, new float[] {caustics.settings().enabled() ? 1 : 0, caustics.settings().frameLength(),
             caustics.settings().power(), caustics.settings().scale(), causticsFrames});
         return slots;

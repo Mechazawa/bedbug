@@ -29,3 +29,14 @@ vec3 bedrockAmbient(vec2 lightCoord) {
     SurfaceAmbient ambient = SurfaceAmbient(skyAmbient(), ambientFloor(), cameraSky());
     return surface_ambient(ambient, lightLevel(lightCoord.y), surface_block_light(lightLevel(lightCoord.x)));
 }
+
+// The light Bedrock's weather pass gives rain, snow and the under-water motes (FINDINGS-RE section 63.7,
+// read from the Bedrock client 1.26.65.1), linear: the sky ambient whole, with no sky light of the place
+// and no camera sky light, plus `block` (as surface_block_light gives it), at least the ambient floor,
+// and the directional light, which takes the albedo a second time, with no facing and no shadow.
+vec3 weatherLight(vec3 albedo, vec3 block) {
+    vec4 sky = skyAmbient();
+    vec4 floorLight = ambientFloor();
+    vec3 ambient = max(block * 5.625 + sky.rgb * sky.a, floorLight.rgb * floorLight.a) * SURFACE_PER_LUX;
+    return albedo * (ambient + SURFACE_DIRECT * directionalLight() * albedo);
+}
