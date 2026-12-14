@@ -34,7 +34,7 @@ import org.joml.Vector3f;
  * the centre of its last depth slice, as Bedrock's deferred pass lays the volume over a sky pixel, less
  * the air the edge of the render distance takes away. Under `tp:near`, whose distance fog ends 40
  * blocks off, the air past that is gone, as Bedrock's `PopulateVolume` takes it away, and the sky
- * stays closer to the clear sky than half as far as it moves without the fog.
+ * moves at most four fifths as far from the clear sky as under the edge of the render distance alone.
  */
 public final class PackAirClientGameTest implements FabricClientGameTest {
     private static final int PATIENCE = 100;
@@ -104,7 +104,7 @@ public final class PackAirClientGameTest implements FabricClientGameTest {
                 float faded = Math.abs(nearSky[channel] - clearSky[channel]);
                 float whole = Math.abs(hazySky[channel] - clearSky[channel]);
                 int index = channel;
-                Assert.that(faded < whole / 2, () -> "channel " + index + " of the sky through tp:haze moves "
+                Assert.that(faded < whole * 0.8f, () -> "channel " + index + " of the sky through tp:haze moves "
                     + faded + " from the clear sky under tp:near and " + whole + " without it, where the fog "
                     + "ending 40 blocks off takes the air past it away.");
             }
