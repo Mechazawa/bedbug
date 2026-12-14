@@ -7842,6 +7842,18 @@ Decided where Mojang publishes nothing, read against `DeferredShading`, `Populat
   `TileLightColor`, which the findings name without saying what fills it, is taken as one, since the
   deferred pass already lights the glint. `GlintClientGameTest` reads a glinting helmet at noon and at
   midnight with the glint held still (`glintSpeed` 0).
+- **The cracks of a block being mined darken its albedo.** Iris draws Java's crumbling pass after the
+  deferred pass, and Java blends it `DST_COLOR, SRC_COLOR`, so a target ends at twice the crack's grey
+  times what it held. Without a program of its own Iris falls back to `gbuffers_textured_lit`, whose
+  colour is the crack times Java's light map, so the lit frame took the light map's colour under the
+  crack. `gbuffers_damagedblock` writes the crack whole to `colortex9` (blending off, cleared to half
+  grey), and the composite pass multiplies the albedo by twice it: a lit pixel keeps the hue of its
+  light, scaled by the decoded share of the darkened albedo, ahead of the indirect specular and the
+  glint, which then read the darkened albedo; any other pixel takes the crack as Java multiplies its
+  colour. Decided here, as FINDINGS-RE says nothing on how Bedrock draws the crack: it multiplies the
+  albedo alone. `CrackClientGameTest` reads blue terracotta in a closed room lit by a light block (no
+  sky, so no reflection of the sky the albedo does not scale), plain and at the last destroy stage, and
+  asks that every pixel the cracks change keeps the uncracked pixel's hue and that the cracks darken.
 - **Neither the heightmap's strength nor Bedrock's edge map form is drawn.** Bedrock scales a
   heightmap's slopes by `clamp(2 - min(w15 - w13, w15), 0, 1)` of its texture set record, and reads a
   heightmap texel whose channels differ as four edge slopes (flag 16, FINDINGS-RE sections 53.4, 53.6

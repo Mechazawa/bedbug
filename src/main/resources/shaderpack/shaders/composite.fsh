@@ -38,6 +38,7 @@ uniform sampler2D colortex5;
 uniform sampler2D colortex6;
 uniform sampler2D colortex7;
 uniform sampler2D colortex8;
+uniform sampler2D colortex9;
 uniform sampler2D colortex10;
 uniform sampler2D colortex11;
 uniform sampler2D depthtex1;
@@ -465,6 +466,20 @@ void shade() {
     bool surface = partOn(PART_WATER) && water.a > 0.5;
 
     vec4 surfaceAlbedo = texture(colortex1, texcoord);
+    // The cracks of a block being mined (gbuffers_damagedblock) multiply the albedo by twice their grey,
+    // so a lit pixel keeps the hue of its light and darkens by the decoded share; any other pixel takes
+    // them as Java's crumbling blend multiplies its colour.
+    vec3 crack = 2.0 * texture(colortex9, texcoord).rgb;
+    if (any(greaterThan(abs(crack - 1.0), vec3(0.01)))) {
+        if (surfaceAlbedo.a > 0.5 && bedrockLight()) {
+            vec3 cracked = min(surfaceAlbedo.rgb * crack, vec3(1.0));
+            vec3 share = decodeGamma(cracked) / max(decodeGamma(surfaceAlbedo.rgb), vec3(1e-6));
+            colour.rgb = encodeSrgb(decodeSrgb(colour.rgb) * share);
+            surfaceAlbedo.rgb = cracked;
+        } else {
+            colour.rgb *= crack;
+        }
+    }
     // The enchantment glint, squared by Java's glint blend (gbuffers_armor_glint). Bedrock adds it to the
     // albedo before the albedo is decoded, so a lit pixel takes it in the light its albedo took; any
     // other pixel takes it as Java adds it.
