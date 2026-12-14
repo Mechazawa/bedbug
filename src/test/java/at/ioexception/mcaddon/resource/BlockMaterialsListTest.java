@@ -40,6 +40,10 @@ class BlockMaterialsListTest {
         return BlockMaterialsListTest.class.getResource("/assets/minecraft/textures/block/" + name + ".png") != null;
     }
 
+    private static boolean javaHasParticle(String name) {
+        return BlockMaterialsListTest.class.getResource("/assets/minecraft/textures/particle/" + name + ".png") != null;
+    }
+
     /** What is wrong with a list against the declared sets and the textures Java ships, one line each. */
     private static List<String> problems(BlockMaterials materials, Map<String, String> declared,
         Predicate<String> javaHas) {
@@ -61,6 +65,15 @@ class BlockMaterialsListTest {
         assertTrue(listed.archiveBytes() > 0);
         assertFalse(listed.javaNames().isEmpty());
         assertEquals(List.of(), problems(listed, bedrockOnly(), BlockMaterialsListTest::javaHas));
+    }
+
+    @Test
+    void everyParticleRegionNamesAJavaParticleTexture() {
+        List<BlockMaterials.ParticleRegion> particles = BlockMaterials.listed().particles();
+
+        assertFalse(particles.isEmpty());
+        assertEquals(List.of(), particles.stream().filter(region -> !javaHasParticle(region.javaName()))
+            .map(BlockMaterials.ParticleRegion::javaName).toList());
     }
 
     @Test

@@ -35,6 +35,7 @@ uniform sampler2D colortex4;
 uniform sampler2D colortex5;
 uniform sampler2D colortex6;
 uniform sampler2D colortex7;
+uniform sampler2D colortex8;
 uniform sampler2D depthtex1;
 uniform sampler2D javaLightmap;
 uniform mat4 gbufferModelView;
@@ -418,6 +419,20 @@ void shade() {
     bool surface = partOn(PART_WATER) && water.a > 0.5;
 
     vec4 surfaceAlbedo = texture(colortex1, texcoord);
+    // The enchantment glint, squared by Java's glint blend (gbuffers_armor_glint). Bedrock adds it to the
+    // albedo before the albedo is decoded, so a lit pixel takes it in the light its albedo took; any
+    // other pixel takes it as Java adds it.
+    vec3 glint = texture(colortex8, texcoord).rgb;
+    if (any(greaterThan(glint, vec3(0.0)))) {
+        if (surfaceAlbedo.a > 0.5 && bedrockLight()) {
+            vec3 base = decodeGamma(surfaceAlbedo.rgb);
+            vec3 light = decodeSrgb(colour.rgb) / max(base, vec3(1e-3));
+            vec3 added = decodeGamma(min(surfaceAlbedo.rgb + glint, vec3(1.0))) - base;
+            colour.rgb = encodeSrgb(max(decodeSrgb(colour.rgb) + added * light, 0.0));
+        } else {
+            colour.rgb += glint;
+        }
+    }
     if (surfaceAlbedo.a > 0.5 && behindDepth < 1.0 && (partOn(PART_SUN_SHADOWS) || partOn(PART_PBR))) {
         vec4 surface = texture(colortex2, texcoord);
         vec4 material = partOn(PART_PBR) ? texture(colortex3, texcoord) : vec4(surface.xy, 0.0, 1.0);

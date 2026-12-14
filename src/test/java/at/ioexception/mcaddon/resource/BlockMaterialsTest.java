@@ -158,7 +158,7 @@ class BlockMaterialsTest {
         Path pack = materials.convert(folder, name -> {
             asked.add(name);
             return new BlockMaterials.JavaTexture(stone, null);
-        });
+        }, name -> null);
 
         assertEquals(pack, materials.converted(folder));
         BufferedImage specular = ImageIO.read(pack.resolve("assets/minecraft/textures/block/stone_s.png").toFile());
@@ -170,7 +170,7 @@ class BlockMaterialsTest {
         materials.convert(folder, name -> {
             asked.add(name);
             return new BlockMaterials.JavaTexture(stone, null);
-        });
+        }, name -> null);
         assertEquals(List.of("stone"), asked);
     }
 
@@ -182,7 +182,8 @@ class BlockMaterialsTest {
         materials.fetch(folder, new ByteArrayInputStream(archive(files)), read -> { });
 
         Path pack = materials.convert(folder,
-            name -> new BlockMaterials.JavaTexture(new BufferedImage(4, 4, BufferedImage.TYPE_INT_ARGB), null));
+            name -> new BlockMaterials.JavaTexture(new BufferedImage(4, 4, BufferedImage.TYPE_INT_ARGB), null),
+            name -> null);
 
         assertEquals(List.of("resource_pack/textures/blocks/rock"), materials.bedrockOwn());
         assertFalse(Files.exists(pack.resolve("assets")));
@@ -198,7 +199,8 @@ class BlockMaterialsTest {
         BlockMaterials matching = listing(stacked, "lantern");
         Path folder = matching.folder(cache.resolve("stacked"));
         matching.fetch(folder, new ByteArrayInputStream(archive(stacked)), read -> { });
-        Path pack = matching.convert(folder, name -> new BlockMaterials.JavaTexture(frames, animation));
+        Path pack = matching.convert(folder, name -> new BlockMaterials.JavaTexture(frames, animation),
+            name -> null);
         Path specular = pack.resolve("assets/minecraft/textures/block/lantern_s.png");
         assertEquals(12, ImageIO.read(specular.toFile()).getHeight());
         assertArrayEquals(animation, Files.readAllBytes(specular.resolveSibling("lantern_s.png.mcmeta")));
@@ -207,7 +209,41 @@ class BlockMaterialsTest {
         BlockMaterials still = listing(single, "lantern");
         Path stillFolder = still.folder(cache.resolve("single"));
         still.fetch(stillFolder, new ByteArrayInputStream(archive(single)), read -> { });
-        Path stillPack = still.convert(stillFolder, name -> new BlockMaterials.JavaTexture(frames, animation));
+        Path stillPack = still.convert(stillFolder, name -> new BlockMaterials.JavaTexture(frames, animation),
+            name -> null);
         assertFalse(Files.exists(stillPack.resolve("assets/minecraft/textures/block/lantern_s.png")));
+    }
+
+    @Test
+    void aParticleRegionWritesItsEmissionUnderTheJavaParticleTexture() throws IOException {
+        String set = "resource_pack/textures/particle/glow.texture_set.json";
+        String map = "resource_pack/textures/particle/glow_mers.png";
+        BufferedImage mers = new BufferedImage(16, 8, BufferedImage.TYPE_INT_ARGB);
+        for (int y = 0; y < 8; y++) {
+            for (int x = 0; x < 16; x++) mers.setRGB(x, y, x < 8 ? 0xFF000000 : 0xFF006300);
+        }
+        ByteArrayOutputStream mersBytes = new ByteArrayOutputStream();
+        ImageIO.write(mers, "png", mersBytes);
+        Map<String, byte[]> files = new LinkedHashMap<>();
+        files.put(set, ("{\"minecraft:texture_set\": {\"color\": \"glow\","
+            + " \"metalness_emissive_roughness\": \"glow_mers\"}}").getBytes(StandardCharsets.UTF_8));
+        files.put(map, mersBytes.toByteArray());
+        List<String> lines = new ArrayList<>(List.of("commit\t" + COMMIT, "archive\t1000"));
+        files.forEach((path, bytes) -> lines.add("file\t" + path + "\t" + DefaultVisuals.sha256(bytes) + "\t"
+            + bytes.length));
+        lines.add("particle\tresource_pack/textures/particle/glow\t8\t0\t8\t8\tflame");
+        BlockMaterials materials = BlockMaterials.read(lines);
+        Path folder = materials.folder(cache);
+        materials.fetch(folder, new ByteArrayInputStream(archive(files)), read -> { });
+
+        Path pack = materials.convert(folder, name -> null,
+            name -> "flame".equals(name) ? new BufferedImage(8, 8, BufferedImage.TYPE_INT_ARGB) : null);
+
+        BufferedImage specular = ImageIO.read(pack.resolve("assets/minecraft/textures/particle/flame_s.png").toFile());
+        assertEquals(8, specular.getWidth());
+        assertEquals(8, specular.getHeight());
+        for (int y = 0; y < 8; y++) {
+            for (int x = 0; x < 8; x++) assertEquals(99, specular.getRGB(x, y) >>> 24);
+        }
     }
 }
