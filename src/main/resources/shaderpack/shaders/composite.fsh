@@ -41,6 +41,7 @@ uniform mat4 gbufferModelView;
 uniform float viewWidth;
 uniform float viewHeight;
 uniform vec3 fogColor;
+uniform sampler2D brdfTable;
 uniform float fogStart;
 uniform float fogEnd;
 uniform float far;
@@ -309,7 +310,7 @@ vec3 indirectSpecular(vec3 view, vec3 normal, vec3 reflectance, float roughness,
         }
     }
     environment = mix(environment, traced, tracedShare);
-    vec2 scale = splitSum(max(dot(normal, toEye), 0.0), roughness);
+    vec2 scale = splitSum(brdfTable, max(dot(normal, toEye), 0.0), roughness);
     return environment * (reflectance * scale.x + scale.y);
 }
 
@@ -554,8 +555,10 @@ void shade() {
     fogShare = depth < 1.0 ? fog : 0.0;
     // Under Vibrant Visuals Bedrock fogs toward the sky scattering term in the pixel's direction, so a
     // far mountain fades into the sky behind it; a fog file sets only the distances.
+    // In lava and powder snow it fogs toward the fog colour (AtmosphericScatteringToggles.y, read from the
+    // Bedrock client 1.26.65.1).
     Atmosphere sky = atmosphere();
-    vec3 fogTarget = mix(fogColor, skyOf(direction, sky), sky.horizon.w);
+    vec3 fogTarget = sky.curveSaturation.z > 0.0 ? fogColor : mix(fogColor, skyOf(direction, sky), sky.horizon.w);
     if (depth >= 1.0) return;
     float viewDepth = -viewPositionAt(texcoord, depth).z;
     float transmittance;

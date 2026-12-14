@@ -8,6 +8,7 @@ import at.ioexception.mcaddon.bedrock.fog.FogDefinition;
 import at.ioexception.mcaddon.bedrock.fog.Volumetric;
 import at.ioexception.mcaddon.bedrock.grading.AutoExposure;
 import at.ioexception.mcaddon.bedrock.grading.EngineValues;
+import at.ioexception.mcaddon.bedrock.pbr.BrdfTable;
 import at.ioexception.mcaddon.bedrock.pbr.CloudLight;
 import at.ioexception.mcaddon.bedrock.pbr.SurfaceLight;
 import at.ioexception.mcaddon.bedrock.water.WaterFrame;
@@ -49,6 +50,8 @@ public final class VibrantPack {
     public static final Identifier STATE = McAddon.id("dynamic/vibrant_state");
     /** The caustics texture the active water names, a vertical strip of square frames. */
     public static final Identifier CAUSTICS = McAddon.id("dynamic/vibrant_caustics");
+    /** Bedrock's split sum table ({@link BrdfTable}), which the pack reads as `brdfTable`. */
+    public static final Identifier BRDF_TABLE = McAddon.id("dynamic/brdf_table");
     /**
      * The caustics drawn where no pack names a texture of its own, as Bedrock draws its own: light
      * refracted by moving waves onto a floor, made by `tools/caustics/build.py`.
@@ -266,7 +269,8 @@ public final class VibrantPack {
             }
         }
         // Bedrock swaps its sky for the one under water while the camera is in water, whatever the
-        // atmospherics, and the fog under water and the sky probe follow it.
+        // atmospherics, and the fog under water and the sky probe follow it. In lava and powder snow it
+        // swaps in the same zenith and horizon under its own sky.
         AtmosphereDefinition.Sky underWater = UnderwaterSky.underWater()
             ? SkyScattering.underWater(client.level, camera, 1) : null;
         SkyScattering.Around sky = underWater == null ? SkyScattering.around(client.level, camera, 1) : null;
@@ -276,7 +280,11 @@ public final class VibrantPack {
             boolean toneMaps = ColourGrading.current().toneMaps();
             if (underWater != null) {
                 underWater.write(rows, toneMaps ? AutoExposure.REFERENCE : underWater.exposure(), 1,
-                    AtmosphereDefinition.UNDER_WATER_GROUND).flip();
+                    AtmosphereDefinition.Fluid.WATER).flip();
+            } else if (UnderwaterSky.inLavaOrPowderSnow(camera)) {
+                AtmosphereDefinition.Sky inFluid = sky.sky().inFluid();
+                inFluid.write(rows, toneMaps ? AutoExposure.REFERENCE : inFluid.exposure(), sky.painted(),
+                    AtmosphereDefinition.Fluid.LAVA_OR_POWDER_SNOW).flip();
             } else {
                 sky.sky().write(rows, toneMaps ? AutoExposure.REFERENCE : sky.exposure(), sky.painted()).flip();
             }
@@ -352,5 +360,18 @@ public final class VibrantPack {
         if (MadeImages.pixels(CAUSTICS) == null) {
             MadeImages.register(CAUSTICS, new NativeImage(NativeImage.Format.RGBA, 1, 1, true));
         }
+        if (MadeImages.pixels(BRDF_TABLE) == null) MadeImages.register(BRDF_TABLE, brdfTable());
+    }
+
+    private static NativeImage brdfTable() {
+        byte[] texels = BrdfTable.texels();
+        NativeImage image = new NativeImage(NativeImage.Format.RGBA, BrdfTable.SIZE, BrdfTable.SIZE, false);
+        for (int row = 0; row < BrdfTable.SIZE; row++) {
+            for (int column = 0; column < BrdfTable.SIZE; column++) {
+                int at = (row * BrdfTable.SIZE + column) * 4;
+                image.setPixelABGR(column, row, 0xFF000000 | (texels[at + 1] & 0xFF) << 8 | texels[at] & 0xFF);
+            }
+        }
+        return image;
     }
 }

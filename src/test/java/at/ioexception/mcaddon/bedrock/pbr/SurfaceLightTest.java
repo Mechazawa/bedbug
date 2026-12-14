@@ -23,6 +23,22 @@ class SurfaceLightTest {
     private static final SurfaceLight.Scattering NONE = SurfaceLight.Scattering.NONE;
     private static final SurfaceLight.Light OPEN = SurfaceLight.Light.open(new Vector3f(1), new Vector3f());
 
+    /**
+     * The probe keeps the whole sky upward and at the horizon, a quarter straight down, and between them
+     * on a side face its row's share: 30 degrees down lies `(1 - tan 30) / 2` up the face, 0.4226 of the
+     * way to the horizon row, and 45 degrees down is at the downward face's edge.
+     */
+    @Test
+    void theProbeFadesBelowTheHorizonByItsFacesRow() {
+        assertEquals(1, SurfaceLight.probeFade(new Vector3f(0, 1, 0)), DELTA);
+        assertEquals(1, SurfaceLight.probeFade(new Vector3f(1, 0, 0)), DELTA);
+        assertEquals(0.25f, SurfaceLight.probeFade(new Vector3f(0, -1, 0)), DELTA);
+        float thirty = (float) Math.toRadians(30);
+        assertEquals(0.4226497f, SurfaceLight.probeFade(new Vector3f(0, -(float) Math.sin(thirty),
+            (float) Math.cos(thirty))), DELTA);
+        assertEquals(0.25f, SurfaceLight.probeFade(new Vector3f(0.7071068f, -0.7071068f, 0)), DELTA);
+    }
+
     /** Grey at half, lit head on: 0.8 x (0.96 x 0.5 + 0.04 x 0.24994376), plus half the ambient light. */
     @Test
     void litHeadOnARoughDielectricTakesTheSunAndTheAmbientLight() {

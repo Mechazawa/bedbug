@@ -29,14 +29,6 @@ in vec2 across;
 /* RENDERTARGETS: 0 */
 layout(location = 0) out vec4 colour;
 
-// The sRGB texel of the sun's core `ring` texels in from its edge: the outer ring, the second, the
-// middle four by four.
-vec3 sunRing(int ring) {
-    if (ring == 0) return vec3(255.0, 213.0, 73.0) / 255.0;
-    if (ring == 1) return vec3(255.0, 255.0, 170.0) / 255.0;
-    return vec3(255.0, 255.0, 215.0) / 255.0;
-}
-
 void main() {
     Atmosphere sky = atmosphere();
     if (renderStage != MC_RENDER_STAGE_SUN || sky.horizon.w <= 0.0) {
