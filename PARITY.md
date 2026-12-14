@@ -21,19 +21,18 @@ Remove an item when it is merged. Add an item when a pair or a finding shows a n
 | Group | Topic | Main files | After |
 |---|---|---|---|
 | E | The composite and weather: a weather program that lights rain and snow as Bedrock does (63.7), the motes (63, 75) | `composite.fsh`, a new `gbuffers_weather`, `VibrantPack` | none |
-| F | The water surface and translucent blocks: water biome cells of 16 blocks, the forward lighting of 54 and 76 | `gbuffers_water.fsh`, `water_biomes.glsl`, `WaterBiomes` | none |
+| F | The water surface and translucent blocks: water biome cells of 16 blocks, the forward lighting of 54 and 76 | `gbuffers_water.fsh`, `water_biomes.glsl`, `WaterBiomes` | none (in progress, branch `water55`) |
 | G | Materials: block materials, particles (70), the G-buffer details of 53, 65 and 66 | `BlockMaterials`, `block_materials.py`, `gbuffer_fragment.glsl`, `gbuffers_particles.fsh` | none (in progress, branch `materials65`) |
 | H | The sky programs: the sun, the moon, the stars, the End sky and the End flash (56, 74) | `gbuffers_skytextured.fsh`, `gbuffers_skybasic.fsh`, `EndFlash` | E |
 | I | The cloud grid and the cloud shadow layer (64) | the cloud renderer mixin, `shadow.glsl` | none |
 | J | The look of water from below: the caustics pattern's cell size and broken shape (Bedbug draws its own caustics texture, fitted to Bedrock's brightness spread only, 19.4), and the surface's streaks seen from below (33.5 to 33.8) | `tools/caustics/build.py`, `textures/misc/caustics.png`, `gbuffers_water.fsh`, `composite.fsh` | none (in progress, branch `caustics19`) |
+| K | The air fades where the distance fog has taken over: each step's in-scatter and extinction times (1 - fog factor) (81, 18.1). This is why Bedrock keeps pair 22's sky clear | `composite.fsh` air march, `Volumetric` | none (in progress, branch `airfade81`) |
 
 ## Open questions for the Bedrock research
 
-- **Pair 22, an add-on's fog over the desert.** Bedrock keeps its sky teal under the add-on's
-  volumetric air, where Bedbug lays the air over the sky (25.1) and greys it. Nothing in 53 to 80
-  explains it. A live reading at least ten seconds after arriving should log the fog distances in
-  force, the air's albedo and extinction, the height fog scale and bias and the phase asymmetry, and
-  if the air is read, the volume behind one sky pixel.
+- **Bedrock's fog eases in slowly.** About 1 % a frame, so the hidden game at about one frame a
+  second takes minutes to settle (81). A Bedrock pair with an add-on fog has to wait that long before
+  it is shot; pair 22's Bedrock picture should be taken again.
 - **Subsurface scattering (52.3).** Whether point lights apply the wrap or the back term, whether the
   light through a block takes the shadow's taps, and whether translucent blocks (ice, glass) read the
   subsurface share.
