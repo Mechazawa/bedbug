@@ -399,13 +399,14 @@ public final class ParticleClientGameTest implements FabricClientGameTest {
 
         Worlds.waitForClient(context, client -> Born.of("tp:wake").size() >= 12, PATIENCE,
             () -> "tp:wake makes ten particles a second and made " + Born.of("tp:wake").size() + ".");
-        double rise = context.computeOnClient(client -> spread(Born.of("tp:wake")));
+        double rise = context.computeOnClient(client -> riseFrom(Born.of("tp:wake_loose"), Born.of("tp:wake")));
         Assert.that(rise > 1.5, "tp:wake follows its locator as the clip lifts it two blocks, and its particles"
-            + " were born " + rise + " blocks apart in height.");
-        double childRise = context.computeOnClient(client -> spread(Born.of("tp:wake_child")));
+            + " rose " + rise + " blocks over where tp:wake_loose was left as both started.");
+        double childRise = context.computeOnClient(client ->
+            riseFrom(Born.of("tp:wake_loose"), Born.of("tp:wake_child")));
         Assert.that(childRise > 1.5, "tp:wake_child is started by tp:wake as emitter_bound, so it follows the"
-            + " same locator as the clip lifts it two blocks, and its particles were born " + childRise
-            + " blocks apart in height.");
+            + " same locator as the clip lifts it two blocks, and its particles rose " + childRise
+            + " blocks over where tp:wake_loose was left as both started.");
         List<Double> rising = context.computeOnClient(client -> Born.of("tp:fling").stream()
             .map(born -> born.velocity().y).filter(speed -> speed > 0.01).sorted().toList());
         context.runOnClient(client -> client.options.framerateLimit().set(framerate));
@@ -581,11 +582,17 @@ public final class ParticleClientGameTest implements FabricClientGameTest {
             + " and moved " + slid + " blocks.");
     }
 
-    /** How far apart in height the particles were born. */
-    private static double spread(List<Born.Particle> particles) {
-        double lowest = particles.stream().mapToDouble(born -> born.at().y).min().orElse(0);
-        double highest = particles.stream().mapToDouble(born -> born.at().y).max().orElse(0);
-        return highest - lowest;
+    /**
+     * How far over the unbound copy's particles the highest of the bound ones was born.
+     *
+     * Both start in one frame at one pose of the locator, and the unbound one stays there. Measured
+     * from the bound effect's own first particle instead, the rise loses one to two ticks of the clip
+     * to the steady rate, whose first particle comes on the second tick after the start, and how much
+     * of a tick that is depends on where in a tick the starting frame lands.
+     */
+    private static double riseFrom(List<Born.Particle> left, List<Born.Particle> bound) {
+        double start = left.stream().mapToDouble(born -> born.at().y).min().orElse(Double.NaN);
+        return bound.stream().mapToDouble(born -> born.at().y).max().orElse(Double.NaN) - start;
     }
 
     /** Each of the four channels within one step of the colour asked for. */
