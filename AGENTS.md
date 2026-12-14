@@ -7651,11 +7651,44 @@ Decided where Mojang publishes nothing, read against `DeferredShading`, `Populat
   a pack moth's wing, draws its two faces in one plane, and the one drawn last is seen from behind
   from one side. The split sum is read there at a facing of nought, with the shadowing's view term
   divided out. Nought over nought is not a number, which draws the pixel black.
-- **A particle faces the camera** (`gbuffers_particles`). Java hands a particle no normal and Iris
-  then gives it world +Z, which lights it from behind whenever the camera looks south. Bedrock's
-  `ParticlePrepass` lights a particle by the normal its quad carries, and its quads face the camera.
+- **An alpha tested particle faces the camera** (`gbuffers_particles`). Java hands a particle no
+  normal and Iris then gives it world +Z, which lights it from behind whenever the camera looks south.
+  Bedrock's `ParticlePrepass` writes an alpha tested particle into the G-buffer with the normal its quad
+  carries, which faces the camera, and its texture set's MERS (FINDINGS-RE sections 70.2 to 70.4, read
+  from the Bedrock client 1.26.65.1), so the deferred pass lights it and adds its glow.
   `LitFromBehindClientGameTest` reads a particle from the north and the south and a bee's wings
   from below.
+- **A blended particle takes no sun or moon** (`gbuffers_particles_translucent`). Bedrock's forward
+  particle pass hands the lighting a normal of nothing, so every direct term comes out nothing and a
+  blended particle takes Bedrock's ambient light and its texture set's glow alone (FINDINGS-RE sections
+  70.5 to 70.7). Iris draws it after the deferred pass. Its fog and the air over it are the composite
+  pass's, at the depth behind it, as for any translucent geometry; the ambient specular, which Bedrock
+  measured below its noise, is not added. No client game test reads a blended particle, because none of
+  Java's stays still long enough to read.
+- **A pack's block texture no texture set describes is lit facing up on every face.** Bedrock gives a
+  texel with no texture set the world's up as its normal, a roughness of one and no metalness, emission
+  or subsurface (FINDINGS-RE sections 53.4, 54.2 and 55.5). The conversion gives every texture
+  `terrain_texture.json` names and no set describes an `_n` whose red and green are nothing
+  (`TextureSet.undescribed`), which no normal map holds, and `gbuffer_fragment.glsl` turns such a texel's
+  normal to the world's up. Iris's default `_s` already reads as the rest of that surface. Decided here:
+  only a pack's own blocks are marked. Which of the game's own blocks Bedrock leaves without a set is not
+  known (FINDINGS-RE 53.14), so the game's blocks keep the face's own normal. `BlockPbrClientGameTest`
+  reads `tp:bare` in the morning sun.
+- **The enchantment glint is lit as the surface under it.** Bedrock adds the square of the glint to the
+  albedo before the albedo is decoded (FINDINGS-RE section 65.7). Iris draws Java's glint after the
+  deferred pass, and Java's glint blend adds the square of what is written, so `gbuffers_armor_glint`
+  writes the glint to `colortex8` and the composite pass lights it: a lit pixel takes
+  `decode(albedo + glint) - decode(albedo)` in the light its albedo took (the lit colour over the decoded
+  albedo, per channel), and any other pixel the glint as Java adds it. Decided here: the glint's
+  `TileLightColor`, which the findings name without saying what fills it, is taken as one, since the
+  deferred pass already lights the glint. `GlintClientGameTest` reads a glinting helmet at noon and at
+  midnight with the glint held still (`glintSpeed` 0).
+- **Neither the heightmap's strength nor Bedrock's edge map form is drawn.** Bedrock scales a
+  heightmap's slopes by `clamp(2 - min(w15 - w13, w15), 0, 1)` of its texture set record, and reads a
+  heightmap texel whose channels differ as four edge slopes (flag 16, FINDINGS-RE sections 53.4, 53.6
+  and 66.9). What words 13 and 15 hold, and which sets carry flag 16 and which flag 8 (under which a
+  coloured texel is read by its red, as here), is not known (FINDINGS-RE 53.14), and every record read
+  gives a strength of one, so the heightmap is read as flag 8 at a strength of one.
 - **Java's sky light takes the hue of the sun or the moon** (`LightingDefinition.Moment`, slot 53 and
   `directionalHue` in `state.glsl`). Java has no moon of its own: its night sky light is its day
   light at #7a7aff, as much red as green, which decoded to linear light lights every surface violet

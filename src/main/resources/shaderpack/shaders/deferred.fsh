@@ -27,6 +27,9 @@ const vec4 colortex5ClearColor = vec4(0.0, 0.0, 0.0, 0.0);
 const int colortex6Format = RGB16F;
 const vec4 colortex6ClearColor = vec4(0.0, 0.0, 0.0, 0.0);
 const vec4 colortex1ClearColor = vec4(0.0, 0.0, 0.0, 0.0);
+// The enchantment glint gbuffers_armor_glint lays down for the composite pass to light.
+const int colortex8Format = RGB16F;
+const vec4 colortex8ClearColor = vec4(0.0, 0.0, 0.0, 0.0);
 */
 
 uniform sampler2D colortex0;

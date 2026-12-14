@@ -127,23 +127,24 @@ public final class BlockPbrClientGameTest implements FabricClientGameTest {
 
     /**
      * `tp:bare` is grey stone whose texture no texture set describes, which Bedrock lights facing the
-     * world's up on every face. With the sun 15 degrees east of the zenith its north face lies along the
-     * light, so lit by its own facing it takes the sky's ambient alone, a tenth or so of what its top
-     * takes; lit facing up it takes what the top takes, less the shade Java gives a north face (0.8).
+     * world's up on every face. With the sun near the zenith its west face, lit by its own facing, takes
+     * little of the sun and keeps about an eighth of its top's light (0.12 measured). Lit facing up it
+     * takes the sun the top takes, under the shade Java gives a west face (0.6) and the occlusion the
+     * floor lays on its lower half (0.28 measured).
      */
     private static void undescribed(ClientGameTestContext context, TestSingleplayerContext world) {
         world.getServer().runCommand("time set 5000");
-        world.getServer().runCommand("setblock -4 " + (Stage.FLOOR + 1) + " 3 tp:bare");
+        world.getServer().runCommand("setblock 4 " + (Stage.FLOOR + 1) + " 0 tp:bare");
         Worlds.waitForChunks(world);
         context.runOnClient(client -> VibrantParts.set(VibrantVisuals.PBR, true));
-        Vector3f top = ungraded(context, new Vec3(-3.5, Stage.FLOOR + 2, 3.5));
-        Vector3f north = ungraded(context, new Vec3(-3.5, Stage.FLOOR + 1.5, 2.999));
+        Vector3f top = ungraded(context, new Vec3(4.5, Stage.FLOOR + 2, 0.5));
+        Vector3f west = ungraded(context, new Vec3(3.999, Stage.FLOOR + 1.5, 0.5));
         context.runOnClient(client -> VibrantParts.set(VibrantVisuals.PBR, false));
         world.getServer().runCommand("time set noon");
 
-        double share = luminance(north) / luminance(top);
-        Assert.that(share > 0.6, () -> "tp:bare's north face shows " + share + " of its top face's light under"
-            + " Bedbug Vibrant with PBR on (north " + north + ", top " + top + "), though a block texture no"
+        double share = luminance(west) / luminance(top);
+        Assert.that(share > 0.2, () -> "tp:bare's west face shows " + share + " of its top face's light under"
+            + " Bedbug Vibrant with PBR on (west " + west + ", top " + top + "), though a block texture no"
             + " texture set describes is lit facing up on every face.");
     }
 

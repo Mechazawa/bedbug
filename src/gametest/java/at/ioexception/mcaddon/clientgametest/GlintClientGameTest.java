@@ -10,16 +10,20 @@ import net.minecraft.world.phys.Vec3;
 /**
  * Bedbug Vibrant lights the enchantment glint as the surface under it.
  *
- * Two item displays hold a block of grey concrete, one with the glint and one without, read before the
- * colour grade at noon and at midnight. Bedrock adds the glint to the albedo, so what the glinting
- * block shows over the plain one is the same share of the plain one's light at any hour. A glint added
- * to the lit frame, as Java draws it, is the same light at any hour, so at midnight it stands many times
- * the moonlit block; a glint the deferred pass never sees shows nothing at all.
+ * An armour stand wears a dark grey leather helmet with the glint and then without it, the glint held
+ * still, read before the colour grade at noon and at midnight. Bedrock adds the glint to the albedo,
+ * so what the glinting helmet shows over the plain one is the same share of the plain one's light at
+ * any hour. A glint added to the lit frame, as Java draws it, is the same light at any hour, so at
+ * midnight it stands many times the moonlit helmet; a glint the deferred pass never sees shows nothing.
+ * An item display draws its item in the translucent pass, after the deferred pass, so it keeps Java's
+ * light whatever the shader pack does and cannot stand in for the helmet.
  */
 public final class GlintClientGameTest implements FabricClientGameTest {
-    /** The pixels either way of the middle of the frame a reading averages over, against the glint's movement. */
+    /** The pixels either way of the middle of the frame a reading averages over. */
     private static final int REACH = 6;
     private static final int READINGS = 8;
+    /** The middle of the helmet of an armour stand standing on the stage. */
+    private static final double HELMET = Stage.FLOOR + 1 + 1.75;
 
     @Override
     public void runTest(ClientGameTestContext context) {
@@ -29,44 +33,51 @@ public final class GlintClientGameTest implements FabricClientGameTest {
             Worlds.waitForChunks(world);
             Stage.build(context, world, "creative");
             world.getServer().runCommand("gamerule advance_time false");
-            display(world, 0.5, true);
-            display(world, 3.5, false);
+            world.getServer().runCommand("summon armor_stand 0.5 " + (Stage.FLOOR + 1) + " 2 {Rotation:[180f,0f],"
+                + "NoGravity:1b,Invisible:1b}");
             context.runOnClient(client -> Platform.hideHud(client, true));
+            // A glint standing still lays the same light on the helmet at noon and at midnight.
+            double speed = context.computeOnClient(client -> client.options.glintSpeed().get());
+            context.runOnClient(client -> client.options.glintSpeed().set(0.0));
             context.runOnClient(client -> VibrantParts.set(VibrantVisuals.PBR, true));
             Worlds.waitForChunks(world);
 
-            double noon = glintShare(context);
+            Stage.lookAt(context, new Vec3(0.5, HELMET, 1.72));
+            double noon = glintShare(context, world);
             world.getServer().runCommand("time set midnight");
-            double midnight = glintShare(context);
+            double midnight = glintShare(context, world);
             world.getServer().runCommand("time set noon");
             world.getServer().runCommand("gamerule advance_time true");
             context.runOnClient(client -> VibrantParts.set(VibrantVisuals.PBR, false));
+            context.runOnClient(client -> client.options.glintSpeed().set(speed));
 
-            Assert.that(noon > 0.03, () -> "the glinting block shows " + noon + " of the plain block's light"
+            Assert.that(noon > 0.03, () -> "the glinting helmet shows " + noon + " of the plain helmet's light"
                 + " over it at noon, so the glint does not reach the lit frame.");
-            Assert.near(midnight / noon, 1, 0.5, "what the glint adds over the plain block's light at"
-                + " midnight (" + midnight + ") over at noon (" + noon + ")");
+            double kept = midnight / noon;
+            Assert.that(kept > 0.5 && kept < 2, () -> "what the glint adds over the plain helmet's light at midnight ("
+                + midnight + ") is " + kept + " times what it adds at noon (" + noon + "), though the glint is lit as"
+                + " the helmet is.");
         }
     }
 
-    private static void display(TestSingleplayerContext world, double x, boolean glint) {
-        world.getServer().runCommand("summon item_display " + x + " " + (Stage.FLOOR + 2) + " 4 {billboard:\"center\","
-            + "item:{id:\"minecraft:gray_concrete\",count:1,components:{\"minecraft:enchantment_glint_override\":"
-            + glint + "}},transformation:{left_rotation:[0f,0f,0f,1f],right_rotation:[0f,0f,0f,1f],"
-            + "translation:[0f,0f,0f],scale:[2f,2f,2f]}}");
+    private static void wear(ClientGameTestContext context, TestSingleplayerContext world, boolean glint) {
+        world.getServer().runCommand("item replace entity @e[type=armor_stand] armor.head with "
+            + "minecraft:leather_helmet[minecraft:dyed_color=4210752,"
+            + "minecraft:enchantment_glint_override=" + glint + "]");
+        context.waitTicks(10);
     }
 
-    /** What the glinting display shows over the plain one, as a share of the plain one's luminance. */
-    private static double glintShare(ClientGameTestContext context) {
-        double glinting = light(context, new Vec3(0.5, Stage.FLOOR + 2, 4));
-        double plain = light(context, new Vec3(3.5, Stage.FLOOR + 2, 4));
+    /** What the glinting helmet shows over the plain one, as a share of the plain one's luminance. */
+    private static double glintShare(ClientGameTestContext context, TestSingleplayerContext world) {
+        wear(context, world, true);
+        double glinting = light(context);
+        wear(context, world, false);
+        double plain = light(context);
         return (glinting - plain) / plain;
     }
 
     /** The mean scene luminance round the middle of the view, over several frames. */
-    private static double light(ClientGameTestContext context, Vec3 point) {
-        Stage.lookAt(context, point);
-        context.waitTicks(10);
+    private static double light(ClientGameTestContext context) {
         double total = 0;
         for (int reading = 0; reading < READINGS; reading++) {
             UngradedFrame.Frame frame = UngradedFrame.next(context);
