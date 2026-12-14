@@ -538,13 +538,16 @@ void shade() {
 
     float renderStart = far - clamp(far / 10.0, 4.0, 64.0);
     float renderFog = linearFog(max(length(player.xz), abs(player.y)), renderStart, far);
-    // Java's environmental fog at its defaults, 0 to 1024 blocks, is what a biome no pack fogs gets.
-    // Bedrock fogs such a biome from 0.92 of the render distance (Mojang's default_fog_setting), which
-    // the render fog covers. Left in, it adds a hundredth of the fog colour every ten blocks, which the
-    // exposure lifts into a haze over every dark place. Java can hand on a start a fraction of a
-    // block over nothing and an end a little over 1024 in the world after a fogged one, which is still
-    // that default.
-    float environmentalFog = fogStart <= 1.0 && fogEnd >= 1000.0 ? 0.0 : linearFog(distance, fogStart, fogEnd);
+    // The fog Bedbug painted reaches the pack only through its state, since Iris hands on its own copy
+    // of the game's fog. Where Bedbug painted none, Java's environmental fog at its defaults, 0 to 1024
+    // blocks, is what a biome no pack fogs gets, and Bedrock fogs such a biome near the render
+    // distance, which the render fog covers. Left in, it adds a hundredth of the fog colour every ten
+    // blocks, which the exposure lifts into a haze over every dark place. Java can hand on a start a
+    // fraction of a block over nothing and an end a little over 1024 in the world after a fogged one,
+    // which is still that default.
+    vec2 painted = paintedFogDistances();
+    float environmentalFog = painted.y > 0.0 ? linearFog(distance, painted.x, painted.y)
+        : fogStart <= 1.0 && fogEnd >= 1000.0 ? 0.0 : linearFog(distance, fogStart, fogEnd);
     float fog = cameraWater && underwater ? renderFog : max(environmentalFog, renderFog);
     fogShare = depth < 1.0 ? fog : 0.0;
     // Under Vibrant Visuals Bedrock fogs toward the sky scattering term in the pixel's direction, so a

@@ -56,7 +56,7 @@ public final class VibrantPack {
     private static final Path OWN_CAUSTICS = FabricLoader.getInstance().getModContainer(McAddon.MOD_ID)
         .flatMap(mod -> mod.findPath("assets/mcaddon/textures/misc/caustics.png")).orElse(null);
     /** The texels of {@link #STATE}; `state.glsl` names each one. */
-    public static final int SLOTS = 146;
+    public static final int SLOTS = 148;
 
     /** Where the sky's rows start, and how many floats they take. */
     private static final int SKY_SLOT = 64;
@@ -71,6 +71,8 @@ public final class VibrantPack {
     private static final int CASCADE_SLOT = 126;
     /** Whether clouds shade the sun, then their drift, the height of their bottom and their edge. */
     private static final int CLOUD_SHADOW_SLOT = 142;
+    /** Where the fog `PlayerFog` painted starts and ends, in blocks, nothing where it painted none. */
+    private static final int PAINTED_FOG_SLOT = 146;
     /**
      * Java's clouds move 0.03 blocks a tick along X and come round once every 400 ticks a cell of
      * their texture's width (`CloudRenderer.render`). The drift is handed on in cells, modulo a width
@@ -190,8 +192,8 @@ public final class VibrantPack {
      * whether the colour grade reads the frame as a scene, with the `generic` curve and the reference
      * exposure it reads it through, the sky ambient's colour, and the cloud colour
      * ({@link CloudLight#colour}) and the distance a cloud fogs by ({@link CloudLight#fogReach}), each
-     * shadow cascade of {@link ShadowQuality} with its bias in blocks, and Java's clouds as they shade
-     * the sun.
+     * shadow cascade of {@link ShadowQuality} with its bias in blocks, Java's clouds as they shade
+     * the sun, and the fog distances {@link PlayerFog#painted}.
      * `WaterLight` holds the light the water is lit by.
      */
     private static FloatBuffer state(Minecraft client) {
@@ -279,6 +281,9 @@ public final class VibrantPack {
             EngineValues.GENERIC_SCALE, EngineValues.GENERIC_OFFSET, EngineValues.GENERIC_CROSSTALK,
             EngineValues.GENERIC_CROSS_SATURATION, AutoExposure.REFERENCE});
         slots.put(111, new float[] {ambient.skyColour().x, ambient.skyColour().y, ambient.skyColour().z});
+
+        FogDefinition.Medium painted = PlayerFog.painted();
+        if (painted != null) slots.put(PAINTED_FOG_SLOT, new float[] {painted.start(), painted.end()});
 
         float reach = PlayerFog.renderDistanceBlocks();
         WaterMedia.Seen water = WaterMedia.around(client.level, camera, 1, reach);
