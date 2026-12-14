@@ -5,13 +5,13 @@ import net.minecraft.client.OptionInstance;
 import java.util.Arrays;
 
 /**
- * Bedrock's Preferences: Performance and Visuals set the shadow, volumetric fog and reflection quality
- * to the values Bedrock's fourth PC tier gives them, and a quality set by hand to anything else makes
- * it Custom. Bedrock picks the tier from the device, which Java cannot rank, and the fourth is the one
- * whose two presets differ.
+ * Bedrock's Preferences: Performance and Visuals set the shadow, volumetric fog and reflection quality,
+ * and a quality set by hand to anything else makes it Custom. Bedrock picks a PC tier from the device,
+ * which Java cannot rank. Performance is the third tier's Performance, which Bedrock 1.26.65.1 ran on
+ * the owner's machine (FINDINGS-RE section 59.1), and Visuals is every quality at Ultra.
  */
 public enum VibrantPreferences implements OptionChoice {
-    PERFORMANCE("performance", ShadowQuality.HIGH, VolumetricFogQuality.HIGH, Reflections.HIGH),
+    PERFORMANCE("performance", ShadowQuality.ULTRA, VolumetricFogQuality.MEDIUM, Reflections.HIGH),
     VISUALS("visuals", ShadowQuality.ULTRA, VolumetricFogQuality.ULTRA, Reflections.ULTRA),
     CUSTOM("custom", null, null, null);
 

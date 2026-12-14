@@ -260,7 +260,7 @@ public final class VibrantPack {
             if (clouds != null && VibrantVisuals.SUN_SHADOWS.on()) {
                 double drift = Math.floorMod(client.level.getGameTime(), CLOUD_DRIFT_PERIOD) * CLOUD_CELLS_PER_TICK;
                 slots.put(CLOUD_SHADOW_SLOT, new float[] {1, (float) drift, clouds, shadowQuality.cloudEdge()});
-                slots.put(AIR_CLOUD_EDGE_SLOT, shadowQuality.airCloudEdge());
+                slots.put(AIR_CLOUD_EDGE_SLOT, shadowQuality.airCloudEdge(VolumetricFogQuality.OPTION.get()));
             }
         }
         // Bedrock swaps its sky for the one under water while the camera is in water, whatever the

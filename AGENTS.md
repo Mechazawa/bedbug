@@ -4220,10 +4220,10 @@ writes into the `_s` alpha unchanged (FINDINGS-RE 51.4).
 | Setting | Values | What it changes in Bedbug | Source |
 | --- | --- | --- | --- |
 | Graphics Mode (`GraphicsMode`) | Classic, Vibrant Visuals | Classic draws nothing of Vibrant Visuals; `VibrantVisuals.on()` asks it first | Bedrock's graphics mode; Simple and Fancy are Classic, Ray Traced is left out |
-| Preferences (`VibrantPreferences`) | Performance, Visuals, Custom | Performance sets shadows, fog and reflections to High, Visuals to Ultra; a quality set to anything else makes it Custom, and one set back onto a preset's values makes it that preset (`follow`) | `platform_configuration.json` PC tier 4, the one tier whose two presets differ; Bedrock ranks the device, which Java cannot |
+| Preferences (`VibrantPreferences`) | Performance, Visuals, Custom | Performance sets shadows Ultra, volumetric fog Medium and reflections High, Visuals every quality to Ultra; a quality set to anything else makes it Custom, and one set back onto a preset's values makes it that preset (`follow`) | Performance is PC tier 3's Performance, the preset Bedrock 1.26.65.1 ran on the owner's machine (FINDINGS-RE section 59.1); Bedrock ranks the device, which Java cannot |
 | Shadow Quality (`ShadowQuality`) | Off, Low, Medium, High, Ultra | the cascades read by view depth, each with its bias, slope bias and filter taps (slots 56, 126 to 141), and the cloud shadow's edge | `cascade_range`, `cascade_bias`, `cascade_slope_bias`, `cascade_pcf_width` (capped at 9 as Bedrock's shader is) and `cloud_shadow_pcf_width` of `shadow_configuration.pc.*.json`; Off is Bedbug's own |
 | Block Light Quality (`BlockLightQuality`) | Standard, Volumetric Lights, Point Lights | point lights in the air only, or in the air and on surfaces (slot 58) | the wiki's Block Light Quality; Point Lights+ and ++ add only point light shadows, not drawn |
-| Volumetric Fog Quality (`VolumetricFogQuality`) | Off, Low, Medium, High, Ultra | Off draws no air; the pack's march takes depth slices 32, 64, 48, 96 (slot 57) | `depth_slices` of `volumetric_fog_configuration.pc.*.json`; tile size and `shadow_pcf_scale` left out |
+| Volumetric Fog Quality (`VolumetricFogQuality`) | Off, Low, Medium, High, Ultra | Off draws no air; the pack's march takes depth slices 32, 64, 48, 96 (slot 57), and the air's cloud shadow edge takes `shadow_pcf_scale` 0.25, 0.25, 0.5 and 1 of the cloud filter's width (slot 156) | `depth_slices` and `shadow_pcf_scale` of `volumetric_fog_configuration.pc.*.json` (FINDINGS-RE section 59.7); Low's scale is not read and takes Medium's; tile size left out |
 | Reflections (`Reflections`) | Off, Low, Medium, High, Ultra, Ray Traced | Low the probe alone; Medium to Ultra the screen space march at 300/15, 400/20, 800/40 steps and halvings; probe samples 16, 32, 64, 64 (slots 37, 59 to 61) | `reflection_configuration.pc.*.json`; Ray Traced is Bedbug's own, with Ultra's numbers; `ssr_scale` left out |
 | Advanced (`VibrantPart`, `ShadowTexels`) | Colour Grading, Sky Scattering, Water, PBR Shading (on by default); Shadow Texel Size, Override Add-on Texels | what Bedrock always draws in the mode, each one Bedbug lets a player turn off; Volumetric Fog, Water and PBR Shading are drawn by the Bedbug Vibrant pack alone | Bedbug's own |
 | Download Default Visuals, Download Block Materials (`MojangDownload`) | On, Off (off until the player agrees) | fetch Mojang's own water, sky, lighting, grading and fog files and lay them under the add-ons, and Mojang's block texture sets as labPBR maps (see "Vibrant Visuals: Bedrock's default visuals"); Off sends no request and uses no cached file | Bedbug's own; Bedrock always has its own files |
@@ -5101,6 +5101,9 @@ committing the file. `--skip-shoot --out <run>` compares frames already shot. Pa
 the frame measures trees, not light; pair 00-fov stays gated so a field of view change fails. Every pair
 draws Java at Block Light Quality Standard (no point lights), since Bedrock on PC draws none at any setting;
 pair 20p, which differed from 20 only by point lights, is gone.
+Every pair draws Java at the qualities Bedrock's pictures were taken at, PC tier 3's Performance preset
+(shadows Ultra, volumetric fog Medium, reflections High; FINDINGS-RE section 59.1), through
+`pairs.JAVA_VIBRANT`.
 Where the owner's Bedrock is at hand, also take the pairs with `tools/capture/bedrock_pair.py` (see its entry above) and look at
 `side/`: a move toward Bedrock in `means.md` is what a rendering change is for.
 The repository secret `MODRINTH_TOKEN` must hold a Modrinth token with the read-project, read-version, create-version and write-version scopes. The read scopes are needed while the project is a draft. `--dry-run` prints the requests without a token.
@@ -7460,13 +7463,16 @@ Decided where Mojang publishes nothing, read against `DeferredShading`, `Populat
   by `smoothstep(120, 128, viewDepth)`. **Each point takes the numbers of the first cascade whose box
   holds it** (FINDINGS-RE section 51.2, `shadowCascade` in `shadow.glsl`), the point taken after the
   normal offset: a box is centred on the camera plus its forward way (pitch included) times the middle
-  of the cascade's slice of view depth (10.67, 32, 53.33 and 96 blocks at Ultra), reaches its half
-  width either side across the light, its half width beyond the centre along the way the light
+  of the cascade's slice of view depth (10.69, 32.01, 53.35 and 96.01 blocks at Ultra), reaches its
+  half width either side across the light, its half width beyond the centre along the way the light
   travels, and 256 blocks plus its half width the other way. So cascade 0, 58.8 blocks across round a
-  point 10.67 ahead, holds points well past a view depth of 21.33. The half widths are
-  `sqrt(((f - n) / 2)^2 + 1.6491 f^2)` for a slice from n to f (`Cascade.halfWidth`), the fit of
-  Bedrock's 29.40, 55.81, 82.85 and 167.38 at Ultra within 0.1 %, which a 70 degree field of view at
-  1060 by 689 gives; the other presets take the same fit for their own slices. **Decided here, as Java
+  point 10.69 ahead, holds points well past a view depth of 21.35. Read from the Bedrock client
+  1.26.65.1 (FINDINGS-RE section 79.1): a slice ends at `n + range (128 - n)` with `n` the file's
+  `shadow_range.near` of 0.025 and `range` its 0.1666, 0.3333, 0.5 and 1, the first slice starting at
+  `n`, and its box is the sphere round the slice's frustum, a half width of
+  `sqrt(((f - n) / 2)^2 + 1.64738 f^2)` for a slice from n to f (`Cascade.halfWidth`), 1.64738 being
+  `tan^2(35 degrees) (1 + (1060 / 690)^2)`: 29.398, 55.808, 82.850 and 167.375 blocks at Ultra. The
+  other presets take the same rule for their own slices. **Decided here, as Java
   has one map:** only the bias, the slope and the filter follow the box, all read from Iris's one map;
   Bedrock snaps each box's centre to its texel, which moves a box's edge by under a sixth of a block
   and is left out; and a point no box holds takes the last cascade's numbers (Bedrock's answer there is
@@ -7513,11 +7519,22 @@ Decided where Mojang publishes nothing, read against `DeferredShading`, `Populat
   forward way, 2048 texels across (0.2932 blocks a texel, FINDINGS-RE 51.2), and a point outside it
   across the light takes no cloud shadow. A cell's edge fades over the filter's taps across, a texel
   of that layer each: 9 (`cloud_shadow_pcf_width` held to 9, slot 145) on a surface and on the water's
-  sun glint, `round(0.25 width)`, 4 at Ultra, in the air and the water's volume (slot 156). Bedrock's
+  sun glint, and `round(s width)` held to 9 in the air and the water's volume (slot 156), `s` the
+  Volumetric Fog Quality's `shadow_pcf_scale`: 4 at Medium, 8 at High and 9 at Ultra with Ultra's
+  shadows (FINDINGS-RE section 59.7). Bedrock's
   water extinction, caustics multiplier and ambient terms read no shadow; the caustics multiply a
   direct light the clouds already dimmed. `CloudShadowClientGameTest` reads white ground under a cloud
   and beside it in the grade's scene light. Water casts none
-  (`shadow_water` draws nothing). The light is Iris's `shadowLightPosition`, which follows Java's
+  (`shadow_water` draws nothing). **The player's body shades the ground in first
+  person.** Read from the Bedrock client 1.26.65.1 (FINDINGS-RE sections 62.6 to 62.8 and 73.2):
+  Bedrock draws the player's own body into a shadow layer of its own, an orthographic box 1.09 blocks
+  either side across the light round a point 0.71 blocks under the eye, 0.034 blocks a texel, read
+  with cascade 0's bias and slope, the surface taking the darker of it and the cascades. Iris draws
+  every entity but a spectator into its one map, the player in first person included, so the body
+  casts its shadow there. Decided here, as Java has one map: the body's shadow is not cut at that
+  box, so a low sun lays the whole of it where Bedrock's ends 1.09 blocks across the light.
+  `SunShadowsClientGameTest` reads the ground where the shadow of the player's hips falls at noon at
+  0.76 of its brightness with the player a spectator. The light is Iris's `shadowLightPosition`, which follows Java's
   `SUN_ANGLE`, so at a clock of 6000 it stands 12 degrees off the zenith; `sunPathRotation` is a
   constant of the pack and stays 0, so a lighting file's `orbital_offset_degrees` is not followed.
 - **The volumetric air** is marched along each pixel's ray through Bedrock's depth slices: as many as
@@ -7550,7 +7567,8 @@ Decided where Mojang publishes nothing, read against `DeferredShading`, `Populat
   with Sun Shadows on and 1 with it off, so light shafts need both options, times the clouds' shade.
   Bedrock's volume reads its cascades with an N.L of one, so with no normal offset and its cascade's
   bias alone, which the march takes by the step's view depth. Decided here: Bedrock filters each
-  froxel over `round(0.25 width)` taps across (4, 2, 1, 1 at Ultra) and keeps 0.92 of the last frame,
+  froxel over `clamp(round(s width), 1, 9)` taps across, `s` the `shadow_pcf_scale` above ((4, 2, 1, 1)
+  at Medium, (8, 4, 2, 2) at High, (9, 8, 4, 4) at Ultra with Ultra's shadows), and keeps 0.92 of the last frame,
   which a march per pixel cannot afford, so a step takes one compare and its ordered offsets spread
   the samples over the pixels around. The water's volume reads the shadow the same way, and a water
   surface reads it as a surface facing up. The directional radiance and the ambient

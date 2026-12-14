@@ -27,11 +27,12 @@ BEDROCK_VIBRANT = {"graphics_mode": "2", "shadow_quality": "3", "cloud_quality":
                    "audio_main": "0"}
 
 # What Bedbug draws in each Java picture: the Bedbug Vibrant shader pack with every Vibrant Visuals part
-# on and the reflections Bedrock's half takes (High), at Java's default gamma of 0.5. Ray traced
+# on at the qualities Bedrock's half takes (shadows Ultra, volumetric fog Medium, reflections High: the
+# third PC tier's Performance preset), at Java's default gamma of 0.5. Ray traced
 # reflections are Bedbug's own and have no Bedrock counterpart to compare with. Block Light Quality
 # stays at Standard (no point lights) because Bedrock on PC draws none, whatever its own setting says.
 JAVA_VIBRANT = ("colour_grading", "sky_scattering", "volumetric_fog", "water", "pbr", "sun_shadows",
-                "block_light:standard", "reflections:high")
+                "block_light:standard", "reflections:high", "volumetric_fog:medium")
 
 # Both editions draw the same render distance, which decides where the fog closes the view.
 RENDER = 16
