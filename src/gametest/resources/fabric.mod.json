@@ -181,6 +181,7 @@
       "at.ioexception.mcaddon.clientgametest.DarkRoomClientGameTest",
       "at.ioexception.mcaddon.clientgametest.BlockPbrClientGameTest",
       "at.ioexception.mcaddon.clientgametest.GlintClientGameTest",
+      "at.ioexception.mcaddon.clientgametest.FireClientGameTest",
       "at.ioexception.mcaddon.clientgametest.VibrantWaterClientGameTest",
       "at.ioexception.mcaddon.clientgametest.ReflectionsClientGameTest",
       "at.ioexception.mcaddon.clientgametest.RayTracedEdgeClientGameTest",

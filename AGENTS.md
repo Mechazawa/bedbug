@@ -2837,7 +2837,15 @@ client ticks alone, with nothing read off the frames, goes through `UndrawnTicks
 frames out (`UndrawnTicksMixin`): on Mesa's software renderer a frame takes far longer than a tick. A test of a torch's light sets
 `VibrantShaders.steadyLight`, which holds Java's block light flicker still (`LightmapFlickerMixin`):
 the flicker moves a wall a torch lights by up to three steps from one tick to the next.
-`GameRendererGradeMixin` runs `client/render/GradePass` after `renderLevel`, which copies the main
+`GameRendererGradeMixin` runs `client/render/GradePass` once the world and the hand are drawn, just
+before Java submits its screen effects (the fire on a burning player, the block in the face, a totem's
+activation), from 26 on. Iris runs the pack's final pass at the end of `LevelRenderer`'s render, and Java
+draws its screen effects after it with its own shaders, straight into the main target. Laid over the
+frame Bedbug Vibrant hands the grade (`encodeFrame`, with an exponent in alpha), a burning player's
+fire turned the whole frame black and white. Decided here, as nothing read from the Bedrock client
+covers the burning overlay: the screen effects keep Java's look, blended over the graded frame,
+neither relit nor graded. `FireClientGameTest` reads the fire over a white and a blue wall and a
+burning pig. Before 26 the grade still runs after `renderLevel`. The pass copies the main
 target's colour aside and draws one triangle back over it through
 `assets/mcaddon/shaders/post/colour_grade.fsh`, a pipeline registered with `RenderPipelines.register`
 as the client starts so the shader manager compiles it with the game's own. `Platform.screenPipeline`,
