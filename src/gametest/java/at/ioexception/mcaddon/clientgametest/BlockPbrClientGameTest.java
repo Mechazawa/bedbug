@@ -133,7 +133,8 @@ public final class BlockPbrClientGameTest implements FabricClientGameTest {
         Vector3f view = new Vector3f((float) (eye.x - point.x), (float) (eye.y - point.y), (float) (eye.z - point.z))
             .normalize();
         Vector3f light = SurfaceLight.lightDirection(context.computeOnClient(client -> CameraSkyLight.sunAngle()));
-        return SurfaceLight.shade(albedo, new Vector3f(0, 1, 0), view, light, 0, 0, 1, around, 0);
+        return SurfaceLight.shade(albedo, new Vector3f(0, 1, 0), view, light, 0, 0, 1, SurfaceLight.Scattering.NONE,
+            around, 0);
     }
 
     /**
@@ -165,7 +166,7 @@ public final class BlockPbrClientGameTest implements FabricClientGameTest {
     }
 
     /** The light the pack lit the point in the middle of the view with, read before the colour grade. */
-    private static Vector3f ungraded(ClientGameTestContext context, Vec3 point) {
+    static Vector3f ungraded(ClientGameTestContext context, Vec3 point) {
         Stage.lookAt(context, point);
         context.waitTicks(10);
         float[] shown = UngradedFrame.middle(context);

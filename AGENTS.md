@@ -7241,8 +7241,25 @@ Decided where Mojang publishes nothing, and where Java has no counterpart:
 - **A heightmap slopes a texel only within a twelfth of a texel of each edge**, by the difference of
   the two heights across it, at a depth of 0.25, which is what Bedrock's gather-based heightmap path
   does. It is read from the labPBR sidecar's alpha.
-- **Subsurface scattering is not drawn.** Bedrock's wrap and falloff come from a lighting file and
-  its transmission from shadow maps Java lacks.
+- **Subsurface scattering is Bedrock's**, read from the Bedrock client 1.26.65.1 (FINDINGS-RE section
+  52.3), in the deferred pass of the Bedbug Vibrant pack under PBR (`surface_direct`,
+  `SurfaceLight.Scattering`). The share s is the texture set's MERS alpha, which `TextureSet` writes into
+  `_s` blue as `65 + 190 s` and `gbuffer_fragment.glsl` reads back (blue under 65 is none) into
+  `colortex4`'s green. Bedrock keeps the metalness and s in one G-buffer byte, the larger winning and s a
+  tie, so a texel keeps one of them. With `NL` the signed cosine to the light, `w` 0.307 and
+  `D = (1 + w)^2`, the diffuse cosine is `shadow mix(max(NL, 0), max((NL + w) / D, 0), s)` under
+  `1 - F`, plus `T s max((w - NL) / D, 0)` under neither. The engine's contribution and falloff scale
+  are 1; no pack sets them. `T` (`sunThrough` in `shadow.glsl`) is read off Iris's one map
+  (`shadowtex1`, hardware filtering off) at the receiver's light depth after the normal offset with no
+  bias: per texel of a bilinear gather `1 - smoothstep(0, 1, t)`, t the occluder's thickness in blocks
+  (`4 / |shadowProjection[2][2]|` a unit of map depth), over the taps of the cascade `shadowCascade`
+  picks, one under blocky shadows. It is 1 outside the map and without Sun Shadows, takes no fade and
+  no cloud shade, and both terms are 0 where the sky light is nothing. A scattering texel takes no
+  face test in `sunReach`, as the wrap reaches past edge-on and Bedrock lets the shadow map decide.
+  Decided here: point lights and the translucent pass (`gbuffers_water`, which reads no texture set)
+  draw no subsurface scattering. `SubsurfaceClientGameTest` reads `tp:veil` (a panel two pixels thick
+  scattering all it takes) and `tp:cloth` (none) lit from behind by the afternoon sun, against
+  `SurfaceLight`, and under a stone roof that lets nothing through.
 - **Blended and emissive materials and masked passes keep Java's render types**, as Bedrock's
   deferred pass draws only opaque and alpha tested geometry.
 - **A combined layer may be written as values** (`[m, e, r]`, `[m, e, r, s]`, `#RRGGBB`,

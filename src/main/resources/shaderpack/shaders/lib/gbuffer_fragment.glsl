@@ -54,13 +54,19 @@ void main() {
     // `_s` holds labPBR's smoothness, reflectance and emission, which TextureSet.specular wrote from
     // Bedrock's metalness, emissive and roughness: a reflectance of 230 or more is a metal, one of
     // 10 or less no metal at all, and an emission of 255 none.
+    // Its blue is the subsurface share s as 65 + 190 s, anything under 65 none. Bedrock's G-buffer keeps
+    // the metalness and the share in one byte, the larger winning and the share winning a tie, so a
+    // texel keeps only one of the two.
     vec4 smoothReflectEmit = texture(specular, uv);
     float reflectance = smoothReflectEmit.g * 255.0;
     float metalness = reflectance >= 229.5 ? 1.0 : (reflectance <= 10.5 ? 0.0 : reflectance / 229.0);
     float roughness = (1.0 - smoothReflectEmit.r) * (1.0 - smoothReflectEmit.r);
+    float subsurface = clamp((smoothReflectEmit.b * 255.0 - 65.0) / 190.0, 0.0, 1.0);
+    if (subsurface > 0.0 && subsurface >= metalness) metalness = 0.0;
+    else subsurface = 0.0;
     vec3 mapped = surface_to_world(surface_normal(normals, uv), face, viewPosition, uv);
     materialOut = vec4(octahedral(mapped), metalness, roughness);
-    emissiveOut = vec4(smoothReflectEmit.a * 255.0 >= 254.5 ? 0.0 : smoothReflectEmit.a, 0.0, 0.0, 1.0);
+    emissiveOut = vec4(smoothReflectEmit.a * 255.0 >= 254.5 ? 0.0 : smoothReflectEmit.a, subsurface, 0.0, 1.0);
 #else
     colour = albedo;
 #endif

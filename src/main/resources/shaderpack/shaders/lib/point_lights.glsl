@@ -65,7 +65,7 @@ vec3 pointLit(vec3 at, vec3 albedo, vec3 normal, vec3 view, vec3 mer, float bloc
         float reach = emission - (apart.x + apart.y + apart.z);
         float share = clamp(blockLevel + 2.0 - reach, 0.0, 1.0) * smoothstep(0.0, 0.5 * emission, reach);
         if (share > 0.0 && any(greaterThan(light, vec3(0.0)))) {
-            lit += surface_direct(albedo, normal, view, toward, mer, light * share);
+            lit += surface_direct(albedo, normal, view, toward, mer, light * share, 1.0, vec2(0.0));
         }
     }
     return lit;
