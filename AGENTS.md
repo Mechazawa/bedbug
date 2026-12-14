@@ -7320,7 +7320,14 @@ add-on's, else in weather Mojang's where Bedrock's default visuals lie under the
 Bedrock's fog stack falls through a layer that leaves a setting out: Mojang's ice plains fog states
 only water, and Bedrock fogs its snowfall by the default's 0.23 to 0.7 of the render distance (read
 from the Bedrock client 1.26.65.1, FINDINGS-RE section 26.1). The start is then held at no more than
-`R - clamp((R - 40) / 2, 4, 96)` (`PlayerFog.held`). A far pixel the
+`R - clamp((R - 40) / 2, 4, 96)` (`PlayerFog.held`). **These distances reach the pack through its
+state image** (`PlayerFog.painted`, slots 146 and 147, `paintedFogDistances()` in `state.glsl`):
+Iris hands a pack its own copy of the game's fog, which `PlayerFog.paint` does not reach, and in rain
+that copy holds Java's default of 0 to 1024 blocks, so a pack reading it drew no rain fog at all (pair
+16 went from 20 to 29 in the pair gate, FINDINGS-RE section 52.1). `composite` reads the painted
+distances wherever Bedbug painted a fog (an add-on's air, the weather mix, lava or powder snow), and
+Iris's copy, with its 0 to 1024 default left out, only where it painted none. `RainFogClientGameTest`
+reads two black walls in `tp:glade`'s rain, 20 and 44 blocks off. A far pixel the
 fog took is handed to the grade as the sky it fades into, with the air over it as over the sky, and
 its lit share takes the air in its own light first (`composite.fsh`).
 
