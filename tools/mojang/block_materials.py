@@ -13,6 +13,14 @@ of its bytes, and a `set` line per set naming the Java block texture its maps ar
     python3 tools/mojang/block_materials.py
     python3 tools/mojang/block_materials.py --tag v1.26.70.3 --jar <26.2 client jar>
 
+The particle texture sets under `resource_pack/textures/particle/` are listed the same way. Each
+region of a set's colour image (every 8 by 8 tile of `particles.png`, every square frame along the
+longer axis of another set, and the whole image) is paired with the Java 26.2 particle texture whose
+RGBA pixels equal it exactly, one `particle` line per pair: the set's path, the region's x, y, width
+and height, and the Java texture. Where one Java texture equals several regions, the family (its name
+without a trailing `_<n>`) decides: the row of a sheet, or the set, holding most of the family's other
+members wins, and inside it the region whose column is the family's first column plus n.
+
 A set is paired by `OVERRIDES` first, then with a Java texture of the same file name, then of the
 same name with the underscores left out (`wheat_stage_1` and `wheat_stage1`). Otherwise every Bedrock
 block whose `blocks.json` entry names the set through `terrain_texture.json` votes, per face, for the
@@ -26,12 +34,15 @@ written as `->`, and has to be declared in
 import argparse
 import collections
 import hashlib
+import io
 import json
 import re
 import subprocess
 import sys
 import zipfile
 from pathlib import Path
+
+from PIL import Image
 
 sys.path.insert(0, str(Path(__file__).resolve().parents[1] / "census"))
 from components import lenient_text  # noqa: E402
@@ -46,6 +57,7 @@ TAG = "v1.26.70.3"
 # which the client shows progress against: codeload sends no length.
 ARCHIVE_BYTES = 169338568
 BLOCKS = "resource_pack/textures/blocks"
+PARTICLE = "resource_pack/textures/particle"
 SET = ".texture_set.json"
 # The layers a client needs: Java draws its own colour texture.
 MAPS = ("metalness_emissive_roughness", "metalness_emissive_roughness_subsurface", "normal", "heightmap")
@@ -162,6 +174,8 @@ class Java:
                          if name.startswith("assets/minecraft/textures/block/") and name.endswith(".png")}
         self.blocks = {name[len("assets/minecraft/blockstates/"):-5] for name in names
                        if name.startswith("assets/minecraft/blockstates/") and name.endswith(".json")}
+        self.particles = {name[len("assets/minecraft/textures/particle/"):-4] for name in names
+                          if name.startswith("assets/minecraft/textures/particle/") and name.endswith(".png")}
         self.resolved = {}
 
     def read(self, path):
@@ -292,6 +306,64 @@ def pair(texture, java, single, several):
     return None, (-1, 0)
 
 
+def family(name):
+    """A particle texture's family and its index in it: `spell_4` is (`spell`, 4), `flame` is (`flame`, 0)."""
+    match = re.fullmatch(r"(.*)_(\d+)", name)
+    return (match.group(1), int(match.group(2))) if match else (name, 0)
+
+
+def regions(path, image):
+    """Every region of a set's colour image a Java particle texture may equal, as
+    (group, column, x, y, width, height). The tiles of one row of a sheet, or the frames of one strip,
+    share a group."""
+    width, height = image.size
+    found = [((path, "whole"), 0, 0, 0, width, height)]
+    if path.endswith("/particles"):
+        found += [((path, str(y)), x // 8, x, y, 8, 8) for y in range(0, height, 8) for x in range(0, width, 8)]
+    elif width != height:
+        side = min(width, height)
+        for index in range(max(width, height) // side):
+            x, y = (index * side, 0) if width > height else (0, index * side)
+            found.append(((path, "strip"), index, x, y, side, side))
+    return found
+
+
+def particle_pairs(commit, held, java):
+    """The `particle` lines: every region of Mojang's particle sets that equals a Java particle texture."""
+    jar = {name: Image.open(io.BytesIO(java.zip.read(f"assets/minecraft/textures/particle/{name}.png")))
+           .convert("RGBA") for name in sorted(java.particles)}
+    candidates = collections.defaultdict(list)
+    for path in sorted(p for p in held if p.startswith(PARTICLE) and p.endswith(SET)):
+        texture = path[:-len(SET)]
+        image_path = next((f"{texture}{extension}" for extension in (".png", ".tga")
+                           if f"{texture}{extension}" in held), None)
+        if image_path is None:
+            continue
+        image = Image.open(io.BytesIO(git("show", f"{commit}:{image_path}", text=False))).convert("RGBA")
+        for group, column, x, y, width, height in regions(texture, image):
+            crop = image.crop((x, y, x + width, y + height)).tobytes()
+            for name, picture in jar.items():
+                if picture.size == (width, height) and picture.tobytes() == crop:
+                    candidates[name].append((group, column, texture, x, y, width, height))
+
+    families = collections.defaultdict(list)
+    for name in candidates:
+        families[family(name)[0]].append(name)
+
+    chosen = []
+    for members in families.values():
+        scores = collections.Counter(group for name in members for group in {c[0] for c in candidates[name]})
+        groups = {name: min({c[0] for c in candidates[name]}, key=lambda g: (-scores[g], g)) for name in members}
+        inside = {name: [c for c in candidates[name] if c[0] == groups[name]] for name in members}
+        bases = collections.Counter(c[1] - family(name)[1] for name in members for c in inside[name])
+        base = min(bases, key=lambda b: (-bases[b], b))
+        for name in sorted(members):
+            entries = inside[name]
+            entry = next((c for c in entries if c[1] == base + family(name)[1]), None) or sorted(entries)[0]
+            chosen.append((entry[2], entry[3], entry[4], entry[5], entry[6], name))
+    return sorted(chosen)
+
+
 def main():
     parser = argparse.ArgumentParser(description=__doc__, formatter_class=argparse.RawDescriptionHelpFormatter)
     parser.add_argument("--tag", default=TAG)
@@ -308,7 +380,7 @@ def main():
         commit = git("rev-parse", arguments.tag + "^{commit}").strip()
     java = Java(arguments.jar or default_jar())
 
-    held = set(git("ls-tree", "-r", "--name-only", commit, "--", BLOCKS).splitlines())
+    held = set(git("ls-tree", "-r", "--name-only", commit, "--", BLOCKS, PARTICLE).splitlines())
     sets = sorted(path for path in held if path.endswith(SET))
     single, several = votes(commit, java)
 
@@ -323,6 +395,8 @@ def main():
                 continue
             files += [image for image in (f"{directory}/{name}.png", f"{directory}/{name}.tga") if image in held][:1]
 
+        if not path.startswith(BLOCKS):
+            continue
         texture = path[:-len(SET)]
         java_name, rank = pair(texture, java, single, several)
         pairs.append((texture, java_name, rank))
@@ -340,6 +414,8 @@ def main():
         blob = git("show", f"{commit}:{path}", text=False)
         lines.append(f"file\t{path}\t{hashlib.sha256(blob).hexdigest()}\t{len(blob)}")
     lines += [f"set\t{texture}\t{java_name or '->'}" for texture, java_name in sorted(kept.items())]
+    particles = particle_pairs(commit, held, java)
+    lines += ["particle\t" + "\t".join(str(field) for field in entry) for entry in particles]
     LIST.write_text("\n".join(lines) + "\n")
 
     declared = set()
@@ -350,6 +426,7 @@ def main():
     mapped = len(kept) - len(unpaired)
     print(f"block_materials: {len(kept)} sets of {arguments.tag} ({commit[:8]}), {mapped} paired with a Java "
           f"texture, {len(unpaired)} Bedrock's own; {len(set(files))} files listed in {LIST.relative_to(ROOT)}")
+    print(f"block_materials: {len(particles)} particle regions paired with a Java particle texture")
     for texture in unpaired:
         if texture not in declared:
             print(f"  undeclared: {texture}")

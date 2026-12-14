@@ -6709,6 +6709,18 @@ texture names (`resource.BlockMaterials`).
   (`BlockMaterials.JavaTexture`): the lanterns, whose Bedrock maps stack three frames as Java's colour
   does, glow by their emissive channel. Water, lava, fire, prismarine, the sea lantern, magma and the
   command blocks, whose frames differ, get none.
+- **Particles.** Mojang's `resource_pack/textures/particle/` holds texture sets too, and Bedrock's alpha
+  tested particles read their MERS from them (FINDINGS-RE sections 70.2 and 70.3, read from the Bedrock
+  client 1.26.65.1), so Mojang's flame tile emits. `block_materials.py` pairs each region of a set's
+  colour image (every 8 by 8 tile of `particles.png`, every square frame along the longer axis of another
+  set, and the whole image) with the Java 26.2 particle texture whose RGBA pixels equal it exactly, and
+  writes a `particle` line per pair. Where one Java texture equals several regions, its family (the name
+  without a trailing `_<n>`) decides: the sheet row or set holding most of the family's members wins, and
+  inside it the region whose column is the family's first column plus n, so identical images such as
+  `spark_5` and `spark_7` keep their own columns. `convert` crops the set's maps to the region and writes
+
+
+  not downloaded, so its maps are read as the colour image's size.
 
 ## Vibrant Visuals: what the passes share
 

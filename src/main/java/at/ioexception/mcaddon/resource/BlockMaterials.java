@@ -39,16 +39,17 @@ import java.util.zip.ZipInputStream;
  *
  * @param javaNames  each paired set, by its path without the extension, to its Java block texture
  * @param bedrockOwn the sets no Java block texture stands for
+ * @param particles  the regions of Mojang's particle texture sets that equal a Java particle texture
  */
 public record BlockMaterials(String commit, long archiveBytes, List<DefaultVisuals.Listed> files,
-    Map<String, String> javaNames, List<String> bedrockOwn) {
+    Map<String, String> javaNames, List<String> bedrockOwn, List<ParticleRegion> particles) {
     private static final String LIST = "/mcaddon/block_materials.tsv";
     private static final String SOURCE = "https://codeload.github.com/Mojang/bedrock-samples/zip/";
     private static final String SET = ".texture_set.json";
     private static final String UNPAIRED = "->";
     private static final String PACK = "pack";
     /** Changes whenever the maps written from the same files would differ. */
-    private static final String CONVERTER = "2";
+    private static final String CONVERTER = "3";
 
     public static BlockMaterials listed() {
         try (InputStream stream = BlockMaterials.class.getResourceAsStream(LIST)) {
@@ -61,7 +62,8 @@ public record BlockMaterials(String commit, long archiveBytes, List<DefaultVisua
 
     /**
      * The list written as tab separated lines: `commit` and the commit, `archive` and its size in bytes,
-     * `file`, a path, its SHA-256 and its size per file, and `set`, a path and its Java texture or `->` per set.
+     * `file`, a path, its SHA-256 and its size per file, `set`, a path and its Java texture or `->` per set,
+     * and `particle`, a set's path, a region's x, y, width and height and the Java particle texture it equals.
      */
     public static BlockMaterials read(List<String> lines) {
         Map<String, List<String[]>> rows = lines.stream().filter(line -> !line.isBlank())
@@ -78,7 +80,17 @@ public record BlockMaterials(String commit, long archiveBytes, List<DefaultVisua
             .collect(Collectors.toMap(fields -> fields[1], fields -> fields[2], (first, second) -> first,
                 LinkedHashMap::new));
         List<String> own = sets.stream().filter(fields -> UNPAIRED.equals(fields[2])).map(fields -> fields[1]).toList();
-        return new BlockMaterials(commit, archive, files, paired, own);
+        List<ParticleRegion> particles = rows.getOrDefault("particle", List.of()).stream()
+            .map(fields -> new ParticleRegion(fields[1], Integer.parseInt(fields[2]), Integer.parseInt(fields[3]),
+                Integer.parseInt(fields[4]), Integer.parseInt(fields[5]), fields[6])).toList();
+        return new BlockMaterials(commit, archive, files, paired, own, particles);
+    }
+
+    /**
+     * A region of a particle texture set's colour image, in texels, and the Java particle texture whose
+     * pixels it equals.
+     */
+    public record ParticleRegion(String set, int x, int y, int width, int height, String javaName) {
     }
 
     /** The folder the files of this commit and the pack made from them are kept in, under the mod's cache. */
@@ -155,10 +167,15 @@ public record BlockMaterials(String commit, long archiveBytes, List<DefaultVisua
      * Java texture's `.mcmeta`, which Iris reads beside a map to animate it with the colour. A set is
      * passed over when `javaTexture` answers null for its Java texture, or when the frames differ.
      *
-     * @param javaTexture Java's own colour texture, by its name under `block/`
+     * Each particle region writes the part of its set's maps under it as `_s` and `_n` maps of the Java
+     * particle texture it equals, at that texture's size.
+     *
+     * @param javaTexture  Java's own colour texture, by its name under `block/`
+     * @param javaParticle Java's own particle texture, by its name under `particle/`, or null
      * @return the pack's directory
      */
-    public Path convert(Path folder, Function<String, JavaTexture> javaTexture) throws IOException {
+    public Path convert(Path folder, Function<String, JavaTexture> javaTexture,
+        Function<String, BufferedImage> javaParticle) throws IOException {
         PackOutput out = PackOutput.open(folder.resolve(PACK), CONVERTER);
         if (!out.fresh()) return out.root();
 
@@ -180,6 +197,21 @@ public record BlockMaterials(String commit, long archiveBytes, List<DefaultVisua
                 if (java.animated()) {
                     Files.write(target.resolveSibling(target.getFileName() + ".mcmeta"), java.animation());
                 }
+            }
+        }
+        for (ParticleRegion region : particles) {
+            BufferedImage java = javaParticle.apply(region.javaName());
+            if (java == null) continue;
+            TextureSet set = TextureSet.tryFrom(mojangs, folder.resolve(region.set() + SET));
+            if (set == null) continue;
+
+            TextureSet.Layers part = set.layers(mojangs).crop(region.x(), region.y(), region.width(), region.height());
+            for (TextureSet.Sidecar sidecar : TextureSet.shaderSidecars(
+                new TextureSet.Layers(java, part.normal(), part.heightmap(), part.combined()))) {
+                Path target = out.assetFile("minecraft",
+                    "textures/particle/" + region.javaName() + sidecar.suffix() + ".png");
+                Files.createDirectories(target.getParent());
+                ImageIO.write(sidecar.image(), "png", target.toFile());
             }
         }
         out.seal();
