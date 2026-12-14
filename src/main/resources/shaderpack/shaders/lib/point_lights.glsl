@@ -16,6 +16,38 @@ vec3 pointLightColour(int index) {
 
 #ifdef IRIS_FEATURE_CUSTOM_IMAGES
 uniform usampler3D lightCellSampler;
+uniform usampler3D lightStopSampler;
+
+// The most block faces a walk toward a light crosses: a light reaches 15 blocks, so a straight line to
+// it crosses no more than 27 faces.
+const int LIGHT_WALK = 30;
+
+// Whether the light in `source` reaches `from` (in blocks from the grid's corner, a little off the
+// surface) with no block that stops light between them. The walk crosses the grid a block face at a
+// time along the straight line to the light's middle, as Bedrock's shadow map of the light holds the
+// nearest occluder along that line, and leaves out the block it starts in and the light's own block.
+bool pointLightReaches(vec3 from, ivec3 source) {
+    vec3 direction = vec3(source) + 0.5 - from;
+    ivec3 cell = ivec3(floor(from));
+    ivec3 stepTo = ivec3(sign(direction));
+    vec3 across = abs(1.0 / max(abs(direction), vec3(1e-6)));
+    vec3 next = (vec3(stepTo) * (vec3(cell) - from) + (vec3(stepTo) * 0.5 + 0.5)) * across;
+    for (int steps = 0; steps < LIGHT_WALK; steps++) {
+        if (next.x < next.y && next.x < next.z) {
+            next.x += across.x;
+            cell.x += stepTo.x;
+        } else if (next.y < next.z) {
+            next.y += across.y;
+            cell.y += stepTo.y;
+        } else {
+            next.z += across.z;
+            cell.z += stepTo.z;
+        }
+        if (cell == source || any(lessThan(cell, ivec3(0))) || any(greaterThanEqual(cell, VOXEL_GRID))) return true;
+        if (texelFetch(lightStopSampler, cell, 0).r != 0u) return false;
+    }
+    return true;
+}
 
 // How many lights the cell holding `at` (in blocks from the grid's corner) lists, none outside the grid.
 int lightsAround(vec3 at, out ivec3 cell) {
@@ -43,15 +75,18 @@ vec3 pointLightAt(ivec3 cell, int slot, vec3 at, out vec3 toward, out ivec3 sour
 // surface along its normal: a face lying on the boundary of two cells, or of the grid, otherwise takes
 // either cell from one pixel to the next, as the depth it was read back from rounds.
 //
-// Bedbug draws no point light shadows, so the block light Java spread decides whether a light reaches
-// the surface. Java's light falls one level a block along the shortest open way, so a light of level L
-// a Manhattan distance d from the point in front of the face gives it about L - d where nothing stands
-// between them, and no more than L - d - 2 where a wall does. The face's block light `blockLevel`
-// (0 to 15), as its corners blend it, may fall a level short of that, so the light fades out between
-// one and two levels short and is gone behind a wall. Java's light also reaches nothing past d = L,
-// where a point light still reaches L blocks in a straight line, so the light fades out over the outer
-// half of L in d too. Both are measured from the point, so neither steps at a block's edge.
-vec3 pointLit(vec3 at, vec3 albedo, vec3 normal, vec3 view, vec3 mer, float blockLevel) {
+// The block light Java spread decides whether a light reaches the surface. Java's light falls one
+// level a block along the shortest open way, so a light of level L a Manhattan distance d from the
+// point in front of the face gives it about L - d where nothing stands between them, and no more than
+// L - d - 2 where a wall does. The face's block light `blockLevel` (0 to 15), as its corners blend it,
+// may fall a level short of that, so the light fades out between one and two levels short and is gone
+// behind a wall. Java's light also reaches nothing past d = L, where a point light still reaches L
+// blocks in a straight line, so the light fades out over the outer half of L in d too. Both are
+// measured from the point, so neither steps at a block's edge.
+//
+// Under Point Lights+ (`shadowed`) a light that a block stops on its way to the point a twentieth of a
+// block in front of the face (`face`, the face's own normal) also gives it nothing.
+vec3 pointLit(vec3 at, vec3 face, vec3 albedo, vec3 normal, vec3 view, vec3 mer, float blockLevel, bool shadowed) {
     ivec3 cell;
     int count = lightsAround(at + normal / 16.0, cell);
     vec3 front = at + normal * 0.5;
@@ -64,7 +99,8 @@ vec3 pointLit(vec3 at, vec3 albedo, vec3 normal, vec3 view, vec3 mer, float bloc
         vec3 apart = abs(vec3(source) + 0.5 - front);
         float reach = emission - (apart.x + apart.y + apart.z);
         float share = clamp(blockLevel + 2.0 - reach, 0.0, 1.0) * smoothstep(0.0, 0.5 * emission, reach);
-        if (share > 0.0 && any(greaterThan(light, vec3(0.0)))) {
+        if (share > 0.0 && any(greaterThan(light, vec3(0.0)))
+            && (!shadowed || pointLightReaches(at + face / 20.0, source))) {
             lit += surface_direct(albedo, normal, view, toward, mer, light * share, 1.0, vec2(0.0));
         }
     }

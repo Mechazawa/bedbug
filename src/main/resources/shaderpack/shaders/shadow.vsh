@@ -25,6 +25,7 @@ out vec4 tint;
 layout(r32ui) uniform uimage3D voxels;
 layout(r32ui) uniform uimage3D lightCells;
 layout(r32ui) uniform uimage3D lightSeen;
+layout(r8ui) uniform uimage3D lightStops;
 
 // Files the light of `block` under every cell its sphere reaches.
 void fileLight(ivec3 block, int emission) {
@@ -60,7 +61,10 @@ void main() {
     bool voxel = reflections() == REFLECTIONS_RAY_TRACED;
     // Iris hands the block's light emission over in at_midBlock.w.
     int emission = partOn(PART_POINT_LIGHTS) ? int(at_midBlock.w + 0.5) : 0;
-    if (terrain && (voxel || emission > 0)) {
+    // Under Point Lights+ every block Java draws opaque stops a point light.
+    bool stops = renderStage == MC_RENDER_STAGE_TERRAIN_SOLID && partOn(PART_POINT_LIGHTS)
+        && blockLightQuality() == BLOCK_LIGHT_SHADOWED;
+    if (terrain && (voxel || emission > 0 || stops)) {
         vec3 player = (shadowModelViewInverse * (gl_ModelViewMatrix * gl_Vertex)).xyz;
         ivec3 block = ivec3(floor(cameraPosition + player + at_midBlock.xyz / 64.0)) - voxelOrigin(cameraPosition);
         if (all(greaterThanEqual(block, ivec3(0))) && all(lessThan(block, VOXEL_GRID))) {
@@ -69,6 +73,7 @@ void main() {
                 float sky = clamp(((gl_TextureMatrix[1] * gl_MultiTexCoord1).y * 16.0 - 0.5) / 15.0, 0.0, 1.0);
                 imageAtomicMax(voxels, block, packVoxel(vec4(colour, 0.5 + 0.5 * sky)));
             }
+            if (stops) imageStore(lightStops, block, uvec4(1u));
             // Every vertex of the block gets here; the first to mark it files its light.
             if (emission > 0 && imageAtomicExchange(lightSeen, block, 1u) == 0u) fileLight(block, emission);
         }

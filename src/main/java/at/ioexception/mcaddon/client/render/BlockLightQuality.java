@@ -6,12 +6,14 @@ import net.minecraft.client.OptionInstance;
  * Bedrock's Block Light Quality, drawn by the Bedbug Vibrant shader pack. Standard lights the world
  * with Java's block light alone. Volumetric Lights scatters every block's light in the volumetric air
  * and leaves surfaces to Java's block light. Point Lights also lights surfaces from every block that
- * sheds light. Bedrock's Point Lights+ and ++ add only point light shadows, which the pack does not draw.
+ * sheds light. Point Lights+ also lets a block Java draws opaque stand between a point light and a
+ * surface and shade it, which Bedrock's Point Lights+ and ++ do with a shadow map per light.
  */
 public enum BlockLightQuality implements OptionChoice {
     STANDARD("standard"),
     VOLUMETRIC_LIGHTS("volumetric_lights"),
-    POINT_LIGHTS("point_lights");
+    POINT_LIGHTS("point_lights"),
+    POINT_SHADOWS("point_shadows");
 
     public static final String KEY = "options.mcaddon.blockLightQuality";
     public static final OptionInstance<BlockLightQuality> OPTION = OptionChoice.option(KEY,

@@ -114,6 +114,7 @@ int airSlices() {
 const int BLOCK_LIGHT_STANDARD = 0;
 const int BLOCK_LIGHT_VOLUMETRIC = 1;
 const int BLOCK_LIGHT_POINT = 2;
+const int BLOCK_LIGHT_SHADOWED = 3;
 
 int blockLightQuality() {
     return int(state(58) + 0.5);
@@ -123,7 +124,7 @@ int blockLightQuality() {
 // light.
 bool bedrockLight() {
     return partOn(PART_SUN_SHADOWS) || partOn(PART_PBR)
-        || partOn(PART_POINT_LIGHTS) && blockLightQuality() == BLOCK_LIGHT_POINT;
+        || partOn(PART_POINT_LIGHTS) && blockLightQuality() >= BLOCK_LIGHT_POINT;
 }
 
 int marchSteps() {

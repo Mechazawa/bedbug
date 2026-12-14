@@ -4279,7 +4279,7 @@ writes into the `_s` alpha unchanged (FINDINGS-RE 51.4).
 | Graphics Mode (`GraphicsMode`) | Classic, Vibrant Visuals | Classic draws nothing of Vibrant Visuals; `VibrantVisuals.on()` asks it first | Bedrock's graphics mode; Simple and Fancy are Classic, Ray Traced is left out |
 | Preferences (`VibrantPreferences`) | Performance, Visuals, Custom | Performance sets shadows Ultra, volumetric fog Medium and reflections High, Visuals every quality to Ultra; a quality set to anything else makes it Custom, and one set back onto a preset's values makes it that preset (`follow`) | Performance is PC tier 3's Performance, the preset Bedrock 1.26.65.1 ran on the owner's machine (FINDINGS-RE section 59.1); Bedrock ranks the device, which Java cannot |
 | Shadow Quality (`ShadowQuality`) | Off, Low, Medium, High, Ultra | the cascades read by view depth, each with its bias, slope bias and filter taps (slots 56, 126 to 141), and the cloud shadow's edge | `cascade_range`, `cascade_bias`, `cascade_slope_bias`, `cascade_pcf_width` (capped at 9 as Bedrock's shader is) and `cloud_shadow_pcf_width` of `shadow_configuration.pc.*.json`; Off is Bedbug's own |
-| Block Light Quality (`BlockLightQuality`) | Standard, Volumetric Lights, Point Lights | point lights in the air only, or in the air and on surfaces (slot 58) | the wiki's Block Light Quality; Point Lights+ and ++ add only point light shadows, not drawn |
+| Block Light Quality (`BlockLightQuality`) | Standard, Volumetric Lights, Point Lights, Point Lights+ | point lights in the air only, in the air and on surfaces, or also shaded by opaque blocks on surfaces (slot 58) | the wiki's Block Light Quality; Point Lights+ is Bedbug's own drawing of Bedrock's point light shadows, which Bedrock's PC presets never choose; Point Lights++ is left out |
 | Volumetric Fog Quality (`VolumetricFogQuality`) | Off, Low, Medium, High, Ultra | Off draws no air; the pack's march takes depth slices 32, 64, 48, 96 (slot 57), and the air's cloud shadow edge takes `shadow_pcf_scale` 0.25, 0.25, 0.5 and 1 of the cloud filter's width (slot 156) | `depth_slices` and `shadow_pcf_scale` of `volumetric_fog_configuration.pc.*.json` (FINDINGS-RE section 59.7); Low's scale is not read and takes Medium's; tile size left out |
 | Reflections (`Reflections`) | Off, Low, Medium, High, Ultra, Ray Traced | Low the probe alone; Medium to Ultra the screen space march at 300/15, 400/20, 800/40 steps and halvings; probe samples 16, 32, 64, 64 (slots 37, 59 to 61) | `reflection_configuration.pc.*.json`; Ray Traced is Bedbug's own, with Ultra's numbers; `ssr_scale` left out |
 | Advanced (`VibrantPart`, `ShadowTexels`) | Colour Grading, Sky Scattering, Water, PBR Shading (on by default); Shadow Texel Size, Override Add-on Texels | what Bedrock always draws in the mode, each one Bedbug lets a player turn off; Volumetric Fog, Water and PBR Shading are drawn by the Bedbug Vibrant pack alone | Bedbug's own |
@@ -7752,8 +7752,8 @@ Decided where Mojang publishes nothing, read against `DeferredShading`, `Populat
   (`lights_per_cluster`), the first 24 the pass meets where Bedrock keeps the 24 nearest. `deferred`
   adds each light of the pixel's cell by `surface.glsl`'s `surface_direct`, the sun's BRDF, and
   `composite` adds each light of a step's cell to the volumetric air by the air's phase, as
-  Bedrock's `Populate` does under `PointLightVolumetricsEnabled`. Point light shadows are not drawn,
-  as Bedrock's Windows presets ship `point_light_shadows` off. Decided here, so that a light in the
+  Bedrock's `Populate` does under `PointLightVolumetricsEnabled`. Under Point Lights point light
+  shadows are not drawn, as Bedrock's Windows presets ship `point_light_shadows` off. Decided here, so that a light in the
   rock does not light a cave's walls through it: Java's block light decides whether a light reaches a
   surface (`pointLit`). Java's light falls a level a block along the shortest open way, so a light of
   level L a Manhattan distance d from the point half a block in front of a face gives it about L - d
@@ -7803,6 +7803,25 @@ Decided where Mojang publishes nothing, read against `DeferredShading`, `Populat
   no point lights, and the Minecraft Wiki's Vibrant Visuals history gives them only a static light
   colour (`#f3dfc5` before Preview 26.0.23), Bedrock's coloured block light, which Bedbug does not
   draw. Their point light colours in community packs are those packs' own.
+- **Point Lights+** (Block Light Quality's fourth value, slot 58 at 3, off unless chosen) shades a
+  surface from a point light behind an opaque block. Bedrock draws point light shadows only at its
+  Point Lights+ and ++ settings, which its PC presets never choose: a shadow atlas per light with a
+  face per axis, one point compare of the surface's light depth against the nearest occluder and a
+  slope scaled bias (FINDINGS-RE 76.3). Decided here, as Iris gives a pack one shadow map: the shadow
+  pass also marks every block it draws in the solid terrain stage in `lightStops`, an `r8ui` image
+  of the voxel grid, and `pointLightReaches` (`lib/point_lights.glsl`) walks that grid a block face
+  at a time from a twentieth of a block in front of the face (its own normal, not the mapped one)
+  toward the light's middle, at most 30 faces, leaving out the block it starts in and the light's own
+  block. A marked block takes the light away; Java's block light gate still applies on top. So a
+  shadow is hard and as blocky as the grid: a slab, a stair or a fence stops light as a whole block,
+  and leaves, glass, flowers and torches (the cutout stage) stop none. The air takes no point light
+  shadows. `PointShadowsClientGameTest` reads two points of a wall mirrored about a torch, the line
+  to one crossing a block of concrete: about 1.02 of each other under Point Lights and 0.81 under
+  Point Lights+ (the point light is about a third of the wall's light there).
+  Measured on an RTX 3060 at 1920 by 1080 (a GL timer round `GameRenderer.render`, two rounds) in a
+  closed room of 25 torches beside 25 pillars: Standard 5.9 to 8.8 ms of GPU time a frame, Point
+  Lights 14.0 to 14.3 ms and Point Lights+ 13.4 to 14.5 ms, so the walk costs less than the noise of
+  the measure.
 - **PBR** reads Iris's `normals` and `specular` samplers, which Iris fills from Bedbug's `_n` and `_s`
   sidecars for the block atlas and for an entity texture. `_s` is decoded back into Bedrock's terms
   (`roughness = (1 - smoothness)^2`, a reflectance of 230 or more a metal, 10 or less none, any
