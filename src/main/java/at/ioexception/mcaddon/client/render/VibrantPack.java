@@ -68,6 +68,7 @@ public final class VibrantPack {
     private static final int SKY_SLOT = 64;
     /** Where the cloud colour stands, and after it the distance clouds fog by. */
     private static final int CLOUD_SLOT = 114;
+    private static long probeCalls;
     private static final int WATER_AMBIENT_SLOT = 118;
     /** Where the water fog the camera is in starts and ends, in blocks. */
     private static final int WATER_FOG_SLOT = 121;
@@ -274,12 +275,20 @@ public final class VibrantPack {
             float rain = client.level.getRainLevel(1);
             float thunder = client.level.getThunderLevel(1);
             slots.put(CLOUD_SLOT, CloudLight.colour(tick, rain, thunder));
+            if (++probeCalls % 40 == 0) {
+                float[] cloudColour = CloudLight.colour(tick, rain, thunder);
+                at.ioexception.mcaddon.McAddon.LOGGER.info("PAIRPROBE tick={} gameTime={} sunAngle={} lux={} hue={},{},{}"
+                    + " cloud={},{},{} drift={} skyStrength={} rain={} weight={}", tick, client.level.getGameTime(),
+                    CameraSkyLight.sunAngle(), lighting.brightness() * 100, lighting.hue().x, lighting.hue().y,
+                    lighting.hue().z, cloudColour[0], cloudColour[1], cloudColour[2],
+                    CloudGrid.driftCells(client.level.getGameTime()), lighting.skyStrength(), rain, WeatherWeights.weight());
+            }
             slots.put(CLOUD_SLOT + 3, CloudLight.fogReach(WeatherWeights.weight(), PlayerFog.renderDistanceBlocks()));
             Float clouds = Platform.cloudHeight(client, camera, 1);
             // Bedrock's clouds cast no shadow while the sun is below the horizon, the moon's light included.
             boolean sunUp = Math.cos(Math.toRadians(CameraSkyLight.sunAngle())) > 0;
             if (clouds != null && VibrantVisuals.SUN_SHADOWS.on() && sunUp) {
-                slots.put(CLOUD_SHADOW_SLOT, new float[] {1, CloudGrid.driftCells(client.level.getGameTime()), clouds,
+                slots.put(CLOUD_SHADOW_SLOT, new float[] {1, (float) (Math.floorMod(client.level.getGameTime(), 4096L * 400L) * (0.03 / 12)), clouds,
                     shadowQuality.cloudEdge()});
                 slots.put(AIR_CLOUD_EDGE_SLOT, shadowQuality.airCloudEdge(VolumetricFogQuality.OPTION.get()));
             }
