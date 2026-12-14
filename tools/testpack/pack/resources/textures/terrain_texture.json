@@ -34,6 +34,9 @@
     "mirror": {
       "textures": "textures/blocks/mirror"
     },
+    "pane": {
+      "textures": "textures/blocks/pane"
+    },
     "gloss": {
       "textures": "textures/blocks/gloss"
     },

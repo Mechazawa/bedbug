@@ -5,10 +5,12 @@
 // way Bedrock's water passes do: the normal its waves give it, or with no waves its texture's normal
 // map, its light and its texture's roughness and reflectance (water.glsl's waterSurface). Everything
 // else (ice, glass, water with Water off) is drawn over a frame the deferred pass already lit, so
-// while that pass lights with Bedrock's light (bedrockLight) it is lit the same way as a rough
-// dielectric: the sun or the moon, shadowed under Sun Shadows, and Bedrock's ambient light with Java's
-// shade of the face. Lit by Java's light map instead, ice at night stood several times brighter than
-// the ground around it, which the exposure then lifted into a glow. Otherwise it keeps Java's colours.
+// while that pass lights with Bedrock's light (bedrockLight) it is lit as Bedrock's forward pass
+// lights translucent blocks (ForwardPBRTransparent): the sun or the moon, shadowed under Sun Shadows,
+// Bedrock's ambient light with Java's shade of the face, the glow, and the ambient specular, all by
+// the texture set under PBR and as a rough dielectric otherwise. Lit by Java's light map instead, ice
+// at night stood several times brighter than the ground around it, which the exposure then lifted
+// into a glow. Otherwise it keeps Java's colours.
 
 #include "/lib/state.glsl"
 #include "/lib/transfer.glsl"
@@ -18,10 +20,17 @@
 #include "/lib/water.glsl"
 #include "/lib/surface.glsl"
 #include "/lib/sky_scattering.glsl"
+#include "/lib/atmosphere.glsl"
 #include "/lib/sky_reflection.glsl"
+#include "/lib/probe.glsl"
 uniform mat4 gbufferModelViewInverse;
 #include "/lib/shadow.glsl"
 
+uniform sampler2D colortex7;
+uniform sampler2D brdfTable;
+uniform vec3 skyColor;
+uniform vec3 fogColor;
+uniform float far;
 uniform sampler2D gtexture;
 uniform sampler2D javaLightmap;
 uniform mat4 gbufferModelView;
@@ -64,6 +73,7 @@ vec3 textureNormal(vec3 face) {
 void main() {
     // Worked out before any branch, since it reads how the texture point changes across the screen.
     vec3 textured = textureNormal(normalize(worldNormal));
+    vec3 mapped = surface_to_world(surface_normal(normals, uv), normalize(worldNormal), playerPosition, uv);
     vec4 albedo = texture(gtexture, uv) * tint;
     WaterHere here;
     if (water == 0 || !partOn(PART_WATER) || !waterAt(cameraPosition + playerPosition, here)) {
@@ -74,22 +84,44 @@ void main() {
             surfaceOut = vec4(0.0);
             return;
         }
-        // Lit as deferred.fsh lights an opaque texel with no texture set, in linear light.
+        // Lit as deferred.fsh lights an opaque texel, with its texture set under PBR, then the ambient
+        // specular composite.fsh adds to an opaque one, with no screen space reflections, as Bedrock's
+        // forward pass has none. `_s` is read as gbuffer_fragment.glsl reads it.
+        vec3 mer = vec3(0.0, 0.0, 1.0);
+        vec3 normal = face;
+        if (partOn(PART_PBR)) {
+            vec4 smoothReflectEmit = texture(specular, uv);
+            float stored = smoothReflectEmit.g * 255.0;
+            float rough = 1.0 - smoothReflectEmit.r;
+            mer = vec3(stored >= 229.5 ? 1.0 : (stored <= 10.5 ? 0.0 : stored / 229.0),
+                smoothReflectEmit.a * 255.0 >= 254.5 ? 0.0 : smoothReflectEmit.a, rough * rough);
+            normal = mapped;
+        }
         vec3 light = normalize(mat3(gbufferModelViewInverse) * shadowLightPosition);
         vec3 player = blockyShadows()
             ? texelCentre(playerPosition, face, cameraPosition, 1.0 / shadowTexels()) : playerPosition;
         float viewDepth = -(gbufferModelView * vec4(playerPosition, 1.0)).z;
-        float sunlit = sunReach(player, face, face, light, viewDepth, lightCoord.y, cameraPosition + player, false);
+        float sunlit = sunReach(player, face, normal, light, viewDepth, lightCoord.y, cameraPosition + player, false);
         vec3 linearAlbedo = decodeGamma(albedo.rgb * javaShade(face));
-        vec3 lit = surface_direct(linearAlbedo, face, -normalize(playerPosition), light, vec3(0.0, 0.0, 1.0),
-            sunLightAt(lightCoord.y) * SURFACE_DIRECT, sunlit, vec2(0.0)) + linearAlbedo * bedrockAmbient(lightCoord);
-        colour = vec4(encodeSrgb(clamp(lit, 0.0, 1.0)), albedo.a);
+        vec3 toEye = -normalize(playerPosition);
+        vec3 lit = surface_direct(linearAlbedo, normal, toEye, light, mer, sunLightAt(lightCoord.y) * SURFACE_DIRECT,
+            sunlit, vec2(0.0)) + linearAlbedo * (1.0 - mer.r) * bedrockAmbient(lightCoord)
+            + surface_emission(linearAlbedo, mer.g, emissiveDesaturation());
+        if (partOn(PART_SUN_SHADOWS) || partOn(PART_PBR)) {
+            SurfaceAmbient ambient = SurfaceAmbient(skyAmbient(), ambientFloor(), cameraSky());
+            vec3 sky = storedSky(colortex7, reflect(-toEye, normal), mer.b, skyColor, fogColor, far, atmosphere())
+                * skyReflectionWeight(lightLevel(lightCoord.y));
+            vec3 environment = surface_environment(sky, ambient, surface_block_light(lightLevel(lightCoord.x)), mer.r);
+            vec2 scale = splitSum(brdfTable, max(dot(normal, toEye), 0.0), mer.b);
+            lit += environment * (mix(vec3(SURFACE_DIELECTRIC), linearAlbedo, mer.r) * scale.x + scale.y);
+        }
+        colour = vec4(encodeSrgb(max(lit, 0.0)), albedo.a);
         surfaceOut = vec4(0.0);
         return;
     }
 
     vec3 face = normalize(worldNormal);
-    Waves settings = waves();
+    Waves settings = wavesAt(cameraPosition + playerPosition, waves());
     vec3 normal = settings.enabled ? waveNormal(cameraPosition + playerPosition, face, frameTimeCounter, settings)
         : textured;
 

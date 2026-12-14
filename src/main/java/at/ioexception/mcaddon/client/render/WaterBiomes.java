@@ -2,6 +2,7 @@ package at.ioexception.mcaddon.client.render;
 
 import at.ioexception.mcaddon.McAddon;
 import at.ioexception.mcaddon.bedrock.water.WaterOptics;
+import at.ioexception.mcaddon.bedrock.water.WaterSettings;
 import com.mojang.blaze3d.platform.NativeImage;
 import it.unimi.dsi.fastutil.longs.LongOpenHashSet;
 import it.unimi.dsi.fastutil.longs.LongSet;
@@ -16,44 +17,44 @@ import net.minecraft.world.level.chunk.status.ChunkStatus;
 import net.minecraft.world.level.levelgen.Heightmap;
 
 import java.util.ArrayList;
-import java.util.Arrays;
 import java.util.IdentityHashMap;
 import java.util.List;
 import java.util.Map;
 
 /**
- * Which biome every cell within the render distance lies in, and the water each of those biomes
- * holds, so a pixel showing water takes the water of its own place (`water_biomes.glsl`). This is
- * Bedrock's design: its water shaders read a biome index per cell out of a map and the water of
- * each biome out of a buffer.
+ * Which biome every cell around the camera lies in, and the water each of those biomes holds, so a
+ * pixel showing water takes the water of its own place (`water_biomes.glsl`). This is Bedrock's
+ * design: its water shaders read a biome index per cell out of a map and the water of each biome out
+ * of a buffer.
  *
- * Both are images the Bedbug Vibrant pack reads. {@link #MAP} has a texel per cell four
- * blocks a side, as many cells across as the render distance spans, at the cell's world position
- * modulo that width. Its red is the index of the cell's biome, 0 for a
- * cell that is not loaded. The biome is the one at the top of the cell's middle column, the highest
- * block there that blocks motion or holds a fluid, since Bedrock's water takes no biome blending
- * up or down. {@link #TABLE} has a row per index of {@link #FLOATS} floats, each as its four bytes:
- * 1 where the biome holds water, its extinction, its dyed albedo and its volume's extinction
- * (`WaterMedia.optics`). Index 0 holds none. A level's first 255 biomes take an index; one past
- * those holds no water here.
+ * Both are images the Bedbug Vibrant pack reads. {@link #MAP} is Bedrock's map, read from the Bedrock
+ * client 1.26.65.1 (FINDINGS-RE sections 55.7 and 71.6): {@link #CELLS} cells a side of
+ * {@link WaterOptics#CELL} blocks, centred on the corner of the lattice nearest the camera
+ * ({@link #origin()}), so the cell `(i, j)` is the chunk `i - 16, j - 16` chunks from that corner. A
+ * place past the map takes its edge cell. Its red is the index of the cell's biome, 0 for a cell that
+ * is not loaded. Decided here, since how Bedrock fills a cell is not read: the biome is the one at the
+ * top of the cell's lowest corner column, where its water is whole in the blend, the highest block
+ * there that blocks motion or holds a fluid, since Bedrock's water takes no biome blending up or down.
+ * {@link #TABLE} has a row per index of {@link #FLOATS} floats, each as its four bytes: 1 where the
+ * biome holds water, its extinction, its dyed albedo and its volume's extinction
+ * (`WaterMedia.optics`), then its waves' numbers in the order of {@link WaterSettings.Waves} less
+ * `enabled`. Index 0 holds none. A level's first 255 biomes take an index; one past those holds no
+ * water here.
  */
 public final class WaterBiomes {
     public static final Identifier MAP = McAddon.id("dynamic/water_biomes");
     public static final Identifier TABLE = McAddon.id("dynamic/water_table");
-    static final int FLOATS = 8;
+    public static final int CELLS = 32;
+    static final int FLOATS = 17;
     private static final int ROWS = 256;
-    private static final int CELLS_PER_CHUNK = 4;
-    private static final long NONE = Long.MIN_VALUE;
     private static final LongSet CHANGED = new LongOpenHashSet();
     private static final Map<Holder<Biome>, Integer> INDICES = new IdentityHashMap<>();
     private static final List<Holder<Biome>> BIOMES = new ArrayList<>();
-    private static final WaterOptics[] OPTICS = new WaterOptics[ROWS];
 
     private static ClientLevel level;
-    private static int chunksAcross;
-    /** The chunk each place of the map holds, by its packed position. */
-    private static long[] held;
     private static NativeImage map;
+    private static int originX;
+    private static int originZ;
 
     private WaterBiomes() {
     }
@@ -70,64 +71,52 @@ public final class WaterBiomes {
         changed(chunk.getPos().pack());
     }
 
-    /** How many cells the map is across. */
-    public static int cellsAcross() {
-        return chunksAcross * CELLS_PER_CHUNK;
+    /** The corner of the lattice the map is centred on, in chunks. */
+    public static int[] origin() {
+        return new int[] {originX, originZ};
     }
 
     /**
-     * Brings every chunk within `radius` chunks of the camera's chunk up to date in the map, which is
-     * `2 * radius + 1` chunks across, and writes the table again, since a pushed fog may change any
-     * biome's water. Answers whether any biome in the table holds water.
+     * Centres the map on the corner of the lattice nearest `x`, `z`, brings its cells up to date and
+     * writes the table again, since a pushed fog may change any biome's water.
      */
-    public static boolean around(ClientLevel current, int centreX, int centreZ, int radius) {
-        int across = 2 * radius + 1;
-        if (current != level || across != chunksAcross) {
-            if (map == null || across != chunksAcross) {
-                map = new NativeImage(NativeImage.Format.RGBA, across * CELLS_PER_CHUNK, across * CELLS_PER_CHUNK,
-                    true);
-                MadeImages.register(MAP, map);
-            }
-            if (current != level) {
-                INDICES.clear();
-                BIOMES.clear();
-            }
-            held = new long[across * across];
-            Arrays.fill(held, NONE);
-            level = current;
-            chunksAcross = across;
+    public static void around(ClientLevel current, double x, double z) {
+        int centreX = (int) Math.round(x / WaterOptics.CELL);
+        int centreZ = (int) Math.round(z / WaterOptics.CELL);
+        boolean whole = map == null || current != level || centreX != originX || centreZ != originZ;
+        if (map == null) {
+            map = new NativeImage(NativeImage.Format.RGBA, CELLS, CELLS, true);
+            MadeImages.register(MAP, map);
         }
+        if (current != level) {
+            INDICES.clear();
+            BIOMES.clear();
+        }
+        level = current;
+        originX = centreX;
+        originZ = centreZ;
 
-        boolean moved = false;
-        for (int x = centreX - radius; x <= centreX + radius; x++) {
-            for (int z = centreZ - radius; z <= centreZ + radius; z++) {
-                long pos = ChunkPos.pack(x, z);
-                int place = Math.floorMod(x, across) + Math.floorMod(z, across) * across;
-                if (held[place] == pos && !CHANGED.contains(pos)) continue;
-                held[place] = pos;
-                write(current.getChunkSource().getChunk(x, z, ChunkStatus.FULL, false), x, z, across);
-                moved = true;
+        boolean moved = whole || !CHANGED.isEmpty();
+        for (int cellX = 0; cellX < CELLS; cellX++) {
+            for (int cellZ = 0; cellZ < CELLS; cellZ++) {
+                int chunkX = centreX - CELLS / 2 + cellX;
+                int chunkZ = centreZ - CELLS / 2 + cellZ;
+                if (whole || CHANGED.contains(ChunkPos.pack(chunkX, chunkZ))) {
+                    map.setPixelABGR(cellX, cellZ, 0xFF000000 | indexAt(chunkX, chunkZ));
+                }
             }
         }
         CHANGED.clear();
         if (moved) MadeImages.upload(MAP);
-        return writeTable();
+        writeTable();
     }
 
-    private static void write(LevelChunk chunk, int chunkX, int chunkZ, int across) {
-        int left = Math.floorMod(chunkX, across) * CELLS_PER_CHUNK;
-        int top = Math.floorMod(chunkZ, across) * CELLS_PER_CHUNK;
-        for (int cellX = 0; cellX < CELLS_PER_CHUNK; cellX++) {
-            for (int cellZ = 0; cellZ < CELLS_PER_CHUNK; cellZ++) {
-                int index = 0;
-                if (chunk != null) {
-                    int height = chunk.getHeight(Heightmap.Types.MOTION_BLOCKING, cellX * 4 + 2, cellZ * 4 + 2) - 1;
-                    index = indexOf(ColourGrading.biomeOf(level, chunkX * CELLS_PER_CHUNK + cellX,
-                        Math.max(height, level.getMinY()) >> 2, chunkZ * CELLS_PER_CHUNK + cellZ));
-                }
-                map.setPixelABGR(left + cellX, top + cellZ, 0xFF000000 | index);
-            }
-        }
+    private static int indexAt(int chunkX, int chunkZ) {
+        LevelChunk chunk = level.getChunkSource().getChunk(chunkX, chunkZ, ChunkStatus.FULL, false);
+        if (chunk == null) return 0;
+        int height = chunk.getHeight(Heightmap.Types.MOTION_BLOCKING, 0, 0) - 1;
+        return indexOf(ColourGrading.biomeOf(level, chunkX << 2, Math.max(height, level.getMinY()) >> 2,
+            chunkZ << 2));
     }
 
     private static int indexOf(Holder<Biome> biome) {
@@ -138,25 +127,29 @@ public final class WaterBiomes {
         });
     }
 
-    private static boolean writeTable() {
+    private static void writeTable() {
         NativeImage table = MadeImages.pixels(TABLE);
         if (table == null) {
             table = new NativeImage(NativeImage.Format.RGBA, FLOATS, ROWS, true);
             MadeImages.register(TABLE, table);
         }
-        boolean any = false;
         for (int index = 1; index < ROWS; index++) {
-            WaterOptics optics = index <= BIOMES.size() ? WaterMedia.optics(BIOMES.get(index - 1)) : null;
-            OPTICS[index] = optics;
-            any |= optics != null;
-            float[] row = optics == null ? new float[FLOATS] : new float[] {1, optics.extinction()[0],
-                optics.extinction()[1], optics.extinction()[2], optics.albedo()[0], optics.albedo()[1],
-                optics.albedo()[2], optics.volumeExtinction()};
+            float[] row = index <= BIOMES.size() ? row(BIOMES.get(index - 1)) : new float[FLOATS];
             for (int column = 0; column < FLOATS; column++) {
                 table.setPixelABGR(column, index, Float.floatToRawIntBits(row[column]));
             }
         }
         MadeImages.upload(TABLE);
-        return any;
+    }
+
+    private static float[] row(Holder<Biome> biome) {
+        WaterOptics optics = WaterMedia.optics(biome);
+        if (optics == null) return new float[FLOATS];
+        WaterSettings own = VibrantSettings.active().water().of(biome);
+        WaterSettings.Waves waves = own == null ? WaterSettings.Waves.DEFAULT : own.waves();
+        return new float[] {1, optics.extinction()[0], optics.extinction()[1], optics.extinction()[2],
+            optics.albedo()[0], optics.albedo()[1], optics.albedo()[2], optics.volumeExtinction(),
+            waves.depth(), waves.frequency(), waves.frequencyScaling(), waves.mix(), waves.octaves(), waves.pull(),
+            waves.shape(), waves.speed(), waves.speedScaling()};
     }
 }

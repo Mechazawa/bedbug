@@ -6866,26 +6866,31 @@ Decided where Mojang publishes nothing:
   `water/water.json`, else `minecraft:default_water`. Nothing is drawn when no pack states a water file or a fog water medium.
 - **The water is blended by where it lies** (`WaterOptics.around`). Microsoft Learn's biome
   customization page says water blends by the location of what is drawn, while lighting and grading
-  blend by the camera, and Mojang's 1.21.120 notes say water ignores vertical biome blending.
-  Bedrock's `PopulateVolume` and `WaterExtinction` shaders read a biome index from a map of cells
-  for each of the four cells around a place and mix the four biomes' water numbers linearly by how
-  far the place lies between them, across only (`engine-lighting/volumetrics/volumetrics.md` in
-  `scratchpad/vv-research/` of the main checkout). Every number is mixed: the extinction, the
-  albedo (each biome's own, its water colour included) and the volume's extinction. Decided here, since
-  the size of Bedrock's cells is not published: a cell is Java's four block biome cell, standing at
-  its middle, and a cell whose biome holds no water is left out with the others sharing its weight,
-  since Bedrock has no biome without water. The water the camera is in takes the cells around the
-  camera, each at the camera's height. A water surface seen from the air takes the cells around its
-  own place (`gbuffers_water` and `composite` in the Bedbug Vibrant pack):
-  `client/render/WaterBiomes` keeps Bedrock's two inputs as images, a map of a biome index per cell
-  across the render distance, addressed by world position modulo its width, and a
-  table of each index's water, and `water_biomes.glsl` (copied into the pack's `lib/`) mixes them as
-  `WaterOptics.around` does. A cell's biome is the one at the top of its middle column
-  (`MOTION_BLOCKING`), read again as its chunk loads, as a block in it changes and as the server
-  sends its biomes again (`ChunkBiomesWaterMixin`, for `/fillbiome`). The table is written again for
-  every tick the pack draws, since a pushed fog changes every biome's
-  water. Under water the view runs through many places, so it keeps the camera's water, and the
-  waves stay the camera's. The sun reaches each place as the shadow map or `waterSunTrace` finds.
+  blend by the camera, and Mojang's 1.21.120 notes say water ignores vertical biome blending. Read
+  from the Bedrock client 1.26.65.1 (FINDINGS-RE sections 55.6, 55.7 and 71.6): Bedrock's water
+  shaders read a map of 32 by 32 cells of 16 blocks, centred on the corner of that lattice nearest the
+  camera (`16 round(eye / 16)` across), a place past the map taking its edge cell. A place reads the
+  cell it lies in and the cells one further along x and z, and mixes every number bilinearly by how
+  far it lies into its cell, across only, so a cell's water is whole at its lowest corner: the
+  extinction, the albedo (each biome's own, its water colour included), the volume's extinction and
+  the waves' numbers, the octave count truncated after the mix. Decided here: a cell whose biome
+  holds no water is left out with the others sharing its weight, since Bedrock has no biome without
+  water; the cell one further along at the map's edge is held to the map, as Bedrock's is not; and
+  how Bedrock fills a cell is not read, so a cell's biome is the one at the top (`MOTION_BLOCKING`)
+  of its lowest corner column, where its water is whole. The water the camera is in takes the cells
+  around the camera, each at the camera's height. A water surface seen from the air takes the cells
+  around its own place (`gbuffers_water` and `composite` in the Bedbug Vibrant pack):
+  `client/render/WaterBiomes` keeps Bedrock's two inputs as images, the map and a table of each
+  index's water and waves, with the map's centre in state slots 217 and 218, and `water_biomes.glsl`
+  (copied into the pack's `lib/`) mixes them as `WaterOptics.around` does. A cell is read again as its
+  chunk loads, as a block in it changes and as the server sends its biomes again
+  (`ChunkBiomesWaterMixin`, for `/fillbiome`), and the whole map as its centre moves. The table is
+  written again for every tick the pack draws, since a pushed fog changes every biome's water. A
+  surface's waves are its own place's (`wavesAt`); whether there are waves at all is the camera's
+  water's. Under water the view runs through many places, so it keeps the camera's water. The sun
+  reaches each place as the shadow map or `waterSunTrace` finds. A test that compares the water of
+  two biomes fills the corners of the cells it reads, whose tops may lie far below a stage built
+  over the world: `VibrantWaterClientGameTest` stands posts of stone there.
 - **What lies under water takes the sky light Bedrock leaves in water** (`UnderwaterLight`), while
   the option is on. Java takes a level of sky light off for every block of water light passes
   through, as Bedrock's light engine does since 1.21.130 (the Minecraft Wiki's water history), but
@@ -7825,15 +7830,27 @@ Decided where Mojang publishes nothing, read against `DeferredShading`, `Populat
   that water over the cloud, a flat blue in the shape of every lake under it. `CloudCoverClientGameTest`
   stands nine blocks over the cloud tops and walks until a cloud covers two red concrete strips beside
   a channel of water, and reads the pixel over the water as the cloud's.
-- **Translucent blocks that are not water are lit as the deferred pass lights an opaque one**
-  (`bedrockLit` in `gbuffers_water`), while it lights with Bedrock's light: the sun or the moon as a
-  rough dielectric, shadowed under Sun Shadows, and `surface_ambient`, its albedo carrying Java's shade
-  of the face.
-  Iris draws them after `deferred`, over a frame already lit with Bedrock's light, so ice, glass and
-  water with Water off once took Java's light map: at night ice stood several times brighter than the
+- **Translucent blocks that are not water are lit as Bedrock's forward pass lights them**
+  (`ForwardPBRTransparent`, read from the Bedrock client 1.26.65.1, FINDINGS-RE sections 54 and 76),
+  in `gbuffers_water`, while the deferred pass lights with Bedrock's light: the sun or the moon,
+  shadowed under Sun Shadows, `surface_ambient` with its albedo carrying Java's shade of the face, the
+  glow, and the ambient specular, the sky probe by `skyReflectionWeight` or the light a metal throws
+  back (`surface_environment`) times the split sum, with no screen space reflections, as Bedrock's
+  forward pass has none. Under PBR the texture set gives the normal, the metalness, the roughness and
+  the glow, read as `gbuffer_fragment.glsl` reads them; otherwise the block is a rough dielectric. The
+  ambient specular is added while Sun Shadows or PBR is on, as `composite` adds it to an opaque
+  surface. The blend weights all of it by the texel's alpha, as Bedrock's does. Iris draws these
+  blocks after `deferred`, over a frame already lit with Bedrock's light, so ice, glass and water
+  with Water off once took Java's light map: at night ice stood several times brighter than the
   ground beside it and the exposure lifted it into a saturated blue glow. Point lights do not reach
   them. `CloudCoverClientGameTest` reads ice over white concrete at midnight no brighter than the bare
-  concrete beside it.
+  concrete beside it, and `ReflectionsClientGameTest` reads `tp:pane`, the mirror's metal at half
+  alpha in a blended material, over black concrete at noon: 60 steps bluer than red, where the rough
+  dielectric with no ambient specular gave 15. Not drawn: Bedrock fogs a translucent block and lays
+  the air over it before the blend, where `composite` fogs the frame at the nearest surface,
+  translucent or not; a block with no texture set lit with world up (FINDINGS-RE 54.2), which waits on
+  which blocks carry no set; and a tint-masked block drawn opaque, since which blocks Bedrock's
+  mesher masks is not read (54.7).
 
 **Water** (with Water on and a pack stating the water around the camera, from `WaterMedia.around`)
 is read off `WaterPrepass`, `DeferredWater` and the

@@ -39,24 +39,28 @@ public record WaterOptics(float[] extinction, float[] albedo, float volumeExtinc
         return new WaterFrame(extinction.clone(), albedo.clone(), volumeExtinction, reach, light);
     }
 
-    /** The water of one cell four blocks a side, by its quarter chunk position across, or null for none. */
+    /** The side of a cell of Bedrock's water biome map, in blocks, which is a chunk's. */
+    public static final int CELL = 16;
+
+    /** The water of one cell {@link #CELL} blocks a side, by its chunk position, or null for none. */
     @FunctionalInterface
     public interface Cells {
-        WaterOptics at(int quartX, int quartZ);
+        WaterOptics at(int cellX, int cellZ);
     }
 
     /**
      * The water at a place across the world, blended over the four cells around it, or null where none
      * of them holds any.
      *
-     * Bedrock's water shaders read the water of the four texels of a biome map around the place and
-     * mix every number linearly by how far the place lies between them, across only. Here a texel is
-     * a cell, standing at its middle. A cell holding no water is left out and the rest share its
-     * weight, since Bedrock has no biome without water.
+     * Bedrock's water shaders read the cell a place lies in and the cells one further along x and z,
+     * and mix every number bilinearly by how far the place lies into its cell, across only (read from
+     * the Bedrock client 1.26.65.1, FINDINGS-RE sections 55.6 and 55.7). So a cell's water is whole
+     * at its lowest corner. A cell holding no water is left out and the rest share its weight, since
+     * Bedrock has no biome without water.
      */
     public static WaterOptics around(double x, double z, Cells cells) {
-        double acrossX = x / 4 - 0.5;
-        double acrossZ = z / 4 - 0.5;
+        double acrossX = x / CELL;
+        double acrossZ = z / CELL;
         int baseX = (int) Math.floor(acrossX);
         int baseZ = (int) Math.floor(acrossZ);
         float pastX = (float) (acrossX - baseX);

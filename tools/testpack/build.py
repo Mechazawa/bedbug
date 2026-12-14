@@ -358,6 +358,11 @@ def mirror(x: int, y: int) -> tuple[int, int, int, int]:
     return (220, 220, 220, 255)
 
 
+# `tp:pane` is the mirror's metal, half clear and drawn blended, so the translucent pass lights it.
+def pane(x: int, y: int) -> tuple[int, int, int, int]:
+    return (220, 220, 220, 128)
+
+
 # `tp:brass` is a yellow metal, smooth enough to show the sun as a highlight a few pixels across.
 def brass(x: int, y: int) -> tuple[int, int, int, int]:
     return (230, 180, 60, 255)
@@ -476,6 +481,7 @@ TEXTURES = (
     ("textures/blocks/relief.png", 16, relief),
     ("textures/blocks/relief_normal.png", 16, relief_normal),
     ("textures/blocks/mirror.png", 16, mirror),
+    ("textures/blocks/pane.png", 16, pane),
     ("textures/blocks/brass.png", 16, brass),
     ("textures/blocks/gloss.png", 16, gloss),
     ("textures/blocks/bare.png", 16, gloss),
