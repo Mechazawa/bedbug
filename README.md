@@ -118,6 +118,7 @@ Bedbug caches converted packs in `.mcaddon/`. Deleting that folder costs one slo
 
 | Minecraft | Java | Status |
 | --- | --- | --- |
+| 26.4 | 25 | Supported |
 | 26.3 | 25 | Supported |
 | 26.2 | 25 | Supported |
 | 26.1.2 | 25 | Supported |

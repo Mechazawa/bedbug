@@ -117,13 +117,12 @@ code and the 26.2 ones are commented, so an edit made then is written in that fo
   test, so the leash test after it drew a led mob. `SodiumEntityCullingMixin` answers Sodium's
   `isEntityVisible` for what `PlayerCamera.drawsAtAnyDistance` names.
 
-**What 26.4 moved**, each handled where it is used. 26.4 builds against a release candidate
-(`26.4-rc-1`) and is kept out of releases until Mojang's full release (see "Releasing"). It needs
-Loom 1.19, which needs Gradle 9.8; Loom 1.19 writes the client game test argument file only inside
-its own launch, so `gradle/mod.gradle.kts` asks it to write the file before the sharded launch.
-Fabric Loader is 0.20.1 there. No 26.4 build of Sodium, Iris, Lithium, Ferrite Core, Entity
-Texture Features, Entity Model Features or Terralith exists yet; Sodium's config API is compiled
-against the 26.3 build (`deps.sodium_compile`).
+**What 26.4 moved**, each handled where it is used. 26.4 builds against Mojang's full release and
+is released like the other 26.x targets. It needs Loom 1.19, which needs Gradle 9.8; Loom 1.19
+writes the client game test argument file only inside its own launch, so `gradle/mod.gradle.kts`
+asks it to write the file before the sharded launch. Fabric Loader is 0.20.1 there. Sodium's config
+API and Iris's API are compiled against their 26.4 builds. No 26.4 build of Terralith exists yet, so
+its property is empty. Nothing the mod calls changed between `26.4-rc-1` and the release.
 
 - **Commands are parsed for a `ParseContext`** and run as the source afterwards. Java keeps no
   `CommandDispatcher` once it has built its command set: it converts the tree into a `ParseBox` and
@@ -5045,7 +5044,7 @@ this way names its source as read from the Bedrock client, with the client versi
 
 A pushed `v*` tag runs `.github/workflows/release.yml`, which builds the jars, makes the GitHub release and then runs `tools/release/modrinth.py` to publish each jar to Modrinth.
 **Write the version's section of `CHANGELOG.md` before tagging.** The release takes its notes from that section (`tools/release/changelog.py`), on GitHub and on Modrinth as the version's changelog, and the release fails when the section is missing. Write what a player sees change, grouped under headings, and leave out tests, tools and code structure unless they change what a player gets.
-**`RELEASED` at the top of `release.yml` is the switch for which Minecraft versions a release builds, tests and publishes.** 26.4 stays out of it while only release candidates exist; once Mojang releases 26.4, set `deps.minecraft=26.4` in `versions/26.4/gradle.properties`, add `26.4` to `RELEASED`, and add it to the README and the Modrinth text. `modrinth.py` also skips any jar whose `deps.minecraft` names a snapshot, pre-release or release candidate, since Modrinth lists no game version for one.
+**`RELEASED` at the top of `release.yml` is the switch for which Minecraft versions a release builds, tests and publishes.** A new Minecraft version stays out of it while only release candidates exist; once Mojang releases it, set `deps.minecraft` to the release in its `gradle.properties`, add it to `RELEASED` and to the switched test steps of `release.yml`, and add it to the README and the Modrinth text. `modrinth.py` also skips any jar whose `deps.minecraft` names a snapshot, pre-release or release candidate, since Modrinth lists no game version for one.
 **A release that touches rendering, lighting, colour grading, the sky, water or the shader pack is
 tagged only after a capture.** Run `tools/capture/capture.py --against <the last release's capture>
 --fetch-references` on 26.2, look at every picture, read the moves `against.md` marks, and tag only
