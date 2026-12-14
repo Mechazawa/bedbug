@@ -71,6 +71,11 @@ public record FogDefinition(String identifier, Medium air, Medium lava, Medium l
             return new Medium(red, green, blue, other.start, other.end, other.scaledToRenderDistance);
         }
 
+        /** This medium, already in blocks, with its start and end times `share`. */
+        public Medium scaled(float share) {
+            return new Medium(red, green, blue, start * share, end * share, false);
+        }
+
         /** Both must already be in blocks. A weight of one is `other`. */
         public Medium mix(Medium other, float weight) {
             return new Medium(lerp(red, other.red, weight), lerp(green, other.green, weight),
@@ -117,10 +122,11 @@ public record FogDefinition(String identifier, Medium air, Medium lava, Medium l
      * The `transition_fog` of a water block: the fog a camera going under water starts from, and how
      * far it has cleared toward the water block with time.
      *
-     * Mojang names the four numbers and publishes no curve. Here the progress starts at
-     * `min_percent`, reaches `mid_percent` after `mid_seconds` and is whole after `max_seconds`, in
-     * straight lines between those three points. A number left out takes the value all of Mojang's
-     * own fogs state.
+     * The progress is read from the Bedrock client 1.26.65.1: it runs in a straight line from nothing
+     * to `mid_percent` at `mid_seconds` and on to whole at `max_seconds`, never under `min_percent`. A
+     * `mid_seconds` of nothing runs straight from nothing to whole over `max_seconds`, and a negative one,
+     * or one not under `max_seconds`, is whole at once. A number left out takes the value all of
+     * Mojang's own fogs state.
      */
     public record Transition(Medium initial, float minPercent, float midSeconds, float midPercent,
         float maxSeconds) {
@@ -136,11 +142,16 @@ public record FogDefinition(String identifier, Medium air, Medium lava, Medium l
         }
 
         public float progress(float seconds) {
-            if (seconds < midSeconds) {
-                return minPercent + (midPercent - minPercent) * seconds / midSeconds;
-            }
-            if (seconds >= maxSeconds) return 1f;
-            return midPercent + (1f - midPercent) * (seconds - midSeconds) / (maxSeconds - midSeconds);
+            return Math.max(curve(seconds), minPercent);
+        }
+
+        private float curve(float seconds) {
+            if (seconds >= maxSeconds || midSeconds >= maxSeconds || midSeconds < 0) return 1f;
+            if (midSeconds == 0) return Math.clamp(seconds / maxSeconds, 0f, 1f);
+
+            float first = Math.clamp(seconds / midSeconds, 0f, 1f);
+            float second = Math.clamp((seconds - midSeconds) / (maxSeconds - midSeconds), 0f, 1f);
+            return second + midPercent * (first - second);
         }
 
         /** The fog drawn this long after the camera went under, with `water` already in blocks. */

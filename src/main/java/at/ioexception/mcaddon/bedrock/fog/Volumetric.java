@@ -40,14 +40,52 @@ public record Volumetric(Map<String, Density> density, Map<String, Coefficients>
      */
     public record Density(float maxDensity, boolean uniform, float zeroDensityHeight, float maxDensityHeight) {
 
+        /** The lowest and highest height a file may state, read from the Bedrock client 1.26.65.1. */
+        private static final float LOWEST_HEIGHT = -64;
+        private static final float HIGHEST_HEIGHT = 320;
+
         static Density tryFrom(JsonObject block) {
             if (block == null) return null;
 
             boolean heights = block.has("zero_density_height") && block.has("max_density_height");
             return new Density((float) Json.number(block, "max_density", 0f),
                 !heights || block.has("uniform") && block.get("uniform").getAsBoolean(),
-                (float) Json.number(block, "zero_density_height", 0f),
-                (float) Json.number(block, "max_density_height", 0f));
+                height(block, "zero_density_height"), height(block, "max_density_height"));
+        }
+
+        private static float height(JsonObject block, String field) {
+            return Math.clamp((float) Json.number(block, field, 0f), LOWEST_HEIGHT, HIGHEST_HEIGHT);
+        }
+
+        /**
+         * The density record blended down Bedrock's fog stack (read from the Bedrock client 1.26.65.1):
+         * one entry per place of the biome layer, null where no fog there states it, which takes
+         * `fallback`. The density and both heights are each the mean over the places. A place stating a
+         * `uniform` density is left out of the heights, and the blend is uniform only where every place
+         * is: decided here, as the client's handling of `uniform` in the blend was not read.
+         */
+        public static Density layered(List<Density> places, Density fallback) {
+            List<Density> stated = places.stream().map(given -> given == null ? fallback : given).toList();
+            float density = (float) stated.stream().mapToDouble(Density::maxDensity).average().orElse(0);
+            List<Density> ramps = stated.stream().filter(given -> !given.uniform()).toList();
+            if (ramps.isEmpty()) return new Density(density, true, 0, 0);
+            return new Density(density, false,
+                (float) ramps.stream().mapToDouble(Density::zeroDensityHeight).average().orElseThrow(),
+                (float) ramps.stream().mapToDouble(Density::maxDensityHeight).average().orElseThrow());
+        }
+
+        /**
+         * This record moved `share` of the way to `other`. A uniform record takes the other's heights,
+         * so it adds no ramp of its own, and the result is uniform only where both are.
+         */
+        public Density mix(Density other, float share) {
+            float density = lerp(maxDensity, other.maxDensity, share);
+            if (uniform && other.uniform) return new Density(density, true, 0, 0);
+
+            Density from = uniform ? other : this;
+            Density to = other.uniform ? this : other;
+            return new Density(density, false, lerp(from.zeroDensityHeight, to.zeroDensityHeight, share),
+                lerp(from.maxDensityHeight, to.maxDensityHeight, share));
         }
 
         /** The share of `max_density` at this height, from nothing to one. */
@@ -163,14 +201,6 @@ public record Volumetric(Map<String, Density> density, Map<String, Coefficients>
     }
 
     /**
-     * One medium whole: where the fog is and what it does to the light crossing it.
-     *
-     * A path through it keeps `exp(-tau)` of what lies behind it, `tau` being the extinction summed
-     * along the path. The light it scatters toward the eye is the same at every point of the path, so
-     * the scattered light reaching the eye is that light times `1 - exp(-tau)`, whatever the density
-     * does on the way. That is the closed form of Bedrock's `VolumeScattering` march.
-     */
-    /**
      * The Henyey-Greenstein phase function for light leaving at `cosine` to the way it came, per
      * steradian, at the asymmetry `g`, which Bedrock clamps to 0.99 either way for the air and the
      * water alike. Bedrock's `PopulateVolume` evaluates it with the view ray and the light's
@@ -182,6 +212,14 @@ public record Volumetric(Map<String, Density> density, Map<String, Coefficients>
         return (float) ((1 - g * g) / (4 * Math.PI * denominator * Math.sqrt(denominator)));
     }
 
+    /**
+     * One medium whole: where the fog is and what it does to the light crossing it.
+     *
+     * A path through it keeps `exp(-tau)` of what lies behind it, `tau` being the extinction summed
+     * along the path. The light it scatters toward the eye is the same at every point of the path, so
+     * the scattered light reaching the eye is that light times `1 - exp(-tau)`, whatever the density
+     * does on the way. That is the closed form of Bedrock's `VolumeScattering` march.
+     */
     public record Volume(Density density, Coefficients coefficients, float henyeyGreensteinG) {
 
         /**
@@ -203,29 +241,29 @@ public record Volumetric(Map<String, Density> density, Map<String, Coefficients>
         }
 
         /**
-         * What a place whose fogs state no air passes to the engine's default fog, read from the
-         * Bedrock client 1.26.65.1 at one place: a density of 0.05, no coefficients and an asymmetry of
-         * {@link #AIR_G}. The density rests on that one reading.
+         * What a place whose fogs state no air takes from the bottom of Bedrock's fog stack, read from
+         * the Bedrock client 1.26.65.1: a density of 0.05 under a zero density height of 500, a grey
+         * scattering of 0.02, no absorption and an asymmetry of {@link #AIR_G}, a haze of 0.001 a block.
          */
-        public static final Volume FALLBACK_AIR = new Volume(new Density(0.05f, true, 0, 0),
-            new Coefficients(new Vector3f(), new Vector3f()), AIR_G);
+        public static final Volume FALLBACK_AIR = new Volume(new Density(0.05f, false, 500, 500),
+            new Coefficients(new Vector3f(0.02f), new Vector3f()), AIR_G);
+        /**
+         * The weather's density record at the bottom of the stack. The client uploads 0.004 a block in
+         * full rain where no fog states any air or weather, with the air's albedo of one. Decided here:
+         * that is a density of 0.2 under the air's coefficients, as the client's split of the two was
+         * not read.
+         */
+        public static final Density FALLBACK_WEATHER = new Density(0.2f, false, 500, 500);
 
         /**
          * One medium blended down Bedrock's fog stack (read from the Bedrock client 1.26.65.1): each list
          * holds one entry per place of the biome layer, the setting of the first fog there that states it,
-         * or null where none does, which takes `fallback`'s. The density, the scattering, the absorption
-         * and the asymmetry are each the mean over the places, and the extinction and the albedo are
-         * worked out from them after. The client blends the two heights by the same shares, the fallback's
-         * included, but the heights the fallback gives depend on the place (two readings put the blended
-         * zero density height at 400 and 360 where every stated one is 320), so no constant stands for
-         * them. Decided here: the heights are the mean of the places stating a ramp, and the air is
-         * uniform where none does. Null where the blend scatters and absorbs nothing.
+         * or null where none does, which takes `fallback`'s. The density record
+         * ({@link Density#layered}), the scattering, the absorption and the asymmetry are each the mean
+         * over the places, and the extinction and the albedo are worked out from them after.
          */
         public static Volume layered(List<Density> densities, List<Coefficients> coefficients,
             List<Float> asymmetries, Volume fallback) {
-            float density = (float) densities.stream()
-                .mapToDouble(given -> (given == null ? fallback.density : given).maxDensity())
-                .average().orElse(0);
             Vector3f scattering = coefficients.stream()
                 .map(given -> (given == null ? fallback.coefficients : given).scattering())
                 .collect(Vector3f::new, Vector3f::add, Vector3f::add).div(Math.max(1, coefficients.size()));
@@ -235,15 +273,30 @@ public record Volumetric(Map<String, Density> density, Map<String, Coefficients>
             float asymmetry = (float) asymmetries.stream()
                 .mapToDouble(given -> given == null ? fallback.henyeyGreensteinG : given)
                 .average().orElse(fallback.henyeyGreensteinG);
-            Coefficients light = new Coefficients(scattering, absorption);
-            if (density <= 0 || light.extinction() <= 0) return null;
+            return new Volume(Density.layered(densities, fallback.density),
+                new Coefficients(scattering, absorption), asymmetry);
+        }
 
-            List<Density> ramps = densities.stream().filter(given -> given != null && !given.uniform()).toList();
-            Density blended = ramps.isEmpty() ? new Density(density, true, 0, 0)
-                : new Density(density, false,
-                    (float) ramps.stream().mapToDouble(Density::zeroDensityHeight).average().orElseThrow(),
-                    (float) ramps.stream().mapToDouble(Density::maxDensityHeight).average().orElseThrow());
-            return new Volume(blended, light, asymmetry);
+        /** Whether this medium dims anything: a density and some scattering or absorption. */
+        public boolean dims() {
+            return density.maxDensity() > 0 && coefficients.extinction() > 0;
+        }
+
+        /** This medium with `other` in place of its density record. */
+        public Volume withDensity(Density other) {
+            return new Volume(other, coefficients, henyeyGreensteinG);
+        }
+
+        /**
+         * This medium moved `share` of the way to `target`, each setting on its own, as Bedrock eases
+         * its volumetric settings once a frame.
+         */
+        public Volume toward(Volume target, float share) {
+            Coefficients light = new Coefficients(
+                new Vector3f(coefficients.scattering()).lerp(target.coefficients.scattering(), share),
+                new Vector3f(coefficients.absorption()).lerp(target.coefficients.absorption(), share));
+            return new Volume(density.mix(target.density, share), light,
+                lerp(henyeyGreensteinG, target.henyeyGreensteinG, share));
         }
 
         /** The extinction summed along a path, which `exp(-tau)` turns into what is left of the light. */
@@ -340,6 +393,10 @@ public record Volumetric(Map<String, Density> density, Map<String, Coefficients>
         JsonObject json = new JsonObject();
         media.forEach((medium, value) -> json.add(medium, encoder.apply(value)));
         return json;
+    }
+
+    private static float lerp(float from, float to, float share) {
+        return from + (to - from) * share;
     }
 
     private static <T> Map<String, T> media(JsonObject block, Function<JsonObject, T> reader) {

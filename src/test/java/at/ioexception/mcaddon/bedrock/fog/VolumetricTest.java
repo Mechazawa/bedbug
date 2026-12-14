@@ -66,21 +66,19 @@ class VolumetricTest {
 
     /**
      * Bedrock's air at the pale garden of pair 19, read from the client: 15 of the 27 places hold
-     * `fog_pale_garden` (density 0.07, scattering 0.5, absorption (0.25, 0.125, 0.125), g 0.3), 6 hold
-     * `fog_roofed_forest` (0.05, scattering 0.04, no absorption, g 0.75) and 6 a biome stating no air.
-     * Each setting blended alone, those 6 taking the fallback air, gives the albedo
-     * (0.67363, 0.80499, 0.80499), the extinction 0.0226646 a block and g 0.5 the client uploaded.
+     * `fog_pale_garden` (density 0.07 with both heights at 320, scattering 0.5, absorption
+     * (0.25, 0.125, 0.125), g 0.3) and 12 a biome stating no air, which take the fallback air. Each
+     * setting blended alone gives the albedo (0.67363, 0.80499, 0.80499), the extinction 0.0226646 a
+     * block, g 0.5 and the zero density height (15 x 320 + 12 x 500) / 27 = 400 the client uploaded.
+     * With the fallback's heights left out the ramp ended at 320.
      */
     @Test
     void eachSettingOfThePaleGardensAirIsBlendedAlone() {
-        Volumetric.Volume pale = new Volumetric.Volume(new Volumetric.Density(0.07f, true, 0, 0),
+        Volumetric.Volume pale = new Volumetric.Volume(new Volumetric.Density(0.07f, false, 320, 320),
             new Volumetric.Coefficients(new Vector3f(0.5f), new Vector3f(0.25f, 0.125f, 0.125f)), 0.3f);
-        Volumetric.Volume roofed = new Volumetric.Volume(new Volumetric.Density(0.05f, true, 0, 0),
-            new Volumetric.Coefficients(new Vector3f(0.04f), new Vector3f()), 0.75f);
         List<Volumetric.Volume> places = new ArrayList<>();
         places.addAll(Collections.nCopies(15, pale));
-        places.addAll(Collections.nCopies(6, roofed));
-        places.addAll(Collections.nCopies(6, null));
+        places.addAll(Collections.nCopies(12, null));
 
         Volumetric.Volume air = Volumetric.Volume.layered(
             places.stream().map(place -> place == null ? null : place.density()).toList(),
@@ -94,13 +92,61 @@ class VolumetricTest {
         assertEquals(0.804992f, albedo.z, TOLERANCE);
         assertEquals(0.0226646f, air.density().maxDensity() * air.coefficients().extinction(), 1e-6f);
         assertEquals(0.5f, air.henyeyGreensteinG(), TOLERANCE);
+        assertEquals(400f, air.density().zeroDensityHeight(), TOLERANCE);
+        assertEquals(400f, air.density().maxDensityHeight(), TOLERANCE);
     }
 
-    /** Places stating no air take the fallback's coefficients of nothing, so they scatter nothing. */
+    /**
+     * Where no fog states any air, the client uploads an extinction of 0.001 a block, an albedo of one
+     * and a zero density height of 500. Over the volume's reach that hides about a fifth of what lies
+     * behind it.
+     */
     @Test
-    void placesStatingNoAirHoldNone() {
-        assertNull(Volumetric.Volume.layered(Arrays.asList(null, null), Arrays.asList(null, null),
-            Arrays.asList(null, null), Volumetric.Volume.FALLBACK_AIR));
+    void placesStatingNoAirHoldTheFallbacksThinGreyHaze() {
+        Volumetric.Volume air = Volumetric.Volume.layered(Arrays.asList(null, null), Arrays.asList(null, null),
+            Arrays.asList(null, null), Volumetric.Volume.FALLBACK_AIR);
+        assertEquals(0.001f, air.density().maxDensity() * air.coefficients().extinction(), 1e-7f);
+        assertEquals(1f, air.coefficients().albedo().x, TOLERANCE);
+        assertEquals(500f, air.density().zeroDensityHeight(), TOLERANCE);
+        assertEquals(0.75f, air.henyeyGreensteinG(), TOLERANCE);
+        assertEquals(0.22f, 1 - (float) Math.exp(-air.opticalDepth(100, 100, Volumetric.Volume.REACH)), 0.01f);
+    }
+
+    /**
+     * In full rain with no fog stating air or weather, the client uploads 0.004 a block with the air's
+     * albedo: the weather's density record replaces the air's by the weather weight.
+     */
+    @Test
+    void theWeatherWeightMixesTheAirsDensityTowardTheWeathers() {
+        Volumetric.Volume air = Volumetric.Volume.FALLBACK_AIR;
+        Volumetric.Volume rain = air.withDensity(air.density().mix(Volumetric.Volume.FALLBACK_WEATHER, 1));
+        assertEquals(0.004f, rain.density().maxDensity() * rain.coefficients().extinction(), 1e-7f);
+        Volumetric.Volume half = air.withDensity(air.density().mix(Volumetric.Volume.FALLBACK_WEATHER, 0.5f));
+        assertEquals(0.0025f, half.density().maxDensity() * half.coefficients().extinction(), 1e-7f);
+    }
+
+    /** A file's heights are held to -64 and 320, so a fog stating 400 ramps under 320. */
+    @Test
+    void statedHeightsAreHeldToTheWorldsHeight() throws IOException {
+        Volumetric.Density density = read(AIR.replace("\"zero_density_height\": 200", "\"zero_density_height\": 400")
+            .replace("\"max_density_height\": 100", "\"max_density_height\": -100"))
+            .volumetric().volume("air").density();
+        assertEquals(320f, density.zeroDensityHeight(), TOLERANCE);
+        assertEquals(-64f, density.maxDensityHeight(), TOLERANCE);
+    }
+
+    /**
+     * Each frame the air moves a hundredth of the way to its target, each setting on its own: from the
+     * fallback toward the haze above the density is 0.05 + 0.01 x (0.2 - 0.05) after one frame.
+     */
+    @Test
+    void theEasedAirMovesAHundredthOfTheWayAFrame() throws IOException {
+        Volumetric.Volume haze = read(AIR).volumetric().volume("air");
+        Volumetric.Volume step = Volumetric.Volume.FALLBACK_AIR.toward(haze, 0.01f);
+        assertEquals(0.0515f, step.density().maxDensity(), 1e-6f);
+        assertEquals(0.0218f, step.coefficients().scattering().x(), 1e-6f);
+        assertEquals(0.7475f, step.henyeyGreensteinG(), 1e-6f);
+        assertEquals(497f, step.density().zeroDensityHeight(), 1e-3f);
     }
 
     /**

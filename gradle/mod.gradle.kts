@@ -478,7 +478,7 @@ project.tasks.matching { it.name == "runClientGameTest" }.configureEach {
                 // LWJGL unpacks its libraries into one directory per user unless told otherwise, and a
                 // client loading a library another is still writing there dies of SIGBUS.
                 val command = clientCommand(run, listOf("-Dmcaddon.served=${File(directory, "addons-served")}",
-                    "-Dmcaddon.clientTests=${share.joinToString(",")}",
+                    "-Dmcaddon.clientTests=${share.joinToString(",")}", "-Dmcaddon.easeFog=false",
                     "-Dorg.lwjgl.system.SharedLibraryExtractPath=${File(directory, "lwjgl")}"))
                 val launch = ProcessBuilder(command).directory(directory).redirectErrorStream(true)
                     .redirectOutput(output)
@@ -555,7 +555,7 @@ project.afterEvaluate {
             val output = File(target, "output.log")
             val command = clientCommand(run, properties + listOf(
                 "-Dfabric.addMods=${File(work, "mod").absolutePath}",
-                "-Dmcaddon.clientTests=$test"))
+                "-Dmcaddon.clientTests=$test", "-Dmcaddon.easeFog=false"))
             logger.lifecycle("Capture client: output in $output")
             val process = ProcessBuilder(command).directory(target)
                 .redirectErrorStream(true).redirectOutput(output).start()

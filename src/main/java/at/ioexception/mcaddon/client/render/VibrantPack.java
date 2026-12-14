@@ -237,8 +237,8 @@ public final class VibrantPack {
         //?} else {
         /*Camera camera = client.gameRenderer.getMainCamera();
         *///?}
-        Volumetric.Volume air = PlayerFog.air(client.level, camera.blockPosition());
-        if (air != null) {
+        Volumetric.Volume air = PlayerFog.easedAir();
+        if (air != null && air.dims()) {
             Volumetric.Density density = air.density();
             Vector3f albedo = air.coefficients().albedo();
             slots.put(1, new float[] {density.maxDensity(), density.zeroDensityHeight(), density.maxDensityHeight(),
