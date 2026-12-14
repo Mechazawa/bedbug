@@ -33,7 +33,9 @@ import java.util.stream.IntStream;
  * water fog there, whose clearing as the eyes get used to the water would move the picture too. The
  * caustics are thin lines over a dim floor, as Bedrock's are, so across the floor most points lie
  * near the darkest. A pool one block deep over a white floor, seen from above out of plains with the
- * waves held still, looks other once its own place is `tp:glade`, whose water is another. The sky's colour under
+ * waves held still, takes its water from the corners of its cell of Bedrock's water biome map, 16 blocks
+ * a side: with only its own blocks in `tp:glade` it keeps the plains water, and once the corners of its
+ * cell are `tp:glade`, whose water is another, it looks other. The sky's colour under
  * water settles to the water fog colour in force at the eye's light, starting well below it.
  */
 public final class VibrantWaterClientGameTest implements FabricClientGameTest {
@@ -67,6 +69,8 @@ public final class VibrantWaterClientGameTest implements FabricClientGameTest {
      * together.
      */
     private static final int OTHER_WATER = 20;
+    /** How far one channel of the pool's averaged colour may move while its water stays the same. */
+    private static final int SAME_WATER = 6;
     /** The shader pack's clock while the two waters are compared and while the floor's points are read. */
     private static final float PINNED_SECONDS = 10;
     /** Ticks for the sky's colour under water to settle once the eyes are under (`UnderwaterSky`). */
@@ -80,11 +84,18 @@ public final class VibrantWaterClientGameTest implements FabricClientGameTest {
             Worlds.waitForChunks(world);
             Stage.build(context, world, "spectator");
             world.getServer().runCommand("gamerule advance_time false");
-            // In two halves, since fillbiome refuses more than 32768 blocks at once, as far east as the
-            // camera's fog layer reaches.
-            world.getServer().runCommand("fillbiome -12 100 -12 8 136 12 minecraft:plains");
-            world.getServer().runCommand("fillbiome 9 100 -12 40 136 12 minecraft:plains");
+            // In three pieces, since fillbiome refuses more than 32768 blocks at once, as far east as the
+            // camera's fog layer and the corners of its cell reach.
+            world.getServer().runCommand("fillbiome -12 100 -20 8 136 12 minecraft:plains");
+            world.getServer().runCommand("fillbiome 9 100 -20 30 136 12 minecraft:plains");
+            world.getServer().runCommand("fillbiome 31 100 -20 50 136 12 minecraft:plains");
             int floor = Stage.FLOOR;
+            // The white pool lies in the water biome map's cell whose corners are x 0 and 16 and z -16
+            // and 0. Each corner's biome is the one at the top of its column, so a post of stone puts
+            // that top where fillbiome reaches; the corner at 0 0 is the stage's.
+            world.getServer().runCommand("setblock 0 " + floor + " -16 minecraft:stone");
+            world.getServer().runCommand("setblock 16 " + floor + " -16 minecraft:stone");
+            world.getServer().runCommand("setblock 16 " + floor + " 0 minecraft:stone");
             world.getServer().runCommand("fill -4 " + (floor - 4) + " 2 4 " + floor + " 10 minecraft:black_concrete");
             world.getServer().runCommand("fill -3 " + (floor - 3) + " 3 3 " + floor + " 9 minecraft:water");
             world.getServer().runCommand("fill -4 " + (floor - 4) + " -10 4 " + floor + " -2 minecraft:white_concrete");
@@ -109,21 +120,28 @@ public final class VibrantWaterClientGameTest implements FabricClientGameTest {
             // deep over a white floor, looking down into it, where the floor shows through each water by
             // that water's own extinction.
             VibrantShaders.pinnedSeconds = PINNED_SECONDS;
-            world.getServer().runCommand("tp @a 30.5 " + (floor + 16) + " -6.5");
-            context.waitFor(client -> client.player.getX() == 30.5);
+            world.getServer().runCommand("tp @a 33.5 " + (floor + 16) + " -6.5");
+            context.waitFor(client -> client.player.getX() == 33.5);
             Vec3 white = new Vec3(13.5, floor + 0.5, -6.5);
             int plains = average(context, () -> shaders.pixelAt(white));
-            // Every cell of the pool turns glade, whose water is the test pack's tp:murk. The camera stands
-            // far enough off that every place of its fog layer and every corner of its cell stays plains,
-            // so the glade's fog, grade and light stay out of the frame and only the water differs.
+            // The pool's own blocks turn glade, whose water is the test pack's tp:murk, and none of its
+            // cell's corners does: the pool keeps the plains water, as the map's cells are 16 blocks.
             world.getServer().runCommand("fillbiome 8 100 -12 15 136 -2 tp:glade");
             // A client drawing on the CPU can take longer than a few ticks to hear of the new biome.
             BlockPos pool = BlockPos.containing(white);
             context.waitFor(client -> client.level.getBiome(pool).getRegisteredName().equals("tp:glade"));
             context.waitTicks(10);
+            int ownBlocks = average(context, () -> shaders.pixelAt(white));
+            // Every corner of the pool's cell turns glade. The camera stands far enough off that every place
+            // of its fog layer and every corner of its own cell stays plains, so the glade's fog, grade and
+            // light stay out of the frame and only the water differs.
+            world.getServer().runCommand("fillbiome 0 100 -16 16 136 0 tp:glade");
+            BlockPos corner = new BlockPos(16, floor, -16);
+            context.waitFor(client -> client.level.getBiome(corner).getRegisteredName().equals("tp:glade"));
+            context.waitTicks(10);
             int glade = average(context, () -> shaders.pixelAt(white));
             VibrantShaders.pinnedSeconds = Float.NaN;
-            world.getServer().runCommand("fillbiome 8 100 -12 15 136 -2 minecraft:plains");
+            world.getServer().runCommand("fillbiome 0 100 -16 16 136 0 minecraft:plains");
 
             world.getServer().runCommand("tp @a 0.5 " + (floor - 2) + " -5.5");
             context.waitFor(client -> client.player.getZ() == -5.5);
@@ -172,6 +190,11 @@ public final class VibrantWaterClientGameTest implements FabricClientGameTest {
             });
             world.getServer().runCommand("gamerule advance_time true");
 
+            int ownMoved = IntStream.of(16, 8, 0)
+                .map(shift -> Math.abs((ownBlocks >> shift & 0xFF) - (plains >> shift & 0xFF))).max().orElseThrow();
+            Assert.that(ownMoved <= SAME_WATER, () -> "the pool is " + Integer.toHexString(ownBlocks & 0xFFFFFF)
+                + " with only its own blocks in tp:glade against " + Integer.toHexString(plains & 0xFFFFFF)
+                + " in plains, though every corner of its 16 block cell is plains.");
             Assert.that(IntStream.of(16, 8, 0)
                     .map(shift -> Math.abs((glade >> shift & 0xFF) - (plains >> shift & 0xFF))).max().orElseThrow()
                     > OTHER_WATER,

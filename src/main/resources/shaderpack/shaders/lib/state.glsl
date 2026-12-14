@@ -88,9 +88,9 @@ vec3 waterLightCorner() {
     return stateVec3(123);
 }
 
-// The width of WaterBiomes' map, in cells four blocks a side.
-float waterCellsAcross() {
-    return state(42);
+// The corner of the lattice WaterBiomes' map is centred on, x and z in blocks.
+vec2 waterBiomesOrigin() {
+    return vec2(state(157), state(158));
 }
 
 // Reflections.Mode, by its ordinal.

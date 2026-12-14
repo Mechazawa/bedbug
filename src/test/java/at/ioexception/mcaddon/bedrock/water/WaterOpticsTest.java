@@ -86,19 +86,19 @@ class WaterOpticsTest {
     void aPlaceTakesTheWaterOfTheFourCellsAroundItByHowFarItLiesBetweenThem() {
         WaterOptics west = new WaterOptics(new float[] {1, 1, 1}, new float[] {0, 0, 0}, 1);
         WaterOptics east = new WaterOptics(new float[] {3, 5, 7}, new float[] {1, 0.5f, 0.25f}, 2);
-        WaterOptics.Cells cells = (quartX, quartZ) -> quartX < 0 ? west : east;
+        WaterOptics.Cells cells = (cellX, cellZ) -> cellX < 0 ? west : east;
 
-        // x 0 lies on the border between cell -1, whose middle is x -2, and cell 0, whose middle is x 2.
-        WaterOptics border = WaterOptics.around(0, 0.5, cells);
-        assertArrayEquals(new float[] {2, 3, 4}, border.extinction(), CLOSE);
-        assertArrayEquals(new float[] {0.5f, 0.25f, 0.125f}, border.albedo(), CLOSE);
-        assertEquals(1.5f, border.volumeExtinction(), CLOSE);
+        // x -8 lies halfway into cell -1, whose water is whole at x -16, toward cell 0, whole at x 0.
+        WaterOptics halfway = WaterOptics.around(-8, 0.5, cells);
+        assertArrayEquals(new float[] {2, 3, 4}, halfway.extinction(), CLOSE);
+        assertArrayEquals(new float[] {0.5f, 0.25f, 0.125f}, halfway.albedo(), CLOSE);
+        assertEquals(1.5f, halfway.volumeExtinction(), CLOSE);
 
-        // x 1 is a quarter of the way from the middle of cell 0 back to that of cell -1.
-        assertEquals(2.5f, WaterOptics.around(1, 7, cells).extinction()[0], CLOSE);
-        // The middle of a cell is that cell's water alone, and nothing is asked of the cells beside it.
-        assertArrayEquals(east.extinction(), WaterOptics.around(2, 2, (quartX, quartZ) -> {
-            if (quartX != 0 || quartZ != 0) throw new AssertionError("asked for cell " + quartX + " " + quartZ);
+        // x -12 is a quarter of the way into cell -1; the blend spans the whole 16 blocks of a cell.
+        assertEquals(1.5f, WaterOptics.around(-12, 7, cells).extinction()[0], CLOSE);
+        // A cell's lowest corner is that cell's water alone, and nothing is asked of the cells beside it.
+        assertArrayEquals(east.extinction(), WaterOptics.around(16, 32, (cellX, cellZ) -> {
+            if (cellX != 1 || cellZ != 2) throw new AssertionError("asked for cell " + cellX + " " + cellZ);
             return east;
         }).extinction(), 0);
     }
@@ -107,19 +107,19 @@ class WaterOpticsTest {
     void aCellHoldingNoWaterLeavesItsWeightToTheOthers() {
         WaterOptics east = new WaterOptics(new float[] {3, 5, 7}, new float[] {1, 0.5f, 0.25f}, 2);
 
-        assertArrayEquals(east.extinction(), WaterOptics.around(0, 1, (quartX, quartZ) -> quartX < 0 ? null : east)
+        assertArrayEquals(east.extinction(), WaterOptics.around(-8, 1, (cellX, cellZ) -> cellX < 0 ? null : east)
             .extinction(), CLOSE);
-        assertNull(WaterOptics.around(0, 1, (quartX, quartZ) -> null));
+        assertNull(WaterOptics.around(-8, 1, (cellX, cellZ) -> null));
     }
 
     @Test
     void theCellsAreFoundAcrossNegativeCoordinates() {
-        WaterOptics.Cells byCell = (quartX, quartZ) -> new WaterOptics(new float[] {quartX, quartZ, 0},
+        WaterOptics.Cells byCell = (cellX, cellZ) -> new WaterOptics(new float[] {cellX, cellZ, 0},
             new float[] {0, 0, 0}, 0);
 
-        // x -5 lies a quarter of the way from the middle of cell -2 (x -6) to that of cell -1 (x -2).
-        WaterOptics blended = WaterOptics.around(-5, -6, byCell);
-        assertEquals(-1.75f, blended.extinction()[0], CLOSE);
+        // x -20 lies a quarter of the way into cell -2 (from x -32) toward cell -1 (x -16).
+        WaterOptics blended = WaterOptics.around(-20, -32, byCell);
+        assertEquals(-1.25f, blended.extinction()[0], CLOSE);
         assertEquals(-2f, blended.extinction()[1], CLOSE);
     }
 

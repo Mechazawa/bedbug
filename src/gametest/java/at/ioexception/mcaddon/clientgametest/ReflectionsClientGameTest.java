@@ -34,6 +34,10 @@ import java.util.stream.IntStream;
  * it holds the sky term at the true direction times its face's fade: a mirror wall keeps 0.42 of the
  * sky 30 degrees down.
  *
+ * A translucent block reflects the sky too: `tp:pane`, the mirror's metal at half alpha, laid as a
+ * floor over black concrete, is bluer than red with Reflections off, as Bedrock's forward pass lights a
+ * translucent block by its texture set and adds the ambient specular.
+ *
  * Last, a wide mirror before a wide red wall is read across the middle row of the frame: near the
  * frame's side, where Bedrock's march fades its reflection by the cube of the distance from the middle
  * (times the aspect ratio across), the mirror keeps under two thirds of the red it takes in the middle.
@@ -51,6 +55,8 @@ public final class ReflectionsClientGameTest implements FabricClientGameTest {
     private static final int FRAMES = 6;
     /** One pixel in this many may change between frames of a still scene. */
     private static final int STILL = 1000;
+    /** How much bluer than red the half clear mirror over black concrete is, in steps of eight bits. */
+    private static final int PANE_BLUED = 35;
     /** How much bluer than red the mirror reflecting the sky away from a setting sun is, in steps of eight bits. */
     private static final int AWAY_FROM_SUN = 20;
     /** How far, as a natural logarithm, a ratio of two reflected skies may stand from the sky term's. */
@@ -109,6 +115,7 @@ public final class ReflectionsClientGameTest implements FabricClientGameTest {
             world.getServer().runCommand("fill -6 " + (floor + 1) + " 2 6 " + (floor + 6) + " 12 minecraft:air");
             BelowTheHorizon downward = belowTheHorizon(context, world, shaders, floor);
             int awayFromSun = awayFromSun(context, world, shaders, floor);
+            int paneBlued = translucentMirror(context, world, shaders, floor);
             double[] acrossRow = acrossRow(context, world, shaders, floor);
             context.runOnClient(client -> {
                 VibrantParts.set(VibrantVisuals.PBR, false);
@@ -134,6 +141,8 @@ public final class ReflectionsClientGameTest implements FabricClientGameTest {
             Assert.that(traced >= TRACED, () -> "under Ray traced the mirror is " + Integer.toHexString(ceilingTraced
                 & 0xFFFFFF) + " against " + Integer.toHexString(ceilingMissed & 0xFFFFFF) + " under Screen space,"
                 + " though it reflects a red ceiling out of view.");
+            Assert.that(paneBlued >= PANE_BLUED, () -> "a floor of the half clear metal tp:pane over black"
+                + " concrete is " + paneBlued + " bluer than red, though the translucent pass reflects the sky in it.");
             Assert.that(awayFromSun >= AWAY_FROM_SUN, () -> "with the sun setting in the west the mirror reflecting"
                 + " the eastern sky is " + awayFromSun + " bluer than red, though the sky's own colour there is blue.");
             Assert.that(acrossRow[0] >= REDDENED && acrossRow[1] <= acrossRow[0] * FADED_AT_SIDE, () -> "under"
@@ -167,6 +176,22 @@ public final class ReflectionsClientGameTest implements FabricClientGameTest {
         context.runOnClient(client -> VibrantParts.set(VibrantVisuals.SKY_SCATTERING, false));
         world.getServer().runCommand("time set noon");
         return (east & 0xFF) - (east >> 16 & 0xFF);
+    }
+
+    /**
+     * How much bluer than red a floor of `tp:pane`, over black concrete and open to the sky, is at noon
+     * with Reflections off.
+     * The pane is the mirror's smooth metal at half alpha in a blended material, so the translucent pass
+     * lights it by its texture set: a metal takes no diffuse light and shows the sky probe it reflects.
+     */
+    private static int translucentMirror(ClientGameTestContext context, TestSingleplayerContext world,
+        VibrantShaders shaders, int floor) {
+        world.getServer().runCommand("fill -4 " + (floor - 1) + " 2 4 " + (floor - 1) + " 10 minecraft:black_concrete");
+        world.getServer().runCommand("fill -4 " + floor + " 2 4 " + floor + " 10 tp:pane");
+        context.waitTicks(10);
+        int pane = shaders.pixelAt(new Vec3(0.5, floor + 1, 2.5));
+        world.getServer().runCommand("fill -4 " + floor + " 2 4 " + floor + " 10 tp:mirror");
+        return (pane & 0xFF) - (pane >> 16 & 0xFF);
     }
 
     /**

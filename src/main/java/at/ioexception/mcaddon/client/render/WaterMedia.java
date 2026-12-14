@@ -141,7 +141,7 @@ public final class WaterMedia {
     public static WaterOptics opticsAround(ClientLevel level, Camera camera) {
         int quartY = camera.blockPosition().getY() >> 2;
         return WaterOptics.around(camera.position().x, camera.position().z,
-            (quartX, quartZ) -> optics(ColourGrading.biomeOf(level, quartX, quartY, quartZ)));
+            (cellX, cellZ) -> optics(ColourGrading.biomeOf(level, cellX << 2, quartY, cellZ << 2)));
     }
 
     /**

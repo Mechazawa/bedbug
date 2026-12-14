@@ -12,6 +12,7 @@ import at.ioexception.mcaddon.bedrock.pbr.BrdfTable;
 import at.ioexception.mcaddon.bedrock.pbr.CloudLight;
 import at.ioexception.mcaddon.bedrock.pbr.SurfaceLight;
 import at.ioexception.mcaddon.bedrock.water.WaterFrame;
+import at.ioexception.mcaddon.bedrock.water.WaterOptics;
 import at.ioexception.mcaddon.bedrock.water.WaterSettings;
 import at.ioexception.mcaddon.client.integration.IrisIntegration;
 import at.ioexception.mcaddon.platform.Platform;
@@ -59,7 +60,7 @@ public final class VibrantPack {
     private static final Path OWN_CAUSTICS = FabricLoader.getInstance().getModContainer(McAddon.MOD_ID)
         .flatMap(mod -> mod.findPath("assets/mcaddon/textures/misc/caustics.png")).orElse(null);
     /** The texels of {@link #STATE}; `state.glsl` names each one. */
-    public static final int SLOTS = 157;
+    public static final int SLOTS = 159;
 
     /** Where the sky's rows start, and how many floats they take. */
     private static final int SKY_SLOT = 64;
@@ -80,6 +81,8 @@ public final class VibrantPack {
     private static final int CASCADE_BOX_SLOT = 148;
     /** The cloud shadow's edge in the air. */
     private static final int AIR_CLOUD_EDGE_SLOT = 156;
+    /** The corner of the lattice WaterBiomes' map is centred on, x and z in blocks. */
+    private static final int WATER_BIOMES_SLOT = 157;
     /**
      * Java's clouds move 0.03 blocks a tick along X and come round once every 400 ticks a cell of
      * their texture's width (`CloudRenderer.render`). The drift is handed on in cells, modulo a width
@@ -313,13 +316,14 @@ public final class VibrantPack {
         }
         if (VibrantVisuals.WATER.on() && shaderPackInUse()) {
             BlockPos block = camera.blockPosition();
-            WaterBiomes.around(client.level, block.getX() >> 4, block.getZ() >> 4,
-                client.options.getEffectiveRenderDistance());
+            WaterBiomes.around(client.level, camera.position().x, camera.position().z);
+            int[] origin = WaterBiomes.origin();
+            slots.put(WATER_BIOMES_SLOT, new float[] {origin[0] * WaterOptics.CELL, origin[1] * WaterOptics.CELL});
             WaterLight.around(client.level, block);
             BlockPos corner = WaterLight.corner();
             slots.put(WATER_LIGHT_SLOT, new float[] {corner.getX(), corner.getY(), corner.getZ()});
             WaterFrame.Light light = WaterMedia.light(client.level, camera, 1);
-            slots.put(41, new float[] {light.g(), WaterBiomes.cellsAcross()});
+            slots.put(41, light.g());
             slots.put(WATER_AMBIENT_SLOT, light.ambient());
             FogDefinition.Medium fog = PlayerFog.water(client.level, block);
             if (fog != null) slots.put(WATER_FOG_SLOT, new float[] {fog.start(), fog.end()});

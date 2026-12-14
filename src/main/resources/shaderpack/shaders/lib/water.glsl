@@ -73,6 +73,21 @@ uniform sampler2D waterTable;
 
 // The water at a place in the world, blended across the biomes around it; false where none holds any.
 bool waterAt(vec3 worldPosition, out WaterHere water) {
-    float cells = waterCellsAcross();
-    return cells > 0.0 && waterAround(waterBiomes, waterTable, mod(worldPosition.xz, cells * 4.0), cells, water);
+    WaterCells cells;
+    water = WaterHere(vec3(0.0), vec3(0.0), 0.0);
+    if (!waterCellsAround(waterBiomes, waterTable, worldPosition.xz, waterBiomesOrigin(), cells)) return false;
+    water = waterOf(waterTable, cells);
+    return true;
+}
+
+// The waves at a place: every number blended across the biomes around it as the water is, the octave
+// count truncated after the blend, as Bedrock's water surface buffer blends its biome rows (FINDINGS-RE
+// section 55.6). Whether there are waves at all is the camera's water's.
+Waves wavesAt(vec3 worldPosition, Waves camera) {
+    WaterCells cells;
+    if (!waterCellsAround(waterBiomes, waterTable, worldPosition.xz, waterBiomesOrigin(), cells)) return camera;
+    return Waves(camera.enabled, waterBlended(waterTable, cells, 8), waterBlended(waterTable, cells, 9),
+        waterBlended(waterTable, cells, 10), waterBlended(waterTable, cells, 11),
+        floor(waterBlended(waterTable, cells, 12)), waterBlended(waterTable, cells, 13),
+        waterBlended(waterTable, cells, 14), waterBlended(waterTable, cells, 15), waterBlended(waterTable, cells, 16));
 }
