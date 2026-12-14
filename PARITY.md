@@ -20,9 +20,8 @@ Remove an item when it is merged. Add an item when a pair or a finding shows a n
 
 | Group | Topic | Main files | After |
 |---|---|---|---|
-| C | The sky probe below the horizon, with the sun, clouds and stars, and the BRDF table (67, 72); the sky in a fluid (78) | `sky_reflection.glsl`, `prepare.fsh`, `probe.glsl`, `SkyScattering` | none |
 | E | The composite and weather: a weather program that lights rain and snow as Bedrock does (63.7), the motes (63, 75) | `composite.fsh`, a new `gbuffers_weather`, `VibrantPack` | none |
-| F | The water surface and translucent blocks: water biome cells of 16 blocks, the forward lighting of 54 and 76 | `gbuffers_water.fsh`, `water_biomes.glsl`, `WaterBiomes` | C |
+| F | The water surface and translucent blocks: water biome cells of 16 blocks, the forward lighting of 54 and 76 | `gbuffers_water.fsh`, `water_biomes.glsl`, `WaterBiomes` | none |
 | G | Materials: block materials, particles (70), the G-buffer details of 53, 65 and 66 | `BlockMaterials`, `block_materials.py`, `gbuffer_fragment.glsl`, `gbuffers_particles.fsh` | none (in progress, branch `materials65`) |
 | H | The sky programs: the sun, the moon, the stars, the End sky and the End flash (56, 74) | `gbuffers_skytextured.fsh`, `gbuffers_skybasic.fsh`, `EndFlash` | E |
 | I | The cloud grid and the cloud shadow layer (64) | the cloud renderer mixin, `shadow.glsl` | none |
@@ -41,6 +40,8 @@ Remove an item when it is merged. Add an item when a pair or a finding shows a n
 - **The water fog (71.4, 71.8).** The second depth factor `f2` is left out, the water fog does not
   follow its target while in water, entering water does not start from the transition's start colour,
   and the transition clock counts game time where Bedrock counts real time.
+- **The sky probe (67).** Clouds and stars are not drawn into the probe, and the moon's core is lit
+  evenly because Bedrock's moon texture was not read.
 - **The shadow presets.** FINDINGS does not give Low's volumetric shadow filter scale; Bedbug uses
   Medium's 0.25. The player's own shadow in first person is not cut to Bedrock's first person box,
   so a low sun casts a longer body shadow than in Bedrock.
