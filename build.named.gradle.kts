@@ -7,7 +7,7 @@ fun prop(key: String) = property(key) as String
 
 version = "${prop("mod.version")}+${prop("deps.minecraft")}"
 group = prop("mod.group")
-base.archivesName = prop("mod.id")
+base.archivesName = "bedbug"
 
 repositories {
     mavenCentral()

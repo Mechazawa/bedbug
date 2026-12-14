@@ -42,11 +42,13 @@ Fourteen pairs came closer, among them the add-on fog (32 to 8), the sunset fore
 
 ## Owner feedback to look at
 
-- **Breaking blocks looks odd under Vibrant Visuals.** Check how the block crack overlay
+- **The block crack has an odd light colour under Vibrant Visuals.** Check how the crack overlay
   (`gbuffers_damagedblock` in Iris) is drawn against Bedrock's, which draws the crack through its
   own pass.
-- **The jar is not called bedbug.** `base.archivesName` is the mod id `mcaddon` in both buildscripts;
-  the release workflow and `tools/release/modrinth.py` must follow any rename.
+- **Fire on the player draws black and white and opaque.** The burning overlay (Java's fire layer on
+  an entity, and the first person fire overlay) loses its alpha and colour in the pack.
+- **Torches cast no shadows.** Bedrock on PC draws no point light shadows, so this is parity. If
+  added, it is an extra feature behind its own option, off by default.
 
 ## Open questions for the Bedrock research
 
