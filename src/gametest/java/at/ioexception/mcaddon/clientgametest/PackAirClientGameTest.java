@@ -13,6 +13,7 @@ import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.minecraft.client.Camera;
+import net.minecraft.client.Minecraft;
 import net.minecraft.world.attribute.EnvironmentAttributes;
 import org.joml.Vector3f;
 
@@ -21,11 +22,13 @@ import org.joml.Vector3f;
  * of Java's sky light, and the volumetric air takes the same share of its sun and its ambient light,
  * so the air keeps Bedrock's ratio to the surfaces behind it.
  *
- * The player pushes `tp:haze` and looks south at noon at a wall of black concrete 29.5 blocks off. The
- * wall's pixel is read before the colour grade exposes the frame ({@link UngradedFrame}), once with the
- * air off and once with it on, and the second has to be the first seen through the air as
- * `Volumetric.Volume.shade` works it out with both lights at that share. Lit at Java's whole sky light,
- * the air added a quarter more than that.
+ * The player looks south at noon at a wall of black concrete 29.5 blocks off. The wall's pixel is read
+ * before the colour grade exposes the frame ({@link UngradedFrame}), once with the air off, once through
+ * the plains' air, which no fog states, and once through `tp:haze` pushed over it. Each has to be the
+ * first seen through the air as `Volumetric.Volume.shade` works it out with both lights at that share.
+ * The plains take Bedrock's fallback haze of 0.001 a block, which with no coefficients added nothing.
+ * Lit at Java's whole sky light, `tp:haze` added a quarter more than that. With the easing on, the
+ * drawn air then follows the air in force a hundredth of the way a frame.
  *
  * Then the player looks 60 degrees up, and the sky is seen through the air to the volume's far end,
  * the centre of its last depth slice, as Bedrock's deferred pass lays the volume over a sky pixel.
@@ -35,6 +38,8 @@ public final class PackAirClientGameTest implements FabricClientGameTest {
     private static final int WALL = 30;
     /** How far the light the air adds may miss, as a share of that light. */
     private static final float SHARE_TOLERANCE = 0.08f;
+    private static final float HAZE_DENSITY = 0.2f;
+    private static final float FALLBACK_DENSITY = 0.05f;
 
     @Override
     public void runTest(ClientGameTestContext context) {
@@ -46,10 +51,7 @@ public final class PackAirClientGameTest implements FabricClientGameTest {
             world.getServer().runCommand("fill -6 112 " + WALL + " 6 132 " + WALL + " minecraft:black_concrete");
             world.getServer().runCommand("fillbiome -12 108 -12 12 136 40 minecraft:plains");
             world.getServer().runCommand("time set noon");
-            world.getServer().runCommand("bedrock fog @a push tp:haze haze");
             context.runOnClient(client -> Platform.hideHud(client, true));
-            Worlds.waitForClient(context, client -> PlayerFog.active() != null, PATIENCE,
-                () -> "the pushed tp:haze never reached the client.");
             context.runOnClient(client -> VibrantParts.set(VibrantVisuals.PBR, true));
             Worlds.waitForChunks(world);
             context.waitTicks(10);
@@ -58,19 +60,22 @@ public final class PackAirClientGameTest implements FabricClientGameTest {
             if (clear.length == 0) return;
             context.runOnClient(client -> VibrantParts.set(VibrantVisuals.VOLUMETRIC_FOG, true));
             context.waitTicks(10);
+            float[] fallback = lit(UngradedFrame.middle(context));
+            assertAdds(clear, fallback, context.computeOnClient(client -> wall(client, clear)),
+                "the fallback air of the plains, which no fog states");
+
+            world.getServer().runCommand("bedrock fog @a push tp:haze haze");
+            Worlds.waitForClient(context, client -> PlayerFog.active() != null, PATIENCE,
+                () -> "the pushed tp:haze never reached the client.");
+            context.waitTicks(10);
             float[] hazy = lit(UngradedFrame.middle(context));
-            Vector3f wanted = context.computeOnClient(client -> {
-                Camera camera = Platform.mainCamera(client);
-                Volumetric.Volume air = PlayerFog.air(client.level, camera.blockPosition());
-                float eye = (float) Platform.cameraPosition().y;
-                float distance = WALL - (float) Platform.cameraPosition().z;
-                float sunAngle = camera.attributeProbe().getValue(EnvironmentAttributes.SUN_ANGLE, 1);
-                Vector3f directional = CameraSkyLight.directional(camera, 1).mul(SurfaceLight.DIRECT);
-                Vector3f ambient = CameraSkyLight.airAmbient(client.level, camera).mul(SurfaceLight.DIRECT);
-                Vector3f surface = new Vector3f(clear[0], clear[1], clear[2]);
-                return air.shade(surface, eye, 0, distance, distance, SurfaceLight.lightDirection(sunAngle).z,
-                    directional, ambient);
-            });
+            assertAdds(clear, hazy, context.computeOnClient(client -> wall(client, clear)), "tp:haze");
+
+            eases(context, world);
+
+            world.getServer().runCommand("bedrock fog @a push tp:haze haze");
+            Worlds.waitForClient(context, client -> PlayerFog.active() != null, PATIENCE,
+                () -> "the pushed tp:haze never reached the client.");
             world.getServer().runCommand("tp @a ~ ~ ~ 0 -60");
             context.waitTicks(10);
             float[] hazySky = lit(UngradedFrame.middle(context));
@@ -92,16 +97,6 @@ public final class PackAirClientGameTest implements FabricClientGameTest {
             world.getServer().runCommand("bedrock fog @a pop haze");
             context.runOnClient(client -> Platform.hideHud(client, false));
 
-            float[] wantedChannels = {wanted.x, wanted.y, wanted.z};
-            for (int channel = 0; channel < 3; channel++) {
-                float before = clear[channel];
-                float added = hazy[channel] - before;
-                float expected = wantedChannels[channel] - before;
-                int index = channel;
-                Assert.that(Math.abs(added - expected) <= SHARE_TOLERANCE * Math.abs(expected), () -> "channel "
-                    + index + " of the black wall gains " + added + " in linear light through tp:haze under the "
-                    + "pack, where the air lit at the surfaces' share of the light adds " + expected + ".");
-            }
             float[] wantedSkyChannels = {wantedSky.x, wantedSky.y, wantedSky.z};
             for (int channel = 0; channel < 3; channel++) {
                 float found = hazySky[channel];
@@ -112,6 +107,65 @@ public final class PackAirClientGameTest implements FabricClientGameTest {
                     + "the sky " + clearSky[index] + " seen through the air to the volume's far end is " + expected
                     + ".");
             }
+        }
+    }
+
+    /**
+     * With the easing on, popping `tp:haze` moves the drawn air from its density of 0.2 toward the
+     * fallback's 0.05 a hundredth of the way each drawn frame, so what is left of the way is 0.99 to the
+     * power of a whole number of frames, and it shrinks as frames are drawn.
+     */
+    private static void eases(ClientGameTestContext context, TestSingleplayerContext world) {
+        context.runOnClient(client -> PlayerFog.easing(true));
+        world.getServer().runCommand("bedrock fog @a pop haze");
+        Worlds.waitForClient(context, client -> PlayerFog.active() == null, PATIENCE,
+            () -> "tp:haze was popped and the client kept it.");
+        float first = context.computeOnClient(client -> PlayerFog.easedAir().density().maxDensity());
+        context.waitTicks(20);
+        float later = context.computeOnClient(client -> PlayerFog.easedAir().density().maxDensity());
+        context.runOnClient(client -> PlayerFog.easing(false));
+
+        float firstFrames = framesEased(first);
+        float laterFrames = framesEased(later);
+        Assert.that(firstFrames > -0.05f && laterFrames > firstFrames + 0.5f, () -> "the drawn air's density is "
+            + first + " as tp:haze is popped and " + later + " a second later, where it eases from 0.2 toward 0.05"
+            + " a hundredth of the way a frame.");
+        Assert.near(firstFrames, Math.round(firstFrames), 0.05,
+            "the frames the drawn air eased by as tp:haze was popped, a whole number");
+        Assert.near(laterFrames, Math.round(laterFrames), 0.05,
+            "the frames the drawn air eased by a second after tp:haze was popped, a whole number");
+    }
+
+    /** How many frames of a hundredth of the way each leave the density from 0.2 to 0.05 at `density`. */
+    private static float framesEased(float density) {
+        return (float) (Math.log((density - FALLBACK_DENSITY) / (HAZE_DENSITY - FALLBACK_DENSITY)) / Math.log(0.99));
+    }
+
+    /**
+     * The black wall as {@link Volumetric.Volume#shade} sees it through the air in force, both lights at
+     * the surfaces' share.
+     */
+    private static Vector3f wall(Minecraft client, float[] clear) {
+        Camera camera = Platform.mainCamera(client);
+        Volumetric.Volume air = PlayerFog.air(client.level, camera.blockPosition());
+        float eye = (float) Platform.cameraPosition().y;
+        float distance = WALL - (float) Platform.cameraPosition().z;
+        float sunAngle = camera.attributeProbe().getValue(EnvironmentAttributes.SUN_ANGLE, 1);
+        Vector3f directional = CameraSkyLight.directional(camera, 1).mul(SurfaceLight.DIRECT);
+        Vector3f ambient = CameraSkyLight.airAmbient(client.level, camera).mul(SurfaceLight.DIRECT);
+        return air.shade(new Vector3f(clear[0], clear[1], clear[2]), eye, 0, distance, distance,
+            SurfaceLight.lightDirection(sunAngle).z, directional, ambient);
+    }
+
+    private static void assertAdds(float[] clear, float[] hazy, Vector3f wanted, String air) {
+        float[] wantedChannels = {wanted.x, wanted.y, wanted.z};
+        for (int channel = 0; channel < 3; channel++) {
+            float added = hazy[channel] - clear[channel];
+            float expected = wantedChannels[channel] - clear[channel];
+            int index = channel;
+            Assert.that(Math.abs(added - expected) <= SHARE_TOLERANCE * Math.abs(expected), () -> "channel "
+                + index + " of the black wall gains " + added + " in linear light through " + air + " under the "
+                + "pack, where the air lit at the surfaces' share of the light adds " + expected + ".");
         }
     }
 

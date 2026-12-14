@@ -1731,18 +1731,37 @@ states water at all. Decided here: a place where no fog states a distance takes 
 game computed, and a place where not even `fog_default` states a water block is left out of the water
 distances' mean. This kernel differs from the lighting's.
 
-**A pack's water fog is drawn by the client, clearing through its `transition_fog`.** Mojang says
-only that the transition runs from `init_fog` to the water block as the camera goes under, and names
-`min_percent`, `mid_seconds`, `mid_percent` and `max_seconds` without a curve. Decided here
-(`FogDefinition.Transition`): the share of the way cleared starts at `min_percent`, reaches
-`mid_percent` at `mid_seconds` and the whole way at `max_seconds`, in straight lines, colour and
-distances alike, counted from the client game time the camera went under and started again each
-time it does. A field left out takes the value all 79 of Mojang's water fogs state (0.25, 5, 0.6,
-30). Those numbers are exactly Java's own `LocalPlayer.getWaterVision` curve, so a vanilla fog
-clears as Java's water does. Java's own clearing is skipped wherever a pack's water block is drawn,
-because a water block with no transition is drawn at once in Bedrock. `transition_fog` on any other
-medium means nothing in Bedrock and is not read. `FogClientGameTest.transition` reads `tp:fog_glade`'s
-water, whose numbers differ from Java's, a second and a half after the camera went under.
+**A pack's water fog is drawn by the client, clearing through its `transition_fog`.** Read from the
+Bedrock client 1.26.65.1 (FINDINGS-RE 71.3, `FogDefinition.Transition`): the share of the way cleared
+runs in a straight line from nothing to `mid_percent` at `mid_seconds` and on to the whole way at
+`max_seconds`, and is never under `min_percent`, colour and distances alike. A `mid_seconds` of
+nothing runs straight to whole over `max_seconds`, and a negative one, or one not under
+`max_seconds`, clears at once. The clock is the client game time since the camera went under,
+started again each time it does; Bedrock counts real time. A field left out takes the value all 79 of
+Mojang's water fogs state (0.25, 5, 0.6, 30): a quarter of the way until 2.08 seconds, then 0.12 a
+second to 0.6 at five. Java's own clearing is skipped wherever a pack's water block is drawn, because
+a water block with no transition is drawn at once in Bedrock. `transition_fog` on any other medium
+means nothing in Bedrock and is not read. `FogClientGameTest.transition` reads `tp:fog_glade`'s water
+a second and a half after the camera went under, where the curve has it 0.375 of the way, not the
+0.4 a line from `min_percent` gives.
+
+**The water fog shrinks with depth and has its own end limit** (`PlayerFog.water`, read from the
+Bedrock client 1.26.65.1, FINDINGS-RE 71.5 and 71.8). Its distances, the transition's included, keep
+`1 - d / 60` of themselves, `d` being how far the eye's block lies under the height the camera went
+in at (or the sea, where that lies higher), whole for no depth and a third from 40 blocks down
+(`PlayerFog.depthShare`). The client multiplies in a second share whose source was not found, left
+out here. The fog is then held inside `E = R - clamp(R / 2, 48, 160) + 36` (196 blocks at a render
+distance of 320) as the air is held inside `R`, its start at no more than
+`E - clamp((E - 40) / 2, 4, 96)`. `FogClientGameTest.depth` reads the fog in a column of water, at its
+top and thirty blocks down.
+
+**The open air's fog follows its target a hundredth of the way each drawn frame** (`PlayerFog.paint`,
+read from the Bedrock client 1.26.65.1, FINDINGS-RE 71.4), colour and distances, and takes it at once
+on the first frame in a medium. Decided here: a frame where Bedbug paints no fog on one side (the
+game's own fog stands) takes the target at once. The client game tests and the capture run with
+`-Dmcaddon.easeFog=false`, which takes every fog setting at once, so a number read straight after a
+change is the target; `PlayerFog.easing` turns it back on, which `FogClientGameTest.eases` does to
+read the easing as 0.99 to the power of a whole number of frames.
 
 - **`tools/testpack/build_modules.py`** builds a second add-on, whose script imports every
   `@minecraft/*` module the mod provides and calls one thing from each. Its sources are a manifest
@@ -7075,20 +7094,30 @@ and `DeferredShading` shaders and Mojang's volumetric fog page:
 - **The air in force** is blended down the fog stack (`PlayerFog.air`, `Volumetric.Volume.layered`),
   read from the Bedrock client 1.26.65.1: the density, the scattering, the absorption and the
   asymmetry are each the mean over the biome layer's 27 places, and the albedo and the extinction are
-  worked out from the means. A place whose fogs state no air takes the engine's fallback air, a density
-  of 0.05, coefficients of nothing and an asymmetry of 0.75 (`Volume.FALLBACK_AIR`). At pair 19's pale
-  garden (15 places of the pale garden, 6 of a roofed forest, 6 of a birch forest stating none) that gives
-  Bedrock's uploaded albedo (0.674, 0.805, 0.805), extinction 0.02266 and g 0.5
-  (`VolumetricTest`). The fallback density rests on that one reading, and the fallback states no
-  coefficients, so a camera with no air biome in reach has none. The client blends the two heights
-  by the same shares, and the volume reads the camera view's sky ambient, the camera block's sky colour
-  (`CameraSkyLight.airAmbient`). The fallback's heights take part in that blend, but their value is
-  no constant: they depend on the place (the blended zero density height read 400 at pair 19 and 360
-  at pair 16a where every stated fog says 320, FINDINGS-RE 47.3). Decided here, since no rule for
-  them is known: the heights are the mean of the places stating a ramp, and the air is uniform where
-  none does. Below a few hundred blocks the ramp is whole in every case read. Bedrock's
-  volume takes this one air for the whole frame. It is drawn only while the camera is in air.
-  Other media are reported (`fog volumetric <medium>`); water is its own part.
+  worked out from the means. A place whose fogs state no air takes the bottom of the stack's air
+  (`Volume.FALLBACK_AIR`, FINDINGS-RE 71.1): a density of 0.05, both heights at 500, a grey
+  scattering of 0.02, no absorption and an asymmetry of 0.75, a haze of 0.001 a block that hides
+  about a fifth of the sky over the volume's reach. The heights are blended by the same shares as the
+  rest, the fallback's 500 included. At pair 19's pale garden (15 places of the pale garden, stating
+  320, and 12 stating no air) that gives Bedrock's uploaded albedo (0.674, 0.805, 0.805), extinction
+  0.02266, g 0.5 and zero density height 400 (`VolumetricTest`). A file's heights are held to -64 and
+  320. Decided here, as the client's handling of `uniform` in the blend was not read: a place stating
+  a `uniform` density is left out of the heights' mean, and the blend is uniform only where every place
+  is. In air the density record is the air's mixed toward the weather's by the weather weight
+  (`WeatherWeights`): the weather's is blended down the stack from each fog's `weather` density, the
+  bottom's being 0.2 under both heights at 500. The client uploads 0.004 a block in full rain with the
+  air's albedo; decided here, that is the weather's density under the air's coefficients, as the
+  client's split of the two was not read. The volume reads the camera view's sky ambient, the camera
+  block's sky colour (`CameraSkyLight.airAmbient`). Bedrock's volume takes this one air for the whole
+  frame. It is drawn only while the camera is in air. Other media are reported
+  (`fog volumetric <medium>`); water is its own part.
+- **The drawn air follows the air in force a hundredth of the way each drawn frame**
+  (`PlayerFog.frame`, `PlayerFog.easedAir`, read from the Bedrock client 1.26.65.1, FINDINGS-RE 71.2):
+  the density record, the scattering, the absorption and the asymmetry each on their own, about 3
+  seconds at 30 frames a second and 100 at one. It takes the air in force at once in a new level, when
+  the camera goes into or out of a fluid and while the volumetric fog is off. The state image takes
+  it as it stands at each client tick. `-Dmcaddon.easeFog=false` takes it at once (see the water fog
+  paragraphs), and `PackAirClientGameTest` turns the easing on to read it.
 - **Densities are per block.** As read from the Bedrock client 1.26.65.1, a medium's extinction
   per block is the Rec. 709 luminance of `max_density (scattering + absorption)`, one channel, and its albedo is
   `scattering_c / (scattering_c + absorption_c)` per channel, nothing where that sum is under

@@ -46,12 +46,38 @@ public final class PlayerFog {
     private static final float FOG_CLAMP_LEAST = 4;
     private static final float FOG_CLAMP_MOST = 96;
 
+    /**
+     * The water fog's own end limit is the render distance less `clamp(R / 2, 48, 160)`, plus this, read
+     * from the Bedrock client 1.26.65.1.
+     */
+    private static final float WATER_FOG_LIMIT_BACK = 36;
+    private static final float WATER_FOG_LIMIT_LEAST = 48;
+    private static final float WATER_FOG_LIMIT_MOST = 160;
+    /** The water fog reaches a third as far at this depth under where the camera went in, and further down. */
+    private static final float DEEPEST = 40;
+    /** The depth under where the camera went in at which the water fog would reach nothing. */
+    private static final float SHRINK_DEPTH = 60;
+    /** How far an eased fog setting moves toward its target once a drawn frame, read from the Bedrock client. */
+    private static final float EASE_PER_FRAME = 0.01f;
+
     private static FogDefinition active;
     /** What {@link #paint} last answered, which the Bedbug Vibrant pack fogs by. */
     private static FogDefinition.Medium painted;
 
     /** The client's game time when the camera last went under water, or -1 while it is not. */
     private static long underWaterSince = -1;
+    /** The height the water fog shrinks from: the camera's eye as it went under, or the sea where that lies higher. */
+    private static float wentUnderAt;
+
+    /** Whether the fog settings follow their targets a little each frame, as Bedrock's do, or take them at once. */
+    private static boolean easing = !"false".equals(System.getProperty("mcaddon.easeFog"));
+    /** The drawn frames counted so far, which {@link #paint} eases by. */
+    private static long frames;
+    private static long paintedFrame = -1;
+    private static FogType paintedMedium;
+    private static Volumetric.Volume easedAir;
+    private static FogType easedAirMedium;
+    private static ClientLevel easedLevel;
 
     private PlayerFog() {
     }
@@ -91,8 +117,57 @@ public final class PlayerFog {
      */
     public static FogDefinition.Medium paint(FogType medium, ClientLevel level, BlockPos at,
         boolean fireResistant, float weather, FogDefinition.Medium drawn) {
-        painted = painting(medium, level, at, fireResistant, weather, drawn);
+        painted = followed(medium, painting(medium, level, at, fireResistant, weather, drawn));
         return painted;
+    }
+
+    /**
+     * The open air's fog follows its target a hundredth of the way once a drawn frame, as Bedrock's
+     * does (read from the Bedrock client 1.26.65.1). Anything else, and the first frame in a medium,
+     * takes the target at once. Decided here: a frame where either side is the game's own fog also
+     * takes it at once, since Bedbug paints no fog of its own there.
+     */
+    private static FogDefinition.Medium followed(FogType medium, FogDefinition.Medium target) {
+        boolean step = frames != paintedFrame;
+        paintedFrame = frames;
+        boolean atOnce = !easing || medium != FogType.NONE || medium != paintedMedium || painted == null
+            || target == null;
+        paintedMedium = medium;
+        if (atOnce) return target;
+        return step ? painted.mix(target, EASE_PER_FRAME) : painted;
+    }
+
+    /**
+     * Moves the eased fog settings on one drawn frame: the volumetric air follows the air in force a
+     * hundredth of the way, read from the Bedrock client 1.26.65.1, and takes it at once in a new level,
+     * when the camera goes into or out of a fluid, and while the volumetric fog is off.
+     */
+    public static void frame() {
+        frames++;
+        Minecraft client = Minecraft.getInstance();
+        if (client.level != easedLevel) painted = null;
+        if (client.level == null || !VibrantVisuals.VOLUMETRIC_FOG.on()) {
+            easedAir = null;
+            easedLevel = client.level;
+            return;
+        }
+        Camera camera = Platform.mainCamera(client);
+        FogType medium = Platform.fogType(camera);
+        Volumetric.Volume target = air(client.level, camera.blockPosition());
+        easedAir = !easing || easedAir == null || client.level != easedLevel || medium != easedAirMedium
+            ? target : easedAir.toward(target, EASE_PER_FRAME);
+        easedAirMedium = medium;
+        easedLevel = client.level;
+    }
+
+    /** The volumetric air as the frame draws it, eased toward {@link #air}, or null while the fog is off. */
+    public static Volumetric.Volume easedAir() {
+        return easedAir;
+    }
+
+    /** Turns the easing of {@link #paint} and {@link #easedAir} on or off. */
+    public static void easing(boolean on) {
+        easing = on;
     }
 
     private static FogDefinition.Medium painting(FogType medium, ClientLevel level, BlockPos at,
@@ -101,6 +176,7 @@ public final class PlayerFog {
             underWaterSince = -1;
         } else if (underWaterSince < 0) {
             underWaterSince = level.getGameTime();
+            wentUnderAt = Math.max(level.getSeaLevel(), (float) Platform.cameraPosition().y);
         }
 
         float blocks = renderDistanceBlocks();
@@ -130,15 +206,35 @@ public final class PlayerFog {
     }
 
     /**
-     * The open air's fog held inside the render distance `blocks`, as Bedrock holds it after the
-     * weather mix (read from the Bedrock client 1.26.65.1): the start at no more than
-     * `R - clamp((R - 40) / 2, 4, 96)`, 224 blocks at a render distance of 320, and the end between
-     * nothing and `R`.
+     * A fog held inside its end limit `limit`, as Bedrock holds it after the weather mix (read from the
+     * Bedrock client 1.26.65.1): the start at no more than `E - clamp((E - 40) / 2, 4, 96)` and the end
+     * between nothing and `E`. In the open air `E` is the render distance, so the start is held to 224
+     * blocks at a render distance of 320; under water it is {@link #waterEndLimit}.
      */
-    static FogDefinition.Medium held(FogDefinition.Medium fog, float blocks) {
-        float latestStart = blocks - Math.clamp((blocks - FOG_CLAMP_OFFSET) / 2, FOG_CLAMP_LEAST, FOG_CLAMP_MOST);
+    static FogDefinition.Medium held(FogDefinition.Medium fog, float limit) {
+        float latestStart = limit - Math.clamp((limit - FOG_CLAMP_OFFSET) / 2, FOG_CLAMP_LEAST, FOG_CLAMP_MOST);
         return new FogDefinition.Medium(fog.red(), fog.green(), fog.blue(), Math.min(fog.start(), latestStart),
-            Math.clamp(fog.end(), 0, blocks), false);
+            Math.clamp(fog.end(), 0, limit), false);
+    }
+
+    /**
+     * The end limit of the water fog at the render distance `blocks`, read from the Bedrock client
+     * 1.26.65.1: `R - clamp(R / 2, 48, 160) + 36`, 196 blocks at a render distance of 320.
+     */
+    static float waterEndLimit(float blocks) {
+        return blocks - Math.clamp(blocks / 2, WATER_FOG_LIMIT_LEAST, WATER_FOG_LIMIT_MOST) + WATER_FOG_LIMIT_BACK;
+    }
+
+    /**
+     * The share of its distances the water fog keeps with the eye at `eyeHeight`, read from the Bedrock
+     * client 1.26.65.1: `1 - d / 60`, `d` being how far the eye's block lies under where the camera went
+     * in (or under the sea, where that lies higher), whole for no depth and a third from 40 blocks down.
+     * The client scales it by a second share whose source was not found, which is left out here.
+     */
+    static float depthShare(float wentUnderAt, double eyeHeight) {
+        float depth = wentUnderAt - (float) Math.floor(eyeHeight);
+        if (depth <= 0) return 1;
+        return depth >= DEEPEST ? 1 / 3f : 1 - depth / SHRINK_DEPTH;
     }
 
     /**
@@ -165,7 +261,8 @@ public final class PlayerFog {
      * states no transition takes one from a layer under it. The bottom is `minecraft:fog_default` (an
      * add-on's, else Mojang's where Bedrock's default visuals lie under the add-ons), whose water block a
      * place stating none takes; a place where even that states none is left out of the mean. Bedrock
-     * fogs everything under water by these distances (see VibrantPack).
+     * fogs everything under water by these distances (see VibrantPack). They shrink with the camera's
+     * depth ({@link #depthShare}) and are held inside {@link #waterEndLimit}.
      */
     public static FogDefinition.Medium water(ClientLevel level, BlockPos at) {
         if (underWaterSince < 0) return null;
@@ -184,7 +281,8 @@ public final class PlayerFog {
             .filter(index -> waters.get(index) != null)
             .mapToObj(index -> cleared(waters.get(index), transitions.get(index), blocks, seconds))
             .toList();
-        return FogDefinition.Medium.mean(places);
+        return held(FogDefinition.Medium.mean(places).scaled(depthShare(wentUnderAt, Platform.cameraPosition().y)),
+            waterEndLimit(blocks));
     }
 
     /**
@@ -208,16 +306,22 @@ public final class PlayerFog {
     /**
      * The volumetric air around the camera, blended down the fog stack ({@link #layered}) as Bedrock
      * blends its density, its coefficients and its asymmetry apart ({@link Volumetric.Volume#layered}).
-     * A place's biome fog is an add-on's, else the one Mojang's own client biome names.
+     * A place's biome fog is an add-on's, else the one Mojang's own client biome names. The density
+     * record is the air's mixed toward the weather's by the weather weight ({@link WeatherWeights}), as
+     * the Bedrock client 1.26.65.1 mixes them in air.
      */
     public static Volumetric.Volume air(ClientLevel level, BlockPos camera) {
         FogDefinition bottom = wholeWorld();
-        return Volumetric.Volume.layered(
+        Volumetric.Volume air = Volumetric.Volume.layered(
             layered(level, camera, PlayerFog::biomeFog, bottom, fog -> stated(fog, "air", Volumetric::density)),
             layered(level, camera, PlayerFog::biomeFog, bottom, fog -> stated(fog, "air", Volumetric::coefficients)),
             layered(level, camera, PlayerFog::biomeFog, bottom,
                 fog -> fog.volumetric() == null ? null : fog.volumetric().statedAsymmetry("air")),
             Volumetric.Volume.FALLBACK_AIR);
+        Volumetric.Density weather = Volumetric.Density.layered(
+            layered(level, camera, PlayerFog::biomeFog, bottom, fog -> stated(fog, "weather", Volumetric::density)),
+            Volumetric.Volume.FALLBACK_WEATHER);
+        return air.withDensity(air.density().mix(weather, WeatherWeights.weight()));
     }
 
     /**

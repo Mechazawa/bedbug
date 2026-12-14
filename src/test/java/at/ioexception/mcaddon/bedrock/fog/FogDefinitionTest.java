@@ -135,8 +135,13 @@ class FogDefinitionTest {
         assertNull(read(file("test:plain", "0", "1", "fixed")).lava(true));
     }
 
+    /**
+     * The progress runs from nothing to `mid_percent` at `mid_seconds` and on to whole at `max_seconds`,
+     * never under `min_percent`, as the Bedrock client reads a transition: 0.6 x 2 / 4 = 0.3 after two
+     * seconds, held at 0.2 until 0.2 x 4 / 0.6 = 1.33 seconds.
+     */
     @Test
-    void aWaterTransitionClearsInStraightLinesBetweenItsThreePoints() throws IOException {
+    void aWaterTransitionClearsFromNothingAndNeverUnderItsLeast() throws IOException {
         FogDefinition fog = read("""
             {
               "minecraft:fog_settings": {
@@ -153,10 +158,16 @@ class FogDefinitionTest {
 
         FogDefinition.Transition transition = FogDefinition.decode(fog.encode()).transition();
         assertEquals(0.2f, transition.progress(0f), TOLERANCE);
-        assertEquals(0.4f, transition.progress(2f), TOLERANCE);
+        assertEquals(0.2f, transition.progress(1f), TOLERANCE);
+        assertEquals(0.3f, transition.progress(2f), TOLERANCE);
         assertEquals(0.8f, transition.progress(8f), TOLERANCE);
         assertEquals(1f, transition.progress(20f), TOLERANCE);
-        assertEquals(16f, transition.after(2f, fog.water(), 128f).end(), TOLERANCE);
+        assertEquals(12f, transition.after(2f, fog.water(), 128f).end(), TOLERANCE);
+        // Mojang's own numbers: 0.25 until 2.08 seconds, then 0.12 a second to 0.6 at five.
+        FogDefinition.Transition mojangs = new FogDefinition.Transition(fog.water(), 0.25f, 5f, 0.6f, 30f);
+        assertEquals(0.25f, mojangs.progress(2f), TOLERANCE);
+        assertEquals(0.48f, mojangs.progress(4f), TOLERANCE);
+        assertEquals(0.84f, mojangs.progress(20f), TOLERANCE);
         assertNull(read(file("test:plain", "0", "1", "fixed")).transition());
     }
 

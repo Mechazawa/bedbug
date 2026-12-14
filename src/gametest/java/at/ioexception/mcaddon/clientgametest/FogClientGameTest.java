@@ -1,6 +1,7 @@
 package at.ioexception.mcaddon.clientgametest;
 
 import at.ioexception.mcaddon.client.render.PlayerFog;
+import at.ioexception.mcaddon.platform.Platform;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
@@ -33,6 +34,8 @@ public final class FogClientGameTest implements FabricClientGameTest {
     private static final float GLADE_WATER_INITIAL_END = 0.01f;
     /** A tick of the transition at its steepest is 0.18 blocks. */
     private static final float TRANSITION_TOLERANCE = 0.1f;
+    /** The camera may sink a little toward the barrier it stands on, which moves its depth's share. */
+    private static final float DEPTH_TOLERANCE = 0.05f;
 
     @Override
     public void runTest(ClientGameTestContext context) {
@@ -40,8 +43,10 @@ public final class FogClientGameTest implements FabricClientGameTest {
             Worlds.waitForChunks(world);
             stack(context, world);
             biome(context, world);
+            eases(context, world);
             transition(context, world);
             media(context, world);
+            depth(context, world);
         }
     }
 
@@ -56,8 +61,12 @@ public final class FogClientGameTest implements FabricClientGameTest {
             "where tp:dusk's fog ends, nine tenths of the render distance");
 
         world.getServer().runCommand("execute as @p at @s run setblock ~ ~1.62 ~ water");
-        waitForFog(context, 0x123A5C, 0f, 0.4f * distance,
-            "the camera is under water below tp:dusk and the frame never took its water fog");
+        waitForColour(context, 0x123A5C, "the camera is under water below tp:dusk and the frame never took its"
+            + " water fog.");
+        float[] water = context.computeOnClient(client -> new float[] {Worlds.fog(client).environmentalEnd,
+            depthShare(entry(client), Platform.cameraPosition().y)});
+        Assert.near(water[0], 0.4f * distance * water[1], DISTANCE_TOLERANCE,
+            "where tp:dusk's water fog ends, four tenths of the render distance shrunk by the camera's depth");
         dry(context, world);
         waitForColour(context, DUSK, "the camera left the water and the frame never went back to tp:dusk.");
 
@@ -104,11 +113,12 @@ public final class FogClientGameTest implements FabricClientGameTest {
     }
 
     /**
-     * `tp:fog_glade`'s water clears from a fog ending at a hundredth of a block, a tenth of the way
-     * toward its eighteen blocks as the camera goes under, half of the way after two seconds and the
-     * whole way after six. The frame read a second and a half after the camera went under has to be
-     * that far along, with the tolerance of the tick either side of it the frame may have been drawn
-     * in, and the frame read after six seconds ends where the water block does.
+     * `tp:fog_glade`'s water clears from a fog ending at a hundredth of a block toward its eighteen
+     * blocks: a tenth of the way until four tenths of a second, then in a straight line from nothing to
+     * half the way at two seconds, and to the whole way at six. The frame read a second and a half after
+     * the camera went under has to be that far along, with the tolerance of the tick either side of it
+     * the frame may have been drawn in, and the frame read after six seconds ends where the water block
+     * does. Both shrink by the camera's depth under where it went in ({@link #depthShare}).
      */
     private static void transition(ClientGameTestContext context, TestSingleplayerContext world) {
         world.getServer().runCommand("gamemode creative @a");
@@ -117,22 +127,24 @@ public final class FogClientGameTest implements FabricClientGameTest {
         Worlds.waitForClient(context, client -> Worlds.cameraMedium(client) == FogType.WATER,
             PATIENCE, () -> "the water set at the camera never reached the camera.");
         long under = context.computeOnClient(client -> client.level.getGameTime());
+        float wentIn = context.computeOnClient(FogClientGameTest::entry);
 
         context.waitTicks(30);
         float[] read = context.computeOnClient(client -> new float[] {Worlds.fog(client).environmentalEnd,
-            client.level.getGameTime() - under});
+            client.level.getGameTime() - under, depthShare(wentIn, Platform.cameraPosition().y)});
         boolean near = false;
         for (float ticks = read[1] - 2; ticks <= read[1] + 2; ticks++) {
-            near |= Math.abs(read[0] - GLADE_WATER_INITIAL_END - (GLADE_WATER_END - GLADE_WATER_INITIAL_END)
-                * gladeProgress(ticks / 20f)) < TRANSITION_TOLERANCE;
+            near |= Math.abs(read[0] - read[2] * (GLADE_WATER_INITIAL_END + (GLADE_WATER_END - GLADE_WATER_INITIAL_END)
+                * gladeProgress(ticks / 20f))) < TRANSITION_TOLERANCE;
         }
         Assert.that(near, "the water fog ends at " + read[0] + " blocks " + read[1]
             + " ticks after the camera went under, where tp:fog_glade's transition puts it at "
             + (GLADE_WATER_INITIAL_END + (GLADE_WATER_END - GLADE_WATER_INITIAL_END) * gladeProgress(read[1] / 20f)));
 
         context.waitTicks(100);
-        FogData cleared = context.computeOnClient(Worlds::fog);
-        Assert.near(cleared.environmentalEnd, GLADE_WATER_END, DISTANCE_TOLERANCE,
+        float[] cleared = context.computeOnClient(client -> new float[] {Worlds.fog(client).environmentalEnd,
+            depthShare(wentIn, Platform.cameraPosition().y)});
+        Assert.near(cleared[0], GLADE_WATER_END * cleared[1], DISTANCE_TOLERANCE,
             "where the water fog ends once the camera was under water for longer than tp:fog_glade's transition");
         dry(context, world);
     }
@@ -146,7 +158,93 @@ public final class FogClientGameTest implements FabricClientGameTest {
 
     /** The share of the way the glade's water fog has cleared, as its transition states it. */
     private static float gladeProgress(float seconds) {
-        return seconds < 2f ? 0.1f + 0.4f * seconds / 2f : Math.min(1f, 0.5f + 0.5f * (seconds - 2f) / 4f);
+        return seconds < 2f ? Math.max(0.1f, 0.5f * seconds / 2f) : Math.min(1f, 0.5f + 0.5f * (seconds - 2f) / 4f);
+    }
+
+    /** Where the water fog shrinks from: the eye as the camera went under, or the sea where that is higher. */
+    private static float entry(Minecraft client) {
+        return Math.max(client.level.getSeaLevel(), (float) Platform.cameraPosition().y);
+    }
+
+    /**
+     * The share of its distances the water fog keeps, read from the Bedrock client: `1 - d / 60`, `d`
+     * being how far the eye's block lies under where the camera went in, and a third from 40 blocks down.
+     */
+    private static float depthShare(float wentIn, double eye) {
+        float depth = wentIn - (float) Math.floor(eye);
+        if (depth <= 0) return 1;
+        return depth >= 40 ? 1 / 3f : 1 - depth / 60;
+    }
+
+    /**
+     * Under water the fog reaches less far the deeper the camera is under where it went in. The camera
+     * goes in at the top of a column of water in glass, standing on a barrier, waits out `tp:fog_glade`'s
+     * transition, and is moved thirty blocks down onto a second barrier, still in the water: the fog
+     * then ends at about half of the eighteen blocks it ended at on top.
+     */
+    private static void depth(ClientGameTestContext context, TestSingleplayerContext world) {
+        world.getServer().runCommand("execute as @p at @s run fillbiome ~-12 ~97 ~-12 ~12 ~143 ~12 tp:glade");
+        world.getServer().runCommand("execute as @p at @s run fill ~-2 ~99 ~-2 ~2 ~141 ~2 glass");
+        world.getServer().runCommand("execute as @p at @s run fill ~-1 ~100 ~-1 ~1 ~140 ~1 water");
+        world.getServer().runCommand("execute as @p at @s run setblock ~ ~137 ~ barrier");
+        world.getServer().runCommand("execute as @p at @s run setblock ~ ~107 ~ barrier");
+        world.getServer().runCommand("execute as @p at @s run tp @s ~ ~138 ~");
+        Worlds.waitForClient(context, client -> Worlds.cameraMedium(client) == FogType.WATER,
+            PATIENCE, () -> "the camera moved into the column of water and is not under water.");
+        float wentIn = context.computeOnClient(FogClientGameTest::entry);
+        context.waitTicks(140);
+        float[] top = context.computeOnClient(client -> new float[] {Worlds.fog(client).environmentalEnd,
+            depthShare(wentIn, Platform.cameraPosition().y)});
+        Assert.near(top[0], GLADE_WATER_END * top[1], DEPTH_TOLERANCE,
+            "where the water fog ends at the top of the column, shrunk by its depth under where it went in");
+
+        world.getServer().runCommand("execute as @p at @s run tp @s ~ ~-30 ~");
+        context.waitTicks(10);
+        float[] deep = context.computeOnClient(client -> new float[] {Worlds.fog(client).environmentalEnd,
+            depthShare(wentIn, Platform.cameraPosition().y)});
+        Assert.that(deep[1] < 0.55f, () -> "the camera stands " + deep[1] + " of the way where it should be about"
+            + " thirty blocks under where it went in.");
+        Assert.near(deep[0], GLADE_WATER_END * deep[1], DEPTH_TOLERANCE,
+            "where the water fog ends thirty blocks under where the camera went in, about half as far");
+        world.getServer().runCommand("execute as @p at @s run tp @s ~ ~-108 ~");
+        Worlds.waitForClient(context, client -> Worlds.cameraMedium(client) != FogType.WATER,
+            PATIENCE, () -> "the camera left the column of water and is still under water.");
+    }
+
+    /**
+     * With the easing on, the open air's fog follows its target a hundredth of the way each drawn
+     * frame. In `tp:glade`, whose fog starts at three tenths of the render distance, `tp:dusk` is pushed,
+     * starting at a fifth: what is left of the way is 0.99 to the power of a whole number of frames, and
+     * it shrinks as frames are drawn.
+     */
+    private static void eases(ClientGameTestContext context, TestSingleplayerContext world) {
+        float distance = context.computeOnClient(client -> PlayerFog.renderDistanceBlocks());
+        context.runOnClient(client -> PlayerFog.easing(true));
+        world.getServer().runCommand("bedrock fog @a push tp:dusk ease");
+        Worlds.waitForClient(context, client -> PlayerFog.active() != null, PATIENCE,
+            () -> "tp:dusk was pushed and never reached the client.");
+        float first = context.computeOnClient(client -> Worlds.fog(client).environmentalStart);
+        context.waitTicks(20);
+        float later = context.computeOnClient(client -> Worlds.fog(client).environmentalStart);
+        context.runOnClient(client -> PlayerFog.easing(false));
+        world.getServer().runCommand("bedrock fog @a pop ease");
+        Worlds.waitForClient(context, client -> PlayerFog.active() == null, PATIENCE,
+            () -> "tp:dusk was popped and the client kept it.");
+
+        float firstFrames = framesEased(first, 0.3f * distance, 0.2f * distance);
+        float laterFrames = framesEased(later, 0.3f * distance, 0.2f * distance);
+        Assert.that(firstFrames > -0.05f && laterFrames > firstFrames + 0.5f, () -> "the fog starts at " + first
+            + " blocks as tp:dusk arrives and at " + later + " a second later, where it eases from "
+            + 0.3f * distance + " toward " + 0.2f * distance + " a hundredth of the way a frame.");
+        Assert.near(firstFrames, Math.round(firstFrames), 0.05,
+            "the frames the fog eased by as tp:dusk arrived, a whole number");
+        Assert.near(laterFrames, Math.round(laterFrames), 0.05,
+            "the frames the fog eased by a second after tp:dusk arrived, a whole number");
+    }
+
+    /** How many frames of a hundredth of the way each leave a fog from `from` to `to` at `found`. */
+    private static float framesEased(float found, float from, float to) {
+        return (float) (Math.log((found - to) / (from - to)) / Math.log(0.99));
     }
 
     /**
