@@ -19,13 +19,17 @@ import numpy as np
 from PIL import Image
 
 # Bedrock's numbers from FINDINGS-RE 82.2, for the side by side column; its local sd over mean is
-# the middle of the section's six brightness bins.
+# the middle of the section's six brightness bins. Its bright run along the ridge is 1.77 by 82.5's
+# reading, which gives Bedbug's earlier two textures 2.02 and 1.50 where `ridge_shape` gives 1.72 and
+# 1.43, so it stands at 1.58 here.
 BEDROCK = {
     "zero share": 0.179, "mean": 0.0706, "median": 0.0314, "q90": 0.184, "q99": 0.522, "max": 0.976,
     "local sd/mean": 1.12, "high-pass share": 0.65, "ridge CV": 0.91, "line ends": 0.49,
     "line pieces/frame": 43, "line piece median": 1.5, "cells/frame": 11.3, "spectrum k1-3": 0.083,
     "spectrum peak ring": 0.098, "corr lag 1": 0.91, "corr lag 4": 0.56, "corr lag 32": -0.02,
     "axial brightest neighbour": 0.60, "interior mean": 0.025, "interior zero": 0.28,
+    "line run mean": 1.31, "line runs of 1": 0.801, "line runs of 2": 0.131,
+    "corr along ridge": 0.26, "corr across ridge": -0.22, "bright run along ridge": 1.58,
 }
 
 
@@ -146,7 +150,68 @@ def measure(frames: np.ndarray) -> dict[str, float]:
     interior = frames[~near]
     out["interior mean"] = float(interior.mean())
     out["interior zero"] = float((interior == 0).mean())
+    lengths = np.array([length for m in lines for length in runs(m)])
+    out["line run mean"] = float(lengths.mean())
+    out["line runs of 1"] = float((lengths == 1).mean())
+    out["line runs of 2"] = float((lengths == 2).mean())
+    along, across, bright = ridge_shape(frames, ridge, np.quantile(values, 0.9))
+    out["corr along ridge"] = along
+    out["corr across ridge"] = across
+    out["bright run along ridge"] = bright
     return out
+
+
+def runs(mask: np.ndarray) -> list[int]:
+    """Lengths of the runs of a mask along its rows and its columns, each wrapping round its frame."""
+    lengths = []
+    for line in list(mask) + list(mask.T):
+        if line.all():
+            lengths.append(len(line))
+            continue
+        start = int(np.argmin(line))
+        count = 0
+        for on in np.roll(line, -start):
+            if on:
+                count += 1
+            elif count:
+                lengths.append(count)
+                count = 0
+        if count:
+            lengths.append(count)
+    return lengths
+
+
+STEPS = [(0, 1), (1, 1), (1, 0), (1, -1)]
+
+
+def ridge_shape(frames: np.ndarray, ridge: np.ndarray, bright_cut: float) -> tuple[float, float, float]:
+    """On ridge texels, the correlation of a texel with its neighbour along the local line and across
+    it, and the mean length of the runs over `bright_cut` stepped along the line. The line runs across
+    the gradient (central differences blurred 3 by 3) of a structure tensor blurred 3 by 3, rounded to
+    one of the 8 neighbours."""
+    pairs_along, pairs_across, bright_runs = [], [], []
+    for frame, on_ridge in zip(frames, ridge):
+        gy = box(np.roll(frame, -1, 0) - np.roll(frame, 1, 0))
+        gx = box(np.roll(frame, -1, 1) - np.roll(frame, 1, 1))
+        jxx, jyy, jxy = box(gx * gx), box(gy * gy), box(gx * gy)
+        # The direction of the gradient, then the line a quarter turn from it.
+        angle = 0.5 * np.arctan2(2 * jxy, jxx - jyy) + np.pi / 2
+        step = np.rint((angle % np.pi) / (np.pi / 4)).astype(int) % 4
+        size = frame.shape[0]
+        for y, x in zip(*np.nonzero(on_ridge)):
+            dy, dx = STEPS[step[y, x]]
+            cy, cx = STEPS[(step[y, x] + 2) % 4]
+            pairs_along.append((frame[y, x], frame[(y + dy) % size, (x + dx) % size]))
+            pairs_across.append((frame[y, x], frame[(y + cy) % size, (x + cx) % size]))
+            if frame[y, x] > bright_cut and frame[(y - dy) % size, (x - dx) % size] <= bright_cut:
+                length = 1
+                while length < size and frame[(y + length * dy) % size, (x + length * dx) % size] > bright_cut:
+                    length += 1
+                bright_runs.append(length)
+    along = np.array(pairs_along)
+    across = np.array(pairs_across)
+    return (float(np.corrcoef(along.T)[0, 1]), float(np.corrcoef(across.T)[0, 1]),
+            float(np.mean(bright_runs)))
 
 
 def main() -> int:

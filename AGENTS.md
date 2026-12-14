@@ -7866,20 +7866,22 @@ water (`waterAt`, through `WaterBiomes`'s map and table, the pack's custom textu
   shipped here, so Bedbug draws one of its own in the same shape (`OWN_CAUSTICS`,
   `textures/misc/caustics.png`), made by `tools/caustics/build.py` the physical way: a wave height
   field that tiles a two block square and loops over the 64 frames bends sunlight coming straight
-  down, and five rays a texel, starting from the same places in every frame and each carrying a weight
-  drawn from an exponential of unit mean, are counted in the texel they land in. The few weighted rays
-  give each texel a speckle whose spread is its neighbourhood's mean, which breaks the lines into
-  dots as Bedrock's are broken (FINDINGS-RE 82.3). The 24 waves have random headings and 2.5 to 10
-  crests a tile, so no one wavelength stands out, and one or two turns over the loop mixed, so the
-  field neither turns over nor comes back half a loop on. The sums are mapped onto Bedrock's spread
-  by their share of texels (19.4 and 82.2: 17.9 % exactly 0, median 0.031, q99 0.522, max 0.976).
-  Decided here, since Bedrock's own generator is not known: the depth of 0.05 tiles, the ray count
-  and the wave numbers, fitted to section 82.2's table, which `tools/caustics/measure.py` takes again;
-  `CausticsTextureTest` holds the spread, the cells a frame (11.3 in Bedrock), the broken lines (49 %
-  of line texels with under two line neighbours) and the change over the loop (0.91 next frame, 0
+  down, and the rays are counted where they land, four times finer than a texel, blurred by 0.7 of
+  those cells, and each texel takes the value at its own middle. A fold thinner than a texel is caught
+  where it crosses a texel's middle and missed beside it, so a line reads as dots and short dashes
+  that still line up along it, as Bedrock's do (FINDINGS-RE 82.3 and 82.5). The 24 waves have random
+  headings and 2.5 to 10 crests a tile, so no one wavelength stands out, and one or two turns over the
+  loop mixed, so the field neither turns over nor comes back half a loop on. The values are mapped
+  onto Bedrock's spread by their share of texels (19.4 and 82.2: 17.9 % exactly 0, median 0.031, q99
+  0.522, max 0.976). Decided here, since Bedrock's own generator is not known: the depth of 0.028
+  tiles, the wave numbers and the sampling, fitted to sections 82.2 and 82.5, whose measures
+  `tools/caustics/measure.py` takes again. `CausticsTextureTest` holds the spread, the cells a frame
+  (11.3 in Bedrock), the broken lines (49 % of line texels with under two line neighbours), the runs
+  of line texels along rows and columns (1.31 texels), the dots lining up along the line (0.26 with
+  the next texel along it), and the change over the loop (0.91 next frame, 0
   half a loop on). A point of the floor
   under water is mostly dimmed and lit up only where a line crosses it. `VibrantWaterClientGameTest`
-  reads the floor at 196 points a third of a block apart on 26.2 and 26.3 alike. It measures the dim
+  reads the floor at 441 points a fifth of a block apart on 26.2 and 26.3 alike. It measures the dim
   floor by the darkest tenth of the points, since one frame in a loaded run read a single point
   darker.
 - **Motes** float in the water while the eye is under it (`moteAlong` and `withMote` in

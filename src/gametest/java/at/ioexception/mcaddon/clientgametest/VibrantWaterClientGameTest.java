@@ -55,11 +55,12 @@ public final class VibrantWaterClientGameTest implements FabricClientGameTest {
      */
     private static final double THIN_LINES = 0.25;
     /**
-     * The floor is read at this many points along each side, a third of a block apart. About one point
-     * in seven then lies on a line of the caustics. Seven points a side met no line in some runs and read
-     * the floor as even.
+     * The floor is read at this many points along each side, a fifth of a block apart. The lines of the
+     * caustics are broken into dots, so the brightest point is the brightest dot one of them meets:
+     * seven points a side met no line in some runs and read the floor as even, and fourteen met no
+     * bright dot of the dotted texture.
      */
-    private static final int ACROSS = 14;
+    private static final int ACROSS = 21;
     /**
      * How far one channel of the pool's colour, averaged over {@link #FRAMES} frames so the waves'
      * own change of up to eighteen in one frame mostly cancels, moves between the two waters, in
@@ -141,7 +142,7 @@ public final class VibrantWaterClientGameTest implements FabricClientGameTest {
             VibrantShaders.pinnedSeconds = PINNED_SECONDS;
             // Each quarter of the points is read from one frame looking at the quarter's middle.
             int[] across = IntStream.range(0, ACROSS * ACROSS)
-                .mapToObj(point -> new Vec3(-2.3 + point % ACROSS * 0.33, floor - 3, -8.3 + point / ACROSS * 0.33))
+                .mapToObj(point -> new Vec3(-2.3 + point % ACROSS * 0.2, floor - 3, -8.3 + point / ACROSS * 0.2))
                 .collect(Collectors.groupingBy(point -> (point.x < -0.155 ? 0 : 1) + (point.z < -6.155 ? 0 : 2)))
                 .values().stream()
                 .flatMapToInt(quarter -> IntStream.of(shaders.pixelsAt(middleOf(quarter), quarter)))

@@ -139,4 +139,113 @@ class CausticsTextureTest {
         assertEquals(0.91, next, 0.04);
         assertEquals(0.0, half, 0.1);
     }
+
+    /** Bedrock's runs of line texels along rows and columns average 1.31 texels (FINDINGS-RE 82.5). */
+    @Test
+    void itsLineTexelsRunAsShortAlongRowsAndColumnsAsBedrocks() {
+        double[] sorted = Arrays.stream(texels()).sorted().toArray();
+        double line = sorted[(int) (0.88 * (sorted.length - 1))];
+        long texelsInRuns = 0;
+        long runs = 0;
+        for (double[][] frame : frames) {
+            for (int across = 0; across < size; across++) {
+                for (int along = 0; along < size; along++) {
+                    // A run starts where a line texel follows one that is not, along a row and down a column.
+                    if (frame[across][along] > line) texelsInRuns += 2;
+                    if (frame[across][along] > line && at(frame, across, along - 1) <= line) runs++;
+                    if (frame[along][across] > line && at(frame, along - 1, across) <= line) runs++;
+                }
+            }
+        }
+        double mean = texelsInRuns / (double) runs;
+        assertEquals(1.31, mean, 0.06);
+    }
+
+    private static final int[][] STEPS = {{0, 1}, {1, 1}, {1, 0}, {1, -1}};
+
+    /** The way of the local line at each texel, as an index into {@link #STEPS}. */
+    private static int[][] lineSteps(double[][] frame) {
+        double[][] gx = box(IntStream.range(0, size).mapToObj(row -> IntStream.range(0, size)
+            .mapToDouble(column -> at(frame, row, column + 1) - at(frame, row, column - 1)).toArray())
+            .toArray(double[][]::new));
+        double[][] gy = box(IntStream.range(0, size).mapToObj(row -> IntStream.range(0, size)
+            .mapToDouble(column -> at(frame, row + 1, column) - at(frame, row - 1, column)).toArray())
+            .toArray(double[][]::new));
+        double[][] xx = box(product(gx, gx));
+        double[][] yy = box(product(gy, gy));
+        double[][] xy = box(product(gx, gy));
+        return IntStream.range(0, size).mapToObj(row -> IntStream.range(0, size).map(column -> {
+            double angle = 0.5 * Math.atan2(2 * xy[row][column], xx[row][column] - yy[row][column]) + Math.PI / 2;
+            double halfTurn = angle - Math.PI * Math.floor(angle / Math.PI);
+            return (int) Math.floorMod(Math.round(halfTurn / (Math.PI / 4)), 4L);
+        }).toArray()).toArray(int[][]::new);
+    }
+
+    private static double[][] product(double[][] first, double[][] second) {
+        return IntStream.range(0, size).mapToObj(row -> IntStream.range(0, size)
+            .mapToDouble(column -> first[row][column] * second[row][column]).toArray()).toArray(double[][]::new);
+    }
+
+    private static double[][] box(double[][] frame) {
+        return IntStream.range(0, size).mapToObj(row -> IntStream.range(0, size)
+            .mapToDouble(column -> IntStream.rangeClosed(-1, 1).mapToDouble(dy -> IntStream.rangeClosed(-1, 1)
+                .mapToDouble(dx -> at(frame, row + dy, column + dx)).sum()).sum() / 9).toArray())
+            .toArray(double[][]::new);
+    }
+
+    /**
+     * On the ridge (the top 20 % of the field blurred 3 by 3), Bedrock's texels correlate 0.26 with the
+     * next texel along the local line, and its runs of texels over its 90th percentile stepped along
+     * the line are 1.77 long by FINDINGS-RE 82.5's reading. That reading gives Bedbug's earlier two
+     * textures 2.02 and 1.50 where this one gives them 1.72 and 1.43, which puts Bedrock's at 1.58
+     * here. Both say whether the dots of a line line up along it.
+     */
+    @Test
+    void itsDotsLineUpAlongTheLinesAsBedrocksDo() {
+        double[][][] boxed = Arrays.stream(frames).map(CausticsTextureTest::box).toArray(double[][][]::new);
+        double[] sortedBoxed = Arrays.stream(boxed).flatMap(Arrays::stream).flatMapToDouble(Arrays::stream)
+            .sorted().toArray();
+        double ridge = sortedBoxed[(int) (0.8 * (sortedBoxed.length - 1))];
+        double[] sorted = Arrays.stream(texels()).sorted().toArray();
+        double bright = sorted[(int) (0.9 * (sorted.length - 1))];
+        double sumA = 0;
+        double sumB = 0;
+        double sumAa = 0;
+        double sumBb = 0;
+        double sumAb = 0;
+        long pairs = 0;
+        long runLength = 0;
+        long runs = 0;
+        for (int index = 0; index < frames.length; index++) {
+            double[][] frame = frames[index];
+            int[][] steps = lineSteps(frame);
+            for (int row = 0; row < size; row++) {
+                for (int column = 0; column < size; column++) {
+                    if (boxed[index][row][column] <= ridge) continue;
+                    int[] step = STEPS[steps[row][column]];
+                    double here = frame[row][column];
+                    double next = at(frame, row + step[0], column + step[1]);
+                    sumA += here;
+                    sumB += next;
+                    sumAa += here * here;
+                    sumBb += next * next;
+                    sumAb += here * next;
+                    pairs++;
+                    if (here > bright && at(frame, row - step[0], column - step[1]) <= bright) {
+                        int length = 1;
+                        while (length < size && at(frame, row + length * step[0], column + length * step[1]) > bright) {
+                            length++;
+                        }
+                        runLength += length;
+                        runs++;
+                    }
+                }
+            }
+        }
+        double covariance = sumAb / pairs - (sumA / pairs) * (sumB / pairs);
+        double along = covariance / Math.sqrt((sumAa / pairs - Math.pow(sumA / pairs, 2))
+            * (sumBb / pairs - Math.pow(sumB / pairs, 2)));
+        assertEquals(0.26, along, 0.05);
+        assertEquals(1.58, runLength / (double) runs, 0.08);
+    }
 }
