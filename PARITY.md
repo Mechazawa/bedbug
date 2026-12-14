@@ -45,8 +45,8 @@ Fourteen pairs came closer, among them the add-on fog (32 to 8), the sunset fore
 - **The block crack and the fire overlay follow decisions of Bedbug's own.** FINDINGS has nothing on
   how Bedrock draws either: the crack darkens the albedo alone, and the first person fire overlay is
   laid over the graded frame as Java draws it. An RE reading of both is open.
-- **Torches cast no shadows.** Bedrock on PC draws no point light shadows, so this is parity. If
-  added, it is an extra feature behind its own option, off by default.
+- **Point Lights+ blocks light as whole solid blocks.** Bedrock's point light shadow atlas (FINDINGS-RE
+  76.3) is not read for which blocks it draws; Bedbug's walk counts the solid terrain stage only.
 
 ## Open questions for the Bedrock research
 
