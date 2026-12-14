@@ -7513,9 +7513,19 @@ Decided where Mojang publishes nothing, read against `DeferredShading`, `Populat
   `min(1, max(f, 0.6))`, f the share of up to 9 by 9 taps no cloud covers (FINDINGS-RE 48.4). Java's
   clouds are not in Iris's shadow pass, so `cloudShadeAt` in `shadow.glsl` reads Java's own cloud
   texture (`customTexture.cloudCells`, `minecraft:textures/environment/clouds.png`) where the way to
-  the light crosses the slab, as `CloudRenderer.render` places its cells: a texel is a cell of 12
-  blocks, one with an alpha of 10 or more holds a cloud, the cell column is `(x + 0.03 t) / 12` and
-  the row `(z + 3.96) / 12` at game time t, and the slab is 4 blocks over Java's `CLOUD_HEIGHT`.
+  the light crosses the slab, on the grid Java's clouds are drawn on (below): a texel is a cell of 16
+  blocks, one with an alpha of 10 or more holds a cloud, the cell column is `(x + 0.02 t) / 16` and
+  the row `z / 16` at game time t, and the slab is 4 blocks over Java's `CLOUD_HEIGHT`. **Java's
+  clouds are drawn on Bedrock's grid while Bedbug Vibrant draws the world** (`client/render/CloudGrid`,
+  `CloudGridMixin`), read from the Bedrock client 1.26.65.1 (FINDINGS-RE section 64): a texel of
+  `clouds.png` is a cell of 16 blocks, the rows start at z 0 and the columns drift 0.02 blocks a tick
+  toward -x, where Java draws cells of 12 blocks, rows 3.96 blocks off and a drift of 0.03. Java's
+  26.2 `clouds.png` is 256 by 256 with 18103 texels at an alpha of 255 and the rest at 0, the count
+  Bedrock's holds, so Java's picture is taken for Bedrock's; whether every texel agrees was not
+  checked. Without the pack Java's own grid stands, and a switch between the two builds the mesh
+  again. Java's cloud range option still decides how far the clouds reach, where Bedrock's grid at the
+  pairs' quality covers one round of the texture. `CloudShadowClientGameTest` reads the cell
+  `CloudRenderer` built its mesh round on both grids.
   `VibrantPack` hands on whether clouds shade (Sun Shadows on, Java drawing clouds: the option not
   Off and the cloud colour not clear, and the sun above the horizon, since Bedrock's clouds cast no
   shadow while the light is the moon: read from the Bedrock client 1.26.65.1, FINDINGS-RE 59.6 and
