@@ -21,14 +21,12 @@ Remove an item when it is merged. Add an item when a pair or a finding shows a n
 | Group | Topic | Main files | After |
 |---|---|---|---|
 | A | The fog stack: the fallback air's haze (71.1), the other fog stack rules of 71 | `Volumetric`, `PlayerFog`, `FogDefinition` | none (in progress, branch `fog71`) |
-| B | Lighting moments: the dusk handover and the lux fades (61.4, 61.5, 80.4), no cloud shadow at night (59.6), the under-water push filters (61.3) | `LightingDefinition`, `VibrantPack`, `UnderwaterAmbient` | none (done on branch `dusk61`, not merged) |
-| C | The sky probe below the horizon, with the sun, clouds and stars, and the BRDF table (67, 72); the sky in a fluid (78) | `sky_reflection.glsl`, `prepare.fsh`, `probe.glsl`, `SkyScattering` | B |
-| D | The quality presets and shadows: the pair rig's presets (59.1, 59.7), the fog's cloud edge taps per preset, the cascade box builder (79) | `ShadowQuality`, `VolumetricFogQuality`, `VibrantPreferences`, `shadow.glsl` | none (done on branch `presets59`, not merged; it moves the pair gate's fog to Medium, so the baseline may move) |
-| E | The composite and weather: a weather program that lights rain and snow as Bedrock does (63.7), the motes (63, 75) | `composite.fsh`, a new `gbuffers_weather`, `VibrantPack` | B |
+| C | The sky probe below the horizon, with the sun, clouds and stars, and the BRDF table (67, 72); the sky in a fluid (78) | `sky_reflection.glsl`, `prepare.fsh`, `probe.glsl`, `SkyScattering` | none |
+| E | The composite and weather: a weather program that lights rain and snow as Bedrock does (63.7), the motes (63, 75) | `composite.fsh`, a new `gbuffers_weather`, `VibrantPack` | none |
 | F | The water surface and translucent blocks: water biome cells of 16 blocks, the forward lighting of 54 and 76 | `gbuffers_water.fsh`, `water_biomes.glsl`, `WaterBiomes` | C |
 | G | Materials: block materials, particles (70), the G-buffer details of 53, 65 and 66 | `BlockMaterials`, `block_materials.py`, `gbuffer_fragment.glsl`, `gbuffers_particles.fsh` | none (in progress, branch `materials65`) |
-| H | The sky programs: the sun, the moon, the stars, the End sky and the End flash (56, 74) | `gbuffers_skytextured.fsh`, `gbuffers_skybasic.fsh`, `EndFlash` | B, E |
-| I | The cloud grid and the cloud shadow layer (64) | the cloud renderer mixin, `shadow.glsl` | D |
+| H | The sky programs: the sun, the moon, the stars, the End sky and the End flash (56, 74) | `gbuffers_skytextured.fsh`, `gbuffers_skybasic.fsh`, `EndFlash` | E |
+| I | The cloud grid and the cloud shadow layer (64) | the cloud renderer mixin, `shadow.glsl` | none |
 
 ## Open questions for the Bedrock research
 
