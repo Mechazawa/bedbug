@@ -141,6 +141,11 @@ project.tasks.named<Test>("test") {
     useJUnitPlatform()
     onlyIf { project.name == activeName }
     testLogging { events("failed") }
+    // ArchivesTest unpacks past Archives.MAX_UNPACKED into a @TempDir; on a tmpfs /tmp shared with
+    // other jobs that hits the user's quota, so the tests' temp files live on the build disk.
+    val testTemp = project.layout.buildDirectory.dir("tmp/test-temp").get().asFile
+    systemProperty("java.io.tmpdir", testTemp.absolutePath)
+    doFirst { testTemp.mkdirs() }
 }
 
 project.tasks.named<Checkstyle>("checkstyleTest") {
