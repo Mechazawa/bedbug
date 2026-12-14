@@ -26,7 +26,7 @@ public abstract class CloudGridMixin {
     @org.spongepowered.asm.mixin.injection.Inject(method = {DRAW_26, DRAW_26_3},
         at = @org.spongepowered.asm.mixin.injection.At("HEAD"))
     private void mcaddon$chooseGrid(org.spongepowered.asm.mixin.injection.callback.CallbackInfo info) {
-        boolean bedrock = at.ioexception.mcaddon.client.render.VibrantPack.drawing();
+        boolean bedrock = false;
         // The mesh is kept by the cell the camera stands in, which the other grid may number alike.
         if (bedrock != mcaddonBedrockGrid) markForRebuild();
         mcaddonBedrockGrid = bedrock;
