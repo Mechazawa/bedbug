@@ -6,6 +6,7 @@ import at.ioexception.mcaddon.client.download.MojangDownload;
 import at.ioexception.mcaddon.client.render.Reflections;
 import at.ioexception.mcaddon.client.render.UnderwaterSky;
 import at.ioexception.mcaddon.client.render.VibrantVisuals;
+import at.ioexception.mcaddon.client.render.VolumetricFogQuality;
 import at.ioexception.mcaddon.clientgametest.mixin.LocalPlayerAccessor;
 import at.ioexception.mcaddon.platform.Platform;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
@@ -210,7 +211,8 @@ public final class CaptureClientGameTest implements FabricClientGameTest {
 
     /**
      * Every Vibrant Visuals option off but those named, reflections off unless `reflections:<mode>` is
-     * named, and Block Light Quality at `block_light:<quality>` where one is named.
+     * named, and Block Light Quality at `block_light:<quality>` and Volumetric Fog Quality at
+     * `volumetric_fog:<quality>` where one is named and the fog is on.
      */
     private static void setOptions(List<String> on) {
         for (VibrantVisuals visual : VibrantVisuals.values()) {
@@ -219,6 +221,10 @@ public final class CaptureClientGameTest implements FabricClientGameTest {
         Stream.of(BlockLightQuality.values())
             .filter(quality -> on.contains("block_light:" + quality.getSerializedName()))
             .findFirst().ifPresent(BlockLightQuality.OPTION::set);
+        Stream.of(VolumetricFogQuality.values())
+            .filter(quality -> on.contains("volumetric_fog")
+                && on.contains("volumetric_fog:" + quality.getSerializedName()))
+            .findFirst().ifPresent(VolumetricFogQuality.OPTION::set);
         Reflections.OPTION.set(Stream.of(Reflections.values())
             .filter(mode -> on.contains("reflections:" + mode.getSerializedName()))
             .findFirst().orElse(Reflections.OFF));

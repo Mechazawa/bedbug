@@ -25,14 +25,22 @@ class ShadowQualityTest {
     }
 
     @Test
-    void theBoxesReachBedrocksHalfWidthsAroundTheirSlicesAtUltra() {
+    void theBoxesAreBedrocksSpheresRoundSlicesFromTheNearPlaneAtUltra() {
         List<ShadowQuality.Cascade> cascades = ShadowQuality.ULTRA.cascades;
-        float[] halfWidths = {29.399f, 55.808f, 82.850f, 167.375f};
-        float[] middles = {10.67f, 32.0f, 53.33f, 96.0f};
+        float[] halfWidths = {29.398f, 55.808f, 82.850f, 167.375f};
+        float[] middles = {10.6855f, 32.0125f, 53.346f, 96.0065f};
         for (int index = 0; index < halfWidths.length; index++) {
-            assertEquals(halfWidths[index], cascades.get(index).halfWidth(), halfWidths[index] * 0.001);
-            assertEquals(middles[index], cascades.get(index).middle(), 0.02);
+            assertEquals(halfWidths[index], cascades.get(index).halfWidth(), halfWidths[index] * 0.0001);
+            assertEquals(middles[index], cascades.get(index).middle(), 0.002);
         }
+    }
+
+    @Test
+    void theAirsCloudShadowEdgeTakesTheFogQualitysShareOfTheFilter() {
+        float texel = 2 * 300.26f / 2048;
+        assertEquals(4 * texel, ShadowQuality.ULTRA.airCloudEdge(VolumetricFogQuality.MEDIUM), 1e-5);
+        assertEquals(8 * texel, ShadowQuality.ULTRA.airCloudEdge(VolumetricFogQuality.HIGH), 1e-5);
+        assertEquals(9 * texel, ShadowQuality.ULTRA.airCloudEdge(VolumetricFogQuality.ULTRA), 1e-5);
     }
 
     @Test

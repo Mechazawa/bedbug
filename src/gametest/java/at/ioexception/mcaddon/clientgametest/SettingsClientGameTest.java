@@ -97,16 +97,16 @@ public final class SettingsClientGameTest implements FabricClientGameTest {
         press(context, preferences + ": " + I18n.get("options.mcaddon.choice.custom"));
         Assert.that(VibrantPreferences.OPTION.get() == VibrantPreferences.PERFORMANCE,
             "Pressing Preferences did not choose Performance.");
-        Assert.that(ShadowQuality.OPTION.get() == ShadowQuality.HIGH
-                && VolumetricFogQuality.OPTION.get() == VolumetricFogQuality.HIGH
+        Assert.that(ShadowQuality.OPTION.get() == ShadowQuality.ULTRA
+                && VolumetricFogQuality.OPTION.get() == VolumetricFogQuality.MEDIUM
                 && Reflections.OPTION.get() == Reflections.HIGH,
-            "Performance did not set every quality to High.");
-        String shadows = context.computeOnClient(client -> I18n.get(ShadowQuality.KEY));
-        Assert.that(labels(context).contains(shadows + ": " + I18n.get("options.mcaddon.choice.high")),
-            "The screen does not show the Shadow Quality Performance set.");
-        press(context, shadows + ": " + I18n.get("options.mcaddon.choice.high"));
-        Assert.that(ShadowQuality.OPTION.get() == ShadowQuality.ULTRA,
-            "Pressing Shadow Quality did not choose Ultra.");
+            "Performance did not set shadows Ultra, volumetric fog Medium and reflections High.");
+        String fog = context.computeOnClient(client -> I18n.get(VolumetricFogQuality.KEY));
+        Assert.that(labels(context).contains(fog + ": " + I18n.get("options.mcaddon.choice.medium")),
+            "The screen does not show the Volumetric Fog Quality Performance set.");
+        press(context, fog + ": " + I18n.get("options.mcaddon.choice.medium"));
+        Assert.that(VolumetricFogQuality.OPTION.get() == VolumetricFogQuality.HIGH,
+            "Pressing Volumetric Fog Quality did not choose High.");
         Assert.that(VibrantPreferences.OPTION.get() == VibrantPreferences.CUSTOM,
             "A quality set by hand left the preferences on " + VibrantPreferences.OPTION.get().getSerializedName());
         Assert.that(labels(context).contains(preferences + ": " + I18n.get("options.mcaddon.choice.custom")),

@@ -28,6 +28,10 @@ import java.util.stream.IntStream;
  * Shadow Texel Size of 16 once it overrides the pack's. Two points of one 32nd of a block are
  * as bright as each other, and the edge steps at an odd 32nd at 32 cells and at an even one at 16.
  *
+ * In first person the player's own body shades the ground at their feet, as Bedrock draws it into a
+ * shadow layer of its own: the ground where the body's shadow falls keeps at most {@link #OWN_SHADOW}
+ * of its brightness with the player a spectator, who casts none.
+ *
  * Then the player pushes `tp:haze` and looks south through it at a wall of black concrete, whose
  * pixel is nothing but the light the air scatters. A ceiling between them and the wall puts the air
  * on the way in shadow: with Sun Shadows on the wall's pixel also loses the sunlight that air
@@ -90,6 +94,8 @@ public final class SunShadowsClientGameTest implements FabricClientGameTest {
      * gives back most of a change as broad as the ceiling's shade, and about 4 remain.
      */
     private static final int SHAFT_LOSS = 3;
+    /** The most of its brightness the ground under the player's own shadow keeps at noon. */
+    private static final double OWN_SHADOW = 0.85;
 
     @Override
     public void runTest(ClientGameTestContext context) {
@@ -102,6 +108,7 @@ public final class SunShadowsClientGameTest implements FabricClientGameTest {
             context.runOnClient(client -> Platform.hideHud(client, true));
 
             groundInShadow(context, world, shaders);
+            ownShadow(context, world, shaders);
             airInShadow(context, world, shaders);
             closedRoom(context, world, shaders);
 
@@ -146,6 +153,27 @@ public final class SunShadowsClientGameTest implements FabricClientGameTest {
         world.getServer().runCommand("fill -1 " + top + " -1 1 " + top + " 1 minecraft:air");
         edgeStepsByTexel(context, world, shaders, false, 32);
         edgeStepsByTexel(context, world, shaders, true, 16);
+    }
+
+    /**
+     * Reads the ground where the shadow of the player's hips falls at noon, in first person, against the
+     * same ground with the player a spectator.
+     */
+    private static void ownShadow(ClientGameTestContext context, TestSingleplayerContext world,
+        VibrantShaders shaders) {
+        world.getServer().runCommand("tp @a 4.5 " + (Stage.FLOOR + 1) + " 4.5");
+        context.waitFor(client -> client.player.getX() == 4.5);
+        Worlds.waitForChunks(world);
+        double sunAngle = Math.toRadians(context.computeOnClient(client -> CameraSkyLight.sunAngle()));
+        Vec3 shadow = new Vec3(4.5 + 0.9 * Math.tan(sunAngle), Stage.FLOOR + 1, 4.5);
+        double cast = VibrantShaders.luminance(shaders.pixelAt(shadow));
+        world.getServer().runCommand("gamemode spectator @a");
+        context.waitFor(client -> client.player.isSpectator());
+        double none = VibrantShaders.luminance(shaders.pixelAt(shadow));
+        world.getServer().runCommand("gamemode creative @a");
+        context.waitFor(client -> !client.player.isSpectator());
+        Assert.that(cast <= none * OWN_SHADOW, () -> "in first person the ground where the player's own shadow"
+            + " falls is " + cast + " bright against " + none + " with the player a spectator.");
     }
 
     /**

@@ -27,8 +27,10 @@ public enum ShadowQuality implements OptionChoice {
     public static final String KEY = "options.mcaddon.shadowQuality";
     public static final OptionInstance<ShadowQuality> OPTION = OptionChoice.option(KEY,
         PackNeed.VIBRANT_PACK.tooltip(KEY), values(), ULTRA, value -> VibrantPreferences.follow());
-    /** Bedrock's `max_shadow_distance`, which every preset states. */
+    /** Bedrock's `shadow_range.far`, which every preset states. */
     public static final float RANGE = 128;
+    /** Bedrock's `shadow_range.near`, where the first cascade's slice starts. */
+    public static final float NEAR = 0.025f;
     /** The most taps across Bedrock's shaders take, whatever a preset's width. */
     private static final int MOST_TAPS = 9;
     /**
@@ -55,9 +57,12 @@ public enum ShadowQuality implements OptionChoice {
         return taps(cloudWidth) * CLOUD_TEXEL;
     }
 
-    /** The same in the air, whose filter takes a quarter of the width (`VolumetricsShadows`). */
-    public float airCloudEdge() {
-        return taps(0.25f * cloudWidth) * CLOUD_TEXEL;
+    /**
+     * The same in the air, whose filter takes the width times the volumetric fog quality's shadow
+     * filter scale (FINDINGS-RE section 59.7).
+     */
+    public float airCloudEdge(VolumetricFogQuality fog) {
+        return taps(fog.shadowFilterScale * cloudWidth) * CLOUD_TEXEL;
     }
 
     private static int taps(float width) {
@@ -70,31 +75,34 @@ public enum ShadowQuality implements OptionChoice {
     }
 
     /**
-     * One cascade: `from` and `range` are the shares of {@link #RANGE} its slice of view depth starts
-     * and ends at, `bias` and `slope` are in Bedrock's light space depth of 0 to 1, `width` its filter's
-     * taps before Bedrock's cap.
+     * One cascade: `from` and `range` are the shares of the view depth from {@link #NEAR} to
+     * {@link #RANGE} its slice starts and ends at, `bias` and `slope` are in Bedrock's light space
+     * depth of 0 to 1, `width` its filter's taps before Bedrock's cap.
      */
     public record Cascade(float from, float range, float bias, float slope, float width) {
         /**
-         * The square of the distance across from the middle of a slice to a far corner, over its far
-         * view depth: the fit of Bedrock 1.26.65.1's four box half widths at Ultra (29.40, 55.81, 82.85
-         * and 167.38 blocks) within 0.1 %, which a 70 degree field of view at an aspect of 1060 by 689
-         * gives.
+         * The square of the tangent of half of the 70 degree vertical field of view times one plus the
+         * square of the aspect 1060 by 690, which Bedrock 1.26.65.1 builds its cascade spheres with
+         * (FINDINGS-RE section 79.1).
          */
-        private static final double CORNER_SQUARED = 1.6491;
+        private static final double CORNER_SQUARED = 1.64738;
+
+        public float near() {
+            return NEAR + from * (RANGE - NEAR);
+        }
 
         public float far() {
-            return range * RANGE;
+            return NEAR + range * (RANGE - NEAR);
         }
 
         /** The view depth along the camera's forward way its box is centred at: its slice's middle. */
         public float middle() {
-            return 0.5f * (from + range) * RANGE;
+            return 0.5f * (near() + far());
         }
 
         /** How far its box reaches either side of its centre across the light. */
         public float halfWidth() {
-            double half = 0.5 * (range - from) * RANGE;
+            double half = 0.5 * (far() - near());
             return (float) Math.sqrt(half * half + CORNER_SQUARED * far() * far());
         }
 
