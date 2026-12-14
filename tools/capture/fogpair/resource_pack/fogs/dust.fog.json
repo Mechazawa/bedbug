@@ -1,0 +1,36 @@
+{
+  "format_version": "1.21.90",
+  "minecraft:fog_settings": {
+    "description": {
+      "identifier": "fogpair:dust"
+    },
+    "distance": {
+      "air": {
+        "fog_start": 8.0,
+        "fog_end": 96.0,
+        "fog_color": "#d8c49a",
+        "render_distance_type": "fixed"
+      }
+    },
+    "volumetric": {
+      "density": {
+        "air": {
+          "max_density": 0.02,
+          "zero_density_height": 320.0,
+          "max_density_height": 320.0
+        }
+      },
+      "media_coefficients": {
+        "air": {
+          "scattering": [0.4, 0.4, 0.4],
+          "absorption": [0.05, 0.05, 0.05]
+        }
+      },
+      "henyey_greenstein_g": {
+        "air": {
+          "henyey_greenstein_g": 0.6
+        }
+      }
+    }
+  }
+}

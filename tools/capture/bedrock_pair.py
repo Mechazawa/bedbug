@@ -29,6 +29,10 @@ BedrockMCP (`~/.local/share/bedrock-mcp/bedrock_mcp.dll`) takes key presses with
 having the focus and reads each picture from the Direct3D 12 back buffer. `shoot` opens the world
 with `--menu`, saving `bedrock/menu-<n>.png` after each step, types each scene's commands into
 the chat and takes its picture.
+
+A pair naming an add-on of `pair_addons.py` is taken with that add-on installed in both halves. A
+Bedrock run takes the pairs of one add-on or of none, so `prepare` and `shoot` take the plain pairs
+unless `--only` names others: `prepare --only 22`, then `shoot --only 22`.
 """
 
 from __future__ import annotations
@@ -56,6 +60,7 @@ sys.path.insert(0, str(HERE))
 
 import pairs
 from capture import Means, table
+from pair_addons import PairAddon
 
 BEDROCK_DATA = Path.home() / ".local" / "share" / "bedrock-on-linux"
 # What opens the newest world from Bedrock 1.26.65's title screen in the hidden 1060 by 689 window:
@@ -80,6 +85,8 @@ CHAT_STRIP = (0, 600, 1060, 689)
 PACK_UUID = "6f3b1c52-2d8e-4c5f-9a44-1d0b7e5a9c31"
 PACK_MODULE_UUID = "a2c7e9d4-5b61-4f08-8e3a-7c9d2b4f6e15"
 FUNCTION_LINES = 9000
+# The folder name prefix of an add-on pair's packs in the world, which `prepare` clears every time.
+ADDON_PREFIX = "pairaddon_"
 RULES = ("gamemode spectator", "gamerule dodaylightcycle false", "gamerule doweathercycle false",
          "gamerule domobspawning false", "gamerule randomtickspeed 0", "gamerule sendcommandfeedback false",
          "gamerule showcoordinates false")
@@ -346,7 +353,6 @@ def write_pack(world: Path) -> None:
         "header": {"name": "Bedbug pairs", "description": "The scenes of tools/capture/pairs.py",
                    "uuid": PACK_UUID, "version": [1, 0, 0], "min_engine_version": [1, 21, 0]},
         "modules": [{"type": "data", "uuid": PACK_MODULE_UUID, "version": [1, 0, 0]}]}, indent=2))
-    (world / "world_behavior_packs.json").write_text(json.dumps([{"pack_id": PACK_UUID, "version": [1, 0, 0]}]))
     (functions / "rules.mcfunction").write_text("\n".join(RULES) + "\n")
     for pair in pairs.PAIRS:
         commands = pair.bedrock_commands()
@@ -360,7 +366,34 @@ def write_pack(world: Path) -> None:
             "".join(f"function pairs/{pair.tag}_{number}\n" for number in range(len(parts))))
 
 
-def prepare(arguments, out: Path) -> None:
+def install_addons(world: Path, addons: list[PairAddon]) -> None:
+    """The packs of the add-ons in the world, and the world's two pack lists naming them beside the
+    pairs pack. The packs of an earlier run are taken out first, so the world plays only these."""
+    for kind in ("behavior_packs", "resource_packs"):
+        for old in (world / kind).glob(ADDON_PREFIX + "*"):
+            shutil.rmtree(old)
+    behaviour = [{"pack_id": PACK_UUID, "version": [1, 0, 0]}]
+    resources = []
+    for addon in addons:
+        for pack in addon.packs():
+            kind, listed = ("resource_packs", resources) if pack.is_resources else ("behavior_packs", behaviour)
+            shutil.copytree(pack.folder, world / kind / f"{ADDON_PREFIX}{addon.name}_{pack.folder.name}")
+            listed.append({"pack_id": pack.uuid, "version": pack.version})
+    (world / "world_behavior_packs.json").write_text(json.dumps(behaviour))
+    (world / "world_resource_packs.json").write_text(json.dumps(resources))
+
+
+def bedrock_pairs(chosen: list[pairs.Pair], wanted: list[str] | None) -> list[pairs.Pair]:
+    """The pairs one Bedrock run takes, which all carry the same add-on or none: the plain pairs when no
+    tag is named, and the named ones otherwise."""
+    if wanted is None:
+        return [pair for pair in chosen if not pair.addon]
+    if len({pair.addon for pair in chosen}) > 1:
+        sys.exit("pairs: a Bedrock run takes pairs of one add-on, or of none; name them apart with --only")
+    return chosen
+
+
+def prepare(arguments, out: Path, chosen: list[pairs.Pair]) -> None:
     """The world and the settings for a Bedrock run, with options.txt kept to be put back."""
     if bedrock_running():
         sys.exit("pairs: a Bedrock game is already running; close it first")
@@ -368,11 +401,18 @@ def prepare(arguments, out: Path) -> None:
     kept = out / "options.txt.before"
     if not kept.exists():
         kept.write_text(install.options.read_text())
+    if not (KEPT_WORLD / "level.dat").exists() and (install.worlds / WORLD_FOLDER / "level.dat").exists():
+        install.keep_world(KEPT_WORLD)
+        print(f"pairs: the pairs world already in the game is kept in {KEPT_WORLD}")
     if (KEPT_WORLD / "level.dat").exists():
-        install.copy_world(KEPT_WORLD)
+        world = install.copy_world(KEPT_WORLD)
         print(f"pairs: the kept world {KEPT_WORLD} is in place")
     else:
-        install.write_world(arguments.seed)
+        world = install.write_world(arguments.seed)
+    addons = sorted({pair.addon for pair in chosen if pair.addon})
+    install_addons(world, [PairAddon(name) for name in addons])
+    if addons:
+        print("pairs: the world plays the add-ons " + ", ".join(addons))
     install.set_options({**pairs.BEDROCK_VIBRANT, **BEDROCK_CAMERA, "gfx_field_of_view": str(arguments.bedrock_fov)})
     print(f"pairs: world {WORLD_FOLDER} written and options.txt set; the original is in {kept}")
 
@@ -503,14 +543,29 @@ def drive(arguments) -> None:
 
 
 def java(arguments, out: Path, chosen: list[pairs.Pair]) -> None:
-    scene_file = out / "java-scenes.txt"
-    scene_file.write_text("\n".join(pairs.java_lines(chosen)))
+    """Shoots the plain pairs with `--addons` (or the capture pack), then the pairs of each add-on in a run
+    with that add-on alone, whose pictures join the plain ones."""
+    pictures = out / arguments.java_dir
+    for addon in sorted({pair.addon for pair in chosen}):
+        group = [pair for pair in chosen if pair.addon == addon]
+        suffix = f"-{addon}" if addon else ""
+        target = out / f"{arguments.java_dir}{suffix}"
+        addons = str(PairAddon(addon).archive(out / f"addons{suffix}").parent) if addon else arguments.addons
+        capture_java(arguments, group, out / f"java-scenes{suffix}.txt", target, addons)
+        if addon:
+            pictures.mkdir(parents=True, exist_ok=True)
+            for picture in target.glob("*.png"):
+                picture.replace(pictures / picture.name)
+
+
+def capture_java(arguments, group: list[pairs.Pair], scene_file: Path, target: Path, addons: str | None) -> None:
+    scene_file.write_text("\n".join(pairs.java_lines(group)))
     command = [sys.executable, str(HERE / "capture.py"), "--version", arguments.version, "--seed", arguments.seed,
-               "--scene-file", str(scene_file), "--out", str(out / arguments.java_dir)]
+               "--scene-file", str(scene_file), "--out", str(target)]
     if arguments.world:
         command += ["--world", arguments.world]
-    if arguments.addons:
-        command += ["--addons", arguments.addons]
+    if addons:
+        command += ["--addons", addons]
     if arguments.mod_resources:
         command += ["--mod-resources", arguments.mod_resources]
     if arguments.bedrock_defaults:
@@ -629,8 +684,9 @@ def main() -> int:
     out.mkdir(parents=True, exist_ok=True)
     wanted = arguments.only.split(",") if arguments.only else None
     chosen = [pair for pair in pairs.PAIRS if wanted is None or pair.tag in wanted]
-    steps = {"java": lambda: java(arguments, out, chosen), "prepare": lambda: prepare(arguments, out),
-             "shoot": lambda: shoot(arguments, out, chosen), "restore": lambda: restore(out),
+    steps = {"java": lambda: java(arguments, out, chosen),
+             "prepare": lambda: prepare(arguments, out, bedrock_pairs(chosen, wanted)),
+             "shoot": lambda: shoot(arguments, out, bedrock_pairs(chosen, wanted)), "restore": lambda: restore(out),
              "compare": lambda: compare(out, chosen, arguments.java_dir), "drive": lambda: drive(arguments)}
     steps[arguments.step]()
     return 0

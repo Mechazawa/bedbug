@@ -47,6 +47,7 @@ import shutil
 import subprocess
 import sys
 import urllib.request
+import zipfile
 from dataclasses import dataclass
 from pathlib import Path
 
@@ -58,7 +59,7 @@ sys.path.insert(0, str(HERE))
 sys.path.insert(0, str(ROOT / "tools" / "census"))
 
 import scenes
-from components import lenient
+from components import lenient, lenient_text
 
 SAMPLES = ROOT / "scratchpad" / "bedrock" / "bedrock-samples" / "resource_pack"
 REFERENCE_CACHE = ROOT / "scratchpad" / "capture-references"
@@ -271,6 +272,8 @@ def capture(arguments, out: Path) -> None:
         shutil.copytree(arguments.addons, work / "addons")
     else:
         build_pack(work)
+    if world:
+        play_addons(work / "world", work / "addons")
     build_mod(work, not arguments.addon)
     if arguments.mod_resources:
         shutil.unpack_archive(arguments.mod_resources, work / "mod", "zip")
@@ -302,6 +305,26 @@ def capture(arguments, out: Path) -> None:
         reasons = [line for line in log.read_text().splitlines()
                    if "capture client failed" in line or "FAILURE" in line or "What went wrong" in line]
         sys.exit("capture: the run failed:\n" + "\n".join(reasons[:6]) + f"\nsee {log}")
+
+
+def play_addons(world: Path, addons: Path) -> None:
+    """The world's add-on list with every pack of the archives in `addons` on. A saved world takes no
+    add-on it does not name, and asks the player first, which a capture has nobody to answer."""
+    packs = {}
+    for archive in sorted(addons.glob("*.mcaddon")):
+        with zipfile.ZipFile(archive) as opened:
+            for entry in opened.namelist():
+                if entry.endswith("manifest.json"):
+                    header = lenient_text(opened.read(entry).decode("utf-8"))["header"]
+                    packs[header["uuid"]] = header.get("name", "")
+    if not packs:
+        return
+    listed = world / "data" / "mcaddon-addons.json"
+    current = json.loads(listed.read_text()) if listed.exists() else {"format": 1, "bedrock_for_vanilla": False}
+    kept = [entry for entry in current.get("addons", []) if entry["uuid"] not in packs]
+    current["addons"] = kept + [{"uuid": uuid, "name": name, "on": True} for uuid, name in packs.items()]
+    listed.parent.mkdir(parents=True, exist_ok=True)
+    listed.write_text(json.dumps(current, indent=2))
 
 
 def given_world(arguments) -> Path | None:

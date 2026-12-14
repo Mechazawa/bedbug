@@ -2325,8 +2325,21 @@ water, whose numbers differ from Java's, a second and a half after the camera we
   settings in `options.txt`, keeping the original for `restore`. **Bedrock places its trees anew in
   every world made from one seed**, so the first `restore` keeps the world in
   `scratchpad/pairs/bedrock-world/` and every later `prepare` copies that world in place of making
-  one, with the pair functions written again. Delete that folder only to start a new world, and then
-  shoot every pair again: a Bedrock picture from another world compares other trees. The DLL presses keys, clicks and
+  one, with the pair functions written again. A `prepare` that finds no kept world but a
+  `bedbug-pairs` world in the game keeps that one first. Delete that folder only to start a new world, and then
+  shoot every pair again: a Bedrock picture from another world compares other trees.
+  **An add-on pair** names a folder of `tools/capture/pair_addons.py` (`Pair.addon`), each holding one
+  folder per pack written here; `fogpair/` gives the vanilla desert the fog `fogpair:dust` (air from 8
+  to 96 blocks, which applies in clear weather, and a volumetric air block) through a client biome
+  file naming the desert's own other collections, and pair 22 stands in it. Both halves install the
+  add-on for its pairs alone. `prepare` copies its packs into the world as `pairaddon_*` and lists them
+  in `world_resource_packs.json` and `world_behavior_packs.json`; every `prepare` clears those first,
+  so a kept world never carries an add-on into a plain run. A Bedrock run takes pairs of one add-on or
+  of none: with no `--only` it takes the plain pairs, and an add-on pair is prepared and shot by
+  naming it (`--only 22`). `java` shoots the plain pairs with `--addons`, then each add-on's pairs in
+  a run of their own into `java-<addon>/`, whose pictures it moves into `java/`. `capture.py` turns
+  every installed add-on on in a given world's add-on list, since a saved world asks the player
+  before it takes a new add-on. The DLL presses keys, clicks and
   reads pictures from the Direct3D 12 back buffer without the window having the focus; a click
   registers only through its `feed` method. `shoot` opens the world with `--menu` (`MENU`): the title
   screen, then a click on Play and one on the first world card's name, at points of the 1060 by 689
@@ -5069,7 +5082,9 @@ when they look right. Keep the capture directory of each such release to compare
 **Run the pair gate as the step before tagging a rendering release, beside the capture.**
 `python3 tools/capture/pair_gate.py --world scratchpad/release-capture/<last release>/world` shoots the
 Java half of every pair that has a Bedrock picture under `scratchpad/pairs/*/bedrock/` in a copy of that
-world, with no add-on and Mojang's own files, which takes about 45 minutes. It compares each frame with the
+world, with no add-on and Mojang's own files, which takes about 45 minutes. An add-on pair (pair 22,
+the fog pair add-on's own desert fog) is shot in a run of its own with its add-on installed, so the plain
+pairs still show a game with no add-on. It compares each frame with the
 Bedrock picture the baseline was measured against, found by the SHA-256 the baseline keeps with the pair
 (the newest picture for a pair the baseline does not name), because pictures are copied between pair
 folders and a copy of an older, differently framed picture is often the newest file. It compares each
