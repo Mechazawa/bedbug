@@ -46,6 +46,11 @@ public final class MoteDrift {
 
     public MoteDrift(long seed) {
         this.seed = seed;
+        restart();
+    }
+
+    /** Puts every layer back where it started, as a new drift of the same seed stands. */
+    public void restart() {
         Random random = new Random(seed);
         for (int layer = 0; layer < LAYERS; layer++) {
             speed[layer] = 0.75 + 0.5 * random.nextDouble();

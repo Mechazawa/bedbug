@@ -436,6 +436,12 @@ These are the checks it runs, and what each one catches:
     and a flake in one of them turned that frame from 41494e to 8c8592, which lifted the average to
     4a5056: two runs in 57 locally, and two CI runs. A test that reads pixels near a biome
     with ambient particles sets the particles to `MINIMAL` and clears them first, as the capture does.
+  - **Process-wide drift state carries over from earlier classes** (a client game test). `VibrantPack`'s
+    `MoteDrift` moves for as long as the client runs, so where the water motes' layers stood when
+    `WaterMotesClientGameTest` began depended on the classes before it, and a mote is 0.03 blocks wide, so
+    how many cross the pixels read varied: 15 changed pixels against a floor of 20 after PackAir and
+    WeatherLight. The test calls `VibrantPack.restartMotes()` first. A test reading pixels of anything
+    that drifts on its own clock starts it from its seed.
   - **Two mods' injectors at one return run in an order that changes from start to start** (a client
     game test). Sodium copies the `FogData` at the return of `FogRenderer.setupFog`, where
     `FogRendererMixin` paints the add-ons' fog, and Iris hands that copy to the shader pack as
