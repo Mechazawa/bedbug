@@ -80,7 +80,10 @@ public final class VibrantWaterClientGameTest implements FabricClientGameTest {
             Worlds.waitForChunks(world);
             Stage.build(context, world, "spectator");
             world.getServer().runCommand("gamerule advance_time false");
-            world.getServer().runCommand("fillbiome -12 100 -12 28 136 12 minecraft:plains");
+            // In two halves, since fillbiome refuses more than 32768 blocks at once, as far east as the
+            // camera's fog layer reaches.
+            world.getServer().runCommand("fillbiome -12 100 -12 8 136 12 minecraft:plains");
+            world.getServer().runCommand("fillbiome 9 100 -12 40 136 12 minecraft:plains");
             int floor = Stage.FLOOR;
             world.getServer().runCommand("fill -4 " + (floor - 4) + " 2 4 " + floor + " 10 minecraft:black_concrete");
             world.getServer().runCommand("fill -3 " + (floor - 3) + " 3 3 " + floor + " 9 minecraft:water");
@@ -106,20 +109,21 @@ public final class VibrantWaterClientGameTest implements FabricClientGameTest {
             // deep over a white floor, looking down into it, where the floor shows through each water by
             // that water's own extinction.
             VibrantShaders.pinnedSeconds = PINNED_SECONDS;
-            world.getServer().runCommand("tp @a 22.5 " + (floor + 6) + " -6.5");
-            context.waitFor(client -> client.player.getX() == 22.5);
+            world.getServer().runCommand("tp @a 30.5 " + (floor + 16) + " -6.5");
+            context.waitFor(client -> client.player.getX() == 30.5);
             Vec3 white = new Vec3(13.5, floor + 0.5, -6.5);
             int plains = average(context, () -> shaders.pixelAt(white));
-            // Every cell of the pool turns glade, whose water is the test pack's tp:murk, and every cell
-            // around the camera stays plains.
-            world.getServer().runCommand("fillbiome 8 100 -12 16 136 -2 tp:glade");
+            // Every cell of the pool turns glade, whose water is the test pack's tp:murk. The camera stands
+            // far enough off that every place of its fog layer and every corner of its cell stays plains,
+            // so the glade's fog, grade and light stay out of the frame and only the water differs.
+            world.getServer().runCommand("fillbiome 8 100 -12 15 136 -2 tp:glade");
             // A client drawing on the CPU can take longer than a few ticks to hear of the new biome.
             BlockPos pool = BlockPos.containing(white);
             context.waitFor(client -> client.level.getBiome(pool).getRegisteredName().equals("tp:glade"));
             context.waitTicks(10);
             int glade = average(context, () -> shaders.pixelAt(white));
             VibrantShaders.pinnedSeconds = Float.NaN;
-            world.getServer().runCommand("fillbiome 8 100 -12 16 136 -2 minecraft:plains");
+            world.getServer().runCommand("fillbiome 8 100 -12 15 136 -2 minecraft:plains");
 
             world.getServer().runCommand("tp @a 0.5 " + (floor - 2) + " -5.5");
             context.waitFor(client -> client.player.getZ() == -5.5);
