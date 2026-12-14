@@ -7153,10 +7153,25 @@ and `DeferredShading` shaders and Mojang's volumetric fog page:
   density height under the max density height, ramp over the one block under
   `zero_density_height`. `uniform`, or no heights, is the same density everywhere. Missing
   `max_density` is nothing. The asymmetry `henyey_greenstein_g` is clamped to 0.99 either way.
+- **The distance fog takes the air away.** Bedrock's `PopulateVolume` multiplies each froxel's
+  in-scatter and extinction by `1 - f`, `f` the distance fog factor at the froxel's distance from the
+  camera (read from the Bedrock client 1.26.65.1, FINDINGS-RE sections 18.1 and 81.2), so no air lies
+  past the fog's end: pair 22's add-on fog, ending 96 blocks off, leaves about two thirds of the sky
+  behind the air where 244.75 blocks of it would leave a tenth. The composite's march scales each
+  step's extinction by `1 - f` at the step's sample point, which scales its in-scatter alike, with `f`
+  the fog the composite lays over the terrain (`distanceFog`, `Volumetric.DistanceFade`): the fog
+  Bedbug painted (state slots 146 and 147), else Iris's copy of Java's fog unless it is Java's default
+  of 0 to 1024 blocks, and the edge of the render distance, whichever is thicker. Decided here: the
+  edge, a ramp over the last tenth of the render distance (4 to 64 blocks) measured by the larger of
+  the distance across the ground and the height, stands for Bedrock's default distance fog, which
+  ends at the render distance too (FINDINGS-RE 18.1: 0.75 to 1 of a render distance of 384 blocks).
+  The fade is a straight ramp in distance, so the closed integral below stays exact between its
+  kinks. `VolumetricTest.theDistanceFogTakesTheAirAwayPastItsEnd` and `PackAirClientGameTest` hold it.
 - **The integral is closed** where nothing casts a shadow. With no shadows the light scattered toward the eye is the same at
   every point of a ray, so a pixel is `colour * T + albedo * (phase * directional + ambient) * (1 - T)`,
   `T` being `exp(-extinction * the density summed along the ray)`, and the density sum along a
-  straight ray through the ramp is worked out exactly. This is what Bedrock's froxel march converges
+  straight ray through the ramp, each block weighed by what the distance fog leaves of it, is worked
+  out exactly. This is what Bedrock's froxel march converges
   to, without its depth slices. The ray ends where Bedrock's volume does: its 96 slices run from
   0.025 to 250 blocks of view depth (`near_plane`, `far_plane` and `depth_slices` of its renderer's
   `volumetric_fog_configuration.pc.ultra.json`), and a pixel past the centre of the last slice reads
@@ -7172,7 +7187,8 @@ and `DeferredShading` shaders and Mojang's volumetric fog page:
   air's light (read from the Bedrock client 1.26.65.1, FINDINGS-RE section 25). So a pale garden,
   whose air lets through `exp(-11)` of the light over the volume's reach, hides its sky, its sun and
   its clouds behind the air's own light, and a thin air such as the mega taiga's (0.002 a block) lays
-  a faint haze over a clear sky.
+  a faint haze over a clear sky. The sky takes only the air the distance fog leaves along its ray, so
+  under a short fog it keeps most of its own colour (FINDINGS-RE 81.2).
 - **The light is Java's.** The directional light is the sun, or the moon while the sun is below the
   horizon, placed as `SkyRenderer` places it from `SUN_ANGLE` and `MOON_ANGLE`, at a radiance of pi
   times Java's sky light colour and factor: a white surface facing it is then lit to the sky light's

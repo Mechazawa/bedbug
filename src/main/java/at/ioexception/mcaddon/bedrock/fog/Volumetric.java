@@ -8,12 +8,14 @@ import com.google.gson.JsonObject;
 import org.joml.Vector3f;
 import org.joml.Vector3fc;
 
+import java.util.Arrays;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.Function;
+import java.util.stream.DoubleStream;
 
 /**
  * The `volumetric` block of a fog file: for each medium Bedrock names (`air`, `water`), how dense the
@@ -100,25 +102,35 @@ public record Volumetric(Map<String, Density> density, Map<String, Coefficients>
 
         /**
          * The density summed along a straight path `length` blocks long that runs from height `from`
-         * to height `to`. Heights are taken from `from`, which keeps the sum exact in floats for a
-         * path that hardly rises.
+         * to height `to`, each block weighed by a weight that runs in a straight line from `weightFrom`
+         * to `weightTo` along the path.
          */
-        public float along(float from, float to, float length) {
+        public float along(float from, float to, float length, float weightFrom, float weightTo) {
             float rise = to - from;
-            if (uniform || Math.abs(rise) < 1e-4f) return maxDensity * share((from + to) / 2) * length;
+            if (uniform || Math.abs(rise) < 1e-4f) {
+                return maxDensity * share((from + to) / 2) * length * (weightFrom + weightTo) / 2;
+            }
 
-            float zero = zeroDensityHeight - from;
-            float span = span();
-            return maxDensity * (rampIntegral(rise, zero, span) - rampIntegral(0f, zero, span)) / rise * length;
+            // The share is a straight line between the ramp's two ends and so is the weight, so
+            // Simpson's rule is exact on each piece between them.
+            float[] cuts = {0, Math.clamp((zeroDensityHeight - span() - from) / rise, 0f, 1f),
+                Math.clamp((zeroDensityHeight - from) / rise, 0f, 1f), 1};
+            Arrays.sort(cuts);
+            double sum = 0;
+            for (int i = 0; i + 1 < cuts.length; i++) {
+                float start = cuts[i];
+                float end = cuts[i + 1];
+                if (end <= start) continue;
+                float middle = (start + end) / 2;
+                sum += (end - start) / 6 * (weighedShare(from, rise, start, weightFrom, weightTo)
+                    + 4 * weighedShare(from, rise, middle, weightFrom, weightTo)
+                    + weighedShare(from, rise, end, weightFrom, weightTo));
+            }
+            return (float) (maxDensity * sum * length);
         }
 
-        /** An antiderivative of {@link #share} over the height `at`, with `zero` taken from the same base. */
-        private static float rampIntegral(float at, float zero, float span) {
-            float full = zero - span;
-            if (at <= full) return at;
-            if (at >= zero) return full + span / 2;
-            float above = zero - at;
-            return full + (span * span - above * above) / (2 * span);
+        private float weighedShare(float from, float rise, float part, float weightFrom, float weightTo) {
+            return share(from + rise * part) * lerp(weightFrom, weightTo, part);
         }
 
         JsonObject encode() {
@@ -213,6 +225,59 @@ public record Volumetric(Map<String, Density> density, Map<String, Coefficients>
     }
 
     /**
+     * The distance fog over a ray from the eye, which Bedrock's `PopulateVolume` takes the air away by:
+     * each froxel holds `1 - f` of its in-scatter and its extinction, `f` the distance fog at its
+     * distance (read from the Bedrock client 1.26.65.1). The fog is the composite's: a straight ramp
+     * from `start` to `end` blocks of distance from the eye, and the edge of the render distance, a ramp
+     * from `edgeStart` to `edgeEnd` over the larger of the distance across the ground and the height,
+     * whichever is thicker.
+     */
+    public record DistanceFade(float start, float end, float edgeStart, float edgeEnd) {
+        /** A fog that never thickens, which leaves the air whole. */
+        public static final DistanceFade NONE = new DistanceFade(Float.MAX_VALUE, Float.MAX_VALUE, Float.MAX_VALUE,
+            Float.MAX_VALUE);
+
+        /**
+         * The fog the pack draws at a render distance of `renderDistance` blocks: the fog distances
+         * Bedbug painted, or none, and the edge, which starts a tenth of the render distance short of
+         * it, at least 4 and at most 64 blocks.
+         */
+        public static DistanceFade of(FogDefinition.Medium painted, float renderDistance) {
+            float edgeStart = renderDistance - Math.clamp(renderDistance / 10, 4f, 64f);
+            return painted == null ? new DistanceFade(Float.MAX_VALUE, Float.MAX_VALUE, edgeStart, renderDistance)
+                : new DistanceFade(painted.start(), painted.end(), edgeStart, renderDistance);
+        }
+
+        /** The fog at `ray` blocks along a ray rising `rise` a block. */
+        public float share(float ray, float rise) {
+            return Math.max(ramp(ray, start, end), ramp(ray * across(rise), edgeStart, edgeEnd));
+        }
+
+        /**
+         * The distances along a ray rising `rise` a block where the fog bends: where either ramp starts or
+         * ends, and where the two ramps cross. Between two of them the fog is a straight line.
+         */
+        DoubleStream kinks(float rise) {
+            float across = across(rise);
+            double sphereSlope = 1.0 / Math.max(end - start, 1e-4f);
+            double edgeSlope = across / Math.max(edgeEnd - edgeStart, 1e-4f);
+            double crossing = (edgeStart / Math.max(edgeEnd - edgeStart, 1e-4f) - start * sphereSlope)
+                / (edgeSlope - sphereSlope);
+            return DoubleStream.of(start, end, edgeStart / across, edgeEnd / across, crossing)
+                .filter(Double::isFinite);
+        }
+
+        /** How far across the ground or up a block of a ray rising `rise` reaches, whichever is more. */
+        private static float across(float rise) {
+            return Math.max((float) Math.sqrt(Math.max(0, 1 - rise * rise)), Math.abs(rise));
+        }
+
+        private static float ramp(float distance, float from, float to) {
+            return Math.clamp((distance - from) / Math.max(to - from, 1e-4f), 0f, 1f);
+        }
+    }
+
+    /**
      * One medium whole: where the fog is and what it does to the light crossing it.
      *
      * A path through it keeps `exp(-tau)` of what lies behind it, `tau` being the extinction summed
@@ -299,9 +364,27 @@ public record Volumetric(Map<String, Density> density, Map<String, Coefficients>
                 lerp(henyeyGreensteinG, target.henyeyGreensteinG, share));
         }
 
-        /** The extinction summed along a path, which `exp(-tau)` turns into what is left of the light. */
-        public float opticalDepth(float fromHeight, float toHeight, float length) {
-            return coefficients.extinction() * density.along(fromHeight, toHeight, length);
+        /**
+         * The extinction summed along a ray from the eye at height `eyeHeight`, rising `rise` a block of
+         * ray and covering `alongRay` blocks of ray a block of view depth, to `viewDepth` blocks of view
+         * depth: counted by view depth from {@link #START} to no further than {@link #REACH}, as
+         * Bedrock's `VolumeScattering` steps, each block taking `1 - f` of the air, `f` the distance fog
+         * at its distance from the eye.
+         */
+        public float opticalDepth(float eyeHeight, float rise, float alongRay, float viewDepth, DistanceFade fade) {
+            float end = Math.min(viewDepth, REACH);
+            // The fade is a straight line between its kinks, so each piece between them is summed whole.
+            double[] depths = DoubleStream.concat(DoubleStream.of(START, end),
+                    fade.kinks(rise).map(ray -> ray / alongRay).filter(depth -> depth > START && depth < end))
+                .sorted().toArray();
+            float sum = 0;
+            for (int i = 0; i + 1 < depths.length; i++) {
+                float from = (float) depths[i];
+                float to = (float) depths[i + 1];
+                sum += density.along(eyeHeight + rise * alongRay * from, eyeHeight + rise * alongRay * to,
+                    to - from, 1 - fade.share(from * alongRay, rise), 1 - fade.share(to * alongRay, rise));
+            }
+            return coefficients.extinction() * sum;
         }
 
         /**
@@ -314,13 +397,12 @@ public record Volumetric(Map<String, Density> density, Map<String, Coefficients>
          * @param viewDepth how far the surface lies along the view axis, which {@link #REACH} bounds and
          *     which measures the air the path crosses
          * @param cosineToLight the cosine between the view ray and the way to the light
+         * @param fade the distance fog, which takes the air away as it thickens
          */
         public Vector3f shade(Vector3fc surface, float eyeHeight, float directionHeight, float distance,
-            float viewDepth, float cosineToLight, Vector3fc directional, Vector3fc ambient) {
-            float depthReach = Math.min(viewDepth, REACH);
-            float reach = distance * depthReach / viewDepth;
-            float transmittance = (float) Math.exp(-opticalDepth(eyeHeight, eyeHeight + directionHeight * reach,
-                depthReach - START));
+            float viewDepth, float cosineToLight, Vector3fc directional, Vector3fc ambient, DistanceFade fade) {
+            float transmittance = (float) Math.exp(-opticalDepth(eyeHeight, directionHeight, distance / viewDepth,
+                viewDepth, fade));
             Vector3f scattered = new Vector3f(directional).mul(henyeyGreenstein(henyeyGreensteinG, cosineToLight))
                 .add(ambient).mul(coefficients.albedo()).mul(1 - transmittance);
             return new Vector3f(surface).mul(transmittance).add(scattered);
