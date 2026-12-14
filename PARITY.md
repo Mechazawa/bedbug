@@ -20,7 +20,6 @@ Remove an item when it is merged. Add an item when a pair or a finding shows a n
 
 | Group | Topic | Main files | After |
 |---|---|---|---|
-| A | The fog stack: the fallback air's haze (71.1), the other fog stack rules of 71 | `Volumetric`, `PlayerFog`, `FogDefinition` | none (in progress, branch `fog71`) |
 | C | The sky probe below the horizon, with the sun, clouds and stars, and the BRDF table (67, 72); the sky in a fluid (78) | `sky_reflection.glsl`, `prepare.fsh`, `probe.glsl`, `SkyScattering` | none |
 | E | The composite and weather: a weather program that lights rain and snow as Bedrock does (63.7), the motes (63, 75) | `composite.fsh`, a new `gbuffers_weather`, `VibrantPack` | none |
 | F | The water surface and translucent blocks: water biome cells of 16 blocks, the forward lighting of 54 and 76 | `gbuffers_water.fsh`, `water_biomes.glsl`, `WaterBiomes` | C |
@@ -39,6 +38,9 @@ Remove an item when it is merged. Add an item when a pair or a finding shows a n
 - **Subsurface scattering (52.3).** Whether point lights apply the wrap or the back term, whether the
   light through a block takes the shadow's taps, and whether translucent blocks (ice, glass) read the
   subsurface share.
+- **The water fog (71.4, 71.8).** The second depth factor `f2` is left out, the water fog does not
+  follow its target while in water, entering water does not start from the transition's start colour,
+  and the transition clock counts game time where Bedrock counts real time.
 - **The shadow presets.** FINDINGS does not give Low's volumetric shadow filter scale; Bedbug uses
   Medium's 0.25. The player's own shadow in first person is not cut to Bedrock's first person box,
   so a low sun casts a longer body shadow than in Bedrock.
