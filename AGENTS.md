@@ -6718,8 +6718,7 @@ texture names (`resource.BlockMaterials`).
   without a trailing `_<n>`) decides: the sheet row or set holding most of the family's members wins, and
   inside it the region whose column is the family's first column plus n, so identical images such as
   `spark_5` and `spark_7` keep their own columns. `convert` crops the set's maps to the region and writes
-
-
+  `_s` and `_n` maps under `textures/particle/<java>` at the Java texture's size. A set's colour image is
   not downloaded, so its maps are read as the colour image's size.
 
 ## Vibrant Visuals: what the passes share
