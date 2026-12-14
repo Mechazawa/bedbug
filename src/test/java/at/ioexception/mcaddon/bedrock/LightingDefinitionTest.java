@@ -192,9 +192,8 @@ class LightingDefinitionTest {
      * moon the file states no colour for; a file stating no sun colour keeps Java's day light's hue. It is
      * that colour times the light's lux over 100, Java's whole noon light standing for Bedrock's 100 lux
      * sun and a file stating no sun colour taking Java's day light at a luminance of one:
-     * the sun's 60 by day, the moon's 0.35 at night (Mojang's 0.4 for a file stating none), and
-     * halfway between the two halfway into the tenth below the horizon. A file stating no sun
-     * illuminance keeps Java's luminance by day.
+     * the sun's 60 by day and the moon's 0.35 at night (Mojang's 0.4 for a file stating none). A file
+     * stating no sun illuminance keeps Java's luminance by day.
      */
     @Test
     void theDirectionalLightTakesTheHueAndTheLuxOfTheSunOrTheMoon() {
@@ -205,9 +204,6 @@ class LightingDefinitionTest {
         assertHued(0.6f * sun, 238 / 255f, 196 / 255f, stated.at(new Vector3f(violet), 6000, 0, 0).directional());
         assertHued(0.0035f * moon, 176 / 150f, 255 / 150f,
             stated.at(new Vector3f(violet), 18000, (float) Math.PI, 0).directional());
-        float dusk = (float) Math.acos(-0.05);
-        assertHued((0.6f + 0.0035f) / 2 * moon, 176 / 150f, 255 / 150f,
-            stated.at(new Vector3f(violet), 12900, dusk, 0).directional());
 
         LightingDefinition plain = lighting(FLAT_LIGHTING
             .replace("\"illuminance\": 60.0, \"color\": [255, 238, 196]", "\"illuminance\": 60.0")
@@ -237,18 +233,40 @@ class LightingDefinitionTest {
     }
 
     /**
-     * The sky ambient's strength takes the sun's and the moon's lux as the file states them, whichever
-     * the directional light is: with the moon the light, as at 13000 in Bedrock, a sun stated at 9.262
-     * and a moon at 0.4 with Mojang's 0.02 ambient give 0.25 x (9.262 + 0.4 + 0.02) = 2.4205 lux, and rain
-     * leaves it alone.
+     * The sun lights until it sets and the moon from the moment it rises, each faded over its last 5
+     * degrees above the horizon by `y / cos 85`: Bedrock's sun at 12500 kept 0.912920 of its lux and its
+     * moon at 13000 0.695010 (read from the Bedrock client 1.26.65.1).
      */
     @Test
-    void theSkyAmbientsStrengthTakesTheSunAndTheMoonAsStated() {
-        LightingDefinition stated = lighting(FLAT_LIGHTING.replace("\"illuminance\": 60.0", "\"illuminance\": 9.262")
+    void theDirectionalLightFadesOverItsLastFiveDegrees() {
+        LightingDefinition stated = lighting(FLAT_LIGHTING);
+        Vector3f violet = new Vector3f(0.478f, 0.478f, 1).mul(0.24f);
+        assertEquals(0.6f * 0.912920f, stated.at(violet, 12500, sunAngle(12500), 0).brightness(), 1e-3f);
+        assertEquals(0.0035f * 0.695010f, stated.at(violet, 13000, sunAngle(13000), 0).brightness(), 1e-5f);
+        assertEquals(0.6f, stated.at(violet, 12000, sunAngle(12000), 0).brightness(), 1e-6f);
+    }
+
+    /**
+     * The sky ambient's strength takes the sun's and the moon's lux as the file states them, each faded
+     * below the horizon by `(y + 0.5) / 0.5` of its own height, whichever the directional light is: at
+     * 12500 Bedrock's sun of 20.0647 lux, its moon of 0.4 faded to 0.336347 and the 0.02 lux ambient gave
+     * 0.25 x (20.0647 + 0.336347 + 0.02) = 5.10525 lux (read from the Bedrock client 1.26.65.1). A moon
+     * stated at noon gives nothing, and rain leaves the strength alone.
+     */
+    @Test
+    void theSkyAmbientsStrengthTakesTheSunAndTheMoonFadedBelowTheHorizon() {
+        LightingDefinition stated = lighting(FLAT_LIGHTING.replace("\"illuminance\": 60.0", "\"illuminance\": 20.0647")
             .replace("\"illuminance\": 0.35", "\"illuminance\": 0.4"));
         Vector3f violet = new Vector3f(0.478f, 0.478f, 1).mul(0.24f);
-        assertEquals(2.4205f, stated.at(violet, 13000, (float) Math.PI, 0).skyStrength(), 1e-5f);
-        assertEquals(0.004f, stated.at(violet, 13000, (float) Math.PI, 0).brightness(), 1e-6f);
+        assertEquals(5.10525f, stated.at(violet, 12500, sunAngle(12500), 0).skyStrength(), 1e-4f);
+        assertEquals(5.10525f, stated.at(violet, 12500, sunAngle(12500), 1).skyStrength(), 1e-4f);
+        assertEquals(0.336347f, stated.moon(12500, sunAngle(12500) + (float) Math.PI).intensity(), 1e-4f);
+        assertEquals(0.25f * (20.0647f + 0.02f), stated.at(violet, 6000, 0, 0).skyStrength(), 1e-5f);
+    }
+
+    /** Java's `SUN_ANGLE` at a tick of the clock, in radians. */
+    private static float sunAngle(int tick) {
+        return (float) (Keyframes.sunTurn(tick) * 2 * Math.PI);
     }
 
     private static float luminance(Vector3f colour) {

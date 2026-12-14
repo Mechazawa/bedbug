@@ -6922,9 +6922,12 @@ deferred shading sky term
 works three directions through by hand. Decided where nothing is published:
 
 - **The sun and the moon stand where Java draws them**, from `SUN_ANGLE` and `MOON_ANGLE`, with the
-  orbit tilted south by `orbital_offset_degrees`. A lighting file with no sun illuminance lights the
-  sky fully while the sun stands over a tenth above the horizon and fades to nothing a tenth below;
-  no moon illuminance is no moon light.
+  orbit tilted south by `orbital_offset_degrees`. A stated sun or moon illuminance lights the sky
+  in full while its light is above the horizon and fades to nothing as the height of its direction
+  falls to -0.5, `clamp((y + 0.5) / 0.5)` (read from the Bedrock client 1.26.65.1, FINDINGS-RE 61.5:
+  `SunColor.w` and `MoonColor.w`). A lighting file with no sun illuminance lights the sky fully while
+  the sun stands over a tenth above the horizon and fades to nothing a tenth below; no moon
+  illuminance is no moon light.
 - **The sky is exposed by its own average, as Bedrock's auto exposure exposes the frame, and shown
   through `generic`.** Bedrock's frame darkens with the sky at dusk and its auto exposure brings it
   back up; Java's terrain keeps its own light, so the frame's exposure (see the colour grading
@@ -7183,10 +7186,12 @@ Decided where Mojang publishes nothing, and where Java has no counterpart:
   sea up by 0.00125 a block with a per-column noise, which is Java's height-adjusted temperature
   (`BiomeTemperatureAccessor`), so shaded snow high on a mountain takes a bluer, paler sky (read from
   the Bedrock client 1.26.65.1, FINDINGS-RE section 27). `LightingClientGameTest` reads the colour at
-  the stage's height. `Sky.w` is 0.25 times the lighting's `sky.intensity` times the sun's, the moon's
-  and the ambient lux the file states at the time (`LightingDefinition.Moment.skyStrength`), whatever the
-  directional light is and in rain alike: at 13000 the sun's 9.262 lux still counts while the moon is
-  the light. Both were read from the Bedrock client 1.26.65.1.
+  the stage's height. `Sky.w` is 0.25 times the lighting's `sky.intensity` times the sum of the sun's
+  and the moon's lux the file states at the time, each faded below the horizon by its own height as the
+  sky term fades it, and the ambient lux (`LightingDefinition.Moment.skyStrength`), whatever the
+  directional light is and in rain alike: at 12500 the sun's 20.0647 lux, the moon's 0.4 faded to
+  0.336347 and the 0.02 lux ambient give 5.10525 (FINDINGS-RE 61.5). Both were read from the Bedrock
+  client 1.26.65.1.
   **Under water Bedrock puts one other colour in `Sky.rgb`'s place for the whole frame**, which every
   surface's ambient and the water's volume take, keeping `Sky.w` (read from the Bedrock client
   1.26.65.1, FINDINGS-RE sections 21.8, 35, 36 and 37). It tints the floor of a pool: the light
@@ -7209,11 +7214,11 @@ Decided where Mojang publishes nothing, and where Java has no counterpart:
   The colour is eased by `UnderwaterAmbient`, which `UnderwaterSky` moves on each client tick: the fog
   colour moves straight toward its target at 1.2 a second and `b` through two first-order filters in
   series at 2.1 and then 1.21 a second (each tick moves the pair as the continuous filters would, since
-  Bedrock runs them every frame, scaled by the frame time). `w` moves 0.07 of its gap each drawn frame
-  (`GameRendererFrameMixin`, at the head of `renderLevel`), with no regard to the frame time, as
-  Bedrock's does (FINDINGS-RE 49.2: fitted at 0.078 at 164 frames a second and 0.063 at 30, about 13
-  a second at 160 frames and 2 at 30); its target is the one the last client tick took, and the
-  pack's state image takes it as it stands at each tick. In the air `b` keeps following the
+  Bedrock runs them every frame, scaled by the frame time). `w` follows its target through two filters
+  in series each drawn frame (`GameRendererFrameMixin`, at the head of `renderLevel`), with no regard to
+  the frame time, as Bedrock's does (read from the Bedrock client 1.26.65.1, FINDINGS-RE 61.3): the
+  first moves 0.1 of its gap to the target, the second 0.167446 of its gap to the first. Its target is
+  the one the last client tick took, and the pack's state image takes it as it stands at each tick. In the air `b` keeps following the
   eye's light while `w` holds its last value from the water. As the eye goes under, the eased colour is
   shown times `min(1, 0.2 + 0.024 n)`, `n` the game ticks since the first tick in water, so it is whole
   after 34 ticks; the ramp counts ticks, so a game running slow stretches it. Decided here: the fog
@@ -7506,7 +7511,9 @@ Decided where Mojang publishes nothing, read against `DeferredShading`, `Populat
   blocks, one with an alpha of 10 or more holds a cloud, the cell column is `(x + 0.03 t) / 12` and
   the row `(z + 3.96) / 12` at game time t, and the slab is 4 blocks over Java's `CLOUD_HEIGHT`.
   `VibrantPack` hands on whether clouds shade (Sun Shadows on, Java drawing clouds: the option not
-  Off and the cloud colour not clear), the drift in cells and the height (slots 142 to 145), each
+  Off and the cloud colour not clear, and the sun above the horizon, since Bedrock's clouds cast no
+  shadow while the light is the moon: read from the Bedrock client 1.26.65.1, FINDINGS-RE 59.6 and
+  62.10), the drift in cells and the height (slots 142 to 145), each
   client tick. Decided here: a surface reads the slab at points no more than six blocks apart across,
   the most covered deciding, and the air and the water read it once, in its middle. Bedrock's cloud
   layer is an orthographic box 300.26 blocks either side of the camera plus 64 blocks along its
@@ -7650,15 +7657,18 @@ Decided where Mojang publishes nothing, read against `DeferredShading`, `Populat
   light at #7a7aff, as much red as green, which decoded to linear light lights every surface violet
   and a pink cherry leaf purple. Bedrock lights the night by its moon, #a3b6ff in Mojang's
   `minecraft:default_lighting` (`MoonColor` and the directional light uniform hold the file's bytes
-  over 255 undecoded, `FINDINGS-RE.md` section 14.1). Decided here: once the sun is below the
-  horizon the directional light takes the lighting's moon colour as it stands, or
-  Mojang's where no file states one. **Its strength is the moon's lux**: Bedrock's moon gives 0.4
-  lux against its 100 lux noon sun, where Java's night sky light is about seven of those lux, and the
-  Bedrock pairs of a forest at midnight (scene 05) showed Java's land far brighter. Decided here,
-  since Java's day light stands for Bedrock's 100 lux sun: once the sun is a tenth below the horizon
-  (the sine of its depth) the light takes the moon's lux over 100 of Java's whole noon light,
-  Mojang's 0.4 where the file states no moon illuminance, and between the horizon and that depth it
-  goes in a straight line from the sun's lux to the moon's, so dusk has no step. Weather takes a
+  over 255 undecoded, `FINDINGS-RE.md` section 14.1). Once the sun is below the horizon the
+  directional light takes the lighting's moon colour as it stands, or Mojang's where no file states
+  one. **Its strength is the moon's lux**: Bedrock's moon gives 0.4 lux against its 100 lux noon sun,
+  where Java's night sky light is about seven of those lux, and the Bedrock pairs of a forest at
+  midnight (scene 05) showed Java's land far brighter. The light is the sun from the moment it rises
+  to the moment it sets and the moon the rest of the time, each at its lux over 100 of Java's whole
+  noon light (Java's day light standing for Bedrock's 100 lux sun, Mojang's 0.4 where the file states
+  no moon illuminance), faded over its last 5 degrees above the horizon by
+  `clamp(y / cos 85, 0, 1)`, `y` the height of its direction: the light goes to nothing at sunset and
+  comes back with the rising moon (read from the Bedrock client 1.26.65.1, FINDINGS-RE 61.4 and 80.4:
+  the sun keeps 0.912920 of its lux at 12500 and the moon 0.695010 at 13000). A file stating no sun
+  illuminance fades Java's own day light the same way. Weather takes a
   stated light to `min(1, max(directional_light_strength, 1 - 2 k))` of its lux
   (`AtmosphericWeather.directionalShare`, Mojang's strength being nothing) and its hue toward `rain_sky_color`'s grey, 103 over
   255, by the weather weight k (`WeatherWeights`, read from the Bedrock client 1.26.65.1)

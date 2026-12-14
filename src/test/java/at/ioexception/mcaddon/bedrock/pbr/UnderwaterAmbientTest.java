@@ -75,17 +75,27 @@ class UnderwaterAmbientTest {
     }
 
     /**
-     * The push moves a share of its gap each drawn frame, so it closes faster in seconds at a higher
-     * frame rate: 0.2 seconds into a step, 33 frames at 164 frames a second and 6 at 30.
+     * The push follows a step through two filters a drawn frame, the first moving 0.1 of its gap and the
+     * second 0.167446 of its gap to the first after its move (read from the Bedrock client 1.26.65.1),
+     * so after `n` frames the gap is `A 0.832554^n + B 0.9^n` of the step, `B = 0.9 c / (c - 0.1)` and
+     * `A = 1 - B`. It
+     * closes faster in seconds at a higher frame rate: 0.2 seconds into a step, 33 frames at 164 frames
+     * a second and 6 at 30.
      */
     @Test
-    void thePushFollowsDrawnFrames() {
+    void thePushFollowsDrawnFramesThroughTwoFilters() {
         float start = shownAfterAStep(0);
-        float end = shownAfterAStep(1000);
-        float fast = (shownAfterAStep(33) - end) / (start - end);
-        float slow = (shownAfterAStep(6) - end) / (start - end);
-        assertEquals(Math.pow(0.93, 33), fast, 1e-3);
-        assertEquals(Math.pow(0.93, 6), slow, 1e-3);
+        float end = shownAfterAStep(2000);
+        for (int frames : new int[] {1, 6, 33}) {
+            float gap = (shownAfterAStep(frames) - end) / (start - end);
+            assertEquals(twoFilterGap(frames), gap, 1e-3, () -> frames + " frames into the step");
+        }
+    }
+
+    private static double twoFilterGap(int frames) {
+        double second = 0.167446;
+        double carried = 0.9 * second / (second - 0.1);
+        return (1 - carried) * Math.pow(1 - second, frames) + carried * Math.pow(0.9, frames);
     }
 
     /**

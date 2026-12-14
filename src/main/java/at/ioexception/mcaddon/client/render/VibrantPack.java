@@ -257,7 +257,9 @@ public final class VibrantPack {
             slots.put(CLOUD_SLOT, CloudLight.colour(tick, rain, thunder));
             slots.put(CLOUD_SLOT + 3, CloudLight.fogReach(WeatherWeights.weight(), PlayerFog.renderDistanceBlocks()));
             Float clouds = Platform.cloudHeight(client, camera, 1);
-            if (clouds != null && VibrantVisuals.SUN_SHADOWS.on()) {
+            // Bedrock's clouds cast no shadow while the sun is below the horizon, the moon's light included.
+            boolean sunUp = Math.cos(Math.toRadians(CameraSkyLight.sunAngle())) > 0;
+            if (clouds != null && VibrantVisuals.SUN_SHADOWS.on() && sunUp) {
                 double drift = Math.floorMod(client.level.getGameTime(), CLOUD_DRIFT_PERIOD) * CLOUD_CELLS_PER_TICK;
                 slots.put(CLOUD_SHADOW_SLOT, new float[] {1, (float) drift, clouds, shadowQuality.cloudEdge()});
                 slots.put(AIR_CLOUD_EDGE_SLOT, shadowQuality.airCloudEdge());

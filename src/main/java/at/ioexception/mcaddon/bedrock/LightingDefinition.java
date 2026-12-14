@@ -82,7 +82,10 @@ public record LightingDefinition(String identifier, Keyframes orbitalOffset, Key
     private static final List<Float> VANILLA_MOON = List.of(163f, 182f, 255f);
     /** The moon's illuminance in Mojang's `minecraft:default_lighting` through the night. */
     private static final float VANILLA_MOON_LUX = 0.4f;
-    private static final float TWILIGHT = 0.1f;
+    /** The height of a light 85 degrees from the zenith, under which the directional light fades out. */
+    private static final float SETTING = (float) Math.cos(Math.toRadians(85));
+    /** How far below the horizon, as the height of its direction, a light's sky lux fades to nothing. */
+    private static final float SKY_FADE_DEPTH = 0.5f;
     /** `sky_light_indirect_contribution_multiplier`, the share of the light the sky ambient takes. */
     private static final float SKY_SHARE = 0.25f;
 
@@ -195,22 +198,41 @@ public record LightingDefinition(String identifier, Keyframes orbitalOffset, Key
      * The sun at one moment, standing where Java draws it.
      *
      * Java turns its sun about the north-south axis, overhead at noon; `orbital_offset_degrees`
-     * tilts that orbit toward the south. A file stating no sun illuminance lights the sky fully while
-     * the sun stands more than a tenth above the horizon, fading to nothing a tenth below it.
+     * tilts that orbit toward the south. A stated illuminance fades below the horizon
+     * ({@link #skyFade}). A file stating no sun illuminance lights the sky fully while the sun stands
+     * more than a tenth above the horizon, fading to nothing a tenth below it.
      *
      * @param angle Java's `SUN_ANGLE`, in radians
      */
     public Orbital sun(int tick, float angle) {
         float[] direction = orbit(tick, angle);
         float intensity = sunIlluminance == null ? Math.clamp((direction[1] + 0.1f) / 0.2f, 0f, 1f)
-            : sunIlluminance.at(tick).getFirst();
+            : sunIlluminance.at(tick).getFirst() * skyFade(direction[1]);
         return new Orbital(direction, bytes(sunColour, tick), intensity);
     }
 
     /** The moon at one moment, which gives no light where the file states none. */
     public Orbital moon(int tick, float angle) {
-        return new Orbital(orbit(tick, angle), bytes(moonColour, tick),
-            moonIlluminance == null ? 0 : moonIlluminance.at(tick).getFirst());
+        float[] direction = orbit(tick, angle);
+        return new Orbital(direction, bytes(moonColour, tick),
+            moonIlluminance == null ? 0 : moonIlluminance.at(tick).getFirst() * skyFade(direction[1]));
+    }
+
+    /**
+     * The share of its lux a light gives the sky term and the sky ambient (`SunColor.w`, `MoonColor.w`):
+     * all of it while it is above the horizon, fading to nothing as the height of its direction falls to
+     * -0.5 (read from the Bedrock client 1.26.65.1).
+     */
+    static float skyFade(float height) {
+        return height >= 0 ? 1 : Math.clamp((height + SKY_FADE_DEPTH) / SKY_FADE_DEPTH, 0f, 1f);
+    }
+
+    /**
+     * The share of its lux the directional light keeps: all of it while the light stands 85 degrees or
+     * less from the zenith, fading to nothing at the horizon (read from the Bedrock client 1.26.65.1).
+     */
+    static float directionalFade(float height) {
+        return height >= SETTING ? 1 : Math.clamp(height / SETTING, 0f, 1f);
     }
 
     /**
@@ -271,19 +293,19 @@ public record LightingDefinition(String identifier, Keyframes orbitalOffset, Key
     /**
      * This collection's lighting at one moment.
      *
-     * The directional light's luminance is the sun's lux over 100 while the sun is up, or Java's own sky
-     * light where the file states no sun illuminance. Once the sun is {@link #TWILIGHT} below the horizon
-     * (the sine of its depth) it is the moon's lux over 100, Mojang's 0.4 where the file states none;
-     * between the two it goes in a straight line, so the light has no step at sunset. Weather takes a
-     * stated light to `AtmosphericWeather.directionalShare(k)` of its lux and its hue toward
-     * `rain_sky_color`'s grey by `k`, the weather weight (`WeatherWeights`), read from the
-     * Bedrock client 1.26.65.1. Java's own
-     * light, where the file states no sun, already dims in rain.
+     * The directional light is the sun from the moment it rises to the moment it sets, and the moon the
+     * rest of the time, each faded over its last 5 degrees above the horizon ({@link #directionalFade}),
+     * so the light goes to nothing at sunset and comes back as the moon rises (read from the Bedrock
+     * client 1.26.65.1). Its luminance is the sun's lux over 100, or Java's own sky light where the file
+     * states no sun illuminance, and the moon's lux over 100, Mojang's 0.4 where the file states none.
+     * Weather takes a stated light to `AtmosphericWeather.directionalShare(k)` of its lux and its hue
+     * toward `rain_sky_color`'s grey by `k`, the weather weight (`WeatherWeights`), read from the
+     * Bedrock client 1.26.65.1. Java's own light, where the file states no sun, already dims in rain.
      *
-     * The sky ambient's strength is 0.25 times the sky intensity times the sun's, the moon's and the
-     * ambient illuminance the file states at the time, whatever the directional light is and in rain
-     * alike (read from the Bedrock client 1.26.65.1). A file stating no sun takes Java's whole sky light
-     * as the 100 lux sun.
+     * The sky ambient's strength is 0.25 times the sky intensity times the sun's and the moon's lux,
+     * each faded below the horizon by its own height ({@link #skyFade}), and the ambient illuminance,
+     * whatever the directional light is and in rain alike (read from the Bedrock client 1.26.65.1). A
+     * file stating no sun takes Java's whole sky light as the 100 lux sun.
      *
      * @param skyLight Java's sky light colour and factor now, linear
      * @param sunAngle Java's `SUN_ANGLE`, in radians
@@ -292,37 +314,34 @@ public record LightingDefinition(String identifier, Keyframes orbitalOffset, Key
     public Moment at(Vector3f skyLight, int tick, float sunAngle, float weather) {
         float share = Math.clamp(weather, 0f, 1f);
         float clear = AtmosphericWeather.directionalShare(share);
-        float day = sunIlluminance == null ? luminance(skyLight)
-            : sunIlluminance.at(tick).getFirst() / SurfaceLight.SUN_LUX * clear;
-        float depth = (float) -Math.cos(sunAngle);
-        float night = depth <= 0 ? 0 : Math.min(depth / TWILIGHT, 1);
-        float brightness = day + (moonLux(tick, sunAngle) / SurfaceLight.SUN_LUX * clear - day) * night;
+        float sunHeight = orbit(tick, sunAngle)[1];
+        float moonHeight = -sunHeight;
+        float sunLux = sunIlluminance == null ? luminance(skyLight) * SurfaceLight.SUN_LUX
+            : sunIlluminance.at(tick).getFirst();
+        float moonLux = moonIlluminance == null ? VANILLA_MOON_LUX : moonIlluminance.at(tick).getFirst();
+        boolean sunUp = Math.cos(sunAngle) >= 0;
 
+        float brightness;
         Vector3f hue;
-        if (Math.cos(sunAngle) >= 0) {
+        if (sunUp) {
+            float lux = sunIlluminance == null ? sunLux : sunLux * clear;
+            brightness = lux / SurfaceLight.SUN_LUX * directionalFade(sunHeight);
             hue = sunColour == null ? new Vector3f(skyLight).div(Math.max(luminance(skyLight), 1e-6f))
                 : rgb(sunColour.at(tick));
         } else {
+            brightness = moonLux * clear / SurfaceLight.SUN_LUX * directionalFade(moonHeight);
             hue = rgb(moonColour == null ? VANILLA_MOON : moonColour.at(tick));
         }
         float grey = AtmosphericWeather.RAIN_SKY / 255f;
         hue.lerp(new Vector3f(grey), share);
-        float sunLux = sunIlluminance == null ? luminance(skyLight) * SurfaceLight.SUN_LUX
-            : sunIlluminance.at(tick).getFirst();
         Ambient floor = ambient(tick);
         float skyStrength = SKY_SHARE * skyIntensity()
-            * (sunLux + moonLux(tick, sunAngle) + floor.illuminance());
+            * (sunLux * skyFade(sunHeight) + moonLux * skyFade(moonHeight) + floor.illuminance());
         return new Moment(hue, brightness, skyStrength, floor);
     }
 
     private static Vector3f rgb(List<Float> bytes) {
         return new Vector3f(bytes.get(0) / 255f, bytes.get(1) / 255f, bytes.get(2) / 255f);
-    }
-
-    /** The moon's lux the file states, or Mojang's 0.4 while the sun is below the horizon. */
-    private float moonLux(int tick, float sunAngle) {
-        if (moonIlluminance != null) return moonIlluminance.at(tick).getFirst();
-        return Math.cos(sunAngle) < 0 ? VANILLA_MOON_LUX : 0;
     }
 
     private static float luminance(Vector3f colour) {
