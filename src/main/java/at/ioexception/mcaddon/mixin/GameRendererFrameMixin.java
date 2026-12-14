@@ -1,5 +1,6 @@
 package at.ioexception.mcaddon.mixin;
 
+import at.ioexception.mcaddon.client.render.PlayerFog;
 import at.ioexception.mcaddon.client.render.UnderwaterSky;
 import net.minecraft.client.renderer.GameRenderer;
 import org.spongepowered.asm.mixin.Mixin;
@@ -13,5 +14,6 @@ public abstract class GameRendererFrameMixin {
     @Inject(method = "renderLevel", at = @At("HEAD"))
     private void mcaddon$frame(CallbackInfo info) {
         UnderwaterSky.frame();
+        PlayerFog.frame();
     }
 }

@@ -346,11 +346,62 @@ public final class PackConverter {
             }
 
             // A cached conversion has the files already, so what glows is read back rather than redone.
+            Set<String> described = new HashSet<>();
             for (TextureSet set : sets) {
+                described.add(set.colour());
                 String inside = Names.sanitise(set.colour().substring("textures/".length()));
                 if (out.fresh()) writeSurface(pack, set, target, inside);
                 if (Files.isRegularFile(target.resolve(inside + "_emissive.png"))) {
                     emissive.put(set.colour(), namespace + ":" + inside + "_emissive");
+                }
+            }
+            if (out.fresh()) markUndescribedBlocks(pack, described, target);
+        }
+
+        /**
+         * Gives every block texture no texture set describes the normal sidecar that tells Bedbug Vibrant
+         * so ({@link TextureSet#undescribed}). A block texture is one `terrain_texture.json` names.
+         */
+        private void markUndescribedBlocks(BedrockPack pack, Set<String> described, Path target) throws IOException {
+            for (String texture : blockTexturePaths(pack)) {
+                if (described.contains(texture) || !paths.containsKey(texture)) continue;
+                String inside = Names.sanitise(texture.substring("textures/".length()));
+                Path colour = target.resolve(inside + ".png");
+                BufferedImage image = Files.isRegularFile(colour) ? ImageIO.read(colour.toFile()) : null;
+                if (image == null) continue;
+                TextureSet.Sidecar sidecar = TextureSet.undescribed(image);
+                ImageIO.write(sidecar.image(), "PNG", target.resolve(inside + sidecar.suffix() + ".png").toFile());
+                written++;
+            }
+        }
+
+        /** Every texture path `terrain_texture.json` names, in each shape an entry may write it in. */
+        private static Set<String> blockTexturePaths(BedrockPack pack) {
+            Set<String> found = new LinkedHashSet<>();
+            Path file = pack.file("textures/terrain_texture.json");
+            if (!Files.isRegularFile(file)) return found;
+            try {
+                JsonObject data = Json.parseObject(file).getAsJsonObject("texture_data");
+                if (data != null) data.entrySet().forEach(entry -> collectTexturePaths(entry.getValue(), found));
+            } catch (IOException | RuntimeException error) {
+                McAddon.LOGGER.warn("Could not read terrain_texture.json: {}", error.toString());
+            }
+            return found;
+        }
+
+        private static void collectTexturePaths(JsonElement entry, Set<String> found) {
+            if (entry.isJsonPrimitive()) {
+                found.add(entry.getAsString());
+            } else if (entry.isJsonArray()) {
+                entry.getAsJsonArray().forEach(item -> collectTexturePaths(item, found));
+            } else if (entry.isJsonObject()) {
+                JsonObject body = entry.getAsJsonObject();
+                if (body.has("path")) {
+                    collectTexturePaths(body.get("path"), found);
+                    return;
+                }
+                for (String key : List.of("textures", "variations")) {
+                    if (body.has(key)) collectTexturePaths(body.get(key), found);
                 }
             }
         }

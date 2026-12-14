@@ -27,10 +27,14 @@ const vec4 colortex5ClearColor = vec4(0.0, 0.0, 0.0, 0.0);
 const int colortex6Format = RGB16F;
 const vec4 colortex6ClearColor = vec4(0.0, 0.0, 0.0, 0.0);
 const vec4 colortex1ClearColor = vec4(0.0, 0.0, 0.0, 0.0);
-const int colortex8Format = RGBA16F;
+// The enchantment glint gbuffers_armor_glint lays down for the composite pass to light.
+const int colortex8Format = RGB16F;
 const vec4 colortex8ClearColor = vec4(0.0, 0.0, 0.0, 0.0);
-const int colortex9Format = R16F;
-const vec4 colortex9ClearColor = vec4(0.0, 0.0, 0.0, 0.0);
+// Rain and snow, which gbuffers_weather lays down for the composite pass to fog and lay over the frame.
+const int colortex10Format = RGBA16F;
+const vec4 colortex10ClearColor = vec4(0.0, 0.0, 0.0, 0.0);
+const int colortex11Format = R16F;
+const vec4 colortex11ClearColor = vec4(0.0, 0.0, 0.0, 0.0);
 */
 
 uniform sampler2D colortex0;

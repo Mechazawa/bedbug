@@ -41,6 +41,7 @@ public final class SurfaceLight {
     private static final double LUMENS_PER_EMISSION = 90.190359;
 
     private static final int ENVIRONMENT_SAMPLES = 16;
+    private static final float PROBE_FADE_FLOOR = 0.25f;
     private static final float DIELECTRIC = 0.04f;
     private static final float MIN_ROUGHNESS = 0.05f;
     private static final float EPSILON = 1e-4f;
@@ -287,7 +288,7 @@ public final class SurfaceLight {
         Vector3f reflected = new Vector3f(view).negate().reflect(normal);
         Vector3f skyReflected = prefilteredSky(reflected, rough, around)
             .mul(skyReflectionWeight(around.skyLevel()));
-        float[] split = splitSum(facingView, rough);
+        float[] split = BrdfTable.at(facingView, rough);
         Vector3f ambientSpecular = environment(skyReflected, around.ambient().local(around.block(), metalness))
             .mul(new Vector3f(reflectance).mul(split[0]).add(split[1], split[1], split[1]));
         Vector3f ambient = diffuseColour.mul(ambientLight).add(ambientSpecular);
@@ -312,7 +313,21 @@ public final class SurfaceLight {
     /** Java's sky toward `direction`, linear, as `skyProbe` paints it while the sky scattering paints nothing. */
     private static Vector3f skyProbe(Vector3f direction, Light around) {
         float fogged = direction.y > 0 ? Math.clamp(16 / (direction.y * around.reach()), 0, 1) : 1;
-        return linear(new Vector3f(around.skyColour()).lerp(around.fogColour(), fogged));
+        return linear(new Vector3f(around.skyColour()).lerp(around.fogColour(), fogged)).mul(probeFade(direction));
+    }
+
+    /**
+     * The share of the sky Bedrock's probe keeps toward `direction`, as `probeFade` in
+     * `sky_reflection.glsl` works it out. Read from the Bedrock client 1.26.65.1: the probe is a cube
+     * whose upward face keeps the whole sky and whose downward face a quarter, and each side face keeps
+     * the whole above its horizon row, fading by its row on the face to a quarter an eighth of the face
+     * from its foot.
+     */
+    public static float probeFade(Vector3f direction) {
+        float side = Math.max(Math.abs(direction.x), Math.abs(direction.z));
+        if (Math.abs(direction.y) >= side) return direction.y > 0 ? 1 : PROBE_FADE_FLOOR;
+        float row = (direction.y / side + 1) / 2;
+        return Math.max(PROBE_FADE_FLOOR, Math.min(row, 0.5f) / 0.5f);
     }
 
     /** The probe toward `reflected` blurred by GGX, as `prefilteredSky` blurs it. */
@@ -330,28 +345,6 @@ public final class SurfaceLight {
             weights += facing;
         }
         return sum.div(Math.max(weights, 0.001f));
-    }
-
-    /** The split sum's `A` and `B` at this facing and roughness, as `splitSum` works them out. */
-    static float[] splitSum(float facingView, float roughness) {
-        float alpha = roughness * roughness;
-        Vector3f view = new Vector3f((float) Math.sqrt(1 - facingView * facingView), 0, facingView);
-        float k = alpha * 0.5f;
-        float scale = 0;
-        float bias = 0;
-        for (int index = 0; index < ENVIRONMENT_SAMPLES; index++) {
-            Vector3f halfway = ggxHalfway(index, alpha, new Vector3f(0, 0, 1));
-            Vector3f light = new Vector3f(halfway).mul(2 * view.dot(halfway)).sub(view);
-            float facingLight = Math.clamp(light.z, 0, 1);
-            float viewHalf = Math.clamp(view.dot(halfway), 0, 1);
-            if (facingLight <= 0) continue;
-            float visible = facingLight / (facingLight * (1 - k) + k + EPSILON) * viewHalf
-                / (Math.clamp(halfway.z, 0, 1) * (facingView * (1 - k) + k + EPSILON));
-            float fresnel = (float) Math.pow(1 - viewHalf, 5);
-            scale += (1 - fresnel) * visible;
-            bias += fresnel * visible;
-        }
-        return new float[] {scale / ENVIRONMENT_SAMPLES, bias / ENVIRONMENT_SAMPLES};
     }
 
     private static Vector3f ggxHalfway(int index, float alpha, Vector3f normal) {

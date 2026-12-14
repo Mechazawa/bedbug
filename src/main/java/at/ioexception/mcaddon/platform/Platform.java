@@ -3317,6 +3317,15 @@ public final class Platform {
         *///?}
     }
 
+    /** What the camera stands in, which decides the fog it is drawn with. */
+    public static net.minecraft.world.level.material.FogType fogType(net.minecraft.client.Camera camera) {
+        //? if >=26.4 {
+        /*return camera.getFogType();
+        *///?} else {
+        return camera.getFluidInCamera();
+        //?}
+    }
+
     public static org.joml.Quaternionf cameraRotation() {
         //? if >=26.2 {
         return net.minecraft.client.Minecraft.getInstance().gameRenderer.mainCamera().rotation();

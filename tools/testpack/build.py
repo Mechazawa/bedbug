@@ -364,6 +364,7 @@ def brass(x: int, y: int) -> tuple[int, int, int, int]:
 
 
 # `tp:gloss` is a smooth grey stone that is no metal, which reflects light only at a grazing angle.
+# `tp:bare` is the same grey with no texture set, which Bedrock lights facing up on every face.
 def gloss(x: int, y: int) -> tuple[int, int, int, int]:
     return (120, 120, 120, 255)
 
@@ -477,6 +478,7 @@ TEXTURES = (
     ("textures/blocks/mirror.png", 16, mirror),
     ("textures/blocks/brass.png", 16, brass),
     ("textures/blocks/gloss.png", 16, gloss),
+    ("textures/blocks/bare.png", 16, gloss),
     ("textures/entity/sprite.png", 64, sprite_skin(SPRITE_BODY)),
     ("subpacks/plain/textures/entity/sprite.png", 64, sprite_skin(PLAIN_SPRITE_BODY)),
     ("subpacks/bright/textures/entity/sprite.png", 64, sprite_skin(BRIGHT_SPRITE_BODY)),

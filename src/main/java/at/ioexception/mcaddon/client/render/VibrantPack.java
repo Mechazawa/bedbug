@@ -8,6 +8,7 @@ import at.ioexception.mcaddon.bedrock.fog.FogDefinition;
 import at.ioexception.mcaddon.bedrock.fog.Volumetric;
 import at.ioexception.mcaddon.bedrock.grading.AutoExposure;
 import at.ioexception.mcaddon.bedrock.grading.EngineValues;
+import at.ioexception.mcaddon.bedrock.pbr.BrdfTable;
 import at.ioexception.mcaddon.bedrock.pbr.CloudLight;
 import at.ioexception.mcaddon.bedrock.pbr.SurfaceLight;
 import at.ioexception.mcaddon.bedrock.water.MoteDrift;
@@ -50,6 +51,8 @@ public final class VibrantPack {
     public static final Identifier STATE = McAddon.id("dynamic/vibrant_state");
     /** The caustics texture the active water names, a vertical strip of square frames. */
     public static final Identifier CAUSTICS = McAddon.id("dynamic/vibrant_caustics");
+    /** Bedrock's split sum table ({@link BrdfTable}), which the pack reads as `brdfTable`. */
+    public static final Identifier BRDF_TABLE = McAddon.id("dynamic/brdf_table");
     /**
      * The caustics drawn where no pack names a texture of its own, as Bedrock draws its own: light
      * refracted by moving waves onto a floor, made by `tools/caustics/build.py`.
@@ -80,13 +83,6 @@ public final class VibrantPack {
     private static final int AIR_CLOUD_EDGE_SLOT = 156;
     /** The under-water motes' layers, {@link MoteDrift#slots}. */
     private static final int MOTE_SLOT = 157;
-    /**
-     * Java's clouds move 0.03 blocks a tick along X and come round once every 400 ticks a cell of
-     * their texture's width (`CloudRenderer.render`). The drift is handed on in cells, modulo a width
-     * every power of two texture up to it divides, which keeps it a small float.
-     */
-    private static final long CLOUD_DRIFT_PERIOD = 4096L * 400L;
-    private static final double CLOUD_CELLS_PER_TICK = 0.03 / 12;
     private static final int SKY_ROWS = 40;
 
     private static final boolean IRIS = FabricLoader.getInstance().isModLoaded("iris");
@@ -248,8 +244,8 @@ public final class VibrantPack {
         //?} else {
         /*Camera camera = client.gameRenderer.getMainCamera();
         *///?}
-        Volumetric.Volume air = PlayerFog.air(client.level, camera.blockPosition());
-        if (air != null) {
+        Volumetric.Volume air = PlayerFog.easedAir();
+        if (air != null && air.dims()) {
             Volumetric.Density density = air.density();
             Vector3f albedo = air.coefficients().albedo();
             slots.put(1, new float[] {density.maxDensity(), density.zeroDensityHeight(), density.maxDensityHeight(),
@@ -271,13 +267,14 @@ public final class VibrantPack {
             // Bedrock's clouds cast no shadow while the sun is below the horizon, the moon's light included.
             boolean sunUp = Math.cos(Math.toRadians(CameraSkyLight.sunAngle())) > 0;
             if (clouds != null && VibrantVisuals.SUN_SHADOWS.on() && sunUp) {
-                double drift = Math.floorMod(client.level.getGameTime(), CLOUD_DRIFT_PERIOD) * CLOUD_CELLS_PER_TICK;
-                slots.put(CLOUD_SHADOW_SLOT, new float[] {1, (float) drift, clouds, shadowQuality.cloudEdge()});
+                slots.put(CLOUD_SHADOW_SLOT, new float[] {1, CloudGrid.driftCells(client.level.getGameTime()), clouds,
+                    shadowQuality.cloudEdge()});
                 slots.put(AIR_CLOUD_EDGE_SLOT, shadowQuality.airCloudEdge(VolumetricFogQuality.OPTION.get()));
             }
         }
         // Bedrock swaps its sky for the one under water while the camera is in water, whatever the
-        // atmospherics, and the fog under water and the sky probe follow it.
+        // atmospherics, and the fog under water and the sky probe follow it. In lava and powder snow it
+        // swaps in the same zenith and horizon under its own sky.
         AtmosphereDefinition.Sky underWater = UnderwaterSky.underWater()
             ? SkyScattering.underWater(client.level, camera, 1) : null;
         SkyScattering.Around sky = underWater == null ? SkyScattering.around(client.level, camera, 1) : null;
@@ -287,7 +284,11 @@ public final class VibrantPack {
             boolean toneMaps = ColourGrading.current().toneMaps();
             if (underWater != null) {
                 underWater.write(rows, toneMaps ? AutoExposure.REFERENCE : underWater.exposure(), 1,
-                    AtmosphereDefinition.UNDER_WATER_GROUND).flip();
+                    AtmosphereDefinition.Fluid.WATER).flip();
+            } else if (UnderwaterSky.inLavaOrPowderSnow(camera)) {
+                AtmosphereDefinition.Sky inFluid = sky.sky().inFluid();
+                inFluid.write(rows, toneMaps ? AutoExposure.REFERENCE : inFluid.exposure(), sky.painted(),
+                    AtmosphereDefinition.Fluid.LAVA_OR_POWDER_SNOW).flip();
             } else {
                 sky.sky().write(rows, toneMaps ? AutoExposure.REFERENCE : sky.exposure(), sky.painted()).flip();
             }
@@ -364,5 +365,18 @@ public final class VibrantPack {
         if (MadeImages.pixels(CAUSTICS) == null) {
             MadeImages.register(CAUSTICS, new NativeImage(NativeImage.Format.RGBA, 1, 1, true));
         }
+        if (MadeImages.pixels(BRDF_TABLE) == null) MadeImages.register(BRDF_TABLE, brdfTable());
+    }
+
+    private static NativeImage brdfTable() {
+        byte[] texels = BrdfTable.texels();
+        NativeImage image = new NativeImage(NativeImage.Format.RGBA, BrdfTable.SIZE, BrdfTable.SIZE, false);
+        for (int row = 0; row < BrdfTable.SIZE; row++) {
+            for (int column = 0; column < BrdfTable.SIZE; column++) {
+                int at = (row * BrdfTable.SIZE + column) * 4;
+                image.setPixelABGR(column, row, 0xFF000000 | (texels[at + 1] & 0xFF) << 8 | texels[at] & 0xFF);
+            }
+        }
+        return image;
     }
 }

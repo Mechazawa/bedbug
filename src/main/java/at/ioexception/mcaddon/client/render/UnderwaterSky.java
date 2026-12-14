@@ -56,11 +56,21 @@ public final class UnderwaterSky {
         return shown == null ? air : shown;
     }
 
+    /** Whether the camera is in lava or powder snow, where Bedrock swaps in the teal zenith and horizon too. */
+    public static boolean inLavaOrPowderSnow(Camera camera) {
+        FogType fluid = fluidAt(camera);
+        return fluid == FogType.LAVA || fluid == FogType.POWDER_SNOW;
+    }
+
     private static boolean inWater(Camera camera) {
+        return fluidAt(camera) == FogType.WATER;
+    }
+
+    private static FogType fluidAt(Camera camera) {
         //? if >=26.4 {
-        /*return camera.getFogType() == FogType.WATER;
+        /*return camera.getFogType();
         *///?} else {
-        return camera.getFluidInCamera() == FogType.WATER;
+        return camera.getFluidInCamera();
         //?}
     }
 }

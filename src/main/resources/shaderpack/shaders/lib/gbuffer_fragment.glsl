@@ -13,6 +13,7 @@ uniform float alphaTestRef;
 #include "/lib/surface.glsl"
 uniform sampler2D normals;
 uniform sampler2D specular;
+uniform mat4 gbufferModelView;
 #endif
 
 in vec2 uv;
@@ -64,7 +65,12 @@ void main() {
     float subsurface = clamp((smoothReflectEmit.b * 255.0 - 65.0) / 190.0, 0.0, 1.0);
     if (subsurface > 0.0 && subsurface >= metalness) metalness = 0.0;
     else subsurface = 0.0;
+    // A block texture no texture set describes carries an `_n` of red and green nothing
+    // (TextureSet.undescribed): Bedrock lights it facing the world's up on every face.
     vec3 mapped = surface_to_world(surface_normal(normals, uv), face, viewPosition, uv);
+    // Read at the full size: a smaller mip level of the normal atlas need not keep the mark.
+    vec2 facing = textureLod(normals, uv, 0.0).rg;
+    if (max(facing.r, facing.g) < 0.02) mapped = mat3(gbufferModelView) * vec3(0.0, 1.0, 0.0);
     materialOut = vec4(octahedral(mapped), metalness, roughness);
     emissiveOut = vec4(smoothReflectEmit.a * 255.0 >= 254.5 ? 0.0 : smoothReflectEmit.a, subsurface, 0.0, 1.0);
 #else

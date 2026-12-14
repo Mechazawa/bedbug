@@ -1731,18 +1731,37 @@ states water at all. Decided here: a place where no fog states a distance takes 
 game computed, and a place where not even `fog_default` states a water block is left out of the water
 distances' mean. This kernel differs from the lighting's.
 
-**A pack's water fog is drawn by the client, clearing through its `transition_fog`.** Mojang says
-only that the transition runs from `init_fog` to the water block as the camera goes under, and names
-`min_percent`, `mid_seconds`, `mid_percent` and `max_seconds` without a curve. Decided here
-(`FogDefinition.Transition`): the share of the way cleared starts at `min_percent`, reaches
-`mid_percent` at `mid_seconds` and the whole way at `max_seconds`, in straight lines, colour and
-distances alike, counted from the client game time the camera went under and started again each
-time it does. A field left out takes the value all 79 of Mojang's water fogs state (0.25, 5, 0.6,
-30). Those numbers are exactly Java's own `LocalPlayer.getWaterVision` curve, so a vanilla fog
-clears as Java's water does. Java's own clearing is skipped wherever a pack's water block is drawn,
-because a water block with no transition is drawn at once in Bedrock. `transition_fog` on any other
-medium means nothing in Bedrock and is not read. `FogClientGameTest.transition` reads `tp:fog_glade`'s
-water, whose numbers differ from Java's, a second and a half after the camera went under.
+**A pack's water fog is drawn by the client, clearing through its `transition_fog`.** Read from the
+Bedrock client 1.26.65.1 (FINDINGS-RE 71.3, `FogDefinition.Transition`): the share of the way cleared
+runs in a straight line from nothing to `mid_percent` at `mid_seconds` and on to the whole way at
+`max_seconds`, and is never under `min_percent`, colour and distances alike. A `mid_seconds` of
+nothing runs straight to whole over `max_seconds`, and a negative one, or one not under
+`max_seconds`, clears at once. The clock is the client game time since the camera went under,
+started again each time it does; Bedrock counts real time. A field left out takes the value all 79 of
+Mojang's water fogs state (0.25, 5, 0.6, 30): a quarter of the way until 2.08 seconds, then 0.12 a
+second to 0.6 at five. Java's own clearing is skipped wherever a pack's water block is drawn, because
+a water block with no transition is drawn at once in Bedrock. `transition_fog` on any other medium
+means nothing in Bedrock and is not read. `FogClientGameTest.transition` reads `tp:fog_glade`'s water
+a second and a half after the camera went under, where the curve has it 0.375 of the way, not the
+0.4 a line from `min_percent` gives.
+
+**The water fog shrinks with depth and has its own end limit** (`PlayerFog.water`, read from the
+Bedrock client 1.26.65.1, FINDINGS-RE 71.5 and 71.8). Its distances, the transition's included, keep
+`1 - d / 60` of themselves, `d` being how far the eye's block lies under the height the camera went
+in at (or the sea, where that lies higher), whole for no depth and a third from 40 blocks down
+(`PlayerFog.depthShare`). The client multiplies in a second share whose source was not found, left
+out here. The fog is then held inside `E = R - clamp(R / 2, 48, 160) + 36` (196 blocks at a render
+distance of 320) as the air is held inside `R`, its start at no more than
+`E - clamp((E - 40) / 2, 4, 96)`. `FogClientGameTest.depth` reads the fog in a column of water, at its
+top and thirty blocks down.
+
+**The open air's fog follows its target a hundredth of the way each drawn frame** (`PlayerFog.paint`,
+read from the Bedrock client 1.26.65.1, FINDINGS-RE 71.4), colour and distances, and takes it at once
+on the first frame in a medium. Decided here: a frame where Bedbug paints no fog on one side (the
+game's own fog stands) takes the target at once. The client game tests and the capture run with
+`-Dmcaddon.easeFog=false`, which takes every fog setting at once, so a number read straight after a
+change is the target; `PlayerFog.easing` turns it back on, which `FogClientGameTest.eases` does to
+read the easing as 0.99 to the power of a whole number of frames.
 
 - **`tools/testpack/build_modules.py`** builds a second add-on, whose script imports every
   `@minecraft/*` module the mod provides and calls one thing from each. Its sources are a manifest
@@ -6712,6 +6731,17 @@ texture names (`resource.BlockMaterials`).
   (`BlockMaterials.JavaTexture`): the lanterns, whose Bedrock maps stack three frames as Java's colour
   does, glow by their emissive channel. Water, lava, fire, prismarine, the sea lantern, magma and the
   command blocks, whose frames differ, get none.
+- **Particles.** Mojang's `resource_pack/textures/particle/` holds texture sets too, and Bedrock's alpha
+  tested particles read their MERS from them (FINDINGS-RE sections 70.2 and 70.3, read from the Bedrock
+  client 1.26.65.1), so Mojang's flame tile emits. `block_materials.py` pairs each region of a set's
+  colour image (every 8 by 8 tile of `particles.png`, every square frame along the longer axis of another
+  set, and the whole image) with the Java 26.2 particle texture whose RGBA pixels equal it exactly, and
+  writes a `particle` line per pair. Where one Java texture equals several regions, its family (the name
+  without a trailing `_<n>`) decides: the sheet row or set holding most of the family's members wins, and
+  inside it the region whose column is the family's first column plus n, so identical images such as
+  `spark_5` and `spark_7` keep their own columns. `convert` crops the set's maps to the region and writes
+  `_s` and `_n` maps under `textures/particle/<java>` at the Java texture's size. A set's colour image is
+  not downloaded, so its maps are read as the colour image's size.
 
 ## Vibrant Visuals: what the passes share
 
@@ -7075,20 +7105,30 @@ and `DeferredShading` shaders and Mojang's volumetric fog page:
 - **The air in force** is blended down the fog stack (`PlayerFog.air`, `Volumetric.Volume.layered`),
   read from the Bedrock client 1.26.65.1: the density, the scattering, the absorption and the
   asymmetry are each the mean over the biome layer's 27 places, and the albedo and the extinction are
-  worked out from the means. A place whose fogs state no air takes the engine's fallback air, a density
-  of 0.05, coefficients of nothing and an asymmetry of 0.75 (`Volume.FALLBACK_AIR`). At pair 19's pale
-  garden (15 places of the pale garden, 6 of a roofed forest, 6 of a birch forest stating none) that gives
-  Bedrock's uploaded albedo (0.674, 0.805, 0.805), extinction 0.02266 and g 0.5
-  (`VolumetricTest`). The fallback density rests on that one reading, and the fallback states no
-  coefficients, so a camera with no air biome in reach has none. The client blends the two heights
-  by the same shares, and the volume reads the camera view's sky ambient, the camera block's sky colour
-  (`CameraSkyLight.airAmbient`). The fallback's heights take part in that blend, but their value is
-  no constant: they depend on the place (the blended zero density height read 400 at pair 19 and 360
-  at pair 16a where every stated fog says 320, FINDINGS-RE 47.3). Decided here, since no rule for
-  them is known: the heights are the mean of the places stating a ramp, and the air is uniform where
-  none does. Below a few hundred blocks the ramp is whole in every case read. Bedrock's
-  volume takes this one air for the whole frame. It is drawn only while the camera is in air.
-  Other media are reported (`fog volumetric <medium>`); water is its own part.
+  worked out from the means. A place whose fogs state no air takes the bottom of the stack's air
+  (`Volume.FALLBACK_AIR`, FINDINGS-RE 71.1): a density of 0.05, both heights at 500, a grey
+  scattering of 0.02, no absorption and an asymmetry of 0.75, a haze of 0.001 a block that hides
+  about a fifth of the sky over the volume's reach. The heights are blended by the same shares as the
+  rest, the fallback's 500 included. At pair 19's pale garden (15 places of the pale garden, stating
+  320, and 12 stating no air) that gives Bedrock's uploaded albedo (0.674, 0.805, 0.805), extinction
+  0.02266, g 0.5 and zero density height 400 (`VolumetricTest`). A file's heights are held to -64 and
+  320. Decided here, as the client's handling of `uniform` in the blend was not read: a place stating
+  a `uniform` density is left out of the heights' mean, and the blend is uniform only where every place
+  is. In air the density record is the air's mixed toward the weather's by the weather weight
+  (`WeatherWeights`): the weather's is blended down the stack from each fog's `weather` density, the
+  bottom's being 0.2 under both heights at 500. The client uploads 0.004 a block in full rain with the
+  air's albedo; decided here, that is the weather's density under the air's coefficients, as the
+  client's split of the two was not read. The volume reads the camera view's sky ambient, the camera
+  block's sky colour (`CameraSkyLight.airAmbient`). Bedrock's volume takes this one air for the whole
+  frame. It is drawn only while the camera is in air. Other media are reported
+  (`fog volumetric <medium>`); water is its own part.
+- **The drawn air follows the air in force a hundredth of the way each drawn frame**
+  (`PlayerFog.frame`, `PlayerFog.easedAir`, read from the Bedrock client 1.26.65.1, FINDINGS-RE 71.2):
+  the density record, the scattering, the absorption and the asymmetry each on their own, about 3
+  seconds at 30 frames a second and 100 at one. It takes the air in force at once in a new level, when
+  the camera goes into or out of a fluid and while the volumetric fog is off. The state image takes
+  it as it stands at each client tick. `-Dmcaddon.easeFog=false` takes it at once (see the water fog
+  paragraphs), and `PackAirClientGameTest` turns the easing on to read it.
 - **Densities are per block.** As read from the Bedrock client 1.26.65.1, a medium's extinction
   per block is the Rec. 709 luminance of `max_density (scattering + absorption)`, one channel, and its albedo is
   `scattering_c / (scattering_c + absorption_c)` per channel, nothing where that sum is under
@@ -7513,9 +7553,19 @@ Decided where Mojang publishes nothing, read against `DeferredShading`, `Populat
   `min(1, max(f, 0.6))`, f the share of up to 9 by 9 taps no cloud covers (FINDINGS-RE 48.4). Java's
   clouds are not in Iris's shadow pass, so `cloudShadeAt` in `shadow.glsl` reads Java's own cloud
   texture (`customTexture.cloudCells`, `minecraft:textures/environment/clouds.png`) where the way to
-  the light crosses the slab, as `CloudRenderer.render` places its cells: a texel is a cell of 12
-  blocks, one with an alpha of 10 or more holds a cloud, the cell column is `(x + 0.03 t) / 12` and
-  the row `(z + 3.96) / 12` at game time t, and the slab is 4 blocks over Java's `CLOUD_HEIGHT`.
+  the light crosses the slab, on the grid Java's clouds are drawn on (below): a texel is a cell of 16
+  blocks, one with an alpha of 10 or more holds a cloud, the cell column is `(x + 0.02 t) / 16` and
+  the row `z / 16` at game time t, and the slab is 4 blocks over Java's `CLOUD_HEIGHT`. **Java's
+  clouds are drawn on Bedrock's grid while Bedbug Vibrant draws the world** (`client/render/CloudGrid`,
+  `CloudGridMixin`), read from the Bedrock client 1.26.65.1 (FINDINGS-RE section 64): a texel of
+  `clouds.png` is a cell of 16 blocks, the rows start at z 0 and the columns drift 0.02 blocks a tick
+  toward -x, where Java draws cells of 12 blocks, rows 3.96 blocks off and a drift of 0.03. Java's
+  26.2 `clouds.png` is 256 by 256 with 18103 texels at an alpha of 255 and the rest at 0, the count
+  Bedrock's holds, so Java's picture is taken for Bedrock's; whether every texel agrees was not
+  checked. Without the pack Java's own grid stands, and a switch between the two builds the mesh
+  again. Java's cloud range option still decides how far the clouds reach, where Bedrock's grid at the
+  pairs' quality covers one round of the texture. `CloudShadowClientGameTest` reads the cell
+  `CloudRenderer` built its mesh round on both grids.
   `VibrantPack` hands on whether clouds shade (Sun Shadows on, Java drawing clouds: the option not
   Off and the cloud colour not clear, and the sun above the horizon, since Bedrock's clouds cast no
   shadow while the light is the moon: read from the Bedrock client 1.26.65.1, FINDINGS-RE 59.6 and
@@ -7665,11 +7715,44 @@ Decided where Mojang publishes nothing, read against `DeferredShading`, `Populat
   a pack moth's wing, draws its two faces in one plane, and the one drawn last is seen from behind
   from one side. The split sum is read there at a facing of nought, with the shadowing's view term
   divided out. Nought over nought is not a number, which draws the pixel black.
-- **A particle faces the camera** (`gbuffers_particles`). Java hands a particle no normal and Iris
-  then gives it world +Z, which lights it from behind whenever the camera looks south. Bedrock's
-  `ParticlePrepass` lights a particle by the normal its quad carries, and its quads face the camera.
+- **An alpha tested particle faces the camera** (`gbuffers_particles`). Java hands a particle no
+  normal and Iris then gives it world +Z, which lights it from behind whenever the camera looks south.
+  Bedrock's `ParticlePrepass` writes an alpha tested particle into the G-buffer with the normal its quad
+  carries, which faces the camera, and its texture set's MERS (FINDINGS-RE sections 70.2 to 70.4, read
+  from the Bedrock client 1.26.65.1), so the deferred pass lights it and adds its glow.
   `LitFromBehindClientGameTest` reads a particle from the north and the south and a bee's wings
   from below.
+- **A blended particle takes no sun or moon** (`gbuffers_particles_translucent`). Bedrock's forward
+  particle pass hands the lighting a normal of nothing, so every direct term comes out nothing and a
+  blended particle takes Bedrock's ambient light and its texture set's glow alone (FINDINGS-RE sections
+  70.5 to 70.7). Iris draws it after the deferred pass. Its fog and the air over it are the composite
+  pass's, at the depth behind it, as for any translucent geometry; the ambient specular, which Bedrock
+  measured below its noise, is not added. No client game test reads a blended particle, because none of
+  Java's stays still long enough to read.
+- **A pack's block texture no texture set describes is lit facing up on every face.** Bedrock gives a
+  texel with no texture set the world's up as its normal, a roughness of one and no metalness, emission
+  or subsurface (FINDINGS-RE sections 53.4, 54.2 and 55.5). The conversion gives every texture
+  `terrain_texture.json` names and no set describes an `_n` whose red and green are nothing
+  (`TextureSet.undescribed`), which no normal map holds, and `gbuffer_fragment.glsl` turns such a texel's
+  normal to the world's up. Iris's default `_s` already reads as the rest of that surface. Decided here:
+  only a pack's own blocks are marked. Which of the game's own blocks Bedrock leaves without a set is not
+  known (FINDINGS-RE 53.14), so the game's blocks keep the face's own normal. `BlockPbrClientGameTest`
+  reads `tp:bare` in the morning sun.
+- **The enchantment glint is lit as the surface under it.** Bedrock adds the square of the glint to the
+  albedo before the albedo is decoded (FINDINGS-RE section 65.7). Iris draws Java's glint after the
+  deferred pass, and Java's glint blend adds the square of what is written, so `gbuffers_armor_glint`
+  writes the glint to `colortex8` and the composite pass lights it: a lit pixel takes
+  `decode(albedo + glint) - decode(albedo)` in the light its albedo took (the lit colour over the decoded
+  albedo, per channel), and any other pixel the glint as Java adds it. Decided here: the glint's
+  `TileLightColor`, which the findings name without saying what fills it, is taken as one, since the
+  deferred pass already lights the glint. `GlintClientGameTest` reads a glinting helmet at noon and at
+  midnight with the glint held still (`glintSpeed` 0).
+- **Neither the heightmap's strength nor Bedrock's edge map form is drawn.** Bedrock scales a
+  heightmap's slopes by `clamp(2 - min(w15 - w13, w15), 0, 1)` of its texture set record, and reads a
+  heightmap texel whose channels differ as four edge slopes (flag 16, FINDINGS-RE sections 53.4, 53.6
+  and 66.9). What words 13 and 15 hold, and which sets carry flag 16 and which flag 8 (under which a
+  coloured texel is read by its red, as here), is not known (FINDINGS-RE 53.14), and every record read
+  gives a strength of one, so the heightmap is read as flag 8 at a strength of one.
 - **Java's sky light takes the hue of the sun or the moon** (`LightingDefinition.Moment`, slot 53 and
   `directionalHue` in `state.glsl`). Java has no moon of its own: its night sky light is its day
   light at #7a7aff, as much red as green, which decoded to linear light lights every surface violet
@@ -7809,16 +7892,22 @@ water (`waterAt`, through `WaterBiomes`'s map and table, the pack's custom textu
   teal zenith (0, 0.2, 0.2) and horizon (0, 0.8, 0.8) in linear light, a rayleigh term of 0.5, no mie
   and a horizon blend `max` of 0.8, under the moment's own sun, moon and other blend stops
   (`AtmosphereDefinition.Sky.underWater`), whatever the atmospherics or the Sky Scattering option say
-  (`SkyScattering.underWater`). `VibrantPack` writes that sky into the sky rows. Every pixel under
+  (`SkyScattering.underWater`). `VibrantPack` writes that sky into the sky rows. **In lava and powder
+  snow** Bedrock swaps in the same zenith and horizon, read from the Bedrock client 1.26.65.1
+  (FINDINGS-RE 60.2, 60.4, 78.2 and 78.3): its sky colours are black there as in water and its blend
+  toward teal runs on the camera being in a fluid, while the rayleigh term of 0.5 and the `max` of
+  0.8 are water's alone, so the sky keeps its own stops and terms (`AtmosphereDefinition.Sky.inFluid`).
+  There it fogs toward the fog colour, not the sky term (`AtmosphericScatteringToggles.y`),
+  which the rows mark in slot 102 (`curveSaturation.z`), water's mark
+  being slot 101. `FogClientGameTest.media` reads the rows in lava and in powder snow. Every pixel under
   water is mixed toward its term in the pixel's direction (`underwaterFog` in `composite.fsh`, toward
   Bedrock's underground fog colour (0, 0.016, 0.016) where the sky light is under 0.9375) by the
   water fog's share at its distance, before the water's volume, and an indirect specular is weighed
   by the share the fog leaves. The distances are the water block blended down the fog stack, each
   place's cleared through its `transition_fog` (`PlayerFog.water`, slots 121 and 122), Mojang's being 0
   to 60 blocks; the block's `fog_color` is not read here, as Bedrock does not. They reach the pack through its state image. Without a pack's water fog, Java's own distances
-  stand. The sky probe under water holds that sky above the horizon, and below it a flat 1.4 times its
-  light toward the horizon in the same azimuth (`AtmosphereDefinition.UNDER_WATER_GROUND`, the
-  middle of the 1.3 to 1.5 read off Bedrock's probe; its drawing pass was not in the capture). A
+  stand. The sky probe under water holds that sky, faded below the horizon as in the air (see "The
+  probe" under Reflections). A
   screen space reflection under water reads its hit as the frame shows it there (`shownUnderWater`:
   its caustics, the water fog and the water between the eye and it), as Bedrock's reads the last
   frame as shown. `UnderwaterSurfaceClientGameTest` reads a red wall under a near and a far water fog,
@@ -7910,7 +7999,7 @@ pack lights with Bedrock's light (`bedrockLight`): the texel decoded by the 2.2 
 `max(Sky.rgb Sky.w + B, floor)` plus the directional light times the texel a second time, with no
 facing, no shadow and neither the place's nor the camera's sky light. Otherwise they keep Java's
 colours. The program writes them apart from the frame, blended as premultiplied linear light into
-`colortex8` and their distance weighted the same way into `colortex9`, and the composite pass
+`colortex10` and their distance weighted the same way into `colortex11`, and the composite pass
 (`layWeather`) fogs them toward the sky in their direction by Java's fog distances at their own
 distance, lays the air between the eye and them over that, and only then lays them over the frame, as
 Bedrock blends its weather over a frame the volume already took. Java draws its own rain and snow
@@ -7940,25 +8029,39 @@ reflects no sky: a smooth stone in a closed room near a lamp once turned white a
 The numbers are the Reflections quality's preset in its renderer's `reflection_configuration.pc.*.json`
 and `deferred_renderer.json` where they state one; the rest is decided here:
 
-- **The probe** is the sky as the sky pass paints it, as Bedrock's probe holds what its sky pass draws
-  (FINDINGS-RE section 12): Java's sky colour fogged toward the fog colour by the distance to the sky
-  plane 16 blocks up over the render distance, the fog colour below the horizon, under Bedrock's sky
-  term (`skyRadiance` in `sky_scattering.glsl`) at the share the sky scattering paints, a lux of it
-  being `SURFACE_PER_LUX` of linear light. Bedrock's probe pass (`SkyProbeDeferredShading`) holds the
-  height of the view direction at 0.1 or more when it works the sky term out (`ClampViewVectors`, a
-  uniform only that pass has; FINDINGS-RE section 12), so below the horizon the probe holds the sky
-  just over it. Taken as set, since the uniform's value was not read: with the full direction the
-  Rayleigh phase of a noon sun doubled the light a wall reflects from below the horizon, and pair 07's
-  stone wall took twice Bedrock's indirect specular. `ReflectionsClientGameTest` reads a mirror low in the east
-  at sunset taking the blue the term paints there, where Java's sky colours give the sunset's fog.
-  Bedrock's probe also holds the sun, the moon, stars and clouds; this one does not. Bedrock stores levels prefiltered by GGX, and so does the pack: `prepare.fsh` blurs five
+- **The probe** holds the sky, read from the Bedrock client 1.26.65.1 (FINDINGS-RE sections 67 and
+  72): Bedrock's sky term (`skyRadiance` in `sky_scattering.glsl`) at the share the sky scattering
+  paints, a lux of it being `SURFACE_PER_LUX` of linear light, over Java's sky colour fogged toward the
+  fog colour by the distance to the sky plane 16 blocks up over the render distance and the fog colour
+  below the horizon (`probeSky` in `sky_reflection.glsl`). The term is worked out at the true
+  direction, below the horizon too: `ClampViewVectors` is 0 in every probe draw read, so nothing holds
+  the height up. Each face of Bedrock's cube carries a fade (`probeFade`, `SurfaceLight.probeFade`):
+  the upward face keeps the whole, the downward face a quarter, and a side face keeps the whole at and
+  above its horizon row and fades by its row on the face, `max(0.25, t / 0.5)` with `t` the row from
+  the face's foot, so a quarter from an eighth of the way up. Under water and in lava and powder snow
+  the same rule holds over the sky swapped in there. The probe draws no terrain, no volume and no
+  fog. The sun and the moon are added at their colour times their lux, without the emissive
+  multiplier of 25 the frame's sun takes, faded by the same rule with no floor and nothing on the
+  downward face; the sun is the rings of the frame's disc (`sunRing`), and the moon, decided here since
+  Bedrock's moon texture was not read, its core lit evenly. Their cores cover 7.15 degrees, which the
+  convolution's samples would miss, so a stored level blurs them by the lobe itself (`probeBodies`):
+  the core's light over its solid angle weighed by `D / 4` toward it and its facing, over the mean
+  facing of the level's samples, the sharpest level at an alpha of 0.06 so the core reaches the texels
+  round it. A mirror's own reading (`skyProbe`) draws the cores point by point. Bedrock's probe also
+  holds clouds, which replace the sky texel, and stars at night; this one does not. Bedrock stores levels prefiltered by GGX, and so does the pack: `prepare.fsh` blurs five
   octahedral levels of 32 texels a side into `colortex7` (`size.buffer.colortex7`) once a frame, at
   lookups 0, 0.25, 0.5, 0.75 and 1, each with the quality's `ibl.num_samples` Hammersley samples
   (`convolvedSky`), and `storedSky` (`lib/probe.glsl`) reads the two levels the lookup
   `1 - (1 - r)^2` lies between; a lookup under 0.02 reads the sky itself. The level size is the
   pack's own, since the sky is smooth; Bedrock's `dimension` is 128 to 512. The Java arithmetic (`SurfaceLight`) takes the
-  integral per pixel with 16 samples (`prefilteredSky`). The split sum's `A` and `B` are Bedrock's BRDF table
-  worked out per pixel the same way. **The probe is drawn again every frame.** Bedrock draws its probe
+  integral per pixel with 16 samples (`prefilteredSky`). The split sum's `A` and `B` are Bedrock's
+  `brdf_lut.png` (FINDINGS-RE 67.6): 256 by 256 texels of eight bits from its `GenerateBrdf` rule at
+  512 samples, read at `(N.V, 1 - r)` between the four nearest texels. `bedrock.pbr.BrdfTable` makes
+  the same table as the client starts, which `VibrantPack` hands the pack as `brdfTable`, and
+  `SurfaceLight` reads it too. `ReflectionsClientGameTest` reads a mirror wall reflecting the sky
+  30 degrees down against the same wall reflecting it 30 degrees up, at the ratio
+  the term and the fade give, and a mirror low in the east at sunset taking the blue the term paints
+  there, where Java's sky colours give the sunset's fog. **The probe is drawn again every frame.** Bedrock draws its probe
   again, one cube face a frame over six frames, every 600 frames, every 100 game ticks of the time of
   day while the daylight cycle runs, when the camera's sky light changes by 3 levels or more and when
   the camera goes into water (FINDINGS-RE 49.3, its `reflection_probe_regen_configuration`). The sky

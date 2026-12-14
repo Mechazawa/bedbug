@@ -28,6 +28,8 @@ import org.joml.Vector3f;
  * Then the player stands in a closed room in front of a wall of `tp:gloss`, a smooth stone that is no
  * metal, with a niche in it and a light block at its mouth. No sky light reaches the niche, so its
  * side faces, seen at a grazing angle, reflect no sky, and are no brighter than the wall around it.
+ *
+ * `tp:bare` has no texture set, so its side faces are lit as its top is.
  */
 public final class BlockPbrClientGameTest implements FabricClientGameTest {
     /**
@@ -68,6 +70,7 @@ public final class BlockPbrClientGameTest implements FabricClientGameTest {
             Vector3f plainSeen = lit(shaders.pixelAt(plain)).sub(bloomInTheMiddle(context));
             Vector3f plainWanted = litConcrete(context, plainOff, plain);
             glow(context, world, shaders);
+            undescribed(context, world);
             niche(context, world, shaders);
             world.getServer().runCommand("gamerule advance_time true");
 
@@ -120,6 +123,29 @@ public final class BlockPbrClientGameTest implements FabricClientGameTest {
         // to about a half.
         Assert.near(seen.x / wanted.x, 1, 0.5, "the red that tp:glow shows over tp:dull under Bedbug Vibrant"
             + " with PBR on (seen " + seen + ", wanted " + wanted + ")");
+    }
+
+    /**
+     * `tp:bare` is grey stone whose texture no texture set describes, which Bedrock lights facing the
+     * world's up on every face. With the sun near the zenith its west face, lit by its own facing, takes
+     * little of the sun and keeps about an eighth of its top's light (0.12 measured). Lit facing up it
+     * takes the sun the top takes, under the shade Java gives a west face (0.6) and the occlusion the
+     * floor lays on its lower half (0.28 measured).
+     */
+    private static void undescribed(ClientGameTestContext context, TestSingleplayerContext world) {
+        world.getServer().runCommand("time set 5000");
+        world.getServer().runCommand("setblock 4 " + (Stage.FLOOR + 1) + " 0 tp:bare");
+        Worlds.waitForChunks(world);
+        context.runOnClient(client -> VibrantParts.set(VibrantVisuals.PBR, true));
+        Vector3f top = ungraded(context, new Vec3(4.5, Stage.FLOOR + 2, 0.5));
+        Vector3f west = ungraded(context, new Vec3(3.999, Stage.FLOOR + 1.5, 0.5));
+        context.runOnClient(client -> VibrantParts.set(VibrantVisuals.PBR, false));
+        world.getServer().runCommand("time set noon");
+
+        double share = luminance(west) / luminance(top);
+        Assert.that(share > 0.2, () -> "tp:bare's west face shows " + share + " of its top face's light under"
+            + " Bedbug Vibrant with PBR on (west " + west + ", top " + top + "), though a block texture no"
+            + " texture set describes is lit facing up on every face.");
     }
 
     /**

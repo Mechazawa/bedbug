@@ -106,6 +106,29 @@ public record TextureSet(String colour, String normal, String heightmap, String 
     /** A set's images, decoded once, because each of them feeds more than one output. */
     public record Layers(BufferedImage colour, BufferedImage normal, BufferedImage heightmap,
         BufferedImage combined) {
+        /**
+         * The part of every layer that lies under a region of the colour image, each map scaled by its
+         * size over the colour image's, as the sidecars scale them. A set whose colour image is
+         * not held is read as having maps of its own size, and a map of one texel stands for every region.
+         */
+        public Layers crop(int x, int y, int width, int height) {
+            return new Layers(region(colour, x, y, width, height), region(normal, x, y, width, height),
+                region(heightmap, x, y, width, height), region(combined, x, y, width, height));
+        }
+
+        private BufferedImage region(BufferedImage map, int x, int y, int width, int height) {
+            if (map == null || map.getWidth() * map.getHeight() == 1) return map;
+
+            int referenceWidth = colour == null ? map.getWidth() : colour.getWidth();
+            int referenceHeight = colour == null ? map.getHeight() : colour.getHeight();
+            int left = x * map.getWidth() / referenceWidth;
+            int top = y * map.getHeight() / referenceHeight;
+            int right = (x + width) * map.getWidth() / referenceWidth;
+            int bottom = (y + height) * map.getHeight() / referenceHeight;
+            BufferedImage part = new BufferedImage(right - left, bottom - top, BufferedImage.TYPE_INT_ARGB);
+            part.getGraphics().drawImage(map.getSubimage(left, top, right - left, bottom - top), 0, 0, null);
+            return part;
+        }
     }
 
     public Layers layers(BedrockPack pack) {
@@ -175,6 +198,21 @@ public record TextureSet(String colour, String normal, String heightmap, String 
         }
         if (layers.combined() != null) sidecars.add(new Sidecar("_s", specular(base, layers.combined())));
         return sidecars;
+    }
+
+    /**
+     * The `_n` of a block texture no texture set describes: red and green of nothing, which no normal
+     * map holds, so Bedbug Vibrant lights such a block facing straight up on every face. Bedrock gives
+     * a block texture with no set the world's up as its normal, a roughness of one and no metalness,
+     * emission or subsurface (FINDINGS-RE sections 53.4 and 55.5, read from the Bedrock client 1.26.65.1);
+     * Iris's default `_s` already reads as that surface.
+     */
+    public static Sidecar undescribed(BufferedImage colour) {
+        BufferedImage marked = new BufferedImage(colour.getWidth(), colour.getHeight(), BufferedImage.TYPE_INT_ARGB);
+        for (int y = 0; y < colour.getHeight(); y++) {
+            for (int x = 0; x < colour.getWidth(); x++) marked.setRGB(x, y, 0xFF0000FF);
+        }
+        return new Sidecar(NORMAL, marked);
     }
 
     /** One shader-pack image and the suffix its name has to carry for a loader to find it. */

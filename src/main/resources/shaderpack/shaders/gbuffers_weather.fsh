@@ -2,8 +2,8 @@
 
 // Rain and snow. Bedrock's weather pass lights them with no facing and no shadow (weatherLight) while
 // the deferred pass lights with Bedrock's light (bedrockLight), and they keep Java's colours otherwise.
-// They are written apart from the frame, blended into colortex8 as premultiplied linear light and into
-// colortex9 as their distance weighted the same way, so the composite pass fogs them and lays the air
+// They are written apart from the frame, blended into colortex10 as premultiplied linear light and into
+// colortex11 as their distance weighted the same way, so the composite pass fogs them and lays the air
 // over them at their own distance before it lays them over the frame.
 
 #include "/lib/state.glsl"
@@ -22,7 +22,7 @@ in vec2 lightCoord;
 in vec4 tint;
 in vec3 viewPosition;
 
-/* RENDERTARGETS: 8,9 */
+/* RENDERTARGETS: 10,11 */
 layout(location = 0) out vec4 weather;
 layout(location = 1) out vec4 weatherDistance;
 

@@ -18,8 +18,8 @@ struct Atmosphere {
     vec4 moonDirection;
     vec4 moonColour;
     vec4 curve;
-    // x: the curve's cross saturation, y: the multiple of the light toward the horizon that the sky
-    // probe holds below the horizon, or nothing where it holds this sky there too
+    // x: the curve's cross saturation, y: 1 while this is the sky Bedrock swaps in under water, z: 1 while
+    // the camera is in lava or powder snow, where Bedrock fogs toward the fog colour
     vec4 curveSaturation;
 };
 
@@ -35,6 +35,14 @@ float skyLobe(float cosine, float shape) {
     float glare = clamp(base == 0.0 && shape == 0.0 ? 1.0 : pow(base, shape), 0.0, 1.0);
     float spread = 1.81 - glare * 1.8;
     return glare * 0.0361 / (spread * sqrt(spread));
+}
+
+// The sRGB texel of Bedrock's sun's 8 by 8 core `ring` texels in from its edge: the outer ring, the
+// second, the middle four by four.
+vec3 sunRing(int ring) {
+    if (ring == 0) return vec3(255.0, 213.0, 73.0) / 255.0;
+    if (ring == 1) return vec3(255.0, 255.0, 170.0) / 255.0;
+    return vec3(255.0, 255.0, 215.0) / 255.0;
 }
 
 // The sky's light toward a direction of length one, in Bedrock's scene units, before the exposure.

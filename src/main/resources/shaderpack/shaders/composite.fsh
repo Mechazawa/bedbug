@@ -37,13 +37,15 @@ uniform sampler2D colortex5;
 uniform sampler2D colortex6;
 uniform sampler2D colortex7;
 uniform sampler2D colortex8;
-uniform sampler2D colortex9;
+uniform sampler2D colortex10;
+uniform sampler2D colortex11;
 uniform sampler2D depthtex1;
 uniform sampler2D javaLightmap;
 uniform mat4 gbufferModelView;
 uniform float viewWidth;
 uniform float viewHeight;
 uniform vec3 fogColor;
+uniform sampler2D brdfTable;
 uniform float fogStart;
 uniform float fogEnd;
 uniform float far;
@@ -332,7 +334,7 @@ vec3 indirectSpecular(vec3 view, vec3 normal, vec3 reflectance, float roughness,
         }
     }
     environment = mix(environment, traced, tracedShare);
-    vec2 scale = splitSum(max(dot(normal, toEye), 0.0), roughness);
+    vec2 scale = splitSum(brdfTable, max(dot(normal, toEye), 0.0), roughness);
     return environment * (reflectance * scale.x + scale.y);
 }
 
@@ -418,6 +420,26 @@ vec3 airOverShown(vec3 shown, float transmittance, vec3 scattered) {
     return shownOfLux(exposed / referenceExposure() * transmittance + scattered / SURFACE_PER_LUX);
 }
 
+// The share of the render distance's fog at `player` from the eye.
+float renderFogShare(vec3 player) {
+    float renderStart = far - clamp(far / 10.0, 4.0, 64.0);
+    return linearFog(max(length(player.xz), abs(player.y)), renderStart, far);
+}
+
+// The share of Java's fog at `player` from the eye, `distance` blocks off. The fog Bedbug painted
+// reaches the pack only through its state, since Iris hands on its own copy of the game's fog. Where
+// Bedbug painted none, Java's environmental fog at its defaults, 0 to 1024 blocks, is what a biome no
+// pack fogs gets, and Bedrock fogs such a biome near the render distance, which the render fog covers.
+// Left in, it adds a hundredth of the fog colour every ten blocks, which the exposure lifts into a haze
+// over every dark place. Java can hand on a start a fraction of a block over nothing and an end a
+// little over 1024 in the world after a fogged one, which is still that default.
+float fogShareAt(vec3 player, float distance) {
+    vec2 painted = paintedFogDistances();
+    float environmentalFog = painted.y > 0.0 ? linearFog(distance, painted.x, painted.y)
+        : fogStart <= 1.0 && fogEnd >= 1000.0 ? 0.0 : linearFog(distance, fogStart, fogEnd);
+    return max(environmentalFog, renderFogShare(player));
+}
+
 // Whether shade() handed the pixel on as the grade reads it.
 bool handedOn = false;
 
@@ -440,6 +462,20 @@ void shade() {
     bool surface = partOn(PART_WATER) && water.a > 0.5;
 
     vec4 surfaceAlbedo = texture(colortex1, texcoord);
+    // The enchantment glint, squared by Java's glint blend (gbuffers_armor_glint). Bedrock adds it to the
+    // albedo before the albedo is decoded, so a lit pixel takes it in the light its albedo took; any
+    // other pixel takes it as Java adds it.
+    vec3 glint = texture(colortex8, texcoord).rgb;
+    if (any(greaterThan(glint, vec3(0.0)))) {
+        if (surfaceAlbedo.a > 0.5 && bedrockLight()) {
+            vec3 base = decodeGamma(surfaceAlbedo.rgb);
+            vec3 light = decodeSrgb(colour.rgb) / max(base, vec3(1e-3));
+            vec3 added = decodeGamma(min(surfaceAlbedo.rgb + glint, vec3(1.0))) - base;
+            colour.rgb = encodeSrgb(max(decodeSrgb(colour.rgb) + added * light, 0.0));
+        } else {
+            colour.rgb += glint;
+        }
+    }
     if (surfaceAlbedo.a > 0.5 && behindDepth < 1.0 && (partOn(PART_SUN_SHADOWS) || partOn(PART_PBR))) {
         vec4 surface = texture(colortex2, texcoord);
         vec4 material = partOn(PART_PBR) ? texture(colortex3, texcoord) : vec4(surface.xy, 0.0, 1.0);
@@ -561,24 +597,14 @@ void shade() {
         return;
     }
 
-    float renderStart = far - clamp(far / 10.0, 4.0, 64.0);
-    float renderFog = linearFog(max(length(player.xz), abs(player.y)), renderStart, far);
-    // The fog Bedbug painted reaches the pack only through its state, since Iris hands on its own copy
-    // of the game's fog. Where Bedbug painted none, Java's environmental fog at its defaults, 0 to 1024
-    // blocks, is what a biome no pack fogs gets, and Bedrock fogs such a biome near the render
-    // distance, which the render fog covers. Left in, it adds a hundredth of the fog colour every ten
-    // blocks, which the exposure lifts into a haze over every dark place. Java can hand on a start a
-    // fraction of a block over nothing and an end a little over 1024 in the world after a fogged one,
-    // which is still that default.
-    vec2 painted = paintedFogDistances();
-    float environmentalFog = painted.y > 0.0 ? linearFog(distance, painted.x, painted.y)
-        : fogStart <= 1.0 && fogEnd >= 1000.0 ? 0.0 : linearFog(distance, fogStart, fogEnd);
-    float fog = cameraWater && underwater ? renderFog : max(environmentalFog, renderFog);
+    float fog = cameraWater && underwater ? renderFogShare(player) : fogShareAt(player, distance);
     fogShare = depth < 1.0 ? fog : 0.0;
     // Under Vibrant Visuals Bedrock fogs toward the sky scattering term in the pixel's direction, so a
     // far mountain fades into the sky behind it; a fog file sets only the distances.
+    // In lava and powder snow it fogs toward the fog colour (AtmosphericScatteringToggles.y, read from the
+    // Bedrock client 1.26.65.1).
     Atmosphere sky = atmosphere();
-    vec3 fogTarget = mix(fogColor, skyOf(direction, sky), sky.horizon.w);
+    vec3 fogTarget = sky.curveSaturation.z > 0.0 ? fogColor : mix(fogColor, skyOf(direction, sky), sky.horizon.w);
     if (depth >= 1.0) return;
     float viewDepth = -viewPositionAt(texcoord, depth).z;
     float transmittance;
@@ -596,16 +622,6 @@ void shade() {
     colour.rgb = mix(lit, fogged, fog);
 }
 
-// The share of Java's fog distances at `player` from the eye, `distance` blocks off.
-float fogShareAt(vec3 player, float distance) {
-    float renderStart = far - clamp(far / 10.0, 4.0, 64.0);
-    float renderFog = linearFog(max(length(player.xz), abs(player.y)), renderStart, far);
-    vec2 painted = paintedFogDistances();
-    float environmentalFog = painted.y > 0.0 ? linearFog(distance, painted.x, painted.y)
-        : fogStart <= 1.0 && fogEnd >= 1000.0 ? 0.0 : linearFog(distance, fogStart, fogEnd);
-    return max(environmentalFog, renderFog);
-}
-
 // The grade's scene light in lux of a pixel shown as it reads one (shownOfLux undone).
 vec3 luxOfShown(vec3 shown) {
     return genericUncurve(decodeSrgb(shown), genericCurveNumbers(), genericCrossSaturation()) / referenceExposure();
@@ -616,7 +632,7 @@ vec3 luxOfShown(vec3 shown) {
 // at its own distance, and the air between the eye and it over that. Under water they are laid on
 // as they are.
 void layWeather() {
-    vec4 weather = texture(colortex8, texcoord);
+    vec4 weather = texture(colortex10, texcoord);
     if (weather.a <= 0.0) return;
     vec3 lit = weather.rgb / weather.a;
     if (isEyeInWater != 0) {
@@ -624,7 +640,7 @@ void layWeather() {
             : encodeSrgb(mix(decodeSrgb(colour.rgb), lit, weather.a));
         return;
     }
-    float distance = texture(colortex9, texcoord).r / weather.a;
+    float distance = texture(colortex11, texcoord).r / weather.a;
     vec3 direction = normalize(playerPositionOf(viewPositionAt(texcoord, 0.5)));
     float alongRay = 1.0 / max(dot(direction, mat3(gbufferModelViewInverse) * vec3(0.0, 0.0, -1.0)), 1e-4);
     float fog = fogShareAt(direction * distance, distance);
