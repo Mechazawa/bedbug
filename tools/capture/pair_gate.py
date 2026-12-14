@@ -56,13 +56,21 @@ def bedrock_picture(name: str, baseline: dict) -> Path | None:
     return max(found, key=lambda file: file.stat().st_mtime, default=None)
 
 
-def shoot(arguments, out: Path, chosen: list[pairs.Pair]) -> None:
+def shoot(arguments, out: Path, chosen: list[pairs.Pair], baseline: dict) -> None:
     world, nothing = out / "world", out / "no-addons"
     if world.exists():
         shutil.rmtree(world)
     shutil.copytree(arguments.world, world)
     nothing.mkdir(exist_ok=True)
+    # Each pair's clouds stand where Bedrock's stood in the picture it is compared with.
+    clocks = {}
+    for pair in chosen:
+        recorded = pairs.recorded_clocks(bedrock_picture(pair.name, baseline).parent)
+        if pair.name in recorded:
+            clocks[pair.name] = recorded[pair.name]
+    (out / "clocks.json").write_text(json.dumps(clocks, indent=1, sort_keys=True) + "\n")
     command = [sys.executable, str(HERE / "bedrock_pair.py"), "java", "--out", str(out), "--world", str(world),
+               "--clocks", str(out / "clocks.json"),
                "--addons", str(nothing), "--bedrock-defaults", "--version", arguments.version,
                "--only", ",".join(pair.tag for pair in chosen)]
     if subprocess.run(command, cwd=ROOT).returncode != 0:
@@ -147,7 +155,7 @@ def main() -> int:
     if not chosen:
         sys.exit("pair_gate: no pair has a Bedrock picture under scratchpad/pairs/*/bedrock/")
     if not arguments.skip_shoot:
-        shoot(arguments, out, chosen)
+        shoot(arguments, out, chosen, baseline)
 
     found, missing = differences(out, chosen, baseline)
     for note in missing:

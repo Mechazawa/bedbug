@@ -12,8 +12,10 @@ Bedrock half as the functions `bedrock_pair.py` writes into its world (`Pair.bed
 
 from __future__ import annotations
 
+import json
 import re
 from dataclasses import dataclass, field
+from pathlib import Path
 
 import scenes
 
@@ -37,6 +39,19 @@ JAVA_VIBRANT = ("colour_grading", "sky_scattering", "volumetric_fog", "water", "
 # Both editions draw the same render distance, which decides where the fog closes the view.
 RENDER = 16
 
+# Ticks of one round of Bedrock's clouds: 256 cells of 16 blocks at 0.02 blocks a tick.
+CLOUD_ROUND = 204800
+
+# The file beside a run's Bedrock pictures that holds each picture's cloud clock, by pair name.
+CLOCKS = "clocks.json"
+
+
+def recorded_clocks(pictures: Path) -> dict[str, int]:
+    """The cloud clocks `bedrock_pair.py shoot` recorded in a folder of Bedrock pictures, if any."""
+    file = pictures / CLOCKS
+    return json.loads(file.read_text()) if file.exists() else {}
+
+
 OFFSET = re.compile(r"\$\{([xyz])([+-][0-9.]+)?}")
 
 
@@ -56,6 +71,10 @@ class Pair:
     notes: str = ""
     java: tuple[str, ...] = field(default=JAVA_VIBRANT)
     addon: str = ""  # a folder of `pair_addons.py` both halves install; empty for a game with no add-on
+    # Where Bedrock's clouds stood in the pair's Bedrock picture, as Java game ticks past a whole cloud
+    # round (`CLOUD_ROUND`): Bedrock drifts its clouds by the client ticks since the world opened
+    # (FINDINGS-RE 83). A clock `bedrock_pair.py shoot` recorded beside the picture takes its place.
+    cloud_clock: int = 0
 
     @property
     def name(self) -> str:
@@ -236,9 +255,9 @@ PAIRS = [
          java_setup=plains_under_platform,
          notes="Torch, lantern, soul lantern, soul torch and end rod at midnight. Neither half draws point lights: "
                "Bedrock on PC draws none at any Block Light Quality, so Java stays at Standard."),
-    Pair("16", "rain", (-384, 142, 800), (-384, 157, 800, 0, -12), 6000, weather="rain",
+    Pair("16", "rain", (-384, 142, 800), (-384, 157, 800, 0, -12), 6000, weather="rain", cloud_clock=23875,
          notes="Scene 02 in rain: Bedrock turns the sun to nothing and greys the clouds."),
-    Pair("17", "sunrise", (-2432, 78, 864), (-2432, 83, 864, -90, -3), 23300,
+    Pair("17", "sunrise", (-2432, 78, 864), (-2432, 83, 864, -90, -3), 23300, cloud_clock=25325,
          notes="The desert of scene 03 at sunrise, looking east."),
     Pair("18", "snow", (864, 100, -1184), (864.5, 102, -1177.5, 180, 8), 6000, tuple(snowy), weather="rain",
          notes="Snowfall over a platform in the air above snowy plains, where rain falls as snow."),
@@ -267,13 +286,16 @@ PAIRS = [
 ]
 
 
-def java_lines(pairs: list[Pair]) -> list[str]:
-    """The scene file `CaptureClientGameTest` reads, one picture per pair, named `<tag>-<label>.png`."""
+def java_lines(pairs: list[Pair], clocks: dict[str, int] | None = None) -> list[str]:
+    """The scene file `CaptureClientGameTest` reads, one picture per pair, named `<tag>-<label>.png`.
+    `clocks` holds the cloud clocks recorded with the Bedrock pictures, by pair name."""
     lines = []
     for pair in pairs:
+        clock = (clocks or {}).get(pair.name, pair.cloud_clock) % CLOUD_ROUND
         x, y, z = pair.origin
         lines += [f"scene {pair.tag} {pair.label}", f"anchor fixedy {x} {y} {z}"]
         lines += [f"setup {command}" for command in pair.setup + pair.java_setup]
         lines += [f"view {pair.camera()}", f"time {pair.time}", "toggle none", "also " + " ".join(pair.java),
-                  f"weather {pair.weather}", "iris", f"render {RENDER}", f"settle {pair.settle}", f"fov {pair.fov}", "clouds fancy", ""]
+                  f"weather {pair.weather}", "iris", f"render {RENDER}", f"settle {pair.settle}", f"fov {pair.fov}", "clouds fancy",
+                  f"cloudclock {clock}", ""]
     return lines

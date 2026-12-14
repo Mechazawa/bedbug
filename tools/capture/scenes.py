@@ -20,6 +20,9 @@ Each scene is a block of lines:
     fabulous                Fabulous graphics
     render, settle, fov     render distance, ticks to settle, field of view
     clouds <status>         `off` (the default), `fast` or `fancy`
+    cloudclock <ticks>      game ticks past a whole round of the clouds while the pictures are taken,
+                            under 204800 (0 by default), which stands the clouds where they stood in a
+                            Bedrock picture
 
 Every option name is a `VibrantVisuals` constant in lower case. Colour grading is on in every scene
 that does not toggle it, because a release is judged with it on. Scene B of a feature is framed to

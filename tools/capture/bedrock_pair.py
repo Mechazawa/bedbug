@@ -474,10 +474,12 @@ def to_title(mcp: BedrockMcp) -> None:
              "when a world is already open")
 
 
-def open_world(arguments, mcp: BedrockMcp, pictures: Path) -> None:
+def open_world(arguments, mcp: BedrockMcp, pictures: Path) -> float:
     """Runs the `--menu` steps, saving a picture after each: `title` (the bare title screen),
     `key:<name>`, `click:<x>:<y>` at the window's point, or `wait:<ms>`. A click or a key that leaves
-    the window as it was is tried again twice before the run stops."""
+    the window as it was is tried again twice before the run stops. Answers the monotonic time the last
+    step ended, which stands for the moment the world opened."""
+    opened = time.monotonic()
     for number, step in enumerate(filter(None, arguments.menu.split(","))):
         kind, _, rest = step.partition(":")
         if kind == "title":
@@ -502,18 +504,23 @@ def open_world(arguments, mcp: BedrockMcp, pictures: Path) -> None:
             else:
                 mcp.picture(640, 360).save(pictures / f"menu-{number}.png")
                 sys.exit(f"pairs: menu step {step} changed nothing in three tries; see bedrock/menu-{number}.png")
+        opened = time.monotonic()
         mcp.picture(640, 360).save(pictures / f"menu-{number}.png")
     time.sleep(arguments.load_seconds)
+    return opened
 
 
 def shoot(arguments, out: Path, chosen: list[pairs.Pair]) -> None:
-    """Takes each scene's picture in the open world."""
+    """Takes each scene's picture in the open world, and records beside the pictures where Bedrock's
+    clouds stood in each (`pairs.CLOCKS`): the client ticks since the world opened, which Bedrock drifts
+    its clouds by (FINDINGS-RE 83), counted as 20 a second from the last `--menu` step. With no `--menu`
+    the world was opened earlier and no clock is recorded."""
     pictures = out / "bedrock"
     pictures.mkdir(parents=True, exist_ok=True)
+    clocks = pairs.recorded_clocks(pictures)
     mcp = BedrockMcp.from_config()
     mcp.connect(120)
-    if arguments.menu:
-        open_world(arguments, mcp, pictures)
+    opened = open_world(arguments, mcp, pictures) if arguments.menu else None
     mcp.chat("/function pairs/rules")
     for pair in sorted(chosen, key=lambda pair: pair.weather != "clear"):
         mcp.chat(f"/tp @s {pair.camera()}")
@@ -521,7 +528,11 @@ def shoot(arguments, out: Path, chosen: list[pairs.Pair]) -> None:
         mcp.chat(f"/function pairs/{pair.tag}")
         time.sleep(arguments.settle_seconds)
         mcp.picture(*arguments.size).save(pictures / f"{pair.name}.png")
-        print(f"pairs: Bedrock {pair.name}")
+        clocks.pop(pair.name, None)
+        if opened is not None:
+            clocks[pair.name] = round((time.monotonic() - opened) * 20) % pairs.CLOUD_ROUND
+        (pictures / pairs.CLOCKS).write_text(json.dumps(clocks, indent=1, sort_keys=True) + "\n")
+        print(f"pairs: Bedrock {pair.name}, cloud clock {clocks.get(pair.name, 'not known')}")
 
 
 def drive(arguments) -> None:
@@ -544,22 +555,26 @@ def drive(arguments) -> None:
 
 def java(arguments, out: Path, chosen: list[pairs.Pair]) -> None:
     """Shoots the plain pairs with `--addons` (or the capture pack), then the pairs of each add-on in a run
-    with that add-on alone, whose pictures join the plain ones."""
+    with that add-on alone, whose pictures join the plain ones. The clouds stand at the clocks of
+    `--clocks`, else at those recorded beside the run's Bedrock pictures, else at each pair's own."""
     pictures = out / arguments.java_dir
+    clocks = json.loads(Path(arguments.clocks).read_text()) if arguments.clocks \
+        else pairs.recorded_clocks(out / "bedrock")
     for addon in sorted({pair.addon for pair in chosen}):
         group = [pair for pair in chosen if pair.addon == addon]
         suffix = f"-{addon}" if addon else ""
         target = out / f"{arguments.java_dir}{suffix}"
         addons = str(PairAddon(addon).archive(out / f"addons{suffix}").parent) if addon else arguments.addons
-        capture_java(arguments, group, out / f"java-scenes{suffix}.txt", target, addons)
+        capture_java(arguments, group, out / f"java-scenes{suffix}.txt", target, addons, clocks)
         if addon:
             pictures.mkdir(parents=True, exist_ok=True)
             for picture in target.glob("*.png"):
                 picture.replace(pictures / picture.name)
 
 
-def capture_java(arguments, group: list[pairs.Pair], scene_file: Path, target: Path, addons: str | None) -> None:
-    scene_file.write_text("\n".join(pairs.java_lines(group)))
+def capture_java(arguments, group: list[pairs.Pair], scene_file: Path, target: Path, addons: str | None,
+                 clocks: dict[str, int]) -> None:
+    scene_file.write_text("\n".join(pairs.java_lines(group, clocks)))
     command = [sys.executable, str(HERE / "capture.py"), "--version", arguments.version, "--seed", arguments.seed,
                "--scene-file", str(scene_file), "--out", str(target)]
     if arguments.world:
@@ -664,6 +679,8 @@ def main() -> int:
     parser.add_argument("--world", help="a Java world an earlier capture kept, so its trees stand where they stood")
     parser.add_argument("--addons", help="for java: a directory of add-ons the Java half installs in place of the "
                         "capture pack, whose test content and 32 texel blocky shadows a player's game lacks")
+    parser.add_argument("--clocks", help="for java: a json of cloud clocks by pair name, in place of the clocks "
+                        "recorded beside the run's Bedrock pictures")
     parser.add_argument("--ungraded", action="store_true", help="for java: also write each frame as the colour "
                         "grade reads it, for tools/capture/ungraded.py")
     parser.add_argument("--bedrock-defaults", action="store_true", help="for java: agree to Mojang's downloads, as a "
