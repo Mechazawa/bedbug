@@ -1,5 +1,6 @@
 package at.ioexception.mcaddon.mixin;
 
+import at.ioexception.mcaddon.client.render.UnderwaterLight;
 import at.ioexception.mcaddon.client.render.WaterLight;
 import net.minecraft.client.multiplayer.ClientChunkCache;
 import net.minecraft.core.SectionPos;
@@ -10,13 +11,14 @@ import org.spongepowered.asm.mixin.injection.Inject;
 import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
 
 /**
- * Tells `WaterLight` of every section whose light the client's light engine changed, which it marks
- * for meshing through the level renderer and not through `ClientLevel`.
+ * Tells `WaterLight` and `UnderwaterLight` of every section whose light the client's light engine
+ * changed, which it marks for meshing through the level renderer and not through `ClientLevel`.
  */
 @Mixin(ClientChunkCache.class)
 public abstract class ClientChunkCacheWaterMixin {
     @Inject(method = "onLightUpdate", at = @At("HEAD"))
     private void mcaddon$readWaterLightAgain(LightLayer layer, SectionPos section, CallbackInfo info) {
         WaterLight.changed(section.x(), section.y(), section.z());
+        UnderwaterLight.changed(section.x(), section.y(), section.z());
     }
 }
