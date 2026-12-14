@@ -381,6 +381,14 @@ These are the checks it runs, and what each one catches:
     turn within that of zero (1 in 1000 per turn, a few turns a run) read as a missed one, a gap of 40
     ticks. It compares the facing exactly now. Check a test's detection threshold against the random
     range it measures, not only the goal's timing.
+  - **A steady rate's first particle comes a tick or two of the clip after its start** (a client
+    game test). An effect a clip starts fires in a frame, and a steady rate of ten a second owes its
+    first particle on the second client tick after that, which is one to two ticks later depending on
+    where in a tick the frame lands. `ParticleClientGameTest` measured `tp:wake`'s rise from its own
+    lowest particle against a floor of 1.5 blocks, which the latest phase gives exactly, and failed
+    one run in three at 1.4999996. A test measuring how far an emitter followed its locator measures
+    from where the effect started: the rise is taken over `tp:wake_loose`, which starts in the same
+    frame at the same pose and stays there.
   - **A random tick grows a crop under a test.** `aFertilizerUsesItsBlockNoMoreThanItsMostUses` counts
     bone meal by a sweet berry bush's age, and random ticks grew the bush a stage in 8 of 400 copies.
     It runs in `mcaddon:gametest/no_random_ticks`, a test environment setting `random_tick_speed` to
