@@ -39,21 +39,26 @@ WANTED_MEDIAN = 0.031
 TOP = 0.7
 # How much finer than a texel the light is gathered.
 SUPERSAMPLE = 4
+# How many crests of each wave cross a tile, two blocks of the floor at Bedrock's default scale, and
+# how far the gathered light is blurred, in gathering cells. Together they set the size and the shape
+# of the cells, fitted to the floor of Bedrock's picture of scene 06n seen from above: at 16 texels a
+# block, the texels over its 70th percentile start 2.0 bright runs a block along each axis in 6.5
+# pieces a square block, and those over its 85th 1.3 runs in 9.4 pieces of 4 texels each.
+CRESTS = (4.75, 8.0)
+BLUR = 1.6
 
 
 def waves(seed: int) -> list[tuple[int, int, float, int, float]]:
     """Each wave as (kx, ky, amplitude, turns over the loop, phase): whole numbers of periods across
     the tile so it tiles, and whole turns over the frames so it loops. Their headings are spread
-    evenly round the half circle, so no direction runs in streaks, and three and a half to six crests
-    cross a tile, two blocks of the floor at Bedrock's default scale, which lays cells of 7 to 9
-    texels, as counted in Bedrock's picture of scene 06n."""
+    evenly round the half circle, so no direction runs in streaks, and `CRESTS` cross a tile."""
     random = np.random.default_rng(seed)
     chosen: list[tuple[int, int, float, int, float]] = []
     count = 16
     for index in range(count):
         heading = math.pi * (index + random.uniform(0.2, 0.8)) / count
         for _ in range(100):
-            length = random.uniform(3.5, 6)
+            length = random.uniform(*CRESTS)
             kx, ky = round(length * math.cos(heading)), round(length * math.sin(heading))
             if (kx, ky) not in [(c[0], c[1]) for c in chosen] and (-kx, -ky) not in [(c[0], c[1]) for c in chosen]:
                 break
@@ -64,8 +69,8 @@ def waves(seed: int) -> list[tuple[int, int, float, int, float]]:
 
 def light(size: int, frame: int, field: list, depth: float, rays: int) -> np.ndarray:
     """The light gathered on the floor in one frame, `rays` rays a side, at `size` texels a side. It
-    is gathered at four times that, blurred by a quarter of a texel and averaged down, so a line is
-    one texel wide and runs on without breaking into the blobs a coarse gather leaves."""
+    is gathered at four times that, blurred by `BLUR` gathering cells and averaged down, so a line is
+    about a texel wide and runs on without breaking into the blobs a coarse gather leaves."""
     fine = size * SUPERSAMPLE
     coordinates = (np.arange(rays) + 0.5) / rays
     x, y = np.meshgrid(coordinates, coordinates)
@@ -89,7 +94,7 @@ def light(size: int, frame: int, field: list, depth: float, rays: int) -> np.nda
     land_y = (y + depth * refracted[1] / -refracted[2]) % 1
     cells = (np.floor(land_y * fine).astype(int) % fine) * fine + np.floor(land_x * fine).astype(int) % fine
     counts = np.bincount(cells.ravel(), minlength=fine * fine).reshape(fine, fine).astype(float)
-    gathered = blurred(counts / counts.mean(), 1.0)
+    gathered = blurred(counts / counts.mean(), BLUR)
     return gathered.reshape(size, SUPERSAMPLE, size, SUPERSAMPLE).mean(axis=(1, 3))
 
 

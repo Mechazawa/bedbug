@@ -6710,8 +6710,14 @@ texture names (`resource.BlockMaterials`).
   than wide) gets maps only when every map of its set stacks as many frames the same way, and each map
   then carries a copy of the Java texture's `.mcmeta`, which Iris reads beside a map to animate it
   (`BlockMaterials.JavaTexture`): the lanterns, whose Bedrock maps stack three frames as Java's colour
-  does, glow by their emissive channel. Water, lava, fire, prismarine, the sea lantern, magma and the
-  command blocks, whose frames differ, get none.
+  does, glow by their emissive channel, and water's normal map stacks Java's 32 frames. Lava, fire,
+  prismarine, the sea lantern, magma and the command blocks, whose frames differ, get none.
+  **Iris loads no block normal map at all when every `_n` in the block atlas is animated**: its upload
+  of the normal atlas makes a buffer of the still sprites (`PBRAtlasTexture.uploadInitialContents`,
+  Iris 1.11.4) and fails on an empty one with "Buffer source must not be empty", and every block then
+  draws flat. Mojang's sets give normal maps only to water and lava, so the pack then also gives the
+  first still texture it writes a flat `_n`. Without it the underside of water seen from below takes
+  no tilt and mirrors the pool whole, where Bedrock's breaks into texel row streaks (33.5).
 
 ## Vibrant Visuals: what the passes share
 
@@ -7859,8 +7865,12 @@ water (`waterAt`, through `WaterBiomes`'s map and table, the pack's custom textu
   saturates, fitted to the spread of Bedrock's own texture (read from the 1.26.23.1 renderer's
   `caustics.png`, FINDINGS-RE section 19.4: mean 0.0706, median 0.031, 8.8 % of texels over 0.2,
   2.4 % over 0.4); the script prints the spread it reached. Sixteen waves with headings spread
-  evenly round the half circle, so no direction runs in streaks, put four to eight crests across a
-  tile, which lays cells of about half a block, as in Bedrock's picture of scene 06n.
+  evenly round the half circle, so no direction runs in streaks, put 4.75 to 8 crests across a
+  tile, and the gathered light is blurred by 1.6 gathering cells of a quarter texel. Both are fitted
+  to the floor of Bedrock's picture of scene 06n laid flat at 16 texels a block (decided here, since
+  Bedrock's wave field is not known): over its 70th percentile 2.0 bright runs start a block in 6.5
+  pieces a square block, over its 85th 1.3 runs in 9.4 pieces of about 4 texels, cells of about a
+  third of a block. `CausticsTextureTest` holds the spread and the cells.
   Decided from those pictures: a strip is read at the texel a point lies in (`texelFetch`), so at
   Bedrock's scale of 0.5 a 32 texel frame lays 16 texels a block and the lines step across the floor
   a texel at a time, as Bedrock's do. Mojang publishes nothing on the sampler. A point of the floor
