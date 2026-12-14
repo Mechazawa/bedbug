@@ -282,7 +282,7 @@ public record LightingDefinition(String identifier, Keyframes orbitalOffset, Key
      * less from the zenith, fading to nothing at the horizon (read from the Bedrock client 1.26.65.1).
      */
     static float directionalFade(float height) {
-        return height >= SETTING ? 1 : Math.clamp(height / SETTING, 0f, 1f);
+        return 1;
     }
 
     /**

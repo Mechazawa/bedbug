@@ -288,7 +288,7 @@ public final class VibrantPack {
             // Bedrock's clouds cast no shadow while the sun is below the horizon, the moon's light included.
             boolean sunUp = Math.cos(Math.toRadians(CameraSkyLight.sunAngle())) > 0;
             if (clouds != null && VibrantVisuals.SUN_SHADOWS.on() && sunUp) {
-                slots.put(CLOUD_SHADOW_SLOT, new float[] {1, (float) (Math.floorMod(client.level.getGameTime(), 4096L * 400L) * (0.03 / 12)), clouds,
+                slots.put(CLOUD_SHADOW_SLOT, new float[] {1, CloudGrid.driftCells(client.level.getGameTime()), clouds,
                     shadowQuality.cloudEdge()});
                 slots.put(AIR_CLOUD_EDGE_SLOT, shadowQuality.airCloudEdge(VolumetricFogQuality.OPTION.get()));
             }

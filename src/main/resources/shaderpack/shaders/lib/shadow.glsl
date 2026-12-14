@@ -82,7 +82,7 @@ float shadowFade(float viewDepth) {
 // across at the layer's texel.
 uniform sampler2D cloudCells;
 
-const float CLOUD_CELL = 12.0;
+const float CLOUD_CELL = 16.0;
 const float CLOUD_THICKNESS = 4.0;
 const float CLOUD_SHADE = 0.6;
 const float CLOUD_LAYER_HALF_WIDTH = 300.26;
@@ -106,7 +106,7 @@ float cloudCellAt(ivec2 cell, ivec2 size) {
 
 float cloudCover(vec2 worldXZ, float edge) {
     ivec2 size = textureSize(cloudCells, 0);
-    vec2 cell = vec2(worldXZ.x / CLOUD_CELL + state(143), (worldXZ.y + 3.96) / CLOUD_CELL) - 0.5;
+    vec2 cell = vec2(worldXZ.x / CLOUD_CELL + state(143), worldXZ.y / CLOUD_CELL) - 0.5;
     vec2 corner = floor(cell);
     vec2 across = clamp((fract(cell) - 0.5) * CLOUD_CELL / max(edge, 1e-3) + 0.5, 0.0, 1.0);
     ivec2 at = ivec2(corner);
