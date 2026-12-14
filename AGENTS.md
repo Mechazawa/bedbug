@@ -7845,7 +7845,13 @@ water (`waterAt`, through `WaterBiomes`'s map and table, the pack's custom textu
   it. Java's water fog is
   not drawn under water while this is.
 - **Caustics** multiply the directional light of a lit pixel by `pow(2 r N.y, power) (power + 1)`,
-  `r` the red of the pattern projected straight down at `scale` repeats a block. `deferred` writes
+  `r` the red of the pattern projected straight down at `scale` repeats a block. Read from the Bedrock
+  client 1.26.65.1 (FINDINGS-RE section 82.1): the pattern is read at the absolute world x and z, column
+  from x and row from z, wrapping, with no offset and no distortion by the water's normal or waves, as
+  the nearest texel of a texture of one mip, from a whole frame with no blend between frames; `N` is
+  the G-buffer's normal, which the texture set's map has tilted, held at 0 or more, so a face turned
+  away from the sky takes no sun and a texel of 0 takes all of it away. Bedbug reads the mapped normal
+  in `colortex3` while PBR shades the pixel and the face's in `colortex2` otherwise. `deferred` writes
   that light, the lit colour less the colour lit with no sun, to `colortex6`, so caustics show only
   where Sun Shadows or PBR lights the world. Bedrock picks the pixels by render state; the Minecraft
   Wiki's rule is followed: past a water surface with the eye above water, and with the eye in water
@@ -7860,20 +7866,18 @@ water (`waterAt`, through `WaterBiomes`'s map and table, the pack's custom textu
   shipped here, so Bedbug draws one of its own in the same shape (`OWN_CAUSTICS`,
   `textures/misc/caustics.png`), made by `tools/caustics/build.py` the physical way: a wave height
   field that tiles a two block square and loops over the 64 frames bends sunlight coming straight
-  down, and the light is counted where each ray lands on a floor below it, which gathers it into
-  branching lines over dim gaps. The counts are blurred a little and mapped through a curve that
-  saturates, fitted to the spread of Bedrock's own texture (read from the 1.26.23.1 renderer's
-  `caustics.png`, FINDINGS-RE section 19.4: mean 0.0706, median 0.031, 8.8 % of texels over 0.2,
-  2.4 % over 0.4); the script prints the spread it reached. Sixteen waves with headings spread
-  evenly round the half circle, so no direction runs in streaks, put 4.75 to 8 crests across a
-  tile, and the gathered light is blurred by 1.6 gathering cells of a quarter texel. Both are fitted
-  to the floor of Bedrock's picture of scene 06n laid flat at 16 texels a block (decided here, since
-  Bedrock's wave field is not known): over its 70th percentile 2.0 bright runs start a block in 6.5
-  pieces a square block, over its 85th 1.3 runs in 9.4 pieces of about 4 texels, cells of about a
-  third of a block. `CausticsTextureTest` holds the spread and the cells.
-  Decided from those pictures: a strip is read at the texel a point lies in (`texelFetch`), so at
-  Bedrock's scale of 0.5 a 32 texel frame lays 16 texels a block and the lines step across the floor
-  a texel at a time, as Bedrock's do. Mojang publishes nothing on the sampler. A point of the floor
+  down, and five rays a texel, starting from the same places in every frame and each carrying a weight
+  drawn from an exponential of unit mean, are counted in the texel they land in. The few weighted rays
+  give each texel a speckle whose spread is its neighbourhood's mean, which breaks the lines into
+  dots as Bedrock's are broken (FINDINGS-RE 82.3). The 24 waves have random headings and 2.5 to 10
+  crests a tile, so no one wavelength stands out, and one or two turns over the loop mixed, so the
+  field neither turns over nor comes back half a loop on. The sums are mapped onto Bedrock's spread
+  by their share of texels (19.4 and 82.2: 17.9 % exactly 0, median 0.031, q99 0.522, max 0.976).
+  Decided here, since Bedrock's own generator is not known: the depth of 0.05 tiles, the ray count
+  and the wave numbers, fitted to section 82.2's table, which `tools/caustics/measure.py` takes again;
+  `CausticsTextureTest` holds the spread, the cells a frame (11.3 in Bedrock), the broken lines (49 %
+  of line texels with under two line neighbours) and the change over the loop (0.91 next frame, 0
+  half a loop on). A point of the floor
   under water is mostly dimmed and lit up only where a line crosses it. `VibrantWaterClientGameTest`
   reads the floor at 196 points a third of a block apart on 26.2 and 26.3 alike. It measures the dim
   floor by the darkest tenth of the points, since one frame in a loaded run read a single point

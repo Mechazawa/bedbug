@@ -7,33 +7,27 @@ import javax.imageio.ImageIO;
 import java.awt.image.BufferedImage;
 import java.io.IOException;
 import java.io.InputStream;
-import java.util.ArrayDeque;
 import java.util.Arrays;
-import java.util.function.ToDoubleFunction;
 import java.util.stream.IntStream;
 
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertTrue;
 
 /**
- * Bedbug's own caustics texture against Bedrock's: the spread of its texels (FINDINGS-RE 19.4) and the
- * size and shape of its cells, measured on the floor of Bedrock's picture of pair 06n laid flat at 16
- * texels a block, the density a 32 texel frame has at Bedrock's scale of 0.5.
+ * Bedbug's own caustics texture against the measures FINDINGS-RE section 82.2 takes of Bedrock's:
+ * its spread, its cells, how broken its lines are and how its frames change over the loop. Every
+ * frame wraps at its edges, as the texture is read.
  */
 class CausticsTextureTest {
-    private static final int TEXELS_A_BLOCK = 16;
-    /** The window measured: as large as the floor 06n shows near the camera, 8.5 by 3.9 blocks. */
-    private static final int ACROSS = 136;
-    private static final int DOWN = 62;
-
     private static double[][][] frames;
+    private static int size;
 
     @BeforeAll
     static void read() throws IOException {
         try (InputStream stream = CausticsTextureTest.class.getResourceAsStream(
             "/assets/mcaddon/textures/misc/caustics.png")) {
             BufferedImage strip = ImageIO.read(stream);
-            int size = strip.getWidth();
+            size = strip.getWidth();
             frames = IntStream.range(0, strip.getHeight() / size)
                 .mapToObj(frame -> IntStream.range(0, size)
                     .mapToObj(row -> IntStream.range(0, size)
@@ -43,87 +37,106 @@ class CausticsTextureTest {
         }
     }
 
-    /** A frame repeated over the measured window. */
-    private static double[][] tiled(double[][] frame) {
-        return IntStream.range(0, DOWN).mapToObj(row -> IntStream.range(0, ACROSS)
-            .mapToDouble(column -> frame[row % frame.length][column % frame.length]).toArray())
+    private static double at(double[][] frame, int row, int column) {
+        return frame[Math.floorMod(row, size)][Math.floorMod(column, size)];
+    }
+
+    private static double[] texels() {
+        return Arrays.stream(frames).flatMap(Arrays::stream).flatMapToDouble(Arrays::stream).toArray();
+    }
+
+    /** The frame blurred by a Gaussian of sigma 2 that wraps. */
+    private static double[][] blurred(double[][] frame) {
+        double[] kernel = IntStream.rangeClosed(-6, 6)
+            .mapToDouble(offset -> Math.exp(-offset * offset / 8.0)).toArray();
+        double total = Arrays.stream(kernel).sum();
+        double[][] across = IntStream.range(0, size).mapToObj(row -> IntStream.range(0, size)
+            .mapToDouble(column -> IntStream.range(0, kernel.length)
+                .mapToDouble(index -> kernel[index] * at(frame, row, column + index - 6)).sum() / total).toArray())
+            .toArray(double[][]::new);
+        return IntStream.range(0, size).mapToObj(row -> IntStream.range(0, size)
+            .mapToDouble(column -> IntStream.range(0, kernel.length)
+                .mapToDouble(index -> kernel[index] * at(across, row + index - 6, column)).sum() / total).toArray())
             .toArray(double[][]::new);
     }
 
-    private static double percentile(double[][] window, double share) {
-        double[] sorted = Arrays.stream(window).flatMapToDouble(Arrays::stream).sorted().toArray();
-        return sorted[(int) Math.floor(share * (sorted.length - 1))];
+    /** The texels no texel within two of them in either way is darker than: Bedrock's cell count. */
+    private static long cells(double[][] frame) {
+        double[][] field = blurred(frame);
+        return IntStream.range(0, size * size).filter(index -> {
+            int row = index / size;
+            int column = index % size;
+            return IntStream.rangeClosed(-2, 2).allMatch(dy -> IntStream.rangeClosed(-2, 2)
+                .allMatch(dx -> field[row][column] <= at(field, row + dy, column + dx)));
+        }).count();
     }
 
-    /** The bright runs that start in a block along a row or a column, the mean of the two ways. */
-    private static double runsPerBlock(double[][] window, double share) {
-        double threshold = percentile(window, share);
-        long across = IntStream.range(0, DOWN).mapToLong(row -> IntStream.range(1, ACROSS)
-            .filter(column -> window[row][column] > threshold && window[row][column - 1] <= threshold).count()).sum();
-        long down = IntStream.range(1, DOWN).mapToLong(row -> IntStream.range(0, ACROSS)
-            .filter(column -> window[row][column] > threshold && window[row - 1][column] <= threshold).count()).sum();
-        double blocks = DOWN * ACROSS / (double) TEXELS_A_BLOCK;
-        return (across + down) / 2.0 / blocks;
-    }
-
-    /** The pieces the bright texels form, joined by their sides, per square block. */
-    private static double piecesPerSquareBlock(double[][] window, double share) {
-        double threshold = percentile(window, share);
-        boolean[][] seen = new boolean[DOWN][ACROSS];
-        int pieces = 0;
-        for (int row = 0; row < DOWN; row++) {
-            for (int column = 0; column < ACROSS; column++) {
-                if (seen[row][column] || window[row][column] <= threshold) continue;
-                pieces++;
-                ArrayDeque<int[]> open = new ArrayDeque<>();
-                open.add(new int[] {row, column});
-                seen[row][column] = true;
-                while (!open.isEmpty()) {
-                    int[] at = open.poll();
-                    for (int[] step : new int[][] {{1, 0}, {-1, 0}, {0, 1}, {0, -1}}) {
-                        int nextRow = at[0] + step[0];
-                        int nextColumn = at[1] + step[1];
-                        if (nextRow < 0 || nextRow >= DOWN || nextColumn < 0 || nextColumn >= ACROSS) continue;
-                        if (seen[nextRow][nextColumn] || window[nextRow][nextColumn] <= threshold) continue;
-                        seen[nextRow][nextColumn] = true;
-                        open.add(new int[] {nextRow, nextColumn});
-                    }
-                }
-            }
-        }
-        return pieces / (DOWN * ACROSS / (double) (TEXELS_A_BLOCK * TEXELS_A_BLOCK));
-    }
-
-    private static double meanOverFrames(ToDoubleFunction<double[][]> measure) {
-        return IntStream.range(0, frames.length).filter(frame -> frame % 8 == 0)
-            .mapToObj(frame -> tiled(frames[frame])).mapToDouble(measure).average().orElseThrow();
+    private static double correlation(double[][] first, double[][] second) {
+        double[] a = Arrays.stream(first).flatMapToDouble(Arrays::stream).toArray();
+        double[] b = Arrays.stream(second).flatMapToDouble(Arrays::stream).toArray();
+        double meanA = Arrays.stream(a).average().orElseThrow();
+        double meanB = Arrays.stream(b).average().orElseThrow();
+        double product = IntStream.range(0, a.length)
+            .mapToDouble(index -> (a[index] - meanA) * (b[index] - meanB)).sum();
+        double squaresA = Arrays.stream(a).map(value -> (value - meanA) * (value - meanA)).sum();
+        double squaresB = Arrays.stream(b).map(value -> (value - meanB) * (value - meanB)).sum();
+        return product / Math.sqrt(squaresA * squaresB);
     }
 
     @Test
     void theTexelsSpreadAsBedrocksDo() {
-        double[] texels = Arrays.stream(frames).flatMap(Arrays::stream).flatMapToDouble(Arrays::stream).sorted()
-            .toArray();
+        double[] texels = texels();
+        double[] sorted = Arrays.stream(texels).sorted().toArray();
         assertEquals(64, frames.length);
-        assertEquals(0.0706, Arrays.stream(texels).average().orElseThrow(), 0.002);
-        assertEquals(0.031, texels[texels.length / 2], 0.004);
-        assertEquals(0.088, Arrays.stream(texels).filter(texel -> texel > 0.2).count() / (double) texels.length,
-            0.015);
+        assertEquals(0.0706, Arrays.stream(texels).average().orElseThrow(), 0.003);
+        assertEquals(0.031, sorted[sorted.length / 2], 0.004);
+        double zero = Arrays.stream(texels).filter(texel -> texel == 0).count() / (double) texels.length;
+        assertEquals(0.179, zero, 0.02);
+        assertEquals(0.522, sorted[(int) (0.99 * sorted.length)], 0.05);
     }
 
-    /**
-     * Bedrock's floor in 06n starts 2.0 runs a block over its 70th percentile and 1.3 over its 85th,
-     * in 6.5 and 9.4 pieces a square block. Laid on the floor in perspective a texture loses about a
-     * tenth of its runs and a twentieth of its pieces, so the texture holds a little more of both.
-     * Cells a block across, joined into one net, start 1.8 runs and 3 pieces over the 70th.
-     */
+    /** Bedrock's frames hold 11.3 cells each, with a spread of 1.7 between frames. */
     @Test
-    void itsCellsAreAsSmallAndAsBrokenAsBedrocks() {
-        double runs = meanOverFrames(window -> runsPerBlock(window, 0.70));
-        double pieces = meanOverFrames(window -> piecesPerSquareBlock(window, 0.70));
-        double brightPieces = meanOverFrames(window -> piecesPerSquareBlock(window, 0.85));
+    void aFrameHoldsAsManyCellsAsBedrocks() {
+        double cells = Arrays.stream(frames).mapToLong(CausticsTextureTest::cells).average().orElseThrow();
+        assertTrue(Math.abs(cells - 11.3) < 1.7, "cells a frame " + cells);
+    }
 
-        assertTrue(runs > 1.95 && runs < 2.4, "runs a block " + runs);
-        assertTrue(pieces > 5.5 && pieces < 8.5, "pieces a square block " + pieces);
-        assertTrue(brightPieces > 8.5 && brightPieces < 12, "bright pieces a square block " + brightPieces);
+    /** Half of Bedrock's line texels, its top 12 %, have fewer than two line texels beside them. */
+    @Test
+    void itsLinesAreBrokenIntoDotsAsBedrocksAre() {
+        double[] sorted = Arrays.stream(texels()).sorted().toArray();
+        double line = sorted[(int) (0.88 * (sorted.length - 1))];
+        long lines = 0;
+        long ends = 0;
+        for (double[][] frame : frames) {
+            for (int row = 0; row < size; row++) {
+                for (int column = 0; column < size; column++) {
+                    if (frame[row][column] <= line) continue;
+                    lines++;
+                    int lineRow = row;
+                    int lineColumn = column;
+                    long beside = IntStream.rangeClosed(-1, 1).mapToLong(dy -> IntStream.rangeClosed(-1, 1)
+                        .filter(dx -> (dy != 0 || dx != 0) && at(frame, lineRow + dy, lineColumn + dx) > line)
+                        .count()).sum();
+                    if (beside < 2) ends++;
+                }
+            }
+        }
+        double share = ends / (double) lines;
+        assertTrue(Math.abs(share - 0.49) < 0.08, "line texels with under two line neighbours " + share);
+    }
+
+    /** Bedrock's frames half a loop apart do not correlate (-0.02), and next ones do (0.91). */
+    @Test
+    void itsFramesChangeOverTheLoopAsBedrocksDo() {
+        double next = IntStream.range(0, frames.length)
+            .mapToDouble(frame -> correlation(frames[frame], frames[(frame + 1) % frames.length]))
+            .average().orElseThrow();
+        double half = IntStream.range(0, frames.length)
+            .mapToDouble(frame -> correlation(frames[frame], frames[(frame + 32) % frames.length]))
+            .average().orElseThrow();
+        assertEquals(0.91, next, 0.04);
+        assertEquals(0.0, half, 0.1);
     }
 }

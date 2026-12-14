@@ -436,7 +436,9 @@ void shade() {
         // lights a floor under a strong line past it.
         vec3 direct = texture(colortex6, texcoord).rgb;
         if (behindDepth < 1.0 && surface != underwater && any(greaterThan(direct, vec3(0.0)))) {
-            vec3 normal = fromOctahedral(texture(colortex2, texcoord).xy);
+            // Bedrock reads the G-buffer's normal, which the texture set's map has tilted.
+            vec4 stored = partOn(PART_PBR) ? texture(colortex3, texcoord) : texture(colortex2, texcoord);
+            vec3 normal = fromOctahedral(stored.xy);
             float multiplier = causticsMultiplier(cameraPosition + behindPlayer,
                 mat3(gbufferModelViewInverse) * normal, frameTimeCounter, caustics());
             colour.rgb = encodeSrgb(max(decodeSrgb(colour.rgb) + direct * (multiplier - 1.0), 0.0));
