@@ -2634,6 +2634,70 @@ file	resource_pack/textures/blocks/yellow_poplar_leaves.texture_set.json	8d7dc1c
 file	resource_pack/textures/blocks/yellow_poplar_leaves_mers.tga	b4ca088b25ed57505f2018ba357cf85a85b43ce3a86230af75391999d44245dd	1068
 file	resource_pack/textures/blocks/yellow_poplar_leaves_opaque.texture_set.json	f98154bcfb4ec19a1a0ec9911ef96a7159a36800267e480da648eb7c208f35b9	207
 file	resource_pack/textures/blocks/yellow_poplar_leaves_opaque_mers.tga	b4ca088b25ed57505f2018ba357cf85a85b43ce3a86230af75391999d44245dd	1068
+file	resource_pack/textures/particle/biome_tinted_leaves_atlas.texture_set.json	cbc509086f48bfd7a85c2d03e021f1be260caebd7ef3dab004d870dbc86c8595	204
+file	resource_pack/textures/particle/biome_tinted_leaves_atlas_mers.tga	3fd95f8024febdb09c4774259e390e3299cc2fab535caaa59ad517c8a7cb1d55	2396
+file	resource_pack/textures/particle/bubble_white.texture_set.json	8f0d78bee8b875d7d51fc390782169f1e95aad54b841c8c9f61fd667742375ba	177
+file	resource_pack/textures/particle/bubble_white_mers.tga	fabe9ecba151051f3d3742a9eda9a1dae3adbe65819e54f16c1dfaecb8a0dc98	300
+file	resource_pack/textures/particle/campfire_smoke.texture_set.json	5376257fb8d832d9f98f3a916604e41312cf1420515b4c1e67062549e3e95463	182
+file	resource_pack/textures/particle/campfire_smoke_mers.tga	236c86c822f524ec6ea5c8be9edde363e19e8cfc1302e2d6ba202190735b68a4	12332
+file	resource_pack/textures/particle/cherry_petal_atlas.texture_set.json	42c628ac6d480eda7c8eb55bbd67a4f01ac378a2b1d8f010b00d407635b5549f	190
+file	resource_pack/textures/particle/cherry_petal_atlas_mers.tga	27e6c26357352f9256478da9ddbfc19adfd20a9f7919aa6afc3c76c54f532549	476
+file	resource_pack/textures/particle/freezing.texture_set.json	0b8f2fa811539c2317023625ba09567bac6e4c8592e8c60956dc0a12403865ad	155
+file	resource_pack/textures/particle/freezing_mers.tga	33e1916b2bc9612d47dee92ab251e2fe91c9ca884b5dd2665885594336847da1	1196
+file	resource_pack/textures/particle/geyser_base.texture_set.json	2223ded195fdf975e84c7638e46da39558ad96204d8e49fad3163494fb061edb	175
+file	resource_pack/textures/particle/geyser_base_mers.tga	5e6fa713bb176a437e61cae7e5f0b9998823d7fb46cf84167c45306f0afc9b3f	8236
+file	resource_pack/textures/particle/geyser_plume.texture_set.json	7a41bb31d5275996741fd299683916b41dbd6b93d4dba51869ebde302f6e4628	177
+file	resource_pack/textures/particle/geyser_plume_mers.tga	1d5b45073a504ba5d67bf4c730fda72ff9b927296f6aab939bea6f3c5361c4ce	8236
+file	resource_pack/textures/particle/geyser_poof.texture_set.json	57ea43e7941bf8391e36b0f99c0808c2e707ba642af82a8eab9841eb29e69cac	175
+file	resource_pack/textures/particle/geyser_poof_mers.tga	6c5efbc2813fa5de141a3c3fb0b3f0b4e112aed21fa105393394aaef3c91d09b	8236
+file	resource_pack/textures/particle/gust.texture_set.json	214fb2e8b98493f71a756c58cd59e52ccce541184847c37dd1b10e3e688607ca	162
+file	resource_pack/textures/particle/gust_mers.tga	1783fb8256c0e1a353b1e8a140c79532f7b193adaa248896016ae40101ba5db6	49196
+file	resource_pack/textures/particle/infested.texture_set.json	2991936afa2619e38f80afac9420bdeca206894b1ffcd436b96c5483d6a56842	170
+file	resource_pack/textures/particle/infested_mers.tga	e72a7f15f69f3523bb8636bfe1bfa93c2a4a6736410a67338c9db81875c54f1a	300
+file	resource_pack/textures/particle/noxious_gas.texture_set.json	13307aeb5371b4c7671762e1eab0c722e260e0bab62ae3e84c1376eb427d0c24	175
+file	resource_pack/textures/particle/noxious_gas_mers.tga	00f03d3d77e2a6bfab79905412bdb65073cace41821e0074f7a9f63acff3ecab	8236
+file	resource_pack/textures/particle/ominous_spawning.texture_set.json	8251f6c2597f53705b7a70d5990f362efc4fb572132feca7b3dee952453045e6	186
+file	resource_pack/textures/particle/ominous_spawning_mers.tga	336769619ad62eff9cb42eeef00a6afae0bf74382815817f6833b83aa4d903ce	1068
+file	resource_pack/textures/particle/orange_poplar_leaves_atlas.texture_set.json	107399071556ae6751cd42a1bb6d7c4ea119e6259478e42ef5218bb419aaaa96	206
+file	resource_pack/textures/particle/orange_poplar_leaves_atlas_mers.tga	e77615496873ed19fa0c86dabab68e4d61f482e4ec82d376f0de758f1f36a162	828
+file	resource_pack/textures/particle/pale_oak_leaves_atlas.texture_set.json	936332ff9e560c7473b287d0b6da385c327de377043dfb3e76f3e745952b0b25	196
+file	resource_pack/textures/particle/pale_oak_leaves_atlas_mers.tga	3fd95f8024febdb09c4774259e390e3299cc2fab535caaa59ad517c8a7cb1d55	2396
+file	resource_pack/textures/particle/particles.texture_set.json	e4dc1a3d1d3889f851640e44b6872cbb40eda2b981bfaf9584d03b1e09233292	171
+file	resource_pack/textures/particle/particles_mers.tga	77ffef055439b1aee351ea962bdeae1b070ab49a30cf04940dc1c63c639518c1	65580
+file	resource_pack/textures/particle/pixel.texture_set.json	3937fbfc22149bb1c8379dfa69be7df85315375a41951adbc6e00c8961466fc0	164
+file	resource_pack/textures/particle/pixel_mers.tga	bd6b6b0fd06221da8be6c96126ea3416fef77d83acc7106ca6ad8279ce69331f	48
+file	resource_pack/textures/particle/raid_omen.texture_set.json	59b86613898db694f8fb2736ba447ca11e9a1e1ffedd7fe8156f8ac2fd08256a	172
+file	resource_pack/textures/particle/raid_omen_mers.tga	757847a5172696fdaaa684ab5aaf2064e9af750d84a5da4b37a0876bac19975a	144
+file	resource_pack/textures/particle/red_poplar_leaves_atlas.texture_set.json	6db0bf8af1fcccfa983404f698353d28a20b97118cdefbdfbf702c157b487d30	200
+file	resource_pack/textures/particle/red_poplar_leaves_atlas_mers.tga	4690662f52b2741dbbdb7532dc4bd420cdfbfad2a269d7055752b66c268c6a22	828
+file	resource_pack/textures/particle/sculk_charge.texture_set.json	8b4c689a2aca4a8762935750069ba40e232e65db9113c058556c00fbb8e6099f	178
+file	resource_pack/textures/particle/sculk_charge_mers.tga	5062fcb29378f00597b82bbffb08259fa01ce9b974a2bb6e1e6a5d5664821570	7212
+file	resource_pack/textures/particle/sculk_charge_pop.texture_set.json	fa292d2bed1a7b25939c88bf2749d86ba7056008ddcd4116f0b6135351baadf9	186
+file	resource_pack/textures/particle/sculk_charge_pop_mers.tga	684be6bf852000111eb791bdb7675e2d7b7c54ecce6dc394cf3ba136316c6393	4140
+file	resource_pack/textures/particle/sculk_soul.texture_set.json	aaeabec8d71b168c8a3af634c4f9e4d935898373446f33eed1e4bffae45ead5b	174
+file	resource_pack/textures/particle/sculk_soul_mers.tga	97741b68c1984b76b8d89847d479868b753b35d3dc83bd0d2ad7e8c20acc569f	11308
+file	resource_pack/textures/particle/shelf_mushroom_particle.texture_set.json	2a7bf699e8846427332487a7308913fa7b5622fb20e8f121d71675f8b688108f	185
+file	resource_pack/textures/particle/shelf_mushroom_particle_mers.tga	42b7881a8e9b7a35006f3e2331059d1f6ce90e4f9ae6eed15abc1877f7d6d447	812
+file	resource_pack/textures/particle/shriek.texture_set.json	dff33b788af7f003272e709fdd5a61b4731e9d970b16b90653bb7d531266cea7	166
+file	resource_pack/textures/particle/shriek_mers.tga	564e93f63ebf86a72535b3b2bea86bba3d53e0ea05315e40c4bad18bd809c405	720
+file	resource_pack/textures/particle/small_gust.texture_set.json	5dca46b5283a422699050b2365079fcc3358098ac1ba888829bced957406b506	174
+file	resource_pack/textures/particle/small_gust_mers.tga	b21c804a38a9bbcf973b76891564cebb05626ae8ebee901a005e4703cbbff251	1836
+file	resource_pack/textures/particle/sonic_explosion.texture_set.json	3ad3db42028cf73538db7981f9ec1237c9c6ea621cc39eaddaac21d2a3a1de46	184
+file	resource_pack/textures/particle/sonic_explosion_mers.tga	480685939641a9f661cbce97aa049a64d0bc310a5ad95a9446416d63361a4ee6	65580
+file	resource_pack/textures/particle/soul.texture_set.json	13a8b84c863e4b12406838e76ef9d63db60e2c5fdbe82503e30358bd04509441	162
+file	resource_pack/textures/particle/soul_mers.tga	97741b68c1984b76b8d89847d479868b753b35d3dc83bd0d2ad7e8c20acc569f	11308
+file	resource_pack/textures/particle/straw_bed_particle.texture_set.json	abbb05e05a178b2fe35198ea19110eca903bc4cd44816d8e5a500eec9261699d	175
+file	resource_pack/textures/particle/straw_bed_particle_mers.tga	452a8c4068affb9e0ab3347af69a63bfe4bc428131581ddcc5f5d03fcb039ade	1046
+file	resource_pack/textures/particle/sulfur_cube_goo.texture_set.json	1873df7f65d75fecdeeb541021e3197238a577ec656f16587c1dd6f8078c9272	183
+file	resource_pack/textures/particle/sulfur_cube_goo_mers.tga	7625a6f463b008ac6c2bbe95e7fe9efe6c12a029f5fd6dfe4ecac45947176d21	1620
+file	resource_pack/textures/particle/trial_omen.texture_set.json	a0de8b5f0d7cfba8a547e49925cf5ca3643568506aaa15ebaa9aea4703f253ab	174
+file	resource_pack/textures/particle/trial_omen_mers.tga	757847a5172696fdaaa684ab5aaf2064e9af750d84a5da4b37a0876bac19975a	144
+file	resource_pack/textures/particle/vault_connection.texture_set.json	f7dfe9ed0a2d7a0ab5e56f4276057fb21fb7f36605986b7effbb0feeed1c2869	186
+file	resource_pack/textures/particle/vault_connection_mers.tga	c0631fff32add0ccbd4ccc2b2163dc8bede0f2c0501b932de839e01bc2d2e446	772
+file	resource_pack/textures/particle/vibration_signal.texture_set.json	ff562c7709b47f2bd8c592b23c7e7be61ccf92bca27fb6a1c8bad8e44bba9ea3	186
+file	resource_pack/textures/particle/vibration_signal_mers.tga	c3b26509470b3265f48fdc868cdf1c0225000b882cbaa2c9e5062cff126c02c5	9116
+file	resource_pack/textures/particle/yellow_poplar_leaves_atlas.texture_set.json	883f92555d763636e134d114085e949b128e96ac71553379b66e7876f008d844	206
+file	resource_pack/textures/particle/yellow_poplar_leaves_atlas_mers.tga	09ab858e3deb712ce8c3c923843666bedf21a19e7fd8ccadf8a2bc6d2ab50e94	828
 set	resource_pack/textures/blocks/acacia_shelf	acacia_shelf
 set	resource_pack/textures/blocks/acacia_trapdoor	acacia_trapdoor
 set	resource_pack/textures/blocks/amethyst_block	amethyst_block
@@ -3949,3 +4013,158 @@ set	resource_pack/textures/blocks/wool_colored_white	white_wool
 set	resource_pack/textures/blocks/wool_colored_yellow	yellow_wool
 set	resource_pack/textures/blocks/yellow_poplar_leaves	->
 set	resource_pack/textures/blocks/yellow_poplar_leaves_opaque	->
+particle	resource_pack/textures/particle/bubble_white	0	0	8	8	bubble_white
+particle	resource_pack/textures/particle/geyser_plume	0	0	16	16	geyser_plume_01
+particle	resource_pack/textures/particle/geyser_plume	0	16	16	16	geyser_plume_02
+particle	resource_pack/textures/particle/geyser_plume	0	80	16	16	geyser_plume_06
+particle	resource_pack/textures/particle/geyser_plume	0	96	16	16	geyser_plume_07
+particle	resource_pack/textures/particle/geyser_plume	0	112	16	16	geyser_plume_08
+particle	resource_pack/textures/particle/gust	0	0	32	32	gust_0
+particle	resource_pack/textures/particle/gust	32	0	32	32	gust_1
+particle	resource_pack/textures/particle/gust	64	0	32	32	gust_2
+particle	resource_pack/textures/particle/gust	96	0	32	32	gust_3
+particle	resource_pack/textures/particle/gust	128	0	32	32	gust_4
+particle	resource_pack/textures/particle/gust	160	0	32	32	gust_5
+particle	resource_pack/textures/particle/gust	192	0	32	32	gust_6
+particle	resource_pack/textures/particle/gust	224	0	32	32	gust_7
+particle	resource_pack/textures/particle/gust	256	0	32	32	gust_8
+particle	resource_pack/textures/particle/gust	288	0	32	32	gust_9
+particle	resource_pack/textures/particle/gust	320	0	32	32	gust_10
+particle	resource_pack/textures/particle/gust	352	0	32	32	gust_11
+particle	resource_pack/textures/particle/infested	0	0	8	8	infested
+particle	resource_pack/textures/particle/noxious_gas	0	0	16	16	noxious_gas_01
+particle	resource_pack/textures/particle/noxious_gas	0	32	16	16	noxious_gas_03
+particle	resource_pack/textures/particle/noxious_gas	0	64	16	16	noxious_gas_05
+particle	resource_pack/textures/particle/noxious_gas	0	80	16	16	noxious_gas_06
+particle	resource_pack/textures/particle/noxious_gas	0	96	16	16	noxious_gas_07
+particle	resource_pack/textures/particle/noxious_gas	0	112	16	16	noxious_gas_08
+particle	resource_pack/textures/particle/ominous_spawning	0	0	16	16	ominous_spawning
+particle	resource_pack/textures/particle/particles	0	0	8	8	generic_0
+particle	resource_pack/textures/particle/particles	0	16	8	8	bubble
+particle	resource_pack/textures/particle/particles	0	24	8	8	flame
+particle	resource_pack/textures/particle/particles	0	32	8	8	note
+particle	resource_pack/textures/particle/particles	0	40	8	8	heart
+particle	resource_pack/textures/particle/particles	0	56	8	8	drip_hang
+particle	resource_pack/textures/particle/particles	0	64	8	8	effect_0
+particle	resource_pack/textures/particle/particles	0	72	8	8	spell_0
+particle	resource_pack/textures/particle/particles	0	88	8	8	glitter_0
+particle	resource_pack/textures/particle/particles	0	96	8	8	spark_0
+particle	resource_pack/textures/particle/particles	0	120	8	8	sga_p
+particle	resource_pack/textures/particle/particles	8	0	8	8	generic_1
+particle	resource_pack/textures/particle/particles	8	24	8	8	lava
+particle	resource_pack/textures/particle/particles	8	40	8	8	angry
+particle	resource_pack/textures/particle/particles	8	56	8	8	drip_fall
+particle	resource_pack/textures/particle/particles	8	64	8	8	effect_1
+particle	resource_pack/textures/particle/particles	8	72	8	8	spell_1
+particle	resource_pack/textures/particle/particles	8	88	8	8	glitter_1
+particle	resource_pack/textures/particle/particles	8	96	8	8	spark_1
+particle	resource_pack/textures/particle/particles	8	112	8	8	sga_a
+particle	resource_pack/textures/particle/particles	8	120	8	8	sga_q
+particle	resource_pack/textures/particle/particles	16	0	8	8	generic_2
+particle	resource_pack/textures/particle/particles	16	24	8	8	soul_fire_flame
+particle	resource_pack/textures/particle/particles	16	32	8	8	enchanted_hit
+particle	resource_pack/textures/particle/particles	16	40	8	8	glint
+particle	resource_pack/textures/particle/particles	16	48	8	8	glow
+particle	resource_pack/textures/particle/particles	16	64	8	8	effect_2
+particle	resource_pack/textures/particle/particles	16	72	8	8	spell_2
+particle	resource_pack/textures/particle/particles	16	88	8	8	glitter_2
+particle	resource_pack/textures/particle/particles	16	96	8	8	spark_2
+particle	resource_pack/textures/particle/particles	16	112	8	8	sga_b
+particle	resource_pack/textures/particle/particles	16	120	8	8	sga_r
+particle	resource_pack/textures/particle/particles	24	0	8	8	generic_3
+particle	resource_pack/textures/particle/particles	24	8	8	8	splash_0
+particle	resource_pack/textures/particle/particles	24	64	8	8	effect_3
+particle	resource_pack/textures/particle/particles	24	72	8	8	spell_3
+particle	resource_pack/textures/particle/particles	24	88	8	8	glitter_3
+particle	resource_pack/textures/particle/particles	24	96	8	8	spark_3
+particle	resource_pack/textures/particle/particles	24	112	8	8	sga_c
+particle	resource_pack/textures/particle/particles	24	120	8	8	sga_s
+particle	resource_pack/textures/particle/particles	32	0	8	8	generic_4
+particle	resource_pack/textures/particle/particles	32	8	8	8	splash_1
+particle	resource_pack/textures/particle/particles	32	64	8	8	effect_4
+particle	resource_pack/textures/particle/particles	32	72	8	8	spell_4
+particle	resource_pack/textures/particle/particles	32	88	8	8	glitter_4
+particle	resource_pack/textures/particle/particles	32	96	8	8	spark_4
+particle	resource_pack/textures/particle/particles	32	112	8	8	sga_d
+particle	resource_pack/textures/particle/particles	32	120	8	8	sga_t
+particle	resource_pack/textures/particle/particles	40	0	8	8	generic_5
+particle	resource_pack/textures/particle/particles	40	8	8	8	splash_2
+particle	resource_pack/textures/particle/particles	40	64	8	8	effect_5
+particle	resource_pack/textures/particle/particles	40	72	8	8	spell_5
+particle	resource_pack/textures/particle/particles	40	88	8	8	glitter_5
+particle	resource_pack/textures/particle/particles	40	96	8	8	spark_5
+particle	resource_pack/textures/particle/particles	40	112	8	8	sga_e
+particle	resource_pack/textures/particle/particles	40	120	8	8	sga_u
+particle	resource_pack/textures/particle/particles	48	0	8	8	generic_6
+particle	resource_pack/textures/particle/particles	48	8	8	8	splash_3
+particle	resource_pack/textures/particle/particles	48	64	8	8	effect_6
+particle	resource_pack/textures/particle/particles	48	72	8	8	spell_6
+particle	resource_pack/textures/particle/particles	48	88	8	8	glitter_6
+particle	resource_pack/textures/particle/particles	48	96	8	8	spark_6
+particle	resource_pack/textures/particle/particles	48	112	8	8	sga_f
+particle	resource_pack/textures/particle/particles	48	120	8	8	sga_v
+particle	resource_pack/textures/particle/particles	56	0	8	8	generic_7
+particle	resource_pack/textures/particle/particles	56	64	8	8	effect_7
+particle	resource_pack/textures/particle/particles	56	72	8	8	spell_7
+particle	resource_pack/textures/particle/particles	56	88	8	8	glitter_7
+particle	resource_pack/textures/particle/particles	56	96	8	8	spark_7
+particle	resource_pack/textures/particle/particles	56	112	8	8	sga_g
+particle	resource_pack/textures/particle/particles	56	120	8	8	sga_w
+particle	resource_pack/textures/particle/particles	64	112	8	8	sga_h
+particle	resource_pack/textures/particle/particles	64	120	8	8	sga_x
+particle	resource_pack/textures/particle/particles	72	112	8	8	sga_i
+particle	resource_pack/textures/particle/particles	72	120	8	8	sga_y
+particle	resource_pack/textures/particle/particles	80	112	8	8	sga_j
+particle	resource_pack/textures/particle/particles	80	120	8	8	sga_z
+particle	resource_pack/textures/particle/particles	88	112	8	8	sga_k
+particle	resource_pack/textures/particle/particles	96	112	8	8	sga_l
+particle	resource_pack/textures/particle/particles	104	112	8	8	sga_m
+particle	resource_pack/textures/particle/particles	112	112	8	8	sga_n
+particle	resource_pack/textures/particle/particles	120	112	8	8	sga_o
+particle	resource_pack/textures/particle/raid_omen	0	0	5	5	raid_omen
+particle	resource_pack/textures/particle/sculk_charge	0	0	16	16	sculk_charge_0
+particle	resource_pack/textures/particle/sculk_charge	0	16	16	16	sculk_charge_1
+particle	resource_pack/textures/particle/sculk_charge	0	32	16	16	sculk_charge_2
+particle	resource_pack/textures/particle/sculk_charge	0	48	16	16	sculk_charge_3
+particle	resource_pack/textures/particle/sculk_charge	0	64	16	16	sculk_charge_4
+particle	resource_pack/textures/particle/sculk_charge	0	80	16	16	sculk_charge_5
+particle	resource_pack/textures/particle/sculk_charge	0	96	16	16	sculk_charge_6
+particle	resource_pack/textures/particle/sculk_charge_pop	0	0	16	16	sculk_charge_pop_0
+particle	resource_pack/textures/particle/sculk_charge_pop	0	16	16	16	sculk_charge_pop_1
+particle	resource_pack/textures/particle/sculk_charge_pop	0	32	16	16	sculk_charge_pop_2
+particle	resource_pack/textures/particle/sculk_charge_pop	0	48	16	16	sculk_charge_pop_3
+particle	resource_pack/textures/particle/sculk_soul	0	0	16	16	sculk_soul_0
+particle	resource_pack/textures/particle/sculk_soul	0	16	16	16	sculk_soul_1
+particle	resource_pack/textures/particle/sculk_soul	0	32	16	16	sculk_soul_2
+particle	resource_pack/textures/particle/sculk_soul	0	48	16	16	sculk_soul_3
+particle	resource_pack/textures/particle/sculk_soul	0	64	16	16	sculk_soul_4
+particle	resource_pack/textures/particle/sculk_soul	0	80	16	16	sculk_soul_5
+particle	resource_pack/textures/particle/sculk_soul	0	96	16	16	sculk_soul_6
+particle	resource_pack/textures/particle/sculk_soul	0	112	16	16	sculk_soul_7
+particle	resource_pack/textures/particle/sculk_soul	0	128	16	16	sculk_soul_8
+particle	resource_pack/textures/particle/sculk_soul	0	144	16	16	sculk_soul_9
+particle	resource_pack/textures/particle/sculk_soul	0	160	16	16	sculk_soul_10
+particle	resource_pack/textures/particle/shriek	0	0	13	13	shriek
+particle	resource_pack/textures/particle/small_gust	0	0	8	8	small_gust_0
+particle	resource_pack/textures/particle/small_gust	8	0	8	8	small_gust_1
+particle	resource_pack/textures/particle/small_gust	16	0	8	8	small_gust_2
+particle	resource_pack/textures/particle/small_gust	24	0	8	8	small_gust_3
+particle	resource_pack/textures/particle/small_gust	32	0	8	8	small_gust_4
+particle	resource_pack/textures/particle/small_gust	40	0	8	8	small_gust_5
+particle	resource_pack/textures/particle/small_gust	48	0	8	8	small_gust_6
+particle	resource_pack/textures/particle/sonic_explosion	0	192	32	32	sonic_boom_6
+particle	resource_pack/textures/particle/soul	0	0	16	16	soul_0
+particle	resource_pack/textures/particle/soul	0	16	16	16	soul_1
+particle	resource_pack/textures/particle/soul	0	32	16	16	soul_2
+particle	resource_pack/textures/particle/soul	0	48	16	16	soul_3
+particle	resource_pack/textures/particle/soul	0	64	16	16	soul_4
+particle	resource_pack/textures/particle/soul	0	80	16	16	soul_5
+particle	resource_pack/textures/particle/soul	0	96	16	16	soul_6
+particle	resource_pack/textures/particle/soul	0	112	16	16	soul_7
+particle	resource_pack/textures/particle/soul	0	128	16	16	soul_8
+particle	resource_pack/textures/particle/soul	0	144	16	16	soul_9
+particle	resource_pack/textures/particle/soul	0	160	16	16	soul_10
+particle	resource_pack/textures/particle/sulfur_cube_goo	0	0	16	16	sulfur_cube_goo
+particle	resource_pack/textures/particle/trial_omen	0	0	5	5	trial_omen
+particle	resource_pack/textures/particle/vault_connection	0	0	8	8	vault_connection
+particle	resource_pack/textures/particle/vibration_signal	0	0	18	126	vibration

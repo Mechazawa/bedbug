@@ -102,7 +102,7 @@ public enum MojangDownload {
             progress = DownloadProgress.of(Phase.CONVERTING);
             changed();
             boolean fresh = listed.converted(folder) == null;
-            listed.convert(folder, MojangDownload::javaTexture);
+            listed.convert(folder, MojangDownload::javaTexture, MojangDownload::javaParticle);
             reloadWanted = fresh;
         }
 
@@ -375,6 +375,17 @@ public enum MojangDownload {
             use();
             DownloadConsent.refreshOptions();
         });
+    }
+
+    private static BufferedImage javaParticle(String name) {
+        var resource = Platform.gameResource(Minecraft.getInstance(),
+            Platform.id("minecraft", "textures/particle/" + name + ".png"));
+        if (resource == null) return null;
+        try (InputStream stream = resource.get()) {
+            return ImageIO.read(stream);
+        } catch (IOException unreadable) {
+            return null;
+        }
     }
 
     private static BlockMaterials.JavaTexture javaTexture(String name) {
