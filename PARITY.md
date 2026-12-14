@@ -16,12 +16,29 @@ Remove an item when it is merged. Add an item when a pair or a finding shows a n
    checkstyleMain, checkstyleGametest, test) and push.
 4. When every group is merged, run the pair gate (see "Releasing" in AGENTS.md), then tag.
 
-## Implementation groups (FINDINGS-RE sections 53 to 80)
+## Implementation groups
 
-| Group | Topic | Main files | After |
-|---|---|---|---|
-| H | The sky programs: the sun, the moon, the stars, the End sky and the End flash (56, 74) | `gbuffers_skytextured.fsh`, `gbuffers_skybasic.fsh`, `EndFlash` | none (in progress, branch `sky56`) |
-| J | The look of water from below: the caustics pattern's cell size and broken shape (Bedbug draws its own caustics texture, fitted to Bedrock's brightness spread only, 19.4), and the surface's streaks seen from below (33.5 to 33.8) | `tools/caustics/build.py`, `textures/misc/caustics.png`, `gbuffers_water.fsh`, `composite.fsh` | none (in progress, branch `caustics19`) |
+Groups A to K (FINDINGS-RE sections 53 to 82) are all merged. New groups go in a table here, with
+the files each touches and the groups it waits for.
+
+## The pair gate after groups A to K
+
+Every group above is merged. The pair gate then fails on two pairs, and the next release waits for
+them:
+
+- **Pair 17, sunrise (5 to 17).** The top third lost red: Bedrock's large pale pink clouds stand
+  where Bedbug now shows fewer, smaller clouds lit a dull grey mauve. Two merged changes meet there:
+  the cloud grid (64), which moves where the clouds stand, and the dusk handover (61.4, 61.5), which
+  fades the sun over its last five degrees above the horizon and so dims the clouds' light. Taking
+  the render distance edge out of the air's fade changed nothing. A Bedrock reading at the pair's
+  time should log the directional light's lux and colour and the cloud colour, and say where
+  Bedrock's cloud clock stands, so cloud placement can be held equal.
+- **Pair 16, rain (20 to 25).** The top third lost red and green (Java less Bedrock -25/-15/+18,
+  was -14/-6/+24), while the middle and low thirds came much closer. Likely the same cloud and
+  light changes under the rain sky.
+
+Fourteen pairs came closer, among them the add-on fog (32 to 8), the sunset forest (19 to 3), snow
+(21 to 5), the aquifer shaft (13 to 5) and the dense fog (12 to 4).
 
 ## Open questions for the Bedrock research
 
@@ -48,6 +65,12 @@ Remove an item when it is merged. Add an item when a pair or a finding shows a n
   translucent blend; a translucent add-on block with no texture set is not lit with world up; which
   translucent blocks are tint masked is not read.
 - **The fog easing (81.3).** Whether Bedrock eases the fog and air per frame or per second is open.
+- **The caustics (82.5).** The texture matches Bedrock's measures, but Bedrock's dark cells read a
+  little cleaner and its dashes a little brighter. Its cell interiors hold fewer exact zeros (.28
+  against .37) and more power at the lowest frequencies. The bright run along the ridge needs its
+  exact definition from the research side.
+- **The End and the stars (74.5, 56.7).** The End's surfaces are not lit by the flash as a directional
+  light, and how the star sphere turns and what the star colour is in rain are not read.
 - **The shadow presets.** FINDINGS does not give Low's volumetric shadow filter scale; Bedbug uses
   Medium's 0.25. The player's own shadow in first person is not cut to Bedrock's first person box,
   so a low sun casts a longer body shadow than in Bedrock.
