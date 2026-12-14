@@ -5,6 +5,9 @@ only where it changes what a player gets.
 
 ## v1.8.7
 
+### Minecraft versions
+- Minecraft 26.4 is supported.
+
 ### Vibrant Visuals
 - Bloom works as in Bedrock: a glow in six steps, added after the exposure. Bright light now spreads a
   soft glow far across the frame, so a sunset sky looks like Bedrock's.
@@ -13,7 +16,12 @@ only where it changes what a player gets.
   get Bedrock's shadow offset, so shadows sit closer to Bedrock's.
 - Under water, small specks drift in the water round you, as in Bedrock.
 - The light the camera sees follows a change of light at Bedrock's speed.
-- Rain no longer adds Java's own fog over the frame. Snow and rain scenes look the same each time.
+- Rain no longer adds Java's own fog over the frame. Rain and snow get Bedrock's distance fog in its
+  place, and snow and rain scenes look the same each time.
+- An add-on's fog reaches the shader pack every time the game starts. Before, it was used on some
+  starts and not on others.
+- Water seen from above has Bedrock's colour. It was too blue.
+- Lanterns, soul lanterns and copper lanterns glow.
 - Each face of a block takes its shade in every light, the sun and point lights included.
 - Glowing blocks such as torches and end rods glow as bright as in Bedrock.
 - Walls in daylight no longer reflect too much light from the sky.
