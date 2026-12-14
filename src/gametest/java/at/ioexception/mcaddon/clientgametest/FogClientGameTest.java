@@ -1,6 +1,9 @@
 package at.ioexception.mcaddon.clientgametest;
 
+import at.ioexception.mcaddon.client.render.MadeImages;
 import at.ioexception.mcaddon.client.render.PlayerFog;
+import at.ioexception.mcaddon.client.render.VibrantPack;
+import at.ioexception.mcaddon.client.render.VibrantVisuals;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
@@ -152,14 +155,17 @@ public final class FogClientGameTest implements FabricClientGameTest {
     /**
      * `tp:fog_glade` states lava, lava resistance, powder snow and weather beside its air. Standing
      * in `tp:glade` the camera takes each in turn, and the frame's fog reads back the numbers.
+     * In lava and powder snow the sky the Bedbug Vibrant pack is handed is the one Bedrock swaps in there.
      */
     private static void media(ClientGameTestContext context, TestSingleplayerContext world) {
         world.getServer().runCommand("gamemode creative @a");
         world.getServer().runCommand("execute as @p at @s run fillbiome ~-16 ~-4 ~-16 ~16 ~16 ~16 tp:glade");
         float distance = context.computeOnClient(client -> PlayerFog.renderDistanceBlocks());
 
+        context.runOnClient(client -> VibrantParts.set(VibrantVisuals.SKY_SCATTERING, true));
         world.getServer().runCommand("execute as @p at @s run setblock ~ ~1.62 ~ lava");
         waitForFog(context, 0xB32400, 0f, 4f, "the camera is in lava and the frame never took tp:fog_glade's lava fog");
+        assertFluidSky(context, "lava");
         world.getServer().runCommand("effect give @a fire_resistance 100 0 true");
         waitForFog(context, 0xFFAA00, 0.1f, 12f,
             "the camera entity resists fire and the frame never took tp:fog_glade's lava resistance fog");
@@ -167,7 +173,9 @@ public final class FogClientGameTest implements FabricClientGameTest {
         world.getServer().runCommand("execute as @p at @s run setblock ~ ~1.62 ~ powder_snow");
         waitForFog(context, 0xE0F0FF, 0f, 0.5f * distance,
             "the camera is in powder snow and the frame never took tp:fog_glade's powder snow fog");
+        assertFluidSky(context, "powder snow");
         world.getServer().runCommand("execute as @p at @s run setblock ~ ~1.62 ~ air");
+        context.runOnClient(client -> VibrantParts.set(VibrantVisuals.SKY_SCATTERING, false));
 
         world.getServer().runCommand("weather rain 100000");
         waitForFog(context, 0x5A5A5A, 0.2f * distance, 0.6f * distance,
@@ -175,6 +183,30 @@ public final class FogClientGameTest implements FabricClientGameTest {
         world.getServer().runCommand("weather clear");
         Worlds.waitForClient(context, client -> !matches(Worlds.fog(client), 0x5A5A5A), PATIENCE * 4,
             () -> "the rain stopped and the frame kept the weather fog.");
+    }
+
+    /**
+     * With the sky scattering painting, the sky the Bedbug Vibrant pack is handed while the camera is in
+     * lava or powder snow has the teal zenith (0, 0.2, 0.2) and horizon (0, 0.8, 0.8) Bedrock swaps in
+     * there, and is marked to fog toward the fog colour: slots 64 to 66, 68 to 70 and 102 of its state.
+     */
+    private static void assertFluidSky(ClientGameTestContext context, String fluid) {
+        if (!VibrantPack.irisLoaded()) return;
+        context.waitTicks(2);
+        float[] sky = context.computeOnClient(client -> {
+            int[] state = MadeImages.pixels(VibrantPack.STATE).getPixelsABGR();
+            int[] slots = {64, 65, 66, 68, 69, 70, 102};
+            float[] values = new float[slots.length];
+            for (int index = 0; index < slots.length; index++) {
+                values[index] = Float.intBitsToFloat(state[slots[index]]);
+            }
+            return values;
+        });
+        float[] teal = {0, 0.2f, 0.2f, 0, 0.8f, 0.8f, 1};
+        for (int index = 0; index < teal.length; index++) {
+            Assert.near(sky[index], teal[index], COLOUR_TOLERANCE, "row value " + index + " of the sky the pack is"
+                + " handed with the camera in " + fluid);
+        }
     }
 
     private static void waitForFog(ClientGameTestContext context, int colour, float start, float end,

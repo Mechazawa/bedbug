@@ -67,13 +67,6 @@ public record AtmosphereDefinition(String identifier, Keyframes zenithColour,
     private static final float[] UNDER_WATER_TERMS = {0.5f, 0, 0, 0};
     private static final float UNDER_WATER_MAX = 0.8f;
 
-    /**
-     * The multiple of the light toward the horizon that Bedrock's sky probe holds below the horizon
-     * with the camera in water. Read from the Bedrock client 1.26.65.1 as a flat teal 1.3 to 1.5 times
-     * that light; the middle of the two is taken.
-     */
-    public static final float UNDER_WATER_GROUND = 1.4f;
-
     /** The least average the exposure is taken from, so a sky lit by almost nothing stays dark. */
     private static final float LEAST_AVERAGE = 1;
 
@@ -223,6 +216,15 @@ public record AtmosphereDefinition(String identifier, Keyframes zenithColour,
             return underWater(stops, sun, moon);
         }
 
+        /**
+         * The sky Bedrock puts in place of this one while the camera is in lava or powder snow, read from
+         * the Bedrock client 1.26.65.1: the zenith and the horizon of the sky under water, under this
+         * sky's own blend stops, terms, sun and moon.
+         */
+        public Sky inFluid() {
+            return new Sky(UNDER_WATER_ZENITH.clone(), UNDER_WATER_HORIZON.clone(), stops, terms, sun, moon);
+        }
+
         /** {@link #underWater()} under `sun` and `moon` with the blend stops a file states by default. */
         public static Sky underWater(LightingDefinition.Orbital sun, LightingDefinition.Orbital moon) {
             return underWater(DEFAULTS, sun, moon);
@@ -283,14 +285,11 @@ public record AtmosphereDefinition(String identifier, Keyframes zenithColour,
 
         /** The rows of `sky_scattering.glsl`'s `Atmosphere`, with the exposure and the share drawn. */
         public ByteBuffer write(ByteBuffer buffer, float exposure, float drawn) {
-            return write(buffer, exposure, drawn, 0);
+            return write(buffer, exposure, drawn, Fluid.NONE);
         }
 
-        /**
-         * The rows, with `ground` the multiple of the light toward the horizon that the sky probe holds
-         * below the horizon, or nothing where the probe holds this sky there too.
-         */
-        public ByteBuffer write(ByteBuffer buffer, float exposure, float drawn, float ground) {
+        /** The rows, marked with the fluid the camera is in, for the sky Bedrock swaps in there. */
+        public ByteBuffer write(ByteBuffer buffer, float exposure, float drawn, Fluid fluid) {
             row(buffer, zenith, exposure);
             row(buffer, horizon, drawn);
             buffer.putFloat(stops[0]).putFloat(stops[1]).putFloat(stops[2]).putFloat(stops[3]);
@@ -301,7 +300,8 @@ public record AtmosphereDefinition(String identifier, Keyframes zenithColour,
             row(buffer, moon.colour(), 0);
             buffer.putFloat(EngineValues.GENERIC_CONTRAST).putFloat(EngineValues.GENERIC_SCALE)
                 .putFloat(EngineValues.GENERIC_OFFSET).putFloat(EngineValues.GENERIC_CROSSTALK);
-            buffer.putFloat(EngineValues.GENERIC_CROSS_SATURATION).putFloat(ground).putFloat(0).putFloat(0);
+            buffer.putFloat(EngineValues.GENERIC_CROSS_SATURATION).putFloat(fluid == Fluid.WATER ? 1 : 0)
+                .putFloat(fluid == Fluid.LAVA_OR_POWDER_SNOW ? 1 : 0).putFloat(0);
             return buffer;
         }
 
@@ -413,4 +413,14 @@ public record AtmosphereDefinition(String identifier, Keyframes zenithColour,
         return 0.2126f * light[0] + 0.7152f * light[1] + 0.0722f * light[2];
     }
 
+    /**
+     * The fluid the camera is in, as far as Bedrock's sky tells them apart: water, where it fogs toward
+     * the sky it swaps in, and lava or powder snow, where it swaps in the same zenith and horizon and
+     * fogs toward the fog colour.
+     */
+    public enum Fluid {
+        NONE,
+        WATER,
+        LAVA_OR_POWDER_SNOW
+    }
 }

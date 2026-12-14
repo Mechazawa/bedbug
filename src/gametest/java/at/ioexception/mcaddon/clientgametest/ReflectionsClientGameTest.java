@@ -1,13 +1,17 @@
 package at.ioexception.mcaddon.clientgametest;
 
+import at.ioexception.mcaddon.McAddon;
+import at.ioexception.mcaddon.bedrock.pbr.SurfaceLight;
 import at.ioexception.mcaddon.client.render.ColourGrading;
 import at.ioexception.mcaddon.client.render.Reflections;
+import at.ioexception.mcaddon.client.render.SkyScattering;
 import at.ioexception.mcaddon.client.render.VibrantVisuals;
 import at.ioexception.mcaddon.platform.Platform;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
 import net.minecraft.world.phys.Vec3;
+import org.joml.Vector3f;
 
 import java.util.EnumMap;
 import java.util.Map;
@@ -26,7 +30,9 @@ import java.util.stream.IntStream;
  * blue concrete close the room, and under each choice the frames of the still room stay the same.
  *
  * The sky probe holds what the sky pass draws, as Bedrock's does: with Sky Scattering on and the sun
- * setting in the west, the mirror low in the east reflects the blue of the sky there.
+ * setting in the west, the mirror low in the east reflects the blue of the sky there. Below the horizon
+ * it holds the sky term at the true direction times its face's fade: a mirror wall keeps 0.42 of the
+ * sky 30 degrees down.
  *
  * Last, a wide mirror before a wide red wall is read across the middle row of the frame: near the
  * frame's side, where Bedrock's march fades its reflection by the cube of the distance from the middle
@@ -47,6 +53,8 @@ public final class ReflectionsClientGameTest implements FabricClientGameTest {
     private static final int STILL = 1000;
     /** How much bluer than red the mirror reflecting the sky away from a setting sun is, in steps of eight bits. */
     private static final int AWAY_FROM_SUN = 20;
+    /** How far, as a natural logarithm, a ratio of two reflected skies may stand from the sky term's. */
+    private static final double SAME_TERM = 0.25;
     /** Where across the frame the mirror's side is read, as a share of its width. */
     private static final double SIDE = 0.95;
     /** The most of the middle's reflected red the mirror keeps at {@link #SIDE}. */
@@ -99,6 +107,7 @@ public final class ReflectionsClientGameTest implements FabricClientGameTest {
 
             context.runOnClient(client -> Reflections.OPTION.set(Reflections.OFF));
             world.getServer().runCommand("fill -6 " + (floor + 1) + " 2 6 " + (floor + 6) + " 12 minecraft:air");
+            BelowTheHorizon downward = belowTheHorizon(context, world, shaders, floor);
             int awayFromSun = awayFromSun(context, world, shaders, floor);
             double[] acrossRow = acrossRow(context, world, shaders, floor);
             context.runOnClient(client -> {
@@ -130,6 +139,11 @@ public final class ReflectionsClientGameTest implements FabricClientGameTest {
             Assert.that(acrossRow[0] >= REDDENED && acrossRow[1] <= acrossRow[0] * FADED_AT_SIDE, () -> "under"
                 + " Ultra a wide mirror takes " + acrossRow[0] + " of a red wall's red in the middle of the frame and "
                 + acrossRow[1] + " near its side, where the screen edge fades the reflection.");
+            Assert.that(Math.abs(Math.log(downward.read() / downward.expected())) < SAME_TERM, () -> "a mirror wall"
+                + " shows " + downward.read() + " as much of the sky 30 degrees below the horizon as 30 degrees"
+                + " above, where the sky term at the true direction times the probe's fade gives "
+                + downward.expected() + " and the term held at 0.1 over the horizon " + downward.heldAtTheHorizon()
+                + ".");
             int limit = context.computeOnClient(
                 client -> client.getWindow().getWidth() * client.getWindow().getHeight()) / STILL;
             flickering.forEach((mode, changed) -> Assert.that(changed <= limit, () -> "under "
@@ -176,6 +190,71 @@ public final class ReflectionsClientGameTest implements FabricClientGameTest {
         int row = wall.length / width / 2 * width;
         return IntStream.of(width / 2, (int) (width * SIDE)).mapToDouble(x -> redderThanGreen(wall[row + x])
             - redderThanGreen(sky[row + x])).toArray();
+    }
+
+    /**
+     * What a mirror wall shows of the sky 30 degrees below the horizon against what it shows 30 degrees
+     * above it, in the grade's scene light, beside what the sky term gives the two: at the true direction
+     * times the probe's fade, and held at a height of 0.1 as the probe once held it. The camera looks
+     * level at the wall, and the two points lie as far above and below its eye, so both face it alike
+     * and only the probe's directions differ: the one below keeps 0.42 of the sky, the one above all of
+     * it. Reflections is off, so the probe alone answers both.
+     */
+    private static BelowTheHorizon belowTheHorizon(ClientGameTestContext context, TestSingleplayerContext world,
+        VibrantShaders shaders, int floor) {
+        String wallBlocks = "fill -3 " + (floor + 1) + " 6 3 " + (floor + 12) + " 6 ";
+        world.getServer().runCommand(wallBlocks + "tp:mirror");
+        world.getServer().runCommand("time set 3000");
+        world.getServer().runCommand("tp @a 0.5 " + (floor + 5) + " 0.5");
+        context.waitFor(client -> Math.abs(client.player.getY() - (floor + 5)) < 1e-3);
+        context.runOnClient(client -> VibrantParts.set(VibrantVisuals.SKY_SCATTERING, true));
+        double eyeHeight = context.computeOnClient(client -> client.player.getEyeY());
+        double rise = Math.tan(Math.toRadians(30)) * 5.5;
+        Vec3 high = new Vec3(0.5, eyeHeight + rise, 6);
+        Vec3 low = new Vec3(0.5, eyeHeight - rise, 6);
+        Stage.lookAt(context, new Vec3(0.5, eyeHeight, 6));
+        context.waitTicks(10);
+        UngradedFrame.Frame frame = UngradedFrame.next(context);
+        double read = luminance(sceneOf(shaders, frame, low)) / luminance(sceneOf(shaders, frame, high));
+        double[] expected = context.computeOnClient(client -> {
+            Vec3 eye = Platform.mainCamera(client).position();
+            SkyScattering.Around sky = SkyScattering.around(client.level, Platform.mainCamera(client), 1);
+            Assert.that(sky != null && sky.painted() >= 1, () -> "the sky scattering paints only part of the sky.");
+            Vector3f down = reflectedOffWall(low.subtract(eye));
+            Vector3f up = reflectedOffWall(high.subtract(eye));
+            Vector3f held = new Vector3f(down.x, Math.max(down.y, 0.1f), down.z).normalize();
+            double above = term(sky, up) * SurfaceLight.probeFade(up);
+            return new double[] {term(sky, down) * SurfaceLight.probeFade(down) / above, term(sky, held) / above};
+        });
+        world.getServer().runCommand(wallBlocks + "minecraft:air");
+        world.getServer().runCommand("tp @a 0.5 " + (floor + 1) + " 0.5");
+        context.runOnClient(client -> VibrantParts.set(VibrantVisuals.SKY_SCATTERING, false));
+        world.getServer().runCommand("time set noon");
+        McAddon.LOGGER.info("A mirror wall shows {} as much of the sky 30 degrees down as 30 degrees up; the term at"
+            + " the true direction gives {} and the term held at the horizon {}.", read, expected[0], expected[1]);
+        return new BelowTheHorizon(read, expected[0], expected[1]);
+    }
+
+    /** The way a view along `seen` leaves a wall facing north, of length one. */
+    private static Vector3f reflectedOffWall(Vec3 seen) {
+        Vec3 along = seen.normalize();
+        return new Vector3f((float) along.x, (float) along.y, (float) -along.z);
+    }
+
+    private record BelowTheHorizon(double read, double expected, double heldAtTheHorizon) {
+    }
+
+    private static double term(SkyScattering.Around sky, Vector3f direction) {
+        return luminance(sky.sky().scatter(new float[] {direction.x, direction.y, direction.z}).total());
+    }
+
+    private static float[] sceneOf(VibrantShaders shaders, UngradedFrame.Frame frame, Vec3 point) {
+        int[] place = shaders.placeOf(point, frame.width(), frame.height());
+        return frame.sceneAt(place[0], place[1]);
+    }
+
+    private static double luminance(float[] colour) {
+        return 0.2126 * colour[0] + 0.7152 * colour[1] + 0.0722 * colour[2];
     }
 
     private static int redderThanGreen(int pixel) {

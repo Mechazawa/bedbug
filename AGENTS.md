@@ -7809,16 +7809,22 @@ water (`waterAt`, through `WaterBiomes`'s map and table, the pack's custom textu
   teal zenith (0, 0.2, 0.2) and horizon (0, 0.8, 0.8) in linear light, a rayleigh term of 0.5, no mie
   and a horizon blend `max` of 0.8, under the moment's own sun, moon and other blend stops
   (`AtmosphereDefinition.Sky.underWater`), whatever the atmospherics or the Sky Scattering option say
-  (`SkyScattering.underWater`). `VibrantPack` writes that sky into the sky rows. Every pixel under
+  (`SkyScattering.underWater`). `VibrantPack` writes that sky into the sky rows. **In lava and powder
+  snow** Bedrock swaps in the same zenith and horizon, read from the Bedrock client 1.26.65.1
+  (FINDINGS-RE 60.2, 60.4, 78.2 and 78.3): its sky colours are black there as in water and its blend
+  toward teal runs on the camera being in a fluid, while the rayleigh term of 0.5 and the `max` of
+  0.8 are water's alone, so the sky keeps its own stops and terms (`AtmosphereDefinition.Sky.inFluid`).
+  There it fogs toward the fog colour, not the sky term (`AtmosphericScatteringToggles.y`),
+  which the rows mark in slot 102 (`curveSaturation.z`), water's mark
+  being slot 101. `FogClientGameTest.media` reads the rows in lava and in powder snow. Every pixel under
   water is mixed toward its term in the pixel's direction (`underwaterFog` in `composite.fsh`, toward
   Bedrock's underground fog colour (0, 0.016, 0.016) where the sky light is under 0.9375) by the
   water fog's share at its distance, before the water's volume, and an indirect specular is weighed
   by the share the fog leaves. The distances are the water block blended down the fog stack, each
   place's cleared through its `transition_fog` (`PlayerFog.water`, slots 121 and 122), Mojang's being 0
   to 60 blocks; the block's `fog_color` is not read here, as Bedrock does not. They reach the pack through its state image. Without a pack's water fog, Java's own distances
-  stand. The sky probe under water holds that sky above the horizon, and below it a flat 1.4 times its
-  light toward the horizon in the same azimuth (`AtmosphereDefinition.UNDER_WATER_GROUND`, the
-  middle of the 1.3 to 1.5 read off Bedrock's probe; its drawing pass was not in the capture). A
+  stand. The sky probe under water holds that sky, faded below the horizon as in the air (see "The
+  probe" under Reflections). A
   screen space reflection under water reads its hit as the frame shows it there (`shownUnderWater`:
   its caustics, the water fog and the water between the eye and it), as Bedrock's reads the last
   frame as shown. `UnderwaterSurfaceClientGameTest` reads a red wall under a near and a far water fog,
@@ -7907,25 +7913,39 @@ reflects no sky: a smooth stone in a closed room near a lamp once turned white a
 The numbers are the Reflections quality's preset in its renderer's `reflection_configuration.pc.*.json`
 and `deferred_renderer.json` where they state one; the rest is decided here:
 
-- **The probe** is the sky as the sky pass paints it, as Bedrock's probe holds what its sky pass draws
-  (FINDINGS-RE section 12): Java's sky colour fogged toward the fog colour by the distance to the sky
-  plane 16 blocks up over the render distance, the fog colour below the horizon, under Bedrock's sky
-  term (`skyRadiance` in `sky_scattering.glsl`) at the share the sky scattering paints, a lux of it
-  being `SURFACE_PER_LUX` of linear light. Bedrock's probe pass (`SkyProbeDeferredShading`) holds the
-  height of the view direction at 0.1 or more when it works the sky term out (`ClampViewVectors`, a
-  uniform only that pass has; FINDINGS-RE section 12), so below the horizon the probe holds the sky
-  just over it. Taken as set, since the uniform's value was not read: with the full direction the
-  Rayleigh phase of a noon sun doubled the light a wall reflects from below the horizon, and pair 07's
-  stone wall took twice Bedrock's indirect specular. `ReflectionsClientGameTest` reads a mirror low in the east
-  at sunset taking the blue the term paints there, where Java's sky colours give the sunset's fog.
-  Bedrock's probe also holds the sun, the moon, stars and clouds; this one does not. Bedrock stores levels prefiltered by GGX, and so does the pack: `prepare.fsh` blurs five
+- **The probe** holds the sky, read from the Bedrock client 1.26.65.1 (FINDINGS-RE sections 67 and
+  72): Bedrock's sky term (`skyRadiance` in `sky_scattering.glsl`) at the share the sky scattering
+  paints, a lux of it being `SURFACE_PER_LUX` of linear light, over Java's sky colour fogged toward the
+  fog colour by the distance to the sky plane 16 blocks up over the render distance and the fog colour
+  below the horizon (`probeSky` in `sky_reflection.glsl`). The term is worked out at the true
+  direction, below the horizon too: `ClampViewVectors` is 0 in every probe draw read, so nothing holds
+  the height up. Each face of Bedrock's cube carries a fade (`probeFade`, `SurfaceLight.probeFade`):
+  the upward face keeps the whole, the downward face a quarter, and a side face keeps the whole at and
+  above its horizon row and fades by its row on the face, `max(0.25, t / 0.5)` with `t` the row from
+  the face's foot, so a quarter from an eighth of the way up. Under water and in lava and powder snow
+  the same rule holds over the sky swapped in there. The probe draws no terrain, no volume and no
+  fog. The sun and the moon are added at their colour times their lux, without the emissive
+  multiplier of 25 the frame's sun takes, faded by the same rule with no floor and nothing on the
+  downward face; the sun is the rings of the frame's disc (`sunRing`), and the moon, decided here since
+  Bedrock's moon texture was not read, its core lit evenly. Their cores cover 7.15 degrees, which the
+  convolution's samples would miss, so a stored level blurs them by the lobe itself (`probeBodies`):
+  the core's light over its solid angle weighed by `D / 4` toward it and its facing, over the mean
+  facing of the level's samples, the sharpest level at an alpha of 0.06 so the core reaches the texels
+  round it. A mirror's own reading (`skyProbe`) draws the cores point by point. Bedrock's probe also
+  holds clouds, which replace the sky texel, and stars at night; this one does not. Bedrock stores levels prefiltered by GGX, and so does the pack: `prepare.fsh` blurs five
   octahedral levels of 32 texels a side into `colortex7` (`size.buffer.colortex7`) once a frame, at
   lookups 0, 0.25, 0.5, 0.75 and 1, each with the quality's `ibl.num_samples` Hammersley samples
   (`convolvedSky`), and `storedSky` (`lib/probe.glsl`) reads the two levels the lookup
   `1 - (1 - r)^2` lies between; a lookup under 0.02 reads the sky itself. The level size is the
   pack's own, since the sky is smooth; Bedrock's `dimension` is 128 to 512. The Java arithmetic (`SurfaceLight`) takes the
-  integral per pixel with 16 samples (`prefilteredSky`). The split sum's `A` and `B` are Bedrock's BRDF table
-  worked out per pixel the same way. **The probe is drawn again every frame.** Bedrock draws its probe
+  integral per pixel with 16 samples (`prefilteredSky`). The split sum's `A` and `B` are Bedrock's
+  `brdf_lut.png` (FINDINGS-RE 67.6): 256 by 256 texels of eight bits from its `GenerateBrdf` rule at
+  512 samples, read at `(N.V, 1 - r)` between the four nearest texels. `bedrock.pbr.BrdfTable` makes
+  the same table as the client starts, which `VibrantPack` hands the pack as `brdfTable`, and
+  `SurfaceLight` reads it too. `ReflectionsClientGameTest` reads a mirror wall reflecting the sky
+  30 degrees down against the same wall reflecting it 30 degrees up, at the ratio
+  the term and the fade give, and a mirror low in the east at sunset taking the blue the term paints
+  there, where Java's sky colours give the sunset's fog. **The probe is drawn again every frame.** Bedrock draws its probe
   again, one cube face a frame over six frames, every 600 frames, every 100 game ticks of the time of
   day while the daylight cycle runs, when the camera's sky light changes by 3 levels or more and when
   the camera goes into water (FINDINGS-RE 49.3, its `reflection_probe_regen_configuration`). The sky
