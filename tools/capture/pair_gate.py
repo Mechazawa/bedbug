@@ -2,7 +2,8 @@
 """The release gate on the Bedrock pairs: has any scene moved further from Bedrock than it stood?
 
 Shoots the Java half of every pair that has a Bedrock picture from the current checkout, in a copy of a
-saved world, as a player with Vibrant Visuals sees the game (no add-on, Mojang's own files). Each frame is
+saved world, as a player with Vibrant Visuals sees the game (no add-on, Mojang's own files); a pair naming
+an add-on (`Pair.addon`) is shot in a run of its own with that add-on installed. Each frame is
 compared with the Bedrock picture the baseline was measured against (its SHA-256 is kept with the pair;
 a pair the baseline does not name takes the newest picture under `scratchpad/pairs/*/bedrock/`), cut to Java's
 shape as `bedrock_pair.py compare` cuts it, region by region. The Java less Bedrock means are compared with

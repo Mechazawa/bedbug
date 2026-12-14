@@ -1,0 +1,17 @@
+{
+  "format_version": 2,
+  "header": {
+    "name": "Bedbug fog pair",
+    "description": "A fog of its own over the desert, for the add-on pairs of tools/capture/pairs.py",
+    "uuid": "9dfc42bb-195d-4293-a989-52d946b63b13",
+    "version": [1, 0, 0],
+    "min_engine_version": [1, 21, 90]
+  },
+  "modules": [
+    {
+      "type": "resources",
+      "uuid": "5114bd60-fc07-42e6-a100-c74ba7db7a76",
+      "version": [1, 0, 0]
+    }
+  ]
+}

@@ -54,6 +54,7 @@ class Pair:
     fov: int = 70
     notes: str = ""
     java: tuple[str, ...] = field(default=JAVA_VIBRANT)
+    addon: str = ""  # a folder of `pair_addons.py` both halves install; empty for a game with no add-on
 
     @property
     def name(self) -> str:
@@ -185,6 +186,8 @@ west_pillars = [f"fill {at(-4 - 8 * i, 0, -3 + 5 * (i % 3))} {at(-4 - 8 * i, 10,
                 "minecraft:white_concrete" for i in range(6)]
 pale = box(-56, -1, -16, 16, -1, 16, "minecraft:grass_block") + box(-56, 0, -16, 16, 16, 16, "minecraft:air") + \
     west_pillars
+dusty = box(-56, -1, -16, 16, -1, 16, "minecraft:smooth_sandstone") + box(-56, 0, -16, 16, 16, 16, "minecraft:air") + \
+    west_pillars
 
 PAIRS = [
     Pair("00", "fov", (0, 200, 0), (0.5, 200, 0.5, 180, 0), 6000, tuple(fov_pillars),
@@ -257,6 +260,9 @@ PAIRS = [
     Pair("19", "dense-fog", (-992, 160, 928), (-979.5, 161.5, 928.5, 90, 2), 11000, tuple(pale),
          notes="Pale garden fog, Mojang's densest air, over a platform above the pale garden: white pillars every 8 "
                "blocks fade into it, and the low western sun behind them casts their shadows through the fog."),
+    Pair("22", "addon-fog", (-2432, 100, 864), (-2419.5, 101.5, 864.5, 90, 3), 6000, tuple(dusty), addon="fogpair",
+         notes="The fog pair add-on's own desert fog (8 to 96 blocks, and a thin volumetric air) in clear weather "
+               "at noon, over a platform above the desert of scene 03: white pillars every 8 blocks fade into it."),
 ]
 
 
