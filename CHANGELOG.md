@@ -3,6 +3,31 @@
 Each release lists what a player sees change. Internal work (tests, tools, code structure) is named
 only where it changes what a player gets.
 
+## v1.8.8
+
+### Vibrant Visuals
+- Under water, the light on the floor breaks into short dashes, as in Bedrock, and the water's surface
+  seen from below breaks into streaks. Block normal maps from Bedrock's materials now load, so blocks
+  and water are no longer drawn flat.
+- Light reaches water and mobs sideways through water from an open shaft, so a flooded cave is no
+  longer black away from the opening.
+- Thin leafy blocks with a subsurface share glow when the sun is behind them.
+- Open air has Bedrock's faint haze, which thickens in rain. An add-on's fog takes the haze away past
+  its own end, so the sky stays clear under a short add-on fog.
+- The sun fades out over its last few degrees above the horizon and the moon takes over, as in
+  Bedrock. Clouds cast no shadow at night.
+- Clouds stand on Bedrock's grid of 16 blocks and drift at Bedrock's speed.
+- Water fog thins with depth and clears after you go under at Bedrock's pace. Fog changes ease in.
+- Mirrors and water reflect the real sky below the horizon. Lava and powder snow fog in their own
+  colour.
+- Rain and snow are lit as in Bedrock, and the specks under water drift in layers on a current.
+- Glass, ice and other see-through blocks use their materials and reflect the sky.
+- Water blends between biomes over Bedrock's 16 block cells.
+- The End has Bedrock's sky, lit by the End flash. Stars show at night.
+- Flames and other particles glow by their materials, and an enchanted item's glint is lit like the
+  item.
+- The shadow quality presets match Bedrock's.
+
 ## v1.8.7
 
 ### Minecraft versions
