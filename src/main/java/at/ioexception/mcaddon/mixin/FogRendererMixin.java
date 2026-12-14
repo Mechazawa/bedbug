@@ -28,8 +28,13 @@ import org.spongepowered.asm.mixin.injection.callback.CallbackInfo;
  * 26 gathers a frame's fog into one object and hands it back, so the colour and both distances are
  * written on the way out of the one call. Before that the fog lived in three static setters on the
  * render system, reached from two calls, which is why the injectors have two forms.
+ *
+ * Sodium copies the same object at the same return, and Iris hands the shader pack that copy as
+ * `fogStart` and `fogEnd`. Two injectors of one priority at one return ran in either order from one
+ * start of the game to the next, so the copy held the painted fog in some and Java's in others. A
+ * priority under Mixin's default of 1000 makes this one run first, so the copy holds the painted fog.
  */
-@Mixin(FogRenderer.class)
+@Mixin(value = FogRenderer.class, priority = 900)
 public abstract class FogRendererMixin {
     //? if >=26 {
     @Inject(method = "setupFog", at = @At("RETURN"))
