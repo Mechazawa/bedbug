@@ -40,6 +40,14 @@ them:
 Fourteen pairs came closer, among them the add-on fog (32 to 8), the sunset forest (19 to 3), snow
 (21 to 5), the aquifer shaft (13 to 5) and the dense fog (12 to 4).
 
+## Owner feedback to look at
+
+- **Breaking blocks looks odd under Vibrant Visuals.** Check how the block crack overlay
+  (`gbuffers_damagedblock` in Iris) is drawn against Bedrock's, which draws the crack through its
+  own pass.
+- **The jar is not called bedbug.** `base.archivesName` is the mod id `mcaddon` in both buildscripts;
+  the release workflow and `tools/release/modrinth.py` must follow any rename.
+
 ## Open questions for the Bedrock research
 
 - **Bedrock's fog eases in slowly.** About 1 % a frame, so the hidden game at about one frame a
