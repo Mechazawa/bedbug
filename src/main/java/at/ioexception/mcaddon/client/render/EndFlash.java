@@ -19,17 +19,15 @@ import java.util.Map;
  * A biome takes the lighting collection its client biome names, Bedrock's own End taking
  * `minecraft:end_lighting` and any other biome `minecraft:default_lighting`, and the flash is that
  * collection's `directional_lights.flash`. Java's flash raises the sky light by the flash's intensity
- * in white. That raise stands for the 3 lux Mojang's own End flash states, so a flash of other lux
- * raises it in proportion, and the sky light's colour becomes its own and the flash's mixed by how
+ * in white. That raise stands for Mojang's own End flash, which states
+ * {@link LightingDefinition.Flash#MOJANG_LUX} and throws a light peaking at 1 lux, so a flash of other
+ * lux raises it in proportion, and the sky light's colour becomes its own and the flash's mixed by how
  * much of the sky light each gives.
  */
 public final class EndFlash {
     /** Java's End biomes, which Bedrock's one End biome names `minecraft:end_lighting` for. */
-    private static final List<String> END = List.of("the_end", "end_highlands", "end_midlands",
+    static final List<String> END = List.of("the_end", "end_highlands", "end_midlands",
         "end_barrens", "small_end_islands");
-
-    /** The lux of Mojang's own End flash, which Java's flash is taken to throw. */
-    static final float JAVA_FLASH_LUX = 3f;
 
     /** The flash of each lighting collection, and the collection each biome names. */
     public record Flashes(Map<String, LightingDefinition.Flash> flashes, Map<String, String> named) {
@@ -64,7 +62,7 @@ public final class EndFlash {
         if (flash == null || javaRaise <= 0) return;
 
         float sky = state.skyFactor - javaRaise;
-        float thrown = javaRaise * flash.illuminance() / JAVA_FLASH_LUX;
+        float thrown = javaRaise * flash.illuminance() / LightingDefinition.Flash.MOJANG_LUX;
         float total = sky + thrown;
         state.skyFactor = total;
         if (total <= 0) return;

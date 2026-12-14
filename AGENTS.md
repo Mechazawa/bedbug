@@ -4222,13 +4222,23 @@ in white (`LightmapRenderStateExtractor.extract`). `EndFlashLightMixin` hands th
 `client/render/EndFlash.light`, which reads the flash of the lighting collection the camera's biome
 names: the client biome's `minecraft:lighting_identifier`, Java's five End biomes taking
 `minecraft:end_lighting` as Bedrock's one End biome does, anything else `minecraft:default_lighting`.
-Mojang publishes no rule linking lux to Java's light, and no 1.26.66.1 material has an End flash
-uniform (the engine sets the flash as a directional light), so decided here: Java's raise stands for the
-3 lux Mojang's own `end_lighting` states, a flash raises the factor by Java's raise times its lux over
-3, and the sky light colour becomes the attribute's colour and the flash's weighed by how much of the
-factor each gives. A collection that states only a flash is not reported as one a biome names.
-`LightingClientGameTest` extracts a lightmap at the start of a tick during a flash and reads the test
-pack's 6 lux green flash back.
+Read from the Bedrock client 1.26.65.1 (FINDINGS-RE sections 74.2 to 74.5), the flash is the
+directional light: its colour as the file's bytes over 255, undecoded, from a direction above the
+horizon held for the flash, its lux `min(1, height / sin 5 degrees)` times a waveform that rises as
+`1 - (1 - p / 0.1215)^2` to a peak of 1 at 0.1215 of the way through and falls after it
+(`LightingDefinition.Flash.waveform`: Bedrock's median readings to halfway, in straight lines, then
+`0.4 (1 - p) + 0.2 (1 - p)^2`, fitted). Mojang's own `end_lighting` states 3 lux and its light peaks at
+1 lux. Decided here, as the scale of `flash.illuminance` is not read off the client: a flash's light
+is the waveform times its lux over 3 (`Flash.light`). Java's flash keeps its own timing (an interval
+of 30 seconds, 5 to 19 seconds long) and its direction, and Bedrock's waveform is laid over that time
+(`EndSky.progress` reads how far through the flash Java's sine is). Java's raise of the lightmap stands
+for the flash Mojang's 3 lux throw, so a flash raises the factor by Java's raise times its lux over 3,
+and the sky light colour becomes the attribute's colour and the flash's weighed by how much of the
+factor each gives. Bedrock's sky ambient `w` follows the flash too (`0.25 (G + 0.02)`, unfaded), which
+is not drawn: Java's End has no sky light for the ambient to reach. A collection that states only a
+flash is not reported as one a biome names. `LightingClientGameTest` extracts a lightmap at the start
+of a tick during a flash and reads the test pack's 6 lux green flash back, and `LightingDefinitionTest`
+holds the waveform and the fade.
 
 `emissive.desaturation` of the whole-world collection is written into the glowing copy of every
 texture set the pack converts (`TextureSet.emissiveLayer`): each glowing texel mixed that far toward
@@ -7053,8 +7063,9 @@ that must not wait. The weight stands
   rest of `atmospheric_weather.json` and reads it nowhere (FINDINGS-RE 41.2). `SkyPass` is laid over Java's disc at the
   share of the blend a collection paints, in weather too. `SkyScatteringTest` holds the grey and the
   colours.
-- **Only a dimension with Java's overworld skybox** is painted. Bedrock's underground fog colour,
-  its `AtmosphericScatteringToggles` and the Nether and End atmospherics are not drawn.
+- **Only a dimension with Java's overworld skybox** is painted by this term. The End's sky is its
+  own ("Vibrant Visuals: the End sky"). Bedrock's underground fog colour, its
+  `AtmosphericScatteringToggles` and the Nether atmospherics are not drawn.
 - `pow(0, 0)` in the glare is taken as 1 (a glare shape of 0 is the sphere the wiki describes), and
   GLSL's smoothstep with its edges the wrong way round is taken as the turned-over curve, which is
   what the wiki describes for a `start` or `mie_start` under `min`.
@@ -7080,6 +7091,43 @@ bright teal over a small glow, its clouds peach and its sand warm. The forest se
 at 2500 went from -14/-2/+14, +9/+17/+34 and +2/+6/+21 to -1/+2/+8, +6/+7/+10 and -2/-2/-2, the air
 included. Two captures of one commit with clouds on match exactly. Bedrock blooms the sun, which
 Java does not, so the sun's surroundings stay paler in Bedrock.
+
+## Vibrant Visuals: the End sky
+
+Read from the Bedrock client 1.26.65.1 (FINDINGS-RE sections 74.1 and 67.9), Bedrock's End draws one
+sky cube and no sun, moon, stars, clouds or flash quad. Its colour is `max(G, S)` times the End sky
+texture, decoded by the 2.2 power: `S` the overworld's sky term (`skyRadiance`) with the End flash as
+its sun and no moon, so a flash lights the sky through the rayleigh term, and `G` the zenith colour
+mixed toward the horizon colour by the rayleigh term's height (`MinimumSkyLuminance` is 1). The air is
+laid over it as over any sky pixel. While Sky Scattering is on, Bedbug Vibrant draws it in the End from
+the atmospherics the camera's biome names (`EndSky.around`), Java's five End biomes naming
+`minecraft:end_atmospherics` as Bedrock's one End biome does; with none shipped, Java's End sky stays.
+Decided here:
+
+- **Bedbug lays the texture itself.** Iris draws Java's End sky cube with no program of the pack (its
+  vertices carry a colour `gbuffers_skytextured` takes none of), and the cube writes depth. So
+  `EndSkyMixin` leaves the cube and Java's flash quad undrawn while the pack draws this sky, and
+  `deferred.fsh` draws every sky pixel from the pixel's direction, reading the texture where Java's cube
+  lays it (`lib/end_sky.glsl`, the custom texture `endSkyTexture`).
+- **The fog share is whole.** Bedrock fogs the cube toward this colour by a share its faces, 2000
+  blocks out, always reach, so the colour is drawn whole.
+- **The biome is the camera's**, with no blend, since Bedrock's End is one biome.
+
+`EndSkyClientGameTest` reads the zenith in scene light, between flashes and with the flash held at
+Java's brightest 60 degrees up, through the test pack's End atmospherics and lighting. Java's
+dragon fight lays a boss fog under which Java draws no sky pass, so the test stands off the main island.
+
+## Vibrant Visuals: the stars
+
+Read from the Bedrock client 1.26.65.1 (FINDINGS-RE sections 56.4 and 56.6), a star is its alpha, 178 to
+254 out of 255 per star, times `StarsColor`, added to the sky with no texture and no in-scatter, and
+dimmed by the air's transmittance like the sky behind it. `StarsColor` was read at 0.5 on a clear
+night. While the sky scattering paints the sky, `gbuffers_skybasic` draws Java's stars that way. Decided
+here: Java's `STAR_BRIGHTNESS`, which is 0.5 on a clear night and falls with the day and the rain,
+stands for `StarsColor` (state slot 220), Java's star positions and sizes stay, and each star's alpha is
+a hash of its index in Java's star buffer. Java adds a star onto the sky already drawn, so the program
+hands on the sky with the star less the sky alone. `MidnightClientGameTest` finds the stars of a
+midnight frame in scene light and reads the middle one between the faintest and the brightest star.
 
 ## Vibrant Visuals: the sun's disc
 

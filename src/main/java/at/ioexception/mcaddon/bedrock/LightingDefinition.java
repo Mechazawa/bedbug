@@ -45,8 +45,58 @@ public record LightingDefinition(String identifier, Keyframes orbitalOffset, Key
     /** Mojang's own sky intensity, which a file stating no `sky` block keeps. */
     public static final float VANILLA_SKY_INTENSITY = 1;
 
-    /** The light the End's flashes throw: a strength in lux and a colour, each channel from 0 to 255. */
+    /**
+     * The light the End's flashes throw: a strength in lux and a colour, each channel from 0 to 255.
+     *
+     * Read from the Bedrock client 1.26.65.1, a flash is the directional light, in the flash's colour as
+     * its bytes over 255, from a direction above the horizon, its lux the waveform {@link #waveform}
+     * times `min(1, height / sin 5 degrees)`. Mojang's own End flash states 3 lux and its light peaks at
+     * 1 lux, so a flash's light is the waveform times its lux over {@link #MOJANG_LUX}.
+     */
     public record Flash(float illuminance, float red, float green, float blue) {
+        /** The lux of Mojang's own End flash, whose light peaks at 1 lux. */
+        public static final float MOJANG_LUX = 3;
+        /** Where in a flash its light peaks, as a share of the flash. */
+        public static final float PEAK = 0.1215f;
+        /** The sine of 5 degrees, the height under which a flash's light fades to nothing. */
+        private static final float FADE_HEIGHT = (float) Math.sin(Math.toRadians(5));
+        /** The light after the peak, at {@link #FALL_AT} through the flash, read off the Bedrock client. */
+        private static final float[] FALL = {1, 0.98f, 0.91f, 0.79f, 0.61f, 0.54f, 0.41f, 0.32f, 0.248f};
+        private static final float[] FALL_AT = {PEAK, 0.14f, 0.16f, 0.18f, 0.20f, 0.22f, 0.30f, 0.40f, 0.50f};
+
+        /**
+         * How bright a flash of Mojang's is, from 0 to 1, at `progress` through it, read from the Bedrock
+         * client 1.26.65.1: `1 - (1 - p / 0.1215)^2` up to the peak, the median of Bedrock's flashes
+         * after it, in straight lines between the readings, and `0.4 (1 - p) + 0.2 (1 - p)^2` from
+         * halfway on. Nothing outside the flash.
+         */
+        public static float waveform(float progress) {
+            if (progress <= 0 || progress >= 1) return 0;
+            if (progress <= PEAK) {
+                float left = 1 - progress / PEAK;
+                return 1 - left * left;
+            }
+            if (progress >= FALL_AT[FALL_AT.length - 1]) {
+                float left = 1 - progress;
+                return 0.4f * left + 0.2f * left * left;
+            }
+            int above = 1;
+            while (FALL_AT[above] < progress) above++;
+            float share = (progress - FALL_AT[above - 1]) / (FALL_AT[above] - FALL_AT[above - 1]);
+            return FALL[above - 1] + (FALL[above] - FALL[above - 1]) * share;
+        }
+
+        /**
+         * The light this flash throws at `progress` through it from `direction`, of length one.
+         *
+         * @param progress how far through the flash, from 0 to 1, anything else outside it
+         */
+        public Orbital light(float progress, float[] direction) {
+            float fade = Math.clamp(direction[1] / FADE_HEIGHT, 0f, 1f);
+            return new Orbital(direction, new float[] {red / 255, green / 255, blue / 255},
+                fade * waveform(progress) * illuminance / MOJANG_LUX);
+        }
+
         static Flash tryFrom(JsonObject lights) {
             JsonObject body = lights == null ? null : lights.getAsJsonObject("flash");
             if (body == null) return null;

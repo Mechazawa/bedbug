@@ -5,7 +5,12 @@ import at.ioexception.mcaddon.platform.Platform;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
+import net.minecraft.world.attribute.EnvironmentAttributes;
 import net.minecraft.world.phys.Vec3;
+
+import java.util.ArrayList;
+import java.util.Collections;
+import java.util.List;
 
 /**
  * Bedbug Vibrant lights the world at midnight in the hue of Bedrock's moon.
@@ -20,12 +25,23 @@ import net.minecraft.world.phys.Vec3;
  *
  * Then the player looks straight up with Sky Scattering on, and the sky's hue lies within
  * {@link #SKY_HUE_SPREAD} degrees of the test pack's midnight zenith colour, (10, 12, 28).
+ *
+ * Last, the player looks 45 degrees up to the north with Sky Scattering and Sun Shadows on, and the
+ * frame is read in scene light before the colour grade. Bedrock's star adds its alpha, 178 to 254 out of
+ * 255, times its star colour to the sky behind it, and Java's star brightness, 0.5 on a clear night,
+ * stands for the star colour. So every pixel brighter than the sky around it by a share of that is a
+ * star, and the middle one of them lies within that range.
  */
 public final class MidnightClientGameTest implements FabricClientGameTest {
     private static final float LEAST_HUE = 210;
     private static final float MOST_HUE = 228;
     private static final float ZENITH_HUE = hue(10, 12, 28);
     private static final float SKY_HUE_SPREAD = 20;
+    private static final int STAR_LEAST = 178;
+    private static final int STAR_MOST = 254;
+    private static final int STAR_GAP = 3;
+    private static final int LEAST_STARS = 5;
+    private static final float STAR_TOLERANCE = 0.05f;
 
     @Override
     public void runTest(ClientGameTestContext context) {
@@ -57,10 +73,51 @@ public final class MidnightClientGameTest implements FabricClientGameTest {
                 + " sky overhead is " + Integer.toHexString(sky & 0xFFFFFF) + ", a hue of " + skyHue + " against the"
                 + " zenith colour's " + ZENITH_HUE + ".");
 
+            context.runOnClient(client -> {
+                VibrantParts.set(VibrantVisuals.SKY_SCATTERING, true);
+                VibrantParts.set(VibrantVisuals.SUN_SHADOWS, true);
+            });
+            world.getServer().runCommand("tp @a ~ ~ ~ 180 -45");
+            context.waitTicks(10);
+            UngradedFrame.Frame frame = UngradedFrame.next(context);
+            float brightness = context.computeOnClient(client -> Platform.mainCamera(client).attributeProbe()
+                .getValue(EnvironmentAttributes.STAR_BRIGHTNESS, 1f));
+            context.runOnClient(client -> {
+                VibrantParts.set(VibrantVisuals.SKY_SCATTERING, false);
+                VibrantParts.set(VibrantVisuals.SUN_SHADOWS, false);
+            });
+            stars(frame, brightness);
+
             world.getServer().runCommand("time set noon");
             context.runOnClient(client -> Platform.hideHud(client, false));
             world.getServer().runCommand("gamerule advance_time true");
         }
+    }
+
+    /**
+     * Asserts the stars of a frame are Bedrock's: the green light each pixel holds over the mean of the
+     * four pixels three away from it, wherever that is more than a third of the faintest star, lies for
+     * the middle such pixel between the faintest and the brightest star.
+     */
+    private static void stars(UngradedFrame.Frame frame, float brightness) {
+        float faintest = STAR_LEAST / 255f * brightness;
+        float brightest = STAR_MOST / 255f * brightness;
+        List<Float> excess = new ArrayList<>();
+        for (int down = STAR_GAP; down < frame.height() - STAR_GAP; down++) {
+            for (int across = STAR_GAP; across < frame.width() - STAR_GAP; across++) {
+                float around = (frame.sceneAt(across - STAR_GAP, down)[1] + frame.sceneAt(across + STAR_GAP, down)[1]
+                    + frame.sceneAt(across, down - STAR_GAP)[1] + frame.sceneAt(across, down + STAR_GAP)[1]) / 4;
+                float over = frame.sceneAt(across, down)[1] - around;
+                if (over > faintest / 3) excess.add(over);
+            }
+        }
+        Assert.that(excess.size() >= LEAST_STARS, () -> "only " + excess.size() + " pixels of the midnight sky"
+            + " stand over the sky around them by a third of the faintest star, " + faintest + ".");
+        Collections.sort(excess);
+        float middle = excess.get(excess.size() / 2);
+        Assert.that(middle >= faintest * (1 - STAR_TOLERANCE) && middle <= brightest * (1 + STAR_TOLERANCE),
+            () -> "the middle star pixel holds " + middle + " over the sky in scene light, where Bedrock's stars"
+                + " hold " + faintest + " to " + brightest + ".");
     }
 
     /** The hue in degrees, red at nought, of a colour with a blue channel at least its others. */

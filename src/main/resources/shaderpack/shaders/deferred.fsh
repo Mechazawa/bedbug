@@ -6,15 +6,23 @@
 // every block shedding light near it under Point
 // Lights, each at the middle of its texel. Anything else keeps Java's colour. The directional light's
 // share of a lit pixel goes to colortex6 in linear light, for the caustics the composite pass lays under water.
+//
+// In the End, while the sky rows hold Bedrock's End sky, every sky pixel is that sky (endSkyRadiance),
+// its texture read where Java's End sky cube lays it in the pixel's direction and decoded by the 2.2
+// power, handed on as the sky is.
 
 #include "/lib/state.glsl"
 #include "/lib/transfer.glsl"
+#include "/lib/post_chain.glsl"
 #include "/lib/volume.glsl"
 #include "/lib/view_ray.glsl"
 #include "/lib/screen.glsl"
 #include "/lib/shadow.glsl"
 #include "/lib/surface.glsl"
 #include "/lib/common.glsl"
+#include "/lib/sky_scattering.glsl"
+#include "/lib/atmosphere.glsl"
+#include "/lib/end_sky.glsl"
 
 /*
 const int colortex0Format = RGBA16F;
@@ -43,6 +51,7 @@ uniform sampler2D colortex2;
 uniform sampler2D colortex3;
 uniform sampler2D colortex4;
 uniform sampler2D javaLightmap;
+uniform sampler2D endSkyTexture;
 uniform vec3 shadowLightPosition;
 uniform vec3 cameraPosition;
 
@@ -60,6 +69,16 @@ layout(location = 1) out vec4 directOut;
 void main() {
     colour = texture(colortex0, texcoord);
     directOut = vec4(0.0);
+    float depth = texture(depthtex0, texcoord).r;
+    vec3 viewPosition = viewPositionAt(texcoord, depth);
+    vec3 player = playerPositionOf(viewPosition);
+    if (endSkyDrawn() && depth >= 1.0) {
+        vec3 direction = normalize(player);
+        vec3 texel = decodeGamma(texture(endSkyTexture, endSkyPlace(direction)).rgb);
+        Atmosphere sky = atmosphere();
+        colour = vec4(skyLightOf(endSkyRadiance(direction, sky, texel), sky), 1.0);
+        return;
+    }
     vec4 albedo = texture(colortex1, texcoord);
     bool pbr = partOn(PART_PBR);
     bool points = partOn(PART_POINT_LIGHTS) && blockLightQuality() == BLOCK_LIGHT_POINT;
@@ -67,7 +86,6 @@ void main() {
 
     vec4 surface = texture(colortex2, texcoord);
     vec4 material = texture(colortex3, texcoord);
-    vec3 viewPosition = viewPositionAt(texcoord, texture(depthtex0, texcoord).r);
     vec3 face = fromOctahedral(surface.xy);
     vec3 normal = pbr ? fromOctahedral(material.xy) : face;
     vec2 emissiveSubsurface = texture(colortex4, texcoord).rg;
@@ -75,7 +93,6 @@ void main() {
     float subsurface = pbr ? emissiveSubsurface.g : 0.0;
     vec3 light = normalize(shadowLightPosition);
     mat3 toWorld = mat3(gbufferModelViewInverse);
-    vec3 player = playerPositionOf(viewPosition);
     if (blockyShadows()) player = texelCentre(player, toWorld * face, cameraPosition, 1.0 / shadowTexels());
     float sunlit = sunReach(player, toWorld * face, toWorld * normal, toWorld * light, -viewPosition.z, surface.w,
         cameraPosition + player, subsurface > 0.0);

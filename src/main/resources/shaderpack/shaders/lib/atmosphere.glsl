@@ -9,8 +9,27 @@ Atmosphere atmosphere() {
     return Atmosphere(rows[0], rows[1], rows[2], rows[3], rows[4], rows[5], rows[6], rows[7], rows[8], rows[9]);
 }
 
-// The sky in a direction of length one as this pack hands it on, sRGB: as the grade reads scene light
-// while it reads the frame that way, and as `generic` shows it otherwise.
-vec3 skyOf(vec3 direction, Atmosphere sky) {
-    return gradeReadsScene() ? skyHandedOn(direction, sky) : skyShown(direction, sky).rgb;
+// Light of the sky in Bedrock's scene units, before the exposure, as this pack hands the sky on, sRGB:
+// as the grade reads scene light while it reads the frame that way, and as `generic` shows it otherwise.
+vec3 skyLightOf(vec3 light, Atmosphere sky) {
+    vec3 exposed = light * sky.zenith.w;
+    return encodeSrgb(gradeReadsScene() ? genericHandedOn(exposed, sky.curve, sky.curveSaturation.x)
+        : genericCurve(exposed, sky.curve, sky.curveSaturation.x));
 }
+
+// The sky in a direction of length one as this pack hands it on.
+vec3 skyOf(vec3 direction, Atmosphere sky) {
+    return skyLightOf(skyRadiance(direction, sky), sky);
+}
+
+// Bedrock's End sky in a direction of length one, in its scene units before the exposure, read from the
+// Bedrock client 1.26.65.1: the sky term lit by the End flash in place of the sun (skyRadiance), held
+// at no less than the zenith colour mixed toward the horizon colour by the rayleigh term's height, all
+// times the End sky texture's texel in linear light. Bedrock fogs that toward this light by the fog
+// share of the cube's faces, which lie past any fog's end, so the fog share is whole.
+vec3 endSkyRadiance(vec3 direction, Atmosphere sky, vec3 texel) {
+    float height = 1.0 - skyBlend(sky.stops.x - sky.stops.w, sky.stops.y, direction.y);
+    vec3 base = mix(sky.zenith.rgb, sky.horizon.rgb, height * height * height);
+    return max(base, skyRadiance(direction, sky)) * texel;
+}
+

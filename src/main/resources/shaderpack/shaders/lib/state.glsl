@@ -256,3 +256,13 @@ vec3 motePlace(int layer) {
 vec3 moteHeading(int layer) {
     return stateVec3(160 + 6 * layer);
 }
+
+// Whether the sky rows hold Bedrock's End sky (EndSky).
+bool endSkyDrawn() {
+    return state(219) > 0.5;
+}
+
+// Java's star brightness, which Bedrock's StarsColor stands at: 0.5 on a clear night.
+float starBrightness() {
+    return state(220);
+}
