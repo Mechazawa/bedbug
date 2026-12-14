@@ -404,6 +404,15 @@ def glint_normal(x: int, y: int) -> tuple[int, int, int, int]:
     return BURNISH_FLAT
 
 
+# `tp:veil` is a thin green panel whose texture set scatters all the light it takes, the way Mojang's
+# leaves scatter most of theirs, and `tp:cloth` is the same panel scattering none.
+VEIL_GREEN = (110, 220, 90, 255)
+
+
+def veil(x: int, y: int) -> tuple[int, int, int, int]:
+    return VEIL_GREEN
+
+
 # The texels the vane's texture draws: an L standing in column 1 from row 1 to row 5 and running along
 # row 5 to column 3, on an otherwise clear eight by eight field. The vane's texture mesh is built
 # from exactly these, so `TextureMeshClientGameTest` names the same seven.
@@ -482,6 +491,10 @@ TEXTURES = (
     ("textures/blocks/dull.png", 16, glow),
     ("textures/blocks/dull_normal.png", 16, glint_normal),
     ("textures/blocks/glow_normal.png", 16, glint_normal),
+    ("textures/blocks/veil.png", 16, veil),
+    ("textures/blocks/veil_normal.png", 16, glint_normal),
+    ("textures/blocks/cloth.png", 16, veil),
+    ("textures/blocks/cloth_normal.png", 16, glint_normal),
     ("textures/entity/glint.png", 64, glint),
     ("textures/entity/glint_normal.png", 64, glint_normal),
     ("textures/entity/tailor_base.png", 64, tailor_base),

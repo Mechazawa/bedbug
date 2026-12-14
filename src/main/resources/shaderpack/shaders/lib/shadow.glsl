@@ -3,8 +3,11 @@
 const int shadowMapResolution = 2048;
 const float shadowDistance = 128.0;
 const bool shadowHardwareFiltering = true;
+// shadowtex1 holds the same depths as shadowtex0 (shadow_water draws nothing) and is read as depths.
+const bool shadowHardwareFiltering1 = false;
 
 uniform sampler2DShadow shadowtex0;
+uniform sampler2D shadowtex1;
 uniform mat4 shadowModelView;
 uniform mat4 shadowProjection;
 
@@ -186,12 +189,54 @@ float airVisibility(vec3 playerPosition, float viewDepth, vec3 world, vec3 towar
 // south lies in its plane, where a 16 bit encoding of the face normal gives the cosine either sign by
 // up to 5e-5 depending on the view; such a face counts as turned toward the light, as Bedrock, which
 // tests no face, lets its shadow map decide there.
+// A texel that scatters light under its surface takes no face test: the wrap of its diffuse term
+// reaches past the edge-on cosine, and Bedrock lets the shadow map decide.
 float sunReach(vec3 playerPosition, vec3 worldFace, vec3 worldNormal, vec3 towardLight, float viewDepth,
-    float skyCoord, vec3 world) {
+    float skyCoord, vec3 world, bool scatters) {
     const float FACE_EDGE_ON = 1e-3;
     if (floor(skyCoord * 16.0) <= 0.0) return 0.0;
     if (!partOn(PART_SUN_SHADOWS)) return 1.0;
-    if (dot(worldFace, towardLight) <= -FACE_EDGE_ON) return 0.0;
+    if (!scatters && dot(worldFace, towardLight) <= -FACE_EDGE_ON) return 0.0;
     return sunVisibility(playerPosition, worldNormal, towardLight, viewDepth, blockyShadows())
         * cloudShadeAt(playerPosition, world, towardLight, 8, surfaceCloudEdge());
+}
+
+// How much of the directional light coming from behind a texel passes through what lies between it and
+// the light, as Bedrock's subsurface scattering reads its cascades (FINDINGS-RE section 52.3): at the
+// receiver's light depth after the normal offset and with no depth bias, each texel of a bilinear
+// gather lets through 1 - smoothstep(0, 1, t) of it, t being the occluder's thickness in blocks, so
+// nothing passes a block or more. As many gathers as the cascade's filter takes compares, one under
+// blocky shadows, and the mean of them. Not faded with distance, no cloud shade, all of it outside the
+// map and without Sun Shadows, and none where the sky light is nothing.
+float sunThroughTexel(ivec2 texel, float receiver, float blocksPerDepth) {
+    ivec2 clamped = clamp(texel, ivec2(0), ivec2(shadowMapResolution - 1));
+    float occluder = texelFetch(shadowtex1, clamped, 0).r;
+    return 1.0 - smoothstep(0.0, 1.0, clamp((receiver - occluder) * blocksPerDepth, 0.0, 1.0));
+}
+
+float sunThrough(vec3 playerPosition, vec3 worldNormal, vec3 towardLight, float skyCoord) {
+    if (floor(skyCoord * 16.0) <= 0.0) return 0.0;
+    if (!partOn(PART_SUN_SHADOWS)) return 1.0;
+    float nl = max(-dot(worldNormal, towardLight), 0.0);
+    vec3 offset = playerPosition + worldNormal * SHADOW_NORMAL_OFFSET * (1.0 - nl);
+    vec3 point = shadowPoint(offset);
+    if (any(lessThan(point, vec3(0.0))) || any(greaterThan(point, vec3(1.0)))) return 1.0;
+    // A map depth is a quarter of the light's clip depth (shadowDistort halves it) plus a half.
+    float blocksPerDepth = 4.0 / abs(shadowProjection[2][2]);
+    int taps = blockyShadows() ? 1 : max(shadowCascade(offset).taps, 1);
+    float through = 0.0;
+    for (int y = 0; y < taps; y++) {
+        for (int x = 0; x < taps; x++) {
+            vec2 tap = vec2(x, y) - float(taps / 2) + 0.5;
+            vec2 at = point.xy * float(shadowMapResolution) + tap - 0.5;
+            ivec2 corner = ivec2(floor(at));
+            vec2 within = fract(at);
+            float near = mix(sunThroughTexel(corner, point.z, blocksPerDepth),
+                sunThroughTexel(corner + ivec2(1, 0), point.z, blocksPerDepth), within.x);
+            float far = mix(sunThroughTexel(corner + ivec2(0, 1), point.z, blocksPerDepth),
+                sunThroughTexel(corner + ivec2(1, 1), point.z, blocksPerDepth), within.x);
+            through += mix(near, far, within.y);
+        }
+    }
+    return through / float(taps * taps);
 }

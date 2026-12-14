@@ -218,6 +218,35 @@ public final class SurfaceLight {
     }
 
     /**
+     * Bedrock's subsurface scattering of the directional light, read from the Bedrock client 1.26.65.1
+     * (`DirectionalLightingPass` and the forward PBR shaders). With `NL` the signed cosine between the
+     * normal and the light, a share `s` of the diffuse term wraps round the texel,
+     * `mix(max(NL, 0), max((NL + w) / D, 0), s)` under the shadow and Fresnel's `1 - F`, and the light
+     * from behind comes through as `T s max((w - NL) / D, 0)`, under neither. `w` is 0.307 and `D` is
+     * `(1 + w)^2`. `T` is how much of the light from behind passes what lies between the texel and the
+     * light, which the shader reads off the shadow map's thickness.
+     *
+     * @param share        the texture set's subsurface share, 0 to 1
+     * @param transmission `T`, 0 to 1
+     */
+    public record Scattering(float share, float transmission) {
+        public static final Scattering NONE = new Scattering(0, 1);
+        public static final float WRAP = 0.307f;
+        public static final float SPREAD = (1 + WRAP) * (1 + WRAP);
+
+        /** The front term's cosine, before the shadow. */
+        public float front(float signedFacing) {
+            float wrapped = Math.max((signedFacing + WRAP) / SPREAD, 0);
+            return Math.max(signedFacing, 0) * (1 - share) + wrapped * share;
+        }
+
+        /** The light from behind, as a share of the directional light. */
+        public float back(float signedFacing) {
+            return transmission * share * Math.max((WRAP - signedFacing) / SPREAD, 0);
+        }
+    }
+
+    /**
      * @param albedo the texel's colour times its tint, linear
      * @param normal the surface's normal, the normal map applied, unit length
      * @param view   toward the camera, unit length
@@ -225,11 +254,12 @@ public final class SurfaceLight {
      * @param desaturation the whole-world lighting's `emissive.desaturation`
      */
     public static Vector3f shade(Vector3f albedo, Vector3f normal, Vector3f view, Vector3f light,
-        float metalness, float emissive, float roughness, Light around, float desaturation) {
+        float metalness, float emissive, float roughness, Scattering scattering, Light around, float desaturation) {
         Vector3f reflectance = new Vector3f(DIELECTRIC).lerp(albedo, metalness);
         Vector3f diffuseColour = new Vector3f(albedo).mul(1 - metalness);
 
-        float facingLight = Math.max(normal.dot(light), 0);
+        float signedFacing = normal.dot(light);
+        float facingLight = Math.max(signedFacing, 0);
         float facingView = Math.max(normal.dot(view), 0);
         Vector3f half = new Vector3f(light).add(view).normalize();
         float facingHalf = Math.max(normal.dot(half), 0);
@@ -246,7 +276,9 @@ public final class SurfaceLight {
         Vector3f fresnel = schlick(reflectance, new Vector3f(1), viewHalf);
 
         Vector3f sun = new Vector3f(around.sky()).mul(DIRECT);
-        Vector3f diffuse = new Vector3f(1).sub(fresnel).mul(diffuseColour).mul(facingLight);
+        float back = scattering.back(signedFacing);
+        Vector3f diffuse = new Vector3f(1).sub(fresnel).mul(scattering.front(signedFacing))
+            .add(back, back, back).mul(diffuseColour);
         Vector3f specular = new Vector3f(fresnel).mul((float) Math.PI * distribution * shadowing
             / (4 * facingLight * facingView + EPSILON) * facingLight);
         Vector3f direct = diffuse.add(specular).mul(sun);

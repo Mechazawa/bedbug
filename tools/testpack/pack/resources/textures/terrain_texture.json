@@ -16,6 +16,12 @@
     "glow": {
       "textures": "textures/blocks/glow"
     },
+    "veil": {
+      "textures": "textures/blocks/veil"
+    },
+    "cloth": {
+      "textures": "textures/blocks/cloth"
+    },
     "relief": {
       "textures": "textures/blocks/relief"
     },

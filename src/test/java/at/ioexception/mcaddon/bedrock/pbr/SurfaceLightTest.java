@@ -20,27 +20,67 @@ class SurfaceLightTest {
     private static final Vector3f PLAINS = SurfaceLight.Ambient.skyColour(0.8f);
     private static final float DELTA = 1e-5f;
     private static final Vector3f OUT = new Vector3f(0, 0, 1);
+    private static final SurfaceLight.Scattering NONE = SurfaceLight.Scattering.NONE;
     private static final SurfaceLight.Light OPEN = SurfaceLight.Light.open(new Vector3f(1), new Vector3f());
 
     /** Grey at half, lit head on: 0.8 x (0.96 x 0.5 + 0.04 x 0.24994376), plus half the ambient light. */
     @Test
     void litHeadOnARoughDielectricTakesTheSunAndTheAmbientLight() {
         assertColour(0.5407299f, 0.5980999f, 0.7062203f,
-            SurfaceLight.shade(new Vector3f(0.5f), OUT, OUT, OUT, 0, 0, 1, OPEN, 0));
+            SurfaceLight.shade(new Vector3f(0.5f), OUT, OUT, OUT, 0, 0, 1, NONE, OPEN, 0));
     }
 
     /** Lit edge on, the sun adds nothing, and half the ambient light is left. */
     @Test
     void litEdgeOnASurfaceTakesOnlyTheAmbientLight() {
         assertColour(0.1487317f, 0.2061017f, 0.3142221f,
-            SurfaceLight.shade(new Vector3f(0.5f), OUT, OUT, new Vector3f(1, 0, 0), 0, 0, 1, OPEN, 0));
+            SurfaceLight.shade(new Vector3f(0.5f), OUT, OUT, new Vector3f(1, 0, 0), 0, 0, 1, NONE, OPEN, 0));
     }
 
     /** Seen from behind, the ambient specular reads the split sum at a facing of nought, a number. */
     @Test
     void seenFromBehindASurfaceStillTakesItsLight() {
-        Vector3f lit = SurfaceLight.shade(new Vector3f(0.5f), OUT, new Vector3f(0.6f, 0, -0.8f), OUT, 0, 0, 1, OPEN, 0);
+        Vector3f lit = SurfaceLight.shade(new Vector3f(0.5f), OUT, new Vector3f(0.6f, 0, -0.8f), OUT, 0, 0, 1, NONE,
+            OPEN, 0);
         assertTrue(lit.isFinite() && lit.x > 0, () -> "seen from behind the surface is lit " + lit);
+    }
+
+    /**
+     * A texel scattering all the light it takes, lit head on: its diffuse cosine is
+     * (1 + 0.307) / 1.307^2 = 0.7651109 where Lambert's is 1, so the head on case loses
+     * 0.8 x 0.96 x 0.5 x (1 - 0.7651109) = 0.0901974.
+     */
+    @Test
+    void aScatteringTexelLitHeadOnWrapsItsDiffuseLight() {
+        assertColour(0.4505325f, 0.5079025f, 0.6160229f,
+            SurfaceLight.shade(new Vector3f(0.5f), OUT, OUT, OUT, 0, 0, 1, new SurfaceLight.Scattering(1, 1), OPEN, 0));
+    }
+
+    /**
+     * Lit edge on, a whole share takes 0.307 / 1.708249 = 0.1797162 from the front, times 1 - F, and as
+     * much from behind. F at a half vector 45 degrees off the view is 0.04 + 0.96 (1 - cos 45)^5 =
+     * 0.0420693, so the sun adds 0.8 x 0.5 x 0.1797162 x (2 - 0.0420693) = 0.1407487.
+     */
+    @Test
+    void aScatteringTexelLitEdgeOnTakesTheWrapFromBothSides() {
+        assertColour(0.2894804f, 0.3468504f, 0.4549708f, SurfaceLight.shade(new Vector3f(0.5f), OUT, OUT,
+            new Vector3f(1, 0, 0), 0, 0, 1, new SurfaceLight.Scattering(1, 1), OPEN, 0));
+    }
+
+    /**
+     * Lit from behind at a cosine of -0.8, the front takes nothing and a whole share lets through
+     * (0.307 + 0.8) / 1.708249 = 0.6480320 of the light, 0.8 x 0.5 x 0.6480320 = 0.2592128 here, a
+     * quarter of that at a transmission of a quarter, and nothing with no share.
+     */
+    @Test
+    void aScatteringTexelLetsTheLightFromBehindThroughAsFarAsItsTransmissionSays() {
+        Vector3f behind = new Vector3f(0.6f, 0, -0.8f);
+        assertColour(0.4079445f, 0.4653145f, 0.5734349f, SurfaceLight.shade(new Vector3f(0.5f), OUT, OUT, behind,
+            0, 0, 1, new SurfaceLight.Scattering(1, 1), OPEN, 0));
+        assertColour(0.2135349f, 0.2709049f, 0.3790253f, SurfaceLight.shade(new Vector3f(0.5f), OUT, OUT, behind,
+            0, 0, 1, new SurfaceLight.Scattering(1, 0.25f), OPEN, 0));
+        assertColour(0.1487317f, 0.2061017f, 0.3142221f, SurfaceLight.shade(new Vector3f(0.5f), OUT, OUT, behind,
+            0, 0, 1, new SurfaceLight.Scattering(0, 1), OPEN, 0));
     }
 
     /**
@@ -50,7 +90,7 @@ class SurfaceLightTest {
     @Test
     void anEmissiveTexelAddsItsAlbedo() {
         assertColour(0.5407299f + 2.5266187f, 0.5980999f + 2.5266187f, 0.7062203f + 2.5266187f,
-            SurfaceLight.shade(new Vector3f(0.5f), OUT, OUT, OUT, 0, 1, 1, OPEN, 0));
+            SurfaceLight.shade(new Vector3f(0.5f), OUT, OUT, OUT, 0, 1, 1, NONE, OPEN, 0));
     }
 
     /**
@@ -73,8 +113,8 @@ class SurfaceLightTest {
     @Test
     void theDesaturationReachesTheShadedLight() {
         Vector3f albedo = new Vector3f(0.8f, 0.2f, 0);
-        Vector3f plain = SurfaceLight.shade(albedo, OUT, OUT, OUT, 0, 1, 1, OPEN, 0);
-        Vector3f grey = SurfaceLight.shade(albedo, OUT, OUT, OUT, 0, 1, 1, OPEN, 0.5f);
+        Vector3f plain = SurfaceLight.shade(albedo, OUT, OUT, OUT, 0, 1, 1, NONE, OPEN, 0);
+        Vector3f grey = SurfaceLight.shade(albedo, OUT, OUT, OUT, 0, 1, 1, NONE, OPEN, 0.5f);
         assertEquals(plain.x + (0.55656f - 0.8f) * 5.0532375f, grey.x, 2e-5f);
         assertEquals(plain.z + 0.15656f * 5.0532375f, grey.z, 2e-5f);
     }
@@ -86,7 +126,7 @@ class SurfaceLightTest {
      */
     @Test
     void aMetalReflectsInItsOwnColour() {
-        Vector3f lit = SurfaceLight.shade(new Vector3f(1, 0.5f, 0), OUT, OUT, OUT, 1, 0, 1, OPEN, 0);
+        Vector3f lit = SurfaceLight.shade(new Vector3f(1, 0.5f, 0), OUT, OUT, OUT, 1, 0, 1, NONE, OPEN, 0);
         assertEquals(0.19995501f, lit.x, 2e-4f);
         assertEquals(0.09997750f, lit.y, 2e-4f);
         assertEquals(0, lit.z, 2e-4f);
@@ -260,7 +300,7 @@ class SurfaceLightTest {
     private static Vector3f edgeOn(SurfaceLight.Ambient ambient) {
         SurfaceLight.Light around = new SurfaceLight.Light(new Vector3f(0.5f), new Vector3f(1), 0.8f,
             new Vector3f(0.1f), new Vector3f(), new Vector3f(), 128, ambient);
-        return SurfaceLight.shade(new Vector3f(0.5f), OUT, OUT, new Vector3f(1, 0, 0), 0, 0, 1, around, 0);
+        return SurfaceLight.shade(new Vector3f(0.5f), OUT, OUT, new Vector3f(1, 0, 0), 0, 0, 1, NONE, around, 0);
     }
 
     private static void assertColour(float red, float green, float blue, Vector3f lit) {

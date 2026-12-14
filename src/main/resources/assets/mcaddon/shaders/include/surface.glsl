@@ -42,13 +42,23 @@ vec3 surface_schlick(vec3 at, vec3 grazing, float cosine) {
     return at + (grazing - at) * pow(1.0 - cosine, 5.0);
 }
 
-// The light the sun or the moon reflects off the texel, `sun` being its light where it reaches it.
-vec3 surface_direct(vec3 albedo, vec3 normal, vec3 view, vec3 light, vec3 mer, vec3 sun) {
+// Bedrock's subsurface scattering (FINDINGS-RE section 52.3, read from the Bedrock client 1.26.65.1):
+// a share s of the diffuse light wraps round the texel by 0.307, divided by (1 + 0.307)^2, and light
+// from behind comes through at the share the shadow map's thickness lets through.
+const float SURFACE_WRAP = 0.307;
+const float SURFACE_WRAP_SPREAD = (1.0 + SURFACE_WRAP) * (1.0 + SURFACE_WRAP);
+
+// The light the sun or the moon reflects off the texel, `sun` being its light. `sunlit` is how much of
+// it reaches the texel past the shadows, and `scattering` the texel's subsurface share and how much
+// of the light from behind comes through it (SurfaceLight.Scattering), which takes no shadow.
+vec3 surface_direct(vec3 albedo, vec3 normal, vec3 view, vec3 light, vec3 mer, vec3 sun, float sunlit,
+    vec2 scattering) {
     float metalness = mer.r;
     vec3 reflectance = mix(vec3(SURFACE_DIELECTRIC), albedo, metalness);
     vec3 diffuseColour = albedo * (1.0 - metalness);
 
-    float facingLight = max(dot(normal, light), 0.0);
+    float signedFacing = dot(normal, light);
+    float facingLight = max(signedFacing, 0.0);
     float facingView = max(dot(normal, view), 0.0);
     vec3 halfway = normalize(light + view);
     float facingHalf = max(dot(normal, halfway), 0.0);
@@ -64,9 +74,12 @@ vec3 surface_direct(vec3 albedo, vec3 normal, vec3 view, vec3 light, vec3 mer, v
         * facingLight / (facingLight * (1.0 - k) + k + SURFACE_EPSILON);
     vec3 fresnel = surface_schlick(reflectance, vec3(1.0), viewHalf);
 
-    vec3 diffuse = (vec3(1.0) - fresnel) * diffuseColour * facingLight;
+    float front = sunlit * mix(facingLight, max((signedFacing + SURFACE_WRAP) / SURFACE_WRAP_SPREAD, 0.0),
+        scattering.x);
+    float back = scattering.y * scattering.x * max((SURFACE_WRAP - signedFacing) / SURFACE_WRAP_SPREAD, 0.0);
+    vec3 diffuse = ((vec3(1.0) - fresnel) * front + back) * diffuseColour;
     vec3 specular = fresnel * (SURFACE_PI * distribution * shadowing
-        / (4.0 * facingLight * facingView + SURFACE_EPSILON) * facingLight);
+        / (4.0 * facingLight * facingView + SURFACE_EPSILON) * facingLight * sunlit);
     return (diffuse + specular) * sun;
 }
 
@@ -98,7 +111,7 @@ vec3 surface_environment(vec3 skyReflected, SurfaceAmbient ambient, vec3 block, 
 vec3 surface_light(vec3 albedo, vec3 normal, vec3 view, vec3 light, vec3 mer, vec3 sky, vec3 fullSky,
     float skyLevel, vec3 block, SurfaceAmbient ambient, vec3 skyReflected, vec2 split, float sunlit,
     float desaturation) {
-    vec3 direct = surface_direct(albedo, normal, view, light, mer, sky * SURFACE_DIRECT * sunlit);
+    vec3 direct = surface_direct(albedo, normal, view, light, mer, sky * SURFACE_DIRECT, sunlit, vec2(0.0));
     vec3 ambientLight = surface_ambient(ambient, skyLevel, block);
     vec3 reflectance = mix(vec3(SURFACE_DIELECTRIC), albedo, mer.r);
     vec3 specular = surface_environment(skyReflected, ambient, block, mer.r) * (reflectance * split.x + split.y);

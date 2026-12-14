@@ -1,0 +1,32 @@
+{
+  "format_version": "1.16.0",
+  "minecraft:geometry": [
+    {
+      "description": {
+        "identifier": "geometry.veil",
+        "texture_width": 16,
+        "texture_height": 16
+      },
+      "bones": [
+        {
+          "name": "panel",
+          "pivot": [0, 0, 0],
+          "cubes": [
+            {
+              "origin": [-1, 0, -8],
+              "size": [2, 16, 16],
+              "uv": {
+                "north": {"uv": [0, 0], "uv_size": [2, 16]},
+                "south": {"uv": [0, 0], "uv_size": [2, 16]},
+                "east": {"uv": [0, 0], "uv_size": [16, 16]},
+                "west": {"uv": [0, 0], "uv_size": [16, 16]},
+                "up": {"uv": [0, 0], "uv_size": [2, 16]},
+                "down": {"uv": [0, 0], "uv_size": [2, 16]}
+              }
+            }
+          ]
+        }
+      ]
+    }
+  ]
+}

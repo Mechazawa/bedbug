@@ -2,7 +2,8 @@
 
 // Lights what the opaque programs drew the way Bedrock's deferred shading does while the player has
 // Sun Shadows, PBR or Point Lights on: with the sun's or the moon's shadow under Sun Shadows, by the
-// surface a texture set states under PBR, and by every block shedding light near it under Point
+// surface a texture set states under PBR (its subsurface share included, from colortex4's green), and by
+// every block shedding light near it under Point
 // Lights, each at the middle of its texel. Anything else keeps Java's colour. The directional light's
 // share of a lit pixel goes to colortex6 in linear light, for the caustics the composite pass lays under water.
 
@@ -20,7 +21,7 @@ const int colortex0Format = RGBA16F;
 const int colortex1Format = RGBA8;
 const int colortex2Format = RGBA16;
 const int colortex3Format = RGBA16;
-const int colortex4Format = R8;
+const int colortex4Format = RG8;
 const int colortex5Format = RGBA16;
 const vec4 colortex5ClearColor = vec4(0.0, 0.0, 0.0, 0.0);
 const int colortex6Format = RGB16F;
@@ -61,17 +62,21 @@ void main() {
     vec3 viewPosition = viewPositionAt(texcoord, texture(depthtex0, texcoord).r);
     vec3 face = fromOctahedral(surface.xy);
     vec3 normal = pbr ? fromOctahedral(material.xy) : face;
-    vec3 mer = pbr ? vec3(material.z, texture(colortex4, texcoord).r, material.w) : vec3(0.0, 0.0, 1.0);
+    vec2 emissiveSubsurface = texture(colortex4, texcoord).rg;
+    vec3 mer = pbr ? vec3(material.z, emissiveSubsurface.r, material.w) : vec3(0.0, 0.0, 1.0);
+    float subsurface = pbr ? emissiveSubsurface.g : 0.0;
     vec3 light = normalize(shadowLightPosition);
     mat3 toWorld = mat3(gbufferModelViewInverse);
     vec3 player = playerPositionOf(viewPosition);
     if (blockyShadows()) player = texelCentre(player, toWorld * face, cameraPosition, 1.0 / shadowTexels());
     float sunlit = sunReach(player, toWorld * face, toWorld * normal, toWorld * light, -viewPosition.z, surface.w,
-        cameraPosition + player);
+        cameraPosition + player, subsurface > 0.0);
+    float through = subsurface > 0.0 ? sunThrough(player, toWorld * normal, toWorld * light, surface.w) : 0.0;
 
     vec3 linearAlbedo = decodeGamma(albedo.rgb);
     vec3 view = normalize(-viewPosition);
-    vec3 direct = surface_direct(linearAlbedo, normal, view, light, mer, sunLightAt(surface.w) * SURFACE_DIRECT * sunlit);
+    vec3 direct = surface_direct(linearAlbedo, normal, view, light, mer, sunLightAt(surface.w) * SURFACE_DIRECT, sunlit,
+        vec2(subsurface, through));
     directOut = vec4(direct, 1.0);
     vec3 lit = direct + linearAlbedo * (1.0 - mer.r) * bedrockAmbient(surface.zw)
         + surface_emission(linearAlbedo, mer.g, emissiveDesaturation());
