@@ -4177,7 +4177,8 @@ its own luminance in linear light, the term Bedrock's forward PBR shaders apply 
 being reported, desaturation included. `LightingClientGameTest` reads `tp:lamp`'s lit texture and its
 glowing copy back. Bedbug Vibrant applies the same
 mix to its emission in the shader (see "Vibrant Visuals: PBR"), as Bedrock's `DoDeferredShading`
-does before its `EmissiveMultiplier` of 64 pi lux.
+does before its `EmissiveMultiplier` of 64 pi lux. The emissive share is the texture set's MER emissive byte over 255, which `TextureSet.specular`
+writes into the `_s` alpha unchanged (FINDINGS-RE 51.4).
 
 ## Hidden from Java's pack screens
 
@@ -7738,7 +7739,8 @@ water (`waterAt`, through `WaterBiomes`'s map and table, the pack's custom textu
   light the volume scatters toward the eye is added before the per channel extinction, which dims it
   as well, as Bedrock composites the volume in `SurfaceRadianceUpscalePass` ahead of
   `WaterExtinction` (FINDINGS-RE 51.3: in pair 07, 72 % of the blue seen through the surface is that
-  dimmed in-scatter, and adding it undimmed gave Java its extra blue). It is
+  dimmed in-scatter, and adding it undimmed gave Java its extra blue; pair 07 went from -3/+2/+18 to
+  -2/-1/+7, Java less Bedrock). It is
   `WaterFrame`'s arithmetic, between the surface and what is behind it
   (`depthtex0` and `depthtex1`), or from the eye to the first surface under water, capped at the
   render distance, walked through `water_light.glsl` (copied into the pack's `lib/`) as the Java pass
