@@ -27,6 +27,10 @@ const vec4 colortex5ClearColor = vec4(0.0, 0.0, 0.0, 0.0);
 const int colortex6Format = RGB16F;
 const vec4 colortex6ClearColor = vec4(0.0, 0.0, 0.0, 0.0);
 const vec4 colortex1ClearColor = vec4(0.0, 0.0, 0.0, 0.0);
+const int colortex8Format = RGBA16F;
+const vec4 colortex8ClearColor = vec4(0.0, 0.0, 0.0, 0.0);
+const int colortex9Format = R16F;
+const vec4 colortex9ClearColor = vec4(0.0, 0.0, 0.0, 0.0);
 */
 
 uniform sampler2D colortex0;

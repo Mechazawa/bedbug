@@ -7869,27 +7869,60 @@ water (`waterAt`, through `WaterBiomes`'s map and table, the pack's custom textu
   floor by the darkest tenth of the points, since one frame in a loaded run read a single point
   darker.
 - **Motes** float in the water while the eye is under it (`moteAlong` and `withMote` in
-  `composite.fsh`), as Bedrock's weather pass draws them there (FINDINGS-RE 49.5): about 920 quads in
-  a 30 block cube round the camera, each facing the eye, 0.0383 blocks wide and stretched 0.05 blocks
-  along the way they drift, (0.759, 0.016, -0.651), showing one weather texel, (70, 103, 195) at an
-  alpha of 134/255, lit like rain: the sky ambient colour of the moment (the one under water) at its
-  strength times the camera's eased sky light, plus the directional light, then the water fog and the
-  water between the eye and the mote. Java has no weather atlas holding that texel, so the colour is
-  drawn as the numbers give it. Decided here, where the spec leaves it open:
-  - The motes are worked out per pixel in the composite pass: each block cell holds a mote with a
-    chance of 920 in 27000, at a place hashed from the cell, and a pixel's ray walks the cells to the
-    side of the cube and takes the first mote whose quad it crosses. The cells drift with the motes,
-    so they do not pop.
-  - They drift at 0.2 blocks a second. Bedrock's speed was not read.
-  - The directional light reaches a mote as it reaches the water's volume there (the shadow map, else
-    `waterSunTrace`), as a face turned to it, the diffuse share of a white face times the texel.
+  `composite.fsh`), as Bedrock's weather pass draws them there (FINDINGS-RE sections 63 and 75, read
+  from the Bedrock client 1.26.65.1): ten layers, each a field of 92 motes repeating every 30 blocks,
+  in a cube of 30 blocks a side centred 15 blocks ahead of the eye along the view, so each mote of a
+  layer shows there once. Each mote is a quad facing the eye from its place 0.05 blocks along the way
+  its layer drifts, `0.05 / 1.7783` blocks of the screen's height wide (Bedrock widens it in clip
+  units, so its width on screen falls with distance as a world size's does), showing one weather
+  texel, (70, 103, 195) at an alpha of 134/255. Java has no weather atlas holding that texel, so the
+  colour is drawn as the numbers give it. A mote is lit as Bedrock lights weather (below): the sky
+  ambient of the moment (the one under water) whole, with no camera sky light, and the directional
+  light times the texel twice, with no shadow. Then the water fog and the water between the eye and
+  the mote. The layers move once a game tick (`bedrock/water/MoteDrift`, ticked by `VibrantPack` while
+  the game is not paused): each by `s v 0.01 W`, `s` from 0.75 to 1.25 and `v` from 0.5 to 1 per
+  layer, `W` a wind all layers share that turns with game time in seconds times 0.1, its height a
+  tenth of its width, plus a turbulence of each layer's own a hundredth as strong. A paused game
+  stops them. Decided here, where the spec leaves it open:
+  - The client's noise constants were not read. The wind turns across the ground by three octaves of
+    gradient noise and its strength strays by half of itself by three more, scaled so the layers drift
+    at Bedrock's measured mean of 0.097 blocks a second, with ten second means from 0.076 to 0.116
+    against Bedrock's 0.065 to 0.126 (`MoteDriftTest`). Three octaves per axis, as Bedrock names
+    them, ran from 0.03 to 0.20, standing still now and then.
+  - A layer's field is cut into five cells a side of six blocks and 92 of the 125 hold a mote each, at
+    a place hashed from the cell, so a pixel's ray tests a few motes a layer. Bedrock's places are
+    random in the whole field.
+  - A layer's place is handed to the pack once a client tick, with no blend between two ticks.
+  - The block light at a mote is the water's block light there, as `surface_block_light` gives it.
+    Bedrock reads it from its occlusion map, whose block light was nothing in every capture.
   - Bedrock keeps them in the water by its occlusion height map turned over (medium confidence). Here
     a mote lies only in front of the first surface the ray meets (`depthtex0`): the eye is in water,
     and Java draws a face where water meets air, so a mote never shows past the water's surface or in
     a pocket of air.
-  `WaterMotesClientGameTest` reads the middle of a frame through a pool from under water with the
-  pack's clock held at two times a hundred seconds apart, and counts the pixels the drifting motes
-  changed; the same view from the air changes nowhere.
+  `WaterMotesClientGameTest` reads the middle of a frame through a pool from under water twice, a
+  second of game ticks apart with the pack's clock held, and counts the pixels the drifting motes
+  changed; the same view from the air changes nowhere. It then follows the layers for ten seconds,
+  which take them about a block, and for five seconds paused, which take them nowhere.
+
+**Rain and snow are lit as Bedrock's weather pass lights them** (`gbuffers_weather`, `weatherLight` in
+`bedrock_light.glsl`, FINDINGS-RE section 63.7, read from the Bedrock client 1.26.65.1), while the
+pack lights with Bedrock's light (`bedrockLight`): the texel decoded by the 2.2 power times
+`max(Sky.rgb Sky.w + B, floor)` plus the directional light times the texel a second time, with no
+facing, no shadow and neither the place's nor the camera's sky light. Otherwise they keep Java's
+colours. The program writes them apart from the frame, blended as premultiplied linear light into
+`colortex8` and their distance weighted the same way into `colortex9`, and the composite pass
+(`layWeather`) fogs them toward the sky in their direction by Java's fog distances at their own
+distance, lays the air between the eye and them over that, and only then lays them over the frame, as
+Bedrock blends its weather over a frame the volume already took. Java draws its own rain and snow
+quads, so their shape, speed and reach stay Java's. Decided here: the block light `B` is Java's block
+light at the drop as `surface_block_light` gives it, at Bedrock's 5.625 lux. Bedrock reads
+`intensity x 0.4/63 x nibble x 5.625` from an occlusion map whose block light was nothing in every
+capture, so its scale is not known, and fades it over 10.2 blocks over the map's height, which Java's
+drops, drawn only over open ground, never reach far. `WeatherLightClientGameTest` averages the frame
+over a black wall at noon in clear weather and in full rain. A drop's share of a pixel is the same in
+every channel, so red and green give the share the drops cover and the scale of Java's rain texture
+lit by Bedrock's light, and the blue has to follow within a tenth of the drops' own blue. Lit by Java's
+light map, it missed by a seventh of the frame's blue.
 
 **Reflections** (`client/render/Reflections`, slot 37) are Bedrock's indirect specular, read off
 `DeferredIndirectSpecular`, `ScreenSpaceReflections` and `SpecularConvolution`; Bedrock does draw

@@ -24,7 +24,8 @@
 //   camera from all around, and under Volumetric Lights or Point Lights by every block shedding light
 //   near each step.
 //   VolumetricFogPass draws the same air in closed form when nothing casts a shadow.
-// - Under water, the motes Bedrock's weather pass draws suspended in the water around the camera, in
+// - Rain and snow over all of it, fogged and seen through the air at their own distance.
+// - Under water, the motes Bedrock's weather pass draws suspended in the water ahead of the camera, in
 //   front of the first surface the pixel's ray meets.
 
 uniform sampler2D colortex0;
@@ -35,6 +36,8 @@ uniform sampler2D colortex4;
 uniform sampler2D colortex5;
 uniform sampler2D colortex6;
 uniform sampler2D colortex7;
+uniform sampler2D colortex8;
+uniform sampler2D colortex9;
 uniform sampler2D depthtex1;
 uniform sampler2D javaLightmap;
 uniform mat4 gbufferModelView;
@@ -140,22 +143,28 @@ float waterFogShare(float distance) {
     return stated.y > 0.0 ? linearFog(distance, stated.x, stated.y) : linearFog(distance, fogStart, fogEnd);
 }
 
-// The motes Bedrock's weather pass draws with the eye under water: about 920 in a cube of 30 blocks a
-// side round the camera, each a quad facing the eye 0.0383 blocks wide and stretched 0.05 blocks along
-// the way it drifts, showing one blue weather texel at 134/255 alpha. They lie in cells of a block,
-// one cell in MOTE_SHARE holding one at a place hashed from the cell, and drift with the cells.
-const float MOTE_SHARE = 920.0 / 27000.0;
-const float MOTE_HALF_REACH = 15.0;
-const float MOTE_WIDTH = 0.0383;
+// The motes Bedrock's weather pass draws with the eye under water (FINDINGS-RE sections 63 and 75, read
+// from the Bedrock client 1.26.65.1): ten layers, each a field of 92 motes repeating every 30 blocks,
+// in a cube of 30 blocks a side centred 15 blocks ahead of the eye, so each mote of a layer shows once
+// in it. A mote is a quad facing the eye MOTE_WIDTH blocks wide, from its place 0.05 blocks along the
+// way its layer drifts (MoteDrift, which moves the layers once a game tick), showing one blue weather
+// texel at 134/255 alpha. Decided here, so a ray tests a few motes a layer: a layer's field is cut into
+// MOTE_CELLS_ACROSS cells a side and 92 of them hold a mote each, at a place hashed from the cell.
+const float MOTE_PERIOD = 30.0;
+const int MOTE_LAYERS = 10;
+const int MOTE_CELLS_ACROSS = 5;
+const int MOTE_CELLS = MOTE_CELLS_ACROSS * MOTE_CELLS_ACROSS * MOTE_CELLS_ACROSS;
+const int MOTES_A_LAYER = 92;
+const float MOTE_CELL = MOTE_PERIOD / float(MOTE_CELLS_ACROSS);
+// Bedrock widens a mote by 0.05 over 1.7783411 in clip units before the divide, which is that many
+// blocks of the screen's height at any distance.
+const float MOTE_WIDTH = 0.05 / 1.7783411;
 const float MOTE_LENGTH = 0.05;
-const vec3 MOTE_DRIFT = vec3(0.759, 0.016, -0.651);
-const float MOTE_SPEED = 0.2;
 const vec3 MOTE_TEXEL = vec3(70.0, 103.0, 195.0) / 255.0;
 const float MOTE_ALPHA = 134.0 / 255.0;
-const int MOTE_CELLS = 80;
 
-uvec3 moteHash(ivec3 cell) {
-    uvec3 v = uvec3(cell) * 1664525u + 1013904223u;
+uvec3 moteHash(uvec3 v) {
+    v = v * 1664525u + 1013904223u;
     v.x += v.y * v.z;
     v.y += v.z * v.x;
     v.z += v.x * v.y;
@@ -166,32 +175,41 @@ uvec3 moteHash(ivec3 cell) {
     return v;
 }
 
-vec3 moteUnit(uvec3 bits) {
-    return vec3(bits >> 8u) / 16777216.0;
+// The mote `cell` of `layer`'s field holds, each axis from nothing to one across the cell, or a negative
+// x where it holds none. 47 is prime to MOTE_CELLS, so each layer's cells are dealt out in an order of
+// their own and exactly MOTES_A_LAYER of them hold one.
+vec3 moteIn(ivec3 cell, int layer) {
+    ivec3 wrapped = ivec3(mod(vec3(cell), float(MOTE_CELLS_ACROSS)));
+    int index = wrapped.x + MOTE_CELLS_ACROSS * (wrapped.y + MOTE_CELLS_ACROSS * wrapped.z);
+    if ((index * 47 + layer * 29) % MOTE_CELLS >= MOTES_A_LAYER) return vec3(-1.0);
+    return vec3(moteHash(uvec3(index, layer, 7919)) >> 8u) / 16777216.0;
 }
 
-// How far along the unit world `direction` the first mote the ray meets lies, short of `limit` blocks,
-// or -1 where it meets none.
-float moteAlong(vec3 direction, float limit) {
-    vec3 drift = normalize(MOTE_DRIFT);
-    vec3 origin = cameraPosition - drift * MOTE_SPEED * frameTimeCounter;
+// How far along the unit world `direction` the ray from the eye meets the mote of `layer` it meets
+// first, short of `reach` blocks, or -1 where it meets none.
+float moteAlongLayer(vec3 direction, float reach, int layer) {
+    vec3 heading = moteHeading(layer);
+    vec3 headingAcross = heading - direction * dot(heading, direction);
+    float stretch = length(headingAcross);
+    vec3 lengthwise = stretch > 1e-4 ? headingAcross / stretch : vec3(0.0);
+    // The eye in the layer's field, in cells.
+    vec3 origin = (cameraPosition - motePlace(layer)) / MOTE_CELL;
     vec3 crossing = 1.0 / max(abs(direction), vec3(1e-6));
-    float reach = min(limit, MOTE_HALF_REACH * min(crossing.x, min(crossing.y, crossing.z)));
-    vec3 driftAcross = drift - direction * dot(drift, direction);
-    float stretch = length(driftAcross);
-    vec3 lengthwise = stretch > 1e-4 ? driftAcross / stretch : vec3(0.0);
-
     ivec3 cell = ivec3(floor(origin));
     vec3 stepping = sign(direction);
     vec3 next = (stepping * (vec3(cell) - origin) + stepping * 0.5 + 0.5) * crossing;
     float entered = 0.0;
-    for (int i = 0; i < MOTE_CELLS && entered < reach; i++) {
-        if (moteUnit(moteHash(cell + ivec3(7919, 104729, 1299709))).x < MOTE_SHARE) {
-            vec3 toMote = vec3(cell) + moteUnit(moteHash(cell)) - origin;
+    float cellReach = reach / MOTE_CELL;
+    for (int i = 0; i < 5 * MOTE_CELLS_ACROSS && entered < cellReach; i++) {
+        vec3 inCell = moteIn(cell, layer);
+        if (inCell.x >= 0.0) {
+            vec3 toMote = (vec3(cell) + inCell - origin) * MOTE_CELL;
             float along = dot(toMote, direction);
             vec3 across = toMote - direction * along;
+            // The quad runs from the mote's place on along its heading, so the ray meets it where the
+            // mote lies up to its seen length behind the ray along that way.
             float lengthOff = dot(across, lengthwise);
-            if (along > 0.05 && along < reach && abs(lengthOff) <= 0.5 * MOTE_LENGTH * stretch
+            if (along > 0.0 && along < reach && lengthOff <= 0.0 && lengthOff >= -MOTE_LENGTH * stretch
                 && length(across - lengthwise * lengthOff) <= 0.5 * MOTE_WIDTH) {
                 return along;
             }
@@ -213,25 +231,30 @@ float moteAlong(vec3 direction, float limit) {
     return -1.0;
 }
 
-// The sun's share at a mote, as the water's volume takes it.
-float moteSun(sampler2D waterLightSampler, vec3 place, vec3 eyeOffset, vec3 waterToward) {
-    return WATER_SUN_VISIBILITY(place, eyeOffset);
+// How far along the unit world `direction` the first mote the ray meets lies, short of `limit` blocks
+// and inside the cube, or -1 where it meets none.
+float moteAlong(vec3 direction, float limit) {
+    vec3 middle = mat3(gbufferModelViewInverse) * vec3(0.0, 0.0, -0.5 * MOTE_PERIOD);
+    vec3 crossing = 1.0 / max(abs(direction), vec3(1e-6));
+    vec3 side = vec3(greaterThanEqual(direction, vec3(0.0))) * 2.0 - 1.0;
+    vec3 toFace = 0.5 * MOTE_PERIOD + middle * side;
+    float reach = min(limit, min(toFace.x * crossing.x, min(toFace.y * crossing.y, toFace.z * crossing.z)));
+    float nearest = -1.0;
+    for (int layer = 0; layer < MOTE_LAYERS; layer++) {
+        float along = moteAlongLayer(direction, nearest > 0.0 ? nearest : reach, layer);
+        if (along > 0.0) nearest = along;
+    }
+    return nearest;
 }
 
 // `seen` with the mote `along` blocks along the unit world `direction` laid over it, linear: the texel
-// lit like rain, by the sky ambient at the camera's eased sky light and the directional light where it
-// reaches, then the water fog and the water between the eye and the mote.
+// lit as Bedrock lights weather (weatherLight), then the water fog and the water between the eye and
+// the mote.
 vec3 withMote(vec3 seen, vec3 direction, float along, bool waterFog) {
-    vec3 offset = direction * along;
-    vec3 place = cameraPosition + offset;
-    vec3 towardLight = normalize(mat3(gbufferModelViewInverse) * shadowLightPosition);
-    vec4 sky = skyAmbient();
-    vec3 lit = decodeGamma(MOTE_TEXEL) * (SURFACE_DIRECT / SURFACE_PI * directionalLight()
-        * moteSun(waterLight, place, offset, towardLight) + sky.rgb * sky.a * cameraSky() * SURFACE_PER_LUX);
-    if (waterFog) {
-        lit = mix(lit, underwaterFog(direction, waterLightCell(waterLight, ivec3(floor(place))).r),
-            waterFogShare(along));
-    }
+    vec3 place = cameraPosition + direction * along;
+    vec4 cell = waterLightCell(waterLight, ivec3(floor(place)));
+    vec3 lit = weatherLight(decodeGamma(MOTE_TEXEL), surface_block_light(cell.g));
+    if (waterFog) lit = mix(lit, underwaterFog(direction, cell.r), waterFogShare(along));
     vec3 mote = throughWater(lit, vec3(0.0), direction, along,
         WaterHere(waterExtinction(), waterAlbedo(), waterVolumeExtinction()), true);
     return mix(seen, mote, MOTE_ALPHA);
@@ -504,7 +527,7 @@ void shade() {
         if (underwater && cameraWater) {
             seen = throughWater(seen, vec3(0.0), direction, distance,
                 WaterHere(waterExtinction(), waterAlbedo(), waterVolumeExtinction()), true);
-            float mote = moteAlong(direction, depth < 1.0 ? distance : MOTE_HALF_REACH * 2.0);
+            float mote = moteAlong(direction, depth < 1.0 ? distance : MOTE_PERIOD * 2.0);
             if (mote > 0.0) seen = withMote(seen, direction, mote, waterFog);
         }
         // The sun's glints are far past one, and pass on to the grade as such (sceneShown).
@@ -573,9 +596,56 @@ void shade() {
     colour.rgb = mix(lit, fogged, fog);
 }
 
+// The share of Java's fog distances at `player` from the eye, `distance` blocks off.
+float fogShareAt(vec3 player, float distance) {
+    float renderStart = far - clamp(far / 10.0, 4.0, 64.0);
+    float renderFog = linearFog(max(length(player.xz), abs(player.y)), renderStart, far);
+    vec2 painted = paintedFogDistances();
+    float environmentalFog = painted.y > 0.0 ? linearFog(distance, painted.x, painted.y)
+        : fogStart <= 1.0 && fogEnd >= 1000.0 ? 0.0 : linearFog(distance, fogStart, fogEnd);
+    return max(environmentalFog, renderFog);
+}
+
+// The grade's scene light in lux of a pixel shown as it reads one (shownOfLux undone).
+vec3 luxOfShown(vec3 shown) {
+    return genericUncurve(decodeSrgb(shown), genericCurveNumbers(), genericCrossSaturation()) / referenceExposure();
+}
+
+// Rain and snow (gbuffers_weather) laid over the frame shade() handed on, as Bedrock's weather pass
+// blends them over its frame: each drop fogged toward the sky in its direction by Java's fog distances
+// at its own distance, and the air between the eye and it over that. Under water they are laid on
+// as they are.
+void layWeather() {
+    vec4 weather = texture(colortex8, texcoord);
+    if (weather.a <= 0.0) return;
+    vec3 lit = weather.rgb / weather.a;
+    if (isEyeInWater != 0) {
+        colour.rgb = gradeReadsScene() ? shownOfLux(mix(luxOfShown(colour.rgb), lit / SURFACE_PER_LUX, weather.a))
+            : encodeSrgb(mix(decodeSrgb(colour.rgb), lit, weather.a));
+        return;
+    }
+    float distance = texture(colortex9, texcoord).r / weather.a;
+    vec3 direction = normalize(playerPositionOf(viewPositionAt(texcoord, 0.5)));
+    float alongRay = 1.0 / max(dot(direction, mat3(gbufferModelViewInverse) * vec3(0.0, 0.0, -1.0)), 1e-4);
+    float fog = fogShareAt(direction * distance, distance);
+    Atmosphere sky = atmosphere();
+    vec3 fogTarget = mix(fogColor, skyOf(direction, sky), sky.horizon.w);
+    float transmittance;
+    vec3 scattered = airScattered(direction, alongRay, distance / alongRay, transmittance);
+    if (!gradeReadsScene()) {
+        vec3 shown = decodeSrgb(mix(encodeSrgb(lit), fogTarget, fog)) * transmittance + scattered;
+        colour.rgb = encodeSrgb(max(mix(decodeSrgb(colour.rgb), shown, weather.a), 0.0));
+        return;
+    }
+    vec3 shownLit = sceneShown(encodeSrgb(max(lit * transmittance + scattered, 0.0)));
+    vec3 fogged = transmittance < 1.0 ? airOverShown(fogTarget, transmittance, scattered) : fogTarget;
+    colour.rgb = shownOfLux(mix(luxOfShown(colour.rgb), luxOfShown(mix(shownLit, fogged, fog)), weather.a));
+}
+
 void main() {
     shade();
     if (gradeReadsScene() && !handedOn && texture(depthtex0, texcoord).r < 1.0) {
         colour.rgb = mix(sceneShown(colour.rgb), colour.rgb, fogShare);
     }
+    layWeather();
 }

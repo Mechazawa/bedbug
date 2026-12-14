@@ -246,3 +246,13 @@ vec2 paintedFogDistances() {
 float cloudFogReach() {
     return state(117);
 }
+
+// The under-water motes' ten layers (MoteDrift.slots): where `layer`'s field starts, each axis from
+// nothing to 30 blocks, and the unit way it drifts, nothing where it stands still.
+vec3 motePlace(int layer) {
+    return stateVec3(157 + 6 * layer);
+}
+
+vec3 moteHeading(int layer) {
+    return stateVec3(160 + 6 * layer);
+}
