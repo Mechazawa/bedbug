@@ -6838,36 +6838,46 @@ Decided where Mojang publishes nothing:
   every tick the pack draws, since a pushed fog changes every biome's
   water. Under water the view runs through many places, so it keeps the camera's water, and the
   waves stay the camera's. The sun reaches each place as the shadow map or `waterSunTrace` finds.
-- **What lies under water is lit by the sky above its run of water** (`UnderwaterLight`), while the
-  option is on. Java takes a level of sky light off for every block of water light passes down
+- **What lies under water takes the sky light Bedrock leaves in water** (`UnderwaterLight`), while
+  the option is on. Java takes a level of sky light off for every block of water light passes
   through, as Bedrock's light engine does since 1.21.130 (the Minecraft Wiki's water history), but
-  Bedrock's frame does not show it: in the paired pictures of scene 06n, a sand floor six blocks
-  under open water is (98, 144, 150), which the deferred ambient term gives only at a sky level of
-  15 (sand times the water's transmittance under 25 lux of sky ambient and the sun through its
-  caustics comes to (68, 138, 150) before the grade at 15, and less than half that at the 9 Java
-  leaves). Every block and fluid face Java and Sodium mesh takes its light through
+  Bedrock's frame does not show it. Read from the Bedrock client 1.26.65.1 (FINDINGS-RE sections
+  21.8 and 52.4): a sand floor under six blocks of open water keeps full sky light, and in the
+  flooded room of pairs 21 and 21s (stone roof, water 12 blocks deep, an open shaft through the
+  roof) the floor under the shaft is 15, the floor and walls beside it are 15 less their distance
+  across from the shaft's footprint at every height (14 a block off, 5.5 ten blocks off), with no
+  term for depth. So a block of water takes the brightest of the sky light of the first block above
+  its run of water and, along any path through water, the sky light of a block that does not stop
+  light (`getLightDampening` under 15) less a level a block of the path, as sky light spreads through
+  air. Every block and fluid face Java and Sodium mesh takes its light through
   `LightCoordsUtil.getLightCoords` (`LevelRenderer` on 26.1.2); `UnderwaterLightMixin` raises the
-  sky light of a position in water there to that of the first block above its run of water, and
-  `UnderwaterEntityLightMixin` does the same for an entity in water. The run is walked in the client
-  level, because Sodium's copy of a section reaches only two blocks past it. Block light stays as
-  Java spreads it, and water under a roof or in a sealed cave takes the roof's light. Switching the
-  option meshes every section again. The Bedbug Vibrant pack reads the same vertex light. Decided
-  here: the lift applies whether or not a pack states any water and under any shader pack.
-  `WaterLight` holds the raised levels too, which say where the sun reaches.
-- **The camera's sky level in water is the light Bedrock leaves there** (`UnderwaterLight.spread`,
+  sky light of a position in water there, and `UnderwaterEntityLightMixin` raises an entity's where
+  `getPackedLightCoords` reads `getSkyLightLevel`, ahead of Entity Texture Features, which cancels
+  at the return with a light of its own worked out from the value it is handed (a lift at the return
+  was lost in most runs). The levels are worked out in the client level, because Sodium's
+  copy of a section reaches only two blocks past it, a section at a time
+  (`UnderwaterLight.Field`), and kept until a block or the light in the section or one beside it
+  changes (`ClientLevelWaterMixin`, `ClientChunkCacheWaterMixin`); a section whose water took a level
+  from a path is meshed again when a section beside it changes. A section whose water all stands at
+  14 or more under its run needs no path; any other reads a box reaching `14 - least level` blocks
+  past it and spreads through it highest level first, as Java's light engine does. Measured on 26.2
+  in `AquiferLightClientGameTest`'s room: about 2.5 ms a section on a mesh thread for a box reaching
+  14 blocks, and 0.1 to 0.3 microseconds more a lookup than Java's own. Block light stays as Java
+  spreads it, and water in a sealed cave takes nothing. Switching the option meshes every section again. The
+  Bedbug Vibrant pack reads the same vertex light. Decided here: the lift applies whether or not a
+  pack states any water and under any shader pack. `WaterLight` holds the same levels, which say
+  where the sun reaches. `AquiferLightClientGameTest` reads the floor, a wall and a pig in such a
+  room, and the floor again once the shaft is closed.
+- **The camera's sky level in water is the same level** (`UnderwaterLight.spread`,
   `CameraSkyLight.level`), which the volume's ambient light and the surfaces' eased camera sky light
-  take. Bedrock lowers no sky light through water (FINDINGS-RE section 21.8), so the level is the
-  brightest raised level a path through water reaches, less a level a block of the path. Decided
-  here, since the camera's sky light under a roof was not read from the client: the light spreads
-  sideways through water as through air. Under a stone roof beside an open shaft Java's own level is
-  nothing, which left the volume no ambient light, so the shaded water away from the beam showed
-  only the teal under-water fog where Bedrock's is the blue of the water's albedo times the sky's
-  colour under water (pairs 21 and 21s). With the spread, the camera of pair 21 stands at level 5
-  and the shaded water's hue is 207 to 218 against Bedrock's 200 to 213 (179 to 185 before); its
-  blue stands up to 30 steps over Bedrock's (Java less Bedrock: 21 -7/-4/+16, 21s -7/-8/+6, from
-  -1/-1/-22 and -4/-11/-38), which a lower level in Bedrock would explain.
-  `WaterShadeClientGameTest` reads water in shade near a shaft and far from it. The reading that
-  would settle the rule is `CameraAmbientContribution.y` with the camera at pair 21's spot.
+  take. Under a stone roof beside an open shaft Java's own level is nothing, which left the volume no
+  ambient light, so the shaded water away from the beam showed only the teal under-water fog where
+  Bedrock's is the blue of the water's albedo times the sky's colour under water (pairs 21 and 21s).
+  With the spread, the camera of pair 21 stands at level 5 and the shaded water's hue is 207 to 218
+  against Bedrock's 200 to 213 (179 to 185 before); its blue stands up to 30 steps over Bedrock's
+  (Java less Bedrock: 21 -7/-4/+16, 21s -7/-8/+6, from -1/-1/-22 and -4/-11/-38). The faces' levels
+  are Bedrock's (FINDINGS-RE 52.4), and the dim walls reading brighter in Java are the volume in front
+  of them. `WaterShadeClientGameTest` reads water in shade near a shaft and far from it.
 - **Not taken from the client yet:** the lighting uniforms (the block and sky ambient intensities
   and the units of a lighting file's lux) and the point lights' radius, intensity and attenuation
   window are set on the client's CPU and were not traced, so the lighting and point light numbers

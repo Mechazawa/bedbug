@@ -119,6 +119,8 @@ public final class McAddonClient implements ClientModInitializer {
                 at.ioexception.mcaddon.client.render.WaterBiomes.loaded(chunk);
                 at.ioexception.mcaddon.client.render.WaterLight.loaded(chunk);
             });
+        net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientChunkEvents.CHUNK_UNLOAD
+            .register((level, chunk) -> at.ioexception.mcaddon.client.render.UnderwaterLight.unloaded(chunk));
 
         // Before the client's own tick, whose pick the target is laid over.
         net.fabricmc.fabric.api.client.event.lifecycle.v1.ClientTickEvents.START_CLIENT_TICK

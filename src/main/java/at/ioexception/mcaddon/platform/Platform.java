@@ -3159,6 +3159,15 @@ public final class Platform {
         *///?}
     }
 
+    /** Meshes one section again. 26.2 moved it to the level extractor. */
+    public static void rebuildSection(net.minecraft.client.Minecraft client, int x, int y, int z) {
+        //? if >=26.2 {
+        client.levelExtractor.setSectionDirty(x, y, z);
+        //?} else {
+        /*client.levelRenderer.setSectionDirty(x, y, z);
+        *///?}
+    }
+
     /**
      * Opens a singleplayer world to the LAN on a port, without asking its guests to authenticate:
      * a development guest has no account, and 1.21.1 and 26 make the integrated server demand one.
