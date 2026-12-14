@@ -2530,7 +2530,8 @@ public final class Platform {
 
             /**
              * 26.4 reads the point looked at from the pointer alone, so the turns the inventory works
-             * out from it are worked out here.
+             * out from it are worked out here. An add-on entity's render state is no living one, so
+             * the turns are put on the entity while its state is made and taken off again after.
              */
             @Override
             public void entity(LivingEntity entity, int left, int top, int right, int bottom, int size,
@@ -2539,17 +2540,31 @@ public final class Platform {
                 /*float across = (float) Math.atan(-lookX / 40F) * 20F;
                 float down = (float) Math.atan(-lookY / 40F) * 20F;
                 org.joml.Quaternionf tilt = new org.joml.Quaternionf().rotateX(down * (float) (Math.PI / 180));
-                net.minecraft.client.renderer.entity.state.LivingEntityRenderState state =
-                    (net.minecraft.client.renderer.entity.state.LivingEntityRenderState)
-                        net.minecraft.client.Minecraft.getInstance().getEntityRenderDispatcher()
-                            .getRenderer(entity).createRenderState(entity, 1F);
+                float[] kept = {entity.yBodyRot, entity.yBodyRotO, entity.getYRot(), entity.yRotO, entity.getXRot(),
+                    entity.xRotO, entity.yHeadRot, entity.yHeadRotO};
+                entity.yBodyRot = entity.yBodyRotO = 180F + across;
+                entity.setYRot(180F + 2F * across);
+                entity.yRotO = entity.yHeadRot = entity.yHeadRotO = 180F + 2F * across;
+                entity.setXRot(-down);
+                entity.xRotO = -down;
+                net.minecraft.client.renderer.entity.state.EntityRenderState state =
+                    net.minecraft.client.Minecraft.getInstance().getEntityRenderDispatcher()
+                        .getRenderer(entity).createRenderState(entity, 1F);
+                entity.yBodyRot = kept[0];
+                entity.yBodyRotO = kept[1];
+                entity.setYRot(kept[2]);
+                entity.yRotO = kept[3];
+                entity.setXRot(kept[4]);
+                entity.xRotO = kept[5];
+                entity.yHeadRot = kept[6];
+                entity.yHeadRotO = kept[7];
                 state.shadowPieces.clear();
                 state.outlineColor = 0;
-                state.bodyRot = 180F + across;
-                state.yRot = across;
-                state.xRot = state.pose == net.minecraft.world.entity.Pose.FALL_FLYING ? 0F : -down;
-                state.boundingBoxHeight /= state.scale;
-                state.scale = 1F;
+                if (state instanceof net.minecraft.client.renderer.entity.state.LivingEntityRenderState living) {
+                    if (living.pose == net.minecraft.world.entity.Pose.FALL_FLYING) living.xRot = 0F;
+                    living.boundingBoxHeight /= living.scale;
+                    living.scale = 1F;
+                }
                 graphics.entity(state, size, new org.joml.Vector3f(0F, state.boundingBoxHeight / 2F + 0.0625F, 0F),
                     new org.joml.Quaternionf().rotateZ((float) Math.PI).mul(tilt), tilt, left, top, right, bottom);
                 *///?} else {

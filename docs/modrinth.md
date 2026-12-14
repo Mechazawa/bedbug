@@ -123,7 +123,7 @@ Install Bedbug on the server and on every client. Put the add-ons on the server 
 
 ## Versions
 
-Minecraft 26.1.2, 26.2 and 26.3, with Fabric Loader and Fabric API. Iris is optional.
+Minecraft 26.1.2, 26.2, 26.3 and 26.4, with Fabric Loader and Fabric API. Iris is optional.
 
 ## Can I use this in a modpack, a video or a server?
 

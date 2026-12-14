@@ -1,12 +1,8 @@
 package at.ioexception.mcaddon.worldgen;
 
 import at.ioexception.mcaddon.McAddon;
-import net.minecraft.core.BlockPos;
 import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
-import net.minecraft.util.RandomSource;
-import net.minecraft.world.level.WorldGenLevel;
-import net.minecraft.world.level.chunk.ChunkGenerator;
 
 /**
  * The feature types and the placement modifier this mod adds for the Bedrock features Java has no
@@ -103,7 +99,9 @@ public final class BedrockFeatures {
     //? if <26.3 {
     /** A configuration that places itself, which is what each of this mod's features is. */
     public interface Config extends net.minecraft.world.level.levelgen.feature.configurations.FeatureConfiguration {
-        boolean place(WorldGenLevel level, ChunkGenerator generator, RandomSource random, BlockPos origin);
+        boolean place(net.minecraft.world.level.WorldGenLevel level,
+            net.minecraft.world.level.chunk.ChunkGenerator generator, net.minecraft.util.RandomSource random,
+            net.minecraft.core.BlockPos origin);
     }
 
     private static final class Placing<C extends Config>

@@ -44,8 +44,9 @@ public final class McAddonCommand {
                 //? if >=26.4 {
                 /*.then(Commands.argument("addon", net.minecraft.commands.arguments.StringArgument.word())
                     .suggests(((net.minecraft.commands.suggestions.ServerOnlyCustomSuggestion)
-                        (server, command, builder) -> net.minecraft.commands.suggestions.SuggestionContext.suggest(
-                            ActiveAddons.loaded().stream().map(McAddonCommand::keyOf), builder)).toBrigadier())
+                                (server, command, builder) -> net.minecraft.commands.suggestions.SuggestionContext
+                                    .suggest(ActiveAddons.loaded().stream().map(McAddonCommand::keyOf), builder))
+                        .toBrigadier())
                 *///?} else {
                 .then(Commands.argument("addon", StringArgumentType.word())
                     .suggests((command, builder) -> net.minecraft.commands.SharedSuggestionProvider.suggest(

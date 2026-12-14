@@ -14,7 +14,7 @@ permissions:
 env:
   # The Minecraft versions a release builds, tests and publishes. A version Mojang has only released
   # candidates of stays out until its full release; add it here then.
-  RELEASED: "26.1.2 26.2 26.3"
+  RELEASED: "26.1.2 26.2 26.3 26.4"
 
 jobs:
   build:
@@ -53,13 +53,18 @@ jobs:
             echo "EOF"
           } >> "$GITHUB_ENV"
 
-      # The tests run for the active Stonecutter version only, so 26.3's run after switching to it.
-      # The switch rewrites the sources in place, which is why it comes after every other step that
-      # reads them.
+      # The tests run for the active Stonecutter version only, so 26.3's and 26.4's run after
+      # switching to each. The switch rewrites the sources in place, which is why it comes after
+      # every other step that reads them.
       - name: Test 26.3
         run: |
           ./gradlew --no-daemon "Set active project to 26.3"
           ./gradlew --no-daemon $VERSION_ARG :26.3:test :26.3:runGameTest
+
+      - name: Test 26.4
+        run: |
+          ./gradlew --no-daemon "Set active project to 26.4"
+          ./gradlew --no-daemon $VERSION_ARG :26.4:test :26.4:runGameTest
 
       # The archives are the same for every Minecraft version. The --version flag only copies the
       # file into a run directory, so one copy of each goes on the release.
