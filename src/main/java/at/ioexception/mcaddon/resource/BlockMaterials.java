@@ -19,9 +19,11 @@ import java.nio.file.Path;
 import java.util.LinkedHashMap;
 import java.util.List;
 import java.util.Map;
+import java.util.Objects;
 import java.util.function.Function;
 import java.util.function.LongConsumer;
 import java.util.stream.Collectors;
+import java.util.stream.Stream;
 import java.util.zip.ZipEntry;
 import java.util.zip.ZipInputStream;
 
@@ -46,7 +48,7 @@ public record BlockMaterials(String commit, long archiveBytes, List<DefaultVisua
     private static final String UNPAIRED = "->";
     private static final String PACK = "pack";
     /** Changes whenever the maps written from the same files would differ. */
-    private static final String CONVERTER = "1";
+    private static final String CONVERTER = "2";
 
     public static BlockMaterials listed() {
         try (InputStream stream = BlockMaterials.class.getResourceAsStream(LIST)) {
@@ -147,35 +149,66 @@ public record BlockMaterials(String commit, long archiveBytes, List<DefaultVisua
      * converter version; a second call finds it finished and writes nothing. The directory holds no
      * `pack.mcmeta`: `Platform.directoryPack` supplies the metadata of a pack it serves.
      *
-     * A map is drawn at the size of the Java texture it belongs to. A set is passed over when
-     * `javaColour` answers null for its Java texture, or the texture is taller than it is wide, which is
-     * an animation whose frames the maps would be stretched across.
+     * A map is drawn at the size of the Java texture it belongs to. A Java texture taller than it is
+     * wide is an animation: its maps are drawn only when each of the set's maps holds as many frames
+     * stacked the same way (Mojang's lantern and Java's both stack three), and each map is given the
+     * Java texture's `.mcmeta`, which Iris reads beside a map to animate it with the colour. A set is
+     * passed over when `javaTexture` answers null for its Java texture, or when the frames differ.
      *
-     * @param javaColour Java's own colour texture, by its name under `block/`
+     * @param javaTexture Java's own colour texture, by its name under `block/`
      * @return the pack's directory
      */
-    public Path convert(Path folder, Function<String, BufferedImage> javaColour) throws IOException {
+    public Path convert(Path folder, Function<String, JavaTexture> javaTexture) throws IOException {
         PackOutput out = PackOutput.open(folder.resolve(PACK), CONVERTER);
         if (!out.fresh()) return out.root();
 
         BedrockPack mojangs = BedrockPack.mojangs(DefaultVisuals.resourcePack(folder), List.of());
         for (Map.Entry<String, String> pair : javaNames.entrySet()) {
-            BufferedImage colour = javaColour.apply(pair.getValue());
-            if (colour == null || colour.getHeight() != colour.getWidth()) continue;
+            JavaTexture java = javaTexture.apply(pair.getValue());
+            if (java == null) continue;
             TextureSet set = TextureSet.tryFrom(mojangs, folder.resolve(pair.getKey() + SET));
             if (set == null) continue;
 
             TextureSet.Layers layers = set.layers(mojangs);
+            if (!java.framesMatch(layers)) continue;
             for (TextureSet.Sidecar sidecar : TextureSet.shaderSidecars(
-                new TextureSet.Layers(colour, layers.normal(), layers.heightmap(), layers.combined()))) {
+                new TextureSet.Layers(java.colour(), layers.normal(), layers.heightmap(), layers.combined()))) {
                 Path target = out.assetFile("minecraft",
                     "textures/block/" + pair.getValue() + sidecar.suffix() + ".png");
                 Files.createDirectories(target.getParent());
                 ImageIO.write(sidecar.image(), "png", target.toFile());
+                if (java.animated()) {
+                    Files.write(target.resolveSibling(target.getFileName() + ".mcmeta"), java.animation());
+                }
             }
         }
         out.seal();
         return out.root();
+    }
+
+    /**
+     * One of Java's block textures: its colour and, for an animation, its `.mcmeta`.
+     *
+     * @param animation the bytes of the texture's `.mcmeta`, null for a texture with none; copied beside
+     *     its maps only while the colour stacks more than one frame
+     */
+    public record JavaTexture(BufferedImage colour, byte[] animation) {
+        /**
+         * Whether every map of `layers` stacks as many frames as the colour, a map of one texel
+         * standing for every frame. The colour's frames are as tall as it is wide.
+         */
+        boolean animated() {
+            return animation != null && colour.getHeight() > colour.getWidth();
+        }
+
+        boolean framesMatch(TextureSet.Layers layers) {
+            int frames = colour.getHeight() / colour.getWidth();
+            if (frames * colour.getWidth() != colour.getHeight()) return false;
+            return Stream.of(layers.normal(), layers.heightmap(), layers.combined())
+                .filter(Objects::nonNull)
+                .allMatch(map -> map.getWidth() * map.getHeight() == 1
+                    || map.getHeight() == frames * map.getWidth());
+        }
     }
 
     /** Counts what is read from the archive itself, before the zip reader inflates it. */

@@ -9,9 +9,10 @@ import at.ioexception.mcaddon.bedrock.Srgb;
  * The scene light is taken down through {@link EngineValues#BLOOM_LEVELS} levels, the first at half the
  * frame, each texel half the level above at its middle and an eighth of each of four diagonal taps three
  * texels of that level off. On the way up each level but the last adds the level below it through the up
- * filter: 0.166 of four diagonal taps a texel of the lower level off and 0.083 of four taps two texels off
- * along the axes. The grade adds {@link EngineValues#BLOOM_INTENSITY} of level one through the up filter
- * once more after the local exposure, so a flat field gains 0.02 (0.996 + ... + 0.996^6), 11.8 %.
+ * filter: 0.166 of four diagonal taps a texel of the lower level off and 0.083 of four diagonal taps two
+ * texels off, with no tap at the middle (section 51.1). The grade adds
+ * {@link EngineValues#BLOOM_INTENSITY} of level one through the up filter once more after the local
+ * exposure, so a flat field gains 0.02 (0.996 + ... + 0.996^6), 11.8 %.
  *
  * Every read is linear between the four nearest texels, clamped to the edge. `bloom.glsl` and the passes
  * beside it are the same arithmetic.
@@ -73,7 +74,7 @@ public final class BloomPyramid {
             float stepY = 1f / height;
             float[] sum = new float[3];
             int[][] near = {{-1, -1}, {1, -1}, {-1, 1}, {1, 1}};
-            int[][] far = {{-2, 0}, {2, 0}, {0, -2}, {0, 2}};
+            int[][] far = {{-2, -2}, {2, -2}, {-2, 2}, {2, 2}};
             for (int tap = 0; tap < 4; tap++) {
                 add(sum, at(u + near[tap][0] * stepX, v + near[tap][1] * stepY), UP_NEAR);
                 add(sum, at(u + far[tap][0] * stepX, v + far[tap][1] * stepY), UP_FAR);

@@ -2,11 +2,11 @@ package at.ioexception.mcaddon.bedrock.water;
 
 /**
  * The water around the camera as the Bedbug Vibrant shader pack reads it (`water_light.glsl`): what
- * lies beyond is dimmed by `exp(-extinction * d)` per channel seen through a water surface and by the
- * volume's grey `exp(-volumeExtinction * d)` seen from within, and each stretch of water scatters
- * `albedo * source` times the share of the volume's extinction it takes. The source is the sun's
- * radiance times the phase where the sun reaches, and the sky's light from all around. The distance
- * stops at `reach`.
+ * lies beyond is dimmed by the volume's grey `exp(-volumeExtinction * d)`, and each stretch of water scatters
+ * `albedo * source` times the share of the volume's extinction it takes. Seen through a surface, both
+ * are then dimmed by `exp(-extinction * d)` per channel, as Bedrock lays the volume over the frame
+ * before its `WaterExtinction` multiply. The source is the sun's radiance times the phase where the
+ * sun reaches, and the sky's light from all around. The distance stops at `reach`.
  */
 public record WaterFrame(float[] extinction, float[] albedo, float volumeExtinction, float reach, Light light) {
     /**

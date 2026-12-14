@@ -40,12 +40,12 @@ vec3 bloomAt(sampler2D level, vec2 place) {
 }
 
 // The up filter over the level `lower` at `place`: 0.166 of four diagonal taps a texel of that level off
-// and 0.083 of four taps two texels off along the axes.
+// and 0.083 of four diagonal taps two texels off, with no tap at the middle.
 vec3 bloomUp(sampler2D lower, vec2 place) {
     vec2 texel = 1.0 / vec2(textureSize(lower, 0));
     vec3 near = bloomAt(lower, place + vec2(-1.0, -1.0) * texel) + bloomAt(lower, place + vec2(1.0, -1.0) * texel)
         + bloomAt(lower, place + vec2(-1.0, 1.0) * texel) + bloomAt(lower, place + vec2(1.0, 1.0) * texel);
-    vec3 far = bloomAt(lower, place + vec2(-2.0, 0.0) * texel) + bloomAt(lower, place + vec2(2.0, 0.0) * texel)
-        + bloomAt(lower, place + vec2(0.0, -2.0) * texel) + bloomAt(lower, place + vec2(0.0, 2.0) * texel);
+    vec3 far = bloomAt(lower, place + vec2(-2.0, -2.0) * texel) + bloomAt(lower, place + vec2(2.0, -2.0) * texel)
+        + bloomAt(lower, place + vec2(-2.0, 2.0) * texel) + bloomAt(lower, place + vec2(2.0, 2.0) * texel);
     return 0.166 * near + 0.083 * far;
 }

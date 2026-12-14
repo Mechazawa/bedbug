@@ -19,12 +19,12 @@
 #include "/lib/surface.glsl"
 #include "/lib/sky_scattering.glsl"
 #include "/lib/sky_reflection.glsl"
+uniform mat4 gbufferModelViewInverse;
 #include "/lib/shadow.glsl"
 
 uniform sampler2D gtexture;
 uniform sampler2D javaLightmap;
 uniform mat4 gbufferModelView;
-uniform mat4 gbufferModelViewInverse;
 uniform vec3 shadowLightPosition;
 uniform sampler2D normals;
 uniform sampler2D specular;

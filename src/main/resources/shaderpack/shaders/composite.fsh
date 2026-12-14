@@ -105,18 +105,19 @@ float stepOffset(vec2 pixel) {
 
 // `water` from `offset` from the eye on, along the unit world `direction` for `distance` blocks of ray:
 // what lies beyond dimmed and the light the water scatters on the way. The volume dims and scatters by
-// the view depth the ray covers (waterInScatter); seen through a surface, what lies beyond is also
-// dimmed per channel by the blocks of ray (waterTransmitted). Linear light.
+// the view depth the ray covers (waterInScatter); seen through a surface, both what lies beyond and the
+// light the volume scattered are then dimmed per channel by the blocks of ray (waterTransmitted), as
+// Bedrock lays its volume over the frame before its WaterExtinction multiply. Linear light.
 vec3 throughWater(vec3 behind, vec3 offset, vec3 direction, float distance, WaterHere water, bool within) {
     float alongRay = 1.0 / max(dot(direction, mat3(gbufferModelViewInverse) * vec3(0.0, 0.0, -1.0)), 1e-4);
     float depth = min(distance / alongRay, waterReach());
     vec3 place = cameraPosition + offset;
     vec3 towardLight = normalize(mat3(gbufferModelViewInverse) * shadowLightPosition);
-    vec3 dimmed = waterTransmittedWithin(water.volumeExtinction, depth);
-    if (!within) dimmed *= waterTransmitted(water.extinction, depth * alongRay);
-    return behind * dimmed + waterInScatter(waterLight, place, offset, direction, depth, alongRay,
-        water.albedo, water.volumeExtinction, waterPhaseG(), towardLight, SURFACE_DIRECT * directionalLight(),
-        waterJitter(gl_FragCoord.xy), waterAmbient());
+    vec3 volume = behind * waterTransmittedWithin(water.volumeExtinction, depth)
+        + waterInScatter(waterLight, place, offset, direction, depth, alongRay, water.albedo,
+            water.volumeExtinction, waterPhaseG(), towardLight, SURFACE_DIRECT * directionalLight(),
+            waterJitter(gl_FragCoord.xy), waterAmbient());
+    return within ? volume : volume * waterTransmitted(water.extinction, depth * alongRay);
 }
 
 // Bedrock's fog colour under water toward the unit world `direction`, linear: the sky it swaps in under
@@ -478,7 +479,8 @@ void shade() {
                 seen = throughWater(seen, player, direction, min(behind, reach) - min(distance, reach), here, false);
                 // A water surface reads the sun as any surface does, by its face.
                 float sunlit = partOn(PART_SUN_SHADOWS) ? sunVisibility(player, vec3(0.0, 1.0, 0.0), towardLight,
-                    viewDepthOf(player), false) * cloudShadeAt(cameraPosition + player, towardLight, 8) : 1.0;
+                    viewDepthOf(player), false) * cloudShadeAt(player, cameraPosition + player, towardLight, 8,
+                    surfaceCloudEdge()) : 1.0;
                 // Bedrock's surface shade: the ambient light by the share its sky reflection leaves
                 // (fade^3, which skyReflectionWeight holds halved) and the sun's glints; the reflection
                 // itself is the indirect specular, as on any surface.
