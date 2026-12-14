@@ -49,7 +49,7 @@ public record BlockMaterials(String commit, long archiveBytes, List<DefaultVisua
     private static final String UNPAIRED = "->";
     private static final String PACK = "pack";
     /** Changes whenever the maps written from the same files would differ. */
-    private static final String CONVERTER = "3";
+    private static final String CONVERTER = "4";
     /** A normal map facing straight out of its texture, one texel standing for all of it. */
     private static final BufferedImage FLAT_NORMAL = flatNormal();
 
