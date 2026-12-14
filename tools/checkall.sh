@@ -40,6 +40,7 @@ step() {
 bash tools/census/fetch.sh >/dev/null 2>&1
 
 step "script modules link" python3 tools/modules/check.py
+step "pair cloud clocks" python3 -m unittest tools/capture/test_pairs.py
 started=$(mktemp)
 step "build, four versions" ./gradlew build --console=plain -q
 # A client game test run that stopped ticking is ended by its watchdog, whose dump starts with the

@@ -62,7 +62,7 @@ public final class CaptureClientGameTest implements FabricClientGameTest {
     private static final Pattern OFFSET = Pattern.compile("\\$\\{([xyz])([+-][0-9.]+)?}");
     /**
      * A whole number of the clouds' rounds, for every cloud texture width up to 1024: a picture is taken
-     * at a game time that is a multiple of it, so the clouds stand in one place.
+     * at a game time that is a multiple of it plus the scene's cloud clock, so the clouds stand in one place.
      */
     private static final long CLOUD_ROUND = 1024 * 400;
     /** What the shader pack's `frameTimeCounter` reads during the capture, which places waves and caustics. */
@@ -369,6 +369,7 @@ public final class CaptureClientGameTest implements FabricClientGameTest {
         private CloudStatus clouds = CloudStatus.OFF;
         private int settle = 100;
         private String weather = "clear";
+        private long cloudClock;
 
         static List<Scene> read(List<String> lines) {
             List<Scene> scenes = new ArrayList<>();
@@ -405,6 +406,7 @@ public final class CaptureClientGameTest implements FabricClientGameTest {
                     case "clouds" -> scene.clouds = CloudStatus.valueOf(rest.toUpperCase(Locale.ROOT));
                     case "settle" -> scene.settle = Integer.parseInt(rest);
                     case "weather" -> scene.weather = rest;
+                    case "cloudclock" -> scene.cloudClock = Long.parseLong(rest);
                     default -> throw new AssertionError("Unknown scene line: " + line);
                 }
             }
@@ -484,13 +486,19 @@ public final class CaptureClientGameTest implements FabricClientGameTest {
             context.waitTicks(settle + 120);
             discardEntitiesBut(world, placed);
             run(world, "tick freeze");
-            // Forward by more than a round, so a pack's water fog has long finished clearing.
+            // Forward by more than a round, so a pack's water fog has long finished clearing, and on by the
+            // scene's cloud clock, so the clouds stand where Bedrock's stood.
             world.getServer().runOnServer(server -> {
                 long now = server.overworld().getGameTime();
-                server.getWorldData().overworldData().setGameTime((now / CLOUD_ROUND + 2) * CLOUD_ROUND);
+                server.getWorldData().overworldData().setGameTime((now / CLOUD_ROUND + 2) * CLOUD_ROUND + cloudClock);
                 server.forceGameTimeSynchronization();
             });
             waitForLight(context, world);
+            long shown = context.computeOnClient(client -> client.level.getGameTime());
+            if (Math.floorMod(shown, CLOUD_ROUND) != cloudClock) {
+                throw new AssertionError("Scene " + name + " stands at game time " + shown + ", not at its cloud clock "
+                    + cloudClock + " past a round of " + CLOUD_ROUND + ".");
+            }
             context.runOnClient(client -> setOptions(also));
             context.waitTicks(SETTLE_FRAMES);
             // A camera under water waits for the sky's colour there to finish easing in.

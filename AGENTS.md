@@ -2315,7 +2315,8 @@ read the easing as 0.99 to the power of a whole number of frames.
     did not summon is discarded before the clock stops, and `place` runs with the overworld's random
     seeded from the command line, so a `place feature` grows the same tree.
   - **Every clock is set.** Once the clock stops, the game time moves forward to a multiple of the
-    clouds' round, more than a round ahead: the clouds stand in one place, and a pack's water fog,
+    clouds' round, more than a round ahead, plus the scene's `cloudclock` (0 unless a pair names one;
+    the capture fails a scene whose client shows another residue): the clouds stand in one place, and a pack's water fog,
     whose `transition_fog` counts game time from the moment the camera went under, has finished
     clearing. A jump back once left a scene drawn in the fog's first, densest stage. The test mod's
     `IrisTimerMixin` holds Iris's `frameTimeCounter` at 10 seconds (the shader pack's waves and
@@ -2398,7 +2399,12 @@ read the easing as 0.99 to the power of a whole number of frames.
   `bedbug_pairs` into the world (listed in `world_behavior_packs.json`) with one function per pair,
   `pairs/<tag>`, holding its setup, camera, time and weather (`Pair.bedrock_commands`, each fill cut
   under Bedrock's 32768 blocks), and `pairs/rules` with the game rules. `shoot` types `/tp` to the
-  camera, waits for the land, then `/function pairs/<tag>`. **The rain and snow pairs (16, 18) are shot
+  camera, waits for the land, then `/function pairs/<tag>`. **Each picture records where Bedrock's
+  clouds stood**: `shoot` writes the client ticks since the world opened (the seconds since the last
+  `--menu` step, times 20) into `bedrock/clocks.json`, and `java` (and `pair_gate.py`, from the folder
+  of the picture it compares with) stands Java's clouds at that clock, else at the pair's own
+  `cloud_clock`, which is fitted on the gate's baseline picture (FINDINGS-RE 83.2). A shot with
+  `--menu ""` records no clock. **The rain and snow pairs (16, 18) are shot
   last**, `shoot` ordering the chosen pairs so any with weather come after the clear ones: Bedrock's
   weather weight lingers for minutes after the weather is cleared and the next pair would carry it. When
   shooting them alone or in another run, wait five minutes after them before the next pair. Still look at each Bedrock picture. `drive picture <file>`,
@@ -7668,7 +7674,11 @@ Decided where Mojang publishes nothing, read against `DeferredShading`, `Populat
   checked. Without the pack Java's own grid stands, and a switch between the two builds the mesh
   again. Java's cloud range option still decides how far the clouds reach, where Bedrock's grid at the
   pairs' quality covers one round of the texture. `CloudShadowClientGameTest` reads the cell
-  `CloudRenderer` built its mesh round on both grids.
+  `CloudRenderer` built its mesh round on both grids. Bedrock drifts its clouds by the client ticks
+  since the world opened (FINDINGS-RE 83.1), so two players in one Bedrock world see them in different
+  places. Decided here: Bedbug drifts them by Java's game time, which every client of a server shares,
+  so they agree. A Bedrock picture's clouds stand where Java's stand at the game time
+  `409600 k + (50 D mod 204800)` for a drift of D blocks (83.2), which a pair names as its cloud clock.
   `VibrantPack` hands on whether clouds shade (Sun Shadows on, Java drawing clouds: the option not
   Off and the cloud colour not clear, and the sun above the horizon, since Bedrock's clouds cast no
   shadow while the light is the moon: read from the Bedrock client 1.26.65.1, FINDINGS-RE 59.6 and
