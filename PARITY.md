@@ -27,6 +27,7 @@ Remove an item when it is merged. Add an item when a pair or a finding shows a n
 | G | Materials: block materials, particles (70), the G-buffer details of 53, 65 and 66 | `BlockMaterials`, `block_materials.py`, `gbuffer_fragment.glsl`, `gbuffers_particles.fsh` | none (in progress, branch `materials65`) |
 | H | The sky programs: the sun, the moon, the stars, the End sky and the End flash (56, 74) | `gbuffers_skytextured.fsh`, `gbuffers_skybasic.fsh`, `EndFlash` | E |
 | I | The cloud grid and the cloud shadow layer (64) | the cloud renderer mixin, `shadow.glsl` | none |
+| J | The look of water from below: the caustics pattern's cell size and broken shape (Bedbug draws its own caustics texture, fitted to Bedrock's brightness spread only, 19.4), and the surface's streaks seen from below (33.5 to 33.8) | `tools/caustics/build.py`, `textures/misc/caustics.png`, `gbuffers_water.fsh`, `composite.fsh` | none (in progress, branch `caustics19`) |
 
 ## Open questions for the Bedrock research
 
