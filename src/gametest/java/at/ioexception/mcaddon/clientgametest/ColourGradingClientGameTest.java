@@ -148,7 +148,7 @@ public final class ColourGradingClientGameTest implements FabricClientGameTest {
         int plain = plainFrame.centre();
         float[] shown = {(plain >> 16 & 0xFF) / 255f, (plain >> 8 & 0xFF) / 255f, (plain & 0xFF) / 255f};
         float[] wanted = ColourGrading.current().grade(shown[0], shown[1], shown[2], plainFrame.average(),
-            plainFrame.surroundings());
+            plainFrame.surroundings(), plainFrame.bloom());
         int[] found = {graded >> 16 & 0xFF, graded >> 8 & 0xFF, graded & 0xFF};
         for (int channel = 0; channel < 3; channel++) {
             int expected = Math.round(wanted[channel] * 255);

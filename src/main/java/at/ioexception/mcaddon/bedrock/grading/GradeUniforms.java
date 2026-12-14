@@ -175,6 +175,16 @@ public final class GradeUniforms {
      *     grid and blurred log luminance mixed; only a tone mapped grade reads it
      */
     public float[] grade(float red, float green, float blue, float average, float surroundings) {
+        return grade(red, green, blue, average, surroundings, new float[3]);
+    }
+
+    /**
+     * What the grading pass makes of one pixel, with the bloom the pass adds to a tone mapped grade:
+     * {@link EngineValues#BLOOM_INTENSITY} of `bloom` added to the scene light after the local exposure.
+     *
+     * @param bloom the scene light of the bloom pyramid at the pixel, {@link BloomPyramid#bloom}
+     */
+    public float[] grade(float red, float green, float blue, float average, float surroundings, float[] bloom) {
         float[] shown = {Srgb.decode(red), Srgb.decode(green), Srgb.decode(blue)};
         boolean mapped = toneMaps();
         float[] linear = mapped ? AutoExposure.scene(shown) : shown;
@@ -188,7 +198,7 @@ public final class GradeUniforms {
                 + EngineValues.LOCAL_DETAIL * (own - base);
             float scale = (float) Math.pow(2, exposed - own);
             for (int channel = 0; channel < 3; channel++) {
-                linear[channel] *= scale;
+                linear[channel] = linear[channel] * scale + EngineValues.BLOOM_INTENSITY * bloom[channel];
             }
             average = AutoExposure.clamped(average);
         } else {

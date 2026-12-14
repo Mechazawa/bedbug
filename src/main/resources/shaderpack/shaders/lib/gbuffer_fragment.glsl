@@ -43,9 +43,11 @@ void main() {
     if (albedo.a < alphaTestRef) discard;
 #if defined LIT
     bool faced = dot(viewNormal, viewNormal) > 1e-6;
-    colour = vec4(albedo.rgb * texture(lightmap, lightCoord).rgb
-        * (faced ? javaShade(normalize(worldNormal)) : 1.0), albedo.a);
-    albedoOut = vec4(albedo.rgb, faced ? 1.0 : 0.0);
+    // Bedrock's G-buffer albedo is the texture times a vertex colour holding the shade of the face and
+    // its occlusion, before the colour is decoded, so every light the deferred pass adds takes the shade.
+    vec3 shaded = albedo.rgb * (faced ? javaShade(normalize(worldNormal)) : 1.0);
+    colour = vec4(shaded * texture(lightmap, lightCoord).rgb, albedo.a);
+    albedoOut = vec4(shaded, faced ? 1.0 : 0.0);
     vec3 face = faced ? normalize(viewNormal) : vec3(0.0, 0.0, 1.0);
     surfaceOut = vec4(octahedral(face), lightCoord);
 

@@ -9,4 +9,5 @@ layout(location = 0) out vec4 fragColor;
 #include <mcaddon:post_chain.glsl>
 #include <mcaddon:local_exposure.glsl>
 #include <mcaddon:local_block.glsl>
+#include <mcaddon:bloom.glsl>
 #include <mcaddon:local_grid.glsl>

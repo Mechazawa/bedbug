@@ -76,6 +76,10 @@ jobs:
             ${{ env.JARS }}
             dist/*.mcaddon
 
+      - name: Write the release notes
+        if: startsWith(github.ref, 'refs/tags/v')
+        run: python3 tools/release/changelog.py "${GITHUB_REF_NAME#v}" > dist/changelog.md
+
       - name: Publish the release
         if: startsWith(github.ref, 'refs/tags/v')
         uses: softprops/action-gh-release@v2
@@ -85,24 +89,11 @@ jobs:
             dist/bedbug-showcase.mcaddon
             dist/bedbug-test-addon.mcaddon
             dist/bedbug-vibrant-visuals-tour.mcaddon
-          body: |
-            ## Add-ons to try
-
-            - `bedbug-showcase.mcaddon` is the Bedbug Showcase. It holds two mobs, two blocks, four
-              items, a biome, a camera preset and a form, and it is the add-on the store pictures show.
-            - `bedbug-test-addon.mcaddon` is the add-on the mod's own tests run against. It has one of
-              nearly everything Bedbug reads, so it is a quick way to check an install.
-            - `bedbug-vibrant-visuals-tour.mcaddon` is the Vibrant Visuals Tour. A guide book takes you
-              to a stage for each Vibrant Visuals effect, in Bedrock and in Java with Bedbug and Iris.
-
-            The jar carries the Showcase and the Tour, and the first start puts them in `addons/`, off
-            in new worlds. Put any of them in `addons/` by hand to install one on a game that has none.
-            They all work on every Minecraft version listed in the README.
-          generate_release_notes: true
+          body_path: dist/changelog.md
 
       # Reruns skip a version Modrinth already has. The token is the repository secret MODRINTH_TOKEN.
       - name: Publish to Modrinth
         if: startsWith(github.ref, 'refs/tags/v')
         env:
           MODRINTH_TOKEN: ${{ secrets.MODRINTH_TOKEN }}
-        run: python3 tools/release/modrinth.py --version "${GITHUB_REF_NAME#v}" $JARS
+        run: python3 tools/release/modrinth.py --version "${GITHUB_REF_NAME#v}" --changelog "$(cat dist/changelog.md)" $JARS

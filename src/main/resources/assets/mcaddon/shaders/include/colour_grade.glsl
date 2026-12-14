@@ -7,7 +7,7 @@
 uniform sampler2D InSampler;
 // The adapted average exposure.glsl wrote, encoded as post_chain.glsl says.
 uniform sampler2D AverageSampler;
-// The blurred scene light bloom_blur.glsl wrote, packed as bloom.glsl says.
+// The bloom pyramid's first level as the way up left it, packed as bloom.glsl says.
 uniform sampler2D BloomSampler;
 
 vec3 band(vec4 shadows, vec4 midtones, vec4 highlights, float luminance, float average) {
@@ -56,8 +56,9 @@ void main() {
     float average = Misc.w;
     if (mapper >= 0) {
         float adapted = decodeAverage(texelFetch(AverageSampler, ivec2(0), 0));
-        vec3 bloomed = sceneLight(frame.rgb) + BLOOM_INTENSITY * unpackBloom(texture(BloomSampler, texCoord));
-        linear = locallyExposed(bloomed, texCoord, adapted);
+        // BloomBlend comes after ApplyLocalExposure, so the bloom takes none of the local exposure.
+        linear = locallyExposed(sceneLight(frame.rgb), texCoord, adapted)
+            + BLOOM_INTENSITY * bloomUp(BloomSampler, texCoord);
         average = clamp(adapted, Exposure.z, Exposure.w);
     }
     float luminance = dot(linear, LUMA);

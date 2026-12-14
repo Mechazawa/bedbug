@@ -2846,14 +2846,30 @@ Bedrock pairs show it: the closed stone room's darkest pixels stand at 9 where t
 With no tone mapper the shader skips the exposure too, and
 so does `GradePass`: such a grade is applied to Java's linear light about the fixed 0.18, as before.
 
-**A tone mapped grade blooms the scene light first**, as Bedrock's `BloomBlend` does before its colour
-post processing: `bloom_down.glsl` takes the scene light to a quarter of the frame, `bloom_blur.glsl`
-blurs it, and the grade adds `EngineValues.BLOOM_INTENSITY` of it, 0.02, before the local exposure.
-Read from the Bedrock client 1.26.65.1: that share, a threshold of nothing (every pixel feeds it), and
-a pyramid of a half and a quarter of the frame. Decided here, since the blur's own width is not
-published: a Gaussian of sigma 6 quarter texels, 24 pixels. The blur is kept as `x / (1 + x)` in
-sixteen bits a channel. At 2 % it lends a bright patch's colour to its surroundings and moves the
-Bedrock pairs' scenes by a unit or less.
+**A tone mapped grade adds Bedrock's bloom after its local exposure.** Read from a RenderDoc capture
+of the 1.26.65.1 client (FINDINGS-RE section 48.4): the bloom is a dual filter pyramid of six levels,
+the first at half the frame (530 by 344 down to 16 by 10 at 1060 by 689). The way down
+(`bloom_down.glsl`, the first level from the frame through `bloom_from_frame.glsl`) takes half the
+light at a texel's middle and an eighth of each of four diagonal taps three texels of the level read
+off. The way up (`bloom_up.glsl`) adds to each level but the last the level below it through the up
+filter: 0.166 of four diagonal taps a texel of the lower level off and 0.083 of four taps two texels
+off. `colour_grade.glsl` reads level one through the up filter once more and adds
+`EngineValues.BLOOM_INTENSITY`, 0.02, of it to the scene light after `ApplyLocalExposure`, so the bloom
+takes none of the local exposure. There is no threshold, and a flat field gains
+`0.02 (0.996 + ... + 0.996^6)`, 11.8 %. The local exposure reads the same pyramid before its way up:
+its bilateral grid is built from the second level and its Gaussian blurs the fourth (below).
+`GradePass` draws in the order of Bedrock's post chain: the average (Bedrock's histogram and average
+in one pass), the way down, the grid, the Gaussian, the way up, the grid's filter, then the grade.
+Decided here, as section 48 does not say: "three texels off" and "two texels off" are per axis and
+in texels of the level read, and the four far taps of the way up lie along the axes, as the dual
+filter's up pass puts them (their weight is half the near taps'). A level keeps each texel as three
+mantissas over a shared exponent in alpha, which holds dark and bright scene light in sixteen bits a
+channel and in the eight 26.1.2 offers, and is read only through `texelFetch`.
+`bedrock.grading.BloomPyramid` is the same arithmetic in Java, which `AutoExposureClientGameTest` and
+`ColourGradingClientGameTest` read the bloom at the middle pixel through (`GradeUniforms.grade` with a
+bloom). Measured on the Bedrock pairs with no add-on and Mojang's own files (Java less Bedrock, whole
+frame, against the quarter frame bloom before it): 02 went from +3/+1/+0 to +5/+3/+3, 03 from -6/-5/-3
+to -1/-1/+0, 12 from -5/-4/-5 to -3/-2/-3 and 17 from +2/+0/+0 to +5/+2/+2.
 
 Every number the engine sets and no pack states is in `bedrock.grading.EngineValues`, the one place
 to change them, read off the 1.26.65.1 client by static analysis (`scratchpad/bedrock-re/FINDINGS-RE.md`
@@ -2963,14 +2979,16 @@ luminance to `average + 0.75 (base - average) + (L - base)`, `base` being its su
 bilateral grid of the frame's log luminance mixed with a Gaussian blur of it, 0.6 to 0.4. Static
 analysis of the 1.26.65.1 client (`LOCAL-EXPOSURE.md` beside `FINDINGS-RE.md`) gives the numbers:
 `LocalExposureParams` (0.75, 1, 0.4), `LuminanceRangeParams` log2 -10 to 20, a grid of 32 slices
-over cells of 32 texels of the blur pyramid's second level, filtered per slice by a Gaussian of
+over cells of 32 texels of the bloom pyramid's second level, filtered per slice by a Gaussian of
 radius 6 cells and sigma 3, and a Gaussian of radius 12 and sigma 6 texels on the pyramid's fourth
-level. No pack sets any of them. Decided here: the pyramid's second and fourth levels are a quarter
-and a sixteenth of the frame, so a cell is 128 pixels and the blur is read at a sixteenth (the
-binary does not show the levels' sizes); the grid is built by gathering each cell's 32 by 32 samples
-rather than by Bedrock's atomic scatter, and kept in sixteen bits a value; the frame is not
-pre-exposed, so the pre-exposure Bedrock subtracts is nothing. `GradePass` draws `local_grid.glsl`,
-`local_filter.glsl` and `local_blur.glsl` after the average, and `colour_grade.glsl` applies it. Read
+level. No pack sets any of them. The RenderDoc capture (FINDINGS-RE section 48.4) shows the levels:
+the second is 265 by 172 and the fourth 66 by 43 at 1060 by 689, each read before the bloom's way up
+adds into it, and a texel at x of the second level lies in cell `int(cells (x + 0.5) / width)`.
+Decided here: a cell is 128 pixels of the frame (8 cells across at 1060, as in the capture), the grid
+is built by gathering each cell's texels rather than by Bedrock's atomic scatter, and kept in sixteen
+bits a value; the frame is not pre-exposed, so the pre-exposure Bedrock subtracts is nothing.
+`GradePass` draws `local_grid.glsl` and `local_blur.glsl` between the bloom's way down and way up,
+`local_filter.glsl` after the way up, and `colour_grade.glsl` applies it. Read
 from the Bedrock client 1.26.65.1 (FINDINGS-RE section 29.1): the Gaussian is read bilinear at the
 pixel's own place and the grid trilinear, so `local_exposure_apply.glsl` unpacks the blur's four
 nearest texels before it mixes them, since a filter over the packed bytes mixes the high and the low
@@ -4158,7 +4176,7 @@ its own luminance in linear light, the term Bedrock's forward PBR shaders apply 
 being reported, desaturation included. `LightingClientGameTest` reads `tp:lamp`'s lit texture and its
 glowing copy back. Bedbug Vibrant applies the same
 mix to its emission in the shader (see "Vibrant Visuals: PBR"), as Bedrock's `DoDeferredShading`
-does with `emissive_brightness_multiplier` at the 1 that `deferred_renderer.json` states.
+does before its `EmissiveMultiplier` of 64 pi lux.
 
 ## Hidden from Java's pack screens
 
@@ -4174,7 +4192,7 @@ does with `emissive_brightness_multiplier` at the 1 that `deferred_renderer.json
 | --- | --- | --- | --- |
 | Graphics Mode (`GraphicsMode`) | Classic, Vibrant Visuals | Classic draws nothing of Vibrant Visuals; `VibrantVisuals.on()` asks it first | Bedrock's graphics mode; Simple and Fancy are Classic, Ray Traced is left out |
 | Preferences (`VibrantPreferences`) | Performance, Visuals, Custom | Performance sets shadows, fog and reflections to High, Visuals to Ultra; a quality set to anything else makes it Custom, and one set back onto a preset's values makes it that preset (`follow`) | `platform_configuration.json` PC tier 4, the one tier whose two presets differ; Bedrock ranks the device, which Java cannot |
-| Shadow Quality (`ShadowQuality`) | Off, Low, Medium, High, Ultra | the sun shadow's filter taps across: 2, 8, 8, 9 (slot 56) | first cascade `cascade_pcf_width` 2, 8, 8, 16 of `shadow_configuration.pc.*.json`, capped at 9 as Bedrock's shader is; Off is Bedbug's own |
+| Shadow Quality (`ShadowQuality`) | Off, Low, Medium, High, Ultra | the cascades read by view depth, each with its bias, slope bias and filter taps (slots 56, 126 to 141), and the cloud shadow's edge | `cascade_range`, `cascade_bias`, `cascade_slope_bias`, `cascade_pcf_width` (capped at 9 as Bedrock's shader is) and `cloud_shadow_pcf_width` of `shadow_configuration.pc.*.json`; Off is Bedbug's own |
 | Block Light Quality (`BlockLightQuality`) | Standard, Volumetric Lights, Point Lights | point lights in the air only, or in the air and on surfaces (slot 58) | the wiki's Block Light Quality; Point Lights+ and ++ add only point light shadows, not drawn |
 | Volumetric Fog Quality (`VolumetricFogQuality`) | Off, Low, Medium, High, Ultra | Off draws no air; the pack's march takes depth slices 32, 64, 48, 96 (slot 57) | `depth_slices` of `volumetric_fog_configuration.pc.*.json`; tile size and `shadow_pcf_scale` left out |
 | Reflections (`Reflections`) | Off, Low, Medium, High, Ultra, Ray Traced | Low the probe alone; Medium to Ultra the screen space march at 300/15, 400/20, 800/40 steps and halvings; probe samples 16, 32, 64, 64 (slots 37, 59 to 61) | `reflection_configuration.pc.*.json`; Ray Traced is Bedbug's own, with Ultra's numbers; `ssr_scale` left out |
@@ -5026,6 +5044,7 @@ this way names its source as read from the Bedrock client, with the client versi
 ## Releasing
 
 A pushed `v*` tag runs `.github/workflows/release.yml`, which builds the jars, makes the GitHub release and then runs `tools/release/modrinth.py` to publish each jar to Modrinth.
+**Write the version's section of `CHANGELOG.md` before tagging.** The release takes its notes from that section (`tools/release/changelog.py`), on GitHub and on Modrinth as the version's changelog, and the release fails when the section is missing. Write what a player sees change, grouped under headings, and leave out tests, tools and code structure unless they change what a player gets.
 **`RELEASED` at the top of `release.yml` is the switch for which Minecraft versions a release builds, tests and publishes.** 26.4 stays out of it while only release candidates exist; once Mojang releases 26.4, set `deps.minecraft=26.4` in `versions/26.4/gradle.properties`, add `26.4` to `RELEASED`, and add it to the README and the Modrinth text. `modrinth.py` also skips any jar whose `deps.minecraft` names a snapshot, pre-release or release candidate, since Modrinth lists no game version for one.
 **A release that touches rendering, lighting, colour grading, the sky, water or the shader pack is
 tagged only after a capture.** Run `tools/capture/capture.py --against <the last release's capture>
@@ -5041,7 +5060,10 @@ folders and a copy of an older, differently framed picture is often the newest f
 frame with that picture, cut to Java's shape as `bedrock_pair.py compare` cuts it, and then compares each
 pair's largest region difference with `tools/capture/pair_baseline.json` (Java less Bedrock per region and
 channel, numbers only). It prints each pair as closer, same, further or FAILED and exits non-zero when one
-grew by more than `--limit` (4). A pair that moved away from Bedrock on purpose, or one with a new Bedrock
+grew by more than `--limit` (4) since the baseline, or stands more than `--drift` (6) over the best it has
+reached against the same Bedrock picture. The baseline keeps that best (`best`) through every
+`--update-baseline`, so steps of 2 or 3 a release that each pass add up to a failure; a new Bedrock
+picture for a pair starts its best again. A pair that moved away from Bedrock on purpose, or one with a new Bedrock
 picture, is accepted by running it again with `--update-baseline` (add `--only` to rewrite some pairs) and
 committing the file. `--skip-shoot --out <run>` compares frames already shot. Pair 04 (`EXCLUDED` in
 `pair_gate.py`) is shot for looking at and held to no number, because each edition places its own trees and
@@ -6609,8 +6631,10 @@ first, under the add-ons, the way Bedrock stacks its own pack under every pack:
   reads a `minecraft:` biome through `BedrockBiomeNames.toJava`, which is also what an add-on naming
   `minecraft:ice_plains_spikes` means.
 - Fogs reach only the volumetric media: `BiomeFogs` is the fog Mojang's client biome names, read by
-  `PlayerFog.volumetric` and `asymmetry` for a biome no add-on gives a fog. Java's distance fog,
-  `AddonFogs` and the server are left alone.
+  `PlayerFog.volumetric` and `asymmetry` for a biome no add-on gives a fog. `AddonFogs` and the server
+  are left alone, and so is Java's distance fog but in weather under the Bedbug Vibrant pack, where
+  `PlayerFog.paint` falls through to Mojang's `minecraft:fog_default`, since Java's own rain fog is kept
+  out of those frames.
 - `VibrantSettings` keeps the settings with and without the layer, and `active()` answers the one
   without while the graphics mode is Classic, so Classic draws as without the download (the End flash
   included, which reads the settings in either mode).
@@ -7069,7 +7093,8 @@ and `DeferredShading` shaders and Mojang's volumetric fog page:
   scattered over a dark wall added a fraction of what it adds in Bedrock.
 - **Light shafts** need Sun Shadows, since Bedrock multiplies the directional term by a cascaded
   shadow volume and Java has no shadow map of the sun. With Sun Shadows off every part of the fog is
-  lit. The pack scatters its point lights in the volume when Block Light Quality asks for it.
+  lit; with it on, Java's clouds shade the air too. The pack scatters its point lights in the volume
+  when Block Light Quality asks for it.
 
 ## Vibrant Visuals: PBR
 
@@ -7137,9 +7162,13 @@ Decided where Mojang publishes nothing, and where Java has no counterpart:
   water fog colour Java gives that place's biome stands for it; and weather changes nothing, since its
   effect on `D` was not reproducible in Bedrock.
   The colour is eased by `UnderwaterAmbient`, which `UnderwaterSky` moves on each client tick: the fog
-  colour moves straight toward its target at 1.2 a second, `w` at 13 a second, and `b` through two
-  first-order filters in series at 2.1 and then 1.21 a second (each tick moves the pair as the
-  continuous filters would, since Bedrock runs them every frame). In the air `b` keeps following the
+  colour moves straight toward its target at 1.2 a second and `b` through two first-order filters in
+  series at 2.1 and then 1.21 a second (each tick moves the pair as the continuous filters would, since
+  Bedrock runs them every frame, scaled by the frame time). `w` moves 0.07 of its gap each drawn frame
+  (`GameRendererFrameMixin`, at the head of `renderLevel`), with no regard to the frame time, as
+  Bedrock's does (FINDINGS-RE 49.2: fitted at 0.078 at 164 frames a second and 0.063 at 30, about 13
+  a second at 160 frames and 2 at 30); its target is the one the last client tick took, and the
+  pack's state image takes it as it stands at each tick. In the air `b` keeps following the
   eye's light while `w` holds its last value from the water. As the eye goes under, the eased colour is
   shown times `min(1, 0.2 + 0.024 n)`, `n` the game ticks since the first tick in water, so it is whole
   after 34 ticks; the ramp counts ticks, so a game running slow stretches it. Decided here: the fog
@@ -7153,8 +7182,9 @@ Decided where Mojang publishes nothing, and where Java has no counterpart:
   changed. Out of the water the colour is the air's at once (`CameraSkyLight.ambient`,
   while the Water part is on). `s` is the
   texel's sky light from 0 to 1. `c` is the camera's sky light over 16 as Bedrock eases it,
-  `client/render/CameraSkyLight`, moved toward the level at the camera by `1 - exp(-t)` over `t`
-  seconds once per client tick, 15/16 under the open sky; it starts at the camera's level in each new
+  `client/render/CameraSkyLight`, moved toward the level at the camera by `1 - exp(-1.10 t)`
+  over `t` seconds once per client tick (FINDINGS-RE 49.2: real time, the same at 164 and 30 frames a
+  second), 15/16 under the open sky; it starts at the camera's level in each new
   level, where Bedrock's start is not known. `B` is, in the Bedbug Vibrant pack, Bedrock's curve of the block level `u`
   the face's corners blend (`surface_block_light`, read live from the Bedrock client 1.26.65.1):
   `b = u^2` and `(b, b (0.64 + 0.36 b), b (0.6 b^2 + 0.4))`, white at full light and orange at low
@@ -7173,9 +7203,9 @@ Decided where Mojang publishes nothing, and where Java has no counterpart:
   its fog colour, as the shader pack's is, until a sky probe is drawn. Bedrock's documentation says
   the sky intensity scales the sky's specular light as well; the probe here is not scaled by it.
 - **Emission** adds the albedo mixed toward its Rec. 709 luminance by `emissive.desaturation` of the
-  whole-world lighting, times the emissive channel, in linear light: the emissive term of Bedrock's
-  `DoDeferredShading` (veka0/mcbe-shader-codebase), whose multiplier is the
-  `emissive_brightness_multiplier` of 1 in Bedrock's `deferred_renderer.json`. `SkyScattering.Atmospheres.wholeWorld`
+  whole-world lighting, times the emissive channel, times 64 pi lux (`SurfaceLight.EMISSIVE_LUX`):
+  the emissive term of Bedrock's `DoDeferredShading`, whose `EmissiveMultiplier` is 64 pi (read from
+  the Bedrock client 1.26.65.1). `SkyScattering.Atmospheres.wholeWorld`
   answers the value. Bedbug Vibrant reads it from
   state slot 43 (`emissiveDesaturation()` in `state.glsl`). `surface_emission` and
   `SurfaceLight.emission` are the same arithmetic as `TextureSet.desaturated`. A pack naming
@@ -7258,8 +7288,8 @@ still apply, as they work on the final frame Iris hands the main target and on J
 **The programs.** Every world program writes the colour Java draws to `colortex0`, so a pixel the
 later passes leave alone looks as in Java. `oldLighting = false` takes Java's face shade out of the
 vertex colour, and `lib/gbuffer_fragment.glsl` puts it back on that colour (1 up, 0.5 down, 0.8 north
-and south, 0.6 east and west, mixed by the normal's squared parts), so the albedo it also writes is
-unshaded. `gbuffers_textured_lit` (the fallback of terrain, entities, the hand and particles) is
+and south, 0.6 east and west, mixed by the normal's squared parts), and on the albedo it also writes,
+as Bedrock's G-buffer albedo carries it. `gbuffers_textured_lit` (the fallback of terrain, entities, the hand and particles) is
 `LIT`: it writes the albedo with a lit flag in `colortex1`, the face normal (octahedral) and the
 light coordinates in `colortex2`, the normal its texture set maps and the metalness and roughness in
 `colortex3`, and the emissive share in `colortex4`. `deferred` relights a flagged pixel with
@@ -7272,7 +7302,12 @@ fog at Java's defaults, 0 to 1024 blocks, which every biome no pack fogs gets, i
 fogs such a biome from 0.92 of the render distance (Mojang's `default_fog_setting`), which the render
 fog covers, and Java's added a hundredth of the daytime fog colour every ten blocks, which the exposure
 lifted into a blue haze over every closed room and cave (`DarkRoomClientGameTest` reads a stone room's
-floor near and six blocks off). **The fog's colour is the sky's in the pixel's direction** wherever
+floor near and six blocks off). Java's rain fog never reaches a frame the pack draws
+(`AtmosphericRainFogMixin`): in rain or snow Java moves its atmospheric fog to start 160 blocks behind
+the eye and end 256 nearer, by a share it eases toward the rain level only while the camera's sky light
+is over 8, and Bedrock has no such fog. Where that share stood when a picture was taken changed from
+run to run, so snow pair 18 came out with a fog of about 0.7 lux over every near surface in most runs
+and without it in others. **The fog's colour is the sky's in the pixel's direction** wherever
 the sky scattering paints the sky: Bedrock's deferred pass, its clouds and its weather fog toward the
 scattering term, and under Vibrant Visuals a fog file's `fog_color` reaches no pass, only its
 distances (read from the Bedrock client 1.26.65.1, FINDINGS-RE sections 25 and 26.4). So a far
@@ -7280,7 +7315,8 @@ mountain fades into the sky behind it, and the rain's fog is the rain sky's grey
 fog file's weather colour. The fog's distances in weather are `PlayerFog`'s, the air's and the
 weather's fractions mixed, while the Bedbug Vibrant pack draws by the weather weight
 (`WeatherWeights`), which lags the rain by seconds, as Bedrock's does; else by the rain level. A
-place whose fog states no `weather` block takes the weather block of `minecraft:fog_default`, as
+place whose fog states no `weather` block takes the weather block of `minecraft:fog_default`, an
+add-on's, else in weather Mojang's where Bedrock's default visuals lie under the add-ons, as
 Bedrock's fog stack falls through a layer that leaves a setting out: Mojang's ice plains fog states
 only water, and Bedrock fogs its snowfall by the default's 0.23 to 0.7 of the render distance (read
 from the Bedrock client 1.26.65.1, FINDINGS-RE section 26.1). The start is then held at no more than
@@ -7333,25 +7369,36 @@ Decided where Mojang publishes nothing, read against `DeferredShading`, `Populat
   share continuous where a light's reach ends. Bedrock takes 5.625 lux of a full block light, against
   the 25 its noon sky gives, so a room lit only by blocks is far darker than Java draws it, as
   Bedrock draws it before its exposure lifts the frame; Bedrock on PC draws no point lights.
-- **The ambient light keeps Java's shade of the face** (`javaShade`, in linear light). Bedrock's
-  ambient term carries no shade of the face, and whether its mesher bakes one into the vertex colour
-  is not established; with the shade, shaded ground under a canopy and the underside of leaves keep
-  their contrast. `CaveLightClientGameTest` reads a wall at one sky light beside one at another, with
+- **The albedo carries Java's shade of the face** (`javaShade`), multiplied into the texture's colour
+  before it is decoded, so the sun, the ambient light, the point lights and the emission all take it.
+  Read from the Bedrock client 1.26.65.1: Bedrock's G-buffer albedo is the texture times a vertex
+  colour holding the classic shade (1 up, 0.5 down, 0.8 on Z, 0.6 on X) and the ambient occlusion,
+  applied before the 2.2 decode, and every lit term multiplies that albedo. Iris leaves the occlusion
+  in the vertex colour Bedbug's albedo is taken with. `CaveLightClientGameTest` reads a wall at one sky light beside one at another, with
   the camera in the cave, at the ratio `SurfaceLight.Ambient.diffuse` gives. The level is the one the
   face's corners blend, read continuously as Bedrock's G-buffer keeps the interpolated light map
   coordinate; read as a whole level it stepped at every block's edge, which the steep power turned
   into rings round every opening. The same test reads a quarter of a block either side of a face's
   middle at the blended levels' ratio.
 - **The shadow** is Iris's one map, 2048 texels over 128 blocks, distorted toward the camera, where
-  Bedrock's ultra setting draws four cascades of 2048 over 21, 43, 64 and 128 blocks
-  (`shadow_configuration.pc.ultra.json` in Bedrock's renderer). It is read as Bedrock reads its
-  first cascade: the point moved off its surface along the normal its maps give it by
-  `0.065 (1 - N.L)` blocks (`normal_offset_strength`), then as many bilinear compares a texel
-  apart across and down as Shadow Quality names, laid out as Bedrock lays them (the first cascade's
-  `cascade_pcf_width`, which its shader caps at 9), fading
-  to lit over the last eight blocks of the map's reach. Bedrock's depth bias is a depth in the units
-  of a cascade box whose size no file gives, so the point moves 0.03 blocks toward the light in its
-  place. The normal offset of 0.065 and the map of 2048 texels over 128 blocks are the values the
+  Bedrock draws up to four cascades of 2048 over 21, 43, 64 and 128 blocks of view depth at Ultra
+  (`shadow_configuration.pc.*.json` in Bedrock's renderer). Read from FINDINGS-RE section 48 (a
+  RenderDoc capture of 1.26.65.1): `nl = max(N . shadowDirection, 0)` with `shadowDirection` the way
+  the light travels, so a face turned toward the light takes nl = 0, the whole normal offset of
+  `0.065 (1 - nl)` blocks (`normal_offset_strength`) along the normal its maps give it, and the depth
+  bias `b + s tan(acos(max(nl, 0.04)))` of its cascade; then `clamp(round(width), 1, 9)` bilinear
+  compares a texel apart across and down, laid out as Bedrock lays them, and the shadow fades to lit
+  by `smoothstep(120, 128, viewDepth)`. **Decided here, as Java has one map:** each point takes the
+  numbers of the first cascade of Shadow Quality whose view depth reaches it (`ShadowQuality.Cascade`,
+  `shadowCascade` in `shadow.glsl`), so the bias and the filter step with view depth as Bedrock's do
+  at a cascade's edge. Bedrock picks the first cascade box holding the point; the boxes are built
+  round slices of the view and their centres are not published, so the slice decides here. A
+  cascade's bias and slope are in Bedrock's light space depth of 0 to 1, which spans 128 blocks past
+  the box's half width: at Ultra the boxes are 29.4, 55.8, 82.8 and 167.4 blocks half wide, a lit face
+  moving 0.083, 0.37, 0.79 and 1.33 blocks toward the light, and the other presets' half widths are
+  read off the line through those by the view depth their cascades reach (`Cascade.depthBlocks`).
+  The four cascades write slots 126 to 141 (reach, bias in blocks, slope in blocks, taps), their count
+  slot 56. The normal offset of 0.065 and the map of 2048 texels over 128 blocks are the values the
   Bedrock client 1.26.65.1 uploads (`ShadowFilterOffsetAndRangeFarAndMapSizeAndNormalOffsetStrength`,
   read on a running game). `shadow_style` comes from the active packs' `shadows/global.json`
   (`bedrock.ShadowStyle`, the last pack stating one winning, slot 45). The texel size is the pack's
@@ -7374,8 +7421,22 @@ Decided where Mojang publishes nothing, read against `DeferredShading`, `Populat
   edge**: the shadow map's own edge wanders by a few thousandths of a block from one row of cells to
   the next, so where the true edge lies near a cell's middle it steps a cell further along in one row
   than the next. A test reads its points in the middle of a row, never on a row boundary, where each
-  pixel takes one row or the other and the step seems to move with the frame. Clouds cast no shadow, since Java's clouds are not in Iris's shadow pass, where Bedrock's
-  take 0.4 of the light (`cloud_shadow_contribution`). Water casts none
+  pixel takes one row or the other and the step seems to move with the frame. **Clouds shade the
+  sun.** Bedrock draws its clouds into a layer of the cascade array and multiplies the light by
+  `min(1, max(f, 0.6))`, f the share of up to 9 by 9 taps no cloud covers (FINDINGS-RE 48.4). Java's
+  clouds are not in Iris's shadow pass, so `cloudShadeAt` in `shadow.glsl` reads Java's own cloud
+  texture (`customTexture.cloudCells`, `minecraft:textures/environment/clouds.png`) where the way to
+  the light crosses the slab, as `CloudRenderer.render` places its cells: a texel is a cell of 12
+  blocks, one with an alpha of 10 or more holds a cloud, the cell column is `(x + 0.03 t) / 12` and
+  the row `(z + 3.96) / 12` at game time t, and the slab is 4 blocks over Java's `CLOUD_HEIGHT`.
+  `VibrantPack` hands on whether clouds shade (Sun Shadows on, Java drawing clouds: the option not
+  Off and the cloud colour not clear), the drift in cells and the height (slots 142 to 145), each
+  client tick. Decided here: a surface reads the slab at points no more than six blocks apart across,
+  the most covered deciding, and the air and the water read it once, in its middle; a cell's edge
+  fades over the cloud filter's taps across (`cloud_shadow_pcf_width`, held to 9), a texel each of a
+  cloud layer taken as wide as the shadow's whole range, 256 blocks over 2048 texels, since Bedrock's
+  extent of that layer is not published. `CloudShadowClientGameTest` reads white ground under a cloud
+  and beside it in the grade's scene light. Water casts none
   (`shadow_water` draws nothing). The light is Iris's `shadowLightPosition`, which follows Java's
   `SUN_ANGLE`, so at a clock of 6000 it stands 12 degrees off the zenith; `sunPathRotation` is a
   constant of the pack and stays 0, so a lighting file's `orbital_offset_degrees` is not followed.
@@ -7405,10 +7466,14 @@ Decided where Mojang publishes nothing, read against `DeferredShading`, `Populat
   at sky light nought (no beam) and from the same place under a hole in the roof behind it (a beam
   about 1.35 times the wall beside it, seen from the side through `tp:haze` with Bedrock's sky ambient
   filling the air). Bedrock's picture of light falling into a lush cave, looking toward the sun, shows
-  its beams at 4.3 times the dark cave beside them. The visibility is one shadow compare with Sun Shadows on and 1 with it off, so light
-  shafts need both options. Bedrock gathers up to nine by nine
-  compares per cell and floors the clouds' shadow at 0.6, which a march per pixel cannot afford, and
-  Java's clouds are not in the shadow map. The directional radiance and the ambient
+  its beams at 4.3 times the dark cave beside them. The visibility is one bilinear shadow compare
+  with Sun Shadows on and 1 with it off, so light shafts need both options, times the clouds' shade.
+  Bedrock's volume reads its cascades with an N.L of one, so with no normal offset and its cascade's
+  bias alone, which the march takes by the step's view depth. Decided here: Bedrock filters each
+  froxel over `round(0.25 width)` taps across (4, 2, 1, 1 at Ultra) and keeps 0.92 of the last frame,
+  which a march per pixel cannot afford, so a step takes one compare and its ordered offsets spread
+  the samples over the pixels around. The water's volume reads the shadow the same way, and a water
+  surface reads it as a surface facing up. The directional radiance and the ambient
   light come from the state image (slots 10 and 38), so both passes light the air alike. A sky pixel
   takes the air to the volume's far end, and a cloud the air to the point where its ray meets the
   cloud slab. A lit cloud takes the air in its own light before it is handed on; the sky, already
@@ -7571,7 +7636,8 @@ Decided where Mojang publishes nothing, read against `DeferredShading`, `Populat
   a channel of water, and reads the pixel over the water as the cloud's.
 - **Translucent blocks that are not water are lit as the deferred pass lights an opaque one**
   (`bedrockLit` in `gbuffers_water`), while it lights with Bedrock's light: the sun or the moon as a
-  rough dielectric, shadowed under Sun Shadows, and `surface_ambient` with Java's shade of the face.
+  rough dielectric, shadowed under Sun Shadows, and `surface_ambient`, its albedo carrying Java's shade
+  of the face.
   Iris draws them after `deferred`, over a frame already lit with Bedrock's light, so ice, glass and
   water with Water off once took Java's light map: at night ice stood several times brighter than the
   ground beside it and the exposure lifted it into a saturated blue glow. Point lights do not reach
@@ -7690,6 +7756,28 @@ water (`waterAt`, through `WaterBiomes`'s map and table, the pack's custom textu
   reads the floor at 196 points a third of a block apart on 26.2 and 26.3 alike. It measures the dim
   floor by the darkest tenth of the points, since one frame in a loaded run read a single point
   darker.
+- **Motes** float in the water while the eye is under it (`moteAlong` and `withMote` in
+  `composite.fsh`), as Bedrock's weather pass draws them there (FINDINGS-RE 49.5): about 920 quads in
+  a 30 block cube round the camera, each facing the eye, 0.0383 blocks wide and stretched 0.05 blocks
+  along the way they drift, (0.759, 0.016, -0.651), showing one weather texel, (70, 103, 195) at an
+  alpha of 134/255, lit like rain: the sky ambient colour of the moment (the one under water) at its
+  strength times the camera's eased sky light, plus the directional light, then the water fog and the
+  water between the eye and the mote. Java has no weather atlas holding that texel, so the colour is
+  drawn as the numbers give it. Decided here, where the spec leaves it open:
+  - The motes are worked out per pixel in the composite pass: each block cell holds a mote with a
+    chance of 920 in 27000, at a place hashed from the cell, and a pixel's ray walks the cells to the
+    side of the cube and takes the first mote whose quad it crosses. The cells drift with the motes,
+    so they do not pop.
+  - They drift at 0.2 blocks a second. Bedrock's speed was not read.
+  - The directional light reaches a mote as it reaches the water's volume there (the shadow map, else
+    `waterSunTrace`), as a face turned to it, the diffuse share of a white face times the texel.
+  - Bedrock keeps them in the water by its occlusion height map turned over (medium confidence). Here
+    a mote lies only in front of the first surface the ray meets (`depthtex0`): the eye is in water,
+    and Java draws a face where water meets air, so a mote never shows past the water's surface or in
+    a pocket of air.
+  `WaterMotesClientGameTest` reads the middle of a frame through a pool from under water with the
+  pack's clock held at two times a hundred seconds apart, and counts the pixels the drifting motes
+  changed; the same view from the air changes nowhere.
 
 **Reflections** (`client/render/Reflections`, slot 37) are Bedrock's indirect specular, read off
 `DeferredIndirectSpecular`, `ScreenSpaceReflections` and `SpecularConvolution`; Bedrock does draw
@@ -7711,7 +7799,12 @@ and `deferred_renderer.json` where they state one; the rest is decided here:
   (FINDINGS-RE section 12): Java's sky colour fogged toward the fog colour by the distance to the sky
   plane 16 blocks up over the render distance, the fog colour below the horizon, under Bedrock's sky
   term (`skyRadiance` in `sky_scattering.glsl`) at the share the sky scattering paints, a lux of it
-  being `SURFACE_PER_LUX` of linear light. `ReflectionsClientGameTest` reads a mirror low in the east
+  being `SURFACE_PER_LUX` of linear light. Bedrock's probe pass (`SkyProbeDeferredShading`) holds the
+  height of the view direction at 0.1 or more when it works the sky term out (`ClampViewVectors`, a
+  uniform only that pass has; FINDINGS-RE section 12), so below the horizon the probe holds the sky
+  just over it. Taken as set, since the uniform's value was not read: with the full direction the
+  Rayleigh phase of a noon sun doubled the light a wall reflects from below the horizon, and pair 07's
+  stone wall took twice Bedrock's indirect specular. `ReflectionsClientGameTest` reads a mirror low in the east
   at sunset taking the blue the term paints there, where Java's sky colours give the sunset's fog.
   Bedrock's probe also holds the sun, the moon, stars and clouds; this one does not. Bedrock stores levels prefiltered by GGX, and so does the pack: `prepare.fsh` blurs five
   octahedral levels of 32 texels a side into `colortex7` (`size.buffer.colortex7`) once a frame, at
@@ -7720,7 +7813,14 @@ and `deferred_renderer.json` where they state one; the rest is decided here:
   `1 - (1 - r)^2` lies between; a lookup under 0.02 reads the sky itself. The level size is the
   pack's own, since the sky is smooth; Bedrock's `dimension` is 128 to 512. The Java arithmetic (`SurfaceLight`) takes the
   integral per pixel with 16 samples (`prefilteredSky`). The split sum's `A` and `B` are Bedrock's BRDF table
-  worked out per pixel the same way. The probe is weighted as Bedrock's `DoIndirectSpecularShading`
+  worked out per pixel the same way. **The probe is drawn again every frame.** Bedrock draws its probe
+  again, one cube face a frame over six frames, every 600 frames, every 100 game ticks of the time of
+  day while the daylight cycle runs, when the camera's sky light changes by 3 levels or more and when
+  the camera goes into water (FINDINGS-RE 49.3, its `reflection_probe_regen_configuration`). The sky
+  the probe holds here moves only with the time of day, the weather and the biome blend, all of which
+  change over seconds, so at most it stands a few seconds ahead of Bedrock's, and both triggers a
+  player sees at once (the sky light jump and going under) are met at once by a probe drawn every
+  frame. Drawing it every frame costs one small pass and keeps no schedule. The probe is weighted as Bedrock's `DoIndirectSpecularShading`
   weighs it (`skyReflectionWeight` in `sky_reflection.glsl`): the cube of `(16 s - 12) / 3`, `s` the
   sky light over 15, so whole from level 14.06 and gone at 11.25 (`start_ibl_fade_light_level` 15 and
   `end_ibl_fade_light_level` 12, which Bedrock reads against sixteen times its 0 to 1 sky light), times

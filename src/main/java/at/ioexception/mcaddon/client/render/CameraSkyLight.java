@@ -20,13 +20,13 @@ import org.joml.Vector3f;
 
 /**
  * The camera's sky light as Bedrock eases it, read from the Bedrock client 1.26.65.1: the level over
- * 16, moved toward the level at the camera by `1 - exp(-t)` over `t` seconds, about 1/e a second.
+ * 16, moved toward the level at the camera by `1 - exp(-1.10 t)` over `t` seconds of real time.
  * Bedrock's sky ambient falls with the fifth power of a pixel's sky light where it is nothing and the
  * third where it is one. It starts at the camera's level in each new level, where Bedrock's start is
  * not known.
  */
 public final class CameraSkyLight {
-    private static final float PER_TICK = 1 - (float) Math.exp(-1 / 20.0);
+    private static final float PER_TICK = 1 - (float) Math.exp(-1.10 / 20.0);
 
     private static Level easedIn;
     private static Lit lit;

@@ -1,47 +1,41 @@
 package at.ioexception.mcaddon.bedrock.grading;
 
-import at.ioexception.mcaddon.bedrock.Srgb;
-
 /**
  * The surroundings Bedrock's local exposure reads round a pixel: the bilateral grid of the frame's log
  * luminance (`BuildBilateralGrid`, `FilterBilateralGrid`) mixed with its Gaussian blur
  * (`GaussianDownsample`), as `ApplyLocalExposure` mixes them.
  *
- * A frame of scene luminances is cut into cells of {@link EngineValues#LOCAL_EXPOSURE_CELL} pixels, each
- * sampled on a grid of 32 by 32, every sample split between the two of the 32 slices of log luminance
- * either side of it. Each slice is blurred across the cells by a Gaussian of radius 6 cells and sigma 3,
- * and read where a pixel stands at its own luminance, linear between cell and slice centres. The blur is
- * the log luminance at a sixteenth of the frame through a Gaussian of radius 12 texels and sigma 6.
+ * Both read the frame's bloom pyramid before its way up. The grid cuts the pyramid's
+ * {@link EngineValues#LOCAL_GRID_LEVEL}th level into one cell per {@link EngineValues#LOCAL_EXPOSURE_CELL}
+ * pixels of the frame, a texel at x lying in cell `int(cells (x + 0.5) / width)`, every texel split
+ * between the two of the 32 slices of log luminance either side of it. Each slice is blurred across the
+ * cells by a Gaussian of radius 6 cells and sigma 3, and read where a pixel stands at its own luminance,
+ * linear between cell and slice centres. The blur is the log luminance of the pyramid's
+ * {@link EngineValues#LOCAL_BLUR_LEVEL}th level through a Gaussian of radius 12 texels and sigma 6.
  * `local_grid.glsl`, `local_filter.glsl`, `local_blur.glsl` and `local_exposure_apply.glsl` are the same
- * arithmetic on the frame, the samples filtered between their four nearest pixels.
+ * arithmetic.
  */
 public final class LocalExposure {
     static final int SLICES = 32;
-    private static final int SAMPLES = 32;
     private static final int FILTER_RADIUS = 6;
     private static final int BLUR_RADIUS = 12;
 
-    private final int[] pixels;
-    private final int width;
-    private final int height;
+    private final BloomPyramid pyramid;
     private final int cellsAcross;
     private final int cellsDown;
     /** The filtered grid: per cell and slice, the share of samples and the share of their span. */
     private final float[][] grid;
 
-    /** @param pixels the finished frame as Java draws it, `0xRRGGBB`, row by row from the top */
-    public LocalExposure(int[] pixels, int width, int height) {
-        this.pixels = pixels;
-        this.width = width;
-        this.height = height;
-        cellsAcross = Math.max(1, width / EngineValues.LOCAL_EXPOSURE_CELL);
-        cellsDown = Math.max(1, height / EngineValues.LOCAL_EXPOSURE_CELL);
+    public LocalExposure(BloomPyramid pyramid) {
+        this.pyramid = pyramid;
+        cellsAcross = Math.max(1, pyramid.width() / EngineValues.LOCAL_EXPOSURE_CELL);
+        cellsDown = Math.max(1, pyramid.height() / EngineValues.LOCAL_EXPOSURE_CELL);
         grid = filtered(built());
     }
 
     /** The scene luminance of the surroundings of the pixel at `u`, `v` (0 to 1, from the top left). */
     public float surroundings(float u, float v) {
-        float span = span(sampled(u, v));
+        float span = span(AutoExposure.luminance(pyramid.scene(u, v)));
         float blurred = blurred(u, v);
         float[] at = gridAt(u, v, span);
         double base = at[0] * 65535 < 0.5 ? logOf(blurred)
@@ -51,27 +45,32 @@ public final class LocalExposure {
     }
 
     private float[][] built() {
+        BloomPyramid.Level level = pyramid.level(EngineValues.LOCAL_GRID_LEVEL);
         float[][] cells = new float[cellsAcross * cellsDown * SLICES][2];
-        for (int cellY = 0; cellY < cellsDown; cellY++) {
-            for (int cellX = 0; cellX < cellsAcross; cellX++) {
-                for (int y = 0; y < SAMPLES; y++) {
-                    for (int x = 0; x < SAMPLES; x++) {
-                        float span = span(sampled((cellX + (x + 0.5f) / SAMPLES) / cellsAcross,
-                            (cellY + (y + 0.5f) / SAMPLES) / cellsDown));
-                        float deep = span * SLICES;
-                        int lower = Math.clamp((int) deep, 0, SLICES - 2);
-                        float upper = Math.clamp(deep - lower, 0, 1);
-                        add(cells[index(cellX, cellY, lower)], 1 - upper, span);
-                        add(cells[index(cellX, cellY, lower + 1)], upper, span);
-                    }
-                }
+        int[] counts = new int[cellsAcross * cellsDown];
+        for (int y = 0; y < level.height(); y++) {
+            int cellY = cellOf(y, level.height(), cellsDown);
+            for (int x = 0; x < level.width(); x++) {
+                int cellX = cellOf(x, level.width(), cellsAcross);
+                float span = span(level.luminance(x, y));
+                float deep = span * SLICES;
+                int lower = Math.clamp((int) deep, 0, SLICES - 2);
+                float upper = Math.clamp(deep - lower, 0, 1);
+                add(cells[index(cellX, cellY, lower)], 1 - upper, span);
+                add(cells[index(cellX, cellY, lower + 1)], upper, span);
+                counts[cellY * cellsAcross + cellX]++;
             }
         }
-        for (float[] cell : cells) {
-            cell[0] /= SAMPLES * SAMPLES;
-            cell[1] /= SAMPLES * SAMPLES;
+        for (int cell = 0; cell < cells.length; cell++) {
+            int count = Math.max(1, counts[cell / SLICES]);
+            cells[cell][0] /= count;
+            cells[cell][1] /= count;
         }
         return cells;
+    }
+
+    private static int cellOf(int texel, int size, int cells) {
+        return (int) (cells * (texel + 0.5f) / size);
     }
 
     private static void add(float[] cell, float weight, float span) {
@@ -130,8 +129,9 @@ public final class LocalExposure {
 
     /** The span of the blur at `u`, `v`, read between the blur's four nearest texels. */
     private float blurred(float u, float v) {
-        int across = Math.max(1, width / EngineValues.LOCAL_EXPOSURE_BLUR_SCALE);
-        int down = Math.max(1, height / EngineValues.LOCAL_EXPOSURE_BLUR_SCALE);
+        BloomPyramid.Level level = pyramid.level(EngineValues.LOCAL_BLUR_LEVEL);
+        int across = level.width();
+        int down = level.height();
         float atX = u * across - 0.5f;
         float atY = v * down - 0.5f;
         int left = (int) Math.floor(atX);
@@ -141,52 +141,24 @@ public final class LocalExposure {
             for (int x = 0; x <= 1; x++) {
                 float weight = (x == 1 ? atX - left : 1 - (atX - left)) * (y == 1 ? atY - top : 1 - (atY - top));
                 value += weight * blurTexel(Math.clamp(left + x, 0, across - 1), Math.clamp(top + y, 0, down - 1),
-                    across, down);
+                    level);
             }
         }
         return value;
     }
 
-    private float blurTexel(int texelX, int texelY, int across, int down) {
+    private float blurTexel(int texelX, int texelY, BloomPyramid.Level level) {
         float spread = 0.5f * BLUR_RADIUS * BLUR_RADIUS;
         float sum = 0;
         float total = 0;
         for (int y = -BLUR_RADIUS; y <= BLUR_RADIUS; y++) {
             for (int x = -BLUR_RADIUS; x <= BLUR_RADIUS; x++) {
                 float weight = (float) Math.exp(-(x * x + y * y) / spread);
-                float u = Math.clamp((texelX + 0.5f + x) / across, 0, 1);
-                float v = Math.clamp((texelY + 0.5f + y) / down, 0, 1);
-                sum += weight * span(sampled(u, v));
+                sum += weight * span(level.luminance(texelX + x, texelY + y));
                 total += weight;
             }
         }
         return sum / total;
-    }
-
-    /**
-     * The scene luminance at `u`, `v`: the frame's channels between its four nearest pixels, as a linear
-     * sampler reads the stored frame, then decoded and taken back to scene light.
-     */
-    private float sampled(float u, float v) {
-        float atX = u * width - 0.5f;
-        float atY = v * height - 0.5f;
-        int left = (int) Math.floor(atX);
-        int top = (int) Math.floor(atY);
-        float across = atX - left;
-        float down = atY - top;
-        float[] shown = new float[3];
-        for (int channel = 0; channel < 3; channel++) {
-            int shift = 16 - channel * 8;
-            float stored = (channel(left, top, shift) * (1 - across) + channel(left + 1, top, shift) * across)
-                * (1 - down) + (channel(left, top + 1, shift) * (1 - across) + channel(left + 1, top + 1, shift)
-                * across) * down;
-            shown[channel] = Srgb.decode(stored);
-        }
-        return AutoExposure.luminance(AutoExposure.scene(shown));
-    }
-
-    private float channel(int x, int y, int shift) {
-        return (pixels[Math.clamp(y, 0, height - 1) * width + Math.clamp(x, 0, width - 1)] >> shift & 0xFF) / 255f;
     }
 
     private int index(int cellX, int cellY, int slice) {

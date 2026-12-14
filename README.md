@@ -1,22 +1,96 @@
 # Bedbug
 
-**Bedrock add-ons, in Java Edition. Drop one in and play.**
+**Bedrock add-ons and Vibrant Visuals, in Java Edition.**
 
 ![Bedbugs and lumen moths from the Bedbug Showcase add-on on a quilt under cherry trees at sunset](docs/images/hero.jpg)
 
-Bedbug is a Fabric mod that plays Bedrock Edition add-ons in Minecraft Java Edition. Drag a
-`.mcaddon` onto the game window and press **Install**. The add-on's mobs, items, blocks, scripts
-and world generation are then in your game. You do not convert the pack and you do not restart.
-
-- Mobs think with Bedrock's AI goals, scripts run against `@minecraft/server`, forms and NPC
-  dialogue open, and biomes, features and structures generate.
-- A server gives its add-ons to each player who joins.
-- Each world has its own add-on list, as in Bedrock.
-- Each add-on has a Compatibility screen that says first whether it works.
-- Bedrock's Vibrant Visuals are there as a graphics mode with Bedrock's own quality settings, off by
-  default.
+Bedbug is a Fabric mod that brings Bedrock Edition to Minecraft Java Edition. Drag a `.mcaddon`
+onto the game window and its mobs, items, blocks, scripts and world generation are in your game,
+with no conversion and no restart. Set **Graphics Mode** to **Vibrant Visuals** and Java draws
+Bedrock's light, water, fog, shadows and sky, matched against pictures from Bedrock itself.
 
 Use it in any modpack, video or server. Bedbug is under the MIT licence.
+
+## What Bedbug does
+
+### Bedrock add-ons
+
+- **Mobs** with their own models, animations and render controllers, and the behaviour their files
+  describe.
+- **Items and blocks** with their components, states, models and icons, and the recipes, loot tables
+  and trade tables of the pack.
+- **Scripts** written for `@minecraft/server`, `@minecraft/server-ui` and the other script modules.
+  Bedbug offers every name that Mojang publishes for them.
+- **Forms and NPC dialogue** open as screens in the game.
+- **World generation**: biomes with their own surface, features, trees, structures, spawn rules and
+  dimensions.
+- **Particles, sounds, fogs, camera presets and Molang**, the language that packs animate with.
+
+| | |
+| --- | --- |
+| ![Bedbugs and lumen moths with their own models and animations](docs/images/mobs.jpg) | ![The Bedbug Field Guide form that the showcase's script opens](docs/images/form.jpg) |
+
+### Bedrock's Vibrant Visuals
+
+Vibrant Visuals is a graphics mode next to Java's own, with Bedrock's quality settings. It is
+**Classic** by default, so the game looks like Java until you choose it.
+
+- **Volumetric fog**, with light shafts through the air.
+- **Water** as Bedrock draws it: how it tints what you see through it, waves, caustics on the floor,
+  and sunlight through the water.
+- **Sun shadows**, with the shadows of the clouds.
+- **PBR materials**: normal maps, metal, roughness and glow, from add-on texture sets, Java resource
+  packs and Bedrock's own block materials.
+- **Reflections** of the sky and of what is on screen. Bedbug adds a **Ray Traced** level of its own,
+  beyond Bedrock's: it traces the blocks round you, so water and metal also reflect what is off screen.
+- **Point lights** from torches, lanterns and other blocks that give light.
+- **Colour grading** with Bedrock's auto exposure and tone mapping.
+- Bedrock's **sky scattering**, with its sunsets and glow round the sun.
+
+Colour grading and sky scattering work on their own. The other parts need
+[Iris](https://modrinth.com/mod/iris): Bedbug installs its own shader pack, **Bedbug Vibrant**, and
+has Iris use it when you choose Vibrant Visuals. Bedrock's own visual files are Mojang's, so Bedbug
+asks before it downloads them from Mojang's public repository. See
+[Vibrant Visuals settings](#vibrant-visuals-settings).
+
+Each picture below shows one scene in both editions. The left half is Bedrock with Vibrant
+Visuals. The right half is Java with Bedbug, Iris, Bedrock's downloaded files and every Vibrant
+Visuals setting on. Both worlds have the same seed, and each picture has the same place, time and
+camera angle. Each edition places its own trees and grass, so those differ.
+
+![A pool reflecting a red and white wall in Bedrock on the left and in Java with Bedbug on the right](docs/images/vv-reflections.jpg)
+
+![Under water in a flooded room with caustics on the floor in Bedrock on the left and in Java with Bedbug on the right](docs/images/vv-water.jpg)
+
+![Copper, gold, diamond and glowing blocks in a low sun in Bedrock on the left and in Java with Bedbug on the right](docs/images/vv-materials.jpg)
+
+### Bedrock behaviour
+
+- An add-on's mobs act by Bedrock's rules: AI goals, movement, breeding, taming, riding, trading,
+  sensors and events. Where Mojang publishes no rule, Bedbug takes it from the Bedrock client. See
+  [How Bedrock's behaviour is learnt](#how-bedrocks-behaviour-is-learnt).
+- Scripts see the game's own mobs, items and blocks by Bedrock's ids and events. For example, a
+  script sees a Java villager as `minecraft:villager_v2`.
+- Vanilla mobs keep Java's rules. **Bedrock behaviour for vanilla**, off by default, lets them act
+  as in Bedrock in each world where you turn it on.
+
+### Bedrock commands
+
+`/bedrock` runs a line in Bedrock's command dialect: `camera`, `fog`, `hud`, `inputpermission`,
+`controlscheme`, `aimassist`, `music`, `dialogue`, `structure`, `tickingarea`, `ride`, `summon` and
+more. An add-on's functions use the same dialect. A command that an add-on's script registers has
+its own name, such as `/vn:menu`. See [Commands](docs/commands.md).
+
+### Servers, worlds and the Add-Ons screen
+
+- **A server gives its add-ons to each player who joins.** The player installs only the mod. A world
+  opened to LAN does the same.
+- **Each world has its own add-on list**, as in Bedrock. A saved world never takes a new add-on by
+  itself.
+- **Each add-on has a Compatibility screen.** It says first whether the add-on works, then what
+  Bedbug ignores.
+- **Two add-ons come with Bedbug**: the Bedbug Showcase and the Vibrant Visuals Tour. See
+  [Try it](#try-it).
 
 ## Install
 
@@ -60,6 +134,19 @@ start puts both in `addons/`. They are off in new worlds: turn them on in Create
 [release](https://github.com/Mechazawa/bedbug/releases) also carries them as separate files, with
 `bedbug-test-addon.mcaddon`. See [Example add-ons](docs/packs.md#example-add-ons).
 
+- The **Bedbug Showcase** has two mobs, blocks, items, particles, a biome with its own fog and
+  colour grade, a camera preset, a script that opens a form, and an NPC dialogue.
+- The **Vibrant Visuals Tour** gives you a guide book that takes you to a stage for each effect: sun
+  shadows, the sky, clouds, light shafts, fog, water, reflections, materials, block lights, a cave
+  exit, rain and snow. The tour works in Bedrock too, so you can compare the two editions.
+
+The tour changes the world it runs in. It builds stages far from spawn that stay in the world, it loads
+chunks there, and it changes the time and the weather. Use it only in a new world that you do not mind
+changing. Do not use it in a world that you want to keep as it is. The guide book asks you to confirm
+before it builds the first stage in a world.
+
+![The tour's light shafts stage on the left and its guide book menu on the right](docs/images/tour.jpg)
+
 ## Servers and LAN
 
 Install Bedbug on the server and on every client. Put the add-ons in the server's `addons/` only.
@@ -84,7 +171,6 @@ administration.
 - `/mcaddon` gives one line per add-on in chat, such as `My Add-On 1.0.4: works, 2 notes`, with a
   **[Details]** link to its Compatibility screen. It needs operator permission (level 2).
 - Bedrock commands run through `/bedrock`, for example `/bedrock camera @s set minecraft:free`.
-  A command an add-on's script registers is typed by its own name, such as `/vn:menu`.
   See [Commands](docs/commands.md).
 - Bedbug's own options, such as the **Paper Doll**, are under **Options > Video Settings**, on the
   **Bedrock Add-Ons** page of Sodium's video settings, and on the Mod Menu screen. See
@@ -92,21 +178,18 @@ administration.
 
 | | |
 | --- | --- |
-| ![Bedbugs and lumen moths with their own models and animations](docs/images/mobs.jpg) | ![The Add-Ons screen with the Bedbug Showcase row open](docs/images/addons-screen.jpg) |
-| ![The Bedbug Field Guide form that the showcase's script opens](docs/images/form.jpg) | ![An NPC dialogue with a bedbug, opened by the showcase](docs/images/dialogue.jpg) |
+| ![The Add-Ons screen with the Bedbug Showcase row open](docs/images/addons-screen.jpg) | ![An NPC dialogue with a bedbug, opened by the showcase](docs/images/dialogue.jpg) |
 | ![The settings the Bedbug Showcase declares](docs/images/pack-settings.jpg) | ![The showcase's items in their own creative tab](docs/images/items.jpg) |
 
 ![The player's own view on the left and the showcase's camera preset on the right](docs/images/camera-preset.jpg)
 
 ![The showcase's own biome at sunset, with its straw-coloured grass and fog, and one bedbug in it](docs/images/biome.jpg)
 
-![The showcase biome's colour grade, off on the left and on on the right](docs/images/colour-grading.jpg)
-
-## Vibrant Visuals
+## Vibrant Visuals settings
 
 Bedrock's Vibrant Visuals settings are under **Options > Video Settings** (26 and later), on the
 **Vibrant Visuals** page of Sodium's video settings, and on the Mod Menu screen. Set **Graphics
-Mode** to **Vibrant Visuals** to turn them on; it is **Classic** by default.
+Mode** to **Vibrant Visuals** to turn them on. It is **Classic** by default.
 
 - **Preferences** (Performance, Visuals, Custom) sets the quality settings below the way Bedrock
   does on a fast computer.
@@ -115,49 +198,31 @@ Mode** to **Vibrant Visuals** to turn them on; it is **Classic** by default.
 - Without a shader pack Bedbug draws **Colour Grading** with Bedrock's exposure and tone mapping and
   **Sky Scattering**. These parts, **Water** and **PBR Shading** can be turned off one by one under
   **Advanced**.
-- Vibrant Visuals needs Bedrock's own files, which Bedbug cannot include because they are Mojang's.
-  Without them it looks almost like Java. The first time you start the game with Iris, or choose
-  Vibrant Visuals, Bedbug asks whether it may download them from Mojang's public
-  [bedrock-samples](https://github.com/Mojang/bedrock-samples) repository on GitHub: the water, sky,
-  lighting, colour grading and fog files (about 0.24 MB), and the block materials the Bedbug Vibrant
-  shader pack lights the game's own blocks with (one archive of about 170 MB, once). Nothing is
-  downloaded until you agree. A screen shows the progress, and you can play while it downloads.
-  An add-on's own files replace them.
-  **Advanced > Download Default Visuals** and **Download Block Materials** change
-  your answer later.
 - With [Iris](https://modrinth.com/mod/iris), Bedbug installs the **Bedbug Vibrant** shader pack
   and has Iris use it when you choose Vibrant Visuals. If Iris already uses another pack, Bedbug
-  asks first, and **Classic** puts that pack back. Bedbug Vibrant lights the world with Bedrock's
-  light and exposure, and adds volumetric fog, sun shadows with light shafts, block lights, water waves and
-  caustics, the water itself, PBR on entities and blocks and reflections. The settings that need it are greyed out until Iris uses
-  it, and **Use Bedbug Vibrant** switches to it.
+  asks first, and **Classic** puts that pack back. The settings that need Bedbug Vibrant are greyed
+  out until Iris uses it, and **Use Bedbug Vibrant** switches to it.
+
+![The showcase biome's colour grade, off on the left and on on the right](docs/images/colour-grading.jpg)
+
+### Bedrock's visual files
+
+Vibrant Visuals needs Bedrock's own files, which Bedbug cannot include because they are Mojang's.
+Without them it looks almost like Java. The first time you start the game with Iris, or choose
+Vibrant Visuals, Bedbug asks whether it may download them from Mojang's public
+[bedrock-samples](https://github.com/Mojang/bedrock-samples) repository on GitHub:
+
+- the water, sky, lighting, colour grading and fog files, about 0.24 MB
+- the block materials that the Bedbug Vibrant shader pack lights the game's own blocks with, one
+  archive of about 170 MB, downloaded once
+
+Nothing is downloaded until you agree. A screen shows the progress, and you can play while it
+downloads. An add-on's own files replace Mojang's. **Advanced > Download Default Visuals** and
+**Download Block Materials** change your answer later.
 
 | | |
 | --- | --- |
 | ![Bedbug asking whether it may download Mojang's visual files](docs/images/download-consent.jpg) | ![The progress of the block materials download](docs/images/download-progress.jpg) |
-
-Each picture below shows one scene in both editions. The left half is Bedrock with Vibrant
-Visuals. The right half is Java with Bedbug, Iris, Bedrock's downloaded files and every Vibrant
-Visuals setting on. Both are taken in a world with the same seed, at the same place, time and camera
-angle, so the halves meet in one view. Each edition places its own trees and grass, so those differ.
-
-![A pool reflecting a red and white wall in Bedrock on the left and in Java with Bedbug on the right](docs/images/vv-reflections.jpg)
-
-![Under water in a flooded room with caustics on the floor in Bedrock on the left and in Java with Bedbug on the right](docs/images/vv-water.jpg)
-
-![Copper, gold, diamond and glowing blocks in a low sun in Bedrock on the left and in Java with Bedbug on the right](docs/images/vv-materials.jpg)
-
-To see each effect, turn on the **Vibrant Visuals Tour**, which comes with Bedbug, for a world. Its guide book takes you to
-a stage for each effect: sun shadows, the sky, clouds, light shafts, fog, water, reflections,
-materials, block lights, a cave exit, rain and snow. The tour works in Bedrock too, so you can
-compare the two editions.
-
-The tour changes the world it runs in. It builds stages far from spawn that stay in the world, it loads
-chunks there, and it changes the time and the weather. Use it only in a new world that you do not mind
-changing. Do not use it in a world that you want to keep as it is. The guide book asks you to confirm
-before it builds the first stage in a world.
-
-![The tour's light shafts stage on the left and its guide book menu on the right](docs/images/tour.jpg)
 
 See [Rendering](docs/rendering.md) for what each option draws.
 
