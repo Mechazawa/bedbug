@@ -80,13 +80,6 @@ public final class VibrantPack {
     private static final int CASCADE_BOX_SLOT = 148;
     /** The cloud shadow's edge in the air. */
     private static final int AIR_CLOUD_EDGE_SLOT = 156;
-    /**
-     * Java's clouds move 0.03 blocks a tick along X and come round once every 400 ticks a cell of
-     * their texture's width (`CloudRenderer.render`). The drift is handed on in cells, modulo a width
-     * every power of two texture up to it divides, which keeps it a small float.
-     */
-    private static final long CLOUD_DRIFT_PERIOD = 4096L * 400L;
-    private static final double CLOUD_CELLS_PER_TICK = 0.03 / 12;
     private static final int SKY_ROWS = 40;
 
     private static final boolean IRIS = FabricLoader.getInstance().isModLoaded("iris");
@@ -263,8 +256,8 @@ public final class VibrantPack {
             // Bedrock's clouds cast no shadow while the sun is below the horizon, the moon's light included.
             boolean sunUp = Math.cos(Math.toRadians(CameraSkyLight.sunAngle())) > 0;
             if (clouds != null && VibrantVisuals.SUN_SHADOWS.on() && sunUp) {
-                double drift = Math.floorMod(client.level.getGameTime(), CLOUD_DRIFT_PERIOD) * CLOUD_CELLS_PER_TICK;
-                slots.put(CLOUD_SHADOW_SLOT, new float[] {1, (float) drift, clouds, shadowQuality.cloudEdge()});
+                slots.put(CLOUD_SHADOW_SLOT, new float[] {1, CloudGrid.driftCells(client.level.getGameTime()), clouds,
+                    shadowQuality.cloudEdge()});
                 slots.put(AIR_CLOUD_EDGE_SLOT, shadowQuality.airCloudEdge(VolumetricFogQuality.OPTION.get()));
             }
         }

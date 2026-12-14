@@ -1,5 +1,6 @@
 package at.ioexception.mcaddon.clientgametest;
 
+import at.ioexception.mcaddon.client.render.CloudGrid;
 import at.ioexception.mcaddon.client.render.VibrantVisuals;
 import at.ioexception.mcaddon.platform.Platform;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
@@ -18,7 +19,7 @@ import java.util.stream.IntStream;
  * At noon, from above the cloud layer, a cloud hides the water under it as it hides the land: Java
  * draws the clouds after the translucent terrain, and the water surface gbuffers_water left behind a
  * cloud was once drawn over it by the composite pass, a flat blue in the shape of every lake. The
- * camera walks along a row of cloud cells, twelve blocks apart, over a channel of water between two
+ * camera walks along a row of cloud cells, sixteen blocks apart, over a channel of water between two
  * strips of red concrete, until a cloud lies over both strips. Two points 1.1 blocks apart in the
  * cloud's own slab that it covers have the cloud between them too, so the pixel over the water has to
  * be the cloud's, as near the pixels over the red strips as those two are to each other.
@@ -29,8 +30,13 @@ import java.util.stream.IntStream;
  * exposure lifted into a blue glow.
  */
 public final class CloudCoverClientGameTest implements FabricClientGameTest {
-    private static final int CELL = 12;
+    private static final int CELL = (int) CloudGrid.CELL;
     private static final int CELLS = 40;
+    /**
+     * The middle of row 44 of the cloud texture, which holds a cloud in 134 of its 256 cells, so both
+     * red strips lie in one row and the walk soon finds a cloud over them.
+     */
+    private static final int ROW_MIDDLE = 44 * CELL + CELL / 2;
     /** The floor the water and the ice lie on, well under the cloud layer (192.33 to 196.33). */
     private static final int FLOOR = 150;
     /** The player stands this high, its eyes nine blocks over the cloud tops. */
@@ -73,17 +79,19 @@ public final class CloudCoverClientGameTest implements FabricClientGameTest {
 
     private static void overWater(ClientGameTestContext context, TestSingleplayerContext world,
         VibrantShaders shaders) {
+        int z = ROW_MIDDLE;
         for (int cell = 0; cell < CELLS; cell++) {
             int x = cell * CELL;
-            standOver(context, world, x);
-            world.getServer().runCommand("fill " + (x - 3) + " " + (FLOOR - 1) + " -4 " + (x + 3) + " " + FLOOR
-                + " 4 minecraft:red_concrete");
-            world.getServer().runCommand("fill " + (x - 2) + " " + FLOOR + " -1 " + (x + 2) + " " + FLOOR
-                + " 1 minecraft:water");
+            standOn(context, world, new BlockPos(x, STAND, z));
+            context.waitTicks(5);
+            world.getServer().runCommand("fill " + (x - 3) + " " + (FLOOR - 1) + " " + (z - 4) + " " + (x + 3)
+                + " " + FLOOR + " " + (z + 4) + " minecraft:red_concrete");
+            world.getServer().runCommand("fill " + (x - 2) + " " + FLOOR + " " + (z - 1) + " " + (x + 2) + " "
+                + FLOOR + " " + (z + 1) + " minecraft:water");
             context.waitTicks(10);
-            Vec3 water = new Vec3(x + 0.5, FLOOR + 0.9, 0.5);
-            int[] pixels = shaders.pixelsAt(water, List.of(water, new Vec3(x + 0.5, FLOOR + 1, -2.5),
-                new Vec3(x + 0.5, FLOOR + 1, 3.5)));
+            Vec3 water = new Vec3(x + 0.5, FLOOR + 0.9, z + 0.5);
+            int[] pixels = shaders.pixelsAt(water, List.of(water, new Vec3(x + 0.5, FLOOR + 1, z - 2.5),
+                new Vec3(x + 0.5, FLOOR + 1, z + 3.5)));
             if (red(pixels[1]) || red(pixels[2]) || apart(pixels[1], pixels[2]) > SAME) continue;
             int seen = apart(pixels[0], pixels[1]);
             Assert.that(seen <= SAME, () -> "from above a cloud, the cloud over the water is "
@@ -117,11 +125,6 @@ public final class CloudCoverClientGameTest implements FabricClientGameTest {
             + ").");
     }
 
-    /** Puts the player on a barrier at {@link #STAND}, over `x` along the row of cloud cells. */
-    private static void standOver(ClientGameTestContext context, TestSingleplayerContext world, int x) {
-        standOn(context, world, new BlockPos(x, STAND, 0));
-        context.waitTicks(5);
-    }
 
     /**
      * Stands the player in the middle of `feet`, on a barrier under it. The search for a cloud can walk

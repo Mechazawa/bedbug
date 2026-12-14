@@ -76,12 +76,13 @@ float shadowFade(float viewDepth) {
 // dims the light by min(1, max(f, 0.6)), f the share of its filter's taps no cloud covers (FINDINGS-RE
 // section 51.2). Surfaces and the water's sun glint take 9 taps across, the air 4. Java's clouds are not
 // in Iris's shadow pass, so the cells of Java's cloud texture are read where the way to the light
-// crosses the slab: a texel is a cell of 12 blocks, one whose alpha is 10 or more holds a cloud, and the
-// cells drift as CloudRenderer moves them. A cell's edge fades over `edge` blocks, the filter's taps
+// crosses the slab, on Bedrock's grid, which Java draws its clouds on while this pack draws (section 64):
+// a texel is a cell of 16 blocks, its rows start at z 0, one whose alpha is 10 or more holds a cloud, and
+// the columns drift by the cells in state(143). A cell's edge fades over `edge` blocks, the filter's taps
 // across at the layer's texel.
 uniform sampler2D cloudCells;
 
-const float CLOUD_CELL = 12.0;
+const float CLOUD_CELL = 16.0;
 const float CLOUD_THICKNESS = 4.0;
 const float CLOUD_SHADE = 0.6;
 const float CLOUD_LAYER_HALF_WIDTH = 300.26;
@@ -105,7 +106,7 @@ float cloudCellAt(ivec2 cell, ivec2 size) {
 
 float cloudCover(vec2 worldXZ, float edge) {
     ivec2 size = textureSize(cloudCells, 0);
-    vec2 cell = vec2(worldXZ.x / CLOUD_CELL + state(143), (worldXZ.y + 3.96) / CLOUD_CELL) - 0.5;
+    vec2 cell = vec2(worldXZ.x / CLOUD_CELL + state(143), worldXZ.y / CLOUD_CELL) - 0.5;
     vec2 corner = floor(cell);
     vec2 across = clamp((fract(cell) - 0.5) * CLOUD_CELL / max(edge, 1e-3) + 0.5, 0.0, 1.0);
     ivec2 at = ivec2(corner);
@@ -115,7 +116,7 @@ float cloudCover(vec2 worldXZ, float edge) {
 }
 
 // The light the clouds let through to `world` (`playerPosition` from the camera), read at `samples`
-// points along the way to the light through the slab, the most covered deciding. A cell is 12 blocks
+// points along the way to the light through the slab, the most covered deciding. A cell is 16 blocks
 // across, so points no more than six blocks apart meet every cell the way crosses. A point outside the
 // layer's box across the light takes no cloud shadow.
 float cloudShadeAt(vec3 playerPosition, vec3 world, vec3 towardLight, int samples, float edge) {

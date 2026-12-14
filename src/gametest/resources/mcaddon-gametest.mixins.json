@@ -9,6 +9,7 @@
   "client": [
     "AddonParticleAccessor",
     "ClientGameTestRunnerMixin",
+    "CloudRendererAccessor",
     "ConnectionCloseMixin",
     "EndFlashAccessor",
     "GradePassAccessor",

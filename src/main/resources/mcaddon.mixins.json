@@ -126,6 +126,7 @@
     "EnvironmentAttributeProbeMixin",
     "FogRendererMixin",
     "AtmosphericRainFogMixin",
+    "CloudGridMixin",
     "GameRendererGradeMixin",
     "ChunkBiomesWaterMixin",
     "ClientChunkCacheWaterMixin",

@@ -3,6 +3,7 @@ package at.ioexception.mcaddon.clientgametest;
 import at.ioexception.mcaddon.bedrock.pbr.CloudLight;
 import at.ioexception.mcaddon.bedrock.pbr.SurfaceLight;
 import at.ioexception.mcaddon.client.render.CameraSkyLight;
+import at.ioexception.mcaddon.client.render.CloudGrid;
 import at.ioexception.mcaddon.client.render.VibrantVisuals;
 import at.ioexception.mcaddon.platform.Platform;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
@@ -30,7 +31,7 @@ import java.util.concurrent.atomic.AtomicBoolean;
  * render distance fog and was drawn as the sky, where Bedrock draws its clouds out to its cloud fog.
  */
 public final class CloudClientGameTest implements FabricClientGameTest {
-    private static final int CELL = 12;
+    private static final int CELL = (int) CloudGrid.CELL;
     private static final int REACH = 20;
     /** Where the camera looks: 75 degrees up toward the north, away from the noon sun, onto an underside. */
     private static final float[] VIEW = {0, (float) Math.sin(Math.toRadians(75)),
