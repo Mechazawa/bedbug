@@ -246,4 +246,35 @@ class BlockMaterialsTest {
             for (int x = 0; x < 8; x++) assertEquals(99, specular.getRGB(x, y) >>> 24);
         }
     }
+
+    @Test
+    void aStillTextureTakesAFlatNormalMapWhenEveryOtherNormalMapIsAnimated() throws IOException {
+        byte[] animation = "{\"animation\": {\"frametime\": 2}}".getBytes(StandardCharsets.UTF_8);
+        String waveSet = "resource_pack/textures/blocks/wave.texture_set.json";
+        String waveNormal = "resource_pack/textures/blocks/wave_normal.png";
+        Map<String, byte[]> files = rock();
+        files.put(waveSet, ("{\"minecraft:texture_set\": {\"color\": \"wave\", \"normal\": \"wave_normal\"}}")
+            .getBytes(StandardCharsets.UTF_8));
+        files.put(waveNormal, png(0xFFC07FFF, 2, 6));
+        List<String> lines = new ArrayList<>(List.of("commit\t" + COMMIT, "archive\t1000"));
+        files.forEach((path, bytes) -> lines.add("file\t" + path + "\t" + DefaultVisuals.sha256(bytes) + "\t"
+            + bytes.length));
+        lines.add("set\tresource_pack/textures/blocks/rock\tstone");
+        lines.add("set\tresource_pack/textures/blocks/wave\twater_still");
+        BlockMaterials materials = BlockMaterials.read(lines);
+        Path folder = materials.folder(cache);
+        materials.fetch(folder, new ByteArrayInputStream(archive(files)), read -> { });
+
+        Path pack = materials.convert(folder, name -> name.equals("water_still")
+            ? new BlockMaterials.JavaTexture(new BufferedImage(4, 12, BufferedImage.TYPE_INT_ARGB), animation)
+            : new BlockMaterials.JavaTexture(new BufferedImage(4, 4, BufferedImage.TYPE_INT_ARGB), null),
+            name -> null);
+
+        Path block = pack.resolve("assets/minecraft/textures/block");
+        assertTrue(Files.exists(block.resolve("water_still_n.png.mcmeta")));
+        BufferedImage flat = ImageIO.read(block.resolve("stone_n.png").toFile());
+        assertEquals(4, flat.getWidth());
+        assertEquals(0xFF7F7FFF, flat.getRGB(2, 2));
+        assertFalse(Files.exists(block.resolve("stone_n.png.mcmeta")));
+    }
 }

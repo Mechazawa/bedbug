@@ -50,6 +50,14 @@ public record BlockMaterials(String commit, long archiveBytes, List<DefaultVisua
     private static final String PACK = "pack";
     /** Changes whenever the maps written from the same files would differ. */
     private static final String CONVERTER = "3";
+    /** A normal map facing straight out of its texture, one texel standing for all of it. */
+    private static final BufferedImage FLAT_NORMAL = flatNormal();
+
+    private static BufferedImage flatNormal() {
+        BufferedImage image = new BufferedImage(1, 1, BufferedImage.TYPE_INT_ARGB);
+        image.setRGB(0, 0, 0xFF7F7FFF);
+        return image;
+    }
 
     public static BlockMaterials listed() {
         try (InputStream stream = BlockMaterials.class.getResourceAsStream(LIST)) {
@@ -167,6 +175,12 @@ public record BlockMaterials(String commit, long archiveBytes, List<DefaultVisua
      * Java texture's `.mcmeta`, which Iris reads beside a map to animate it with the colour. A set is
      * passed over when `javaTexture` answers null for its Java texture, or when the frames differ.
      *
+     * Iris builds its normal atlas from the sprites that have an `_n`, and its upload of that atlas
+     * fails when every one of them is animated, which leaves every block flat. Mojang's sets give a
+     * normal map only to animations (water among them), so when the pack's normal maps are all
+     * animated it also gives the first still texture it writes maps for a flat `_n`, which Iris draws
+     * as it draws a texture with none.
+     *
      * Each particle region writes the part of its set's maps under it as `_s` and `_n` maps of the Java
      * particle texture it equals, at that texture's size.
      *
@@ -180,6 +194,9 @@ public record BlockMaterials(String commit, long archiveBytes, List<DefaultVisua
         if (!out.fresh()) return out.root();
 
         BedrockPack mojangs = BedrockPack.mojangs(DefaultVisuals.resourcePack(folder), List.of());
+        boolean animatedNormal = false;
+        boolean stillNormal = false;
+        String firstStill = null;
         for (Map.Entry<String, String> pair : javaNames.entrySet()) {
             JavaTexture java = javaTexture.apply(pair.getValue());
             if (java == null) continue;
@@ -188,16 +205,23 @@ public record BlockMaterials(String commit, long archiveBytes, List<DefaultVisua
 
             TextureSet.Layers layers = set.layers(mojangs);
             if (!java.framesMatch(layers)) continue;
-            for (TextureSet.Sidecar sidecar : TextureSet.shaderSidecars(
-                new TextureSet.Layers(java.colour(), layers.normal(), layers.heightmap(), layers.combined()))) {
-                Path target = out.assetFile("minecraft",
-                    "textures/block/" + pair.getValue() + sidecar.suffix() + ".png");
-                Files.createDirectories(target.getParent());
-                ImageIO.write(sidecar.image(), "png", target.toFile());
+            List<TextureSet.Sidecar> sidecars = TextureSet.shaderSidecars(
+                new TextureSet.Layers(java.colour(), layers.normal(), layers.heightmap(), layers.combined()));
+            for (TextureSet.Sidecar sidecar : sidecars) {
+                Path target = write(out, pair.getValue(), sidecar);
                 if (java.animated()) {
                     Files.write(target.resolveSibling(target.getFileName() + ".mcmeta"), java.animation());
                 }
             }
+            boolean normal = sidecars.stream().anyMatch(sidecar -> sidecar.suffix().equals(TextureSet.NORMAL));
+            animatedNormal |= normal && java.animated();
+            stillNormal |= normal && !java.animated();
+            if (firstStill == null && !java.animated() && !sidecars.isEmpty()) firstStill = pair.getValue();
+        }
+        if (animatedNormal && !stillNormal && firstStill != null) {
+            BufferedImage colour = javaTexture.apply(firstStill).colour();
+            write(out, firstStill, TextureSet.shaderSidecars(
+                new TextureSet.Layers(colour, FLAT_NORMAL, null, null)).getFirst());
         }
         for (ParticleRegion region : particles) {
             BufferedImage java = javaParticle.apply(region.javaName());
@@ -216,6 +240,13 @@ public record BlockMaterials(String commit, long archiveBytes, List<DefaultVisua
         }
         out.seal();
         return out.root();
+    }
+
+    private static Path write(PackOutput out, String javaName, TextureSet.Sidecar sidecar) throws IOException {
+        Path target = out.assetFile("minecraft", "textures/block/" + javaName + sidecar.suffix() + ".png");
+        Files.createDirectories(target.getParent());
+        ImageIO.write(sidecar.image(), "png", target.toFile());
+        return target;
     }
 
     /**
