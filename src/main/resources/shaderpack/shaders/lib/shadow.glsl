@@ -53,7 +53,7 @@ bool inShadowBox(vec3 playerPosition, vec3 centre, float halfWidth) {
 
 ShadowCascade shadowCascade(vec3 playerPosition) {
     const int FIRST = 126;
-    const int BOXES = 146;
+    const int BOXES = 148;
     int last = max(int(state(56) + 0.5), 1) - 1;
     vec3 forward = viewForward();
     int index = 0;
@@ -93,7 +93,7 @@ float surfaceCloudEdge() {
 }
 
 float airCloudEdge() {
-    return state(154);
+    return state(156);
 }
 
 float cloudCellAt(ivec2 cell, ivec2 size) {

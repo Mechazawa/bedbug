@@ -47,6 +47,8 @@ public final class PlayerFog {
     private static final float FOG_CLAMP_MOST = 96;
 
     private static FogDefinition active;
+    /** What {@link #paint} last answered, which the Bedbug Vibrant pack fogs by. */
+    private static FogDefinition.Medium painted;
 
     /** The client's game time when the camera last went under water, or -1 while it is not. */
     private static long underWaterSince = -1;
@@ -68,6 +70,15 @@ public final class PlayerFog {
     }
 
     /**
+     * The fog distances in blocks the last frame was painted with, or null where it kept the game's
+     * own. Iris hands a shader pack its own copy of the game's fog, which {@link #paint} does not
+     * reach, so the Bedbug Vibrant pack reads these through its state image.
+     */
+    public static FogDefinition.Medium painted() {
+        return painted;
+    }
+
+    /**
      * The fog block the frame should be painted with, or null to keep what the game computed.
      *
      * Every setting is blended down Bedrock's fog stack ({@link #layered}). Lava and powder snow
@@ -79,6 +90,12 @@ public final class PlayerFog {
      * @param drawn the fog the game already computed for this frame, in blocks
      */
     public static FogDefinition.Medium paint(FogType medium, ClientLevel level, BlockPos at,
+        boolean fireResistant, float weather, FogDefinition.Medium drawn) {
+        painted = painting(medium, level, at, fireResistant, weather, drawn);
+        return painted;
+    }
+
+    private static FogDefinition.Medium painting(FogType medium, ClientLevel level, BlockPos at,
         boolean fireResistant, float weather, FogDefinition.Medium drawn) {
         if (medium != FogType.WATER) {
             underWaterSince = -1;

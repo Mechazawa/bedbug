@@ -85,6 +85,9 @@ RULES = ("gamemode spectator", "gamerule dodaylightcycle false", "gamerule dowea
          "gamerule showcoordinates false")
 MCP_DLL = Path.home() / ".local" / "share" / "bedrock-mcp" / "bedrock_mcp.dll"
 WORLD_FOLDER = "bedbug-pairs"
+# Bedrock places its trees anew in each world made from one seed, so every Bedrock picture is taken in
+# one kept world, the way the Java half reuses its kept world.
+KEPT_WORLD = ROOT / "scratchpad/pairs/bedrock-world"
 
 # The settings every Bedrock run takes beside the Vibrant Visuals ones: no pause screen when the
 # hidden window has no focus, no HUD, hand or view bobbing, and the render distance Java uses.
@@ -282,6 +285,19 @@ class BedrockInstall:
         lines += [f"{key}:{value}" for key, value in settings.items() if key not in written]
         self.options.write_text("\n".join(lines) + "\n")
 
+    def copy_world(self, kept: Path) -> Path:
+        """The kept world put in place, its land and trees as they were, with today's pair functions."""
+        folder = self.worlds / WORLD_FOLDER
+        shutil.rmtree(folder, ignore_errors=True)
+        shutil.copytree(kept, folder)
+        shutil.rmtree(folder / "behavior_packs" / "bedbug_pairs", ignore_errors=True)
+        write_pack(folder)
+        return folder
+
+    def keep_world(self, kept: Path) -> None:
+        if not (kept / "level.dat").exists():
+            shutil.copytree(self.worlds / WORLD_FOLDER, kept, dirs_exist_ok=True)
+
     def write_world(self, seed: str) -> Path:
         """A world with the seed, in creative with cheats, listed first, its land made as it is visited.
 
@@ -352,16 +368,24 @@ def prepare(arguments, out: Path) -> None:
     kept = out / "options.txt.before"
     if not kept.exists():
         kept.write_text(install.options.read_text())
-    install.write_world(arguments.seed)
+    if (KEPT_WORLD / "level.dat").exists():
+        install.copy_world(KEPT_WORLD)
+        print(f"pairs: the kept world {KEPT_WORLD} is in place")
+    else:
+        install.write_world(arguments.seed)
     install.set_options({**pairs.BEDROCK_VIBRANT, **BEDROCK_CAMERA, "gfx_field_of_view": str(arguments.bedrock_fov)})
     print(f"pairs: world {WORLD_FOLDER} written and options.txt set; the original is in {kept}")
 
 
 def restore(out: Path) -> None:
     kept = out / "options.txt.before"
-    BedrockInstall.find().options.write_text(kept.read_text())
+    install = BedrockInstall.find()
+    install.options.write_text(kept.read_text())
     kept.unlink()
     print("pairs: options.txt put back")
+    if (install.worlds / WORLD_FOLDER / "level.dat").exists() and not (KEPT_WORLD / "level.dat").exists():
+        install.keep_world(KEPT_WORLD)
+        print(f"pairs: the world is kept in {KEPT_WORLD}; later runs reuse it")
 
 
 def screen_of(picture: Image.Image) -> str:

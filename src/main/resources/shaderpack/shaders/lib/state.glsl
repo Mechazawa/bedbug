@@ -235,6 +235,13 @@ vec2 waterFogDistances() {
     return vec2(state(121), state(122));
 }
 
+// Where the fog Bedbug painted the frame with starts and ends, in blocks: the air fog blended down the
+// fog stack and mixed toward the weather fog by the weather weight, or the lava or powder snow fog the
+// camera is in. An end of nothing where the frame keeps the game's own fog.
+vec2 paintedFogDistances() {
+    return vec2(state(146), state(147));
+}
+
 // Where Bedrock starts to fog a cloud, as a share past 0.9 of this distance (CloudLight.fogReach).
 float cloudFogReach() {
     return state(117);

@@ -2312,7 +2312,11 @@ water, whose numbers differ from Java's, a second and a half after the camera we
   those are the forms the owner allowed. `prepare` refuses to run beside a running Bedrock, writes
   the world `minecraftWorlds/bedbug-pairs` from another world's `level.dat` with the seed, creative,
   cheats and a still world, and sets Vibrant Visuals (`pairs.BEDROCK_VIBRANT`) and the camera
-  settings in `options.txt`, keeping the original for `restore`. The DLL presses keys, clicks and
+  settings in `options.txt`, keeping the original for `restore`. **Bedrock places its trees anew in
+  every world made from one seed**, so the first `restore` keeps the world in
+  `scratchpad/pairs/bedrock-world/` and every later `prepare` copies that world in place of making
+  one, with the pair functions written again. Delete that folder only to start a new world, and then
+  shoot every pair again: a Bedrock picture from another world compares other trees. The DLL presses keys, clicks and
   reads pictures from the Direct3D 12 back buffer without the window having the focus; a click
   registers only through its `feed` method. `shoot` opens the world with `--menu` (`MENU`): the title
   screen, then a click on Play and one on the first world card's name, at points of the 1060 by 689
@@ -7326,7 +7330,14 @@ add-on's, else in weather Mojang's where Bedrock's default visuals lie under the
 Bedrock's fog stack falls through a layer that leaves a setting out: Mojang's ice plains fog states
 only water, and Bedrock fogs its snowfall by the default's 0.23 to 0.7 of the render distance (read
 from the Bedrock client 1.26.65.1, FINDINGS-RE section 26.1). The start is then held at no more than
-`R - clamp((R - 40) / 2, 4, 96)` (`PlayerFog.held`). A far pixel the
+`R - clamp((R - 40) / 2, 4, 96)` (`PlayerFog.held`). **These distances reach the pack through its
+state image** (`PlayerFog.painted`, slots 146 and 147, `paintedFogDistances()` in `state.glsl`):
+Iris hands a pack its own copy of the game's fog, which `PlayerFog.paint` does not reach, and in rain
+that copy holds Java's default of 0 to 1024 blocks, so a pack reading it drew no rain fog at all (pair
+16 went from 20 to 29 in the pair gate, FINDINGS-RE section 52.1). `composite` reads the painted
+distances wherever Bedbug painted a fog (an add-on's air, the weather mix, lava or powder snow), and
+Iris's copy, with its 0 to 1024 default left out, only where it painted none. `RainFogClientGameTest`
+reads two black walls in `tp:glade`'s rain, 20 and 44 blocks off. A far pixel the
 fog took is handed to the grade as the sky it fades into, with the air over it as over the sky, and
 its lit share takes the air in its own light first (`composite.fsh`).
 
@@ -7410,7 +7421,7 @@ Decided where Mojang publishes nothing, read against `DeferredShading`, `Populat
   not published). A cascade's bias and slope are in Bedrock's light space depth of 0 to 1, which spans
   128 blocks past the box's half width (`Cascade.depthBlocks`), a lit face at Ultra moving 0.083,
   0.37, 0.79 and 1.33 blocks toward the light. The four cascades write slots 126 to 141 (reach, bias
-  in blocks, slope in blocks, taps) and 146 to 153 (the slice's middle and the half width), their
+  in blocks, slope in blocks, taps) and 148 to 155 (the slice's middle and the half width), their
   count slot 56. The normal offset of 0.065 and the map of 2048 texels over 128 blocks are the values the
   Bedrock client 1.26.65.1 uploads (`ShadowFilterOffsetAndRangeFarAndMapSizeAndNormalOffsetStrength`,
   read on a running game). `shadow_style` comes from the active packs' `shadows/global.json`
@@ -7450,7 +7461,7 @@ Decided where Mojang publishes nothing, read against `DeferredShading`, `Populat
   forward way, 2048 texels across (0.2932 blocks a texel, FINDINGS-RE 51.2), and a point outside it
   across the light takes no cloud shadow. A cell's edge fades over the filter's taps across, a texel
   of that layer each: 9 (`cloud_shadow_pcf_width` held to 9, slot 145) on a surface and on the water's
-  sun glint, `round(0.25 width)`, 4 at Ultra, in the air and the water's volume (slot 154). Bedrock's
+  sun glint, `round(0.25 width)`, 4 at Ultra, in the air and the water's volume (slot 156). Bedrock's
   water extinction, caustics multiplier and ambient terms read no shadow; the caustics multiply a
   direct light the clouds already dimmed. `CloudShadowClientGameTest` reads white ground under a cloud
   and beside it in the grade's scene light. Water casts none
