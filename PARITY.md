@@ -42,11 +42,9 @@ Fourteen pairs came closer, among them the add-on fog (32 to 8), the sunset fore
 
 ## Owner feedback to look at
 
-- **The block crack has an odd light colour under Vibrant Visuals.** Check how the crack overlay
-  (`gbuffers_damagedblock` in Iris) is drawn against Bedrock's, which draws the crack through its
-  own pass.
-- **Fire on the player draws black and white and opaque.** The burning overlay (Java's fire layer on
-  an entity, and the first person fire overlay) loses its alpha and colour in the pack.
+- **The block crack and the fire overlay follow decisions of Bedbug's own.** FINDINGS has nothing on
+  how Bedrock draws either: the crack darkens the albedo alone, and the first person fire overlay is
+  laid over the graded frame as Java draws it. An RE reading of both is open.
 - **Torches cast no shadows.** Bedrock on PC draws no point light shadows, so this is parity. If
   added, it is an extra feature behind its own option, off by default.
 
