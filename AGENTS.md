@@ -429,6 +429,17 @@ These are the checks it runs, and what each one catches:
     and a flake in one of them turned that frame from 41494e to 8c8592, which lifted the average to
     4a5056: two runs in 57 locally, and two CI runs. A test that reads pixels near a biome
     with ambient particles sets the particles to `MINIMAL` and clears them first, as the capture does.
+  - **Two mods' injectors at one return run in an order that changes from start to start** (a client
+    game test). Sodium copies the `FogData` at the return of `FogRenderer.setupFog`, where
+    `FogRendererMixin` paints the add-ons' fog, and Iris hands that copy to the shader pack as
+    `fogStart` and `fogEnd`. At one priority the two ran in either order, so the copy held the painted
+    fog in some starts of the game and Java's in others. `VibrantWaterClientGameTest`'s camera then
+    stood near enough to the glade pool that a glade place of its fog layer fogged the frame, and it
+    read the glade pool either as 41494e or, hazed, as 4c535a, which is within 20 of the plains pool:
+    13 failed runs in 24 locally, and two CI runs. The mixin has priority 900, so it runs first, and the
+    test's camera stands where every place of its fog layer and every corner of its cell is plains. A
+    reading that comes out in one of two values, the same in every frame of a run, points at state
+    fixed for the run, such as the order of injectors, rather than at the frames.
 
   The run directory is `versions/<minecraft>/build/run/gameTest/`. No pack content is committed, so
   the two tests that need one succeed when none is loaded; dropping a `.mcaddon` into that
@@ -7711,8 +7722,7 @@ water (`waterAt`, through `WaterBiomes`'s map and table, the pack's custom textu
   water fog's share at its distance, before the water's volume, and an indirect specular is weighed
   by the share the fog leaves. The distances are the water block blended down the fog stack, each
   place's cleared through its `transition_fog` (`PlayerFog.water`, slots 121 and 122), Mojang's being 0
-  to 60 blocks; the block's `fog_color` is not read here, as Bedrock does not. They reach the pack through its state image, because Iris reads Sodium's copy of the fog
-  distances, which Bedbug's paint does not reach. Without a pack's water fog, Java's own distances
+  to 60 blocks; the block's `fog_color` is not read here, as Bedrock does not. They reach the pack through its state image. Without a pack's water fog, Java's own distances
   stand. The sky probe under water holds that sky above the horizon, and below it a flat 1.4 times its
   light toward the horizon in the same azimuth (`AtmosphereDefinition.UNDER_WATER_GROUND`, the
   middle of the 1.3 to 1.5 read off Bedrock's probe; its drawing pass was not in the capture). A
