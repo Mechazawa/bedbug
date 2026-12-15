@@ -3,6 +3,37 @@
 Each release lists what a player sees change. Internal work (tests, tools, code structure) is named
 only where it changes what a player gets.
 
+## v1.8.10
+
+### Add-ons
+- Turn add-ons on or off from the pause menu's Add-Ons screen in a world you host. **Reopen World**
+  applies the change at once.
+- Add-ons that are installed but off in a world stay out of it: `/give`, `/setblock`, `/summon` and
+  other commands neither suggest nor accept their items, blocks or mobs.
+- Items a script or a command locks stay in your inventory or in their slot, and items marked to be
+  kept stay with you when you die. The tour's guide book uses both.
+- The Vibrant Visuals Tour's guide book lands at your feet when your inventory is full.
+- A script's timed callbacks run on time when another callback is slow, so Villager News no longer
+  leaves an invisible wandering trader behind.
+
+### Vibrant Visuals
+- The cracks on a block you mine darken it as Bedrock's do, by the crack texture once, over the
+  block's own light.
+- The fire over your view while you burn is Bedrock's fire box: coloured, see-through, behind your
+  arm and the item you hold. Burning mobs glow.
+- On Minecraft 26.3, the Vulkan graphics API with Iris 1.12 draws Bedbug Vibrant at 1.5 to 2 times
+  the frame rate of OpenGL. Video Settings and the README recommend it there.
+- Leads are drawn again with the Bedbug Vibrant shader pack, where only their shadow showed.
+- Only the blocks Bedrock makes point lights (torches, candles, lanterns, the end rod, sea pickles,
+  soul, redstone and copper lights) are point lights. Brown mushrooms and glowstone no longer light
+  their surroundings far too brightly.
+
+### Downloads
+- Bedbug is on CurseForge as well as Modrinth.
+- Every release carries a signed record of the workflow and commit that built each file, a signed
+  list of the libraries inside each jar, and a signed `SHA256SUMS`. The README's "Verifying a
+  download" says how to check a jar from any of the three sites.
+
 ## v1.8.9
 
 ### Vibrant Visuals
