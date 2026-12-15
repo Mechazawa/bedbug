@@ -1,6 +1,6 @@
 # Bedbug
 
-[![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/Mechazawa/bedbug/badge)](https://scorecard.dev/viewer/?uri=github.com/Mechazawa/bedbug)
+[![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/Mechazawa/bedbug/badge)](https://scorecard.dev/viewer/?uri=github.com/Mechazawa/bedbug) [![OpenSSF Best Practices](https://www.bestpractices.dev/projects/18190/badge)](https://www.bestpractices.dev/projects/18190)
 
 **Bedrock add-ons and Vibrant Visuals, in Java Edition.**
 
