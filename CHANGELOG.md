@@ -8,7 +8,8 @@ only where it changes what a player gets.
 ### Vibrant Visuals
 - A torch, lantern or other point light behind a wall no longer shows as a soft glow in the fog on
   the near side of the wall. With Volumetric Lights or Point Lights, a light now glows in the air
-  only where its light reaches.
+  only where no block stands between the air and the light, as in Bedrock, and a light far down a
+  tunnel still lights the fog around it.
 
 ## v1.8.13
 
