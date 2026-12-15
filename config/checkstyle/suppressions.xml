@@ -14,6 +14,7 @@
     -->
     <suppress files="client[\\/]render[\\/]AddonEntityRenderer\.java" checks="UnusedImports"/>
     <suppress files="client[\\/]render[\\/]AttachableLayer\.java" checks="UnusedImports"/>
+    <suppress files="client[\\/]render[\\/]FireOverlay\.java" checks="UnusedImports"/>
     <suppress files="mixin[\\/]LivingEntityRendererMixin\.java" checks="UnusedImports"/>
     <suppress files="mixin[\\/]FogRendererMixin\.java" checks="UnusedImports"/>
     <suppress files="mixin[\\/]ExplosionMixin\.java" checks="UnusedImports"/>
