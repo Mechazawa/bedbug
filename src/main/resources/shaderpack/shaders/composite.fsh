@@ -22,7 +22,7 @@
 //   each pixel's ray through the density ramp, lit by the directional light where the shadow map
 //   sees it (with Sun Shadows on, which casts light shafts), by the sky's ambient light at the
 //   camera from all around, and under Volumetric Lights or Point Lights by every block shedding light
-//   near each step. Each step holds only the share of its air the distance fog leaves there, so no
+//   near each step whose light Java's block light carries to that step. Each step holds only the share of its air the distance fog leaves there, so no
 //   air lies past the fog's end.
 //   VolumetricFogPass draws the same air in closed form when nothing casts a shadow.
 // - Rain and snow over all of it, fogged and seen through the air at their own distance.
@@ -413,7 +413,11 @@ vec3 airScattered(vec3 direction, float alongRay, float viewEnd, out float trans
             ? airVisibility(point, mix(from, to, offset), cameraPosition + point, towardLight) : 1.0;
         vec3 inScattered = directional * seen + ambient;
 #ifdef IRIS_FEATURE_CUSTOM_IMAGES
-        if (points) inScattered += pointScattered(gridCorner + point, direction, airPhaseG());
+        if (points) {
+            vec4 known = waterLightCell(waterLight, ivec3(floor(cameraPosition + point)));
+            float blockLevel = known.a > 0.5 ? known.g * 15.0 : -1.0;
+            inScattered += pointScattered(gridCorner + point, direction, airPhaseG(), blockLevel);
+        }
 #endif
         scattered += transmittance * albedo * inScattered * (1.0 - stepTransmittance);
         transmittance *= stepTransmittance;

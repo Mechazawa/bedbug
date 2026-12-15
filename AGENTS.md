@@ -8075,7 +8075,16 @@ Decided where Mojang publishes nothing, read against `DeferredShading`, `Populat
   weight steps at a block's edge. A hard cut at block light under half a level
   draws the floor of the Bedrock pairs' scene 20p black in a diamond step along the edge of
   Java's reach (10/20/17 against 37/51/46 within a block, where Bedrock's floor is smooth). The air's
-  point lights are not gated, as the air has no block light of its own. In the cave of the Bedrock
+  point lights are gated the same way, at each step of the march: the step's L - d is measured from
+  the step itself and its block light is Java's in the block holding it, read from `WaterLight`'s image
+  (which `VibrantPack` keeps up to date while Water is on, or Point Lights and Volumetric Fog both are).
+  A light behind a wall from the camera therefore scatters nothing in the air on the camera's side;
+  ungated, that air lay inside the light's sphere and drew a round glow on the wall in front of it.
+  Decided here, as Bedrock on PC draws no point lights: a step outside the five sections that image
+  holds round the camera takes no point light, and the step's block light is the whole block's, with
+  no blend between blocks. `HiddenLightAirClientGameTest` reads a stone wall in haze with a lantern two
+  blocks behind it under Volumetric Lights, Point Lights and Point Lights+, and finds the same scene
+  light with the lantern there as with it gone (2.6 times as much ungated). In the cave of the Bedrock
   pairs' scene 09, the walls the rock's lights lit stay as dark as Bedrock draws them.
   Decided where Mojang publishes nothing:
   - A light of emission L sheds `90.190359 L` lumens (GDC 2026, "Modernizing the Rendering of

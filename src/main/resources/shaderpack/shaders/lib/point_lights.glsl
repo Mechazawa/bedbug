@@ -104,8 +104,12 @@ vec3 pointLit(vec3 at, vec3 face, vec3 albedo, vec3 normal, vec3 view, vec3 mer,
 }
 
 // What every point light reaching `at` scatters along `direction` in air of phase `g`, in the units
-// of state.glsl's directionalLight, whose noon sun of SURFACE_SUN_LUX is π.
-vec3 pointScattered(vec3 at, vec3 direction, float g) {
+// of state.glsl's directionalLight, whose noon sun of SURFACE_SUN_LUX is π. `blockLevel` is Java's
+// block light (0 to 15) in the block holding `at`, or below nothing where it is not known, which
+// scatters no point light. A light reaches the air as pointLit lets it reach a surface, measured from
+// `at` itself, so the air behind a wall from a light takes none of it.
+vec3 pointScattered(vec3 at, vec3 direction, float g, float blockLevel) {
+    if (blockLevel < 0.0) return vec3(0.0);
     ivec3 cell;
     int count = lightsAround(at, cell);
     vec3 scattered = vec3(0.0);
@@ -114,7 +118,10 @@ vec3 pointScattered(vec3 at, vec3 direction, float g) {
         ivec3 source;
         float emission;
         vec3 light = pointLightAt(cell, i, at, toward, source, emission);
-        scattered += light * henyeyGreenstein(g, dot(direction, toward));
+        vec3 apart = abs(vec3(source) + 0.5 - at);
+        float reach = emission - (apart.x + apart.y + apart.z);
+        float share = clamp(blockLevel + 2.0 - reach, 0.0, 1.0) * smoothstep(0.0, 0.5 * emission, reach);
+        scattered += light * share * henyeyGreenstein(g, dot(direction, toward));
     }
     return scattered * 3.14159265 / SURFACE_DIRECT;
 }
