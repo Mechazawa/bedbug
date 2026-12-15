@@ -3,7 +3,7 @@
 Each release lists what a player sees change. Internal work (tests, tools, code structure) is named
 only where it changes what a player gets.
 
-## v1.8.10
+## v1.8.11
 
 ### Add-ons
 - Turn add-ons on or off from the pause menu's Add-Ons screen in a world you host. **Reopen World**
