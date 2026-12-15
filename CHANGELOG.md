@@ -3,6 +3,13 @@
 Each release lists what a player sees change. Internal work (tests, tools, code structure) is named
 only where it changes what a player gets.
 
+## v1.8.14
+
+### Vibrant Visuals
+- A torch, lantern or other point light behind a wall no longer shows as a soft glow in the fog on
+  the near side of the wall. With Volumetric Lights or Point Lights, a light now glows in the air
+  only where its light reaches.
+
 ## v1.8.13
 
 ### Vibrant Visuals
