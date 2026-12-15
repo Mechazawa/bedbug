@@ -1,5 +1,7 @@
 # Bedbug
 
+[![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/Mechazawa/bedbug/badge)](https://scorecard.dev/viewer/?uri=github.com/Mechazawa/bedbug)
+
 **Bedrock add-ons and Vibrant Visuals, in Java Edition.**
 
 ![Bedbugs and lumen moths from the Bedbug Showcase add-on on a quilt under cherry trees at sunset](docs/images/hero.jpg)

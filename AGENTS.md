@@ -208,6 +208,12 @@ server game tests and the censuses on a GitHub-hosted `ubuntu-latest` runner, wh
 being public makes free. The cluster side is `gitops/infra/arc` in `homelab-gitops`, whose README
 holds the limits.
 
+Two more workflows scan the repository, on GitHub-hosted runners. `scorecard.yml` runs OpenSSF Scorecard
+weekly and on every push to master, publishes the result to the Scorecard viewer behind the README badge
+and uploads the SARIF to code scanning. `codeql.yml` runs CodeQL weekly, on pushes to master and on pull
+requests, for Java (`build-mode: none`, so no Loom build runs) and for JavaScript, which covers the
+script runtime and the tools. Every action in both is pinned by commit SHA with its tag in a comment.
+
 ```bash
 # Any commit: push it to a branch under ci/. That runs checkstyle, unit, server and client for 26.2.
 git push https://github.com/Mechazawa/bedbug.git HEAD:ci/<name>
