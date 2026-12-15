@@ -4339,6 +4339,25 @@ Before 26 the model bakery asks for a model for every registered item and block,
 `ModelBakeryMixin` and `BlockStateModelLoaderMixin` leave out what `ActiveAddons.isDormant` names;
 the miss would otherwise be logged as `Unable to load model` on every reload after a visit.
 
+**A dormant id is unknown to every command.** `AddonRegistry` keeps the entity types, blocks, items
+and particle types an add-on registered, and `ActiveAddons.isDormant(registry, id)` names those the
+active set does not declare. The game reads every command argument naming one of them (`give`,
+`setblock`, `fill`, `summon`, `clear`, `item`, `particle`, block and item predicates, and a Bedrock
+line, which `/bedrock` reads against the same build context) through a registry lookup it filters
+by its enabled features. `DormantLookupMixin` filters that lookup once more at the return of
+`HolderLookup.RegistryLookup.filterFeatures` (`ActiveAddons.withoutDormant`), so a dormant id is
+neither suggested nor accepted and is refused with the game's own unknown item, block or entity
+error, on a server and on a client alike, on every 26.x version. The filter asks each element as it
+is read, so a lookup built once follows every later activation. Structure templates load through
+the same kind of lookup, so a dormant block in one places as air. Java's summon suggestions and the
+natural spawner ask `EntityType.canSummon`, which `DormantSummonMixin` answers false for a dormant
+type, and Bedrock's summon and ride (`Summons.spawn`) refuse one as unknown. A dormant add-on's
+script commands, functions, recipes, loot, trades and tags need nothing of their own: its script
+never starts and its data pack is not offered. `/mcaddon report` still names every loaded add-on,
+since its report says whether the add-on is on in this world.
+`ActiveAddonsGameTests.aDormantAddOnsIdsAreNeitherSuggestedNorAccepted` and
+`InactiveAddonClientGameTest` read both halves back.
+
 **What a world runs follows the active set.** `ActiveAddons.isActive(namespace)` gates the spawn
 rule and feature rule selectors, which Fabric asks again as each server is constructed
 (`MinecraftServerMixin` calls `BiomeModificationImpl.finalizeWorldGen`). The feature rule gate is

@@ -60,12 +60,12 @@ public final class ScriptCommandClientGameTest implements FabricClientGameTest {
         //?}
     }
 
-    private static boolean sent(Minecraft client, String command) {
+    static boolean sent(Minecraft client, String command) {
         return tree(client).getRoot().getChild(command) != null;
     }
 
     @SuppressWarnings("unchecked")
-    private static List<String> suggested(Minecraft client, String typed) {
+    static List<String> suggested(Minecraft client, String typed) {
         CommandDispatcher<Object> tree = tree(client);
         return tree.getCompletionSuggestions(tree.parse(typed, client.player.connection.getSuggestionsProvider()))
             .join().getList().stream().map(Suggestion::getText).toList();

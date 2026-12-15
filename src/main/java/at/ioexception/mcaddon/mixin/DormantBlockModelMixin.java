@@ -17,7 +17,7 @@ public abstract class DormantBlockModelMixin {
             target = "Lorg/slf4j/Logger;warn(Ljava/lang/String;Ljava/lang/Object;)V"))
     private static boolean mcaddon$unlessDormant(org.slf4j.Logger logger, String message, Object state) {
         return !(state instanceof net.minecraft.world.level.block.state.BlockState blockState
-            && at.ioexception.mcaddon.registry.ActiveAddons.isDormant(
+            && at.ioexception.mcaddon.registry.ActiveAddons.isDormant(net.minecraft.core.registries.Registries.BLOCK,
                 net.minecraft.core.registries.BuiltInRegistries.BLOCK.getKey(blockState.getBlock())));
     }
     //?}

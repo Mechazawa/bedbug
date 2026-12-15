@@ -38,7 +38,8 @@ public final class CreativeTabClientGameTest implements FabricClientGameTest {
 
             // A server test earlier in the run may have registered an add-on this world does not offer.
             Set<String> declared = new TreeSet<>(AddonItems.all().keySet());
-            declared.removeIf(id -> ActiveAddons.isDormant(Identifier.parse(id)));
+            declared.removeIf(id ->
+                ActiveAddons.isDormant(net.minecraft.core.registries.Registries.ITEM, Identifier.parse(id)));
             Assert.that(!declared.isEmpty(), "The test add-on registered no items to look for.");
             Set<String> own = shown(context, BuiltInRegistries.CREATIVE_MODE_TAB.getValue(McAddon.id("addons")));
             Set<String> missing = new TreeSet<>(declared);

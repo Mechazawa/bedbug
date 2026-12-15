@@ -20,7 +20,8 @@ public abstract class ModelBakeryMixin {
         at = @org.spongepowered.asm.mixin.injection.At("HEAD"), cancellable = true)
     private void mcaddon$skipDormantItem(net.minecraft.resources.Identifier item,
         org.spongepowered.asm.mixin.injection.callback.CallbackInfo info) {
-        if (at.ioexception.mcaddon.registry.ActiveAddons.isDormant(item)) info.cancel();
+        if (at.ioexception.mcaddon.registry.ActiveAddons.isDormant(net.minecraft.core.registries.Registries.ITEM,
+            item)) info.cancel();
     }
     *///?} else if <1.21 {
     /*@org.spongepowered.asm.mixin.injection.Inject(method = "loadTopLevel",
@@ -28,7 +29,7 @@ public abstract class ModelBakeryMixin {
     private void mcaddon$skipDormant(@org.spongepowered.asm.mixin.injection.Coerce
         net.minecraft.resources.Identifier model, org.spongepowered.asm.mixin.injection.callback.CallbackInfo info) {
         // A model location is the item's or the block's own identifier with a variant beside it.
-        if (at.ioexception.mcaddon.registry.ActiveAddons.isDormant(
+        if (at.ioexception.mcaddon.registry.ActiveAddons.isDormant(net.minecraft.core.registries.Registries.ITEM,
             new net.minecraft.resources.Identifier(model.getNamespace(), model.getPath()))) {
             info.cancel();
         }
