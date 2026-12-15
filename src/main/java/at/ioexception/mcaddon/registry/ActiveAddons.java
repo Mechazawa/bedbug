@@ -6,8 +6,12 @@ import at.ioexception.mcaddon.pack.GapReport;
 import at.ioexception.mcaddon.resource.AddonSet;
 import at.ioexception.mcaddon.server.Dialogues;
 import at.ioexception.mcaddon.state.WorldAddonList;
+import net.minecraft.core.HolderLookup;
+import net.minecraft.core.Registry;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceKey;
 
 import java.util.ArrayList;
 import java.util.LinkedHashMap;
@@ -15,7 +19,6 @@ import java.util.List;
 import java.util.Map;
 import java.util.Set;
 import java.util.function.Consumer;
-import java.util.stream.Collectors;
 
 /**
  * Which add-ons answer on this side now.
@@ -37,14 +40,24 @@ import java.util.stream.Collectors;
  * startup all the same, so playing one later registers nothing after the freeze.
  */
 public final class ActiveAddons {
+    /** The registries an add-on may leave a dormant entry in. */
+    private static final Map<ResourceKey<? extends Registry<?>>, Registry<?>> ADDED_TO = Map.of(
+        Registries.ENTITY_TYPE, BuiltInRegistries.ENTITY_TYPE,
+        Registries.BLOCK, BuiltInRegistries.BLOCK,
+        Registries.ITEM, BuiltInRegistries.ITEM,
+        Registries.PARTICLE_TYPE, BuiltInRegistries.PARTICLE_TYPE);
+
     private static final List<Consumer<AddonSet>> LISTENERS = new ArrayList<>();
 
     private static AddonSet installed = AddonSet.EMPTY;
     private static AddonSet home = AddonSet.EMPTY;
     private static AddonSet active = AddonSet.EMPTY;
     private static WorldAddonList world = new WorldAddonList(List.of());
-    /** Read by the resource reload's worker threads while the client thread may activate another set. */
-    private static volatile Set<Identifier> activeItems = Set.of();
+    /**
+     * The entity types, blocks, items and particle types the active set declares, by registry. Read by the resource
+     * reload's worker threads and the network threads while the client thread may activate another set.
+     */
+    private static volatile Map<ResourceKey<? extends Registry<?>>, Set<Identifier>> activeIds = Map.of();
 
     private ActiveAddons() {
     }
@@ -133,8 +146,8 @@ public final class ActiveAddons {
     public static void activate(AddonSet set) {
         active = set;
         at.ioexception.mcaddon.pack.PackSettings.read(set.packs());
-        Set<net.minecraft.world.item.Item> items = AddonRegistry.ensureRegistered(set);
-        activeItems = items.stream().map(BuiltInRegistries.ITEM::getKey).collect(Collectors.toUnmodifiableSet());
+        AddonRegistry.Declared declared = AddonRegistry.ensureRegistered(set);
+        activeIds = declared.ids();
         AddonSounds.readMusic(set.converted());
         AddonSounds.readVoices(set.converted());
         AddonSounds.readRanges(set.converted());
@@ -143,16 +156,26 @@ public final class ActiveAddons {
         AddonAimAssist.register(set.packs());
         AddonCameras.register(set.packs());
         Dialogues.read(set);
-        AddonCreativeTab.show(set.packs(), items);
+        AddonCreativeTab.show(set.packs(), declared.items());
         LISTENERS.forEach(listener -> listener.accept(set));
     }
 
+    /** Whether `id` names an entry an add-on registered into `registry` that the active set does not carry. */
+    public static boolean isDormant(ResourceKey<? extends Registry<?>> registry, Identifier id) {
+        return AddonRegistry.registered(registry, id) && !activeIds.getOrDefault(registry, Set.of()).contains(id);
+    }
+
     /**
-     * Whether `id` names an item an add-on registered that the active set does not carry. A block
-     * is asked about by its own identifier, which its item shares.
+     * `lookup` without the dormant entries of the registries an add-on adds to, asked as
+     * each element is read, so the lookup follows every later activation. The game reads its command
+     * arguments through a lookup filtered this way, which is how a dormant id is neither suggested
+     * nor accepted, and loads structure templates through one, which places a dormant block as air.
      */
-    public static boolean isDormant(Identifier id) {
-        return AddonRegistry.registeredItem(id) && !activeItems.contains(id);
+    @SuppressWarnings("unchecked")
+    public static <T> HolderLookup.RegistryLookup<T> withoutDormant(HolderLookup.RegistryLookup<T> lookup) {
+        ResourceKey<? extends Registry<?>> registry = lookup.key();
+        Registry<T> builtIn = (Registry<T>) ADDED_TO.get(registry);
+        return builtIn == null ? lookup : lookup.filterElements(value -> !isDormant(registry, builtIn.getKey(value)));
     }
 
     /** Whether `set` carries the same converted add-ons as the active set, whichever object holds them. */

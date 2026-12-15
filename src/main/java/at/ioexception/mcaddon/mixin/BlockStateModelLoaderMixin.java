@@ -16,7 +16,8 @@ public abstract class BlockStateModelLoaderMixin {
     private void mcaddon$skipDormantBlock(net.minecraft.resources.Identifier block,
         net.minecraft.world.level.block.state.StateDefinition<?, ?> states,
         org.spongepowered.asm.mixin.injection.callback.CallbackInfo info) {
-        if (at.ioexception.mcaddon.registry.ActiveAddons.isDormant(block)) info.cancel();
+        if (at.ioexception.mcaddon.registry.ActiveAddons.isDormant(
+            net.minecraft.core.registries.Registries.BLOCK, block)) info.cancel();
     }
     *///?}
 }

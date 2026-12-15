@@ -120,7 +120,7 @@ public final class RemovedAddons {
         Set<Item> items = Stream.of(ofKind(gone, "item"), ofKind(gone, "block"),
                 ofKind(gone, "entity").map(id -> Platform.id(id.getNamespace(), id.getPath() + "_spawn_egg")))
             .flatMap(ids -> ids)
-            .filter(AddonRegistry::registeredItem)
+            .filter(id -> AddonRegistry.registered(net.minecraft.core.registries.Registries.ITEM, id))
             .map(BuiltInRegistries.ITEM::getValue)
             .collect(Collectors.toSet());
         McAddon.LOGGER.info("This world turns off {}; their {} blocks, {} entity types and {} items are removed "

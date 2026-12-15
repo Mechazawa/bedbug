@@ -9,6 +9,7 @@ import at.ioexception.mcaddon.registry.AddonItems;
 import at.ioexception.mcaddon.resource.AddonSet;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.gametest.framework.GameTestHelper;
 import net.minecraft.resources.Identifier;
 import net.minecraft.server.level.ServerLevel;
@@ -29,6 +30,7 @@ public final class ActiveAddonsGameTests {
     private static final String ENTITY = "tp:ember";
     private static final String FOG = "tp:dusk";
     private static final String BLOCK = "tp:lamp";
+    private static final String PARTICLE = "tp:fade";
     private static final String PACK = McAddon.MOD_ID + "/tp";
 
     /**
@@ -49,7 +51,8 @@ public final class ActiveAddonsGameTests {
         Identifier dustId = BuiltInRegistries.ITEM.getKey(dust);
         Identifier lampId = BuiltInRegistries.BLOCK.getKey(lamp);
         Identifier stoneId = BuiltInRegistries.ITEM.getKey(Items.STONE);
-        helper.assertFalse(ActiveAddons.isDormant(dustId) || ActiveAddons.isDormant(lampId),
+        helper.assertFalse(ActiveAddons.isDormant(Registries.ITEM, dustId)
+            || ActiveAddons.isDormant(Registries.BLOCK, lampId),
             ITEM + " or " + BLOCK + " is dormant to begin with.");
         helper.assertTrue(listed(level, dust), ITEM + " is not in the add-ons' creative tab to begin with.");
         helper.assertTrue(offered(), PACK + " is not offered to a pack repository to begin with.");
@@ -77,8 +80,9 @@ public final class ActiveAddonsGameTests {
             fogWhileEmpty = AddonFogs.definitionOf(FOG) != null;
             registeredWhileEmpty = BuiltInRegistries.ITEM.getOptional(BuiltInRegistries.ITEM.getKey(dust)).orElse(null);
             definedWhileEmpty = AddonEntities.definitionOf(ember);
-            dormantWhileEmpty = ActiveAddons.isDormant(dustId) && ActiveAddons.isDormant(lampId);
-            stoneDormantWhileEmpty = ActiveAddons.isDormant(stoneId);
+            dormantWhileEmpty = ActiveAddons.isDormant(Registries.ITEM, dustId)
+                && ActiveAddons.isDormant(Registries.BLOCK, lampId);
+            stoneDormantWhileEmpty = ActiveAddons.isDormant(Registries.ITEM, stoneId);
         } finally {
             ActiveAddons.activate(installed);
         }
@@ -92,7 +96,8 @@ public final class ActiveAddonsGameTests {
         // A client's model bakery before 26 leaves out the models of what is dormant.
         helper.assertTrue(dormantWhileEmpty, ITEM + " and " + BLOCK + " were not dormant with their add-on gone.");
         helper.assertFalse(stoneDormantWhileEmpty, "An item of the game's own was dormant.");
-        helper.assertFalse(ActiveAddons.isDormant(dustId) || ActiveAddons.isDormant(lampId),
+        helper.assertFalse(ActiveAddons.isDormant(Registries.ITEM, dustId)
+            || ActiveAddons.isDormant(Registries.BLOCK, lampId),
             ITEM + " or " + BLOCK + " stayed dormant with its add-on back.");
 
         helper.assertTrue(AddonItems.named(ITEM) == dust && AddonEntities.typeOf(ENTITY) == ember,
@@ -140,6 +145,86 @@ public final class ActiveAddonsGameTests {
         helper.assertTrue(templates.get(hut).isPresent(), "tp:hut did not come back with tp active.");
         helper.succeed();
     }
+
+    /**
+     * A dormant add-on's item, block and entity are refused by Java's own commands, by a Bedrock
+     * line and by Bedrock's summon, and Java suggests none of its item, entity and particle. Once
+     * the add-on answers again the same lines take them.
+     */
+    @GameTest(maxTicks = 40)
+    public void aDormantAddOnsIdsAreNeitherSuggestedNorAccepted(GameTestHelper helper) {
+        if (!ActiveAddons.isActive("tp") || AddonItems.named(ITEM) == null || AddonBlocks.named(BLOCK) == null) {
+            helper.succeed();
+            return;
+        }
+        net.minecraft.server.MinecraftServer server = helper.getLevel().getServer();
+        net.minecraft.server.level.ServerPlayer player = helper.makeMockServerPlayerInLevel();
+        // Every mock player has one name, so the lines run as the test's own, named by its uuid.
+        String as = "execute as " + player.getStringUUID() + " run ";
+        net.minecraft.commands.CommandSourceStack console = server.createCommandSourceStack().withSuppressedOutput();
+        net.minecraft.core.BlockPos spot = helper.absolutePos(new net.minecraft.core.BlockPos(1, 2, 1));
+        net.minecraft.core.BlockPos lampSpot = helper.absolutePos(new net.minecraft.core.BlockPos(3, 2, 3));
+        String at = spot.getX() + " " + spot.getY() + " " + spot.getZ();
+        String lampAt = lampSpot.getX() + " " + lampSpot.getY() + " " + lampSpot.getZ();
+        Item dust = AddonItems.named(ITEM);
+        net.minecraft.world.level.block.Block lamp = AddonBlocks.named(BLOCK);
+        EntityType<?> ember = AddonEntities.typeOf(ENTITY);
+        net.minecraft.world.phys.AABB around = new net.minecraft.world.phys.AABB(spot).inflate(2);
+        AddonSet installed = ActiveAddons.installed();
+
+        int dustWhileOff;
+        boolean lampWhileOff;
+        int embersWhileOff;
+        int stoneWhileOff;
+        java.util.List<String> suggestedWhileOff = java.util.List.of();
+        java.util.List<String> suggestedWhileOn = java.util.List.of();
+        ActiveAddons.activate(installed.only(one -> !one.namespace().equals("tp")));
+        try {
+            server.getCommands().performPrefixedCommand(console, as + "give @s " + ITEM);
+            server.getCommands().performPrefixedCommand(console, as + "bedrock give @s " + ITEM);
+            server.getCommands().performPrefixedCommand(console, "setblock " + lampAt + " " + BLOCK);
+            server.getCommands().performPrefixedCommand(console, "summon " + ENTITY + " " + at);
+            server.getCommands().performPrefixedCommand(console, "bedrock summon " + ENTITY + " " + at);
+            server.getCommands().performPrefixedCommand(console, as + "give @s minecraft:stone");
+            dustWhileOff = player.getInventory().countItem(dust);
+            lampWhileOff = helper.getLevel().getBlockState(lampSpot).is(lamp);
+            embersWhileOff = helper.getLevel().getEntities(ember, around, entity -> true).size();
+            stoneWhileOff = player.getInventory().countItem(net.minecraft.world.item.Items.STONE);
+            //? if <26.4 {
+            suggestedWhileOff = suggested(server, console, "give @a tp:", "particle tp:", "summon tp:");
+            //?}
+        } finally {
+            ActiveAddons.activate(installed);
+        }
+        //? if <26.4 {
+        suggestedWhileOn = suggested(server, console, "give @a tp:", "particle tp:", "summon tp:");
+        //?}
+        server.getCommands().performPrefixedCommand(console, as + "give @s " + ITEM);
+
+        helper.assertTrue(stoneWhileOff == 1, "Java's give gave " + stoneWhileOff + " stone while tp was dormant.");
+        helper.assertTrue(dustWhileOff == 0, ITEM + " was given " + dustWhileOff + " times while dormant.");
+        helper.assertFalse(lampWhileOff, BLOCK + " was set while dormant.");
+        helper.assertTrue(embersWhileOff == 0, embersWhileOff + " " + ENTITY + " were summoned while dormant.");
+        helper.assertTrue(java.util.Collections.disjoint(suggestedWhileOff, java.util.List.of(ITEM, PARTICLE, ENTITY)),
+            "Suggested while dormant: " + suggestedWhileOff);
+        //? if <26.4 {
+        helper.assertTrue(suggestedWhileOn.containsAll(java.util.List.of(ITEM, PARTICLE, ENTITY)),
+            "With tp active only " + suggestedWhileOn + " were suggested.");
+        //?}
+        helper.assertTrue(player.getInventory().countItem(dust) == 1, ITEM + " was not given with tp active again.");
+        helper.succeed();
+    }
+
+    //? if <26.4 {
+    private static java.util.List<String> suggested(net.minecraft.server.MinecraftServer server,
+        net.minecraft.commands.CommandSourceStack source, String... typed) {
+        var dispatcher = server.getCommands().getDispatcher();
+        return java.util.Arrays.stream(typed)
+            .map(line -> dispatcher.getCompletionSuggestions(dispatcher.parse(line, source)).join())
+            .flatMap(suggestions -> suggestions.getList().stream())
+            .map(com.mojang.brigadier.suggestion.Suggestion::getText).toList();
+    }
+    //?}
 
     private static boolean listed(ServerLevel level, Item item) {
         CreativeModeTab tab = BuiltInRegistries.CREATIVE_MODE_TAB.getOptional(McAddon.id("addons")).orElseThrow();

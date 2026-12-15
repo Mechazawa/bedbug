@@ -1,6 +1,7 @@
 package at.ioexception.mcaddon.server;
 
 import at.ioexception.mcaddon.platform.Platform;
+import at.ioexception.mcaddon.registry.ActiveAddons;
 import at.ioexception.mcaddon.registry.AddonEntities;
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.builder.ArgumentBuilder;
@@ -13,6 +14,8 @@ import net.minecraft.commands.arguments.EntityArgument;
 import net.minecraft.commands.arguments.IdentifierArgument;
 import net.minecraft.commands.arguments.coordinates.RotationArgument;
 import net.minecraft.commands.arguments.coordinates.Vec3Argument;
+import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.nbt.CompoundTag;
 import net.minecraft.network.chat.Component;
 import net.minecraft.server.commands.SummonCommand;
@@ -103,7 +106,9 @@ public final class Summons {
     static Entity spawn(CommandSourceStack source, String typeName, Vec3 at, String event, String name)
         throws CommandSyntaxException {
         EntityType<?> type = AddonEntities.typeOf(typeName);
-        if (type == null) throw UNKNOWN.create(typeName);
+        boolean dormant = type != null
+            && ActiveAddons.isDormant(Registries.ENTITY_TYPE, BuiltInRegistries.ENTITY_TYPE.getKey(type));
+        if (type == null || dormant) throw UNKNOWN.create(typeName);
         if (Platform.refusedInPeaceful(type, source.getLevel())) throw PEACEFUL.create(typeName);
 
         Entity made = SummonCommand.createEntity(source, type.builtInRegistryHolder(), at, new CompoundTag(), true);

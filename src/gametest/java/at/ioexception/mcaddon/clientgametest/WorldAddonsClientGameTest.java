@@ -51,7 +51,8 @@ public final class WorldAddonsClientGameTest implements FabricClientGameTest {
         try (TestSingleplayerContext world = save.open()) {
             Worlds.waitForChunks(world);
             Assert.that(!ActiveAddons.isActive(NAMESPACE), "The test add-on is active in a world that turns it off.");
-            Assert.that(ActiveAddons.isDormant(Platform.id(NAMESPACE, "dust")),
+            Assert.that(ActiveAddons.isDormant(net.minecraft.core.registries.Registries.ITEM,
+                    Platform.id(NAMESPACE, "dust")),
                 "tp:dust is not dormant in a world that turns its add-on off.");
             Assert.that(!world.getServer().computeOnServer(server -> selected(server)),
                 "The server selected the test add-on's data pack in a world that turns it off.");

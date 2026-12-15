@@ -26,7 +26,8 @@ import java.util.TreeSet;
 
 /**
  * A world opened while the test pack is outside the active set holds nothing of it, and the same
- * world settings with the pack active hold all of it.
+ * world settings with the pack active hold all of it. The client's commands follow: an inactive
+ * add-on's script command is not sent and its ids are not suggested.
  *
  * `tp:glade` replaces a share of the overworld's plains and the two nether biomes a share of the
  * nether's, each through its `minecraft:replace_biomes`. `tp:smoulder` states only
@@ -39,6 +40,8 @@ public final class InactiveAddonClientGameTest implements FabricClientGameTest {
     private static final String NAMESPACE = "tp";
     private static final Set<String> BIOMES = Set.of("tp:cinder_wastes", "tp:soot_fields", "tp:glade");
     private static final String SEEN = "tp:spawn_seen";
+    private static final String COMMAND = "tp:greet";
+    private static final Set<String> OFFERED = Set.of(COMMAND, "tp:dust", "tp:lamp", "tp:ember");
     private static final int SCRIPT_TICKS = 60;
     private static final int REACH = 2;
     private static final int PATIENCE = 1200;
@@ -66,6 +69,9 @@ public final class InactiveAddonClientGameTest implements FabricClientGameTest {
             int lamps = lamps(context, server, lamp);
             Assert.that(lamps == 0,
                 "The inactive test add-on's ore rule placed " + lamps + " tp:lamp round the spawn.");
+
+            List<String> offered = offered(context);
+            Assert.that(offered.isEmpty(), "The client offers " + offered + " of the inactive test add-on.");
         } finally {
             context.runOnClient(client -> ActiveAddons.activate(installed));
         }
@@ -82,7 +88,29 @@ public final class InactiveAddonClientGameTest implements FabricClientGameTest {
 
             Assert.that(lamps(context, server, lamp) > 0, "The active test add-on's ore rule placed no tp:lamp"
                 + " round the spawn.");
+
+            Worlds.waitForClient(context, client -> ScriptCommandClientGameTest.sent(client, COMMAND), SCRIPT_TICKS,
+                () -> "The client was never sent /" + COMMAND + " with the test add-on active.");
+            List<String> offered = offered(context);
+            Assert.that(offered.containsAll(OFFERED), "With the test add-on active the client offers " + offered
+                + " of " + OFFERED + ".");
         }
+    }
+
+    /**
+     * What of the test add-on the client's command tree offers: its script's command, and its item,
+     * block and entity among the suggestions for `give`, `setblock` and `summon`.
+     */
+    private static List<String> offered(ClientGameTestContext context) {
+        return context.computeOnClient(client -> {
+            List<String> found = new ArrayList<>();
+            if (ScriptCommandClientGameTest.sent(client, COMMAND)) found.add(COMMAND);
+            List.of("give @s tp:", "setblock ~ ~ ~ tp:", "summon tp:").stream()
+                .flatMap(typed -> ScriptCommandClientGameTest.suggested(client, typed).stream())
+                .filter(OFFERED::contains)
+                .forEach(found::add);
+            return found;
+        });
     }
 
     private static TestSingleplayerContext create(ClientGameTestContext context) {

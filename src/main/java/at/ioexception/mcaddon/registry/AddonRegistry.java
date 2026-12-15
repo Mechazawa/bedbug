@@ -4,8 +4,12 @@ import at.ioexception.mcaddon.McAddon;
 import at.ioexception.mcaddon.pack.BedrockPack;
 import at.ioexception.mcaddon.pack.PackSet;
 import at.ioexception.mcaddon.resource.AddonSet;
+import net.minecraft.core.Registry;
+import net.minecraft.core.particles.ParticleType;
 import net.minecraft.core.registries.BuiltInRegistries;
+import net.minecraft.core.registries.Registries;
 import net.minecraft.resources.Identifier;
+import net.minecraft.resources.ResourceKey;
 import net.minecraft.world.entity.EntityType;
 import net.minecraft.world.item.Item;
 import net.minecraft.world.item.Items;
@@ -37,8 +41,15 @@ public final class AddonRegistry {
     /** The packs of every archive registered in this process, by the archive's digest. */
     private static final Map<String, List<BedrockPack>> ARCHIVES = new LinkedHashMap<>();
 
-    /** Every item an add-on has registered in this process, a block's own item among them. */
-    private static final Set<Identifier> ITEMS = ConcurrentHashMap.newKeySet();
+    /**
+     * Every entity type, block, item and particle type an add-on has registered in this process, by
+     * registry. A block's own item is among the items.
+     */
+    private static final Map<ResourceKey<? extends Registry<?>>, Set<Identifier>> REGISTERED = Map.of(
+        Registries.PARTICLE_TYPE, ConcurrentHashMap.newKeySet(),
+        Registries.ENTITY_TYPE, ConcurrentHashMap.newKeySet(),
+        Registries.BLOCK, ConcurrentHashMap.newKeySet(),
+        Registries.ITEM, ConcurrentHashMap.newKeySet());
 
     private AddonRegistry() {
     }
@@ -84,12 +95,31 @@ public final class AddonRegistry {
         return java.util.Collections.unmodifiableMap(new LinkedHashMap<>(ARCHIVES));
     }
 
-    public static boolean registeredItem(Identifier id) {
-        return ITEMS.contains(id);
+    /** Whether an add-on registered `id` into `registry`. */
+    public static boolean registered(ResourceKey<? extends Registry<?>> registry, Identifier id) {
+        Set<Identifier> ids = REGISTERED.get(registry);
+        return ids != null && ids.contains(id);
     }
 
-    /** Returns the items `set` declares, whether this call registered them or an earlier one did. */
-    public static Set<Item> ensureRegistered(AddonSet set) {
+    /** The entity types, blocks, items and particle types a set declares. */
+    public record Declared(Set<EntityType<?>> types, Set<Block> blocks, Set<Item> items,
+        Set<? extends ParticleType<?>> particles) {
+        /** Their identifiers, by the registry each is in. */
+        public Map<ResourceKey<? extends Registry<?>>, Set<Identifier>> ids() {
+            return Map.of(
+                Registries.PARTICLE_TYPE, keys(BuiltInRegistries.PARTICLE_TYPE, particles),
+                Registries.ENTITY_TYPE, keys(BuiltInRegistries.ENTITY_TYPE, types),
+                Registries.BLOCK, keys(BuiltInRegistries.BLOCK, blocks),
+                Registries.ITEM, keys(BuiltInRegistries.ITEM, items));
+        }
+
+        private static <T> Set<Identifier> keys(Registry<T> registry, Set<? extends T> values) {
+            return values.stream().map(registry::getKey).collect(Collectors.toUnmodifiableSet());
+        }
+    }
+
+    /** Returns what `set` declares, whether this call registered it or an earlier one did. */
+    public static Declared ensureRegistered(AddonSet set) {
         Map<String, List<BedrockPack>> byArchive = set.packs().packs().stream()
             .filter(pack -> pack.archive() != null)
             .collect(Collectors.groupingBy(BedrockPack::archive, LinkedHashMap::new, Collectors.toList()));
@@ -97,7 +127,9 @@ public final class AddonRegistry {
             byArchive.forEach(ARCHIVES::putIfAbsent);
         }
         Set<EntityType<?>> types = new LinkedHashSet<>();
+        Set<Block> blocks = new LinkedHashSet<>();
         Set<Item> items = new LinkedHashSet<>();
+        Set<ParticleType<?>> particles = new LinkedHashSet<>();
         int entityTypes = BuiltInRegistries.ENTITY_TYPE.size();
         int itemCount = BuiltInRegistries.ITEM.size();
         int blockCount = BuiltInRegistries.BLOCK.size();
@@ -107,10 +139,10 @@ public final class AddonRegistry {
             types.addAll(AddonEntities.register(set));
             // Blocks before items: an item that places a block names it, so the block has to be in
             // the registry by the time the item asking for it is built.
-            List<Block> blocks = AddonBlocks.register(set.packs());
+            blocks.addAll(AddonBlocks.register(set.packs()));
             blocks.stream().map(Block::asItem).filter(item -> item != Items.AIR).forEach(items::add);
             items.addAll(AddonItems.register(set, types));
-            AddonParticles.register(set.converted());
+            particles.addAll(AddonParticles.register(set.converted()));
         });
         int[] added = {BuiltInRegistries.ENTITY_TYPE.size() - entityTypes, BuiltInRegistries.ITEM.size() - itemCount,
             BuiltInRegistries.BLOCK.size() - blockCount, BuiltInRegistries.SOUND_EVENT.size() - soundEvents};
@@ -118,7 +150,8 @@ public final class AddonRegistry {
             McAddon.LOGGER.info("Registered from add-ons: {} entity types, {} items, {} blocks, {} sound events.",
                 added[0], added[1], added[2], added[3]);
         }
-        items.stream().map(BuiltInRegistries.ITEM::getKey).forEach(ITEMS::add);
-        return items;
+        Declared declared = new Declared(types, blocks, items, particles);
+        declared.ids().forEach((registry, ids) -> REGISTERED.get(registry).addAll(ids));
+        return declared;
     }
 }

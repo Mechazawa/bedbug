@@ -23,15 +23,18 @@ import java.util.Map;
 public final class AddonParticles {
     private static final Map<String, ParticleDefinition> DEFINITIONS = new LinkedHashMap<>();
     private static final Map<String, SimpleParticleType> TYPES = new LinkedHashMap<>();
+    /** The types registered here, which leaves out a type of the game's own a pack describes again. */
+    private static final java.util.Set<SimpleParticleType> ADDED = new java.util.HashSet<>();
 
     private AddonParticles() {
     }
 
     /**
      * Registers a type for each effect not registered yet, and binds every effect these packs
-     * describe to their description. The first pack describing an effect decides it.
+     * describe to their description. The first pack describing an effect decides it. Returns the
+     * types these packs describe that an add-on registered.
      */
-    public static void register(List<ConvertedPack> packs) {
+    public static java.util.Set<SimpleParticleType> register(List<ConvertedPack> packs) {
         java.util.Set<String> described = new java.util.HashSet<>();
         for (ConvertedPack pack : packs) {
             ParticleDefinition.readAll(pack.pack()).forEach((identifier, definition) -> {
@@ -41,8 +44,12 @@ public final class AddonParticles {
                 SimpleParticleType type = BuiltInRegistries.PARTICLE_TYPE.getOptional(id)
                     .filter(SimpleParticleType.class::isInstance)
                     .map(SimpleParticleType.class::cast)
-                    .orElseGet(() -> Registry.register(BuiltInRegistries.PARTICLE_TYPE, id,
-                        net.fabricmc.fabric.api.particle.v1.FabricParticleTypes.simple()));
+                    .orElseGet(() -> {
+                        SimpleParticleType added = Registry.register(BuiltInRegistries.PARTICLE_TYPE, id,
+                            net.fabricmc.fabric.api.particle.v1.FabricParticleTypes.simple());
+                        ADDED.add(added);
+                        return added;
+                    });
 
                 DEFINITIONS.put(identifier, definition);
                 TYPES.put(identifier, type);
@@ -51,6 +58,8 @@ public final class AddonParticles {
         if (!described.isEmpty()) {
             McAddon.LOGGER.debug("Registered {} particle effects from add-ons.", described.size());
         }
+        return described.stream().map(TYPES::get).filter(ADDED::contains)
+            .collect(java.util.stream.Collectors.toUnmodifiableSet());
     }
 
     /** The registered type for a Bedrock particle identifier, or null when no pack describes one. */
