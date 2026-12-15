@@ -1,8 +1,10 @@
 package at.ioexception.mcaddon.client.render;
 
+import at.ioexception.mcaddon.platform.Platform;
 import net.minecraft.client.OptionInstance;
 import net.minecraft.client.gui.components.Tooltip;
 import net.minecraft.network.chat.Component;
+import net.minecraft.network.chat.MutableComponent;
 
 /**
  * Bedrock's graphics mode, as far as Java draws it: Classic draws none of Vibrant Visuals, Vibrant
@@ -27,9 +29,16 @@ public enum GraphicsMode implements OptionChoice {
         return OPTION.get() == VIBRANT_VISUALS;
     }
 
-    /** The tooltip, which without Iris says what is drawn without it and what Iris adds. */
+    /**
+     * The tooltip, which without Iris says what is drawn without it and what Iris adds, and while the game
+     * draws with OpenGL where it offers Vulkan and the Iris installed runs there, that Vulkan draws
+     * Vibrant Visuals faster.
+     */
     public static Component describe() {
-        return Component.translatable(VibrantPack.irisLoaded() ? KEY + ".tooltip" : KEY + ".tooltip.withoutIris");
+        MutableComponent tooltip = Component.translatable(VibrantPack.irisLoaded() ? KEY + ".tooltip"
+            : KEY + ".tooltip.withoutIris");
+        return Platform.drawsWithOpenGlBesideVulkan() && VibrantPack.irisRunsOnVulkan()
+            ? tooltip.append("\n\n").append(Component.translatable(KEY + ".tooltip.vulkan")) : tooltip;
     }
 
     private void chosen() {

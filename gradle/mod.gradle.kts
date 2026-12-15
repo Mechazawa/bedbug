@@ -421,7 +421,11 @@ fun clientCommand(run: JavaExec, properties: List<String>, directory: File): Lis
     }
     val classpath = if (jvm.any { it.startsWith("@") }) listOf() else listOf("-cp", run.classpath.asPath)
     val launch = listOf(run.javaLauncher.get().executablePath.asFile.absolutePath) + jvm + classpath
-    val arguments = listOf(run.mainClass.get()) + run.args + run.argumentProviders.flatMap { it.asArguments() }
+    // `-PgraphicsApi=vulkan` or `opengl` picks the game's graphics backend. Fabric's client game tests
+    // put the in-game option back to Default, which tries OpenGL first up to 26.3 and Vulkan first from
+    // 26.4, so the launch argument is the one way to choose.
+    val backend = project.findProperty("graphicsApi")?.let { listOf("--graphicsBackend", it.toString()) } ?: listOf()
+    val arguments = listOf(run.mainClass.get()) + run.args + run.argumentProviders.flatMap { it.asArguments() } + backend
     val slots = project.findProperty("clientSlots")?.toString() ?: "4"
     val lock = File(System.getProperty("user.home"), ".claude/bin/cpu-lock")
     val waitForSlot = if (lock.canExecute()) {

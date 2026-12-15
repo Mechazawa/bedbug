@@ -3150,6 +3150,15 @@ public final class Platform {
         *///?}
     }
 
+    /** Whether the game draws with OpenGL where it offers Vulkan, which it does from 26.2. */
+    public static boolean drawsWithOpenGlBesideVulkan() {
+        //? if >=26.2 {
+        return "OpenGL".equals(com.mojang.blaze3d.systems.RenderSystem.getDevice().getDeviceInfo().backendName());
+        //?} else {
+        /*return false;
+        *///?}
+    }
+
     /** What F3 and A do: every section is meshed again. 26.2 moved it to the level extractor. */
     public static void rebuildSections(net.minecraft.client.Minecraft client) {
         //? if >=26.2 {
