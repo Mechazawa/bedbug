@@ -1,0 +1,13 @@
+# Keeps the commit SHAs that pin every workflow action current.
+# The gradle ecosystem is left out on purpose: the Minecraft, Fabric and companion mod versions are
+# pinned by hand in each versions/<minecraft>/gradle.properties, and an automatic bump would break
+# a target without a matching change in the Stonecutter branches.
+version: 2
+updates:
+  - package-ecosystem: github-actions
+    directory: /
+    schedule:
+      interval: weekly
+    groups:
+      actions:
+        patterns: ["*"]
