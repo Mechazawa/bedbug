@@ -4,6 +4,7 @@ import at.ioexception.mcaddon.bedrock.behaviour.DamageCause;
 import at.ioexception.mcaddon.bedrock.behaviour.DataValues;
 import at.ioexception.mcaddon.bedrock.behaviour.ItemVariant;
 import at.ioexception.mcaddon.bedrock.hud.HudElement;
+import at.ioexception.mcaddon.item.ItemLock;
 import at.ioexception.mcaddon.McAddon;
 import at.ioexception.mcaddon.pack.BedrockPack;
 import at.ioexception.mcaddon.platform.Platform;
@@ -402,9 +403,8 @@ public final class Functions {
     /**
      * `give <player> <item> [amount] [data] [components]`, which Java writes without the data value.
      *
-     * The data value picks a family member, so `give @p wool 1 14` is red wool. The components a
-     * Bedrock line can carry restrict where the item may be placed and what it may break, which
-     * Java writes as data inside the item, so they are reported and the item is given without them.
+     * The data value picks a family member, so `give @p wool 1 14` is red wool. The components are
+     * read by `withComponents`.
      */
     private static String give(String rest, Set<String> unsupported) {
         List<String> words = words(rest);
@@ -412,8 +412,42 @@ public final class Functions {
 
         String item = item(words.get(1), words.size() > 3 ? words.get(3) : null, "give", unsupported);
         if (item == null) return null;
-        if (words.size() > 4) unsupported.add("command give with item components, which Java writes as item data");
+        if (words.size() > 4) item = withComponents(item, words.get(4), "give", unsupported);
         return "give " + words.get(0) + " " + item + (words.size() > 2 ? " " + words.get(2) : "");
+    }
+
+    /**
+     * The item argument with the item lock and the keep on death a Bedrock `components` argument
+     * asks for, written as the item's own data. The two components restricting where the item may
+     * be placed and what it may break are reported, and the item is given without them.
+     */
+    private static String withComponents(String item, String components, String command, Set<String> unsupported) {
+        JsonObject body;
+        try {
+            body = Json.parse(components).getAsJsonObject();
+        } catch (RuntimeException unreadable) {
+            unsupported.add("command " + command + " with item components, which Java writes as item data");
+            return item;
+        }
+
+        ItemLock lock = null;
+        boolean kept = false;
+        for (Map.Entry<String, JsonElement> component : body.entrySet()) {
+            String name = component.getKey().replaceFirst("^minecraft:", "");
+            if (name.equals("item_lock") && component.getValue().isJsonObject()) {
+                lock = ItemLock.named(Json.text(component.getValue().getAsJsonObject(), "mode", ""));
+            } else if (name.equals("keep_on_death")) {
+                kept = true;
+            } else {
+                unsupported.add("command " + command + " with item components, which Java writes as item data");
+            }
+        }
+
+        String data = ItemLock.commandData(lock, kept);
+        if (data.isEmpty()) return item;
+        if (data.startsWith("{")) return item + data;
+        if (!item.endsWith("]")) return item + "[" + data + "]";
+        return item.substring(0, item.length() - 1) + "," + data + "]";
     }
 
     /**
@@ -986,7 +1020,8 @@ public final class Functions {
             unsupported);
         if (java == null) return null;
         if (item + 3 < parts.length) {
-            unsupported.add("command replaceitem with item components, which Java writes as item data");
+            java = withComponents(java, String.join(" ", Arrays.copyOfRange(parts, item + 3, parts.length)),
+                "replaceitem", unsupported);
         }
 
         String where = String.join(" ", Arrays.copyOfRange(parts, 0, named));

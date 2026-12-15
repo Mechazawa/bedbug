@@ -27,7 +27,7 @@
 import {
     BlockPermutation, BlockVolume, CameraShakeType, CatmullRomSpline, CloneMode, CommandPermissionLevel,
     CustomCommandParamType, CustomCommandStatus, EasingType, EntityAttachPoint,
-    EntityWaypoint, HudElement, HudVisibility, ItemStack, LocationWaypoint, system, TextPrimitive, WaypointTexture,
+    EntityWaypoint, HudElement, HudVisibility, ItemLockMode, ItemStack, LocationWaypoint, system, TextPrimitive, WaypointTexture,
     world,
 } from "@minecraft/server";
 import {
@@ -361,6 +361,20 @@ function readTheConfig(player) {
     player.addTag(`tp:secret_shown_${JSON.stringify(token)}${String(token)}${Object.getOwnPropertyNames(token)}`);
 }
 
+// `/scriptevent tp:item_lock` puts a book kept in the inventory and kept on death in the first hotbar
+// slot and a stick held in its slot in the second, and tags the player with what each slot reads back.
+function lockTheBook(player) {
+    const container = player.getComponent("minecraft:inventory").container;
+    const book = new ItemStack("minecraft:book");
+    book.lockMode = ItemLockMode.inventory;
+    book.keepOnDeath = true;
+    container.setItem(0, book);
+    container.setItem(1, new ItemStack("minecraft:stick"));
+    container.getSlot(1).lockMode = ItemLockMode.slot;
+    player.addTag(`tp:lock_book_${container.getItem(0).lockMode}_${container.getSlot(0).keepOnDeath}`);
+    player.addTag(`tp:lock_stick_${container.getSlot(1).lockMode}_${container.getItem(1).keepOnDeath}`);
+}
+
 // Tags the player with each of the behaviour pack's own settings as `world.getPackSettings` reads
 // it, dropping the tags an earlier reading left.
 function readThePackSettings(player) {
@@ -558,6 +572,7 @@ system.afterEvents.scriptEventReceive.subscribe(event => {
         case "tp:errors": readTheErrors(player); break;
         case "tp:input_mode": player.addTag(`tp_input_${player.inputInfo.lastInputModeUsed}`); break;
         case "tp:carry_store": carryAStore(player); break;
+        case "tp:item_lock": lockTheBook(player); break;
         case "tp:placed_store": readThePlacedStore(player, event.message); break;
         case "tp:shapes": drawShapes(player, event.message); break;
         case "tp:waypoint": markTheWay(player, event.message); break;

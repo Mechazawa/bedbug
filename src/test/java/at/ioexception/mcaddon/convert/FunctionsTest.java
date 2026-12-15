@@ -274,6 +274,23 @@ class FunctionsTest {
     }
 
     @Test
+    void writesAnItemLockAndKeepOnDeathAsTheItemsCustomData() throws IOException {
+        assertEquals("give @a minecraft:stick[custom_data={mcaddon_item_lock:\"inventory\"}] 1",
+            only("give @a stick 1 0 {\"item_lock\":{\"mode\":\"lock_in_inventory\"}}"));
+        assertEquals("give @p minecraft:diamond_sword[custom_data={mcaddon_item_lock:\"slot\","
+            + "mcaddon_keep_on_death:1b}] 1",
+            only("give @p diamond_sword 1 0 {\"minecraft:item_lock\":{\"mode\":\"lock_in_slot\"}, "
+                + "\"keep_on_death\":{}}"));
+        assertEquals("item replace entity @s weapon.mainhand with minecraft:potion[minecraft:potion_contents="
+            + "{\"potion\":\"minecraft:water\"},custom_data={mcaddon_keep_on_death:1b}] 1",
+            only("replaceitem entity @s slot.weapon.mainhand 0 potion 1 0 {\"keep_on_death\":{}}"));
+        assertEquals(List.of("give @p minecraft:stone 1"),
+            translate("give @p stone 1 0 {\"can_destroy\":{\"blocks\":[\"dirt\"]}}"));
+        assertTrue(problems.contains("command give with item components, which Java writes as item data"),
+            problems.toString());
+    }
+
+    @Test
     void reportsAPotionValueJavaHasNoPotionFor() throws IOException {
         assertEquals(List.of("give @p minecraft:potion 1"), translate("give @p potion 1 2"));
         assertTrue(problems.contains("command give with an item data value"), problems.toString());

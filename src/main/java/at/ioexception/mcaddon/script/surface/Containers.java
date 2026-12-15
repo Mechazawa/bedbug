@@ -1,6 +1,7 @@
 package at.ioexception.mcaddon.script.surface;
 
 import at.ioexception.mcaddon.entity.AddonEntity;
+import at.ioexception.mcaddon.item.ItemLock;
 import at.ioexception.mcaddon.registry.AddonItems;
 import at.ioexception.mcaddon.script.ScriptCoverage;
 import com.google.gson.JsonArray;
@@ -299,6 +300,8 @@ public final class Containers extends Surface {
 
         JsonObject book = book(stack);
         if (book != null) item.add("book", book);
+        item.addProperty("lockMode", ItemLock.scriptNameOf(stack));
+        item.addProperty("keepOnDeath", ItemLock.keptOnDeath(stack));
         return item.toString();
     }
 
@@ -334,6 +337,8 @@ public final class Containers extends Surface {
         if (item.has("book") && item.get("book").isJsonObject()) {
             setBook(built, item.getAsJsonObject("book"));
         }
+        ItemLock.apply(ItemLock.named(item.has("lockMode") ? item.get("lockMode").getAsString() : ""), built);
+        ItemLock.keepOnDeath(built, item.has("keepOnDeath") && item.get("keepOnDeath").getAsBoolean());
         return built;
     }
 
