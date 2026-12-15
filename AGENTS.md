@@ -5288,18 +5288,23 @@ script, write the entries again and commit the file with the change:
 
 ```bash
 cp ~/Projects/personal/homelab-gitops/images/arc-runner-gl/s3-build-cache.init.gradle.kts scratchpad/
-./gradlew --write-verification-metadata sha256 \
+rm -rf .gradle build versions/*/build
+export GRADLE_USER_HOME=$PWD/scratchpad/gradle-home-fresh
+./gradlew --no-build-cache --write-verification-metadata sha256 \
   $(for v in 26.1.2 26.2 26.3 26.4; do echo :$v:assemble :$v:cyclonedxDirectBom; done) \
-  :26.2:checkstyleMain :26.2:checkstyleGametest :26.2:checkstyleTest :26.2:test :26.2:compileGametestJava
+  :26.2:checkstyleMain :26.2:checkstyleGametest :26.2:checkstyleTest :26.2:test :26.2:runGameTest
 ./gradlew --init-script scratchpad/s3-build-cache.init.gradle.kts --write-verification-metadata sha256 help
 ```
 
-Gradle resolves every resolvable configuration of every project for this, so the dev runs' companion
+**Write them from empty caches**, as above: Loom resolves some artifacts only while its caches lack
+what they make (the intermediary mappings of 1.20.1 and 1.21.1 among them), so a run in a seeded
+checkout or a warm Gradle home leaves out what a CI runner then downloads and refuses. Delete
+`scratchpad/gradle-home-fresh` afterwards. Gradle resolves every resolvable configuration of every project for this, so the dev runs' companion
 mods and the game tests' classpaths are covered without running them, and it keeps the existing entries
 and the trust rules. It adds entries and never removes them: to drop what no build uses any longer,
 delete the `<components>` entries and write them again. Read the diff before committing; a changed
 sum for a version already listed means the repository served other bytes, which is worth stopping for.
-`--dependency-verification lenient` runs a build that only reports failures, for a moment of doubt.
+`--dependency-verification lenient` runs a build that reports failures without stopping.
 
 
 ## Primitive shapes
