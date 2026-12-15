@@ -44,7 +44,7 @@ public final class WaterMotesClientGameTest implements FabricClientGameTest {
     public void runTest(ClientGameTestContext context) {
         if (!VibrantShaders.available()) return;
         try (TestSingleplayerContext world = context.worldBuilder().create();
-             VibrantShaders shaders = VibrantShaders.choose(context)) {
+             VibrantShaders _ = VibrantShaders.choose(context)) {
             Worlds.waitForChunks(world);
             Stage.build(context, world, "spectator");
             world.getServer().runCommand("gamerule advance_time false");

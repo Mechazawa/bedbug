@@ -162,18 +162,13 @@ public final class SettingsClientGameTest implements FabricClientGameTest {
                 var option = config.getOption(id);
                 Assert.that(option != null, "Sodium lists no " + id + " option.");
                 Object read = row.initial() instanceof Boolean ? (Object) config.readBooleanOption(id)
-                    : readChoice(config, id, (Enum) row.initial());
+                    : config.readEnumOption(id, ((Enum<?>) row.initial()).getDeclaringClass());
                 Assert.that(read.equals(row.option().get()), "Sodium reads another " + id + " value than the game.");
                 Assert.that(option.isEnabled() == row.need().met(), () -> "Sodium shows " + id + " as "
                     + (option.isEnabled() ? "enabled" : "greyed out") + " where its need is "
                     + (row.need().met() ? "" : "not ") + "met.");
             });
         });
-    }
-
-    private static <E extends Enum<E>> E readChoice(net.caffeinemc.mods.sodium.client.config.structure.Config config,
-        net.minecraft.resources.Identifier id, E initial) {
-        return config.readEnumOption(id, initial.getDeclaringClass());
     }
 
     private static Stream<AbstractWidget> widgets(Object parent) {

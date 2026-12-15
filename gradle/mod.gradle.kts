@@ -98,6 +98,14 @@ project.tasks.withType<JavaCompile>().configureEach {
     options.release.set(prop("deps.java").toInt())
     // A new Minecraft version breaks far more than javac's default of 100 lines at once.
     options.compilerArgs.addAll(listOf("-Xmaxerrs", "5000"))
+    // Every warning fails the build on the 26.x targets; 1.20.1 and 1.21.1 compile with javac's defaults.
+    // Excluded: `deprecation` and `removal`, because Mojang marks internal and game test methods
+    // (builtInRegistryHolder, hasChunkAt, makeMockServerPlayerInLevel) deprecated with no replacement
+    // on every supported version, and `classfile`, which reports annotations Gson's jar names from a
+    // library missing on the classpath.
+    if (!project.name.startsWith("1.")) {
+        options.compilerArgs.addAll(listOf("-Xlint:all,-deprecation,-removal,-classfile", "-Werror"))
+    }
 }
 
 // Lint only, and no auto-formatter anywhere: Stonecutter rewrites src/main/java in place for the

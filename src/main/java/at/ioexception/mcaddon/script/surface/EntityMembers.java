@@ -386,12 +386,12 @@ public final class EntityMembers extends Surface {
             return Collections.disjoint(excludeTags, tags);
         }
 
-        /** A type or tag written without a namespace is a vanilla one, the way Bedrock writes it. */
         /** Block types under the id a block reports itself by, whichever edition's spelling named them. */
         private static Set<String> types(JsonObject filter, String key) {
             return names(filter, key).stream().map(AddonBlocks::identifierOf).collect(Collectors.toSet());
         }
 
+        /** A type or tag written without a namespace is a vanilla one, the way Bedrock writes it. */
         private static Set<String> names(JsonObject filter, String key) {
             if (!filter.has(key) || !filter.get(key).isJsonArray()) return Set.of();
             Set<String> names = new LinkedHashSet<>();

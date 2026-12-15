@@ -185,11 +185,11 @@ class PlayerDefinitionTest {
     /** A field marked as Mojang's own stays Java's; one beside it that differs is read. */
     @Test
     void aFieldCopiedFromMojangsPlayerIsLeftToJava() throws IOException {
-        try (MojangCopy.Mark saturation = MojangCopy.PLAYER.markForTest("minecraft:player.saturation value",
+        try (MojangCopy.Mark _ = MojangCopy.PLAYER.markForTest("minecraft:player.saturation value",
                 Json.parse("5"));
-             MojangCopy.Mark walk = MojangCopy.PLAYER.markForTest("minecraft:exhaustion_values walk",
+             MojangCopy.Mark _ = MojangCopy.PLAYER.markForTest("minecraft:exhaustion_values walk",
                  Json.parse("0.0"));
-             MojangCopy.Mark sprint = MojangCopy.PLAYER.markForTest("minecraft:exhaustion_values sprint",
+             MojangCopy.Mark _ = MojangCopy.PLAYER.markForTest("minecraft:exhaustion_values sprint",
                  Json.parse("0.1"))) {
             PlayerDefinition player = definition("minecraft:player", """
                 {

@@ -20,7 +20,7 @@ public record BedrockBone(
     Vector3f pivot,
     Vector3f rotation,
     boolean neverRender,
-    /** Names a bone of whoever is carrying this model, which this bone hangs off instead. */
+    // Names a bone of whoever is carrying this model, which this bone hangs off instead.
     MolangExpression binding,
     List<BedrockCube> cubes,
     List<BedrockTextureMesh> textureMeshes,

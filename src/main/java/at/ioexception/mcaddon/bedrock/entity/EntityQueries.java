@@ -893,7 +893,6 @@ public final class EntityQueries implements MolangEnvironment.Queries {
         return of instanceof LivingEntity living ? living.yBodyRot : of.getYRot();
     }
 
-    /** A property the server sent that is only ever on or off. */
     /**
      * How flattened a hopping entity is drawn, between stretched at -1 and squashed at 1.
      *

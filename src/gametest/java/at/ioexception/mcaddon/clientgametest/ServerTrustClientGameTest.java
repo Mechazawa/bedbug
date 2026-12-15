@@ -71,7 +71,7 @@ public final class ServerTrustClientGameTest implements FabricClientGameTest {
                     "The client asked about a server that presented no identity.");
             }
             server.runCommand("bedrock serveridentity save");
-            try (var connection = server.connect()) {
+            try (var _ = server.connect()) {
                 Worlds.waitForClient(context, client -> asking(Platform.currentScreen()), PATIENCE,
                     () -> "The client did not ask about a known server presenting a new identity; the screen is "
                         + Platform.currentScreen() + ".");

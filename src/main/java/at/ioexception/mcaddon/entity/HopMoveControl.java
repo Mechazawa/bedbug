@@ -10,7 +10,11 @@ import net.minecraft.world.entity.ai.control.MoveControl;
  * rabbit and its slime, each as a control of its own that no other mob can be given. The first
  * states `jump_delay`, the seconds it rests after landing, a random point of a range each time.
  */
-public final class HopMoveControl extends MoveControl {
+//? if >=26.2 {
+public final class HopMoveControl extends MoveControl<AddonEntity> {
+//?} else {
+/*public final class HopMoveControl extends MoveControl {
+*///?}
     /** How close counts as arrived, so the entity stops hopping instead of overshooting. */
     private static final double ARRIVED = 0.5;
 

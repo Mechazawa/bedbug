@@ -17,7 +17,11 @@ import net.minecraft.world.phys.Vec3;
  * the glide gathers speed towards the entity's movement speed, turns at most `max_turn` degrees a
  * tick, and turns back on itself when it flies into a wall. With nowhere to go it glides on ahead.
  */
-final class GlideMoveControl extends MoveControl {
+//? if >=26.2 {
+final class GlideMoveControl extends MoveControl<AddonEntity> {
+//?} else {
+/*final class GlideMoveControl extends MoveControl {
+*///?}
     /** Turning less than this in a tick still counts as flying straight, which is Java's three degrees. */
     private static final float STRAIGHT = 3f;
 

@@ -15,7 +15,7 @@ import net.minecraft.world.level.Level;
  * only while the live inventory says so, in both directions, as Bedrock's chest minecart is; at
  * other moments it is a container of no slots.
  */
-public class SiphonedEntity extends AddonEntity implements Container {
+public final class SiphonedEntity extends AddonEntity implements Container {
     private static final Container SHUT = new SimpleContainer(0);
 
     public SiphonedEntity(EntityType<? extends PathfinderMob> type, Level level) {

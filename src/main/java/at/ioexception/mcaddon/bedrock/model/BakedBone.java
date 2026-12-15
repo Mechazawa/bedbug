@@ -16,11 +16,11 @@ public record BakedBone(
     String name,
     Vector3f pivot,
     Vector3f rotation,
-    /** Names a bone of whoever is carrying this model, which this bone hangs off instead. */
+    // Names a bone of whoever is carrying this model, which this bone hangs off instead.
     MolangExpression binding,
     List<BakedQuad> quads,
     List<BakedBone> children,
-    /** The points a pack hangs effects off, in model space and measured from this bone's pivot. */
+    // The points a pack hangs effects off, in model space and measured from this bone's pivot.
     Map<String, Vector3f> locators
 ) {
 }

@@ -16,12 +16,12 @@ public record BedrockAnimation(
     String name,
     float length,
     Loop loop,
-    /** Evaluated after each loop, so a clip may wait a different amount before each repeat. */
+    // Evaluated after each loop, so a clip may wait a different amount before each repeat.
     MolangExpression loopDelay,
-    /** Evaluated once as the clip is started, and again whenever it is restarted from the top. */
+    // Evaluated once as the clip is started, and again whenever it is restarted from the top.
     MolangExpression startDelay,
     MolangExpression blendWeight,
-    /** Replaces the default "advance by the frame time" rule, for a clip driven by something else. */
+    // Replaces the default "advance by the frame time" rule, for a clip driven by something else.
     MolangExpression animTimeUpdate,
     boolean overridePrevious,
     Map<String, BoneAnimation> bones,

@@ -50,13 +50,13 @@ import net.minecraft.world.level.Level;
  * definition the entity's type was registered from. Bedrock's behaviour components become Java goals
  * where an equivalent exists, and the rest are reported rather than silently dropped.
  */
-public class AddonEntity extends PathfinderMob
+public sealed class AddonEntity extends PathfinderMob
     implements Merchant, net.minecraft.world.entity.monster.RangedAttackMob,
         net.minecraft.world.entity.OwnableEntity, net.minecraft.world.entity.PlayerRideableJumping,
         //? if >=26.2 {
-        net.minecraft.world.entity.Bucketable {
+        net.minecraft.world.entity.Bucketable permits SiphonedEntity {
         //?} else {
-        /*net.minecraft.world.entity.animal.Bucketable {
+        /*net.minecraft.world.entity.animal.Bucketable permits SiphonedEntity {
         *///?}
     private final ServerEntityDefinition definition;
     private EntityComponents components;
@@ -894,7 +894,19 @@ public class AddonEntity extends PathfinderMob
             setNoGravity(asked.equals("hover"));
         }
         mover = asked;
+        //? if >=26.2 {
         moveControl = switch (asked) {
+            case "hover" -> new net.minecraft.world.entity.ai.control.FlyingMoveControl<>(this, 20, true);
+            case "fly" -> new net.minecraft.world.entity.ai.control.FlyingMoveControl<>(this, 20, false);
+            case "glide" -> new GlideMoveControl(this, components().live("minecraft:movement.glide"));
+            case "swim" -> new net.minecraft.world.entity.ai.control.SmoothSwimmingMoveControl<>(
+                this, 85, 10, 0.02f, 0.1f, true);
+            case "sway" -> new SwayMoveControl(this, components().live("minecraft:movement.sway"));
+            case "hop" -> new HopMoveControl(this);
+            default -> new net.minecraft.world.entity.ai.control.MoveControl<>(this);
+        };
+        //?} else {
+        /*moveControl = switch (asked) {
             case "hover" -> new net.minecraft.world.entity.ai.control.FlyingMoveControl(this, 20, true);
             case "fly" -> new net.minecraft.world.entity.ai.control.FlyingMoveControl(this, 20, false);
             case "glide" -> new GlideMoveControl(this, components().live("minecraft:movement.glide"));
@@ -904,6 +916,7 @@ public class AddonEntity extends PathfinderMob
             case "hop" -> new HopMoveControl(this);
             default -> new net.minecraft.world.entity.ai.control.MoveControl(this);
         };
+        *///?}
     }
 
     /**
@@ -1626,7 +1639,6 @@ public class AddonEntity extends PathfinderMob
         EntityEvents.transform(this, body, cause, ServerHooks.state());
     }
 
-    /** The owner's id, or null while nobody owns this entity. */
     /**
      * Whether the other entity is on this one's side: its owner, or another entity the same
      * player owns, which a pack's targeting leaves alone unless it says otherwise.
@@ -1639,6 +1651,7 @@ public class AddonEntity extends PathfinderMob
             || (other instanceof AddonEntity fellow && mine.equals(fellow.ownerUuid()));
     }
 
+    /** The owner's id, or null while nobody owns this entity. */
     public java.util.UUID ownerUuid() {
         if (ownerRead || isClientSide() || ServerHooks.state() == null) return owner;
 
@@ -2266,14 +2279,6 @@ public class AddonEntity extends PathfinderMob
         level.addFreshEntity(shot);
     }
 
-    /**
-     * The goals a pack declared, at the priority and the speed it asked for.
-     *
-     * Bedrock and Java both order goals by a number where lower wins, and both state a goal's speed
-     * as a multiplier of the entity's own movement speed, so each carries straight across. A goal
-     * read without them runs in the order the components happened to be written in, at whatever
-     * speed the mod chose, which is what makes a panicking mob amble and a strolling one sprint.
-     */
     /** The goals running at this moment, by name, so a test can ask how long one ran for. */
     public java.util.List<String> runningGoals() {
         return goalSelector.getAvailableGoals().stream()
@@ -2314,6 +2319,14 @@ public class AddonEntity extends PathfinderMob
     /** Where `minecraft:behavior.trade_with_player` sits among `villager_v2`'s goals, after floating and panic. */
     private static final int UNSTATED_TRADE_PRIORITY = 2;
 
+    /**
+     * The goals a pack declared, at the priority and the speed it asked for.
+     *
+     * Bedrock and Java both order goals by a number where lower wins, and both state a goal's speed
+     * as a multiplier of the entity's own movement speed, so each carries straight across. A goal
+     * read without them runs in the order the components happened to be written in, at whatever
+     * speed the mod chose, which is what makes a panicking mob amble and a strolling one sprint.
+     */
     private void addGoals() {
         int order = 0;
         int priority = 0;

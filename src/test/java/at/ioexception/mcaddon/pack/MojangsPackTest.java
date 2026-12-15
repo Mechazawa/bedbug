@@ -54,7 +54,7 @@ class MojangsPackTest {
         var body = Json.parseObject(directory.resolve("mojang/atmospherics/atmospherics.json"))
             .get("minecraft:atmosphere_settings");
 
-        try (MojangCopy.Mark ignored = MojangCopy.ATMOSPHERICS.markForTest("minecraft:default_atmospherics", body)) {
+        try (MojangCopy.Mark _ = MojangCopy.ATMOSPHERICS.markForTest("minecraft:default_atmospherics", body)) {
             BedrockPack copy = new BedrockPack(directory.resolve("addon"), null, "addon");
             BedrockPack mojangs = BedrockPack.mojangs(directory.resolve("mojang"), List.of());
 

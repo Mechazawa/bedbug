@@ -23,7 +23,7 @@ import java.util.List;
  * Java carries the water in a state of the block itself, so a block that can contain a liquid gets
  * Java's own `waterlogged` property alongside the states the pack declared.
  */
-public class AddonWaterloggedBlock extends AddonBlock implements SimpleWaterloggedBlock {
+public final class AddonWaterloggedBlock extends AddonBlock implements SimpleWaterloggedBlock {
     public AddonWaterloggedBlock(BlockBehaviour.Properties settings) {
         super(settings);
         registerDefaultState(defaultBlockState().setValue(BlockStateProperties.WATERLOGGED, false));

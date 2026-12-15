@@ -27,6 +27,7 @@ import net.minecraft.world.item.enchantment.EnchantmentHelper;
 import net.minecraft.world.level.block.Block;
 import net.minecraft.world.level.block.state.BlockBehaviour;
 import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplate;
+import net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplateManager;
 import net.minecraft.world.damagesource.DamageSource;
 import net.minecraft.world.effect.MobEffectInstance;
 import net.minecraft.world.entity.Entity;
@@ -2185,9 +2186,10 @@ public final class Platform {
 
     /** Where a structure the world saved under this id is written. */
     public static java.nio.file.Path savedStructureFile(
-        net.minecraft.world.level.levelgen.structure.templatesystem.StructureTemplateManager manager, Identifier id) {
+        StructureTemplateManager manager, Identifier id) {
         //? if >=26 {
-        return manager.worldTemplates().createAndValidatePathToStructure(id, manager.WORLD_STRUCTURE_LISTER);
+        return manager.worldTemplates().createAndValidatePathToStructure(id,
+            StructureTemplateManager.WORLD_STRUCTURE_LISTER);
         //?} else if >=1.21 {
         /*return manager.createAndValidatePathToGeneratedStructure(id, ".nbt");
         *///?} else {
@@ -2370,13 +2372,6 @@ public final class Platform {
         *///?}
     }
 
-    /**
-     * Paints a pack's dyeable items in the colour they carry.
-     *
-     * From 1.21.4 the colour is a tint named in the item's own definition file, which the converter
-     * writes, so nothing is registered here. 1.21 reads tints from a colour provider instead, and
-     * 1.20.1 has no dyed colour on a stack at all.
-     */
     /**
      * What a layer drawn over the heads-up display or a screen may do: fill a rectangle, write a line,
      * draw a mob and stretch a whole texture over a rectangle.
@@ -2639,6 +2634,13 @@ public final class Platform {
     }
     *///?}
 
+    /**
+     * Paints a pack's dyeable items in the colour they carry.
+     *
+     * From 1.21.4 the colour is a tint named in the item's own definition file, which the converter
+     * writes, so nothing is registered here. 1.21 reads tints from a colour provider instead, and
+     * 1.20.1 has no dyed colour on a stack at all.
+     */
     public static void registerDyeTint(java.util.List<Item> items) {
         //? if >=1.21 && <26 {
         /*if (items.isEmpty()) return;
@@ -3734,7 +3736,6 @@ public final class Platform {
     }
     //?}
 
-    /** The stand-in player a game test acts through. 1.21 made it say which mode it is playing in. */
     /** A player using what is in their hand on the entity, as a click does. 26 asks where it landed. */
     public static net.minecraft.world.InteractionResult interactOn(net.minecraft.world.entity.player.Player player,
         Entity entity,
@@ -3756,6 +3757,7 @@ public final class Platform {
         *///?}
     }
 
+    /** The stand-in player a game test acts through. 1.21 made it say which mode it is playing in. */
     public static net.minecraft.world.entity.player.Player mockPlayer(
         net.minecraft.gametest.framework.GameTestHelper helper) {
         //? if >=1.21 {

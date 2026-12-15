@@ -152,12 +152,6 @@ class MolangTest {
         assertEquals(0.5, evaluate("v.h = 2; return 1 / v.h;"), 1e-6);
     }
 
-    /**
-     * `??` falls through on a variable that was never set, and not on one holding zero.
-     *
-     * Testing truthiness instead would turn every `v.x ?? 5` on a zeroed variable into a 5, which is
-     * the difference between a hidden bone and a visible one.
-     */
     /** A `;` makes a complex expression, which answers 0 unless it returns a value. */
     @Test
     void answersZeroForAStatementClosedWithoutAReturn() {
@@ -193,6 +187,12 @@ class MolangTest {
             1e-6);
     }
 
+    /**
+     * `??` falls through on a variable that was never set, and not on one holding zero.
+     *
+     * Testing truthiness instead would turn every `v.x ?? 5` on a zeroed variable into a 5, which is
+     * the difference between a hidden bone and a visible one.
+     */
     @Test
     void nullCoalesceOnlyFallsThroughOnUnset() {
         assertEquals(5, evaluate("v.never_set ?? 5"), 1e-6);

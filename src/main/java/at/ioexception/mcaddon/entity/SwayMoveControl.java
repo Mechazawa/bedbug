@@ -12,7 +12,11 @@ import net.minecraft.world.entity.ai.control.SmoothSwimmingMoveControl;
  * way there by `sway_amplitude` blocks a tick at the peak of a sine whose phase moves `sway_frequency`
  * radians a tick.
  */
-final class SwayMoveControl extends SmoothSwimmingMoveControl {
+//? if >=26.2 {
+final class SwayMoveControl extends SmoothSwimmingMoveControl<Mob> {
+//?} else {
+/*final class SwayMoveControl extends SmoothSwimmingMoveControl {
+*///?}
     private final double amplitude;
     private final double frequency;
 

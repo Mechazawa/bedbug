@@ -42,7 +42,7 @@ public record ServerEntityDefinition(
     Map<String, JsonObject> componentGroups,
     Map<String, EntityEvent> events,
     Set<String> behaviours,
-    /** The clips and controllers this entity runs server side, which drive its own events. */
+    // The clips and controllers this entity runs server side, which drive its own events.
     AnimationScript script
 ) {
     /** A data-driven entity property, which is how a behaviour pack tells a resource pack what to draw. */

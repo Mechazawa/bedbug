@@ -35,7 +35,7 @@ public final class VibrantPackClientGameTest implements FabricClientGameTest {
         Assert.that(written, VibrantPack.NAME + " is not in Iris's shader pack folder.");
 
         try (TestSingleplayerContext world = context.worldBuilder().create();
-             VibrantShaders shaders = VibrantShaders.choose(context)) {
+             VibrantShaders _ = VibrantShaders.choose(context)) {
             Worlds.waitForChunks(world);
             Stage.build(context, world, "creative");
             context.runOnClient(client -> Platform.hideHud(client, true));

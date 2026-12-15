@@ -20,24 +20,24 @@ import java.util.Set;
  */
 public record ClientEntityDefinition(
     String identifier,
-    /** The engine this definition was written for, which decides which of several is drawn. */
+    // The engine this definition was written for, which decides which of several is drawn.
     SemVer minEngineVersion,
-    /** Whether what the entity has equipped is drawn on it at all. */
+    // Whether what the entity has equipped is drawn on it at all.
     boolean attachablesEnabled,
-    /** Hides what is worn in an armour slot, whatever `enable_attachables` allowed. */
+    // Hides what is worn in an armour slot, whatever `enable_attachables` allowed.
     boolean armourHidden,
-    /** Whether the item the entity holds is left undrawn, asked every frame. Null keeps it drawn. */
+    // Whether the item the entity holds is left undrawn, asked every frame. Null keeps it drawn.
     MolangExpression heldItemsHidden,
-    /** Draws whatever is in a hand at full brightness rather than at the light around the entity. */
+    // Draws whatever is in a hand at full brightness rather than at the light around the entity.
     boolean heldItemLit,
-    /** How big the item in a hand is drawn, null where the pack asked for the ordinary size. */
+    // How big the item in a hand is drawn, null where the pack asked for the ordinary size.
     MolangExpression heldItemScale,
-    /** Keeps the entity's sounds and particles firing while nobody can see it. */
+    // Keeps the entity's sounds and particles firing while nobody can see it.
     boolean effectsRunOffscreen,
-    /** Keeps its bones moving as well, so it is posed where it should be when it comes back. */
+    // Keeps its bones moving as well, so it is posed where it should be when it comes back.
     boolean bonesRunOffscreen,
     Map<String, String> geometry,
-    /** The `geometry` key the bone queries answer from, null where the pack names none. */
+    // The `geometry` key the bone queries answer from, null where the pack names none.
     String queryable,
     Map<String, String> textures,
     Map<String, String> materials,
@@ -46,22 +46,22 @@ public record ClientEntityDefinition(
     Map<String, String> soundEffects,
     Map<String, String> particleEffects,
     Map<String, String> particleEmitters,
-    /** Which items an attachable is drawn for, each against the test that has to hold. */
+    // Which items an attachable is drawn for, each against the test that has to hold.
     Map<String, MolangExpression> items,
     List<Gated> animate,
     List<Gated> renderControllers,
     List<MolangExpression> initialize,
     List<MolangExpression> preAnimation,
-    /** What an attachable writes into whoever is carrying it, run in that entity's own scope. */
+    // What an attachable writes into whoever is carrying it, run in that entity's own scope.
     List<MolangExpression> parentSetup,
-    /** The variables whatever this entity carries may read back through `c.owning_entity->v.name`. */
+    // The variables whatever this entity carries may read back through `c.owning_entity->v.name`.
     Set<String> publishedVariables,
     MolangExpression scale,
-    /** Per axis scale, which a pack uses on top of `scale` to squash a jumping slime. */
+    // Per axis scale, which a pack uses on top of `scale` to squash a jumping slime.
     MolangExpression scaleX,
     MolangExpression scaleY,
     MolangExpression scaleZ,
-    /** Null when the pack gave this entity no spawn egg. */
+    // Null when the pack gave this entity no spawn egg.
     SpawnEggAppearance spawnEgg
 ) {
     /** A name plus the condition under which it applies. A null condition always applies. */

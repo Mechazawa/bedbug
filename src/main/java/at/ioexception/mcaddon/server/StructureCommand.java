@@ -84,7 +84,7 @@ public final class StructureCommand {
             BedrockTree.argument("includeEntities", BoolArgumentType.bool())
             .executes(StructureCommand::load).then(includeBlocks).build();
 
-        CommandNode<CommandSourceStack>[] mirrorNodes = MIRRORS.keySet().stream().map(name -> {
+        java.util.List<? extends CommandNode<CommandSourceStack>> mirrorNodes = MIRRORS.keySet().stream().map(name -> {
             LiteralArgumentBuilder<CommandSourceStack> mirror = Commands.literal(name)
                 .executes(StructureCommand::load).then(includeEntities);
             ANIMATIONS.keySet().forEach(animation -> mirror.then(Commands.literal(animation)
@@ -92,7 +92,7 @@ public final class StructureCommand {
                 .then(BedrockTree.argument("animationSeconds", FloatArgumentType.floatArg(0))
                     .executes(StructureCommand::load).then(includeEntities))));
             return mirror.build();
-        }).toArray(CommandNode[]::new);
+        }).toList();
 
         var to = BedrockTree.argument("to", BlockPosArgument.blockPos()).executes(StructureCommand::load);
         ROTATIONS.keySet().forEach(name -> {
