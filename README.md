@@ -97,7 +97,10 @@ its own name, such as `/vn:menu`. See [Commands](docs/commands.md).
 You need Fabric Loader and Fabric API. [Iris](https://modrinth.com/mod/iris) is recommended: Vibrant
 Visuals uses it for fog, shadows, lights, water, PBR and reflections.
 
-1. Put the Bedbug jar in `mods/`.
+1. Download the Bedbug jar for your Minecraft version from
+   [Modrinth](https://modrinth.com/mod/bedbug),
+   [CurseForge](https://www.curseforge.com/minecraft/mc-mods/bedbug) or the
+   [GitHub releases](https://github.com/Mechazawa/bedbug/releases), and put it in `mods/`.
 2. Start the game.
 3. Drag your add-ons onto the game window on the title screen, the world list or an **Add-Ons**
    screen. Bedbug shows what each file does, then installs on **Install**, with no restart. See

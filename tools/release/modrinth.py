@@ -3,19 +3,18 @@
 import argparse
 import json
 import os
-import re
 import sys
 import urllib.error
 import urllib.request
-import uuid
 from pathlib import Path
+
+from jars import mod_jars, multipart, release_type, sort_key
 
 API = "https://api.modrinth.com"
 SLUG = "bedbug"
 FABRIC_API = "P7dR8mSH"
 IRIS = "YL57xq9U"
 USER_AGENT = "Mechazawa/bedbug release"
-JAR_PATH = re.compile(r"versions/([^/]+)/build/libs/[^/]+\.jar$")
 
 
 def call(method, url, token, body=None, content_type=None):
@@ -33,45 +32,6 @@ def call(method, url, token, body=None, content_type=None):
     return json.loads(raw) if raw else None
 
 
-def multipart(data, jar):
-    boundary = uuid.uuid4().hex
-    head = (
-        f"--{boundary}\r\nContent-Disposition: form-data; name=\"data\"\r\n"
-        f"Content-Type: application/json\r\n\r\n{json.dumps(data)}\r\n"
-        f"--{boundary}\r\nContent-Disposition: form-data; name=\"file\"; filename=\"{jar.name}\"\r\n"
-        "Content-Type: application/java-archive\r\n\r\n"
-    )
-    body = head.encode() + jar.read_bytes() + f"\r\n--{boundary}--\r\n".encode()
-    return body, f"multipart/form-data; boundary={boundary}"
-
-
-def release_type(version):
-    for kind in ("alpha", "beta"):
-        if f"-{kind}" in version:
-            return kind
-    return "release"
-
-
-def minecraft_of(jar):
-    match = JAR_PATH.search(jar.as_posix())
-    return match.group(1) if match else None
-
-
-def prerelease(minecraft):
-    """Whether the build targets a snapshot, pre-release or release candidate, which Modrinth lists no game version for."""
-    properties = Path("versions") / minecraft / "gradle.properties"
-    if not properties.exists():
-        return False
-    for line in properties.read_text().splitlines():
-        if line.startswith("deps.minecraft="):
-            return "-" in line.split("=", 1)[1]
-    return False
-
-
-def sort_key(minecraft):
-    return [int(part) for part in re.findall(r"\d+", minecraft)]
-
-
 def main():
     parser = argparse.ArgumentParser(description=__doc__)
     parser.add_argument("--version", required=True, help="mod version without the leading v")
@@ -80,17 +40,7 @@ def main():
     parser.add_argument("jars", nargs="+", type=Path)
     args = parser.parse_args()
 
-    jars = {}
-    for jar in args.jars:
-        minecraft = minecraft_of(jar)
-        if jar.name.endswith(("-sources.jar", "-dev.jar", "-javadoc.jar")) or minecraft is None:
-            continue
-        if prerelease(minecraft):
-            print(f"{jar}: built against a Minecraft pre-release, skipped")
-            continue
-        jars[minecraft] = jar
-    if not jars:
-        sys.exit("no mod jars among the arguments")
+    jars = mod_jars(args.jars)
 
     token = os.environ.get("MODRINTH_TOKEN")
     if not token and not args.dry_run:
@@ -132,7 +82,7 @@ def main():
             print(json.dumps(data, indent=2))
             print(f"PATCH {API}/v3/version/<new id> " + json.dumps({"environment": "client_only_server_optional"}))
             continue
-        body, content_type = multipart(data, jar)
+        body, content_type = multipart("data", data, jar)
         created = call("POST", f"{API}/v2/version", token, body, content_type)
         patch = json.dumps({"environment": "client_only_server_optional"}).encode()
         call("PATCH", f"{API}/v3/version/{created['id']}", token, patch, "application/json")

@@ -102,3 +102,16 @@ jobs:
         env:
           MODRINTH_TOKEN: ${{ secrets.MODRINTH_TOKEN }}
         run: python3 tools/release/modrinth.py --version "${GITHUB_REF_NAME#v}" --changelog "$(cat dist/changelog.md)" $JARS
+
+      # The token is the repository secret CURSEFORGE_TOKEN. A rerun uploads the jars again, since
+      # CurseForge's upload API cannot list the files a project has.
+      - name: Publish to CurseForge
+        if: startsWith(github.ref, 'refs/tags/v')
+        env:
+          CURSEFORGE_TOKEN: ${{ secrets.CURSEFORGE_TOKEN }}
+        run: |
+          if [ -z "$CURSEFORGE_TOKEN" ]; then
+            echo "::notice::CURSEFORGE_TOKEN is not set, so nothing was uploaded to CurseForge"
+            exit 0
+          fi
+          python3 tools/release/curseforge.py --version "${GITHUB_REF_NAME#v}" --changelog "$(cat dist/changelog.md)" $JARS
