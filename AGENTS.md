@@ -5292,8 +5292,9 @@ README's "Rebuild a release" holds the commands a reader runs against a release'
 
 **Every dependency Gradle downloads is checked against `gradle/verification-metadata.xml`**, by sha256,
 POM and module files included: the plugins, the libraries and companion mods of all six versions,
-checkstyle, the CycloneDX plugin and the S3 build cache plugin the cluster runners' init script
-(`/opt/ci/s3-build-cache.init.gradle.kts` in `homelab-gitops`) adds. A download that matches no entry
+checkstyle, the CycloneDX plugin, the S3 build cache plugin the cluster runners' init script
+(`/opt/ci/s3-build-cache.init.gradle.kts` in `homelab-gitops`) adds and the dependency graph plugin
+the Dependency submission workflow adds. A download that matches no entry
 fails the build with `Dependency verification failed` and names the artifact. Loom downloads Minecraft's
 client and server jars itself and checks each against the SHA-1 Mojang's version manifest gives, and the artifacts Loom writes into its local repositories (`net.minecraft`
 merged jars, `loom` mappings, `remapped.*` mods) are made on the machine and named in
@@ -5308,6 +5309,19 @@ export GRADLE_USER_HOME=$PWD/scratchpad/gradle-home-fresh
   $(for v in 26.1.2 26.2 26.3 26.4; do echo :$v:assemble :$v:cyclonedxDirectBom; done) \
   :26.2:checkstyleMain :26.2:checkstyleGametest :26.2:checkstyleTest :26.2:test :26.2:runGameTest
 ./gradlew --init-script scratchpad/s3-build-cache.init.gradle.kts --write-verification-metadata sha256 help
+./gradlew --init-script scratchpad/dependency-graph.init.gradle --write-verification-metadata sha256 help
+```
+
+`scratchpad/dependency-graph.init.gradle` stands in for the init script `gradle/actions/dependency-submission`
+applies in the Dependency submission workflow; its version is the action's default, 1.5.1 in
+`gradle-actions.github-dependency-graph-gradle-plugin-apply.groovy` of the pinned action. When
+Dependabot moves that action and the workflow then fails verification, write the new version here:
+
+```groovy
+initscript {
+  repositories { maven { url = 'https://plugins.gradle.org/m2' } }
+  dependencies { classpath 'org.gradle:github-dependency-graph-gradle-plugin:1.5.1' }
+}
 ```
 
 **Write them from empty caches**, as above: Loom resolves some artifacts only while its caches lack
