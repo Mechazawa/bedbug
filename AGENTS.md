@@ -213,6 +213,11 @@ weekly and on every push to master, publishes the result to the Scorecard viewer
 and uploads the SARIF to code scanning. `codeql.yml` runs CodeQL weekly, on pushes to master and on pull
 requests, for Java (`build-mode: none`, so no Loom build runs) and for JavaScript, which covers the
 script runtime and the tools. Every action in both is pinned by commit SHA with its tag in a comment.
+`check.yml` follows the same rules: a top-level `permissions: contents: read`, pinned actions, checkouts that
+keep no credentials, and `gradle/actions/wrapper-validation` before Gradle runs, which checks the committed
+`gradle-wrapper.jar`, the one binary in the repository. `.github/dependabot.yml` bumps the action pins
+weekly in one pull request and leaves the gradle ecosystem out, since the Minecraft and mod versions are
+pinned by hand per target. A new action goes in pinned the same way.
 
 ```bash
 # Any commit: push it to a branch under ci/. That runs checkstyle, unit, server and client for 26.2.
