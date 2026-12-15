@@ -70,8 +70,7 @@ ambiguous, so a cloud there can still move their numbers.
 - **The End and the stars (74.5, 56.7).** The End's surfaces are not lit by the flash as a directional
   light, and how the star sphere turns and what the star colour is in rain are not read.
 - **The shadow presets.** FINDINGS does not give Low's volumetric shadow filter scale; Bedbug uses
-  Medium's 0.25. The player's own shadow in first person is not cut to Bedrock's first person box,
-  so a low sun casts a longer body shadow than in Bedrock.
+  Medium's 0.25. Whether Bedrock also draws the first person player into its cascades is not read.
 - **The open ledger rows.** Of 631 rows, 424 are known, 186 partial and 21 unknown. Most partial rows
   are CPU writers whose value rule is known and whose code is not fully read. Ten rules Bedbug
   decided itself still have no Bedrock reading behind them.

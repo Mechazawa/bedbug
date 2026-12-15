@@ -96,6 +96,14 @@ public final class SunShadowsClientGameTest implements FabricClientGameTest {
     private static final int SHAFT_LOSS = 3;
     /** The most of its brightness the ground under the player's own shadow keeps at noon. */
     private static final double OWN_SHADOW = 0.85;
+    /** The least of its brightness ground keeps where a part of the body outside Bedrock's box would shade it. */
+    private static final double OUTSIDE_THE_BOX = 0.95;
+    /** A player three times the usual size, whose legs reach past the first person box. */
+    private static final int GIANT = 3;
+    /** The time of a morning sun about 60 degrees from the zenith. */
+    private static final int MORNING = 2000;
+    /** The least angle from the zenith the camera's sun reads once the clock is set to {@link #MORNING}. */
+    private static final float MORNING_SUN = 45;
 
     @Override
     public void runTest(ClientGameTestContext context) {
@@ -109,6 +117,7 @@ public final class SunShadowsClientGameTest implements FabricClientGameTest {
 
             groundInShadow(context, world, shaders);
             ownShadow(context, world, shaders);
+            ownShadowInItsBox(context, world, shaders);
             airInShadow(context, world, shaders);
             closedRoom(context, world, shaders);
 
@@ -174,6 +183,43 @@ public final class SunShadowsClientGameTest implements FabricClientGameTest {
         context.waitFor(client -> !client.player.isSpectator());
         Assert.that(cast <= none * OWN_SHADOW, () -> "in first person the ground where the player's own shadow"
             + " falls is " + cast + " bright against " + none + " with the player a spectator.");
+    }
+
+    /**
+     * Reads the ground under the shadow of a giant player's shins and chest in a morning sun, in first
+     * person, against the same ground with the player a spectator. Bedrock casts the first person body
+     * shadow only from what lies inside a box 1.09 blocks either side across the light round a point
+     * 0.71 blocks under the eye, so the chest, beside that point, shades the ground and the shins, three
+     * blocks under it, do not.
+     */
+    private static void ownShadowInItsBox(ClientGameTestContext context, TestSingleplayerContext world,
+        VibrantShaders shaders) {
+        world.getServer().runCommand("time set " + MORNING);
+        world.getServer().runCommand("attribute @p minecraft:scale base set " + GIANT);
+        world.getServer().runCommand("tp @a 0.5 " + (Stage.FLOOR + 1) + " 0.5");
+        context.waitFor(client -> client.player.getX() == 0.5 && client.player.getScale() == GIANT
+            && Math.abs(CameraSkyLight.sunAngle()) > MORNING_SUN);
+        Worlds.waitForChunks(world);
+        double tan = Math.tan(Math.toRadians(context.computeOnClient(client -> CameraSkyLight.sunAngle())));
+        double eye = context.computeOnClient(client -> client.player.getEyeHeight());
+        Vec3 shins = new Vec3(0.5 + tan, Stage.FLOOR + 1, 0.5);
+        Vec3 chest = new Vec3(0.5 + (eye - 1) * tan, Stage.FLOOR + 1, 0.5);
+        double shinsCast = VibrantShaders.luminance(shaders.pixelAt(shins));
+        double chestCast = VibrantShaders.luminance(shaders.pixelAt(chest));
+        world.getServer().runCommand("gamemode spectator @a");
+        context.waitFor(client -> client.player.isSpectator());
+        double shinsNone = VibrantShaders.luminance(shaders.pixelAt(shins));
+        double chestNone = VibrantShaders.luminance(shaders.pixelAt(chest));
+        world.getServer().runCommand("gamemode creative @a");
+        world.getServer().runCommand("attribute @p minecraft:scale base set 1");
+        world.getServer().runCommand("time set noon");
+        context.waitFor(client -> !client.player.isSpectator() && client.player.getScale() == 1);
+        Assert.that(chestCast <= chestNone * OWN_SHADOW, () -> "in first person the ground where a giant player's"
+            + " chest casts its shadow is " + chestCast + " bright against " + chestNone + " with the player a"
+            + " spectator.");
+        Assert.that(shinsCast >= shinsNone * OUTSIDE_THE_BOX, () -> "in first person the ground where a giant"
+            + " player's shins would cast their shadow, outside Bedrock's first person box, is " + shinsCast
+            + " bright against " + shinsNone + " with the player a spectator.");
     }
 
     /**

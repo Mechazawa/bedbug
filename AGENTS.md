@@ -7945,10 +7945,18 @@ Decided where Mojang publishes nothing, read against `DeferredShading`, `Populat
   either side across the light round a point 0.71 blocks under the eye, 0.034 blocks a texel, read
   with cascade 0's bias and slope, the surface taking the darker of it and the cascades. Iris draws
   every entity but a spectator into its one map, the player in first person included, so the body
-  casts its shadow there. Decided here, as Java has one map: the body's shadow is not cut at that
-  box, so a low sun lays the whole of it where Bedrock's ends 1.09 blocks across the light.
+  casts its shadow there, cut to Bedrock's box: the box reaches 9.97 blocks from that point toward the
+  light and 1.097 away from it, and `shadow.fsh` drops every fragment of the player the camera belongs
+  to (`minecraft:current_player`, entity id 20001 in `entity.properties`) that lies outside it while
+  Iris's `firstPersonCamera` holds. The fragment's place is worked out from `gl_FragCoord` through
+  `shadowUndistort`, because the map's distortion bends a varying carried across a large triangle. A
+  player of the usual size fits inside the box in any standing pose, so the cut shows on a player
+  scaled up, or lying down under a high sun. Decided here, as Java has one map: the cut part of the
+  body casts into no other map, where Bedrock may draw it into its cascades; FINDINGS does not say.
   `SunShadowsClientGameTest` reads the ground where the shadow of the player's hips falls at noon at
-  0.76 of its brightness with the player a spectator. The light is Iris's `shadowLightPosition`, which follows Java's
+  0.76 of its brightness with the player a spectator, and, for a player scaled to three times the
+  size under a morning sun, the ground under the shadow of the chest at 0.77 and under the shadow of
+  the shins, which lie outside the box, at 0.95 or more (0.77 uncut). The light is Iris's `shadowLightPosition`, which follows Java's
   `SUN_ANGLE`, so at a clock of 6000 it stands 12 degrees off the zenith; `sunPathRotation` is a
   constant of the pack and stays 0, so a lighting file's `orbital_offset_degrees` is not followed.
 - **The volumetric air** is marched along each pixel's ray through Bedrock's depth slices: as many as

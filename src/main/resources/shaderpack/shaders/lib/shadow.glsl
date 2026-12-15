@@ -16,6 +16,12 @@ vec3 shadowDistort(vec3 clip) {
     return vec3(clip.xy / stretch, clip.z * 0.5);
 }
 
+// The light's clip position a distorted one stands for.
+vec3 shadowUndistort(vec3 distorted) {
+    float stretch = 0.15 / (1.0 - 0.85 * length(distorted.xy));
+    return vec3(distorted.xy * stretch, distorted.z * 2.0);
+}
+
 vec3 shadowPoint(vec3 playerPosition) {
     vec4 clip = shadowProjection * (shadowModelView * vec4(playerPosition, 1.0));
     return shadowDistort(clip.xyz / clip.w) * 0.5 + 0.5;
