@@ -208,7 +208,8 @@ public final class ActiveAddonsGameTests {
         helper.assertFalse(lampWhileOff, BLOCK + " was set while dormant.");
         helper.assertTrue(embersWhileOff == 0, embersWhileOff + " " + ENTITY + " were summoned while dormant.");
         //? if <26.4 {
-        helper.assertTrue(java.util.Collections.disjoint(suggestedWhileOff, java.util.List.of(ITEM, PARTICLE, ENTITY)),
+        helper.assertTrue(
+            java.util.Collections.disjoint(suggestedWhileOff, java.util.List.of(ITEM, PARTICLE, ENTITY)),
             "Suggested while dormant: " + suggestedWhileOff);
         helper.assertTrue(suggestedWhileOn.containsAll(java.util.List.of(ITEM, PARTICLE, ENTITY)),
             "With tp active only " + suggestedWhileOn + " were suggested.");
