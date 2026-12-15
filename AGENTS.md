@@ -7956,10 +7956,18 @@ Decided where Mojang publishes nothing, read against `DeferredShading`, `Populat
   either side across the light round a point 0.71 blocks under the eye, 0.034 blocks a texel, read
   with cascade 0's bias and slope, the surface taking the darker of it and the cascades. Iris draws
   every entity but a spectator into its one map, the player in first person included, so the body
-  casts its shadow there. Decided here, as Java has one map: the body's shadow is not cut at that
-  box, so a low sun lays the whole of it where Bedrock's ends 1.09 blocks across the light.
+  casts its shadow there, cut to Bedrock's box: the box reaches 9.97 blocks from that point toward the
+  light and 1.097 away from it, and `shadow.fsh` drops every fragment of the player the camera belongs
+  to (`minecraft:current_player`, entity id 20001 in `entity.properties`) that lies outside it while
+  Iris's `firstPersonCamera` holds. The fragment's place is worked out from `gl_FragCoord` through
+  `shadowUndistort`, because the map's distortion bends a varying carried across a large triangle. A
+  player of the usual size fits inside the box in any standing pose, so the cut shows on a player
+  scaled up, or lying down under a high sun. Decided here, as Java has one map: the cut part of the
+  body casts into no other map, where Bedrock may draw it into its cascades; FINDINGS does not say.
   `SunShadowsClientGameTest` reads the ground where the shadow of the player's hips falls at noon at
-  0.76 of its brightness with the player a spectator. The light is Iris's `shadowLightPosition`, which follows Java's
+  0.76 of its brightness with the player a spectator, and, for a player scaled to three times the
+  size under a morning sun, the ground under the shadow of the chest at 0.77 and under the shadow of
+  the shins, which lie outside the box, at 0.95 or more (0.77 uncut). The light is Iris's `shadowLightPosition`, which follows Java's
   `SUN_ANGLE`, so at a clock of 6000 it stands 12 degrees off the zenith; `sunPathRotation` is a
   constant of the pack and stays 0, so a lighting file's `orbital_offset_degrees` is not followed.
 - **The volumetric air** is marched along each pixel's ray through Bedrock's depth slices: as many as
@@ -8397,8 +8405,10 @@ water (`waterAt`, through `WaterBiomes`'s map and table, the pack's custom textu
   the mote. The layers move once a game tick (`bedrock/water/MoteDrift`, ticked by `VibrantPack` while
   the game is not paused): each by `s v 0.01 W`, `s` from 0.75 to 1.25 and `v` from 0.5 to 1 per
   layer, `W` a wind all layers share that turns with game time in seconds times 0.1, its height a
-  tenth of its width, plus a turbulence of each layer's own a hundredth as strong. A paused game
-  stops them. Decided here, where the spec leaves it open:
+  tenth of its width, plus a turbulence of each layer's own a hundredth as strong. Each drawn frame
+  `VibrantPack.frame` (from `GameRendererFrameMixin`) writes every layer's place at the frame's partial
+  tick share of its last tick's move into the state image, wrapped into the period, as Bedrock lerps
+  the base offset per frame (63.5; `MoteDriftTest`). A paused game stops them. Decided here, where the spec leaves it open:
   - The client's noise constants were not read. The wind turns across the ground by three octaves of
     gradient noise and its strength strays by half of itself by three more, scaled so the layers drift
     at Bedrock's measured mean of 0.097 blocks a second, with ten second means from 0.076 to 0.116
@@ -8407,7 +8417,6 @@ water (`waterAt`, through `WaterBiomes`'s map and table, the pack's custom textu
   - A layer's field is cut into five cells a side of six blocks and 92 of the 125 hold a mote each, at
     a place hashed from the cell, so a pixel's ray tests a few motes a layer. Bedrock's places are
     random in the whole field.
-  - A layer's place is handed to the pack once a client tick, with no blend between two ticks.
   - The block light at a mote is the water's block light there, as `surface_block_light` gives it.
     Bedrock reads it from its occlusion map, whose block light was nothing in every capture.
   - Bedrock keeps them in the water by its occlusion height map turned over (medium confidence). Here

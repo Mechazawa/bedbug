@@ -9,8 +9,9 @@ import java.util.Random;
  * wind share `v` from 0.5 to 1, and a random place to start. Once a game tick every layer moves by
  * `s v 0.01 W`, `W` being a wind shared by all layers that turns with game time in seconds times 0.1,
  * its height a tenth of its width, plus a turbulence of its own a hundredth as strong, its height also
- * a tenth. A mote is drawn
- * along the way its layer moves.
+ * a tenth. Each drawn frame a layer stands at the partial tick's share of the way from where the last
+ * tick left it to where this one put it, wrapped into one period (63.5). A mote is drawn along the way
+ * its layer moves.
  *
  * <p>Decided here, since the client's noise constants were not read: the wind turns across the ground
  * by three octaves of gradient noise and its strength strays by a share of itself by three more, which
@@ -43,6 +44,8 @@ public final class MoteDrift {
     private final double[][] place = new double[LAYERS][3];
     private final double[][] phase = new double[LAYERS][3];
     private final double[][] heading = new double[LAYERS][3];
+    /** How far each layer moved on the last tick, unwrapped. */
+    private final double[][] step = new double[LAYERS][3];
 
     public MoteDrift(long seed) {
         this.seed = seed;
@@ -58,6 +61,7 @@ public final class MoteDrift {
             for (int axis = 0; axis < 3; axis++) {
                 place[layer][axis] = PERIOD * random.nextDouble();
                 phase[layer][axis] = 10 * random.nextDouble();
+                step[layer][axis] = 0;
             }
         }
     }
@@ -75,8 +79,8 @@ public final class MoteDrift {
                 velocity[axis] = speed[layer] * share[layer] * WIND_SHARE * WIND_SCALE * wind[axis]
                     + share[layer] * WIND_SHARE * TURBULENCE_SHARE * (axis == 1 ? WIND_HEIGHT : 1)
                     * noise(time + phase[layer][axis], 3 + axis);
-                double moved = place[layer][axis] + velocity[axis];
-                place[layer][axis] = moved - PERIOD * Math.floor(moved / PERIOD);
+                place[layer][axis] = wrap(place[layer][axis] + velocity[axis]);
+                step[layer][axis] = velocity[axis];
                 length += velocity[axis] * velocity[axis];
             }
             length = Math.sqrt(length);
@@ -91,16 +95,24 @@ public final class MoteDrift {
         return place[layer].clone();
     }
 
-    /** Each layer's place and the unit way it moves, {@link #SLOTS_PER_LAYER} floats a layer. */
-    public float[] slots() {
+    /**
+     * Each layer's place a `partialTick` share of the way through the last tick's move, and the unit way
+     * it moves, {@link #SLOTS_PER_LAYER} floats a layer.
+     */
+    public float[] slots(float partialTick) {
         float[] slots = new float[LAYERS * SLOTS_PER_LAYER];
         for (int layer = 0; layer < LAYERS; layer++) {
             for (int axis = 0; axis < 3; axis++) {
-                slots[layer * SLOTS_PER_LAYER + axis] = (float) place[layer][axis];
+                slots[layer * SLOTS_PER_LAYER + axis] =
+                    (float) wrap(place[layer][axis] - (1 - partialTick) * step[layer][axis]);
                 slots[layer * SLOTS_PER_LAYER + 3 + axis] = (float) heading[layer][axis];
             }
         }
         return slots;
+    }
+
+    private static double wrap(double at) {
+        return at - PERIOD * Math.floor(at / PERIOD);
     }
 
     /** Three octaves of gradient noise at `at`, the octaves halving in strength, about -1 to 1. */
