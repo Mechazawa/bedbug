@@ -8325,6 +8325,39 @@ screen and, looked at steeply, the sky probe, then a red ceiling out of view, wh
 reflects.
 Each class returns at once without Iris.
 
+## Item lock and keep on death
+
+A script's `ItemStack.lockMode` and `keepOnDeath` (and the same members of a `ContainerSlot`), and
+the `item_lock` and `keep_on_death` components of `give` and `replaceitem`, are `item/ItemLock`. The
+state is kept in the stack's custom data (`mcaddon_item_lock`, `inventory` or `slot`, and
+`mcaddon_keep_on_death`), which every client is sent, so the client's predicted click refuses what
+the server refuses. A command writes it as `custom_data`; `can_place_on` and `can_destroy` stay
+reported. Microsoft Learn's `ItemLockMode` page says an `inventory` stack cannot be dropped or crafted
+with and a `slot` stack cannot be moved from its slot, dropped or crafted with (a copy is in
+`scratchpad/item-lock/` of the main checkout). Decided here, where nothing more is published:
+
+- **A stack locked in the inventory stays in the player's own `Inventory`**: the hotbar, the main
+  slots, the armour and the off hand. It may sit on the cursor and be put down in any of those slots,
+  and a shift click moves it only in the player's own inventory screen. It is not put in any other
+  slot (a container, the crafting grid, a furnace), thrown, dropped outside the screen, dropped by the
+  drop key, or put into or taken out with a bundle (`ItemLock.refusesClick`, from
+  `ItemLockClickMixin` at the head of `AbstractContainerMenu.clicked`; the drop key through
+  `Inventory.removeFromSelected`, which the client's and the server's drop both call).
+- **A stack locked in its slot is not picked up, shift clicked, swapped by a number key or by the
+  key swapping the hands** (`ItemLockSwapMixin`), as well as all of the above.
+- **Death drops a locked stack** unless it is kept on death, as the two are separate in Bedrock. A
+  stack kept on death stays in its slot through `Inventory.dropAll` and is copied into the same slot
+  of the respawned player (`ItemLockRespawnMixin`), unless `keepInventory` already carried it over.
+- **The creative inventory screen** runs its own clicks on the client, so `ItemLockCreativeMixin`
+  refuses there what would throw, drop, bin or overwrite a locked stack, and a shift click on the bin
+  while the inventory holds one. The server takes the creative screen's slot changes as they come.
+- **Using the item in the world is Java's own.** An item frame, an armour stand, an allay or a block
+  placed from the stack takes it as for any stack, and a locked armour piece used from the hand is
+  worn. No lock marker is drawn on the slot.
+
+`ItemLockGameTests` drops, clicks and dies with locked stacks, and
+`ScriptGameTests.aScriptLocksAStackAndKeepsItOnDeath` reads the test pack's `tp:item_lock` probe back.
+
 ## Trail offset
 
 `minecraft:trail` `spawn_offset` is blocks right, up and forward of the entity's feet block, each capped at 16 and turned with the body yaw. Mojang documents the axes (X left/right as -/+, Z backward/forward as -/+, Y below/above) and nothing on the frame, so the turn with the body is decided here. The default is [0, 0, 0], the feet block itself, where a block with a collision shape is refused as Mojang says. `aTrailLeavesItsBlockAtTheOffsetTurnedWithTheBody` reads it back.

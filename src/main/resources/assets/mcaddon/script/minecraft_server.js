@@ -607,6 +607,7 @@ function sameItem(one, other) {
     return one !== undefined && other !== undefined && one.typeId === other.typeId
         && (one.nameTag ?? "") === (other.nameTag ?? "")
         && (one.damage ?? 0) === (other.damage ?? 0)
+        && one.lockMode === other.lockMode && one.keepOnDeath === other.keepOnDeath
         && JSON.stringify(one.getLore?.() ?? []) === JSON.stringify(other.getLore?.() ?? [])
         && JSON.stringify(one.properties ?? {}) === JSON.stringify(other.properties ?? {});
 }
@@ -652,29 +653,30 @@ export class ItemStack {
         return this.amount * 4;
     }
 
-    // Java honours neither of Bedrock's two restrictions on carrying an item, so both read as the
-    // default they have when a pack has not asked for anything, and asking for anything else is
-    // reported.
-
     get keepOnDeath() {
-        return false;
+        return this.keptOnDeath ?? false;
     }
 
     set keepOnDeath(value) {
-        if (value) unsupported("ItemStack.keepOnDeath");
+        this.keptOnDeath = Boolean(value);
     }
 
     get lockMode() {
-        return ItemLockMode.none;
+        return this.itemLock ?? ItemLockMode.none;
     }
 
     set lockMode(value) {
-        if (value !== ItemLockMode.none) unsupported("ItemStack.lockMode");
+        if (!Object.values(ItemLockMode).includes(value)) {
+            throw new TypeError("ItemStack.lockMode takes an ItemLockMode, not " + value + ".");
+        }
+        this.itemLock = value;
     }
 
     clone() {
         const copy = new ItemStack(this.typeId, this.amount);
         copy.nameTag = this.nameTag;
+        copy.itemLock = this.itemLock;
+        copy.keptOnDeath = this.keptOnDeath;
         copy.damage = this.damage;
         copy.maxDurability = this.maxDurability;
         copy.unbreakable = this.unbreakable;
@@ -2554,23 +2556,24 @@ export class ContainerSlot {
         });
     }
 
-    // Java honours neither of Bedrock's two per-slot restrictions, so both read as the default they
-    // have when a pack has not asked for anything, and asking for anything else is reported.
-
     get keepOnDeath() {
-        return false;
+        return this.#read()?.keepOnDeath ?? false;
     }
 
     set keepOnDeath(value) {
-        if (value) unsupported("ContainerSlot.keepOnDeath");
+        this.#edit(held => {
+            held.keepOnDeath = value;
+        });
     }
 
     get lockMode() {
-        return ItemLockMode.none;
+        return this.#read()?.lockMode ?? ItemLockMode.none;
     }
 
     set lockMode(value) {
-        if (value !== ItemLockMode.none) unsupported("ContainerSlot.lockMode");
+        this.#edit(held => {
+            held.lockMode = value;
+        });
     }
 
     getItem() {
@@ -4153,6 +4156,8 @@ function itemFrom(handle) {
     stack.properties = handle.properties ?? {};
     stack.blockProperties = handle.blockProperties ?? {};
     stack.book = handle.book;
+    stack.itemLock = handle.lockMode ?? ItemLockMode.none;
+    stack.keptOnDeath = handle.keepOnDeath === true;
     return stack;
 }
 
@@ -4168,6 +4173,8 @@ function itemJson(stack) {
         properties: stack.properties ?? {},
         blockProperties: stack.blockProperties ?? {},
         book: stack.book,
+        lockMode: stack.lockMode ?? ItemLockMode.none,
+        keepOnDeath: stack.keepOnDeath === true,
     });
 }
 

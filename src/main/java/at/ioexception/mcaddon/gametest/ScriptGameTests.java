@@ -1,6 +1,7 @@
 package at.ioexception.mcaddon.gametest;
 
 import at.ioexception.mcaddon.entity.AddonEntity;
+import at.ioexception.mcaddon.item.ItemLock;
 import at.ioexception.mcaddon.platform.Platform;
 import at.ioexception.mcaddon.registry.ActiveAddons;
 import at.ioexception.mcaddon.resource.AddonSet;
@@ -43,6 +44,7 @@ import net.minecraft.world.entity.npc.villager.VillagerProfession;
 import net.minecraft.world.entity.npc.villager.VillagerType;
 import net.minecraft.world.item.BlockItem;
 import net.minecraft.world.item.Item;
+import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 import net.minecraft.world.item.context.BlockPlaceContext;
 import net.minecraft.world.level.GameType;
@@ -367,6 +369,24 @@ public final class ScriptGameTests {
         probe(helper, "tp:group_components", "", player -> {
             expectTag(helper, player, "tp_group_container_horse");
             expectTag(helper, player, "tp_group_breath_2");
+        });
+    }
+
+    /**
+     * A script's `lockMode` and `keepOnDeath`, set on a stack and on a slot, reach the stack in the
+     * player's inventory and read back.
+     */
+    @GameTest()
+    public void aScriptLocksAStackAndKeepsItOnDeath(GameTestHelper helper) {
+        probe(helper, "tp:item_lock", "", player -> {
+            expectTag(helper, player, "tp:lock_book_inventory_true");
+            expectTag(helper, player, "tp:lock_stick_slot_false");
+            ItemStack book = player.getInventory().getItem(0);
+            ItemStack stick = player.getInventory().getItem(1);
+            helper.assertTrue(ItemLock.tryFrom(book) == ItemLock.INVENTORY && ItemLock.keptOnDeath(book),
+                "The book should be locked in the inventory and kept on death, and is " + book + ".");
+            helper.assertTrue(ItemLock.tryFrom(stick) == ItemLock.SLOT && !ItemLock.keptOnDeath(stick),
+                "The stick should be locked in its slot and not kept on death, and is " + stick + ".");
         });
     }
 
