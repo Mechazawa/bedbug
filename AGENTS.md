@@ -7922,7 +7922,15 @@ Decided where Mojang publishes nothing, read against `DeferredShading`, `Populat
   has one map:** only the bias, the slope and the filter follow the box, all read from Iris's one map;
   Bedrock snaps each box's centre to its texel, which moves a box's edge by under a sixth of a block
   and is left out; and a point no box holds takes the last cascade's numbers (Bedrock's answer there is
-  not published). A cascade's bias and slope are in Bedrock's light space depth of 0 to 1, which spans
+  not published). **The map moves with the camera every two blocks.** Iris holds the shadow
+  projection on a world grid of `shadowIntervalSize` (2 blocks by default) and moves it a whole
+  step as the camera crosses a line of that grid. Bedrock's cascades are uniform and snapped to a
+  texel, so a step moves every shadow by whole texels; Bedbug's map is warped round its middle
+  (`shadowDistort`), so a step moves every texel by a different part of itself and the edges of small
+  shadows (a candle, a fence) jump. Measured with a fence 20 blocks off and blocky shadows at 4 texels
+  a block, the camera sliding 0.13 blocks at a time: no shadow cell changed between the lines, and
+  cells changed at each of the three lines crossed. A cure needs the warp replaced by uniform rings
+  snapped to their texels, which is not done. A cascade's bias and slope are in Bedrock's light space depth of 0 to 1, which spans
   128 blocks past the box's half width (`Cascade.depthBlocks`), a lit face at Ultra moving 0.083,
   0.37, 0.79 and 1.33 blocks toward the light. The four cascades write slots 126 to 141 (reach, bias
   in blocks, slope in blocks, taps) and 148 to 155 (the slice's middle and the half width), their
@@ -8057,9 +8065,22 @@ Decided where Mojang publishes nothing, read against `DeferredShading`, `Populat
   within the ray traced reflections' grid of 128 by 64 by 128 blocks, as Bedrock's
   clustered point lights do (`DoDeferredShading`, `ClusterLights.Compute`). `shadow.vsh` finds them:
   Iris hands a terrain vertex its block's light emission in `at_midBlock.w`, the first vertex of a
-  block each frame marks it in `lightSeen`, and its light is filed under every cell of 8 by 8 by 8
-  blocks its sphere reaches in `lightCells` (`lib/light_cells.glsl`), at most 24 a cell
-  (`lights_per_cluster`), the first 24 the pass meets where Bedrock keeps the 24 nearest. `deferred`
+  block each frame marks it in `lightSeen` and lists its light in `lightList`. `shadowcomp.csh`, one
+  thread a cell, then files under each cell of 8 by 8 by 8 blocks of `lightCells`
+  (`lib/light_cells.glsl`) the 24 lights (`lights_per_cluster`) nearest the cell's middle whose sphere
+  reaches into it, nearest first and the packed entry deciding a tie, as Bedrock's `ClusterLights`
+  keeps a cluster's nearest (FINDINGS-RE 68.4). The order the shadow pass meets lights in changes
+  from frame to frame, so a cell that kept the first 24 it met kept another set each frame wherever
+  more than 24 reach it: in a castle lit by torches (209 point lights in the grid, 129 cells reached
+  by more than 24, up to 63) walls lit and darkened with a still camera. `LightFlickerClientGameTest`
+  reads a still room of 49 torches over 40 frames: before, 96 % of its pixels moved by over 1 % (by
+  up to 290 % on OpenGL and 550 % on Vulkan), and none since. `lightList` holds 4095 lights, and a
+  light past that is left out in whatever order the pass met it. `shaders.properties` sets
+  `shadow.culling = distance`: Iris's default culling keeps only the sections that can cast a sun
+  shadow into the view, so the lights listed and the blocks marked as stopping them followed the
+  camera. Measured in the owner's castle at render distance 20 on an RTX 3060 under Vulkan, 854 by
+  480, every Vibrant Visuals part on: 64.5 and 68.8 frames a second with both changes, 66.6 without
+  the culling setting and 68.8 before them, within the spread of the runs. `deferred`
   adds each light of the pixel's cell by `surface.glsl`'s `surface_direct`, the sun's BRDF, and
   `composite` adds each light of a step's cell to the volumetric air by the air's phase, as
   Bedrock's `Populate` does under `PointLightVolumetricsEnabled`. Under Point Lights point light
@@ -8078,7 +8099,7 @@ Decided where Mojang publishes nothing, read against `DeferredShading`, `Populat
   point lights take no block light gate. Read from the Bedrock client 1.26.65.1 (FINDINGS-RE 88):
   Bedrock's `PopulateVolume` shadows each point light in the air by one unbiased, unfiltered compare
   in the light's cube shadow atlas at the froxel's centre, a hard yes or no, and nothing else (no
-  block light, no sky light) keeps a light out of air it cannot reach. Here `shadowcomp.csh` walks
+  block light, no sky light) keeps a light out of air it cannot reach. Here `shadowcomp1.csh` walks
   the grid of `lightStops` (`pointLightReaches`, `lib/light_walk.glsl`) once a frame from each light
   of a cell to the middle of each block of that cell that stops no light and lies inside the light's
   sphere, and sets that light's bit in the block's texel of `lightReach`; a step of the march takes
@@ -8089,9 +8110,9 @@ Decided where Mojang publishes nothing, read against `DeferredShading`, `Populat
   the light's sphere and drew a round glow on the wall in front of it. Decided here, as Java has no
   shadow atlas: the voxel walk stands for the atlas, so a slab, a stair or a fence stops light as a
   whole block and the cutout stage (leaves, glass, flowers) stops none; the answer is the block's
-  middle's and holds for the whole block, where Bedrock's is as coarse as its froxel grid; and only
-  blocks the shadow pass draws stop light, so a wall outside the sun's shadow frustum lets it
-  through. Measured on an RTX 3060 at 854 by 480 (a GL timer round `GameRenderer.renderLevel`, two
+  middle's and holds for the whole block, where Bedrock's is as coarse as its froxel grid. Only
+  blocks the shadow pass draws stop light, which under `shadow.culling = distance` is every section
+  within the shadow distance, the whole grid. Measured on an RTX 3060 at 854 by 480 (a GL timer round `GameRenderer.renderLevel`, two
   rounds of 200 ticks) in a closed room of 25 torches beside 25 pillars in `tp:haze` at Ultra fog:
   Standard 2.6 ms of GPU time a frame, Volumetric Lights 11.7 ms and Point Lights 12.3 ms, against
   17.3 and 18.1 ms with a block light gate read from `WaterLight`'s image per step, and 116 ms with

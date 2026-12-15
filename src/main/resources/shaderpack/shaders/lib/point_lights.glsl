@@ -73,7 +73,7 @@ vec3 pointLit(vec3 at, vec3 face, vec3 albedo, vec3 normal, vec3 view, vec3 mer,
 
 // What every point light reaching `at` scatters along `direction` in air of phase `g`, in the units
 // of state.glsl's directionalLight, whose noon sun of SURFACE_SUN_LUX is π. A light scatters only where
-// shadowcomp found nothing stopping its light between its middle and the block holding `at`.
+// shadowcomp1 found nothing stopping its light between its middle and the block holding `at`.
 vec3 pointScattered(vec3 at, vec3 direction, float g) {
     ivec3 cell;
     int count = lightsAround(at, cell);
