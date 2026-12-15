@@ -3,7 +3,9 @@ package at.ioexception.mcaddon.gametest;
 //? if >=26 {
 import at.ioexception.mcaddon.item.ItemLock;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
+import net.minecraft.core.component.DataComponents;
 import net.minecraft.gametest.framework.GameTestHelper;
+import net.minecraft.network.chat.Component;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.SimpleContainer;
 import net.minecraft.world.entity.item.ItemEntity;
@@ -11,7 +13,6 @@ import net.minecraft.world.entity.player.Inventory;
 import net.minecraft.world.inventory.ChestMenu;
 import net.minecraft.world.inventory.ContainerInput;
 import net.minecraft.world.inventory.InventoryMenu;
-import net.minecraft.world.item.Item;
 import net.minecraft.world.item.ItemStack;
 import net.minecraft.world.item.Items;
 //?}
@@ -32,12 +33,13 @@ public final class ItemLockGameTests {
     @GameTest()
     public void theDropKeyLeavesALockedStackInTheHand(GameTestHelper helper) {
         ServerPlayer player = helper.makeMockServerPlayerInLevel();
-        player.getInventory().setItem(0, locked(Items.STICK, ItemLock.INVENTORY));
+        ItemStack stick = locked("drop key", ItemLock.INVENTORY);
+        player.getInventory().setItem(0, stick.copy());
         player.getInventory().setSelectedSlot(0);
 
         player.drop(true);
 
-        int dropped = droppedAround(helper, player);
+        int dropped = droppedAround(helper, player, stick);
         helper.getLevel().getServer().getPlayerList().remove(player);
         helper.assertTrue(player.getInventory().getItem(0).is(Items.STICK) && dropped == 0,
             "The drop key should leave a locked stick in the hand, and the hand holds "
@@ -51,7 +53,8 @@ public final class ItemLockGameTests {
         SimpleContainer chest = new SimpleContainer(27);
         ChestMenu menu = ChestMenu.threeRows(1, player.getInventory(), chest);
 
-        menu.setCarried(locked(Items.STICK, ItemLock.INVENTORY));
+        ItemStack stick = locked("inventory lock", ItemLock.INVENTORY);
+        menu.setCarried(stick.copy());
         menu.clicked(0, 0, ContainerInput.PICKUP, player);
         menu.clicked(-999, 0, ContainerInput.PICKUP, player);
         boolean heldOnCursor = menu.getCarried().is(Items.STICK);
@@ -68,7 +71,7 @@ public final class ItemLockGameTests {
         boolean craftingEmpty = own.getSlot(CRAFTING_GRID).getItem().isEmpty();
         own.clicked(INVENTORY_HOTBAR, 0, ContainerInput.PICKUP, player);
 
-        int dropped = droppedAround(helper, player);
+        int dropped = droppedAround(helper, player, stick);
         helper.getLevel().getServer().getPlayerList().remove(player);
         helper.assertTrue(heldOnCursor, "Neither a chest nor the world should take the locked stick off the cursor.");
         helper.assertTrue(putInHotbar, "The locked stick should go down in the player's own hotbar.");
@@ -85,7 +88,8 @@ public final class ItemLockGameTests {
     public void aStackLockedInItsSlotStaysInIt(GameTestHelper helper) {
         ServerPlayer player = helper.makeMockServerPlayerInLevel();
         Inventory inventory = player.getInventory();
-        inventory.setItem(INVENTORY_MAIN, locked(Items.STICK, ItemLock.SLOT));
+        ItemStack stick = locked("slot lock", ItemLock.SLOT);
+        inventory.setItem(INVENTORY_MAIN, stick.copy());
         InventoryMenu menu = player.inventoryMenu;
 
         menu.clicked(INVENTORY_MAIN, 0, ContainerInput.PICKUP, player);
@@ -97,7 +101,7 @@ public final class ItemLockGameTests {
         menu.setCarried(new ItemStack(Items.DIRT));
         menu.clicked(INVENTORY_MAIN, 0, ContainerInput.PICKUP, player);
 
-        int dropped = droppedAround(helper, player);
+        int dropped = droppedAround(helper, player, stick);
         helper.getLevel().getServer().getPlayerList().remove(player);
         helper.assertTrue(cursorEmpty, "A click should not pick up a stick locked in its slot.");
         helper.assertTrue(inventory.getItem(INVENTORY_MAIN).is(Items.STICK) && dropped == 0,
@@ -130,14 +134,21 @@ public final class ItemLockGameTests {
         helper.succeed();
     }
 
-    private static ItemStack locked(Item item, ItemLock lock) {
-        ItemStack stack = new ItemStack(item);
+    /**
+     * A locked stick named for its test. Every mock player joins at the world's spawn, so the items
+     * lying around one are any test's; the name tells this test's stick from the rest.
+     */
+    private static ItemStack locked(String test, ItemLock lock) {
+        ItemStack stack = new ItemStack(Items.STICK);
+        stack.set(DataComponents.CUSTOM_NAME, Component.literal(test));
         ItemLock.apply(lock, stack);
         return stack;
     }
 
-    private static int droppedAround(GameTestHelper helper, ServerPlayer player) {
-        return helper.getLevel().getEntitiesOfClass(ItemEntity.class, player.getBoundingBox().inflate(3)).size();
+    private static int droppedAround(GameTestHelper helper, ServerPlayer player, ItemStack stick) {
+        Component name = stick.get(DataComponents.CUSTOM_NAME);
+        return helper.getLevel().getEntitiesOfClass(ItemEntity.class, player.getBoundingBox().inflate(3),
+            dropped -> name.equals(dropped.getItem().get(DataComponents.CUSTOM_NAME))).size();
     }
     //?}
 }

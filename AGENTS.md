@@ -418,6 +418,12 @@ These are the checks it runs, and what each one catches:
     bone meal by a sweet berry bush's age, and random ticks grew the bush a stage in 8 of 400 copies.
     It runs in `mcaddon:gametest/no_random_ticks`, a test environment setting `random_tick_speed` to
     nothing, which puts it in a batch of its own. A test counting a crop's growth runs there.
+  - **Every mock player joins at the world's spawn.** `makeMockServerPlayerInLevel` places the
+    player at the level's spawn point, not in the test's structure, so the mock players of every
+    test stand together, and what one drops (a death's items, a cursor stack dropped as the player is
+    removed) lies beside all the others. `ItemLockGameTests` counted every item within three blocks
+    of its player and read two dirt of its neighbours as leaked; it counts only items carrying the
+    name its own stick was given. A test counting what its mock player dropped marks what it drops.
   - **A mock player is a real player to every test beside it.** `makeMockServerPlayerInLevel` adds
     the player to the level, so a tempt, a look or a follow reaching past the structure sees the
     players of the tests beside it. A snowball held next door drew `aFloatTemptReachesAndStopsAsFarAsItsPackSays`'s
