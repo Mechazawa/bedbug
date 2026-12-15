@@ -1867,7 +1867,11 @@ read the easing as 0.99 to the power of a whole number of frames.
     java`), which agrees to both downloads before the world opens, with the files staged as the client
     game tests stage them.
   - The guide book is `vvtour:guide`, kept with `ItemLockMode.inventory` and `keepOnDeath`, and given
-    again every five seconds to a player who has none.
+    as the player spawns and again every five seconds to a player who has none. A player whose
+    inventory has no room gets it at their feet (`Dimension.spawnItem`, unlocked, since a book on the
+    ground cannot be locked to an inventory), and no other while one lies within 8 blocks.
+    `TourGuideClientGameTest` reads the book in a world Create World made with the tour On, in an
+    older world whose list then turns it on, and at the feet of a player with a full inventory.
   - The tour changes its world, so both manifests start their description with a warning, and the
     menu asks once per world (`vvtour:agreed`, a world dynamic property) before the first scene;
     `/scriptevent vvtour:go` skips the question, which is how the capture reaches its scenes.

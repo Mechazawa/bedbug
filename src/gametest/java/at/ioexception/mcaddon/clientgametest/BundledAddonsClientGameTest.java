@@ -34,6 +34,7 @@ import java.nio.file.Path;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Set;
+import java.util.function.Consumer;
 import java.util.stream.Stream;
 
 /**
@@ -55,7 +56,6 @@ public final class BundledAddonsClientGameTest implements FabricClientGameTest {
     public void runTest(ClientGameTestContext context) {
         Served.waitForInstalled(context);
         AddonSet before = ActiveAddons.installed();
-        Path game = FabricLoader.getInstance().getGameDir();
         Path record = FabricLoader.getInstance().getConfigDir().resolve("mcaddon-bundled.json");
         Set<Path> earlier = entries(McAddonPaths.addons());
         try {
@@ -84,7 +84,9 @@ public final class BundledAddonsClientGameTest implements FabricClientGameTest {
             Assert.that(olderList.equals(list(older.getSaveDirectory())),
                 "Opening a world made before the install changed its add-on list.");
 
-            Path save = createWithShowcase(context, game);
+            Path save = createWith(context, SHOWCASE, world -> Assert.that(
+                ActiveAddons.isActive(SHOWCASE) && !ActiveAddons.isActive(TOUR),
+                "The new world does not play the Showcase alone of the add-ons Bedbug carries."));
             WorldAddonList made = WorldAddonList.read(save)
                 .orElseThrow(() -> new AssertionError("The new world was given no add-on list."));
             Assert.that(made.plays(AddonRows.uuid(SHOWCASE)), "The new world's list has the Showcase off: " + made);
@@ -95,7 +97,7 @@ public final class BundledAddonsClientGameTest implements FabricClientGameTest {
     }
 
     /** Runs the first start's install, then registers what it put in `addons/` the way a dropped add-on is. */
-    private static List<Path> install(ClientGameTestContext context) {
+    static List<Path> install(ClientGameTestContext context) {
         Set<Path> earlier = entries(McAddonPaths.addons());
         System.setProperty("mcaddon.bundled", "true");
         try {
@@ -117,8 +119,11 @@ public final class BundledAddonsClientGameTest implements FabricClientGameTest {
         return added;
     }
 
-    /** Makes a world in Create World with the Showcase switched On, and answers its folder. */
-    private static Path createWithShowcase(ClientGameTestContext context, Path game) {
+    /**
+     * Makes a world in Create World with one add-on Bedbug carries switched On, checks the open
+     * world, and answers its folder.
+     */
+    static Path createWith(ClientGameTestContext context, String namespace, Consumer<TestSingleplayerContext> check) {
         context.runOnClient(client -> CreateWorldScreen.openFresh(client, () -> Platform.setScreen(null)));
         context.waitForScreen(CreateWorldScreen.class);
         context.runOnClient(client -> ((TabNavigationBar) field(CreateWorldScreen.class, "tabNavigationBar",
@@ -131,17 +136,18 @@ public final class BundledAddonsClientGameTest implements FabricClientGameTest {
         Assert.that("On".equals(AddonRows.state(context, "tp")), "Create World does not start the test add-on On.");
         AddonRows.reveal(context, screen -> AddonRows.row(SHOWCASE));
         AddonRows.reveal(context, screen -> AddonRows.row(TOUR));
-        screenshot(context, game.resolve("bundled-screenshots").resolve("create-world-addons.png"));
+        screenshot(context, FabricLoader.getInstance().getGameDir().resolve("bundled-screenshots")
+            .resolve("create-world-addons.png"));
 
-        AddonRows.turn(context, SHOWCASE);
-        Assert.that("On".equals(AddonRows.state(context, SHOWCASE)), "The switch did not turn the Showcase On.");
+        AddonRows.turn(context, namespace);
+        Assert.that("On".equals(AddonRows.state(context, namespace)), "The switch did not turn " + namespace + " On.");
         context.clickScreenButton("gui.done");
         Worlds.waitForClient(context, client -> Worlds.overlay(client) == null
                 && Worlds.screen(client) instanceof CreateWorldScreen screen
                 && screen.getUiState().getSettings().dataConfiguration().dataPacks().getEnabled()
-                    .contains("mcaddon/" + SHOWCASE),
-            Served.PATIENCE, () -> "Create World never loaded its data packs again with the Showcase.");
-        Assert.that(ActiveAddons.isActive(SHOWCASE), "Switching the Showcase On did not play it.");
+                    .contains("mcaddon/" + namespace),
+            Served.PATIENCE, () -> "Create World never loaded its data packs again with " + namespace + ".");
+        Assert.that(ActiveAddons.isActive(namespace), "Switching " + namespace + " On did not play it.");
 
         Path save = context.computeOnClient(client -> client.getLevelSource().getBaseDir()
             .resolve(((CreateWorldScreen) Worlds.screen(client)).getUiState().getTargetFolder()));
@@ -151,15 +157,14 @@ public final class BundledAddonsClientGameTest implements FabricClientGameTest {
         try (TestSingleplayerContext world = new TestSingleplayerContextImpl(context,
             new TestWorldSaveImpl(context, save), server)) {
             Worlds.waitForChunks(world);
-            Assert.that(ActiveAddons.isActive(SHOWCASE) && !ActiveAddons.isActive(TOUR),
-                "The new world does not play the Showcase alone of the add-ons Bedbug carries.");
+            check.accept(world);
         }
         Served.waitForInstalled(context);
         return save;
     }
 
     /** Puts the installed set back and takes the two add-ons and the record out, leaving them registered. */
-    private static void restore(ClientGameTestContext context, AddonSet before, Set<Path> earlier, Path record) {
+    static void restore(ClientGameTestContext context, AddonSet before, Set<Path> earlier, Path record) {
         context.runOnClient(client -> {
             ActiveAddons.install(before);
             client.reloadResourcePacks();
@@ -184,7 +189,7 @@ public final class BundledAddonsClientGameTest implements FabricClientGameTest {
         }
     }
 
-    private static Set<Path> entries(Path folder) {
+    static Set<Path> entries(Path folder) {
         try (Stream<Path> listed = Files.list(folder)) {
             return Set.copyOf(listed.toList());
         } catch (IOException failure) {

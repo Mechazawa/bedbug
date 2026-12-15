@@ -289,12 +289,22 @@ function holdsGuide(player) {
     return false;
 }
 
+function guideNearby(player) {
+    return player.dimension.getEntities({ type: "minecraft:item", location: player.location, maxDistance: 8 })
+        .some(item => item.getComponent("minecraft:item")?.itemStack?.typeId === GUIDE);
+}
+
+// A player with no room in the inventory gets the book at their feet, once while it lies there. A book
+// lying on the ground cannot be locked to the inventory.
 function giveGuide(player) {
-    if (holdsGuide(player)) return;
+    if (holdsGuide(player) || guideNearby(player)) return;
     const guide = new ItemStack(GUIDE, 1);
     guide.lockMode = ItemLockMode.inventory;
     guide.keepOnDeath = true;
-    player.getComponent("minecraft:inventory")?.container?.addItem(guide);
+    if (player.getComponent("minecraft:inventory")?.container?.addItem(guide) === undefined) return;
+    const dropped = new ItemStack(GUIDE, 1);
+    dropped.keepOnDeath = true;
+    player.dimension.spawnItem(dropped, player.location);
 }
 
 system.beforeEvents.startup.subscribe(event => {
