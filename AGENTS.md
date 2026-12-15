@@ -8075,17 +8075,32 @@ Decided where Mojang publishes nothing, read against `DeferredShading`, `Populat
   weight steps at a block's edge. A hard cut at block light under half a level
   draws the floor of the Bedrock pairs' scene 20p black in a diamond step along the edge of
   Java's reach (10/20/17 against 37/51/46 within a block, where Bedrock's floor is smooth). The air's
-  point lights are gated the same way, at each step of the march: the step's L - d is measured from
-  the step itself and its block light is Java's in the block holding it, read from `WaterLight`'s image
-  (which `VibrantPack` keeps up to date while Water is on, or Point Lights and Volumetric Fog both are).
-  A light behind a wall from the camera therefore scatters nothing in the air on the camera's side;
-  ungated, that air lay inside the light's sphere and drew a round glow on the wall in front of it.
-  Decided here, as Bedrock on PC draws no point lights: a step outside the five sections that image
-  holds round the camera takes no point light, and the step's block light is the whole block's, with
-  no blend between blocks. `HiddenLightAirClientGameTest` reads a stone wall in haze with a lantern two
-  blocks behind it under Volumetric Lights, Point Lights and Point Lights+, and finds the same scene
-  light with the lantern there as with it gone (2.6 times as much ungated). In the cave of the Bedrock
-  pairs' scene 09, the walls the rock's lights lit stay as dark as Bedrock draws them.
+  point lights take no block light gate. Read from the Bedrock client 1.26.65.1 (FINDINGS-RE 88):
+  Bedrock's `PopulateVolume` shadows each point light in the air by one unbiased, unfiltered compare
+  in the light's cube shadow atlas at the froxel's centre, a hard yes or no, and nothing else (no
+  block light, no sky light) keeps a light out of air it cannot reach. Here `shadowcomp.csh` walks
+  the grid of `lightStops` (`pointLightReaches`, `lib/light_walk.glsl`) once a frame from each light
+  of a cell to the middle of each block of that cell that stops no light and lies inside the light's
+  sphere, and sets that light's bit in the block's texel of `lightReach`; a step of the march takes
+  only the lights its block's bits name, under Volumetric Lights, Point Lights and Point Lights+
+  alike. The shadow pass fills `lightStops` whenever the air takes point lights (Point Lights and
+  Volumetric Fog both on), as well as under Point Lights+. A light behind a wall from the camera
+  therefore scatters nothing in the air on the camera's side; with no test at all that air lay inside
+  the light's sphere and drew a round glow on the wall in front of it. Decided here, as Java has no
+  shadow atlas: the voxel walk stands for the atlas, so a slab, a stair or a fence stops light as a
+  whole block and the cutout stage (leaves, glass, flowers) stops none; the answer is the block's
+  middle's and holds for the whole block, where Bedrock's is as coarse as its froxel grid; and only
+  blocks the shadow pass draws stop light, so a wall outside the sun's shadow frustum lets it
+  through. Measured on an RTX 3060 at 854 by 480 (a GL timer round `GameRenderer.renderLevel`, two
+  rounds of 200 ticks) in a closed room of 25 torches beside 25 pillars in `tp:haze` at Ultra fog:
+  Standard 2.6 ms of GPU time a frame, Volumetric Lights 11.7 ms and Point Lights 12.3 ms, against
+  17.3 and 18.1 ms with a block light gate read from `WaterLight`'s image per step, and 116 ms with
+  the walk taken per light at every step of every pixel. `HiddenLightAirClientGameTest`
+  reads a stone wall in haze with a lantern two blocks behind it under Volumetric Lights, Point Lights
+  and Point Lights+, and finds the same scene light with the lantern there as with it gone (2.6 times
+  as much ungated), then a lantern in open view 56 blocks down a closed tunnel, whose air takes 2.0
+  times the scene light under Volumetric Lights that it takes under Standard. In the cave of the
+  Bedrock pairs' scene 09, the walls the rock's lights lit stay as dark as Bedrock draws them.
   Decided where Mojang publishes nothing:
   - A light of emission L sheds `90.190359 L` lumens (GDC 2026, "Modernizing the Rendering of
     Minecraft": a torch's 14 units are 1262.665 lumens) spread over the sphere from the block's
@@ -8131,14 +8146,15 @@ Decided where Mojang publishes nothing, read against `DeferredShading`, `Populat
   face per axis, one point compare of the surface's light depth against the nearest occluder and a
   slope scaled bias (FINDINGS-RE 76.3). Decided here, as Iris gives a pack one shadow map: the shadow
   pass also marks every block it draws in the solid terrain stage in `lightStops`, an `r8ui` image
-  of the voxel grid, and `pointLightReaches` (`lib/point_lights.glsl`) walks that grid a block face
+  of the voxel grid, and `pointLightReaches` (`lib/light_walk.glsl`) walks that grid a block face
   at a time from a twentieth of a block in front of the face (its own normal, not the mapped one)
   toward the light's middle, at most 30 faces, leaving out the block it starts in and the light's own
   block. A marked block takes the light away; Java's block light gate still applies on top. So a
   shadow is hard and as blocky as the grid: a slab, a stair or a fence stops light as a whole block,
-  and leaves, glass, flowers and torches (the cutout stage) stop none. The air takes no point light
-  shadows. `PointShadowsClientGameTest` reads two points of a wall mirrored about a torch, the line
-  to one crossing a block of concrete: about 1.02 of each other under Point Lights and 0.81 under
+  and leaves, glass, flowers and torches (the cutout stage) stop none. The air takes the same walk
+  under every Block Light Quality that scatters point lights (see Point Lights).
+  `PointShadowsClientGameTest` reads two points of a wall mirrored about a torch, the line to one
+  crossing a block of concrete: about 1.02 of each other under Point Lights and 0.81 under
   Point Lights+ (the point light is about a third of the wall's light there). The walk lets a surface
   inside the light's own block through at once, since a walk starting there steps away from the light
   and meets whatever lies past it, which draws a dark square under every lantern on a floor. The same

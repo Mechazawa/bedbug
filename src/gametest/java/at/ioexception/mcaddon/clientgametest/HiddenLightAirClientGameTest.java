@@ -15,16 +15,15 @@ import java.util.List;
 import java.util.stream.IntStream;
 
 /**
- * Bedbug Vibrant scatters a point light in the air only where Java's block light says the light
- * reaches.
+ * Bedbug Vibrant scatters a point light in the air only where no block stops its light on the
+ * straight line from the light, and wherever that holds.
  *
  * The player stands in a closed room of stone filled with `tp:haze`, facing a wall of stone that
- * splits the room, with a lantern two blocks behind that wall. Java's light from the lantern does not
- * get round the wall, so the air on the player's side takes none of it, under each Block Light
- * Quality that scatters point lights in the air: the wall in the middle of the frame takes the same
- * scene light with the lantern there as with it gone. Air scattering every light whose sphere reached
- * it drew a round glow on the wall in front of the lantern, which showed where the light stood
- * through solid blocks.
+ * splits the room, with a lantern two blocks behind that wall. The wall stops the lantern's light,
+ * so the air on the player's side takes none of it, under each Block Light Quality that scatters
+ * point lights in the air: the wall in the middle of the frame takes the same scene light with the
+ * lantern there as with it gone. Air scattering every light whose sphere reached it drew a round glow
+ * on the wall in front of the lantern, which showed where the light stood through solid blocks.
  */
 public final class HiddenLightAirClientGameTest implements FabricClientGameTest {
     private static final int PATIENCE = 100;
@@ -32,6 +31,10 @@ public final class HiddenLightAirClientGameTest implements FabricClientGameTest 
     /** The wall with the lantern behind it against without, in scene light, beside a floor for black. */
     private static final double SAME = 1.1;
     private static final double BLACK_LUX = 0.002;
+    private static final int FAR_END = -52;
+    private static final int FAR_LANTERN = -50;
+    /** The air over the far lantern with its point light against without. */
+    private static final double FAR_GAIN = 1.1;
 
     @Override
     public void runTest(ClientGameTestContext context) {
@@ -76,15 +79,45 @@ public final class HiddenLightAirClientGameTest implements FabricClientGameTest 
                         + " lux of scene light, against " + dark + " with the lantern gone.");
                 });
 
+            world.getServer().runCommand("fill -6 " + floor + " -6 8 " + (floor + 6) + " 6 minecraft:air");
+            farLightScatters(context, world, floor);
+
             context.runOnClient(client -> {
                 BlockLightQuality.OPTION.set(BlockLightQuality.STANDARD);
                 VibrantParts.set(VibrantVisuals.VOLUMETRIC_FOG, false);
             });
             world.getServer().runCommand("bedrock fog @a pop haze");
-            world.getServer().runCommand("fill -6 " + floor + " -6 8 " + (floor + 6) + " 6 minecraft:air");
+            world.getServer().runCommand("fill " + FAR_END + " " + floor + " -3 8 " + (floor + 6)
+                + " 3 minecraft:air");
             context.runOnClient(client -> Platform.hideHud(client, false));
             world.getServer().runCommand("gamerule advance_time true");
         }
+    }
+
+    /**
+     * A lantern in open view at the far end of a closed tunnel, 56 blocks off, scatters its light in
+     * the air round it: under Volumetric Lights, which adds point lights to the air alone, the air
+     * over the lantern takes more scene light than under Standard. PBR is on for both frames, so both
+     * are lit and exposed with Bedrock's light and differ only by the point light in the air.
+     */
+    private static void farLightScatters(ClientGameTestContext context, TestSingleplayerContext world,
+        int floor) {
+        world.getServer().runCommand("fill " + FAR_END + " " + floor + " -3 8 " + (floor + 6)
+            + " 3 minecraft:stone hollow");
+        world.getServer().runCommand("setblock " + FAR_LANTERN + " " + (floor + 1) + " 0 minecraft:lantern");
+        Worlds.waitForChunks(world);
+        Stage.lookAt(context, new Vec3(FAR_LANTERN + 0.5, floor + 3.5, 0.5));
+        context.runOnClient(client -> {
+            VibrantParts.set(VibrantVisuals.PBR, true);
+            BlockLightQuality.OPTION.set(BlockLightQuality.STANDARD);
+        });
+        double dark = sceneLuminance(context);
+        context.runOnClient(client -> BlockLightQuality.OPTION.set(BlockLightQuality.VOLUMETRIC_LIGHTS));
+        double lit = sceneLuminance(context);
+        context.runOnClient(client -> VibrantParts.set(VibrantVisuals.PBR, false));
+        Assert.that(lit >= dark * FAR_GAIN + BLACK_LUX, () -> "a lantern in open view 56 blocks off adds "
+            + (lit - dark) + " lux of scene light to the air over it, against " + dark
+            + " without its point light.");
     }
 
     /** The mean scene luminance, in Bedrock's lux, of a window in the middle of the next frame. */

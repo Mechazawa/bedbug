@@ -354,18 +354,14 @@ public final class VibrantPack {
                 waves.enabled() ? 1 : 0, waves.depth(), waves.frequency(), waves.frequencyScaling(), waves.mix(),
                 waves.octaves(), waves.pull(), waves.shape(), waves.speed(), waves.speedScaling()});
         }
-        // The water's light and the air's point lights both read Java's light from the image.
-        if (shaderPackInUse() && (VibrantVisuals.WATER.on()
-            || VibrantVisuals.POINT_LIGHTS.on() && VibrantVisuals.VOLUMETRIC_FOG.on())) {
-            WaterLight.around(client.level, camera.blockPosition());
-            BlockPos corner = WaterLight.corner();
-            slots.put(WATER_LIGHT_SLOT, new float[] {corner.getX(), corner.getY(), corner.getZ()});
-        }
         if (VibrantVisuals.WATER.on() && shaderPackInUse()) {
             BlockPos block = camera.blockPosition();
             WaterBiomes.around(client.level, camera.position().x, camera.position().z);
             int[] origin = WaterBiomes.origin();
             slots.put(WATER_BIOMES_SLOT, new float[] {origin[0] * WaterOptics.CELL, origin[1] * WaterOptics.CELL});
+            WaterLight.around(client.level, block);
+            BlockPos corner = WaterLight.corner();
+            slots.put(WATER_LIGHT_SLOT, new float[] {corner.getX(), corner.getY(), corner.getZ()});
             WaterFrame.Light light = WaterMedia.light(client.level, camera, 1);
             slots.put(41, light.g());
             slots.put(WATER_AMBIENT_SLOT, light.ambient());

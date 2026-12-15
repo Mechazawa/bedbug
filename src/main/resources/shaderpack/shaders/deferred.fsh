@@ -61,6 +61,7 @@ uniform vec3 cameraPosition;
 
 #include "/lib/voxels.glsl"
 #include "/lib/light_cells.glsl"
+#include "/lib/light_walk.glsl"
 #include "/lib/point_lights.glsl"
 #include "/lib/bedrock_light.glsl"
 

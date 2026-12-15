@@ -1,5 +1,5 @@
 // Reading the light cells: what Bedrock's point lights give a surface and the air. Needs
-// light_cells.glsl, surface.glsl and common.glsl first.
+// light_cells.glsl, light_walk.glsl, surface.glsl and common.glsl first.
 
 // The colours of block.properties' ids 10101 to 10106 as Bedrock gives them, the bytes over 255 that
 // Bedrock does not decode, as it uses a lighting file's colours. No other block is a point light.
@@ -11,39 +11,7 @@ vec3 pointLightColour(int index) {
 
 #ifdef IRIS_FEATURE_CUSTOM_IMAGES
 uniform usampler3D lightCellSampler;
-uniform usampler3D lightStopSampler;
-
-// The most block faces a walk toward a light crosses: a light reaches 15 blocks, so a straight line to
-// it crosses no more than 27 faces.
-const int LIGHT_WALK = 30;
-
-// Whether the light in `source` reaches `from` (in blocks from the grid's corner, a little off the
-// surface) with no block that stops light between them. The walk crosses the grid a block face at a
-// time along the straight line to the light's middle, as Bedrock's shadow map of the light holds the
-// nearest occluder along that line, and leaves out the block it starts in and the light's own block.
-bool pointLightReaches(vec3 from, ivec3 source) {
-    vec3 direction = vec3(source) + 0.5 - from;
-    ivec3 cell = ivec3(floor(from));
-    ivec3 stepTo = ivec3(sign(direction));
-    vec3 across = abs(1.0 / max(abs(direction), vec3(1e-6)));
-    vec3 next = (vec3(stepTo) * (vec3(cell) - from) + (vec3(stepTo) * 0.5 + 0.5)) * across;
-    if (cell == source) return true;
-    for (int steps = 0; steps < LIGHT_WALK; steps++) {
-        if (next.x < next.y && next.x < next.z) {
-            next.x += across.x;
-            cell.x += stepTo.x;
-        } else if (next.y < next.z) {
-            next.y += across.y;
-            cell.y += stepTo.y;
-        } else {
-            next.z += across.z;
-            cell.z += stepTo.z;
-        }
-        if (cell == source || any(lessThan(cell, ivec3(0))) || any(greaterThanEqual(cell, VOXEL_GRID))) return true;
-        if (texelFetch(lightStopSampler, cell, 0).r != 0u) return false;
-    }
-    return true;
-}
+uniform usampler3D lightReachSampler;
 
 // How many lights the cell holding `at` (in blocks from the grid's corner) lists, none outside the grid.
 int lightsAround(vec3 at, out ivec3 cell) {
@@ -57,12 +25,12 @@ int lightsAround(vec3 at, out ivec3 cell) {
 // toward it, its block and its emission.
 vec3 pointLightAt(ivec3 cell, int slot, vec3 at, out vec3 toward, out ivec3 source, out float emission) {
     uint entry = texelFetch(lightCellSampler, lightSlot(cell, slot + 1), 0).r;
-    source = ivec3(uvec3(entry, entry >> 7u, entry >> 13u) & uvec3(127u, 63u, 127u));
+    source = lightBlock(entry);
     vec3 centre = vec3(source) + 0.5;
     toward = centre - at;
     float distanceSquared = dot(toward, toward);
     toward *= inversesqrt(max(distanceSquared, 1e-6));
-    emission = float(entry >> 20u & 15u);
+    emission = lightEmission(entry);
     return pointLightColour(int(entry >> 24u)) * surface_point_light(emission, distanceSquared);
 }
 
@@ -104,24 +72,21 @@ vec3 pointLit(vec3 at, vec3 face, vec3 albedo, vec3 normal, vec3 view, vec3 mer,
 }
 
 // What every point light reaching `at` scatters along `direction` in air of phase `g`, in the units
-// of state.glsl's directionalLight, whose noon sun of SURFACE_SUN_LUX is π. `blockLevel` is Java's
-// block light (0 to 15) in the block holding `at`, or below nothing where it is not known, which
-// scatters no point light. A light reaches the air as pointLit lets it reach a surface, measured from
-// `at` itself, so the air behind a wall from a light takes none of it.
-vec3 pointScattered(vec3 at, vec3 direction, float g, float blockLevel) {
-    if (blockLevel < 0.0) return vec3(0.0);
+// of state.glsl's directionalLight, whose noon sun of SURFACE_SUN_LUX is π. A light scatters only where
+// shadowcomp found nothing stopping its light between its middle and the block holding `at`.
+vec3 pointScattered(vec3 at, vec3 direction, float g) {
     ivec3 cell;
     int count = lightsAround(at, cell);
+    if (count == 0) return vec3(0.0);
+    uint reached = texelFetch(lightReachSampler, ivec3(floor(at)), 0).r;
     vec3 scattered = vec3(0.0);
     for (int i = 0; i < count; i++) {
+        if ((reached >> uint(i) & 1u) == 0u) continue;
         vec3 toward;
         ivec3 source;
         float emission;
         vec3 light = pointLightAt(cell, i, at, toward, source, emission);
-        vec3 apart = abs(vec3(source) + 0.5 - at);
-        float reach = emission - (apart.x + apart.y + apart.z);
-        float share = clamp(blockLevel + 2.0 - reach, 0.0, 1.0) * smoothstep(0.0, 0.5 * emission, reach);
-        scattered += light * share * henyeyGreenstein(g, dot(direction, toward));
+        scattered += light * henyeyGreenstein(g, dot(direction, toward));
     }
     return scattered * 3.14159265 / SURFACE_DIRECT;
 }
