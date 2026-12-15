@@ -118,7 +118,11 @@ public final class FireOverlay {
             buffer.putFloat(sprite.getU0()).putFloat(sprite.getV0()).putFloat(sprite.getU1()).putFloat(sprite.getV1());
             encoder.writeToBuffer(uniforms.slice(), buffer.flip());
         }
+        //? if >=26.4 {
+        /*GpuTextureView atlas = client.getTextureManager().getTexture(sprite.atlasLocation()).textureView();
+        *///?} else {
         GpuTextureView atlas = client.getTextureManager().getTexture(sprite.atlasLocation()).getTextureView();
+        //?}
         pipeline.draw(encoder, target.getColorTextureView(), uniforms,
             new ScreenPipeline.Bound("FireSampler", atlas, FilterMode.NEAREST),
             new ScreenPipeline.Bound("HandDepthSampler", handDepthView, FilterMode.NEAREST));
