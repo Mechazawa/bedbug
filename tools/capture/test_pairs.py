@@ -28,7 +28,7 @@ class CloudClockTest(unittest.TestCase):
         self.assertEqual(clock_line(self.pair("17")), "cloudclock 25325")
 
     def test_a_pair_with_no_clock_keeps_its_clouds_at_a_whole_round(self):
-        self.assertEqual(clock_line(self.pair("05")), "cloudclock 0")
+        self.assertEqual(clock_line(self.pair("09")), "cloudclock 0")
 
     def test_a_recorded_clock_takes_the_place_of_the_fitted_one_and_wraps_at_a_round(self):
         sunrise = self.pair("17")
