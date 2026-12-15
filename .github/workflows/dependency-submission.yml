@@ -1,8 +1,9 @@
 name: Dependency submission
 
-# GitHub cannot read the Gradle build on its own, so this sends the resolved dependencies of every
-# project (the bundled GraalJS and ICU included) to the dependency graph, which Dependabot alerts
-# read.
+# GitHub cannot read the Gradle build on its own, so this sends the libraries the released jars nest
+# (GraalJS and ICU, which Loom resolves in `includeInternal`) to the dependency graph, which
+# Dependabot alerts read. Gradle plugins and Minecraft's own runtime libraries are not in the jar and
+# stay out. The projects are the released versions; see RELEASED in release.yml.
 on:
   push:
     branches: [master]
@@ -25,3 +26,6 @@ jobs:
           distribution: temurin
           java-version: 25
       - uses: gradle/actions/dependency-submission@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+        with:
+          dependency-graph-include-projects: ':26\.(1\.2|2|3|4)'
+          dependency-graph-include-configurations: 'includeInternal'
