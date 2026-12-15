@@ -35,8 +35,8 @@ public final class FogClientGameTest implements FabricClientGameTest {
     private static final int GLADE = 0xD2661E;
     private static final float GLADE_WATER_END = 18f;
     private static final float GLADE_WATER_INITIAL_END = 0.01f;
-    /** A tick of the transition at its steepest is 0.18 blocks. */
-    private static final float TRANSITION_TOLERANCE = 0.1f;
+    /** A drawn frame of 50 milliseconds moves the following fog about a tenth of a block. */
+    private static final float FOLLOW_TOLERANCE = 0.3f;
     /** The camera may sink a little toward the barrier it stands on, which moves its depth's share. */
     private static final float DEPTH_TOLERANCE = 0.05f;
 
@@ -118,38 +118,63 @@ public final class FogClientGameTest implements FabricClientGameTest {
     /**
      * `tp:fog_glade`'s water clears from a fog ending at a hundredth of a block toward its eighteen
      * blocks: a tenth of the way until four tenths of a second, then in a straight line from nothing to
-     * half the way at two seconds, and to the whole way at six. The frame read a second and a half after
-     * the camera went under has to be that far along, with the tolerance of the tick either side of it
-     * the frame may have been drawn in, and the frame read after six seconds ends where the water block
-     * does. Both shrink by the camera's depth under where it went in ({@link #depthShare}).
+     * half the way at two seconds, and to the whole way at six. The transition counts real time, and the
+     * fog drawn follows it, starting where it starts as the camera goes under and keeping 0.3 of its gap
+     * a second after. The camera goes under with the game's ticks frozen, so the game time stands still
+     * while the frames are drawn: the fog read 40 client ticks later is where that following puts it
+     * after the real seconds the frames counted. Both shrink by the camera's depth under where it went
+     * in ({@link #depthShare}). Once the ticks run again, the fog ends where the water block does.
      */
     private static void transition(ClientGameTestContext context, TestSingleplayerContext world) {
         world.getServer().runCommand("gamemode creative @a");
         world.getServer().runCommand("execute as @p at @s run fillbiome ~-16 ~-4 ~-16 ~16 ~16 ~16 tp:glade");
+        context.runOnClient(client -> PlayerFog.easing(true));
+        world.getServer().runCommand("tick freeze");
         world.getServer().runCommand("execute as @p at @s run setblock ~ ~1.62 ~ water");
         Worlds.waitForClient(context, client -> Worlds.cameraMedium(client) == FogType.WATER,
             PATIENCE, () -> "the water set at the camera never reached the camera.");
         long under = context.computeOnClient(client -> client.level.getGameTime());
         float wentIn = context.computeOnClient(FogClientGameTest::entry);
 
-        context.waitTicks(30);
+        context.waitTicks(40);
         float[] read = context.computeOnClient(client -> new float[] {Worlds.fog(client).environmentalEnd,
-            client.level.getGameTime() - under, depthShare(wentIn, Platform.cameraPosition().y)});
-        boolean near = false;
-        for (float ticks = read[1] - 2; ticks <= read[1] + 2; ticks++) {
-            near |= Math.abs(read[0] - read[2] * (GLADE_WATER_INITIAL_END + (GLADE_WATER_END - GLADE_WATER_INITIAL_END)
-                * gladeProgress(ticks / 20f))) < TRANSITION_TOLERANCE;
-        }
-        Assert.that(near, "the water fog ends at " + read[0] + " blocks " + read[1]
-            + " ticks after the camera went under, where tp:fog_glade's transition puts it at "
-            + (GLADE_WATER_INITIAL_END + (GLADE_WATER_END - GLADE_WATER_INITIAL_END) * gladeProgress(read[1] / 20f)));
-
-        context.waitTicks(100);
-        float[] cleared = context.computeOnClient(client -> new float[] {Worlds.fog(client).environmentalEnd,
+            PlayerFog.secondsUnderWater(), client.level.getGameTime() - under,
             depthShare(wentIn, Platform.cameraPosition().y)});
-        Assert.near(cleared[0], GLADE_WATER_END * cleared[1], DISTANCE_TOLERANCE,
-            "where the water fog ends once the camera was under water for longer than tp:fog_glade's transition");
+        world.getServer().runCommand("tick unfreeze");
+        Assert.that(read[2] == 0, () -> "the game time moved " + read[2] + " ticks while the ticks were frozen.");
+        Assert.that(read[1] > 0.5f, () -> "the camera was under water for " + read[1]
+            + " seconds of real time over 40 client ticks with the game time frozen.");
+        float expected = read[3] * followedGladeEnd(read[1]);
+        Assert.near(read[0], expected, FOLLOW_TOLERANCE, "where the water fog ends " + read[1]
+            + " seconds after the camera went under, following tp:fog_glade's transition at 0.3 of its gap a"
+            + " second (the transition alone puts it at "
+            + read[3] * gladeEnd(read[1]) + ")");
+
+        Worlds.waitForClient(context, client -> Math.abs(Worlds.fog(client).environmentalEnd
+            - GLADE_WATER_END * depthShare(wentIn, Platform.cameraPosition().y)) < DISTANCE_TOLERANCE,
+            PATIENCE * 4, () -> "the water fog ends at " + Worlds.fog(Minecraft.getInstance()).environmentalEnd
+                + " blocks long after tp:fog_glade's transition, where its water block ends at "
+                + GLADE_WATER_END + " shrunk by the depth.");
+        context.runOnClient(client -> PlayerFog.easing(false));
         dry(context, world);
+    }
+
+    /** Where the glade's water fog ends `seconds` into its transition, before the depth shrinks it. */
+    private static float gladeEnd(float seconds) {
+        return GLADE_WATER_INITIAL_END + (GLADE_WATER_END - GLADE_WATER_INITIAL_END) * gladeProgress(seconds);
+    }
+
+    /**
+     * Where the drawn water fog ends `seconds` after the camera went under: it starts at the transition's
+     * start and keeps `0.3^dt` of its gap to the transition over each `dt` seconds.
+     */
+    private static float followedGladeEnd(float seconds) {
+        double step = 1e-3;
+        double end = gladeEnd(0);
+        for (double time = step; time <= seconds; time += step) {
+            end += (1 - Math.pow(0.3, step)) * (gladeEnd((float) time) - end);
+        }
+        return (float) end;
     }
 
     /** Takes away the water set at the camera and what flowed from it, and waits for the camera to be out. */

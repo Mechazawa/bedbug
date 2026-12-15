@@ -47,9 +47,8 @@ ambiguous, so a cloud there can still move their numbers.
 - **Subsurface scattering (52.3).** Whether point lights apply the wrap or the back term, whether the
   light through a block takes the shadow's taps, and whether translucent blocks (ice, glass) read the
   subsurface share.
-- **The water fog (71.4, 71.8).** The second depth factor `f2` is left out, the water fog does not
-  follow its target while in water, entering water does not start from the transition's start colour,
-  and the transition clock counts game time where Bedrock counts real time.
+- **The water fog (71.4, 71.8).** The second depth factor `f2` is left out, as its source was not
+  found, and the colour factor `m` the target is multiplied by is not identified.
 - **The sky probe (67).** Clouds and stars are not drawn into the probe, and the moon's core is lit
   evenly because Bedrock's moon texture was not read.
 - **The clouds (64.7).** Java's cloud picture matches Bedrock's in its count of cloudy texels and is

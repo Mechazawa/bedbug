@@ -1787,14 +1787,24 @@ Bedrock client 1.26.65.1 (FINDINGS-RE 71.3, `FogDefinition.Transition`): the sha
 runs in a straight line from nothing to `mid_percent` at `mid_seconds` and on to the whole way at
 `max_seconds`, and is never under `min_percent`, colour and distances alike. A `mid_seconds` of
 nothing runs straight to whole over `max_seconds`, and a negative one, or one not under
-`max_seconds`, clears at once. The clock is the client game time since the camera went under,
-started again each time it does; Bedrock counts real time. A field left out takes the value all 79 of
+`max_seconds`, clears at once. The clock counts real time from nothing on the first frame in water,
+adding each drawn frame's seconds after it (`PlayerFog.secondsUnderWater`), as Bedrock's does, and
+starts again each time the camera goes under. A field left out takes the value all 79 of
 Mojang's water fogs state (0.25, 5, 0.6, 30): a quarter of the way until 2.08 seconds, then 0.12 a
 second to 0.6 at five. Java's own clearing is skipped wherever a pack's water block is drawn, because
 a water block with no transition is drawn at once in Bedrock. `transition_fog` on any other medium
-means nothing in Bedrock and is not read. `FogClientGameTest.transition` reads `tp:fog_glade`'s water
-a second and a half after the camera went under, where the curve has it 0.375 of the way, not the
-0.4 a line from `min_percent` gives.
+means nothing in Bedrock and is not read. The water fog colour `UnderwaterAmbient` takes is mixed from
+the same transition (`PlayerFog.waterColour`).
+
+**The drawn water fog follows its target in real time** (`FollowedFog`, read from the Bedrock client
+1.26.65.1, FINDINGS-RE 71.4): colour, start and end move `1 - 0.3^dt` of the way each drawn frame,
+`dt` the frame's seconds of real time, about 1.2 a second. On a frame where the camera's medium
+changed the fog is set at once: going under, it starts where the transition starts, and coming out it
+takes the air's fog. Bedbug Vibrant fogs everything under water by the distances the last frame was
+drawn with (`PlayerFog.shownWater`). `FogClientGameTest.transition` freezes the game's ticks, puts the
+camera under `tp:fog_glade`'s water and reads the fog 40 client ticks later: with the game time standing
+still the frames counted about two seconds, and the fog ended at 5.96 blocks, where following the
+transition from its start gives 5.92 and the transition alone 9.01.
 
 **The water fog shrinks with depth and has its own end limit** (`PlayerFog.water`, read from the
 Bedrock client 1.26.65.1, FINDINGS-RE 71.5 and 71.8). Its distances, the transition's included, keep
@@ -1806,11 +1816,12 @@ distance of 320) as the air is held inside `R`, its start at no more than
 `E - clamp((E - 40) / 2, 4, 96)`. `FogClientGameTest.depth` reads the fog in a column of water, at its
 top and thirty blocks down.
 
-**The open air's fog follows its target a hundredth of the way each drawn frame** (`PlayerFog.paint`,
+**The open air's fog follows its target a hundredth of the way each drawn frame** (`FollowedFog`,
 read from the Bedrock client 1.26.65.1, FINDINGS-RE 71.4), colour and distances, and takes it at once
-on the first frame in a medium. Decided here: a frame where Bedbug paints no fog on one side (the
-game's own fog stands) takes the target at once. The client game tests and the capture run with
-`-Dmcaddon.easeFog=false`, which takes every fog setting at once, so a number read straight after a
+on the first frame in a medium. Lava and powder snow take their fog at once. Decided here: a frame
+where Bedbug paints no fog on one side (the game's own fog stands) takes the target at once. The
+client game tests and the capture run with `-Dmcaddon.easeFog=false`, which takes every fog setting at
+once and ends a water fog's transition as the camera goes under, so a number read straight after a
 change is the target; `PlayerFog.easing` turns it back on, which `FogClientGameTest.eases` does to
 read the easing as 0.99 to the power of a whole number of frames.
 
@@ -2351,9 +2362,8 @@ read the easing as 0.99 to the power of a whole number of frames.
     seeded from the command line, so a `place feature` grows the same tree.
   - **Every clock is set.** Once the clock stops, the game time moves forward to a multiple of the
     clouds' round, more than a round ahead, plus the scene's `cloudclock` (0 unless a pair names one;
-    the capture fails a scene whose client shows another residue): the clouds stand in one place, and a pack's water fog,
-    whose `transition_fog` counts game time from the moment the camera went under, has finished
-    clearing. A jump back once left a scene drawn in the fog's first, densest stage. The test mod's
+    the capture fails a scene whose client shows another residue): the clouds stand in one place, and a pack's water fog
+    is drawn cleared, since `-Dmcaddon.easeFog=false` ends its `transition_fog` at once. The test mod's
     `IrisTimerMixin` holds Iris's `frameTimeCounter` at 10 seconds (the shader pack's waves and
     caustics) while `VibrantShaders.pinnedSeconds` names a time, which VibrantWaterClientGameTest
     also uses so a slow software renderer reads the same waves, Java's water vision is full (its water fog), and the test mod's `LightmapFlickerMixin`
@@ -7588,7 +7598,9 @@ Decided where Mojang publishes nothing, and where Java has no counterpart:
   water fog colour Java gives that place's biome stands for it; and weather changes nothing, since its
   effect on `D` was not reproducible in Bedrock.
   The colour is eased by `UnderwaterAmbient`, which `UnderwaterSky` moves on each client tick: the fog
-  colour moves straight toward its target at 1.2 a second and `b` through two first-order filters in
+  colour, the water fog's own (FINDINGS-RE 71.4), is set at once on the first tick in water, where its
+  target is the transition's start colour, moves `1 - 0.3^t` of the way over `t` seconds while the eye
+  stays in water and holds in the air, and `b` moves through two first-order filters in
   series at 2.1 and then 1.21 a second (each tick moves the pair as the continuous filters would, since
   Bedrock runs them every frame, scaled by the frame time). `w` follows its target through two filters
   in series each drawn frame (`GameRendererFrameMixin`, at the head of `renderLevel`), with no regard to
@@ -7597,8 +7609,7 @@ Decided where Mojang publishes nothing, and where Java has no counterpart:
   the one the last client tick took, and the pack's state image takes it as it stands at each tick. In the air `b` keeps following the
   eye's light while `w` holds its last value from the water. As the eye goes under, the eased colour is
   shown times `min(1, 0.2 + 0.024 n)`, `n` the game ticks since the first tick in water, so it is whole
-  after 34 ticks; the ramp counts ticks, so a game running slow stretches it. Decided here: the fog
-  colour keeps following the fog in force in the air too, as `b` does. Still open in pair 21s (the
+  after 34 ticks; the ramp counts ticks, so a game running slow stretches it. Still open in pair 21s (the
   aquifer under a shaft, eye at sky level 5), whose frame stands about 8 under Bedrock's in every
   channel: the water's ambient in-scatter there is Bedrock's (`Sky.rgb Sky.w s / (4 pi)` at the
   camera's raw level, 0.3125, with no per-cell sky samples, as read from the Bedrock client), and the
@@ -8308,7 +8319,8 @@ water (`waterAt`, through `WaterBiomes`'s map and table, the pack's custom textu
   Bedrock's underground fog colour (0, 0.016, 0.016) where the sky light is under 0.9375) by the
   water fog's share at its distance, before the water's volume, and an indirect specular is weighed
   by the share the fog leaves. The distances are the water block blended down the fog stack, each
-  place's cleared through its `transition_fog` (`PlayerFog.water`, slots 121 and 122), Mojang's being 0
+  place's cleared through its `transition_fog` and followed as the drawn water fog is
+  (`PlayerFog.shownWater`, slots 121 and 122), Mojang's being 0
   to 60 blocks; the block's `fog_color` is not read here, as Bedrock does not. They reach the pack through its state image. Without a pack's water fog, Java's own distances
   stand. The sky probe under water holds that sky, faded below the horizon as in the air (see "The
   probe" under Reflections). A

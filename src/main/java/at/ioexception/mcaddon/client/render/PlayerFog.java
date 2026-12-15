@@ -31,7 +31,7 @@ public final class PlayerFog {
     /** The fog Bedrock gives every biome that names no other, and every setting a fog leaves out. */
     static final String WHOLE_WORLD = "minecraft:fog_default";
     private static final int BLOCKS_PER_CHUNK = 16;
-    private static final int TICKS_PER_SECOND = 20;
+    private static final float NANOS_PER_SECOND = 1e9f;
     /**
      * The blocks of Bedrock's biome fog layer, from the camera's block: a ring of nine places 12 blocks
      * across, at the camera's height and three blocks under and over it.
@@ -64,8 +64,8 @@ public final class PlayerFog {
     /** What {@link #paint} last answered, which the Bedbug Vibrant pack fogs by. */
     private static FogDefinition.Medium painted;
 
-    /** The client's game time when the camera last went under water, or -1 while it is not. */
-    private static long underWaterSince = -1;
+    /** The seconds of real time the camera has been under water, counted a drawn frame at a time, or -1. */
+    private static float secondsUnder = -1;
     /** The height the water fog shrinks from: the camera's eye as it went under, or the sea where that lies higher. */
     private static float wentUnderAt;
 
@@ -75,6 +75,10 @@ public final class PlayerFog {
     private static long frames;
     private static long paintedFrame = -1;
     private static FogType paintedMedium;
+    private static long lastFrameNanos;
+    /** The seconds of real time between the last two drawn frames. */
+    private static float frameSeconds;
+    private static final FollowedFog FOLLOWED = new FollowedFog();
     private static Volumetric.Volume easedAir;
     private static FogType easedAirMedium;
     private static ClientLevel easedLevel;
@@ -107,6 +111,9 @@ public final class PlayerFog {
     /**
      * The fog block the frame should be painted with, or null to keep what the game computed.
      *
+     * It follows the fog in force as {@link FollowedFog} says, and takes it at once while the easing
+     * is off.
+     *
      * Every setting is blended down Bedrock's fog stack ({@link #layered}). Lava and powder snow
      * replace the whole frame's fog. Weather is mixed over the air fog by `weather`
      * ({@link WeatherWeights#atCamera}). The mix is then held inside the render distance as Bedrock
@@ -117,24 +124,42 @@ public final class PlayerFog {
      */
     public static FogDefinition.Medium paint(FogType medium, ClientLevel level, BlockPos at,
         boolean fireResistant, float weather, FogDefinition.Medium drawn) {
-        painted = followed(medium, painting(medium, level, at, fireResistant, weather, drawn));
+        boolean newFrame = frames != paintedFrame;
+        paintedFrame = frames;
+        countUnderWater(medium, level, newFrame);
+        FogDefinition.Medium target = painting(medium, level, at, fireResistant, weather, drawn);
+        paintedMedium = medium;
+        painted = easing ? FOLLOWED.follow(medium, target, newFrame, frameSeconds) : FOLLOWED.take(medium, target);
         return painted;
     }
 
     /**
-     * The open air's fog follows its target a hundredth of the way once a drawn frame, as Bedrock's
-     * does (read from the Bedrock client 1.26.65.1). Anything else, and the first frame in a medium,
-     * takes the target at once. Decided here: a frame where either side is the game's own fog also
-     * takes it at once, since Bedbug paints no fog of its own there.
+     * Counts the real time the camera has been under water, as the Bedrock client 1.26.65.1 counts the
+     * clock of a water fog's `transition_fog`: from nothing on the first frame in water, adding each drawn
+     * frame's seconds after it.
      */
-    private static FogDefinition.Medium followed(FogType medium, FogDefinition.Medium target) {
-        boolean step = frames != paintedFrame;
-        paintedFrame = frames;
-        boolean atOnce = !easing || medium != FogType.NONE || medium != paintedMedium || painted == null
-            || target == null;
-        paintedMedium = medium;
-        if (atOnce) return target;
-        return step ? painted.mix(target, EASE_PER_FRAME) : painted;
+    private static void countUnderWater(FogType medium, ClientLevel level, boolean newFrame) {
+        if (medium != FogType.WATER) {
+            secondsUnder = -1;
+        } else if (secondsUnder < 0) {
+            secondsUnder = 0;
+            wentUnderAt = Math.max(level.getSeaLevel(), (float) Platform.cameraPosition().y);
+        } else if (newFrame) {
+            secondsUnder += frameSeconds;
+        }
+    }
+
+    /** The seconds of real time the camera has been under water, or -1 while it is not. */
+    public static float secondsUnderWater() {
+        return secondsUnder;
+    }
+
+    /**
+     * The seconds the water's transition has run: the real time under water, nothing before the first
+     * frame in water counted it, and the whole transition while the easing is off.
+     */
+    private static float transitionSeconds() {
+        return easing ? Math.max(secondsUnder, 0) : Float.POSITIVE_INFINITY;
     }
 
     /**
@@ -144,8 +169,11 @@ public final class PlayerFog {
      */
     public static void frame() {
         frames++;
+        long now = System.nanoTime();
+        frameSeconds = lastFrameNanos == 0 ? 0 : (now - lastFrameNanos) / NANOS_PER_SECOND;
+        lastFrameNanos = now;
         Minecraft client = Minecraft.getInstance();
-        if (client.level != easedLevel) painted = null;
+        if (client.level != easedLevel) FOLLOWED.forget();
         if (client.level == null || !VibrantVisuals.VOLUMETRIC_FOG.on()) {
             easedAir = null;
             easedLevel = client.level;
@@ -165,20 +193,16 @@ public final class PlayerFog {
         return easedAir;
     }
 
-    /** Turns the easing of {@link #paint} and {@link #easedAir} on or off. */
+    /**
+     * Turns the easing of {@link #paint} and {@link #easedAir} on or off. Off, every fog setting is taken
+     * at once and a water fog's transition is over as the camera goes under.
+     */
     public static void easing(boolean on) {
         easing = on;
     }
 
     private static FogDefinition.Medium painting(FogType medium, ClientLevel level, BlockPos at,
         boolean fireResistant, float weather, FogDefinition.Medium drawn) {
-        if (medium != FogType.WATER) {
-            underWaterSince = -1;
-        } else if (underWaterSince < 0) {
-            underWaterSince = level.getGameTime();
-            wentUnderAt = Math.max(level.getSeaLevel(), (float) Platform.cameraPosition().y);
-        }
-
         float blocks = renderDistanceBlocks();
         FogDefinition addonBottom = AddonFogs.all().get(WHOLE_WORLD);
         if (medium == FogType.LAVA) {
@@ -260,19 +284,20 @@ public final class PlayerFog {
      * Bedrock client 1.26.65.1 resolves the transition by a getter of its own: a place whose water block
      * states no transition takes one from a layer under it. The bottom is `minecraft:fog_default` (an
      * add-on's, else Mojang's where Bedrock's default visuals lie under the add-ons), whose water block a
-     * place stating none takes; a place where even that states none is left out of the mean. Bedrock
-     * fogs everything under water by these distances (see VibrantPack). They shrink with the camera's
-     * depth ({@link #depthShare}) and are held inside {@link #waterEndLimit}.
+     * place stating none takes; a place where even that states none is left out of the mean. The
+     * transition counts the real time the camera has been under water. They shrink with the camera's
+     * depth ({@link #depthShare}) and are held inside {@link #waterEndLimit}. This is the target the drawn
+     * water fog follows ({@link #shownWater}).
      */
     public static FogDefinition.Medium water(ClientLevel level, BlockPos at) {
-        if (underWaterSince < 0) return null;
+        if (secondsUnder < 0) return null;
         if (layered(level, at, PlayerFog::addonFog, AddonFogs.all().get(WHOLE_WORLD), FogDefinition::water).stream()
             .allMatch(Objects::isNull)) {
             return null;
         }
 
         float blocks = renderDistanceBlocks();
-        float seconds = (level.getGameTime() - underWaterSince) / (float) TICKS_PER_SECOND;
+        float seconds = transitionSeconds();
         FogDefinition bottom = wholeWorld();
         List<FogDefinition.Medium> waters = layered(level, at, PlayerFog::addonFog, bottom, FogDefinition::water);
         List<FogDefinition.Transition> transitions = layered(level, at, PlayerFog::addonFog, bottom,
@@ -286,19 +311,34 @@ public final class PlayerFog {
     }
 
     /**
+     * The water fog distances Bedbug Vibrant fogs everything under water by: the ones the last frame
+     * was drawn with while it was drawn in water, else {@link #water}. Null where no add-on's fog
+     * states a water block or the camera is out of the water.
+     */
+    public static FogDefinition.Medium shownWater(ClientLevel level, BlockPos at) {
+        FogDefinition.Medium target = water(level, at);
+        return target != null && painted != null && paintedMedium == FogType.WATER ? painted : target;
+    }
+
+    /**
      * The water `fog_color` of the fog in force at the camera, its bytes over 255, blended down the fog
      * stack ({@link #layered}) in bytes: a place's biome fog is an add-on's, else the one Mojang's own
      * client biome names, and the bottom is `minecraft:fog_default` (an add-on's, else Mojang's). A
+     * place's water colour is mixed from its `transition_fog` start as the water fog distances are. A
      * place where no layer states a water block takes the water fog colour Java gives its biome.
      */
     public static Vector3f waterColour(ClientLevel level, Camera camera) {
         BlockPos eye = camera.blockPosition();
-        List<FogDefinition.Medium> places = layered(level, eye, PlayerFog::biomeFog, wholeWorld(),
-            FogDefinition::water);
+        FogDefinition bottom = wholeWorld();
+        List<FogDefinition.Medium> places = layered(level, eye, PlayerFog::biomeFog, bottom, FogDefinition::water);
+        List<FogDefinition.Transition> transitions = layered(level, eye, PlayerFog::biomeFog, bottom,
+            FogDefinition::transition);
+        float blocks = renderDistanceBlocks();
+        float seconds = transitionSeconds();
         return IntStream.range(0, places.size())
             .mapToObj(index -> places.get(index) == null
                 ? Platform.waterFogColour(level.getBiome(LAYER.get(index).apply(eye)))
-                : colourOf(places.get(index)))
+                : colourOf(cleared(places.get(index), transitions.get(index), blocks, seconds)))
             .collect(Vector3f::new, Vector3f::add, Vector3f::add)
             .div(places.size());
     }
