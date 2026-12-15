@@ -47,6 +47,10 @@ void main() {
 #endif
     if (albedo.a < alphaTestRef) discard;
 #if defined LIT
+    // The fire on a burning entity, whose vertex colour FlameMarkMixin gives an alpha of 254: Bedrock
+    // draws it alpha tested at half, with no texture set, so it glows whole and is fully rough.
+    bool flame = abs(tint.a * 255.0 - 254.0) < 0.25;
+    if (flame && albedo.a < 0.5) discard;
     bool faced = dot(viewNormal, viewNormal) > 1e-6;
     // Bedrock's G-buffer albedo is the texture times a vertex colour holding the shade of the face and
     // its occlusion, before the colour is decoded, so every light the deferred pass adds takes the shade.
@@ -75,8 +79,16 @@ void main() {
     // Read at the full size: a smaller mip level of the normal atlas need not keep the mark.
     vec2 facing = textureLod(normals, uv, 0.0).rg;
     if (max(facing.r, facing.g) < 0.02) mapped = mat3(gbufferModelView) * vec3(0.0, 1.0, 0.0);
+    float emission = smoothReflectEmit.a * 255.0 >= 254.5 ? 0.0 : smoothReflectEmit.a;
+    if (flame) {
+        metalness = 0.0;
+        roughness = 1.0;
+        subsurface = 0.0;
+        emission = 1.0;
+        mapped = face;
+    }
     materialOut = vec4(octahedral(mapped), metalness, roughness);
-    emissiveOut = vec4(smoothReflectEmit.a * 255.0 >= 254.5 ? 0.0 : smoothReflectEmit.a, subsurface, 0.0, 1.0);
+    emissiveOut = vec4(emission, subsurface, 0.0, 1.0);
 #else
 #if defined UNTEXTURED
     colour = vec4(albedo.rgb * texture(lightmap, lightCoord).rgb, albedo.a);

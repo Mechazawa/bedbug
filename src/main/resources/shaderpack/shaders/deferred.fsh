@@ -38,10 +38,10 @@ const vec4 colortex1ClearColor = vec4(0.0, 0.0, 0.0, 0.0);
 // The enchantment glint gbuffers_armor_glint lays down for the composite pass to light.
 const int colortex8Format = RGB16F;
 const vec4 colortex8ClearColor = vec4(0.0, 0.0, 0.0, 0.0);
-// The cracks of a block being mined, which gbuffers_damagedblock lays down for the composite pass to darken
-// the albedo by. Half a grey leaves the pixel as it is.
+// The cracks of a block being mined, which gbuffers_damagedblock lays down for the composite pass to
+// multiply the lit scene by. White leaves the pixel as it is.
 const int colortex9Format = RGB8;
-const vec4 colortex9ClearColor = vec4(0.5, 0.5, 0.5, 1.0);
+const vec4 colortex9ClearColor = vec4(1.0, 1.0, 1.0, 1.0);
 // Rain and snow, which gbuffers_weather lays down for the composite pass to fog and lay over the frame.
 const int colortex10Format = RGBA16F;
 const vec4 colortex10ClearColor = vec4(0.0, 0.0, 0.0, 0.0);
@@ -93,7 +93,10 @@ void main() {
     vec3 face = fromOctahedral(surface.xy);
     vec3 normal = pbr ? fromOctahedral(material.xy) : face;
     vec2 emissiveSubsurface = texture(colortex4, texcoord).rg;
-    vec3 mer = pbr ? vec3(material.z, emissiveSubsurface.r, material.w) : vec3(0.0, 0.0, 1.0);
+    // A whole emission comes only from a burning entity's fire (gbuffer_fragment.glsl), which glows
+    // with no texture set, so it glows with PBR off too.
+    vec3 mer = pbr ? vec3(material.z, emissiveSubsurface.r, material.w)
+        : vec3(0.0, emissiveSubsurface.r > 0.999 ? 1.0 : 0.0, 1.0);
     float subsurface = pbr ? emissiveSubsurface.g : 0.0;
     vec3 light = normalize(shadowLightPosition);
     mat3 toWorld = mat3(gbufferModelViewInverse);

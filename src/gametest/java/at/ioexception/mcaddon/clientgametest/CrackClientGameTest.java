@@ -5,19 +5,30 @@ import at.ioexception.mcaddon.platform.Platform;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
+import com.mojang.blaze3d.platform.NativeImage;
+import net.minecraft.client.Minecraft;
 import net.minecraft.core.BlockPos;
+import net.minecraft.resources.Identifier;
 import net.minecraft.world.phys.Vec3;
 
+import java.io.IOException;
+import java.io.InputStream;
+import java.io.UncheckedIOException;
+import java.util.Arrays;
+import java.util.Set;
+import java.util.TreeSet;
+
 /**
- * Bedbug Vibrant draws the cracks of a block being mined as a darker albedo, lit as the block is.
+ * Bedbug Vibrant multiplies the lit scene by the crack texel of a block being mined, once, as Bedrock's
+ * crack pass does (FINDINGS-RE 84.1).
  *
  * A block of blue terracotta stands in front of the player in a closed stone room lit by a light block,
  * under Sun Shadows, read before the colour grade with no cracks and then at the last stage of breaking.
- * No sky reaches the room, so the block takes no reflection of the sky, whose light an albedo does not
- * scale, and every pixel the cracks change has to keep the hue of the uncracked pixel: the crack
- * multiplies the albedo by a grey, and the light on it is the block's. Iris draws the cracks after the
- * deferred pass, so a crack laid over the lit frame as Java lays it takes the colour of Java's light
- * map with it and turns the hue.
+ * No sky reaches the room, so the block takes no reflection the crack is laid under. Every pixel the
+ * cracks change has to keep, in each channel, one of the greys of Java's `destroy_stage_9` texels that
+ * are at least half opaque (61 and 155 out of 255, Bedrock's own), and both greys have to show. A crack
+ * that darkens the albedo instead, or doubles the texel as Java's crumbling blend does, keeps other
+ * shares, and turns the brighter grey into a brightening.
  */
 public final class CrackClientGameTest implements FabricClientGameTest {
     /** The pixels either way of the middle of the frame the reading covers. */
@@ -27,10 +38,12 @@ public final class CrackClientGameTest implements FabricClientGameTest {
     private static final int BREAKER = 4242;
     /** The last of Java's ten destroy stages. */
     private static final int LAST_STAGE = 9;
-    /** A pixel the crack moves this share of its uncracked luminance or more, either way, counts as cracked. */
+    private static final Identifier LAST_STAGE_TEXTURE =
+        Identifier.withDefaultNamespace("textures/block/destroy_stage_9.png");
+    /** A pixel the crack moves this share of its uncracked luminance or more counts as cracked. */
     private static final double CHANGED = 0.15;
-    /** The most a channel's share of the pixel's light may move under the crack. */
-    private static final double HUE_TOLERANCE = 0.03;
+    /** How far a channel's share of its uncracked light may lie from a crack grey. */
+    private static final double TOLERANCE = 0.02;
 
     @Override
     public void runTest(ClientGameTestContext context) {
@@ -49,6 +62,7 @@ public final class CrackClientGameTest implements FabricClientGameTest {
             Worlds.waitForChunks(world);
             Stage.lookAt(context, new Vec3(0.5, BLOCK.getY() + 0.5, BLOCK.getZ()));
 
+            double[] greys = context.computeOnClient(CrackClientGameTest::crackGreys);
             UngradedFrame.Frame plain = settled(context);
             crack(world, LAST_STAGE);
             UngradedFrame.Frame cracked = settled(context);
@@ -57,40 +71,66 @@ public final class CrackClientGameTest implements FabricClientGameTest {
             context.runOnClient(client -> VibrantParts.set(VibrantVisuals.SUN_SHADOWS, false));
 
             int changed = 0;
-            int darkened = 0;
-            double total = 0;
-            double worst = 0;
-            String worstPixel = "";
+            int[] atGrey = new int[greys.length];
+            String stray = null;
             for (int down = -REACH; down <= REACH; down++) {
                 for (int across = -REACH; across <= REACH; across++) {
                     int x = plain.width() / 2 + across;
                     int y = plain.height() / 2 + down;
                     float[] before = plain.sceneAt(x, y);
                     float[] after = cracked.sceneAt(x, y);
-                    double ratio = luminance(after) / luminance(before);
-                    if (Math.abs(ratio - 1) < CHANGED) continue;
+                    if (Math.abs(luminance(after) / luminance(before) - 1) < CHANGED) continue;
                     changed++;
-                    if (ratio < 1) darkened++;
-                    double moved = hueShift(before, after);
-                    total += moved;
-                    if (moved > worst) {
-                        worst = moved;
-                        worstPixel = "(" + x + ", " + y + ") from " + java.util.Arrays.toString(before) + " to "
-                            + java.util.Arrays.toString(after);
+                    int grey = greyOf(before, after, greys);
+                    if (grey >= 0) {
+                        atGrey[grey]++;
+                    } else if (stray == null) {
+                        stray = "(" + x + ", " + y + ") from " + Arrays.toString(before) + " to "
+                            + Arrays.toString(after);
                     }
                 }
             }
+            String where = stray;
             int cracks = changed;
-            double mean = total / Math.max(changed, 1);
-            double shift = worst;
-            String where = worstPixel;
-            Assert.that(shift < HUE_TOLERANCE, () -> "a pixel the cracks change moved a channel's share of its light"
-                + " by " + shift + " at " + where + " (" + mean + " on average over " + cracks + " pixels), though"
-                + " the crack only darkens the albedo the block's light lights.");
-            int darker = darkened;
-            Assert.that(darker > 20, () -> "only " + darker + " of the " + cracks + " pixels the cracks change are"
-                + " darker, so the cracks do not darken the lit frame.");
+            Assert.that(where == null, () -> "a pixel the cracks change keeps a share of its light that is no crack"
+                + " grey of " + Arrays.toString(greys) + " in every channel, at " + where + ", so the crack does not"
+                + " multiply the lit scene by its texel once.");
+            for (int grey = 0; grey < greys.length; grey++) {
+                int count = atGrey[grey];
+                double share = greys[grey];
+                Assert.that(count > 20, () -> "only " + count + " of the " + cracks + " pixels the cracks change keep "
+                    + share + " of their light.");
+            }
         }
+    }
+
+    /** The greys of the last destroy stage's texels that are at least half opaque, as shares of one. */
+    private static double[] crackGreys(Minecraft client) {
+        try (InputStream in = client.getResourceManager().open(LAST_STAGE_TEXTURE);
+             NativeImage image = NativeImage.read(in)) {
+            Set<Integer> greys = new TreeSet<>();
+            for (int down = 0; down < image.getHeight(); down++) {
+                for (int across = 0; across < image.getWidth(); across++) {
+                    int pixel = image.getPixel(across, down);
+                    if ((pixel >>> 24) >= 128) greys.add(pixel & 0xFF);
+                }
+            }
+            return greys.stream().mapToDouble(grey -> grey / 255.0).toArray();
+        } catch (IOException exception) {
+            throw new UncheckedIOException(exception);
+        }
+    }
+
+    /** The crack grey every channel of the pixel keeps of its uncracked light, or -1. */
+    private static int greyOf(float[] before, float[] after, double[] greys) {
+        for (int grey = 0; grey < greys.length; grey++) {
+            boolean kept = true;
+            for (int channel = 0; channel < 3; channel++) {
+                kept &= Math.abs(after[channel] / before[channel] - greys[grey]) < TOLERANCE;
+            }
+            if (kept) return grey;
+        }
+        return -1;
     }
 
     private static void crack(TestSingleplayerContext world, int stage) {
@@ -107,16 +147,5 @@ public final class CrackClientGameTest implements FabricClientGameTest {
 
     private static double luminance(float[] scene) {
         return 0.2126 * scene[0] + 0.7152 * scene[1] + 0.0722 * scene[2];
-    }
-
-    /** The largest change of one channel's share of the sum of the three. */
-    private static double hueShift(float[] before, float[] after) {
-        double beforeSum = before[0] + before[1] + before[2];
-        double afterSum = after[0] + after[1] + after[2];
-        double shift = 0;
-        for (int channel = 0; channel < 3; channel++) {
-            shift = Math.max(shift, Math.abs(before[channel] / beforeSum - after[channel] / afterSum));
-        }
-        return shift;
     }
 }
