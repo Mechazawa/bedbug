@@ -47,6 +47,7 @@ import java.util.Set;
 public final class PackSettingsClientGameTest implements FabricClientGameTest {
     private static final String ADDON = "Test Add-On";
     private static final int PATIENCE = 200;
+    private static final String IN_WORLD_HINT = "A switch changes this world's add-ons";
     private static final String BEHAVIOUR_DESCRIPTION =
         "Behaviour half of the add-on the verify harness runs against.";
     private static final String RESOURCE_DESCRIPTION =
@@ -86,8 +87,8 @@ public final class PackSettingsClientGameTest implements FabricClientGameTest {
         context.waitForScreen(PauseScreen.class);
         context.clickScreenButton("mcaddon.addons.button");
         context.waitForScreen(AddonsScreen.class);
-        Assert.that(shown(context).contains("Turn add-ons on or off for a world in Edit World."),
-            "Expected the pause menu's Add-Ons screen to say where add-ons are switched, and found " + shown(context));
+        Assert.that(shown(context).stream().anyMatch(line -> line.startsWith(IN_WORLD_HINT)),
+            "Expected the pause menu's Add-Ons screen to say when a switch applies, and found " + shown(context));
         collapsedRow(context);
         expandedRow(context);
 
@@ -211,10 +212,13 @@ public final class PackSettingsClientGameTest implements FabricClientGameTest {
 
     private static void refusedWithoutOperator(ClientGameTestContext context, TestDedicatedServerContext server) {
         server.runOnServer(minecraft -> Platform.setOperator(minecraft, player(minecraft), false));
-        context.runOnClient(client -> Platform.setScreen(new AddonsScreen(null)));
+        context.runOnClient(client -> Platform.setScreen(AddonsScreen.of(null)));
         context.waitForScreen(AddonsScreen.class);
-        Assert.that(!shown(context).contains("Turn add-ons on or off for a world in Edit World."),
-            "Expected the Add-Ons screen on a server to say nothing of switching add-ons, and found " + shown(context));
+        Assert.that(!shown(context).contains("Turn add-ons on or off for a world in Edit World.")
+                && shown(context).stream().noneMatch(line -> line.startsWith(IN_WORLD_HINT))
+                && !shown(context).contains("Reopen World") && !shown(context).contains("On"),
+            "Expected the Add-Ons screen on a server to switch nothing and say nothing of switching, and found "
+                + shown(context));
         clickOnRow(context, "Settings");
         Worlds.waitForClient(context, client -> Platform.currentScreen() instanceof PackSettingsScreen, PATIENCE,
             () -> "Expected Settings to open the add-on's settings, and found " + Platform.currentScreen() + " "
@@ -235,7 +239,7 @@ public final class PackSettingsClientGameTest implements FabricClientGameTest {
             minecraft -> "Expected a change from a player who is no operator refused, and found " + tags(minecraft));
 
         server.runOnServer(minecraft -> Platform.setOperator(minecraft, player(minecraft), true));
-        context.runOnClient(client -> Platform.setScreen(new AddonsScreen(null)));
+        context.runOnClient(client -> Platform.setScreen(AddonsScreen.of(null)));
         context.waitForScreen(AddonsScreen.class);
         clickOnRow(context, "Settings");
         Worlds.waitForClient(context, client -> Platform.currentScreen() instanceof PackSettingsScreen, PATIENCE,

@@ -114,7 +114,7 @@ Install Bedbug on the server and on every client. Put the add-ons on the server 
 - **Add-Ons**, in the pause menu or on Bedbug's Mod Menu screen, lists every loaded add-on with its icon, version, packs and its own settings.
 - **Compatibility**, on each add-on, says first whether the add-on works. Then it lists what Bedbug ignores, grouped by what you notice: looks, sounds, behaviour, world and commands. A script that did not start, or that stopped with an error, shows in red on the add-on's row.
 - `/mcaddon` gives one chat line for each add-on, with a **[Details]** link to its Compatibility screen.
-- Each world has its own add-on list. Turn add-ons on or off in Create World, on the **More** tab, or in Edit World. If you turn an add-on off, its blocks, mobs and items go out of that world.
+- Each world has its own add-on list. Turn add-ons on or off in Create World, on the **More** tab, in Edit World, or in the pause menu of a single player world. If you turn an add-on off, its blocks, mobs and items go out of that world.
 - A saved world never gets a new add-on by itself. The first time it meets one, it asks you.
 - Add-on packs stay out of Java's Resource Packs and Data Packs screens.
 - Bedbug's own options, such as the **Paper Doll**, are in Video Settings, in Sodium's settings and on the Mod Menu screen.

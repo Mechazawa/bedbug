@@ -72,7 +72,7 @@ public final class AddonDropClientGameTest implements FabricClientGameTest {
             try (TestSingleplayerContext world = context.worldBuilder().create()) {
                 save = world.getWorldSave();
                 Worlds.waitForChunks(world);
-                drop(context, () -> new AddonsScreen(null), List.of(second, notes, empty, bedrockWorld, copy));
+                drop(context, () -> AddonsScreen.of(null), List.of(second, notes, empty, bedrockWorld, copy));
                 String asked = text(context);
                 Assert.that(asked.contains("Second Test Add-On 1.0.0") && asked.contains("Installs now."),
                     "The second add-on is not offered for install: " + asked);
@@ -122,7 +122,7 @@ public final class AddonDropClientGameTest implements FabricClientGameTest {
             }
             Served.waitForInstalled(context);
 
-            drop(context, () -> new AddonsScreen(new TitleScreen()), List.of(update, second));
+            drop(context, () -> AddonsScreen.of(new TitleScreen()), List.of(update, second));
             screenshot(context, "confirm-title");
             colour(context, "Test Add-On 9.0.0", "Updates the installed version", Card.YELLOW);
             String asked = text(context);

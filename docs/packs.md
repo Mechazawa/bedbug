@@ -90,13 +90,16 @@ when an add-on is installed, so a game with no add-ons leaves its worlds as they
   list opens first, with a note that the world has not used these add-ons before. The new add-ons
   are off. Turn on the ones you want, or press **Turn All On**, then press **Done**, and the world
   opens. The Showcase and the Tour that come with Bedbug are not asked about: they stay off until you
-  turn them on in Edit World.
+  turn them on in Edit World or in the world's pause menu.
 - A dedicated server uses the list of the world `level-name` names. It sends an add-on that is off
   to joining players as inactive. Nobody can answer a question there, so a server world with no
   list plays every installed add-on except the two that come with Bedbug, and an add-on installed
   after the list was made is off.
 
-The Add-Ons screen in the pause menu shows which add-ons the world plays. It does not change them.
+The Add-Ons screen in the pause menu of a single player world has an **On** or **Off** switch on
+each row. A change is saved in the world at once and applies the next time the world opens. Press
+**Reopen World** to save, leave and open the world again at once with the change. On a server you do
+not host, the screen only shows which add-ons the server plays.
 
 To choose the add-ons of a world:
 
@@ -117,7 +120,7 @@ and a cured nitwit becomes jobless. When it is off, a cure works as in Java. The
 the world's `data/mcaddon-addons.json`, so a dedicated server reads it from its world.
 
 An add-on that adds a dimension shows a warning when it is off in a saved world: the world may not
-open without that dimension. In Edit World, an add-on the world played that you turn off says that
+open without that dimension. In Edit World and in the pause menu, an add-on the world played that you turn off says that
 its blocks, mobs and items will be removed from the world the next time it opens.
 
 Turning an add-on off in a world deletes its content from that world, as Bedrock does. When the

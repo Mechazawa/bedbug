@@ -93,7 +93,7 @@ public final class WorldAddonsClientGameTest implements FabricClientGameTest {
 
     /** The state the pause menu's Add-Ons screen gives the test add-on's row. */
     private static String rowState(ClientGameTestContext context) {
-        context.runOnClient(client -> Platform.setScreen(new AddonsScreen(null)));
+        context.runOnClient(client -> Platform.setScreen(AddonsScreen.of(null)));
         context.waitForScreen(AddonsScreen.class);
         String state = context.computeOnClient(client -> Platform.currentScreen().children().stream()
             .filter(AddonRow.class::isInstance)

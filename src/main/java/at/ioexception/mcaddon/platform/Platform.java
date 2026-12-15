@@ -3185,6 +3185,22 @@ public final class Platform {
         *///?}
     }
 
+    /** Saves and leaves the world this client plays, as the pause menu's button does, until its server stops. */
+    public static void leaveWorld() {
+        net.minecraft.client.Minecraft client = net.minecraft.client.Minecraft.getInstance();
+        //? if >=26 {
+        client.disconnectFromWorld(net.minecraft.network.chat.Component.translatable("menu.savingLevel"));
+        //?} elif >=1.21 {
+        /*client.level.disconnect();
+        client.disconnect(new net.minecraft.client.gui.screens.GenericMessageScreen(
+            net.minecraft.network.chat.Component.translatable("menu.savingLevel")));
+        *///?} else {
+        /*client.level.disconnect();
+        client.clearLevel(new net.minecraft.client.gui.screens.GenericDirtMessageScreen(
+            net.minecraft.network.chat.Component.translatable("menu.savingLevel")));
+        *///?}
+    }
+
     /** Opens a saved singleplayer world by its directory name, the way the world list does. */
     public static void openWorld(String name) {
         net.minecraft.client.Minecraft client = net.minecraft.client.Minecraft.getInstance();

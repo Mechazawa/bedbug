@@ -197,7 +197,7 @@ public final class BundledAddonsClientGameTest implements FabricClientGameTest {
         }
     }
 
-    private static void screenshot(ClientGameTestContext context, Path file) {
+    static void screenshot(ClientGameTestContext context, Path file) {
         context.waitTicks(2);
         context.runOnClient(client -> Screenshot.takeScreenshot(Platform.mainRenderTarget(client), image -> {
             try (image) {
