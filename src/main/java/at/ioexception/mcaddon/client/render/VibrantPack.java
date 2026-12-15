@@ -119,6 +119,20 @@ public final class VibrantPack {
         });
     }
 
+    /**
+     * Moves the under-water motes' layers in the state image to this frame's share of the last tick,
+     * as Bedrock places them once a drawn frame.
+     */
+    public static void frame(Minecraft client) {
+        NativeImage image = IRIS ? MadeImages.pixels(STATE) : null;
+        if (image == null) return;
+        float[] motes = MOTES.slots(client.getDeltaTracker().getGameTimeDeltaPartialTick(false));
+        for (int i = 0; i < motes.length; i++) {
+            image.setPixelABGR(MOTE_SLOT + i, 0, Float.floatToRawIntBits(motes[i]));
+        }
+        MadeImages.upload(STATE);
+    }
+
     /** Puts the under-water motes' layers back at their start, so a test reads the same field every run. */
     public static void restartMotes() {
         MOTES.restart();
@@ -356,7 +370,7 @@ public final class VibrantPack {
         }
         WaterMedia.Caustics caustics = settings.water().caustics();
         showCaustics(caustics.image() != null ? caustics.image() : OWN_CAUSTICS);
-        slots.put(MOTE_SLOT, MOTES.slots());
+        slots.put(MOTE_SLOT, MOTES.slots(client.getDeltaTracker().getGameTimeDeltaPartialTick(false)));
         slots.put(32, new float[] {caustics.settings().enabled() ? 1 : 0, caustics.settings().frameLength(),
             caustics.settings().power(), caustics.settings().scale(), causticsFrames});
         return slots;

@@ -76,7 +76,7 @@ class MoteDriftTest {
         float[] before = null;
         for (long tick = 0; tick < apart * readings; tick++) {
             drift.tick(tick);
-            float[] slots = drift.slots();
+            float[] slots = drift.slots(1);
             slopes += Math.abs(slots[4]);
             if (tick % apart != 0) continue;
             if (before != null) cosines += before[3] * slots[3] + before[4] * slots[4] + before[5] * slots[5];
@@ -88,6 +88,37 @@ class MoteDriftTest {
         assertTrue(cosine < 0.6, () -> "headings 50 seconds apart met at a mean cosine of " + cosine + ".");
     }
 
+    /**
+     * A drawn frame shows each layer at the partial tick's share of the way from its place before the
+     * last tick to its place after it, across the wrap of the period too (FINDINGS-RE section 63.5).
+     */
+    @Test
+    void aFrameShowsEachLayerPartWayThroughItsLastTick() {
+        MoteDrift drift = new MoteDrift(3);
+        for (long tick = 0; tick < 40 * TICKS_A_SECOND; tick++) {
+            double[][] before = places(drift);
+            drift.tick(tick);
+            double[][] after = places(drift);
+            float[] start = drift.slots(0);
+            float[] middle = drift.slots(0.5f);
+            float[] end = drift.slots(1);
+            for (int layer = 0; layer < MoteDrift.LAYERS; layer++) {
+                for (int axis = 0; axis < 3; axis++) {
+                    int slot = layer * MoteDrift.SLOTS_PER_LAYER + axis;
+                    double half = before[layer][axis] + 0.5 * signedStep(before[layer][axis], after[layer][axis]);
+                    assertEquals(0, signedStep(before[layer][axis], start[slot]), 1e-4);
+                    assertEquals(0, signedStep(half, middle[slot]), 1e-4);
+                    assertEquals(0, signedStep(after[layer][axis], end[slot]), 1e-4);
+                }
+            }
+        }
+    }
+
+    private static double signedStep(double from, double to) {
+        double step = to - from;
+        return step - MoteDrift.PERIOD * Math.rint(step / MoteDrift.PERIOD);
+    }
+
     private static double[][] places(MoteDrift drift) {
         double[][] places = new double[MoteDrift.LAYERS][];
         for (int layer = 0; layer < MoteDrift.LAYERS; layer++) places[layer] = drift.place(layer);
@@ -97,8 +128,7 @@ class MoteDriftTest {
     private static double moved(double[] from, double[] to) {
         double squared = 0;
         for (int axis = 0; axis < 3; axis++) {
-            double step = to[axis] - from[axis];
-            step -= MoteDrift.PERIOD * Math.rint(step / MoteDrift.PERIOD);
+            double step = signedStep(from[axis], to[axis]);
             squared += step * step;
         }
         return Math.sqrt(squared);

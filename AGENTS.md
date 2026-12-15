@@ -8385,8 +8385,10 @@ water (`waterAt`, through `WaterBiomes`'s map and table, the pack's custom textu
   the mote. The layers move once a game tick (`bedrock/water/MoteDrift`, ticked by `VibrantPack` while
   the game is not paused): each by `s v 0.01 W`, `s` from 0.75 to 1.25 and `v` from 0.5 to 1 per
   layer, `W` a wind all layers share that turns with game time in seconds times 0.1, its height a
-  tenth of its width, plus a turbulence of each layer's own a hundredth as strong. A paused game
-  stops them. Decided here, where the spec leaves it open:
+  tenth of its width, plus a turbulence of each layer's own a hundredth as strong. Each drawn frame
+  `VibrantPack.frame` (from `GameRendererFrameMixin`) writes every layer's place at the frame's partial
+  tick share of its last tick's move into the state image, wrapped into the period, as Bedrock lerps
+  the base offset per frame (63.5; `MoteDriftTest`). A paused game stops them. Decided here, where the spec leaves it open:
   - The client's noise constants were not read. The wind turns across the ground by three octaves of
     gradient noise and its strength strays by half of itself by three more, scaled so the layers drift
     at Bedrock's measured mean of 0.097 blocks a second, with ten second means from 0.076 to 0.116
@@ -8395,7 +8397,6 @@ water (`waterAt`, through `WaterBiomes`'s map and table, the pack's custom textu
   - A layer's field is cut into five cells a side of six blocks and 92 of the 125 hold a mote each, at
     a place hashed from the cell, so a pixel's ray tests a few motes a layer. Bedrock's places are
     random in the whole field.
-  - A layer's place is handed to the pack once a client tick, with no blend between two ticks.
   - The block light at a mote is the water's block light there, as `surface_block_light` gives it.
     Bedrock reads it from its occlusion map, whose block light was nothing in every capture.
   - Bedrock keeps them in the water by its occlusion height map turned over (medium confidence). Here

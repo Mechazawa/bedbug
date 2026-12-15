@@ -58,8 +58,7 @@ ambiguous, so a cloud there can still move their numbers.
 - **Materials (53.6, 53.14, 66.9).** The heightmap strength and the edge map form are not drawn,
   because what words 13 and 15 hold and which texture sets carry the edge flag are open. Which vanilla
   blocks have no texture set is open, so only add-on blocks are lit with world up.
-- **Weather (63).** The occlusion map's block light reaching rain and snow is not drawn, and the
-  motes' layers move a whole tick at a time with no blend between ticks.
+- **Weather (63).** The occlusion map's block light reaching rain and snow is not drawn.
 - **Translucent blocks (54.5, 54.7).** Fog and air are laid at the nearest surface, not before the
   translucent blend; a translucent add-on block with no texture set is not lit with world up; which
   translucent blocks are tint masked is not read.
