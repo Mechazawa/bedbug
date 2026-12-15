@@ -211,18 +211,23 @@ dusty = box(-56, -1, -16, 16, -1, 16, "minecraft:smooth_sandstone") + box(-56, 0
 
 PAIRS = [
     Pair("00", "fov", (0, 200, 0), (0.5, 200, 0.5, 180, 0), 6000, tuple(fov_pillars),
+         cloud_clock=5850,
          notes="Calibration: the pillars stand 20 blocks either side of the view, 20 ahead."),
     Pair("02", "sky-noon", (-384, 142, 800), (-384, 157, 800, 0, -12), 6000,
+         cloud_clock=8675,
          notes="Cherry grove at noon, the sky above the hills."),
     Pair("03", "sky-sunset", (-2432, 78, 864), (-2432, 83, 864, 90, -3), 11700,
+         cloud_clock=1775,
          notes="Desert, looking west into the setting sun."),
     Pair("04", "forest-fog", (384, 111, -448), (384, 121, -448, 30, 5), 2500,
          notes="Old growth pine taiga in the morning, Mojang's own fog over it."),
     Pair("04b", "forest-fog-high", (384, 111, -448), (384, 150, -448, 30, 8), 2500,
          (f"fill {at(-4, 35, -4)} {at(4, 47, 4)} minecraft:air",),
+         cloud_clock=3100,
          notes="Scene 04 from 39 blocks over the ground, above the tallest pines, in air cleared round the camera: "
                "each edition places its own trees, and a pine standing at the camera filled one half's frame."),
     Pair("05", "night", (796, 71, -1468), (796, 99, -1468, 180, 15), 18000,
+         cloud_clock=11100,
          notes="Forest at midnight under the moon."),
     Pair("06", "water-inside", (7000, 120, 7000), (7000.5, 123.5, 7007.5, 180, 10), 4000, tuple(aquarium),
          notes="Inside a flooded box of stone bricks, coloured pillars at the far end."),
@@ -231,6 +236,7 @@ PAIRS = [
                "the cold grade of 06's windswept hills is out of the comparison. The camera looks a little up, so "
                "the lit surface is in the frame."),
     Pair("07", "water-above", (72, 63, -38), (72.5, 68, -37.5, 0, 50), 6000,
+         cloud_clock=13625,
          notes="A shallow sea seen from five blocks up."),
     Pair("09", "cave-shaft", (17968, 64, 6224), (17968.5, 43.5, 6234.5, 180, -5), 5000, tuple(cave),
          notes="A cave lit through a shaft from the surface."),
@@ -260,8 +266,10 @@ PAIRS = [
     Pair("17", "sunrise", (-2432, 78, 864), (-2432, 83, 864, -90, -3), 23300, cloud_clock=25325,
          notes="The desert of scene 03 at sunrise, looking east."),
     Pair("18", "snow", (864, 100, -1184), (864.5, 102, -1177.5, 180, 8), 6000, tuple(snowy), weather="rain",
+         cloud_clock=64800,
          notes="Snowfall over a platform in the air above snowy plains, where rain falls as snow."),
     Pair("03f", "sky-sunset-forest", (796, 71, -1468), (796, 99, -1468, 90, -5), 11800,
+         cloud_clock=2650,
          notes="Capture scene 03 A: the forest of scene 05 at 11800, looking west into the sunset."),
     Pair("20", "chamber", (7600, 120, 7000), (7600.5, 122.6, 7008.5, 180, 8), 6000, tuple(scenes.chamber),
          notes="Capture scenes 10 B and 13 B: a closed tuff and copper room lit only by five weathered copper bulbs "
@@ -278,9 +286,11 @@ PAIRS = [
          notes="Scene 16a with only the parts capture scene 16 A turns on in Java. Bedrock draws every part, so 16a "
                "compares like with like and 16c ties the pair to the capture."),
     Pair("19", "dense-fog", (-992, 160, 928), (-979.5, 161.5, 928.5, 90, 2), 11000, tuple(pale),
+         cloud_clock=4450,
          notes="Pale garden fog, Mojang's densest air, over a platform above the pale garden: white pillars every 8 "
                "blocks fade into it, and the low western sun behind them casts their shadows through the fog."),
     Pair("22", "addon-fog", (-2432, 100, 864), (-2419.5, 101.5, 864.5, 90, 3), 6000, tuple(dusty), addon="fogpair",
+         cloud_clock=1875,
          notes="The fog pair add-on's own desert fog (8 to 96 blocks, and a thin volumetric air) in clear weather "
                "at noon, over a platform above the desert of scene 03: white pillars every 8 blocks fade into it."),
 ]
