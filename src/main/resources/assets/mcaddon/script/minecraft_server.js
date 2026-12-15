@@ -5711,9 +5711,9 @@ export const world = new World();
 /**
  * Scheduling.
  *
- * Every queued callback runs from the server tick, in insertion order, and the pump stops early once
- * the tick budget is spent so a pack cannot stall the server indefinitely. A job is a generator the
- * pump advances while there is budget left.
+ * Every callback `run`, `runTimeout` and `runInterval` queued runs once it is due, in insertion
+ * order, however long the others took: Bedrock gives a time slice to `runJob` alone. A job is a
+ * generator the pump advances while the slice lasts, so a pack's jobs cannot stall the server.
  */
 export class System {
     #next = 1;
@@ -5798,9 +5798,9 @@ export class System {
             } catch (error) {
                 bridge.reportError(String(error && error.stack ? error.stack : error));
             }
-            if (bridge.outOfBudget()) return;
         }
 
+        bridge.beginJobSlice();
         for (const [handle, job] of [...this.#jobs]) {
             if (this.#jobs.get(handle) !== job) continue;
             try {

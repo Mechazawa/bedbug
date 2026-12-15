@@ -35,9 +35,6 @@ import java.util.function.Supplier;
  * builds one. The guest sees the pack's own scripts and the `@minecraft/*` modules and nothing else.
  */
 public final class ScriptHost {
-    /** How long the queued callbacks of all packs together may take in one tick. */
-    private static final long TICK_BUDGET_NANOS = 5_000_000L;
-
     /**
      * Every module a behaviour pack may import, by the specifier it imports it under.
      *
@@ -252,7 +249,6 @@ public final class ScriptHost {
 
     public void tick(int tick) {
         long started = System.nanoTime();
-        bridge.beginTick(TICK_BUDGET_NANOS);
         deliverQueued();
         at.ioexception.mcaddon.server.ServerSession.of(server).neighbourChanges.deliver();
         bridge.namedTicks.tick();

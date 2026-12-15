@@ -88,7 +88,9 @@ public final class ScriptBridge {
      * runs carries nothing saying which of several packs wrote it.
      */
     private final String namespace;
-    private long tickDeadline;
+    /** How long the jobs of all packs together may run in one tick. */
+    private static final long JOB_SLICE_NANOS = 5_000_000L;
+    private long jobDeadline;
     private final Map<Integer, String> openForms = new java.util.LinkedHashMap<>();
 
     @HostAccess.Export
@@ -188,8 +190,9 @@ public final class ScriptBridge {
         *///?}
     }
 
-    void beginTick(long budgetNanos) {
-        tickDeadline = System.nanoTime() + budgetNanos;
+    @HostAccess.Export
+    public void beginJobSlice() {
+        jobDeadline = System.nanoTime() + JOB_SLICE_NANOS;
     }
 
     // Diagnostics
@@ -207,7 +210,7 @@ public final class ScriptBridge {
 
     @HostAccess.Export
     public boolean outOfBudget() {
-        return System.nanoTime() > tickDeadline;
+        return System.nanoTime() > jobDeadline;
     }
 
     @HostAccess.Export
