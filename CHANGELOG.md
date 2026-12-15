@@ -3,6 +3,12 @@
 Each release lists what a player sees change. Internal work (tests, tools, code structure) is named
 only where it changes what a player gets.
 
+## v1.8.13
+
+### Vibrant Visuals
+- Leaves take Bedrock's softer face shade and corner shadow, so the undersides at the edge of a tree's
+  crown keep their green at dusk instead of turning grey.
+
 ## v1.8.12
 
 ### Vibrant Visuals
