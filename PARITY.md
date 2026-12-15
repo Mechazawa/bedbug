@@ -21,30 +21,21 @@ Remove an item when it is merged. Add an item when a pair or a finding shows a n
 Groups A to K (FINDINGS-RE sections 53 to 82) are all merged. New groups go in a table here, with
 the files each touches and the groups it waits for.
 
-## The pair gate after groups A to K
+## The pair gate
 
-Every group above is merged. The pair gate then fails on two pairs, and the next release waits for
-them:
-
-- **Pair 17, sunrise (5 to 17).** The top third lost red: Bedrock's large pale pink clouds stand
-  where Bedbug now shows fewer, smaller clouds lit a dull grey mauve. Two merged changes meet there:
-  the cloud grid (64), which moves where the clouds stand, and the dusk handover (61.4, 61.5), which
-  fades the sun over its last five degrees above the horizon and so dims the clouds' light. Taking
-  the render distance edge out of the air's fade changed nothing. A Bedrock reading at the pair's
-  time should log the directional light's lux and colour and the cloud colour, and say where
-  Bedrock's cloud clock stands, so cloud placement can be held equal.
-- **Pair 16, rain (20 to 25).** The top third lost red and green (Java less Bedrock -25/-15/+18,
-  was -14/-6/+24), while the middle and low thirds came much closer. Likely the same cloud and
-  light changes under the rain sky.
-
-Fourteen pairs came closer, among them the add-on fog (32 to 8), the sunset forest (19 to 3), snow
-(21 to 5), the aquifer shaft (13 to 5) and the dense fog (12 to 4).
+The gate passes on every pair since each pair stands its clouds where its Bedrock picture had them
+(83). Pairs 13 and 14 have no cloud clock: their pictures carry no write time and the fit is
+ambiguous, so a cloud there can still move their numbers.
 
 ## Owner feedback to look at
 
-- **The block crack and the fire overlay follow decisions of Bedbug's own.** FINDINGS has nothing on
-  how Bedrock draws either: the crack darkens the albedo alone, and the first person fire overlay is
-  laid over the graded frame as Java draws it. An RE reading of both is open.
+- **Leaf undersides at dusk look grey at the edge of a lone tree's crown.** Under a dense canopy Bedbug
+  matches Bedrock (85, 86, and each corner now takes the brightest sky light around it). At a crown
+  edge the undersides sit at sky 14 to 15 and the ambient specular is at its ceiling; a Bedrock
+  reading of the same spot (87) decides whether that is Bedrock's look too.
+- **The fire box's decided details (84.2).** Corners at 1.0 blocks rather than 0.99, the texture's u
+  running left to right as seen from the eye, and the fire hidden where Iris's hand depth band holds
+  the hand rather than by a real depth test.
 - **Point Lights+ blocks light as whole solid blocks.** Bedrock's point light shadow atlas (FINDINGS-RE
   76.3) is not read for which blocks it draws; Bedbug's walk counts the solid terrain stage only.
 
