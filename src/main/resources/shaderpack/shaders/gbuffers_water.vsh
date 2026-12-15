@@ -1,6 +1,7 @@
 #version 330 compatibility
 
 uniform mat4 gbufferModelViewInverse;
+uniform int renderStage;
 
 in vec2 mc_Entity;
 
@@ -16,6 +17,8 @@ void main() {
     uv = (gl_TextureMatrix[0] * gl_MultiTexCoord0).xy;
     lightCoord = (gl_TextureMatrix[1] * gl_MultiTexCoord1).xy;
     tint = gl_Color;
+    // The occlusion a terrain vertex brings in alpha (separateAo) goes back into the colour.
+    if (renderStage == MC_RENDER_STAGE_TERRAIN_TRANSLUCENT) tint = vec4(gl_Color.rgb * gl_Color.a, 1.0);
     worldNormal = mat3(gbufferModelViewInverse) * (gl_NormalMatrix * gl_Normal);
     playerPosition = (gbufferModelViewInverse * (gl_ModelViewMatrix * gl_Vertex)).xyz;
     water = int(mc_Entity.x) == 10001 ? 1 : 0;

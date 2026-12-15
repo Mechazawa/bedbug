@@ -53,10 +53,12 @@ void main() {
     gl_Position.xyz = shadowDistort(gl_Position.xyz);
     uv = (gl_TextureMatrix[0] * gl_MultiTexCoord0).xy;
     tint = gl_Color;
-
-#ifdef IRIS_FEATURE_CUSTOM_IMAGES
     bool terrain = renderStage == MC_RENDER_STAGE_TERRAIN_SOLID || renderStage == MC_RENDER_STAGE_TERRAIN_CUTOUT
         || renderStage == MC_RENDER_STAGE_TERRAIN_CUTOUT_MIPPED;
+    // The occlusion a terrain vertex brings in alpha (separateAo) goes back into the colour.
+    if (terrain || renderStage == MC_RENDER_STAGE_TERRAIN_TRANSLUCENT) tint = vec4(gl_Color.rgb * gl_Color.a, 1.0);
+
+#ifdef IRIS_FEATURE_CUSTOM_IMAGES
     bool voxel = reflections() == REFLECTIONS_RAY_TRACED;
     // Iris hands the block's light emission over in at_midBlock.w. Only the blocks Mojang's lighting
     // customisation page names are point lights (block.properties' ids 10101 to 10106); every other
@@ -72,7 +74,7 @@ void main() {
         ivec3 block = ivec3(floor(cameraPosition + player + at_midBlock.xyz / 64.0)) - voxelOrigin(cameraPosition);
         if (all(greaterThanEqual(block, ivec3(0))) && all(lessThan(block, VOXEL_GRID))) {
             if (voxel) {
-                vec3 colour = textureLod(gtexture, mc_midTexCoord, 4.0).rgb * gl_Color.rgb;
+                vec3 colour = textureLod(gtexture, mc_midTexCoord, 4.0).rgb * tint.rgb;
                 float sky = clamp(((gl_TextureMatrix[1] * gl_MultiTexCoord1).y * 16.0 - 0.5) / 15.0, 0.0, 1.0);
                 imageAtomicMax(voxels, block, packVoxel(vec4(colour, 0.5 + 0.5 * sky)));
             }

@@ -7850,8 +7850,21 @@ Decided where Mojang publishes nothing, read against `DeferredShading`, `Populat
   before it is decoded, so the sun, the ambient light, the point lights and the emission all take it.
   Read from the Bedrock client 1.26.65.1: Bedrock's G-buffer albedo is the texture times a vertex
   colour holding the classic shade (1 up, 0.5 down, 0.8 on Z, 0.6 on X) and the ambient occlusion,
-  applied before the 2.2 decode, and every lit term multiplies that albedo. Iris leaves the occlusion
-  in the vertex colour Bedbug's albedo is taken with. `CaveLightClientGameTest` reads a wall at one sky light beside one at another, with
+  applied before the 2.2 decode, and every lit term multiplies that albedo. **A leaf takes the shade
+  and the occlusion to the power 0.8** (FINDINGS-RE 87.7): Bedrock's mesher writes an opaque block's
+  colour as `floor(tint x shade x ao)` and a leaf's as `floor(tint x (shade x ao)^0.8)`, the tint
+  linear, so an unoccluded leaf down face is 0.569 of its tint where a stone one is 0.5. The pack asks
+  Iris for `separateAo`, so a terrain vertex carries its occlusion in its colour's alpha, apart from the
+  tint; `gbuffer_vertex.glsl`, `gbuffers_water.vsh` and `shadow.vsh` fold it back into the colour on
+  every terrain stage (by `renderStage`) and set the alpha to one, and a leaf's vertex (`block.properties`
+  id 10002) carries `(shade x ao)^-0.2` on top, so the fragment's `javaShade` leaves it at
+  `(shade x ao)^0.8`, per vertex as Bedrock's mesher bakes it. Decided here, since 87.7 reads one oak:
+  every Java leaves block takes the rule (oak, spruce, birch, jungle, acacia, dark oak, mangrove,
+  cherry, pale oak, azalea, flowering azalea and the three poplars), a pack's own block does not, and
+  the power applies to Java's own occlusion, whose steps are not Bedrock's 1, 0.8, 0.6, 0.4 and 0.2. The
+  byte `floor` is left out. `LeafShadeClientGameTest` reads a ceiling half of leaves and half of
+  stone with the pack and without it, and finds the leaves 0.5^-0.2 times as bright against the stone
+  and no stone pixel brighter, which an occlusion left out of the colour would make it. `CaveLightClientGameTest` reads a wall at one sky light beside one at another, with
   the camera in the cave, at the ratio `SurfaceLight.Ambient.diffuse` gives. The level is the one the
   face's corners blend, read continuously as Bedrock's G-buffer keeps the interpolated light map
   coordinate; read as a whole level it stepped at every block's edge, which the steep power turned
