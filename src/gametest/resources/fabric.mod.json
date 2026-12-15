@@ -176,6 +176,7 @@
       "at.ioexception.mcaddon.clientgametest.SunShadowsClientGameTest",
       "at.ioexception.mcaddon.clientgametest.HighShadowClientGameTest",
       "at.ioexception.mcaddon.clientgametest.CaveLightClientGameTest",
+      "at.ioexception.mcaddon.clientgametest.HiddenLightAirClientGameTest",
       "at.ioexception.mcaddon.clientgametest.PointLightsClientGameTest",
       "at.ioexception.mcaddon.clientgametest.PointShadowsClientGameTest",
       "at.ioexception.mcaddon.clientgametest.LitFromBehindClientGameTest",
