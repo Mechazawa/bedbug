@@ -7836,6 +7836,20 @@ Decided where Mojang publishes nothing, read against `DeferredShading`, `Populat
   coordinate; read as a whole level it stepped at every block's edge, which the steep power turned
   into rings round every opening. The same test reads a quarter of a block either side of a face's
   middle at the blended levels' ratio.
+- **A face's corner takes the sky light Bedrock's mesher gives it** (`CornerSkyLight`,
+  `SodiumCornerLightMixin`), while Bedbug Vibrant draws. Read from the Bedrock client 1.26.65.1
+  (FINDINGS-RE sections 86.1 and 86.2): both editions store sky light by one rule (a leaf takes a level
+  off going down and sideways), and Bedrock's mesher gives each corner the highest of the face's own
+  block and the four blocks round the corner in the layer the face looks into, where Java's and
+  Sodium's smooth lighting take the mean of the four. Sodium meshes the terrain whenever Iris draws, so
+  the mixin wraps its corner blend (`AoFaceData.calculateCornerBrightness`). Under one layer of leaves
+  an inner underside reads the leaf's 14, where the mean gives the air's 13; under a natural oak
+  canopy the undersides' mean rose from 13.0 to 13.6, against Bedrock's 13.5. The pack reads the
+  coordinate in Bedrock's unit: Iris hands it as `(16 level + 8) / 256`, `lightLevel` takes it back to
+  `level / 15`, and the sky reflection weighs `16 level / 15`, Bedrock's `byte x 16 / 255`. Decided
+  here: block light keeps Java's mean, since section 86 reads only the sky. Switching the shader pack
+  meshes the terrain again, which applies or drops the rule. `LeafUndersideLightClientGameTest` reads
+  Sodium's corners of an inner and an edge leaf under such a layer.
 - **The shadow** is Iris's one map, 2048 texels over 128 blocks, distorted toward the camera, where
   Bedrock draws up to four cascades of 2048 over 21, 43, 64 and 128 blocks of view depth at Ultra
   (`shadow_configuration.pc.*.json` in Bedrock's renderer). Read from FINDINGS-RE section 48 (a
