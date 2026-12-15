@@ -25,12 +25,13 @@ const float FIRST_PERSON_TOWARD_LIGHT = 9.97;
 const float FIRST_PERSON_AWAY_FROM_LIGHT = 1.097;
 
 // Whether this fragment of the first person player lies outside that box. The test is made on the
-// fragment's own place, as the map's distortion bends what a varying would carry across a triangle.
+// fragment's own place, as the map's rings bend what a varying would carry across a triangle.
 bool outsideFirstPersonBox() {
-    vec3 distorted = vec3(gl_FragCoord.xy / float(shadowMapResolution), gl_FragCoord.z) * 2.0 - 1.0;
-    vec4 view = shadowProjectionInverse * vec4(shadowUndistort(distorted), 1.0);
+    vec2 clip = gl_FragCoord.xy / float(shadowMapResolution) * 2.0 - 1.0;
+    float depth = (shadowProjectionInverse * vec4(0.0, 0.0, (gl_FragCoord.z * 2.0 - 1.0) * 2.0, 1.0)).z;
+    vec3 view = vec3(shadowLightViewAcross(clip), depth);
     // Shadow view space looks along the light, so a place nearer the light has the larger z.
-    vec3 offset = view.xyz / view.w - (shadowModelView * vec4(0.0, -FIRST_PERSON_BELOW_EYE, 0.0, 1.0)).xyz;
+    vec3 offset = view - (shadowModelView * vec4(0.0, -FIRST_PERSON_BELOW_EYE, 0.0, 1.0)).xyz;
     return any(greaterThan(abs(offset.xy), vec2(FIRST_PERSON_HALF_WIDTH)))
         || offset.z > FIRST_PERSON_TOWARD_LIGHT || offset.z < -FIRST_PERSON_AWAY_FROM_LIGHT;
 }

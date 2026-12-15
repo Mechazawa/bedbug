@@ -29,8 +29,7 @@ layout(r8ui) uniform uimage3D lightStops;
 #endif
 
 void main() {
-    gl_Position = ftransform();
-    gl_Position.xyz = shadowDistort(gl_Position.xyz);
+    gl_Position = vec4(shadowClip((gl_ModelViewMatrix * gl_Vertex).xyz), 1.0);
     uv = (gl_TextureMatrix[0] * gl_MultiTexCoord0).xy;
     tint = gl_Color;
     bool terrain = renderStage == MC_RENDER_STAGE_TERRAIN_SOLID || renderStage == MC_RENDER_STAGE_TERRAIN_CUTOUT
