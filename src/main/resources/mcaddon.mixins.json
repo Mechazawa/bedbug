@@ -126,6 +126,7 @@
     "ClientTickMixin",
     "EntityRenderDistanceMixin",
     "SodiumEntityCullingMixin",
+    "SodiumCornerLightMixin",
     "PlayerEffectsMixin",
     "EndFlashLightMixin",
     "EndSkyMixin",
