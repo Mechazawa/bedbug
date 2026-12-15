@@ -29,23 +29,26 @@ ambiguous, so a cloud there can still move their numbers.
 
 ## Owner feedback to look at
 
-- **Leaf undersides at dusk look grey at the edge of a lone tree's crown.** Under a dense canopy Bedbug
-  matches Bedrock (85, 86). At a lone oak's crown edge every term of 87 matches in scene light within
-  about 10 percent, and so does every stage of the post chain at the crown edge texels of 87.5: fed
-  Bedrock's own values, Bedbug's local exposure, grade and tone mapper give Bedrock's numbers and its
-  back buffer exactly. Read in a frame of 1060 by 689 over the leaves at sky 14.5 to 15, Bedbug's
-  scene light (0.068, 0.129, 0.029) is Bedrock's (0.073, 0.127, 0.031) at 709,248, its local exposure
-  base -2.75 against -2.49, its bloom (0.037, 0.057, 0.077) against (0.039, 0.059, 0.067) and
-  (0.040, 0.057, 0.071), and its saturation into the grade 0.54 against 0.57 and 0.45. Two inputs
-  differ a little: the frame average is 1.61 against 1.46, and the bloom's blue stands 8 to 14 percent
-  over Bedrock's. Together they take 1 to 2 bytes off. Bedbug's bin means, (30, 39, 26) at sky 14.5
-  to 15 and (28, 35, 23) at 14 to 14.5, still stand under Bedrock's (33, 46, 26) and (32, 40, 25),
-  whose bin means are brighter and greener than its own crown edge texels. Deciding this needs a
-  Bedrock reading of the same bins, not single texels: per sky byte bin of 87.1, the mean scene light
-  (3448), local exposure factor, bloom, value into the grade, back buffer and albedo byte over the
-  down-facing leaf pixels, and the mean scene light of the sky pixels in the top third and in the rest
-  of each frame (Bedbug: (0.77, 1.20, 2.05) and (1.36, 1.80, 2.93) under, (1.16, 1.75, 2.97) and
-  (4.69, 3.29, 3.65) from the side).
+- **Leaf undersides at dusk look grey at the edge of a lone tree's crown.** Every lighting term and
+  every post chain stage matches Bedrock at the crown edge texels of 87.2 and 87.5. Over the sky byte
+  bins of 87.6 the difference is the albedo the G-buffer holds. In the top bin (sky 14.5 to 15, under
+  view) Bedbug's albedo bytes are (23, 45, 12) with a spread of (7, 14, 3), Bedrock's (29, 56, 16)
+  with (9, 19, 5): 1.24 times brighter in every channel at the same green over red (1.94 against
+  1.93), 1.64 times in linear light. That accounts for the scene light's green, (0.068, 0.128, 0.029)
+  against (0.085, 0.194, 0.038), since the irradiance in green is the same (ratio of bin means 4.05
+  against 4.1). The irradiance in red is a little lower (3.7 against 4.0): the light through the leaf
+  adds (0.94, 0.51, 0.12) in Bedbug's top bin, 0.48 of the (1.94, 1.05, 0.24) a fully sunlit edge texel
+  takes, where Bedrock's bin implies about 0.7, and the share of texels whose red irradiance exceeds
+  their green is 0.23 against 0.36. Per texel that term is Bedrock's (subsurface 0.78, sun and light
+  through whole), so the share depends on the tree's leaves: 87's tree is a random
+  `oak_tree_feature`, whose blocks FINDINGS does not record, and the Bedbug scene stands a six log oak
+  with no corner leaves. The albedo is no Bedbug term: Java's `oak_leaves.png` and Bedrock's
+  `leaves_oak.tga` are the same picture (mean byte 144, green 100 to 188), both foliage colour maps give
+  the forest (89, 174, 48), and Bedrock's own vertex colour rule (50.4) is the classic shade times the
+  occlusion, 0.5 on a down face. That rule caps a down face's green byte at 64 and its mean at 49;
+  Bedrock's texel 609,337 of 87.2 holds 67 and its top bin mean 56, while Bedbug's 45 is 0.92 of the
+  cap (Java's occlusion). What raises Bedrock's leaf undersides past the rule is open (see the
+  research questions).
 - **The fire box's decided details (84.2).** Corners at 1.0 blocks rather than 0.99, the texture's u
   running left to right as seen from the eye, and the fire hidden where Iris's hand depth band holds
   the hand rather than by a real depth test.
@@ -54,6 +57,12 @@ ambiguous, so a cloud there can still move their numbers.
 
 ## Open questions for the Bedrock research
 
+- **Leaf underside albedo (87.6).** Bedrock's down-facing oak leaf bytes at 87's tree average
+  (29, 56, 16) with a spread of (9, 19, 5), above the texture times the forest tint times 0.5 that 50.4
+  gives (mean green 49, at most 64). Open: the vertex colour of those faces (shade and occlusion), the
+  biome and foliage tint at 87's tree, and the tree's leaf blocks. 87.6's bin irradiance in blue (6.4
+  to 7.0) also stands over the full sky ambient (5.57) and over the texels of 87.2 (5.63), so how it
+  was averaged wants a second look.
 - **Bedrock's fog eases in slowly.** About 1 % a frame, so the hidden game at about one frame a
   second takes minutes to settle (81). A Bedrock pair with an add-on fog has to wait that long before
   it is shot; pair 22's Bedrock picture should be taken again.
