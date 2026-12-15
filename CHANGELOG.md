@@ -3,6 +3,13 @@
 Each release lists what a player sees change. Internal work (tests, tools, code structure) is named
 only where it changes what a player gets.
 
+## v1.8.15
+
+### Vibrant Visuals
+- Point lights no longer flicker where many torches or lanterns stand close together. Each part of
+  the world now keeps the same 24 nearest lights every frame, as Bedrock does.
+- Which lights shine and which walls block them no longer change as you turn the camera.
+
 ## v1.8.14
 
 ### Vibrant Visuals
