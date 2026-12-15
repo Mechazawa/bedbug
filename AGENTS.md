@@ -7881,6 +7881,9 @@ Decided where Mojang publishes nothing, read against `DeferredShading`, `Populat
   under the edge (Bedrock 0.23 to 0.44) and 0.57 to 0.69 from the side (Bedrock 0.43 to 0.54). Read
   with a plains tint the albedo is yellower (red over green 0.72 against 0.51 in the forest), which
   is Java's plains foliage colour.
+  The post chain treats them as Bedrock's does (87.5): fed Bedrock's own scene light, grid, Gaussian,
+  bloom and average at a crown edge texel, the local exposure, the grade and `generic` give Bedrock's
+  factor, graded value and back buffer to the byte.
 - **The shadow** is Iris's one map, 2048 texels over 128 blocks, distorted toward the camera, where
   Bedrock draws up to four cascades of 2048 over 21, 43, 64 and 128 blocks of view depth at Ultra
   (`shadow_configuration.pc.*.json` in Bedrock's renderer). Read from FINDINGS-RE section 48 (a
