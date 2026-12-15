@@ -151,7 +151,6 @@ public final class TradeClientGameTest implements FabricClientGameTest {
         return Platform.currentScreen() instanceof MerchantScreen screen ? screen.getMenu().getOffers() : List.of();
     }
 
-    /** The screen's trade buttons, top to bottom, which is the order of the offers they stand for. */
     /** The screen's buttons, those inside a scrolling list of them included, as 26.4 holds the offers. */
     private static List<Button> tradeButtons(Minecraft client) {
         return Platform.currentScreen().children().stream().flatMap(TradeClientGameTest::within)

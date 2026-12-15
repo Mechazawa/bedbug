@@ -405,7 +405,6 @@ public final class AddonFormScreen extends Screen {
         speaker.yHeadRotO = headBefore;
     }
 
-    /** An icon in the square to the left of its button, an item's centred in it as a slot centres one. */
     /**
      * The lines of a button Bedrock draws on several lines, centred in it: the first as a button's
      * label, the ones under it dimmer.
@@ -423,6 +422,7 @@ public final class AddonFormScreen extends Screen {
         }
     }
 
+    /** An icon in the square to the left of its button, an item's centred in it as a slot centres one. */
     private static void drawIcon(Platform.Painter painter, FormIcon icon, int left, int top) {
         if (icon.texture() != null) {
             painter.image(icon.texture(), left, top, BUTTON_HEIGHT, BUTTON_HEIGHT);

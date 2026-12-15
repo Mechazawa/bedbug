@@ -34,6 +34,20 @@ To try a real pack, drop a `.mcaddon` into `versions/<minecraft>/run/addons/`.
 
 **Checkstyle**, configured in `config/checkstyle/checkstyle.xml`, running as part of `check`.
 
+**javac fails on every warning** for the 26.x targets: `-Xlint:all,-deprecation,-removal,-classfile`
+and `-Werror` on every compile task, set in `gradle/mod.gradle.kts`. `deprecation` and `removal` are
+off because Mojang marks internal and game test methods deprecated with no replacement on any
+supported version, and `classfile` because Gson's jar names annotations from a library that is not
+on the classpath. 1.20.1 and 1.21.1 compile with javac's defaults. Fix a warning at its cause; a
+`@SuppressWarnings` needs a comment saying why the code cannot be written without it. Traps:
+
+- A doc comment on a record component, or one left above another member, is a `dangling-doc-comments`
+  error. Comment a record component with `//`.
+- A resource held only for its scope is a `try` warning unless it is named `_`. `src/main` also
+  compiles for Java 21, where `_` is a preview feature, so there close it in a `finally` instead.
+- `AddonEntity` and `AddonBlock` are sealed so their constructors may hand out `this` (`this-escape`).
+  A class a mixin accessor is cast from cannot be final or sealed; keep its constructor package-private.
+
 **There is deliberately no auto-formatter.** Stonecutter rewrites `src/main/java` in place for
 whichever version is active, so a tool that rewrote source would produce different output depending
 on which version happened to be active, and the committed form has to stay the 26.2 one.

@@ -64,10 +64,10 @@ public record AnimationController(
         List<AnimationAction> onEntry,
         List<AnimationAction> onExit,
         List<String> soundEffects,
-        /** Each entry is an effect name and, where the state names one, the bone it is born at. */
+        // Each entry is an effect name and, where the state names one, the bone it is born at.
         List<Effect> particleEffects,
         float blendTransition,
-        /** Whether a rotation this state contributes takes the short way round to meet the others. */
+        // Whether a rotation this state contributes takes the short way round to meet the others.
         boolean blendViaShortestPath
     ) {
     }

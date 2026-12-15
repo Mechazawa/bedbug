@@ -50,7 +50,7 @@ import java.util.function.Supplier;
  * constructor, before this class's own fields exist, which is why both the properties and the
  * components are handed over through thread locals rather than through the constructor.
  */
-public class AddonBlock extends Block {
+public sealed class AddonBlock extends Block permits AddonWaterloggedBlock {
     private static final ThreadLocal<List<Property<?>>> BEING_BUILT = new ThreadLocal<>();
     private static final ThreadLocal<BlockComponents> COMPONENTS = new ThreadLocal<>();
 

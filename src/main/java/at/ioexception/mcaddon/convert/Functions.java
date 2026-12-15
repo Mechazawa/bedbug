@@ -72,17 +72,17 @@ public final class Functions {
         "tickingarea", "packstack", "setmaxplayers", "music", "controlscheme", "wsserver", "connect",
         "aimassist", "script", "reloadpacketlimitconfig", "reloadconfig", "serveridentity");
 
+    /** Whether Bedrock has a command of this name that Java cannot say at all. */
+    public static boolean hasNoJavaForm(String name) {
+        return BEDROCK_ONLY.contains(name.toLowerCase(Locale.ROOT));
+    }
+
     /**
      * Commands Bedrock has and Java has no counterpart for.
      *
      * `editor-allowlist` and `project` belong to Bedrock's editor and `sendshowstoreoffer` to its
      * marketplace, and Java has neither.
      */
-    /** Whether Bedrock has a command of this name that Java cannot say at all. */
-    public static boolean hasNoJavaForm(String name) {
-        return BEDROCK_ONLY.contains(name.toLowerCase(Locale.ROOT));
-    }
-
     private static final Set<String> BEDROCK_ONLY = Set.of(
         "editor-allowlist", "project", "sendshowstoreoffer");
 

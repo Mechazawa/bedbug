@@ -33,7 +33,7 @@ public abstract class LivingEntityRendererMixin {
     protected EntityModel<?> model;
 
     @Shadow
-    protected abstract boolean addLayer(RenderLayer layer);
+    protected abstract boolean addLayer(RenderLayer<?, ?> layer);
 
     @Inject(method = "<init>", at = @At("RETURN"))
     @SuppressWarnings({"unchecked", "rawtypes"})

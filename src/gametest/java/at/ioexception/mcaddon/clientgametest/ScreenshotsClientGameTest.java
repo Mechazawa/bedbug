@@ -132,7 +132,7 @@ public final class ScreenshotsClientGameTest implements FabricClientGameTest {
                 .forEach(server::runCommand);
             picnic();
             Worlds.fabulous(context, false);
-            try (VibrantShaders shaders = VibrantShaders.choose(context)) {
+            try (VibrantShaders _ = VibrantShaders.choose(context)) {
                 scenes();
                 screens();
                 downloadScreens();
@@ -344,12 +344,6 @@ public final class ScreenshotsClientGameTest implements FabricClientGameTest {
     }
 
     /**
-     * The height of the column's top block where that block is a grass block and, when `open` asks, no
-     * leaves hang over it, else `Integer.MIN_VALUE`. A chunk's heightmap answers its top block itself,
-     * where the level's answers the air over it. The chunk is generated first, since the level answers
-     * the bottom of the world for one not loaded.
-     */
-    /**
      * How far the land to the west rises over the horizon seen from `middle`, as the steepest rise
      * in blocks per hundred blocks: the sun sets due west, and a hill there hides it.
      */
@@ -391,6 +385,12 @@ public final class ScreenshotsClientGameTest implements FabricClientGameTest {
         }
     }
 
+    /**
+     * The height of the column's top block where that block is a grass block and, when `open` asks, no
+     * leaves hang over it, else `Integer.MIN_VALUE`. A chunk's heightmap answers its top block itself,
+     * where the level's answers the air over it. The chunk is generated first, since the level answers
+     * the bottom of the world for one not loaded.
+     */
     private static int ground(ServerLevel level, int x, int z, boolean open) {
         var chunk = level.getChunk(x >> 4, z >> 4);
         int top = chunk.getHeight(Heightmap.Types.MOTION_BLOCKING_NO_LEAVES, x & 15, z & 15);

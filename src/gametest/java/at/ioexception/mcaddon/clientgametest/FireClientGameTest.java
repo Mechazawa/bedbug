@@ -36,7 +36,7 @@ public final class FireClientGameTest implements FabricClientGameTest {
     public void runTest(ClientGameTestContext context) {
         if (!VibrantShaders.available()) return;
         try (TestSingleplayerContext world = context.worldBuilder().create();
-             VibrantShaders shaders = VibrantShaders.choose(context)) {
+             VibrantShaders _ = VibrantShaders.choose(context)) {
             Worlds.waitForChunks(world);
             Stage.build(context, world, "survival");
             world.getServer().runCommand("effect give @a resistance infinite 255 true");

@@ -523,12 +523,6 @@ public final class ScriptGameTests {
     }
 
     /**
-     * A script hears a wolf being tamed and may refuse to let another be.
-     *
-     * The pack refuses to let anything carrying `tp:untameable` be tamed and tags whatever a player
-     * tamed, so one of the two wolves ends up tame and tagged and the other neither.
-     */
-    /**
      * A full player mends from its food on its own, which the pack's script hears as a heal.
      *
      * From 26.4 that mending never passes through `heal`, so this is the hook on the other path.
@@ -558,6 +552,12 @@ public final class ScriptGameTests {
     /** Java mends a full player every ten ticks. */
     private static final int MEND_TICKS = 11;
 
+    /**
+     * A script hears a wolf being tamed and may refuse to let another be.
+     *
+     * The pack refuses to let anything carrying `tp:untameable` be tamed and tags whatever a player
+     * tamed, so one of the two wolves ends up tame and tagged and the other neither.
+     */
     @GameTest()
     public void aScriptHearsATameAndMayRefuseOne(GameTestHelper helper) {
         if (ServerHooks.scripts() == null) {

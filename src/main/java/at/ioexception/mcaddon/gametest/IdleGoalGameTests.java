@@ -17,6 +17,7 @@ import net.minecraft.world.entity.ai.attributes.Attributes;
 
 import java.util.EnumSet;
 import java.util.Set;
+import java.util.concurrent.atomic.AtomicReference;
 import java.util.function.Predicate;
 
 /**
@@ -54,14 +55,14 @@ public final class IdleGoalGameTests {
 
         long begun = helper.getLevel().getGameTime();
         long[] window = {-1, -1};
-        Set<Goal.Flag>[] held = new Set[] {Set.of()};
+        AtomicReference<Set<Goal.Flag>> held = new AtomicReference<>(Set.of());
         helper.onEachTick(() -> {
             long now = helper.getLevel().getGameTime() - begun;
             if (!Boolean.TRUE.equals(idler.value("timer_flag_1"))) return;
 
             if (window[0] < 0) {
                 window[0] = now;
-                held[0] = idler.runningControls();
+                held.set(idler.runningControls());
             }
             window[1] = now;
         });
@@ -72,8 +73,8 @@ public final class IdleGoalGameTests {
                 IDLER + " waits three seconds before its timer and began it at tick " + window[0] + ".");
             helper.assertTrue(Math.abs(window[1] - window[0] - TIMER_DURATION) <= SLACK,
                 IDLER + " runs its timer for two seconds and ran it for " + (window[1] - window[0]) + " ticks.");
-            helper.assertTrue(held[0].equals(EnumSet.of(Goal.Flag.LOOK)),
-                IDLER + " names only `look` as the control its timer holds and held " + held[0] + ".");
+            helper.assertTrue(held.get().equals(EnumSet.of(Goal.Flag.LOOK)),
+                IDLER + " names only `look` as the control its timer holds and held " + held.get() + ".");
         });
     }
 

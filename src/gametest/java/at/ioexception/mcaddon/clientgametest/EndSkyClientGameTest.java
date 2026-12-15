@@ -54,7 +54,7 @@ public final class EndSkyClientGameTest implements FabricClientGameTest {
     public void runTest(ClientGameTestContext context) {
         if (!VibrantShaders.available()) return;
         try (TestSingleplayerContext world = context.worldBuilder().create();
-             VibrantShaders shaders = VibrantShaders.choose(context)) {
+             VibrantShaders _ = VibrantShaders.choose(context)) {
             Worlds.waitForChunks(world);
             world.getServer().runCommand("gamemode creative @a");
             world.getServer().runCommand("execute in minecraft:the_end run forceload add 288 288 312 312");

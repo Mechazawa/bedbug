@@ -7,7 +7,6 @@ import at.ioexception.mcaddon.server.ServerHooks;
 import net.fabricmc.fabric.api.gametest.v1.GameTest;
 import net.minecraft.core.BlockPos;
 import net.minecraft.gametest.framework.GameTestHelper;
-import net.minecraft.server.level.ServerLevel;
 import net.minecraft.server.level.ServerPlayer;
 import net.minecraft.world.inventory.AbstractContainerMenu;
 import net.minecraft.world.inventory.ContainerInput;
@@ -75,7 +74,7 @@ public final class CraftGameTests {
     public void aStonecutterTakeIsHeardThroughItsBlockFilter(GameTestHelper helper) {
         withMenu(helper, Blocks.STONECUTTER, (player, menu) -> {
             menu.getSlot(0).set(new ItemStack(Items.STONE));
-            RecipeMenu.tryFrom(menu).select(player, (ServerLevel) player.level(), BRICKS);
+            RecipeMenu.tryFrom(menu).select(player, helper.getLevel(), BRICKS);
             menu.clicked(1, 0, ContainerInput.PICKUP, player);
         }, List.of("tp_craft_stone_bricks_1_stonecutter_block", "tp_craft_at_stonecutter"), List.of());
     }

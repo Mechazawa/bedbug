@@ -86,7 +86,6 @@ public final class AddonEntities {
         return CLIPS.get(type);
     }
 
-    /** Null where no declaration of this type named that table, and where the entity names none. */
     /** What `sounds.json` says this entity makes, or null where no resource pack named it. */
     public static EntitySounds soundsOf(EntityType<?> type) {
         return SOUNDS.get(type);
@@ -105,6 +104,7 @@ public final class AddonEntities {
         return Platform.id(entity.getNamespace(), entity.getPath() + "_bucket");
     }
 
+    /** Null where no declaration of this type named that table, and where the entity names none. */
     public static TradeTable tradeTable(EntityType<?> type, String table) {
         Map<String, TradeTable> tables = TRADES.get(type);
         return tables == null || table == null ? null : tables.get(table);
@@ -650,12 +650,6 @@ public final class AddonEntities {
         return tables;
     }
 
-    /**
-     * The namespace the add-on this behaviour pack came out of writes its own data under.
-     *
-     * A behaviour pack and the resource pack beside it are one add-on and converted as one, so the
-     * namespace is looked up by the file both halves were unpacked from.
-     */
     /** Bedrock identifiers carry characters a resource location rejects, so both halves are cleaned. */
     private static Identifier identifier(String bedrock) {
         Names.Identifier split = Names.split(bedrock, "minecraft");

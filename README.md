@@ -1,6 +1,6 @@
 # Bedbug
 
-[![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/Mechazawa/bedbug/badge)](https://scorecard.dev/viewer/?uri=github.com/Mechazawa/bedbug)
+[![Modrinth](https://img.shields.io/modrinth/dt/bedbug?logo=modrinth&label=Modrinth)](https://modrinth.com/mod/bedbug) [![CurseForge](https://img.shields.io/curseforge/dt/1876063?logo=curseforge&label=CurseForge)](https://www.curseforge.com/minecraft/mc-mods/bedbug) [![OpenSSF Scorecard](https://api.scorecard.dev/projects/github.com/Mechazawa/bedbug/badge)](https://scorecard.dev/viewer/?uri=github.com/Mechazawa/bedbug) [![OpenSSF Best Practices](https://www.bestpractices.dev/projects/18190/badge)](https://www.bestpractices.dev/projects/18190)
 
 **Bedrock add-ons and Vibrant Visuals, in Java Edition.**
 

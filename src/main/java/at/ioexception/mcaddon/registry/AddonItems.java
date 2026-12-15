@@ -85,12 +85,12 @@ public final class AddonItems {
         return KINETIC.get(item);
     }
 
-    /** How long `minecraft:cooldown` keeps a pack's own item busy, in seconds, or nothing. */
     /** The repair amounts a pack stated on this item, or null where it stated none. */
     public static Repairable repairsOf(Item item) {
         return REPAIRS.get(item);
     }
 
+    /** How long `minecraft:cooldown` keeps a pack's own item busy, in seconds, or nothing. */
     public static float cooldownOf(Item item) {
         return COOLDOWNS.getOrDefault(item, 0f);
     }
