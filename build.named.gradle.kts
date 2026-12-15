@@ -1,6 +1,10 @@
+import org.cyclonedx.gradle.CyclonedxDirectTask
+import org.gradle.api.file.RegularFile
+
 // From 26.x Mojang ships the jar already named, so Loom skips remapping entirely.
 plugins {
     id("net.fabricmc.fabric-loom") version "1.19.7"
+    id("org.cyclonedx.bom") version "3.6.1"
 }
 
 fun prop(key: String) = property(key) as String
@@ -64,3 +68,13 @@ fabricApi.configureTests {
 }
 
 apply(from = rootProject.file("gradle/mod.gradle.kts"))
+
+// The release's software bill of materials: what the jar carries inside it, which is the libraries
+// Loom nests through `include`. Minecraft, Fabric Loader and Fabric API are the player's to install.
+tasks.named<CyclonedxDirectTask>("cyclonedxDirectBom") {
+    includeConfigs = listOf("includeInternal")
+    componentName = base.archivesName.get()
+    failOnUnresolvedDependencies = true
+    jsonOutput = layout.buildDirectory.file("sbom/${base.archivesName.get()}-$version.cdx.json")
+    xmlOutput.convention(null as RegularFile?)
+}

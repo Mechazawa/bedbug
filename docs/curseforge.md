@@ -89,6 +89,16 @@ Bedbug downloads nothing until you agree. A screen shows the progress, and you c
 
 You can also put add-ons in the `addons/` folder of your instance before you start the game. `.mcaddon` files, `.mcpack` files and unpacked pack folders all work.
 
+## Verifying a download
+
+Each jar is signed by the GitHub workflow that built it, from 1.8.10 on. With the GitHub CLI (`gh`) installed, check the jar you downloaded:
+
+```bash
+gh attestation verify bedbug-1.8.10+26.2.jar --repo Mechazawa/bedbug --signer-workflow Mechazawa/bedbug/.github/workflows/release.yml
+```
+
+The GitHub release of each version also carries `SHA256SUMS` over its files and a CycloneDX software bill of materials for each jar. Check a file against the sums with `sha256sum -c --ignore-missing SHA256SUMS`, and the sums file itself with `gh attestation verify SHA256SUMS --repo Mechazawa/bedbug`.
+
 ## The add-ons that come with Bedbug
 
 The first start puts two add-ons in `addons/`:

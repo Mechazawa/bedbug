@@ -132,6 +132,34 @@ Bedbug caches converted packs in `.mcaddon/`. Deleting that folder costs one slo
 
 Each version has its own jar.
 
+### Verifying a download
+
+Every file on a GitHub release from 1.8.10 on is signed by the release workflow that built it, through
+[GitHub artifact attestations](https://docs.github.com/en/actions/concepts/security/artifact-attestations).
+A jar from Modrinth or CurseForge is the same file, so the same check works on it. With the
+[GitHub CLI](https://cli.github.com/):
+
+```bash
+gh attestation verify bedbug-1.8.10+26.2.jar --repo Mechazawa/bedbug \
+  --signer-workflow Mechazawa/bedbug/.github/workflows/release.yml
+```
+
+The release also carries `SHA256SUMS`, over every file on it, and a CycloneDX software bill of
+materials (SBOM) for each jar, `bedbug-<version>.cdx.json`, which lists the libraries the jar carries.
+Check the files you downloaded against the sums, and check the sums file itself:
+
+```bash
+sha256sum -c --ignore-missing SHA256SUMS
+gh attestation verify SHA256SUMS --repo Mechazawa/bedbug
+```
+
+To check that a jar's SBOM was attested for that jar:
+
+```bash
+gh attestation verify bedbug-1.8.10+26.2.jar --repo Mechazawa/bedbug \
+  --predicate-type https://cyclonedx.org/bom
+```
+
 ## Try it
 
 Bedbug comes with two add-ons: the **Bedbug Showcase** and the **Vibrant Visuals Tour**. The first
