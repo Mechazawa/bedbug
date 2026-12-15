@@ -14,6 +14,7 @@
     "EndFlashAccessor",
     "EndFlashHoldMixin",
     "GradePassAccessor",
+    "GradePassExposureMixin",
     "GuiGraphicsExtractorMixin",
     "HudPieceDrawMixin",
     "HudTextAccessor",

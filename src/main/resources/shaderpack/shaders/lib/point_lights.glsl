@@ -27,6 +27,7 @@ bool pointLightReaches(vec3 from, ivec3 source) {
     ivec3 stepTo = ivec3(sign(direction));
     vec3 across = abs(1.0 / max(abs(direction), vec3(1e-6)));
     vec3 next = (vec3(stepTo) * (vec3(cell) - from) + (vec3(stepTo) * 0.5 + 0.5)) * across;
+    if (cell == source) return true;
     for (int steps = 0; steps < LIGHT_WALK; steps++) {
         if (next.x < next.y && next.x < next.z) {
             next.x += across.x;

@@ -22,13 +22,15 @@ Vibrant Visuals is a graphics mode next to Java's own. Set **Graphics Mode** to 
 - **PBR materials**: normal maps, metal, roughness and glow, from add-on texture sets, Java resource packs with labPBR maps, and Bedrock's own block materials.
 - **Reflections** of the sky and of what is on screen. Bedbug adds a **Ray Traced** level of its own,
   beyond Bedrock's: it traces the blocks round you, so water and metal also reflect what is off screen.
-- **Point lights** from torches, lanterns and other blocks that give light.
+- **Point lights** from torches, lanterns and other blocks that give light. **Point Lights+** also lets solid blocks cast their shadows.
 - **Colour grading** with Bedrock's auto exposure and tone mapping.
 - Bedrock's **sky scattering**, with its sunsets and glow round the sun.
 
 Colour grading and sky scattering work on their own. The other parts need [Iris](https://www.curseforge.com/minecraft/mc-mods/irisshaders): Bedbug installs its own shader pack, **Bedbug Vibrant**, and has Iris use it when you choose Vibrant Visuals. If Iris already uses a different pack, Bedbug asks first, and **Classic** puts that pack back.
 
 **Preferences** (Performance, Visuals, Custom) sets the quality settings as Bedrock does on a fast computer. **Shadow Quality**, **Block Light Quality**, **Volumetric Fog Quality** and **Reflections** take Bedrock's levels.
+
+![Candles on an altar between two stone posts, under Point Lights on the left and under Point Lights+ on the right, where the posts shade the walls and the light spills up between them](https://raw.githubusercontent.com/Mechazawa/bedbug/master/docs/images/point-lights-plus.jpg)
 
 ### Bedrock and Java, side by side
 
