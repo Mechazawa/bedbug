@@ -7519,6 +7519,12 @@ light coordinates in `colortex2`, the normal its texture set maps and the metaln
 `surface.glsl`'s `surface_direct`, the direct term of `SurfaceLight`, which the install
 copies into `shaders/lib/` with the other shared includes (`VibrantPack.SHARED`) so there is one
 source, and an ambient term of its own (below).
+`gbuffers_basic` (a lead, the block outline) and `gbuffers_textured` (spider eyes, the beacon beam)
+are not `LIT`: they keep Java's colour, `gbuffers_basic` taking Java's light map as Java's lead does,
+and write nothing to `colortex1` in their own blend, which clears the flag under an opaque pixel. A
+flag left from the surface behind had the deferred pass light that surface in the pixel's place, so a
+lead showed only its shadow. `UnlitDrawingClientGameTest` reads a lead between a fence and a pig in
+front of a wall with Sun Shadows on, and a wandering trader made invisible and visible again.
 `composite` lays Java's fog over everything (Iris leaves fog to the pack: the environmental distances
 spherical, the render distance cylindrical, as `fog.glsl`), then the volumetric air. The environmental
 fog at Java's defaults, 0 to 1024 blocks, which every biome no pack fogs gets, is left out: Bedrock

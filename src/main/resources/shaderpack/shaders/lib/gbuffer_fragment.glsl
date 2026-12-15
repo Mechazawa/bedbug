@@ -3,8 +3,11 @@
 // Java. A program the deferred pass lights (LIT) also writes the albedo, which marks the pixel as
 // lit, the normal and light levels the pass lights it with, and the surface its texture set states
 // through Iris's labPBR maps, which Bedbug writes from the set as `_n` and `_s`. Geometry with no
-// normal is left to Java's colour. LIT and UNTEXTURED are tested with `#if defined`, because Iris
-// lists a macro tested with `#ifdef` as a setting on the pack's settings screen.
+// normal is left to Java's colour. Any other program clears the mark, or the deferred pass would light
+// the surface behind it in its place: a lead, drawn untextured, then shows only its shadow. LIT and
+// UNTEXTURED are tested with `#if defined`, because Iris lists a macro tested with `#ifdef` as a
+// setting on the pack's settings screen. An untextured program takes Java's light map, as Java's
+// lead does.
 uniform sampler2D gtexture;
 uniform sampler2D lightmap;
 uniform float alphaTestRef;
@@ -31,8 +34,9 @@ layout(location = 2) out vec4 surfaceOut;
 layout(location = 3) out vec4 materialOut;
 layout(location = 4) out vec4 emissiveOut;
 #else
-/* RENDERTARGETS: 0 */
+/* RENDERTARGETS: 0,1 */
 layout(location = 0) out vec4 colour;
+layout(location = 1) out vec4 albedoOut;
 #endif
 
 void main() {
@@ -74,6 +78,11 @@ void main() {
     materialOut = vec4(octahedral(mapped), metalness, roughness);
     emissiveOut = vec4(smoothReflectEmit.a * 255.0 >= 254.5 ? 0.0 : smoothReflectEmit.a, subsurface, 0.0, 1.0);
 #else
+#if defined UNTEXTURED
+    colour = vec4(albedo.rgb * texture(lightmap, lightCoord).rgb, albedo.a);
+#else
     colour = albedo;
+#endif
+    albedoOut = vec4(0.0);
 #endif
 }
