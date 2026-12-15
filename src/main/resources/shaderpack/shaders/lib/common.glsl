@@ -1,5 +1,8 @@
 // Helpers every stage shares.
 
+// The leaves' id in block.properties.
+const int LEAVES = 10002;
+
 // Java's own shade of a face by the way it turns: 1 up, 0.5 down, 0.8 north and south, 0.6 east and
 // west, mixed by the normal's squared parts for a face between them.
 float javaShade(vec3 normal) {

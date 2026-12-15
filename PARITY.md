@@ -30,25 +30,18 @@ ambiguous, so a cloud there can still move their numbers.
 ## Owner feedback to look at
 
 - **Leaf undersides at dusk look grey at the edge of a lone tree's crown.** Every lighting term and
-  every post chain stage matches Bedrock at the crown edge texels of 87.2 and 87.5. Over the sky byte
-  bins of 87.6 the difference is the albedo the G-buffer holds. In the top bin (sky 14.5 to 15, under
-  view) Bedbug's albedo bytes are (23, 45, 12) with a spread of (7, 14, 3), Bedrock's (29, 56, 16)
-  with (9, 19, 5): 1.24 times brighter in every channel at the same green over red (1.94 against
-  1.93), 1.64 times in linear light. That accounts for the scene light's green, (0.068, 0.128, 0.029)
-  against (0.085, 0.194, 0.038), since the irradiance in green is the same (ratio of bin means 4.05
-  against 4.1). The irradiance in red is a little lower (3.7 against 4.0): the light through the leaf
-  adds (0.94, 0.51, 0.12) in Bedbug's top bin, 0.48 of the (1.94, 1.05, 0.24) a fully sunlit edge texel
-  takes, where Bedrock's bin implies about 0.7, and the share of texels whose red irradiance exceeds
-  their green is 0.23 against 0.36. Per texel that term is Bedrock's (subsurface 0.78, sun and light
-  through whole), so the share depends on the tree's leaves: 87's tree is a random
-  `oak_tree_feature`, whose blocks FINDINGS does not record, and the Bedbug scene stands a six log oak
-  with no corner leaves. The albedo is no Bedbug term: Java's `oak_leaves.png` and Bedrock's
-  `leaves_oak.tga` are the same picture (mean byte 144, green 100 to 188), both foliage colour maps give
-  the forest (89, 174, 48), and Bedrock's own vertex colour rule (50.4) is the classic shade times the
-  occlusion, 0.5 on a down face. That rule caps a down face's green byte at 64 and its mean at 49;
-  Bedrock's texel 609,337 of 87.2 holds 67 and its top bin mean 56, while Bedbug's 45 is 0.92 of the
-  cap (Java's occlusion). What raises Bedrock's leaf undersides past the rule is open (see the
-  research questions).
+  every post chain stage matches Bedrock at the crown edge texels of 87.2 and 87.5; the difference was
+  the albedo. Bedrock's mesher shades a leaf's vertex colour by `(shade x occlusion)^0.8` (87.7), and
+  Bedbug Vibrant does the same (see AGENTS.md, "The albedo carries Java's shade of the face"): an
+  unoccluded leaf down face is 0.569 of its tint, against 0.5 under the opaque rule. Over the top sky bin of 87.6 that
+  raises Bedbug's albedo bytes by 1.15 to 1.17 (Java's mean occlusion 0.92), from (23, 45, 12) to about
+  (27, 52, 14), against Bedrock's (28, 55, 15) in 87.7's sample and (29, 56, 16) in 87.6; this is worked
+  out from the rule, not read again from a Bedbug frame. Left: 87.7 replaces 87.6's irradiance with the
+  irradiance target itself, (3.53, 3.99, 5.41) in Bedrock's top bin, close to Bedbug's (3.5 to 3.8,
+  4.0 to 4.2, 5.4 to 5.7), but Bedrock's share of texels with red irradiance over green is 0.12 there
+  against Bedbug's 0.23 to 0.31, so the light through the leaf at the crown edge wants a look on 87.7's
+  tree, whose blocks 87.7 records. Bedbug applies the power to Java's occlusion, whose steps are not
+  Bedrock's.
 - **The fire box's decided details (84.2).** Corners at 1.0 blocks rather than 0.99, the texture's u
   running left to right as seen from the eye, and the fire hidden where Iris's hand depth band holds
   the hand rather than by a real depth test.
@@ -57,12 +50,6 @@ ambiguous, so a cloud there can still move their numbers.
 
 ## Open questions for the Bedrock research
 
-- **Leaf underside albedo (87.6).** Bedrock's down-facing oak leaf bytes at 87's tree average
-  (29, 56, 16) with a spread of (9, 19, 5), above the texture times the forest tint times 0.5 that 50.4
-  gives (mean green 49, at most 64). Open: the vertex colour of those faces (shade and occlusion), the
-  biome and foliage tint at 87's tree, and the tree's leaf blocks. 87.6's bin irradiance in blue (6.4
-  to 7.0) also stands over the full sky ambient (5.57) and over the texels of 87.2 (5.63), so how it
-  was averaged wants a second look.
 - **Bedrock's fog eases in slowly.** About 1 % a frame, so the hidden game at about one frame a
   second takes minutes to settle (81). A Bedrock pair with an add-on fog has to wait that long before
   it is shot; pair 22's Bedrock picture should be taken again.

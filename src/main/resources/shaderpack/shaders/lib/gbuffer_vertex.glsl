@@ -1,5 +1,9 @@
 // The vertex half of every program drawing the world, before and after the deferred pass.
 uniform mat4 gbufferModelViewInverse;
+uniform int renderStage;
+#include "/lib/common.glsl"
+
+in vec4 mc_Entity;
 
 out vec2 uv;
 out vec2 lightCoord;
@@ -20,5 +24,16 @@ void main() {
     viewNormal = gl_NormalMatrix * gl_Normal;
 #endif
     worldNormal = mat3(gbufferModelViewInverse) * viewNormal;
+    // A terrain vertex brings its occlusion in alpha (separateAo), which goes back into the colour.
+    // Bedrock's mesher writes an opaque block's colour as tint x shade x occlusion and a leaf's as
+    // tint x (shade x occlusion)^0.8 (FINDINGS-RE 87.7). The fragment multiplies the shade in, so a
+    // leaf's colour carries (shade x occlusion)^-0.2 on top: per vertex, as Bedrock's mesher bakes it.
+    if (renderStage == MC_RENDER_STAGE_TERRAIN_SOLID || renderStage == MC_RENDER_STAGE_TERRAIN_CUTOUT
+        || renderStage == MC_RENDER_STAGE_TERRAIN_CUTOUT_MIPPED) {
+        float occlusion = gl_Color.a;
+        float leafLift = int(mc_Entity.x + 0.5) == LEAVES
+            ? pow(max(javaShade(normalize(worldNormal)) * occlusion, 1e-3), -0.2) : 1.0;
+        tint = vec4(gl_Color.rgb * occlusion * leafLift, 1.0);
+    }
     viewPosition = (gl_ModelViewMatrix * gl_Vertex).xyz;
 }
