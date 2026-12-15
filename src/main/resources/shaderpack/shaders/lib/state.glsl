@@ -127,6 +127,12 @@ bool bedrockLight() {
         || partOn(PART_POINT_LIGHTS) && blockLightQuality() >= BLOCK_LIGHT_POINT;
 }
 
+// Whether the volumetric air scatters point lights: under Volumetric Lights and above, while the air
+// is drawn.
+bool airTakesPointLights() {
+    return partOn(PART_POINT_LIGHTS) && partOn(PART_VOLUMETRIC_FOG);
+}
+
 int marchSteps() {
     return int(state(59) + 0.5);
 }

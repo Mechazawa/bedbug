@@ -48,9 +48,9 @@ ambiguous, so a cloud there can still move their numbers.
 - **The fire box's decided details (84.2).** Corners at 1.0 blocks rather than 0.99, the texture's u
   running left to right as seen from the eye, and the fire hidden where Iris's hand depth band holds
   the hand rather than by a real depth test.
-- **The air's point lights follow Java's block light.** A step of the volumetric air takes a point
-  light only where Java's light reaches its block, and none outside the five sections round the
-  camera that `WaterLight` holds. Bedrock on PC draws no point lights, so nothing here is read from it.
+- **The air's point light shadows are a voxel walk (88.7).** Bedrock compares each froxel against the
+  light's cube shadow atlas; Bedbug walks its grid of solid blocks from the middle of the step's block
+  to the light, so a slab or a fence stops light as a whole block and cutout blocks stop none.
 - **Point Lights+ blocks light as whole solid blocks.** Bedrock's point light shadow atlas (FINDINGS-RE
   76.3) is not read for which blocks it draws; Bedbug's walk counts the solid terrain stage only.
 

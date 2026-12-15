@@ -22,8 +22,8 @@
 //   each pixel's ray through the density ramp, lit by the directional light where the shadow map
 //   sees it (with Sun Shadows on, which casts light shafts), by the sky's ambient light at the
 //   camera from all around, and under Volumetric Lights or Point Lights by every block shedding light
-//   near each step whose light Java's block light carries to that step. Each step holds only the share of its air the distance fog leaves there, so no
-//   air lies past the fog's end.
+//   near each step that no block shuts off from it. Each step holds only the share of its air the
+//   distance fog leaves there, so no air lies past the fog's end.
 //   VolumetricFogPass draws the same air in closed form when nothing casts a shadow.
 // - Rain and snow over all of it, fogged and seen through the air at their own distance.
 // - Under water, the motes Bedrock's weather pass draws suspended in the water ahead of the camera, in
@@ -87,6 +87,7 @@ float viewDepthOf(vec3 playerPosition) {
 #include "/lib/reflections.glsl"
 #include "/lib/voxels.glsl"
 #include "/lib/light_cells.glsl"
+#include "/lib/light_walk.glsl"
 #include "/lib/point_lights.glsl"
 #include "/lib/bedrock_light.glsl"
 
@@ -414,9 +415,7 @@ vec3 airScattered(vec3 direction, float alongRay, float viewEnd, out float trans
         vec3 inScattered = directional * seen + ambient;
 #ifdef IRIS_FEATURE_CUSTOM_IMAGES
         if (points) {
-            vec4 known = waterLightCell(waterLight, ivec3(floor(cameraPosition + point)));
-            float blockLevel = known.a > 0.5 ? known.g * 15.0 : -1.0;
-            inScattered += pointScattered(gridCorner + point, direction, airPhaseG(), blockLevel);
+            inScattered += pointScattered(gridCorner + point, direction, airPhaseG());
         }
 #endif
         scattered += transmittance * albedo * inScattered * (1.0 - stepTransmittance);

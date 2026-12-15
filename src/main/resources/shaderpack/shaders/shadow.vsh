@@ -66,9 +66,10 @@ void main() {
     int colour = int(mc_Entity.x + 0.5) - 10100;
     bool pointLight = colour >= 1 && colour <= 6;
     int emission = partOn(PART_POINT_LIGHTS) && pointLight ? int(at_midBlock.w + 0.5) : 0;
-    // Under Point Lights+ every block Java draws opaque stops a point light.
+    // Every block Java draws opaque stops a point light: on a surface under Point Lights+, and in the
+    // air whenever the air takes point lights.
     bool stops = renderStage == MC_RENDER_STAGE_TERRAIN_SOLID && partOn(PART_POINT_LIGHTS)
-        && blockLightQuality() == BLOCK_LIGHT_SHADOWED;
+        && (blockLightQuality() == BLOCK_LIGHT_SHADOWED || airTakesPointLights());
     if (terrain && (voxel || emission > 0 || stops)) {
         vec3 player = (shadowModelViewInverse * (gl_ModelViewMatrix * gl_Vertex)).xyz;
         ivec3 block = ivec3(floor(cameraPosition + player + at_midBlock.xyz / 64.0)) - voxelOrigin(cameraPosition);
