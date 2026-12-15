@@ -42,6 +42,9 @@ ambiguous, so a cloud there can still move their numbers.
   against Bedbug's 0.23 to 0.31, so the light through the leaf at the crown edge wants a look on 87.7's
   tree, whose blocks 87.7 records. Bedbug applies the power to Java's occlusion, whose steps are not
   Bedrock's.
+  The change v1.8.13 made is small, from about (30, 40, 27) to Bedrock's (33, 46, 26), and Bedrock's
+  own undersides there are dark olive (87). If the tester still calls them grey, show a Bedrock and
+  Bedbug pair of the same tree before changing more.
 - **The fire box's decided details (84.2).** Corners at 1.0 blocks rather than 0.99, the texture's u
   running left to right as seen from the eye, and the fire hidden where Iris's hand depth band holds
   the hand rather than by a real depth test.
