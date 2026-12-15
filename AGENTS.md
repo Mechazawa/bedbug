@@ -7753,8 +7753,8 @@ Decided where Mojang publishes nothing, read against `DeferredShading`, `Populat
   default; Volumetric Lights adds them to the air alone, slot 58). Bedrock 1.26.65.1
   on PC draws no point lights: its platform configuration sets `block_lights` off in every preset,
   its video settings offer no such option, and a running game kept the light list empty with
-  torches placed. With the option on, Bedbug lights a pixel from every block
-  shedding light within the ray traced reflections' grid of 128 by 64 by 128 blocks, as Bedrock's
+  torches placed. With the option on, Bedbug lights a pixel from every point light block
+  within the ray traced reflections' grid of 128 by 64 by 128 blocks, as Bedrock's
   clustered point lights do (`DoDeferredShading`, `ClusterLights.Compute`). `shadow.vsh` finds them:
   Iris hands a terrain vertex its block's light emission in `at_midBlock.w`, the first vertex of a
   block each frame marks it in `lightSeen`, and its light is filed under every cell of 8 by 8 by 8
@@ -7787,11 +7787,14 @@ Decided where Mojang publishes nothing, read against `DeferredShading`, `Populat
     attenuation window and Manhattan distance are left off, since their settings were not found. Its lux count against the 100 lux of Bedrock's vanilla noon sun,
     which `SURFACE_DIRECT` of Java's full sky light stands for (`surface_point_light`,
     `SurfaceLight.pointLight`).
-  - Every block shedding light is a point light, since Java has no list of static lights. Bedrock's
-    own point light blocks (torches, candles, lanterns, the end rod, sea pickles, soul and copper
-    lights) take Bedrock's colours from Mojang's lighting customisation page, by `block.properties`
-    ids 10101 to 10106; any other takes Java's full block light colour less the light Java's map
-    holds where none reaches, at a brightest channel of one.
+  - The point light blocks are the ones Mojang's lighting customisation page names (torches,
+    candles, lanterns, the end rod, sea pickles, soul and copper lights), `block.properties` ids
+    10101 to 10106, each in the colour that page gives it. The page calls every other block that
+    sheds light a static light, which Java's block light already carries, so glowstone, a brown
+    mushroom or a copper bulb sheds no point light. A brown mushroom of block light 1 drawn as one
+    lit the floor under its cap to 0.78 lux against the 0.02 the ambient floor gives it. A pack's
+    `local_lighting/local_lighting.json`, which can make another block a point light or one of these
+    a static light, is not read.
   - The block light keeps only Bedrock's ambient weight of 5.625 lux (see the ambient light above),
     and the light Java's map holds where neither light reaches is taken out of it, over the ambient
     floor, so a room is dark between its lights as Bedrock draws it before its exposure lifts the
@@ -7805,9 +7808,9 @@ Decided where Mojang publishes nothing, read against `DeferredShading`, `Populat
   `PointLightsClientGameTest` reads a closed room with a torch: the floor four blocks off at no
   more than 0.6 of Java's brightness, the floor beside the torch at least 1.3 times as bright against
   it as Java draws (Bedrock's block ambient, which falls as Java's block light does, is most of the
-  far floor's light), the haze round the torch scattering its light, and glowstone, which takes Java's
-  light map colour, lighting the floor beside it (about 23 times the dark room's floor on 26.2), and
-  a ceiling on the grid's top beside glowstone, whose rows agree within 1.4 (about 1.9 when rows
+  far floor's light), the haze round the torch scattering its light, the floor beside a brown mushroom and beside
+  glowstone taking the same scene light with Point Lights on as off, and
+  a ceiling on the grid's top beside a hanging lantern, whose rows agree within 1.4 (about 1.9 when rows
   missed the cell's lights).
   The copper bulbs stay on the light map path: Mojang's lighting customisation page lists them among
   no point lights, and the Minecraft Wiki's Vibrant Visuals history gives them only a static light

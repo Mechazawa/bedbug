@@ -278,10 +278,10 @@ that are active, so nothing in it needs to be set by hand.
   air in shadow does not glow, and fog in a cave takes no light from the sky.
 - **PBR** also lights blocks by their texture sets: normal maps, heightmaps, metalness, roughness
   and emissive maps.
-- **Block Light Quality** **Point Lights** lights the world from every block that sheds light, such
-  as torches, lanterns and copper bulbs, the way Bedrock's point lights do: bright and shiny near the
-  light and dark between lights. Torches, lanterns, candles and the other blocks Bedrock lists take
-  Bedrock's colours. With volumetric fog on too, the fog glows around each light. **Volumetric
+- **Block Light Quality** **Point Lights** lights the world from the blocks Bedrock makes point lights
+  (torches, lanterns, candles, end rods and sea pickles, with their soul, redstone and copper kinds),
+  the way Bedrock's point lights do: bright and shiny near the light and dark between lights, in
+  Bedrock's colours. Other blocks that shed light, such as glowstone, light the world as Java does. With volumetric fog on too, the fog glows around each light. **Volumetric
   Lights** lets the fog glow around each light and leaves surfaces lit by Java's block light.
   **Standard** draws neither. **Point Lights+** also lets solid blocks cast shadows from each light,
   which Bedrock draws only at its own Point Lights+ setting. Lights reach 64 blocks across and 32 up
