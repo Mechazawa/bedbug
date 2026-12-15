@@ -66,15 +66,17 @@ public final class SlidingCameraShadowClientGameTest implements FabricClientGame
             // The shadow of a point h over the floor falls h * slope further along x.
             double slope = Math.tan(Math.toRadians(context.computeOnClient(client -> CameraSkyLight.sunAngle())));
             int ground = Stage.FLOOR + 1;
-            world.getServer().runCommand("fill -24 " + Stage.FLOOR + " -10 24 " + Stage.FLOOR + " 10 minecraft:white_concrete");
+            world.getServer().runCommand("fill -24 " + Stage.FLOOR + " -10 24 " + Stage.FLOOR
+                + " 10 minecraft:white_concrete");
             List<Vec3> points = new ArrayList<>();
             double low = Double.MAX_VALUE;
             double high = -Double.MAX_VALUE;
             for (int row = 0; row < SLAB_ROWS; row++) {
                 int height = LOWEST + row;
                 int south = -SLAB_ROWS + 2 * row;
-                world.getServer().runCommand("fill 0 " + (ground + height) + " " + south + " 0 " + (ground + height) + " "
-                    + (south + 1) + " minecraft:smooth_stone_slab[type=bottom]");
+                int top = ground + height;
+                world.getServer().runCommand("fill 0 " + top + " " + south + " 0 " + top + " " + (south + 1)
+                    + " minecraft:smooth_stone_slab[type=bottom]");
                 double from = Math.min(height * slope, (height + 0.5) * slope);
                 double to = 1 + Math.max(height * slope, (height + 0.5) * slope);
                 low = Math.min(low, from);
@@ -109,13 +111,15 @@ public final class SlidingCameraShadowClientGameTest implements FabricClientGame
                 VibrantParts.set(VibrantVisuals.SUN_SHADOWS, false);
                 Platform.hideHud(client, false);
             });
-            world.getServer().runCommand("fill -24 " + Stage.FLOOR + " -10 24 " + (ground + LOWEST + SLAB_ROWS) + " 10 minecraft:air");
+            world.getServer().runCommand("fill -24 " + Stage.FLOOR + " -10 24 " + (ground + LOWEST + SLAB_ROWS)
+                + " 10 minecraft:air");
             world.getServer().runCommand("gamerule advance_time true");
 
             int[] first = steps.getFirst();
             long shadedCells = IntStream.of(first).filter(read -> read == SHADED_CELL).count();
             long litCells = IntStream.of(first).filter(read -> read == LIT_CELL).count();
-            Assert.that(shadedCells >= SLAB_ROWS && litCells >= SLAB_ROWS && shadedCells + litCells >= 0.9 * first.length,
+            Assert.that(shadedCells >= SLAB_ROWS && litCells >= SLAB_ROWS
+                && shadedCells + litCells >= 0.9 * first.length,
                 () -> shadedCells + " shaded and " + litCells + " lit of " + first.length
                     + " cells round the shadows of rows of slabs.");
             List<String> changes = new ArrayList<>();
