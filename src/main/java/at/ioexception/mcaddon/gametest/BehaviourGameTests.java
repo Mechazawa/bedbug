@@ -3075,7 +3075,6 @@ public final class BehaviourGameTests {
     /** Two passes of the sensor interval the pickup runs on, so one of them has been and gone. */
     private static final int PICKED_UP_BY = 25;
 
-    /** One of the pack's own entities, in the world and ready to assert about. */
     /** A player standing where the entity is, inside the reach Java gives a lead. */
     private static Player besideOf(GameTestHelper helper, Entity entity) {
         Player player = Platform.mockPlayer(helper);
@@ -3083,6 +3082,7 @@ public final class BehaviourGameTests {
         return player;
     }
 
+    /** One of the pack's own entities, in the world and ready to assert about. */
     static AddonEntity spawn(GameTestHelper helper, String identifier) {
         return spawn(helper, identifier, STAND);
     }

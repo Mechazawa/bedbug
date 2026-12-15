@@ -73,7 +73,6 @@ public final class BedrockCommands {
     private BedrockCommands() {
     }
 
-    /** Into the tree a Bedrock line is read against, which is not Java's own. */
     /** Suggests whichever of the names the word typed so far starts. */
     private static SuggestionProvider<CommandSourceStack> suggesting(
         java.util.function.Supplier<Iterable<String>> names) {
@@ -84,6 +83,7 @@ public final class BedrockCommands {
         //?}
     }
 
+    /** Into the tree a Bedrock line is read against, which is not Java's own. */
     public static void register(CommandDispatcher<CommandSourceStack> dispatcher) {
         Dialogues.registerCommand(dispatcher);
 

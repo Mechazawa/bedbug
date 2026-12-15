@@ -125,7 +125,7 @@ public final class CaptureClientGameTest implements FabricClientGameTest {
             scenes.stream().filter(scene -> !scene.iris).forEach(scene -> scene.shoot(context, world, anchors, out));
             if (anyIris) {
                 Worlds.fabulous(context, false);
-                try (VibrantShaders shaders = VibrantShaders.choose(context)) {
+                try (VibrantShaders _ = VibrantShaders.choose(context)) {
                     scenes.stream().filter(scene -> scene.iris)
                         .forEach(scene -> scene.shoot(context, world, anchors, out));
                 }

@@ -86,6 +86,8 @@ public final class SodiumIntegration implements ConfigEntryPoint {
         return Identifier.fromNamespaceAndPath("mcaddon", path);
     }
 
+    // A row whose initial value is no Boolean holds an OptionChoice enum, which Row<?> cannot state.
+    @SuppressWarnings({"unchecked", "rawtypes"})
     private static OptionBuilder option(ConfigBuilder builder, VibrantOptions.Row<?> row) {
         if (row.initial() instanceof Boolean) return toggle(builder, (VibrantOptions.Row<Boolean>) row);
         return choice(builder, (VibrantOptions.Row) row);

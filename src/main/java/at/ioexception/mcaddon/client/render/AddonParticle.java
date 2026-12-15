@@ -64,7 +64,7 @@ public class AddonParticle extends SingleQuadParticle {
     private Vec3 anchorWas;
     private float yawWas;
 
-    protected AddonParticle(ClientLevel level, double x, double y, double z,
+    AddonParticle(ClientLevel level, double x, double y, double z,
         double dx, double dy, double dz, TextureAtlasSprite sprite, ParticleDefinition definition,
         MolangEnvironment environment) {
         //? if >=26 {
@@ -88,7 +88,9 @@ public class AddonParticle extends SingleQuadParticle {
         this.roll = (float) Math.toRadians(spin);
         this.oRoll = this.roll;
 
-        setParticleSpeed(dx, dy, dz);
+        this.xd = dx;
+        this.yd = dy;
+        this.zd = dz;
         ParticleDefinition.Particle.Collision collision = particle.collision();
         this.hasPhysics = collision != null && collision.enabled().evaluate(environment).truthy();
         if (collision != null) {

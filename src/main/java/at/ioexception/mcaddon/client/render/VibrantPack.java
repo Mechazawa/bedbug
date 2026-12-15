@@ -96,9 +96,9 @@ public final class VibrantPack {
         "surface.glsl", "sky_reflection.glsl", "water_biomes.glsl", "water_light.glsl", "post_chain.glsl",
         "sky_scattering.glsl", "cloud_light.glsl");
 
-    /** Slot 46 of the state the pack draws with now. */
     /** The under-water motes, which drift once a game tick and stand still while the game is paused. */
     private static final MoteDrift MOTES = new MoteDrift(0x6D6F746573L);
+    /** Slot 46 of the state the pack draws with now. */
     private static boolean framesEncoded;
     private static Path causticsShown;
     private static int causticsFrames;

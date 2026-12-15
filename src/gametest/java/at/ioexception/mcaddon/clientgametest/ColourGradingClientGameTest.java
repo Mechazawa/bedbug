@@ -170,8 +170,6 @@ public final class ColourGradingClientGameTest implements FabricClientGameTest {
         return grade.value(GradeUniforms.CONTRAST + 1, 0);
     }
 
-    /** The pixel in the middle of a frame, and the average auto exposure takes of the whole frame. */
-
     /**
      * The last frame drawn at noon, read out of the main target the way the game's own screenshot
      * key reads it, so no frame is drawn outside the game's own loop.

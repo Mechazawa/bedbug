@@ -40,11 +40,13 @@ public final class MojangCopyGameTests {
         Villager villager = (Villager) Platform.createMob(BuiltInRegistries.ENTITY_TYPE
             .getOptional(Platform.id("minecraft", "villager")).orElseThrow(), helper.getLevel());
         JsonElement entry = entry(pack.pack().file("sounds.json"));
-        try (MojangCopy.Mark copied = MojangCopy.ENTITY_SOUNDS.markForTest("villager_v2", entry)) {
+        MojangCopy.Mark copied = MojangCopy.ENTITY_SOUNDS.markForTest("villager_v2", entry);
+        try {
             AddonSounds.readVoices(ActiveAddons.active().converted());
             helper.assertTrue(idleVolume(villager) == 1, "the copied entry was applied: the idle sound plays at "
                 + idleVolume(villager));
         } finally {
+            copied.close();
             AddonSounds.readVoices(ActiveAddons.active().converted());
         }
 

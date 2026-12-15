@@ -192,10 +192,6 @@ class ColourGradeTest {
     }
 
     /**
-     * A pixel whose scene light is the frame's average comes out as `generic` shows the middle grey,
-     * 0.116355, which the plain 2.2 power hands on as 0.376146.
-     */
-    /**
      * A dark pixel in surroundings as dark as itself, in a frame whose average is bright, keeps a
      * quarter of its distance below the average less: Bedrock's local exposure keeps 0.75 of the
      * surroundings' distance and all of the pixel's own. `generic` is near a straight line that far
@@ -234,6 +230,10 @@ class ColourGradeTest {
     }
 
 
+    /**
+     * A pixel whose scene light is the frame's average comes out as `generic` shows the middle grey,
+     * 0.116355, which the plain 2.2 power hands on as 0.376146.
+     */
     @Test
     void thePixelAtTheAverageShowsAsTheMiddleGrey() {
         float average = 0.25f;

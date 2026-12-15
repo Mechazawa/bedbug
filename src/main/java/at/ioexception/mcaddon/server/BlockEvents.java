@@ -481,8 +481,6 @@ public final class BlockEvents {
         };
     }
 
-    /** A flag a pack wrote, which Bedrock defaults to true for both of the ones read here. */
-
     /** A Bedrock name, which is as often written without its namespace as with it. */
     private static net.minecraft.resources.Identifier named(JsonObject body, String key) {
         String text = Json.text(body, key, null);

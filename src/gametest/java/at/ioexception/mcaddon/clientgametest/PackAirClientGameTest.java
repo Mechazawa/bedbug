@@ -48,7 +48,7 @@ public final class PackAirClientGameTest implements FabricClientGameTest {
     public void runTest(ClientGameTestContext context) {
         if (!VibrantShaders.available()) return;
         try (TestSingleplayerContext world = context.worldBuilder().create();
-             VibrantShaders shaders = VibrantShaders.choose(context)) {
+             VibrantShaders _ = VibrantShaders.choose(context)) {
             Worlds.waitForChunks(world);
             Stage.build(context, world, "creative");
             world.getServer().runCommand("fill -6 112 " + WALL + " 6 132 " + WALL + " minecraft:black_concrete");
