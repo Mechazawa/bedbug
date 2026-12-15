@@ -18,8 +18,8 @@ on:
         description: Minecraft version whose tests run (Stonecutter switches to it first)
         default: "26.2"
       suites:
-        description: Any of checkstyle unit server client census, separated by spaces
-        default: checkstyle unit server client
+        description: Any of checkstyle unit server client census reproducible, separated by spaces
+        default: checkstyle unit server client reproducible
       gradle-args:
         description: Extra Gradle arguments, such as -PclientShard=1/2
         default: ""
@@ -71,7 +71,7 @@ jobs:
               checkstyle) tasks+=(":$VERSION:checkstyleMain" ":$VERSION:checkstyleGametest") ;;
               unit) tasks+=(":$VERSION:test") ;;
               server) tasks+=(":$VERSION:runGameTest") ;;
-              client|census) ;;
+              client|census|reproducible) ;;
               *) echo "unknown suite $suite" >&2; exit 2 ;;
             esac
           done
@@ -105,6 +105,43 @@ jobs:
             versions/*/build/run/gameTest/hang-*.txt
             versions/*/build/run/gameTest/crash-reports/
             versions/*/build/run/*/hs_err_pid*.log
+
+  # Builds the 26.2 jar twice, from two checkouts at different paths and without the build cache,
+  # and fails when the two differ, so a change that makes a release jar depend on where or when it was
+  # built is caught before a tag. README, under "Rebuild a release", says how to compare with a release.
+  reproducible:
+    if: ${{ !inputs.suites || contains(inputs.suites, 'reproducible') }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 45
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          path: first
+
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          path: elsewhere/second
+
+      - uses: actions/setup-java@d1374f8ac74474200d16ef8ecee22c7ae7a51880 # v6.3.0
+        with:
+          distribution: temurin
+          java-version: 25
+
+      - uses: gradle/actions/setup-gradle@e8fca55a592a1b6a1217db26eec54c8faaf5aceb # v6.5.0
+
+      - name: Build the jar twice
+        run: |
+          (cd first && ./gradlew --no-build-cache :26.2:assemble)
+          (cd elsewhere/second && umask 077 && ./gradlew --no-build-cache --no-daemon :26.2:assemble)
+
+      - name: Compare the two jars
+        run: |
+          sha256sum first/versions/26.2/build/libs/*.jar elsewhere/second/versions/26.2/build/libs/*.jar
+          for jar in first/versions/26.2/build/libs/*.jar; do
+            cmp "$jar" "elsewhere/second/versions/26.2/build/libs/$(basename "$jar")"
+          done
 
   client:
     if: ${{ !inputs.suites || contains(inputs.suites, 'client') }}

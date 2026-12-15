@@ -689,6 +689,18 @@ project.tasks.named("check") {
     dependsOn(checkTools, checkScriptModules)
 }
 
+/**
+ * A release jar is rebuilt byte for byte from its tag: no archive carries a file's date, its order on
+ * disk or the builder's umask. Gradle 9 and Loom already default to most of this; stating it keeps a
+ * change of either from undoing it, and the Check workflow's `reproducible` job compares two builds.
+ */
+project.tasks.withType<AbstractArchiveTask>().configureEach {
+    isPreserveFileTimestamps = false
+    isReproducibleFileOrder = true
+    filePermissions { unix("rw-r--r--") }
+    dirPermissions { unix("rwxr-xr-x") }
+}
+
 project.tasks.named<Jar>("jar") {
     from(rootProject.file("LICENSE")) { rename { "${it}_${prop("mod.id")}" } }
     from(rootProject.file("NOTICE")) { rename { "${it}_${prop("mod.id")}" } }
