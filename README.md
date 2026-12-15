@@ -160,6 +160,25 @@ gh attestation verify bedbug-1.8.10+26.2.jar --repo Mechazawa/bedbug \
   --predicate-type https://cyclonedx.org/bom
 ```
 
+### Rebuild a release
+
+A release jar can be built again from its tag, byte for byte, on any Linux or macOS machine. You
+need git, Python 3 and a JDK 25 or newer (the release workflow uses Eclipse Temurin 25; a local
+build with OpenJDK 27 gives the same bytes). Gradle downloads everything else, and checks each
+download against `gradle/verification-metadata.xml`.
+
+```bash
+git clone https://github.com/Mechazawa/bedbug.git && cd bedbug
+git checkout v1.8.10
+./gradlew -Pmod.version=1.8.10 :26.1.2:assemble :26.2:assemble :26.3:assemble :26.4:assemble
+cp versions/*/build/libs/*.jar .
+gh release download v1.8.10 --repo Mechazawa/bedbug --pattern SHA256SUMS
+sha256sum -c --ignore-missing SHA256SUMS
+```
+
+`sha256sum` then says OK for each of the four jars. `-Pmod.version` is the tag without its `v`, as
+the release workflow passes it.
+
 ## Try it
 
 Bedbug comes with two add-ons: the **Bedbug Showcase** and the **Vibrant Visuals Tour**. The first

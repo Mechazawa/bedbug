@@ -5255,6 +5255,52 @@ published release alone. A release that went out wrong is fixed by a new version
 its assets. The README's "Verifying a download" and the same section of `docs/modrinth.md` and
 `docs/curseforge.md` hold the commands a player runs.
 
+**A release jar is reproducible.** One commit gives byte-identical jars for 26.1.2, 26.2, 26.3 and
+26.4 whatever the checkout path, the umask, the Gradle home, the time, the JDK (Temurin 25 on CI and
+OpenJDK 27 on Arch give the same bytes) and the Python and zlib versions: v1.8.9 built on Arch matched
+all four jars of the CI release. What holds it there:
+
+- `gradle/mod.gradle.kts` sets every `AbstractArchiveTask` to no file dates, a fixed entry order and
+  fixed modes (644 for files, 755 for folders). Gradle 9 and Loom default to most of this already.
+- The add-on archives the jar carries are written by `tools/testpack/build.py`'s `write_addon` with a
+  fixed date and mode and sorted entries, and `bundleAddons` writes a fixed `index.txt`.
+- Nothing in `fabric.mod.json` or `MANIFEST.MF` names a date, a path or a host: the manifest holds
+  only tool versions, which the build files pin.
+- `-Pmod.version` is the one input a release adds; a rebuild passes the same value.
+
+The `reproducible` job of the Check workflow (suite `reproducible`, on by default) builds 26.2 from two
+checkouts at different paths, the second with umask 077 and no daemon, both without the build cache,
+and fails when the jars differ. A change that adds a date, a path, a random value or an unordered walk
+to what goes into the jar fails there. To find what differs between two jars, `diffoscope` (in the
+Arch and Debian archives) names the entry and the bytes; without it, `unzip -Z -T` lists the entries
+with their dates and modes, and `cmp` of each entry after `unzip -d` finds the one that moved. The
+README's "Rebuild a release" holds the commands a reader runs against a release's `SHA256SUMS`.
+
+**Every dependency Gradle downloads is checked against `gradle/verification-metadata.xml`**, by sha256,
+POM and module files included: the plugins, the libraries and companion mods of all six versions,
+checkstyle, the CycloneDX plugin and the S3 build cache plugin the cluster runners' init script
+(`/opt/ci/s3-build-cache.init.gradle.kts` in `homelab-gitops`) adds. A download that matches no entry
+fails the build with `Dependency verification failed` and names the artifact. Loom downloads Minecraft's
+client and server jars itself and checks each against the SHA-1 Mojang's version manifest gives, and the artifacts Loom writes into its local repositories (`net.minecraft`
+merged jars, `loom` mappings, `remapped.*` mods) are made on the machine and named in
+`<trusted-artifacts>`. After any change to a dependency, a plugin, a `deps.*` property or the init
+script, write the entries again and commit the file with the change:
+
+```bash
+cp ~/Projects/personal/homelab-gitops/images/arc-runner-gl/s3-build-cache.init.gradle.kts scratchpad/
+./gradlew --write-verification-metadata sha256 \
+  $(for v in 26.1.2 26.2 26.3 26.4; do echo :$v:assemble :$v:cyclonedxDirectBom; done) \
+  :26.2:checkstyleMain :26.2:checkstyleGametest :26.2:checkstyleTest :26.2:test :26.2:compileGametestJava
+./gradlew --init-script scratchpad/s3-build-cache.init.gradle.kts --write-verification-metadata sha256 help
+```
+
+Gradle resolves every resolvable configuration of every project for this, so the dev runs' companion
+mods and the game tests' classpaths are covered without running them, and it keeps the existing entries
+and the trust rules. It adds entries and never removes them: to drop what no build uses any longer,
+delete the `<components>` entries and write them again. Read the diff before committing; a changed
+sum for a version already listed means the repository served other bytes, which is worth stopping for.
+`--dependency-verification lenient` runs a build that only reports failures, for a moment of doubt.
+
 
 ## Primitive shapes
 
