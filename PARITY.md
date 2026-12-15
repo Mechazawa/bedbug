@@ -31,12 +31,21 @@ ambiguous, so a cloud there can still move their numbers.
 
 - **Leaf undersides at dusk look grey at the edge of a lone tree's crown.** Under a dense canopy Bedbug
   matches Bedrock (85, 86). At a lone oak's crown edge every term of 87 matches in scene light within
-  about 10 percent: the split sum, the probe, the sky ambient, the subsurface and the albedo. What
-  stays apart is after the scene light: Bedbug's undersides leave the grade at (30, 40, 27) against
-  Bedrock's (33, 46, 26), a saturation of 0.33 against 0.43, and Bedbug's frame average is 1.63 where
-  Bedrock's is 1.46. A Bedrock reading of the post chain at the texels of 87.2 (the back buffer value,
-  the bloom added and the local exposure base at each) decides whether the grade or the bloom greys
-  them.
+  about 10 percent, and so does every stage of the post chain at the crown edge texels of 87.5: fed
+  Bedrock's own values, Bedbug's local exposure, grade and tone mapper give Bedrock's numbers and its
+  back buffer exactly. Read in a frame of 1060 by 689 over the leaves at sky 14.5 to 15, Bedbug's
+  scene light (0.068, 0.129, 0.029) is Bedrock's (0.073, 0.127, 0.031) at 709,248, its local exposure
+  base -2.75 against -2.49, its bloom (0.037, 0.057, 0.077) against (0.039, 0.059, 0.067) and
+  (0.040, 0.057, 0.071), and its saturation into the grade 0.54 against 0.57 and 0.45. Two inputs
+  differ a little: the frame average is 1.61 against 1.46, and the bloom's blue stands 8 to 14 percent
+  over Bedrock's. Together they take 1 to 2 bytes off. Bedbug's bin means, (30, 39, 26) at sky 14.5
+  to 15 and (28, 35, 23) at 14 to 14.5, still stand under Bedrock's (33, 46, 26) and (32, 40, 25),
+  whose bin means are brighter and greener than its own crown edge texels. Deciding this needs a
+  Bedrock reading of the same bins, not single texels: per sky byte bin of 87.1, the mean scene light
+  (3448), local exposure factor, bloom, value into the grade, back buffer and albedo byte over the
+  down-facing leaf pixels, and the mean scene light of the sky pixels in the top third and in the rest
+  of each frame (Bedbug: (0.77, 1.20, 2.05) and (1.36, 1.80, 2.93) under, (1.16, 1.75, 2.97) and
+  (4.69, 3.29, 3.65) from the side).
 - **The fire box's decided details (84.2).** Corners at 1.0 blocks rather than 0.99, the texture's u
   running left to right as seen from the eye, and the fire hidden where Iris's hand depth band holds
   the hand rather than by a real depth test.
