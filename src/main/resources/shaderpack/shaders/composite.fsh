@@ -450,6 +450,9 @@ bool handedOn = false;
 // The share of Java's fog the pixel took, which shade() sets.
 float fogShare = 0.0;
 
+// The crack texel over the pixel, white where no block is being mined, which shade() sets.
+vec3 crack = vec3(1.0);
+
 void shade() {
     colour = texture(colortex0, texcoord);
     float depth = texture(depthtex0, texcoord).r;
@@ -466,20 +469,11 @@ void shade() {
     bool surface = partOn(PART_WATER) && water.a > 0.5;
 
     vec4 surfaceAlbedo = texture(colortex1, texcoord);
-    // The cracks of a block being mined (gbuffers_damagedblock) multiply the albedo by twice their grey,
-    // so a lit pixel keeps the hue of its light and darkens by the decoded share; any other pixel takes
-    // them as Java's crumbling blend multiplies its colour.
-    vec3 crack = 2.0 * texture(colortex9, texcoord).rgb;
-    if (any(greaterThan(abs(crack - 1.0), vec3(0.01)))) {
-        if (surfaceAlbedo.a > 0.5 && bedrockLight()) {
-            vec3 cracked = min(surfaceAlbedo.rgb * crack, vec3(1.0));
-            vec3 share = decodeGamma(cracked) / max(decodeGamma(surfaceAlbedo.rgb), vec3(1e-6));
-            colour.rgb = encodeSrgb(decodeSrgb(colour.rgb) * share);
-            surfaceAlbedo.rgb = cracked;
-        } else {
-            colour.rgb *= crack;
-        }
-    }
+    // The cracks of a block being mined (gbuffers_damagedblock) multiply the lit scene by their texel,
+    // once, ahead of the indirect specular, the water and the clouds, as Bedrock's crack pass does
+    // (FINDINGS-RE 84.1). The air in front is darkened with it where it is laid on below.
+    crack = texture(colortex9, texcoord).rgb;
+    colour.rgb = encodeSrgb(decodeSrgb(colour.rgb) * crack);
     // The enchantment glint, squared by Java's glint blend (gbuffers_armor_glint). Bedrock adds it to the
     // albedo before the albedo is decoded, so a lit pixel takes it in the light its albedo took; any
     // other pixel takes it as Java adds it.
@@ -628,7 +622,7 @@ void shade() {
     if (depth >= 1.0) return;
     float viewDepth = -viewPositionAt(texcoord, depth).z;
     float transmittance;
-    vec3 scattered = airScattered(direction, distance / max(viewDepth, 1e-4), viewDepth, transmittance);
+    vec3 scattered = airScattered(direction, distance / max(viewDepth, 1e-4), viewDepth, transmittance) * crack;
     if (!gradeReadsScene()) {
         colour.rgb = encodeSrgb(max(decodeSrgb(mix(colour.rgb, fogTarget, fog)) * transmittance + scattered,
             0.0));
