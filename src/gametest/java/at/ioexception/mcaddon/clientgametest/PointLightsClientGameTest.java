@@ -28,24 +28,26 @@ import java.util.stream.IntStream;
  * Then `tp:haze` fills the room. With Volumetric Fog on and Point Lights off a closed room's air
  * scatters no light; with both on the air round the torch scatters its light toward the player.
  *
- * Then glowstone stands where the torch stood. It is no point light of Bedrock's own, so it takes its
- * colour from Java's light map, and with Point Lights on it lights the floor beside it far above the
- * same floor in the dark room.
+ * Then a brown mushroom and then glowstone stand where the torch stood. Mojang's lighting
+ * customisation page names the blocks Bedrock makes point lights, and neither is among them, so the
+ * floor beside each takes the same scene light with Point Lights on as off. A brown mushroom of block
+ * light 1 drawn as a point light lit the floor under its cap to 0.78 lux, 39 times the 0.02 it takes
+ * as a static light.
  *
- * Then a wall of concrete splits the room beside the glowstone. Bedbug draws no point light shadows,
+ * Then a wall of concrete splits the room beside a lantern. Bedbug draws no point light shadows,
  * and Java's block light reaches nothing past the wall, so the floor behind it is no brighter with
  * Point Lights on than off: a point light that reached through walls lit the walls of a cave from the
  * blocks shedding light in the rock round it.
  *
  * Then the room is raised so its ceiling's lower face lies on the top of the grid the point lights are
  * filed in, with glowstone hung under it. Each pixel of the ceiling takes its lights from the cell on
- * its own side of that boundary, so across a window round a point a block from the glowstone no row's
+ * its own side of that boundary, so across a window round a point a block from a lantern no row's
  * mean brightness strays from another's by more than {@link #ROWS_AGREE}. A pixel that took the cell
  * past the grid by the rounding of its depth drew no point light, which left the ceiling streaked
  * along the rows.
  *
- * Last, a weathered copper bulb of block light 8 stands on the floor of a larger closed room. Its
- * point light reaches 8 blocks in a straight line, past the diamond of floor Java's block light reaches,
+ * Last, a redstone torch of block light 7 stands on the floor of a larger closed room. Its
+ * point light reaches 7 blocks in a straight line, past the diamond of floor Java's block light reaches,
  * so a row of floor read across that diamond's edge an eighth of a block at a time has no step from one
  * reading to the next above {@link #EDGE_STEP}. A light cut off where Java's light reaches nothing drew
  * the floor there a quarter darker than the floor a pixel nearer the bulb.
@@ -67,11 +69,9 @@ public final class PointLightsClientGameTest implements FabricClientGameTest {
     private static final double SHARPER = 1.2;
     /** The light the air round the torch scatters to a wall beyond it, in steps of the red channel. */
     private static final int SCATTERED = 4;
-    /**
-     * How many times as bright glowstone makes the floor beside it as the dark room leaves it, each
-     * read exposed: the exposure lifts the dark room by as much as seven stops, which leaves about 2.2.
-     */
-    private static final double LIT = 1.8;
+    /** The floor beside a block that sheds light and is no point light, Point Lights on against off. */
+    private static final double STATIC = 1.1;
+    private static final int SCENE_WINDOW = 5;
     /** The floor behind the wall with Point Lights on against off; a light through it doubles it. */
     private static final double WALLED = 1.1;
     /**
@@ -82,7 +82,7 @@ public final class PointLightsClientGameTest implements FabricClientGameTest {
     private static final int WINDOW = 15;
     /**
      * The most one floor reading across the edge of Java's light reach may be brighter than the next,
-     * an eighth of a block apart. The inverse square near the bulb and the fade at the edge move a
+     * an eighth of a block apart. The inverse square near the torch and the fade at the edge move a
      * reading by about a twentieth.
      */
     private static final double EDGE_STEP = 1.15;
@@ -133,7 +133,7 @@ public final class PointLightsClientGameTest implements FabricClientGameTest {
                 + " in Java's colours.");
 
             hazeScatters(context, world, shaders, wall, javaWall, pointWall);
-            glowstoneLights(context, world, shaders, floor, near);
+            staticLights(context, world, floor);
             wallStopsLight(context, world, shaders, floor);
             ceilingOnTheGridsTop(context, world, shaders, floor);
             edgeOfReach(context, world, shaders, floor);
@@ -144,35 +144,52 @@ public final class PointLightsClientGameTest implements FabricClientGameTest {
         }
     }
 
-    private static void glowstoneLights(ClientGameTestContext context, TestSingleplayerContext world,
-        VibrantShaders shaders, int floor, Vec3 near) {
-        context.runOnClient(client -> VibrantParts.set(VibrantVisuals.POINT_LIGHTS, true));
+    private static void staticLights(ClientGameTestContext context, TestSingleplayerContext world, int floor) {
         world.getServer().runCommand("setblock 0 " + (floor + 1) + " 0 minecraft:air");
+        // Sun Shadows lights the frame with Bedrock's light either way, so only the point lights differ.
+        context.runOnClient(client -> VibrantParts.set(VibrantVisuals.SUN_SHADOWS, true));
+        // The floor under the mushroom's cap on the player's side, between the two planes it is drawn with.
+        Vec3 under = new Vec3(0.5, floor + 1, 0.9);
+        Stage.lookAt(context, under);
         Worlds.waitForClient(context, client -> client.level.getBrightness(LightLayer.BLOCK,
-            BlockPos.containing(near)) == 0, PATIENCE, () -> "the room never went dark.");
-        Worlds.waitForChunks(world);
-        int dark = shaders.pixelAt(near);
-        world.getServer().runCommand("setblock 0 " + (floor + 1) + " 0 minecraft:glowstone");
-        Worlds.waitForClient(context, client -> client.level.getBrightness(LightLayer.BLOCK,
-            BlockPos.containing(near)) > 0, PATIENCE, () -> "the glowstone never lit the room.");
-        Worlds.waitForChunks(world);
-        int lit = shaders.pixelAt(near);
-        context.runOnClient(client -> VibrantParts.set(VibrantVisuals.POINT_LIGHTS, false));
+            BlockPos.containing(under)) == 0, PATIENCE, () -> "the room never went dark.");
+        List.of("minecraft:brown_mushroom", "minecraft:glowstone").forEach(block -> {
+            world.getServer().runCommand("setblock 0 " + (floor + 1) + " 0 " + block);
+            Vec3 floorBeside = block.endsWith("glowstone") ? new Vec3(1.5, floor + 1, 0.5) : under;
+            Stage.lookAt(context, floorBeside);
+            Worlds.waitForClient(context, client -> client.level.getBrightness(LightLayer.BLOCK,
+                BlockPos.containing(floorBeside.add(0, 0.5, 0))) > 0, PATIENCE, () -> block + " never lit the room.");
+            Worlds.waitForChunks(world);
+            double off = sceneLuminance(context);
+            context.runOnClient(client -> VibrantParts.set(VibrantVisuals.POINT_LIGHTS, true));
+            double on = sceneLuminance(context);
+            context.runOnClient(client -> VibrantParts.set(VibrantVisuals.POINT_LIGHTS, false));
+            Assert.that(on <= off * STATIC, () -> "with Point Lights on the floor beside " + block + " takes "
+                + on + " lux against " + off + " with them off.");
+        });
+        context.runOnClient(client -> VibrantParts.set(VibrantVisuals.SUN_SHADOWS, false));
+    }
 
-        double gain = VibrantShaders.luminance(lit) / Math.max(VibrantShaders.luminance(dark), 1e-3);
-        Assert.that(gain >= LIT, () -> "with Point Lights on glowstone makes the floor beside it " + gain
-            + " times as bright as the dark room (" + Integer.toHexString(lit & 0xFFFFFF) + " against "
-            + Integer.toHexString(dark & 0xFFFFFF) + ").");
+    /** The mean scene luminance, in Bedrock's lux, of a small window in the middle of the next frame. */
+    private static double sceneLuminance(ClientGameTestContext context) {
+        context.waitTicks(10);
+        UngradedFrame.Frame frame = UngradedFrame.next(context);
+        return IntStream.range(0, SCENE_WINDOW * SCENE_WINDOW).mapToDouble(index -> {
+            float[] scene = frame.sceneAt(frame.width() / 2 + index % SCENE_WINDOW - SCENE_WINDOW / 2,
+                frame.height() / 2 + index / SCENE_WINDOW - SCENE_WINDOW / 2);
+            return 0.2126 * scene[0] + 0.7152 * scene[1] + 0.0722 * scene[2];
+        }).average().orElseThrow();
     }
 
     private static void wallStopsLight(ClientGameTestContext context, TestSingleplayerContext world,
         VibrantShaders shaders, int floor) {
+        world.getServer().runCommand("setblock 0 " + (floor + 1) + " 0 minecraft:lantern");
         world.getServer().runCommand("fill 2 " + floor + " -6 2 " + (floor + 6) + " 6 minecraft:white_concrete");
         world.getServer().runCommand("tp @a 4.5 " + (floor + 1) + " 4.5");
         context.waitFor(client -> client.player.getX() == 4.5 && client.player.getZ() == 4.5);
         Vec3 behind = new Vec3(4.5, floor + 1, -1.5);
         Worlds.waitForClient(context, client -> client.level.getBrightness(LightLayer.BLOCK,
-            BlockPos.containing(behind)) == 0, PATIENCE, () -> "the wall never shut the glowstone's light out.");
+            BlockPos.containing(behind)) == 0, PATIENCE, () -> "the wall never shut the lantern's light out.");
         Worlds.waitForChunks(world);
         // Sun Shadows keeps the frame exposed either way, so only the point lights differ.
         context.runOnClient(client -> VibrantParts.set(VibrantVisuals.SUN_SHADOWS, true));
@@ -188,7 +205,7 @@ public final class PointLightsClientGameTest implements FabricClientGameTest {
         context.waitFor(client -> client.player.getX() == 0.5);
 
         double gain = VibrantShaders.luminance(on) / Math.max(VibrantShaders.luminance(off), 1e-3);
-        Assert.that(gain <= WALLED, () -> "with Point Lights on the glowstone lights the floor behind a wall "
+        Assert.that(gain <= WALLED, () -> "with Point Lights on the lantern lights the floor behind a wall "
             + gain + " times as bright as with them off (" + Integer.toHexString(on & 0xFFFFFF) + " against "
             + Integer.toHexString(off & 0xFFFFFF) + ").");
     }
@@ -200,7 +217,7 @@ public final class PointLightsClientGameTest implements FabricClientGameTest {
         context.waitFor(client -> client.player.getZ() == 0.5 && client.player.getY() == floor + 1);
         int ceiling = context.computeOnClient(client -> Mth.floor(client.player.getEyeY())) + GRID_ABOVE;
         world.getServer().runCommand("fill -6 " + floor + " -6 6 " + ceiling + " 6 minecraft:white_concrete hollow");
-        world.getServer().runCommand("setblock 0 " + (ceiling - 1) + " 4 minecraft:glowstone");
+        world.getServer().runCommand("setblock 0 " + (ceiling - 1) + " 4 minecraft:lantern[hanging=true]");
         Worlds.waitForChunks(world);
         context.runOnClient(client -> VibrantParts.set(VibrantVisuals.POINT_LIGHTS, true));
         Stage.lookAt(context, new Vec3(1.5, ceiling, 4.5));
@@ -213,7 +230,7 @@ public final class PointLightsClientGameTest implements FabricClientGameTest {
             .toArray();
         double spread = Arrays.stream(rows).max().orElseThrow() / Math.max(Arrays.stream(rows).min().orElseThrow(), 1);
         Assert.that(spread <= ROWS_AGREE, () -> "with Point Lights on the ceiling on the grid's top beside the"
-            + " glowstone has rows " + spread + " times as bright as others: " + Arrays.toString(rows) + ".");
+            + " lantern has rows " + spread + " times as bright as others: " + Arrays.toString(rows) + ".");
     }
 
     private static void edgeOfReach(ClientGameTestContext context, TestSingleplayerContext world,
@@ -221,14 +238,14 @@ public final class PointLightsClientGameTest implements FabricClientGameTest {
         world.getServer().runCommand("fill -6 " + floor + " -6 6 " + (floor + GRID_ABOVE + 2) + " 6 minecraft:air");
         world.getServer().runCommand("fill -9 " + floor + " -9 9 " + (floor + 5) + " 9"
             + " minecraft:white_concrete hollow");
-        world.getServer().runCommand("setblock 0 " + (floor + 1) + " 0 minecraft:weathered_copper_bulb[lit=true]");
+        world.getServer().runCommand("setblock 0 " + (floor + 1) + " 0 minecraft:redstone_torch");
         world.getServer().runCommand("tp @a 3.5 " + (floor + 1) + " 8.5");
         context.waitFor(client -> client.player.getX() == 3.5 && client.player.getZ() == 8.5);
         Worlds.waitForClient(context, client -> client.level.getBrightness(LightLayer.BLOCK,
-            new BlockPos(3, floor + 1, 4)) == 1, PATIENCE, () -> "the bulb never lit the floor.");
+            new BlockPos(2, floor + 1, 4)) == 1, PATIENCE, () -> "the torch never lit the floor.");
         Worlds.waitForChunks(world);
         context.runOnClient(client -> VibrantParts.set(VibrantVisuals.POINT_LIGHTS, true));
-        // Java's light reaches nothing past x = 4 on this row, where the bulb's point light still reaches.
+        // Java's light reaches nothing past x = 3 on this row, where the torch's point light still reaches.
         List<Vec3> row = IntStream.range(0, EDGE_READINGS)
             .mapToObj(step -> new Vec3(0.5 + step / 8.0, floor + 1, 4.5)).toList();
         double[] readings = IntStream.of(shaders.pixelsAt(new Vec3(3.5, floor + 1, 4.5), row))
@@ -239,7 +256,7 @@ public final class PointLightsClientGameTest implements FabricClientGameTest {
             .mapToDouble(index -> Math.max(readings[index - 1], readings[index])
                 / Math.max(Math.min(readings[index - 1], readings[index]), 1))
             .max().orElseThrow();
-        Assert.that(step <= EDGE_STEP, () -> "with Point Lights on the floor across the edge of the bulb's Java"
+        Assert.that(step <= EDGE_STEP, () -> "with Point Lights on the floor across the edge of the torch's Java"
             + " light steps " + step + " times as bright from one reading to the next: "
             + Arrays.toString(readings) + ".");
     }

@@ -28,9 +28,8 @@ layout(r32ui) uniform uimage3D lightSeen;
 layout(r8ui) uniform uimage3D lightStops;
 
 // Files the light of `block` under every cell its sphere reaches.
-void fileLight(ivec3 block, int emission) {
-    int colour = int(mc_Entity.x + 0.5) - 10100;
-    uint entry = packLight(block, emission, colour >= 1 && colour <= 6 ? colour : 0);
+void fileLight(ivec3 block, int emission, int colour) {
+    uint entry = packLight(block, emission, colour);
     vec3 centre = vec3(block) + 0.5;
     ivec3 first = max(ivec3(floor(centre - float(emission))) / LIGHT_CELL, ivec3(0));
     ivec3 last = min(ivec3(floor(centre + float(emission))) / LIGHT_CELL, LIGHT_CELLS - 1);
@@ -59,8 +58,12 @@ void main() {
     bool terrain = renderStage == MC_RENDER_STAGE_TERRAIN_SOLID || renderStage == MC_RENDER_STAGE_TERRAIN_CUTOUT
         || renderStage == MC_RENDER_STAGE_TERRAIN_CUTOUT_MIPPED;
     bool voxel = reflections() == REFLECTIONS_RAY_TRACED;
-    // Iris hands the block's light emission over in at_midBlock.w.
-    int emission = partOn(PART_POINT_LIGHTS) ? int(at_midBlock.w + 0.5) : 0;
+    // Iris hands the block's light emission over in at_midBlock.w. Only the blocks Mojang's lighting
+    // customisation page names are point lights (block.properties' ids 10101 to 10106); every other
+    // block that sheds light is a static light, which Java's block light already carries.
+    int colour = int(mc_Entity.x + 0.5) - 10100;
+    bool pointLight = colour >= 1 && colour <= 6;
+    int emission = partOn(PART_POINT_LIGHTS) && pointLight ? int(at_midBlock.w + 0.5) : 0;
     // Under Point Lights+ every block Java draws opaque stops a point light.
     bool stops = renderStage == MC_RENDER_STAGE_TERRAIN_SOLID && partOn(PART_POINT_LIGHTS)
         && blockLightQuality() == BLOCK_LIGHT_SHADOWED;
@@ -75,7 +78,7 @@ void main() {
             }
             if (stops) imageStore(lightStops, block, uvec4(1u));
             // Every vertex of the block gets here; the first to mark it files its light.
-            if (emission > 0 && imageAtomicExchange(lightSeen, block, 1u) == 0u) fileLight(block, emission);
+            if (emission > 0 && imageAtomicExchange(lightSeen, block, 1u) == 0u) fileLight(block, emission, colour);
         }
     }
 #endif
