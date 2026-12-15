@@ -3,6 +3,19 @@
 Each release lists what a player sees change. Internal work (tests, tools, code structure) is named
 only where it changes what a player gets.
 
+## v1.8.9
+
+### Vibrant Visuals
+- The cracks on a block you mine darken the block in its own light, instead of tinting it an odd
+  colour.
+- The fire over your view while you burn is coloured and see-through again, where it turned the
+  frame black and white.
+- New Block Light Quality choice, Point Lights+: torches and other lights cast shadows behind solid
+  blocks. Bedrock offers this setting but never picks it on PC, so it is off by default.
+
+### Downloads
+- The jar is now called `bedbug-<version>+<minecraft>.jar`.
+
 ## v1.8.8
 
 ### Vibrant Visuals
