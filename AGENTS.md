@@ -4303,6 +4303,40 @@ writes into the `_s` alpha unchanged (FINDINGS-RE 51.4).
 
 `PackSelectionModelMixin` filters packs whose id starts with `mcaddon/` out of the streams `getSelected` and `getUnselected` return, so the Resource Packs and Data Packs screens list none of them. The model's own lists keep them, and they are required packs, so Done leaves them selected. `PackSelectionClientGameTest` asserts both screens.
 
+## Graphics API: Vulkan
+
+26.2 added Java's Graphics API option (`preferredGraphicsBackend` in `options.txt`: `default`, `opengl`
+or `vulkan`; **Video Settings > Graphics API**). Its Default tries OpenGL first on 26.2 and 26.3 and
+Vulkan first on 26.4; 26.1.2 has no Vulkan. A launch argument `--graphicsBackend <value>` overrides
+the option, and Fabric's client game tests put the option back to Default, so `-PgraphicsApi=vulkan`
+(or `opengl`) passes that argument to every client `runClientGameTest` and `runCapture` start. The
+log line `Using graphics backend Vulkan` says which one drew.
+
+Bedbug draws on Vulkan unchanged: its passes use only the game's GPU API and no OpenGL call, and on
+26.2 without Iris the colour grading, auto exposure and sky scattering client tests pass on Vulkan.
+Iris 1.12 (26.3 and 26.4) has a Vulkan backend of its own (`net.irisshaders.iris.vulkan`) and loads
+Bedbug Vibrant there with no error. Iris before 1.12 (1.11.4 for 26.2, 1.11.7 for 26.3) calls OpenGL
+as the renderer starts, and the JVM aborts ("No context is current") before the title screen, so
+`VibrantPack.irisRunsOnVulkan` asks for Iris's Vulkan classes before the tooltip recommends Vulkan. The
+game sets the option back to Default on the start after one that failed on Vulkan.
+
+Measured on 26.3, RTX 3060, gamescope headless at 1920 by 1080: VibrantPack,
+ColourGrading, SkyScattering, SunShadows, VibrantWater, PointLights, Reflections, PackAir, CaveLight,
+AutoExposure, BlockPbr, Cloud, WaterVolume and RayTracedEdge client tests all pass under
+`-PgraphicsApi=vulkan`. A spectator over a normal world at noon, render distance 10, with every
+Vibrant Visuals part at Ultra but Reflections: Bedbug Vibrant drew a median of 53 and 50 frames a
+second on OpenGL and 81 and 108 on Vulkan, two runs each, alternating, with no other game client on
+the machine (other agents' builds still used the CPU). Without a shader pack both backends drew 600
+to 2000 frames a second, which the CPU decides and which varied too much between runs to compare.
+A frame rate is read as 30 one-second samples of `Minecraft.getFps()` under `cpu-lock --`, with
+`inactivityFpsLimit` set to Minimized: a test client gets no input, so Java's default drops it to 30
+frames a second after a minute.
+
+`GraphicsMode.describe` adds `options.mcaddon.graphicsMode.tooltip.vulkan` while
+`Platform.drawsWithOpenGlBesideVulkan` and `VibrantPack.irisRunsOnVulkan` hold, which
+`SettingsClientGameTest` reads against Iris's version. The README and the Modrinth page recommend
+Vulkan on 26.3.
+
 ## Client options
 
 `PaperDoll.OPTION` and the Vibrant Visuals options are reachable three ways from 26, and only the paper doll on 1.20.1 and 1.21.1: Java's Video Settings (`VideoSettingsScreenMixin`, the paper doll among the preferences and the Vibrant Visuals options under a heading of their own), the Mod Menu screen (`client/integration/ModMenuIntegration` opens `client/screen/AddonOptionsScreen`) and two pages of Sodium's video settings, which replace Java's screen (`client/integration/SodiumIntegration`: "Bedrock Add-ons" with the paper doll, "Vibrant Visuals" with the rest). Sodium reads that class from a `sodium:config_api_user` key under `entrypoints` (not under `custom`) in `fabric.mod.json`. Both entrypoints are written by the `settings_entrypoints` token in `gradle/mod.gradle.kts` for 26 and later only, and both classes are wrapped in a `//? if >=26` block. Sodium and Mod Menu are `compileOnly`, so the jar does not need either.

@@ -99,6 +99,12 @@ its own name, such as `/vn:menu`. See [Commands](docs/commands.md).
 You need Fabric Loader and Fabric API. [Iris](https://modrinth.com/mod/iris) is recommended: Vibrant
 Visuals uses it for fog, shadows, lights, water, PBR and reflections.
 
+On Minecraft 26.3, set **Video Settings > Graphics API** to **Prefer Vulkan** and restart the game.
+With Iris 1.12 and the Bedbug Vibrant shader pack, Vulkan gave 1.5 to 2 times the frame rate of OpenGL
+on an RTX 3060, and every Vibrant Visuals part still draws. On 26.4 the game uses Vulkan by default.
+On 26.2, Iris runs only on OpenGL and the game does not start with Iris on Vulkan; 26.1.2 has only
+OpenGL.
+
 1. Download the Bedbug jar for your Minecraft version from
    [Modrinth](https://modrinth.com/mod/bedbug),
    [CurseForge](https://www.curseforge.com/minecraft/mc-mods/bedbug) or the
@@ -237,6 +243,9 @@ Mode** to **Vibrant Visuals** to turn them on. It is **Classic** by default.
   and has Iris use it when you choose Vibrant Visuals. If Iris already uses another pack, Bedbug
   asks first, and **Classic** puts that pack back. The settings that need Bedbug Vibrant are greyed
   out until Iris uses it, and **Use Bedbug Vibrant** switches to it.
+- Vibrant Visuals runs faster with the game's **Graphics API** on **Prefer Vulkan** (26.3 with Iris
+  1.12 or no Iris; 26.4 uses Vulkan by default). While the game draws with OpenGL, the **Graphics Mode**
+  tooltip says so.
 
 ![The showcase biome's colour grade, off on the left and on on the right](docs/images/colour-grading.jpg)
 

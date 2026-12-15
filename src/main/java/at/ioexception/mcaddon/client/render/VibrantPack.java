@@ -92,6 +92,9 @@ public final class VibrantPack {
     private static final int SKY_ROWS = 40;
 
     private static final boolean IRIS = FabricLoader.getInstance().isModLoaded("iris");
+    /** Iris before 1.12 has no Vulkan backend and ends the game as it starts on Vulkan. */
+    private static final boolean IRIS_ON_VULKAN = !IRIS || VibrantPack.class.getClassLoader()
+        .getResource("net/irisshaders/iris/vulkan/VulkanShaderCompiler.class") != null;
     private static final List<String> SHARED = List.of("transfer.glsl", "volume.glsl", "view_ray.glsl",
         "surface.glsl", "sky_reflection.glsl", "water_biomes.glsl", "water_light.glsl", "post_chain.glsl",
         "sky_scattering.glsl", "cloud_light.glsl");
@@ -128,6 +131,11 @@ public final class VibrantPack {
 
     public static boolean irisLoaded() {
         return IRIS;
+    }
+
+    /** Whether the game can draw on Vulkan with the Iris installed, which holds with no Iris. */
+    public static boolean irisRunsOnVulkan() {
+        return IRIS_ON_VULKAN;
     }
 
     /** Whether Iris draws the world with this pack. */

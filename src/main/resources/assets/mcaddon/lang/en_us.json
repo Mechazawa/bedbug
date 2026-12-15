@@ -14,6 +14,7 @@
   "options.mcaddon.useVibrantPack.tooltip": "Has Iris draw with the Bedbug Vibrant shader pack, which draws Vibrant Visuals' shadows, reflections and block lights. Setting Graphics Mode to Classic puts back the pack Iris drew with before.",
   "options.mcaddon.graphicsMode": "Graphics Mode",
   "options.mcaddon.graphicsMode.tooltip": "Classic draws Java's own graphics. Vibrant Visuals draws add-ons the way Bedrock Edition does in that mode, and has Iris draw with the Bedbug Vibrant shader pack. Classic by default.",
+  "options.mcaddon.graphicsMode.tooltip.vulkan": "Vibrant Visuals runs faster on Vulkan: set Video Settings > Graphics API to Prefer Vulkan and restart the game. With the Bedbug Vibrant shader pack, Vulkan gave 1.5 to 2 times the frame rate of OpenGL in a test on an NVIDIA card, with every part still drawn.",
   "options.mcaddon.graphicsMode.tooltip.withoutIris": "Classic draws Java's own graphics. Vibrant Visuals draws add-ons the way Bedrock Edition does in that mode. Without Iris, Bedbug draws the colour grading and the sky. Iris with the Bedbug Vibrant shader pack adds the volumetric fog, the water, PBR, sun shadows, reflections and block lights. Classic by default.",
   "options.mcaddon.preferences": "Preferences",
   "options.mcaddon.preferences.tooltip": "Performance and Visuals set Shadow Quality, Volumetric Fog Quality and Reflections the way Bedrock Edition does on a fast computer. Setting one of them by hand makes it Custom.",

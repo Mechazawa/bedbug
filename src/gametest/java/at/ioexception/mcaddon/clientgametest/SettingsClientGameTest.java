@@ -1,6 +1,7 @@
 package at.ioexception.mcaddon.clientgametest;
 
 import at.ioexception.mcaddon.client.integration.SodiumIntegration;
+import at.ioexception.mcaddon.client.render.GraphicsMode;
 import at.ioexception.mcaddon.client.render.PackNeed;
 import at.ioexception.mcaddon.client.render.PaperDoll;
 import at.ioexception.mcaddon.client.render.Reflections;
@@ -14,6 +15,9 @@ import net.caffeinemc.mods.sodium.client.config.ConfigManager;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.loader.api.FabricLoader;
+import net.fabricmc.loader.api.SemanticVersion;
+import net.fabricmc.loader.api.Version;
+import net.fabricmc.loader.api.VersionParsingException;
 import net.minecraft.client.gui.components.AbstractButton;
 import net.minecraft.client.gui.components.AbstractWidget;
 import net.minecraft.client.gui.components.events.ContainerEventHandler;
@@ -36,13 +40,45 @@ import java.util.stream.Stream;
  * is greyed out on both.
  */
 public final class SettingsClientGameTest implements FabricClientGameTest {
+    private static final Version IRIS_WITH_VULKAN = irisWithVulkan();
+
     @Override
     public void runTest(ClientGameTestContext context) {
+        vulkanAdvice(context);
         modMenu(context);
         // Sodium has no 26.4 build, so a 26.4 run carries none to ask.
         //? if <26.4 {
         sodium(context);
         //?}
+    }
+
+    /**
+     * The Graphics Mode tooltip recommends Vulkan while the game draws with OpenGL, unless the Iris
+     * installed is older than 1.12, which has no Vulkan backend and stops the game from starting there.
+     */
+    private static void vulkanAdvice(ClientGameTestContext context) {
+        boolean irisOnVulkan = FabricLoader.getInstance().getModContainer("iris")
+            .map(iris -> iris.getMetadata().getVersion().compareTo(IRIS_WITH_VULKAN) >= 0)
+            .orElse(true);
+        //? if >=26.2 {
+        boolean openGl = context.computeOnClient(client -> "OpenGL".equals(
+            com.mojang.blaze3d.systems.RenderSystem.getDevice().getDeviceInfo().backendName()));
+        //?} else {
+        /*boolean openGl = false;
+        *///?}
+        boolean advised = context.computeOnClient(client -> GraphicsMode.describe().getString()
+            .contains(I18n.get(GraphicsMode.KEY + ".tooltip.vulkan")));
+        Assert.that(advised == (openGl && irisOnVulkan), () -> "The Graphics Mode tooltip "
+            + (advised ? "recommends" : "does not recommend") + " Vulkan, with OpenGL drawing: " + openGl
+            + ", and Iris able to run on Vulkan: " + irisOnVulkan + ".");
+    }
+
+    private static Version irisWithVulkan() {
+        try {
+            return SemanticVersion.parse("1.12.0");
+        } catch (VersionParsingException exception) {
+            throw new IllegalStateException(exception);
+        }
     }
 
     private static void modMenu(ClientGameTestContext context) {

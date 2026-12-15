@@ -82,8 +82,9 @@ Bedbug downloads nothing until you agree. A screen shows the progress, and you c
 
 1. Install Fabric Loader and Fabric API, and put the Bedbug jar in `mods/`.
 2. We recommend [Iris](https://modrinth.com/mod/iris). Vibrant Visuals uses it for fog, shadows, block lights, water, PBR and reflections.
-3. Start the game.
-4. Drag your add-on onto the game window on the title screen, and press **Install**.
+3. On Minecraft 26.3, set **Video Settings > Graphics API** to **Prefer Vulkan** and restart. With Iris 1.12 and Bedbug Vibrant, Vulkan gave 1.5 to 2 times the frame rate of OpenGL on an RTX 3060, with every Vibrant Visuals part still drawn. 26.4 uses Vulkan by default. On 26.2, keep OpenGL if you use Iris: Iris for 26.2 runs only on OpenGL.
+4. Start the game.
+5. Drag your add-on onto the game window on the title screen, and press **Install**.
 
 ![The install screen with a card for the dropped Bedbug Showcase add-on](https://raw.githubusercontent.com/Mechazawa/bedbug/master/docs/images/install-card.jpg)
 
