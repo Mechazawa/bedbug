@@ -490,6 +490,7 @@ public final class ScreenshotsClientGameTest implements FabricClientGameTest {
             Platform.currentScreen().children().stream()
                 .filter(AbstractButton.class::isInstance)
                 .map(AbstractButton.class::cast)
+                .filter(button -> button.getClass().getSimpleName().equals("IconButton"))
                 .filter(button -> button.getY() >= row.getY() && button.getY() < row.getY() + row.getHeight()
                     && button.getX() > row.getX())
                 .min(Comparator.comparingInt(AbstractButton::getX))
