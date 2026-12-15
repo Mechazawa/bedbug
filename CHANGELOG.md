@@ -3,6 +3,17 @@
 Each release lists what a player sees change. Internal work (tests, tools, code structure) is named
 only where it changes what a player gets.
 
+## v1.8.12
+
+### Vibrant Visuals
+- Leaf undersides under a tree's canopy take the sky light Bedrock gives them: each corner of a face
+  takes the brightest light around it, so they no longer read too dark.
+- The water fog eases as Bedrock's does while you are under water, over real time, and starts from
+  its first stage as you go under.
+- The motes in the water drift smoothly from frame to frame.
+- Your own shadow in first person keeps to the box Bedrock casts it from.
+- With Point Lights+, the floor under a lantern or a torch is no longer drawn as a dark square.
+
 ## v1.8.11
 
 ### Add-ons
