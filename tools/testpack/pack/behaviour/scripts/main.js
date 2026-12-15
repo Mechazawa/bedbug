@@ -570,6 +570,7 @@ system.afterEvents.scriptEventReceive.subscribe(event => {
         case "tp:pack_settings": readThePackSettings(player); break;
         case "tp:vector_property": keepAVector(player); break;
         case "tp:errors": readTheErrors(player); break;
+        case "tp:behind_a_hog": runBehindAHog(player); break;
         case "tp:input_mode": player.addTag(`tp_input_${player.inputInfo.lastInputModeUsed}`); break;
         case "tp:carry_store": carryAStore(player); break;
         case "tp:item_lock": lockTheBook(player); break;
@@ -1034,6 +1035,19 @@ function readGroupComponents(player) {
             player.addTag(`tp_group_breath_${entity.getComponent("minecraft:breathable")?.totalSupply}`);
         }
     }
+}
+
+// A timeout queued behind an interval that takes longer than a tick's job time slice on each run.
+function runBehindAHog(player) {
+    let runs = 0;
+    const hog = system.runInterval(() => {
+        const until = Date.now() + 8;
+        while (Date.now() < until) {
+            // Spends the time a heavy pack's every-tick interval spends.
+        }
+        if (++runs >= 20) system.clearRun(hog);
+    }, 1);
+    system.runTimeout(() => player.addTag("tp:ran_behind_a_hog"), 1);
 }
 
 function readTheErrors(player) {

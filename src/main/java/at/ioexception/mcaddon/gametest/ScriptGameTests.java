@@ -390,6 +390,16 @@ public final class ScriptGameTests {
         });
     }
 
+    /**
+     * Every callback `runTimeout` and `runInterval` queued runs once it is due, whatever the others
+     * cost: Bedrock gives only `runJob` a time slice. A timeout queued behind an interval that takes
+     * longer than that slice on every run still runs on its tick.
+     */
+    @GameTest()
+    public void aTimeoutRunsOnItsTickBehindASlowInterval(GameTestHelper helper) {
+        probe(helper, "tp:behind_a_hog", "", player -> expectTag(helper, player, "tp:ran_behind_a_hog"));
+    }
+
     /** Each error Bedrock throws with data on it carries that data: a reason, a page, an entity. */
     @GameTest(structure = "mcaddon:platform")
     public void anErrorCarriesWhatBedrockPutsOnIt(GameTestHelper helper) {

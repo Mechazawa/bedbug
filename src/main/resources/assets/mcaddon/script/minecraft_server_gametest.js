@@ -1227,7 +1227,6 @@ globalThis.__mcaddon_gametests__ = {
         for (const [runId, run] of [...running]) {
             run.pump();
             if (run.settled) running.delete(runId);
-            if (bridge.outOfBudget()) return;
         }
     },
 };
