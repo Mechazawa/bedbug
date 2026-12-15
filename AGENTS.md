@@ -5139,8 +5139,8 @@ this way names its source as read from the Bedrock client, with the client versi
 
 ## Releasing
 
-A pushed `v*` tag runs `.github/workflows/release.yml`, which builds the jars, makes the GitHub release and then runs `tools/release/modrinth.py` to publish each jar to Modrinth.
-**Write the version's section of `CHANGELOG.md` before tagging.** The release takes its notes from that section (`tools/release/changelog.py`), on GitHub and on Modrinth as the version's changelog, and the release fails when the section is missing. Write what a player sees change, grouped under headings, and leave out tests, tools and code structure unless they change what a player gets.
+A pushed `v*` tag runs `.github/workflows/release.yml`, which builds the jars, makes the GitHub release and then runs `tools/release/modrinth.py` to publish each jar to Modrinth and `tools/release/curseforge.py` to upload each jar to CurseForge (project 1876063, `bedbug`).
+**Write the version's section of `CHANGELOG.md` before tagging.** The release takes its notes from that section (`tools/release/changelog.py`), on GitHub, on Modrinth and on CurseForge as the version's changelog, and the release fails when the section is missing. Write what a player sees change, grouped under headings, and leave out tests, tools and code structure unless they change what a player gets.
 **`RELEASED` at the top of `release.yml` is the switch for which Minecraft versions a release builds, tests and publishes.** A new Minecraft version stays out of it while only release candidates exist; once Mojang releases it, set `deps.minecraft` to the release in its `gradle.properties`, add it to `RELEASED` and to the switched test steps of `release.yml`, and add it to the README and the Modrinth text. `modrinth.py` also skips any jar whose `deps.minecraft` names a snapshot, pre-release or release candidate, since Modrinth lists no game version for one.
 **A release that touches rendering, lighting, colour grading, the sky, water or the shader pack is
 tagged only after a capture.** Run `tools/capture/capture.py --against <the last release's capture>
@@ -5174,6 +5174,7 @@ Every pair draws Java at the qualities Bedrock's pictures were taken at, PC tier
 Where the owner's Bedrock is at hand, also take the pairs with `tools/capture/bedrock_pair.py` (see its entry above) and look at
 `side/`: a move toward Bedrock in `means.md` is what a rendering change is for.
 The repository secret `MODRINTH_TOKEN` must hold a Modrinth token with the read-project, read-version, create-version and write-version scopes. The read scopes are needed while the project is a draft. `--dry-run` prints the requests without a token.
+The repository secret `CURSEFORGE_TOKEN` holds a CurseForge API token from https://authors.curseforge.com/account/api-tokens. While it is not set, the CurseForge step logs a notice and uploads nothing, and the release goes on. `curseforge.py` looks up the game version ids by name at run time (the Minecraft version, Fabric, the `deps.java` Java version and both environments) and stops when CurseForge lists no entry for a Minecraft version yet; that version's upload then waits until CurseForge adds it. The upload API cannot list a project's files, so a rerun uploads every jar again. Its `--dry-run` sends nothing and prints placeholder ids beside the names they stand for.
 
 ## Primitive shapes
 
