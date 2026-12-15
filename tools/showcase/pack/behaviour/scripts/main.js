@@ -34,7 +34,7 @@ const PAGES = [
 function openGuide(player) {
     const guide = new ActionFormData()
         .title("Bedbug Field Guide")
-        .body("Everything that crawls, flutters and glows in the Bedbug Showcase. Pick a page to read more.");
+        .body("Everything that crawls, flutters and glows in the Bedbug Showcase. Pick a page.");
     PAGES.forEach(page => guide.button(page.button));
     guide.button("Close");
     guide.show(player).then(response => {

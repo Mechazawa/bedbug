@@ -505,12 +505,16 @@ public final class ScreenshotsClientGameTest implements FabricClientGameTest {
         context.runOnClient(client -> Platform.setScreen(null));
         context.waitTicks(5);
 
+        context.runOnClient(client -> client.options.guiScale().set(3));
         server.runCommand("bedrock execute as @a run scriptevent bb:guide");
         context.waitForScreen(AddonFormScreen.class);
         context.getInput().setCursorPos(0, 0);
         context.waitTicks(20);
         save("form");
-        context.runOnClient(client -> Platform.setScreen(null));
+        context.runOnClient(client -> {
+            Platform.setScreen(null);
+            client.options.guiScale().set(2);
+        });
         context.waitTicks(5);
 
         lookAt(6000, 3.5, 1.0, -3.5, 0.0, 1.0, 0.5);

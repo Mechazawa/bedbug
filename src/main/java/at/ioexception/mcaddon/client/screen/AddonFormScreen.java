@@ -367,7 +367,7 @@ public final class AddonFormScreen extends Screen {
         painter.fill(panel.left() + 5, rule - 1, right - 5, rule, Panels.DARK);
         painter.fill(panel.left() + 5, rule, right - 5, rule + 1, Panels.MIDDLE);
 
-        int wellTop = rule + PADDING / 2;
+        int wellTop = rule + 1;
         int wellBottom = bottom - PADDING / 2;
         int wellRight = left + columnWidth + (reserveBar ? BAR_ROOM : 0) + PADDING / 2;
         painter.fill(left - PADDING / 2, wellTop, wellRight, wellBottom, WELL_FILL);
