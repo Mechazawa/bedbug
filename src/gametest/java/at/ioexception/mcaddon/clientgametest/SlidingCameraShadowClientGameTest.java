@@ -12,35 +12,40 @@ import net.minecraft.world.phys.Vec3;
 import java.util.ArrayList;
 import java.util.List;
 import java.util.Locale;
+import java.util.stream.DoubleStream;
 import java.util.stream.IntStream;
+import java.util.stream.Stream;
 
 /**
  * The sun's shadow of a still caster holds still while the camera moves.
  *
- * A row of slabs along z stands over a floor of white concrete, with the sun at a height that puts an
- * edge of the row's shadow just beside the middle of a shadow cell (blocky shadows at four cells a
- * block). A spectator about twenty blocks away slides along x a little at a time, the view kept on the
- * shadow, and at every step the middle of each cell round the shadow is read from the frame the grade
- * is handed and told lit or shaded against the sunlit cells of that frame. No cell may change between
- * steps. The slide crosses the lines of Iris's two block grid, where the shadow projection moves; a map
- * whose texels move by other than whole texels of their own there moves the shadow's edge across the
- * middles of the cells beside it.
+ * Eight short rows of slabs along z stand over a floor of white concrete, each at a height of its
+ * own, so the edges of their shadows lie at sixteen different places within a shadow cell (blocky
+ * shadows at four cells a block). A spectator about twenty blocks away slides along x 0.13 blocks at
+ * a time, the view kept on the shadows, and at every step the middle of each cell round the shadows
+ * is read from the frame the grade is handed and told lit or shaded against the sunlit cells of that
+ * frame. No cell may change between steps. The slide crosses lines of Iris's two block grid, where
+ * the shadow projection moves; a map whose texels move by other than whole texels of their own there
+ * moves an edge across the middle of a cell beside it.
  */
 public final class SlidingCameraShadowClientGameTest implements FabricClientGameTest {
     private static final int STEPS = 60;
     private static final double STEP = 0.13;
     /** The shadow cells a block across, Shadow Texel Size's least. */
     private static final int CELLS = 4;
-    /** How far the camera stands south of the row of slabs, and how high over the floor. */
+    /** How far the camera stands south of the rows of slabs, and how high over the floor. */
     private static final double CAMERA_SOUTH = 22;
     private static final double CAMERA_HIGH = 6;
-    /** The rows of cells read along z, either way from the middle of the row of slabs. */
-    private static final int ROWS = 10;
-    /** The range from a cell's middle that an edge has to lie in for the test to be worth running. */
-    private static final double NEAREST_EDGE = 0.004;
-    private static final double FARTHEST_EDGE = 0.025;
+    /** The rows of slabs, each two blocks along z, at the heights from the lowest up. */
+    private static final int SLAB_ROWS = 8;
+    private static final int LOWEST = 4;
+    /** The clock that puts the sun about 30 degrees from the zenith. */
+    private static final int MORNING = 4000;
     /** A shaded cell keeps Bedrock's sky ambient, about a quarter of a sunlit one. */
     private static final double SHADED = 0.6;
+    private static final int LIT_CELL = 0;
+    private static final int SHADED_CELL = 1;
+    private static final int UNREAD = -1;
 
     @Override
     public void runTest(ClientGameTestContext context) {
@@ -50,27 +55,44 @@ public final class SlidingCameraShadowClientGameTest implements FabricClientGame
             Worlds.waitForChunks(world);
             Stage.build(context, world, "spectator");
             world.getServer().runCommand("gamerule advance_time false");
+            world.getServer().runCommand("time set " + MORNING);
             context.runOnClient(client -> {
                 Platform.hideHud(client, true);
                 VibrantParts.set(VibrantVisuals.SUN_SHADOWS, true);
                 ShadowTexels.OPTION.set(ShadowTexels.FOUR);
                 ShadowTexels.OVERRIDE.set(true);
             });
-
-            Setup setup = setUp(context, world);
+            context.waitTicks(5);
+            // The shadow of a point h over the floor falls h * slope further along x.
+            double slope = Math.tan(Math.toRadians(context.computeOnClient(client -> CameraSkyLight.sunAngle())));
             int ground = Stage.FLOOR + 1;
+            world.getServer().runCommand("fill -24 " + Stage.FLOOR + " -10 24 " + Stage.FLOOR + " 10 minecraft:white_concrete");
             List<Vec3> points = new ArrayList<>();
-            for (int row = -ROWS; row < ROWS; row++) {
-                for (double x = Math.floor(setup.low * CELLS) / CELLS - 1; x < setup.high + 1; x += 1.0 / CELLS) {
-                    points.add(new Vec3(x + 0.5 / CELLS, ground, (row + 0.5) / CELLS));
+            double low = Double.MAX_VALUE;
+            double high = -Double.MAX_VALUE;
+            for (int row = 0; row < SLAB_ROWS; row++) {
+                int height = LOWEST + row;
+                int south = -SLAB_ROWS + 2 * row;
+                world.getServer().runCommand("fill 0 " + (ground + height) + " " + south + " 0 " + (ground + height) + " "
+                    + (south + 1) + " minecraft:smooth_stone_slab[type=bottom]");
+                double from = Math.min(height * slope, (height + 0.5) * slope);
+                double to = 1 + Math.max(height * slope, (height + 0.5) * slope);
+                low = Math.min(low, from);
+                high = Math.max(high, to);
+                for (double x = Math.floor(from * CELLS) / CELLS - 0.5; x < to + 0.5; x += 1.0 / CELLS) {
+                    // The cells along z away from the row's ends, where only the row's long edges reach.
+                    for (int cell = 1; cell < 2 * CELLS - 1; cell++) {
+                        points.add(new Vec3(x + 0.5 / CELLS, ground, south + (cell + 0.5) / CELLS));
+                    }
                 }
             }
-            Vec3 aim = new Vec3((setup.low + setup.high) / 2, ground, 0);
-            // The camera stands on the side of the shadow away from the slabs, so no slab hides a cell.
-            double side = Math.signum(setup.slope);
-            double startX = side > 0 ? setup.high + 4 : setup.low - 4;
+            Worlds.waitForChunks(world);
+            Vec3 aim = new Vec3((low + high) / 2, ground, 0);
+            // The camera stands on the side of the shadows away from the slabs, so no slab hides a cell.
+            double side = Math.signum(slope);
+            double startX = side > 0 ? high + 4 : low - 4;
 
-            List<boolean[]> steps = new ArrayList<>();
+            List<int[]> steps = new ArrayList<>();
             for (int step = 0; step < STEPS; step++) {
                 double x = startX + side * step * STEP;
                 world.getServer().runCommand(String.format(Locale.ROOT, "tp @a %.4f %.4f %.4f", x,
@@ -87,78 +109,53 @@ public final class SlidingCameraShadowClientGameTest implements FabricClientGame
                 VibrantParts.set(VibrantVisuals.SUN_SHADOWS, false);
                 Platform.hideHud(client, false);
             });
-            world.getServer().runCommand(String.format(Locale.ROOT, "fill -16 %d -8 16 %d 8 minecraft:air",
-                ground - 1, ground + setup.height + 1));
+            world.getServer().runCommand("fill -24 " + Stage.FLOOR + " -10 24 " + (ground + LOWEST + SLAB_ROWS) + " 10 minecraft:air");
             world.getServer().runCommand("gamerule advance_time true");
 
-            boolean[] first = steps.getFirst();
-            long shadedCells = IntStream.range(0, first.length).filter(index -> first[index]).count();
-            Assert.that(shadedCells >= ROWS && shadedCells <= first.length - ROWS, () -> shadedCells + " of "
-                + first.length + " cells round the shadow of a row of slabs read as shaded.");
+            int[] first = steps.getFirst();
+            long shadedCells = IntStream.of(first).filter(read -> read == SHADED_CELL).count();
+            long litCells = IntStream.of(first).filter(read -> read == LIT_CELL).count();
+            Assert.that(shadedCells >= SLAB_ROWS && litCells >= SLAB_ROWS && shadedCells + litCells >= 0.9 * first.length,
+                () -> shadedCells + " shaded and " + litCells + " lit of " + first.length
+                    + " cells round the shadows of rows of slabs.");
             List<String> changes = new ArrayList<>();
             for (int step = 1; step < STEPS; step++) {
-                boolean[] before = steps.get(step - 1);
-                boolean[] after = steps.get(step);
-                int changed = (int) IntStream.range(0, after.length).filter(index -> before[index] != after[index]).count();
+                int[] before = steps.get(step - 1);
+                int[] after = steps.get(step);
+                int changed = (int) IntStream.range(0, after.length).filter(index -> before[index] != UNREAD
+                    && after[index] != UNREAD && before[index] != after[index]).count();
                 if (changed > 0) {
                     changes.add(String.format(Locale.ROOT, "%d at x = %.2f", changed, startX + side * step * STEP));
                 }
             }
-            Assert.that(changes.isEmpty(), () -> "the cells round a still shadow changed between steps of a camera"
+            Assert.that(changes.isEmpty(), () -> "the cells round still shadows changed between steps of a camera"
                 + " sliding " + STEP + " blocks at a time: " + String.join(", ", changes) + ".");
         }
     }
 
-    private record Setup(int height, double slope, double low, double high) {
-    }
-
     /**
-     * Sets a clock and a height of the row of slabs that put an edge of its shadow within a fortieth of
-     * a block of a cell's middle, without touching it, and builds the row and the floor.
+     * Whether each cell reads as shaded in the next frame, against the brightest point read. A cell is
+     * read at its middle and a fifth of a block toward each of its four sides; where the five disagree,
+     * a pixel has fallen on the cell beside it and the cell is not read in that frame.
      */
-    private static Setup setUp(ClientGameTestContext context, TestSingleplayerContext world) {
-        for (int time = 2000; time <= 5000; time += 250) {
-            world.getServer().runCommand("time set " + time);
-            context.waitTicks(5);
-            double slope = Math.tan(Math.toRadians(context.computeOnClient(client -> CameraSkyLight.sunAngle())));
-            if (Math.abs(slope) < 0.2) continue;
-            for (int height = 4; height <= 12; height++) {
-                // The shadow of a point h over the floor falls h * slope further along x.
-                double low = Math.min(height * slope, (height + 0.5) * slope);
-                double high = 1 + Math.max(height * slope, (height + 0.5) * slope);
-                if (nearMiddle(low) || nearMiddle(high)) {
-                    int top = Stage.FLOOR + 1 + height;
-                    world.getServer().runCommand("fill -16 " + Stage.FLOOR + " -8 16 " + Stage.FLOOR
-                        + " 8 minecraft:white_concrete");
-                    world.getServer().runCommand("fill 0 " + top + " -6 0 " + top
-                        + " 6 minecraft:smooth_stone_slab[type=bottom]");
-                    Worlds.waitForChunks(world);
-                    return new Setup(height, slope, low, high);
-                }
-            }
-        }
-        throw new AssertionError("no clock from 2000 to 5000 and no height from 4 to 12 put an edge of the"
-            + " shadow of a row of slabs near the middle of a shadow cell.");
-    }
-
-    private static boolean nearMiddle(double edge) {
-        double fromMiddle = Math.abs((edge * CELLS - 0.5) - Math.round(edge * CELLS - 0.5)) / CELLS;
-        return fromMiddle >= NEAREST_EDGE && fromMiddle <= FARTHEST_EDGE;
-    }
-
-    /** Whether the middle of each cell reads as shaded in the next frame, against the brightest of them. */
-    private static boolean[] shaded(ClientGameTestContext context, VibrantShaders shaders, List<Vec3> points) {
+    private static int[] shaded(ClientGameTestContext context, VibrantShaders shaders, List<Vec3> points) {
         UngradedFrame.Frame frame = UngradedFrame.next(context);
-        double[] light = points.stream().mapToDouble(point -> {
-            int[] at = shaders.placeOf(point, frame.width(), frame.height());
-            Assert.that(at[0] >= 0 && at[0] < frame.width() && at[1] >= 0 && at[1] < frame.height(),
-                () -> "the frame does not show " + point + ".");
-            float[] scene = frame.sceneAt(at[0], at[1]);
+        double inside = 0.4 / CELLS;
+        List<Vec3> offsets = List.of(Vec3.ZERO, new Vec3(inside, 0, 0), new Vec3(-inside, 0, 0),
+            new Vec3(0, 0, inside), new Vec3(0, 0, -inside));
+        double[][] light = points.stream().map(point -> offsets.stream().mapToDouble(offset -> {
+            Vec3 at = point.add(offset);
+            int[] pixel = shaders.placeOf(at, frame.width(), frame.height());
+            Assert.that(pixel[0] >= 0 && pixel[0] < frame.width() && pixel[1] >= 0 && pixel[1] < frame.height(),
+                () -> "the frame does not show " + at + ".");
+            float[] scene = frame.sceneAt(pixel[0], pixel[1]);
             return 0.2126 * scene[0] + 0.7152 * scene[1] + 0.0722 * scene[2];
+        }).toArray()).toArray(double[][]::new);
+        double sunlit = Stream.of(light).flatMapToDouble(DoubleStream::of).max().orElse(0);
+        return Stream.of(light).mapToInt(reads -> {
+            long shadedReads = DoubleStream.of(reads).filter(read -> read < SHADED * sunlit).count();
+            if (shadedReads == reads.length) return SHADED_CELL;
+            return shadedReads == 0 ? LIT_CELL : UNREAD;
         }).toArray();
-        double sunlit = IntStream.range(0, light.length).mapToDouble(index -> light[index]).max().orElse(0);
-        boolean[] shaded = new boolean[light.length];
-        for (int index = 0; index < light.length; index++) shaded[index] = light[index] < SHADED * sunlit;
-        return shaded;
     }
 }
