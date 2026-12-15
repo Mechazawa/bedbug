@@ -5329,7 +5329,7 @@ of them into `dist/release/`, before anything is uploaded:
 - `actions/attest-build-provenance` signs one SLSA build provenance attestation naming every file
   there, `SHA256SUMS` and the SBOMs included, so `gh attestation verify <file> --repo
   Mechazawa/bedbug` checks any one of them.
-- `actions/attest-sbom` attests each jar's SBOM for that jar, one step per Minecraft version, each
+- `actions/attest` attests each jar's SBOM for that jar, one step per Minecraft version, each
   running only while its version is in `RELEASED`. A version added to `RELEASED` gets a step of its
   own beside the test steps; `gh attestation verify <jar> --predicate-type https://cyclonedx.org/bom`
   checks it.

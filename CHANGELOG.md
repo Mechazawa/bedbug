@@ -3,6 +3,16 @@
 Each release lists what a player sees change. Internal work (tests, tools, code structure) is named
 only where it changes what a player gets.
 
+## v1.8.16
+
+### Vibrant Visuals
+- Sun shadows of small things, such as candles and fences, no longer shift and flicker at their edges
+  while the camera moves. The shadow map is now laid out in rings like Bedrock's shadow cascades, each
+  fixed to the world grid.
+- Shadows more than about 12 blocks away are much sharper, close to Bedrock's. Shadows right beside
+  the camera are a little less sharp than before. The larger shadow map costs about 1 ms of GPU time a
+  frame.
+
 ## v1.8.15
 
 ### Vibrant Visuals

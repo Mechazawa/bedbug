@@ -107,28 +107,28 @@ jobs:
       # One SBOM attestation per jar, each step running only while its version is in RELEASED.
       - name: Attest the SBOM of the 26.1.2 jar
         if: startsWith(github.ref, 'refs/tags/v') && contains(format(' {0} ', env.RELEASED), ' 26.1.2 ')
-        uses: actions/attest-sbom@c604332985a26aa8cf1bdc465b92731239ec6b9e # v4.1.0
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
         with:
           subject-path: dist/release/bedbug-*+26.1.2.jar
           sbom-path: versions/26.1.2/build/sbom/bedbug-${{ env.MOD_VERSION }}+26.1.2.cdx.json
 
       - name: Attest the SBOM of the 26.2 jar
         if: startsWith(github.ref, 'refs/tags/v') && contains(format(' {0} ', env.RELEASED), ' 26.2 ')
-        uses: actions/attest-sbom@c604332985a26aa8cf1bdc465b92731239ec6b9e # v4.1.0
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
         with:
           subject-path: dist/release/bedbug-*+26.2.jar
           sbom-path: versions/26.2/build/sbom/bedbug-${{ env.MOD_VERSION }}+26.2.cdx.json
 
       - name: Attest the SBOM of the 26.3 jar
         if: startsWith(github.ref, 'refs/tags/v') && contains(format(' {0} ', env.RELEASED), ' 26.3 ')
-        uses: actions/attest-sbom@c604332985a26aa8cf1bdc465b92731239ec6b9e # v4.1.0
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
         with:
           subject-path: dist/release/bedbug-*+26.3.jar
           sbom-path: versions/26.3/build/sbom/bedbug-${{ env.MOD_VERSION }}+26.3.cdx.json
 
       - name: Attest the SBOM of the 26.4 jar
         if: startsWith(github.ref, 'refs/tags/v') && contains(format(' {0} ', env.RELEASED), ' 26.4 ')
-        uses: actions/attest-sbom@c604332985a26aa8cf1bdc465b92731239ec6b9e # v4.1.0
+        uses: actions/attest@1e69f48acb82d1966a394da916b4c1698aa569d6 # v4.2.2
         with:
           subject-path: dist/release/bedbug-*+26.4.jar
           sbom-path: versions/26.4/build/sbom/bedbug-${{ env.MOD_VERSION }}+26.4.cdx.json
