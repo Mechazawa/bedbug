@@ -7861,6 +7861,16 @@ Decided where Mojang publishes nothing, read against `DeferredShading`, `Populat
   here: block light keeps Java's mean, since section 86 reads only the sky. Switching the shader pack
   meshes the terrain again, which applies or drops the rule. `LeafUndersideLightClientGameTest` reads
   Sodium's corners of an inner and an edge leaf under such a layer.
+- **A lone oak's crown edge at dusk takes Bedrock's terms** (FINDINGS-RE section 87, the same scene:
+  forest foliage, a trunk of six on two dirt blocks, 12400, Mojang's default visuals and block
+  materials). Over the down-facing leaf texels at sky 14 to 15, in the grade's scene light: `F0 A + B`
+  0.027 to 0.040, the blurred probe within 10 percent of Bedrock's face means at mips 0, 6 and 7, the
+  sky ambient (2.64, 3.61, 5.51) lux, the diffuse exactly `albedo x surface_ambient` plus the sun,
+  leaves at a subsurface share of 0.69 with up to (2.4, 1.3, 0.3) lux through an edge leaf, and a
+  linear albedo green of 0.024. The median specular over diffuse is 0.39 to 0.44 looking up from
+  under the edge (Bedrock 0.23 to 0.44) and 0.57 to 0.69 from the side (Bedrock 0.43 to 0.54). Read
+  with a plains tint the albedo is yellower (red over green 0.72 against 0.51 in the forest), which
+  is Java's plains foliage colour.
 - **The shadow** is Iris's one map, 2048 texels over 128 blocks, distorted toward the camera, where
   Bedrock draws up to four cascades of 2048 over 21, 43, 64 and 128 blocks of view depth at Ultra
   (`shadow_configuration.pc.*.json` in Bedrock's renderer). Read from FINDINGS-RE section 48 (a

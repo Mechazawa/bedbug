@@ -30,9 +30,13 @@ ambiguous, so a cloud there can still move their numbers.
 ## Owner feedback to look at
 
 - **Leaf undersides at dusk look grey at the edge of a lone tree's crown.** Under a dense canopy Bedbug
-  matches Bedrock (85, 86, and each corner now takes the brightest sky light around it). At a crown
-  edge the undersides sit at sky 14 to 15 and the ambient specular is at its ceiling; a Bedrock
-  reading of the same spot (87) decides whether that is Bedrock's look too.
+  matches Bedrock (85, 86). At a lone oak's crown edge every term of 87 matches in scene light within
+  about 10 percent: the split sum, the probe, the sky ambient, the subsurface and the albedo. What
+  stays apart is after the scene light: Bedbug's undersides leave the grade at (30, 40, 27) against
+  Bedrock's (33, 46, 26), a saturation of 0.33 against 0.43, and Bedbug's frame average is 1.63 where
+  Bedrock's is 1.46. A Bedrock reading of the post chain at the texels of 87.2 (the back buffer value,
+  the bloom added and the local exposure base at each) decides whether the grade or the bloom greys
+  them.
 - **The fire box's decided details (84.2).** Corners at 1.0 blocks rather than 0.99, the texture's u
   running left to right as seen from the eye, and the fire hidden where Iris's hand depth band holds
   the hand rather than by a real depth test.
