@@ -176,8 +176,9 @@ public final class ActiveAddonsGameTests {
         boolean lampWhileOff;
         int embersWhileOff;
         int stoneWhileOff;
-        java.util.List<String> suggestedWhileOff = java.util.List.of();
-        java.util.List<String> suggestedWhileOn = java.util.List.of();
+        //? if <26.4 {
+        java.util.List<String> suggestedWhileOff;
+        //?}
         ActiveAddons.activate(installed.only(one -> !one.namespace().equals("tp")));
         try {
             server.getCommands().performPrefixedCommand(console, as + "give @s " + ITEM);
@@ -197,7 +198,8 @@ public final class ActiveAddonsGameTests {
             ActiveAddons.activate(installed);
         }
         //? if <26.4 {
-        suggestedWhileOn = suggested(server, console, "give @a tp:", "particle tp:", "summon tp:");
+        java.util.List<String> suggestedWhileOn =
+            suggested(server, console, "give @a tp:", "particle tp:", "summon tp:");
         //?}
         server.getCommands().performPrefixedCommand(console, as + "give @s " + ITEM);
 
@@ -205,9 +207,9 @@ public final class ActiveAddonsGameTests {
         helper.assertTrue(dustWhileOff == 0, ITEM + " was given " + dustWhileOff + " times while dormant.");
         helper.assertFalse(lampWhileOff, BLOCK + " was set while dormant.");
         helper.assertTrue(embersWhileOff == 0, embersWhileOff + " " + ENTITY + " were summoned while dormant.");
+        //? if <26.4 {
         helper.assertTrue(java.util.Collections.disjoint(suggestedWhileOff, java.util.List.of(ITEM, PARTICLE, ENTITY)),
             "Suggested while dormant: " + suggestedWhileOff);
-        //? if <26.4 {
         helper.assertTrue(suggestedWhileOn.containsAll(java.util.List.of(ITEM, PARTICLE, ENTITY)),
             "With tp active only " + suggestedWhileOn + " were suggested.");
         //?}

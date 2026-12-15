@@ -7,12 +7,13 @@ import com.mojang.blaze3d.pipeline.RenderTarget;
 /*import com.mojang.renderpearl.api.buffers.GpuBuffer;
 import com.mojang.renderpearl.api.buffers.GpuBufferSlice;
 import com.mojang.renderpearl.api.textures.GpuTexture;
-*///?} else {
+import com.mojang.blaze3d.systems.RenderSystem;
+*///?} else if >=26.2 {
 import com.mojang.blaze3d.buffers.GpuBuffer;
 import com.mojang.blaze3d.buffers.GpuBufferSlice;
 import com.mojang.blaze3d.textures.GpuTexture;
-//?}
 import com.mojang.blaze3d.systems.RenderSystem;
+//?}
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 
 /**

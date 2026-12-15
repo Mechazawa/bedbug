@@ -17,6 +17,7 @@ import java.util.stream.Stream;
 import static org.junit.jupiter.api.Assertions.assertEquals;
 import static org.junit.jupiter.api.Assertions.assertFalse;
 import static org.junit.jupiter.api.Assertions.assertTrue;
+import static org.junit.jupiter.api.Assumptions.assumeTrue;
 
 /**
  * Every texture set the committed list names is written under a Java block texture this version of the
@@ -24,6 +25,16 @@ import static org.junit.jupiter.api.Assertions.assertTrue;
  */
 class BlockMaterialsListTest {
     private static final String BEDROCK_ONLY = "/mcaddon/block_materials_bedrock_only.tsv";
+
+    /**
+     * The list pairs sets with 26.2's textures, and an older version lacks the blocks Java added and the
+     * textures it renamed since, which the conversion passes over.
+     */
+    //? if >=26.2 {
+    private static final boolean SHIPS_LISTED_TEXTURES = true;
+    //?} else {
+    /*private static final boolean SHIPS_LISTED_TEXTURES = false;
+    *///?}
 
     /** The declared sets, by path, to their reason. */
     private static Map<String, String> bedrockOnly() throws IOException {
@@ -59,6 +70,7 @@ class BlockMaterialsListTest {
 
     @Test
     void everySetNamesAJavaTextureOrIsDeclaredBedrocksOwn() throws IOException {
+        assumeTrue(SHIPS_LISTED_TEXTURES, "the list names 26.2's textures");
         BlockMaterials listed = BlockMaterials.listed();
 
         assertTrue(listed.commit().matches("[0-9a-f]{40}"), listed.commit());
@@ -69,6 +81,7 @@ class BlockMaterialsListTest {
 
     @Test
     void everyParticleRegionNamesAJavaParticleTexture() {
+        assumeTrue(SHIPS_LISTED_TEXTURES, "the list names 26.2's particle textures");
         List<BlockMaterials.ParticleRegion> particles = BlockMaterials.listed().particles();
 
         assertFalse(particles.isEmpty());
