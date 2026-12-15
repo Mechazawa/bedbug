@@ -45,6 +45,24 @@ class UnderwaterAmbientTest {
     }
 
     /**
+     * The fog colour is the water fog's own: it holds while the eye is in the air and is set at once
+     * to its target on the first tick back in water, then keeps 0.3 of its gap a second.
+     */
+    @Test
+    void theFogColourHoldsInTheAirAndIsSetAtOnceGoingUnder() {
+        Vector3f river = SurfaceLightTest.bytes(0x00, 0x84, 0xff);
+        UnderwaterAmbient eased = new UnderwaterAmbient();
+        for (int tick = 0; tick < 40; tick++) tick(eased, BEACH, 15, true);
+        for (int tick = 0; tick < 400; tick++) tick(eased, river, 15, false);
+        eased.tick(BEACH, 15, 0, 0, true);
+        float push = SurfaceLight.Ambient.underWaterPush(15, 0);
+        assertEquals(SurfaceLight.Ambient.underWater(BEACH, 1, push).mul(0.2f).y, eased.shown().y, DELTA);
+        for (int tick = 0; tick < 40; tick++) eased.tick(river, 15, 0, 0, true);
+        Vector3f twoSeconds = new Vector3f(BEACH).lerp(river, 1 - 0.3f * 0.3f);
+        assertEquals(SurfaceLight.Ambient.underWater(twoSeconds, 1, push).y, eased.shown().y, 1e-4f);
+    }
+
+    /**
      * In the air the brightness keeps following the eye's light while the push holds its value from the
      * water: after level 5 water and 20 seconds of air at level 15, Bedrock entered level 15 water with
      * the push still at level 5's, which closed to within a few percent of level 15's in 0.3 seconds at

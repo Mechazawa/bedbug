@@ -351,7 +351,7 @@ public final class VibrantPack {
             WaterFrame.Light light = WaterMedia.light(client.level, camera, 1);
             slots.put(41, light.g());
             slots.put(WATER_AMBIENT_SLOT, light.ambient());
-            FogDefinition.Medium fog = PlayerFog.water(client.level, block);
+            FogDefinition.Medium fog = PlayerFog.shownWater(client.level, block);
             if (fog != null) slots.put(WATER_FOG_SLOT, new float[] {fog.start(), fog.end()});
         }
         WaterMedia.Caustics caustics = settings.water().caustics();
