@@ -23,29 +23,9 @@ out vec4 tint;
 
 #ifdef IRIS_FEATURE_CUSTOM_IMAGES
 layout(r32ui) uniform uimage3D voxels;
-layout(r32ui) uniform uimage3D lightCells;
+layout(r32ui) uniform uimage2D lightList;
 layout(r32ui) uniform uimage3D lightSeen;
 layout(r8ui) uniform uimage3D lightStops;
-
-// Files the light of `block` under every cell its sphere reaches.
-void fileLight(ivec3 block, int emission, int colour) {
-    uint entry = packLight(block, emission, colour);
-    vec3 centre = vec3(block) + 0.5;
-    ivec3 first = max(ivec3(floor(centre - float(emission))) / LIGHT_CELL, ivec3(0));
-    ivec3 last = min(ivec3(floor(centre + float(emission))) / LIGHT_CELL, LIGHT_CELLS - 1);
-    for (int z = first.z; z <= last.z; z++) {
-        for (int y = first.y; y <= last.y; y++) {
-            for (int x = first.x; x <= last.x; x++) {
-                ivec3 cell = ivec3(x, y, z);
-                vec3 corner = vec3(cell * LIGHT_CELL);
-                vec3 nearest = clamp(centre, corner, corner + float(LIGHT_CELL));
-                if (dot(nearest - centre, nearest - centre) >= float(emission * emission)) continue;
-                uint slot = imageAtomicAdd(lightCells, lightSlot(cell, 0), 1u);
-                if (slot < uint(LIGHTS_PER_CELL)) imageStore(lightCells, lightSlot(cell, int(slot) + 1), uvec4(entry));
-            }
-        }
-    }
-}
 #endif
 
 void main() {
@@ -80,8 +60,11 @@ void main() {
                 imageAtomicMax(voxels, block, packVoxel(vec4(colour, 0.5 + 0.5 * sky)));
             }
             if (stops) imageStore(lightStops, block, uvec4(1u));
-            // Every vertex of the block gets here; the first to mark it files its light.
-            if (emission > 0 && imageAtomicExchange(lightSeen, block, 1u) == 0u) fileLight(block, emission, colour);
+            // Every vertex of the block gets here; the first to mark it lists its light.
+            if (emission > 0 && imageAtomicExchange(lightSeen, block, 1u) == 0u) {
+                int index = int(imageAtomicAdd(lightList, ivec2(0), 1u)) + 1;
+                if (index < LIGHT_LIST_SIZE) imageStore(lightList, lightListTexel(index), uvec4(packLight(block, emission, colour)));
+            }
         }
     }
 #endif
