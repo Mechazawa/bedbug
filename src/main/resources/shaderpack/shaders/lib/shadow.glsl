@@ -1,6 +1,13 @@
-// The sun's shadow map, distorted so its texels are smallest at the camera. The shader including this
-// declares gbufferModelViewInverse first (screen.glsl does), whose third column is the camera's back.
-const int shadowMapResolution = 2048;
+// The sun's shadow map as nested square rings round one centre, each with texels of its own size,
+// a power of two of a block, so a ring is a uniform map like one of Bedrock's cascades. Across each
+// axis the map holds ring 0 at 1/32 of a block out to 32 blocks from the centre, ring 1 at 1/16 out to
+// 64 and ring 2 at 1/8 out to 128, 2048 texels either way: 4096 across in all. A point's place in the
+// map is worked out per axis, so a ring's texels lie on a lattice of whole texels of its own in the
+// light's frame. The centre stands on that lattice for the coarsest ring, and so for every ring: a
+// point 1/8 of a block apart in the light's frame, which moves the centre by whole texels as the
+// camera moves and leaves every shadow where it was. The shader including this declares
+// gbufferModelViewInverse first (screen.glsl does), whose third column is the camera's back.
+const int shadowMapResolution = 4096;
 const float shadowDistance = 128.0;
 const bool shadowHardwareFiltering = true;
 // shadowtex1 holds the same depths as shadowtex0 (shadow_water draws nothing) and is read as depths.
@@ -10,21 +17,79 @@ uniform sampler2DShadow shadowtex0;
 uniform sampler2D shadowtex1;
 uniform mat4 shadowModelView;
 uniform mat4 shadowProjection;
+uniform ivec3 cameraPositionInt;
+uniform vec3 cameraPositionFract;
 
-vec3 shadowDistort(vec3 clip) {
-    float stretch = length(clip.xy) * 0.85 + 0.15;
-    return vec3(clip.xy / stretch, clip.z * 0.5);
+const float SHADOW_FINEST_TEXEL = 1.0 / 32.0;
+const float SHADOW_RING_REACH[3] = float[3](32.0, 64.0, 128.0);
+const float SHADOW_COARSEST_TEXEL = 1.0 / 8.0;
+// The lattice is laid from a world point on a grid of 1024 blocks near the camera, which keeps the
+// arithmetic in floats exact enough; crossing a line of that grid moves the lattice once.
+const int SHADOW_ANCHOR_BITS = 10;
+
+vec3 viewForward() {
+    return -gbufferModelViewInverse[2].xyz;
 }
 
-// The light's clip position a distorted one stands for.
-vec3 shadowUndistort(vec3 distorted) {
-    float stretch = 0.15 / (1.0 - 0.85 * length(distorted.xy));
-    return vec3(distorted.xy * stretch, distorted.z * 2.0);
+// The rings' centre in the light's view space: the camera moved ahead along the view by the middle of
+// the first cascade's slice of view depth, as Bedrock centres its first cascade, then back onto the
+// coarsest ring's lattice. The lattice is fixed in the world: a world point's place on it is its
+// position from the anchor turned into the light's frame.
+vec2 shadowRingCentre() {
+    ivec3 anchor = (cameraPositionInt >> SHADOW_ANCHOR_BITS) << SHADOW_ANCHOR_BITS;
+    vec3 ahead = viewForward() * state(148);
+    vec2 centre = (mat3(shadowModelView) * (vec3(cameraPositionInt - anchor) + cameraPositionFract + ahead)).xy;
+    return shadowModelView[3].xy + (mat3(shadowModelView) * ahead).xy - mod(centre, SHADOW_COARSEST_TEXEL);
+}
+
+// The texels from the centre a point `blocks` from it along one axis lies at, ring by ring. Past the
+// last ring the outermost texel goes on, so a triangle reaching past the map stays straight.
+float shadowRingTexels(float blocks) {
+    float texels = 0.0;
+    float inner = 0.0;
+    float texel = SHADOW_FINEST_TEXEL;
+    for (int ring = 0; ring < 3; ring++) {
+        float outer = ring == 2 ? 1e9 : SHADOW_RING_REACH[ring];
+        texels += clamp(blocks - inner, 0.0, outer - inner) / texel;
+        inner = outer;
+        texel *= 2.0;
+    }
+    return texels;
+}
+
+float shadowRingBlocks(float texels) {
+    float blocks = 0.0;
+    float inner = 0.0;
+    float texel = SHADOW_FINEST_TEXEL;
+    float passed = 0.0;
+    for (int ring = 0; ring < 3; ring++) {
+        float outer = ring == 2 ? 1e9 : SHADOW_RING_REACH[ring];
+        float span = (outer - inner) / texel;
+        blocks += clamp(texels - passed, 0.0, span) * texel;
+        passed += span;
+        inner = outer;
+        texel *= 2.0;
+    }
+    return blocks;
+}
+
+// A point of the light's view space (in blocks) in the map's clip space: across by the rings, the
+// light's clip depth halved, as the map holds more depth than Iris's projection gives it.
+vec3 shadowClip(vec3 lightView) {
+    vec2 fromCentre = lightView.xy - shadowRingCentre();
+    vec2 texels = sign(fromCentre) * vec2(shadowRingTexels(abs(fromCentre.x)), shadowRingTexels(abs(fromCentre.y)));
+    float depth = (shadowProjection * vec4(lightView, 1.0)).z;
+    return vec3(texels / (0.5 * float(shadowMapResolution)), depth * 0.5);
+}
+
+// The light's view space across the map at a place of its clip space.
+vec2 shadowLightViewAcross(vec2 clip) {
+    vec2 texels = clip * (0.5 * float(shadowMapResolution));
+    return sign(texels) * vec2(shadowRingBlocks(abs(texels.x)), shadowRingBlocks(abs(texels.y))) + shadowRingCentre();
 }
 
 vec3 shadowPoint(vec3 playerPosition) {
-    vec4 clip = shadowProjection * (shadowModelView * vec4(playerPosition, 1.0));
-    return shadowDistort(clip.xyz / clip.w) * 0.5 + 0.5;
+    return shadowClip((shadowModelView * vec4(playerPosition, 1.0)).xyz) * 0.5 + 0.5;
 }
 
 // Bedrock's pixel aligned shading (QuantizationParameters in its deferred and forward shaders): the
@@ -48,10 +113,6 @@ struct ShadowCascade {
     float slope;
     int taps;
 };
-
-vec3 viewForward() {
-    return -gbufferModelViewInverse[2].xyz;
-}
 
 bool inShadowBox(vec3 playerPosition, vec3 centre, float halfWidth) {
     vec3 offset = mat3(shadowModelView) * (playerPosition - centre);
@@ -228,7 +289,7 @@ float sunThrough(vec3 playerPosition, vec3 worldNormal, vec3 towardLight, float 
     vec3 offset = playerPosition + worldNormal * SHADOW_NORMAL_OFFSET * (1.0 - nl);
     vec3 point = shadowPoint(offset);
     if (any(lessThan(point, vec3(0.0))) || any(greaterThan(point, vec3(1.0)))) return 1.0;
-    // A map depth is a quarter of the light's clip depth (shadowDistort halves it) plus a half.
+    // A map depth is a quarter of the light's clip depth (shadowClip halves it) plus a half.
     float blocksPerDepth = 4.0 / abs(shadowProjection[2][2]);
     int taps = blockyShadows() ? 1 : max(shadowCascade(offset).taps, 1);
     float through = 0.0;
