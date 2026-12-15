@@ -7898,9 +7898,9 @@ Decided where Mojang publishes nothing, read against `DeferredShading`, `Populat
   The post chain treats them as Bedrock's does (87.5): fed Bedrock's own scene light, grid, Gaussian,
   bloom and average at a crown edge texel, the local exposure, the grade and `generic` give Bedrock's
   factor, graded value and back buffer to the byte.
-- **The shadow** is Iris's one map, 2048 texels over 128 blocks, distorted toward the camera, where
-  Bedrock draws up to four cascades of 2048 over 21, 43, 64 and 128 blocks of view depth at Ultra
-  (`shadow_configuration.pc.*.json` in Bedrock's renderer). Read from FINDINGS-RE section 48 (a
+- **The shadow** is Iris's one map, 4096 texels across, laid out as nested square rings round one
+  centre (`shadowClip` in `shadow.glsl`), where Bedrock draws up to four cascades of 2048 over 21, 43,
+  64 and 128 blocks of view depth at Ultra (`shadow_configuration.pc.*.json` in Bedrock's renderer). Read from FINDINGS-RE section 48 (a
   RenderDoc capture of 1.26.65.1): `nl = max(N . shadowDirection, 0)` with `shadowDirection` the way
   the light travels, so a face turned toward the light takes nl = 0, the whole normal offset of
   `0.065 (1 - nl)` blocks (`normal_offset_strength`) along the normal its maps give it, and the depth
@@ -7919,18 +7919,31 @@ Decided where Mojang publishes nothing, read against `DeferredShading`, `Populat
   `sqrt(((f - n) / 2)^2 + 1.64738 f^2)` for a slice from n to f (`Cascade.halfWidth`), 1.64738 being
   `tan^2(35 degrees) (1 + (1060 / 690)^2)`: 29.398, 55.808, 82.850 and 167.375 blocks at Ultra. The
   other presets take the same rule for their own slices. **Decided here, as Java
-  has one map:** only the bias, the slope and the filter follow the box, all read from Iris's one map;
-  Bedrock snaps each box's centre to its texel, which moves a box's edge by under a sixth of a block
-  and is left out; and a point no box holds takes the last cascade's numbers (Bedrock's answer there is
-  not published). **The map moves with the camera every two blocks.** Iris holds the shadow
-  projection on a world grid of `shadowIntervalSize` (2 blocks by default) and moves it a whole
-  step as the camera crosses a line of that grid. Bedrock's cascades are uniform and snapped to a
-  texel, so a step moves every shadow by whole texels; Bedbug's map is warped round its middle
-  (`shadowDistort`), so a step moves every texel by a different part of itself and the edges of small
-  shadows (a candle, a fence) jump. Measured with a fence 20 blocks off and blocky shadows at 4 texels
-  a block, the camera sliding 0.13 blocks at a time: no shadow cell changed between the lines, and
-  cells changed at each of the three lines crossed. A cure needs the warp replaced by uniform rings
-  snapped to their texels, which is not done. A cascade's bias and slope are in Bedrock's light space depth of 0 to 1, which spans
+  has one map:** only the bias, the slope and the filter follow the box, all read from Iris's one map,
+  whose rings (below) are snapped to their texels where Bedrock snaps each box's centre; and a point no box holds takes the last cascade's numbers (Bedrock's answer there is
+  not published). **The rings stand for the cascades in one map, and each moves only by whole texels
+  of its own.** Ring 0 has texels of 1/32 of a block out to 32 blocks from the centre, ring 1 of 1/16
+  out to 64 and ring 2 of 1/8 out to 128, so the map holds 2048 texels either way from the centre.
+  Bedrock's texels are 0.029, 0.055, 0.081 and 0.163 blocks out to 29, 56, 83 and 167 blocks; ring 0
+  is as fine as its cascade 0 and reaches further, and the outer rings are a little coarser than its
+  cascades 2 and 3. A point's place in the map is worked out per axis of the light's frame, ring by
+  ring, so every ring is a uniform map and a ring's texels lie on a lattice of its own texel size.
+  The centre is the camera moved ahead along the view by the middle of the first cascade's slice (slot
+  148), as Bedrock centres its cascade 0, then put back onto the lattice of the coarsest ring, 1/8 of a
+  block in the light's frame, which lies on every finer ring's lattice too. The lattice is laid from a
+  world point on a grid of 1024 blocks near the camera (`cameraPositionInt` and `cameraPositionFract`),
+  which keeps the arithmetic in floats exact to about a ten thousandth of a block; crossing a line of
+  that grid moves the lattice once. Iris still moves its projection on its grid of `shadowIntervalSize`
+  (2 blocks), and the centre is worked out from the light's frame without it, so that step moves no
+  shadow. A point near a ring's edge changes ring as the camera moves or turns, as one near a
+  cascade's edge does in Bedrock. Decided here, as Java has one map: the rings share one centre, where
+  Bedrock centres each cascade on its own slice; and the filter takes Bedrock's taps of the cascade a
+  point is in, a texel of the ring the point is in apart. A triangle reaching across a ring's edge is
+  drawn straight in the map between its corners, so it bends a little across that edge; Minecraft's
+  faces are no larger than a block. `SlidingCameraShadowClientGameTest` slides a spectator 0.13 blocks
+  at a time over 60 steps 22 blocks from eight rows of slabs at heights 4 to 11, at four shadow cells a
+  block, and finds no cell that changes; with the earlier map, warped round its middle, 2 to 8 cells
+  changed at each line of Iris's grid crossed. A cascade's bias and slope are in Bedrock's light space depth of 0 to 1, which spans
   128 blocks past the box's half width (`Cascade.depthBlocks`), a lit face at Ultra moving 0.083,
   0.37, 0.79 and 1.33 blocks toward the light. The four cascades write slots 126 to 141 (reach, bias
   in blocks, slope in blocks, taps) and 148 to 155 (the slice's middle and the half width), their
@@ -8005,7 +8018,7 @@ Decided where Mojang publishes nothing, read against `DeferredShading`, `Populat
   light and 1.097 away from it, and `shadow.fsh` drops every fragment of the player the camera belongs
   to (`minecraft:current_player`, entity id 20001 in `entity.properties`) that lies outside it while
   Iris's `firstPersonCamera` holds. The fragment's place is worked out from `gl_FragCoord` through
-  `shadowUndistort`, because the map's distortion bends a varying carried across a large triangle. A
+  `shadowLightViewAcross`, because the map's rings bend a varying carried across a large triangle. A
   player of the usual size fits inside the box in any standing pose, so the cut shows on a player
   scaled up, or lying down under a high sun. Decided here, as Java has one map: the cut part of the
   body casts into no other map, where Bedrock may draw it into its cascades; FINDINGS does not say.
