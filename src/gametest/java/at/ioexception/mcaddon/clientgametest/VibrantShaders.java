@@ -29,6 +29,10 @@ public final class VibrantShaders implements AutoCloseable {
     public static volatile float pinnedSeconds = Float.NaN;
     /** Read by `LightmapFlickerMixin`, which holds block light's flicker at nothing while it is true. */
     public static volatile boolean steadyLight;
+    /** Read by `GradePassExposureMixin`, which holds the colour grade's exposure where it stands while it is true. */
+    public static volatile boolean heldExposure;
+    /** Read by `ParticleEngineMixin`, which drops smoke while it is true, keeping candle smoke out of a picture. */
+    public static volatile boolean smokeless;
 
     private static final int SETTLING_TICKS = 5;
     private static final int SETTLING_READS = 10;
@@ -63,6 +67,8 @@ public final class VibrantShaders implements AutoCloseable {
     public void close() {
         pinnedSeconds = Float.NaN;
         steadyLight = false;
+        heldExposure = false;
+        smokeless = false;
         choose(previousPack.orElse(null), previouslyEnabled);
     }
 

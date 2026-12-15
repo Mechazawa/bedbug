@@ -2487,15 +2487,25 @@ read the easing as 0.99 to the power of a whole number of frames.
   with the Vibrant Visuals Tour installed: it says yes to both downloads (the build staged the files),
   drops `tools/showcase`'s archive (`-PcaptureDrop`) onto the Add-Ons screen and installs it, and in a
   world with every Vibrant Visuals part on lays the showcase's picnic on the flattest open plains it
-  finds, with cherry trees grown on the ground round it, then photographs it, the screens and the
-  tour. The progress screen is staged by setting `MojangDownload.MATERIALS`' progress by reflection,
+  finds, with cherry trees grown on the ground round it, then photographs it, the screens, the
+  tour, and a closed room high over the world lit only by candles on an altar between two posts, under
+  Block Light Quality Point Lights and Point Lights+. The Point Lights+ frame keeps the Point Lights
+  frame's exposure (`VibrantShaders.heldExposure`, through `GradePassExposureMixin`), the client drops
+  candle smoke (`VibrantShaders.smokeless`, through `ParticleEngineMixin`), and the ticks are frozen
+  between the frames, so only the setting differs. A shadow keeps the block light ambient, which
+  follows the brightest light and falls with the square of its level, while point lights add up and
+  scale with their emission: three blocks from one lantern its point light is about as strong as the
+  ambient, so a shadow of a lantern keeps about half of the light, and one of a block of four
+  candles (level 12) less. `game --only <groups>` (`-PcaptureOnly`)
+  takes only the groups named (`scenes`, `screens`, `downloads`, `items`, `meadow`, `tour`,
+  `point-lights`), which is how one picture is taken again in a few minutes. The progress screen is staged by setting `MojangDownload.MATERIALS`' progress by reflection,
   because a staged download finishes at once. A chunk's own heightmap answers its top block where the
   level's answers the air over it, and `#minecraft:dirt` holds no grass block. `pairs` is
   `bedrock_pair.py java --addons <empty> --bedrock-defaults` for the pairs `shoot.PAIRS` names, all at
   once, since `capture.py` deletes the pictures of an earlier run: a game holding no add-on, with
   Bedrock's own files in use, which is what a player with Vibrant Visuals sees. `compose` writes
-  `build/screenshots/images/`: JPEG files of at most 400 KB, and each pair, the colour grade and the
-  tour as two whole frames side by side, labelled. Only pairs built by their own setup lines are
+  `build/screenshots/images/`: JPEG files of at most 400 KB, and each pair, the colour grade, the
+  tour and the point lights as two whole frames side by side, labelled. Only pairs built by their own setup lines are
   shown, since generated land and trees differ between the editions. **The pair pictures are the only
   Bedrock pictures the repository may hold, and only under `docs/images/`.** The Bedrock half is the
   newest `scratchpad/pairs/<date>/bedrock/` holding every pair, or `--bedrock <dir>`. Each batch of
@@ -8093,7 +8103,10 @@ Decided where Mojang publishes nothing, read against `DeferredShading`, `Populat
   and leaves, glass, flowers and torches (the cutout stage) stop none. The air takes no point light
   shadows. `PointShadowsClientGameTest` reads two points of a wall mirrored about a torch, the line
   to one crossing a block of concrete: about 1.02 of each other under Point Lights and 0.81 under
-  Point Lights+ (the point light is about a third of the wall's light there).
+  Point Lights+ (the point light is about a third of the wall's light there). The walk lets a surface
+  inside the light's own block through at once, since a walk starting there steps away from the light
+  and meets whatever lies past it, which draws a dark square under every lantern on a floor. The same
+  test reads the floor in the torch's block keeping its share of the lit wall under both settings.
   Measured on an RTX 3060 at 1920 by 1080 (a GL timer round `GameRenderer.render`, two rounds) in a
   closed room of 25 torches beside 25 pillars: Standard 5.9 to 8.8 ms of GPU time a frame, Point
   Lights 14.0 to 14.3 ms and Point Lights+ 13.4 to 14.5 ms, so the walk costs less than the noise of

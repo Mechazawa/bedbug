@@ -45,7 +45,8 @@ Vibrant Visuals is a graphics mode next to Java's own, with Bedrock's quality se
   packs and Bedrock's own block materials.
 - **Reflections** of the sky and of what is on screen. Bedbug adds a **Ray Traced** level of its own,
   beyond Bedrock's: it traces the blocks round you, so water and metal also reflect what is off screen.
-- **Point lights** from torches, lanterns and other blocks that give light.
+- **Point lights** from torches, lanterns and other blocks that give light. **Point Lights+** also
+  lets solid blocks cast their shadows.
 - **Colour grading** with Bedrock's auto exposure and tone mapping.
 - Bedrock's **sky scattering**, with its sunsets and glow round the sun.
 
@@ -265,6 +266,8 @@ Mode** to **Vibrant Visuals** to turn them on. It is **Classic** by default.
 - Vibrant Visuals runs faster with the game's **Graphics API** on **Prefer Vulkan** (26.3 with Iris
   1.12 or no Iris; 26.4 uses Vulkan by default). While the game draws with OpenGL, the **Graphics Mode**
   tooltip says so.
+
+![Candles on an altar between two stone posts, under Point Lights on the left and under Point Lights+ on the right, where the posts shade the walls and the light spills up between them](docs/images/point-lights-plus.jpg)
 
 ![The showcase biome's colour grade, off on the left and on on the right](docs/images/colour-grading.jpg)
 

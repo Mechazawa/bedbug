@@ -6,6 +6,7 @@ import at.ioexception.mcaddon.client.WorldAddons;
 import at.ioexception.mcaddon.client.download.DownloadConsent;
 import at.ioexception.mcaddon.client.download.DownloadProgress;
 import at.ioexception.mcaddon.client.download.MojangDownload;
+import at.ioexception.mcaddon.client.render.BlockLightQuality;
 import at.ioexception.mcaddon.client.render.Reflections;
 import at.ioexception.mcaddon.client.render.VibrantVisuals;
 import at.ioexception.mcaddon.client.screen.AddonDropScreen;
@@ -50,6 +51,7 @@ import java.nio.file.Files;
 import java.nio.file.Path;
 import java.util.Comparator;
 import java.util.List;
+import java.util.Map;
 import java.util.concurrent.atomic.AtomicBoolean;
 import java.util.regex.Matcher;
 import java.util.regex.Pattern;
@@ -85,11 +87,17 @@ public final class ScreenshotsClientGameTest implements FabricClientGameTest {
     private static final int FIELD_AWAY = 1000;
     /** Where the cherry trees round the picnic stand, from its middle: none to the west, where the sun sets. */
     private static final int[][] TREES = {{7, 9}, {10, -7}, {1, 13}, {-4, -12}, {12, 3}, {-6, 12}, {3, -13}};
+    /** How far south of the picnic the point light room stands, and the height of its floor. */
+    private static final int ROOM_AWAY = 3000;
+    private static final int ROOM_FLOOR = 200;
     private static final String BLOCK_MATERIALS = "mcaddon/bedrock_block_materials";
     /** Bytes a second, as a download of the block materials ran on a fast line. */
     private static final double MATERIALS_SPEED = 9_600_000;
 
     private final Path out = Path.of(System.getProperty("mcaddon.capture.out"));
+    /** The groups of pictures `mcaddon.capture.only` names, or none for every group. */
+    private final List<String> only = Stream.of(System.getProperty("mcaddon.capture.only", "").split(","))
+        .filter(group -> !group.isBlank()).toList();
     private ClientGameTestContext context;
     private TestServerContext server;
     private int centreX;
@@ -133,12 +141,12 @@ public final class ScreenshotsClientGameTest implements FabricClientGameTest {
             picnic();
             Worlds.fabulous(context, false);
             try (VibrantShaders _ = VibrantShaders.choose(context)) {
-                scenes();
-                screens();
-                downloadScreens();
-                items();
-                meadow();
-                tour();
+                Stream.<Map.Entry<String, Runnable>>of(Map.entry("scenes", this::scenes),
+                        Map.entry("screens", this::screens), Map.entry("downloads", this::downloadScreens),
+                        Map.entry("items", this::items), Map.entry("meadow", this::meadow),
+                        Map.entry("tour", this::tour), Map.entry("point-lights", this::pointLights))
+                    .filter(group -> only.isEmpty() || only.contains(group.getKey()))
+                    .forEach(group -> group.getValue().run());
             }
             context.runOnClient(client -> Platform.hideHud(client, false));
         }
@@ -616,6 +624,53 @@ public final class ScreenshotsClientGameTest implements FabricClientGameTest {
         context.waitTicks(20);
         save("tour-menu");
         context.runOnClient(client -> Platform.setScreen(null));
+    }
+
+    /**
+     * A closed sandstone room high over the world, lit only by candles on a low altar between two
+     * posts a block in front of its back wall: once under Point Lights, where the candles' light
+     * passes through the posts and lights the whole wall, and once under Point Lights+, where the
+     * posts shade the wall and the floor beside them and the light spills between them. Candles shed
+     * less block light than a lantern, so the shadows lose more of the light, and the second frame
+     * keeps the first frame's exposure, so only the setting differs.
+     */
+    private void pointLights() {
+        server.runCommand("tick unfreeze");
+        server.runCommand("gamemode spectator @a");
+        context.runOnClient(client -> Platform.hideHud(client, true));
+        centreZ += ROOM_AWAY;
+        floor = ROOM_FLOOR;
+        server.runCommand("tp @a " + centreX + " " + (floor + 3) + " " + centreZ);
+        context.waitTicks(100);
+        command("fill ~-7 ~ ~-2 ~8 ~7 ~9 smooth_sandstone");
+        command("fill ~-6 ~ ~-1 ~7 ~ ~8 birch_planks");
+        command("fill ~-6 ~7 ~-1 ~7 ~7 ~8 dark_oak_planks");
+        command("fill ~-6 ~1 ~-1 ~7 ~6 ~8 air");
+        command("fill ~-1 ~1 ~ ~-1 ~3 ~ deepslate_bricks");
+        command("fill ~2 ~1 ~ ~2 ~3 ~ deepslate_bricks");
+        command("fill ~ ~1 ~ ~1 ~1 ~ polished_deepslate");
+        command("fill ~ ~2 ~ ~1 ~2 ~ candle[candles=4,lit=true]");
+        server.runCommand("kill @e[type=!minecraft:player]");
+        VibrantShaders.steadyLight = true;
+        VibrantShaders.smokeless = true;
+        context.runOnClient(client -> {
+            BlockLightQuality.OPTION.set(BlockLightQuality.POINT_LIGHTS);
+            client.particleEngine.clearParticles();
+        });
+        lookAt(18000, 1.0, 1.8, 3.8, 1.0, 1.3, -1.0);
+        context.waitTicks(200);
+        server.runCommand("tick freeze");
+        context.waitTicks(20);
+        save("point-lights");
+        VibrantShaders.heldExposure = true;
+        context.runOnClient(client -> BlockLightQuality.OPTION.set(BlockLightQuality.POINT_SHADOWS));
+        context.waitTicks(80);
+        save("point-lights-plus");
+        server.runCommand("tick unfreeze");
+        VibrantShaders.heldExposure = false;
+        VibrantShaders.steadyLight = false;
+        VibrantShaders.smokeless = false;
+        context.runOnClient(client -> BlockLightQuality.OPTION.set(BlockLightQuality.POINT_LIGHTS));
     }
 
     private void shootAt(int time, String name, double x, double y, double z, double atX, double atY, double atZ) {

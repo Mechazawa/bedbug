@@ -18,7 +18,9 @@ import java.util.List;
  * mirrored about the torch: the straight line from the torch to the southern point crosses the
  * block, the line to the northern point crosses nothing. Java's block light reaches both alike,
  * because the block lengthens no shortest way round it, so under Point Lights the two read the same,
- * and under Point Lights+ the southern point loses the torch's point light and reads darker.
+ * and under Point Lights+ the southern point loses the torch's point light and reads darker. The floor
+ * inside the torch's own block has nothing between it and the torch, so it keeps the same share of the
+ * lit wall's brightness under both.
  */
 public final class PointShadowsClientGameTest implements FabricClientGameTest {
     /** The shaded point against the lit one under Point Lights, which shades nothing: about 1.02. */
@@ -53,7 +55,8 @@ public final class PointShadowsClientGameTest implements FabricClientGameTest {
             Worlds.waitForChunks(world);
             Vec3 shaded = new Vec3(3.99, floor + 1.5, 2.5);
             Vec3 lit = new Vec3(3.99, floor + 1.5, -1.5);
-            List<Vec3> points = List.of(shaded, lit);
+            Vec3 underTorch = new Vec3(0.15, floor + 1.0, 0.15);
+            List<Vec3> points = List.of(shaded, lit, underTorch);
             Vec3 between = new Vec3(3.99, floor + 1.5, 0.5);
 
             context.runOnClient(client -> BlockLightQuality.OPTION.set(BlockLightQuality.POINT_LIGHTS));
@@ -71,11 +74,21 @@ public final class PointShadowsClientGameTest implements FabricClientGameTest {
             double shadowedShare = share(shadowed);
             Assert.that(shadowedShare <= SHADED, () -> "under Point Lights+ the wall behind the block keeps "
                 + shadowedShare + " of the brightness of the wall beside it (" + hex(shadowed) + ").");
+            double underShare = luminance(shadowed, 2) / Math.max(luminance(plain, 2), 1e-3);
+            Assert.that(underShare >= ALIKE, () -> "under Point Lights+ the floor in the torch's own block keeps "
+                + underShare + " of its share of the lit wall under Point Lights ("
+                + Integer.toHexString(shadowed[2] & 0xFFFFFF) + " against " + Integer.toHexString(plain[2] & 0xFFFFFF)
+                + ").");
         }
     }
 
     private static double share(int[] pixels) {
         return VibrantShaders.luminance(pixels[0]) / Math.max(VibrantShaders.luminance(pixels[1]), 1e-3);
+    }
+
+    /** The point's brightness over the lit wall's. */
+    private static double luminance(int[] pixels, int point) {
+        return VibrantShaders.luminance(pixels[point]) / Math.max(VibrantShaders.luminance(pixels[1]), 1e-3);
     }
 
     private static String hex(int[] pixels) {

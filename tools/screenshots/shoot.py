@@ -12,8 +12,10 @@
 (`tools/showcase`) onto the Add-Ons screen and installs it, opens a world drawn with Bedrock's own
 visuals and block materials through the Bedbug Vibrant shader pack, and photographs the showcase's
 picnic, camera preset, biome and colour grade, the Add-Ons, pack settings, download and
-dialogue screens, the showcase's form, the add-ons' creative tab, and the tour's light
-shafts scene and menu. The build copies Mojang's files out of
+dialogue screens, the showcase's form, the add-ons' creative tab, the tour's light
+shafts scene and menu, and a room lit by candles under Point Lights and Point Lights+. `--only`
+names the groups of pictures to take (`scenes`, `screens`, `downloads`, `items`, `meadow`, `tour`,
+`point-lights`). The build copies Mojang's files out of
 `scratchpad/bedrock/bedrock-samples` into the client's cache, so `bash tools/census/fetch.sh` comes
 first.
 
@@ -25,7 +27,8 @@ Bedrock half is the latest `scratchpad/pairs/<date>/bedrock/` holding every pict
 `compose` writes `build/screenshots/images/`: each picture as a JPEG of at most `MAX_BYTES`, and three
 kinds of picture as two whole frames side by side, labelled: each pair (Bedrock on the left), the
 showcase's colour grade (off on the left), the player's view beside the showcase's camera preset,
-and the tour's scene beside its menu. Both editions frame a
+the tour's scene beside its menu, and the candlelit room under Point Lights beside it under Point
+Lights+. Both editions frame a
 pair the same way. The pair pictures are the only Bedrock pictures the repository may hold, under
 `docs/images/` alone.
 
@@ -111,7 +114,8 @@ def game(arguments) -> None:
     raw.mkdir(parents=True, exist_ok=True)
     run(["./gradlew", f":{arguments.version}:runCapture", f"-PcaptureWork={work}",
          "-PcaptureTest=ScreenshotsClientGameTest", f"-PcaptureOut={raw}", f"-PcaptureDrop={showcase}",
-         f"-PcaptureSeed={arguments.seed}", f"-PclientSlots={arguments.client_slots}", "-PwithoutMods=terralith"],
+         f"-PcaptureSeed={arguments.seed}", f"-PclientSlots={arguments.client_slots}", "-PwithoutMods=terralith",
+         *([f"-PcaptureOnly={arguments.only}"] if arguments.only else [])],
         OUT / "gradle-game.log", display_environment())
 
 
@@ -206,6 +210,8 @@ def compose(arguments) -> None:
                         "camera-preset"))
     doubles.append(Pair(raw / "tour-scene.png", raw / "tour-menu.png", ("A tour stage: light shafts", "The tour's menu"),
                         "tour"))
+    doubles.append(Pair(raw / "point-lights.png", raw / "point-lights-plus.png", ("Point Lights", "Point Lights+"),
+                        "point-lights-plus"))
     for pair in doubles:
         absent = [picture for picture in (pair.left, pair.right) if not picture.exists()]
         if absent:
@@ -231,6 +237,7 @@ def main() -> int:
     parser.add_argument("--bedrock", help="the folder of Bedrock's pair pictures (default the latest "
                         "scratchpad/pairs/<date>/bedrock/ holding them all)")
     parser.add_argument("--client-slots", default="3", help="cpu-lock minecraft-client slots (default 3)")
+    parser.add_argument("--only", help="the groups of game pictures to take, comma separated (default all)")
     parser.add_argument("--docs", action="store_true", help="copy the composed pictures into docs/images/")
     arguments = parser.parse_args()
     OUT.mkdir(parents=True, exist_ok=True)
