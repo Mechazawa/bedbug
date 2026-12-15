@@ -152,6 +152,10 @@ public final class FormClientGameTest implements FabricClientGameTest {
             expect(panel.left() < window.left() && window.right() < panel.right() && panel.top() < window.top()
                 && window.bottom() < panel.bottom(), "the column " + window + " inside the panel " + panel, shown);
 
+            expect(window.left() - panel.left() == panel.right() - window.right(), "equal insets left "
+                + (window.left() - panel.left()) + " and right " + (panel.right() - window.right())
+                + " for a form that does not scroll", shown);
+
             AbstractWidget title = form.children().stream()
                 .filter(StringWidget.class::isInstance).map(AbstractWidget.class::cast)
                 .filter(widget -> widget.getMessage().getString().equals("Icons")).findFirst().orElseThrow();
@@ -215,6 +219,13 @@ public final class FormClientGameTest implements FabricClientGameTest {
         try {
             world.getServer().runCommand("bedrock execute as @a run scriptevent tp:ledger");
             context.waitForScreen(AddonFormScreen.class);
+            ScreenRectangle[] bounds = context.computeOnClient(client -> {
+                AddonFormScreen form = (AddonFormScreen) Platform.currentScreen();
+                return new ScreenRectangle[] {form.panel(), form.window()};
+            });
+            expect(bounds[0].right() - bounds[1].right() - (bounds[1].left() - bounds[0].left()) >= 10,
+                "room for the scroll bar right of a form that scrolls, panel " + bounds[0] + " window "
+                + bounds[1], shown(context));
             expect(!inView(context, SIGN), "the ledger's last button out of sight before scrolling", shown(context));
 
             context.getInput().setCursorPos(SMALL_WIDTH / 2.0, SMALL_HEIGHT / 2.0);

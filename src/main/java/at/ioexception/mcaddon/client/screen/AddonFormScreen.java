@@ -106,6 +106,8 @@ public final class AddonFormScreen extends Screen {
 
     private boolean answered;
     private int columnWidth = WIDGET_WIDTH;
+    /** Whether the column is taller than its window, which is when the scroll bar needs room beside it. */
+    private boolean reserveBar;
     private ScreenRectangle panel = ScreenRectangle.empty();
     private ScreenRectangle portrait = ScreenRectangle.empty();
     private UiPlaced packLayout;
@@ -205,7 +207,8 @@ public final class AddonFormScreen extends Screen {
 
         boolean npc = description.has("npc");
         int portrait = npc ? PORTRAIT_WIDTH + PADDING : 0;
-        int chrome = 2 * PADDING + BAR_ROOM + portrait;
+        int barRoom = reserveBar ? BAR_ROOM : 0;
+        int chrome = 2 * PADDING + barRoom + portrait;
         columnWidth = Math.min(WIDGET_WIDTH, width - 2 * MARGIN - chrome);
         int panelWidth = columnWidth + chrome;
         int panelLeft = (width - panelWidth) / 2;
@@ -342,6 +345,12 @@ public final class AddonFormScreen extends Screen {
         int top = panelTop + HEADER + PADDING;
         column.place(left, columnWidth, top, panelTop + panelHeight - PADDING, row);
         heading.setY(panelTop + (HEADER - font.lineHeight) / 2 + 1);
+
+        boolean scrolls = HEADER + content + 2 * PADDING > height - 2 * MARGIN;
+        if (scrolls != reserveBar) {
+            reserveBar = scrolls;
+            rebuildWidgets();
+        }
     }
 
     /**
@@ -360,7 +369,8 @@ public final class AddonFormScreen extends Screen {
 
         int wellTop = rule + PADDING / 2;
         int wellBottom = bottom - PADDING / 2;
-        painter.fill(left - PADDING / 2, wellTop, left + columnWidth + BAR_ROOM + PADDING / 2, wellBottom, WELL_FILL);
+        int wellRight = left + columnWidth + (reserveBar ? BAR_ROOM : 0) + PADDING / 2;
+        painter.fill(left - PADDING / 2, wellTop, wellRight, wellBottom, WELL_FILL);
 
         if (!description.has("npc")) return;
         int boxLeft = panel.left() + PADDING;
