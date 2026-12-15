@@ -5223,6 +5223,33 @@ The repository secret `MODRINTH_TOKEN` must hold a Modrinth token with the read-
 
 **The store pages follow `docs/modrinth.md` and `docs/images/`.** Bedbug is on Modrinth (`bedbug`) and on CurseForge (project 1876063, Mods, MIT, Fabric API required and Iris optional as default relations, source `Mechazawa/bedbug` on GitHub). A release uploads the jars to both. Neither upload API changes a project's description or gallery, and CurseForge publishes no API for them at all, so after a change to `docs/modrinth.md` or to a gallery picture, update both pages by hand in the browser: the description as Markdown (Modrinth takes `docs/modrinth.md`; CurseForge takes `docs/curseforge.md` in its editor's Markdown mode, the same text with Iris linked on CurseForge, no download link to another site and the source link at the bottom, as CurseForge's moderation policy asks; change both files together) and the gallery images in the same order as on Modrinth. CurseForge's media dialog opens a native file picker; overriding `HTMLInputElement.prototype.click` in the page catches the file input it makes, whose `files` can then be set to images fetched from `raw.githubusercontent.com`.
 The repository secret `CURSEFORGE_TOKEN` holds a CurseForge API token from https://authors.curseforge.com/account/api-tokens. While it is not set, the CurseForge step logs a notice and uploads nothing, and the release goes on. `curseforge.py` looks up the game version ids by name at run time (the Minecraft version, Fabric, the `deps.java` Java version and both environments) and stops when CurseForge lists no entry for a Minecraft version yet; that version's upload then waits until CurseForge adds it. The upload API cannot list a project's files, so a rerun uploads every jar again. Its `--dry-run` sends nothing and prints placeholder ids beside the names they stand for.
+**What a release carries and how it is signed.** The workflow gathers the jars, the three add-ons,
+one CycloneDX SBOM per jar (`bedbug-<mod version>+<minecraft>.cdx.json`) and `SHA256SUMS` over all
+of them into `dist/release/`, before anything is uploaded:
+
+- `actions/attest-build-provenance` signs one SLSA build provenance attestation naming every file
+  there, `SHA256SUMS` and the SBOMs included, so `gh attestation verify <file> --repo
+  Mechazawa/bedbug` checks any one of them.
+- `actions/attest-sbom` attests each jar's SBOM for that jar, one step per Minecraft version, each
+  running only while its version is in `RELEASED`. A version added to `RELEASED` gets a step of its
+  own beside the test steps; `gh attestation verify <jar> --predicate-type https://cyclonedx.org/bom`
+  checks it.
+- The SBOM is the CycloneDX Gradle plugin's `cyclonedxDirectBom` in `build.named.gradle.kts`, over
+  Loom's resolvable `includeInternal` configuration: the libraries nested in the jar (GraalJS, ICU and
+  the rest of `graalArtifacts`), and nothing the player installs. `failOnUnresolvedDependencies`
+  fails the build where the document would leave one out.
+- The job holds `contents: write`, `id-token: write` and `attestations: write`; the workflow's default
+  is `contents: read`. Every action is pinned by commit SHA with its tag in a comment.
+
+**Immutable releases are on for the repository** (`gh api repos/Mechazawa/bedbug/immutable-releases`
+answers `enabled`, and `gh api -X PUT` on the same path turns them on). A published release takes no
+new or changed asset and its tag cannot move, so the workflow makes the release as a draft with every
+asset, then publishes it (`gh release create --draft`, then `gh release edit --draft=false`), as
+GitHub's immutable releases page asks. A rerun finishes a draft an earlier run left and leaves a
+published release alone. A release that went out wrong is fixed by a new version, never by editing
+its assets. The README's "Verifying a download" and the same section of `docs/modrinth.md` and
+`docs/curseforge.md` hold the commands a player runs.
+
 
 ## Primitive shapes
 
