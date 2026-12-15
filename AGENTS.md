@@ -4572,13 +4572,34 @@ manifest again: `addons-reshaped` holds a later release of `sv` whose crate has 
 ## The add-on screen and pack settings
 
 `client/screen/AddonsScreen` lists the installed and the active add-ons (`AddonEntry`, one per
-`ConvertedPack`, active when the active set holds its converted directory). `new
-AddonsScreen(parent)` is the one way in for a world, which only shows what is on, and `forNewWorld` and `forWorld` put an On/Off switch over each row for Create World and Edit World; `AddonOptionsScreen`, Mod Menu's config screen,
+`ConvertedPack`, active when the active set holds its converted directory). `AddonsScreen.of(parent)`
+is the way in from the pause menu and Mod Menu, and `forNewWorld` and `forWorld` put an On/Off switch
+over each row for Create World and Edit World; `AddonOptionsScreen`, Mod Menu's config screen,
 opens from a button of its own; `addToPauseMenu` puts the button on the pause menu through Fabric's `ScreenEvents`, in the
 row of the lowest button, which it moves down a row. The three screens extend `ColumnScreen`, a
 heading, a `ScrollingColumn` and a Done button that goes back to the parent.
-The screen without switches says above its rows that add-ons are switched in Edit World. No Bedrock
-wording for that was found, so the line is this mod's own.
+Outside a world, and on a server the client does not host, `of` shows the rows without switches: on a
+server they read what the server plays, and elsewhere a line over them says add-ons are switched in
+Edit World. No Bedrock wording for that was found, so the line is this mod's own.
+
+**In a single player world the client hosts, the pause menu's list switches that world's list.** `of`
+reads the world's `WorldAddonList` (every installed add-on named, unnamed ones off) and writes each
+switch into it at once, as Edit World does. Nothing is activated while the world runs, because the
+registries and the data packs a world plays are chosen as it opens, so a yellow line over the rows
+says a switch applies the next time the world opens. The rows are compared with `ActiveAddons.world()`,
+the list the running world opened with: a row turned off that the world plays carries the removal
+warning, and a row off whose pack holds a dimension the dimension warning. Beside Done is **Reopen
+World**, active while the written list differs from the one the world opened with. Decided here: it
+reopens through the existing session machinery and nothing else. `Platform.leaveWorld` saves and
+leaves the world as the pause menu's own button does (`Minecraft.disconnectFromWorld`, which waits
+for the integrated server to stop), and `Platform.openWorld` opens the folder through the world
+list's path, where `WorldOpenFlowsMixin` and `AddonSession.holdOpen` take the leave the disconnect
+noted, activate the list's set on the `settled` chain, reload the resources and open the world. A
+LAN guest is disconnected with the host, as with any leave. `InWorldAddonsClientGameTest` turns the
+Vibrant Visuals Tour on from the pause menu of a world that names it off, reads the list written and
+the tour still inactive, turns the test add-on off and on again reading the warning, presses Reopen
+World and finds the tour active and its guide book in the inventory. It saves the screen to
+`inworld-screenshots/` in its run directory.
 
 Each add-on is one `AddonRow` widget: the pack's `pack.png` (a `DynamicTexture` per converted root,
 loaded when first needed and released in `removed()`, with the game's `unknown_pack.png` as the
@@ -4606,7 +4627,7 @@ breaks between folders; a `Card` line in one style is wrapped that way, and a li
 the game's splitter. The rows come first so a small window shows them without scrolling; the
 first-open list puts its note and **Turn All On** over them. Every list with switches puts Bedrock
 behaviour for vanilla between the rows and the install card.
-A row Edit World turned off from the world's list as the screen opened carries a red line saying its
+A row Edit World or the in-world list turned off from the list the world plays carries a red line saying its
 content is removed the next time the world opens (`RemovedAddons`). An open row draws its details
 where its summary line stood. The line naming Edit World is left out on a server the client does not
 host. `PackIcons` loads and releases the pack icons of a screen.

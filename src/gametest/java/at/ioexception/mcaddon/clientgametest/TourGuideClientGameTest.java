@@ -89,7 +89,7 @@ public final class TourGuideClientGameTest implements FabricClientGameTest {
             .count();
     }
 
-    private static void waitForGuide(ClientGameTestContext context, TestSingleplayerContext world) {
+    static void waitForGuide(ClientGameTestContext context, TestSingleplayerContext world) {
         Worlds.waitForServer(context, world.getServer(), TourGuideClientGameTest::holdsGuide, PATIENCE,
             server -> "The player was given no guide book. The inventory holds " + inventory(server));
     }

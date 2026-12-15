@@ -217,7 +217,7 @@ public final class ScreenshotsClientGameTest implements FabricClientGameTest {
     /** Drops the showcase add-on onto the Add-Ons screen on the title screen, and installs it. */
     private void install() {
         Path archive = Path.of(System.getProperty("mcaddon.capture.drop"));
-        context.runOnClient(client -> Platform.setScreen(new AddonsScreen(new TitleScreen())));
+        context.runOnClient(client -> Platform.setScreen(AddonsScreen.of(new TitleScreen())));
         context.waitForScreen(AddonsScreen.class);
         context.runOnClient(client -> Platform.currentScreen().onFilesDrop(List.of(archive)));
         context.waitForScreen(AddonDropScreen.class);
@@ -478,7 +478,7 @@ public final class ScreenshotsClientGameTest implements FabricClientGameTest {
         server.runCommand("gamemode creative @a");
         lookAt(6000, 4.5, 2.7, -4.0, -0.5, 1.4, 1.2);
         critters();
-        context.runOnClient(client -> Platform.setScreen(new AddonsScreen(null)));
+        context.runOnClient(client -> Platform.setScreen(AddonsScreen.of(null)));
         context.waitForScreen(AddonsScreen.class);
         context.waitTicks(10);
         AddonRows.clickRowBody(context, SHOWCASE);

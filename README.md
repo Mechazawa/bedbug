@@ -166,8 +166,9 @@ administration.
   row has the add-on's own **Settings** and its **Compatibility** screen, which says first whether
   the add-on works, then what is ignored, grouped by what you notice. **Show details** lists the raw
   names. A script that did not start or stopped with an error shows in red on the add-on's row.
-- Each world keeps its own list of add-ons. Create World (on the **More** tab) and Edit World have
-  an **Add-Ons** button, where you turn each add-on on or off for that world. See
+- Each world keeps its own list of add-ons. Create World (on the **More** tab), Edit World and the
+  pause menu of a single player world have an **Add-Ons** button, where you turn each add-on on or
+  off for that world. In the pause menu, **Reopen World** applies the change at once. See
   [Add-ons per world](docs/packs.md#add-ons-per-world).
 - **Bedrock behaviour for vanilla** (off by default, on the same screen) lets vanilla mobs act as
   in Bedrock where Bedbug knows a difference. Today that is one thing: a cured zombie villager keeps
