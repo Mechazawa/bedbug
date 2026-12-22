@@ -17,6 +17,7 @@
 #include "/lib/volume.glsl"
 #include "/lib/view_ray.glsl"
 #include "/lib/screen.glsl"
+#include "/lib/cloud_cells.glsl"
 #include "/lib/shadow.glsl"
 #include "/lib/surface.glsl"
 #include "/lib/common.glsl"

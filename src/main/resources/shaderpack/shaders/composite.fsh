@@ -62,6 +62,8 @@ uniform int isEyeInWater;
 uniform ivec2 eyeBrightness;
 uniform vec3 cameraPosition;
 uniform vec3 shadowLightPosition;
+uniform vec3 sunPosition;
+uniform vec3 moonPosition;
 uniform sampler2D waterLight;
 
 #include "/lib/state.glsl"
@@ -70,13 +72,13 @@ uniform sampler2D waterLight;
 #include "/lib/volume.glsl"
 #include "/lib/view_ray.glsl"
 #include "/lib/screen.glsl"
+#include "/lib/cloud_cells.glsl"
 #include "/lib/shadow.glsl"
 #include "/lib/surface.glsl"
 #include "/lib/common.glsl"
 #include "/lib/sky_scattering.glsl"
 #include "/lib/atmosphere.glsl"
 #include "/lib/sky_reflection.glsl"
-#include "/lib/probe.glsl"
 #include "/lib/water_biomes.glsl"
 #include "/lib/water.glsl"
 float viewDepthOf(vec3 playerPosition) {
@@ -96,6 +98,8 @@ float viewDepthOf(vec3 playerPosition) {
 #include "/lib/light_walk.glsl"
 #include "/lib/point_lights.glsl"
 #include "/lib/bedrock_light.glsl"
+#include "/lib/cloud_face.glsl"
+#include "/lib/probe.glsl"
 
 in vec2 texcoord;
 
@@ -317,7 +321,7 @@ vec3 indirectSpecular(vec3 view, vec3 normal, vec3 reflectance, float roughness,
     vec3 toEye = -normalize(view);
     vec3 reflected = mat3(gbufferModelViewInverse) * reflect(-toEye, normal);
     SurfaceAmbient ambient = SurfaceAmbient(skyAmbient(), ambientFloor(), cameraSky());
-    vec3 environment = surface_environment(storedSky(colortex7, reflected, roughness, skyColor, fogColor, far, atmosphere())
+    vec3 environment = surface_environment(storedSky(colortex7, reflected, roughness, probeView())
         * skyReflectionWeight(skyLevel), ambient, block, metalness);
     // The share of what Screen space shows that is laid over the probe, and the traced block's share
     // over the result.
