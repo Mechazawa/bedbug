@@ -54,11 +54,11 @@ public final class ShapeGameTests {
             .equals(Optional.of(name)), "A copy widening the sprite was not refused by name.");
         helper.assertTrue(withCopy(installed, "blocks/lamp.json", "[0, 1, 2]", "[0, 1, 2, 3]",
                 copy -> AddonRegistry.inTheWay(copy, ActiveAddons.installed().packs()))
-            .map(BedrockPack::origin).equals(Optional.of(installed.origin())),
+            .equals(Optional.of(installed.origin())),
             "The installed add-on in the way of the copy was not found.");
         helper.assertTrue(withCopy(installed, "blocks/lamp.json", "[0, 1, 2]", "[0, 1, 2, 3]",
-                copy -> AddonRegistry.inTheWay(copy, new PackSet(List.of(), List.of()))).isEmpty(),
-            "A pack no add-on in the installed set holds was named as in the way.");
+                copy -> AddonRegistry.inTheWay(copy, copy)).isEmpty(),
+            "An add-on whose lamp is not the registered one was named as in the way.");
         helper.succeed();
     }
 

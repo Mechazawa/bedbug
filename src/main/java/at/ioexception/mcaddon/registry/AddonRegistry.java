@@ -83,15 +83,19 @@ public final class AddonRegistry {
     }
 
     /**
-     * The pack of `installed` declaring an object over which `packs` conflicts with what is
-     * registered. Nothing when the registered object came from no installed pack, so a restart alone
-     * gets it out of the way.
+     * The entry of `addons/` behind `installed` whose object is the registered one that `packs`
+     * conflicts with. Nothing when the registered object came from no installed add-on, so a restart
+     * alone gets it out of the way.
      */
-    public static Optional<BedrockPack> inTheWay(PackSet packs, PackSet installed) {
+    public static Optional<String> inTheWay(PackSet packs, PackSet installed) {
         Set<String> clashing = clashes(packs).map(Shape::key).collect(Collectors.toSet());
+        // An add-on's packs shape its objects together, such as a spawn rule an entity's population.
         return installed.packs().stream()
-            .filter(pack -> shapes(new PackSet(List.of(pack), List.of()))
-                .anyMatch(shape -> clashing.contains(shape.key())))
+            .collect(Collectors.groupingBy(BedrockPack::origin, LinkedHashMap::new, Collectors.toList()))
+            .entrySet().stream()
+            .filter(addOn -> shapes(new PackSet(addOn.getValue(), List.of())).anyMatch(shape ->
+                clashing.contains(shape.key()) && BUILT.get(shape.key()).built().equals(shape.built())))
+            .map(Map.Entry::getKey)
             .findFirst();
     }
 

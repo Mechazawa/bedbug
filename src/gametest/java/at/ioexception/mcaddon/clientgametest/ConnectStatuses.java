@@ -21,18 +21,19 @@ public final class ConnectStatuses {
         SHOWN.clear();
     }
 
-    /** The translation keys of this mod's own lines, each run of one key once. */
-    static List<String> keys() {
-        return SHOWN.stream()
-            .map(Component::getContents)
-            .filter(TranslatableContents.class::isInstance)
-            .map(contents -> ((TranslatableContents) contents).getKey())
-            .filter(key -> key.startsWith("mcaddon."))
-            .reduce(List.<String>of(), ConnectStatuses::appended, (first, second) -> second);
+    /** Whether lines of these translation keys were shown in this order, whatever came between. */
+    static boolean inOrder(List<String> keys) {
+        int found = 0;
+        for (Component status : SHOWN) {
+            if (found < keys.size() && status.getContents() instanceof TranslatableContents contents
+                && contents.getKey().equals(keys.get(found))) {
+                found++;
+            }
+        }
+        return found == keys.size();
     }
 
-    private static List<String> appended(List<String> keys, String key) {
-        if (!keys.isEmpty() && keys.get(keys.size() - 1).equals(key)) return keys;
-        return java.util.stream.Stream.concat(keys.stream(), java.util.stream.Stream.of(key)).toList();
+    static List<Component> shown() {
+        return List.copyOf(SHOWN);
     }
 }

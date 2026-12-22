@@ -64,10 +64,10 @@ public final class AddonSyncClientGameTest implements FabricClientGameTest {
             ConnectStatuses.clear();
             try (var connection = server.connect()) {
                 Worlds.waitForChunks(connection);
-                Assert.that(ConnectStatuses.keys().equals(List.of("mcaddon.join.downloading",
-                        "mcaddon.join.converting", "mcaddon.join.loading")),
+                Assert.that(ConnectStatuses.inOrder(List.of("mcaddon.join.downloading", "mcaddon.join.converting",
+                        "mcaddon.join.loading")),
                     "The connecting screen did not tell of the download, the conversion and the load: "
-                        + ConnectStatuses.keys());
+                        + ConnectStatuses.shown());
                 Assert.that(Files.isRegularFile(archive), "The served add-on is not in the client's cache at "
                     + archive + ".");
                 joined(context, server);

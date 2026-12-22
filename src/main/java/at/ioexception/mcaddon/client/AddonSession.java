@@ -90,6 +90,8 @@ public final class AddonSession {
     private static final class Visit {
         private final java.util.function.Consumer<Transfer.Ready> answer;
         private volatile boolean closed;
+        /** Set once every archive is held, after which the download has nothing more to tell. */
+        private volatile boolean downloaded;
 
         Visit(java.util.function.Consumer<Transfer.Ready> answer) {
             this.answer = answer;
@@ -131,7 +133,7 @@ public final class AddonSession {
                     @Override
                     public void progress(Incoming.Progress progress) {
                         Platform.schedule(() -> {
-                            if (!visit.closed) downloading(progress);
+                            if (!visit.closed && !visit.downloaded) downloading(progress);
                         });
                     }
                 });
@@ -352,6 +354,7 @@ public final class AddonSession {
     }
 
     private static void enter(AddonManifest manifest, Visit visit) {
+        visit.downloaded = true;
         leaveIfEnded();
         if (SLOW_JOIN_SECONDS > 0) {
             McAddon.LOGGER.info("Waiting {} seconds before activating the server's add-ons.", SLOW_JOIN_SECONDS);
@@ -400,17 +403,16 @@ public final class AddonSession {
         String clash = AddonRegistry.conflict(served).orElse(null);
         if (clash != null) {
             String remedy = AddonRegistry.inTheWay(served, ActiveAddons.installed().packs())
-                .map(pack -> "Remove or replace " + pack.origin() + " in addons/ and start the game again.")
+                .map(file -> "Remove or replace " + file + " in addons/ and start the game again.")
                 .orElse("The game still holds the copy from an earlier join. Restart the game, then join again.");
             visit.ready(false, "The server's copy of " + clash + " cannot replace yours without a restart. " + remedy);
             return nothing;
         }
 
         visiting = true;
-        AddonSet convertedDormant = dormant.packs().isEmpty() ? null : AddonPacks.convert(dormant);
+        if (!dormant.packs().isEmpty()) AddonRegistry.ensureRegistered(AddonPacks.convert(dormant));
         AddonSet set = AddonPacks.convert(active);
         status(Component.translatable("mcaddon.join.loading"));
-        if (convertedDormant != null) AddonRegistry.ensureRegistered(convertedDormant);
         ActiveAddons.activate(set);
         McAddon.LOGGER.info("Activated the server's add-on set of {} add-ons.", count);
         return Minecraft.getInstance().reloadResourcePacks().thenRun(() -> visit.ready(true, ""));
