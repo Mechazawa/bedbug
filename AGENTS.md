@@ -8056,7 +8056,7 @@ Decided where Mojang publishes nothing, read against `DeferredShading`, `Populat
   projection holds it (`cascadeHolding` in `shadow.glsl`). The bias, slope and taps still come from the
   state slots by that index, so a Shadow Quality other than Ultra keeps Ultra's four boxes. Only the
   last cascade's draw, which takes the whole render list while each other cascade takes only the
-  sections of Sodium's list its box reaches, writes the voxel grid and the light list. A cascade's bias and slope are in Bedrock's light space depth of 0 to 1, which spans
+  sections of Sodium's list its box reaches, writes the voxel grid and the light list. Solid terrain is drawn into the shadow map by `shadow_solid`, which discards nothing, so the depth test runs before its fragment shader: measured on an RTX 3060 under OpenGL at render distance 12, it took 0.1 to 0.6 ms off the cascades' 3.1 to 3.3 ms shadow pass. With Iris's cascades and that program the pass took 2.4 to 3.1 ms against 2.3 to 2.7 ms for the rings: each cascade draws the sections its box reaches, so the terrain near the camera is drawn into up to four tiles. A cascade's bias and slope are in Bedrock's light space depth of 0 to 1, which spans
   128 blocks past the box's half width (`Cascade.depthBlocks`), a lit face at Ultra moving 0.083,
   0.37, 0.79 and 1.33 blocks toward the light. The four cascades write slots 126 to 141 (reach, bias
   in blocks, slope in blocks, taps) and 148 to 155 (the slice's middle and the half width), their
