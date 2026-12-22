@@ -33,6 +33,8 @@ only where it changes what a player gets.
 ### Fixes
 - Block lights in the air and on surfaces no longer flicker while the camera moves. The shader pack
   now asks Iris for its shadow culling in a form that Iris accepts.
+- On Minecraft 26.1.2, Reopen World in the pause menu's Add-Ons list opens the world again. Before,
+  it stopped on the loading screen.
 
 ## v1.8.19
 
