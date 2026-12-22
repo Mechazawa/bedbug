@@ -3,9 +3,9 @@
 // Java's sky: its colour, fogged toward the horizon by distance out to the render distance. Where the
 // sky scattering option paints the sky, Bedrock's sky term in each pixel's direction is laid over it at
 // the share it paints, and Java's band round the sun fades by that share, since the term holds the glow.
-// A star there is Bedrock's, read from the Bedrock client 1.26.65.1: its alpha times StarsColor, which
-// Java's star brightness stands for, added to the sky's light with no texture and no in-scatter. Java
-// adds a star onto the sky already drawn, so the star hands on the sky with it less the sky alone.
+// A star there is Bedrock's, read from the Bedrock client 1.26.65.1: its alpha times StarsColor, added
+// to the sky's light with no texture and no in-scatter. Java places the stars and turns them by the
+// sun's angle, and adds a star onto the sky already drawn, so the star hands on the sky with it less the sky alone.
 uniform vec3 fogColor;
 uniform float far;
 uniform int renderStage;
@@ -35,7 +35,7 @@ void main() {
     } else if (renderStage == MC_RENDER_STAGE_STARS) {
         vec3 direction = normalize(mat3(gbufferModelViewInverse) * viewPosition);
         vec3 light = skyRadiance(direction, sky);
-        vec3 star = skyLightOf(light + starAlpha * starBrightness(), sky) - skyLightOf(light, sky);
+        vec3 star = skyLightOf(light + starAlpha * starsColour(), sky) - skyLightOf(light, sky);
         colour = vec4(star * drawn + java.rgb * java.a * (1.0 - drawn), 1.0);
     } else if (renderStage == MC_RENDER_STAGE_SKY || renderStage == MC_RENDER_STAGE_VOID) {
         vec3 direction = normalize(mat3(gbufferModelViewInverse) * viewPosition);

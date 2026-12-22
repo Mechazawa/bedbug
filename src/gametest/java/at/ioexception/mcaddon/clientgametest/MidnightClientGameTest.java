@@ -5,7 +5,6 @@ import at.ioexception.mcaddon.platform.Platform;
 import net.fabricmc.fabric.api.client.gametest.v1.FabricClientGameTest;
 import net.fabricmc.fabric.api.client.gametest.v1.context.ClientGameTestContext;
 import net.fabricmc.fabric.api.client.gametest.v1.context.TestSingleplayerContext;
-import net.minecraft.world.attribute.EnvironmentAttributes;
 import net.minecraft.world.phys.Vec3;
 
 import java.util.ArrayList;
@@ -28,9 +27,10 @@ import java.util.List;
  *
  * Last, the player looks 45 degrees up to the north with Sky Scattering and Sun Shadows on, and the
  * frame is read in scene light before the colour grade. Bedrock's star adds its alpha, 178 to 254 out of
- * 255, times its star colour to the sky behind it, and Java's star brightness, 0.5 on a clear night,
- * stands for the star colour. So every pixel brighter than the sky around it by a share of that is a
- * star, and the middle one of them lies within that range.
+ * 255, times its star colour to the sky behind it (FINDINGS-RE section 92.3): 0.5 at midnight, 0.069 at
+ * 13000, and 0.5 still at midnight under light rain. Java's own star brightness is several times as
+ * much at 13000 and 0.3 under that rain. Every pixel brighter than the sky around it by a share of the
+ * faintest star is a star, and the middle one of them lies within the range.
  */
 public final class MidnightClientGameTest implements FabricClientGameTest {
     private static final float LEAST_HUE = 210;
@@ -42,6 +42,9 @@ public final class MidnightClientGameTest implements FabricClientGameTest {
     private static final int STAR_GAP = 3;
     private static final int LEAST_STARS = 5;
     private static final float STAR_TOLERANCE = 0.05f;
+    private static final float MIDNIGHT_STARS = 0.5f;
+    private static final float DUSK_STARS = 0.0689f;
+    private static final float LIGHT_RAIN = 0.4f;
 
     @Override
     public void runTest(ClientGameTestContext context) {
@@ -77,16 +80,19 @@ public final class MidnightClientGameTest implements FabricClientGameTest {
                 VibrantParts.set(VibrantVisuals.SKY_SCATTERING, true);
                 VibrantParts.set(VibrantVisuals.SUN_SHADOWS, true);
             });
+            // A desert, so light rain draws no drops across the stars.
+            world.getServer().runCommand("fillbiome -24 100 -24 24 150 24 minecraft:desert");
             world.getServer().runCommand("tp @a ~ ~ ~ 180 -45");
-            context.waitTicks(10);
-            UngradedFrame.Frame frame = UngradedFrame.next(context);
-            float brightness = context.computeOnClient(client -> Platform.mainCamera(client).attributeProbe()
-                .getValue(EnvironmentAttributes.STAR_BRIGHTNESS, 1f));
+            stars(context, MIDNIGHT_STARS);
+            context.runOnClient(client -> client.level.setRainLevel(LIGHT_RAIN));
+            stars(context, MIDNIGHT_STARS);
+            context.runOnClient(client -> client.level.setRainLevel(0));
+            world.getServer().runCommand("time set 13000");
+            stars(context, DUSK_STARS);
             context.runOnClient(client -> {
                 VibrantParts.set(VibrantVisuals.SKY_SCATTERING, false);
                 VibrantParts.set(VibrantVisuals.SUN_SHADOWS, false);
             });
-            stars(frame, brightness);
 
             world.getServer().runCommand("time set noon");
             context.runOnClient(client -> Platform.hideHud(client, false));
@@ -95,11 +101,13 @@ public final class MidnightClientGameTest implements FabricClientGameTest {
     }
 
     /**
-     * Asserts the stars of a frame are Bedrock's: the green light each pixel holds over the mean of the
+     * Asserts the stars of the next frame are Bedrock's: the green light each pixel holds over the mean of the
      * four pixels three away from it, wherever that is more than a third of the faintest star, lies for
      * the middle such pixel between the faintest and the brightest star.
      */
-    private static void stars(UngradedFrame.Frame frame, float brightness) {
+    private static void stars(ClientGameTestContext context, float brightness) {
+        context.waitTicks(10);
+        UngradedFrame.Frame frame = UngradedFrame.next(context);
         float faintest = STAR_LEAST / 255f * brightness;
         float brightest = STAR_MOST / 255f * brightness;
         List<Float> excess = new ArrayList<>();

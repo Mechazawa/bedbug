@@ -4394,7 +4394,7 @@ Vulkan on 26.3.
 | Preferences (`VibrantPreferences`) | Performance, Visuals, Custom | Performance sets shadows Ultra, volumetric fog Medium and reflections High, Visuals every quality to Ultra; a quality set to anything else makes it Custom, and one set back onto a preset's values makes it that preset (`follow`) | Performance is PC tier 3's Performance, the preset Bedrock 1.26.65.1 ran on the owner's machine (FINDINGS-RE section 59.1); Bedrock ranks the device, which Java cannot |
 | Shadow Quality (`ShadowQuality`) | Off, Low, Medium, High, Ultra | the cascades read by view depth, each with its bias, slope bias and filter taps (slots 56, 126 to 141), and the cloud shadow's edge | `cascade_range`, `cascade_bias`, `cascade_slope_bias`, `cascade_pcf_width` (capped at 9 as Bedrock's shader is) and `cloud_shadow_pcf_width` of `shadow_configuration.pc.*.json`; Off is Bedbug's own |
 | Block Light Quality (`BlockLightQuality`) | Standard, Volumetric Lights, Point Lights, Point Lights+ | point lights in the air only, in the air and on surfaces, or also shaded by opaque blocks on surfaces (slot 58) | the wiki's Block Light Quality; Point Lights+ is Bedbug's own drawing of Bedrock's point light shadows, which Bedrock's PC presets never choose; Point Lights++ is left out |
-| Volumetric Fog Quality (`VolumetricFogQuality`) | Off, Low, Medium, High, Ultra | Off draws no air; the pack's march takes depth slices 32, 64, 48, 96 (slot 57), and the air's cloud shadow edge takes `shadow_pcf_scale` 0.25, 0.25, 0.5 and 1 of the cloud filter's width (slot 156) | `depth_slices` and `shadow_pcf_scale` of `volumetric_fog_configuration.pc.*.json` (FINDINGS-RE section 59.7); Low's scale is not read and takes Medium's; tile size left out |
+| Volumetric Fog Quality (`VolumetricFogQuality`) | Off, Low, Medium, High, Ultra | Off draws no air; the pack's march takes depth slices 32, 64, 48, 96 (slot 57), and the air's cloud shadow edge takes `shadow_pcf_scale` 0.125, 0.25, 0.5 and 1 of the cloud filter's width (slot 156) | `depth_slices` and `shadow_pcf_scale` of `volumetric_fog_configuration.pc.*.json` (FINDINGS-RE sections 59.7 and 89.1); tile size left out |
 | Reflections (`Reflections`) | Off, Low, Medium, High, Ultra, Ray Traced | Low the probe alone; Medium to Ultra the screen space march at 300/15, 400/20, 800/40 steps and halvings; probe samples 16, 32, 64, 64 (slots 37, 59 to 61) | `reflection_configuration.pc.*.json`; Ray Traced is Bedbug's own, with Ultra's numbers; `ssr_scale` left out |
 | Advanced (`VibrantPart`, `ShadowTexels`) | Colour Grading, Sky Scattering, Water, PBR Shading (on by default); Blocky Shadow Detail, Ignore Add-On Shadow Detail | what Bedrock always draws in the mode, each one Bedbug lets a player turn off; Volumetric Fog, Water and PBR Shading are drawn by the Bedbug Vibrant pack alone | Bedbug's own |
 | Download Default Visuals, Download Block Materials (`MojangDownload`) | On, Off (off until the player agrees) | fetch Mojang's own water, sky, lighting, grading and fog files and lay them under the add-ons, and Mojang's block texture sets as labPBR maps (see "Vibrant Visuals: Bedrock's default visuals"); Off sends no request and uses no cached file | Bedbug's own; Bedrock always has its own files |
@@ -7390,15 +7390,20 @@ dragon fight lays a boss fog under which Java draws no sky pass, so the test sta
 
 ## Vibrant Visuals: the stars
 
-Read from the Bedrock client 1.26.65.1 (FINDINGS-RE sections 56.4 and 56.6), a star is its alpha, 178 to
-254 out of 255 per star, times `StarsColor`, added to the sky with no texture and no in-scatter, and
-dimmed by the air's transmittance like the sky behind it. `StarsColor` was read at 0.5 on a clear
-night. While the sky scattering paints the sky, `gbuffers_skybasic` draws Java's stars that way. Decided
-here: Java's `STAR_BRIGHTNESS`, which is 0.5 on a clear night and falls with the day and the rain,
-stands for `StarsColor` (state slot 220), Java's star positions and sizes stay, and each star's alpha is
-a hash of its index in Java's star buffer. Java adds a star onto the sky already drawn, so the program
-hands on the sky with the star less the sky alone. `MidnightClientGameTest` finds the stars of a
-midnight frame in scene light and reads the middle one between the faintest and the brightest star.
+Read from the Bedrock client 1.26.65.1 (FINDINGS-RE sections 56.4, 56.6 and 92.3), a star is its alpha,
+178 to 254 out of 255 per star, times `StarsColor`, added to the sky with no texture and no in-scatter,
+and dimmed by the air's transmittance like the sky behind it. `bedrock.StarsColour` is `StarsColor`:
+`0.5 s^2`, `s = clamp((0.25 - 2 cos a) (1 - L), 0, 1)`, `a` the sun's angle and `L` the rain level. The
+rain part is fitted to samples taken as rain started and stopped (medium confidence), and Bedrock draws
+no stars in steady rain. `VibrantPack` writes it into state slot 220 in a dimension with the overworld's
+sky. While the sky scattering paints the sky, `gbuffers_skybasic` draws Java's stars that way. Decided
+here: Java's star positions and sizes stay, turned by Java's `STAR_ANGLE`, which vanilla keys as its
+`SUN_ANGLE`, as Bedrock turns its sphere by the sun's angle. Java draws its stars whenever its own star
+brightness is over nothing, which holds whenever `StarsColor` does. Each star's alpha is a hash of its
+index in Java's star buffer. Java adds a star onto the sky already drawn, so the program hands on the
+sky with the star less the sky alone. `MidnightClientGameTest` finds the stars of a frame in scene light
+at midnight, under light rain and at 13000, and reads the middle one between the faintest and the
+brightest star.
 
 ## Vibrant Visuals: the sun's disc
 
@@ -8003,8 +8008,8 @@ Decided where Mojang publishes nothing, read against `DeferredShading`, `Populat
   across the light takes no cloud shadow. A cell's edge fades over the filter's taps across, a texel
   of that layer each: 9 (`cloud_shadow_pcf_width` held to 9, slot 145) on a surface and on the water's
   sun glint, and `round(s width)` held to 9 in the air and the water's volume (slot 156), `s` the
-  Volumetric Fog Quality's `shadow_pcf_scale`: 4 at Medium, 8 at High and 9 at Ultra with Ultra's
-  shadows (FINDINGS-RE section 59.7). Bedrock's
+  Volumetric Fog Quality's `shadow_pcf_scale`: 1 at Low, 4 at Medium, 8 at High and 9 at Ultra with
+  Ultra's shadows (FINDINGS-RE sections 59.7 and 89.1). Bedrock's
   water extinction, caustics multiplier and ambient terms read no shadow; the caustics multiply a
   direct light the clouds already dimmed. `CloudShadowClientGameTest` reads white ground under a cloud
   and beside it in the grade's scene light. Water casts none
@@ -8020,8 +8025,10 @@ Decided where Mojang publishes nothing, read against `DeferredShading`, `Populat
   Iris's `firstPersonCamera` holds. The fragment's place is worked out from `gl_FragCoord` through
   `shadowLightViewAcross`, because the map's rings bend a varying carried across a large triangle. A
   player of the usual size fits inside the box in any standing pose, so the cut shows on a player
-  scaled up, or lying down under a high sun. Decided here, as Java has one map: the cut part of the
-  body casts into no other map, where Bedrock may draw it into its cascades; FINDINGS does not say.
+  scaled up, or lying down under a high sun. The cut part of the body casts into no other map, as
+  Bedrock draws its first-person body into the player layer alone and into no cascade. In third person
+  `firstPersonCamera` does not hold, so the body casts uncut, as Bedrock's does into its cascades
+  (FINDINGS-RE section 93.2).
   `SunShadowsClientGameTest` reads the ground where the shadow of the player's hips falls at noon at
   0.76 of its brightness with the player a spectator, and, for a player scaled to three times the
   size under a morning sun, the ground under the shadow of the chest at 0.77 and under the shadow of
@@ -8058,8 +8065,8 @@ Decided where Mojang publishes nothing, read against `DeferredShading`, `Populat
   with Sun Shadows on and 1 with it off, so light shafts need both options, times the clouds' shade.
   Bedrock's volume reads its cascades with an N.L of one, so with no normal offset and its cascade's
   bias alone, which the march takes by the step's view depth. Decided here: Bedrock filters each
-  froxel over `clamp(round(s width), 1, 9)` taps across, `s` the `shadow_pcf_scale` above ((4, 2, 1, 1)
-  at Medium, (8, 4, 2, 2) at High, (9, 8, 4, 4) at Ultra with Ultra's shadows), and keeps 0.92 of the last frame,
+  froxel over `clamp(round(s width), 1, 9)` taps across, `s` the `shadow_pcf_scale` above (1 at Low,
+  (4, 2, 1, 1) at Medium, (8, 4, 2, 2) at High, (9, 8, 4, 4) at Ultra with Ultra's shadows), and keeps 0.92 of the last frame,
   which a march per pixel cannot afford, so a step takes one compare and its ordered offsets spread
   the samples over the pixels around. The water's volume reads the shadow the same way, and a water
   surface reads it as a surface facing up. The directional radiance and the ambient
@@ -8537,15 +8544,19 @@ colours. The program writes them apart from the frame, blended as premultiplied 
 (`layWeather`) fogs them toward the sky in their direction by Java's fog distances at their own
 distance, lays the air between the eye and them over that, and only then lays them over the frame, as
 Bedrock blends its weather over a frame the volume already took. Java draws its own rain and snow
-quads, so their shape, speed and reach stay Java's. Decided here: the block light `B` is Java's block
-light at the drop as `surface_block_light` gives it, at Bedrock's 5.625 lux. Bedrock reads
-`intensity x 0.4/63 x nibble x 5.625` from an occlusion map whose block light was nothing in every
-capture, so its scale is not known, and fades it over 10.2 blocks over the map's height, which Java's
-drops, drawn only over open ground, never reach far. `WeatherLightClientGameTest` averages the frame
+quads, so their shape, speed and reach stay Java's. The block light `B` is that at the top of the drop's
+column, whole up to half a block over it and faded out over the next 10.2 blocks
+(`1 - clamp((y - 0.5 - H) 25/255, 0, 1)`, FINDINGS-RE sections 63.7 and 93.1), at Bedrock's 5.625 lux.
+`client/render/WeatherColumns` holds the columns of 64 blocks a side round the camera, as Bedrock's
+occlusion map does, written each tick it rains: `H`, Java's `MOTION_BLOCKING` height, and the block
+light there, which `surface_block_light` reads into Bedrock's warm curve. Decided here: `y` is the
+height of each fragment of Java's tall quads, where Bedrock takes a drop's head, and Bedrock's loss of
+level 1 to its quantiser is left out. `WeatherLightClientGameTest` averages the frame
 over a black wall at noon in clear weather and in full rain. A drop's share of a pixel is the same in
 every channel, so red and green give the share the drops cover and the scale of Java's rain texture
 lit by Bedrock's light, and the blue has to follow within a tenth of the drops' own blue. Lit by Java's
-light map, it missed by a seventh of the frame's blue.
+light map, it missed by a seventh of the frame's blue. At midnight it reads rain over lit column tops
+against rain over dark ones, with and without light blocks floating 17 blocks over them.
 
 **Reflections** (`client/render/Reflections`, slot 37) are Bedrock's indirect specular, read off
 `DeferredIndirectSpecular`, `ScreenSpaceReflections` and `SpecularConvolution`; Bedrock does draw
