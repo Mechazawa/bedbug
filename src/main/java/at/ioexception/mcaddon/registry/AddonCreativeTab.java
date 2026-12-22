@@ -52,7 +52,7 @@ public final class AddonCreativeTab {
     public static void register() {
         CreativeModeTab tab = Platform.creativeTab()
             .icon(() -> new ItemStack(icon()))
-            .title(Component.literal("Add-Ons"))
+            .title(Component.translatable("itemGroup.mcaddon.addons"))
             .displayItems((parameters, output) -> listed.forEach(output::accept))
             .build();
         Registry.register(BuiltInRegistries.CREATIVE_MODE_TAB, McAddon.id("addons"), tab);

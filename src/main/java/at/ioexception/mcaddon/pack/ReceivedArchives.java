@@ -2,6 +2,7 @@ package at.ioexception.mcaddon.pack;
 
 import at.ioexception.mcaddon.McAddon;
 
+import at.ioexception.mcaddon.util.LangText;
 import java.io.IOException;
 import java.io.OutputStream;
 import java.nio.file.Files;
@@ -64,7 +65,7 @@ public record ReceivedArchives(Path directory) {
     }
 
     /** The packs inside a held archive, marking it used so the pruning keeps it. */
-    public List<BedrockPack> read(String sha256, String origin, List<String> problems) throws IOException {
+    public List<BedrockPack> read(String sha256, String origin, List<LangText> problems) throws IOException {
         Path used = directory.resolve(sha256 + USED);
         if (!Files.exists(used)) Files.createFile(used);
         Files.setLastModifiedTime(used, FileTime.from(Instant.now()));

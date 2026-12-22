@@ -7,6 +7,7 @@ import at.ioexception.mcaddon.pack.GapReport;
 import at.ioexception.mcaddon.platform.Platform;
 import at.ioexception.mcaddon.registry.ActiveAddons;
 import at.ioexception.mcaddon.report.Compatibility;
+import at.ioexception.mcaddon.util.LangText;
 import com.mojang.brigadier.CommandDispatcher;
 import com.mojang.brigadier.arguments.StringArgumentType;
 import com.mojang.brigadier.builder.LiteralArgumentBuilder;
@@ -84,23 +85,27 @@ public final class McAddonCommand {
         ActiveAddons.loaded().forEach(addon -> {
             Compatibility report = Compatibility.of(addon);
             lines.add(Component.literal(report.name() + ": ")
-                .append(Component.literal(report.verdict().brief()).withStyle(report.verdict().level().chat()))
+                .append(report.verdict().brief().component().withStyle(report.verdict().level().chat()))
                 .append(" ")
-                .append(link("[Details]", "/mcaddon report " + keyOf(addon), "Show how well this add-on works")));
+                .append(link("mcaddon.report.chat.details", "/mcaddon report " + keyOf(addon),
+                    "mcaddon.report.chat.details.hover")));
         });
-        McAddon.packs().problems().forEach(problem ->
-            lines.add(Component.literal("Not loaded: " + problem).withStyle(ChatFormatting.RED)));
-        if (lines.isEmpty()) lines.add(Component.literal("No add-ons are installed.").withStyle(ChatFormatting.GRAY));
+        McAddon.packs().problems().forEach(problem -> lines.add(
+            LangText.of("mcaddon.report.chat.not_loaded", problem).component().withStyle(ChatFormatting.RED)));
+        if (lines.isEmpty()) {
+            lines.add(LangText.of("mcaddon.report.chat.none").component().withStyle(ChatFormatting.GRAY));
+        }
         if (!GapReport.SHARED.isEmpty()) {
-            lines.add(Component.literal("Some notes are not tied to one add-on. ").withStyle(ChatFormatting.GRAY)
-                .append(link("[Show]", "/mcaddon entities full", "Print every note")));
+            lines.add(LangText.of("mcaddon.report.chat.shared").component().withStyle(ChatFormatting.GRAY)
+                .append(" ")
+                .append(link("mcaddon.report.chat.show", "/mcaddon entities full", "mcaddon.report.chat.show.hover")));
         }
         return lines;
     }
 
     private static MutableComponent link(String text, String command, String hover) {
-        return Platform.clickable(Component.literal(text).withStyle(ChatFormatting.AQUA), command,
-            Component.literal(hover));
+        return Platform.clickable(LangText.of(text).component().withStyle(ChatFormatting.AQUA), command,
+            LangText.of(hover).component());
     }
 
     /**
@@ -113,7 +118,7 @@ public final class McAddonCommand {
             .findFirst()
             .orElse(null);
         if (addon == null) {
-            source.sendFailure(Component.literal("No add-on is named " + key + "."));
+            source.sendFailure(LangText.of("mcaddon.report.chat.unknown", key).component());
             return 0;
         }
 

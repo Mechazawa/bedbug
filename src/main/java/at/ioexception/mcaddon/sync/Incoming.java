@@ -3,6 +3,7 @@ package at.ioexception.mcaddon.sync;
 import at.ioexception.mcaddon.McAddon;
 import at.ioexception.mcaddon.pack.ReceivedArchives;
 
+import at.ioexception.mcaddon.util.LangText;
 import java.io.IOException;
 import java.util.HashMap;
 import java.util.List;
@@ -35,7 +36,8 @@ public final class Incoming {
 
         void acknowledge(Transfer.Wanted held);
 
-        void ready(Transfer.Ready ready);
+        /** Turns the server down, with what the player reads. */
+        void refuse(LangText reason);
 
         /** Told as the download starts and after each piece written. */
         default void progress(Progress progress) {
@@ -68,7 +70,7 @@ public final class Incoming {
     public void start(Set<String> installed, long free) {
         Set<String> held = new java.util.HashSet<>(installed);
         held.addAll(received.held());
-        String refusal = manifest.refusal(McAddon.VERSION, held, free).orElse(null);
+        LangText refusal = manifest.refusal(McAddon.VERSION, held, free).orElse(null);
         if (refusal != null) {
             fail(refusal);
             return;
@@ -85,7 +87,7 @@ public final class Incoming {
                 sinks.put(entry.sha256(), received.receive(entry.sha256(), entry.size()));
             }
         } catch (IOException failure) {
-            fail("Could not make room for the server's add-ons: " + failure.getMessage());
+            fail(LangText.of("mcaddon.join.no_room", failure.getMessage()));
             return;
         }
         fetching = sinks.size();
@@ -106,7 +108,7 @@ public final class Incoming {
         if (failed) return;
         ReceivedArchives.Sink sink = sinks.get(piece.sha256());
         if (sink == null) {
-            fail("The server sent an add-on this client did not ask for.");
+            fail(LangText.of("mcaddon.join.unasked"));
             return;
         }
         try {
@@ -117,7 +119,7 @@ public final class Incoming {
             if (done) sinks.remove(piece.sha256());
             link.progress(progress());
         } catch (IOException failure) {
-            fail("An add-on from the server arrived damaged: " + failure.getMessage());
+            fail(LangText.of("mcaddon.join.damaged", failure.getMessage()));
             return;
         }
         if (sinks.isEmpty()) {
@@ -130,9 +132,9 @@ public final class Incoming {
         return new Progress(fetching - sinks.size(), fetching, held, size);
     }
 
-    private void fail(String reason) {
+    private void fail(LangText reason) {
         failed = true;
-        McAddon.LOGGER.warn("Refused the server's add-ons: {}", reason);
-        link.ready(new Transfer.Ready(false, reason));
+        McAddon.LOGGER.warn("Refused the server's add-ons: {}", reason.english());
+        link.refuse(reason);
     }
 }

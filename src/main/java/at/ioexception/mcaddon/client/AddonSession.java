@@ -16,7 +16,9 @@ import at.ioexception.mcaddon.resource.AddonSet;
 import at.ioexception.mcaddon.state.WorldAddonList;
 import at.ioexception.mcaddon.sync.AddonManifest;
 import at.ioexception.mcaddon.sync.Incoming;
+import at.ioexception.mcaddon.sync.JoinRefusal;
 import at.ioexception.mcaddon.sync.Transfer;
+import at.ioexception.mcaddon.util.LangText;
 import net.fabricmc.loader.api.FabricLoader;
 import net.minecraft.client.Minecraft;
 import net.minecraft.client.gui.screens.ConnectScreen;
@@ -104,6 +106,13 @@ public final class AddonSession {
         void ready(boolean ok, String reason) {
             if (!closed) answer.accept(new Transfer.Ready(ok, reason));
         }
+
+        /** Turns the server down: it is sent the English, and the player reads it in their language. */
+        void refuse(LangText reason) {
+            if (closed) return;
+            JoinRefusal.expect(reason);
+            ready(false, reason.english());
+        }
     }
 
     public static void register() {
@@ -126,8 +135,8 @@ public final class AddonSession {
                     }
 
                     @Override
-                    public void ready(Transfer.Ready ready) {
-                        visit.ready(ready.ok(), ready.reason());
+                    public void refuse(LangText reason) {
+                        visit.refuse(reason);
                     }
 
                     @Override
@@ -167,9 +176,9 @@ public final class AddonSession {
                         }
 
                         @Override
-                        public void ready(Transfer.Ready refused) {
-                            answer.complete(at.ioexception.mcaddon.network.LoginChannels.refused(refused.reason()));
-                            visit.ready(refused.ok(), refused.reason());
+                        public void refuse(LangText reason) {
+                            answer.complete(at.ioexception.mcaddon.network.LoginChannels.refused(reason.english()));
+                            visit.refuse(reason);
                         }
                     });
                 answer.complete(at.ioexception.mcaddon.network.LoginChannels.wanted(List.of()));
@@ -237,7 +246,7 @@ public final class AddonSession {
         try {
             manifest = AddonManifest.decode(json);
         } catch (IllegalArgumentException unreadable) {
-            visit.ready(false, "This server's add-on list could not be read: " + unreadable.getMessage());
+            visit.refuse(LangText.of("mcaddon.join.unreadable", unreadable.getMessage()));
             return null;
         }
         Incoming incoming = new Incoming(manifest, ReceivedArchives.inCache(), link,
@@ -362,7 +371,7 @@ public final class AddonSession {
                 CompletableFuture.delayedExecutor(SLOW_JOIN_SECONDS, TimeUnit.SECONDS, Minecraft.getInstance())));
         }
         settled = settled.thenCompose(ignored -> activate(manifest, visit)).exceptionally(failure -> {
-            visit.ready(false, "The server's add-ons could not be loaded: " + failure.getMessage());
+            visit.refuse(LangText.of("mcaddon.join.not_loaded", failure.getMessage()));
             return failed(failure);
         });
     }
@@ -433,7 +442,7 @@ public final class AddonSession {
     /** The packs inside the manifest's archives of one kind, from the installed copy where there is one. */
     private static PackSet packsOf(AddonManifest manifest, boolean active) {
         List<BedrockPack> packs = new ArrayList<>();
-        List<String> problems = new ArrayList<>();
+        List<LangText> problems = new ArrayList<>();
         for (AddonManifest.Entry entry : manifest.entries()) {
             if (entry.active() != active) continue;
             List<BedrockPack> installed = ActiveAddons.installed().packs().packs().stream()
@@ -447,7 +456,7 @@ public final class AddonSession {
                 throw new java.io.UncheckedIOException(failure);
             }
         }
-        problems.forEach(problem -> McAddon.LOGGER.warn("The server's add-ons: {}", problem));
+        problems.forEach(problem -> McAddon.LOGGER.warn("The server's add-ons: {}", problem.english()));
         return PackOrder.sort(packs, problems);
     }
 

@@ -6115,6 +6115,15 @@ group with its notes as a list (the counts stay in the text form), `AddonRow` sh
 one chat line per add-on, and the game's start logs `logLine()` once per add-on at `INFO`; the old
 register goes to `DEBUG`.
 
+**A sentence a player reads is a key of `en_us.json`, carried as `util.LangText`** (the key and what
+fills it). `component()` translates it, with the English as the fallback, so a player without the
+mod reads English; `english()` is for the log, the console and tests. The report crosses the network as
+these keys, and so do the problems of `PackSet` and the reasons a join is refused. The English comes from
+the mod's `en_us.json` on every side, so no sentence is written in Java. A client that refuses a server
+sends the English, and `ConnectionReasonMixin` swaps it for the translation when the server ends the
+connection with it (`sync.JoinRefusal`), which works against a server of any version. The `details`
+lines, `/mcaddon packs|entities|scripts` and the log stay English.
+
 **What a gap name means to a player is `report/NoteKind`.** Gap names are written at about eighty
 places, so `NoteKind.of` reads a name by its first words, the first matching rule deciding, into a
 group (Looks, Sounds, Behaviour, World, Commands, Other), whether a player can notice it, and a plain

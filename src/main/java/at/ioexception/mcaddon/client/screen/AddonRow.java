@@ -89,7 +89,7 @@ public final class AddonRow extends AbstractWidget {
             .orElse("");
         Verdict verdict = Compatibility.of(addon.converted()).verdict();
         boolean troubled = verdict.level() == Verdict.Level.MOSTLY || verdict.level() == Verdict.Level.BROKEN;
-        this.trouble = troubled ? shortened(verdict.sentence(), width - textLeft() - PAD) : "";
+        this.trouble = troubled ? shortened(verdict.sentence().component().getString(), width - textLeft() - PAD) : "";
         this.troubleColour = verdict.level().colour();
         warnings.forEach(line -> font.split(line.text(), width - textLeft() - PAD).forEach(part -> {
             warningLines.add(part);

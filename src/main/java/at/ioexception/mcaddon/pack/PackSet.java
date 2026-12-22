@@ -1,10 +1,11 @@
 package at.ioexception.mcaddon.pack;
 
+import at.ioexception.mcaddon.util.LangText;
 import java.util.ArrayList;
 import java.util.List;
 
 /** Every pack that loaded, in load order, and everything that went wrong while finding them. */
-public record PackSet(List<BedrockPack> packs, List<String> problems) {
+public record PackSet(List<BedrockPack> packs, List<LangText> problems) {
     public List<BedrockPack> withRole(PackRole role) {
         return packs.stream().filter(pack -> pack.role() == role).toList();
     }
@@ -17,7 +18,7 @@ public record PackSet(List<BedrockPack> packs, List<String> problems) {
         }
 
         packs.stream().map(PackSet::report).forEach(lines::addAll);
-        for (String problem : problems) lines.add("problem: " + problem);
+        for (LangText problem : problems) lines.add("problem: " + problem.english());
         return lines;
     }
 
